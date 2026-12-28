@@ -84,6 +84,7 @@ import {
   type OrchestrationQuoteSource,
   QUOTE_SOURCE_MAX_BYTES,
   STAGED_CONVERSATION_HANDOFF_PREVIEW,
+  TURN_START_BUSY_CODE,
 } from '@kontourai/station-contracts/orchestration';
 import {
   humanPrincipal,
@@ -563,6 +564,16 @@ const DELEGATION_REFUSAL_CODES = new Set([
   'delegated_tool_blocked',
 ]);
 
+/**
+ * How a repeated follow-up ends: the same key was taken in with another input,
+ * or an attempt under it, or another start on the Session, has not finished.
+ */
+const replyRepeatCodes: ReadonlySet<string> = new Set([
+  CLIENT_TURN_INPUT_CONFLICT_CODE,
+  CLIENT_TURN_IN_FLIGHT_CODE,
+  PROVIDER_SESSION_STARTING_CODE,
+  TURN_START_BUSY_CODE,
+]);
 const continuationWorkspaceCodes: ReadonlySet<string> = new Set(
   CONTINUATION_WORKSPACE_REFUSAL_CODES,
 );
@@ -7941,7 +7952,19 @@ export function createOrchestrationRoutes(
             },
             409,
           );
-        return c.json({ success: false, error: errorMessage(error) }, 400);
+        // What a client that sends the same reply again must tell apart.
+        const repeatCode =
+          bindingCode && replyRepeatCodes.has(bindingCode)
+            ? bindingCode
+            : undefined;
+        return c.json(
+          {
+            success: false,
+            error: errorMessage(error),
+            ...(repeatCode ? { code: repeatCode } : {}),
+          },
+          repeatCode ? 409 : 400,
+        );
       }
     },
   );

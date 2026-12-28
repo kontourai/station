@@ -2080,7 +2080,9 @@ describe('the start composer in the dock', () => {
       }),
     ).toBeTruthy();
     expect(screen.queryByRole('button', { name: /^Agent:/ })).toBeNull();
-    expect(startButton().disabled).toBe(true);
+    // The press is kept, and starts nothing in a Project nobody has read yet.
+    fireEvent.click(startButton());
+    await new Promise((resolve) => setTimeout(resolve, 20));
     expect(onSelect).not.toHaveBeenCalled();
   });
 

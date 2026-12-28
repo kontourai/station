@@ -355,10 +355,38 @@ focusing it does not zoom the page. A 390px phone keeps the two choices on one
 line; at 360px the Station takes a line and the workspace choice shares the
 next with the folder.
 
+Enter or Start counts from the moment the box is there. While Station is away
+or still reads its Agents, models or Projects, the press is kept with the
+message ([useKeptStart](../../src-ui/src/components/chat-start/useKeptStart.ts))
+and carried out once, as soon as it can be:
+
+- The button says Starting…. After a second it is a greyed **Start** of its
+  usual width, and the box's last line says **Starts when Station is ready**,
+  with **Cancel**, in place of where the chat runs. A device without a network
+  says that it is the one offline. Nothing on the page moves. A read that fails
+  meanwhile is made again.
+- Another text, a press on any other choice in the box, Cancel or another
+  Station ends the wait. The message stays an ordinary draft.
+- If it turns out that this cannot start, the box says so. It starts only with
+  the Agent the box named at the press: is that one gone or signed out, the box
+  says which, and no other Agent gets the message. After ten minutes by
+  the clock, or a reload, it says **Not started. Your message is kept.** with
+  **Start now**. Files do not outlive a reload, so the box first names the ones
+  that are gone; **Start without it** goes on without them. Each window starts
+  only its own message: another one takes a message over only when no window
+  answers for it any more.
+- Leaving the page does not end the wait. The chat then starts in the
+  background ([WaitingStarts](../../src-ui/src/components/home/WaitingStarts.tsx)):
+  it appears in the list and a notice names it, and the page, the dock and the
+  open chat stay as they are. The same holds when another chat was opened over
+  Home meanwhile. Back on the page before that, the box still waits, with
+  Cancel. If it could not start, a notice leads back to the message.
+
 What is typed between Start and the new chat's message box goes into that box
 ([typing-ahead](../../src-ui/src/lib/typing-ahead.ts)): an unseen field holds the
 focus meanwhile, so a phone's keyboard stays open. If the chat does not start,
-the text returns behind the message in the start composer.
+the text returns behind the message in the start composer. So it does after a
+second of waiting, which makes the message an ordinary draft again.
 
 The start box, the reply composer's capsule and the Project Room composer's
 frame are one composer frame. Its border, corner radius (`--radius-xl`, which
@@ -574,15 +602,9 @@ of the chat on screen, in any dock region or placement (full screen on a phone):
   else the chat composer. After Start the new chat's composer takes focus and
   regains it across its loading disables until the chat is writable, unless
   the person moves focus or clicks away (a window switch does not count).
-- **Start on Home or a Project during an outage**: nothing starts. The text
-  stays in the field, and the box's last line says so in place of where the
-  chat runs: **Station is offline. Your message is kept.**, or **You're offline.
-  Your message is kept.** without a network. **Try again** asks for the Station
-  once more and starts the message if it answers; a second failure says how
-  often it was tried. A Station that returns by itself only changes the line to
-  **Connected again. You can press Start.** Typing puts it away. Nothing else
-  on the page moves
-  ([useKeptStart](../../src-ui/src/components/home/useKeptStart.ts)). A message
+- **Start on Home or a Project during an outage**: the message stays in its
+  field and starts by itself once the Station is back, as any Start pressed
+  before Station is ready does (above). A message
   sent in an open chat waits there as **Sends when connected**.
 
 The Project page opens on Overview and keeps its shared Project Room separate

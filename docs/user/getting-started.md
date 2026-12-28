@@ -824,8 +824,11 @@ draft, like an empty chat: the dock opens if it was collapsed, a quiet line
 names where the chat will start (for example **Start a chat in Pulse on
 studio-mac**) until you write something, and the composer sits where a reply
 would. Write what you want done
-and choose **Start**. What you type while the chat opens goes into its message
-box. You do not need to choose anything first; the controls
+and choose **Start**. You needn't wait for the page: pressed early, **Start**
+runs as soon as Station is ready, also after it was away for some minutes. The
+box says **Starts when Station is ready** and offers **Cancel**; you can go to
+another page meanwhile. After ten minutes or a reload, choose **Start now**.
+What you type while the chat opens goes into its message box. You do not need to choose anything first; the controls
 show what **Start** will use:
 
 - **Run settings** shows the Agent’s icon, the model it will use, and any
@@ -2358,7 +2361,7 @@ button sends. You can write the next message while one is being sent; a reload
 keeps it. If Station doesn't take a message, its text comes back into the box
 with the reason.
 If Station doesn't answer, it keeps trying for ten minutes, and never posts a
-message twice.
+message twice. A reply in an agent's thread works the same way.
 An unsent draft is kept for each room and thread in this tab. Losing the
 connection does not clear it. Messages from one person within a few minutes share one name and avatar, a divider marks each day,
 and agents have square avatars where people have round ones. New messages

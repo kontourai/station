@@ -28,6 +28,7 @@ import {
   beforeEach,
   describe,
   expect,
+  onTestFinished,
   test,
   vi,
 } from 'vitest';
@@ -55,8 +56,14 @@ import {
   resetStartChoicesForTests,
   seedHomeStartProjectForTests,
 } from '../hooks/useStartSelection';
+import {
+  type BackgroundStart,
+  onBackgroundStart,
+} from '../lib/background-start';
 import { deviceSettingsStore } from '../lib/device-settings-store';
+import { closeWindowForTests } from '../lib/kept-start-text';
 import type { NewChatIntent } from '../lib/newChatIntent';
+import { resetWaitingStartsForTests } from '../lib/waiting-start';
 import { DEFAULT_DEVICE_REGION_ARRANGEMENT } from '../regions/region-model';
 import { MODEL_NOT_REPORTED } from '../utils/modelCapabilities';
 
@@ -103,6 +110,8 @@ const state = vi.hoisted(() => {
     inventory: [] as { id: string }[],
     dockOpen: false,
     dockMaximized: false,
+    setDockState: vi.fn(),
+    navigate: vi.fn(),
     /** The chat the dock shows (`?chat=`), or null for an empty dock. */
     activeChat: null as string | null,
     requestAuthority,
@@ -355,7 +364,8 @@ vi.mock('../contexts/NavigationContext', () => ({
     activeChat: state.activeChat,
     selectedProject: null,
     selectedProjectLayout: null,
-    setDockState: vi.fn(),
+    setDockState: state.setDockState,
+    navigate: state.navigate,
   }),
   useNavigationActions: () => ({ navigate: vi.fn() }),
 }));
@@ -377,6 +387,9 @@ const {
   reloadHeldHomeDraftsForTests,
   resetHeldHomeDraftsForTests,
 } = await import('../components/home/HomeStartComposer');
+const { default: WaitingStarts } = await import(
+  '../components/home/WaitingStarts'
+);
 const { NewChatModal } = await import('../components/modals/NewChatModal');
 
 const CLAUDE = {
@@ -449,6 +462,10 @@ beforeEach(() => {
   state.environments = [];
   state.featurePreviews = [{ id: 'visual-skills', enabled: true }];
   resetHeldHomeDraftsForTests();
+  resetWaitingStartsForTests();
+  closeWindowForTests();
+  state.setDockState.mockClear();
+  state.navigate.mockClear();
 });
 // Every dock listener a test adds, removed even when the test fails, so a
 // later test's "no dock" is real.
@@ -1448,11 +1465,7 @@ describe('an Agent that is not set up is never selected for you', () => {
         expect(looking(box)).toBeNull();
         expect(agentChip(box).textContent).toContain('Claude');
       }
-      const start = within(form()).getByRole<HTMLButtonElement>('button', {
-        name: 'Start',
-      });
-      expect(start.disabled).toBe(false);
-      fireEvent.click(start);
+      // Enter counted: it goes now, once, to the one it was pressed for.
       await waitFor(() => expect(ui.starts).toHaveLength(1));
       expect(ui.starts[0].detail.selection.agentSlug).toBe('claude');
       expect(ui.dockSelect).not.toHaveBeenCalled();
@@ -2453,7 +2466,7 @@ describe('Home and the dock start the same way', () => {
         within(formOf(home)).getByRole('button', { name: 'Start' }),
       );
       expect(
-        screen.getByText('Station is offline. Your message is kept.'),
+        await screen.findByText('Starts when Station is ready'),
       ).toBeTruthy();
       expect(screen.queryByRole('dialog', { name: 'Choose agent' })).toBeNull();
       act(() => publishStationReachability(true));
@@ -2919,16 +2932,19 @@ describe('Home and the dock start the same way', () => {
   }, 30_000);
 
   // #3350 item 1, on Home: the dock names a project the list has not loaded.
-  test('Home holds its chips and Start while the bound project list loads', () => {
+  test('Home holds its chips while the bound project list loads, and Start waits for it', async () => {
     rememberProject('station');
     state.projectsLoading = true;
-    render(
+    const started = vi.fn((event: Event) => event.preventDefault());
+    window.addEventListener('station:open-new-chat', started);
+    const home = () => (
       <AuthorityPersistenceContext.Provider
         value={{ status: 'verified', namespace: 'ns-1', observation: null }}
       >
         <HomeStartComposer />
-      </AuthorityPersistenceContext.Provider>,
+      </AuthorityPersistenceContext.Provider>
     );
+    const view = render(home());
     const form = screen.getByRole('form', { name: 'Start work' });
     fireEvent.change(
       within(form).getByRole('textbox', { name: 'What would you like done?' }),
@@ -2940,10 +2956,20 @@ describe('Home and the dock start the same way', () => {
         name: 'Checking which project the chat starts in',
       }),
     ).toBeTruthy();
+    // The press counts, but nothing starts in a Project nobody has read yet.
+    fireEvent.click(within(form).getByRole('button', { name: 'Start' }));
     expect(
-      (within(form).getByRole('button', { name: 'Start' }) as HTMLButtonElement)
-        .disabled,
-    ).toBe(true);
+      within(form).getByRole('button', { name: 'Starting…' }),
+    ).toBeTruthy();
+    expect(started).not.toHaveBeenCalled();
+    state.projectsLoading = false;
+    view.rerender(
+      <QueryClientProvider client={new QueryClient()}>
+        {home()}
+      </QueryClientProvider>,
+    );
+    await waitFor(() => expect(started).toHaveBeenCalledOnce());
+    window.removeEventListener('station:open-new-chat', started);
   });
 
   test('a setup action on Home hands the draft to the dock with the prompt and choices', async () => {
@@ -2996,7 +3022,9 @@ describe('Home and the dock start the same way', () => {
     });
     expect(handoff.detail.startWithDefault).not.toBe(true);
     // Visible: the draft says where it went, and Home no longer holds it.
-    expect(screen.getByText(/moved to the chat dock/)).toBeTruthy();
+    expect(
+      screen.getByText(/moved to the chat dock/).closest('[role="status"]'),
+    ).toBeTruthy();
     expect(
       (
         within(form).getByRole('textbox', {
@@ -3161,11 +3189,14 @@ describe('Home and the dock start the same way', () => {
     const startButton = within(form).getByRole('button', {
       name: 'Start',
     }) as HTMLButtonElement;
-    expect(startButton.disabled).toBe(true);
+    // The press waits for the read that failed, and says so.
     fireEvent.click(startButton);
     expect(
-      taken.filter((event) => event.detail.selection?.context === '__global__'),
-    ).toEqual([]);
+      await within(form).findByText('Starts when Station is ready', undefined, {
+        timeout: 3_000,
+      }),
+    ).toBeTruthy();
+    expect(taken).toEqual([]);
   });
 
   // Review HIGH-1/HIGH-2: Home's draft is never lost.
@@ -3446,7 +3477,9 @@ describe('Home and the dock start the same way', () => {
       fireEvent.change(field(), { target: { value: 'Keep this' } });
       await handOffSkills();
       expect(field().value).toBe('');
-      expect(screen.getByText(/moved to the chat dock/)).toBeTruthy();
+      expect(
+        screen.getByText(/moved to the chat dock/).closest('[role="status"]'),
+      ).toBeTruthy();
       act(() => taken.at(-1)!.detail.onClosed('dismissed'));
       expect(field().value).toBe('Keep this');
       window.removeEventListener('station:open-new-chat', dock);
@@ -4876,4 +4909,365 @@ test('start setup names the known Agent when its model is not reported', () => {
       name: 'Agent & model: Claude, Not reported',
     }).textContent,
   ).toContain('Not reported');
+});
+
+describe('a Start pressed before Station is ready goes on without its page', () => {
+  const WAITS = 'Starts when Station is ready';
+  type Shown = { home: boolean; namespace?: string };
+  /** The app: Home or another page, and what goes on behind either. */
+  function App({ home, namespace = 'ns-1' }: Shown) {
+    return (
+      <AuthorityPersistenceContext.Provider
+        value={{ status: 'verified', namespace, observation: null }}
+      >
+        {home ? <HomeStartComposer /> : <h1>Tasks</h1>}
+        <WaitingStarts />
+      </AuthorityPersistenceContext.Provider>
+    );
+  }
+  function open() {
+    // A Project whose list has not been read: Station is not ready.
+    rememberProject('station');
+    state.projectsLoading = true;
+    const taken: Array<Partial<NewChatIntent & BackgroundStart>> = [];
+    const listener = (event: Event) => {
+      event.preventDefault();
+      taken.push((event as CustomEvent<NewChatIntent>).detail);
+    };
+    window.addEventListener('station:open-new-chat', listener);
+    stops.push(onBackgroundStart((detail) => void taken.push(detail)));
+    const client = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+    const app = (shown: Shown) => (
+      <QueryClientProvider client={client}>
+        <App {...shown} />
+      </QueryClientProvider>
+    );
+    const view = renderView(app({ home: true }));
+    return {
+      taken,
+      show: (shown: Shown) => view.rerender(app(shown)),
+      /** Everything Station had to say arrives. */
+      answer: (shown: Shown) => {
+        state.projectsLoading = false;
+        view.rerender(app(shown));
+      },
+    };
+  }
+  const field = () =>
+    screen.getByRole<HTMLTextAreaElement>('textbox', {
+      name: 'What would you like done?',
+    });
+  function press(text = 'List the free berths') {
+    fireEvent.change(field(), { target: { value: text } });
+    fireEvent.paste(field(), {
+      clipboardData: {
+        files: [new File(['plan'], 'berths.txt', { type: 'text/plain' })],
+        items: [],
+      },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Start' }));
+  }
+  const stops: Array<() => void> = [];
+  afterEach(() => {
+    for (const stop of stops.splice(0)) stop();
+  });
+  // The part that goes on without the page is loaded after the first view.
+  beforeAll(async () => {
+    rememberProject('station');
+    state.agents = [CLAUDE, CODEX];
+    open();
+    fireEvent.change(field(), { target: { value: 'Warm up' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Start' }));
+    await screen.findByText(WAITS, undefined, { timeout: 15_000 });
+    cleanup();
+    for (const stop of stops.splice(0)) stop();
+  }, 20_000);
+  const settle = () => act(() => new Promise((done) => setTimeout(done, 50)));
+
+  test('it starts once, with its files, and moves nothing', async () => {
+    const app = open();
+    press();
+    app.show({ home: false });
+    await settle();
+    expect(app.taken).toHaveLength(0);
+    app.answer({ home: false });
+    // Its code is loaded now, for the first time.
+    await waitFor(() => expect(app.taken).toHaveLength(1), { timeout: 10_000 });
+    const [intent] = app.taken;
+    expect(intent.startWithDefault).toBeUndefined();
+    expect(intent.start?.selection).toMatchObject({
+      agent: { slug: 'claude' },
+      initialMessage: 'List the free berths',
+      sendInitialMessage: true,
+    });
+    expect(
+      intent.start?.selection.initialFiles?.map(({ name }) => name),
+    ).toEqual(['berths.txt']);
+    // Nobody can start it again while the dock opens the chat.
+    app.show({ home: true });
+    await settle();
+    expect(field().value).toBe('');
+    act(() => intent.sender?.onOpened?.());
+    await settle();
+    expect(app.taken).toHaveLength(1);
+    expect(state.setDockState).not.toHaveBeenCalled();
+    expect(state.navigate).not.toHaveBeenCalled();
+    expect(field().value).toBe('');
+    expect(JSON.stringify({ ...localStorage })).not.toContain('free berths');
+  });
+
+  test('back on Home before that, the box still waits, with Cancel', async () => {
+    const app = open();
+    press();
+    app.show({ home: false });
+    await settle();
+    app.show({ home: true });
+    expect(
+      await screen.findByText(WAITS, undefined, { timeout: 2_000 }),
+    ).toBeTruthy();
+    expect(field().value).toBe('List the free berths');
+    expect(screen.getByText('berths.txt')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    app.answer({ home: true });
+    app.show({ home: false });
+    await settle();
+    expect(app.taken).toHaveLength(0);
+  });
+
+  test('back on Home, Station’s answer starts it once and shows the chat', async () => {
+    const app = open();
+    press();
+    app.show({ home: false });
+    await settle();
+    app.show({ home: true });
+    await settle();
+    app.answer({ home: true });
+    await waitFor(() => expect(app.taken).toHaveLength(1));
+    expect(app.taken[0].startWithDefault).toBe(true);
+    await settle();
+    expect(app.taken).toHaveLength(1);
+  });
+
+  test('another chat opened over Home keeps its place', async () => {
+    const app = open();
+    press();
+    await settle();
+    state.dockOpen = true;
+    state.activeChat = 'chat-7';
+    app.answer({ home: true });
+    await waitFor(() => expect(app.taken).toHaveLength(1));
+    expect(app.taken[0].start).toBeTruthy();
+    expect(state.setDockState).not.toHaveBeenCalled();
+    act(() => app.taken[0].sender?.onOpened?.());
+    state.dockOpen = false;
+    app.show({ home: true });
+    expect(field().value).toBe('');
+  });
+
+  test('a start that no chat came of is on Home again, and says so', async () => {
+    const app = open();
+    press();
+    app.show({ home: false });
+    app.answer({ home: false });
+    await waitFor(() => expect(app.taken).toHaveLength(1));
+    // Ready the moment the page was left: still no chat in front of them.
+    expect(app.taken[0].start).toBeTruthy();
+    act(() => app.taken[0].sender?.onResult('not-sent'));
+    await settle();
+    app.show({ home: true });
+    await waitFor(() => expect(field().value).toBe('List the free berths'));
+    expect(screen.getByText('berths.txt')).toBeTruthy();
+    await settle();
+    expect(app.taken).toHaveLength(1);
+  });
+
+  test('another Station gets neither the start nor the message', async () => {
+    const app = open();
+    press();
+    app.show({ home: false });
+    await settle();
+    app.answer({ home: false, namespace: 'ns-2' });
+    await settle();
+    app.show({ home: true, namespace: 'ns-2' });
+    await settle();
+    expect(app.taken).toHaveLength(0);
+    expect(field().value).toBe('');
+    app.show({ home: false });
+    app.show({ home: true });
+    await waitFor(() => expect(field().value).toBe('List the free berths'));
+    expect(screen.getByText('Not started. Your message is kept.')).toBeTruthy();
+    expect(app.taken).toHaveLength(0);
+  });
+
+  test('after a reload it still goes where it was pressed for', async () => {
+    const app = open();
+    state.projectsLoading = false;
+    app.show({ home: true });
+    const form = formOf(document.body);
+    fireEvent.click(agentChip(document.body));
+    const menu = await screen.findByRole(
+      'dialog',
+      { name: 'Choose agent' },
+      { timeout: 15_000 },
+    );
+    fireEvent.click(
+      menu.querySelector<HTMLButtonElement>('button[data-agent-slug="codex"]')!,
+    );
+    act(() => publishStationReachability(false));
+    press();
+    await settle();
+    expect(form.textContent).toContain('GPT 5.4');
+    // The next window remembers no choice but the one with the message.
+    cleanup();
+    resetWaitingStartsForTests();
+    closeWindowForTests();
+    resetStartChoicesForTests();
+    act(() => publishStationReachability(true));
+    for (const key of Object.keys(localStorage))
+      if (!key.startsWith('station-waiting-start:'))
+        localStorage.removeItem(key);
+    const taken: NewChatIntent[] = [];
+    const listener = (event: Event) => {
+      event.preventDefault();
+      taken.push((event as CustomEvent<NewChatIntent>).detail);
+    };
+    window.addEventListener('station:open-new-chat', listener);
+    renderHomeUnder('ns-1');
+    await waitFor(() => expect(field().value).toBe('List the free berths'));
+    await waitFor(() =>
+      expect(projectChip(document.body).textContent).toContain('Station'),
+    );
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Start without it' }),
+    );
+    await waitFor(() => expect(taken).toHaveLength(1));
+    expect(taken[0].selection).toMatchObject({
+      context: 'station',
+      agentSlug: 'codex',
+    });
+  });
+
+  test('the Agent it was pressed for is gone: no other one gets the message', async () => {
+    const app = open();
+    state.projectsLoading = false;
+    app.show({ home: true });
+    act(() => publishStationReachability(false));
+    press();
+    state.agents = [CODEX];
+    act(() => publishStationReachability(true));
+    app.show({ home: true });
+    // Back at once, so the list may still open by itself.
+    expect(
+      await screen.findByRole('dialog', { name: 'Choose agent' }),
+    ).toBeTruthy();
+    expect(screen.getByText(/^Claude isn't available any more/)).toBeTruthy();
+    await settle();
+    expect(app.taken).toHaveLength(0);
+    expect(field().value).toBe('List the free berths');
+  });
+
+  test('after a longer wait no list opens by itself: the box says who is missing', async () => {
+    const app = open();
+    state.projectsLoading = false;
+    app.show({ home: true });
+    act(() => publishStationReachability(false));
+    press();
+    await settle();
+    const now = vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 5_000);
+    try {
+      state.agents = [CODEX];
+      act(() => publishStationReachability(true));
+      app.show({ home: true });
+      await screen.findByText(/^Claude isn't available any more/);
+      await settle();
+      expect(screen.queryByRole('dialog', { name: 'Choose agent' })).toBeNull();
+      expect(app.taken).toHaveLength(0);
+      expect(field().value).toBe('List the free berths');
+    } finally {
+      now.mockRestore();
+    }
+    // The next press asks.
+    fireEvent.click(screen.getByRole('button', { name: 'Start' }));
+    expect(
+      await screen.findByRole('dialog', { name: 'Choose agent' }),
+    ).toBeTruthy();
+    expect(app.taken).toHaveLength(0);
+  });
+
+  test('no Agent is left at all: one sentence says it, on the box', async () => {
+    const app = open();
+    state.projectsLoading = false;
+    app.show({ home: true });
+    act(() => publishStationReachability(false));
+    press();
+    state.agents = [];
+    act(() => publishStationReachability(true));
+    app.show({ home: true });
+    const said = await screen.findAllByText(/^Claude isn't available any more/);
+    expect(said).toHaveLength(1);
+    expect(screen.queryByText(/previous Agent is no longer/)).toBeNull();
+    await settle();
+    expect(app.taken).toHaveLength(0);
+  });
+
+  test('a second window leaves a waiting message to the first', async () => {
+    open();
+    press();
+    await settle();
+    cleanup();
+    resetWaitingStartsForTests();
+    const key = Object.keys(localStorage).find((name) =>
+      name.startsWith('station-waiting-start:'),
+    );
+    if (!key) throw new Error('The first window kept nothing.');
+    closeWindowForTests();
+    const other = new BroadcastChannel('station-waiting-start');
+    onTestFinished(() => other.close());
+    const asked = vi.fn();
+    other.onmessage = ({ data }) => {
+      if (data.here) return;
+      asked(data.key);
+      other.postMessage({ key: data.key, here: true });
+    };
+    const app = open();
+    app.answer({ home: true });
+    await waitFor(() => expect(asked).toHaveBeenCalled());
+    await act(() => new Promise((done) => setTimeout(done, 500)));
+    expect(field().value).toBe('');
+    expect(app.taken).toHaveLength(0);
+    expect(localStorage.getItem(key)).toBeTruthy();
+  });
+
+  test('a closed window ends the wait and keeps the message', async () => {
+    open();
+    press();
+    await settle();
+    const kept = { ...localStorage };
+    cleanup();
+    // The next window: nothing of this page is left but its storage.
+    resetWaitingStartsForTests();
+    closeWindowForTests();
+    localStorage.clear();
+    for (const [key, value] of Object.entries(kept))
+      localStorage.setItem(key, value as string);
+    const app = open();
+    app.answer({ home: true });
+    await waitFor(() => expect(field().value).toBe('List the free berths'));
+    // The file did not outlive its window, so nothing starts without it.
+    const gone = 'Not started. “berths.txt” is no longer attached.';
+    expect(await screen.findByText(gone)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Start' }));
+    fireEvent.change(field(), { target: { value: 'List every berth' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Start' }));
+    await settle();
+    expect(app.taken).toHaveLength(0);
+    expect(screen.getByText(gone)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Start without it' }));
+    await waitFor(() => expect(app.taken).toHaveLength(1));
+    expect(app.taken[0].initialPrompt).toBe('List every berth');
+    await settle();
+    expect(app.taken).toHaveLength(1);
+  });
 });

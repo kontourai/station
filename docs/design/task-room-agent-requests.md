@@ -342,10 +342,21 @@ the desktop rail and fills the room on narrow screens. A reply uses
 journal and execution binding before invoking the continuation. Once others
 can read the Task, a Session started in private cannot continue there. Ask
 again to start a fresh Session without private memory. The human reply is
-appended only after a successful continuation. A refused or failed send remains visibly Not delivered
-in the thread with its draft retained. Existing continuation authority owns
-provider effects. Unknown acknowledgements require full-run inspection instead
-of an automatic resend. The operation ID remains stable for the same send.
+appended only after a successful continuation. Existing continuation authority
+owns provider effects.
+
+The thread's box settles a reply as the room's box does its messages: without an
+answer it sends exactly the same reply again, under the same operation ID, for
+ten minutes. Station recognises it, so one turn starts and one line is posted; the
+same holds for a reply the agent has and the room could not post yet. The route
+names an attempt that is still under way (`client_turn_in_flight`,
+`provider_session_starting`, `turn_start_busy`), and the box keeps trying. It names
+an operation that was taken in with another text (`client_turn_input_conflict`):
+the brief sent along changed meanwhile. That would be a new reply, so the text
+stays in the box and only the person decides. A refused reply returns to the box as
+Not delivered. A thread can be closed once Station has not answered for six
+seconds; closing asks first and ends the tries. What the box knows about the reply stands
+on its last line ([sendDoubt](../../src-ui/src/components/room/sendDoubt.ts)), so nothing moves.
 The latest saved brief is attached by default; the thread checkbox can opt out.
 
 The shared Task document is the canonical brief. The Overview summary parses the saved

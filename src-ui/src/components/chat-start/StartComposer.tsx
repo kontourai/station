@@ -14,6 +14,7 @@ import {
   useRef,
   useState,
 } from 'react';
+import { AfterFirstView } from '../../app-shell/AfterFirstView';
 import type { AgentData } from '../../contexts/AgentsContext';
 import { useDeviceSettings } from '../../contexts/DeviceSettingsContext';
 import { useAgentModelLabel } from '../../hooks/useAgentModelLabel';
@@ -47,7 +48,7 @@ import {
   WarningGlyph,
 } from '../icons/Glyph';
 import { displayableProjectIcon, ProjectIcon } from '../icons/ProjectIcon';
-import { LazyBoundary } from '../LazyBoundary';
+import { LazyBoundary, noCard } from '../LazyBoundary';
 import {
   AttachedNotice,
   type AttachedNoticeMessage,
@@ -55,8 +56,16 @@ import {
   SkeletonBlock,
 } from '../state';
 import { CHECKING_AGENT, CheckingAgent } from './CheckingAgent';
+import type { CompleteCheck } from './KeptStartNotice';
 import { StartApprovalSummary } from './StartApprovalSummary';
 import { PENDING_START_DRAFT_REASON } from './startChatSelection';
+import {
+  type KeptEnd,
+  type KeptPress,
+  type KeptStart,
+  STARTS_WHEN_READY,
+  useKeptStart,
+} from './useKeptStart';
 import { useLineRoom } from './useLineRoom';
 import { useRestingLine } from './useRestingLine';
 import './StartComposer.css';
@@ -65,6 +74,7 @@ const loadVoiceOrb = () =>
   import('../voice/VoiceOrb').then(({ VoiceOrb }) => ({ default: VoiceOrb }));
 const loadStartDictation = () => import('./StartDictation');
 const loadRemoteStartModel = () => import('./RemoteStartModel');
+const loadKeptStartNotice = () => import('./KeptStartNotice');
 /** Between leaving the field and the press on Start that caused it. */
 const JUST_LEFT_MS = 700;
 /** A press on Start that begins something shows as pending well before. */
@@ -386,8 +396,14 @@ export function StartComposer({
   contextItems,
   onToggleContextItem,
   canStart: startAllowed,
+  checking = false,
   checkingLabel,
-  pending,
+  kept,
+  cannotBecause,
+  signingIn,
+  onKept,
+  onKeptEnd,
+  pending: starting,
   promptReadOnly,
   onStart,
   startAction,
@@ -464,15 +480,30 @@ export function StartComposer({
   canStart: boolean;
   /**
    * Only what is still being found out keeps Start off: nothing is missing as
-   * far as the box knows.
+   * far as the box knows. A press on Start is remembered then, and carried out
+   * as soon as `canStart` turns true.
    */
   checking?: boolean;
   /** What is being looked at, in the Agent's place (`checkingAgentLabel`). */
   checkingLabel?: string;
+  /** Such a press, taken up again from elsewhere; a new object each time. */
+  kept?: KeptStart;
+  /** Why what such a press was for cannot start, if that is known. */
+  cannotBecause?: string;
+  /** The person signs in for it: its clock stands still, and nothing is said. */
+  signingIn?: boolean;
+  /** Such a press begins, ends (`since` is gone) or could not be carried out. */
+  onKept?: (now: KeptStart) => void;
+  /** How it ended, told once for each. */
+  onKeptEnd?: (how: KeptEnd) => void;
   pending: boolean;
   promptReadOnly?: boolean;
-  /** `button` is where a question about the start can hang. */
-  onStart: (button?: HTMLButtonElement | null) => void;
+  /**
+   * `button` is where a question about the start can hang. `kept`: pressed
+   * earlier, and carried out by itself now; `false` says that it could not be,
+   * `'asked'` that something opened which the person answers first.
+   */
+  onStart: (button?: HTMLButtonElement | null, kept?: KeptPress) => unknown;
   startAction?: ReactNode;
   /**
    * The chosen engine is installed but not signed in: Start becomes "Sign in
@@ -540,12 +571,11 @@ export function StartComposer({
     ownVoice?.state === 'error' ? ownVoice.error : dictationError;
   const drop = useChatPaneFileDrop({
     rootRef,
-    enabled: !!files && !pending,
-    resetKey: `${project.status === 'ready' ? project.label : ''}|${pending}`,
+    enabled: !!files && !starting,
+    resetKey: `${project.status === 'ready' ? project.label : ''}|${starting}`,
     reportError: setFileError,
     selectFiles: async (selected) => {
-      setFileError(null);
-      files?.onAdd(selected);
+      addFiles(selected);
       fieldRef.current?.focus();
     },
   });
@@ -562,9 +592,54 @@ export function StartComposer({
     if (typed.focus) fieldRef.current?.focus();
   });
   useEffect(() => {
-    if (wasPending.current && !pending) giveTypingBack();
-    wasPending.current = pending;
-  }, [pending]);
+    if (wasPending.current && !starting) giveTypingBack();
+    wasPending.current = starting;
+  }, [starting]);
+  const readyAgent = agent.status === 'ready' ? agent : undefined;
+  const [choiceNeeded, setChoiceNeeded] = useState(false);
+  const remote =
+    readyAgent?.agent &&
+    readyAgent.environmentId &&
+    readyAgent.environmentId !== 'current' &&
+    !readyAgent.executionAgentId &&
+    readyAgent.onChooseModel
+      ? {
+          agent: readyAgent.agent,
+          environmentId: readyAgent.environmentId,
+          onChoose: readyAgent.onChooseModel,
+          onChoiceNeeded: setChoiceNeeded,
+          onOpenAgents,
+        }
+      : undefined;
+  const canStart = startAllowed && !remote;
+  const keptStart = useKeptStart({
+    prompt,
+    canStart,
+    onStart: (kept) => onStart(startButton.current, kept),
+    onWaiting: giveTypingBack,
+    signingIn,
+    onEnd: onKeptEnd,
+    given: kept,
+  });
+  const [keptNotice, setKeptNotice] = useState<AttachedNoticeMessage | null>(
+    null,
+  );
+  const complete = useRef<CompleteCheck>(null);
+  const pending = starting || keptStart.since !== undefined;
+  const reportKept = useEffectEvent(() =>
+    onKept?.({
+      since: keptStart.since,
+      ended: keptStart.ended,
+      bound: keptStart.bound,
+    }),
+  );
+  // biome-ignore lint/correctness/useExhaustiveDependencies: reported whenever either changes.
+  useEffect(() => reportKept(), [keptStart.since, keptStart.ended]);
+  const addFiles = (added: File[]) => {
+    setFileError(null);
+    keptStart.end('changed');
+    files?.onAdd(added);
+  };
   // The press led nowhere (a folder to choose first, a sign-in): the same.
   useEffect(() => {
     if (!starts || pending) return;
@@ -616,24 +691,7 @@ export function StartComposer({
       fonts?.removeEventListener('loadingdone', refit);
     };
   }, [compact, fieldRef, nativeContentSizing]);
-  const readyAgent = agent.status === 'ready' ? agent : undefined;
   const agentName = readyAgent?.agent?.name ?? readyAgent?.agentName;
-  const [choiceNeeded, setChoiceNeeded] = useState(false);
-  const remote =
-    readyAgent?.agent &&
-    readyAgent.environmentId &&
-    readyAgent.environmentId !== 'current' &&
-    !readyAgent.executionAgentId &&
-    readyAgent.onChooseModel
-      ? {
-          agent: readyAgent.agent,
-          environmentId: readyAgent.environmentId,
-          onChoose: readyAgent.onChooseModel,
-          onChoiceNeeded: setChoiceNeeded,
-          onOpenAgents,
-        }
-      : undefined;
-  const canStart = startAllowed && !remote;
   const effort = remote ? undefined : readyAgent?.effortLabel;
   const agentModel = remote
     ? choiceNeeded
@@ -754,12 +812,27 @@ export function StartComposer({
       data-new={suggestion ? '' : undefined}
       data-coarse-pointer={coarsePointer || undefined}
       aria-label="Start work"
+      onClickCapture={(event) => {
+        // Another choice is not the one Start was pressed for.
+        const target = event.target as Element;
+        const control = target.closest('button, select');
+        if (
+          pending &&
+          control &&
+          // A window opened from this box hands its clicks on to here.
+          event.currentTarget.contains(target) &&
+          !control.matches('.attached-notice *, [type="submit"]')
+        )
+          keptStart.end('changed');
+      }}
       onSubmit={(event) => {
         // A window opened from this box has forms of its own (the code of a
         // sign-in), and React hands their submit on to here.
         if (event.target !== event.currentTarget) return;
         event.preventDefault();
-        if (!canStart || pending) return;
+        if (pending || (!canStart && !(checking && prompt.trim()))) return;
+        if (complete.current?.() === false) return;
+        keptStart.end();
         setStarts((count) => count + 1);
         // A press on Start takes the focus from the field first. On a phone
         // whose keyboard was away already, it stays away.
@@ -768,7 +841,8 @@ export function StartComposer({
           Date.now() - leftFieldAt.current < JUST_LEFT_MS;
         if (promptReadOnly === undefined && (writing || !coarsePointer))
           holdTyping();
-        onStart(startButton.current);
+        if (canStart) onStart(startButton.current);
+        else keptStart.keep();
       }}
     >
       {!hideHeading && !line && (
@@ -844,15 +918,15 @@ export function StartComposer({
             ))}
           </fieldset>
         )}
-        {(promptReadOnly !== undefined || pending) && (
+        {(promptReadOnly !== undefined || starting) && (
           <span id={pendingReasonId} className="sr-only" role="status">
-            {promptReadOnly || pending ? PENDING_START_DRAFT_REASON : null}
+            {promptReadOnly || starting ? PENDING_START_DRAFT_REASON : null}
           </span>
         )}
         <textarea
           ref={fieldRef}
           data-native-image-paste={
-            files && !pending
+            files && !starting
               ? JSON.stringify([project, agent.status])
               : undefined
           }
@@ -867,7 +941,10 @@ export function StartComposer({
           readOnly={promptReadOnly}
           aria-describedby={promptReadOnly ? pendingReasonId : undefined}
           onChange={(event) => {
-            if (!promptReadOnly) onPromptChange(event.target.value);
+            if (promptReadOnly) return;
+            // A changed message is not the one Start was pressed for.
+            keptStart.end('changed');
+            onPromptChange(event.target.value);
           }}
           onKeyDown={(event) => {
             if (!isComposerSubmitKey(event, returnSends)) return;
@@ -880,8 +957,7 @@ export function StartComposer({
             if (pasted.length === 0) return;
             event.preventDefault();
             if (promptReadOnly) return;
-            setFileError(null);
-            files.onAdd(pasted);
+            addFiles(pasted);
           }}
         />
         {suggestion}
@@ -957,7 +1033,7 @@ export function StartComposer({
             <span className="start-composer__tools">
               {files && (
                 <StartAttachButton
-                  onAdd={files.onAdd}
+                  onAdd={addFiles}
                   disabled={promptReadOnly}
                   disabledReason={pendingReasonId}
                 />
@@ -1114,7 +1190,7 @@ export function StartComposer({
                   }
                   removeLabel="Reset private memory to Normal"
                   onRemove={memory.onRemove}
-                  disabled={pending}
+                  disabled={starting}
                 />
               )}
               {startAction}
@@ -1123,13 +1199,19 @@ export function StartComposer({
                 type="submit"
                 variant="primary"
                 className="start-composer__start"
-                disabled={!canStart}
+                // Once the line below says that it waits, the button is as wide
+                // as ever, so nothing in this row moves.
+                disabled={
+                  keptStart.said ||
+                  keptStart.standsStill ||
+                  (!canStart && !(checking && prompt.trim()))
+                }
                 aria-describedby={
                   startUnavailableReason || startBlockedReason
                     ? blockedReasonId
                     : undefined
                 }
-                pending={pending}
+                pending={pending && !keptStart.said && !keptStart.standsStill}
                 pendingLabel="Starting…"
               >
                 {signInFirst && <LockGlyph />}
@@ -1142,7 +1224,17 @@ export function StartComposer({
             just happened to Start. A box without that line has the notice over
             its edge instead, so nothing moves there either. */}
         <AttachedNotice
-          notice={notice}
+          notice={
+            keptNotice ??
+            // Also without the part that has all the other words.
+            (keptStart.said
+              ? {
+                  tone: 'info',
+                  text: STARTS_WHEN_READY,
+                  action: { label: 'Cancel', onClick: () => keptStart.end() },
+                }
+              : notice)
+          }
           place={hasLocation ? 'line' : 'over'}
           className="start-composer__edge"
         >
@@ -1164,14 +1256,14 @@ export function StartComposer({
                   <Select
                     aria-label="Workspace"
                     aria-describedby={
-                      pending || promptReadOnly
+                      starting || promptReadOnly
                         ? pendingReasonId
                         : workspaceReason
                           ? workspaceReasonId
                           : undefined
                     }
                     disabled={
-                      pending ||
+                      starting ||
                       promptReadOnly ||
                       Boolean(workspace.lockedReason)
                     }
@@ -1225,6 +1317,32 @@ export function StartComposer({
           )}
         </AttachedNotice>
       </div>
+      <AfterFirstView>
+        <LazyBoundary
+          load={loadKeptStartNotice}
+          unavailable={noCard}
+          shareAcrossMounts
+          pending={null}
+          componentProps={{
+            kept: keptStart,
+            given: kept,
+            prompt,
+            files: files?.list ?? [],
+            canStart,
+            // Its models are still being read on the other Station.
+            checking: checking || Boolean(remote && !choiceNeeded),
+            reasonShown: Boolean(startUnavailableReason || startBlockedReason),
+            cannotBecause: choiceNeeded ? 'Choose a model.' : cannotBecause,
+            approvalPick: readyAgent?.approvalPick,
+            complete,
+            startNow: () => rootRef.current?.requestSubmit(),
+            onCancel: () => {
+              if (!coarsePointer) fieldRef.current?.focus();
+            },
+            onNotice: setKeptNotice,
+          }}
+        />
+      </AfterFirstView>
       {note && (
         <p className="start-composer__note">
           <span className="start-composer__note-text">{note}</span>

@@ -12,6 +12,7 @@ import { markHomeStartPainted } from '../../app-shell/after-home-paint';
 import { showChatPageOrDock } from '../../app-shell/chat-placement';
 import { useChatWorkspacePreview } from '../../app-shell/chat-workspace-preview';
 import { type AgentData, useAgents } from '../../contexts/AgentsContext';
+import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { useAuthorityPersistence } from '../../contexts/AuthorityPersistenceContext';
 import { useConfig } from '../../contexts/ConfigContext';
 import { useNavigation } from '../../contexts/NavigationContext';
@@ -30,7 +31,7 @@ import { effectiveExecutionStationId } from '../../hooks/useExecutionStationCata
 import { useIsMobile } from '../../hooks/useIsMobile';
 import { useKeepTrying } from '../../hooks/useKeepTrying';
 import { useNewChatSelectionModel } from '../../hooks/useNewChatSelectionModel';
-import { useOwnFailure } from '../../hooks/useOwnFailure';
+import { useOwnFailure, useStationReachable } from '../../hooks/useOwnFailure';
 import { useProjectAccents } from '../../hooks/useProjectAccents';
 import { usePromptLinkActions } from '../../hooks/usePromptLinkActions';
 import {
@@ -49,7 +50,9 @@ import {
   openNewChatDraft,
   type StartAutopilot,
   startBindingRefusal,
+  stationIdentityKey,
 } from '../../lib/newChatIntent';
+import type { WaitingStart } from '../../lib/waiting-start';
 import { chatRegion } from '../../regions/region-model';
 import type { ApprovalMode } from '../../utils/approvalMode';
 import type { AgentFixRoute } from '../AgentReadinessCell';
@@ -73,9 +76,15 @@ import {
 } from '../chat-start/StartStationControl';
 import { settledAgentName } from '../chat-start/start-agent-problem';
 import { useAgentEnable } from '../chat-start/useAgentEnable';
+import {
+  CHOOSE_WHO,
+  type KeptPress,
+  type KeptStart,
+  mayOpenByItself,
+} from '../chat-start/useKeptStart';
 import { engineSignInLine } from '../engine-sign-in/engine-sign-in-line';
 import { storedProjectIcon } from '../icons/ProjectIcon';
-import { LazyBoundary } from '../LazyBoundary';
+import { LazyBoundary, noCard } from '../LazyBoundary';
 import {
   GLOBAL_CONTEXT,
   NO_PROJECT_LABEL,
@@ -89,9 +98,9 @@ import { describeReadFailure, SkeletonList } from '../state';
 import type { AttachedNoticeMessage } from '../state/AttachedNotice';
 import { engineAgentFor, signInTargetFor } from './first-run-sign-in';
 import { useFirstRunStart, useHomeAutopilotStation } from './first-run-start';
+import type { KeptStartHandler } from './HomeKeptStart';
 import { publishHomeEngineAsk } from './homeEngineAsk';
 import type { Newcomer } from './StartSuggestion';
-import { useKeptStart } from './useKeptStart';
 import { useSettlingEngine } from './useSettlingEngine';
 
 // The setup guidance loads on first use, outside Home's bundle.
@@ -100,6 +109,7 @@ const loadSuggestion = () =>
   import('./StartSuggestion').then((module) => ({
     default: module.StartSuggestion,
   }));
+const loadHomeKeptStart = () => import('./HomeKeptStart');
 
 /**
  * Personal Home draft returns stay with their originating verified authority,
@@ -264,6 +274,7 @@ export function HomeStartComposer({
   projectInputRef,
   onShapeTask,
   renderProjectLayout,
+  waiting,
 }: {
   compact?: boolean;
   firstSession?: boolean;
@@ -287,9 +298,16 @@ export function HomeStartComposer({
     composer: React.ReactNode,
     selection?: ReturnType<typeof useNewChatSelectionModel>,
   ) => React.ReactNode;
+  /** The page is gone; this carries out the Start that was pressed on it. */
+  waiting?: WaitingStart;
 }) {
   const { namespace, status } = useAuthorityPersistence();
-  const currentStationKey = useHomeAutopilotStation();
+  const reachable = useStationReachable();
+  const requestScope = useHostRequestAuthorityScope();
+  const homeStationKey = useHomeAutopilotStation();
+  // No Home is around to say it once its page is gone.
+  const currentStationKey =
+    waiting && requestScope ? stationIdentityKey(requestScope) : homeStationKey;
   const { setDockState, isDockOpen, isDockMaximized, dockMode, activeChat } =
     useNavigation();
   const { foldLeft, foldRight } = useChatWorkspacePreview();
@@ -314,8 +332,10 @@ export function HomeStartComposer({
     !dockFolded &&
     !chatBehind &&
     (Boolean(activeChat) || dockDraftOpen);
+  const composerHidden =
+    Boolean(waiting) || (!projectSlug && dockHoldsComposer);
   useEffect(() => {
-    if (projectSlug) return;
+    if (projectSlug || waiting) return;
     // The first callback runs before the browser paints the mounted form.
     let frame = requestAnimationFrame(() => {
       frame = requestAnimationFrame(() => {
@@ -326,7 +346,7 @@ export function HomeStartComposer({
       });
     });
     return () => cancelAnimationFrame(frame);
-  }, [projectSlug]);
+  }, [projectSlug, waiting]);
   const previews = useSurfaceVisibilityFlags();
   const startScope = JSON.stringify([namespace, projectSlug]);
   const draftStore = useMemo(() => {
@@ -431,6 +451,9 @@ export function HomeStartComposer({
   const [autopilot, setAutopilot] = useState<StartAutopilot>();
   const startAutopilot =
     autopilot?.stationKey === currentStationKey ? autopilot : undefined;
+  // A checkout or worktree chosen before the page was left.
+  const [keptWorkspace, setKeptWorkspace] = useState(waiting?.workspaceMode);
+  const workspaceMode = workspace.mode ?? keptWorkspace;
   const start = {
     ...baseStart,
     startSelection: (
@@ -440,9 +463,9 @@ export function HomeStartComposer({
       return {
         ...chosen,
         ...(workspaceEnabled &&
-        workspace.mode &&
+        workspaceMode &&
         stationFor(args[0]) === 'current'
-          ? { workspaceMode: workspace.mode }
+          ? { workspaceMode }
           : {}),
         ...(approvalPick ? { approvalMode: approvalPick } : {}),
         ...(startAutopilot && stationFor(args[0]) === 'current'
@@ -481,6 +504,11 @@ export function HomeStartComposer({
       tone: 'info',
     });
   };
+  // Start was pressed before Station was ready, and how that stands.
+  const [keptStart, setKeptStart] = useState<KeptStart>();
+  const [keptNow, setKeptNow] = useState<KeptStart>({});
+  const [cannotBecause, setCannotBecause] = useState<string>();
+  const decideKept = useRef<KeptStartHandler>(null);
   // A draft that comes back goes into the field only while the field is
   // empty; otherwise it waits behind "Restore your earlier draft", so the
   // text being typed is never overwritten. On mount (a Home remounted after
@@ -591,6 +619,13 @@ export function HomeStartComposer({
   };
 
   const showChat = () => showChatPageOrDock(() => setDockState(true));
+  /** The message is in its chat now. */
+  const sent = (text: string) => {
+    workspace.reset();
+    clearSent(text);
+    clearSentOptions();
+  };
+
   const noDock = () =>
     setNotice({
       text: 'No chat dock is open to take this. Open the chat dock and try again; your message is kept here.',
@@ -831,7 +866,6 @@ export function HomeStartComposer({
       workspaceEnabled ? workspace.mode : undefined,
     );
   const worktreeBaseNote = worktreeBaseNoteFor(signInTarget?.agent ?? agent);
-  const composerHidden = !projectSlug && dockHoldsComposer;
   useWorktreeBaseRefresh(
     !composerHidden && Boolean(worktreeBaseNote),
     selection.refetchProjectChatDefaults,
@@ -846,6 +880,7 @@ export function HomeStartComposer({
   // the open chat. The held-draft store can only keep verified text.
   const takeDraftToFleet = useEffectEvent(
     (event: CustomEvent<FleetRequest>) => {
+      if (waiting) return;
       const prompt = readDraft();
       if (event.defaultPrevented || !(prompt || startFiles.length)) return;
       if (
@@ -874,7 +909,8 @@ export function HomeStartComposer({
       window.removeEventListener(MANAGE_FLEET_EVENT, takeDraftToFleet);
   }, []);
 
-  // Still being found out.
+  // Still being found out. Away, or a read that failed and is made again, is
+  // no answer yet either.
   const checking =
     choosingAgent ||
     start.waiting ||
@@ -882,16 +918,16 @@ export function HomeStartComposer({
     setupFetching ||
     runtimeFetching ||
     modelsFetching;
+  const noAnswerYet =
+    checking || !reachable || Boolean(preparing) || Boolean(setupError);
   const mayStart =
     !worktreeBaseNote &&
     !chooseEngineFirst &&
-    !preparing &&
     !addFirst &&
-    !fixedProjectMissing &&
-    !setupError;
+    !fixedProjectMissing;
   const ready =
     mayStart &&
-    !checking &&
+    !noAnswerYet &&
     (Boolean(signInTarget) ||
       needsChoice ||
       Boolean(start.problem) ||
@@ -911,18 +947,23 @@ export function HomeStartComposer({
    * sign-in just made another ready). A start held for a sign-in carries what it
    * was bound to; the dock checks it again before it starts the chat.
    */
-  const startWith = (target: typeof agent, bound?: NewChatStartBinding) => {
+  const startWith = (
+    target: typeof agent,
+    bound?: NewChatStartBinding,
+    kept?: KeptPress,
+  ) => {
     if (worktreeBaseNoteFor(target)) {
       if (bound) firstRun?.declineDefault();
       return;
     }
     if (inFlight.current) return;
+    const decided = kept ? decideKept.current?.(target) : undefined;
+    if (decided) return decided === 'taken';
     // The chat may not be able to load, which would put the message out of
-    // sight, so it stays here and the box says so.
-    if (kept.away) {
+    // sight, so it stays here until Station is back.
+    if (!reachable) {
       if (bound) firstRun?.declineDefault();
-      setNotice(null);
-      kept.press();
+      setKeptStart({ since: Date.now() });
       return;
     }
     // Whether the dock accepted the bound start and said so: after that the
@@ -985,11 +1026,7 @@ export function HomeStartComposer({
         setPending(false);
         // Started: the message is in its chat now, so the text that was
         // sent leaves the field (anything else there stays).
-        if (outcome === 'started') {
-          workspace.reset();
-          clearSent(sentText);
-          clearSentOptions();
-        }
+        if (outcome === 'started') sent(sentText);
       },
     };
     const isCurrentStart = () =>
@@ -1036,16 +1073,17 @@ export function HomeStartComposer({
    * Start: ask first when several engines are ready and none was chosen, or
    * when the Agent the box names can't start. The message stays.
    */
-  const begin = () => {
+  const begin = (kept?: KeptPress) => {
     // A Station that is away answers first; it cannot show the list either.
-    if ((needsChoice || (start.problem && !signInTarget)) && !kept.away) {
+    if ((needsChoice || (start.problem && !signInTarget)) && reachable) {
+      // Nobody is there to ask, or expects to be asked any more.
+      if (kept && (composerHidden || !mayOpenByItself(kept))) return false;
       setAgentSearch('');
       setMenu({ kind: 'agents', trigger: startButton.current, asking: true });
-      return;
+      return 'asked';
     }
-    startWith(agent);
+    return startWith(agent, undefined, kept);
   };
-  const kept = useKeptStart(() => begin());
 
   // The sign-in sheet says "Your message is kept" while there is one to keep.
   const setMessageKept = firstRun?.setMessageKept;
@@ -1095,6 +1133,15 @@ export function HomeStartComposer({
     !modelsFetching;
   const refreshSetupRef = useRef(refreshSetup);
   refreshSetupRef.current = refreshSetup;
+  const readAgain = keptNow.since !== undefined && Boolean(setupError);
+  useEffect(() => {
+    if (!readAgain) return;
+    const beat = setInterval(
+      () => void refreshSetupRef.current().catch(() => undefined),
+      2500,
+    );
+    return () => clearInterval(beat);
+  }, [readAgain]);
   const resumeName = resumeAgent?.name ?? 'The engine';
   // What the message was to go to still has to be what it would go to: the same
   // Station (by its own identity, not "current"), connection, Agent and place to
@@ -1189,7 +1236,9 @@ export function HomeStartComposer({
       ? 'Start your first conversation'
       : undefined;
   // What the box has to say comes first.
-  const speaks = Boolean(kept.notice || notice || feedback || held.length > 0);
+  const speaks =
+    keptNow.since !== undefined ||
+    Boolean(keptNow.ended || notice || feedback || held.length > 0);
   const startSurface = (
     <div hidden={composerHidden}>
       <HomePromptComposer
@@ -1251,7 +1300,6 @@ export function HomeStartComposer({
           setPrompt(value);
           if (feedback && !pending) setFeedback(null);
           if (notice) setNotice(null);
-          kept.clear();
         }}
         agent={shownAgentChip}
         onOpenModel={(trigger) =>
@@ -1293,8 +1341,20 @@ export function HomeStartComposer({
           },
         ]}
         canStart={onShapeTask ? hasMessage : canStart}
-        checking={mayStart && hasMessage && checking}
+        checking={mayStart && hasMessage && noAnswerYet}
         checkingLabel={checkingAgentLabel(config, start.settled)}
+        kept={keptStart}
+        cannotBecause={
+          needsChoice
+            ? CHOOSE_WHO
+            : signInTarget
+              ? `${signInTarget.agent.name} needs a sign-in first.`
+              : // The box's own line says that already.
+                cannotBecause === start.problem
+                ? undefined
+                : cannotBecause
+        }
+        onKept={setKeptNow}
         pending={starting}
         files={{
           list: startFiles,
@@ -1305,7 +1365,7 @@ export function HomeStartComposer({
             ),
         }}
         voice={
-          projectSlug || homePainted
+          !waiting && (projectSlug || homePainted)
             ? {
                 readDraft,
                 onDraft: setPrompt,
@@ -1315,7 +1375,7 @@ export function HomeStartComposer({
               ? undefined
               : 'pending'
         }
-        onStart={(button) => {
+        onStart={(button, kept) => {
           if (onShapeTask) {
             onShapeTask(readDraft().trim());
             return;
@@ -1323,33 +1383,35 @@ export function HomeStartComposer({
           // An engine that needs a sign-in: sign in first; the message starts
           // on that engine once it can run, and stays here until then.
           if (signInTarget && firstRun) {
+            // Nor does it start unseen: that Agent can't run yet.
+            if (kept && (composerHidden || !mayOpenByItself(kept)))
+              return false;
             firstRun.signIn(signInTarget.row, {
               agentSlug: signInTarget.agent.slug,
               station: stationFor(signInTarget.agent),
             });
-            return;
+            return 'asked';
           }
           startButton.current = button ?? null;
-          begin();
+          return begin(kept);
         }}
         notice={
-          kept.notice ??
-          (feedback
+          feedback
             ? {
                 tone: 'warning',
                 text: feedback,
                 onDismiss: () => setFeedback(null),
               }
-            : notice && { ...notice, onDismiss: () => setNotice(null) })
+            : notice
+              ? { ...notice, onDismiss: () => setNotice(null) }
+              : null
         }
         signInFirst={!onShapeTask && Boolean(signInTarget)}
         note={
           signInNote ??
           signInLine ??
           // Nothing is unavailable while Station is still looking, or away.
-          (onShapeTask || checking || preparing || setupError || kept.away
-            ? undefined
-            : start.problem)
+          (onShapeTask || noAnswerYet ? undefined : start.problem)
         }
       >
         {fixedProjectMissing && (
@@ -1431,6 +1493,52 @@ export function HomeStartComposer({
           />
         )}
       </HomePromptComposer>
+      <AfterFirstView>
+        <LazyBoundary
+          load={loadHomeKeptStart}
+          unavailable={noCard}
+          shareAcrossMounts
+          pending={null}
+          componentProps={{
+            handler: decideKept,
+            box: {
+              waiting,
+              projectSlug,
+              station: { address: requestScope?.apiBase ?? '', namespace },
+              now: keptNow,
+              readText: readDraft,
+              files: startFiles,
+              picks: { approvalPick, autopilot, workspaceMode },
+              agent,
+              settled: start.settled,
+              problem: start.problem,
+              loading: loading || start.waiting,
+              dockShows: dockHoldsComposer
+                ? `${activeChat} ${dockDraftOpen}`
+                : '',
+              selection,
+              startSelection: start.startSelection,
+              pickedContext,
+              choose: chooseProject,
+              start: baseStart,
+              fill: (from) => {
+                setPrompt(from.text);
+                setStartFiles(from.files);
+                setApprovalPick(from.approvalPick);
+                setAutopilot(from.autopilot);
+                setKeptWorkspace(from.workspaceMode);
+              },
+              give: setKeptStart,
+              sayWhy: setCannotBecause,
+              busy: (busy) => {
+                inFlight.current = busy;
+                setPending(busy);
+              },
+              sent,
+            },
+          }}
+        />
+      </AfterFirstView>
       {menu && (
         <StartPickerMenusOnDemand
           onUnavailable={() => {

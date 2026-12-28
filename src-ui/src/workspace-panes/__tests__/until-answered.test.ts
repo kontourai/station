@@ -108,7 +108,10 @@ test('ends after ten minutes', async () => {
   const send = vi.fn().mockRejectedValue('lost');
   const { ended } = start(send);
   await pass(11 * MINUTE);
-  expect(ended).toHaveBeenCalledWith({ kind: 'unanswered' });
+  expect(ended).toHaveBeenCalledWith({
+    kind: 'unanswered',
+    lastError: 'lost',
+  });
   const tries = send.mock.calls.length;
   await pass(60 * MINUTE);
   expect(send).toHaveBeenCalledTimes(tries);
@@ -123,7 +126,10 @@ test('a phone waking up hours later sends nothing old', async () => {
   window.dispatchEvent(new Event('online'));
   await pass(MINUTE);
   expect(send).toHaveBeenCalledOnce();
-  expect(ended).toHaveBeenCalledWith({ kind: 'unanswered' });
+  expect(ended).toHaveBeenCalledWith({
+    kind: 'unanswered',
+    lastError: 'lost',
+  });
 });
 
 test('stops when told to, and when it is no longer meant', async () => {
@@ -132,7 +138,10 @@ test('stops when told to, and when it is no longer meant', async () => {
   await pass(0);
   one.stop();
   await pass(0);
-  expect(one.ended).toHaveBeenCalledWith({ kind: 'unanswered' });
+  expect(one.ended).toHaveBeenCalledWith({
+    kind: 'unanswered',
+    lastError: 'lost',
+  });
   const two = start(send);
   await pass(0);
   two.noLongerMeant();
@@ -175,7 +184,10 @@ test('ten minutes of not knowing who is here end it', async () => {
   await pass(0);
   const known = askWhoIsHere();
   await pass(11 * MINUTE);
-  expect(ended).toHaveBeenCalledWith({ kind: 'unanswered' });
+  expect(ended).toHaveBeenCalledWith({
+    kind: 'unanswered',
+    lastError: 'lost',
+  });
   known();
   await pass(MINUTE);
   expect(send).toHaveBeenCalledOnce();

@@ -81,10 +81,12 @@ vi.mock('../../../hooks/useSystemStatus', () => ({
   useSystemStatus: () => ({ data: { externalEngines: [] } }),
   useEngineRecheck: () => async () => ({ observed: false }),
 }));
+/** A chat that is opened in the dock takes the place of Home's box. */
+const inDock = vi.hoisted(() => ({ chat: null as string | null }));
 vi.mock('../../../contexts/NavigationContext', () => ({
   useNavigation: () => ({
-    isDockOpen: false,
-    activeChat: null,
+    isDockOpen: inDock.chat !== null,
+    activeChat: inDock.chat,
     selectedProject: null,
     selectedProjectLayout: null,
     setDockState: vi.fn(),
@@ -658,6 +660,7 @@ beforeAll(() => {
 });
 beforeEach(() => {
   resetEngineState();
+  inDock.chat = null;
   nothingInstalled.on = false;
   project.worktreeBase = undefined;
   project.workspacePreview = false;
@@ -770,6 +773,26 @@ describe('Sign in and start', () => {
       expect(intents).toHaveLength(0);
     },
   );
+
+  test('a Start pressed too early goes to no Agent that needs a sign-in, also behind another chat', async () => {
+    withCodex.on = true;
+    withCodex.onlyAgent = true;
+    renderHome();
+    fireEvent.change(message(), { target: { value: DRAFT } });
+    fireEvent.submit(screen.getByRole('form', { name: 'Start work' }));
+    inDock.chat = 'chat-7';
+    act(() => engine.emit());
+    // Its answer comes while the person is in that chat.
+    withCodex.onlyAgent = false;
+    act(() => engine.emit());
+    await act(() => new Promise<void>((done) => setTimeout(done, 300)));
+    expect(intents).toHaveLength(0);
+    expect(engine.state.starts).toBe(0);
+    inDock.chat = null;
+    act(() => engine.emit());
+    expect((message() as HTMLTextAreaElement).value).toBe(DRAFT);
+    await screen.findByRole('button', { name: 'Sign in and start' });
+  });
 
   test('with nothing typed there is nothing to sign in and start', async () => {
     renderHome();

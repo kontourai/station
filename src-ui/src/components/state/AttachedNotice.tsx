@@ -35,6 +35,8 @@ export interface AttachedNoticeMessage {
    * it is brought into view, and a second failure is seen and heard.
    */
   attempt?: number;
+  /** Seen again, but read out before: it is not announced a second time. */
+  silent?: boolean;
 }
 
 /**
@@ -129,7 +131,12 @@ export function AttachedNotice({
             <Glyph />
           </span>
         )}
-        <div className="attached-notice__text" role="status" id={id}>
+        <div
+          className="attached-notice__text"
+          role="status"
+          id={id}
+          aria-live={notice?.silent ? 'off' : undefined}
+        >
           {notice && (
             <>
               <span

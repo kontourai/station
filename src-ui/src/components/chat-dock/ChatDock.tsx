@@ -1,4 +1,5 @@
 import { surfaceDeepLink } from '@kontourai/station-contracts/surface-deep-link';
+import { AfterFirstView } from '../../app-shell/AfterFirstView';
 import { idleAfterFirstView } from '../../app-shell/after-home-paint';
 import {
   requestCenterChatPage,
@@ -306,7 +307,7 @@ import {
 } from '../conversation/ConversationConnectionContext';
 import { chatUsageSource } from '../conversation-stats/chatUsageSource';
 import { FlowGatedChip } from '../flow/FlowGatedChip';
-import { LazyBoundary } from '../LazyBoundary';
+import { LazyBoundary, noCard } from '../LazyBoundary';
 import { GLOBAL_CONTEXT } from '../modals/new-chat-modal-utils';
 import { WorkspaceStationState } from '../notifications/StationConditions';
 import { SkillShortcutRegistrar } from '../SkillShortcutRegistrar';
@@ -643,6 +644,7 @@ function ChatDockMobileHeader(
   );
 }
 
+const loadBackgroundStarts = () => import('./BackgroundStarts');
 const loadChatDockSessionInventoryHost = () =>
   import('./ChatDockWorkspaceControls').then((module) => ({
     default: module.ChatDockSessionInventoryHost,
@@ -6575,6 +6577,8 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     starts: SeveralModelStart[],
     draftText: string,
     another?: StartAnother,
+    /** Sent by a page, which keeps its own text and hears the result. */
+    fromPage = false,
   ) => {
     const lifetime = severalStartLifetime.current;
     if (!lifetime) {
@@ -6584,8 +6588,10 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
       return;
     }
     const settleText =
-      another && reserveNewChatText(newChatScopeRef.current, draftText);
-    if (another && !settleText) {
+      another && !fromPage
+        ? reserveNewChatText(newChatScopeRef.current, draftText)
+        : undefined;
+    if (another && !fromPage && !settleText) {
       another.onResult('reserved', {
         text: 'This message is already being sent.',
       });
@@ -6607,8 +6613,8 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
       lifetime: lifetime.signal,
       settleText,
       isCurrent: () => requestAuthority?.isCurrent() === true,
-      draftOpen: () => newChatDraftOpen.current,
-      paneOpen: () => paneOpen.current,
+      draftOpen: () => fromPage || newChatDraftOpen.current,
+      paneOpen: () => fromPage || paneOpen.current,
       releaseSender: () => {
         const sessionId = backgroundId;
         if (!sessionId) return;
@@ -6628,6 +6634,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
         requestAuthority?.isCurrent() &&
           (starts.length === 1 || severalModelsEnabledRef.current) &&
           (!another ||
+            fromPage ||
             reports.firstFinished ||
             startAnotherEnabledRef.current) &&
           prepared?.connection?.isCurrent() !== false,
@@ -6648,6 +6655,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
           updateChat(chat.sessionId, { startComparison: true });
         }
         if (first) reports.setPrompt(chat.initialMessage);
+        if (chat.sessionId) another?.onOpened?.();
         if (chat.sessionId && first && !another)
           finishStartedDraft(chat.sessionId);
         return chat.sessionId
@@ -6757,7 +6765,6 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
       .catch(reports.onFailure)
       .finally(reports.finish);
   };
-
   // Use the project shown by this dock, including explicit No project.
   // A fork keeps its own source project.
   const shownProjectSlug = resolveNewChatModalDefaultProjectSlug({
@@ -6931,6 +6938,16 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
   const pane = (
     <TranscriptPrefetchTargetProvider value={transcriptPrefetchTarget}>
       <WorkListsUpdatingProbe source={inboxUpdating} streamApiBase={apiBase} />
+      {!hasImmutableProjectScope && (
+        <AfterFirstView>
+          <LazyBoundary
+            load={loadBackgroundStarts}
+            unavailable={noCard}
+            pending={null}
+            componentProps={{ start: startSeveralModels }}
+          />
+        </AfterFirstView>
+      )}
       {backgroundDraftStarts.map((request) => (
         <BackgroundDraftStart
           key={request.sessionId}

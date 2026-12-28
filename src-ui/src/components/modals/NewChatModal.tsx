@@ -138,6 +138,7 @@ import {
   startEffort,
 } from '../chat-start/startChatSelection';
 import { useAgentEnable } from '../chat-start/useAgentEnable';
+import { CHOOSE_WHO, mayOpenByItself } from '../chat-start/useKeptStart';
 import {
   appendDictation,
   useStartDictation,
@@ -2982,14 +2983,16 @@ export function NewChatModal({
                 </Button>
               ) : undefined
             }
-            onStart={(button) => {
+            cannotBecause={needsChoice ? CHOOSE_WHO : undefined}
+            onStart={(button, kept) => {
               if (needsChoice || start.problem) {
+                if (!mayOpenByItself(kept)) return false;
                 setChipMenu({
                   kind: 'agents',
                   trigger: button ?? null,
                   asking: true,
                 });
-                return;
+                return 'asked';
               }
               if (!draftAgent) return;
               // Saving it makes Station update its Agents, so not before the
