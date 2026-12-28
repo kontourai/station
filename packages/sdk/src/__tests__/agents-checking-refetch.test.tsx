@@ -3,16 +3,24 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, cleanup, renderHook } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { setClientCredentialResolver } from '../client/http';
 import { useAgentsQuery } from '../query-domains/agentAdmin';
 
 beforeEach(() => void vi.useFakeTimers());
 afterEach(() => {
   cleanup();
+  setClientCredentialResolver(undefined);
   vi.useRealTimers();
   vi.unstubAllGlobals();
 });
 
 it('looks again while an engine is being asked, and stops with the answer', async () => {
+  const scope = { apiBase: 'https://station.test', authorityKey: 'owner' };
+  setClientCredentialResolver(() => ({
+    origin: scope.apiBase,
+    credential: 'fixture-device',
+    requestAuthority: { ...scope, isCurrent: () => true },
+  }));
   const rows = [
     { slug: 'claude', name: 'Claude Code', readiness: 'checking' },
     { slug: 'claude', name: 'Claude Code', readiness: 'checking' },
@@ -32,11 +40,8 @@ it('looks again while an engine is being asked, and stops with the answer', asyn
     () =>
       useAgentsQuery({
         readTarget: {
-          targetApiBase: 'https://station.test',
-          requestScope: {
-            apiBase: 'https://station.test',
-            authorityKey: 'owner',
-          },
+          targetApiBase: scope.apiBase,
+          requestScope: scope,
           runtimeKey: 'one',
         },
       }),
@@ -53,7 +58,16 @@ it('looks again while an engine is being asked, and stops with the answer', asyn
   const reads = (readiness: string) =>
     vi.waitFor(async () => {
       await wait(0);
+      expect(result.current.error).toBeNull();
       expect(result.current.data?.[0]?.readiness).toBe(readiness);
+      expect(
+        client.getQueryData([
+          'agents',
+          scope.apiBase,
+          scope.authorityKey,
+          'one',
+        ]),
+      ).toMatchObject({ agents: [{ slug: 'claude', readiness }] });
     });
 
   await reads('checking');
