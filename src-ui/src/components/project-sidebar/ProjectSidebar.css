@@ -953,6 +953,18 @@
   background: var(--st-hover);
 }
 
+/* Focus leaves the row for the menu or phone sheet. Keep its owner distinct
+   from the current Project, even after the pointer leaves the sidebar. */
+.sidebar
+  .sidebar__project-row-main:has(
+    > .sidebar__project-actions[aria-expanded="true"]
+  ) {
+  background: var(--st-selected);
+  border-radius: var(--st-radius-control);
+  outline: 1px solid var(--k-action);
+  outline-offset: -1px;
+}
+
 .sidebar__project-actions--touch {
   min-inline-size: 44px;
   min-block-size: 44px;
