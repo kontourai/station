@@ -52,6 +52,7 @@
   padding: var(--k-space-2) var(--k-space-3);
 }
 .chat-map__heading > span,
+.chat-map__name,
 .chat-map__facts,
 .chat-map__station {
   font-size: var(--st-meta);
@@ -64,6 +65,7 @@
 }
 .chat-map__heading > span,
 .chat-map__facts > span,
+.chat-map__name,
 .chat-map__title strong,
 .chat-map__heading strong,
 .chat-map__station span {
