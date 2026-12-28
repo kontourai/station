@@ -9,6 +9,36 @@ import { createProjectRoutes } from '../projects.js';
 
 const makeTempDir = trackTempDirs();
 
+test('rejecting an unknown app view before preparation leaves the Project alone', async () => {
+  const home = makeTempDir('refuse-project-view-');
+  const folder = join(home, 'workspace');
+  mkdirSync(folder);
+  const storage = new FileStorageAdapter(home);
+  const projects = new ProjectService(storage);
+  await projects.createProject({
+    name: 'Project',
+    slug: 'project',
+    workingDirectory: folder,
+  });
+  const app = createProjectRoutes(projects, storage, home);
+  const response = await app.request('/project/layouts/apply', {
+    method: 'POST',
+    body: JSON.stringify({ layoutId: 'plugin:missing:docs' }),
+  });
+  expect(response.status).toBe(400);
+  expect(await response.json()).toMatchObject({
+    success: false,
+    persisted: false,
+  });
+  expect(storage.listLayouts('project')).toEqual([]);
+  const missing = await app.request('/gone', {
+    method: 'PUT',
+    body: JSON.stringify({ views: { hidden: [] } }),
+  });
+  expect(missing.status).toBe(404);
+  expect(await missing.json()).toMatchObject({ persisted: false });
+});
+
 test('applying the same plugin view twice keeps one record and uses the detail read projection for members', async () => {
   const home = makeTempDir('apply-project-view-');
   const folder = join(home, 'workspace');

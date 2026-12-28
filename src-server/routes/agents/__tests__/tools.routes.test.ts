@@ -753,6 +753,46 @@ describe('Tool Routes', () => {
     ]);
   });
 
+  test.each(['reconnect', 'enabled'])(
+    'a stale review refuses %s before starting or saving the tool server',
+    async (action) => {
+      const home = makeTempDir('tool-review-');
+      const loader = new ConfigLoader({ projectHomeDir: home });
+      const svc = new MCPService(
+        loader,
+        new Map(),
+        new Map(),
+        new Map(),
+        new Map(),
+        new Map(),
+        { warn: vi.fn() },
+      );
+      const initialize = vi.fn();
+      const app = createToolRoutes(svc, initialize);
+      await saveIntegrationConfig(home, 'docs', {
+        id: 'docs',
+        kind: 'mcp',
+        transport: 'streamable-http',
+        endpoint: 'https://docs.example.test/mcp',
+        enabled: false,
+      });
+      const result = await app.request('/docs/' + action, {
+        method: 'POST',
+        body: JSON.stringify({
+          executionReview: '0'.repeat(64),
+          ...(action === 'enabled' ? { enabled: true } : {}),
+        }),
+      });
+      expect(await json(result)).toMatchObject({
+        persisted: false,
+        error: 'The tool server changed. Review its saved settings again.',
+      });
+      expect(result.status).toBe(400);
+      expect(initialize).not.toHaveBeenCalled();
+      expect((await loader.loadIntegration('docs')).enabled).toBe(false);
+    },
+  );
+
   test('reinitializes delivery when a server is disabled', async () => {
     const svc = createMockMCPService();
     const reinitialize = vi.fn();

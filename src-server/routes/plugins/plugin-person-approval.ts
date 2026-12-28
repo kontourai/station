@@ -94,9 +94,10 @@ function personApprovalRequiredBody(what: string) {
 export function refuseInternalControlCaller(
   c: Context,
   what: string,
+  refusal?: { persisted: false },
 ): Response | null {
   if (!isNonPersonCaller(c.req.raw)) return null;
-  return c.json(personApprovalRequiredBody(what), 403);
+  return c.json({ ...personApprovalRequiredBody(what), ...refusal }, 403);
 }
 
 /**

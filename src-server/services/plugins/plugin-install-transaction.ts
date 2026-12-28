@@ -5088,6 +5088,24 @@ interface PluginRemovalRecovery {
   ): void;
 }
 
+export class PluginRemovalRefused extends Error {
+  constructor(
+    message: string,
+    readonly status: 400 | 404 | 409,
+  ) {
+    super(message);
+  }
+}
+
+function checkRemovable(name: string) {
+  try {
+    assertRequiredSlotDefaultMutable(name, 'uninstall');
+  } catch (error) {
+    if (!(error instanceof Error)) throw error;
+    throw new PluginRemovalRefused(error.message, 400);
+  }
+}
+
 export const uninstallInstalledPlugin: typeof uninstallInstalledPluginUnderContext =
   (...args) =>
     runOwnedPluginMutation(args[1], args[1].activationSession, (owned) =>
@@ -5101,7 +5119,7 @@ async function uninstallInstalledPluginUnderContext(
 ): Promise<
   { success: true; lifecycle?: unknown } & PluginCommandEffectResponseFields
 > {
-  assertRequiredSlotDefaultMutable(name, 'uninstall');
+  checkRemovable(name);
   const requestGrants = publicationGrantRevisions(() =>
     observePluginGrantRevisions(deps.projectHomeDir),
   );
@@ -5115,7 +5133,7 @@ async function uninstallInstalledPluginUnderContext(
     const installedName =
       resolveInstalledPluginName(deps.projectHomeDir, deps.pluginsDir, name) ||
       name;
-    assertRequiredSlotDefaultMutable(installedName, 'uninstall');
+    checkRemovable(installedName);
     return await withPluginContentLock(deps.pluginsDir, installedName, () =>
       uninstallPluginUnderPublication(
         name,
@@ -5159,7 +5177,7 @@ async function uninstallPluginUnderPublication(
   const pluginName = installedPluginName;
 
   if (!existsSync(pluginDir)) {
-    throw new Error('Plugin not found');
+    throw new PluginRemovalRefused('Plugin not found', 404);
   }
 
   const grantScope = createPluginGrantMutationScope(
@@ -5188,8 +5206,9 @@ async function uninstallPluginUnderPublication(
   );
   const managed = isAgentPlugin || selectedRoot?.kind === 'incarnation';
   if (managed && manifest.name !== pluginName)
-    throw new Error(
+    throw new PluginRemovalRefused(
       'Installed plugin manifest identity does not match its directory',
+      409,
     );
   if (managed && selectedRoot?.kind !== 'incarnation')
     throw new PluginIncarnationError('migration-required');
@@ -5208,8 +5227,9 @@ async function uninstallPluginUnderPublication(
       priorJournal.installation.incarnation !==
         captured.installation.incarnation)
   )
-    throw new Error(
+    throw new PluginRemovalRefused(
       'Plugin installation changed before removal; reload before retrying',
+      409,
     );
   let telemetryPublisher: TelemetryPublisherId | undefined;
   if (manifest.telemetry && priorJournal?.state === 'observed') {
