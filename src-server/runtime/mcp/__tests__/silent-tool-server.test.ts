@@ -534,7 +534,7 @@ describe('a tool server that is running a tool', () => {
 
   test('is replaced at once when a person changes it', async () => {
     const { subject, call, ended } = await running();
-    const failed = expect(call).rejects.toThrow();
+    const failed = expect(call).rejects.toThrow("Station can't tell whether");
     await subject.custody.mutate('server', async () => {
       subject.saved.set('server', {
         ...subject.saved.get('server')!,
@@ -549,7 +549,7 @@ describe('a tool server that is running a tool', () => {
 
   test('that dies ends the tool at once', async () => {
     const { server, call } = await running();
-    const failed = expect(call).rejects.toThrow();
+    const failed = expect(call).rejects.toThrow("Station can't tell whether");
     server.drop();
     await failed;
   });
