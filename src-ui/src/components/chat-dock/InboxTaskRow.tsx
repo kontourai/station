@@ -49,6 +49,7 @@ export function InboxTaskRow({
   now,
   facts,
   onActivate,
+  mapNode,
   onOpenTaskQuestions,
   onSnoozeWake,
   done,
@@ -78,6 +79,7 @@ export function InboxTaskRow({
   | 'now'
   | 'facts'
   | 'onActivate'
+  | 'mapNode'
   | 'onSnoozeWake'
   | 'done'
   | 'isSnoozed'
@@ -198,7 +200,11 @@ export function InboxTaskRow({
         }}
         aria-describedby={attention ? `${id}-reason` : undefined}
         onClick={() =>
-          selectedIds && onSelectRow ? onSelectRow(item) : onActivate(item)
+          selectedIds && onSelectRow
+            ? onSelectRow(item)
+            : mapNode?.inspect
+              ? mapNode.inspect()
+              : onActivate(item)
         }
       >
         {selectedIds && (
@@ -206,40 +212,46 @@ export function InboxTaskRow({
             {selectedIds.has(item.id) ? <CheckGlyph /> : null}
           </span>
         )}
-        <span className="sr-only">Open task</span>{' '}
-        <ChatRowCorners
-          item={item}
-          now={now}
-          status={status}
-          statusId={id}
-          reasonId={`${id}-why`}
-          durationId={`${id}-duration`}
-          facts={facts}
-          chips={[]}
-          peerTask={false}
-          heading={heading}
-          questions={questions}
-          snoozedUntil={snoozedUntil}
-          station={facts?.station?.label ?? item.environmentLabel}
-          title={<InboxRowTitle title={item.title} pinned={pinned} />}
-          agent={
-            engine &&
-            item.agentLabel !== 'Task' &&
-            identity.marks.length > 0 ? (
-              <ChatRowAgent item={item} identity={identity} />
-            ) : undefined
-          }
-          project={
-            <InboxRowProjectLine
+        {mapNode ? (
+          mapNode.content
+        ) : (
+          <>
+            <span className="sr-only">Open task</span>{' '}
+            <ChatRowCorners
               item={item}
+              now={now}
+              status={status}
               statusId={id}
-              contextLabel={projectName ?? item.projectLabel}
-              projectAccent={projectAccent}
-              projectIcon={projectIcon}
+              reasonId={`${id}-why`}
+              durationId={`${id}-duration`}
+              facts={facts}
+              chips={[]}
+              peerTask={false}
+              heading={heading}
+              questions={questions}
+              snoozedUntil={snoozedUntil}
+              station={facts?.station?.label ?? item.environmentLabel}
+              title={<InboxRowTitle title={item.title} pinned={pinned} />}
+              agent={
+                engine &&
+                item.agentLabel !== 'Task' &&
+                identity.marks.length > 0 ? (
+                  <ChatRowAgent item={item} identity={identity} />
+                ) : undefined
+              }
+              project={
+                <InboxRowProjectLine
+                  item={item}
+                  statusId={id}
+                  contextLabel={projectName ?? item.projectLabel}
+                  projectAccent={projectAccent}
+                  projectIcon={projectIcon}
+                />
+              }
             />
-          }
-        />
-        {pinned && <span className="sr-only">, Pinned</span>}
+            {pinned && <span className="sr-only">, Pinned</span>}
+          </>
+        )}
       </button>
       {chrome === 'hover' && context && rowButtonRef.current && (
         <MenuLoad

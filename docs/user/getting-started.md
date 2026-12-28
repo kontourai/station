@@ -2360,6 +2360,17 @@ how Station preserves the same work identity through retries and response loss.
 
 ## Read Child Conversations
 
+With the Chat workspace preview on, choose **Map** in **Chats** to see which
+chats started other work. Expand a Project to follow the lines. On a computer,
+select a chat or sub-agent to see its details and open it. On a phone, tap the
+indented row to open it. Choose **List** to return to the usual layout.
+Station remembers your choice on this device. Both views use the same filters.
+
+If a connected Station stops answering, **Offline** shows when it was last
+seen. Previously visible titles can stay dimmed while the map is open. They
+cannot be opened until the Station answers. After a reload, an unreachable
+Station has only its name. If access changes, its old titles disappear.
+
 Open **Agents** from the chat menu or the status above the composer. The
 panel follows the open chat. On a phone it opens as a sheet. Agents that
 need your answer appear first, with their children indented below them.

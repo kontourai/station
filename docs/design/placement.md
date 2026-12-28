@@ -2395,6 +2395,14 @@ status remains explicit, and real recency timestamps stay separate. Search is
 local to the loaded, scoped work list. Task review, Activity, snooze, dismissal
 and recovery keep their existing owners. The mobile bar owns New chat.
 
+The Chats page offers **List** and **Map** inside the same toolbar. The
+device preference stores only that choice. Map loads on demand and reads the
+filtered groups and Station responses already used by the list. On desktop
+it covers the reader and puts details beside the selected branch. On a phone
+the same nested lists use indented connectors. Only a reported transport loss
+keeps earlier titles in memory, without actions, under the same verified
+authority and filter. A failed inventory read clears them.
+
 The implementation owners are `ChatDock.tsx`, `useChatDockOverlays.ts`,
 `ChatDockMobileHeader.tsx` and `MobileInboxPanel.tsx`.
 The mounted pane journey is covered in

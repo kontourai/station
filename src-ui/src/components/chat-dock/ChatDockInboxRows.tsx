@@ -488,6 +488,7 @@ export interface InboxRowProps {
   isSnoozed: boolean;
   now: number;
   onActivate: (item: HomeWorkItem) => void;
+  mapNode?: { content: ReactNode; inspect?: () => void };
   onCloseChat?: (item: HomeWorkItem, trigger: HTMLButtonElement) => void;
   /** Title and project on the left, with status and one time on the right. */
   compact?: boolean;
@@ -893,6 +894,7 @@ export function InboxRow({
   isSnoozed,
   now,
   onActivate,
+  mapNode,
   compact = false,
   onSelectRow,
   onHoldRow,
@@ -1007,7 +1009,7 @@ export function InboxRow({
   const hoverQuiet = useRef(false);
   const menuOpen = useRef(false);
   const canPreview = () =>
-    tooltip && !context && !detailsOpen && !hoverQuiet.current;
+    !mapNode && tooltip && !context && !detailsOpen && !hoverQuiet.current;
   const onMenuOpenChange = (open: boolean) => {
     menuOpen.current = open;
     if (open) {
@@ -1232,7 +1234,7 @@ export function InboxRow({
       className={[
         'chat-dock-inbox__row',
         'inbox-row',
-        arriving && 'inbox-row--arriving',
+        !mapNode && arriving && 'inbox-row--arriving',
         rowDetails && 'chat-row',
         rowDetails && actionsOnHold && 'chat-row--phone',
         `inbox-row--${size}`,
@@ -1381,22 +1383,28 @@ export function InboxRow({
         }
         data-working-chat-origin={chatList && !chatList.option ? '' : undefined}
         aria-describedby={
-          rowDetails
-            ? [
-                explanation && reasonId,
-                (hasRunDuration || status.since !== undefined) && durationId,
-                facts?.unconfirmedDelivery && flagId,
-              ]
-                .filter(Boolean)
-                .join(' ') || undefined
-            : size === 'slim' && hasRunDuration
-              ? [describedBy, durationId].filter(Boolean).join(' ')
-              : describedBy
+          mapNode
+            ? undefined
+            : rowDetails
+              ? [
+                  explanation && reasonId,
+                  (hasRunDuration || status.since !== undefined) && durationId,
+                  facts?.unconfirmedDelivery && flagId,
+                ]
+                  .filter(Boolean)
+                  .join(' ') || undefined
+              : size === 'slim' && hasRunDuration
+                ? [describedBy, durationId].filter(Boolean).join(' ')
+                : describedBy
         }
         aria-pressed={selectedIds ? selectedIds.has(item.id) : undefined}
         aria-current={isCurrent ? 'true' : undefined}
         onClick={() =>
-          selectedIds && onSelectRow ? onSelectRow(item) : activate()
+          selectedIds && onSelectRow
+            ? onSelectRow(item)
+            : mapNode?.inspect
+              ? mapNode.inspect()
+              : activate()
         }
         {...(!peer && !chatList?.option && referenceable?.ids.has(item.id)
           ? {
@@ -1416,7 +1424,9 @@ export function InboxRow({
             {selectedIds.has(item.id) ? <CheckGlyph /> : null}
           </span>
         )}
-        {rowDetails ? (
+        {mapNode ? (
+          mapNode.content
+        ) : rowDetails ? (
           <ChatRowCorners
             item={item}
             now={now}
@@ -1585,7 +1595,7 @@ export function InboxRow({
             </span>
           </span>
         )}
-        <ComparedChatModel item={item} />
+        {!mapNode && <ComparedChatModel item={item} />}
         {spokenContext && (
           <>
             {' '}

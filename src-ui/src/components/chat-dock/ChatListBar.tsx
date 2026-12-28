@@ -102,6 +102,7 @@ export function ChatListHiddenNote({
  * their size in every state, so nothing moves when a filter goes on.
  */
 export function ChatListBar({
+  viewChoice,
   scope,
   status,
   query,
@@ -114,6 +115,7 @@ export function ChatListBar({
   refresh,
   updating,
 }: {
+  viewChoice?: React.ReactNode;
   scope: Scope;
   status?: ChatListStatus;
   query: string;
@@ -210,6 +212,7 @@ export function ChatListBar({
   };
   return (
     <div className="chat-list-bar">
+      {viewChoice}
       <div className="chat-list-bar__field" data-filtered={filter && ''}>
         {/* The magnifier's place also says the list is refreshing. */}
         <span className="chat-list-bar__lead">

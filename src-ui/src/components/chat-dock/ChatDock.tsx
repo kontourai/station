@@ -1829,10 +1829,12 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     conversationConnection ?? apiBase,
     activeOrchestrationSession,
   );
+  const hostConversation =
+    !activeSession || chatBelongsToStation(activeSession);
   const agentCounts = useChatAgentCounts(
     activeSessionId,
     conversationConnection ?? apiBase,
-    orchestrationSessions,
+    hostConversation ? orchestrationSessions : [],
   );
   const backgroundTasksRunningCount = agentCounts.running + agentCounts.waiting;
   const backgroundTasksLimited = false;
@@ -1884,8 +1886,6 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     `session-inventory:${randomCorrelationId()}`,
   ).current;
   const inventoryChatStoreId = activeSession?.id;
-  const hostConversation =
-    !activeSession || chatBelongsToStation(activeSession);
   // The card's pull-request and Scheduled rows read this Station's own
   // per-conversation records; a chat another Station owns has none here.
   const sessionContextConversationId = hostConversation
@@ -6887,6 +6887,40 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     }
   };
 
+  const chatMapSource = useMemo(
+    () => ({
+      openAgent: (session: string, childId: string, childTitle: string) =>
+        showSurface('chat', { session, childId, childTitle }),
+      sessions: orchestrationSessions,
+      inventory: {
+        authority:
+          !remoteInboxUnavailable &&
+          authorityStatus === 'verified' &&
+          requestAuthority?.isCurrent()
+            ? JSON.stringify([
+                apiBase,
+                authorityNamespace,
+                requestAuthority.authorityKey,
+              ])
+            : undefined,
+        data: remoteInboxUnavailable ? undefined : remoteInboxSessions.data,
+        error: remoteInboxSessions.error,
+        readAt: remoteInboxSessions.dataUpdatedAt,
+      },
+    }),
+    [
+      showSurface,
+      orchestrationSessions,
+      remoteInboxUnavailable,
+      authorityStatus,
+      requestAuthority,
+      apiBase,
+      authorityNamespace,
+      remoteInboxSessions.data,
+      remoteInboxSessions.error,
+      remoteInboxSessions.dataUpdatedAt,
+    ],
+  );
   const desktopInboxPanelProps = {
     items: taskItems,
     authority: requestAuthority,
@@ -7621,6 +7655,10 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                             onNewChat: openNewChatDirect,
                             tasks: taskItems,
                             status: chatWorkspace ? workspaceStatus : undefined,
+                            mapSource:
+                              chatWorkspace && inChatsRoute
+                                ? chatMapSource
+                                : undefined,
                             onOpenSearchPalette:
                               chatWorkspace && isMobile
                                 ? openChatPalette
@@ -7718,6 +7756,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                             componentProps={{
                               ...desktopInboxPanelProps,
                               status: workspaceStatus,
+                              mapSource: chatMapSource,
                               onNewChat: openNewChatFromDesktopInbox,
                             }}
                             pending={<SkeletonBlock label="Loading chats" />}
