@@ -26,9 +26,8 @@ export function EngineCheckHelp({
   const [open, setOpen] = useState(false);
   const detailId = useId();
   const show = (id: string) => {
-    const element = document.getElementById(id);
-    element?.scrollIntoView({ block: 'center' });
-    element?.focus({ preventScroll: true });
+    // Focus brings it into view, too.
+    document.getElementById(id)?.focus();
   };
   // A sentence names one part at most.
   const part = /\bunder (Models|Advanced)\b/.exec(reason)?.[1];

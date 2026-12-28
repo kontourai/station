@@ -24568,7 +24568,7 @@ describe('OrchestrationService', () => {
 
   test('hands another answer over for Details, shortened and without keys', async () => {
     const result = await answerSmoke(
-      `Hello! My token=abc123secret. ${'x'.repeat(600)}`,
+      `Hello! My token=abc123secret.\n${'x'.repeat(600)}`,
     );
     expect(result).toMatchObject({
       ok: false,

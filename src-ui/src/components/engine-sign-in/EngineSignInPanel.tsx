@@ -709,16 +709,21 @@ function ScopedEngineSignInPanel({
       )}
       {error && (
         <p role="alert" className="engine-sign-in__error">
-          {describeEngineSignInFailure(error)}{' '}
+          {describeEngineSignInFailure(error)}
           {elsewhere && (
-            <Button
-              size="sm"
-              onClick={() =>
-                navigate(`/customize/engines/${encodeURIComponent(elsewhere)}`)
-              }
-            >
-              Show it
-            </Button>
+            <>
+              {' '}
+              <Button
+                size="sm"
+                onClick={() =>
+                  navigate(
+                    `/customize/engines/${encodeURIComponent(elsewhere)}`,
+                  )
+                }
+              >
+                Show it
+              </Button>
+            </>
           )}
         </p>
       )}
