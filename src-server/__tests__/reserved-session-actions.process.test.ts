@@ -7,8 +7,8 @@ import { randomUUID } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { afterEach, expect, onTestFinished, test, vi } from 'vitest';
-import { startRealStation } from '../__test-utils__/real-station.js';
 import { trackTempDirs } from '../__test-utils__/temp-dirs.js';
+import { startRealStation } from './real-station.js';
 
 const repo = resolve(import.meta.dirname, '../..');
 const tempDir = trackTempDirs();
