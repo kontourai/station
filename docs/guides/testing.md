@@ -1638,15 +1638,15 @@ methods, and callbacks, including nested functions. The default ceilings are
 1,000 lines per file and 700 per function. Larger sources have individual
 ceilings in [`source-size-baseline.json`](../../scripts/source-size-baseline.json).
 
-- **Advisory (`"enforced": false`).** Overages appear in the logs and the
-  build continues, including for PRs already armed when the ratchet lands.
-  `npm run source-size:ratchet -- --update` records current sizes, including
-  increases.
 Only sources a branch changes since its common ancestor with `origin/main`
 count. A file or function already over its ceiling that a pull request leaves
 alone never fails that pull request; it counts again once a change touches
 it. Without a common ancestor every source counts.
 
+- **Advisory (`"enforced": false`).** Overages appear in the logs and the
+  build continues, including for PRs already armed when the ratchet lands.
+  `npm run source-size:ratchet -- --update` records current sizes, including
+  increases.
 - **Enforced (`"enforced": true`).** Overages fail the check. After shrinking
   a large file or function, run the same update command to lower its ceiling
   or drop its entry if it fits the default. If a necessary edit adds lines
@@ -1669,10 +1669,10 @@ including imports and other code, must fit within that ceiling. The source
 file gives up the transferred lines, down to the 1,000-line default. Run
 the update command to record the new paths and measured sizes.
 
-Enforcement is switched on by merging current `origin/main`, running the
-update command while still in advisory mode, and setting `"enforced": true`
-in the same change (#6136). Branches that start after it lands inherit
-shrink-only ceilings for the files they change.
+The owner switches enforcement on once the large pending merges are on main
+(#6136): merge current `origin/main`, run the update command while still in
+advisory mode, and set `"enforced": true` in the same change. Branches that
+start after it lands inherit shrink-only ceilings for the files they change.
 
 ### Pre-push orchestration transfer gate
 
