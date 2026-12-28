@@ -10,15 +10,18 @@ The default-off **Session goals** preview adds inspection and paused-objective
 editing in Chat settings. Its scriptable equivalent is
 `GET` or `POST /api/orchestration/sessions/:threadId/goal`; use the current
 execution Session ID rather than the Conversation ID. Reads do not start or
-resume an engine. Writes require an authenticated person with Session mutation
-authority and `orchestration:operate`. The current Codex adapter supports save
+resume an engine. Writes require an authenticated person with
+`orchestration:operate`. Setting a Goal requires permission to change
+the Session. Permission to end work there suffices to pause or clear it.
+The current Codex adapter supports save
 paused, pause and clear; a Muse Session on `muse serve` supports read, pause
 and clear. Resume and Station-managed execution are unavailable.
 See [Session Goals](api.md#session-goals) for commands and uncertain outcomes.
 
 A Session that started in a worktree of its own records what became of its
 output once: `GET` or `POST /api/orchestration/sessions/:threadId/worktree-settlement`
-(discarded, kept, released or cleaned up without a decision). Any Session of
+(discarded, kept, released or cleaned up without a decision), and which
+branches still have commits of it. Any Session of
 the conversation names it. A chat's Details calls it to discard the chat's
 worktree. See [Worktree output settlement](api.md#worktree-output-settlement).
 
@@ -31,6 +34,22 @@ Environment, workspace and current Agent/engine binding. Supported per-turn mode
 overrides remain explicit choices. Two separate read paths show
 what happened: a point-in-time JSON replay and a live SSE feed.
 
+On a personal Station, reading a chat does not let you send to it. A
+device with limited access can change only its owner's Sessions. When
+the Station owner has identified part of a chat as somebody else's,
+they can still stop work there, but cannot continue the chat
+(`chat-part-somebody-elses`). Nobody can approve a request in that chat.
+A person who can answer it can still deny it. Start a new chat to continue
+working. While the owner hasn't said yet whose a chat is, their message in it is
+refused with `owner_answers_first`. Project membership alone does not let a
+person run a coding engine on the owner's computer (`engine_owner_only`).
+
+When a turn runs with normal approvals in a chat set to full access,
+`turn.started.fullAccessRefused` says why. The value is `device` when
+the sending device cannot use full access, `outside` for an unknown
+sender, or `choice` when Station can no longer rely on the earlier
+full-access decision for automatic work.
+
 With [Private memory](api.md#private-memory-preview) enabled on a personal
 host, query `GET /api/knowledge/memory/chat-modes` when the picker opens.
 A new chat with a restriction uses `POST /api/orchestration/chat/with-private-memory`.
@@ -40,6 +59,8 @@ client. An older host can refuse the request. Keep the mode and client turn
 ID together through delivery lookup and manual retry. Never retry by dropping
 the restriction. For a recorded conversation, read or update its preference
 with `GET` or `PUT /api/knowledge/memory/chats/:conversationId`.
+When others can read the answers, Station leaves the owner's private
+memory and profile out of the turn regardless of this preference.
 
 For a new Session that announces `session.started` before its adapter start
 returns, an accepted start awaits that event’s durable commit. Built-in adapter
@@ -730,8 +751,11 @@ messages behind it, until someone dismisses it or Station restarts (after a
 restart the old send is gone, and the ledger decides). While a held message
 waits on a Session that is starting, Station looks again when the Session
 reports a change, and on a schedule (2, 10, 30 and 120 seconds, then every two
-minutes): at most 30 such re-checks until a message is sent or a new one is
-accepted. A held message whose key another attempt still holds, including a
+minutes). Sending or accepting a message resets the limit of 30 scheduled
+checks. Checks continue past the limit while the owner decides whether a
+device is theirs. The first time that wait ends, Station grants another 30
+checks. Further device waits do not renew that allowance until a message
+is sent or accepted. A message whose key another attempt holds, including a
 claim that is only old (owner alive or unknown, which may still deliver),
 stays `queued` and is never sent twice. It holds the messages behind it until
 that attempt resolves or its sender withdraws it.
@@ -758,8 +782,9 @@ own text). `reasonCode` is one of `not_permitted`, `device_not_permitted`,
 file was no longer stored when it was due to be sent; nothing was sent),
 `attachment_input_unsupported` (the engine takes no files), `attachment_disk_low`
 (the computer Station runs on is almost full), `attachment_limit_reached` (the
-Station's own limit for files is reached), or `start_refused`
-for any other refusal. Every client of the conversation sees the same list, except that
+Station's own limit for files is reached), `owner_answers_first` (the owner
+hasn't said yet whose the chat is), `engine_owner_only`, `access_ended`, or
+`start_refused` for any other refusal. Every client of the conversation sees the same list, except that
 someone else's message that may still be sent (`queued`, `sending`,
 `unconfirmed`) is shown without its `clientTurnId`. A
 conversation you may not read, or a Station without an inbox, answers `404`.
@@ -843,6 +868,11 @@ HTTP409 `inbox_stale_head` and `currentHead`, without a write.
   notes older than seven days (`inboxSettledRetentionMs`). Steer replay fences
   remain until conversation deletion.
 
+Only someone who may change the chat can edit, move or promote a
+follow-up. A message queued or edited on a device with limited access
+keeps that limit through delivery, even after another edit from a device
+with more access.
+
 When the inbox read includes `data.queueControls: true`, the same POST
 supports these actions on the caller's still-waiting follow-ups:
 
@@ -860,7 +890,9 @@ supports these actions on the caller's still-waiting follow-ups:
   steering leaves the source queued.
 
 Edit and move return 200, while accepted promotion returns 202 with the steer
-entry. An entry already claimed for placement cannot be edited or moved.
+entry. An entry already claimed for placement cannot be edited or moved. A device
+the owner has yet to confirm gets 403 with `device_waiting` for these actions and
+for `DELETE` on a follow-up it did not queue itself.
 
 A handoff occurs at most once per durable claim. A crash between claim and
 acknowledgement leaves `unconfirmed`: the UI says **May have been sent** and
@@ -1815,7 +1847,13 @@ operator's paired devices with `orchestration:read` can read it through
 `personalConversationAccess`. Imported turns enter the owner-scoped message
 search projection. `AppConfig.attachedSessionsOutsideProjects` other than `true` stops
 following unattributed transcripts from the next poll, already listed ones
-included; it deletes no imported event, search entry or read grant. A hosted runtime
+included; it deletes no imported event, search entry or read grant. A Project with
+`copyEngineChats: false` keeps out every transcript attributed to it, whatever that
+setting says. While such a Project exists, a transcript is read only when
+`chatIsOutsideForCertain` says so: `readRepository` returns each lookup with whether
+it is certain, and a missing folder, an unread one, a `.git` it does not understand
+or a helper that did not answer is not. Undecided transcripts are looked at again on
+the next poll; one the log already files under a Project that copies goes on. A hosted runtime
 (`STATION_HOSTED_TENANT_REGISTRY_FILE` set) never follows unattributed
 transcripts. It does follow attributed ones, but without a tenant binding no
 account can read them.
@@ -2738,8 +2776,13 @@ bounds its queue to 1,024 frames or 8 MiB and compacts an
 overflow into `data:changed` with `{ "resync": true }` while keeping the connection.
 The UI invalidates its whole query cache so future query keys also recover.
 Transient effects such as toasts, navigation and approval prompts may be dropped
-on overflow and are not replayed. The initial
-`acp:status` frame repairs status changes missed while disconnected.
+on overflow and are not replayed. Only the owner's stream receives
+the initial `acp:status` frame to repair status changes missed while
+disconnected. A member's stream omits the owner's engine and update
+events. A change of identity or access ends the stream. If an account
+provider cannot recheck a live sign-in, Station ends the stream within
+five minutes. On `station:reconnect`, the SDK waits `afterMs` after
+the stream ends and reconnects from the same cursor.
 The SDK consumer compares the full last-applied status for that server authority,
 including changes missed while disconnected, before invalidating status queries. It has no SSE
 IDs or replay promise: EventBus events are not persisted, and replaying effects
@@ -2859,6 +2902,12 @@ completing; the diagnostic deliberately does not answer it for you.
 ## Review work in the attention inbox
 
 `GET /api/attention` returns `{success: true, data: {items, pendingCount, needsYouCount, needsYouCountByProject}}`.
+On a personal Station the owner may see a `login-owner` item for each
+sign-in awaiting a decision, an `access-tokens-waiting` item for tokens
+that need review and an `automations-held` item for jobs that cannot run.
+See [device access](api.md#people-and-station-groups) and
+[personal access tokens](api.md#personal-access-tokens).
+
 Acknowledged and actively snoozed items remain in `items`. The general
 `pendingCount` counts every pending item. `needsYouCount` counts the viewer's
 pending decision kinds and drives the Inbox badge. `needsYouCountByProject`
@@ -3177,7 +3226,8 @@ A Station operator can browse the host's provider transcripts on a personal
 Station while the **Third-party history** setting is on and the provider is
 consented ([Settings](../user/settings.md#third-party-history)). Hosted
 Stations mount none of these routes. Every route needs owner standing: the
-operator at the host or one of the owner's own paired devices.
+operator at the host or one of the operator's paired devices with owner-device
+standing; a device paired with limited access is refused.
 
 - `GET /api/orchestration/external-history/settings` returns
   `ExternalSessionHistorySettings` (`@kontourai/station-contracts/orchestration`):

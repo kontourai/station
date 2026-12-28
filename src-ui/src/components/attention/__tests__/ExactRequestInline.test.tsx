@@ -268,6 +268,53 @@ test('a failed decision stays on the row, checks in the background, and falls ba
   ).toHaveLength(1);
 });
 
+test("a request in a chat with a part of somebody else's says why it can't be approved, and Deny goes through", async () => {
+  const sent: string[] = [];
+  const fetch = vi.fn(async (_url: unknown, init?: RequestInit) => {
+    if (init?.method !== 'POST') return ok(open);
+    const { decision } = JSON.parse(String(init.body)) as { decision: string };
+    sent.push(decision);
+    if (decision === 'decline')
+      return ok(null, {
+        receipt: {
+          commandId: 'receipt-a',
+          status: 'accepted',
+          threadId: reference.threadId,
+          commandType: 'respondToRequest',
+        },
+      });
+    return new Response(
+      JSON.stringify({
+        success: false,
+        error:
+          'Somebody else started all or part of this chat, so this request can’t be approved. You can still deny it.',
+        code: 'chat-part-somebody-elses',
+      }),
+      { status: 400, headers: { 'Content-Type': 'application/json' } },
+    );
+  });
+  vi.stubGlobal('fetch', fetch);
+  wrap(<ExactRequestInline reference={reference} />);
+  const approve = await screen.findByRole('button', { name: 'Approve once' });
+  await waitFor(() =>
+    expect((approve as HTMLButtonElement).disabled).toBe(false),
+  );
+  fireEvent.click(approve);
+
+  expect(await screen.findByText('Not approved')).toBeTruthy();
+  expect(screen.getByText(/You can still deny it\.$/)).toBeTruthy();
+  expect(screen.queryByText(/Check the chat|try again/i)).toBeNull();
+  expect(
+    (screen.getByRole('button', { name: 'Approve once' }) as HTMLButtonElement)
+      .disabled,
+  ).toBe(true);
+  const deny = screen.getByRole('button', { name: /^Deny/ });
+  expect((deny as HTMLButtonElement).disabled).toBe(false);
+  fireEvent.click(deny);
+  expect(await screen.findByText(/^Denied\./)).toBeTruthy();
+  expect(sent).toEqual(['accept', 'decline']);
+});
+
 test('a newer exact request on the same row can be answered again', async () => {
   const fetch = vi.fn(async (url: unknown, init?: RequestInit) => {
     if (init?.method === 'POST')

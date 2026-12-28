@@ -1,0 +1,7 @@
+{
+  "revision": "9ac82800a11e83ba0db468bdfbb78d1d6cf65aab",
+
+  "notes": [
+    {"path":"docs/design/automations.md","note":"Rechecked against the threat model edits (local accounts count; later starts trust only the recorded host login); this page's references remain accurate.","inputs":["docs/security/remote-access-threat-model.md"]}
+  ]
+}

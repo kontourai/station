@@ -29,6 +29,7 @@ import {
 } from 'node:path';
 import { fileTreeOps } from '../../telemetry/metrics.js';
 import { createLogger } from '../../utils/logger.js';
+import { isOpenedFileAt } from '../../utils/opened-file.js';
 import {
   FileMentionIndex,
   type PathMatch,
@@ -267,7 +268,7 @@ export class FileTreeService {
       const isDir = stat.isDirectory();
       return {
         name: basename(resolvedPath),
-        path: relative(base, resolvedPath),
+        path: relative(base, resolvedPath).split(sep).join('/'),
         type: isDir ? 'directory' : 'file',
         size: isDir ? undefined : stat.size,
         modified: stat.mtime.toISOString(),
@@ -319,6 +320,8 @@ export class FileTreeService {
           (constants.O_NOFOLLOW ?? 0),
       );
       try {
+        if (!(await isOpenedFileAt(handle, resolved)))
+          throw new Error(`The file changed while it was opened: ${rel}`);
         const stat = await handle.stat();
         if (!stat.isFile())
           throw new FilePreviewError(
@@ -500,7 +503,7 @@ export class FileTreeService {
     const isDir = stat.isDirectory();
     return {
       name: basename(abs),
-      path: relative(realRoot, abs),
+      path: relative(realRoot, abs).split(sep).join('/'),
       type: isDir ? 'directory' : 'file',
       size: isDir ? undefined : stat.size,
       modified: stat.mtime.toISOString(),

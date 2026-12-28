@@ -75,7 +75,8 @@ independently of Draft references. Clickable prototypes require publishing tools
 
 With **Chat images from the host** on (**Settings → Agent runs**, on by
 default), a Markdown image in a reply whose address is an absolute path on the
-Station host, or a `file:` URL, is shown on every device, including the phone
+Station host (`/work/chart.png`, or one that starts with a drive letter on
+Windows), or a `file:` URL, is shown on every device, including the phone
 app, without a Project. When the reply finishes, Station reads each named image
 once and keeps a copy as a chat attachment, so it is served like an image you
 attached: only to people who can read that chat.
@@ -226,8 +227,9 @@ can highlight one of its choices to point it out. Choices stay visible while
 the reply composer is unavailable and become selectable when it is ready.
 
 **Open beside** opens the same reply in the right region when there is room.
-**Pin to Board** adds it to the Session or Task Board. A pin follows access to
-the original conversation. When the conversation belongs to a Task, use
+**Pin to Board** adds it to the Session or Task Board. To pin to a Session
+Board, you must be able to change the chat. A pin follows access to the
+original conversation. When the conversation belongs to a Task, use
 **Keep in Task** to save a downloadable copy in its Outputs. The action may
 appear under **More visual reply actions**. A downloaded copy can run scripts
 outside Station's sandbox when you open it in a browser.

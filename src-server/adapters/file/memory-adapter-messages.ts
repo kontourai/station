@@ -18,7 +18,7 @@ import { createLogger } from '../../utils/logger.js';
 import { readNdjsonLines } from '../../utils/ndjson-lines.js';
 import { parseReasoningFromMessage } from '../../utils/reasoning-parser.js';
 import { withFileMutation } from './memory-adapter-mutation-queue.js';
-import { MemoryAdapterPaths } from './memory-adapter-paths.js';
+import { isOnePlainPart, MemoryAdapterPaths } from './memory-adapter-paths.js';
 
 interface UIMessageWithMetadata extends UIMessage {
   metadata?: Record<string, any>;
@@ -540,6 +540,7 @@ async function readStoredMessagesWithRecovery({
   conversationId: string;
   options?: GetMessagesOptions;
 }): Promise<{ messages: UIMessage[]; recovery: TornTailRecovery | null }> {
+  if (!isOnePlainPart(conversationId)) return { messages: [], recovery: null };
   let resourceId = await resolveResourceId(conversationId, userId);
   let messagesPath = paths.getMessagesPath(resourceId, conversationId);
 

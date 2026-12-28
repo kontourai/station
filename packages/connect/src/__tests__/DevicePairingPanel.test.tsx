@@ -3,6 +3,7 @@
 import { setImmediate as nextTask } from 'node:timers/promises';
 import { pairingScopePresetString } from '@kontourai/station-contracts';
 import {
+  type LoginOwnerAnswer,
   PUBLIC_DEVICE_PAIRING_ACCESS_REQUEST_PATH,
   PUBLIC_DEVICE_PAIRING_REQUEST_PATH,
   PUBLIC_STATION_HANDSHAKE_PATH,
@@ -36,6 +37,7 @@ import {
   JoinDevicePairingPanel,
 } from '../react/DevicePairingPanel';
 import { pairingHandshake } from './fixtures/pairing-handshake';
+import { pairingReplies } from './fixtures/pairing-replies';
 
 vi.mock('../react/QRDisplay', () => ({
   QRDisplay: ({ url }: { url: string }) => (
@@ -1592,7 +1594,7 @@ describe('device pairing panels', () => {
     ],
     [
       'identity_credential_quota_reached',
-      'This Station has already granted you as many devices as it allows. Remove one under Station › Devices with access, then try again.',
+      'This Station has already granted you as many devices as it allows. Remove one in Manage Station › Devices with access, then try again.',
     ],
   ])(
     'direct access explains %s without blaming the app address',
@@ -1996,7 +1998,51 @@ describe('device pairing panels', () => {
     ]);
   });
 
-  test('says what a request asks for; Limit access narrows it, and Approve sends only what is kept', async () => {
+  test('offers no elevated choice on the owner’s own device while it may open a terminal', async () => {
+    const request = {
+      requestId: 'request-own',
+      offerId: 'offer-own',
+      deviceName: 'Casey phone',
+      scope:
+        'orchestration:read orchestration:operate terminal:operate coding:exec approval:full-access',
+      createdAt: Date.now(),
+      expiresAt: Date.now() + 60_000,
+      source: 'same-origin',
+      status: 'pending',
+      deviceOwner: 'operator',
+      ownDeviceActsAsOwner: true,
+    };
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const path = new URL(String(input)).pathname;
+      if (path === '/api/pairing/requests')
+        return response({ requests: [request] });
+      if (path === '/api/pairing/devices') return response({ devices: [] });
+      return response({ error: 'unexpected' }, 500);
+    });
+    render(
+      <HostDevicePairingPanel
+        apiBase="https://station.example.test"
+        publicEndpoint="https://station.public.test"
+        getCredential={() => 'operator-credential'}
+        onCancel={vi.fn()}
+      />,
+    );
+    expect(await screen.findByText('everything you can do here')).toBeTruthy();
+    expect(screen.queryByText(/Approving grants only/)).toBeNull();
+    fireEvent.click(screen.getByText('Change'));
+    expect(screen.queryByRole('checkbox', { name: /Run commands/ })).toBeNull();
+    // Without a terminal the two are a real choice, and start off.
+    fireEvent.click(screen.getByRole('checkbox', { name: /^Terminal/ }));
+    expect(screen.queryByText('everything you can do here')).toBeNull();
+    expect(
+      screen.getByRole('checkbox', { name: /Run commands/ }),
+    ).toHaveProperty('checked', false);
+    expect(
+      screen.getByRole('checkbox', { name: /Skip approval prompts/ }),
+    ).toHaveProperty('checked', false);
+  });
+
+  test('says what a request asks for, leaves the elevated grant unticked, and Approve sends what is kept', async () => {
     const request = {
       requestId: 'request-trim',
       offerId: 'offer-trim',
@@ -2034,13 +2080,12 @@ describe('device pairing panels', () => {
     expect(
       screen.getByText('Read, Operate, Terminal, Skip approval prompts'),
     ).toBeTruthy();
-    fireEvent.click(screen.getByText('Limit access'));
+    fireEvent.click(screen.getByText('Change'));
     const skipPrompts = screen.getByRole('checkbox', {
       name: /Skip approval prompts/,
     }) as HTMLInputElement;
-    // Approving keeps what was asked unless it is limited.
-    expect(skipPrompts.checked).toBe(true);
-    fireEvent.click(skipPrompts);
+    // Off until somebody ticks it.
+    expect(skipPrompts.checked).toBe(false);
     expect(screen.getByText('Read, Operate, Terminal')).toBeTruthy();
     enterMatchNumber();
     fireEvent.click(screen.getByRole('button', { name: 'Approve' }));
@@ -2055,50 +2100,62 @@ describe('device pairing panels', () => {
     );
   });
 
-  test('a refused approval that kept an elevated grant says to limit it, with a command that grants what was kept', async () => {
-    const request = {
-      requestId: 'request-kept',
-      offerId: 'offer-kept',
-      deviceName: 'Casey phone',
-      scope:
-        'orchestration:read orchestration:operate terminal:operate approval:full-access',
-      createdAt: Date.now(),
-      expiresAt: Date.now() + 60_000,
-      source: 'same-origin',
-      status: 'pending',
-    };
-    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
-      const path = new URL(String(input)).pathname;
-      if (path === '/api/pairing/requests/request-kept/confirm')
-        return response(
-          {
-            error: 'approval_requires_operator',
-            operatorCli: 'npx @kontourai/station-cli@nightly',
-          },
-          403,
-        );
-      if (path === '/api/pairing/requests')
-        return response({ requests: [request] });
-      if (path === '/api/pairing/devices') return response({ devices: [] });
-      return response({ error: 'unexpected' }, 500);
-    });
-    render(
-      <HostDevicePairingPanel
-        apiBase="https://station.example.test"
-        publicEndpoint="https://station.public.test"
-        getCredential={() => 'approver-credential'}
-        onCancel={vi.fn()}
-      />,
-    );
-    expect(await screen.findByText(/Casey phone asks for/)).toBeTruthy();
-    enterMatchNumber();
-    fireEvent.click(screen.getByRole('button', { name: 'Approve' }));
-    expect(
-      await screen.findByText(
-        "Only this Station's operator can grant Skip approval prompts. Use Limit access to leave it out of “Casey phone”'s access, or run this on the Station: npx @kontourai/station-cli@nightly environment access approve request-kept. It asks for the number the device shows.",
-      ),
-    ).toBeTruthy();
-  });
+  test.each([
+    [
+      'owner_login_unconfirmed',
+      'Station doesn’t know yet whether this device is yours. Answer that under Needs you on Station’s computer, then try again.',
+    ],
+    [
+      'approval_requires_operator',
+      "Only this Station's operator can grant Skip approval prompts. Untick it under Change, or run this on the Station: npx @kontourai/station-cli@nightly environment access approve request-kept --scope=orchestration:read,orchestration:operate,terminal:operate,approval:full-access. It asks for the number the device shows.",
+    ],
+  ])(
+    'shows the remedy for %s even with an elevated grant',
+    async (error, remedy) => {
+      const request = {
+        requestId: 'request-kept',
+        offerId: 'offer-kept',
+        deviceName: 'Casey phone',
+        scope:
+          'orchestration:read orchestration:operate terminal:operate approval:full-access',
+        createdAt: Date.now(),
+        expiresAt: Date.now() + 60_000,
+        source: 'same-origin',
+        status: 'pending',
+      };
+      vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+        const path = new URL(String(input)).pathname;
+        if (path === '/api/pairing/requests/request-kept/confirm')
+          return response(
+            {
+              error,
+              operatorCli: 'npx @kontourai/station-cli@nightly',
+            },
+            403,
+          );
+        if (path === '/api/pairing/requests')
+          return response({ requests: [request] });
+        if (path === '/api/pairing/devices') return response({ devices: [] });
+        return response({ error: 'unexpected' }, 500);
+      });
+      render(
+        <HostDevicePairingPanel
+          apiBase="https://station.example.test"
+          publicEndpoint="https://station.public.test"
+          getCredential={() => 'approver-credential'}
+          onCancel={vi.fn()}
+        />,
+      );
+      expect(await screen.findByText(/Casey phone asks for/)).toBeTruthy();
+      fireEvent.click(screen.getByText('Change'));
+      fireEvent.click(
+        screen.getByRole('checkbox', { name: /Skip approval prompts/ }),
+      );
+      enterMatchNumber();
+      fireEvent.click(screen.getByRole('button', { name: 'Approve' }));
+      expect(await screen.findByText(remedy)).toBeTruthy();
+    },
+  );
 
   test('a passkey approval remains pending and offers the review link', async () => {
     const pending = {
@@ -2260,7 +2317,7 @@ describe('device pairing panels', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Approve' }));
     expect(
       await screen.findByText(
-        'Approving “Laptop browser” needs a trusted Station session. Run this on the Station: station environment access approve request-person --bind-person. It asks for the number the device shows.',
+        'Approving “Laptop browser” needs a trusted Station session. Run this on the Station: station environment access approve request-person --scope=orchestration:read,orchestration:operate,terminal:operate --bind-person. It asks for the number the device shows.',
       ),
     ).toBeTruthy();
   });
@@ -3280,6 +3337,15 @@ describe('device pairing panels', () => {
     return (await screen.findByRole('alert')).textContent ?? '';
   }
 
+  test('a code refused for a conflicting account points to sign-out', async () => {
+    expect(await scanAndRequest(403, 'account_identity_conflict')).toBe(
+      "An account is signed in here that doesn't belong to this device. Sign out of it, then try again.",
+    );
+    expect(
+      screen.queryByRole('button', { name: 'Sign out on this device' }),
+    ).toBeNull();
+  });
+
   test('a scanned code the Station says expired tells the user to get a new one', async () => {
     const message = await scanAndRequest(410, 'offer_expired');
 
@@ -3637,6 +3703,12 @@ describe('device pairing panels', () => {
     ],
     [
       403,
+      { error: 'owner_login_unconfirmed' },
+      {},
+      'Station doesn’t know yet whether this device is yours. Answer that under Needs you on Station’s computer, then try again.',
+    ],
+    [
+      403,
       { error: { code: 'policy_denied' } },
       {},
       'This Station refused to create a pairing code. Ask its operator to review this device’s access.',
@@ -3645,7 +3717,7 @@ describe('device pairing panels', () => {
       403,
       { error: { code: 'origin_forbidden' } },
       {},
-      'This page’s address isn’t on this Station’s allowed addresses. Add it under Station › Devices with access › Allowed addresses, then try again.',
+      'This page’s address isn’t on this Station’s allowed addresses. Add it in Manage Station › Devices with access › Allowed addresses, then try again.',
     ],
     [
       429,
@@ -4128,14 +4200,14 @@ describe('explicit verified-person pairing consent', () => {
         onCancel={vi.fn()}
       />,
     );
-    expect(
-      await screen.findByRole('group', {
-        name: 'Approve account-bound Device',
-      }),
-    ).toBeTruthy();
-    expect(
-      screen.queryByRole('radio', { name: /ordinary Personal Device/ }),
-    ).toBeNull();
+    const group = await screen.findByRole('group', {
+      name: 'Whose device is this?',
+    });
+    expect(within(group).getAllByRole('radio')).toHaveLength(1);
+    const guest = within(group).getByRole('radio', {
+      name: 'Guest Account’s device They use Station as themselves, in the Projects they’re added to. At first they can only read shared work. Station may ask for your passkey.',
+    });
+    expect((guest as HTMLInputElement).checked).toBe(false);
     expect(
       (screen.getByRole('button', { name: 'Approve' }) as HTMLButtonElement)
         .disabled,
@@ -4197,7 +4269,9 @@ describe('explicit verified-person pairing consent', () => {
       await waitFor(() => expect(approved).toBe(true));
       if (bindPerson && !acknowledged)
         expect(
-          await screen.findByText(/did not confirm person binding/),
+          await screen.findByText(
+            /did not confirm person binding.*Devices with access/,
+          ),
         ).toBeTruthy();
       const call = fetchSpy.mock.calls.find(([input]) =>
         new URL(String(input)).pathname.endsWith('/person-request/confirm'),
@@ -4212,6 +4286,411 @@ describe('explicit verified-person pairing consent', () => {
       );
     },
   );
+
+  /**
+   * RD-2: every device belongs to a principal. For a Tailscale login that
+   * isn't on record as the operator's Station asks "Whose device is this?",
+   * and nothing is preselected. A viewer who is not the operator binds the
+   * requester without being asked, and cannot approve a request with no
+   * verified identity. The operator's own login shows no choice at all.
+   */
+  describe('whose device an approval makes it', () => {
+    const tailnetRequest = (deviceOwner?: string) => ({
+      requestId: 'owner-request',
+      offerId: 'owner-offer',
+      deviceName: 'Someone phone',
+      status: 'pending',
+      source: 'tailnet',
+      requester: { provider: 'tailscale-serve', login: 'someone@example.test' },
+      expiresAt: Date.now() + 60_000,
+      ...(deviceOwner ? { deviceOwner } : {}),
+    });
+    const renderWith = (
+      list: { status: number; body: { requests: Record<string, unknown>[] } },
+      confirmation?: { status: number; body: object },
+      loginAnswers: LoginOwnerAnswer[] = [],
+    ) => {
+      let approved = false;
+      const fetchSpy = vi
+        .spyOn(globalThis, 'fetch')
+        .mockImplementation(async (input) => {
+          const path = new URL(String(input)).pathname;
+          if (path === '/api/pairing/requests')
+            return response(
+              approved ? { requests: [] } : list.body,
+              list.status,
+            );
+          if (path === '/api/pairing/devices')
+            return response({ devices: [], loginAnswers });
+          if (
+            path === '/api/pairing/requests/owner-request/confirm' &&
+            confirmation
+          ) {
+            approved = true;
+            return response(confirmation.body, confirmation.status);
+          }
+          return response({ error: 'unexpected' }, 500);
+        });
+      render(
+        <HostDevicePairingPanel
+          apiBase="https://station.example.test"
+          publicEndpoint="https://station.example.test"
+          getCredential={() => 'operator-credential'}
+          onCancel={vi.fn()}
+        />,
+      );
+      const confirmBody = async () => {
+        await waitFor(() => {
+          expect(approved).toBe(true);
+          expect(screen.queryByRole('button', { name: 'Approve' })).toBeNull();
+        });
+        expect(screen.queryByText(/did not confirm person binding/)).toBeNull();
+        return fetchSpy.mock.calls.find(([input]) =>
+          new URL(String(input)).pathname.endsWith('/owner-request/confirm'),
+        )?.[1]?.body;
+      };
+      return { confirmBody };
+    };
+
+    const preview = (request: Record<string, unknown>) =>
+      renderWith({ status: 200, body: { requests: [request] } });
+    const ownerNotice =
+      'This device will be yours. It acts as you, the Station owner, with the access you approve here.';
+
+    test('explains owner access for a device without a verified login', async () => {
+      preview({
+        ...tailnetRequest('operator'),
+        source: 'same-origin',
+        requester: undefined,
+      });
+      await screen.findByRole('button', { name: 'Approve' });
+      expect(screen.getByText(ownerNotice)).toBeTruthy();
+      expect(
+        screen.queryByRole('group', { name: 'Whose device is this?' }),
+      ).toBeNull();
+    });
+
+    test.each([
+      ['This is my device', { bindVerifiedIdentity: false }],
+      ['Somebody else’s device', { bindVerifiedIdentity: true }],
+    ] as const)(
+      'for a login that isn’t theirs the operator chooses “%s” before approving',
+      async (choice, binding) => {
+        const login = `app-${binding.bindVerifiedIdentity}@example.test`;
+        const replies = pairingReplies(login, 'Phone · Safari', 'ask', 'app');
+        const { confirmBody } = renderWith(
+          replies.list,
+          replies.confirmed(binding.bindVerifiedIdentity),
+        );
+        const group = await screen.findByRole('group', {
+          name: 'Whose device is this?',
+        });
+        expect(screen.getByText(`Asking as ${login}`)).toBeTruthy();
+        expect(screen.queryByText(ownerNotice)).toBeNull();
+        const warning = `Choose “This is my device” only if ${login} is your own. Everything under it will act as you, the Station owner, and can run commands on Station’s computer.`;
+        expect(within(group).queryByText(warning)).toBeNull();
+        expect(
+          within(group).getByText('Choose whose device this is first.'),
+        ).toBeTruthy();
+
+        expect(
+          within(group).getByText(/applies to everything under this sign-in/),
+        ).toBeTruthy();
+        for (const option of within(group).getAllByRole('radio'))
+          expect((option as HTMLInputElement).checked).toBe(false);
+        expect(
+          screen.queryByRole('checkbox', { name: /Recognize this device/ }),
+        ).toBeNull();
+        enterMatchNumber();
+        const approve = screen.getByRole('button', {
+          name: 'Approve',
+        }) as HTMLButtonElement;
+        expect(approve.disabled).toBe(true);
+        fireEvent.click(
+          within(group).getByRole('radio', { name: new RegExp(choice) }),
+        );
+        expect(approve.disabled).toBe(false);
+        expect(Boolean(within(group).queryByText(warning))).toBe(
+          !binding.bindVerifiedIdentity,
+        );
+        expect(
+          within(group).queryByText('Choose whose device this is first.'),
+        ).toBeNull();
+        fireEvent.click(approve);
+        expect(await confirmBody()).toBe(
+          JSON.stringify({ ...binding, matchNumber: MATCH_NUMBER }),
+        );
+      },
+    );
+
+    test.each([true, false])(
+      'explains account sign-out with a Tailscale login recorded as the owner’s: %s',
+      async (mine) => {
+        const request = {
+          ...tailnetRequest(),
+          accountCandidate: {
+            issuer: 'https://accounts.example.test',
+            subject: 'account-123',
+            displayName: 'Sam',
+          },
+        };
+        renderWith({ status: 200, body: { requests: [request] } }, undefined, [
+          {
+            login: request.requester.login,
+            decision: mine ? 'mine' : 'open',
+            ownLogin: false,
+            preparedDeviceIds: [],
+          },
+        ]);
+        const group = within(
+          await screen.findByRole('group', { name: 'Whose device is this?' }),
+        );
+        expect(screen.queryByText(ownerNotice)).toBeNull();
+        // A login recorded as the owner's is not offered as somebody else's.
+        expect(
+          group.queryByRole('radio', {
+            name: 'someone@example.test’s device They use Station as themselves, in the Projects they’re added to.',
+          }),
+        ).toEqual(
+          mine
+            ? null
+            : group.getByRole('radio', {
+                name: 'someone@example.test’s device They use Station as themselves, in the Projects they’re added to.',
+              }),
+        );
+        const owner =
+          "This is my device Once Sam signs out there, it acts as you, the Station owner, with the access you approve here. That can include running commands on Station's computer.";
+        expect(
+          group.getByRole('radio', {
+            name: mine
+              ? owner
+              : `${owner} Station may also ask you whose someone@example.test is.`,
+          }),
+        ).toBeTruthy();
+      },
+    );
+
+    test('warns about the computer’s sign-in only when giving that device to somebody else', async () => {
+      preview({ ...tailnetRequest('ask'), ownerHostLogin: true });
+      const card = within(
+        await screen.findByRole('group', { name: 'Whose device is this?' }),
+      );
+      const warning = /is the sign-in of Station’s computer/;
+      expect(card.queryByText(warning)).toBeNull();
+      fireEvent.click(
+        card.getByRole('radio', { name: /Somebody else’s device/ }),
+      );
+      expect(card.getByText(warning)).toBeTruthy();
+      fireEvent.click(card.getByRole('radio', { name: 'This is my device' }));
+      expect(card.queryByText(warning)).toBeNull();
+    });
+
+    test.each([
+      ['operator-required', undefined],
+      ['ask', 'passkey-page'],
+      ['person', 'passkey-page'],
+    ] as const)(
+      'points to an owner surface for %s with %s',
+      async (deviceOwner, numberEntry) => {
+        if (deviceOwner === 'operator-required')
+          renderWith(
+            pairingReplies(
+              'mine@example.test',
+              'Phone · Safari',
+              'operator-required',
+              'passkey',
+            ).list,
+          );
+        else preview({ ...tailnetRequest(deviceOwner), numberEntry });
+        expect(
+          await screen.findByText(
+            /Only the Station owner can answer this: on Station’s computer, or on a phone of theirs with full access/,
+          ),
+        ).toBeTruthy();
+        expect(
+          screen.queryAllByRole('radio', {
+            name: /This is my device|Somebody else’s device/,
+          }),
+        ).toHaveLength(0);
+        expect(screen.queryByText(/Next, type the number/)).toBeNull();
+        expect(
+          screen.queryByRole('textbox', { name: /Number shown/ }),
+        ).toBeNull();
+        expect(
+          screen.getByRole<HTMLButtonElement>('button', {
+            name: /^(Approve|Continue)$/,
+          }).disabled,
+        ).toBe(true);
+      },
+    );
+
+    test('a browser with both identities can use its verified login or ordinary device access', async () => {
+      preview({
+        ...tailnetRequest(),
+        accountCandidate: {
+          issuer: 'https://accounts.example.test',
+          subject: 'account-123',
+          displayName: 'Collaborator Account',
+        },
+      });
+      const person = await screen.findByRole('radio', {
+        name: /someone@example\.test’s device/,
+      });
+      expect(
+        screen.queryByRole('radio', {
+          name: /Collaborator Account’s device/,
+        }),
+      ).toBeNull();
+      const hint = screen.getByText(
+        'To use Collaborator Account’s account instead, ask them to open the invitation without Tailscale.',
+      );
+      const personal = screen.getByRole('radio', {
+        name: /This is my device/,
+      });
+      expect(personal.compareDocumentPosition(hint)).toBe(
+        Node.DOCUMENT_POSITION_FOLLOWING,
+      );
+      fireEvent.click(person);
+      expect((person as HTMLInputElement).checked).toBe(true);
+      fireEvent.click(personal);
+      expect((personal as HTMLInputElement).checked).toBe(true);
+      expect((person as HTMLInputElement).checked).toBe(false);
+    });
+
+    test('a passkey owner reviews rights and answers a verified login beside an account in the app', async () => {
+      preview({
+        ...tailnetRequest(),
+        numberEntry: 'passkey-page',
+        scope: 'orchestration:read',
+        accountCandidate: {
+          issuer: 'https://accounts.example.test',
+          subject: 'account-123',
+          displayName: 'Guest',
+        },
+      });
+      const personal = await screen.findByRole('radio', {
+        name: /This is my device/,
+      });
+      expect(
+        screen.queryByRole('radio', {
+          name: /someone@example\.test’s device/,
+        }),
+      ).toBeNull();
+      expect(
+        screen.queryByRole('radio', { name: /Guest’s device/ }),
+      ).toBeNull();
+      expect(
+        screen.getByText(
+          'To use Guest’s account instead, ask them to open the invitation without Tailscale.',
+        ),
+      ).toBeTruthy();
+      expect(
+        screen.getByText(
+          'Approve this request in the Station app on Station’s computer.',
+        ),
+      ).toBeTruthy();
+      const next = screen.getByRole<HTMLButtonElement>('button', {
+        name: 'Continue',
+      });
+      expect(next.disabled).toBe(true);
+      fireEvent.click(personal);
+      expect(next.disabled).toBe(false);
+    });
+
+    test('asking for access while signed in leaves both device choices open', async () => {
+      preview({
+        requestId: 'owner-request',
+        offerId: 'owner-offer',
+        deviceName: 'New browser',
+        source: 'same-origin',
+        status: 'pending',
+        expiresAt: Date.now() + 60_000,
+        accountCandidate: {
+          issuer: 'https://accounts.example.test',
+          subject: 'guest-123',
+          displayName: 'Guest',
+        },
+      });
+      const group = within(
+        await screen.findByRole('group', { name: 'Whose device is this?' }),
+      );
+      for (const name of [/Guest’s device/, /This is my device/])
+        expect(
+          group.getByRole<HTMLInputElement>('radio', { name }).checked,
+        ).toBe(false);
+      expect(
+        screen.getByRole<HTMLButtonElement>('button', { name: 'Approve' })
+          .disabled,
+      ).toBe(true);
+    });
+
+    test('the operator’s own login asks nothing new', async () => {
+      const replies = pairingReplies(
+        'owner@example.test',
+        'Owner phone',
+        'operator',
+      );
+      const { confirmBody } = renderWith(
+        replies.list,
+        replies.confirmed(false),
+      );
+      await screen.findByText('Asking as owner@example.test');
+      expect(screen.queryByText(ownerNotice)).toBeNull();
+      expect(
+        screen.queryByRole('checkbox', { name: /Recognize this device/ }),
+      ).toBeNull();
+      expect(
+        screen.queryByRole('group', { name: 'Whose device is this?' }),
+      ).toBeNull();
+      enterMatchNumber();
+      fireEvent.click(screen.getByRole('button', { name: 'Approve' }));
+      expect(await confirmBody()).toBe(
+        JSON.stringify({ matchNumber: MATCH_NUMBER }),
+      );
+    });
+
+    test('a second device under somebody else’s login belongs to that person', async () => {
+      const replies = pairingReplies(
+        'guest@example.test',
+        'Tablet 2',
+        'person',
+      );
+      const { confirmBody } = renderWith(replies.list, replies.confirmed(true));
+      expect(
+        await screen.findByText(
+          'This device will belong to guest@example.test.',
+        ),
+      ).toBeTruthy();
+      expect(
+        screen.queryByRole('group', { name: 'Whose device is this?' }),
+      ).toBeNull();
+      enterMatchNumber();
+      fireEvent.click(screen.getByRole('button', { name: 'Approve' }));
+      expect(await confirmBody()).toBe(
+        JSON.stringify({
+          bindVerifiedIdentity: true,
+          matchNumber: MATCH_NUMBER,
+        }),
+      );
+    });
+
+    test('a request only the operator can approve has Approve disabled', async () => {
+      preview({
+        ...tailnetRequest('operator-required'),
+        source: 'pairing-code',
+        requester: undefined,
+      });
+      expect(
+        await screen.findByText(
+          'Only this Station’s operator can approve this device.',
+        ),
+      ).toBeTruthy();
+      expect(
+        (screen.getByRole('button', { name: 'Approve' }) as HTMLButtonElement)
+          .disabled,
+      ).toBe(true);
+    });
+  });
 
   test('names number fields and Approve buttons by device when several requests are listed', async () => {
     const target = {
@@ -4346,7 +4825,7 @@ describe('explicit verified-person pairing consent', () => {
     ).toBeNull();
     fireEvent.click(
       screen.getByRole('radio', {
-        name: /Use Fixture account’s Project access/,
+        name: /Fixture account’s device/,
       }),
     );
     fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
@@ -4364,11 +4843,7 @@ describe('explicit verified-person pairing consent', () => {
       offerId: 'account-offer',
       deviceName: 'Collaborator phone',
       status: 'pending',
-      source: 'tailnet',
-      requester: {
-        provider: 'tailscale-serve',
-        login: 'collaborator@example.test',
-      },
+      source: 'pairing-code',
       accountCandidate: {
         issuer: 'https://accounts.example.test',
         subject: 'account-123',
@@ -4409,20 +4884,17 @@ describe('explicit verified-person pairing consent', () => {
         onCancel={vi.fn()}
       />,
     );
-    const person = await screen.findByRole('radio', {
-      name: /Use verified Tailscale identity collaborator@example.test/,
+    const account = await screen.findByRole('radio', {
+      name: /Collaborator Account’s device/,
     });
-    const account = screen.getByRole('radio', {
-      name: /Use Collaborator Account’s Project access/,
-    });
+    expect(
+      screen.queryByText(/open the invitation without Tailscale/),
+    ).toBeNull();
     expect((account as HTMLInputElement).checked).toBe(false);
     const approve = screen.getByRole('button', { name: 'Approve' });
     expect((approve as HTMLButtonElement).disabled).toBe(true);
-    fireEvent.click(person);
-    expect((person as HTMLInputElement).checked).toBe(true);
     fireEvent.click(account);
     expect((account as HTMLInputElement).checked).toBe(true);
-    expect((person as HTMLInputElement).checked).toBe(false);
     fireEvent.click(screen.getByText('Account details'));
     expect(
       screen.getByText(/Account provider: https:\/\/accounts\.example\.test/),
@@ -4481,11 +4953,22 @@ describe('explicit verified-person pairing consent', () => {
     );
     const approve = await screen.findByRole('button', { name: 'Approve' });
     expect((approve as HTMLButtonElement).disabled).toBe(true);
-    fireEvent.click(
-      screen.getByRole('radio', {
-        name: /Approve as an ordinary Personal Device/,
-      }),
-    );
+    const group = screen.getByRole('group', { name: 'Whose device is this?' });
+    const account = within(group).getByRole('radio', {
+      name: 'Collaborator Account’s device They use Station as themselves, in the Projects they’re added to. At first they can only read shared work. Station may ask for your passkey.',
+    });
+    const own = within(group).getByRole('radio', {
+      name: "This is my device Once Collaborator Account signs out there, it acts as you, the Station owner, with the access you approve here. That can include running commands on Station's computer.",
+    });
+    expect((account as HTMLInputElement).checked).toBe(false);
+    expect((own as HTMLInputElement).checked).toBe(false);
+    const details = within(group)
+      .getByText('Account details')
+      .closest('details');
+    expect(details?.open).toBe(false);
+    expect(details?.textContent).toContain(request.accountCandidate.issuer);
+    expect(details?.textContent).toContain(request.accountCandidate.subject);
+    fireEvent.click(own);
     expect((approve as HTMLButtonElement).disabled).toBe(false);
     enterMatchNumber();
     fireEvent.click(approve);
@@ -4529,7 +5012,7 @@ describe('explicit verified-person pairing consent', () => {
     );
     fireEvent.click(
       await screen.findByRole('radio', {
-        name: /Use Stale Account’s Project access/,
+        name: /Stale Account’s device/,
       }),
     );
     fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
@@ -4578,9 +5061,9 @@ describe('explicit verified-person pairing consent', () => {
       />,
     );
     fireEvent.click(
-      await screen.findByRole('radio', { name: /Use Member’s Project access/ }),
+      await screen.findByRole('radio', { name: /Member’s device/ }),
     );
-    expect(screen.queryByText('Limit access')).toBeNull();
+    expect(screen.queryByText('Change')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
     expect(await screen.findByText(/needs an owner passkey/)).toBeTruthy();
     expect(
@@ -4630,7 +5113,7 @@ describe('explicit verified-person pairing consent', () => {
       />,
     );
     fireEvent.click(
-      await screen.findByRole('radio', { name: /Use Member’s Project access/ }),
+      await screen.findByRole('radio', { name: /Member’s device/ }),
     );
     fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
     expect(

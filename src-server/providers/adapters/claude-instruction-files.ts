@@ -46,6 +46,7 @@ import {
   fstatSync,
   openSync,
   readdirSync,
+  readFileSync,
   readSync,
 } from 'node:fs';
 import { platform } from 'node:os';
@@ -244,6 +245,105 @@ export function claudeInstructionFilesSettings(
           options: { instructionFiles: STATION_INSTRUCTION_FILES },
         },
       },
+    },
+  };
+}
+
+/**
+ * Patterns for `claudeMdExcludes`: every instruction file that is a person's
+ * and not the Project's. That is the ones in Claude's own config home, a
+ * Project's `CLAUDE.local.md`, and those in the folders above the Project,
+ * which the engine reads as well.
+ */
+export function claudePersonalInstructionFiles(
+  configHome: string,
+  cwd: string,
+): string[] {
+  const above: string[] = [];
+  for (
+    let folder = nodePath.dirname(cwd);
+    ;
+    folder = nodePath.dirname(folder)
+  ) {
+    above.push(folder);
+    if (folder === nodePath.dirname(folder)) break;
+  }
+  return [
+    ...['CLAUDE.md', 'rules/**'].map((file) => nodePath.join(configHome, file)),
+    nodePath.join(cwd, '**', 'CLAUDE.local.md'),
+    ...above.flatMap((folder) =>
+      [
+        'CLAUDE.md',
+        'CLAUDE.local.md',
+        'AGENTS.md',
+        '.claude/CLAUDE.md',
+        '.claude/rules/**',
+      ].map((file) => nodePath.join(folder, file)),
+    ),
+  ];
+}
+
+/** Not a folder a person keeps more in; past it the rest is not looked at. */
+const PERSONAL_NAMES_MAX = 1_000;
+
+/**
+ * Settings that keep the skills, commands and subagents in Claude's own config
+ * home out of a session: the engine puts their names and descriptions into
+ * every prompt. The Project's own stay, and so do those of installed plugins,
+ * which aren't written by the person.
+ */
+export function claudeWithoutPersonalSkills(configHome: string): {
+  skillOverrides: Record<string, 'off'>;
+  permissions: { deny: string[] };
+} {
+  const entries = (folder: string) => {
+    try {
+      return readdirSync(nodePath.join(configHome, folder), {
+        recursive: true,
+        encoding: 'utf8',
+      })
+        .slice(0, PERSONAL_NAMES_MAX)
+        .map((entry) => entry.split(nodePath.sep));
+    } catch {
+      return [];
+    }
+  };
+  const stem = (file: string) => nodePath.basename(file, '.md');
+  const skills = entries('skills')
+    .filter((path) => path.at(-1) === 'SKILL.md' && path.length > 1)
+    .map((path) => path.at(-2)!);
+  const commands = entries('commands')
+    .filter((path) => path.at(-1)!.endsWith('.md'))
+    // A command in a subfolder goes by its name or `folder:name`.
+    .flatMap((path) => [
+      stem(path.at(-1)!),
+      [...path.slice(0, -1), stem(path.at(-1)!)].join(':'),
+    ]);
+  const agents = entries('agents')
+    .filter((path) => path.at(-1)!.endsWith('.md'))
+    .flatMap((path) => {
+      const names = [stem(path.at(-1)!)];
+      try {
+        const text = readFileSync(
+          nodePath.join(configHome, 'agents', ...path),
+          'utf8',
+        );
+        const named =
+          /^---\r?\n[\s\S]*?^name:\s*["']?([^"'\r\n]+?)["']?\s*$/m.exec(
+            text,
+          )?.[1];
+        if (named) names.push(named);
+      } catch {
+        // Its file name stands.
+      }
+      return names;
+    });
+  return {
+    skillOverrides: Object.fromEntries(
+      [...skills, ...commands].map((name) => [name, 'off' as const]),
+    ),
+    permissions: {
+      deny: [...new Set(agents)].map((name) => `Agent(${name})`),
     },
   };
 }

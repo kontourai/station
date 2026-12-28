@@ -107,7 +107,7 @@ import { liveTurnTarget } from '../utils/conversation-activity';
 import { userFacingErrorMessage } from '../utils/errorText';
 import { sessionAdapterSupportsSteering } from '../utils/execution';
 import { withDeliveryCheck } from '../utils/messageDeliveryState';
-import { describeStationFailure } from '../utils/stationFailure';
+import { describeStationFailure, saidByStation } from '../utils/stationFailure';
 import { isReplayThread } from './orchestration/replay/replay-registry';
 import type { ACPConnectionInfo } from './useACPConnections';
 import { buildOutgoingUserMessage } from './useActiveChatSessions.helpers';
@@ -1050,19 +1050,26 @@ export function useSendMessage(
           if (liveSteer) {
             const code = errorCodeOf(error);
             if (
-              (code === 'inbox_stale_head' || isSteerConflictCode(code)) &&
+              (code === 'inbox_stale_head' ||
+                isSteerConflictCode(code) ||
+                saidByStation(error)) &&
               stationAnswered(error)
             ) {
               failureMessage =
-                code === 'inbox_stale_head'
+                saidByStation(error) ??
+                (code === 'inbox_stale_head'
                   ? 'The conversation changed before Station could accept the steer. Try again.'
-                  : 'This steer conflicted with an earlier message. Review the conversation.';
+                  : 'This steer conflicted with an earlier message. Review the conversation.');
               await liveSteer.refused();
+              const typed =
+                activeChatsStore.getSnapshot()[sessionId]?.input ?? '';
               if (options?.takenText) options.takenText.giveBack();
-              else if (
-                (activeChatsStore.getSnapshot()[sessionId]?.input ?? '') === ''
-              )
+              else if (typed === '')
                 updateChat(sessionId, { input: submittedDraft });
+              else if (submittedDraft && saidByStation(error))
+                updateChat(sessionId, {
+                  input: `${submittedDraft}\n\n${typed}`,
+                });
             } else {
               await liveSteer.unanswered();
               addEphemeralMessage(sessionId, {
@@ -2516,7 +2523,8 @@ export function useSendMessage(
             foregroundIndeterminate ||
             terminalSession ||
             turnStartBlocked ||
-            providerAmbiguityRefused
+            providerAmbiguityRefused ||
+            saidByStation(err)
               ? 'idle'
               : 'error',
           error:
@@ -2621,16 +2629,21 @@ export function useSendMessage(
                   clientTurnId: resolvedTurnId,
                   text: content,
                   description: translated.body,
-                  ...(channelReply ? { canRetry: false } : {}),
+                  ...(channelReply || saidByStation(err)
+                    ? { canRetry: false }
+                    : {}),
                   ...(providerAmbiguityRefused
                     ? {
                         code: MODEL_PROVIDER_AMBIGUOUS_CODE,
                         environmentId: station.environmentId,
                       }
-                    : {}),
-                  diagnostic: [err.code, err.message]
-                    .filter(Boolean)
-                    .join(': '),
+                    : saidByStation(err)
+                      ? { code: err.code }
+                      : {}),
+                  // The sentence already says all of it.
+                  diagnostic: saidByStation(err)
+                    ? ''
+                    : [err.code, err.message].filter(Boolean).join(': '),
                   state: 'not-sent' as const,
                 },
               }
@@ -2690,6 +2703,7 @@ export function useSendMessage(
                   // Refused for the same model every time; the user has to
                   // choose another, so a blind Retry only repeats the refusal.
                   err.code === MODEL_NOT_ADVERTISED_CODE ||
+                  saidByStation(err) ||
                   providerAmbiguityRefused
                 ? undefined
                 : (startInCheckout ?? retry),

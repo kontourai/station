@@ -101,6 +101,8 @@ export class TaskReviewLeadReader {
             stationControlCallerPrincipal(
               record.principal.id,
               record.principal.source,
+              // RD-1: as every caller is derived (`station-control-caller`).
+              record.principal.narrowed === true,
             ),
         },
         this.ports.target(sessionId),

@@ -33,6 +33,12 @@ import { isObjectRecord } from './object-record.js';
 import { SQLITE_CORRUPTION_MARKER_FILE } from './sqlite-corruption-marker.js';
 import { openAndCheckSqliteIntegrity } from './sqlite-store-integrity.js';
 import {
+  admitRemoval,
+  createPrivateDirectorySync,
+  driveKeepsRights,
+  refuseDriveWithoutRights,
+} from './station-home-folder.js';
+import {
   acquireStationHomeMaintenanceLease,
   type StationHomeLifecycleHooks,
 } from './station-home-lifecycle.js';
@@ -1158,7 +1164,7 @@ function createBackup(
         files.map((file) => file.size),
         options.statfs,
       );
-    mkdirSync(staging, { mode: 0o700 });
+    createPrivateDirectorySync(staging, { forKeys: true });
     const stagingStats = lstatSync(staging);
     if (!stagingStats.isDirectory() || stagingStats.isSymbolicLink())
       fail('backup staging root is unsafe');
@@ -1247,6 +1253,8 @@ export function restoreStationHomeBackup(
   if (!options.confirm) fail('restore requires explicit confirmation');
   const limits = canonicalLimits(options);
   const homeDir = canonicalStationHome(options.homeDir);
+  refuseDriveWithoutRights(homeDir);
+  const stillAdmitted = admitRemoval(homeDir);
   const backupDir = realpathSync(resolve(options.backupDir));
   assertExternalPath(homeDir, backupDir);
   const manifest = validateBackupDirectory(backupDir, limits);
@@ -1276,7 +1284,7 @@ export function restoreStationHomeBackup(
   try {
     assertInactive('restore', options.assertInactive);
     const contentRoot = join(backupDir, 'home');
-    mkdirSync(staging, { mode: 0o700 });
+    createPrivateDirectorySync(staging, { forKeys: true });
     const stagingStats = lstatSync(staging);
     if (!stagingStats.isDirectory() || stagingStats.isSymbolicLink())
       fail('restore staging root is unsafe');
@@ -1318,6 +1326,7 @@ export function restoreStationHomeBackup(
     assertInactive('restore', options.assertInactive);
     if (existsSync(homeDir)) {
       if (existsSync(previous)) fail('restore recovery path already exists');
+      stillAdmitted();
       renameSync(homeDir, previous);
       movedPrevious = true;
     }
@@ -1328,12 +1337,19 @@ export function restoreStationHomeBackup(
       movedPrevious = false;
       throw error;
     }
+    // The way back removes what this restore put there, and nothing else.
+    const { dev, ino } = statSync(homeDir, { bigint: true });
     try {
       options.afterPublish?.();
       ensureStationHomeSchemaSync(homeDir);
       fsyncDirectorySync(parent);
     } catch (error) {
       try {
+        const now = statSync(homeDir, { bigint: true, throwIfNoEntry: false });
+        if (now && (now.dev !== dev || now.ino !== ino))
+          throw new Error(
+            `${homeDir} was replaced by another folder meanwhile, so it was not removed.`,
+          );
         rmSync(homeDir, { recursive: true, force: true });
         if (movedPrevious) renameSync(previous, homeDir);
         fsyncDirectorySync(parent);
@@ -1445,6 +1461,9 @@ export function createStationHomeUpdateBackup(
       release();
     }
   }
+  // Nobody chose this place, so nobody was told.
+  if (!driveKeepsRights(backupDir))
+    fail(`the drive of ${backupDir} can't keep others out of the backup`);
   return {
     ...createBackup({ ...options, outputDir: backupDir }, 'update'),
     reused: false,

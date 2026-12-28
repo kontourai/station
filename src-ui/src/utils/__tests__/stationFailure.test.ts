@@ -1,4 +1,9 @@
 import {
+  CHAT_OWNER_UNREADABLE_CODE,
+  CHAT_OWNER_UNREADABLE_MESSAGE,
+  OWNER_ANSWERS_FIRST_MESSAGE,
+} from '@kontourai/station-contracts/orchestration';
+import {
   EngineStillStartingError,
   TerminalHistoryUnsupportedError,
   TerminalSessionError,
@@ -11,6 +16,7 @@ import {
   describeFailedAction,
   describeStationFailure,
   describeWriteFailure,
+  saidByStation,
 } from '../stationFailure';
 
 const connection = (
@@ -373,6 +379,29 @@ describe('Station authority failure translation', () => {
       /arbitrary_machine_code|ECONNRESET|Unexpected token|local model/i,
     );
   });
+  it("says Station's own sentence for a chat with a part of somebody else's, and offers no second try", () => {
+    const said = describeStationFailure(
+      new ChatHttpError(
+        400,
+        'Somebody else started all or part of this chat, so this request can’t be approved. You can still deny it.',
+        'chat-part-somebody-elses',
+      ),
+      connection('direct'),
+    );
+    expect(said).toMatchObject({
+      title: 'Not sent',
+      body: 'Somebody else started all or part of this chat, so this request can’t be approved. You can still deny it.',
+      retryable: false,
+      delivery: 'refused',
+    });
+    // Any other refusal without words of its own keeps the general line.
+    expect(
+      describeStationFailure(
+        new ChatHttpError(400, 'Something', 'another-code'),
+        connection('direct'),
+      ).body,
+    ).toBe('Try again in a moment.');
+  });
   it('composes typed approval repair and terminal workspace policy', () => {
     const approval = describeStationFailure(
       new ChatHttpError(
@@ -423,4 +452,49 @@ describe('Station authority failure translation', () => {
     if (code !== 'turn_start_held')
       expect(held.hint).not.toMatch(/send again: the earlier turn/);
   });
+});
+
+it.each([
+  ['owner_answers_first', OWNER_ANSWERS_FIRST_MESSAGE],
+  [
+    'engine_owner_only',
+    "This agent works on the owner's computer and can't be used by others yet.",
+  ],
+  [
+    'access_ended',
+    "Won't continue: the access of the device, sign-in or Station this is for has ended.",
+  ],
+])('says Station’s own sentence for %s, with no Retry', (code, message) => {
+  const error = new ChatHttpError(
+    new StationHttpError(400, message, { code }),
+    true,
+  );
+  expect(saidByStation(error)).toBe(message);
+  expect(describeStationFailure(error)).toMatchObject({
+    title: 'Not sent',
+    body: message,
+    retryable: false,
+    delivery: 'refused',
+  });
+});
+
+it('says in Station’s own words that it can’t read whose chat it is, and in which file', () => {
+  const sentence = `${CHAT_OWNER_UNREADABLE_MESSAGE} The file: agents/writer/memory/conversations/one.json`;
+  // `POST /chat` answers with 409, a start through orchestration with 400.
+  for (const status of [400, 409]) {
+    const answer = new StationHttpError(status, `Not sent. ${sentence}`, {
+      code: CHAT_OWNER_UNREADABLE_CODE,
+    });
+    expect(
+      describeStationFailure(new ChatHttpError(answer, true)),
+    ).toMatchObject({
+      title: 'Not sent',
+      body: sentence,
+      retryable: false,
+      delivery: 'refused',
+    });
+    // The same words from anybody else aren't quoted.
+    for (const unproven of [answer, new ChatHttpError(answer, false)])
+      expect(describeStationFailure(unproven).body).not.toContain('one.json');
+  }
 });

@@ -44,6 +44,7 @@ import {
 import {
   type ClientOrigin,
   isClientOrigin,
+  withStorableClientOrigins,
 } from '@kontourai/station-contracts/client-origin';
 import {
   ISOLATED_REPAIR_STOP_REASONS,
@@ -2055,7 +2056,14 @@ function createTaskGraphStore(storePath: string, maxReadBytes?: number) {
       declaredPullRequestKeeps: [],
       declaredPullRequestKeepTombstones: [],
     },
-    { onCorruption: 'throw', durableAtomicWrite: true, maxReadBytes },
+    {
+      onCorruption: 'throw',
+      durableAtomicWrite: true,
+      maxReadBytes,
+      // An older Station refuses the whole graph for an origin it does not
+      // read; going back a version must never make every Task unreadable.
+      prepareForWrite: withStorableClientOrigins,
+    },
   );
 }
 
@@ -3251,7 +3259,8 @@ export class TaskGraphService {
     if (
       existing.projectId !== input.projectId.trim() ||
       existing.title !== input.title.trim() ||
-      (existing.description ?? undefined) !==
+      // Stored as an empty text when none was given.
+      (existing.description || undefined) !==
         (normalizeText(input.description) || undefined) ||
       existing.priority !== (input.priority ?? 'normal') ||
       existing.agentId !== (normalizeText(input.agentId) || undefined)

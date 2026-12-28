@@ -46,7 +46,7 @@ import {
 } from '../lib/outboundQueueReporting';
 import { loadSendPart, SendPartMissingError } from '../lib/send-parts';
 import { checkServerHealth, probeServerConnection } from '../lib/serverHealth';
-import { describeStationFailure } from '../utils/stationFailure';
+import { describeStationFailure, saidByStation } from '../utils/stationFailure';
 import {
   getStreamConnectionState,
   subscribeStreamConnectionState,
@@ -481,6 +481,7 @@ export function useOutboundQueueFlush(
                     refusal?.stationEnvelope === true &&
                     (refusal.code === 'inbox_stale_head' ||
                       refusal.code === 'conversation_inbox_full' ||
+                      saidByStation(error) ||
                       isSteerConflictCode(refusal.code))
                   )
                     return {

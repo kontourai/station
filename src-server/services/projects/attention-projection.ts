@@ -1,11 +1,14 @@
 import type { FlowConsoleGateProjection } from '@kontourai/flow';
 import type { EngineId } from '@kontourai/station-contracts/agent-identity';
 import {
+  type AccessTokensWaitingAttentionItem,
   type AttentionItem,
   type AttentionProjection,
   type AttentionSourceUnavailable,
   type AutomationStoppedAttentionItem,
+  type AutomationsHeldAttentionItem,
   attentionProjectCounts,
+  type DeviceOwnerAttentionItem,
   type DevicePairingAttentionItem,
   type GateExceptionAttentionItem,
   type GateReviewAttentionItem,
@@ -13,12 +16,14 @@ import {
   isNeedsYouAttentionItem,
   isPendingAttentionItem,
   isStandingAttentionKind,
+  type LoginOwnerAttentionItem,
   type PluginLifecycleProposalAttentionItem,
   type ProposedChangeAttentionItem,
   type PullRequestFeedbackAttentionItem,
   parseAttentionSnoozeUntil,
   type SessionFailedAttentionItem,
   type SetupIncompleteAttentionItem,
+  type WaitingTokenToKeep,
 } from '@kontourai/station-contracts/attention';
 import {
   eventRequestInstance,
@@ -32,7 +37,10 @@ import {
   registryRequestInstance,
   toolRequestInstance,
 } from '@kontourai/station-contracts/attention-request-instance';
-import type { DevicePairingRequest } from '@kontourai/station-contracts/environment-security';
+import {
+  type DevicePairingRequest,
+  unchosenApprovalScope,
+} from '@kontourai/station-contracts/environment-security';
 import { projectReviewLayoutHref } from '@kontourai/station-contracts/layout';
 import {
   type Notification,
@@ -40,9 +48,11 @@ import {
   publishedNotificationApprovalDecisions,
 } from '@kontourai/station-contracts/notification';
 import type { OrchestrationSessionSummary } from '@kontourai/station-contracts/orchestration';
+import type { PersonalAccessToken } from '@kontourai/station-contracts/personal-tokens';
 import { pluginProposalHref } from '@kontourai/station-contracts/plugin';
 import { ENGINE_SIGN_IN_REQUIRED_CODE } from '@kontourai/station-contracts/provider';
 import type { RequestOpenedEvent } from '@kontourai/station-contracts/runtime-events';
+import type { SchedulerJob } from '@kontourai/station-contracts/scheduler';
 import {
   type SessionAwaitingVia,
   sessionAttentionDisposition,
@@ -78,6 +88,7 @@ import {
   type StoppedFlowRun,
   stoppedFlowRunAttention,
 } from '../flow/stopped-flow-runs.js';
+import { isOperatorOwner } from '../identity/operator-owner.js';
 import { resolveNotificationOpenHref } from '../notifications/notification-deep-link.js';
 import type { NotificationService } from '../notifications/notification-service.js';
 import {
@@ -116,6 +127,9 @@ import { DEVICE_PAIRING_NOTIFICATION_SOURCE } from '../ssh/device-pairing-notifi
 import type { FileAttentionSnoozeStore } from './attention-snooze-store.js';
 import type { ProposedChangeService } from './proposed-change-service.js';
 
+/** The Station page's People section, where tokens are kept or revoked. */
+const PEOPLE_PATH = '/station/people';
+const DEVICES_PATH = '/station/devices';
 const logger = createLogger({ name: 'attention-projection' });
 
 const ACTIVE_NOTIFICATION_STATUSES = ['delivered', 'pending'];
@@ -234,6 +248,21 @@ function stoppedAutomationItem(
   };
 }
 
+type PairingDecisionFor = (request: {
+  kind: 'device' | 'delegation';
+  scope: string;
+  requireAccountBinding?: boolean;
+  pairingRequest?: DevicePairingRequest;
+}) => {
+  approve: boolean;
+  deny: boolean;
+  numberEntry?: 'here' | 'passkey-page';
+  mayShareLoad?: true;
+  deviceOwner?: DevicePairingRequest['deviceOwner'];
+  ownDeviceActsAsOwner?: true;
+  ownerHostLogin?: true;
+};
+
 export class AttentionProjectionService {
   private readonly flowRunCache = new Map<
     string,
@@ -341,13 +370,22 @@ export class AttentionProjectionService {
    * about this requirement and not about this process's uptime.
    */
   private setupRequirementFirstObserved?: { identity: string; at: string };
+  private heldAutomationsFirstObserved?: { identity: string; at: string };
+  private readonly openLoginsFirstObserved = new Map<string, string>();
+  private accessTokensFirstObserved?: { identity: string; at: string };
 
   constructor(
     private readonly notificationService: Pick<NotificationService, 'list'>,
     private readonly orchestrationService: Pick<
       OrchestrationService,
       'listSessionReadModel' | 'readSessionFlowRun' | 'readSession'
-    >,
+    > &
+      Partial<
+        Pick<
+          OrchestrationService,
+          'canUserReadSession' | 'sessionHasNamedOwner'
+        >
+      >,
     private readonly flowRunService: Pick<FlowRunService, 'getRunConsole'> &
       Partial<Pick<FlowRunService, 'decisionCount'>>,
     /**
@@ -462,6 +500,37 @@ export class AttentionProjectionService {
       pullRequestFeedback?: {
         attentionSources(): readonly PullRequestFeedbackAttentionSource[];
       };
+      /** Every automation, as its list reads it. Absent (hosted): none. */
+      automations?: () => Promise<readonly SchedulerJob[]>;
+      /** Access tokens that wait for the owner. Absent (hosted): none. */
+      accessTokensWaiting?: () => readonly PersonalAccessToken[];
+      /**
+       * Whether nobody has said yet whose a recorded id is (Station's own
+       * rule, `isOpenPrincipalId`): an open sign-in, a device under one, also
+       * deleted, or a phone that waits for "This is my device".
+       */
+      openPrincipal?: (principalId: string) => boolean;
+      /** The sign-in a device came under, also once it is deleted. */
+      loginOfDevice?: (deviceId: string) => string | undefined;
+      /** The name of the device that made a token, while it is known. */
+      tokenMaker?: (tokenId: string) => string | undefined;
+      /** Tailscale logins nobody has answered for. Absent (hosted): none. */
+      openLogins?: () => readonly string[];
+      /**
+       * The owner's devices that wait for "This is my device"
+       * (`ownerConfirmation`, not revoked). Absent (hosted): none.
+       */
+      waitingDevices?: () => readonly {
+        /** It was last used over Tailscale, though no sign-in is on record. */
+        lastUsedOverTailscale?: true;
+        approvedBy?: string;
+        scope: string;
+        id: string;
+        name: string;
+        /** When it was paired: the entry's time, the same after a restart. */
+        since: number;
+      }[];
+      ownLogin?: () => string | undefined;
       /**
        * Flow runs that are out of attempts, over the live project inventory
        * the composition root owns. Every Project's: {@link
@@ -515,16 +584,7 @@ export class AttentionProjectionService {
        * delegation is not a host-issued browser's to decide). Absent reads as
        * the coarse answer above for both.
        */
-      pairingDecisionFor?: (request: {
-        kind: 'device' | 'delegation';
-        scope: string;
-        requireAccountBinding?: boolean;
-      }) => {
-        approve: boolean;
-        deny: boolean;
-        numberEntry?: 'here' | 'passkey-page';
-        mayShareLoad?: true;
-      };
+      pairingDecisionFor?: PairingDecisionFor;
       /**
        * The slugs of the Projects the caller may read, asked at the HTTP seam
        * and only when an item needs it. Absent means unknown, which projects
@@ -546,6 +606,18 @@ export class AttentionProjectionService {
        * absent means unknown, which projects none.
        */
       isOperator?: boolean;
+      /**
+       * Whether the Devices page lets this caller answer "This is my device"
+       * (its `viewerCanAnswerOwner`, from the same owner-answer rule as the
+       * answer route). Absent: no waiting device is projected, by name or
+       * otherwise.
+       */
+      mayAnswerOwner?: boolean;
+      /**
+       * Whether Station accepts "Keep" for waiting tokens from this caller
+       * (`mayAnswerForTokens`). Absent: the entry offers no Keep.
+       */
+      mayKeepWaitingTokens?: boolean;
       /**
        * Whether the caller passes this Station's HTTP boundary and
        * station-control dispatch scope for `POST /delegations/:taskId/respond`
@@ -600,12 +672,33 @@ export class AttentionProjectionService {
       // otherwise a bravo notification would survive simply because its
       // session was filtered before this projection built its lookup map.
       .filter((notification) => {
-        if (readAuthority.mode !== 'hosted') return true;
         const metadata = notification.metadata ?? {};
         const sessionId =
           stringValue(metadata.sessionId) ??
           stringValue(metadata.conversationId) ??
           stringValue(metadata.threadId);
+        if (readAuthority.mode !== 'hosted') {
+          // RD-7, personal: a row about a chat is for whoever may read that
+          // chat (the reader's listed Sessions, else the Session read rule);
+          // a row whose chat Station knows no owner of is the owner's alone.
+          if (sessionId && sessionsById.has(sessionId)) return true;
+          try {
+            const known =
+              sessionId !== undefined &&
+              this.orchestrationService.sessionHasNamedOwner?.(sessionId) ===
+                true;
+            if (!sessionId || !known)
+              return isOperatorOwner(readAuthority.userId);
+            return (
+              this.orchestrationService.canUserReadSession?.(
+                sessionId,
+                readAuthority,
+              ) === true
+            );
+          } catch {
+            return false;
+          }
+        }
         // Approval and notification rows without a session are never generic
         // inbox data in hosted mode. Registry approvals additionally require
         // their private registry binding to authorize this exact request.
@@ -700,6 +793,22 @@ export class AttentionProjectionService {
       )),
       ...proposedChangeItems,
       ...pluginProposalItems,
+      ...(viewer?.isOperator
+        ? [
+            ...(await this.projectHeldAutomations(
+              readAuthority,
+              viewer?.mayAnswerOwner === true,
+            )),
+            ...this.projectAccessTokensWaiting(
+              readAuthority,
+              viewer?.mayKeepWaitingTokens === true,
+            ),
+            ...this.projectOpenLogins(readAuthority),
+            ...(viewer?.mayAnswerOwner === true
+              ? this.projectWaitingDevices(readAuthority)
+              : []),
+          ]
+        : []),
       ...(viewer?.isOperator &&
       !isHostedSessionReadAuthority(readAuthority) &&
       this.toolLibrary
@@ -763,7 +872,7 @@ export class AttentionProjectionService {
           : {}),
       };
     });
-    const items = decorated.sort(compareAttentionItems);
+    const items = ownerAnswersInOrder(decorated.sort(compareAttentionItems));
     // Acked items stay IN `items` (history, never deleted) but drop out of
     // the actionable count — the whole point of archive#1914's
     // acknowledge-not-dismiss design for a kind with nothing to delete.
@@ -1475,6 +1584,279 @@ export class AttentionProjectionService {
   }
 
   /**
+   * The automations that are on but won't run. One that is paused waits for
+   * nobody. A scheduler that can't be read says so on its own page; the rest of
+   * the inbox stays.
+   */
+  private async projectHeldAutomations(
+    authority: SessionReadAuthority,
+    seesWaitingDevices: boolean,
+  ): Promise<AutomationsHeldAttentionItem[]> {
+    const { automations } = this.sources;
+    if (!automations || isHostedSessionReadAuthority(authority)) return [];
+    const held = (await automations().catch(() => [])).filter(
+      (job) => job.wontRun && job.enabled,
+    );
+    if (held.length === 0) {
+      this.heldAutomationsFirstObserved = undefined;
+      return [];
+    }
+    const jobIds = held.map(
+      (job) => job.unattendedPrincipal?.jobId ?? job.name,
+    );
+    const identity = [...jobIds].sort().join(' ');
+    if (this.heldAutomationsFirstObserved?.identity !== identity)
+      this.heldAutomationsFirstObserved = {
+        identity,
+        at: new Date().toISOString(),
+      };
+    const { at } = this.heldAutomationsFirstObserved;
+    const names = held.slice(0, 3).map((job) => job.displayName ?? job.name);
+    const more = held.length - names.length;
+    // While a question about its sign-in or phone is open, the answer may
+    // bring an automation back by itself: say that first, and keep Take over
+    // for the others (a deleted device's has nothing to answer).
+    const open = this.answerMayBringBack(seesWaitingDevices);
+    // Whose answer each waits for: a phone's, or a sign-in's (also a device
+    // under one, deleted or not), each counted once.
+    const phones = new Set<string>();
+    const signIns = new Set<string>();
+    let answerFirst = 0;
+    for (const job of held) {
+      const creator = job.createdBy?.userId;
+      const question = creator === undefined ? undefined : open(creator);
+      if (!question) continue;
+      answerFirst += 1;
+      (question.kind === 'phone' ? phones : signIns).add(question.key);
+    }
+    const whose =
+      signIns.size === 0
+        ? phones.size === 1
+          ? 'whose this phone is'
+          : 'whose these phones are'
+        : phones.size === 0
+          ? signIns.size === 1
+            ? 'whose this sign-in is'
+            : 'whose these sign-ins are'
+          : 'whose these phones and sign-ins are';
+    const answerLine = `First answer ${whose}; ${
+      phones.size + signIns.size === 1 ? 'its' : 'their'
+    } automations may come back by themselves.`;
+    const advice =
+      answerFirst === 0
+        ? 'Take over what you want to keep.'
+        : answerFirst === held.length
+          ? answerLine
+          : `${answerLine} Take over the others you want to keep.`;
+    return [
+      {
+        id: 'automations-held',
+        kind: 'automations-held',
+        title:
+          held.length === 1
+            ? "An automation won't run"
+            : `${held.length} automations won't run`,
+        body: `${names.join(', ')}${more > 0 ? ` and ${more} more` : ''}. ${advice}`,
+        createdAt: at,
+        updatedAt: at,
+        source: { jobIds },
+        openHref:
+          held.length === 1
+            ? `/automations/${encodeURIComponent(held[0]!.name)}`
+            : '/automations',
+      },
+    ];
+  }
+
+  /**
+   * Whether an answer still open may bring back what a recorded id set up: a
+   * Tailscale sign-in nobody has answered, a device under one (also once it is
+   * deleted), or a phone that waits for "This is my device", the last only for
+   * a viewer who is shown its question. A deleted device without a sign-in
+   * has nothing to answer, so Take over stays its advice.
+   */
+  private answerMayBringBack(
+    withDevices: boolean,
+  ): (id: string) => { kind: 'phone' | 'sign-in'; key: string } | undefined {
+    const logins = new Set<string>();
+    const phones = new Set<string>();
+    try {
+      for (const login of this.sources.openLogins?.() ?? [])
+        logins.add(`human:tailscale-serve:${login.toLowerCase()}`);
+      for (const device of this.sources.waitingDevices?.() ?? [])
+        phones.add(`human:device:${device.id}`.toLowerCase());
+    } catch {
+      // Unknown: Take over stays the advice.
+      return () => undefined;
+    }
+    return (id) => {
+      const key = id.toLowerCase();
+      if (phones.has(key))
+        return withDevices ? { kind: 'phone', key } : undefined;
+      if (logins.has(key)) return { kind: 'sign-in', key };
+      try {
+        // Anything else still open is a sign-in's question: a device under an
+        // open sign-in, also once it is deleted. Counted as that sign-in, so
+        // one question is one, whoever set the automations up under it.
+        if (this.sources.openPrincipal?.(id) !== true) return undefined;
+        const deviceId = key.startsWith('human:device:')
+          ? id.slice('human:device:'.length)
+          : undefined;
+        const login = deviceId && this.sources.loginOfDevice?.(deviceId);
+        return {
+          kind: 'sign-in',
+          key: login ? `human:tailscale-serve:${login.toLowerCase()}` : key,
+        };
+      } catch {
+        return undefined;
+      }
+    };
+  }
+
+  /** One question per Tailscale login that nobody has answered for. */
+  private projectOpenLogins(
+    authority: SessionReadAuthority,
+  ): LoginOwnerAttentionItem[] {
+    const read = this.sources.openLogins;
+    if (!read || isHostedSessionReadAuthority(authority)) return [];
+    const logins = read();
+    for (const login of this.openLoginsFirstObserved.keys())
+      if (!logins.includes(login)) this.openLoginsFirstObserved.delete(login);
+    return logins.map((login) => {
+      const at =
+        this.openLoginsFirstObserved.get(login) ?? new Date().toISOString();
+      this.openLoginsFirstObserved.set(login, at);
+      return {
+        id: `login-owner:${login}`,
+        kind: 'login-owner' as const,
+        title: `Is ${login} you?`,
+        body: 'Devices, chats or automations on this Station came under this Tailscale sign-in. If it is yours, so are they, and they work as before.',
+        createdAt: at,
+        updatedAt: at,
+        source: {
+          login,
+          ...(login === this.sources.ownLogin?.()
+            ? { ownLogin: true as const }
+            : {}),
+        },
+        openHref: PEOPLE_PATH,
+      };
+    });
+  }
+
+  /**
+   * One question per device of the owner's that waits for "This is my
+   * device". A removed one is never asked here: it can't act any more, and
+   * Devices with access keeps it with its own question. Only called for a viewer the Devices page lets answer, so nobody
+   * else learns a waiting device's name here. Its time is when it was paired,
+   * so a restart neither moves nor counts it again.
+   */
+  private projectWaitingDevices(
+    authority: SessionReadAuthority,
+  ): DeviceOwnerAttentionItem[] {
+    const read = this.sources.waitingDevices;
+    if (!read || isHostedSessionReadAuthority(authority)) return [];
+    let devices: ReturnType<typeof read>;
+    try {
+      devices = read();
+    } catch {
+      // Devices with access says so when devices can't be read.
+      return [];
+    }
+    return devices.map((device) => {
+      const at = new Date(device.since).toISOString();
+      return {
+        id: `device-owner:${device.id}`,
+        kind: 'device-owner' as const,
+        title: `Is “${device.name}” your device?`,
+        body: 'Until you confirm it, it can open none of your Projects or chats.',
+        createdAt: at,
+        updatedAt: at,
+        source: {
+          deviceId: device.id,
+          deviceName: device.name,
+          addedAt: device.since,
+          ...(device.approvedBy ? { approvedBy: device.approvedBy } : {}),
+          ...(device.lastUsedOverTailscale
+            ? { lastUsedOverTailscale: true as const }
+            : {}),
+          scope: device.scope,
+        },
+        openHref: DEVICES_PATH,
+      };
+    });
+  }
+
+  /**
+   * A script whose token stopped working fails without its owner seeing it, so
+   * this says so. Never for somebody alone on their Station: their tokens go
+   * on.
+   */
+  private projectAccessTokensWaiting(
+    authority: SessionReadAuthority,
+    mayKeep: boolean,
+  ): AccessTokensWaitingAttentionItem[] {
+    const read = this.sources.accessTokensWaiting;
+    if (!read || isHostedSessionReadAuthority(authority)) return [];
+    let tokens: readonly PersonalAccessToken[];
+    try {
+      tokens = read();
+    } catch {
+      // The People page says so when tokens can't be read.
+      return [];
+    }
+    if (tokens.length === 0) {
+      this.accessTokensFirstObserved = undefined;
+      return [];
+    }
+    const tokenIds = tokens.map((token) => token.id);
+    const identity = [...tokenIds].sort().join(' ');
+    if (this.accessTokensFirstObserved?.identity !== identity)
+      this.accessTokensFirstObserved = {
+        identity,
+        at: new Date().toISOString(),
+      };
+    const { at } = this.accessTokensFirstObserved;
+    const subject = tokens.length === 1 ? 'it' : 'them';
+    return [
+      {
+        id: 'access-tokens-waiting',
+        kind: 'access-tokens-waiting',
+        title:
+          tokens.length === 1
+            ? 'An access token stopped working: Station can’t tell which device made it'
+            : `${tokens.length} access tokens stopped working: Station can’t tell which device made them`,
+        body: `Keep or revoke ${subject} on Station’s computer: in the app, or with “station environment people”. Or replace your own in Settings on your phone.`,
+        tokenNames: tokens.map((token) => token.name),
+        ...(mayKeep ? { nextToKeep: this.toKeep(tokens[0]!) } : {}),
+        createdAt: at,
+        updatedAt: at,
+        source: { tokenIds },
+        openHref: PEOPLE_PATH,
+      },
+    ];
+  }
+
+  private toKeep(token: PersonalAccessToken): WaitingTokenToKeep {
+    let madeBy: string | undefined;
+    try {
+      madeBy = this.sources.tokenMaker?.(token.id);
+    } catch {
+      // Not known, then.
+    }
+    return {
+      id: token.id,
+      name: token.name,
+      ownerPrincipalId: token.ownerPrincipalId,
+      scope: token.scope,
+      ...(madeBy ? { madeBy } : {}),
+      createdAt: token.createdAt,
+      lastUsedAt: token.lastUsedAt,
+      expiresAt: token.expiresAt,
+    };
+  }
+
+  /**
    * #2064 (D4): every proposed change still awaiting a decision.
    *
    * The filter is `status: 'pending'` and nothing else — the same read
@@ -1741,16 +2123,7 @@ export class AttentionProjectionService {
     authority: SessionReadAuthority,
     activeNotifications: Notification[],
     viewerCanDecide: boolean,
-    decisionFor?: (request: {
-      kind: 'device' | 'delegation';
-      scope: string;
-      requireAccountBinding?: boolean;
-    }) => {
-      approve: boolean;
-      deny: boolean;
-      numberEntry?: 'here' | 'passkey-page';
-      mayShareLoad?: true;
-    },
+    decisionFor?: PairingDecisionFor,
   ): DevicePairingAttentionItem[] {
     if (isHostedSessionReadAuthority(authority)) return [];
     const pairing = this.resolvePairingRequests?.();
@@ -1782,6 +2155,7 @@ export class AttentionProjectionService {
           // direction of a delegation.
           const decision = viewerCanDecide
             ? (decisionFor?.({
+                pairingRequest: request,
                 kind: request.kind ?? 'device',
                 scope: request.scope,
                 ...(request.requireAccountBinding
@@ -1792,24 +2166,24 @@ export class AttentionProjectionService {
           // Decidable when either action is open: a viewer who can do neither
           // is told one is waiting, not whose or what.
           const decidable = decision.approve || decision.deny;
+          // Only the connect dialog offers the choice of whose device it is.
+          const reviewAccount =
+            request.requireAccountBinding ||
+            request.accountCandidate !== undefined;
           return {
             id: `device-pairing:${request.requestId}`,
             kind: 'device-pairing' as const,
             requestInstanceId: pairingRequestInstance(request.requestId),
-            title: request.requireAccountBinding
-              ? 'A browser is asking for access'
-              : 'A device is asking to connect',
-            body: request.requireAccountBinding
-              ? 'A browser is waiting for approval on this Station.'
+            title: 'A device is asking to connect',
+            body: reviewAccount
+              ? 'A device is waiting for approval on this Station.'
               : decidable
                 ? `${request.deviceName} is waiting for approval on this Station.`
                 : 'A device is waiting for approval on this Station.',
             createdAt: timestamp,
             updatedAt: timestamp,
             deviceName: decidable ? request.deviceName : 'A device',
-            ...(request.requireAccountBinding
-              ? { requiresAccountBinding: true as const }
-              : {}),
+            ...(reviewAccount ? { requiresAccountBinding: true as const } : {}),
             // What it asks for, to a viewer who can decide it. Only an
             // ordinary device request may be trimmed, so only it carries
             // `requestedScope` (a client that reads that field offers the
@@ -1817,7 +2191,7 @@ export class AttentionProjectionService {
             // for a delegation). A delegation is approved as asked: it is
             // marked as one and its scope goes in a field no older client
             // edits. An account-bound grant is reviewed in the connect dialog.
-            ...(decidable && !request.requireAccountBinding
+            ...(decidable && !reviewAccount
               ? {
                   ...(request.kind === 'delegation'
                     ? {
@@ -1826,7 +2200,10 @@ export class AttentionProjectionService {
                           ? { offersLoadSharing: true as const }
                           : {}),
                       }
-                    : { requestedScope: request.scope }),
+                    : {
+                        requestedScope: request.scope,
+                        unchosenScope: unchosenApprovalScope(request),
+                      }),
                   requestKind: request.kind ?? 'device',
                 }
               : {}),
@@ -1835,6 +2212,22 @@ export class AttentionProjectionService {
             // `viewer` option. The card renders each action only when its own
             // flag is true; a viewer who can do neither gets the remedy
             // instead of dead buttons.
+            ...(decidable && decision.deviceOwner
+              ? {
+                  deviceOwner: decision.deviceOwner,
+                  ...(decision.ownDeviceActsAsOwner
+                    ? { ownDeviceActsAsOwner: true as const }
+                    : {}),
+                }
+              : {}),
+            ...(decidable && decision.deviceOwner && request.requester
+              ? {
+                  requesterLogin: request.requester.login,
+                  ...(decision.ownerHostLogin
+                    ? { ownerHostLogin: true as const }
+                    : {}),
+                }
+              : {}),
             viewerCanDecide: decidable,
             viewerCanApprove: decision.approve,
             ...(decision.approve &&
@@ -2347,6 +2740,41 @@ function stringValue(value: unknown): string | undefined {
  */
 function attentionOrderBand(item: AttentionItem): number {
   return isStandingAttentionKind(item.kind) ? 1 : 0;
+}
+
+/**
+ * The owner's answers after an update come in the order they unlock each
+ * other: a sign-in, then a phone, then tokens and automations (which may come
+ * back by themselves with those answers). Other kinds keep their order.
+ */
+const OWNER_ANSWER_ORDER: Partial<Record<AttentionItem['kind'], number>> = {
+  'login-owner': 0,
+  'device-owner': 1,
+  'access-tokens-waiting': 2,
+  'automations-held': 2,
+};
+
+/**
+ * Puts the owner's answers in that order in the places they already hold, so
+ * every other entry stays where time put it.
+ */
+function ownerAnswersInOrder(items: AttentionItem[]): AttentionItem[] {
+  const places: number[] = [];
+  const answers: AttentionItem[] = [];
+  items.forEach((item, place) => {
+    if (OWNER_ANSWER_ORDER[item.kind] === undefined) return;
+    places.push(place);
+    answers.push(item);
+  });
+  // Stable: within one step, newest first as sorted.
+  answers.sort(
+    (left, right) =>
+      OWNER_ANSWER_ORDER[left.kind]! - OWNER_ANSWER_ORDER[right.kind]!,
+  );
+  places.forEach((place, index) => {
+    items[place] = answers[index]!;
+  });
+  return items;
 }
 
 function compareAttentionItems(

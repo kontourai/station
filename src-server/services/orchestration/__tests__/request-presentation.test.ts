@@ -39,17 +39,46 @@ describe('presentOpenRequest for an engine form', () => {
     });
   });
 
-  test('a question keeps the question wording', () => {
-    expect(
-      presentOpenRequest({
-        requestType: 'approval',
-        title: 'Need input',
-        payload: {
-          toolName: 'cursor/ask_question',
-          inputRequest: form('Lab Engine', 'Need input'),
+  const ask = (message: string, ...questions: string[]) =>
+    presentOpenRequest({
+      requestType: 'approval',
+      title: message,
+      payload: {
+        toolName: 'elicitation/create',
+        inputRequest: {
+          ...form('Lab Engine', message),
+          body: {
+            kind: 'form',
+            fields: questions.map((title, i) => ({
+              kind: 'string',
+              name: String(i),
+              title,
+              required: true,
+            })),
+          },
         },
-      }).title,
-    ).toBe('The agent asked questions: Need input');
+      },
+    });
+
+  test('the Inbox and the open request show the question only once', () => {
+    expect(ask('Where should we meet?', 'Where should we meet?')).toEqual({
+      title: 'Where should we meet?',
+    });
+  });
+
+  test('several questions lead with the first and count the rest', () => {
+    expect(
+      ask('The agent has questions for you', 'Where?', 'When?', 'Who?'),
+    ).toEqual({
+      title: 'Where? and 2 more',
+    });
+  });
+
+  test('an explanation stays under the question', () => {
+    expect(ask('The east path is closed.', 'Where should we meet?')).toEqual({
+      title: 'Where should we meet?',
+      body: 'The east path is closed.',
+    });
   });
 });
 

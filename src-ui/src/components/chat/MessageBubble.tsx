@@ -1,5 +1,6 @@
 import type { ConversationContextBoundaryPolicy } from '@kontourai/station-contracts/conversation-context-boundary';
 import { MODEL_PROVIDER_AMBIGUOUS_CODE } from '@kontourai/station-contracts/model-provider-ambiguous';
+import { SOMEBODY_ELSES_PART_CODE } from '@kontourai/station-contracts/orchestration';
 import { readTaskProposal } from '@kontourai/station-contracts/task-graph';
 import {
   isSupportedTurnProvenanceEnvelope,
@@ -8,6 +9,7 @@ import {
 import {
   Fragment,
   memo,
+  type ReactElement,
   type ReactNode,
   useCallback,
   useContext,
@@ -56,6 +58,7 @@ import {
 } from './agent-message/IncomingAgentHeader';
 import { ConversationContextBoundary } from './ConversationContextBoundary';
 import { ConversationHandoffBoundary } from './ConversationHandoffBoundary';
+import { FullAccessNote } from './FullAccessNote';
 import {
   type ForkTurnSource,
   forkTurnSource,
@@ -250,6 +253,8 @@ interface MessageBubbleProps {
   /** The previous row belongs to the same turn (a steer, or the rest of a
    * steered answer): no exchange starts here. */
   continuesTurn?: boolean;
+  /** The message before it already said the same about full access. */
+  repeatsFullAccessNote?: boolean;
   /** #2216: nearest preceding completed assistant turn, if any. */
   userForkSource?: ForkTurnSource | null;
   onNewChatFromMessage?: (text: string) => void;
@@ -312,6 +317,7 @@ function MessageBubbleComponent({
   onCopy,
   onForkFromTurn,
   continuesTurn = false,
+  repeatsFullAccessNote = false,
   userForkSource,
   onNewChatFromMessage,
   resendSource,
@@ -402,7 +408,9 @@ function MessageBubbleComponent({
               await msg.action?.handler();
             },
           }
-        : dockDeliveryPort;
+        : msg.deliveryNotice?.code === SOMEBODY_ELSES_PART_CODE
+          ? { ...dockDeliveryPort, canRetry: false }
+          : dockDeliveryPort;
   // A right-click on the bubble opens its own ⋯ — the user menu on a user
   // bubble, the answer menu on an answer — with the rows that ⋯ shows. Only on
   // the desktop layout and only for the pointer: a held finger in a message is
@@ -1409,8 +1417,22 @@ function MessageBubbleComponent({
   // 44px per control plus the compact row's 8px gap.
   const userControlCount = (inlineCopy ? 1 : 0) + (details ? 1 : 0);
 
+  // Below the bubble, not in it: these are Station's words, not the sender's.
+  const withFullAccessNote = (row: ReactElement) =>
+    msg.role === 'user' && msg.fullAccessRefused && !repeatsFullAccessNote ? (
+      <div className="message-noted">
+        {row}
+        <FullAccessNote
+          refusal={msg.fullAccessRefused}
+          besideAgent={sender !== undefined}
+        />
+      </div>
+    ) : (
+      row
+    );
+
   if (isMobile && sender)
-    return (
+    return withFullAccessNote(
       <div
         className="message-row message-row--agent message-row--compact"
         data-surface="message"
@@ -1433,11 +1455,11 @@ function MessageBubbleComponent({
           {metadataIdentity}
           {metadataAfter}
         </IncomingAgentCause>
-      </div>
+      </div>,
     );
 
   const personRow = msg.role === 'user' && !sender;
-  return (
+  return withFullAccessNote(
     <div
       className={`message-row ${personRow ? 'message-row--user' : ''}${sender ? ' message-row--agent' : ''}${isMobile ? ' message-row--compact' : ''}${
         // Phone: a thin rule opens every exchange after the first. A steer is
@@ -1784,7 +1806,7 @@ function MessageBubbleComponent({
       ) : (
         isMobile && !chatWorkspace && mobileDetails
       )}
-    </div>
+    </div>,
   );
 }
 

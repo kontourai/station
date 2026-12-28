@@ -437,6 +437,57 @@ describe('model picker persistence projection', () => {
     ]);
   });
 
+  it('keeps that an engine needs a sign-in, without what that is read from', async () => {
+    const engine = (id: string, config = {}) => ({
+      id,
+      kind: 'agent',
+      type: id,
+      name: id,
+      enabled: true,
+      capabilities: ['agent-runtime'],
+      status: 'missing_prerequisites',
+      prerequisites: [
+        { id: `${id}-auth`, status: 'missing', description: 'drop-me' },
+      ],
+      config,
+      setup: { state: 'ready', detected: true, configured: true },
+    });
+    const responses = [
+      {
+        success: true,
+        data: [engine('claude'), engine('codex', { proxyConnectionId: 'p' })],
+      },
+      { success: true, data: [] },
+    ];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockImplementation(async () => ({
+        json: async () => responses.shift(),
+      })),
+    );
+    reactQueryMocks.useQuery.mockImplementation((options) => options);
+    const { result: queryResult } = renderHook(() =>
+      useModelPickerCatalogQuery(),
+    );
+    const query = queryResult.current as unknown as {
+      queryFn: (context: { signal: AbortSignal }) => Promise<{
+        agentConnections: { config: unknown; prerequisites: unknown }[];
+      }>;
+    };
+    const { agentConnections } = await query.queryFn({
+      signal: new AbortController().signal,
+    });
+    expect(
+      agentConnections.map(({ config, prerequisites }) => [
+        config,
+        prerequisites,
+      ]),
+    ).toEqual([
+      [{ signInNeeded: true }, []],
+      [{}, []],
+    ]);
+  });
+
   /**
    * station#3390. `connection.setup.state` was read without a guard, so ONE
    * record missing `setup` threw out of the map and BOTH lists came back empty

@@ -32,6 +32,14 @@
   padding-block: var(--k-space-3);
 }
 
+/* What the @ list covers of the conversation (`useMessagesAbove`). A box and not
+   a padding: the list follows the size of what it holds. */
+.room-conversation__content:not(.room-conversation__content--empty)::after {
+  content: "";
+  flex: none;
+  block-size: var(--room-covered, 0px);
+}
+
 /* An empty room centers its invitation instead of parking it at the bottom. */
 .room-conversation__content--empty {
   margin-block: auto;

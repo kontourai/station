@@ -2355,6 +2355,26 @@ describe('reconcileBackgroundTasksSnapshot', () => {
 });
 
 describe('selectChatBackgroundTasks — provider-task dedup by toolCallId', () => {
+  test('a provider task without a kind names its model in the task list and live inspector', () => {
+    const state = ingestBackgroundTaskEvent(
+      createEmptyBackgroundTasksState(),
+      event('tool.started', { toolCallId: 'call-1', toolName: 'Task' }),
+    );
+    const tasks = [
+      {
+        taskId: 'child',
+        toolCallId: 'call-1',
+        model: { id: 'claude-opus-4-1', source: 'spawn-result' as const },
+      },
+    ];
+    expect(
+      selectChatBackgroundTasks(state, 'chat-1', tasks).running[0]?.detail,
+    ).toBe('Claude Opus 4.1');
+    expect(
+      selectSessionInventoryLiveNow(state, 'chat-1', tasks)[0]?.detail,
+    ).toBe('Claude Opus 4.1');
+  });
+
   test('a provider task suppresses the raw tool card sharing its toolCallId', () => {
     const state = ingestBackgroundTaskEvent(
       createEmptyBackgroundTasksState(),

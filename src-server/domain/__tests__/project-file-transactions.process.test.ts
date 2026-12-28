@@ -11,6 +11,7 @@ import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import type { ProjectConfig } from '@kontourai/station-contracts/project';
 import { afterEach, describe, expect, test } from 'vitest';
+import { waitForTestChild } from '../../../scripts/__tests__/helpers/test-process.js';
 import { FileStorageAdapter } from '../file-storage-adapter.js';
 
 const tempHomes: string[] = [];
@@ -108,14 +109,11 @@ function spawnWriter(home: string, pauseAfterLock: boolean) {
       }
     }
   });
-  const exit = new Promise<void>((resolveExit, reject) => {
-    child.once('error', reject);
-    child.once('exit', (code) =>
-      code === 0
-        ? resolveExit()
-        : reject(new Error(`writer exited with status ${code}`)),
-    );
-  });
+  const exit = waitForTestChild(child, 'project writer', 15_000).then(
+    (code) => {
+      if (code !== 0) throw new Error(`writer exited with status ${code}`);
+    },
+  );
   childStates.set(child, { lines, waiters, exit });
   return child;
 }
@@ -125,9 +123,14 @@ function waitForLine(child: ChildProcessWithoutNullStreams, prefix: string) {
   if (!state) throw new Error('writer state is unavailable');
   const found = state.lines.find((line) => line.startsWith(prefix));
   if (found !== undefined) return Promise.resolve(found);
-  return new Promise<string>((resolveLine) => {
-    state.waiters.push({ prefix, resolve: resolveLine });
-  });
+  return Promise.race([
+    new Promise<string>((resolveLine) => {
+      state.waiters.push({ prefix, resolve: resolveLine });
+    }),
+    state.exit.then(() => {
+      throw new Error(`project writer exited before reporting ${prefix}`);
+    }),
+  ]);
 }
 
 function waitForExit(child: ChildProcessWithoutNullStreams): Promise<void> {

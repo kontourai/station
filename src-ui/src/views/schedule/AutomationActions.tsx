@@ -32,6 +32,7 @@ export function AutomationActionBar({
   finished,
   running,
   actions,
+  maySetUp,
   onSeeRun,
   onAnswer,
 }: {
@@ -40,6 +41,8 @@ export function AutomationActionBar({
   finished: boolean;
   running: boolean;
   actions: Actions;
+  /** Whether one this person makes would run. */
+  maySetUp: boolean;
   /** Opens the run Run now answered with. */
   onSeeRun: (runId: string) => void;
   /** Opens the chat whose question holds up the run, while one does. */
@@ -54,7 +57,9 @@ export function AutomationActionBar({
   ) : (
     <Button
       size="sm"
-      disabled={!!job.projectHold || running || actions.runPending}
+      disabled={
+        !!job.projectHold || !!job.wontRun || running || actions.runPending
+      }
       aria-busy={actions.runPending || undefined}
       onClick={actions.runNow.start}
     >
@@ -66,7 +71,7 @@ export function AutomationActionBar({
       size="sm"
       disabled={
         actions.togglePending ||
-        (!job.enabled && job.projectHold === 'unavailable')
+        (!job.enabled && (!!job.wontRun || job.projectHold === 'unavailable'))
       }
       onClick={actions.toggle}
     >
@@ -91,7 +96,8 @@ export function AutomationActionBar({
             key: 'edit',
             label: 'Edit',
             haspopup: 'dialog' as const,
-            disabled: !authority || job.projectHold === 'unavailable',
+            disabled:
+              !authority || !!job.wontRun || job.projectHold === 'unavailable',
             onSelect: () => {
               if (authority) schedulerJobDialogStore.open({ authority, job });
             },
@@ -100,6 +106,7 @@ export function AutomationActionBar({
             key: 'duplicate',
             label: 'Duplicate',
             haspopup: 'dialog' as const,
+            disabled: !maySetUp,
             onSelect: () => {
               if (authority)
                 schedulerJobDialogStore.open({

@@ -104,6 +104,8 @@ import type {
 import {
   CONVERSATION_CONTEXT_UNAVAILABLE_CODE,
   FOREGROUND_MESSAGE_INDETERMINATE_CODE,
+  OWNER_ANSWERS_FIRST_CODE,
+  OWNER_ANSWERS_FIRST_MESSAGE,
   PENDING_TURN_INTERRUPT_TTL_MS,
   SESSION_CONFIGURATION_REPLACED_CODE,
 } from '@kontourai/station-contracts/orchestration';
@@ -146,6 +148,7 @@ import {
   PROVIDER_SESSION_STARTING_CODE,
   PROVIDER_TURN_IN_PROGRESS_CODE,
   parseStationSessionToolsRecord,
+  READ_BY_OTHERS_METADATA_KEY,
   readApprovalMode,
   readProviderDurabilityProfile,
   SESSION_AGENT_DISPLAY_NAME_MAX_LENGTH,
@@ -180,6 +183,7 @@ import {
 import type {
   CanonicalRuntimeEvent,
   FlowRunFreshness,
+  FullAccessRefusal,
   SessionApprovalModeSetEvent,
   TurnDispatchOrigin,
 } from '@kontourai/station-contracts/runtime-events';
@@ -407,6 +411,22 @@ import type {
   FlowRunStatus,
 } from '../flow/flow-run-service.js';
 import { type SessionFlowBinding } from '../flow/orchestration-flow-gate.js';
+import {
+  type ChatOfNumberAnswer,
+  ChatOfNumberRefusedError,
+  mayGoOnFrom,
+  STATION_ITSELF_ID,
+} from '../identity/chat-of-number.js';
+import {
+  isOperatorOwner,
+  ownerIdsFor,
+  ownerIsAsked,
+  sameOwner,
+} from '../identity/operator-owner.js';
+import {
+  heldToProjectRoles,
+  principalKind,
+} from '../identity/principal-kinds.js';
 import { receiptBus } from '../infra/receipt-bus.js';
 import {
   admitEngineStartForIntent,
@@ -437,6 +457,7 @@ import {
   ReceiverExecutionRefusal,
   requirePortableIncarnationMatch,
 } from '../projects/project-contribution-service.js';
+import { chatOwnerMayReadProjectMemory } from '../projects/project-memory-audience.js';
 import {
   type CwdShadowSample,
   dispatchCwdShadow,
@@ -453,6 +474,7 @@ import {
 import { usesJj } from '../projects/version-control.js';
 import { readWorkspaceFileCollisions } from '../projects/workspace-file-collisions.js';
 import { WorktreeUnavailableError } from '../projects/worktree-provisioning-service.js';
+import type { AccessState } from '../ssh/environment-security-service.js';
 import type { UsageTelemetryProperties } from '../usage-telemetry-inventory.js';
 import { AdapterRetirement } from './adapter-retirement.js';
 import type { ResolveAdoptedChildExecutionBinding } from './adopted-child-execution-binding.js';
@@ -482,6 +504,15 @@ import {
   ClientOriginTurnPropagation,
   withClientOrigin,
 } from './client-origin-propagation.js';
+import {
+  ACCESS_ENDED_CODE,
+  ACCESS_ENDED_REASON,
+  EngineOwnerOnlyError,
+  type EngineRunQuestion,
+  engineRunRefusal,
+  NOT_CONTINUED_REASON,
+  STATION_OWN_ENGINE,
+} from './coding-engine-for-others.js';
 import { ConnectionSmoke } from './connection-smoke.js';
 import {
   ConversationForkContextError,
@@ -551,7 +582,9 @@ import {
 import { withEngineStartPreparation } from './engine-start-preparation.js';
 import type { EventBus } from './event-bus.js';
 import type { ProjectionSnapshot } from './session-projection-reader.js';
+import { windowWithoutStartContext } from './start-context-cut.js';
 
+type ListingPass = { deadline: number; projection?: ProjectionSnapshot };
 type PendingProjection = { waitForProjection: Promise<ProjectionSnapshot> };
 /** One read model build and what it cost, delivered to every caller (#4992). */
 type SessionReadModelBuild = {
@@ -655,6 +688,7 @@ import {
 import {
   markSessionUntouched,
   type RecoveryDispatchAdapter,
+  RecoveryNotSentError,
 } from './recovery-dispatch-adapter.js';
 import {
   inspectRequestEvent,
@@ -710,6 +744,8 @@ import {
   effectiveOwnerAttribution,
   type StartOwnerAttribution,
   sessionOwnerAttributionMetadata,
+  UNATTRIBUTED_AGENT_OWNER_ATTRIBUTION,
+  VERIFIED_NARROWED_OWNER_ATTRIBUTION,
 } from './session-owner-attribution.js';
 import {
   SESSION_CONFINEMENT_ROOT_METADATA_KEY,
@@ -754,6 +790,12 @@ import {
   SkillExperienceUnavailableError,
 } from './skill-experience-runtime.js';
 import {
+  SOMEBODY_ELSES_PART_APPROVAL_COPY,
+  SOMEBODY_ELSES_PART_CODE,
+  SOMEBODY_ELSES_PART_COPY,
+  SomebodyElsesPartError,
+} from './somebody-elses-part.js';
+import {
   createStationControlPullRequestDeclarations,
   type StationControlActiveTurn,
   type StationControlPullRequestDeclarationOutcome,
@@ -761,6 +803,7 @@ import {
   type StationControlPullRequestIdentity,
   StationControlPullRequestUnavailableError,
 } from './station-control-pull-request-declarations.js';
+import type { StationItself } from './station-itself.js';
 import {
   readThreadUsageTree,
   type ThreadUsageTreeReadOutcome,
@@ -774,6 +817,7 @@ import {
   snapshotTurnSubmissionValue,
   TurnSubmissionUnsupportedError,
 } from './turn-submission-digest.js';
+import { whoStartsNow } from './who-starts-now.js';
 import {
   WorkspaceExecutionBarrier,
   WorkspaceExecutionUnknownError,
@@ -821,9 +865,45 @@ interface EngineStartCancel extends EngineStartTarget {
   owner?: PendingStartOwner;
 }
 
+/** One engine start: which engine, and for whom (`runEngineSessionStart`). */
+interface EngineSessionStart {
+  threadId: string;
+  provider: string;
+  /** Who asks for it. Absent: Station itself, for the chat's owner. */
+  askerId?: string | undefined;
+  /** Station asks in their name; nobody pressed anything now. */
+  sentByStation?: boolean;
+  /** Whose chat it is; absent: whoever is recorded. */
+  ownerId?: string | undefined;
+  metadata?: Record<string, unknown> | undefined;
+  /** Station's own work that is nobody's chat (`station-itself.ts`). */
+  stationItself?: StationItself | undefined;
+}
+
+/** Who asks for a start, as the rule for other people's runs reads it. */
+const engineStartAsker = (
+  context: { userId?: string; clientOrigin?: ClientOrigin } | undefined,
+): EngineStartAsker => ({
+  askerId: context?.userId,
+  sentByStation: whoStartsNow(context) === 'station',
+});
+
+/** Whose chat a start makes: as it is recorded, else whoever asks for it. */
+function engineStartOwner(
+  input: { metadata?: Record<string, unknown> },
+  context: { userId?: string },
+): string | undefined {
+  const recorded = input.metadata?.userId;
+  return typeof recorded === 'string' ? recorded : context.userId;
+}
+
+type EngineStartAsker = Pick<EngineSessionStart, 'askerId' | 'sentByStation'>;
+
 /** #4568: the admission an engine start for an existing Session runs under. */
 interface RecoveredEngineStart {
   intent: RuntimeEngineStartIntent;
+  /** Whose message needs the engine; absent: Station's own. */
+  asker?: EngineStartAsker;
   /**
    * Cancels the start before its provider start. Only a server-owned
    * decision (a person's Stop, a recovery owner's cancel) supplies it, never
@@ -874,6 +954,8 @@ interface OrchestrationDispatchInternalOptions {
   delegationLaunch?: SessionCommandInternalOptions['delegationLaunch'];
   /** Skip the modelOptions per-provider support check for this one command. */
   skipModelOptionSupportCheck?: boolean;
+  /** See `SessionCommandInternalOptions.stationItself`. */
+  stationItself?: SessionCommandInternalOptions['stationItself'];
   /**
    * Permit the server-owned credential profile selector for a bounded
    * connection smoke. Ordinary session callers must use the committed active
@@ -905,6 +987,8 @@ interface OrchestrationDispatchInternalOptions {
   ephemeralSessionVisibility?: boolean;
   /** #6583: see `SessionCommandInternalOptions.omitProjectSessionContext`. */
   omitProjectSessionContext?: true;
+  /** See `SessionCommandInternalOptions.readByOthers`. */
+  readByOthers?: true;
   conversationIdentity?: {
     conversationId: string;
     environmentId: string;
@@ -979,6 +1063,15 @@ export interface OrchestrationProviderSummary {
   prerequisites: Prerequisite[];
   activeSessions: number;
 }
+
+/** Commands that end, tidy up or look up: never a turn, never words for the Agent. */
+const ENDING_COMMANDS: ReadonlySet<OrchestrationCommand['type']> = new Set([
+  'interruptTurn',
+  'stopSession',
+  'releaseUnknownOwnedWork',
+  'discardDraft',
+  'inspectSteerInput',
+]);
 
 export class OrchestrationCommandDispatchError extends Error {
   readonly code?: string;
@@ -1314,6 +1407,8 @@ export type { InterruptedTurnMemoryAdapter };
 
 interface OrchestrationServiceOptions {
   recoverDurableTurn?: DurableTurnHandoff;
+  /** Whether that would go on with a turn; absent: it may. */
+  durableTurnGoesOn?: (threadId: string, turnId: string) => boolean;
   nativeForkStoredReadVerifier?: import('../../security/native-fork-read-admission.js').NativeForkReadAdmissionDomain['verifyForService'];
   adapterRegistry: IProviderAdapterRegistry;
   monitoringEmitter?: MonitoringEmitter;
@@ -1395,6 +1490,37 @@ interface OrchestrationServiceOptions {
   credentialProfileRecoveryAdapter?: CredentialProfileRecoveryAdapter;
   /** Hosted deployments fail closed for direct/internal starts without a server binding. */
   requireTenantExecutionContext?: () => boolean;
+  /**
+   * Whether an Agent run on Station's own engine has a tool that reaches
+   * files, commands, saved chats or other servers (`undefined`: cannot be
+   * told). Asked only for a run for someone who is not the Station's owner
+   * (`coding-engine-for-others.ts`); absent, every such run is refused.
+   */
+  agentReachesComputer?: (agentSlug: string) => boolean | undefined;
+  /**
+   * Whether a person may go by a chat's number (`chat-of-number.ts`): a chat
+   * kept in files has no Session until somebody starts one under its number.
+   */
+  chatOfNumber?: (
+    conversationId: string,
+    personId: string,
+  ) => Promise<ChatOfNumberAnswer>;
+  /**
+   * Another Station's standing for that rule:
+   * `undefined` when `principalId` is not a connected Station; `mine` when
+   * the owner said it is their computer, else the reason it is refused.
+   */
+  otherStation?: (
+    principalId: string,
+  ) => { mine: boolean; reason?: string } | undefined;
+  /**
+   * Told of each refusal by that rule, with the chat's owner (so another
+   * Station's owner can be asked "Whose computer is this?"). Never throws,
+   * never delays the answer.
+   */
+  engineRunRefused?: (readerId: string) => void;
+  /** `EnvironmentSecurityService.accessState`; never asked on a hosted Station. */
+  accessState?: (principalId: string) => AccessState | undefined;
   validateRecoveredTenantExecutionContext?: (
     context: TenantExecutionContext | undefined,
   ) => TenantExecutionContext | undefined;
@@ -1482,6 +1608,17 @@ interface OrchestrationServiceOptions {
    */
   projectSessionContext?: ProjectSessionContextSource;
   /**
+   * Whether a person other than the Station's owner may read this Project
+   * now. One who no longer may starts with nothing of it, also in a chat of
+   * their own. Absent: nobody else is on this Station.
+   */
+  personMayReadProject?: (principalId: string, projectSlug: string) => boolean;
+  /**
+   * Whether people besides the Station's owner may read this Task. Absent:
+   * nobody else is on this Station.
+   */
+  taskReadByOthers?: (taskId: string) => boolean;
+  /**
    * #5068: the effort a Project's own (non-Task) Sessions start at when the
    * start chose none. `undefined` (always, while the preview is off): the
    * engine's or Agent's own.
@@ -1500,6 +1637,12 @@ interface OrchestrationServiceOptions {
    * its next turn. Absent: stamps apply as written.
    */
   isFullAccessGrantorCurrent?: (deviceId: string) => boolean;
+  /**
+   * Whether a recorded full access that names nobody (from before the actor
+   * was recorded) can only be the owner's: nobody else ever had access here.
+   * Absent, or not known: it is nobody's.
+   */
+  unnamedFullAccessIsOwners?: () => boolean;
   /**
    * #2494: the confinement mechanisms a start can resolve to. Absent:
    * Codex's own sandbox and, for Claude, Station's bubblewrap sandbox on
@@ -2683,6 +2826,12 @@ const announcedStartObservers = new WeakMap<
   Map<string, Map<OrchestrationService, () => void>>
 >();
 
+/** RD-1: the command came from a device paired with limited access. */
+function originNarrowed(origin: ClientOrigin | undefined): boolean {
+  const actor = origin?.actor as { standing?: unknown } | undefined;
+  return actor?.standing === 'narrowed';
+}
+
 export class OrchestrationService {
   private readonly toolRestrictions = new Map<
     string,
@@ -2710,8 +2859,16 @@ export class OrchestrationService {
     return (
       !!context?.userId &&
       !context.tenantExecutionContext &&
-      this.sessionAuthz.sessionOwnerUserId(threadId) === context.userId &&
-      this.canUserMutateSession(threadId, context.userId, undefined)
+      sameOwner(
+        this.sessionAuthz.sessionOwnerUserId(threadId),
+        context.userId,
+      ) &&
+      this.canUserMutateSession(
+        threadId,
+        context.userId,
+        undefined,
+        originNarrowed(context.clientOrigin),
+      )
     );
   }
 
@@ -3306,6 +3463,19 @@ export class OrchestrationService {
   private readonly threadProviders = new Map<string, EngineId>();
   private readonly clientOriginTurns = new ClientOriginTurnPropagation();
   /**
+   * Owner decision RD-1: per thread, whether the work admitted to run now was
+   * sent without owner standing (`turnStandingNarrowed`). Set at each turn
+   * start and steer admission; read with the recorded turn starts, so a
+   * dropped stamp or a restart never reads wider than this.
+   */
+  private readonly narrowedTurns = new Map<string, boolean>();
+  /**
+   * Per thread, whether whoever sent the work admitted to run now may not use
+   * full access ({@link fullAccessRefusal}). Set beside `narrowedTurns`;
+   * without one admitted here it is asked again from the recorded turns.
+   */
+  private readonly fullAccessRefusedTurns = new Map<string, boolean>();
+  /**
    * archive#4075 stage 2 review round 1 (F2, MEDIUM/HIGH): `sendTurn`'s
    * begin/settle around `clientOriginTurns` runs INSIDE
    * `sessionExecutionCoordinator.runTurnStart`, which already serializes
@@ -3346,7 +3516,7 @@ export class OrchestrationService {
    */
   private readonly acceptedTurnConfinement = new Map<
     string,
-    { turnId: string; confinement: StationConfinement }
+    { turnId: string; confinement: StationConfinement; fullAccess: boolean }
   >();
   private readonly sessionReadModel = new Map<string, ProviderSession>();
   /**
@@ -3853,6 +4023,10 @@ export class OrchestrationService {
         const ids =
           this.options.eventStore?.readUsageSessionThreadIds({
             ownerUserId: authority.userId,
+            // RD-2: the operator's usage includes chats their devices began.
+            ...(authority.mode === 'personal'
+              ? { ownerUserIds: ownerIdsFor(authority.userId) }
+              : {}),
             ...(authority.mode === 'hosted' && authority.tenantExecutionContext
               ? { tenantId: authority.tenantExecutionContext.tenantId }
               : {}),
@@ -3927,6 +4101,8 @@ export class OrchestrationService {
         this.sessionAuthz.canReadSession(threadId, authority),
       canUserReadSession: (threadId, authority) =>
         this.canUserReadSession(threadId, authority),
+      recordedSessionOwnerId: (threadId) =>
+        this.sessionAuthz.sessionOwnRecordedOwnerId(threadId),
       readTurnProgress: (threadId) => this.turnProgress.read(threadId),
       readEngineStartWait: (threadId) =>
         this.engineStartWaits.get(threadId)?.observation,
@@ -4004,8 +4180,18 @@ export class OrchestrationService {
           }
         : {}),
       logger: options.logger,
+      // Asked again here, where the external Sessions have been read. A
+      // narrowed device was refused before.
+      canAdoptSession: (threadId, userId, tenantExecutionContext) =>
+        this.canUserAdoptSession(
+          threadId,
+          userId,
+          tenantExecutionContext,
+          false,
+        ),
+      // An earlier continuation is a Session that Station runs (RD-7).
       canReadSessionForCommand: (threadId, userId, tenantExecutionContext) =>
-        this.sessionAuthz.canReadSessionForCommand(
+        this.sessionAuthz.canChangeSessionForCommand(
           threadId,
           userId,
           tenantExecutionContext,
@@ -4318,6 +4504,10 @@ export class OrchestrationService {
     this.conversationLineage = new ConversationLineage({
       ...(options.eventStore ? { eventStore: options.eventStore } : {}),
       logger: options.logger,
+      recordedSessionOwnerId: (threadId) =>
+        this.sessionAuthz.sessionOwnRecordedOwnerId(threadId),
+      canUserReadSession: (threadId, authority) =>
+        this.canUserReadSession(threadId, authority),
       ...(options.resumeCursorSupport
         ? { resumeCursorSupport: options.resumeCursorSupport }
         : {}),
@@ -4575,7 +4765,10 @@ export class OrchestrationService {
         sourceClientTurnId,
         ...replay
       }) => {
+        // Before anything is touched, so a refusal says that nothing was sent.
+        this.assertReplayStartAllowed(replay.threadId);
         await this.parkEndedEngineForReplay(replay.threadId);
+        this.assertReplayWritable(replay.threadId);
         return this.dispatch({ type: 'sendTurn', input: replay }, undefined, {
           resourceAdmissionIntent,
           pendingStartTarget: {
@@ -4594,14 +4787,15 @@ export class OrchestrationService {
         this.internalStops.reportRedispatchFailed(threadId, turnId, provider),
       replayModelOptions: (threadId, provider, modelOptions) =>
         this.replayModelOptionsWithPosture(threadId, provider, modelOptions),
+      assertAccessStillStands: (threadId, provider) =>
+        this.assertEngineStartAllowed({ threadId, provider }),
       assertRetainedWorkspaceAuthorized: async (threadId) => {
         await this.authorizedConversationWorkspace(threadId);
+        // The last check before the engine gets the message again.
+        this.assertReplayWritable(threadId);
       },
       replayConfinement: (threadId) =>
-        this.approvalPosture.standingConfinement(
-          threadId,
-          this.readStartConfinementStamp(threadId),
-        ),
+        this.confinementOfRunningWork(threadId).confinement,
       onTurnDispatched: (input) =>
         this.monitoringBridge.onTurnDispatched(input),
       forgetCoalescedThread: (threadId) =>
@@ -4635,7 +4829,22 @@ export class OrchestrationService {
         this.options.memoryAdapters?.get(agentSlug),
       // Boolean, NOT void: the module's M4 refusal branch reads it.
       publishEvent: (event) => this.projectAndPublishEvent(event),
-      recoverDurableTurn: options.recoverDurableTurn,
+      // Taking a turn up again is a start like any other, and passes the same
+      // rule. Asked only as Station starts, so it never cuts off a turn that
+      // runs. Any other engine's turn is closed as always, and what goes on
+      // after it waits in the queue.
+      recoverDurableTurn:
+        options.recoverDurableTurn &&
+        (async (input) => {
+          const { threadId } = input.record;
+          if (options.durableTurnGoesOn?.(threadId, input.turnId) ?? true) {
+            const access = this.chatAccessState(threadId);
+            if (access === 'waits') return 'retry';
+            if (access === 'ended') return { closed: NOT_CONTINUED_REASON };
+            if (!this.mayWorkOnChat(threadId)) return 'not-owned';
+          }
+          return options.recoverDurableTurn!(input);
+        }),
       logger: this.options.logger,
     });
     this.turnProvenance = new TurnProvenanceSidecar({
@@ -4777,6 +4986,7 @@ export class OrchestrationService {
         autoResume: async () =>
           (await options.resolveUsageLimitAutoResume?.()) === true,
         resumeChoices: options.eventStore.usageLimitResumeChoices?.(),
+        accessState: (threadId) => this.chatAccessState(threadId),
         onOutcome: ({ failureKind, decision, outcome }) => {
           this.usageTelemetry?.trackSessionRecovery({
             failure_kind: failureKind,
@@ -4980,6 +5190,9 @@ export class OrchestrationService {
       dispatch: async (input) => {
         // A profile restart can send directly to its replacement engine.
         if (this.idleRestart) return { kind: 'rejected' };
+        // Before an account is switched or an engine restarted for it.
+        if (this.sendsAgainInSomebodyElses(input.replay.threadId))
+          return { kind: 'rejected' };
         this.recoveryDispatches += 1;
         try {
           return await adapter.dispatch(input);
@@ -5169,6 +5382,17 @@ export class OrchestrationService {
       throw markSessionUntouched(
         new Error('Credential profile recovery session is unavailable.'),
       );
+    }
+    // Before the running engine is stopped: a refusal leaves it as it is.
+    const chatRun: EngineSessionStart = {
+      threadId: input.threadId,
+      provider: existing.provider,
+    };
+    try {
+      this.assertEngineStartAllowed(chatRun);
+    } catch (error) {
+      if (error instanceof Error) throw markSessionUntouched(error);
+      throw error;
     }
     try {
       assertInheritedDelegationToolPolicy(
@@ -5375,7 +5599,7 @@ export class OrchestrationService {
               }
               throwIfAborted(input.signal);
               return withTenantExecutionContext(tenantExecutionContext, () =>
-                this.runEngineSessionStart(startInput.threadId, () => {
+                this.runEngineSessionStart(chatRun, () => {
                   this.assertForkContextAtProviderStart(startInput, {
                     userId: this.sessionAuthz.sessionOwnerUserId(
                       startInput.threadId,
@@ -6581,7 +6805,7 @@ export class OrchestrationService {
     await this.listSessions(INTERNAL_SESSION_READ_SCOPE);
     return this.withListedSessions(
       authority,
-      (sessions, canRead, projection) => {
+      (sessions, canRead, pass) => {
         // Keep worker wait time out of the synchronous fold measurement.
         const buildStartedAt = performance.now();
         try {
@@ -6591,7 +6815,7 @@ export class OrchestrationService {
             signal,
             stats.sample,
             sessions,
-            projection,
+            pass,
           );
         } finally {
           stats.buildMs += performance.now() - buildStartedAt;
@@ -6620,7 +6844,7 @@ export class OrchestrationService {
       threadsConsidered: number;
     },
     persistedSessions: ProviderSession[],
-    projection?: ProjectionSnapshot,
+    pass?: ListingPass,
   ): OrchestrationSessionSummary[] | PendingProjection {
     const persistedByThread = new Map(
       persistedSessions.map((session) => [session.threadId, session]),
@@ -6665,10 +6889,11 @@ export class OrchestrationService {
     const eventStore = this.options.eventStore;
     const batch = eventStore?.listingProjections(
       readableThreadIds,
-      projection,
+      pass?.projection,
       signal,
       this.childWork.threadsNeedingHistoricalSeed(readableThreadIds),
       this.conversationActivity?.threadsNeedingSeed(readableThreadIds),
+      pass?.deadline,
     );
     if (batch?.waitForProjection) return batch;
     const listing = batch?.listing;
@@ -6821,15 +7046,15 @@ export class OrchestrationService {
   async listAgentRuns(authority: SessionReadScope): Promise<AgentRunSummary[]> {
     this.initialize();
     await this.listSessions(INTERNAL_SESSION_READ_SCOPE);
-    return this.withListedSessions(authority, (sessions, canRead, projection) =>
-      this.buildAgentRuns(canRead, sessions, projection),
+    return this.withListedSessions(authority, (sessions, canRead, pass) =>
+      this.buildAgentRuns(canRead, sessions, pass),
     );
   }
 
   private buildAgentRuns(
     canRead: (threadId: string) => boolean,
     persistedSessions: ProviderSession[],
-    projection?: ProjectionSnapshot,
+    pass?: ListingPass,
   ): AgentRunSummary[] | PendingProjection {
     const persistedByThread = new Map(
       persistedSessions.map((session) => [session.threadId, session]),
@@ -6844,7 +7069,14 @@ export class OrchestrationService {
     const observedAt = new Date().toISOString();
     const readableThreadIds = [...threadIds].filter(canRead);
     const eventStore = this.options.eventStore;
-    const batch = eventStore?.listingProjections(readableThreadIds, projection);
+    const batch = eventStore?.listingProjections(
+      readableThreadIds,
+      pass?.projection,
+      undefined,
+      undefined,
+      undefined,
+      pass?.deadline,
+    );
     if (batch?.waitForProjection) return batch;
     const eventsByThread =
       batch?.events ?? new Map<string, PersistedRuntimeEvent[]>();
@@ -7074,21 +7306,51 @@ export class OrchestrationService {
   private async projectSessionContextForStart(
     startInput: { threadId: string; metadata?: Record<string, unknown> },
     predecessorSessionId: string | undefined,
+    ownerUserId: string | undefined,
+    /** Who sent the start, when the command names somebody. */
+    senderUserId: string | undefined,
   ): Promise<ProjectSessionContext | undefined> {
     const projectSlug = startInput.metadata?.projectSlug;
     if (typeof projectSlug !== 'string' || !projectSlug) return undefined;
+    // Somebody who has left the Project gets nothing of it, neither read
+    // afresh nor carried over from the chat's earlier session.
+    if (
+      [ownerUserId, senderUserId].some(
+        (id) =>
+          id?.startsWith('human:') &&
+          !isOperatorOwner(id) &&
+          this.options.personMayReadProject?.(id, projectSlug) === false,
+      )
+    )
+      return undefined;
+    // A Project's memory index goes into a Session only when whoever the
+    // Session belongs to may read it (the one question), and so may a
+    // different person who sent the start; otherwise the brief alone.
+    const mayRead = (chatOwnerId: string | undefined) =>
+      chatOwnerMayReadProjectMemory({
+        chatOwnerId,
+        projectSlug,
+        readByOthers:
+          startInput.metadata?.[READ_BY_OTHERS_METADATA_KEY] === true,
+      });
+    const includeMemory =
+      mayRead(ownerUserId) &&
+      (senderUserId === undefined || mayRead(senderUserId));
     if (predecessorSessionId) {
       const carried = parseProjectSessionContext(
         this.firstStartedMetadataOfThread(predecessorSessionId)?.[
           PROJECT_SESSION_CONTEXT_METADATA_KEY
         ],
       );
-      return carried?.projectSlug === projectSlug ? carried : undefined;
+      if (carried?.projectSlug !== projectSlug) return undefined;
+      // What the conversation started with, unless it carries memory this
+      // Session's owner may not read: then it starts afresh without it.
+      if (includeMemory || !carried.memory) return carried;
     }
     const source = this.options.projectSessionContext;
     if (!source) return undefined;
     try {
-      const context = await source.resolve(projectSlug);
+      const context = await source.resolve(projectSlug, { includeMemory });
       return context?.projectSlug === projectSlug ? context : undefined;
     } catch (error) {
       this.options.logger.warn('Project brief and memory were not read', {
@@ -7236,6 +7498,57 @@ export class OrchestrationService {
     return this.sessionAuthz.sessionOwnerUserId(threadId);
   }
 
+  /** Whether somebody besides this session's owner may read its answers. */
+  readByOthers(threadId: string): boolean {
+    return (
+      this.firstStartedMetadataOfThread(threadId)?.[
+        READ_BY_OTHERS_METADATA_KEY
+      ] === true
+    );
+  }
+
+  /** Whether others read the channel whose Agent runs in this session. */
+  private channelReadByOthers?: (threadId: string) => boolean;
+  /** Channels are composed after this service. */
+  bindChannelReaders(readByOthers: (threadId: string) => boolean): void {
+    this.channelReadByOthers = readByOthers;
+  }
+
+  /**
+   * Whether others may read where a session's result goes: back to the chat
+   * that delegated it, and on to the one that delegated that. A chat counts
+   * when others could read it as it started, or may read it by now. It only
+   * ever takes away, so any recorded delegation counts, and so do a check that
+   * fails and a chain too long to follow to its end.
+   */
+  private delegatedFromReadByOthers(
+    threadId: string,
+    delegation: unknown,
+  ): boolean {
+    if (!delegation || typeof delegation !== 'object') return false;
+    try {
+      const { attestedAncestorSessionIds, ancestorConversationIds, complete } =
+        this.autopilotLineageOf(threadId, delegation, undefined, 1000);
+      if (!complete) return true;
+      return [...attestedAncestorSessionIds, ...ancestorConversationIds].some(
+        (from) => {
+          if (this.readByOthers(from)) return true;
+          const taskId =
+            this.options.eventStore?.readProjectTaskRoomExecutionBinding(
+              from,
+            )?.taskId;
+          return (
+            (taskId !== undefined &&
+              this.options.taskReadByOthers?.(taskId) === true) ||
+            this.channelReadByOthers?.(from) === true
+          );
+        },
+      );
+    } catch {
+      return true;
+    }
+  }
+
   /**
    * #2601: the engine (`provider`) of the SAME record
    * `firstStartedMetadataOfThread` reads, so a caller's Agent-less identity
@@ -7266,6 +7579,204 @@ export class OrchestrationService {
    * caller-supplied value except the restrict-only start parameter, which
    * can only turn the tools off.
    */
+  /**
+   * The question `engineRunRefusal` answers for a run here: who asks, who
+   * reads (the chat's owner), and for Station's own engine whether the
+   * Agent reaches the computer (a chat given Station's own tools does).
+   */
+  private engineRunQuestion(
+    provider: string,
+    run: {
+      askerId?: string | undefined;
+      sentByStation?: boolean | undefined;
+      readerId: string | undefined;
+      metadata?: Record<string, unknown> | undefined;
+      stationItself?: StationItself | undefined;
+    },
+  ): EngineRunQuestion {
+    let reachesComputer: boolean | 'unknown' = 'unknown';
+    if (provider === STATION_OWN_ENGINE) {
+      const slug = run.metadata?.agentSlug;
+      const agentAnswer =
+        typeof slug === 'string'
+          ? this.options.agentReachesComputer?.(slug)
+          : undefined;
+      reachesComputer =
+        run.metadata?.[STATION_SESSION_TOOLS_METADATA_KEY] !== undefined
+          ? true
+          : (agentAnswer ?? 'unknown');
+    }
+    const station = (principalId: string | undefined) =>
+      principalId === undefined
+        ? undefined
+        : this.options.otherStation?.(principalId);
+    const reason =
+      station(run.readerId)?.reason ?? station(run.askerId)?.reason;
+    return {
+      provider,
+      askerId: run.askerId,
+      sentByStation: run.sentByStation === true,
+      readerId: run.readerId,
+      stationItself: run.stationItself,
+      reachesComputer,
+      hosted: this.options.requireTenantExecutionContext?.() === true,
+      isOwner: (principalId) =>
+        isOperatorOwner(principalId) || station(principalId)?.mine === true,
+      accessState: (principalId) => this.ownerAccessState(principalId),
+      ...(reason ? { reason } : {}),
+    };
+  }
+
+  /**
+   * A message Station sends again by itself (after a usage limit or an account
+   * switch) names nobody: it is written for the owner of its Session.
+   */
+  private sendsAgainInSomebodyElses(threadId: string): boolean {
+    return this.sessionAuthz.ownerWritesInSomebodyElses(
+      threadId,
+      this.sessionRecordedOwnerId(threadId),
+    );
+  }
+
+  private assertReplayWritable(threadId: string): void {
+    if (this.sendsAgainInSomebodyElses(threadId))
+      throw new RecoveryNotSentError(new SomebodyElsesPartError());
+  }
+
+  /** A recovery replay the engine rule refuses has sent nothing. */
+  private assertReplayStartAllowed(threadId: string): void {
+    try {
+      this.assertEngineStartAllowed({
+        threadId,
+        provider: this.providerOnRecord(threadId) ?? '',
+      });
+    } catch (error) {
+      throw new RecoveryNotSentError(error, { sessionTouched: false });
+    }
+  }
+
+  /**
+   * Refuses an engine start for a chat that is not the Station owner's
+   * (`coding-engine-for-others.ts`). A start Station makes by itself for a
+   * chat has no asker: it asks for the chat's recorded owner, and a chat with
+   * none on record starts nothing.
+   */
+  private assertEngineStartAllowed(run: EngineSessionStart): void {
+    const question = this.engineRunQuestion(run.provider, {
+      askerId: run.askerId,
+      sentByStation: run.sentByStation,
+      readerId:
+        run.ownerId ?? this.sessionAuthz.commandOwnerUserId(run.threadId),
+      metadata: run.metadata ?? this.firstStartedMetadataOfThread(run.threadId),
+      stationItself: run.stationItself,
+    });
+    const refusal = engineRunRefusal(question);
+    if (!refusal) return;
+    this.noteEngineRunRefused(question.readerId);
+    throw new EngineOwnerOnlyError(refusal.reason, refusal.code);
+  }
+
+  /**
+   * Refuses a start under a number that is somebody else's: their Session, or
+   * a chat kept in files that no Session is known of yet.
+   */
+  private async assertNumberIsTheirs(
+    numbers: readonly unknown[],
+    ownerId: string | undefined,
+    /** An Agent, a rule or another Station isn't told what is damaged. */
+    inPerson: boolean,
+  ): Promise<void> {
+    for (const number of new Set(numbers)) {
+      if (typeof number !== 'string') continue;
+      let answer: ChatOfNumberAnswer | undefined;
+      const recorded = this.sessionRecordedOwnerId(number);
+      if (recorded !== undefined) {
+        if (ownerId !== undefined)
+          answer = mayGoOnFrom(
+            { owners: [recorded], damaged: false, files: [] },
+            number,
+            ownerId,
+          );
+        // One Station knows, but not whose: its files may say, for a person.
+      } else if (ownerId !== undefined || !this.isKnownChat(number))
+        answer = await this.options.chatOfNumber?.(
+          number,
+          ownerId ?? STATION_ITSELF_ID,
+        );
+      if (answer === undefined || answer === 'yes') continue;
+      if (inPerson && answer === 'asked')
+        throw new EngineOwnerOnlyError(
+          OWNER_ANSWERS_FIRST_MESSAGE,
+          OWNER_ANSWERS_FIRST_CODE,
+        );
+      throw new ChatOfNumberRefusedError(inPerson ? answer : 'no');
+    }
+  }
+
+  /** Whether there is a Session, or a conversation of Sessions, by this id. */
+  private isKnownChat(id: string): boolean {
+    const store = this.options.eventStore;
+    return (
+      (store?.conversationSessions(id) ?? []).length > 0 ||
+      store?.conversationForSession(id) !== undefined ||
+      this.sessionRecordedOwnerId(id) !== undefined ||
+      this.hasPersistedSession(id)
+    );
+  }
+
+  /**
+   * Whether Station may work on this chat by itself, on the owner's account: a
+   * summary, say. The same rule as for the chat's own runs.
+   */
+  mayWorkOnChat(threadId: string): boolean {
+    return (
+      engineRunRefusal(
+        this.engineRunQuestion(this.providerOnRecord(threadId) ?? '', {
+          readerId: this.sessionAuthz.commandOwnerUserId(threadId),
+          metadata: this.firstStartedMetadataOfThread(threadId),
+        }),
+      ) === undefined
+    );
+  }
+
+  /**
+   * Whether whoever the chat is for may still start something here. `waits` as
+   * long as the owner is still asked whose their login or device is.
+   */
+  private chatAccessState(threadId: string): AccessState {
+    return this.ownerAccessState(
+      this.sessionAuthz.commandOwnerUserId(threadId),
+    );
+  }
+
+  /** {@link chatAccessState} for a chat whose recorded owner is known. */
+  ownerAccessState(owner: string | undefined): AccessState {
+    if (owner === undefined || this.options.requireTenantExecutionContext?.())
+      return 'stands';
+    // First: until this computer's own login is known, a phone the owner is
+    // asked about counts as theirs, too.
+    if (ownerIsAsked(owner)) return 'waits';
+    if (isOperatorOwner(owner)) return 'stands';
+    return this.options.accessState?.(owner) ?? 'stands';
+  }
+
+  private providerOnRecord(threadId: string): string | undefined {
+    return (
+      this.sessionReadModel.get(threadId)?.provider ??
+      this.options.eventStore?.readSessionByThread(threadId)?.provider
+    );
+  }
+
+  /** Tells `engineRunRefused` of a refusal; never throws, never waits. */
+  private noteEngineRunRefused(readerId: string | undefined): void {
+    if (readerId === undefined || !this.options.engineRunRefused) return;
+    try {
+      this.options.engineRunRefused(readerId);
+    } catch {
+      // A listener's failure changes nothing about the refusal.
+    }
+  }
+
   private stationSessionToolsForStart(
     publicInput: {
       threadId: string;
@@ -7494,11 +8005,16 @@ export class OrchestrationService {
     store.confirmSteerInput(receipt, input.turnId);
   }
 
-  canSteerAtPostToolBoundary(threadId: string, turnId: string): boolean {
+  canSteerAtPostToolBoundary(
+    threadId: string,
+    turnId: string,
+    clientOrigin?: ClientOrigin,
+  ): boolean {
     return (
       !this.quarantinedThreads.has(threadId) &&
       !this.isDormantSessionThread(threadId) &&
-      !this.ranUnconfinedNowConfined(threadId, turnId)
+      !this.ranUnconfinedNowConfined(threadId, turnId) &&
+      !this.joinsFullAccessWithout(threadId, turnId, { clientOrigin })
     );
   }
 
@@ -8166,7 +8682,12 @@ export class OrchestrationService {
       conversationId,
       clientTurnId,
     );
-    if (pending && pending.userId !== userId)
+    // The same owner under an older device id holds it too (`sameOwner`).
+    if (
+      pending &&
+      pending.userId !== userId &&
+      !sameOwner(pending.userId, userId)
+    )
       throw Object.assign(
         new Error("This message key belongs to someone else's queued message."),
         { code: 'inbox_key_held' },
@@ -8338,6 +8859,221 @@ export class OrchestrationService {
     threadId: string,
   ): import('./session-authorization.js').SessionActingPrincipal | undefined {
     return this.sessionAuthz.sessionActingPrincipal(threadId);
+  }
+
+  /**
+   * Owner decision RD-1: whether the work this session runs now was sent
+   * without owner standing, so its agent acts for its owner but never with
+   * the operator's elevated powers. Narrowed when the session was started
+   * from a narrowed turn (delegated or scheduled work keeps the standing it
+   * was sent with); otherwise as the work this process admitted last says
+   * (set before the engine runs it, so a turn's own record never lags it),
+   * or, with none admitted since a restart, as its recorded turn starts
+   * say. Fails closed: a reader that throws is narrowed.
+   */
+  isTurnNarrowed(threadId: string): boolean {
+    try {
+      if (this.sessionAuthz.sessionActingPrincipal(threadId)?.narrowed)
+        return true;
+      const live = this.narrowedTurns.get(threadId);
+      if (live !== undefined) return live;
+      return this.options.eventStore?.turnStandingNarrowed?.(threadId) === true;
+    } catch {
+      return true;
+    }
+  }
+
+  /**
+   * RD-1: the standing one admitted send carries. A person's own send says
+   * it (the server-stamped client origin: a device without owner standing
+   * is narrowed, the operator and any other device are not); Station's own
+   * send of queued or scheduled work says it through its persisted record
+   * (a narrowed internal origin, `verified-narrowed`); any other send of
+   * Station's (a retry, a resumed or delegated result, a wake-up) keeps the
+   * thread's.
+   */
+  private dispatchNarrowed(
+    threadId: string,
+    context:
+      | {
+          clientOrigin?: ClientOrigin;
+          ownerAttribution?: StartOwnerAttribution;
+        }
+      | undefined,
+  ): boolean {
+    const actor = context?.clientOrigin?.actor;
+    if (
+      context?.ownerAttribution === VERIFIED_NARROWED_OWNER_ATTRIBUTION ||
+      (actor !== undefined &&
+        'standing' in actor &&
+        actor.standing === 'narrowed')
+    )
+      return true;
+    if (actor?.kind === 'device') return false;
+    if (actor?.kind === 'operator') return false;
+    return this.isTurnNarrowed(threadId);
+  }
+
+  /**
+   * RD-1: words a sender puts into work that is already running (a steer, a
+   * steer at a tool boundary, a child's steer) narrow it when that sender is
+   * narrowed, before the engine has them; a wider sender never widens it.
+   * Kept if the hand-over then fails or stays unclear: too narrow does no
+   * harm there.
+   */
+  narrowRunningTurnFor(
+    threadId: string,
+    context:
+      | {
+          clientOrigin?: ClientOrigin;
+          ownerAttribution?: StartOwnerAttribution;
+        }
+      | undefined,
+  ): boolean {
+    const narrowed = this.dispatchNarrowed(threadId, context);
+    if (narrowed) this.narrowedTurns.set(threadId, true);
+    return narrowed;
+  }
+
+  /**
+   * Why the one sending this work may not use full access; `undefined` when
+   * they may. A chat's full
+   * access applies to a message only if its sender could choose it now, so a
+   * choice made at the computer never carries over to a phone without the
+   * right. The recorded choice stays as it is. In this order:
+   *
+   * 1. Work nobody at this Station sent (webhooks, automation rules,
+   *    monitors) and senders Station does not know (Discord): never.
+   * 2. Station's own send of work a device without owner standing left with it
+   *    (`verified-narrowed`, a narrowed internal origin): never.
+   * 3. An automation: whoever made the standing choice may still make it.
+   * 4. The operator: yes. A device: asked now, by its id, exactly as when it
+   *    chooses full access; one without owner standing may hold it by its scope.
+   * 5. Any other send of Station's (a retry, a wake-up, a delegated result):
+   *    the last sender of a turn here that wasn't Station, asked now; without
+   *    one, as 3.
+   */
+  private fullAccessRefusal(
+    threadId: string,
+    context:
+      | {
+          clientOrigin?: ClientOrigin;
+          ownerAttribution?: StartOwnerAttribution;
+        }
+      | undefined,
+    dispatchOrigin: TurnDispatchOrigin,
+  ): FullAccessRefusal | undefined {
+    try {
+      const actor = context?.clientOrigin?.actor;
+      if (
+        context?.ownerAttribution === UNATTRIBUTED_AGENT_OWNER_ATTRIBUTION ||
+        actor?.kind === 'unknown'
+      )
+        return 'outside';
+      if (
+        context?.ownerAttribution === VERIFIED_NARROWED_OWNER_ATTRIBUTION ||
+        (actor?.kind === 'internal' && actor.standing === 'narrowed')
+      )
+        return 'device';
+      if (dispatchOrigin === 'automation')
+        return this.standingFullAccessHolds(threadId) ? undefined : 'choice';
+      if (actor?.kind === 'operator' || actor?.kind === 'device')
+        return this.mayGiveFullAccessNow(actor) ? undefined : 'device';
+      return this.lastSenderRefusal(threadId);
+    } catch {
+      return 'choice';
+    }
+  }
+
+  /**
+   * Whether work from `origin` may use full access now: the operator yes, a
+   * device as asked by its id now, anything else no. An edited queued entry
+   * asks it of each editor (`inboxEntryClientOrigin`).
+   */
+  originMayUseFullAccess(origin: ClientOrigin): boolean {
+    const actor = origin.actor;
+    if (actor.kind !== 'operator' && actor.kind !== 'device') return false;
+    return this.mayGiveFullAccessNow(actor);
+  }
+
+  private mayGiveFullAccessNow(actor: ClientOriginActor): boolean {
+    if (actor.kind === 'operator') return true;
+    return (
+      actor.kind === 'device' &&
+      this.options.isFullAccessGrantorCurrent?.(actor.deviceId) !== false
+    );
+  }
+
+  /** Rule 5 of {@link fullAccessRefusal}. */
+  private lastSenderRefusal(threadId: string): FullAccessRefusal | undefined {
+    const store = this.options.eventStore;
+    const lineage = store?.conversationForSession(threadId);
+    // A chat goes on in a new session at times; its last sender is then in
+    // the one before.
+    const threads = [
+      threadId,
+      ...(store && lineage
+        ? store
+            .conversationSessions(lineage.conversationId)
+            .map((session) => session.sessionId)
+            .filter((sessionId) => sessionId !== threadId)
+            .reverse()
+        : []),
+    ];
+    let last: ClientOriginActor | undefined;
+    for (const thread of threads) {
+      last = store?.lastSentTurnActor?.(thread);
+      if (last) break;
+    }
+    if (last?.kind === 'unknown') return 'outside';
+    if (last) return this.mayGiveFullAccessNow(last) ? undefined : 'device';
+    return this.standingFullAccessHolds(threadId) ? undefined : 'choice';
+  }
+
+  /** Whether whoever put this chat at full access may still do so. */
+  private standingFullAccessHolds(threadId: string): boolean {
+    const decision = this.approvalPosture.decision(threadId);
+    if (decision?.approvalMode !== 'never')
+      return this.readStartConfinementStamp(threadId) === 'host';
+    return decision.actor
+      ? this.mayGiveFullAccessNow(decision.actor)
+      : this.options.unnamedFullAccessIsOwners?.() === true;
+  }
+
+  /**
+   * Whether the work this session runs now was sent by somebody who may not
+   * use full access. After a restart it is asked again from the recorded
+   * turns.
+   */
+  private runsWithoutFullAccess(threadId: string): boolean {
+    const live = this.fullAccessRefusedTurns.get(threadId);
+    if (live !== undefined) return live;
+    try {
+      return this.lastSenderRefusal(threadId) !== undefined;
+    } catch {
+      return true;
+    }
+  }
+
+  /**
+   * The confinement for more of the work a session runs now (a replay, a
+   * restart of its engine), and whether that work's sender gave up the full
+   * access that stands here.
+   */
+  private confinementOfRunningWork(threadId: string): {
+    confinement: StationConfinement;
+    fullAccessRefused: boolean;
+  } {
+    const standing = this.approvalPosture.standingConfinement(
+      threadId,
+      this.readStartConfinementStamp(threadId),
+    );
+    const fullAccessRefused =
+      standing === 'host' && this.runsWithoutFullAccess(threadId);
+    return {
+      confinement: fullAccessRefused ? 'workspace' : standing,
+      fullAccessRefused,
+    };
   }
 
   /**
@@ -8692,7 +9428,9 @@ export class OrchestrationService {
     },
   ): Promise<OrchestrationSessionEventWindow | null> {
     this.initialize();
-    return this.sessionEventReads.readSessionEventWindow(threadId, options);
+    return windowWithoutStartContext(
+      await this.sessionEventReads.readSessionEventWindow(threadId, options),
+    );
   }
 
   async readConversationEventWindow(
@@ -8706,9 +9444,11 @@ export class OrchestrationService {
     },
   ): Promise<OrchestrationConversationEventWindow | null> {
     this.initialize();
-    return this.sessionEventReads.readConversationEventWindow(
-      conversationId,
-      options,
+    return windowWithoutStartContext(
+      await this.sessionEventReads.readConversationEventWindow(
+        conversationId,
+        options,
+      ),
     );
   }
 
@@ -9349,6 +10089,17 @@ export class OrchestrationService {
     return this.sessionAuthz.canReadSession(threadId, authority);
   }
 
+  /**
+   * Whether this chat has an owner somebody can be asked about. An unknown
+   * chat has none, and neither has one an earlier version stored without its
+   * owner or under a login name: nobody may read those, so what still waits
+   * in them (an approval, a proposed change) is the Station owner's to see.
+   */
+  sessionHasNamedOwner(threadId: string): boolean {
+    const owner = this.sessionRecordedOwnerId(threadId);
+    return owner !== undefined && principalKind(owner) !== undefined;
+  }
+
   // Patch comments outlive a request, so a cached owner cannot establish
   // existence after another process deletes the Session.
   hasPersistedSession(threadId: string): boolean {
@@ -9619,6 +10370,7 @@ export class OrchestrationService {
   canUserRenameConversation(
     conversationId: string,
     authority: SessionReadAuthority,
+    narrowed: boolean,
   ): boolean {
     this.initialize();
     const store = this.options.eventStore;
@@ -9629,6 +10381,7 @@ export class OrchestrationService {
         store.conversationSessions(conversationId).at(-1)?.sessionId ??
           conversationId,
         authority,
+        narrowed,
       )
     );
   }
@@ -9637,13 +10390,14 @@ export class OrchestrationService {
   canUserRenameSession(
     threadId: string,
     authority: SessionReadAuthority,
+    narrowed: boolean,
   ): boolean {
     this.initialize();
     return (
       !isHostedSessionReadAuthority(authority) &&
       !this.isPeerDelegationActivityRecord(threadId) &&
       !this.isReadOnlyAttachedSession(threadId) &&
-      this.canUserMutateSession(threadId, authority.userId, undefined)
+      this.canUserEndSession(threadId, authority.userId, undefined, narrowed)
     );
   }
 
@@ -9656,8 +10410,9 @@ export class OrchestrationService {
     conversationId: string,
     name: string | undefined,
     authority: SessionReadAuthority,
+    narrowed: boolean,
   ): { title: string } | undefined {
-    if (!this.canUserRenameConversation(conversationId, authority))
+    if (!this.canUserRenameConversation(conversationId, authority, narrowed))
       return undefined;
     const store = this.options.eventStore!;
     store.setConversationName(conversationId, name);
@@ -9733,17 +10488,118 @@ export class OrchestrationService {
       : undefined;
   }
 
+  /**
+   * RD-7: whether the caller may change this Session. Pass `narrowed` for a
+   * call from a device paired with limited access, which changes only its
+   * own Sessions.
+   */
+  /**
+   * Whether a caller who names `conversationId` may write under it: the
+   * change rule (`canChangeSessionForCommand`) for every Session it names,
+   * a conversation's linked Sessions included; `unused` when Station knows
+   * no Session or conversation by that id. A caller that resolves to nobody
+   * may write under none.
+   */
+  conversationWriteAccess(
+    conversationId: string,
+    userId: string | undefined,
+    tenantExecutionContext: TenantExecutionContext | undefined,
+    narrowed: boolean,
+  ): 'allowed' | 'refused' | 'unused' {
+    this.initialize();
+    const store = this.options.eventStore;
+    const change = (threadId: string) =>
+      userId !== undefined &&
+      this.sessionAuthz.canChangeSessionForCommand(
+        threadId,
+        userId,
+        tenantExecutionContext,
+        narrowed,
+      );
+    const lineage = store?.conversationSessions(conversationId) ?? [];
+    if (lineage.length > 0)
+      return lineage.every((linked) => change(linked.sessionId))
+        ? 'allowed'
+        : 'refused';
+    if (!this.isKnownChat(conversationId)) return 'unused';
+    return change(conversationId) ? 'allowed' : 'refused';
+  }
+
   canUserMutateSession(
     threadId: string,
     userId: string | undefined,
     tenantExecutionContext: TenantExecutionContext | undefined,
+    narrowed: boolean,
   ): boolean {
     this.initialize();
-    return this.sessionAuthz.canReadSessionForCommand(
+    return this.sessionAuthz.canChangeSessionForCommand(
       threadId,
       userId,
       tenantExecutionContext,
+      narrowed,
     );
+  }
+
+  /**
+   * Whether this caller may do what ends or tidies up a Session, never starts
+   * a turn and never gives the Agent words: stop its work, discard, delete or
+   * name it, look at a diff, settle its worktree. The Station's owner may also
+   * where they may not write ({@link ownerWritesInSomebodyElses}). A caller
+   * that does anything else asks {@link canUserMutateSession}.
+   */
+  canUserEndSession(
+    threadId: string,
+    userId: string | undefined,
+    tenantExecutionContext: TenantExecutionContext | undefined,
+    narrowed: boolean,
+  ): boolean {
+    this.initialize();
+    return this.sessionAuthz.canEndSessionForCommand(
+      threadId,
+      userId,
+      tenantExecutionContext,
+      narrowed,
+    );
+  }
+
+  /** Why the Station's owner may not write in this chat: part is another's. */
+  ownerWritesInSomebodyElses(
+    threadId: string,
+    userId: string | undefined,
+  ): boolean {
+    this.initialize();
+    return this.sessionAuthz.ownerWritesInSomebodyElses(threadId, userId);
+  }
+
+  /**
+   * Whether this caller may continue (adopt) a Session. One that Station runs
+   * follows the change rule. An external engine's lies on the owner's computer,
+   * and so may one that Station doesn't know yet: only the owner continues it,
+   * and not through a narrowed device. The adoption asks again once it has read
+   * the external Sessions.
+   */
+  canUserAdoptSession(
+    threadId: string,
+    userId: string | undefined,
+    tenantExecutionContext: TenantExecutionContext | undefined,
+    narrowed: boolean,
+  ): boolean {
+    this.initialize();
+    const known =
+      this.sessionReadModel.get(threadId) ??
+      this.options.eventStore?.readSessionByThread(threadId);
+    if (
+      userId === undefined ||
+      this.options.requireTenantExecutionContext?.() ||
+      (known && known.controlMode !== 'read-only-attached')
+    )
+      return this.canUserMutateSession(
+        threadId,
+        userId,
+        tenantExecutionContext,
+        narrowed,
+      );
+    return !heldToProjectRoles(userId) && !narrowed;
   }
 
   readChildSteerInstructions(
@@ -10222,7 +11078,11 @@ export class OrchestrationService {
             source: 'attached',
           }),
         canRead: (threadId, userId, tenant) =>
-          this.sessionAuthz.canReadSessionForCommand(threadId, userId, tenant),
+          this.sessionAuthz.canChangeSessionForCommand(
+            threadId,
+            userId,
+            tenant,
+          ),
         existing: (threadId) => ({
           adapter: this.sessionAdapters.get(threadId),
           session: this.sessionReadModel.get(threadId),
@@ -10392,11 +11252,19 @@ export class OrchestrationService {
             );
         },
         requireAdapter: (provider) => this.requireAdapter(provider),
-        materializeRestoredSession: (threadId, admission, receiverAdmission) =>
+        materializeRestoredSession: (
+          threadId,
+          admission,
+          receiverAdmission,
+          context,
+        ) =>
           this.materializeRecoveredSession(
             threadId,
             admission,
             receiverAdmission,
+            undefined,
+            undefined,
+            engineStartAsker(context),
           ),
         // #484 phase A follow-up: the reattach effect's persisted
         // portable-binding read — the service's own event-store authority
@@ -10457,12 +11325,29 @@ export class OrchestrationService {
               startConversationId:
                 internal?.conversationIdentity?.conversationId,
             });
-          const confinement = inheritedHost
+          const standingAtStart = inheritedHost
             ? 'host'
             : this.approvalPosture.startConfinement(
                 postureInput.threadId,
                 context.fullAccessGrant,
               );
+          // A chat's recorded full access is not its next sender's: a new
+          // session asks for whoever starts it, as each turn does. A start that
+          // brings its own permission asks for whoever gave it.
+          const startGrantor = isFullAccessGrant(context.fullAccessGrant)
+            ? fullAccessGrantor(context.fullAccessGrant)
+            : undefined;
+          const fullAccessRefused =
+            !inheritedHost &&
+            standingAtStart === 'host' &&
+            (startGrantor
+              ? !this.mayGiveFullAccessNow(startGrantor)
+              : this.fullAccessRefusal(
+                  postureInput.threadId,
+                  context,
+                  startDispatchOrigin,
+                ) !== undefined);
+          const confinement = fullAccessRefused ? 'workspace' : standingAtStart;
           const priorApplied = this.approvalPosture.appliedOf(
             postureInput.threadId,
           );
@@ -10484,6 +11369,7 @@ export class OrchestrationService {
             provider: adapter.provider,
             phase: 'start',
             autopilotActive,
+            fullAccessRefused,
             ...(inheritedApproval ? { inherited: inheritedApproval } : {}),
             acpControl: this.acpApprovalControlOfThread(
               postureInput.threadId,
@@ -10922,11 +11808,44 @@ export class OrchestrationService {
           // same conversation carries its predecessor's record instead, so
           // a running conversation keeps what it started with.
           // #6583: a benchmark arm's chat starts from its prompt alone.
+          const startedTask =
+            this.options.eventStore?.readProjectTaskRoomExecutionBinding(
+              startInput.threadId,
+            )?.taskId;
+          // Once others could read, that stays so for the Session itself, for
+          // one that takes over from it (another account, a handoff), and for
+          // one it delegates to.
+          if (
+            internal?.readByOthers ||
+            this.readByOthers(startInput.threadId) ||
+            (lineage?.predecessorSessionId !== undefined &&
+              this.readByOthers(lineage.predecessorSessionId)) ||
+            this.delegatedFromReadByOthers(
+              startInput.threadId,
+              startInput.metadata?.delegation,
+            ) ||
+            (startedTask !== undefined &&
+              this.options.taskReadByOthers?.(startedTask))
+          )
+            startInput = {
+              ...startInput,
+              metadata: {
+                ...startInput.metadata,
+                [READ_BY_OTHERS_METADATA_KEY]: true,
+              },
+            };
           const projectContext = internal?.omitProjectSessionContext
             ? undefined
             : await this.projectSessionContextForStart(
                 startInput,
                 lineage?.predecessorSessionId,
+                // The owner every read of this Session compares with: its
+                // recorded `metadata.userId` (a Task dispatch carries the
+                // owner only there), else the command's.
+                typeof startInput.metadata?.userId === 'string'
+                  ? startInput.metadata.userId
+                  : context.userId,
+                context.userId,
               );
           if (projectContext) {
             startInput = {
@@ -10982,6 +11901,25 @@ export class OrchestrationService {
             internal?.personChatStart !== true
           )
             throw new PersonAuthoredTurnRequiredError();
+          // Asked here, before anything is prepared, and again where the
+          // engine starts.
+          this.assertEngineStartAllowed({
+            threadId: startInput.threadId,
+            provider: adapter.provider,
+            askerId: context.userId,
+            sentByStation: whoStartsNow(context) === 'station',
+            ownerId: engineStartOwner(startInput, context),
+            metadata: startInput.metadata,
+            stationItself: internal?.stationItself,
+          });
+          await this.assertNumberIsTheirs(
+            [
+              startInput.threadId,
+              internal?.conversationIdentity?.conversationId,
+            ],
+            engineStartOwner(startInput, context),
+            whoStartsNow(context, internal) === 'person',
+          );
           await this.assertAdapterReady(
             adapter,
             connectionId,
@@ -11136,7 +12074,15 @@ export class OrchestrationService {
                       context.tenantExecutionContext,
                       () =>
                         this.runEngineSessionStart(
-                          input.threadId,
+                          {
+                            threadId: input.threadId,
+                            provider: adapter.provider,
+                            askerId: context.userId,
+                            sentByStation: whoStartsNow(context) === 'station',
+                            ownerId: engineStartOwner(input, context),
+                            metadata: input.metadata,
+                            stationItself: internal?.stationItself,
+                          },
                           () =>
                             withEngineMcpAccountOwner(
                               effectiveOwnerAttribution(context) ||
@@ -11336,6 +12282,10 @@ export class OrchestrationService {
         error instanceof IdleRestartPendingError ||
         error instanceof WorktreeUnavailableError ||
         error instanceof ModelLaunchPlanUnavailableError ||
+        // Both engine ownership checks precede the provider boundary. Inside
+        // it, the same error would be wrapped as SessionStartIndeterminateError.
+        error instanceof EngineOwnerOnlyError ||
+        error instanceof ChatOfNumberRefusedError ||
         // The adapter settled the start itself: the engine refused it and
         // nothing of it is left to inspect.
         error instanceof SessionStartRefusedError ||
@@ -11906,12 +12856,68 @@ export class OrchestrationService {
       );
     }
     if (
-      context?.userId !== undefined &&
-      !this.sessionAuthz.canReadSessionForCommand(
+      this.sessionAuthz.ownerWritesInSomebodyElses(
         commandThreadId,
-        context.userId,
-        context.tenantExecutionContext,
+        // A card in the notification list answers without naming who did: it
+        // counts as whoever's Session asks.
+        context?.userId ??
+          (command.type === 'respondToRequest'
+            ? this.sessionRecordedOwnerId(commandThreadId)
+            : undefined),
       ) &&
+      !ENDING_COMMANDS.has(command.type) &&
+      // Declining only ends what waits.
+      !(
+        command.type === 'respondToRequest' &&
+        (command.decision === 'decline' || command.decision === 'cancel')
+      )
+    ) {
+      const rejectedReceipt = { ...receipt, status: 'rejected' as const };
+      this.persistReceipt(rejectedReceipt, 'authorization');
+      throw new OrchestrationCommandDispatchError(
+        // An answer to a question gives the Agent words; an approval doesn't.
+        command.type === 'respondToRequest' &&
+          command.content === undefined &&
+          command.answers === undefined
+          ? SOMEBODY_ELSES_PART_APPROVAL_COPY
+          : SOMEBODY_ELSES_PART_COPY,
+        rejectedReceipt,
+        undefined,
+        'persisted',
+        false,
+        SOMEBODY_ELSES_PART_CODE,
+      );
+    }
+    if (
+      context?.userId !== undefined &&
+      // RD-7: a command changes the Session, so it needs the right to change
+      // it; answering a request keeps its own check.
+      !(command.type === 'respondToRequest'
+        ? this.sessionAuthz.canReadSessionForCommand(
+            commandThreadId,
+            context.userId,
+            context.tenantExecutionContext,
+          )
+        : ENDING_COMMANDS.has(command.type)
+          ? this.sessionAuthz.canEndSessionForCommand(
+              commandThreadId,
+              context.userId,
+              context.tenantExecutionContext,
+              originNarrowed(context.clientOrigin),
+            )
+          : command.type === 'adoptSession'
+            ? this.canUserAdoptSession(
+                commandThreadId,
+                context.userId,
+                context.tenantExecutionContext,
+                originNarrowed(context.clientOrigin),
+              )
+            : this.sessionAuthz.canChangeSessionForCommand(
+                commandThreadId,
+                context.userId,
+                context.tenantExecutionContext,
+                originNarrowed(context.clientOrigin),
+              )) &&
       !this.stopsOwnPendingStart(command, context)
     ) {
       const rejectedReceipt = { ...receipt, status: 'rejected' as const };
@@ -11947,6 +12953,69 @@ export class OrchestrationService {
           refused.code,
         );
       }
+    }
+    // An engine already running never passes its start again: every message,
+    // steer and instruction to a running child asks the same rule
+    // (`coding-engine-for-others.ts`). A turn running now finishes. A chat
+    // that is not loaded answers from its stored record; an engine that
+    // cannot be told counts as a coding engine.
+    let assertAccessStillStands = () => {};
+    if (
+      command.type === 'sendTurn' ||
+      command.type === 'steerTurn' ||
+      command.type === 'steerChildWork'
+    ) {
+      const engine =
+        this.commandProvider(command) ??
+        this.sessionReadModel.get(commandThreadId)?.provider ??
+        this.options.eventStore?.readSessionByThread(commandThreadId)?.provider;
+      const question = this.engineRunQuestion(engine ?? '', {
+        askerId: context?.userId,
+        sentByStation: whoStartsNow(context) === 'station',
+        // The owner's first message can come before the start is stored.
+        readerId: this.sessionAuthz.commandOwnerUserId(commandThreadId),
+        metadata: this.firstStartedMetadataOfThread(commandThreadId),
+        stationItself: internal?.stationItself,
+      });
+      const engineRefusal = engineRunRefusal(
+        command.type === 'sendTurn'
+          ? question
+          : { ...question, accessState: undefined },
+      );
+      if (engineRefusal) {
+        this.noteEngineRunRefused(question.readerId);
+        const rejectedReceipt = { ...receipt, status: 'rejected' as const };
+        this.persistReceipt(rejectedReceipt, 'authorization');
+        throw new OrchestrationCommandDispatchError(
+          engineRefusal.reason,
+          rejectedReceipt,
+          undefined,
+          'persisted',
+          false,
+          engineRefusal.code,
+        );
+      }
+      // Preparing a turn takes time: a worktree, a free slot, the engine. Who
+      // it is for can lose their access meanwhile.
+      const asker = question.askerId ?? question.readerId;
+      const stoodBefore = this.ownerAccessState(asker) !== 'ended';
+      // Of the owner's own devices too: a lost phone they remove just now.
+      const actor = context?.clientOrigin?.actor;
+      const deviceGone = () =>
+        actor?.kind === 'device' &&
+        !this.options.requireTenantExecutionContext?.() &&
+        this.options.accessState?.(`human:device:${actor.deviceId}`) ===
+          'ended';
+      const goneBefore = deviceGone();
+      assertAccessStillStands = () => {
+        if (!goneBefore && deviceGone())
+          throw new EngineOwnerOnlyError(
+            ACCESS_ENDED_REASON,
+            ACCESS_ENDED_CODE,
+          );
+        const since = engineRunRefusal({ ...question, stoodBefore });
+        if (since) throw new EngineOwnerOnlyError(since.reason, since.code);
+      };
     }
     if (this.quarantinedThreads.has(commandThreadId)) {
       const rejectedReceipt = { ...receipt, status: 'rejected' as const };
@@ -12098,6 +13167,7 @@ export class OrchestrationService {
                 internal?.pendingStartTarget ?? {
                   clientTurnId: submittedInput.clientTurnId,
                 },
+                engineStartAsker(context),
               );
             },
           });
@@ -12319,6 +13389,8 @@ export class OrchestrationService {
               : publicTurnInput;
           // #3290: what a governance refusal of this turn needs to say
           // what Default would do, and to put back what the engine still runs.
+          let senderRefusal: FullAccessRefusal | undefined = 'choice';
+          let turnRefusal: FullAccessRefusal | undefined;
           let turnGovernance:
             | {
                 agentSlug: string | undefined;
@@ -12424,7 +13496,7 @@ export class OrchestrationService {
             )?.agentSlug;
             // #2493: the session's start stamp or a recorded `never`; never
             // what the turn carries.
-            const confinement = this.approvalPosture.standingConfinement(
+            const standing = this.approvalPosture.standingConfinement(
               turnInput.threadId,
               this.readStartConfinementStamp(turnInput.threadId),
             );
@@ -12440,11 +13512,32 @@ export class OrchestrationService {
               turnInput.threadId,
               { dispatchOrigin: turnDispatchOrigin },
             );
+            senderRefusal = this.fullAccessRefusal(
+              turnInput.threadId,
+              context,
+              turnDispatchOrigin,
+            );
+            const fullAccessRefused =
+              senderRefusal !== undefined &&
+              (standing === 'host' || autopilotActive);
+            const confinement = fullAccessRefused ? 'workspace' : standing;
+            // Said on the turn only where full access was in effect, not in a
+            // chat its owner started and then set to ask.
+            if (
+              fullAccessRefused &&
+              (autopilotActive ||
+                (await this.approvalPosture.effectiveLevel({
+                  threadId: turnInput.threadId,
+                  ...(typeof agentSlug === 'string' ? { agentSlug } : {}),
+                })) === 'never')
+            )
+              turnRefusal = senderRefusal;
             const modelOptions = await this.approvalPosture.resolve({
               threadId: turnInput.threadId,
               provider: adapter.provider,
               phase: 'turn',
               autopilotActive,
+              fullAccessRefused,
               acpControl: this.acpApprovalControlOfThread(
                 turnInput.threadId,
                 adapter.provider,
@@ -12789,6 +13882,16 @@ export class OrchestrationService {
                         | ReturnType<typeof createNativeOutputRelayCompanion>
                         | undefined;
                       try {
+                        // RD-1: what this turn may do is the standing it was
+                        // sent with, decided before the engine runs it.
+                        this.narrowedTurns.set(
+                          turnInput.threadId,
+                          this.dispatchNarrowed(turnInput.threadId, context),
+                        );
+                        this.fullAccessRefusedTurns.set(
+                          turnInput.threadId,
+                          senderRefusal !== undefined,
+                        );
                         // SessionExecutionCoordinator serializes this callback per
                         // thread, so one bounded in-flight origin is sufficient.
                         this.clientOriginTurns.begin(
@@ -12804,6 +13907,7 @@ export class OrchestrationService {
                           internal?.personAuthored ? 'person' : undefined,
                           internal?.resourceAdmissionIntent,
                           clientObservation,
+                          turnRefusal,
                         );
                         // The Station-agent adapter owns the canonical provider
                         // turn id for this engine, so mint it before crossing its
@@ -12912,10 +14016,11 @@ export class OrchestrationService {
                                   turnInput.threadId,
                                 ) &&
                                 this.isAdapterCurrent(adapter) &&
-                                this.sessionAuthz.canReadSessionForCommand(
+                                this.sessionAuthz.canChangeSessionForCommand(
                                   turnInput.threadId,
                                   context.userId,
                                   context.tenantExecutionContext ?? boundTenant,
+                                  originNarrowed(context.clientOrigin),
                                 ),
                             },
                             declarationOperation: this.nativeOutputDeclarations,
@@ -12994,6 +14099,7 @@ export class OrchestrationService {
                               internal?.personAuthored &&
                               adapter.metadata.builtin &&
                               adapter.metadata.privateMemoryFirstTurn &&
+                              !this.readByOthers(turnInput.threadId) &&
                               !this.sessionDispatchFacts(turnInput.threadId)
                                 .delegatedChild
                             ) {
@@ -13041,6 +14147,8 @@ export class OrchestrationService {
                               turnInput.threadId,
                               turnInput.clientTurnId,
                             );
+                            // The last look: nothing waits from here to the engine.
+                            assertAccessStillStands();
                             if (boundary.prepareIntent) {
                               const captured = captureTurnIntent(turnInput, {
                                 binding: this.preparedTurnBinding(
@@ -13589,6 +14697,7 @@ export class OrchestrationService {
                     internal?.pendingStartTarget ?? {
                       clientTurnId: submittedInput.clientTurnId,
                     },
+                    engineStartAsker(context),
                   ))
                 )
                   throw new Error(
@@ -13626,6 +14735,10 @@ export class OrchestrationService {
             this.acceptedTurnConfinement.set(turnInput.threadId, {
               turnId: result.turnId,
               confinement: turnInput.confinement ?? 'workspace',
+              fullAccess:
+                turnInput.confinement === 'host' &&
+                this.approvalPosture.appliedOf(turnInput.threadId)?.mode ===
+                  'never',
             });
             // Durable provider acceptance is the authoritative no-replay
             // boundary. Everything below is projection/observation and may
@@ -14022,7 +15135,15 @@ export class OrchestrationService {
           const confinementTurnId =
             parentTurnId ?? outlivingChild?.parent?.turnId;
           if (
-            this.ranUnconfinedNowConfined(command.threadId, confinementTurnId)
+            this.ranUnconfinedNowConfined(
+              command.threadId,
+              confinementTurnId,
+            ) ||
+            this.joinsFullAccessWithout(
+              command.threadId,
+              confinementTurnId,
+              context,
+            )
           ) {
             this.persistReceipt(receipt);
             return {
@@ -14057,12 +15178,21 @@ export class OrchestrationService {
           }
           if (
             context.requestCurrent() !== true ||
-            !this.sessionAuthz.canReadSessionForCommand(
+            !this.sessionAuthz.canChangeSessionForCommand(
               command.threadId,
               context.userId,
               context.tenantExecutionContext,
+              originNarrowed(context.clientOrigin),
             ) ||
-            this.ranUnconfinedNowConfined(command.threadId, confinementTurnId)
+            this.ranUnconfinedNowConfined(
+              command.threadId,
+              confinementTurnId,
+            ) ||
+            this.joinsFullAccessWithout(
+              command.threadId,
+              confinementTurnId,
+              context,
+            )
           ) {
             this.persistReceipt(receipt);
             return {
@@ -14097,6 +15227,12 @@ export class OrchestrationService {
               };
             }
           }
+          // RD-1: whether this sender's words narrow the turn they go into,
+          // recorded with the steer so that a restart reads the same.
+          const childSteerNarrowed = this.dispatchNarrowed(
+            command.threadId,
+            context,
+          );
           if (
             !store.claimChildSteerInput(input, {
               createdAt: new Date().toISOString(),
@@ -14104,6 +15240,7 @@ export class OrchestrationService {
               ...(context.clientOrigin
                 ? { clientOrigin: context.clientOrigin }
                 : {}),
+              narrowed: childSteerNarrowed,
             })
           ) {
             const held = store.readChildSteerInput(input);
@@ -14130,10 +15267,11 @@ export class OrchestrationService {
             this.assertAdapterCurrent(adapter);
             if (
               context.requestCurrent() !== true ||
-              !this.sessionAuthz.canReadSessionForCommand(
+              !this.sessionAuthz.canChangeSessionForCommand(
                 command.threadId,
                 context.userId,
                 context.tenantExecutionContext,
+                originNarrowed(context.clientOrigin),
               ) ||
               this.ranUnconfinedNowConfined(
                 command.threadId,
@@ -14153,6 +15291,11 @@ export class OrchestrationService {
               this.persistReceipt(receipt);
               return { receipt, result: uncertain };
             }
+            // RD-1: the child's Station tools answer through this chat's
+            // caller, so a narrowed sender narrows the turn before the
+            // engine has the instruction (as a steer into the turn does).
+            if (childSteerNarrowed)
+              this.narrowedTurns.set(command.threadId, true);
             let timeout: ReturnType<typeof setTimeout> | undefined;
             const result = await Promise.race([
               adapter.steerChildWork(
@@ -14348,7 +15491,12 @@ export class OrchestrationService {
           // now (its device grantor lost full access), finishes as it is, but
           // is not given new instructions: those go in a new turn, which runs
           // confined. A widening (a recorded `never`) never refuses a steer.
-          if (this.ranUnconfinedNowConfined(command.threadId, activeTurnId)) {
+          // The same for a sender who may not use the full access this turn
+          // runs with: their message runs next, without it.
+          if (
+            this.ranUnconfinedNowConfined(command.threadId, activeTurnId) ||
+            this.joinsFullAccessWithout(command.threadId, activeTurnId, context)
+          ) {
             const result: SteerTurnResult = {
               outcome: 'confinement-changed',
               threadId: command.threadId,
@@ -14412,6 +15560,9 @@ export class OrchestrationService {
                       clientInputId: steerInput.clientInputId,
                     }
                   );
+                // RD-1: a narrowed steer narrows the turn it joins; a wider
+                // one never widens it.
+                this.narrowRunningTurnFor(command.threadId, context);
                 this.clientOriginTurns.begin(
                   command.threadId,
                   context?.clientOrigin,
@@ -15357,6 +16508,7 @@ export class OrchestrationService {
     context?: {
       userId?: string;
       tenantExecutionContext?: TenantExecutionContext;
+      clientOrigin?: ClientOrigin;
     },
   ): Promise<
     | { stopped: true }
@@ -15375,10 +16527,11 @@ export class OrchestrationService {
     if (
       !store ||
       (context?.userId !== undefined &&
-        !this.sessionAuthz.canReadSessionForCommand(
+        !this.sessionAuthz.canEndSessionForCommand(
           threadId,
           context.userId,
           context.tenantExecutionContext,
+          originNarrowed(context.clientOrigin),
         ))
     )
       return { stopped: false, reason: 'not_found' };
@@ -15457,6 +16610,7 @@ export class OrchestrationService {
     caller: {
       userId?: string;
       tenantExecutionContext?: TenantExecutionContext;
+      clientOrigin?: ClientOrigin;
     },
   ): Promise<void> {
     const eventStore = this.options.eventStore;
@@ -15489,10 +16643,11 @@ export class OrchestrationService {
       if (
         caller.userId !== undefined &&
         !started().every((member) =>
-          this.sessionAuthz.canReadSessionForCommand(
+          this.sessionAuthz.canEndSessionForCommand(
             member,
             caller.userId,
             caller.tenantExecutionContext,
+            originNarrowed(caller.clientOrigin),
           ),
         )
       )
@@ -15809,7 +16964,7 @@ export class OrchestrationService {
       throw new Error('The durable turn Session is no longer available.');
     this.sessionAuthz.hydratePersistedTenantContexts([session]);
     if (
-      !this.sessionAuthz.canReadSessionForCommand(
+      !this.sessionAuthz.canChangeSessionForCommand(
         input.threadId,
         input.userId,
         this.sessionAuthz.tenantContextFor(input.threadId),
@@ -15843,7 +16998,7 @@ export class OrchestrationService {
         isCurrent: () =>
           input.current() &&
           !this.quarantinedThreads.has(input.facts.threadId) &&
-          this.sessionAuthz.canReadSessionForCommand(
+          this.sessionAuthz.canChangeSessionForCommand(
             input.facts.threadId,
             input.userId,
             this.sessionAuthz.tenantContextFor(input.facts.threadId),
@@ -16065,15 +17220,20 @@ export class OrchestrationService {
    * Draft's id — a tab still open elsewhere sends to that conversation — is
    * a NEW session, so the discard's late-event gate for the stopped engine
    * ends here; otherwise the new session's every event would be dropped.
+   *
+   * Whoever starts one says which engine and for whom, and the rule for other
+   * people's runs is asked here, so no way of starting one gets past it.
    */
   private runEngineSessionStart<T>(
-    threadId: string,
+    run: EngineSessionStart,
     invoke: () => Promise<T>,
     admission?: Parameters<typeof runSessionStartWithBoundary>[3],
     ownershipInput?: ProviderSessionStartInput,
     beforeProviderStart?: () => Promise<void>,
     preparationSignal?: AbortSignal,
   ): Promise<T> {
+    const { threadId } = run;
+    this.assertEngineStartAllowed(run);
     this.assertActivationAccess(threadId);
     if (this.idleRestart) throw new IdleRestartPendingError();
     if (ownershipInput)
@@ -19168,6 +20328,30 @@ export class OrchestrationService {
   }
 
   /**
+   * Whether `context`'s sender would give new instructions to a turn that
+   * runs with full access they may not use.
+   */
+  private joinsFullAccessWithout(
+    threadId: string,
+    turnId: string | undefined,
+    context: Parameters<OrchestrationService['fullAccessRefusal']>[1],
+  ): boolean {
+    const accepted = this.acceptedTurnConfinement.get(threadId);
+    const runsWithFullAccess =
+      accepted && (turnId === undefined || accepted.turnId === turnId)
+        ? accepted.fullAccess
+        : this.sessionRunsHost(threadId);
+    return (
+      runsWithFullAccess &&
+      this.fullAccessRefusal(
+        threadId,
+        context,
+        classifyTurnDispatchOrigin(undefined, context?.clientOrigin),
+      ) !== undefined
+    );
+  }
+
+  /**
    * A person's personal per-engine default for a NEW chat, sent by their
    * composer as a hint rather than a pick. It is recorded as the
    * conversation's decision (as a carried pick is, so later sessions keep it)
@@ -19452,6 +20636,8 @@ export class OrchestrationService {
     if (!parentStart) return undefined;
     return this.approvalPosture.effectiveLevel({
       threadId: parentSessionId,
+      fullAccessRefused:
+        this.confinementOfRunningWork(parentSessionId).fullAccessRefused,
       ...(typeof parentStart.agentSlug === 'string'
         ? { agentSlug: parentStart.agentSlug }
         : {}),
@@ -19547,10 +20733,13 @@ export class OrchestrationService {
       readonly parentSessionId?: string;
     },
     startConversationId?: string,
+    maxSteps = 16,
   ): {
     conversationId: string;
     ancestorConversationIds: string[];
     attestedAncestorSessionIds: string[];
+    /** False when `maxSteps` ended the walk early. */
+    complete: boolean;
   } {
     const conversationId =
       this.options.eventStore?.conversationForSession(threadId)
@@ -19569,7 +20758,7 @@ export class OrchestrationService {
       };
     }> = [{ id: threadId, attestedDelegation }];
     let steps = 0;
-    while (queue.length > 0 && steps < 16) {
+    while (queue.length > 0 && steps < maxSteps) {
       steps += 1;
       const current = queue.shift()!;
       const attestedRecords: Array<{
@@ -19628,6 +20817,7 @@ export class OrchestrationService {
       conversationId,
       ancestorConversationIds: [...ancestorConversationIds],
       attestedAncestorSessionIds: [...attestedAncestorSessionIds],
+      complete: queue.length === 0,
     };
   }
 
@@ -19685,6 +20875,13 @@ export class OrchestrationService {
     }
 
     if (!facts) return false;
+    // The running turn's sender may not use full access, so nothing is
+    // approved for it unasked. The banner still names the grant.
+    if (
+      options?.allowPreFirstTurnDisplay !== true &&
+      this.fullAccessRefusedTurns.get(threadId) === true
+    )
+      return false;
     const prior = facts.priorOrigin();
     if (prior === 'automation' || prior === 'task-dispatch') {
       return false;
@@ -19828,6 +21025,7 @@ export class OrchestrationService {
       !this.activeDelegationGrants.has(threadId) &&
       this.readStartConfinementStampAsWritten(threadId) === 'host' &&
       this.approvalPosture.appliedOf(threadId)?.mode === 'never' &&
+      !this.runsWithoutFullAccess(threadId) &&
       (!decision || decision.approvalMode === 'never') &&
       (actor?.kind === 'operator' ||
         (actor?.kind === 'device' &&
@@ -19878,10 +21076,7 @@ export class OrchestrationService {
       modelOptions,
       // #2493: the replay's carried mode is the source turn's; confinement
       // comes from the session's stamp, never from it.
-      confinement: this.approvalPosture.standingConfinement(
-        threadId,
-        this.readStartConfinementStamp(threadId),
-      ),
+      ...this.confinementOfRunningWork(threadId),
     });
   }
 
@@ -20280,6 +21475,15 @@ export class OrchestrationService {
     mode: 'idle' | 'review',
   ): { turns: number } | { turns: number; release: () => void } {
     const active = new Set(this.listActiveTurnThreadIds());
+    // A turn cut off by the last restart that waits for the owner's answer runs
+    // nowhere, and is found again after this one.
+    if (mode === 'idle')
+      for (const id of active)
+        if (
+          !this.sessionExecutionCoordinator.hasTurnRunningHere(id) &&
+          this.chatAccessState(id) === 'waits'
+        )
+          active.delete(id);
     const turns = active.size;
     if (
       (mode === 'idle' && turns > 0) ||
@@ -21010,6 +22214,9 @@ export class OrchestrationService {
     this.threadProviders.set(event.threadId, event.provider);
     if (event.method === 'session.exited') {
       this.clientOriginTurns.clearThread(event.threadId);
+      // RD-1: the recorded turn starts keep the standing past the exit.
+      this.narrowedTurns.delete(event.threadId);
+      this.fullAccessRefusedTurns.delete(event.threadId);
       // #2409: a respawned engine starts at whatever its start resolves, so
       // nothing Station set on the exited one is still in effect.
       this.approvalPosture.forgetThread(event.threadId);
@@ -21458,6 +22665,8 @@ export class OrchestrationService {
         // What the absorbed exit would have cleared: a respawned engine
         // starts at whatever its own start resolves.
         this.clientOriginTurns.clearThread(threadId);
+        this.narrowedTurns.delete(threadId);
+        this.fullAccessRefusedTurns.delete(threadId);
         this.approvalPosture.forgetThread(threadId);
         this.acceptedTurnConfinement.delete(threadId);
         this.lastEngineActivityAt.delete(threadId);
@@ -21594,7 +22803,12 @@ export class OrchestrationService {
         };
         verify();
         return this.runEngineSessionStart(
-          threadId,
+          {
+            threadId,
+            provider: input.provider,
+            metadata: input.metadata,
+            ...start.asker,
+          },
           () => {
             verify();
             return invoke();
@@ -21959,6 +23173,7 @@ export class OrchestrationService {
     receiverAdmission?: ReceiverExecutionEffectAdmission,
     intent: RuntimeEngineStartIntent = 'recovery',
     target: EngineStartTarget = {},
+    asker: EngineStartAsker = {},
   ): Promise<ProviderAdapterShape | undefined> {
     this.assertActivationAccess(threadId);
     const inFlight = this.materializingSessions.get(threadId);
@@ -21966,20 +23181,26 @@ export class OrchestrationService {
       // #4568: a person joining a background respawn must not inherit its
       // immediate capacity refusal. Background admission never waits, so a
       // refused attempt has already settled: start again under the
-      // person's intent.
+      // person's intent. So too one refused because Station itself may not
+      // start anything here: the person is asked about on their own.
       if (
         intent !== 'interactive_user' ||
         this.materializingIntents.get(threadId) === 'interactive_user'
       )
         return inFlight;
       return inFlight.catch((error: unknown) => {
-        if (!(error instanceof ConcurrentEngineStartCapacityError)) throw error;
+        if (
+          !(error instanceof ConcurrentEngineStartCapacityError) &&
+          !(error instanceof EngineOwnerOnlyError)
+        )
+          throw error;
         return this.materializeRecoveredSession(
           threadId,
           admission,
           receiverAdmission,
           intent,
           target,
+          asker,
         );
       });
     }
@@ -21994,7 +23215,7 @@ export class OrchestrationService {
       threadId,
       admission,
       receiverAdmission,
-      { intent, ...(cancel ? { signal: cancel.signal } : {}) },
+      { intent, asker, ...(cancel ? { signal: cancel.signal } : {}) },
     ).finally(() => {
       this.materializingSessions.delete(threadId);
       this.materializingIntents.delete(threadId);
@@ -22546,7 +23767,13 @@ export class OrchestrationService {
     const metadata = (
       payload as { metadata?: Record<string, unknown> } | undefined
     )?.metadata;
-    return metadata ? stripReservedOrchestrationMetadata(metadata) : undefined;
+    if (!metadata) return undefined;
+    const kept = stripReservedOrchestrationMetadata(metadata);
+    // What starts this Session again must know it too, or its engine would
+    // load what is private to the owner after a restart.
+    return this.readByOthers(threadId)
+      ? { ...kept, [READ_BY_OTHERS_METADATA_KEY]: true }
+      : kept;
   }
 
   private async withListedSessions<T extends unknown[]>(
@@ -22554,7 +23781,7 @@ export class OrchestrationService {
     build: (
       sessions: ProviderSession[],
       canRead: (threadId: string) => boolean,
-      projection?: ProjectionSnapshot,
+      pass?: ListingPass,
     ) => T | PendingProjection,
     signal?: AbortSignal,
   ): Promise<T> {
@@ -22566,25 +23793,26 @@ export class OrchestrationService {
       if (Array.isArray(result)) return result;
       throw new Error('Cannot read projections without an event store');
     }
-    const deadline = performance.now() + 10_000;
-    const listing = {};
-    let projection: ProjectionSnapshot | undefined;
-    do {
+    const listing: ListingPass = { deadline: performance.now() + 10_000 };
+    for (;;) {
       // Recheck aliases and authorization after every asynchronous boundary.
       // Never use the previous thread selection to construct the response.
       const result = await this.sessionAuthz.withSessionInventory(
         authority,
         (sessions, canRead) => {
           const current = this.evictCollidingAttachedAliases(sessions);
-          return current ? build(current, canRead, projection) : undefined;
+          return current ? build(current, canRead, listing) : undefined;
         },
         signal,
         listing,
       );
       if (Array.isArray(result)) return result;
-      if (result) projection = await result.waitForProjection;
-    } while (performance.now() < deadline);
-    throw new Error('Session projections changed throughout the read');
+      // Always validate an arrived snapshot. Only alias eviction can require
+      // another pass without a projection request.
+      if (result) listing.projection = await result.waitForProjection;
+      else if (performance.now() >= listing.deadline)
+        throw new Error('Session listing took too long');
+    }
   }
 
   private evictCollidingAttachedAliases(

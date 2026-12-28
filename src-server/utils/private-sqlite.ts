@@ -1,7 +1,23 @@
 import { closeSync, fsyncSync, lstatSync, mkdirSync, openSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
+import { closeToOthers } from '@kontourai/station-shared/station-home-folder';
+import { createLogger } from './logger.js';
 import { applyWalJournalMode } from './sqlite-wal.js';
+
+const logger = createLogger({ name: 'private-sqlite' });
+
+/**
+ * One that can't be closed is used all the same: a Station that doesn't start
+ * would help nobody. The owner is told by the notice (`DataFolderAccess`).
+ */
+function closeOrSay(path: string): void {
+  if (!closeToOthers(path))
+    logger.warn(
+      "Other accounts on this computer can open this, and Station couldn't close it",
+      { path },
+    );
+}
 
 export function assertPrivateDirectory(parent: string, owner: string): void {
   const directory = lstatSync(parent);
@@ -13,6 +29,8 @@ export function assertPrivateDirectory(parent: string, owner: string): void {
   ) {
     throw new Error(`${owner} requires a private operator-owned directory.`);
   }
+  // Windows has no modes to check, so it is closed here if need be.
+  closeOrSay(parent);
 }
 
 /** Opens operator-owned SQLite state beneath an already admitted Station home. */
@@ -58,6 +76,8 @@ export function openPrivateSqlite(path: string, owner: string): DatabaseSync {
         throw new Error(
           `${owner} requires private operator-owned database files.`,
         );
+      // One that was moved here can have rights of its own.
+      closeOrSay(candidate);
     } catch (error) {
       if (
         candidate !== path &&

@@ -141,6 +141,11 @@ import {
 
 /** What a region host knows when it builds its panes: the dock's project. */
 export interface RegionPaneContext {
+  /** A file opened by this chat, independent of the dock’s remembered Project. */
+  chatFile?: {
+    surfaceId: string;
+    projectFor(state: WorkspaceFilePreviewPaneState): string | null;
+  } | null;
   /** The active project's id, or null when the dock has none. */
   projectId: string | null;
   /**
@@ -434,10 +439,18 @@ function filePreviewSurfacePane(
     ...(state
       ? { title: filePreviewTitle(state), tooltip: filePreviewTooltip(state) }
       : {}),
-    instance: ({ projectId, projectSlug }) =>
-      state && projectId !== null && state.projectSlug === projectSlug
-        ? createFilePreviewPaneInstance(state, projectId, nonce)
-        : null,
+    instance: ({ projectId, projectSlug, chatFile }) => {
+      if (!state) return null;
+      const owner =
+        chatFile?.surfaceId === surfaceId
+          ? chatFile.projectFor(state)
+          : state.projectSlug === projectSlug
+            ? projectId
+            : null;
+      return owner === null
+        ? null
+        : createFilePreviewPaneInstance(state, owner, nonce);
+    },
     isCanonical: (instance) =>
       String(instance.instanceId) === surfaceId &&
       isCanonicalFilePreviewPaneInstance(instance, state),

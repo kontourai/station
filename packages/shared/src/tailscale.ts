@@ -36,6 +36,37 @@ export type TailscaleCli = (
 export const TAILSCALE_MACOS_APP_CLI =
   '/Applications/Tailscale.app/Contents/MacOS/Tailscale';
 
+/** Only what the CLI needs to find its user; no loader or `TS_*` variables. */
+export function trustedTailscaleEnvironment(
+  platform: NodeJS.Platform,
+  env: NodeJS.ProcessEnv = process.env,
+): NodeJS.ProcessEnv {
+  const keep =
+    platform === 'win32'
+      ? [
+          'SystemRoot',
+          'windir',
+          'USERPROFILE',
+          'LOCALAPPDATA',
+          'APPDATA',
+          'ProgramData',
+          'TEMP',
+          'TMP',
+        ]
+      : ['HOME', 'USER', 'LOGNAME', 'TMPDIR'];
+  const out: NodeJS.ProcessEnv = {};
+  for (const key of keep) if (env[key] !== undefined) out[key] = env[key];
+  out.PATH =
+    platform === 'win32'
+      ? `${env.SystemRoot ?? 'C:\\Windows'}\\System32`
+      : '/usr/bin:/bin:/usr/sbin:/sbin';
+  // The macOS app binary is the GUI unless told otherwise; with no shell
+  // around it (`SHLVL` unset, as for a GUI-launched sidecar) it tries to
+  // start the GUI and fails. This is Tailscale's switch for CLI mode.
+  if (platform === 'darwin') out.TAILSCALE_BE_CLI = '1';
+  return out;
+}
+
 /**
  * Ordered executable names this process is permitted to invoke. A GUI-launched
  * packaged app does not inherit an interactive shell PATH, so macOS tries the
@@ -255,20 +286,34 @@ export function parseServeOwnedOrigins(
     .map((candidate) => candidate.origin);
 }
 
+/** Use CLI mode even when a Mac starts Station without a shell. */
+export function tailscaleCliOptions(
+  platform: NodeJS.Platform,
+  executable: string,
+  timeout: number,
+) {
+  const env =
+    platform === 'darwin' ? trustedTailscaleEnvironment(platform) : undefined;
+  // A separate CLI install still needs the caller's search path.
+  if (env && executable === 'tailscale') env.PATH = process.env.PATH;
+  return {
+    env,
+    timeout,
+    maxBuffer: 4 * 1024 * 1024,
+    windowsHide: true,
+    encoding: 'utf8' as const,
+  };
+}
+
 /** Bounded, non-throwing invocation of one reviewed Tailscale executable. */
 const tailscaleCliExecutor =
-  (timeoutMs: number): TailscaleCliExecutor =>
+  (timeoutMs: number, platform: NodeJS.Platform): TailscaleCliExecutor =>
   (executable, args) =>
     new Promise((resolvePromise) => {
       execFile(
         executable,
         [...args],
-        {
-          timeout: timeoutMs,
-          maxBuffer: 4 * 1024 * 1024,
-          windowsHide: true,
-          encoding: 'utf8',
-        },
+        tailscaleCliOptions(platform, executable, timeoutMs),
         (error, stdout) => {
           // An absent CLI, a timeout, and a non-zero exit all mean the same
           // thing to the caller: no origin. `code` is absent for a spawn
@@ -318,9 +363,10 @@ export function createTailscaleCli(
     readonly fallThrough?: 'any-failure' | 'unavailable';
   } = {},
 ): TailscaleCli {
-  const candidates = tailscaleCliExecutableCandidates(input.platform);
+  const platform = input.platform ?? process.platform;
+  const candidates = tailscaleCliExecutableCandidates(platform);
   const execute =
-    input.execute ?? tailscaleCliExecutor(input.timeoutMs ?? 2_500);
+    input.execute ?? tailscaleCliExecutor(input.timeoutMs ?? 2_500, platform);
   const onlyWhenUnavailable = input.fallThrough === 'unavailable';
   return async (args) => {
     let allAbsent = true;

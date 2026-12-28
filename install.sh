@@ -539,7 +539,57 @@ host_target() {
   printf '%s-%s\n' "$host_os" "$host_arch"
 }
 
-tmp_root="$(mktemp -d "${TMPDIR:-/tmp}/station-install.XXXXXX")"
+# One word a person can paste into a POSIX shell.
+shell_word() {
+  case "$1" in
+    ''|*[!A-Za-z0-9_./:@%+,-]*)
+      printf "'%s'" "$(printf '%s' "$1" | sed "s/'/'\\\\''/g")" ;;
+    *) printf '%s' "$1" ;;
+  esac
+}
+
+# Programs are started from the working folder, so nobody else may put another
+# in its place: in no folder above it may others move what is there. The sticky
+# bit of /tmp prevents that.
+# Prints the first folder, from $1 up, where they may; nothing when there is none.
+changeable_folder() {
+  above="$1"
+  while :; do
+    changeable="$(find "$above" -prune \( ! \( -user "$(id -u)" -o -user 0 \) -o \
+      \( -perm -0020 -o -perm -0002 \) ! -perm -1000 \) -print 2>&1)" || changeable="$above"
+    if [ -n "$changeable" ] || [ "$above" = / ]; then
+      printf '%s\n' "$changeable"
+      return
+    fi
+    above="$(dirname "$above")"
+  done
+}
+tmp_root=""
+tmp_open=""
+for tmp_parent in "${TMPDIR:-/tmp}" /tmp; do
+  # Where it really lies: a link on the way could be led elsewhere later.
+  tmp_place="$(cd "$tmp_parent" 2>/dev/null && pwd -P)" || continue
+  tmp_changeable="$(changeable_folder "$tmp_place")"
+  if [ -z "$tmp_changeable" ]; then
+    tmp_root="$(mktemp -d "$tmp_place/station-install.XXXXXX")"
+    break
+  fi
+  # The first is the person's own choice, so that is the one to name.
+  tmp_open="${tmp_open:-$tmp_changeable}"
+done
+if [ -z "$tmp_root" ]; then
+  tmp_action=install
+  [ "${1:-}" != uninstall ] || tmp_action=uninstall
+  # One line to copy. With an open home folder a folder in it would be no help.
+  tmp_home="$(cd "$HOME" 2>/dev/null && pwd -P)" || tmp_home=""
+  tmp_fix="mkdir -p -m 700 ~/station-tmp && export TMPDIR=~/station-tmp"
+  if [ -n "$tmp_home" ]; then
+    tmp_changeable="$(changeable_folder "$tmp_home")"
+    [ -z "$tmp_changeable" ] || tmp_fix="chmod go-w $(shell_word "$tmp_changeable") && $tmp_fix"
+  fi
+  fail "Station can't $tmp_action safely: other accounts on this computer can change ${tmp_open:-$tmp_parent}. Nothing was changed. To fix it, run this line, then the same command again:
+  $tmp_fix"
+fi
 state_stage=""
 cleanup() {
   if [ -n "$state_stage" ]; then
@@ -1118,6 +1168,44 @@ list_archive_services() {
   ' "$station_home/service" "$install_root" "${1:-}" "${2:-}"
 }
 
+# Whether Station's service launcher runs from this install root, whatever data
+# folder its service has. Prints that service as ` --instance=<name>
+# --base=<data folder>`, ready for a command, when its process tells that it has
+# another data folder than this install; nothing when it doesn't tell, or has
+# the same. Fails with 1 when none runs, and with 3 when that can't be told.
+running_launcher() {
+  node -e '
+    const fs = require("node:fs");
+    const { spawnSync } = require("node:child_process");
+    const lock = process.argv[1];
+    const ps = (column, pid) => (spawnSync("ps", ["-ww", "-o", `${column}=`, "-p", String(pid)], { encoding: "utf8", env: { ...process.env, LC_ALL: "C" } }).stdout ?? "").trim();
+    let text;
+    try { text = fs.readFileSync(lock, "utf8"); } catch (error) { process.exit(error?.code === "ENOENT" ? 1 : 3); }
+    let pid;
+    try { pid = JSON.parse(text)?.pid; } catch {}
+    if (!Number.isInteger(pid) || pid < 1) process.exit(3);
+    try { process.kill(pid, 0); } catch (error) { if (error?.code !== "EPERM") process.exit(1); }
+    // After a restart of the computer the id can belong to anything.
+    const started = Date.parse(ps("lstart", pid));
+    if (!Number.isNaN(started) && started > fs.statSync(lock).mtimeMs + 60000) process.exit(1);
+    const service = / --instance=([a-z0-9._-]+) --base=(\/.*?) --port=\d/.exec(ps("args", pid));
+    const word = (value) => /^[\w./:@%+,-]+$/.test(value) ? value : "\x27" + value.replaceAll("\x27", "\x27\\\x27\x27") + "\x27";
+    const real = (path) => { try { return fs.realpathSync(path); } catch { return path; } };
+    if (service && real(service[2]) !== real(process.argv[2])) process.stdout.write(` --instance=${service[1]} --base=${word(service[2])}`);
+  ' "$install_root/runtime/service-state.lock" "$station_home"
+}
+
+# True when one runs. Sets running_service, empty when nobody can say that it has
+# another data folder. Stops when it can't be told whether one runs; "$1" says
+# that nothing happened.
+service_runs_from_here() {
+  running_service="$(running_launcher)" || {
+    [ "$?" = 1 ] || \
+      fail "can't tell whether a Station service runs from this installation: $install_root/runtime/service-state.lock can't be read or is damaged. $1. If no Station service is running, delete that file and try again"
+    return 1
+  }
+}
+
 # The ports this run was explicitly asked for, as list_archive_services'
 # arguments: each resolved port when a variable named it, else `-`.
 explicit_port_arguments() {
@@ -1365,6 +1453,11 @@ uninstall_station() {
     fail "cannot tell which Station services in $station_home/service run this install; nothing was removed"
   [ -z "$uninstall_services" ] || \
     fail "Station service(s) $uninstall_services run this install; remove each first with: $launcher service uninstall --instance=<name>. Nothing was removed"
+  if service_runs_from_here 'Nothing was removed'; then
+    [ -z "$running_service" ] || \
+      fail "a Station service runs from this installation with another data folder than $station_home. Remove it first with: $(shell_word "$launcher") service uninstall$running_service. Nothing was removed"
+    fail "another Station launcher runs from this installation, and no service in $station_home belongs to it. Nothing was removed. Stop it and try again. If it runs a service with another data folder, remove that first with: $(shell_word "$launcher") service uninstall --instance=<name> --base=<its data folder>"
+  fi
   stop_installed_station
   if [ -e "$launcher" ] || [ -L "$launcher" ]; then
     launcher_is_owned || fail "refusing to remove a launcher not owned by the $runtime_channel install: $launcher"
@@ -2024,15 +2117,6 @@ hand_off_to_launcher() {
   exit "$handoff_status"
 }
 
-# One word a person can paste into a POSIX shell.
-shell_word() {
-  case "$1" in
-    ''|*[!A-Za-z0-9_./:@%+,-]*)
-      printf "'%s'" "$(printf '%s' "$1" | sed "s/'/'\\\\''/g")" ;;
-    *) printf '%s' "$1" ;;
-  esac
-}
-
 # After this install switched `current` for a launcher-run service that is
 # not running, its launcher state must name the same version, or the next
 # start would move `current` back (#2675 slice D). Written by the service's
@@ -2135,6 +2219,15 @@ if [ "$stage_only" = false ] && \
   if [ -n "$active_services" ] && [ "$unsettled_update" = false ] && [ -f "$launcher_state" ]; then
     launcher_handoff=true
   fi
+fi
+
+# The services above are those of this data folder. One with another folder
+# keeps running from here unseen, and a second Station would start beside it.
+if [ "$stage_only" = false ] && [ "$unsettled_update" = false ] && \
+  [ -z "$archive_services" ] && service_runs_from_here 'Nothing was changed'; then
+  [ -z "$running_service" ] || \
+    fail "a Station service runs from this installation with another data folder than $station_home (started with$running_service), so this installer can't update it. Nothing was changed. To update it, open that Station and choose Check for server updates in Settings > Advanced > System"
+  fail "another Station launcher runs from this installation, and no service in $station_home belongs to it. Nothing was changed. Stop it and try again. If it runs a service with another data folder, open that Station instead and choose Check for server updates in Settings > Advanced > System"
 fi
 
 release_complete=false

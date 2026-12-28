@@ -130,6 +130,40 @@ describe('readInputRequestForm', () => {
   });
 });
 
+test('a text question uses its prompt, keeping long messages intact and a fallback when absent', () => {
+  const read = (message: string) =>
+    inputRequestFromRequestEvent({
+      payload: {
+        toolName: '_kiro/userInput',
+        inputRequest: {
+          ...FORM,
+          source: 'harness:kiro',
+          message,
+          body: {
+            kind: 'form',
+            fields: [
+              {
+                kind: 'string',
+                name: 'answer',
+                required: true,
+                title: 'Your answer',
+              },
+            ],
+          },
+        },
+      },
+    })!;
+  expect(read('Where should we meet?').body.fields[0].title).toBe(
+    'Where should we meet?',
+  );
+  expect(read(FORM.message).body.fields[0].title).toBe('Your answer');
+  const long = 'What should we do? ' + 'More context. '.repeat(50);
+  const form = read(long);
+  expect(form.message).toBe(long);
+  expect(form.body.fields[0].title).toBe(inputRequestSummary(long));
+  expect(readInputRequestForm(form)).toEqual(form);
+});
+
 describe('validateInputRequestContent', () => {
   test('accepts options, a custom answer in an option slot, and a secret', () => {
     const content = {
@@ -148,9 +182,8 @@ describe('validateInputRequestContent', () => {
       }),
     ).toEqual({
       fields: {
-        target:
-          'Where should we deploy?: write your answer, or choose an option.',
-        checks: 'Which checks? is required.',
+        target: 'Write your answer, or choose an option.',
+        checks: 'Choose an answer.',
         token: 'Token is required.',
       },
     });

@@ -34,6 +34,7 @@ import {
 } from '../../../__test-utils__/orchestration-gate-test-harness.js';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import type { ProviderSessionAdoptInput } from '../../../providers/adapter-shape.js';
+import { LOCAL_OPERATOR_PRINCIPAL_ID } from '../../identity/principal-resolver.js';
 import { FileTreeService } from '../../projects/file-tree-service.js';
 import { sessionWorkspaceDirectoryFor } from '../../projects/session-workspace-directory.js';
 import {
@@ -202,7 +203,9 @@ function adopt(sourceThreadId: string, target?: AdoptSessionTarget) {
     sourceThreadId,
     ...(target ? { target } : {}),
   };
-  return service.dispatch(command);
+  // The Station's owner presses Continue on their own conversation; the
+  // child is recorded as theirs.
+  return service.dispatch(command, { userId: LOCAL_OPERATOR_PRINCIPAL_ID });
 }
 
 /** The child as Activity and the session list read it (its summary). */
@@ -375,11 +378,20 @@ describe('later messages to the continuation (#3386)', () => {
       const { threadId } = (await adopt(attached(cwd), target)) as {
         threadId: string;
       };
+      // The child's start records its owner before the person writes again.
+      await vi.waitFor(() =>
+        expect(service.sessionRecordedOwnerId(threadId)).toBe(
+          LOCAL_OPERATOR_PRINCIPAL_ID,
+        ),
+      );
       for (const text of ['second message', 'third message'])
-        await service.dispatch({
-          type: 'sendTurn',
-          input: { threadId, input: text },
-        });
+        await service.dispatch(
+          {
+            type: 'sendTurn',
+            input: { threadId, input: text },
+          },
+          { userId: LOCAL_OPERATOR_PRINCIPAL_ID },
+        );
       expect(adapter.turns).toEqual([
         { threadId, input: 'second message' },
         { threadId, input: 'third message' },

@@ -1,4 +1,5 @@
 import type { PullRequestLinkIdentity } from './conversation-pull-request-links.js';
+import type { DevicePairingOwnerChoice } from './environment-security.js';
 import type {
   AllowedApprovalDecision,
   InputRequestUrl,
@@ -463,6 +464,12 @@ export interface SessionFailedAttentionItem
  * floor for provably off-box requests (`DevicePairingService.confirmRequest`).
  */
 export interface DevicePairingAttentionItem extends AttentionItemBase {
+  /** Verified Tailscale login and choice for a caller allowed to review it. */
+  requesterLogin?: string;
+  deviceOwner?: DevicePairingOwnerChoice;
+  /** As on the pairing request: its own device would act as the owner. */
+  ownDeviceActsAsOwner?: true;
+  ownerHostLogin?: true;
   kind: 'device-pairing';
   source: {
     /** The pairing request the approve/deny routes act on. */
@@ -487,6 +494,12 @@ export interface DevicePairingAttentionItem extends AttentionItemBase {
    * can only fail.
    */
   requestedScope?: string;
+  /**
+   * With {@link requestedScope}: what Approve grants while the approver has
+   * changed nothing. Optional because an older Station does not send it; a
+   * client then leaves the elevated extras off itself.
+   */
+  unchosenScope?: string;
   /**
    * A delegation only: the scope Approve would grant, to be described and
    * never edited. It is a separate field from {@link requestedScope} because an
@@ -731,6 +744,91 @@ export interface PullRequestFeedbackAttentionItem extends AttentionItemBase {
 }
 
 /**
+ * Automations that are on but won't run, because somebody other than the
+ * Station's owner set them up (`SchedulerJob.wontRun`). One entry for all of
+ * them, and only for the owner, who alone can take them over. It goes once each
+ * is taken over, paused or deleted.
+ */
+export interface AutomationsHeldAttentionItem extends AttentionItemBase {
+  kind: 'automations-held';
+  source: { jobIds: string[] };
+  openHref: string;
+}
+
+/**
+ * A Tailscale login that something on this Station came under, and that nobody
+ * has answered for: "Is <login> you?" One entry per login, only for the owner.
+ * The answer covers its devices, chats, automations and access tokens.
+ */
+export interface LoginOwnerAttentionItem extends AttentionItemBase {
+  kind: 'login-owner';
+  source: { login: string; ownLogin?: true };
+  openHref: string;
+}
+
+/**
+ * A device connected with a code that waits for "This is my device"
+ * (`ownerConfirmation`), so it can open none of the owner's Projects or chats.
+ * One under a Tailscale sign-in is answered with that sign-in instead. One
+ * entry per device, and only for a viewer the Devices page lets answer
+ * (`viewerCanAnswerOwner`): nobody else learns its name from here. Answered
+ * with the same buttons, second question and route as on that page; it goes
+ * with the answer.
+ */
+export interface DeviceOwnerAttentionItem extends AttentionItemBase {
+  kind: 'device-owner';
+  source: {
+    deviceId: string;
+    deviceName: string;
+    /** When it was added, as Devices with access says it. */
+    addedAt: number;
+    /** Who approved it: "the Station owner", or a device's name. */
+    approvedBy?: string;
+    /** It was last used over Tailscale, though no sign-in is on record. */
+    lastUsedOverTailscale?: true;
+    /** What it was given: what it may do once it is the owner's. */
+    scope: string;
+  };
+  openHref: string;
+}
+
+/**
+ * Access tokens that stopped working until the owner confirms them
+ * (`tokenWaitsForOwner`). One entry for all of them, and only for the owner. It
+ * goes once each is kept or revoked.
+ */
+/** One waiting access token, as the owner is asked to keep it. */
+export interface WaitingTokenToKeep {
+  id: string;
+  name: string;
+  /** Whose it is: who anything that holds it acts as. */
+  ownerPrincipalId: string;
+  /** What it was made with, and may do again once kept. */
+  scope: string;
+  /** The device that made it, while Station still knows its name. */
+  madeBy?: string;
+  createdAt: number;
+  /** `null`: never used. */
+  lastUsedAt: number | null;
+  /** `null`: never expires. */
+  expiresAt: number | null;
+}
+
+export interface AccessTokensWaitingAttentionItem extends AttentionItemBase {
+  kind: 'access-tokens-waiting';
+  /** Full names in source.tokenIds order. Older Stations put names in the body. */
+  tokenNames?: string[];
+  /**
+   * The first of them, for a viewer Station takes "Keep" from (the Station
+   * app's own access, or the operator credential): asked one at a time, with
+   * what it is. Absent: the entry names where they can be kept.
+   */
+  nextToKeep?: WaitingTokenToKeep;
+  source: { tokenIds: string[] };
+  openHref: string;
+}
+
+/**
  * An automation whose runs stop at a tool nobody is there to allow, so each
  * next one will too until its owner decides. Projected from the automation
  * itself (`SchedulerJob.stoppedAtTool`), only for a reader who may open it:
@@ -749,6 +847,7 @@ export interface ToolRequestAttentionItem extends AttentionItemBase {
 }
 
 export type AttentionItem =
+  | DeviceOwnerAttentionItem
   | ToolRequestAttentionItem
   | AutomationStoppedAttentionItem
   | ApprovalAttentionItem
@@ -763,6 +862,9 @@ export type AttentionItem =
   | ProposedChangeAttentionItem
   | GateReviewAttentionItem
   | DevicePairingAttentionItem
+  | AutomationsHeldAttentionItem
+  | AccessTokensWaitingAttentionItem
+  | LoginOwnerAttentionItem
   | PullRequestFeedbackAttentionItem;
 
 /**
@@ -820,6 +922,11 @@ export const DECISION_RESOLVED_ATTENTION_KINDS: ReadonlySet<
   // #2323 S5: resolved by completing the change or dismissing the proposal.
   'plugin-lifecycle-proposal',
   'tool-request',
+  // Resolved by taking each over, pausing or deleting it.
+  'automations-held',
+  // Resolved by the owner's answer.
+  'login-owner',
+  'device-owner',
   // Resolved at the automation: moved, changed or paused.
   'automation-stopped',
 ]);
@@ -895,6 +1002,10 @@ const NEEDS_YOU_BY_KIND = {
   'proposed-change': true,
   'plugin-lifecycle-proposal': true,
   'gate-review': true,
+  'automations-held': true,
+  'access-tokens-waiting': true,
+  'login-owner': true,
+  'device-owner': true,
   'gate-exception': true,
   review_pending: true,
   'session-failed': false,

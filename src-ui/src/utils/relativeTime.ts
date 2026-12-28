@@ -22,16 +22,18 @@ import { parseEpochMs } from './parseEpochMs';
 const DAY_MS = 24 * 60 * 60_000;
 const SHORT_DATE_AFTER_MS = 7 * DAY_MS;
 
+const SHORT_DATE_TIME = {
+  day: 'numeric',
+  month: 'short',
+  hour: '2-digit',
+  minute: '2-digit',
+} satisfies Intl.DateTimeFormatOptions;
+
 const DATE_FORMATS = {
   short: { month: 'short', day: 'numeric' },
   year: { month: 'short', day: 'numeric', year: 'numeric' },
-  absolute: {
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-  },
+  shortDateTime: SHORT_DATE_TIME,
+  absolute: { ...SHORT_DATE_TIME, year: 'numeric' },
   clock: { hour: 'numeric', minute: '2-digit' },
   weekday: { weekday: 'short' },
 } satisfies Record<string, Intl.DateTimeFormatOptions>;
@@ -86,6 +88,14 @@ function shortDate(at: number, now: number): string {
   const date = new Date(at);
   const sameYear = date.getFullYear() === new Date(now).getFullYear();
   return formatLocalDate(date, sameYear ? 'short' : 'year');
+}
+
+/** A local date and time, including the year only when it differs from today’s. */
+export function shortDateTime(at: number, now: number): string {
+  if (!Number.isFinite(at) || at <= 0) return '';
+  const date = new Date(at);
+  const sameYear = date.getFullYear() === new Date(now).getFullYear();
+  return formatLocalDate(date, sameYear ? 'shortDateTime' : 'absolute');
 }
 
 /**

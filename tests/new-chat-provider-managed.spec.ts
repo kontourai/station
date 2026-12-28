@@ -1,7 +1,8 @@
-import { expect, type Page, type Request, test } from '@playwright/test';
+import { expect, type Page, type Request } from '@playwright/test';
 import { contrastRatio } from './helpers/color-contrast';
 import { agentConnectionFixture } from './helpers/connection-fixtures';
 import { foregroundMessageReceiptEnvelope } from './helpers/execution-receipt';
+import { rejectUnexpectedFixtureRequest, test } from './helpers/fixture-audit';
 import {
   captureProviderEvidence,
   expectProviderTouchArea,
@@ -517,15 +518,23 @@ test('new chat lists persisted engine defaults and keeps selected and hovered te
       }),
     ],
   });
-  await page.addInitScript(() => {
-    localStorage.setItem('recentAgents', JSON.stringify(['codex']));
-  });
-
   await page.goto('/?dock=open');
   await openNewChatForViewport(page);
-
   await selectNoWorkspace(page);
-  // The Agent chip opens on the remembered engine default (#3362).
+
+  // Choose through the menu so Station remembers the Agent for this access
+  // and context. No open conversation can supply the choice after reload.
+  const agents = await openAgentList(page);
+  await agents.locator('[data-agent-slug="codex"]').click();
+  await expect(agents).toBeHidden();
+  await closeRunSetup(page);
+  await startComposer(page)
+    .getByRole('textbox', { name: 'What would you like done?' })
+    .press('Escape');
+  await expect(startComposer(page)).toBeHidden();
+  await page.reload();
+  await openNewChatForViewport(page);
+  await selectNoWorkspace(page);
   await expect(
     await runSetupControl(startComposer(page), (panel) =>
       panel.getByRole('button', { name: /^Agent: Codex/ }),
@@ -554,6 +563,105 @@ test('new chat lists persisted engine defaults and keeps selected and hovered te
     await contrastRatio(station.locator('.new-chat-modal__agent-name')),
   ).toBeGreaterThanOrEqual(4.5);
 });
+
+for (const [slug, name, provider, model] of [
+  ['codex', 'Codex', 'codex', 'gpt-5-codex'],
+  ['station', 'Station', 'station-agent', 'llama3.2'],
+] as const) {
+  test(`new chat keeps ${name} after the first send and after reload`, async ({
+    page,
+  }) => {
+    const codex = agentConnectionFixture({
+      id: 'codex',
+      type: 'codex',
+      name: 'Codex',
+      config: {
+        engineId: 'codex',
+        executionClass: 'external',
+        defaultModel: 'gpt-5-codex',
+      },
+      runtimeCatalog: {
+        source: 'live',
+        models: [
+          { id: 'gpt-5-codex', name: 'GPT-5 Codex', originalId: 'gpt-5-codex' },
+        ],
+        builtInModels: [],
+      },
+    });
+    await seedRoutes(page, {
+      agentRequiresMcp: false,
+      runtimeConnections: [codex],
+    });
+    const id = `first-chat-${slug}`;
+    const message = 'Check the release notes';
+    await mockRuntimeConversation(page, {
+      id,
+      agentSlug: slug,
+      title: message,
+      provider,
+      model,
+      canContinue: true,
+      turns: () => [],
+    });
+    const sent: unknown[] = [];
+    await page.route('**/api/orchestration/chat{,/background}', (route) => {
+      if (route.request().method() !== 'POST')
+        return rejectUnexpectedFixtureRequest(route);
+      sent.push(route.request().postDataJSON());
+      return route.fulfill({
+        json: foregroundMessageReceiptEnvelope({
+          conversationId: id,
+          agent: slug,
+          resolution: {
+            provider,
+            engine:
+              slug === 'station'
+                ? { kind: 'station' }
+                : { kind: 'connection', connectionId: codex.id },
+          },
+        }),
+      });
+    });
+
+    await page.goto('/?dock=open');
+    await openNewChatForViewport(page);
+    await selectNoWorkspace(page);
+    const agents = await openAgentList(page);
+    await agents.locator(`[data-agent-slug="${slug}"]`).click();
+    await expect(agents).toBeHidden();
+    await closeRunSetup(page);
+    const form = startComposer(page);
+    const input = form.getByRole('textbox', {
+      name: 'What would you like done?',
+    });
+    await input.fill(message);
+    await form.getByRole('button', { name: 'Start', exact: true }).click();
+    await expect.poll(() => sent.length).toBe(1);
+    expect(sent[0]).toMatchObject({ target: { agent: slug }, message });
+    await expect(form).toBeHidden();
+    await expect(
+      page.getByRole('log', { name: 'Conversation transcript' }),
+    ).toBeVisible();
+
+    const checkNextDraft = async () => {
+      await openNewChatForViewport(page);
+      await selectNoWorkspace(page);
+      const agent = await runSetupControl(form, (panel) =>
+        panel.getByRole('button', { name: /^Agent: / }),
+      );
+      await expect(agent).toHaveAccessibleName(
+        new RegExp(`^Agent: ${name}(?: · |$)`),
+      );
+      await closeRunSetup(page);
+      await input.press('Escape');
+      await expect(form).toBeHidden();
+      expect(sent).toHaveLength(1);
+    };
+    await checkNextDraft();
+    await page.reload();
+    await checkNextDraft();
+  });
+}
 
 test('new chat preserves context, search, keyboard, pointer, and close interactions', async ({
   page,

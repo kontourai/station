@@ -1,6 +1,6 @@
 import { join } from 'node:path';
 import { Hono } from 'hono';
-import { beforeEach, describe, expect, test, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import {
   createGateTestRegistry,
   GateTestAdapter,
@@ -11,6 +11,7 @@ import { EventBus } from '../../../services/orchestration/event-bus.js';
 import { EventStore } from '../../../services/orchestration/event-store.js';
 import { OrchestrationService } from '../../../services/orchestration/orchestration-service.js';
 import { KeepAwake } from '../../../services/power/keep-awake.js';
+import { EnvironmentSecurityService } from '../../../services/ssh/environment-security-service.js';
 import { createLogger } from '../../../utils/logger.js';
 
 const temporaryHome = trackTempDirs();
@@ -95,6 +96,13 @@ vi.mock('../../routes/runtime-routes.js', () => ({
 
 const { StationRuntime } = await import('../station-runtime.js');
 
+// The intervals a failed startup scheduled, stopped after each case.
+const scheduledTimers: NodeJS.Timeout[][] = [];
+afterEach(() => {
+  for (const timers of scheduledTimers.splice(0))
+    for (const timer of timers) clearInterval(timer);
+});
+
 function failingRuntime() {
   const runtime = Object.create(StationRuntime.prototype) as InstanceType<
     typeof StationRuntime
@@ -106,8 +114,12 @@ function failingRuntime() {
     debug() {},
   };
   const home = temporaryHome('runtime-initialize-failure-');
+  // `Object.create` skips the class field initializers; the real runtime
+  // always starts with an empty timer list, which startup appends to.
+  const timers: NodeJS.Timeout[] = [];
+  scheduledTimers.push(timers);
   // Only the lifecycle fields runInitialize and its cleanup read are
-  // supplied; nothing here constructs production storage or listeners.
+  // supplied. The real pairing store lives in this test's temporary home.
   Object.assign(runtime, {
     logger,
     // Route composition builds the operator-passkey service (#3319), which
@@ -122,14 +134,19 @@ function failingRuntime() {
     host: '127.0.0.1',
     virtualApplicationLifetime: new AbortController(),
     initializeInFlight: null,
+    timers,
     searchRetirementRequired: false,
     searchAdmissionStopped: false,
     runtimeSearch: {
       stop() {},
       retireAfterFailedInitialization: async () => ({ state: 'closed' }),
     },
-    environmentSecurityService: {
-      initialize: async () => ({ environmentId: 'station-env-1' }),
+    environmentSecurityService: new EnvironmentSecurityService({
+      homeDir: home,
+    }),
+    orchestrationEventStore: {
+      recordedSessionOwnerIds: () => [],
+      recordedDeviceChats: () => new Map(),
     },
     relayEnrollment: { recoverBeforeAdmission: async () => {} },
     pluginInstallationHost: {

@@ -1,0 +1,7 @@
+{
+  "revision": "753c0e1d5ad74b2990e7ebc73c3966bdb3530120",
+
+  "notes": [
+    {"path":"docs/learn/media/operator-s3-paired-after-sign-in.png","note":"Taken again by Release 13 from 294ed5477f with the guide's own browser test (tests/operator-sessions.spec.ts, 1 passed) at 390 px: \"Change access\" and \"Remove\" now sit below each device's text, and the state labels sit beside its name, as the changed ConnectionManagerModal.css lays them out. Looked at the new picture: both devices, the sign-in line and the buttons are as the page shows them; no computer name or account.","inputs":["docs/learn/media/operator-s3-paired-after-sign-in.png","packages/connect/src/react/connection-manager-modal/PairedDeviceList.tsx","packages/connect/src/react/connection-manager-modal/PairedDevicesPanel.tsx","src-server/services/identity/operator-sessions.ts"]}
+  ]
+}

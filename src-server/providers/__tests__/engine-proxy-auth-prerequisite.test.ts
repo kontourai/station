@@ -29,14 +29,14 @@ describe('applyEngineProxyAuthPrerequisite', () => {
     const result = applyEngineProxyAuthPrerequisite(
       [CLI_CELL, authCell('codex', { status: 'missing' })],
       'codex',
-      'CLI Proxy (bmedia)',
+      'CLI Proxy (studio)',
     );
 
     expect(result.find((item) => item.id === 'codex-auth')).toMatchObject({
       name: 'Proxy key',
       status: 'installed',
       description:
-        'A key is saved for CLI Proxy (bmedia). Check the connection to verify an answer.',
+        'A key is saved for CLI Proxy (studio). Check the connection to verify an answer.',
     });
     // Claiming a saved key must not claim a verified answer: that is the
     // smoke's question, not this read's.
@@ -49,7 +49,7 @@ describe('applyEngineProxyAuthPrerequisite', () => {
     const result = applyEngineProxyAuthPrerequisite(
       [CLI_CELL, authCell('codex')],
       'codex',
-      'CLI Proxy (bmedia)',
+      'CLI Proxy (studio)',
     );
 
     expect(result[0]).toEqual(CLI_CELL);
@@ -63,7 +63,7 @@ describe('applyEngineProxyAuthPrerequisite', () => {
     const result = applyEngineProxyAuthPrerequisite(
       [authCell('claude'), authCell('codex', { status: 'missing' })],
       'codex',
-      'CLI Proxy (bmedia)',
+      'CLI Proxy (studio)',
     );
 
     expect(result[0]?.description).toBe(
@@ -72,7 +72,7 @@ describe('applyEngineProxyAuthPrerequisite', () => {
     expect(result[1]).toMatchObject({
       status: 'installed',
       description:
-        'A key is saved for CLI Proxy (bmedia). Check the connection to verify an answer.',
+        'A key is saved for CLI Proxy (studio). Check the connection to verify an answer.',
     });
   });
 

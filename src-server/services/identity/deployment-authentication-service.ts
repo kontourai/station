@@ -7,6 +7,7 @@ import {
   APPLICATION_SESSION_PROOF_HEADER,
 } from '@kontourai/station-contracts/application-session';
 import {
+  DEPLOYMENT_AUTHENTICATION_BASE_PATH,
   type DeploymentAuthenticationDescriptor,
   type DeploymentAuthenticationEndpoint,
   type DeploymentAuthenticationProvider,
@@ -64,12 +65,19 @@ export type ResolvedDeploymentAuthentication =
       session: VerifiedAuthenticationSession;
     };
 
+/**
+ * What this Station can say by itself about a session that signed in before.
+ * `unknown` when a store could not be asked: never a reason to say it ended.
+ */
+export type SessionStanding = 'allowed' | 'ended' | 'unknown';
+
 export interface ApplicationSessionResolver {
   authenticate(request: Request): Promise<ResolvedDeploymentAuthentication>;
   authenticateNative?(
     request: Request,
   ): Promise<ResolvedDeploymentAuthentication>;
   captureCurrentSession?(request: Request): () => boolean;
+  captureSessionStanding?(request: Request): () => SessionStanding;
   transferRequest(source: Request, replacement: Request): void;
   revoke(request: Request): Promise<void>;
 }
@@ -88,6 +96,14 @@ export class DeploymentAuthenticationService {
   private closePromise?: Promise<void>;
   private continuation?: ApplicationSessionResolver;
   private started = false;
+  /**
+   * Which account counts for a request: none for the operator's own proof
+   * (the operator credential, an operator session or this computer's home),
+   * whatever account cookie rides along, also one that has expired, was
+   * signed out elsewhere or is broken. Installed by the runtime on a
+   * personal Station; not installed, every account counts as it is.
+   */
+  private operatorProof?: (request: Request) => boolean;
 
   constructor(
     private readonly provider: DeploymentAuthenticationProvider,
@@ -103,6 +119,34 @@ export class DeploymentAuthenticationService {
   ) {
     this.checks = new AccountSessionChecks({ now });
     this.description = readDeploymentAuthenticationDescriptor(provider);
+  }
+
+  /** The runtime's one answer to "is this the operator's own proof?". */
+  installOperatorProof(isOperatorProof: (request: Request) => boolean): void {
+    this.operatorProof = isOperatorProof;
+  }
+
+  /**
+   * Whether no account counts for this request, because it is the
+   * operator's own proof. The one exception is the account's own pages
+   * (`/api/account-auth/...`): signing in, reading who is signed in and
+   * signing out are about the account itself, so the owner can always see
+   * and end an account signed in on this browser. A failing answer sets
+   * nothing aside, which keeps the account check as it was.
+   */
+  private accountSetAside(request: Request): boolean {
+    if (!this.operatorProof) return false;
+    const path = new URL(request.url).pathname;
+    if (
+      path === DEPLOYMENT_AUTHENTICATION_BASE_PATH ||
+      path.startsWith(`${DEPLOYMENT_AUTHENTICATION_BASE_PATH}/`)
+    )
+      return false;
+    try {
+      return this.operatorProof(request) === true;
+    } catch {
+      return false;
+    }
   }
 
   describe(): DeploymentAuthenticationDescriptor {
@@ -413,6 +457,7 @@ export class DeploymentAuthenticationService {
   }
 
   current(request: Request): ResolvedDeploymentAuthentication | undefined {
+    if (this.accountSetAside(request)) return { kind: 'absent' };
     if (this.closing || request.signal.aborted) return { kind: 'unavailable' };
     const result = this.requests.get(request)?.result;
     if (
@@ -529,20 +574,57 @@ export class DeploymentAuthenticationService {
   captureVerifiedSession(
     session: VerifiedAuthenticationSession,
   ): () => boolean {
+    const standing = this.verifiedSessionStanding(session);
+    return () => standing() === 'allowed';
+  }
+
+  /** `cannot-say` for a provider with no answer of its own on this Station. */
+  verifiedSessionStanding(
+    session: VerifiedAuthenticationSession,
+  ): () => SessionStanding | 'cannot-say' {
     const captured = structuredClone(session);
     return () => {
-      if (this.closing || Date.parse(captured.expiresAt) <= this.now())
-        return false;
+      if (this.closing) return 'unknown';
+      if (Date.parse(captured.expiresAt) <= this.now()) return 'ended';
+      if (!this.provider.isVerifiedSessionCurrent) return 'cannot-say';
       try {
-        return this.provider.isVerifiedSessionCurrent?.(captured) === true;
+        return this.provider.isVerifiedSessionCurrent(captured)
+          ? 'allowed'
+          : 'ended';
       } catch {
-        return false;
+        return 'unknown';
       }
+    };
+  }
+
+  /**
+   * Whether the session this request signed in with still stands, from what
+   * this Station holds; no provider is called. `undefined` when the request
+   * has no account session, or its provider cannot say locally: the account
+   * response guard still asks that provider before each delivered chunk.
+   */
+  captureSessionStanding(
+    request: Request,
+  ): (() => SessionStanding) | undefined {
+    const captured = this.current(request);
+    if (captured?.kind !== 'authenticated' || !this.admissions.has(request))
+      return undefined;
+    // It holds the provider's own session, and both of the times it can end.
+    if (this.hasContinuation(request))
+      return this.continuation?.captureSessionStanding?.(request);
+    // Only a provider that has no answer of its own here is left to the guard.
+    // One that is busy right now is asked again.
+    if (!this.provider.isVerifiedSessionCurrent) return undefined;
+    const own = this.verifiedSessionStanding(captured.session);
+    return () => {
+      const standing = own();
+      return standing === 'cannot-say' ? 'unknown' : standing;
     };
   }
 
   /** Historical request admission, used only to require a fresh check before response delivery. */
   admittedPrincipalSnapshot(request: Request): PrincipalRef | undefined {
+    if (this.accountSetAside(request)) return undefined;
     const principal = this.admissions.get(request);
     return principal ? structuredClone(principal) : undefined;
   }
@@ -682,7 +764,9 @@ export class DeploymentAuthenticationService {
 
   async authenticate(
     request: Request,
+    purpose?: 'pairing',
   ): Promise<ResolvedDeploymentAuthentication> {
+    if (this.accountSetAside(request)) return { kind: 'absent' };
     if (this.closing) return { kind: 'unavailable' };
     this.started = true;
     let result: ResolvedDeploymentAuthentication;
@@ -716,7 +800,18 @@ export class DeploymentAuthenticationService {
         )
           result = { kind: 'invalid', reason: 'conflicting-identity' };
       }
-    } else result = await this.resolve(request);
+    } else {
+      result = await this.resolve(request);
+      // A valid session is a candidate for review. The pairing routes still
+      // enforce required binding and recheck an approved account at exchange.
+      if (
+        purpose === 'pairing' &&
+        result.kind === 'invalid' &&
+        result.reason !== 'conflicting-identity' &&
+        this.presentedCookies(request).length === 1
+      )
+        result = { kind: 'absent' };
+    }
     if (this.closing) return { kind: 'unavailable' };
     // Project guards authenticate one Request again before each release.
     // Keep its original witness only across consecutive, identical verified

@@ -184,6 +184,23 @@ describe.skipIf(!chromiumIsInstalled(REPO_ROOT))('the @ list', () => {
                 left: picker.left,
                 right: picker.right,
               },
+              // What a tap reaches: the list, and never a message under it.
+              through: picker
+                ? [0.1, 0.3, 0.5, 0.7, 0.9].flatMap((x) =>
+                    [0.1, 0.3, 0.5, 0.7, 0.9].flatMap((y) => {
+                      const hit = document.elementFromPoint(
+                        picker.left + picker.width * x,
+                        picker.top + picker.height * y,
+                      );
+                      return hit?.closest('.room-mention-picker')
+                        ? []
+                        : [`${hit?.tagName} at ${x}, ${y}`];
+                    }),
+                  )
+                : [],
+              fill: getComputedStyle(
+                document.querySelector('.room-mention-picker') ?? document.body,
+              ).backgroundColor,
               finding: finding && {
                 height: finding.height,
                 below: (picker?.bottom ?? 0) - finding.bottom,
@@ -205,6 +222,8 @@ describe.skipIf(!chromiumIsInstalled(REPO_ROOT))('the @ list', () => {
           expect(state.frame, `${name}: message box`).toBe(closed.frame);
           const { picker } = state;
           if (!picker || !closed.frame) throw new Error(`${name}: no list`);
+          expect(state.through, `${name}: a tap on the list`).toEqual([]);
+          expect(state.fill, `${name}: a solid list`).toMatch(/^rgb\(/);
           // Anchored at the box, over the messages, inside the window.
           expect(picker.bottom, name).toBeLessThanOrEqual(closed.frame);
           expect(closed.frame - picker.bottom, name).toBeLessThanOrEqual(12);

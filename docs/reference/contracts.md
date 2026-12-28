@@ -208,6 +208,11 @@ field; see [transcript previews](../design/mcp-ui-host.md#transcript-previews).
 
 ### Turn admission policy
 
+`chat-part-somebody-elses` refuses a write or approval by the Station owner
+when someone else owns part of the chat. Retrying cannot change that result.
+A turn that runs without the requested full access can carry `fullAccessRefused`
+into the transcript.
+
 `TurnStartedEvent.resourceAdmissionIntent` records an explicit Station engine-start policy
 separately from `dispatchOrigin` source attribution. Station replaces an
 adapter-supplied policy when correlating the accepted send. Recovery reads the
@@ -565,7 +570,7 @@ value; see [event content spill](../design/event-content-spill.md).
 | Module | Owns |
 | `@kontourai/station-contracts/walkthrough` | Versioned recording manifest, strict hand-written parser, limits, typed import outcomes and bounded list pages |
 |---|---|
-| `@kontourai/station-contracts/chat-host-images` | The `chat-host-images` ID (the retired preview's, still listed in the catalog as a `graduated` entry carrying the `chatHostImages` setting), the closed refusal vocabulary, a turn's path-to-attachment map, and pure helpers: `hostImagePathFromDestination` (the one path key both the server scan and the client lookup use), `chatHostImageMapFromEvent` and `chatHostImageRefusalText`. The `content.host-images` runtime event carries it; Station emits that event, engines cannot (`ProviderRuntimeEvent` excludes it). It grants no file or attachment access. See [images saved on the host](../user/html-replies.md#images-saved-on-the-host). |
+| `@kontourai/station-contracts/chat-host-images` | The `chat-host-images` ID (the retired preview's, still listed in the catalog as a `graduated` entry carrying the `chatHostImages` setting), the closed refusal vocabulary, a turn's path-to-attachment map, and pure helpers: `hostImagePathFromDestination` (the one path key both the server scan and the client lookup use), `unescapeHostImageDestination` and `windowsPathAsWritten` (which keep a Windows path's backslashes where Markdown reads escapes), `chatHostImageMapFromEvent` and `chatHostImageRefusalText`. The `content.host-images` runtime event carries it; Station emits that event, engines cannot (`ProviderRuntimeEvent` excludes it). It grants no file or attachment access. See [images saved on the host](../user/html-replies.md#images-saved-on-the-host). |
 | `@kontourai/station-contracts/station-control-external-client` | Explicit initial tool selection, bounded lease request and secret-bearing client configuration response; a pure response parser grants no authority. Local operator setup, Session/Project validation and revocation remain server-owned. See [external client setup](session-api.md#external-clients-using-station-tools). |
 | `@kontourai/station-contracts/engine-accounts` | Secret-free engine account, quota, optional identity/credit/model/spending/breakdown metadata and bounded capture-audit projections, plus provider-owned login and, for the default account, whether the engine's own command signs it in and (optional `allowed.signIn`, and `signInAllowed` on each account) whether this caller may sign in, and an opaque credential `namespace` for the default account; runtime validation stays in SDK consumers |
 | `@kontourai/station-contracts/engine-sign-in` | Sign-in for engines run as commands: status with its source (`station-vault` when Station's engine host-auth vault answers), offered methods (id, name, kind, terms note, and for a shared CLI logout, `operation: 'sign-out'` and `accountName`), key names (never values), the running attempt and what the caller may do, and `hostAuth` for an engine Station signs in or installs itself (vault status, the identities offered to this caller, with `social` only when the caller's browser is on the Station's computer and `socialSignIn: 'needs-browser-on-host'` otherwise, managed-policy state, the install state as `ManagedInstallStateView`, with no host paths) |
@@ -613,7 +618,7 @@ value; see [event content spill](../design/event-content-spill.md).
 | `@kontourai/station-contracts/connection-quota` | Provider-reported quota snapshots, explicit unavailable outcomes, and pure rolling-observation merging; absent provider data stays absent |
 | `@kontourai/station-contracts/self-hosted-broker` | Versioned browser Origin scope, native proof-key surface and distinct v2 native offer metadata and closed invitation-authenticated older-scope observations; routing authority is separate from signing trust, account identity and Project permission |
 | `@kontourai/station-contracts/relay-ice` | Closed relay-only short-lived end-user ICE receipt, exact native scope/optional surface, issue/expiry times and a 600-second ceiling; no issuer secret or application/Device/account grant |
-| `@kontourai/station-contracts/workspace-isolation` | Shared/worktree policy and owned worktree Session metadata, including the original base ref and optional resolved `baseCommit`, and the optional `owner` that marks a Task-owned worktree (`{ kind: 'task', taskId }`, [#4507](../design/task-dispatcher.md#workspace-isolation)); see [source identity](../design/isolated-agent-runs.md#current-project-worktree-source-identity). A recorded starting commit is not a current-workspace or execution-isolation guarantee. It also names a worktree Session's one output settlement (`WorktreeOutputSettlement`, its outcome, actor, evidence, request and refusal codes), the worktree a conversation holds as a read returns it (`SessionWorktreeFacts`) and what a discard would lose (`WorktreeDiscardInspection`), and the Project worktree list (`ProjectWorktreesRead`); see [worktree output settlement](../design/isolated-agent-runs.md#worktree-output-settlement). `WORKTREE_DISCARD_REFUSAL_DETAIL` is the marker for a refusal sentence meant for the discard dialog. The route validates the request. |
+| `@kontourai/station-contracts/workspace-isolation` | Shared/worktree policy and owned worktree Session metadata, including the original base ref and optional resolved `baseCommit`, and the optional `owner` that marks a Task-owned worktree (`{ kind: 'task', taskId }`, [#4507](../design/task-dispatcher.md#workspace-isolation)); see [source identity](../design/isolated-agent-runs.md#current-project-worktree-source-identity). A recorded starting commit is not a current-workspace or execution-isolation guarantee. It also names a worktree Session's one output settlement (`WorktreeOutputSettlement`, its outcome, actor, evidence, request and refusal codes), the worktree a conversation holds as a read returns it (`SessionWorktreeFacts`) and what a discard would lose (`WorktreeDiscardInspection`), the Project worktree list (`ProjectWorktreesRead`), what only a worktree has (`WorktreeUnsavedWork`) with the reason it stayed (`WorktreeCleanupPreservation`), and the branches a removed one left (`WorktreeBranchLeft`); see [worktree output settlement](../design/isolated-agent-runs.md#worktree-output-settlement). `WORKTREE_DISCARD_REFUSAL_DETAIL` is the marker for a refusal sentence meant for the discard dialog. The route validates the request. |
 | `@kontourai/station-contracts/execution-confinement` | Confinement levels, observed postures, workspace access, policy basis, the content-free session confinement record and the server-only confinement plan (#2494), and the content-free confinement preflight a Station reports before any start with its boundary parser `parseConfinementPreflight` (#4774); the restricted-network plan, the record's `network: 'restricted'`, the preflight's `restrictedNetwork` fact and the `confinedNetwork` setting's parser `parseConfinedNetworkSetting` (#4769); see [confinement providers](../design/approval-posture-server-ordered.md#410-confinement-providers-2494). The record's posture is what the started engine reported applying, never the configuration Station sent, and describes the session start. Its refusal codes reach callers from a server-side `SessionStartRefusedError` raised before the engine is announced, so a refused start is settled (`rejected`), not fenced as indeterminate |
 | `@kontourai/station-contracts/execution-preparation` | Version requirement, typed refusal codes, path-free receipt, and verified Git revision evidence for an accepted prepared attempt. See [remote execution preparation](../design/remote-execution-preparation.md). |
 | `@kontourai/station-contracts/execution-target` | Environment, Agent and workspace intent, including profile-preserving receiver-owned engine overrides and exact portable Project/resource execution; see [receiver execution offers](../design/portable-project-identity.md#receiver-execution-offers). A validated continuation without an owned-worktree binding reports its server-read bound workspace; owned worktrees retain the existing repository-root receipt form; the optional `confinement` is the started session's recorded confinement, attached after the start |
@@ -1314,7 +1319,14 @@ untargeted run; absent for older records),
 `AUTOMATION_RUN_POLICY` (fatigue threshold, lateness cutoff, turn deadline),
 `automationRunClientTurnId`, and `SCHEDULER_EXECUTION_LIMITS.maxConcurrentConversationHandoffs`
 (the separate pool a targeted run holds only until its turn is queued).
-It also owns a job's name: `SchedulerJob.name` is the internal slug, and the
+`SchedulerJob.wontRun` identifies an automation attributed to another person
+(`another-person`) or one whose creator Station cannot establish (`no-creator`).
+`ownerSince` records when and how it became the Station owner's. The scheduler
+refuses to run a held job with `automation_wont_run`. Separately,
+`AutomationRuleList.chatRefusals` gives each affected rule's reason for
+leaving its target chat alone.
+
+The scheduler contract uses `SchedulerJob.name` for the internal slug. The
 optional `displayName` (at most `SCHEDULER_JOB_DISPLAY_NAME_MAX_CHARS`,
 checked by `isSchedulerJobDisplayName`) is what people read and rename.
 `schedulerJobSlug` and `schedulerJobSlugCandidates` derive the slugs a
@@ -1590,6 +1602,10 @@ non-retryable.
 | `engine-decision-unacknowledged` | `warning` | `false` |
 | `engine-memory-exhausted` | `engine_crashed` | `true` |
 | `engine_proxy_unavailable` | `provider_error` | `false` |
+| `engine_owner_only` | `permission_denied` | `false` |
+| `access_ended` | `permission_denied` | `false` |
+| `owner_answers_first` | `permission_denied` | `false` |
+| `chat-owner-unreadable` | `permission_denied` | `false` |
 | `engine-session-binding-dead` | `session_gone` | `false` |
 | `engine-sign-in-required` | `auth` | `false` |
 | `engine-turn-failed` | `provider_error` | `false` |
@@ -1664,6 +1680,7 @@ non-retryable.
 | `workload-memory-pressure-cleared` | `warning` | `false` |
 | `sandbox_unavailable` | `permission_denied` | `false` |
 | `provider_model_unavailable` | `model_unavailable` | `false` |
+| `recipient_source_private_address` | `permission_denied` | `false` |
 | `step_engine_unsupported` | `input_unsupported` | `false` |
 
 The [source inventory guard](../../scripts/__tests__/provider-failure-inventory.test.ts)
@@ -3081,6 +3098,12 @@ answer: whether Station keeps its computer awake now, the running work as counts
 (`KeepAwakeWork`), the battery floor, the computer's own battery when it has one
 and its platform.
 
+`DataFolderDisclosure` (also `system-status`) is the status answer's
+`dataFolder`: who else gets into Station's data folder, and why Station couldn't
+close it (`reason`, with `path` and, when known, the other account's `name`).
+`others` counts files inside that belong to other accounts. It comes beside the
+bigger fact; alone, `reason` is `others`.
+
 `WorkloadBudgetStatus` (also `system-status`) is the `GET /api/system/workload`
 read: enforcement state and reason, host memory, effective limits, each memory
 budget's source (`environment`, `settings` or `default`), saved settings and
@@ -3512,11 +3535,11 @@ three rules:
 
 - The marker belongs to the request's person
   ([`readMarkerPersonKey`](../../src-server/services/read-markers/read-marker-service.ts)).
-  On a personal Station the local operator and each paired device that holds
-  owner standing (`DevicePairingService.deviceHasOwnerStanding`) are one
-  person, so reading on one clears unread on the others. Any other device,
-  such as a read-only visitor, is its own person and never receives the
-  owner's changes. On a hosted Station it is the verified
+  On a personal Station the local operator and every live paired device with
+  no person binding (`ownerDevicePredicate`) are one person, so reading on one
+  clears unread on the others. A device bound to another person and a remote
+  Station have their own read state, or none, and never receive the owner's
+  changes. On a hosted Station it is the verified
   person inside the tenant, so one member reading never clears another's; a
   request that carries only the tenant has no read state and is refused. No
   body field names a person.
@@ -3561,8 +3584,8 @@ owner reads every runtime conversation's content up to the cutoff, and every
 file-backed conversation's up to the moment read state began, as seen, as
 before upgrading. The owner is exactly one key, `personal:owner`, fixed by
 Station's own rules: the local operator, a bare personal principal, and a
-paired device with owner standing all resolve to it. Every other key,
-including a visitor device, has no baseline, so its history reads unread. A
+paired device with no person binding all resolve to it. Every other key,
+including a device bound to another person, has no baseline, so its history reads unread. A
 hosted Station gives nobody a baseline: all history from before the upgrade
 reads unread there. Who had a record before the upgrade is never sampled.
 Anything appended after the cutoff reads unread until rendered, for

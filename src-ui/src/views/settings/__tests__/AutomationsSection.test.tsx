@@ -390,6 +390,45 @@ test('each rule shows its action in words, its effective approval posture and it
   ]);
 });
 
+test('a rule that may not write into its chat says so on its row, and no other rule does', () => {
+  const writes = (id: string) => ({
+    ...RULE,
+    id,
+    name: id,
+    action: { kind: 'post-to-thread' },
+  });
+  rules.mockReturnValue(
+    ok({
+      configurationFingerprint: 'f'.repeat(64),
+      rules: [
+        writes('mine'),
+        writes('theirs'),
+        writes('gone'),
+        writes('unknown'),
+      ],
+      chatRefusals: {
+        theirs: 'chat-not-owners',
+        gone: 'chat-missing',
+        unknown: 'chat-unknown',
+      },
+    }),
+  );
+  render(<AutomationsSection />);
+  const [mine, theirs, gone, unknown] = within(
+    screen.getByRole('region', { name: /^Rules/ }),
+  ).getAllByRole('listitem');
+  expect(mine!.textContent).not.toContain('Writes nothing');
+  expect(theirs!.textContent).toContain(
+    'Writes nothing: the chat isn’t yours.',
+  );
+  expect(gone!.textContent).toContain(
+    'Writes nothing: the chat no longer exists.',
+  );
+  expect(unknown!.textContent).toContain(
+    'Writes nothing right now: Station can’t tell whose chat this is.',
+  );
+});
+
 test('paused automation Tasks are shown while Station cannot read its Projects', () => {
   episodes.mockReturnValue(
     ok({

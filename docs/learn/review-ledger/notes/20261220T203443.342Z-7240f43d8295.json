@@ -1,0 +1,7 @@
+{
+  "revision": "b5d92810a277fdb35feb843d584dc96f81bddf28",
+
+  "notes": [
+    {"path":"docs/user/getting-started.md","note":"Added that approved devices are yours unless you say otherwise and that 'Whose device is this?' appears once someone else uses the Station. Checked against pairingDeviceOwnerChoice and DevicePairingPanel.tsx.","inputs":["docs/user/getting-started.md"]}
+  ]
+}

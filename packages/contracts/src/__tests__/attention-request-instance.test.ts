@@ -79,6 +79,45 @@ const fixtures = {
     },
     key: 'proposed-change:change',
   },
+  'automations-held': {
+    item: {
+      ...row,
+      kind: 'automations-held',
+      source: { jobIds: ['job'] },
+    },
+    key: row.id,
+  },
+  'access-tokens-waiting': {
+    item: {
+      ...row,
+      kind: 'access-tokens-waiting',
+      source: { tokenIds: ['token'] },
+    },
+    key: row.id,
+  },
+  'login-owner': {
+    item: {
+      ...row,
+      kind: 'login-owner',
+      source: { login: 'casey@example.test' },
+      openHref: '/',
+    },
+    key: row.id,
+  },
+  'device-owner': {
+    item: {
+      ...row,
+      kind: 'device-owner',
+      source: {
+        deviceId: 'phone-1',
+        deviceName: 'Old phone',
+        addedAt: 0,
+        scope: 'orchestration:read',
+      },
+      openHref: '/station/devices',
+    },
+    key: row.id,
+  },
   'plugin-lifecycle-proposal': {
     item: {
       ...row,

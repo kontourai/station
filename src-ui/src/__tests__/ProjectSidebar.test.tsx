@@ -17,6 +17,7 @@ import type {
 } from '@kontourai/station-contracts/attention';
 import type { Notification } from '@kontourai/station-contracts/notification';
 import { useAttentionQuery } from '@kontourai/station-sdk';
+import { StationHttpError } from '@kontourai/station-sdk/client';
 import {
   onlineManager,
   QueryClient,
@@ -33,6 +34,10 @@ import {
 } from '@testing-library/react';
 import { createContext, type ReactElement, useContext, useState } from 'react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import {
+  phoneObservation,
+  waitingDeviceReply,
+} from '../../../tests/helpers/waiting-device';
 import { openChatsStore } from '../contexts/open-chats-store';
 
 // `RegionModelProvider` wraps the whole application, so `useShowSurface`
@@ -822,6 +827,53 @@ describe('ProjectSidebar Projects read failure (SH-09)', () => {
     ).toContain('No projects yet');
   });
 
+  test('a device awaiting confirmation holds its row until the explanation loads', async () => {
+    resetState();
+    presentation.pathname = '/chats';
+    const { status, body } = waitingDeviceReply;
+    projectsRead.error = new StationHttpError(status, body.error, body);
+    projectsRead.errorUpdatedAt = 1;
+    const observed = (principalId?: string) => (
+      <AuthorityPersistenceContext.Provider
+        value={{
+          status: 'verified',
+          namespace: 'sidebar-owner-test',
+          observation: phoneObservation(principalId),
+        }}
+      >
+        <ProjectSidebar />
+      </AuthorityPersistenceContext.Provider>
+    );
+    const { rerender } = renderSidebar(observed());
+    const frame = document.querySelector(
+      '.sidebar__body .sidebar__waiting-device',
+    );
+    expect(frame?.textContent).toBe('');
+    expect(screen.queryByText('No projects yet')).toBeNull();
+    await waitFor(() => {
+      expect(frame?.querySelector('.empty')?.textContent).toContain(
+        'This device isn’t set up as yours yet',
+      );
+    });
+    // And what helps, in plain words.
+    expect(frame?.textContent).toContain(
+      'If this is your Station, confirm it on the computer Station runs on, in Manage Station › Devices with access.',
+    );
+    expect(screen.queryByRole('button', { name: 'New Project' })).toBeNull();
+    expect(screen.queryByText("Couldn't load projects")).toBeNull();
+    projectsRead.error = null;
+    projectsRead.confirmedEmpty = true;
+    rerender(observed());
+    expect(screen.queryByText('No projects yet')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'New Project' })).toBeNull();
+    // A person with no Projects yet, or the operator, reads the usual row.
+    rerender(observed('human:tailscale-serve:bob@example.test'));
+    expect(screen.queryByRole('button', { name: 'New Project' })).toBeNull();
+    expect(
+      document.querySelector('.sidebar__body .empty')?.textContent,
+    ).toContain('No projects yet');
+  });
+
   test('the sidebar rows ask the family for the glyph mark, not a local override', () => {
     resetState();
     projectsRead.confirmedEmpty = true;
@@ -1010,11 +1062,11 @@ describe('ProjectSidebar panel order (#2059)', () => {
 describe('project row identity (#2150)', () => {
   test('an icon-less project has a decorative identity tile and its canonical accessible name', () => {
     resetState();
-    projects.push({ id: 'p1', slug: 'campfit', name: 'Campfit' });
+    projects.push({ id: 'p1', slug: 'orchard', name: 'Orchard' });
     renderSidebar(<ProjectSidebar />);
-    const row = screen.getByRole('button', { name: 'Campfit' });
+    const row = screen.getByRole('button', { name: 'Orchard' });
     expect(row.querySelector('.sidebar__project-name')?.textContent).toBe(
-      'Campfit',
+      'Orchard',
     );
     expect(row.querySelector('.project-icon--initials')).toBeTruthy();
     expect(
@@ -1028,12 +1080,12 @@ describe('project row identity (#2150)', () => {
     resetState();
     projects.push({
       id: 'p1',
-      slug: 'campfit',
-      name: 'Campfit',
+      slug: 'orchard',
+      name: 'Orchard',
       icon: '🏕️',
     } as (typeof projects)[number]);
     renderSidebar(<ProjectSidebar />);
-    const row = screen.getByRole('button', { name: 'Campfit' });
+    const row = screen.getByRole('button', { name: 'Orchard' });
     expect(row.textContent).toContain('🏕️');
   });
 
@@ -1042,12 +1094,12 @@ describe('project row identity (#2150)', () => {
     const image = 'data:image/png;base64,iVBORw0KGgo=';
     projects.push({
       id: 'p1',
-      slug: 'campfit',
-      name: 'Campfit',
+      slug: 'orchard',
+      name: 'Orchard',
       icon: image,
     } as (typeof projects)[number]);
     renderSidebar(<ProjectSidebar />);
-    const row = screen.getByRole('button', { name: 'Campfit' });
+    const row = screen.getByRole('button', { name: 'Orchard' });
     const icon = row.querySelector('.sidebar__project-icon');
     expect(icon?.getAttribute('aria-hidden')).toBe('true');
     expect(icon?.querySelector('img')?.getAttribute('src')).toBe(image);
@@ -1057,12 +1109,12 @@ describe('project row identity (#2150)', () => {
     resetState();
     projects.push({
       id: 'p1',
-      slug: 'campfit',
-      name: 'Campfit',
+      slug: 'orchard',
+      name: 'Orchard',
       icon: 'https://example.com/logo.png',
     } as (typeof projects)[number]);
     renderSidebar(<ProjectSidebar />);
-    const row = screen.getByRole('button', { name: 'Campfit' });
+    const row = screen.getByRole('button', { name: 'Orchard' });
     expect(row.querySelector('img')).toBeNull();
     expect(row.querySelector('.project-icon--initials')).toBeTruthy();
     expect(
@@ -1075,14 +1127,14 @@ describe('project row identity (#2150)', () => {
     projects.push(
       {
         id: 'p1',
-        slug: 'campfit',
-        name: 'Campfit',
+        slug: 'orchard',
+        name: 'Orchard',
         icon: '🏕️',
       } as (typeof projects)[number],
       { id: 'p2', slug: 'ferry', name: 'Ferry' },
     );
     renderSidebar(<ProjectSidebar />);
-    for (const name of ['Campfit', 'Ferry']) {
+    for (const name of ['Orchard', 'Ferry']) {
       const row = screen.getByRole('button', { name });
       const slot = row.querySelector('.sidebar__project-icon-slot');
       expect(slot, String(name)).toBeTruthy();

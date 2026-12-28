@@ -11,7 +11,12 @@ import { RoutePendingSkeleton } from './RoutePendingSkeleton';
 import { routeIdentity, routeSurfaceIdentity } from './route-identity';
 import { isCataloguePageTab } from './routing';
 import './route-transition.css';
-import { loadBuiltinHome } from './builtinViewLoaders';
+import {
+  ChatsRoute,
+  loadBuiltinHome,
+  ProjectPage,
+  SettingsView,
+} from './builtinViewLoaders';
 import { CustomizeShell, loadCustomizeNav } from './CustomizeShell';
 import {
   APP_DESTINATION_REGISTRY,
@@ -148,11 +153,6 @@ const ScheduleView = preloadableLazy(() =>
 const AutomationPage = routeLazy(() =>
   import('../views/schedule/AutomationPage').then((module) => ({
     default: module.AutomationPage,
-  })),
-);
-const SettingsView = preloadableLazy(() =>
-  import('../views/SettingsView').then((module) => ({
-    default: module.SettingsView,
   })),
 );
 const TaskWorkspaceView = routeLazy(() =>
@@ -507,11 +507,23 @@ function AppViewContentBody({
       />
     );
   }
+  if (currentView.type === 'chats')
+    return (
+      <ChatsRoute
+        chatId={currentView.chatId ?? null}
+        usage={currentView.usage}
+      />
+    );
+  if (currentView.type === 'project' || currentView.type === 'project-files') {
+    return (
+      <ProjectPage
+        slug={currentView.slug}
+        page={currentView.type === 'project-files' ? 'files' : 'overview'}
+      />
+    );
+  }
   if (
-    currentView.type === 'project' ||
-    currentView.type === 'project-files' ||
     currentView.type === 'project-edit' ||
-    currentView.type === 'chats' ||
     currentView.type === 'layout' ||
     currentView.type === 'workspace-pane' ||
     currentView.type === 'project-session-board' ||

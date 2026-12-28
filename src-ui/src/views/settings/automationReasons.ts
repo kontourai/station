@@ -3,6 +3,7 @@ import type {
   AutomationPollStream,
   AutomationPollStreamReason,
   AutomationRefusalReason,
+  AutomationRuleChatRefusal,
   AutomationStartFailure,
   AutomationSuppressionReason,
   AutomationUnknownResult,
@@ -96,6 +97,16 @@ export const REPAIR_DELIVERY_REASONS: ReadonlySet<string> = new Set([
   'repair-not-started',
   'repair-result-unknown',
 ]);
+
+/** Why a rule that writes in a chat writes nothing there now. */
+export const AUTOMATION_CHAT_REFUSAL_WORDS: Readonly<
+  Record<AutomationRuleChatRefusal, string>
+> = {
+  'chat-missing': 'Writes nothing: the chat no longer exists.',
+  'chat-not-owners': 'Writes nothing: the chat isn’t yours.',
+  'chat-unknown':
+    'Writes nothing right now: Station can’t tell whose chat this is.',
+};
 
 /** A delivery reason's words, or the reason itself if it is unknown here. */
 export function deliveryReasonWords(reason: string): string {

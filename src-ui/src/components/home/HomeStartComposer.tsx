@@ -30,6 +30,7 @@ import { useNewChatSelectionModel } from '../../hooks/useNewChatSelectionModel';
 import { useProjectAccents } from '../../hooks/useProjectAccents';
 import { usePromptLinkActions } from '../../hooks/usePromptLinkActions';
 import {
+  canStartAgent,
   useHomeStartProject,
   useStartSelection,
 } from '../../hooks/useStartSelection';
@@ -67,6 +68,7 @@ import {
   useStartStationChoice,
 } from '../chat-start/StartStationControl';
 import { useAgentEnable } from '../chat-start/useAgentEnable';
+import { engineSignInLine } from '../engine-sign-in/engine-sign-in-line';
 import { storedProjectIcon } from '../icons/ProjectIcon';
 import { LazyBoundary } from '../LazyBoundary';
 import {
@@ -462,13 +464,18 @@ export function HomeStartComposer({
       target ? start.modelChoiceFor(target)?.environmentId : undefined,
       viewModel.selectedProject?.defaultEnvironment,
     );
+  // The list is not whole yet: what nobody picked, the Agent and the engine to
+  // sign in to alike, is settled once every Agent is back.
+  const agentsUpdating =
+    selection.agentsUpdating === true && start.agentSource !== 'picked';
   // Asking for an engine comes first: there is no engine here to sign in to.
-  const pickedAgentNeedsSetup =
-    start.agentSource === 'picked' &&
-    start.agent &&
-    !agentRunnability(start.agent).runnable;
+  const chosenAgentNeedsSetup =
+    start.agent && !agentRunnability(start.agent).runnable;
   const signInCandidate =
-    firstRun && !chooseEngineFirst && (firstSession || pickedAgentNeedsSetup)
+    firstRun &&
+    !chooseEngineFirst &&
+    !agentsUpdating &&
+    (firstSession || chosenAgentNeedsSetup)
       ? signInTargetFor({
           rows: firstRun.found.rows,
           agent: start.agent,
@@ -581,63 +588,79 @@ export function HomeStartComposer({
     modelsLoading ||
     contextPending ||
     !selectedContextResolved;
+  const choosingAgent = !agent && !needsChoice && agentsUpdating;
   const effectiveChoice = agent ? start.modelFor(agent) : undefined;
   const modelLabel =
     effectiveChoice?.engineName && effectiveChoice.executionAgentId
       ? `${effectiveChoice.label} · ${effectiveChoice.engineName}`
       : effectiveChoice?.label;
-  const agentChip: StartAgentChip = loading
-    ? { status: 'loading' }
-    : {
-        status: 'ready',
-        agent,
-        modelLabel,
-        offeredModels: effectiveChoice?.offered,
-        effortLabel: effectiveChoice?.effortLabel,
-        executionAgent:
-          agents.find(
-            (entry) => entry.slug === effectiveChoice?.executionAgentId,
-          ) ?? agent,
-        executionAgentId: agent
-          ? start.modelChoiceFor(agent)?.executionAgentId
-          : undefined,
-        environmentId: agent
-          ? start.modelChoiceFor(agent)?.environmentId
-          : undefined,
-        needsSetup: agent ? !agentRunnability(agent).runnable : false,
-        modelNote: agent
-          ? newChatProjectModelNote({
-              projectChatDefaults: selection.projectChatDefaults,
-              agentSlug: agent.slug,
-              effectiveModel: selection.defaultEffectiveModelForAgent(agent),
-              chosen: !!start.modelChoiceFor(agent),
-            })
-          : undefined,
-        approvalProjectDefault:
-          selection.projectChatDefaults?.approvalMode.resolved,
-        approvalProjectDefaultUnavailable:
-          selection.projectChatDefaultsUnavailable,
-        approvalPick,
-        approvalConnections: acpConnections,
-        onApprovalPick: (mode) => {
-          setApprovalPick(mode);
-          setAutopilot(undefined);
-        },
-        autopilot:
-          currentStationKey && stationFor(agent) === 'current'
-            ? {
-                seconds: startAutopilot?.seconds,
-                onPick: (seconds) => {
-                  setApprovalPick(undefined);
-                  setAutopilot(
-                    seconds
-                      ? { stationKey: currentStationKey, seconds }
-                      : undefined,
-                  );
-                },
-              }
+  const needsLocalSetup = Boolean(
+    agent &&
+      stationFor(agent) === 'current' &&
+      !agentRunnability(agent).runnable,
+  );
+  const agentChip: StartAgentChip =
+    // One that is ready can still be picked meanwhile, whatever the menu's
+    // search shows.
+    loading ||
+    (choosingAgent &&
+      !(viewModel.scopedAgents ?? []).some(
+        (entry) => agentRunnability(entry).runnable,
+      ))
+      ? { status: 'loading', retry: selection.retryPreviousAgent }
+      : {
+          status: 'ready',
+          agent,
+          previousAgentMissing:
+            selection.previousAgentMissing && !dockHoldsComposer,
+          modelLabel,
+          offeredModels: effectiveChoice?.offered,
+          effortLabel: effectiveChoice?.effortLabel,
+          executionAgent:
+            agents.find(
+              (entry) => entry.slug === effectiveChoice?.executionAgentId,
+            ) ?? agent,
+          executionAgentId: agent
+            ? start.modelChoiceFor(agent)?.executionAgentId
             : undefined,
-      };
+          environmentId: agent
+            ? start.modelChoiceFor(agent)?.environmentId
+            : undefined,
+          onChooseModel: start.chooseOnlyModel,
+          needsSetup: needsLocalSetup,
+          modelNote: agent
+            ? newChatProjectModelNote({
+                projectChatDefaults: selection.projectChatDefaults,
+                agentSlug: agent.slug,
+                effectiveModel: selection.defaultEffectiveModelForAgent(agent),
+                chosen: !!start.modelChoiceFor(agent),
+              })
+            : undefined,
+          approvalProjectDefault:
+            selection.projectChatDefaults?.approvalMode.resolved,
+          approvalProjectDefaultUnavailable:
+            selection.projectChatDefaultsUnavailable,
+          approvalPick,
+          approvalConnections: acpConnections,
+          onApprovalPick: (mode) => {
+            setApprovalPick(mode);
+            setAutopilot(undefined);
+          },
+          autopilot:
+            currentStationKey && stationFor(agent) === 'current'
+              ? {
+                  seconds: startAutopilot?.seconds,
+                  onPick: (seconds) => {
+                    setApprovalPick(undefined);
+                    setAutopilot(
+                      seconds
+                        ? { stationKey: currentStationKey, seconds }
+                        : undefined,
+                    );
+                  },
+                }
+              : undefined,
+        };
   // The sidebar's colours, from the one project list it shows.
   const accents = useProjectAccents();
   const selectedProject = viewModel.selectedProject;
@@ -677,15 +700,13 @@ export function HomeStartComposer({
       };
   const canHandOffSetup =
     allowSetupHandoff && !defaultSelection?.missingPreferredAgentSlug;
-  // Setup shows only for an Agent picked from the menu that cannot start.
+  // Setup shows only for an Agent that was picked or saved as the default and
+  // cannot start.
   // With no Agent to offer, Start hands the dock its automatic start, which
   // prepares an engine; the dock's draft owns the setup card then.
   // The sign-in sheet is the fix for an engine that needs one, so the setup
   // guidance does not repeat it.
-  const cannotStart =
-    agent && !signInTarget && !agentRunnability(agent).runnable
-      ? agent
-      : undefined;
+  const cannotStart = needsLocalSetup && !signInTarget ? agent : undefined;
   // Its engine is signed in, so its Agent can start in a moment: that is a
   // wait Station ends by looking again, not a setup the person has to do.
   const settling = useSettlingEngine(
@@ -702,6 +723,7 @@ export function HomeStartComposer({
   const addFirst =
     !agent &&
     !needsChoice &&
+    !choosingAgent &&
     firstRun?.found.rows.some(({ step }) => step === 'add') === true;
   // A dock over the whole page (a phone's, or full screen) hides the cards.
   const engineAsk =
@@ -716,7 +738,16 @@ export function HomeStartComposer({
     publishHomeEngineAsk(engineAsk);
     return () => publishHomeEngineAsk(undefined);
   }, [engineAsk]);
-  const setupAgent = preparing ? undefined : cannotStart;
+  const signInLine =
+    !onShapeTask && agent && stationFor(agent) === 'current'
+      ? engineSignInLine(
+          agentConnections,
+          agent.execution?.agentConnectionId,
+          Boolean(prompt.trim()),
+        )
+      : undefined;
+  // The line with its "Sign in" is all that is needed then.
+  const setupAgent = preparing || signInLine ? undefined : cannotStart;
   const worktreeBaseNoteFor = (target: typeof agent) =>
     worktreeBaseNoteForStation(
       selection.projectChatDefaults,
@@ -766,12 +797,30 @@ export function HomeStartComposer({
       window.removeEventListener(MANAGE_FLEET_EVENT, takeDraftToFleet);
   }, []);
 
+  const stationChoice = useStartStationChoice({
+    environmentId: agent
+      ? start.modelChoiceFor(agent)?.environmentId
+      : undefined,
+    defaultEnvironment: viewModel.selectedProject?.defaultEnvironment,
+    canChoose: Boolean(agent),
+    offerConnected:
+      !projectSlug &&
+      !onShapeTask &&
+      previews.has('paired-station-chats') &&
+      !!viewModel.scopedAgents?.length &&
+      (chooseEngineFirst || addFirst),
+    projectSelected: Boolean(viewModel.selectedProject),
+  });
+  const pairedChat =
+    stationChoice.paired && previews.has('paired-station-chats');
+  const needsEngine = chooseEngineFirst && !pairedChat;
   const canStart =
     !worktreeBaseNote &&
     Boolean(prompt.trim()) &&
-    !chooseEngineFirst &&
+    !needsEngine &&
     !preparing &&
     !addFirst &&
+    !choosingAgent &&
     !loading &&
     !fixedProjectMissing &&
     !setupError &&
@@ -780,16 +829,10 @@ export function HomeStartComposer({
     !modelsFetching &&
     (Boolean(signInTarget) ||
       needsChoice ||
-      (agent ? agentRunnability(agent).runnable : canHandOffSetup));
+      (agent
+        ? canStartAgent(agent, start.modelChoiceFor(agent), pairedChat)
+        : canHandOffSetup));
 
-  const stationChoice = useStartStationChoice({
-    environmentId: agent
-      ? start.modelChoiceFor(agent)?.environmentId
-      : undefined,
-    defaultEnvironment: viewModel.selectedProject?.defaultEnvironment,
-    canChoose: Boolean(agent),
-    projectSelected: Boolean(viewModel.selectedProject),
-  });
   /**
    * Start the message in the chat dock, on `target` (the chip's Agent unless a
    * sign-in just made another ready). A start held for a sign-in carries what it
@@ -909,23 +952,26 @@ export function HomeStartComposer({
     setMessageKept?.(hasMessage);
   }, [hasMessage, setMessageKept]);
 
-  // The hint under Start says what signing in will decide: it names the default
-  // only when Station will record it (none is stored and it can be recorded).
+  // The hint under Start names the engine to sign in to, and says what that will
+  // decide: the default, only when Station will record it (none is stored and it
+  // can be recorded).
   const config = useConfig();
   const recordsDefault =
     useNewChatDefaultCapability(Boolean(signInTarget)).data === true &&
     !config?.newChatDefault;
   const signInNote = signInTarget ? (
-    <>
-      Your message is kept while you sign in.
-      {recordsDefault && (
-        <>
-          {' '}
-          <strong>{signInTarget.row.name}</strong> becomes the default for new
-          chats; you can change it any time.
-        </>
-      )}
-    </>
+    recordsDefault ? (
+      <>
+        Your message is kept while you sign in.{' '}
+        <strong>{signInTarget.row.name}</strong> becomes the default for new
+        chats; you can change it any time.
+      </>
+    ) : (
+      <>
+        Your message is kept while you sign in to{' '}
+        <strong>{signInTarget.row.name}</strong>.
+      </>
+    )
   ) : undefined;
 
   // A sign-in that Start opened has finished: the message goes on that
@@ -1047,22 +1093,30 @@ export function HomeStartComposer({
         compact={compact}
         placeholder={projectPrompt}
         hideLocation={
-          Boolean(projectSlug) || (firstSession && !stationChoice.choosable)
+          Boolean(projectSlug) ||
+          (firstSession &&
+            !stationChoice.choosable &&
+            !stationChoice.offers.length)
         }
         startLabel={onShapeTask ? 'Create task' : 'Start'}
         heading={firstHeading}
         headingLevel={firstSession ? 1 : 2}
         hideHeading={chooseEngineFirst || Boolean(projectPrompt)}
         startBlockedReason={
-          chooseEngineFirst
-            ? 'Choose an engine above to start'
-            : preparing
-              ? `Getting ${preparing} ready…`
-              : addFirst
-                ? 'Add an engine below to start'
-                : undefined
+          stationChoice.offers.length
+            ? undefined
+            : needsEngine
+              ? 'Choose an engine above to start'
+              : preparing
+                ? `Getting ${preparing} ready…`
+                : addFirst
+                  ? 'Add an engine below to start'
+                  : undefined
         }
-        startUnavailableReason={worktreeBaseNote}
+        startUnavailableReason={
+          worktreeBaseNote ??
+          (stationChoice.offers.length ? 'No engine is ready here.' : undefined)
+        }
         workspace={
           stationFor(agent) === 'current' ? workspace.control : undefined
         }
@@ -1082,10 +1136,28 @@ export function HomeStartComposer({
         }
         stationControl={
           <StationChoiceTrigger
+            key={JSON.stringify([namespace, context, agent?.slug])}
             {...stationChoice}
+            onSetup={() => handOff({ kind: 'connections' })}
+            onUnavailable={setFeedback}
+            onUse={(station, trigger) => {
+              setFeedback(null);
+              if (agent) start.setExecutionEnvironment(agent, station.id);
+              else setMenu({ kind: 'agents', trigger, forStation: station });
+            }}
+            onBack={
+              pairedChat && agent
+                ? () => start.setExecutionEnvironment(agent, 'current')
+                : undefined
+            }
             disabled={stationChoiceDisabled}
-            onOpen={(trigger) =>
-              setMenu({ kind: 'station', trigger, agentSlug: agent?.slug })
+            onOpen={(trigger, offer) =>
+              setMenu({
+                kind: 'station',
+                offer,
+                trigger,
+                agentSlug: agent?.slug,
+              })
             }
           />
         }
@@ -1165,18 +1237,12 @@ export function HomeStartComposer({
             : notice && { ...notice, onDismiss: () => setNotice(null) })
         }
         signInFirst={!onShapeTask && Boolean(signInTarget)}
-        note={signInNote}
+        note={signInNote ?? signInLine}
       >
         {fixedProjectMissing && (
           <p role="alert">
             This Project is unavailable. Your message is kept; reconnect or
             reopen the Project before starting.
-          </p>
-        )}
-        {defaultSelection?.missingPreferredAgentSlug && !agent && (
-          <p role="alert">
-            Your previous Agent is no longer available in this workspace. Choose
-            an Agent to continue.
           </p>
         )}
         <p className="sr-only" aria-live="polite">
@@ -1218,22 +1284,26 @@ export function HomeStartComposer({
             </div>
           </fieldset>
         )}
-        {!feedback && setupError && (
-          // A failed setup read offers its own retry beside the sentence; it
-          // used to be bare text under the composer with no way forward.
-          <p role="alert" className="start-composer__alert">
-            <span>{describeReadFailure(setupError)}</span>
-            <Button
-              variant="link"
-              // A retry that fails again leaves `setupError` saying so; the
-              // rethrown error's own message is the parser text this
-              // alert exists to hide.
-              onClick={() => void refreshSetup().catch(() => undefined)}
-            >
-              Retry
-            </Button>
-          </p>
-        )}
+        {!feedback &&
+          setupError &&
+          !(
+            agentChip.status === 'loading' && agentChip.retry !== undefined
+          ) && (
+            // A failed setup read offers its own retry beside the sentence; it
+            // used to be bare text under the composer with no way forward.
+            <p role="alert" className="start-composer__alert">
+              <span>{describeReadFailure(setupError)}</span>
+              <Button
+                variant="link"
+                // A retry that fails again leaves `setupError` saying so; the
+                // rethrown error's own message is the parser text this
+                // alert exists to hide.
+                onClick={() => void refreshSetup().catch(() => undefined)}
+              >
+                Retry
+              </Button>
+            </p>
+          )}
         {!loading && setupAgent && (
           <LazyBoundary
             load={loadHomeChatSetupHelper}

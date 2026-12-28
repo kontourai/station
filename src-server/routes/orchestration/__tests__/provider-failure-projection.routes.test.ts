@@ -23,6 +23,8 @@ import { createOrchestrationRoutes } from '../orchestration.js';
 
 const services: OrchestrationService[] = [];
 const eventStores: EventStore[] = [];
+// First, so that its folders go after the stores below are closed.
+const makeTempDir = trackTempDirs();
 afterEach(async () => {
   await Promise.all(services.splice(0).map((service) => service.shutdown()));
   await Promise.all(eventStores.splice(0).map((store) => store.close()));
@@ -261,8 +263,6 @@ describe('failure classification HTTP projections', () => {
   );
 });
 
-const makeTempDir = trackTempDirs();
-
 describe('foreground patch comment delivery', () => {
   it.each([
     'accepted',
@@ -297,7 +297,12 @@ describe('foreground patch comment delivery', () => {
         ownerUserId: owner,
       });
       expect(
-        service.canUserMutateSession(body.conversationId, owner, undefined),
+        service.canUserMutateSession(
+          body.conversationId,
+          owner,
+          undefined,
+          false,
+        ),
       ).toBe(true);
       const refusedSessionId = `${body.conversationId}:refused`;
       const reserve = (
@@ -328,7 +333,12 @@ describe('foreground patch comment delivery', () => {
       if (outcome === 'refused lineage member') {
         reserve(body.conversationId, refusedSessionId, 'other-owner');
         expect(
-          service.canUserMutateSession(refusedSessionId, owner, undefined),
+          service.canUserMutateSession(
+            refusedSessionId,
+            owner,
+            undefined,
+            false,
+          ),
         ).toBe(false);
       }
       if (outcome === 'accepting Session outside lineage') {

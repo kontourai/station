@@ -6,6 +6,11 @@ page in the left rail, or search for a setting by name. You can also find any
 Settings row from the [command palette](../guides/keyboard-shortcuts.md#command-palette)
 (⌘K or Ctrl+K).
 
+Someone you added to a Project sees only their own Appearance and Keyboard
+shortcuts here. The Station's settings are yours as its owner. Their Inbox
+shows the mentions of them in their Projects, and a Task opens from its
+Project.
+
 | Section | Page | Saved |
 | --- | --- | --- |
 | Feature previews | **Advanced** | On this Station |
@@ -79,8 +84,8 @@ account** or **Open layout and panes** to open the group's main settings page.
 Each individual setting still links to its own editor. Station rows show device
 names and token trends when those reads are available.
 
-Members can read the saved approval guardian status. Autopilot and delegation
-grants are visible only to the Station Owner. **Unavailable** means Station
+Only the Station owner sees the saved approval guardian status, Autopilot
+and delegation grants here. **Unavailable** means Station
 couldn’t read the status.
 
 In **Settings → Permissions and safety**, **How it is set up now** shows saved approval
@@ -91,10 +96,9 @@ exception. **Rules by agent** shows where each adapter can honor always-allowed
 rules. With the **Codex browser and device tools** preview on, **Partial**
 means a rule can apply to eligible Station browser or Station Control calls,
 including device calls. The session must offer the tool on the bound channel,
-and the usual Project and tool policy still applies. Members can use Preview
-and read the explanations. Only the Station Owner can change Station permission
-or safety settings. With the Autopilot
-preview on, the Owner can pick 1, 4, 6, or 24 hours in Home’s Permissions
+and the usual Project and tool policy still applies. Only the Station owner can
+change Station permission or safety settings. With the Autopilot preview
+on, the owner can pick 1, 4, 6, or 24 hours in Home’s Permissions
 picker for a chat on this Station. The duration starts when Station creates
 the grant before the first turn. The Permissions picker in a running chat can
 turn Autopilot on or stop it. Manage grants across chats under
@@ -151,9 +155,9 @@ much technical detail you want back; each choice saves as you make it, and
 **Clear answers** removes them. A choice still being saved when you leave Settings
 is still sent, in order, so the last choice you made is the one that is kept. A choice is
 sent only to the Station and session it was made on: switching Station or signing
-out drops one still waiting rather than sending it anywhere else. Station adds the answers to every chat on its own
-engine on this Station. Unanswered questions add nothing, and external engines
-build their own context.
+out drops one still waiting rather than sending it anywhere else. Station adds
+the answers to chats on its own engine unless others can read the replies.
+Unanswered questions add nothing, and external engines build their own context.
 
 #### Settle when merged
 
@@ -239,7 +243,10 @@ how chats use the folder. The folder path belongs to that Station. Open
 **Chat defaults** lets you pick the starting agent, model and approval mode.
 The composer can override these. For an outside engine, the provider and
 account appear beside a link to that engine in **Customize**. The
-**Agents offered** row limits which agents appear in the composer.
+**Agents offered** row limits which agents appear in the composer. For a Project
+with a folder, **Copy chats from other tools** decides whether Station copies
+the chats you have there with Claude Code, Codex and other tools
+([details](getting-started.md#see-conversations-started-outside-station)).
 
 **Views** orders and hides tabs. Hiding a view keeps it installed.
 **Overview** and **Files** always appear. Use **Add one of your apps** to add
@@ -250,19 +257,23 @@ an app view to this Project. Removing its view leaves the app installed.
 In **General → Instructions for agents**, the Station operator can set a
 one-line **Goal** of up to 200 characters and **Instructions** of up to
 16,000 characters. Every new chat and Task in the Project receives this
-brief on its first turn, on every engine. Running chats keep their original
-brief. The **Description** is display text in Station.
+brief on its first turn, on every engine. Members with `edit` can also
+change the Goal and Instructions in a shared Project. Running chats keep their
+original brief. The **Description** is display text in Station.
 
-Station’s engine still receives legacy rules from Project knowledge until an
-operator saves a choice. **Copy them here** adds those rules to the draft.
+In the Station owner's private Project chats, Station’s engine still receives
+legacy rules from Project knowledge until the operator saves a choice.
+**Copy them here** adds those rules to the draft.
 **Dismiss** ends delivery from Knowledge and keeps the existing instructions.
 Use **Save** to apply the choice.
 Before importing a Setup Bundle, review its Project name, goal and
 instructions in the preview.
 
 The **Project memory, models and usage** preview adds a memory index to the
-first turn. New chats see note titles as background and can open notes with
-`read_project_note`. The operator can edit or delete notes under
+first turn of the Station owner's private Project chats. The agent sees note
+titles as background and can open notes with `read_project_note`. Station
+leaves memory out when someone else owns the chat or can read its answers.
+The operator can edit or delete notes under
 **Previews → Memory** and inspect token use under **Previews → Usage**.
 Saved Task model and effort defaults still apply while the preview is on.
 Use **Clear** in **Chat defaults** to remove them.
@@ -302,7 +313,8 @@ invitation shares only the message you review.
 
 With the **Coordinator in #general** preview on (`project-room-coordinator`),
 the Agent you ask in a Project Room's `#general` channel works as the
-Project's coordinator. Send work, updates and questions as they come up. Each
+Project's coordinator. Only the Station owner can ask an Agent in a Project
+channel. Send work, updates and questions as they come up. Each
 reply ends with a line saying where your message went:
 
 - **Answered here**: a quick question gets its answer in the channel and
@@ -334,9 +346,10 @@ top of `#general`, posts one line per open Task with its link, whether a
 written answer exists, and what it is waiting on. Open the Task to read its
 work under your own access. Cards show a short reason when a Task cannot
 start. Private Task output and diagnostic details stay out of the channel.
-Each request starts a fresh coordinator Session that reads the Project brief
-and memory, the channel's recent messages and a short report per Task. The
-conversation never needs compacting.
+Each request starts a fresh coordinator Session that reads the Project brief,
+the channel's recent messages and a short report per Task. In a shared
+Project, Station leaves Project memory out of these answers. The conversation
+never needs compacting.
 
 Project settings → **Coordinator** sets the limits. Station enforces them;
 they are not instructions to the model:
@@ -359,8 +372,9 @@ with Project sharing and separate deployment sign-in disabled.
 ### Pause, archive, delete
 
 **General → Archive or delete** stops or removes a Project's work.
-Pause is a Feature Preview (`project-pause-archive`). Archive and Delete are
-always offered:
+Pause is a Feature Preview (`project-pause-archive`). Archive and Delete
+need no preview. On a personal Station only the Station owner, using the
+host or one of their own devices with full access, can delete a Project.
 
 - **Pause** asks every running chat in the Project to stop. No message,
   schedule or restart starts a turn there until you **Resume**. Station
@@ -714,7 +728,8 @@ Browsing reads the provider’s own local store and leaves the transcript there.
 whole setting, stops browsing and imports for it at the next request,
 including an import already running. Conversations already imported stay.
 Custom engines (ACP) list sessions only when Station was started with
-`STATION_EXTERNAL_ACP_SESSIONS=1`, and show no messages.
+`STATION_EXTERNAL_ACP_SESSIONS=1`, and show no messages. Without it their switch
+is off and says so; the setting to copy stands under **Details**.
 
 Only the owner can see or change this setting, from this Station or one of
 their own devices; an agent cannot change it. A hosted Station does not offer
@@ -777,7 +792,7 @@ removed, or kept for a stated reason
 | `project-schedules` | Project schedules | Offers **Schedules** in Project settings and lets an agent propose a Project schedule. Each run starts a new Task in the Project. | Each run starts an agent and can spend model credits. Turning it off holds every Project schedule: none runs, and Run now is refused. |
 | `context-cache-inspector` | Context and cache inspector | Shows the latest Station Agent prompt size, estimated context breakdown, provider cache measurements and compaction settings in chat Usage. | Available on personal Stations. Missing provider measurements stay unknown. |
 | `context-tool-folding` | Tool folding | Replaces completed tool work with one-line status summaries in later VoltAgent prompts. | Uses no model credits. The transcript keeps the full results. |
-| `context-compaction` | Context compaction | Offers a bounded summary cold start and opt-in threshold compaction where supported. | Summary generation can spend model tokens. Old messages stay retained; native tool and approval state is omitted, not transferred. Unknown capacity prevents automatic compaction. |
+| `context-compaction` | Context compaction | Offers a bounded summary cold start and opt-in threshold compaction where supported. | Summary generation can spend model tokens. Somebody else's chat with an agent that can reach your computer is not summarized. Old messages stay retained; native tool and approval state is omitted, not transferred. Unknown capacity prevents automatic compaction. |
 | `project-supervision` | Project supervision | Retains opted-in Task supervision and reconciles missed next actions through the conversation inbox. | Needs Coordinator chat. May queue model turns; current access, Task incarnation, waits, capacity and original delivery keys still govern placement. |
 | `github-automation-actions` | GitHub automation Tasks | Dispatches explicitly granted, matching rules into durable Tasks or existing chats (`post-to-thread`) under retained budgets, and enables durable reactive PR/workflow watches (`watch_pull_request`, `watch_workflow_run`). | Can spend model tokens under retained budgets. Off by default; observation alone grants no execution authority. Repair publication requires credential separation. Turning it off pauses reactive watch wakes and refuses new watches without losing persisted subscriptions. |
 | `automation-steps` | Automation steps | Lets a GitHub automation rule run in steps and wait for your answer between them. The question shows in Needs you and on the Task. Needs an Agent that runs on Station's own engine with a model from an Ollama or Amazon Bedrock provider. In a rule in steps that Agent answers in text and cannot use tools: it can draft, summarise and ask, and cannot change files or run commands. | Each step can spend model tokens under the rule's one budget. Needs GitHub automation Tasks. Turning it off stops runs that are waiting and holds stepped rules; it does not delete them. |
@@ -789,7 +804,7 @@ removed, or kept for a stated reason
 | `standing-agents` | Orbit | Give recurring work a name, a dedicated chat, notes, routines and a patch that shows recent runs. | Starting the home chat and running routines can use model credits. New routines start paused. Turning the preview off prevents new routine turns and keeps your settings and chats. |
 | `ops-cockpit` | Ops Cockpit | Reveals work lanes and a read-only Orbit strip in the installed Ops Cockpit reference layout. The strip has its own Orbit preview and access checks. | Off by default. Install the reference package separately. This controls the reference pane. Plugins can use the general read-only SDK APIs under their usual access rules. |
 | `usage-status-capsule` | Usage status in the header | Opens provider-reported allowance windows and reset times from the header. Usage changes to a warning when any of these windows has under 10% left. | Off by default. Uses the existing account usage reads and provider permissions. Reads can contact an opted-in provider and refresh while the app is visible. |
-| `settings-overview` | Settings overview | Opens Settings to current account and device values and saved Stations. Station rows show the default mode, devices with access, and seven days of reported token usage when those reads are available. Open a Station to see its settings. Members have read-only Station controls. | Off by default. Checks access to saved Stations while the overview is open. Settings links and account preferences keep their existing permissions and storage. |
+| `settings-overview` | Settings overview | Opens Settings to current account and device values and saved Stations. Station rows show the default mode, devices with access, and seven days of reported token usage when those reads are available. Open a Station to see its settings. Project members see their own Appearance and Keyboard shortcuts. | Off by default. Checks access to saved Stations while the overview is open. Settings links and account preferences keep their existing permissions and storage. |
 | `conversation-resolution` | Open and Settled inbox | Keeps conversations Open until explicitly settled. Task closure follows the existing Task close-on-merge setting. | Settlements and chat snoozes sync across devices. Turning it off keeps saved choices, restores turn-based grouping and uses local snoozes. No provider cost. |
 | `hidden-warnings` | Hide warnings until they change | Adds **Hide until it changes** to supported warnings. | Choices apply to this Station and signed-in person on this device. |
 | `settle-when-done` | Settle when merged | Settles a chat of the Station operator's when Station sees the last of its linked pull requests merge. See [Settle when merged](#settle-when-merged). | Needs Open and Settled inbox. Self-hosted Stations only; not offered on a hosted Station. Only pull requests Station already checks for agent feedback, one chat per pull request, and no extra forge requests. Off by default; turning it off settles nothing more and keeps what was settled. No model cost. |
@@ -1530,11 +1545,11 @@ Configuration the Browser and Device panes keep out of their toolbars. The
 Browser's **⋯ › Browser settings…** opens it on that Browser's Project.
 
 - **Agent JavaScript** lets agents run scripts in the chosen Project's
-  pages. It is off by default, and only the operator or a Project admin can
-  change it.
-- **Shared local servers** (operator only) lists the local servers the
-  Project's admins can open in the Browser. **Find local servers** suggests
-  some, and nothing is shared until you choose it. Shared servers appear as
+  pages. It is off by default. On a personal Station, only the Station owner
+  can change it.
+- **Shared local servers** (operator only) lists local servers for this
+  Project. Sharing a server doesn't grant Browser access. **Find local
+  servers** suggests some, and nothing is shared until you choose it. Shared servers appear as
   buttons on an empty Browser.
 - **Open device setup** opens the device setup wizard: the device helper,
   sharing devices with Projects, and agent device access. It is hidden for the
@@ -1558,8 +1573,8 @@ Only the Station operator sees this section, on a personal Station. Turn on
 **Let agents ask to use a window** to let your own Agent
 sessions ask for one window at a time. It is off by default, and turning it
 off ends every approval. The section lists anything this computer still
-needs (for example Cua Driver, or an X11 session instead of Wayland) with
-**Check again**. Under **Requests**, choose **Choose window**, pick the exact
+needs (for example a missing helper program, or an X11 session instead of
+Wayland) with **Check again**; **Details** names the program, Cua Driver. Under **Requests**, choose **Choose window**, pick the exact
 window, optionally allow clicking, scrolling and typing, then **Approve** or
 **Decline**. Under **Approved windows**, **Watch** shows the window live with
 **Take control**, and **Stop and revoke** ends the approval.
@@ -1692,10 +1707,11 @@ upgrade dialog.
 
 ## About
 
-**Settings → About** shows the app version, links to **Build details** and
-**Diagnostics**, the open source packages bundled into the app with their
-licenses, and links to the privacy policy, license and support. Development
-servers have no license list.
+**Settings → About** shows the app version. **Build details** has the commit,
+with **Copy**, for a report. The page also links to **Diagnostics**, the
+privacy policy, the license and support, and lists the open source packages
+bundled into the app with their licenses. Development servers have no license
+list.
 
 ## People and setup access
 

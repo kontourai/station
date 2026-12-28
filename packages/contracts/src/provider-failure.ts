@@ -257,6 +257,15 @@ export const PROVIDER_FAILURE_KINDS = {
   [PROVIDER_PLAN_QUOTA_EXHAUSTED_CODE]: 'quota_exhausted',
   'acp-transport-closed': 'unavailable',
   sandbox_unavailable: 'permission_denied',
+  // A coding engine starts only for this Station's owner.
+  engine_owner_only: 'permission_denied',
+  // The same, until the owner has said whose the chat is.
+  owner_answers_first: 'permission_denied',
+  access_ended: 'permission_denied',
+  // Whose chat it is can't be read, so nobody goes on in it.
+  'chat-owner-unreadable': 'permission_denied',
+  // A usage source address in a private network is never read.
+  recipient_source_private_address: 'permission_denied',
   provider_model_unavailable: 'model_unavailable',
   // A scheduled run needed a tool nobody was there to allow.
   tool_not_allowed: 'permission_denied',

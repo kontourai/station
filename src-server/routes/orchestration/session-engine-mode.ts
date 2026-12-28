@@ -2,6 +2,7 @@ import type { SessionReadAuthority } from '@kontourai/station-contracts/tenancy'
 import { type Context, Hono } from 'hono';
 import { z } from 'zod';
 import { readBoundedRequestBody } from '../../security/bounded-request-body.js';
+import { isNarrowedDeviceRequest } from '../../security/narrowed-operator-device.js';
 import { getRuntimeAuthenticatedRequestPrincipal } from '../../security/runtime-request-security.js';
 import { stationControlRequestAuthority } from '../../security/station-control-request-authority.js';
 import type { OrchestrationService } from '../../services/orchestration/orchestration-service.js';
@@ -49,6 +50,7 @@ export function createSessionEngineModeRoutes(deps: {
         id,
         authority.userId,
         authority.tenantExecutionContext,
+        isNarrowedDeviceRequest(request),
       );
     if (!current()) return unavailable(c);
 

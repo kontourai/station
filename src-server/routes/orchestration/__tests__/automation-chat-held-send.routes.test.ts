@@ -75,6 +75,10 @@ function app(authority: StationControlRequestAuthority | undefined) {
     {
       canUserReadSession: () => true,
       hasReadableSession: async () => true,
+      ownerWritesInSomebodyElses: () => false,
+      canUserEndSession: () => true,
+      canUserMutateSession: () => true,
+      currentConversationSessionId: (id: string) => id,
     } as never,
     {
       eventBus: new EventBus(),

@@ -1,0 +1,23 @@
+{
+  "revision": "c5b4d16329dd516f7536449d342e8253f3e770a1",
+
+  "notes": [
+    {"path":"docs/design/isolated-agent-runs.md","note":"Compared the cleanup policy with worktree-unsaved-work.ts: hiddenChanges and reallyDifferent accept raw bytes, the bytes checkout-index writes without filter programs, or LFS content in the store; namesIn refuses names that are not in UTF-8; ignored package folders are not walked, so a repository in one goes too. branchesLeft, Show changes and the branch list match BranchesLeft.tsx, BranchesLeftDialog.tsx and BranchToolbar.tsx.","inputs":["docs/design/isolated-agent-runs.md","packages/contracts/src/workspace-isolation.ts","src-server/services/projects/__tests__/worktree-output-settlement.test.ts","src-server/services/projects/worktree-provisioning-service.ts"]},
+
+    {"path":"docs/design/placement.md","note":"Compared the paragraph about an ended delegate's copy with DelegateKeptWork.tsx and BranchesLeft.tsx: the line has the count and Show changes, and the names are in BranchesLeftDialog.tsx. Nothing else on the page changed.","inputs":["docs/design/placement.md"]},
+
+    {"path":"docs/reference/api.md","note":"Checked that branchesLeft carries branch, commits and at (committer date of the tip) in branchesLeft of worktree-provisioning-service.ts and in WorktreeBranchLeft. The rest of the page is unchanged.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/reference/contracts.md","note":"WorktreeBranchLeft got an optional at. The row names the type and what it is for, not its fields, and stays right.","inputs":["docs/reference/contracts.md","packages/contracts/src/workspace-isolation.ts","src-server/services/projects/worktree-provisioning-service.ts"]},
+
+    {"path":"docs/design/shared-task-channels.md","note":"The API reference changed only in the worktree settlement section. The link to its shared Task agent requests section still resolves and that section is unchanged.","inputs":["docs/design/shared-task-channels.md","docs/reference/api.md"]},
+
+    {"path":"docs/design/terminal.md","note":"The API reference changed only in the worktree settlement section. The link to its terminal socket section still resolves and that section is unchanged.","inputs":["docs/design/terminal.md","docs/reference/api.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"The API reference changed only in the worktree settlement section. The links to the page and to its Project S3 sources section still resolve.","inputs":["docs/guides/integrating-station.md","docs/reference/api.md"]},
+
+    {"path":"docs/user/appearance.md","note":"SessionContextCard.dock.test.tsx changed only in its case about branches a removed copy left. It says nothing about appearance, and no claim of this page depends on it.","inputs":["docs/user/appearance.md","src-ui/src/__tests__/SessionContextCard.dock.test.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Compared the paragraphs about a helper's copy with whereTheyAre in BranchesLeft.tsx, BranchesLeftDialog.tsx (list first with several branches, name with Copy) and reallyDifferent in worktree-unsaved-work.ts (a file another filter converts keeps the folder).","inputs":["docs/user/getting-started.md"]}
+  ]
+}

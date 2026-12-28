@@ -38,6 +38,32 @@ vi.mock('../runtime-route-support.js', () => {
   };
 });
 
+// A person who is not the owner is stopped at the gate for other people,
+// before these routes. Opened here to show what the routes decide by
+// themselves.
+const personGate = vi.hoisted(() => ({ open: false }));
+vi.mock(
+  '../../bootstrap/account-bound-device-gate.js',
+  async (importOriginal) => {
+    const actual =
+      await importOriginal<
+        typeof import('../../bootstrap/account-bound-device-gate.js')
+      >();
+    return {
+      ...actual,
+      installPersonGate: (
+        app: Parameters<typeof actual.installPersonGate>[0],
+        deps: Parameters<typeof actual.installPersonGate>[1],
+      ) =>
+        actual.installPersonGate(app, {
+          ...deps,
+          personHeldToProjects: async (request) =>
+            !personGate.open && (await deps.personHeldToProjects(request)),
+        }),
+    };
+  },
+);
+
 /** Answers every unlisted member with an inert, non-thenable proxy. */
 function deepStub<T extends object>(overrides: T): T {
   return new Proxy(overrides, {
@@ -62,6 +88,7 @@ const TAILNET = {
 const makeTempDir = trackTempDirs();
 const servers = new Set<Server>();
 afterEach(async () => {
+  personGate.open = false;
   await Promise.all(
     [...servers].map(
       (server) =>
@@ -280,11 +307,25 @@ describe('remote reads through the real runtime composition', () => {
     expect(new Set(remote.bearers)).toEqual(new Set([`Bearer ${PEER_SECRET}`]));
   }, 120_000);
 
-  test('a device bound to another person is refused on the list and history, and gets only local search results', async () => {
+  test('a device bound to another person is refused all three reads; behind the gate the routes refuse the list and history, and search answers only locally', async () => {
     const { call, pair, remote } = await composedStation();
     const guest = pair('guest@example.test');
-    expect((await call(LIST, guest.credential)).status).toBe(403);
-    expect((await call(HISTORY, guest.credential)).status).toBe(403);
+    // The gate for other people refuses all three reads: they are the
+    // owner's addresses.
+    for (const path of [LIST, HISTORY, SEARCH]) {
+      const atGate = await call(path, guest.credential);
+      expect({ path, status: atGate.status }).toEqual({ path, status: 403 });
+      expect(await atGate.json()).toMatchObject({ code: 'station_owner_only' });
+    }
+    expect(remote.received).toEqual([]);
+
+    // Behind that gate, the routes decide by themselves.
+    personGate.open = true;
+    for (const path of [LIST, HISTORY]) {
+      const refused = await call(path, guest.credential);
+      expect({ path, status: refused.status }).toEqual({ path, status: 403 });
+      expect(await refused.json()).toMatchObject({ error: 'Forbidden' });
+    }
     const search = await call(SEARCH, guest.credential);
     expect(search.status).toBe(200);
     const body = (await search.json()) as {

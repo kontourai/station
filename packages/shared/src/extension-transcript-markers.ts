@@ -20,6 +20,7 @@ import {
   ACP_SESSION_REWOUND_CODE,
   ACP_SESSION_REWOUND_LATE_CODE,
 } from '@kontourai/station-contracts/provider';
+import { modelInMessage } from './model-label.js';
 
 export type ExtensionTranscriptMarkerKind =
   | 'context-compacted'
@@ -233,15 +234,6 @@ export function extensionTranscriptMarker(
   )?.marker;
 }
 
-/** The longest model id a reroute marker shows; longer ones are cut. */
-const REROUTE_MARKER_MODEL_CHARS = 64;
-
-function markerModel(id: string): string {
-  return id.length > REROUTE_MARKER_MODEL_CHARS
-    ? `${id.slice(0, REROUTE_MARKER_MODEL_CHARS - 1)}…`
-    : id;
-}
-
 /**
  * The transcript marker text for a `model.rerouted` event: the engine moved
  * work onto another model than the one asked for. Built only from the
@@ -255,7 +247,7 @@ export function modelReroutedMarkerText(event: {
   scope: 'turn' | 'session';
   childWorkId?: string;
 }): { betweenTurns: string; duringTurn: string } {
-  const from = markerModel(event.fromModel);
+  const from = modelInMessage(event.fromModel);
   const why =
     event.trigger === 'refusal'
       ? ' after a refusal'
@@ -267,7 +259,7 @@ export function modelReroutedMarkerText(event: {
     const text = `${who} ${from} could not be used${why}; no fallback was available`;
     return { betweenTurns: text, duringTurn: `${text} during this turn` };
   }
-  const to = markerModel(event.toModel);
+  const to = modelInMessage(event.toModel);
   const base = `${who} switched from ${from} to ${to}${why}`;
   if (event.scope === 'session' && !event.childWorkId) {
     const text = `${base} for the rest of this session`;

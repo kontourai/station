@@ -4960,6 +4960,23 @@ describe('clean', () => {
     expect(existsSync(join(TEST_CWD, 'dist-ui', 'index.html'))).toBe(true);
   });
 
+  it('has nothing to do for a home that is not there yet, and makes none', async () => {
+    ensurePrebuiltArchive();
+    const { lifecycle } = await loadLifecycleModule();
+
+    await lifecycle.clean({
+      allowDefaultHomeClean: false,
+      force: true,
+      homeSource: '--base',
+      instanceName: 'smoke-a',
+      projectHome: TEST_ALT_HOME,
+      serverPort: 3242,
+      uiPort: 5274,
+    });
+
+    expect(existsSync(TEST_ALT_HOME)).toBe(false);
+  });
+
   it('removes only the explicit base directory and leaves the default home intact', async () => {
     ensureDir(TEST_CWD);
     ensureOwnerControlledStationHome(TEST_DEFAULT_HOME);
@@ -5559,6 +5576,33 @@ describe('home backup and restore (#2012)', () => {
     expect(
       readFileSync(join(restored.previousHome!, 'config', 'app.json'), 'utf8'),
     ).toBe('changed');
+  });
+
+  it('says who can read a backup on a drive that keeps nobody out, and makes it', async () => {
+    ensureDir(TEST_CWD);
+    ensureStationHomeSchemaSync(TEST_ALT_HOME);
+    const { lifecycle } = await loadLifecycleModule();
+    const said = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const backup = (name: string, keepsRights?: () => boolean) =>
+      lifecycle.homeBackup({
+        homeSource: '--base',
+        outputDir: join(TEST_ROOT, name),
+        projectHome: TEST_ALT_HOME,
+        keepsRights,
+      });
+    try {
+      backup('home-backup-kept');
+      expect(said).not.toHaveBeenCalled();
+      const { backupDir } = backup('home-backup-stick', () => false);
+      expect(said.mock.calls).toEqual([
+        [
+          "This drive can't keep others out. Whoever has it can read this backup, with your keys.",
+        ],
+      ]);
+      expect(existsSync(backupDir)).toBe(true);
+    } finally {
+      said.mockRestore();
+    }
   });
 
   it('refuses backup and restore while the selected home is running', async () => {
@@ -6592,7 +6636,20 @@ describe('upgrade', () => {
       vi.stubEnv('STATION_INSTALL_SERVER_PORT', '43141');
       const log = vi.spyOn(console, 'log').mockImplementation(() => {});
       try {
-        await lifecycle.upgrade();
+        // Another folder than the installed one: neither is asked about.
+        const asked = vi.fn();
+        await expect(
+          lifecycle.upgrade({ askAbout: asked, namedHome: TEST_ALT_HOME }),
+        ).rejects.toThrow(`This Station's data folder is ${stationHome}, not `);
+        expect(asked).not.toHaveBeenCalled();
+        expect(execFileSync).not.toHaveBeenCalled();
+        expect(existsSync(TEST_ALT_HOME)).toBe(false);
+
+        await lifecycle.upgrade({ askAbout: asked, namedHome: stationHome });
+        expect(asked.mock.calls).toEqual([[stationHome]]);
+        expect(asked.mock.invocationCallOrder[0]).toBeLessThan(
+          execFileSync.mock.invocationCallOrder[0],
+        );
 
         expect(execFileSync).toHaveBeenCalledWith(
           ...expectedPackagedInstaller(release),

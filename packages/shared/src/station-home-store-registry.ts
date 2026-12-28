@@ -189,6 +189,9 @@ export const STATION_HOME_ROOTS: Readonly<
   quarantine: 'live',
   service: 'live',
   tmp: 'live',
+  // What the look at the whole folder came to, for this very folder only
+  // (station-home-folder.ts). A copy elsewhere has to be looked at anew.
+  'data-folder-look.tmp': 'live',
   // #3851: the update restore marker (station-home-restore-marker.ts). Live,
   // so a backup leaves it out and the restore it triggers leaves it alone.
   'update-restore.json': 'live',
@@ -232,8 +235,9 @@ export function isLiveStationHomeRoot(name: string): boolean {
  *   `Singleton*` symbolic links and can grow to gigabytes.
  *
  * Acquisition working copies under `repository-acquisitions/<uuid>/checkout-N`
- * follow the same policy dynamically; their receipts remain state. Only real
- * checkout directories qualify at the walk, never a file or a symbolic link.
+ * follow the same policy dynamically, and so do their separate copies, which
+ * lie beside them in `checkout-N-worktrees`; their receipts remain state. Only
+ * real directories qualify at the walk, never a file or a symbolic link.
  *
  * The rest of `browser/` (sessions.json, local-targets.json,
  * project-settings.json) is Station's and stays `state`.
@@ -283,7 +287,7 @@ export function isExternalStationHomePath(
     ) ||
     (segments.length >= 3 &&
       acquisitionCheckoutParent(segments) &&
-      /^checkout-[1-9][0-9]*$/.test(segments[2]) &&
+      /^checkout-[1-9][0-9]*(?:-worktrees)?$/.test(segments[2]) &&
       (segments.length > 3 || isDirectory))
   );
 }

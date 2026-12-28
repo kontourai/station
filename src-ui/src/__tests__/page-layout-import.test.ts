@@ -133,6 +133,14 @@ describe('page-layout.css import guard (station#3306)', () => {
         missing.join(', '),
     ).toEqual([]);
   });
+
+  it('a page row in a dialog brings the row styles itself', () => {
+    // New project opens over any page. Without the import the styles came with
+    // whatever page was loaded next, and moved the form by a few pixels.
+    expect(read('components/CopyEngineChatsRow.tsx')).toContain(
+      "import '../views/page-layout.css';",
+    );
+  });
 });
 
 /**

@@ -1,0 +1,7 @@
+{
+  "revision": "dfded9f63d7f17d9995979420ad9fdc717b32fed",
+
+  "notes": [
+    {"path":"docs/design/shell-ownership-and-boards.md","note":"Rechecked against the test change: adds the unconfirmed-device empty row case; this page's claims are unaffected.","inputs":["src-ui/src/__tests__/ProjectSidebar.test.tsx"]}
+  ]
+}

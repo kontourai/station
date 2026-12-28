@@ -36,6 +36,7 @@ import type { ExecutionWorkspaceBinding } from './execution-workspace-binding.js
 import type { ForegroundInvocationAdmission } from './foreground-invocation-admission.js';
 import type { StartOwnerAttribution } from './session-owner-attribution.js';
 import { SessionStartIndeterminateError } from './session-turn-boundary-binding.js';
+import type { StationItself } from './station-itself.js';
 
 /** The only start-session intent callers may issue. */
 export type SessionCommand = {
@@ -192,6 +193,11 @@ export type SessionCommandInternalOptions = {
   delegationLaunch?: import('../../security/confinement/delegation-grants.js').DelegationLaunch;
   /** Server-minted correlation for an exact higher-level start claim. */
   commandId?: string;
+  /**
+   * Station's own work for the owner that is nobody's chat
+   * (`station-itself.ts`). Absent, a start that names nobody is refused.
+   */
+  stationItself?: StationItself;
   skipModelOptionSupportCheck?: boolean;
   credentialProfileApplication?: boolean;
   workflowSidecarAttachMode?: WorkflowSidecarAttachMode;
@@ -254,6 +260,12 @@ export type SessionCommandInternalOptions = {
    * Never accepted from a command body.
    */
   omitProjectSessionContext?: true;
+  /**
+   * Somebody besides the session's owner may read its answers: it starts
+   * without the owner's private notes, profile and personal instructions.
+   * Never accepted from a body.
+   */
+  readByOthers?: true;
   /** Opaque controller capability; only the foreground route can carry it. */
 };
 
@@ -424,6 +436,7 @@ interface SessionCommandDependencies {
       threadId: string,
       admission?: SessionStartBoundaryClaim,
       receiverAdmission?: ReceiverExecutionEffectAdmission,
+      context?: SessionCommandContext,
     ): Promise<ProviderAdapterShape | undefined>;
     prepareStart(
       input: OrchestrationStartSessionInput,
@@ -725,6 +738,7 @@ export function createSessionCommandModule(
               input.threadId,
               internal?.sessionStartAdmission,
               reattachAdmission,
+              context,
             );
             existing = deps.sessionState.existing(input.threadId);
           }

@@ -28,6 +28,8 @@ import { describeStationFailure } from '../../utils/stationFailure';
 import { ActionRow } from '../ActionRow';
 import { Button } from '../Button';
 import { Empty, ErrorState, SkeletonBlock } from '../state';
+import { UsageRowName } from '../usage-stats/UsageRowName';
+import { usageGroupLabels } from '../usage-stats/usage-view-model';
 import './PersonalInsights.css';
 import { DateField } from '../DateField';
 import { AnalyticsSourceSetup } from './AnalyticsSourceSetup';
@@ -244,6 +246,10 @@ function UsageWindowResult({
     interval,
   );
   const data = result.data ?? result.historical;
+  const modelLabel =
+    definition.groupBy === 'model' && data?.summary?.rows
+      ? usageGroupLabels(data.summary.rows, 'model')
+      : undefined;
   const historical = !!result.historical && !result.data;
   return (
     <section className="personal-insights-result" aria-label={label}>
@@ -296,7 +302,15 @@ function UsageWindowResult({
                   {data.summary.rows.map((row) => (
                     <tr key={row.key}>
                       <th scope="row" className="personal-insights-name">
-                        {row.key.slice(row.key.indexOf(':') + 1)}
+                        {modelLabel && row.key.startsWith('model:') ? (
+                          <UsageRowName
+                            row={row}
+                            group="model"
+                            name={modelLabel(row)}
+                          />
+                        ) : (
+                          row.key.slice(row.key.indexOf(':') + 1)
+                        )}
                       </th>
                       <td>{value(row, definition.measure, showEstimates)}</td>
                       <td>

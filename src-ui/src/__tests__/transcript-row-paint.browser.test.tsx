@@ -28,7 +28,9 @@ const FIXTURE = `
     const [version, setVersion] = useState(0);
     const [grown, setGrown] = useState(0);
     const [rows, setRows] = useState(initialRows);
-    window.loadEarlier = () => setRows((old) => [...Array.from({length: 40}, (_, i) => ({id: 'earlier-' + i, kind: i % 2 ? 'message:assistant' : 'message:user'})), ...old]);
+    const [reveal, setReveal] = useState();
+    window.jump = setReveal;
+    window.loadEarlier = () => setRows((old) => [...Array.from({length: 40}, (_, i) => ({id: 'earlier-' + (old.length - initialRows.length + i), kind: i % 2 ? 'message:assistant' : 'message:user'})), ...old]);
     const note = useCallback((el) => { lastWrite.current = el.scrollTop; }, []);
     const ranged = useCallback(() => { window.ranges += 1; }, []);
     window.growAbove = () => setGrown((value) => value + 1);
@@ -62,6 +64,7 @@ const FIXTURE = `
       setVersion((value) => value + 1);
     }}>{ready && <TranscriptVirtualizer rows={rows} scrollElement={ref} onProgrammaticScroll={note} onRangeChange={ranged} anchorVersion={version}
       initialAnchor={{key: KEPT, offset: OFFSET}}
+      revealRowId={reveal} preserveAnchor={!reveal}
       renderRow={(row) => <article style={{height: height(row.id, row.kind)}}>{row.id}</article>}/>}</div>;
   }
   createRoot(document.getElementById('root')).render(<App/>);
@@ -168,6 +171,112 @@ test.for(['chromium', 'webkit'] as const)(
       expect(
         await page.locator('[data-transcript-row="earlier-0"]').count(),
       ).toBe(1);
+      expect(await page.evaluate('window.loops')).toEqual([]);
+      expect(errors).toEqual([]);
+    } finally {
+      await browser.close();
+    }
+  },
+);
+
+test.for([
+  ['chromium', 390],
+  ['chromium', 1440],
+  ['webkit', 390],
+  ['webkit', 1440],
+] as const)(
+  'a late measurement after prepending respects a scroll before its event (%s, %i)',
+  async ([engine, width], context) => {
+    const browserType = engine === 'webkit' ? webkit : chromium;
+    if (engine === 'webkit' && !existsSync(webkit.executablePath()))
+      context.skip('Playwright WebKit is not installed');
+    const { browser, page, errors } = await scrollBrowserFixture(
+      FIXTURE,
+      [],
+      {
+        viewport: { width, height: width === 390 ? 844 : 900 },
+        hasTouch: width === 390,
+        isMobile: width === 390,
+      },
+      undefined,
+      { browserType },
+    );
+    try {
+      await page.locator('[data-transcript-row="row-41"]').waitFor();
+      await page.evaluate(frames(30));
+      await page.evaluate(`window.startSampling(); ${frames(3)}`);
+      await page.evaluate(
+        `window.samples.length = 0; window.loadEarlier(); ${frames(6)}`,
+      );
+      const held = (await page.evaluate('window.samples')) as Sample[];
+      expect(held.at(-1)!.scrollTop).toBeGreaterThan(5000);
+      for (const sample of held) expect(sample.offset).toBeCloseTo(-120, 0);
+
+      // The frame's scroll events have run, but ResizeObserver has not.
+      // Let a row above the old anchor grow as the reader moves to the top.
+      await page.evaluate(`new Promise(resolve => requestAnimationFrame(() => {
+        const row = document.querySelector('[data-transcript-row="row-39"] article');
+        row.style.height = row.offsetHeight + 176 + 'px';
+        document.querySelector('#scroll').scrollTop = 0;
+        window.samples.length = 0;
+        resolve();
+      }))`);
+      await page.evaluate(frames(30));
+      const after = (await page.evaluate('window.samples')) as Sample[];
+      expect(after[0]?.at).toBe('delivery');
+      expect(Math.max(...after.map((sample) => sample.scrollTop))).toBe(0);
+      expect(
+        await page.locator('[data-transcript-row="earlier-0"]').count(),
+      ).toBe(1);
+      expect(await page.evaluate('window.loops')).toEqual([]);
+      expect(errors).toEqual([]);
+    } finally {
+      await browser.close();
+    }
+  },
+);
+
+test.for(['chromium', 'webkit'] as const)(
+  'successive pages respect a change of direction and a message jump (%s)',
+  async (engine, context) => {
+    const browserType = engine === 'webkit' ? webkit : chromium;
+    if (engine === 'webkit' && !existsSync(webkit.executablePath()))
+      context.skip('Playwright WebKit is not installed');
+    const { browser, page, errors } = await scrollBrowserFixture(
+      FIXTURE,
+      [],
+      {},
+      undefined,
+      { browserType },
+    );
+    try {
+      await page.locator('[data-transcript-row="row-41"]').waitFor();
+      await page.evaluate(frames(30));
+      await page.evaluate(`window.startSampling(); ${frames(3)}`);
+      const row = page.locator('[data-transcript-row="row-41"]');
+      const offset = async () => (await row.boundingBox())!.y;
+      const start = await offset();
+      for (const delta of [-90, 60]) {
+        await page.evaluate(`window.loadEarlier(); ${frames(4)}`);
+        const before = await offset();
+        await page.evaluate((distance) => {
+          document.querySelector('#scroll')!.scrollTop += distance;
+        }, delta);
+        await page.evaluate(frames(6));
+        expect(await offset()).toBeCloseTo(before - delta, 0);
+      }
+      await page.evaluate(`window.loadEarlier(); ${frames(6)}`);
+      expect(await offset()).toBeCloseTo(start + 30, 0);
+      await page.evaluate(
+        `window.loadEarlier(); window.jump('row-10'); ${frames(30)}`,
+      );
+      const target = page.locator('[data-transcript-row="row-10"]');
+      const box = (await page.locator('#scroll').boundingBox())!;
+      const message = (await target.boundingBox())!;
+      expect(message.y).toBeGreaterThanOrEqual(box.y);
+      expect(message.y + message.height).toBeLessThanOrEqual(
+        box.y + box.height,
+      );
       expect(await page.evaluate('window.loops')).toEqual([]);
       expect(errors).toEqual([]);
     } finally {

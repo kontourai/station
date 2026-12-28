@@ -325,5 +325,5 @@ test('#3163: a provider subagent card with no kind shows its own reported model 
   const card = [...view.running, ...view.finished].find(
     (entry) => entry.id === 'child-3163',
   );
-  expect(card?.detail).toBe('gpt-5.5-mini');
+  expect(card?.detail).toBe('GPT 5.5 Mini');
 });

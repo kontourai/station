@@ -2785,8 +2785,10 @@ function ProjectRoomComposer({
         tools={
           <>
             <IconButton
-              aria-label="Mention a person or agent"
-              title="Mention a person or agent"
+              aria-label={
+                agents ? 'Mention a person or agent' : 'Mention a person'
+              }
+              title={agents ? 'Mention a person or agent' : 'Mention a person'}
               className="room-composer__tool"
               disabled={blocked || !!recipient || !!editing}
               onClick={() => {
@@ -2808,6 +2810,7 @@ function ProjectRoomComposer({
         below={
           <>
             <RoomMentionPicker
+              agents={agents}
               id={`${id}-mentions`}
               state={mention}
               loading={agents && catalog.isPending}
@@ -2826,7 +2829,7 @@ function ProjectRoomComposer({
             <p className="sr-only" id={`${id}-help`}>
               {editing
                 ? 'Enter to save, Escape to cancel the edit.'
-                : 'Enter to send, Shift+Enter for a new line. Type @ to mention a person or agent.'}
+                : `Enter to send, Shift+Enter for a new line. Type @ to mention a person${agents ? ' or agent' : ''}.`}
             </p>
             {waiting && (
               <p className="room-composer__status" role="status">

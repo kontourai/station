@@ -15,8 +15,12 @@ import {
   assertNoHostSignIn,
   HOST_ENGINE_PROGRAMS,
   hiddenHostEnginesEnv,
+  pathWithoutHostEngines,
 } from '../lib/e2e-host-engines.mjs';
-import { suiteUsesHostEngines } from '../run-e2e-suite.mjs';
+import {
+  portableReceiverPlaywrightEnv,
+  selectAccountRunnableSpecs,
+} from '../run-e2e-suite.mjs';
 
 const makeTempDir = trackTempDirs();
 const folder = () => makeTempDir('e2e-host-engines-');
@@ -35,7 +39,7 @@ describe('a browser suite cannot reach the engines on this computer', () => {
     );
   });
 
-  test('the PATH keeps every other program and loses the engines', () => {
+  test('the PATH hides engines and keeps unrelated folders', () => {
     const bin = folder();
     for (const name of ['node', 'claude', 'kiro-cli', 'codex.cmd']) {
       writeFileSync(join(bin, name), '#!/bin/sh\n');
@@ -47,13 +51,58 @@ describe('a browser suite cannot reach the engines on this computer', () => {
       { PATH: [bin, plain, '/not/there'].join(delimiter) },
       folder(),
     );
-    const [probe, shown, ...rest] = hidden.env.PATH.split(delimiter);
+    const [probe, ...rest] = hidden.env.PATH.split(delimiter);
     expect(readdirSync(probe)).toEqual([]);
-    expect(readdirSync(shown)).toEqual(['node']);
-    expect(existsSync(join(shown, 'node'))).toBe(true);
-    expect(rest).toEqual([plain, '/not/there']);
+    if (process.platform !== 'win32') {
+      const shown = rest.shift()!;
+      expect(readdirSync(shown)).toEqual(['node']);
+      expect(existsSync(join(shown, 'node'))).toBe(true);
+    }
+    expect(rest).toEqual([plain]);
     // Without this Station also reads the login shell and the install folders.
     expect(hidden.env.STATION_DISABLE_LOGIN_PATH_RESOLVE).toBe('1');
+  });
+
+  test('only the portable receiver phase gets the named Muse program', () => {
+    const spec = 'tests/portable-receiver-live-proof.spec.ts';
+    const env = {
+      STATION_TEST_MUSE_BINARY: '/fixture/muse',
+      OPENAI_API_KEY: 'fixture',
+    };
+    expect(portableReceiverPlaywrightEnv([spec], env)).toStrictEqual({
+      STATION_TEST_MUSE_BINARY: '/fixture/muse',
+    });
+    expect(portableReceiverPlaywrightEnv([spec], {})).toStrictEqual({
+      STATION_TEST_MUSE_BINARY: undefined,
+    });
+    expect(
+      portableReceiverPlaywrightEnv(['tests/other.spec.ts'], env),
+    ).toStrictEqual({
+      STATION_TEST_MUSE_BINARY: undefined,
+    });
+  });
+
+  test('Windows drops mixed folders even when they also contain Node or Git', () => {
+    const program = (name: string, ...others: string[]) => {
+      const bin = folder();
+      for (const file of [name, ...others]) writeFileSync(join(bin, file), '');
+      return bin;
+    };
+    const engines = program('claude.exe', 'other.exe');
+    const withNode = program('Codex.CMD', 'node.exe');
+    const withGit = program('KIRO-CLI.exe', 'git.exe');
+    const plain = program('git.exe');
+    const warn = vi.fn();
+    expect(
+      pathWithoutHostEngines(
+        [engines, withNode, `"${withGit}"`, plain].join(delimiter),
+        folder(),
+        { platform: 'win32', warn },
+      ),
+    ).toBe(plain);
+    expect(warn).toHaveBeenCalledTimes(2);
+    expect(warn.mock.calls[0]?.[0]).toContain('Codex.CMD');
+    expect(warn.mock.calls[1]?.[0]).toContain('KIRO-CLI.exe');
   });
 
   test('no way to a real sign-in is handed on', async () => {
@@ -68,7 +117,7 @@ describe('a browser suite cannot reach the engines on this computer', () => {
       OPENAI_API_KEY: 'key',
     };
     const { env } = hiddenHostEnginesEnv(signedIn, folder());
-    const given: Record<string, string | undefined> = { ...signedIn, ...env };
+    const given: Record<string, string | undefined> = env;
     // The Keychain is asked for this name.
     expect(given.USER).toBe('station-e2e');
     expect(given.LOGNAME).toBe('station-e2e');
@@ -79,10 +128,20 @@ describe('a browser suite cannot reach the engines on this computer', () => {
     ).toEqual([]);
   });
 
-  test('only the live smoke keeps them', () => {
-    expect(suiteUsesHostEngines('smoke-live')).toBe(true);
-    for (const suite of ['product', 'extended', 'pr-smoke', 'screenshot'])
-      expect(suiteUsesHostEngines(suite)).toBe(false);
+  test('no suite inherits sign-ins by default', () => {
+    const path = 'tests/agents-new-cli-turn.spec.ts';
+    const env = { STATION_CI_ACCOUNTS: 'present', STATION_E2E_HOST_SPEC: path };
+    for (const suite of [
+      'smoke-live',
+      'product',
+      'extended',
+      'pr-smoke',
+      'screenshot',
+    ])
+      expect(
+        selectAccountRunnableSpecs(suite, [path], { env, log: vi.fn() })
+          .useHostEngines,
+      ).toBe(false);
   });
 
   const answers = (...bodies: unknown[]) => {

@@ -105,6 +105,12 @@ const derived = pathReadPinEdges({ root: ROOT });
  * construction. Shrinking this list is the goal; growing it is a decision.
  */
 const UNREPORTED_PATH_READING_SUITES: readonly string[] = Object.freeze([
+  // Reads every tracked test file (a repo scan in REPO_SCAN_SUITES); no single
+  // pin could stand for it.
+  'scripts/__tests__/no-installed-engines.test.ts',
+  // Reads only the record its fixture server writes in a trackTempDirs folder;
+  // its adapter and runtime imports select it.
+  'src-server/runtime/mcp/__tests__/mcp-elicitation-turn.integration.test.ts',
   // Reads each workflow under .github/workflows by a name taken from a
   // directory listing, to check which pull-request workflows no source event
   // triggers. Its ci-health.mjs import selects it for changes to that script.
@@ -114,6 +120,9 @@ const UNREPORTED_PATH_READING_SUITES: readonly string[] = Object.freeze([
   'src-server/services/projects/__tests__/project-deletion-places.scan.test.ts',
   // The same for every place that knows a Project by its short name.
   'src-server/services/projects/__tests__/project-short-names.scan.test.ts',
+  // Reads only files it made in trackTempDirs folders, on Windows; its import
+  // of the Library's directory selects it.
+  'src-server/services/projects/__tests__/project-library-directory.windows.test.ts',
   // Reads only package.json created in a trackTempDirs checkout fixture,
   // never repository source. Its real service and route imports select it.
   'src-server/services/projects/__tests__/project-working-configuration.test.ts',
@@ -651,6 +660,14 @@ const DIRECTORY_WALKS_THAT_ARE_NOT_REPO_SCANS: Readonly<
 > = Object.freeze({
   'packages/contracts/src/__tests__/answer-share-channel-corpus.test.ts':
     'walks its own fixture directory',
+  'scripts/__tests__/node-runtime-contract.test.ts':
+    'lists the top level of deploy/ for a host-specific media folder; asserts nothing about its content',
+  // Lists the temporary home and workspace `station()` makes, to prove that a
+  // refused upload wrote nothing.
+  'src-server/routes/projects/__tests__/project-library-routes.test.ts':
+    TEMP_VIA_FIXTURE,
+  'src-server/services/projects/__tests__/worktree-output-settlement.test.ts':
+    WRAPS_FS,
   'src-ui/src/__tests__/color-theme-artifacts.test.ts':
     'lists src-ui/public/color-themes, its own generated output, to refuse a sheet the catalog no longer renders; the color-theme edges in scripts/test-impact-manifest.mjs select it',
   'packages/contracts/src/__tests__/channel-fixture-corpus.test.ts':
@@ -663,6 +680,10 @@ const DIRECTORY_WALKS_THAT_ARE_NOT_REPO_SCANS: Readonly<
   // the workspace or temp fixture object.
   'scripts/__tests__/heavy-check-slots.test.ts': TEMP_VIA_FIXTURE,
   'scripts/__tests__/verification-coordinator.test.ts': TEMP_VIA_FIXTURE,
+  'scripts/__tests__/desktop-scenes-windows.test.ts':
+    'lists scripts/desktop-scenes/windows, to hold each script against the Nightly job that runs it',
+  // Lists the temporary folder its stand-in app was unpacked in.
+  'scripts/__tests__/packaged-server-start.test.ts': TEMP_VIA_FIXTURE,
   // Lists the trackTempDirs folders it hands the runner as PATH and as the
   // probe directory, to prove what the run could reach.
   'scripts/__tests__/e2e-host-engines.test.ts': TEMP_VIA_FIXTURE,
@@ -706,6 +727,8 @@ const DIRECTORY_WALKS_THAT_ARE_NOT_REPO_SCANS: Readonly<
   'packages/cli/src/__tests__/supervised-lifecycle.real.test.ts':
     "lists its temporary Station home's logs/server directory to find a generation's boot record",
   'packages/shared/src/__tests__/workspace-package.test.ts': TEMP_VIA_FIXTURE,
+  'src-server/runtime/__tests__/owner-after-update-startup.test.ts':
+    'lists only permissions and upload files in a temporary Station home',
   'src-server/runtime/__tests__/pinned-host-enrollment.test.ts':
     'lists the host enrollment request directory under its temporary Station home to prove a completed enrollment leaves no request file',
   'scripts/__tests__/android-channel-release-generation.test.ts':

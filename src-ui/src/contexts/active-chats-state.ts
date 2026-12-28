@@ -229,6 +229,8 @@ export type ChatMessage = {
   timestamp?: number;
   /** See `ChatMessage.steerInterruptedRun` in types.ts. */
   steerInterruptedRun?: boolean;
+  /** See `ChatMessage.fullAccessRefused` in types.ts. */
+  fullAccessRefused?: import('@kontourai/station-contracts/runtime-events').FullAccessRefusal;
   steer?: true;
   /** See `ChatMessage.stationCheckBack` in types.ts. */
   stationCheckBack?: boolean;

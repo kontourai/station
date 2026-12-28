@@ -25,14 +25,35 @@ import {
   WORKSPACE_DEVICE_PANE_INSTANCE,
 } from '@kontourai/station-contracts/workspace-device-pane';
 import { paneAdaptationFromLayoutTab } from '@kontourai/station-contracts/workspace-pane-layout-adapter';
-import { StationHttpError } from '@kontourai/station-sdk/client';
+import {
+  getProjectView,
+  StationHttpError,
+} from '@kontourai/station-sdk/client';
 import type {
   ProjectWorkspacePaneAvailabilityProjection,
   ProjectWorkspacePaneCatalog,
 } from '@kontourai/station-sdk/workspace-pane';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import {
+  accountConflict,
+  otherPersonsDevice,
+  ownerOnly,
+  signedInOwnerDevice,
+} from '../../../tests/helpers/account-replies';
+import {
+  hiddenProjectReply,
+  phoneObservation,
+} from '../../../tests/helpers/waiting-device';
+import { AuthorityPersistenceContext } from '../contexts/AuthorityPersistenceContext';
 import { DEGRADED_QUERY_TIMEOUT_MS } from '../hooks/useDegradedQueryState';
 
 const sdkMocks = vi.hoisted(() => ({
@@ -450,6 +471,7 @@ async function renderProjectPage(
   waitForRenderTick = true,
   page: 'overview' | 'files' = 'overview',
   route?: WorkspaceProjectView,
+  observation: ReturnType<typeof phoneObservation> | null = null,
 ) {
   const values = new Map<string, string>();
   const store = new ConnectionStore({
@@ -474,11 +496,19 @@ async function renderProjectPage(
   const element = () => (
     <QueryClientProvider client={queryClient}>
       <ConnectionsProvider store={store}>
-        {route ? (
-          <WorkspaceProjectRoute route={route} />
-        ) : (
-          <ProjectPage slug="demo" page={page} />
-        )}
+        <AuthorityPersistenceContext.Provider
+          value={{
+            observation,
+            status: observation ? 'verified' : 'unavailable',
+            namespace: null,
+          }}
+        >
+          {route ? (
+            <WorkspaceProjectRoute route={route} />
+          ) : (
+            <ProjectPage slug="demo" page={page} />
+          )}
+        </AuthorityPersistenceContext.Provider>
       </ConnectionsProvider>
     </QueryClientProvider>
   );
@@ -494,7 +524,10 @@ async function renderProjectPage(
 }
 
 describe('ProjectPage (#762 query-failure regression)', () => {
-  afterEach(() => vi.useRealTimers());
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
   beforeEach(() => {
     pluginRegistryState.loadStatus = {};
     sdkMocks.project = projectFixture;
@@ -641,6 +674,104 @@ describe('ProjectPage (#762 query-failure regression)', () => {
     );
     expect(sdkMocks.operatorLayouts).not.toHaveBeenCalled();
     expect(sdkMocks.operatorGitStatus).not.toHaveBeenCalled();
+  });
+
+  async function refuseProject({
+    status,
+    body,
+  }: {
+    status: number;
+    body: unknown;
+  }) {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: RequestInfo | URL) => {
+        const path = new URL(input instanceof Request ? input.url : input)
+          .pathname;
+        if (path === '/api/projects/demo')
+          return Response.json(body, { status });
+        if (path === '/api/account-auth/session')
+          return Response.json({
+            data: {
+              principal: {
+                id: 'human:deployment:casey',
+                kind: 'human',
+                display: 'Casey',
+              },
+              issuer: 'https://station.test',
+              expiresAt: new Date(Date.now() + 60000).toISOString(),
+              contacts: [],
+            },
+          });
+        if (path === '/api/account-auth/sign-out')
+          return Response.json({ success: true });
+        throw new Error(`Unexpected request to ${path}`);
+      }),
+    );
+    const failure = await getProjectView('https://station.test', 'demo').catch(
+      (error: unknown) => error,
+    );
+    if (!(failure instanceof StationHttpError))
+      throw new Error('Expected a Project refusal');
+    expect(failure.status).toBe(status);
+    sdkMocks.isError = true;
+    sdkMocks.error = failure;
+  }
+
+  test.each([
+    [accountConflict, 'Sign out to go on using Station here.'],
+    [signedInOwnerDevice, 'Only this Station’s owner can do this'],
+  ] as const)(
+    'a Project refusal with a way back offers sign-out for %j',
+    async (reply, sentence) => {
+      await refuseProject(reply);
+      await renderProjectPage();
+      expect(await screen.findByText(sentence)).toBeTruthy();
+      expect(screen.getByText(/You’re signed in as Casey/)).toBeTruthy();
+      expect(
+        screen.queryByText('This Project can’t be opened here'),
+      ).toBeNull();
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Sign out on this device' }),
+      );
+      await waitFor(() => expect(sdkMocks.refetch).toHaveBeenCalledOnce());
+    },
+  );
+
+  test.each([ownerOnly, otherPersonsDevice, hiddenProjectReply])(
+    'a Project refusal without sign-out help keeps the access message for %j',
+    async (reply) => {
+      await refuseProject(reply);
+      await renderProjectPage();
+      expect(
+        screen.getByText(
+          'It was deleted, or you don’t have access to it on this device.',
+        ),
+      ).toBeTruthy();
+      expect(
+        screen.queryByRole('button', { name: 'Sign out on this device' }),
+      ).toBeNull();
+    },
+  );
+
+  test('a waiting phone opening Project settings directly sees how to confirm it', async () => {
+    await refuseProject(hiddenProjectReply);
+    await renderProjectPage(
+      true,
+      'overview',
+      {
+        type: 'project-edit',
+        slug: 'demo',
+      },
+      phoneObservation(),
+    );
+    expect(
+      await screen.findByText('This device isn’t set up as yours yet.'),
+    ).toBeTruthy();
+    expect(
+      screen.getByText(/Manage Station › Devices with access/),
+    ).toBeTruthy();
+    expect(screen.queryByText('This Project can’t be opened here')).toBeNull();
   });
 
   test('renders the loading placeholder while the project query is in flight', async () => {

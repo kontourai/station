@@ -6,8 +6,9 @@ Both previews start off on personal Stations. Enable each one separately in
 ## Local API gateway
 
 Use the Station API listener's loopback address as your client's base URL,
-including `/v1`. The client needs a Station pairing credential with
-`inference:invoke`. Use the **Inference** grant preset and store the
+including `/v1`. Use a pairing credential for the Station owner's own device
+with `inference:invoke`. A Project role alone cannot open the gateway.
+Use the **Inference** grant preset and store the
 credential as you would any Station bearer. Send it in `Authorization: Bearer`
 or, for `POST /v1/messages`, in `x-api-key`. The API requires a direct
 loopback socket and loopback Host. Station's ordinary HTTP admission verifies

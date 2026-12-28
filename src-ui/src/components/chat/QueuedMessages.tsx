@@ -97,6 +97,11 @@ export interface HeldMessages {
   /** Entries still worth showing (not `sent` or `cancelled`). */
   entries: readonly ConversationInboxEntry[];
   /**
+   * One line for the held messages that wait for the owner's answer; shown
+   * outside the rows, so the list needn't be open to read it.
+   */
+  note?: ReactNode;
+  /**
    * The last read showed held messages and the newest read failed: what
    * Station holds is unknown now, which is not the same as none.
    */
@@ -1089,6 +1094,7 @@ export function QueuedMessages({
             : ''
         }
       />
+      {held?.note}
       {held?.unavailable && (
         <div className="queued-messages__hold" role="status">
           <span className="queued-messages__failure-text">
@@ -1225,6 +1231,10 @@ export function QueuedMessages({
             }}
           />
         )}
+        {/* With the queue behind its button, the line about messages that
+            wait for the owner stands here in place, so it is read without
+            opening the queue; inside the open queue it stands in the list. */}
+        {queueToolbar && !expanded && held?.note}
         {queueToolbar
           ? createPortal(
               <>

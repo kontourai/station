@@ -17,9 +17,7 @@
  * That line is one row of compact pickers: the Station and the workspace
  * choice are the same bare picker with the same caret, and the folder is
  * plain words in their size and ink. The workspace choice used to be a
- * bordered pill in a phone field's 16px beside 13px text. Its select keeps
- * that size, which is what stops a phone zooming the page on focus, and is
- * see-through over the picker's own words.
+ * bordered pill. The button now opens a menu with the current choice marked.
  *
  * The real StartComposer and stylesheets in Chromium, in the dock draft's
  * frame. 525px is a large phone's CSS width.
@@ -57,6 +55,7 @@ const fixture = `
   document.head.append(entry);
   const client = new QueryClient({defaultOptions:{queries:{retry:false,enabled:false}}});
   const noop = () => {};
+  const claude = {slug:'claude', name:'Claude Code', engineId:'claude'};
   const opencode = {slug:'opencode', name:'OpenCode', engineId:'opencode'};
   // A second engine's mark beside the Agent's, and Full access.
   const marked = {executionAgent: {slug:'codex', name:'Codex', engineId:'codex'}};
@@ -75,7 +74,7 @@ const fixture = `
         layout="draft"
         prompt=""
         onPromptChange={noop}
-        agent={{status: 'ready', needsSetup: false, agent: opencode, modelLabel: start.model, ...(start.marked ? marked : {})}}
+        agent={{status: 'ready', needsSetup: false, agent: start.claude ? claude : opencode, modelLabel: start.model, ...(start.marked ? marked : {})}}
         modelRow={start.marked ? fullAccess : undefined}
         project={{status: 'ready', label: 'Station', isGlobal: false, folder: 'Runs in kontourai/station'}}
         onOpenAgents={noop}
@@ -84,8 +83,8 @@ const fixture = `
         onClearProject={noop}
         workspace={{mode, onChange: setMode, unavailableReason: noCopies}}
         stationControl={
-          <button type="button" className="choice-trigger start-composer__station" aria-haspopup="dialog" aria-label="Runs on brian-media. Choose where this work runs">
-            <MonitorGlyph className="start-composer__station-mark" /><span>Runs on brian-media</span><ArrowDownGlyph className="choice-caret" />
+          <button type="button" className="choice-trigger start-composer__station" aria-haspopup="dialog" aria-label="Runs on attic-media. Choose where this work runs">
+            <MonitorGlyph className="start-composer__station-mark" /><span>Runs on attic-media</span><ArrowDownGlyph className="choice-caret" />
           </button>
         }
         canStart
@@ -230,6 +229,8 @@ const readBar = (page: import('@playwright/test').Page) =>
       model: {
         text: model.textContent,
         width: rect(model).width,
+        scrollWidth: model.scrollWidth,
+        clientWidth: model.clientWidth,
         cut: model.scrollWidth > model.clientWidth,
         least,
       },
@@ -252,6 +253,83 @@ const readBar = (page: import('@playwright/test').Page) =>
       scroll: document.documentElement.scrollWidth,
     };
   });
+
+test('the Claude mark leaves room for the model version when the full name does not fit', async () => {
+  // The fixture aborts font requests. Both the model and the Start button
+  // beside it are wider in the Linux fallback than in Station.
+  const { browser, page, errors } = await scrollBrowserFixture(
+    fixture,
+    [],
+    {},
+    async (page) => {
+      for (const path of [
+        'src-ui/public/fonts/dm-sans-latin.woff2',
+        'node_modules/@kontourai/ui/tokens/fonts/hanken-grotesk-latin.woff2',
+      ]) {
+        await page.route(`**/fonts/${path.split('/').pop()}`, (route) =>
+          route.fulfill({ path: resolve(path), contentType: 'font/woff2' }),
+        );
+      }
+    },
+  );
+  try {
+    await page.getByRole('button', { name: 'Dictate message' }).waitFor();
+    for (const font of ['400 13px "DM Sans"', '500 13px "Hanken Grotesk"']) {
+      const loaded = await page.evaluate(async (font) => {
+        const faces = await document.fonts.load(font);
+        return faces.some((face) => face.status === 'loaded');
+      }, font);
+      expect(loaded, `Could not load ${font} for the start bar`).toBe(true);
+    }
+    await page.evaluate(async () => {
+      await document.fonts.ready;
+    });
+    for (const width of [390, 360, 1440]) {
+      await page.setViewportSize({ width, height: 844 });
+      let caret: number | undefined;
+      for (const name of [
+        'Opus 4.1',
+        'Sonnet 5.6',
+        'Sonnet 5.6 Extended',
+        'Opus 4.1',
+      ]) {
+        const model = `Claude ${name}`;
+        await page.evaluate((model) => {
+          Reflect.get(window, 'setStart')({ model, claude: true });
+        }, model);
+        await settled(page);
+        const bar = await readBar(page);
+        expect(bar.name).toBe(`Claude Code · ${model}`);
+        expect(bar.title).toBe(bar.name);
+        expect(bar.overlap).toBe(false);
+        const at = `${name}, ${width}px: ${JSON.stringify(bar.model)}`;
+        caret ??= bar.caret.left;
+        expect(bar.caret.left, at).toBeCloseTo(caret, 0);
+        if (width === 360) {
+          expect(bar.model.width, at).toBe(0);
+          continue;
+        }
+        const label = page.locator('.composer-run-control__model');
+        expect(await label.allInnerTexts(), at).toEqual([
+          width === 1440 ? model : name,
+        ]);
+        const cut = width === 390 && name === 'Sonnet 5.6 Extended';
+        expect(bar.model.cut, at).toBe(cut);
+        if (!cut) {
+          const ink = await label.evaluate((label) => {
+            const words = document.createRange();
+            words.selectNodeContents(label);
+            return words.getBoundingClientRect().width;
+          });
+          expect(bar.model.width, at).toBeCloseTo(ink, 0);
+        }
+      }
+    }
+    expect(errors).toEqual([]);
+  } finally {
+    await browser.close();
+  }
+});
 
 for (const theme of ['dark', 'light'] as const)
   test(`(${theme}) one control row at every width; the model's name gives way before the row does`, async () => {
@@ -424,7 +502,7 @@ for (const theme of ['dark', 'light'] as const)
         expect(found, selector).not.toBeNull();
         return found!;
       };
-      const workspace = page.getByRole('combobox', { name: 'Workspace' });
+      const workspace = page.getByRole('button', { name: /^Workspace,/ });
       for (const width of [360, 390, 525, 1440]) {
         const at = `${width}px ${theme}`;
         await page.setViewportSize({ width, height: 844 });
@@ -485,7 +563,10 @@ for (const theme of ['dark', 'light'] as const)
           const items = [...location.children].map((item) => {
             const style = getComputedStyle(item);
             const box = item.getBoundingClientRect();
-            const words = item.querySelector('span') ?? item;
+            const words =
+              item.querySelector('span span') ??
+              item.querySelector('span') ??
+              item;
             const caret = item.querySelector('.choice-caret');
             const text = document.createRange();
             text.selectNodeContents(words);
@@ -507,27 +588,21 @@ for (const theme of ['dark', 'light'] as const)
                 : null,
             };
           });
-          const select = location.querySelector('select')!;
-          const picker = select
-            .closest('.start-composer__workspace')!
-            .getBoundingClientRect();
-          const control = select.getBoundingClientRect();
+          const button = location.querySelector(
+            'button.start-composer__workspace',
+          )!;
+          const picker = button.getBoundingClientRect();
           return {
             items,
             fieldEdge: edge(field),
-            select: {
-              fontSize: Number.parseFloat(getComputedStyle(select).fontSize),
-              fills:
-                Math.abs(control.width - picker.width) <= 2 &&
-                Math.abs(control.height - picker.height) <= 2,
-              // A press on the picker's words reaches the control.
-              pressed: select.contains(
+            pressed: [2, picker.width / 2, picker.width - 2].every((x) =>
+              button.contains(
                 document.elementFromPoint(
-                  picker.left + picker.width / 2,
+                  picker.left + x,
                   picker.top + picker.height / 2,
                 ),
               ),
-            },
+            ),
           };
         });
         const [station, ...rest] = row.items;
@@ -571,12 +646,8 @@ for (const theme of ['dark', 'light'] as const)
         expect(right(found.folder), at).toBeLessThanOrEqual(
           right(found.location) + 0.5,
         );
-        // The select is the whole picker, and on a phone it keeps the size
-        // that does not zoom the page when it takes focus.
-        expect(row.select.fills, at).toBe(true);
-        expect(row.select.pressed, at).toBe(true);
-        if (width < 1440)
-          expect(row.select.fontSize, at).toBeGreaterThanOrEqual(16);
+        // The words, caret and both edges of the picker take the press.
+        expect(row.pressed, at).toBe(true);
 
         // Nothing overlaps or leaves the composer, and the page does not
         // scroll sideways.
@@ -625,7 +696,12 @@ for (const theme of ['dark', 'light'] as const)
       await page.setViewportSize({ width: 390, height: 844 });
       const folder = page.getByText('kontourai/station', { exact: true });
       await folder.waitFor();
-      await workspace.selectOption({ label: 'Separate copy' });
+      await workspace.press('ArrowDown');
+      await page
+        .getByRole('menuitemradio', { name: 'The folder', checked: true })
+        .waitFor();
+      await page.keyboard.press('ArrowDown');
+      await page.keyboard.press('Enter');
       await folder.waitFor({ state: 'detached' });
       // The picker's words follow the choice.
       expect(
@@ -640,7 +716,7 @@ for (const theme of ['dark', 'light'] as const)
         if (await workspace.evaluate((element) => element.matches(':focus')))
           break;
       }
-      // The select is see-through, so the picker draws its ring.
+      // The workspace button draws the same ring as the neighbouring picker.
       const ring = await workspace.evaluate((element) => {
         const style = getComputedStyle(
           element.closest('.start-composer__workspace')!,
@@ -662,6 +738,18 @@ for (const theme of ['dark', 'light'] as const)
       ).toBe('none');
       await workspace.focus();
       await page.screenshot({ path: `${OUT}/390-${theme}-worktree-focus.png` });
+
+      await workspace.click();
+      await page
+        .getByRole('menuitemradio', { name: 'Separate copy', checked: true })
+        .waitFor();
+      await page.keyboard.press('Escape');
+      await page
+        .getByRole('menuitemradio', { name: 'Separate copy' })
+        .waitFor({ state: 'detached' });
+      expect(
+        await workspace.evaluate((button) => button === document.activeElement),
+      ).toBe(true);
 
       // Why there is no separate copy is read whole, however narrow.
       const noCopies = 'Separate copies don’t work with jj yet.';

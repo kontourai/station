@@ -4,7 +4,12 @@ import { useEffect, useId, useState } from 'react';
 import { Button } from '../../components/Button';
 import { DateField } from '../../components/DateField';
 import { HostAction } from '../../components/host-action/HostAction';
-import { Empty, ErrorState, Skeleton } from '../../components/state';
+import {
+  Empty,
+  ErrorState,
+  LastingState,
+  Skeleton,
+} from '../../components/state';
 import { useApiBase } from '../../contexts/ApiBaseContext';
 import { useDevicePresentation } from '../../hooks/useDevicePresentation';
 
@@ -175,6 +180,24 @@ export default function LogsTab() {
             </button>
           }
         />
+      ) : null}
+      {data?.notKept ? (
+        <LastingState>
+          <ErrorState
+            variant="compact"
+            title="Station isn't keeping this log."
+            description="Others on Station's computer could read it, and Station couldn't change that. It tries again every minute."
+            action={
+              <details>
+                <summary>Details</summary>
+                <p>
+                  If Station ran as administrator earlier today, today's file
+                  belongs to the administrators. Tomorrow's is yours again.
+                </p>
+              </details>
+            }
+          />
+        </LastingState>
       ) : null}
       {!isLoading && !error ? (
         <HostAction id="developer-logs" presentation={devicePresentation}>

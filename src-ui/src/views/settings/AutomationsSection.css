@@ -71,6 +71,11 @@ details.automations__note[open] {
   font-size: var(--k-text-sm);
 }
 
+.automations__refusal {
+  flex-basis: 100%;
+  color: var(--k-text);
+}
+
 /* #5869: a source's streams, one row each, under the source. */
 .automations__streams {
   display: grid;

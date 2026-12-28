@@ -553,6 +553,19 @@ export async function collectDoctorReport(
     runtimeDeps.projectHome,
   );
   const failedStart = lastFailedStart(runtimeDeps.projectHome);
+  // Written once by the server (`DeviceOwnerReviewStore`): device id to chats.
+  const forgotten = Object.values(
+    runtimeDeps.readJson<{ forgottenDevices?: Record<string, number> }>(
+      join(runtimeDeps.projectHome, 'security', 'device-owner-review.json'),
+      {},
+    )?.forgottenDevices ?? {},
+  ).filter((chats) => chats > 0);
+  const forgottenChats = forgotten.reduce((sum, chats) => sum + chats, 0);
+  const deviceListLost =
+    runtimeDeps.readJson<{ deviceListLost?: boolean }>(
+      join(runtimeDeps.projectHome, 'security', 'device-provenance.json'),
+      {},
+    )?.deviceListLost === true;
   const terminalCapability = runtimeDeps.probeTerminalPty(runtimeDeps.repoRoot);
   const shellHosts = runtimeDeps.inspectShellHosts(runtimeDeps.projectHome);
   const confinement = await runtimeDeps.inspectConfinement?.();
@@ -724,6 +737,15 @@ export async function collectDoctorReport(
             label: 'Last starts',
             status: 'fail' as const,
             detail: `${failedStart.says} (${new Date(failedStart.lastAt).toISOString()}) Your data is left as it is.`,
+          },
+        ]
+      : []),
+    ...(forgottenChats > 0
+      ? [
+          {
+            label: 'Older chats',
+            status: 'pass' as const,
+            detail: `${deviceListLost ? 'Station lost its list of devices once. ' : ''}${forgottenChats} chat${forgottenChats === 1 ? '' : 's'} started on ${forgotten.length === 1 ? 'a device' : `${forgotten.length} devices`} Station no longer knows. They are kept, and stay hidden. Counted once, after the update.`,
           },
         ]
       : []),

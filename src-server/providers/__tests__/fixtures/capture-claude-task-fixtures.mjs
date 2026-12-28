@@ -4,8 +4,9 @@
 // tripwire replay what the engine actually sends rather than a hand-written
 // guess.
 //
-// Usage (manual, needs a logged-in `claude` CLI; spends a few cents on haiku):
-//   node src-server/providers/__tests__/fixtures/capture-claude-task-fixtures.mjs <scenario> <raw-out.jsonl>
+// Usage (manual, needs a logged-in `claude` CLI, named by its full path; spends
+// a few cents on haiku):
+//   STATION_TEST_CLAUDE_BINARY=<path> node src-server/providers/__tests__/fixtures/capture-claude-task-fixtures.mjs <scenario> <raw-out.jsonl>
 //
 // Scenarios:
 //   task-subagents      one foreground and one backgrounded Task (#2456,
@@ -26,7 +27,7 @@
 // plus the SDK message) and `{t, probe}` lines for what the host did — the
 // same format as the `claude-2.1.281-*.jsonl` provider-turn captures.
 //
-// The engine is the INSTALLED `claude` CLI, passed as
+// The engine is the `claude` CLI that setting names, passed as
 // `pathToClaudeCodeExecutable` exactly as Station's adapter does, so the
 // capture records that CLI's version (the `init` message's
 // `claude_code_version`), not the SDK's bundled one.
@@ -34,7 +35,6 @@
 // The output is RAW and contains machine paths and session ids. It is never
 // committed as-is: `scrubClaudeTaskCapture` below rewrites it into
 // `<raw-out>.scrubbed.jsonl`, and only a scrubbed file is committed.
-import { execFileSync } from 'node:child_process';
 import {
   mkdtempSync,
   readFileSync,
@@ -130,9 +130,13 @@ const SCENARIOS = {
   },
 };
 
-function installedClaudeExecutable() {
-  const found = execFileSync('which', ['claude'], { encoding: 'utf8' }).trim();
-  return realpathSync(found);
+function namedClaudeExecutable() {
+  const named = process.env.STATION_TEST_CLAUDE_BINARY;
+  if (!named || !path.isAbsolute(named))
+    throw new Error(
+      'STATION_TEST_CLAUDE_BINARY must name the full path to a signed-in Claude Code program.',
+    );
+  return realpathSync(named);
 }
 
 async function capture(scenarioName, outFile) {
@@ -185,7 +189,7 @@ async function capture(scenarioName, outFile) {
     options: {
       cwd,
       model: 'haiku',
-      pathToClaudeCodeExecutable: installedClaudeExecutable(),
+      pathToClaudeCodeExecutable: namedClaudeExecutable(),
       agentProgressSummaries: true,
       perTaskStopAffordance: true,
       permissionMode,

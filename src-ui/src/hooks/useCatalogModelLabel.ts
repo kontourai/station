@@ -3,6 +3,7 @@ import { useMemo } from 'react';
 import { runtimeCatalogVisibleModels } from '../utils/execution';
 import { modelIdentityLabel } from '../utils/modelCapabilities';
 import type { ResolveModelLabel } from '../views/home/home-view-model';
+import { useIsStationMember } from './useStationPolicyReadOnly';
 
 const MAX_CACHED_MODEL_LABELS = 128;
 
@@ -23,7 +24,9 @@ export function useCatalogModelLabel(): {
   resolveModelLabel: ResolveModelLabel;
   isLoading: boolean;
 } {
-  const { data: pickerCatalog, isLoading } = useModelPickerCatalogQuery();
+  const { data: pickerCatalog, isLoading } = useModelPickerCatalogQuery({
+    enabled: !useIsStationMember(),
+  });
   const resolveModelLabel = useMemo(() => {
     const catalog = [
       ...(pickerCatalog?.agentConnections ?? []),

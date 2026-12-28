@@ -1395,7 +1395,22 @@ export type AutomationRuleList = Readonly<{
   rules: readonly AutomationRule[];
   /** Current assignments by rule. A missing entry on a team rule means access could not be verified. */
   teamRuns?: Readonly<Record<string, AutomationRunFacts>>;
+  /**
+   * By rule id, why a rule that writes in a chat writes nothing there now.
+   * Decided at each read, so it goes once the reason does.
+   */
+  chatRefusals?: Readonly<Record<string, AutomationRuleChatRefusal>>;
 }>;
+
+/**
+ * Why a rule may not write into the chat it names: the chat is gone, it is not
+ * the Station owner's own (a chat answers only its owner), or Station cannot
+ * tell right now, which settles nothing.
+ */
+export type AutomationRuleChatRefusal =
+  | 'chat-missing'
+  | 'chat-not-owners'
+  | 'chat-unknown';
 
 export type AutomationSourceList = Readonly<{
   configurationFingerprint: string;

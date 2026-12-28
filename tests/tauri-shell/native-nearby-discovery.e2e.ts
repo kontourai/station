@@ -40,9 +40,11 @@ function remoteTraffic() {
         path,
       ),
   );
+  const host = process.env.STATION_NEARBY_REMOTE_SSH;
+  assert.ok(host, 'Set STATION_NEARBY_REMOTE_SSH to user@host.');
   return execFileSync(
     'ssh',
-    ['-o', 'BatchMode=yes', 'brian@bmedia', `cat ${path}`],
+    ['-o', 'BatchMode=yes', '--', host, `cat ${path}`],
     {
       encoding: 'utf8',
       windowsHide: true,

@@ -58,7 +58,8 @@ export function installedButNoneSignedIn(
  * The engine a start signs in to first, or `undefined` when Start can simply
  * start.
  *
- * - An engine the person picked is theirs: if it needs a sign-in, that is the one.
+ * - An engine the person picked, or a saved default that can't start, is theirs:
+ *   if it needs a sign-in, that is the one, never another.
  * - Their last choice runs by definition, so it never needs one.
  * - Otherwise the chip shows Station's default. With no engine verified signed
  *   in, that default is a guess (the first one that can run, which may be an
@@ -80,7 +81,10 @@ export function signInTargetFor({
     (row) => row.step === 'sign-in-needed' && row.signIn,
   );
   if (needing.length === 0 || agentSource === 'remembered') return undefined;
-  if (agentSource === 'picked' && agent) {
+  if (
+    agent &&
+    (agentSource === 'picked' || !agentRunnability(agent).runnable)
+  ) {
     const row = needing.find(
       (candidate) => candidate.id === agent.execution?.agentConnectionId,
     );

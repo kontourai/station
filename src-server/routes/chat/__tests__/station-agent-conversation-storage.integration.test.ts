@@ -11,6 +11,14 @@
  *
  * Only the language model is a fixture.
  */
+import {
+  chmodSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { join } from 'node:path';
 import {
   INTERNAL_SESSION_READ_SCOPE,
@@ -20,6 +28,7 @@ import { simulateReadableStream } from 'ai';
 import { MockLanguageModelV3 } from 'ai/test';
 import { Hono } from 'hono';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { testUsesOwnerIds } from '../../../__test-utils__/station-owner.js';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { FileMemoryAdapter } from '../../../adapters/file/memory-adapter.js';
 import { StationAgentAdapter } from '../../../providers/adapters/station-agent-adapter.js';
@@ -29,9 +38,12 @@ import { captureRuntimeConfigurationLease } from '../../../runtime/plugins/runti
 import type { IAgent } from '../../../runtime/types.js';
 import { bindStationControlRequestAuthority } from '../../../security/station-control-request-authority.js';
 import { ApprovalRegistry } from '../../../services/approvals/approval-registry.js';
+import { mayGoByNumber } from '../../../services/identity/chat-of-number.js';
+import { ACCESS_ENDED_REASON } from '../../../services/orchestration/coding-engine-for-others.js';
 import { EventBus } from '../../../services/orchestration/event-bus.js';
 import { EventStore } from '../../../services/orchestration/event-store.js';
 import { OrchestrationService } from '../../../services/orchestration/orchestration-service.js';
+import type { AccessState } from '../../../services/ssh/environment-security-service.js';
 import {
   type StationControlCaller,
   stationControlCallerPrincipal,
@@ -54,6 +66,8 @@ const makeTempDir = trackTempDirs();
 
 const SLUG = 'assistant';
 const OWNER = 'owner-user';
+// The chats here are the Station owner's, under the id 'owner-user'.
+testUsesOwnerIds(OWNER);
 const TIMEZONE = '[Timezone: Europe/Berlin]';
 const PROJECT_RULES = 'Project rule: answer in one sentence.';
 
@@ -142,6 +156,8 @@ describe('Station-agent conversation storage (#3112)', () => {
   let eventStore: EventStore;
   let adapter: StationAgentAdapter;
   let service: OrchestrationService;
+  let startService: () => OrchestrationService;
+  let accessState: ((personId: string) => AccessState | undefined) | undefined;
   let modelMode: { fail: boolean };
   let languageModel: MockLanguageModelV3;
   let agent: IAgent;
@@ -171,6 +187,8 @@ describe('Station-agent conversation storage (#3112)', () => {
         ragContext: prepared.ragContext,
         contextInjection: prepared.contextInjection,
         agent,
+        // The relay's turn is its Session's, as `/chat` finds out.
+        forSession: true,
         configurationLease: captureRuntimeConfigurationLease(ctx)!,
       } as any);
     });
@@ -389,16 +407,25 @@ describe('Station-agent conversation storage (#3112)', () => {
       ),
       eventBus,
     });
-    service = new OrchestrationService({
-      adapterRegistry: {
-        register() {},
-        get: (provider) => (provider === 'station-agent' ? adapter : undefined),
-        list: () => [adapter],
-      },
-      eventBus,
-      eventStore,
-      logger: { debug: vi.fn(), warn: vi.fn() },
-    });
+    accessState = undefined;
+    startService = () =>
+      new OrchestrationService({
+        adapterRegistry: {
+          register() {},
+          get: (provider) =>
+            provider === 'station-agent' ? adapter : undefined,
+          list: () => [adapter],
+        },
+        eventBus,
+        eventStore,
+        logger: { debug: vi.fn(), warn: vi.fn() },
+        accessState: (personId) => accessState?.(personId),
+        // This Agent has no tools, so people other than the owner may use it.
+        agentReachesComputer: () => false,
+        chatOfNumber: (conversationId, personId) =>
+          mayGoByNumber(memoryAdapter, conversationId, personId),
+      });
+    service = startService();
   });
 
   afterEach(async () => {
@@ -691,6 +718,269 @@ describe('Station-agent conversation storage (#3112)', () => {
     });
   });
 
+  describe('a chat kept in files, which no Session is known of', () => {
+    const MAYA = 'human:tailscale-serve:maya@example.test';
+    const BOB = 'human:tailscale-serve:bob@example.test';
+    const STATION = 'station:connected-1';
+    const WORDS = 'Kingfisher is what was said before';
+    const folderOf = (agentKey: string) =>
+      join(tmp, 'agents', agentKey, 'memory');
+    const recordOf = (agentKey = SLUG) =>
+      join(folderOf(agentKey), 'conversations', 'stored-chat.json');
+    /** As the released version writes one. */
+    function storedChat(userId: string, agentKey = SLUG) {
+      mkdirSync(join(folderOf(agentKey), 'conversations'), { recursive: true });
+      mkdirSync(join(folderOf(agentKey), 'sessions'), { recursive: true });
+      const at = '2026-12-01T10:00:00.000Z';
+      writeFileSync(
+        recordOf(agentKey),
+        JSON.stringify(
+          {
+            id: 'stored-chat',
+            resourceId: agentKey,
+            userId,
+            title: 'The plan',
+            metadata: { titleSource: 'prompt' },
+            createdAt: at,
+            updatedAt: at,
+          },
+          null,
+          2,
+        ),
+      );
+      const message = {
+        id: 'm1',
+        role: 'user',
+        parts: [{ type: 'text', text: WORDS }],
+        metadata: { timestamp: 1 },
+      };
+      writeFileSync(
+        join(folderOf(agentKey), 'sessions', 'stored-chat.ndjson'),
+        `${JSON.stringify(message)}\n`,
+      );
+      memoryAdapter = new FileMemoryAdapter({ projectHomeDir: tmp });
+    }
+    const files = () =>
+      Object.fromEntries(
+        readdirSync(join(tmp, 'agents'), {
+          recursive: true,
+          withFileTypes: true,
+        })
+          .filter((entry) => entry.isFile())
+          .map((entry) => join(entry.parentPath, entry.name))
+          .map((path) => [path, readFileSync(path, 'utf8')]),
+      );
+    const modelRead = () =>
+      JSON.stringify(languageModel.doStreamCalls.map(({ prompt }) => prompt));
+
+    const kinds: Array<[string, () => void]> = [
+      ['whole', () => storedChat(MAYA)],
+      ['whole, under another Agent', () => storedChat(MAYA, 'another-agent')],
+      [
+        'its record is gone',
+        () => {
+          storedChat(MAYA);
+          rmSync(recordOf());
+        },
+      ],
+      [
+        'its record is cut off',
+        () => {
+          storedChat(MAYA);
+          writeFileSync(recordOf(), '{"id":"stored-ch');
+        },
+      ],
+    ];
+    test.each(
+      kinds.flatMap(([kind, make]) =>
+        [BOB, STATION].map((who) => [kind, who, make] as const),
+      ),
+    )('%s: %s starts no Session under its number', async (_kind, who, make) => {
+      make();
+      const before = files();
+      await expect(
+        startSession('stored-chat', 'stored-chat', who),
+      ).rejects.toThrow('The requested conversation is unavailable.');
+      // Neither as the conversation a new Session belongs to.
+      const another = await service.startSessionInternal(
+        {
+          type: 'start-session',
+          input: {
+            threadId: 'another-session',
+            provider: 'station-agent',
+            metadata: { agentId: SLUG, agentSlug: SLUG, userId: who },
+          },
+        },
+        { userId: who },
+        {
+          commandId: 'another',
+          conversationIdentity: {
+            conversationId: 'stored-chat',
+            environmentId: 'this-station',
+          },
+        },
+      );
+      expect(another).toMatchObject({
+        status: 'rejected',
+        message: 'The requested conversation is unavailable.',
+      });
+      expect(languageModel.doStreamCalls).toEqual([]);
+      expect(files()).toEqual(before);
+      // Nor is the number taken now, which would shut its person out.
+      for (const id of ['stored-chat', 'another-session']) {
+        expect(eventStore.readSessionByThread(id)).toBeUndefined();
+        expect(eventStore.findSessionOwnerUserId(id)).toBeUndefined();
+      }
+      expect(eventStore.conversationSessions('stored-chat')).toEqual([]);
+    });
+
+    test('whoever’s access has ended hears that, and nothing about the number', async () => {
+      storedChat(MAYA);
+      const REMOVED = 'human:device:a-removed-phone';
+      accessState = (personId) => (personId === REMOVED ? 'ended' : undefined);
+      const asked = vi.spyOn(FileMemoryAdapter.prototype, 'chatsOfNumber');
+      for (const number of ['stored-chat', 'a-free-number'])
+        await expect(startSession(number, number, REMOVED)).rejects.toThrow(
+          ACCESS_ENDED_REASON,
+        );
+      expect(asked).not.toHaveBeenCalled();
+      asked.mockRestore();
+    });
+
+    test.each([MAYA, STATION])(
+      '%s goes on in their own in a Session, also after a restart',
+      async (who) => {
+        storedChat(who);
+        await startSession('stored-chat', 'stored-chat', who);
+        await send('stored-chat', 'And now?', 1, who);
+        expect(modelRead()).toContain(WORDS);
+        service = startService();
+        memoryAdapter = new FileMemoryAdapter({ projectHomeDir: tmp });
+        await send('stored-chat', 'And then?', 2, who);
+        expect(
+          (await memoryAdapter.getConversation('stored-chat'))?.userId,
+        ).toBe(who);
+        expect(
+          (await memoryAdapter.getMessages(who, 'stored-chat')).map((message) =>
+            textOf(message as StoredMessage),
+          ),
+        ).toEqual([WORDS, 'And now?', 'An answer.', 'And then?', 'An answer.']);
+      },
+    );
+
+    test.each(['host-account', 'agent:writer', OWNER])(
+      'one stored for %s, before there were people, is the owner’s to go on in and nobody else’s',
+      async (recorded) => {
+        storedChat(recorded);
+        for (const who of [MAYA, BOB, STATION])
+          await expect(
+            startSession('stored-chat', 'stored-chat', who),
+          ).rejects.toThrow('The requested conversation is unavailable.');
+        await startSession('stored-chat', 'stored-chat', OWNER);
+        await send('stored-chat', 'And now?', 1);
+        expect(modelRead()).toContain(WORDS);
+        expect(
+          (await memoryAdapter.getConversation('stored-chat'))?.userId,
+        ).toBe(recorded);
+      },
+    );
+
+    test('the owner goes on in a damaged one of nobody’s; the broken record is kept', async () => {
+      storedChat('host-account');
+      writeFileSync(recordOf(), '{"id":"stored-ch');
+      await startSession('stored-chat', 'stored-chat', OWNER);
+      await send('stored-chat', 'And now?', 1);
+      expect(modelRead()).toContain(WORDS);
+      expect(readFileSync(`${recordOf()}.unreadable`, 'utf8')).toBe(
+        '{"id":"stored-ch',
+      );
+    });
+
+    test('the owner goes on in no damaged one that names somebody else', async () => {
+      storedChat(MAYA);
+      writeFileSync(recordOf(), readFileSync(recordOf(), 'utf8').slice(0, -9));
+      const before = files();
+      await expect(
+        startSession('stored-chat', 'stored-chat', OWNER),
+      ).rejects.toThrow('The requested conversation is unavailable.');
+      expect(files()).toEqual(before);
+    });
+
+    test.skipIf(process.platform === 'win32' || process.getuid?.() === 0)(
+      'while another Agent’s folder can’t be opened, the owner starts chats and nobody takes what lies in it',
+      async () => {
+        storedChat(MAYA, 'another-agent');
+        const closed = join(tmp, 'agents', 'another-agent');
+        chmodSync(closed, 0o000);
+        try {
+          await expect(
+            startSession('stored-chat', 'stored-chat', BOB),
+          ).rejects.toThrow('The requested conversation is unavailable.');
+          for (const id of ['new-chat', 'a-number-they-chose']) {
+            await startSession(id, id, OWNER);
+            const turn = await send(id, 'Hello', 1);
+            expect(turn.events.map(({ method }) => method)).toContain(
+              'turn.completed',
+            );
+          }
+        } finally {
+          chmodSync(closed, 0o700);
+        }
+        // Put right, it is Maya's as before.
+        await expect(
+          startSession('stored-chat', 'stored-chat', BOB),
+        ).rejects.toThrow('The requested conversation is unavailable.');
+        await startSession('stored-chat', 'stored-chat', MAYA);
+      },
+    );
+
+    test('a Session from before that rule gets none of the words, and adds none', async () => {
+      // Its number was free as it started.
+      await startSession('stored-chat', 'stored-chat', BOB);
+      storedChat(MAYA);
+      const before = files();
+      const turn = await send('stored-chat', 'What was said?', 1, BOB);
+      expect(turn.events.map(({ method }) => method)).toContain(
+        'runtime.error',
+      );
+      expect(languageModel.doStreamCalls).toEqual([]);
+      expect(files()).toEqual(before);
+      expect(JSON.stringify(turn.events)).not.toMatch(/Kingfisher|maya|plan/);
+    });
+
+    test('a new chat under a number its person chose is theirs from the first message', async () => {
+      const ctx = chatCtx(memoryAdapter);
+      ctx.activeAgents.set(SLUG, agent);
+      const app = createChatRoutes({
+        ...ctx,
+        orchestrationEventStore: eventStore,
+        fileConversationOwnerId: () => MAYA,
+      });
+      const say = async (input: string) => {
+        const response = await app.request(`/${SLUG}/chat`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            input,
+            options: { conversationId: 'chosen-number' },
+          }),
+        });
+        expect(response.status).toBe(200);
+        await response.text();
+      };
+      await say('Hello');
+      expect(
+        (await memoryAdapter.getConversation('chosen-number'))?.userId,
+      ).toBe(MAYA);
+      await say('Still me');
+      expect(
+        (await memoryAdapter.getMessages(MAYA, 'chosen-number')).map(
+          (message) => textOf(message as StoredMessage),
+        ),
+      ).toEqual(['Hello', 'An answer.', 'Still me', 'An answer.']);
+    });
+  });
+
   test('a page of conversations is not shortened by successor records it skips', async () => {
     // An older direct chat: a file-store conversation with no Session.
     modelMode.fail = false;
@@ -732,8 +1022,56 @@ describe('Station-agent conversation storage (#3112)', () => {
       INTERNAL_SESSION_READ_SCOPE,
       { provider: 'station-agent' },
     );
-    await startSession(continuation.sessionId, 'conv-owned', 'other-user');
-    await send(continuation.sessionId, 'Other turn', 1, 'other-user');
+    // Stored as such a run leaves it: a coding engine no longer starts for
+    // somebody who isn't the owner, so it is written here, not run.
+    const successor = continuation.sessionId;
+    const at = new Date().toISOString();
+    for (const event of [
+      {
+        eventId: `${successor}:start`,
+        method: 'session.started',
+        metadata: {
+          agentId: SLUG,
+          agentSlug: SLUG,
+          userId: 'other-user',
+          conversationId: 'conv-owned',
+        },
+      },
+      {
+        eventId: `${successor}:turn`,
+        method: 'turn.started',
+        turnId: `${successor}-turn`,
+        prompt: 'Other turn',
+      },
+      {
+        eventId: `${successor}:done`,
+        method: 'turn.completed',
+        turnId: `${successor}-turn`,
+      },
+    ])
+      eventStore.appendEvent({
+        provider: 'station-agent',
+        threadId: successor,
+        sessionId: successor,
+        createdAt: at,
+        ...event,
+      } as never);
+    await memoryAdapter.createConversation({
+      id: successor,
+      resourceId: SLUG,
+      userId: 'other-user',
+      title: 'Other turn',
+      metadata: {},
+    });
+    await memoryAdapter.addMessage(
+      {
+        id: `${successor}-message`,
+        role: 'user',
+        parts: [{ type: 'text', text: 'Other turn' }],
+      } as never,
+      'other-user',
+      successor,
+    );
     expect(
       (await memoryAdapter.getConversation(continuation.sessionId))?.userId,
     ).toBe('other-user');

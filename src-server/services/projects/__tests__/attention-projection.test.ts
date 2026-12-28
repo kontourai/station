@@ -6,6 +6,7 @@ import type { Notification } from '@kontourai/station-contracts/notification';
 import { pluginProposalHref } from '@kontourai/station-contracts/plugin';
 import type { ProviderSession } from '@kontourai/station-contracts/provider';
 import type { CanonicalRuntimeEvent } from '@kontourai/station-contracts/runtime-events';
+import type { SchedulerJob } from '@kontourai/station-contracts/scheduler';
 import { sessionAttentionDisposition } from '@kontourai/station-contracts/session-attention';
 import {
   SESSION_LIFECYCLE_STATES,
@@ -20,6 +21,7 @@ import { afterAll, describe, expect, test, vi } from 'vitest';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { createLogger } from '../../../utils/logger.js';
 import { FeaturePreviewRegistry } from '../../feature-previews/feature-preview-registry.js';
+import { LOCAL_OPERATOR_PRINCIPAL_ID } from '../../identity/principal-resolver.js';
 import {
   APPROVAL_BETWEEN_TURNS_EVENTS,
   INTERRUPTED_WITH_NO_REQUEST_EVENTS,
@@ -126,6 +128,12 @@ function makeService(opts: {
     }): void;
   };
   getUserId?: () => string;
+  /**
+   * Who each chat belongs to, for the Session read rule (`canUserReadSession`,
+   * an exact owner match here) and for which chats Station knows. Absent: the
+   * stub reads every listed session for every reader.
+   */
+  sessionOwners?: Record<string, string>;
   /** #765 D5: the pairing service's current request list. */
   pairingRequests?: unknown[];
   /**
@@ -144,6 +152,19 @@ function makeService(opts: {
    * rather than stamped.
    */
   proposedChanges?: unknown[];
+  automations?: () => Promise<readonly SchedulerJob[]>;
+  accessTokensWaiting?: () => readonly never[];
+  openLogins?: () => readonly string[];
+  waitingDevices?: () => readonly {
+    id: string;
+    name: string;
+    since: number;
+    approvedBy?: string;
+    scope: string;
+  }[];
+  tokenMaker?: (tokenId: string) => string | undefined;
+  openPrincipal?: (principalId: string) => boolean;
+  loginOfDevice?: (deviceId: string) => string | undefined;
   /** #2323 S5: the real proposal store, read live on every `list()`. */
   pluginProposals?: Pick<PluginLifecycleProposalService, 'listOpen'>;
   gateReviews?:
@@ -159,7 +180,9 @@ function makeService(opts: {
     sessionEvents = {},
     unanswerable = [],
     acknowledgementStore,
-    getUserId,
+    // The reader is the Station owner unless a test names another: a row
+    // that names no chat is the owner's alone (RD-7).
+    getUserId = () => LOCAL_OPERATOR_PRINCIPAL_ID,
     pairingRequests,
     stationSetupRequirement,
     proposedChanges,
@@ -177,7 +200,25 @@ function makeService(opts: {
   return new AttentionProjectionService(
     { list: () => notifications } as never,
     {
-      listSessionReadModel: async () => sessions.map(decorate(unanswerable)),
+      listSessionReadModel: async (authority: { userId: string }) =>
+        sessions
+          .filter(
+            (session) =>
+              !opts.sessionOwners ||
+              opts.sessionOwners[(session as { threadId: string }).threadId] ===
+                authority.userId,
+          )
+          .map(decorate(unanswerable)),
+      ...(opts.sessionOwners
+        ? {
+            canUserReadSession: (
+              threadId: string,
+              authority: { userId: string },
+            ) => opts.sessionOwners![threadId] === authority.userId,
+            sessionHasNamedOwner: (threadId: string) =>
+              opts.sessionOwners![threadId] !== undefined,
+          }
+        : {}),
       readSessionFlowRun: async (threadId: string) =>
         flowRuns[threadId] ?? null,
       // Defaults every thread to "no events" (never null) so a session with
@@ -238,6 +279,13 @@ function makeService(opts: {
     opts.toolLibrary,
     opts.snoozing,
     {
+      automations: opts.automations,
+      accessTokensWaiting: opts.accessTokensWaiting,
+      openLogins: opts.openLogins,
+      waitingDevices: opts.waitingDevices,
+      tokenMaker: opts.tokenMaker,
+      openPrincipal: opts.openPrincipal,
+      loginOfDevice: opts.loginOfDevice,
       signInWorkingSince: opts.signInWorkingSince,
       connectedEngine: opts.connectedEngine,
       errorCutOffWork: (threadId) => threadId === 'worked',
@@ -357,6 +405,57 @@ describe('AttentionProjectionService', () => {
     expect(
       await projection.acknowledge('session-failed:bravo-session', alpha),
     ).toBe(false);
+  });
+
+  // RD-7, personal: an approval row about a chat is for whoever may read that
+  // chat; one naming no chat Station knows is the Station owner's alone.
+  test('approval rows follow the Session read rule of their chat', async () => {
+    const MEMBER = 'human:tailscale-serve:member@example.test';
+    const approval = (id: string, sessionId?: string): Notification => ({
+      id,
+      source: 'approval-inbox',
+      category: 'approval-request',
+      title: `Allow ${id}`,
+      priority: 'high',
+      status: 'delivered',
+      createdAt: now,
+      updatedAt: now,
+      metadata: sessionId ? { sessionId } : {},
+    });
+    const service = makeService({
+      notifications: [
+        approval('owner-row', 'owner-chat'),
+        approval('member-row', 'member-chat'),
+        approval('unlisted-owner-row', 'owner-background'),
+        approval('no-chat-row'),
+        approval('unknown-chat-row', 'agent-own-id'),
+      ],
+      sessions: [
+        baseSession({ threadId: 'owner-chat', lifecycleState: 'needs_input' }),
+        baseSession({ threadId: 'member-chat', lifecycleState: 'needs_input' }),
+      ],
+      sessionOwners: {
+        'owner-chat': LOCAL_OPERATOR_PRINCIPAL_ID,
+        'member-chat': MEMBER,
+        'owner-background': LOCAL_OPERATOR_PRINCIPAL_ID,
+      },
+    });
+    const rows = async (userId: string) =>
+      (
+        await service.list(
+          sessionReadAuthorityFromRequest(userId, undefined, undefined),
+        )
+      ).items
+        .filter((item) => item.kind === 'approval')
+        .map((item) => item.id)
+        .sort();
+    expect(await rows(LOCAL_OPERATOR_PRINCIPAL_ID)).toEqual([
+      'approval:no-chat-row',
+      'approval:owner-row',
+      'approval:unknown-chat-row',
+      'approval:unlisted-owner-row',
+    ]);
+    expect(await rows(MEMBER)).toEqual(['approval:member-row']);
   });
 
   test('keeps active persisted approvals and suppresses their lifecycle duplicate', async () => {
@@ -3097,6 +3196,7 @@ describe('device pairing requests need attention (#765 D5)', () => {
         deviceName: 'Test Phone',
         // What it asks for, so the review dialog can show and limit it.
         requestedScope: 'orchestration:read',
+        unchosenScope: 'orchestration:read',
         requestKind: 'device',
         viewerCanDecide: true,
         viewerCanApprove: true,
@@ -3136,6 +3236,28 @@ describe('device pairing requests need attention (#765 D5)', () => {
     expect(JSON.stringify(result)).not.toContain('coding:exec');
   });
 
+  test('a signed-in account with optional binding goes to the connect dialog', async () => {
+    const projection = makeService({
+      pairingRequests: [
+        pairingRequest({
+          accountCandidate: {
+            issuer: 'private-issuer',
+            subject: 'private-subject',
+            displayName: 'Private Person',
+          },
+        }),
+      ],
+    });
+    const result = await projection.list(undefined, {
+      mayDecidePairingRequests: true,
+    });
+    expect(result.items).toMatchObject([
+      { kind: 'device-pairing', requiresAccountBinding: true },
+    ]);
+    expect(result.items[0]).not.toHaveProperty('requestedScope');
+    expect(JSON.stringify(result)).not.toContain('private-subject');
+  });
+
   test('account-bound requests expose only a generic handoff, not the candidate identity', async () => {
     const projection = makeService({
       pairingRequests: [
@@ -3156,8 +3278,8 @@ describe('device pairing requests need attention (#765 D5)', () => {
       expect.objectContaining({
         kind: 'device-pairing',
         requiresAccountBinding: true,
-        title: 'A browser is asking for access',
-        body: 'A browser is waiting for approval on this Station.',
+        title: 'A device is asking to connect',
+        body: 'A device is waiting for approval on this Station.',
       }),
     ]);
     expect(JSON.stringify(result)).not.toContain('Private Person');
@@ -3582,7 +3704,7 @@ describe('AttentionProjectionService proposed changes and gate reviews', () => {
     return {
       id: 'change-1',
       sessionId: 'thread-1',
-      projectId: 'campfit',
+      projectId: 'orchard',
       path: 'src/index.ts',
       changeType: 'modify',
       contentKind: 'code',
@@ -3602,7 +3724,7 @@ describe('AttentionProjectionService proposed changes and gate reviews', () => {
   ): PausedGateReviewSource {
     return {
       reviewSessionRef: 'review-session-1',
-      projectSlug: 'campfit',
+      projectSlug: 'orchard',
       workflowSubjectRef: 'flow:build#7',
       sessionName: 'Survey gate review',
       updatedAt: now,
@@ -3620,11 +3742,11 @@ describe('AttentionProjectionService proposed changes and gate reviews', () => {
       id: 'proposed-change:change-1',
       requestInstanceId: 'proposed-change:change-1',
       title: 'src/index.ts',
-      projectSlug: 'campfit',
+      projectSlug: 'orchard',
       path: 'src/index.ts',
       contentKind: 'code',
       sourceRuntime: 'claude',
-      source: { proposedChangeId: 'change-1', projectSlug: 'campfit' },
+      source: { proposedChangeId: 'change-1', projectSlug: 'orchard' },
     });
   });
 
@@ -3649,12 +3771,12 @@ describe('AttentionProjectionService proposed changes and gate reviews', () => {
       requestInstanceId: 'gate-review:review-session-1',
       kind: 'gate-review',
       title: 'Survey gate review',
-      projectSlug: 'campfit',
+      projectSlug: 'orchard',
       pendingDecisions: 2,
-      openHref: '/projects/campfit/layouts/review?review=review-session-1',
+      openHref: '/projects/orchard/layouts/review?review=review-session-1',
       source: {
         reviewSessionRef: 'review-session-1',
-        projectSlug: 'campfit',
+        projectSlug: 'orchard',
         workflowSubjectRef: 'flow:build#7',
       },
     });
@@ -3739,7 +3861,7 @@ describe('AttentionProjectionService proposed changes and gate reviews', () => {
       gateReviews: async () => ({
         items: [],
         unavailableProjects: [
-          { projectSlug: 'campfit', reason: 'workspace-unreadable' },
+          { projectSlug: 'orchard', reason: 'workspace-unreadable' },
         ],
       }),
     });
@@ -3748,7 +3870,7 @@ describe('AttentionProjectionService proposed changes and gate reviews', () => {
     expect(unavailableSources).toEqual([
       {
         source: 'gate-reviews',
-        projectSlug: 'campfit',
+        projectSlug: 'orchard',
         reason: 'workspace-unreadable',
       },
     ]);
@@ -4296,7 +4418,8 @@ describe('versioned attention snooze', () => {
       readFileSync(join(f.home, 'attention-snoozes.json'), 'utf8'),
     );
     expect(data.snoozes).not.toHaveProperty('expired');
-    expect(data.snoozes.default[id]).toEqual({
+    // The fixture's reader is the Station owner unless a test names another.
+    expect(data.snoozes[LOCAL_OPERATOR_PRINCIPAL_ID][id]).toEqual({
       version: now,
       until: '2026-07-23T14:00:00.000Z',
     });
@@ -4360,4 +4483,386 @@ test('structured questions keep exact request inspection despite input display m
     ]),
   );
   expect(projection.items.some((item) => 'inputReference' in item)).toBe(false);
+});
+
+describe('access tokens that wait for the owner', () => {
+  const token = (name: string) =>
+    ({ id: `id-${name}`, name, waiting: 'maker-not-recorded' }) as never;
+  const entries = async (
+    service: ReturnType<typeof makeService>,
+    isOperator = true,
+  ) =>
+    (await service.list(undefined, { isOperator } as never)).items.filter(
+      ({ kind }) => kind === 'access-tokens-waiting',
+    );
+
+  test('are one entry for the owner, until each is settled', async () => {
+    const tokens = ['Backup', 'Deploy', 'c', 'd'].map(token);
+    const service = makeService({ accessTokensWaiting: () => tokens });
+    const [first, ...others] = await entries(service);
+    expect(others).toEqual([]);
+    expect(first).toMatchObject({
+      title:
+        '4 access tokens stopped working: Station can’t tell which device made them',
+      tokenNames: ['Backup', 'Deploy', 'c', 'd'],
+      body: 'Keep or revoke them on Station’s computer: in the app, or with “station environment people”. Or replace your own in Settings on your phone.',
+      source: { tokenIds: ['id-Backup', 'id-Deploy', 'id-c', 'id-d'] },
+      openHref: '/station/people',
+    });
+    const read = await service.list(undefined, { isOperator: true } as never);
+    expect(read.needsYouCount).toBe(1);
+    // Reading it again is no news.
+    expect((await entries(service))[0]!.updatedAt).toBe(first!.updatedAt);
+
+    tokens.splice(1);
+    expect((await entries(service))[0]).toMatchObject({
+      title:
+        'An access token stopped working: Station can’t tell which device made it',
+      tokenNames: ['Backup'],
+      body: 'Keep or revoke it on Station’s computer: in the app, or with “station environment people”. Or replace your own in Settings on your phone.',
+    });
+    tokens.splice(0);
+    expect(await entries(service)).toEqual([]);
+  });
+
+  test('marking the notice done leaves the token waiting', async () => {
+    const versions = new Map<string, string>();
+    const service = makeService({
+      accessTokensWaiting: () => [token('Backup')],
+      acknowledgementStore: {
+        getMany: () => versions,
+        acknowledge: ({ conversationId, updatedAt }) => {
+          versions.set(conversationId, updatedAt);
+        },
+      },
+    });
+    const [notice] = await entries(service);
+    expect(
+      await service.acknowledge(notice!.id, undefined, undefined, {
+        isOperator: true,
+      }),
+    ).toBe(true);
+    expect(await entries(service)).toMatchObject([
+      {
+        acknowledgedAt: notice!.updatedAt,
+        source: { tokenIds: ['id-Backup'] },
+      },
+    ]);
+  });
+
+  test('both long token names survive separately from the directions', async () => {
+    const names = [
+      'nightly-production-database-backup-us-west',
+      'nightly-production-database-backup-us-east',
+    ];
+    const service = makeService({
+      accessTokensWaiting: () => names.map(token),
+    });
+    const [notice] = await entries(service);
+    expect(notice?.body).toContain(
+      'Keep or revoke them on Station’s computer: in the app, or with “station environment people”. Or replace your own in Settings on your phone.',
+    );
+    expect(notice).toMatchObject({ tokenNames: names });
+    expect(notice?.body?.length).toBeLessThanOrEqual(140);
+  });
+
+  test('are nobody else’s to see, and none when they can’t be read', async () => {
+    const service = makeService({
+      accessTokensWaiting: () => [token('Backup')],
+    });
+    expect(await entries(service, false)).toEqual([]);
+    const unread = makeService({
+      accessTokensWaiting: () => {
+        throw new Error('not opened yet');
+      },
+    });
+    expect(await entries(unread)).toEqual([]);
+  });
+});
+
+describe('“Is <login> you?”', () => {
+  const entries = async (
+    service: ReturnType<typeof makeService>,
+    isOperator = true,
+  ) =>
+    (await service.list(undefined, { isOperator } as never)).items.filter(
+      ({ kind }) => kind === 'login-owner',
+    );
+
+  test('is one entry per login for the owner, until it is answered', async () => {
+    const logins = ['casey@example.test', 'sam@example.test'];
+    const service = makeService({ openLogins: () => logins });
+    const first = await entries(service);
+    expect(first).toMatchObject([
+      {
+        title: 'Is casey@example.test you?',
+        source: { login: 'casey@example.test' },
+      },
+      { title: 'Is sam@example.test you?' },
+    ]);
+    const read = await service.list(undefined, { isOperator: true } as never);
+    expect(read.needsYouCount).toBe(2);
+    // Reading it again is no news.
+    expect((await entries(service))[0]!.updatedAt).toBe(first[0]!.updatedAt);
+    expect(await entries(service, false)).toEqual([]);
+    logins.splice(0);
+    expect(await entries(service)).toEqual([]);
+  });
+});
+
+describe('automations that won’t run', () => {
+  const held = (name: string, over: Partial<SchedulerJob> = {}) =>
+    ({
+      name,
+      provider: 'built-in',
+      prompt: 'x',
+      enabled: true,
+      wontRun: 'another-person',
+      unattendedPrincipal: { kind: 'scheduled-job', jobId: `id-${name}` },
+      ...over,
+    }) as SchedulerJob;
+  const runs = held('mine', { wontRun: undefined });
+  const entries = async (
+    service: ReturnType<typeof makeService>,
+    isOperator = true,
+  ) =>
+    (await service.list(undefined, { isOperator } as never)).items.filter(
+      ({ kind }) => kind === 'automations-held',
+    );
+
+  test('are one entry for the owner, counted once, until each is settled', async () => {
+    const jobs = [
+      runs,
+      held('digest', { displayName: 'Daily digest' }),
+      held('b'),
+      held('c'),
+      held('d'),
+      // Off already: it waits for nobody.
+      held('paused', { enabled: false }),
+    ];
+    const service = makeService({ automations: async () => jobs });
+    const [first, ...others] = await entries(service);
+    expect(others).toEqual([]);
+    expect(first).toMatchObject({
+      title: "4 automations won't run",
+      body: 'Daily digest, b, c and 1 more. Take over what you want to keep.',
+      source: { jobIds: ['id-digest', 'id-b', 'id-c', 'id-d'] },
+      openHref: '/automations',
+    });
+    const read = await service.list(undefined, { isOperator: true } as never);
+    expect(read.needsYouCount).toBe(1);
+    // Reading it again is no news.
+    expect((await entries(service))[0]!.updatedAt).toBe(first!.updatedAt);
+
+    jobs.splice(2);
+    expect((await entries(service))[0]).toMatchObject({
+      title: "An automation won't run",
+      openHref: '/automations/digest',
+    });
+    jobs.splice(1);
+    expect(await entries(service)).toEqual([]);
+  });
+
+  test('are nobody else’s to see', async () => {
+    const service = makeService({
+      automations: async () => [held('digest')],
+    });
+    expect(await entries(service, false)).toEqual([]);
+  });
+
+  test('a scheduler that cannot be read leaves the rest of the inbox', async () => {
+    const service = makeService({
+      automations: async () => {
+        throw new Error('database is locked');
+      },
+    });
+    expect(await entries(service)).toEqual([]);
+  });
+});
+
+describe('the owner’s answers after an update', () => {
+  const PAIRED = Date.parse('2026-10-01T00:00:00.000Z');
+  const phone = {
+    id: 'phone-1',
+    name: 'Old phone',
+    since: PAIRED,
+    approvedBy: 'the Station owner',
+    scope: 'orchestration:read',
+  };
+  const PHONE =
+    'First answer whose this phone is; its automations may come back by themselves.';
+  const SIGN_IN =
+    'First answer whose this sign-in is; its automations may come back by themselves.';
+  const BOTH =
+    'First answer whose these phones and sign-ins are; their automations may come back by themselves.';
+  const held = (name: string, userId?: string) =>
+    ({
+      name,
+      provider: 'built-in',
+      prompt: 'x',
+      enabled: true,
+      wontRun: 'another-person',
+      unattendedPrincipal: { kind: 'scheduled-job', jobId: `id-${name}` },
+      ...(userId ? { createdBy: { userId } } : {}),
+    }) as SchedulerJob;
+  const viewer = (over: Record<string, boolean> = {}) =>
+    ({ isOperator: true, mayAnswerOwner: true, ...over }) as never;
+  const read = async (
+    service: ReturnType<typeof makeService>,
+    who = viewer(),
+  ) => (await service.list(undefined, who)).items;
+
+  test('a waiting phone is asked of who may answer it, at the time it was paired', async () => {
+    const devices = [phone];
+    const service = makeService({ waitingDevices: () => devices });
+    const items = await read(service);
+    expect(items.filter(({ kind }) => kind === 'device-owner')).toEqual([
+      expect.objectContaining({
+        id: 'device-owner:phone-1',
+        title: 'Is “Old phone” your device?',
+        createdAt: new Date(PAIRED).toISOString(),
+        updatedAt: new Date(PAIRED).toISOString(),
+        source: {
+          deviceId: 'phone-1',
+          deviceName: 'Old phone',
+          addedAt: PAIRED,
+          approvedBy: 'the Station owner',
+          scope: 'orchestration:read',
+        },
+      }),
+    ]);
+    // Read again, or by a new Station after a restart: the same entry.
+    const restarted = makeService({ waitingDevices: () => devices });
+    expect(await read(restarted)).toEqual(items);
+    for (const who of [
+      viewer({ mayAnswerOwner: false }),
+      viewer({ isOperator: false }),
+    ])
+      expect(
+        (await read(service, who)).some(({ kind }) => kind === 'device-owner'),
+      ).toBe(false);
+    devices.splice(0);
+    expect(await read(service)).toEqual([]);
+    const unread = makeService({
+      waitingDevices: () => {
+        throw new Error('not opened yet');
+      },
+    });
+    expect(await read(unread)).toEqual([]);
+  });
+
+  test('come as sign-in, phone, then tokens and automations; the rest keep their places', async () => {
+    const service = makeService({
+      openLogins: () => ['casey@example.test'],
+      waitingDevices: () => [{ ...phone, since: Date.now() + 60_000 }],
+      accessTokensWaiting: () =>
+        [{ id: 't', name: 'Backup', waiting: 'maker-not-recorded' }] as never,
+      automations: async () => [held('digest')],
+    });
+    const kinds = (await read(service)).map(({ kind }) => kind);
+    expect(kinds.indexOf('login-owner')).toBeLessThan(
+      kinds.indexOf('device-owner'),
+    );
+    expect(kinds.indexOf('device-owner')).toBeLessThan(
+      Math.min(
+        kinds.indexOf('access-tokens-waiting'),
+        kinds.indexOf('automations-held'),
+      ),
+    );
+  });
+
+  test('automations say to answer first only while their question is open', async () => {
+    const devices = [phone];
+    const logins = ['casey@example.test'];
+    const jobs = [held('from-phone', 'human:device:phone-1')];
+    const service = makeService({
+      waitingDevices: () => devices,
+      openLogins: () => logins,
+      automations: async () => jobs,
+    });
+    const body = async (who = viewer()) =>
+      (await read(service, who)).find(({ kind }) => kind === 'automations-held')
+        ?.body;
+    expect(await body()).toBe(`from-phone. ${PHONE}`);
+    // Somebody who isn't asked about the phone isn't told to answer it.
+    expect(await body(viewer({ mayAnswerOwner: false }))).toBe(
+      'from-phone. Take over what you want to keep.',
+    );
+    // An open sign-in's automation: every owner sees that question.
+    jobs.push(held('from-login', 'human:tailscale-serve:Casey@example.test'));
+    expect(await body(viewer({ mayAnswerOwner: false }))).toBe(
+      `from-phone, from-login. ${SIGN_IN} Take over the others you want to keep.`,
+    );
+    // A deleted phone has nothing to answer: Take over is never held back.
+    jobs.push(held('from-deleted', 'human:device:gone'));
+    expect(await body()).toBe(
+      `from-phone, from-login, from-deleted. ${BOTH} Take over the others you want to keep.`,
+    );
+    // With the answers, the line is gone.
+    devices.splice(0);
+    logins.splice(0);
+    expect(await body()).toBe(
+      'from-phone, from-login, from-deleted. Take over what you want to keep.',
+    );
+  });
+
+  test('a deleted phone whose sign-in is still open: answer first, as for any open question', async () => {
+    const service = makeService({
+      openPrincipal: (id) => id === 'human:device:deleted-under-open-login',
+      automations: async () => [
+        held('from-deleted', 'human:device:deleted-under-open-login'),
+      ],
+    });
+    for (const who of [viewer(), viewer({ mayAnswerOwner: false })])
+      expect(
+        (await read(service, who)).find(
+          ({ kind }) => kind === 'automations-held',
+        )?.body,
+      ).toBe(`from-deleted. ${SIGN_IN}`);
+  });
+
+  test('a phone under an open sign-in and that sign-in are one question, not two', async () => {
+    const service = makeService({
+      openLogins: () => ['casey@example.test'],
+      openPrincipal: (id) => id === 'human:device:caseys-phone',
+      loginOfDevice: (id) =>
+        id === 'caseys-phone' ? 'Casey@example.test' : undefined,
+      automations: async () => [
+        held('from-the-phone', 'human:device:caseys-phone'),
+        held('from-the-sign-in', 'human:tailscale-serve:casey@example.test'),
+      ],
+    });
+    expect(
+      (await read(service)).find(({ kind }) => kind === 'automations-held')
+        ?.body,
+    ).toBe(`from-the-phone, from-the-sign-in. ${SIGN_IN}`);
+  });
+
+  test('one token at a time is offered, only where the keep route takes the answer', async () => {
+    const service = makeService({
+      accessTokensWaiting: () =>
+        ['a', 'b'].map((id) => ({
+          id,
+          name: `Token ${id}`,
+          ownerPrincipalId: 'human:local:operator',
+          scope: 'orchestration:read',
+          waiting: 'maker-unconfirmed',
+        })) as never,
+      tokenMaker: (id) => (id === 'a' ? 'Old phone' : undefined),
+    });
+    const tokens = async (who: never) =>
+      (await read(service, who)).find(
+        ({ kind }) => kind === 'access-tokens-waiting',
+      );
+    expect(await tokens(viewer({ mayKeepWaitingTokens: true }))).toMatchObject({
+      nextToKeep: {
+        id: 'a',
+        name: 'Token a',
+        ownerPrincipalId: 'human:local:operator',
+        scope: 'orchestration:read',
+        madeBy: 'Old phone',
+      },
+    });
+    expect(await tokens(viewer())).not.toHaveProperty('nextToKeep');
+  });
 });

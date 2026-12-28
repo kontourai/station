@@ -80,7 +80,13 @@ describe('Attention Routes', () => {
       'session-failed:thread-1',
       undefined,
       undefined,
-      { mayDecidePairingRequests: false, isOperator: false },
+      {
+        mayDecidePairingRequests: false,
+        isOperator: false,
+        // The owner's answers default closed too when no predicate is wired.
+        mayAnswerOwner: false,
+        mayKeepWaitingTokens: false,
+      },
     );
   });
 
@@ -131,12 +137,20 @@ describe('Attention Routes', () => {
     expect(list).toHaveBeenCalledWith(authority, {
       mayDecidePairingRequests: false,
       isOperator: false,
+      mayAnswerOwner: false,
+      mayKeepWaitingTokens: false,
     });
     expect(acknowledge).toHaveBeenCalledWith(
       'session-failed:alpha',
       authority,
       undefined,
-      { mayDecidePairingRequests: false, isOperator: false },
+      {
+        mayDecidePairingRequests: false,
+        isOperator: false,
+        // The owner's answers default closed too when no predicate is wired.
+        mayAnswerOwner: false,
+        mayKeepWaitingTokens: false,
+      },
     );
   });
 });

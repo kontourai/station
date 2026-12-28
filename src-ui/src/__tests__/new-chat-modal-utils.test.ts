@@ -5,6 +5,13 @@ import {
 import type { ConnectionConfig } from '@kontourai/station-contracts/tool';
 import { describe, expect, test, vi } from 'vitest';
 import {
+  NEW_CHAT_AGENT_NOT_SET_UP_LABEL,
+  NEW_CHAT_AGENT_UNAVAILABLE_FALLBACK,
+  resolveNewChatAgentUnavailability,
+  scheduleSelectedAgentVisibility,
+  splitCwdBreadcrumb,
+} from '../components/chat-start/startPickerPresentation';
+import {
   buildContextOptions,
   buildLastChosenModelBindingKey,
   buildNewChatModalViewModel,
@@ -13,15 +20,10 @@ import {
   findAuthoredAgentForEngineConnection,
   GLOBAL_CONTEXT,
   getRecentAgentSlugsForContext,
-  NEW_CHAT_AGENT_NOT_SET_UP_LABEL,
-  NEW_CHAT_AGENT_UNAVAILABLE_FALLBACK,
   resolveNewChatAgentEnable,
-  resolveNewChatAgentUnavailability,
   resolveNewChatDefaultSelection,
   resolveNewChatInitialContext,
   resolveNewChatWorkspaceHint,
-  scheduleSelectedAgentVisibility,
-  splitCwdBreadcrumb,
   workspaceHintText,
 } from '../components/modals/new-chat-modal-utils';
 import type { AgentData } from '../contexts/AgentsContext';

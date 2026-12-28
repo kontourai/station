@@ -115,6 +115,7 @@ export class FeedbackService {
   private timer: ReturnType<typeof setInterval> | null = null;
   private initialTimer: ReturnType<typeof setTimeout> | null = null;
   private analyzeFn: AnalyzeCallback | null = null;
+  private ownersChat: (conversationId: string) => boolean = () => true;
   private maxReinforce = 25;
   private maxAvoid = 25;
   private lastAnalyzedAt: number | null = null;
@@ -140,6 +141,33 @@ export class FeedbackService {
   setAnalyzeCallback(fn: AnalyzeCallback): void {
     if (this.analyzeFn !== fn) this.analysisGeneration += 1;
     this.analyzeFn = fn;
+  }
+
+  /**
+   * What the owner prefers is learned from their own chats, by a model on
+   * their account. A rating of somebody else's chat, from before only the owner
+   * could rate, stays stored and is left out of it.
+   */
+  setOwnersChat(ownersChat: (conversationId: string) => boolean): void {
+    this.ownersChat = ownersChat;
+  }
+
+  private readOwners(): FeedbackStore {
+    return this.ownersOf(this.store.read());
+  }
+
+  private ownersOf(data: FeedbackStore): FeedbackStore {
+    return {
+      ...data,
+      ratings: data.ratings.filter(({ conversationId }) => {
+        try {
+          return this.ownersChat(conversationId);
+        } catch {
+          // Whose it is can't be told now; the next run asks again.
+          return false;
+        }
+      }),
+    };
   }
 
   rateMessage(
@@ -343,7 +371,8 @@ export class FeedbackService {
         this.pendingAnalysis !== null || this.pendingDiagnostic !== null,
       analyzeCallbackAvailable: this.analyzeFn !== null,
       totalRatings: data.ratings.length,
-      pendingAnalysis: data.ratings.filter(needsFeedbackAnalysis).length,
+      pendingAnalysis: this.ownersOf(data).ratings.filter(needsFeedbackAnalysis)
+        .length,
     };
   }
 
@@ -624,7 +653,7 @@ ${avoid || '(none identified yet)'}
   ): Promise<'superseded' | 'done'> {
     if (!this.analyzeFn) return 'done';
 
-    const data = this.store.read();
+    const data = this.readOwners();
     if (analysisEpochOf(data) !== epoch) return 'superseded';
     if (!data.ratings.some(needsFeedbackAnalysis)) return 'done';
 
@@ -647,7 +676,7 @@ ${avoid || '(none identified yet)'}
   ): Promise<'superseded' | 'done'> {
     if (!this.analyzeFn) return 'done';
 
-    const data = this.store.read();
+    const data = this.readOwners();
     if (analysisEpochOf(data) !== epoch) return 'superseded';
     const input = summaryInputDigest(data);
     const update = await runFullFeedbackAnalysis({
@@ -667,7 +696,8 @@ ${avoid || '(none identified yet)'}
       // A partial input change (an analyzed rating re-rated, removed or
       // analyzed differently meanwhile) publishes nothing: the summary would
       // describe ratings the store no longer holds. The next run recomputes.
-      if (summaryInputDigest(current) !== input) return undefined;
+      if (summaryInputDigest(this.ownersOf(current)) !== input)
+        return undefined;
       // Spread the CURRENT store, not `data`: ratings submitted during the
       // analysis above must survive the summary write (archive#2900).
       return { ...current, ...update };

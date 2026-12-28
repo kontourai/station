@@ -44,6 +44,7 @@ import {
   isPreviewSyntaxRole,
   type PreviewTokenLine,
 } from '../highlight/preview-tokens';
+import { dismissOnEscape } from '../hooks/useMenuFocus';
 import { copyToClipboard } from '../lib/clipboard';
 import {
   browserEpochMs,
@@ -1165,6 +1166,7 @@ function FilePreviewBreadcrumb({
 
 /** A data-only, project-bound source/text renderer. Host chrome owns close and tabs. */
 export function FilePreviewPane({
+  chatPreview,
   projectSlug,
   stateKey,
   state,
@@ -1172,6 +1174,11 @@ export function FilePreviewPane({
   projectSlug: string;
   stateKey: string;
   state: WorkspaceFilePreviewPaneState;
+  chatPreview?: {
+    origin: { refuse?: (reason: string) => void };
+    close: () => void;
+    phone: { keep?: () => void } | null;
+  } | null;
 }) {
   const performanceSurfaceRef = useRef<HTMLDivElement | null>(null);
   const [completedRefresh, setCompletedRefresh] =
@@ -1225,6 +1232,34 @@ export function FilePreviewPane({
   // Changes view reads the same cached query. A file that is gone may have
   // been deleted since the last commit, which still has what it held.
   const missing = query.data?.status === 'missing';
+  const chip = chatPreview?.origin;
+  const closePreview = chatPreview?.close;
+  const onKeepOpen = chatPreview?.phone?.keep;
+  useLayoutEffect(() => {
+    if (chip) performanceSurfaceRef.current?.focus({ preventScroll: true });
+  }, [chip]);
+  // An initial read failure belongs beside the link. Keep the pane and its
+  // recovery actions if a later refresh fails after a successful read.
+  const settledChip = useRef<typeof chip>(undefined);
+  const failure = missing
+    ? 'This file is no longer in the Project.'
+    : query.isError || query.data?.status === 'unreadable'
+      ? 'Station could not read this file.'
+      : null;
+  useEffect(() => {
+    if (
+      !chip?.refuse ||
+      settledChip.current === chip ||
+      !closePreview ||
+      query.isFetching ||
+      query.isLoading
+    )
+      return;
+    settledChip.current = chip;
+    if (!failure) return;
+    chip.refuse(failure);
+    closePreview();
+  }, [chip, closePreview, failure, query.isFetching, query.isLoading]);
   const changesQuery = useProjectWorkspaceFileChangesQuery(
     projectSlug,
     { path: state.path, ...(state.thread ? { thread: state.thread } : {}) },
@@ -1405,6 +1440,16 @@ export function FilePreviewPane({
         presentation={compactHead ? 'sheet' : 'menu'}
         sheetTitle={state.path.split('/').at(-1)}
         actions={[
+          ...(onKeepOpen
+            ? [
+                {
+                  key: 'keep-open',
+                  heading: 'Preview',
+                  label: 'Keep open',
+                  onSelect: onKeepOpen,
+                },
+              ]
+            : []),
           ...(compactHead
             ? [{ key: 'copy-path', label: 'Copy path', onSelect: copyPath }]
             : []),
@@ -1468,6 +1513,7 @@ export function FilePreviewPane({
     <div
       className="workspace-file-preview"
       onKeyDown={(event: ReactKeyboardEvent) => {
+        if (closePreview && dismissOnEscape(event, closePreview)) return;
         if (
           (event.metaKey || event.ctrlKey) &&
           !event.altKey &&
@@ -1525,6 +1571,7 @@ export function FilePreviewPane({
       )}
       <div
         ref={performanceSurfaceRef}
+        tabIndex={chip ? -1 : undefined}
         data-station-performance-surface="workspace-file-preview"
         data-station-project-slug={state.projectSlug}
         data-station-file-path={state.path}

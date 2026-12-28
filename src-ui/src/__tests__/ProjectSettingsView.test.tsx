@@ -968,7 +968,8 @@ describe('Kept worktrees in Workspace', () => {
       folderState: 'present',
       canDiscard: true,
       discardPending: false,
-      cleanupPreservedReason: 'submodules',
+      cleanupPreservedReason: 'unsaved-work',
+      cleanupUnsaved: { files: 2, commits: 1 },
     };
     let kept = [row];
     let folderRemovedByPerson = false;
@@ -1072,7 +1073,9 @@ describe('Kept worktrees in Workspace', () => {
     ).toBeTruthy();
     expect(screen.getByText('chat/release-plan')).toBeTruthy();
     expect(screen.getByText('Working')).toBeTruthy();
-    expect(screen.getByText('Kept for submodules')).toBeTruthy();
+    expect(
+      screen.getByText('2 files and 1 commit aren’t saved anywhere else'),
+    ).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Plan the release' }));
     expect(navigationMocks.navigate).toHaveBeenCalledWith(expect.any(String), {
       chat: 'kept-chat',
@@ -1109,19 +1112,18 @@ describe('Kept worktrees in Workspace', () => {
     fireEvent.click(confirm);
 
     expect(await screen.findByText('Discard did not finish')).toBeTruthy();
-    expect(screen.queryByText('Kept for submodules')).toBeNull();
+    expect(screen.queryByText(/saved anywhere else/)).toBeNull();
     await within(dialog).findByText(removalError);
     await within(dialog).findByText(leftBehind);
     expect(within(dialog).getByText(row.path)).toBeTruthy();
-    expect(confirm).toHaveProperty('disabled', true);
-    expect(document.activeElement).toBe(
-      within(dialog).getByRole('button', { name: 'Cancel' }),
-    );
-    fireEvent.click(confirm);
+    // Nothing can be discarded now, so only Close is left, and has the focus.
+    const close = within(dialog).getByRole('button', { name: 'Close' });
+    expect(confirm.isConnected).toBe(false);
+    expect(document.activeElement).toBe(close);
     expect(discards).toHaveLength(1);
 
     folderRemovedByPerson = true;
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    fireEvent.click(close);
     fireEvent.click(
       screen.getByRole('button', {
         name: 'Discard worktree of Plan the release',

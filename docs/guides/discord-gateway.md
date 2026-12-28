@@ -38,11 +38,9 @@ ids in the messaging core.
   are text only.
 - One turn runs per bound conversation at a time. A message that arrives while
   a turn is running is refused, not queued.
-- A Discord message continues the bound conversation, so it runs with that
-  conversation's existing approval posture and confinement. The gateway grants
-  no extra access: it carries no full-access grant and records no approval
-  decision. The gateway has no way to answer a tool approval request from
-  Discord; a turn that asks for approval waits in Station.
+- A Discord message keeps the bound conversation's confinement. Even in a
+  chat with full access, the turn runs with normal approvals. The gateway
+  cannot answer a tool approval request. The turn waits in Station.
 
 ## Set it up
 
@@ -74,7 +72,7 @@ A minimal file:
   "identities": [
     {
       "discordUserId": "<discord user id>",
-      "stationIdentity": "<station user who owns the conversation>",
+      "stationIdentity": "human:local:operator",
       "capabilities": ["turn:start", "transcript:read"]
     }
   ],
@@ -147,9 +145,17 @@ against a live bot.
 Discord users are matched by their stable user ID only; display names never
 authorize anything.
 
-- `stationIdentity` is the Station user the message runs as. It must be a user
-  allowed to read the bound conversation, normally its owner. Otherwise the turn
-  fails to start.
+- `stationIdentity` is the person the message runs as, by the exact id Station
+  knows them under. For you, the Station's owner, that is
+  `human:local:operator`. With it, **messages from this Discord account count as
+  yours: your agents answer them.** Station can't tell whose Discord account it
+  is, so link only your own that way.
+  - Another person's id starts nothing on an agent that works on your computer;
+    the channel says so. They must also be allowed to read the conversation.
+  - Any other text, such as a name alone, names nobody: Station starts nothing
+    and says that the link needs correcting.
+- A message from Discord never uses full access, not even yours. In a chat with
+  full access it runs with the normal approvals, and the chat keeps its setting.
 - `capabilities` lists explicit grants. An absent list grants nothing.
   - `turn:start` lets the user send a message that starts a turn.
   - `transcript:read` lets the reply include the assistant's text. Without
@@ -167,10 +173,10 @@ Entries with non-snowflake Discord IDs are unreachable and set aside; the import
 does not allow its channel. Absent grants or channel lists remain empty. The
 bot token is not imported.
 
-An imported `stationIdentity` is still a legacy user ID, not a verified
-principal ID. Continuing an existing conversation uses the same orchestration
-authorization as before. This extraction does not grant new Task-start,
-Project-membership or approval authority.
+Import keeps the supplied `stationIdentity` as written. It does not verify
+who controls the Discord account. Check that each mapping names the person's
+exact Station ID. A name alone cannot start a turn. Import grants no Task,
+Project or approval permissions.
 
 The file is re-read as an additional ceiling for every authorization decision.
 Revoking a person, removing a grant or channel, or removing/changing a binding
@@ -205,6 +211,8 @@ Station answers in the channel when it cannot run a turn:
 | A Station turn is already running for this channel. Please wait for it to finish. | The bound conversation has a turn in progress. |
 | Station could not confirm that this turn started. Do not retry automatically. | The turn was submitted but Station could not confirm it began. |
 | Station could not start this turn. | The turn was refused, for example because `stationIdentity` cannot read the conversation. |
+| This agent works on the owner's computer and can't be used by others yet. | The Discord account is linked to somebody who isn't the Station's owner. |
+| Station does not know the person this Discord account is linked to. Ask the owner to correct the link. | `stationIdentity` isn't a person's exact id. |
 
 ## Failure behaviour and limits
 

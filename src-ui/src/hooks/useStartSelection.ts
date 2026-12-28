@@ -24,6 +24,21 @@ import { trackContextAgent, useContextAgent } from './useRecentAgents';
 
 type SelectionModel = ReturnType<typeof useNewChatSelectionModel>;
 
+/** A paired chat runs the verified counterpart, even if this engine is unavailable here. */
+export function canStartAgent(
+  agent: AgentData,
+  choice: NewChatModelChoice | undefined,
+  pairedChat: boolean,
+) {
+  return pairedChat
+    ? Boolean(
+        choice?.executionAgentId &&
+          choice.expectedDefinitionFingerprint &&
+          choice.expectedDefinitionFingerprint === agent.definitionFingerprint,
+      )
+    : agentRunnability(agent).runnable;
+}
+
 /**
  * This tab's start choices, shared by every mounted composer: the Agent
  * chosen per context and the Model choice (provider and runtime options)
@@ -87,8 +102,8 @@ export function resetStartChoicesForTests() {
  * - **Agent**: this tab's choice for the context (shared, see
  *   `startChoices`), else without a Project the remembered one
  *   (`useContextAgent`, live), else the selection model's default, which in a
- *   Project is the same on every device. Only a pick from the Agent menu may be an
- *   Agent that cannot start; the remembered one and the default always can.
+ *   Project is the same on every device. Only a pick from the Agent menu or a saved
+ *   default may be an Agent that cannot start; the remembered one always can.
  *   Choosing an Agent that can start also remembers it.
  * - **Model**: this tab's choice for the Agent (provider and runtime
  *   options included), else the default, which already reads the
@@ -133,9 +148,10 @@ export function useStartSelection(selection: SelectionModel, context: string) {
     Boolean(modelChoiceFor(target)?.executionAgentId);
   // An Agent picked from the menu in this tab is shown even when it cannot
   // start here: the person can still run it on another Station or fix it.
-  // Every other source (a choice made on the way to setup, the remembered
-  // Agent, the default) yields only an Agent that can start, so a broken or
-  // never-set-up Agent is never selected for the person. Searched by scope,
+  // So is a default somebody saved: the chat never moves to another Agent by
+  // itself. Every other source (a choice made on the way to setup, the
+  // remembered Agent, the only one ready) yields only an Agent that can start,
+  // so a never-set-up Agent is never selected for the person. Searched by scope,
   // not by the Agent list's search box, so typing a search never empties the
   // chip.
   const picked = tabChoice ? findAgent(tabChoice.slug) : undefined;
@@ -256,6 +272,17 @@ export function useStartSelection(selection: SelectionModel, context: string) {
     modelFor,
     modelChoiceFor,
     chooseModel,
+    // Home and the dock may receive the same catalog. Only fill the choice
+    // while the draft still needs a model on that Station.
+    chooseOnlyModel(target: AgentData, model: SelectableModel) {
+      const current = modelChoiceFor(target);
+      if (
+        current &&
+        current.environmentId === model.environmentId &&
+        !current.executionAgentId
+      )
+        chooseModel(target, model);
+    },
     seedModelChoice,
     resetModel,
     setRuntimeOption,

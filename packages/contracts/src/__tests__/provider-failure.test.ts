@@ -161,6 +161,8 @@ const expected: ReadonlyArray<readonly [string, ProviderFailureKind, boolean]> =
     ['provider-plan-quota-exhausted', 'quota_exhausted', false],
     ['provider_model_unavailable', 'model_unavailable', false],
     ['sandbox_unavailable', 'permission_denied', false],
+    ['engine_owner_only', 'permission_denied', false],
+    ['recipient_source_private_address', 'permission_denied', false],
     ['step_engine_unsupported', 'input_unsupported', false],
     ['provider_session_start_failed', 'unavailable', true],
     ['provider_session_starting', 'busy', true],
@@ -180,6 +182,9 @@ const expected: ReadonlyArray<readonly [string, ProviderFailureKind, boolean]> =
     ['worktree_unavailable', 'permission_denied', false],
     ['parallel_writer_refused', 'permission_denied', false],
     ['tool_not_allowed', 'permission_denied', false],
+    ['access_ended', 'permission_denied', false],
+    ['owner_answers_first', 'permission_denied', false],
+    ['chat-owner-unreadable', 'permission_denied', false],
   ];
 
 describe('provider failure wire contract', () => {

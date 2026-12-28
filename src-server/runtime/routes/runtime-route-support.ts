@@ -211,7 +211,11 @@ export function createScheduledTurnAdapter(
       // gets no caller, and the model is told it has no Station tools.
       const owner = receipt.job.createdBy;
       const run = owner
-        ? openNativeStationControlRequestRun({ principalId: owner.userId })
+        ? openNativeStationControlRequestRun({
+            principalId: owner.userId,
+            // RD-1: the standing of the device that created the job.
+            narrowed: owner.standing === 'narrowed',
+          })
         : undefined;
       const generate = () =>
         agent.generateText(
@@ -739,6 +743,8 @@ export function configureRuntimeSupportServices(
      */
     conversationRuns?: ScheduledConversationRunner;
     jobRefusal?: import('../../services/scheduling/builtin-scheduler.js').BuiltinSchedulerOptions['jobRefusal'];
+    /** Whose automations run. Absent (hosted): everybody's. */
+    jobOwnership?: import('../../services/scheduling/job-owner-hold.js').JobOwnership;
     /** #5070: runs a Project job as a Task. Absent: no Project jobs. */
     projectRuns?: ScheduledProjectRunner;
     /** #5069: which Projects hold their schedules. */
@@ -1048,6 +1054,7 @@ export function configureRuntimeSupportServices(
     builtin: {
       notificationService,
       jobRefusal: options.jobRefusal,
+      ...(options.jobOwnership ? { jobOwnership: options.jobOwnership } : {}),
       turnAdapter: createScheduledTurnAdapter(context.activeAgents, (slug) =>
         context.agentService.assertMayWork(slug),
       ),
@@ -1118,11 +1125,13 @@ export function configureRuntimeSupportServices(
               provider: 'task-dispatch',
               sourceSurface: 'external-monitor',
               fullAccessGrant: null,
-              // An external monitor acts for no request; this Station's
-              // operator configured it and owns (reads) the session it
-              // dispatches, but the monitored source drives it, so it acts
-              // for no one.
-              ownerUserId: LOCAL_OPERATOR_PRINCIPAL_ID,
+              // An external monitor acts for no request. Whoever set the job
+              // up owns (reads) the session it dispatches, but the monitored
+              // source drives it, so it acts for no one. A job without a
+              // creator gets here only as the owner's: else it is held
+              // (`job-owner-hold.ts`).
+              ownerUserId:
+                input.createdBy?.userId ?? LOCAL_OPERATOR_PRINCIPAL_ID,
               ownerAttribution: UNATTRIBUTED_AGENT_OWNER_ATTRIBUTION,
               monitor: {
                 agentId: input.agentId,
@@ -1307,6 +1316,10 @@ export function configureRuntimeSupportServices(
         ),
       deviceHasOwnerStanding: (deviceId) =>
         context.environmentSecurityService.deviceHasOwnerStanding(deviceId),
+      isNamedAsStation: (deviceId) =>
+        context.environmentSecurityService.devicePairing.isNamedAsStation(
+          deviceId,
+        ),
       finishedAlertHeld: (threadId) =>
         finishedAlertEpisodes.isPending(threadId),
       finishedAlertRelease: (threadId) =>
@@ -1404,6 +1417,56 @@ export function configureRuntimeSupportServices(
     },
     {
       pullRequestFeedback: options.pullRequestFeedback,
+      automations: () => schedulerService.listJobs(),
+      accessTokensWaiting: () =>
+        context.environmentSecurityService.devicePairing.tokensWaitingForOwner(),
+      loginOfDevice: (deviceId) =>
+        context.environmentSecurityService.devicePairing.loginOfDevice(
+          deviceId,
+        ),
+      openPrincipal: (principalId) =>
+        context.environmentSecurityService.devicePairing.isOpenPrincipalId(
+          principalId,
+        ),
+      tokenMaker: (tokenId) =>
+        context.environmentSecurityService.devicePairing.tokenMakerName(
+          tokenId,
+        ),
+      openLogins: () =>
+        context.environmentSecurityService.devicePairing.openLogins(),
+      // A device connected with a code that waits for "This is my device".
+      // One under a Tailscale sign-in is answered with that sign-in, so it
+      // is not asked a second time here. A removed device is not asked at
+      // all: it can't act any more, and Devices with access still lists it
+      // with its own question (a decision, not an oversight).
+      waitingDevices: () =>
+        context.environmentSecurityService.devicePairing
+          .listDevices()
+          .filter(
+            (device) =>
+              device.ownerConfirmation === 'unconfirmed' &&
+              device.revokedAt === null &&
+              device.principalBinding === undefined &&
+              device.requester?.login === undefined,
+          )
+          .map((device) => ({
+            id: device.id,
+            name: device.name,
+            since: device.issuedAt ?? device.createdAt,
+            scope: device.scope,
+            ...(device.lastSeenFrom === 'tailnet'
+              ? { lastUsedOverTailscale: true as const }
+              : {}),
+            // As Devices with access says who approved it.
+            ...(device.approvedBy?.kind === 'operator'
+              ? { approvedBy: 'the Station owner' }
+              : device.approvedBy?.kind === 'device' &&
+                  device.approvedBy.deviceName
+                ? { approvedBy: device.approvedBy.deviceName }
+                : {}),
+          })),
+      ownLogin: () =>
+        context.environmentSecurityService.devicePairing.ownLogin(),
       ...(options.flowRunProjects
         ? {
             stoppedFlowRuns: () =>

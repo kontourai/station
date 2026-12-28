@@ -1,20 +1,6 @@
-import type { AuthorityObservation } from '@kontourai/station-contracts/authority-observation';
-import {
-  LOCAL_OPERATOR_PROVIDER,
-  LOCAL_OPERATOR_SUBJECT,
-} from '@kontourai/station-contracts/principal';
 import type { ReactNode } from 'react';
 
-export function settingsStationAccess(
-  observation: AuthorityObservation | null,
-) {
-  if (!observation) return undefined;
-  return observation.grant.kind === 'operator' ||
-    observation.principal.id ===
-      `human:${LOCAL_OPERATOR_PROVIDER}:${LOCAL_OPERATOR_SUBJECT}`
-    ? 'Owner'
-    : 'Member';
-}
+export { settingsStationAccess } from '../../hooks/useStationPolicyReadOnly';
 
 export function StationSettingFields({
   readOnly,

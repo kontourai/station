@@ -109,6 +109,10 @@ export function requestInstanceKey(item: AttentionItem): string {
       );
     case 'session-failed':
     case 'setup-incomplete':
+    case 'automations-held':
+    case 'access-tokens-waiting':
+    case 'login-owner':
+    case 'device-owner':
     case 'gate-route-back':
     case 'gate-blocked':
     case 'pull-request-feedback':

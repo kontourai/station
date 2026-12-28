@@ -21,6 +21,7 @@ import { PageRow } from '../components/PageRow';
 import { PageSection } from '../components/PageSection';
 import { Empty, ErrorState } from '../components/state';
 import { NavigationProvider } from '../contexts/NavigationContext';
+import { CustomizeDetailTitle } from '../views/customize/CustomizeDetailTitle';
 
 const REPO_ROOT = resolve(import.meta.dirname, '../../../');
 const css = [
@@ -31,6 +32,7 @@ const css = [
   '../views/page-layout.css',
   '../components/state/state-family.css',
   '../components/Count.css',
+  '../views/customize/CustomizeDetailTitle.css',
 ]
   .map((path) => resolveCssImports(resolve(import.meta.dirname, path)))
   .join('\n');
@@ -198,6 +200,15 @@ describe.skipIf(!chromiumIsInstalled(REPO_ROOT))('the edges of a card', () => {
           return {
             header: box('.page__header').height - box('.page__title').height,
             arrow: box('.page-row__chevron'),
+            glyph: box('.page-row__chevron > svg'),
+            outside: Math.max(
+              ...['.page-section', '.page-row', '.page-row__aside'].map(
+                (selector) => {
+                  const element = document.querySelector(selector)!;
+                  return element.scrollWidth - element.clientWidth;
+                },
+              ),
+            ),
             content,
             row,
             above: content.top - row.top,
@@ -208,8 +219,11 @@ describe.skipIf(!chromiumIsInstalled(REPO_ROOT))('the edges of a card', () => {
         expect(measured.below).toBeCloseTo(measured.above, 0);
         expect(measured.arrow.width).toBeGreaterThan(0);
         expect(measured.arrow.left).toBeGreaterThan(measured.content.right - 1);
-        // The drawing keeps 4 px inside its box, and ends where the row ends.
-        expect(measured.arrow.right - 4).toBeCloseTo(measured.row.right, 0);
+        // The drawing keeps 4 px free inside its box, and ends where the row
+        // ends. The free edge is cut off, so nothing lies outside the row.
+        expect(measured.glyph.right - 4).toBeCloseTo(measured.row.right, 0);
+        expect(measured.arrow.right).toBeCloseTo(measured.row.right, 0);
+        expect(measured.outside).toBe(0);
       } finally {
         await page.close();
       }
@@ -380,6 +394,63 @@ describe.skipIf(!chromiumIsInstalled(REPO_ROOT))('the edges of a card', () => {
         expect(above).toBeGreaterThanOrEqual(15);
         // The line itself is 1 px of the header.
         expect(Math.abs(above - below)).toBeLessThanOrEqual(1.5);
+      } finally {
+        await page.close();
+      }
+    },
+  );
+
+  test.each([320, 390, 1440])(
+    'a page’s title stands beside its icon, however long it is, at %ipx',
+    async (width) => {
+      const titles = ['Codex', 'Choose the invoice numbering scheme', LONG];
+      // Long enough that it never fits beside a name on a phone.
+      const state = 'Waiting for somebody to sign in again';
+      const { container, unmount } = render(
+        <>
+          {titles.map((name) => (
+            <h1 key={name} className="page__title">
+              <CustomizeDetailTitle
+                icon={<svg width="16" height="16" />}
+                name={name}
+                status={<span className="state">{state}</span>}
+              />
+            </h1>
+          ))}
+        </>,
+      );
+      const html = container.innerHTML;
+      unmount();
+      const page = await browser.newPage({ viewport: { width, height: 600 } });
+      try {
+        await page.setContent(
+          `<!doctype html><style>${css}</style><body style="margin:0;padding:16px">${html}</body>`,
+        );
+        const measured = await page.$$eval('.page__title', (all) =>
+          all.map((title) => {
+            const text = title.querySelector('.customize-detail-title__text')!;
+            const words = document.createRange();
+            words.selectNodeContents(text.firstChild!);
+            const line = words.getClientRects()[0];
+            const box = (selector: string) =>
+              title.querySelector(selector)!.getBoundingClientRect();
+            const icon = box('.customize-detail-title__tile');
+            return {
+              icon: icon.width,
+              between: line.left - icon.right,
+              middle:
+                (line.top + line.bottom) / 2 - (icon.top + icon.bottom) / 2,
+              right: text.getBoundingClientRect().right,
+            };
+          }),
+        );
+        expect(measured).toHaveLength(titles.length);
+        for (const [index, title] of measured.entries()) {
+          expect(title.icon, titles[index]).toBe(measured[0].icon);
+          expect(title.between, titles[index]).toBeCloseTo(12, 0);
+          expect(Math.abs(title.middle), titles[index]).toBeLessThanOrEqual(1);
+          expect(title.right, titles[index]).toBeLessThanOrEqual(width - 16);
+        }
       } finally {
         await page.close();
       }

@@ -46,6 +46,7 @@ import { Header } from './components/header/Header';
 import { LazyBoundary } from './components/LazyBoundary';
 import { NativeContextMenuGuard } from './components/NativeContextMenuGuard';
 import { ConnectionBannerSource } from './components/notifications/ConnectionBannerSource';
+import { DataFolderBannerSource } from './components/notifications/DataFolderBannerSource';
 import { HomeRecoveryBannerSource } from './components/notifications/HomeRecoveryBannerSource';
 import { HiddenWarningsPreviewContext } from './components/notifications/hidden-warnings';
 import {
@@ -98,6 +99,11 @@ const loadShortcutsCheatsheet = () =>
     default: module.ShortcutsCheatsheet,
   }));
 
+const loadHomeWaitingDeviceNotice = () =>
+  import('./views/home/HomeWaitingDeviceNotice').then((module) => ({
+    default: module.HomeWaitingDeviceNotice,
+  }));
+
 const loadHomeRouteHostFailure = () =>
   import('./app-shell/HomeRouteHostFailure');
 
@@ -137,6 +143,7 @@ import { useNotificationOsAlerts } from './hooks/useNotificationOsAlerts';
 import { usePushNotifications } from './hooks/usePushNotifications';
 import { useQueryCacheReconnectSync } from './hooks/useQueryCacheReconnectSync';
 import { useServerEventsListener } from './hooks/useServerEventsListener';
+import { useDeviceWaitsForOwner } from './hooks/useStationPolicyReadOnly';
 import { useTurnNotificationReads } from './hooks/useTurnNotificationReads';
 import { checkServerHealth, probeServerConnection } from './lib/serverHealth';
 import type { NavigationView } from './types';
@@ -266,6 +273,7 @@ function App({
     isPending: projectsLoading,
     isError: projectsError,
   } = useScopedProjectsQuery();
+  const awaitingOwner = useDeviceWaitsForOwner();
   const appConfig = useConfig();
   const { settings: featureSettings } = useFeatureSettings();
   const pushNotifications = usePushNotifications({
@@ -401,7 +409,7 @@ function App({
   const projectSelectApplied = useRef(false);
   useEffect(() => {
     if (projectSelectApplied.current) return;
-    if (!requestedProject) return;
+    if (awaitingOwner || !requestedProject) return;
     if (projectsLoading) return;
 
     if (!matchedRequestedProject) {
@@ -424,6 +432,7 @@ function App({
       navigate(`/projects/${matchedRequestedProject.slug}`);
     }
   }, [
+    awaitingOwner,
     requestedProject,
     matchedRequestedProject,
     projectsLoading,
@@ -769,7 +778,13 @@ function App({
   // shell through `MainRegionSurface`, which is where a null or `home`
   // occupant lands.
   const renderHomeRoute = () =>
-    homeSurface.status === 'pending' && !homeSurfaceSettled ? (
+    awaitingOwner ? (
+      <LazyBoundary
+        load={loadHomeWaitingDeviceNotice}
+        pending={null}
+        componentProps={{}}
+      />
+    ) : homeSurface.status === 'pending' && !homeSurfaceSettled ? (
       <HomeRoutePendingSkeleton />
     ) : homeSurface.status === 'host-unavailable' ? (
       <HomeRouteHostUnavailable
@@ -878,6 +893,7 @@ function App({
                   </AfterFirstView>
                   <ConnectionBannerSource />
                   <HomeRecoveryBannerSource />
+                  <DataFolderBannerSource />
                   <StationDetailsHost />
 
                   {showShortcutsCheatsheet && (
@@ -946,7 +962,12 @@ function App({
                 the outlet when the full-screen dock hides it. */}
                   <DetailFooterSlot hidden={isAmbientMobileDockFullscreen} />
 
-                  {showAmbientChatDock && <RegionShells />}
+                  {/* Full-page Chat owns its conversation. Only a file the reader
+                      opened there can bring up a region beside or over it. */}
+                  {!isPanePopOut &&
+                    (showAmbientChatDock || layoutChatPlacement !== 'none') && (
+                      <RegionShells chatFilesOnly={!showAmbientChatDock} />
+                    )}
                   {!isPanePopOut && (
                     <>
                       <CommandPaletteHost />

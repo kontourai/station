@@ -308,7 +308,7 @@ describe('assistant row identity composition (station#1434)', () => {
     });
 
     expect(container.querySelector('.message__model-claims')).toBeNull();
-    expect(occurrences(container, '3.7 Sonnet Latest')).toBe(0);
+    expect(occurrences(container, 'Claude 3.7 Sonnet Latest')).toBe(0);
     expect(occurrences(container, 'claude-3-7-sonnet-latest')).toBe(0);
   });
 
@@ -330,7 +330,7 @@ describe('assistant row identity composition (station#1434)', () => {
     // #1536 B5: through the shared identity rule. The private table this
     // replaced answered "Custom" for every model newer than Claude 3, so a row
     // running claude-opus-5 named it "Custom" while Home named it "Opus 5".
-    expect(screen.getByText('3.7 Sonnet Latest')).toBeTruthy();
+    expect(screen.getByText('Claude 3.7 Sonnet Latest')).toBeTruthy();
     // The unreadable record is still reachable — and still honest about
     // reading nothing (#2211: from the overflow menu's dialog).
     await openProvenanceDialog();
@@ -372,7 +372,7 @@ describe('assistant row identity composition (station#1434)', () => {
     expect(copy?.querySelector('svg')?.getAttribute('aria-hidden')).toBe(
       'true',
     );
-    expect(screen.getByText('3.7 Sonnet Latest')).toBeTruthy();
+    expect(screen.getByText('Claude 3.7 Sonnet Latest')).toBeTruthy();
     expect(screen.getByText('Here is the answer.')).toBeTruthy();
   });
   /**
@@ -397,7 +397,7 @@ describe('assistant row identity composition (station#1434)', () => {
     // The exact string is the whole assertion: neither the raw id nor the
     // retired table's "Custom" can satisfy it, so restating those as separate
     // `not.toBe` lines proved nothing the equality did not already.
-    expect(badge?.textContent).toBe('Opus 5');
+    expect(badge?.textContent).toBe('Claude Opus 5');
   });
 
   it('renders the badge for a row carrying no provenance at all', () => {
@@ -408,7 +408,7 @@ describe('assistant row identity composition (station#1434)', () => {
     });
 
     expect(container.querySelector('.message__model-badge')?.textContent).toBe(
-      'Opus 5 (1M)',
+      'Claude Opus 5 (1M)',
     );
   });
 });

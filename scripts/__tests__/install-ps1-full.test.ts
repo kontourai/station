@@ -1,4 +1,4 @@
-import { spawn, spawnSync } from 'node:child_process';
+import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { generateKeyPairSync, type KeyObject } from 'node:crypto';
 import {
   cpSync,
@@ -19,6 +19,7 @@ import { createServer, type Server } from 'node:net';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
+import { freeTestPort } from '../../src-server/__test-utils__/no-running-station.js';
 import { trackTempDirs } from '../../src-server/__test-utils__/temp-dirs.js';
 import {
   buildWindowsArchive,
@@ -97,16 +98,10 @@ function fixture(channel: Fixture['channel'] = 'nightly'): Fixture {
 
 /** Two loopback ports nothing listens on (the nightly port probe needs that). */
 async function freePorts(): Promise<[number, number]> {
-  const ports: number[] = [];
-  for (let index = 0; index < 2; index += 1) {
-    const server = createServer();
-    await new Promise<void>((ready) =>
-      server.listen(0, '127.0.0.1', () => ready()),
-    );
-    ports.push((server.address() as { port: number }).port);
-    await new Promise((done) => server.close(done));
-  }
-  return [ports[0], ports[1]];
+  const first = await freeTestPort();
+  let second = await freeTestPort();
+  while (second === first) second = await freeTestPort();
+  return [first, second];
 }
 
 function core(
@@ -164,6 +159,7 @@ type CliRun = {
   root: string;
   home: string;
   installRoot: string;
+  temp: (string | null)[];
 };
 
 /** The CLI runs recorded since the last call, oldest first. */
@@ -339,6 +335,41 @@ describe('install.ps1 installer core: full install (#2675 W2)', () => {
     expect(verbs(takeCliRuns(f))).toEqual(['start@0.7.0-nightly.12']);
   });
 
+  it.each([
+    ['both named', { TEMP: '/own/a', TMP: '/own/b' }],
+    ['only TEMP', { TEMP: '/own/a' }],
+    ['only TMP', { TMP: '/own/b' }],
+    ['none', {}],
+  ] as [string, { TEMP?: string; TMP?: string }][])(
+    "starts Station with the person's own Temp folder, not the installer's, which goes: %s",
+    async (_name, own) => {
+      const f = fixture();
+      const [server, ui] = await freePorts();
+      const work = join(f.dir, 'work');
+      mkdirSync(work);
+      const result = install(
+        f,
+        buildWindowsArchive(f.dir, '0.7.0-nightly.12'),
+        {
+          STATION_INSTALLER_TEMP: work,
+          STATION_INSTALL_SERVER_PORT: String(server),
+          STATION_INSTALL_UI_PORT: String(ui),
+          ...own,
+        },
+      );
+      expect(result.status, result.stderr).toBe(0);
+      const runs = takeCliRuns(f);
+      expect(verbs(runs)).toEqual(['start@0.7.0-nightly.12']);
+      // On Windows, Node.js hands its own TEMP on where none is named: here
+      // that is this test's, still not the installer's.
+      const outer = process.platform === 'win32' ? process.env.TEMP : undefined;
+      expect(runs[0].temp).toEqual([
+        own.TEMP ?? outer ?? null,
+        own.TMP ?? null,
+      ]);
+    },
+  );
+
   it('uses the channel default ports when nothing is recorded or named', () => {
     const f = fixture();
     const result = install(f, buildWindowsArchive(f.dir, '0.7.0-nightly.12'), {
@@ -480,6 +511,65 @@ describe('install.ps1 installer core: full install (#2675 W2)', () => {
       `--ui-port=${ui}`,
     ]);
   });
+
+  it.runIf(process.platform === 'win32')(
+    "makes, marks and deletes nothing in somebody else's data folder",
+    async () => {
+      const f = fixture();
+      const [server, ui] = await freePorts();
+      const env = {
+        STATION_INSTALL_SERVER_PORT: String(server),
+        STATION_INSTALL_UI_PORT: String(ui),
+        // Named on purpose, so that data from elsewhere may be used.
+        STATION_HOME: f.home,
+      };
+      // Windows' own guest account: real on every computer. Only as an owner.
+      const giveToGuest = (path: string) =>
+        execFileSync(
+          'powershell.exe',
+          [
+            '-NoProfile',
+            '-NonInteractive',
+            '-Command',
+            `$me = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value; $a = [IO.Directory]::GetAccessControl('${path}'); $a.SetOwner((New-Object Security.Principal.SecurityIdentifier ($me -replace '-\\d+$', '-501'))); [IO.Directory]::SetAccessControl('${path}', $a)`,
+          ],
+          { windowsHide: true },
+        );
+      const archive = buildWindowsArchive(f.dir, '0.7.0-nightly.12');
+      mkdirSync(f.home, { recursive: true });
+      giveToGuest(f.home);
+      // The reason too: any other fault would end with 1 as well.
+      const theirs = /the data folder .+ belongs to .+\\.+Nothing was changed/;
+      const refused = install(f, archive, env);
+      expect(refused.status).toBe(1);
+      expect(refused.stderr).toMatch(theirs);
+      expect(readdirSync(f.home)).toEqual([]);
+      // One with data is used as before.
+      writeFileSync(join(f.home, '.station-home-schema.json'), '{"version":1}');
+      const quiet = { ...env, STATION_INSTALL_NO_START: '1' };
+      const used = install(f, archive, quiet);
+      expect(used.status, used.stderr).toBe(0);
+      // One that the installer made, and that was handed over since.
+      const g = fixture();
+      const made = install(g, buildWindowsArchive(g.dir, '0.7.0-nightly.12'), {
+        ...quiet,
+        STATION_HOME: g.home,
+      });
+      expect(made.status, made.stderr).toBe(0);
+      giveToGuest(g.home);
+      const purge = core(g, { STATION_HOME: g.home }, [
+        'uninstall',
+        '-PurgeData',
+      ]);
+      expect(purge.status).toBe(1);
+      expect(purge.stderr).toMatch(
+        /the data folder .+ belongs to .+\\.+your data was not deleted/,
+      );
+      expect(existsSync(g.home)).toBe(true);
+      expect(existsSync(g.installRoot)).toBe(true);
+    },
+    60_000,
+  );
 
   it('removes a first install that does not start', async () => {
     const f = fixture();
@@ -959,6 +1049,43 @@ describe('install.ps1 installer core: a launcher service in the update path (#26
     },
   );
 
+  it('changes nothing while a launcher runs from the installation that no service here belongs to', () => {
+    const f = serviceInstalled();
+    rmSync(join(f.home, 'service'), { recursive: true });
+    const lock = join(f.installRoot, 'runtime', 'service-state.lock');
+    writeFileSync(lock, JSON.stringify({ pid: process.pid }));
+    const next = buildWindowsArchive(f.dir, '0.7.0-nightly.13');
+    const upgraded = install(f, next);
+    expect(upgraded.status).toBe(1);
+    expect(upgraded.stderr).toContain(
+      `another Station launcher runs from this installation, and no service in ${real(f.home)} belongs to it. Nothing was changed.`,
+    );
+    expect(upgraded.stderr).toContain(
+      'choose Check for server updates in Settings > Advanced > System',
+    );
+    const removed = core(f, {}, ['uninstall']);
+    expect(removed.status).toBe(1);
+    expect(removed.stderr).toContain('--base=<its data folder>');
+    expect(versionDirs(f)).toEqual(['0.7.0-nightly.12']);
+    expect(takeCliRuns(f)).toEqual([]);
+    // Damaged, as after a crash: not the same as nobody running.
+    for (const text of ['', '{"pid":', '{"pid":0}']) {
+      writeFileSync(lock, text);
+      for (const stopped of [install(f, next), core(f, {}, ['uninstall'])]) {
+        expect(stopped.status).toBe(1);
+        expect(stopped.stderr).toContain(`${real(lock)} can't be read`);
+        expect(stopped.stderr).toContain('delete that file and try again');
+      }
+    }
+    expect(versionDirs(f)).toEqual(['0.7.0-nightly.12']);
+    expect(takeCliRuns(f)).toEqual([]);
+    // Left by a computer that was switched off: that id is somebody else's now.
+    writeFileSync(lock, JSON.stringify({ pid: process.pid }));
+    utimesSync(lock, new Date(0), new Date(0));
+    expect(install(f, next).status).toBe(0);
+    expect(versionDirs(f)).toContain('0.7.0-nightly.13');
+  });
+
   it('leaves an update alone that a launcher is still finishing, but not one whose process id was reused', () => {
     const f = serviceInstalled();
     const runtime = join(f.installRoot, 'runtime');
@@ -1107,6 +1234,19 @@ describe('install.ps1 installer core: uninstall (#2675 W2)', () => {
       expect(existsSync(f.home)).toBe(false);
     },
   );
+
+  it('deletes no data folder that was not there when it began', () => {
+    const f = installed();
+    renameSync(f.home, `${f.home}-away`);
+    const appears = join(f.home, 'somebody.txt');
+    const result = core(f, { STATION_TEST_CLI_MAKES: appears }, [
+      'uninstall',
+      '-PurgeData',
+    ]);
+    expect(result.status, result.stderr).toBe(0);
+    expect(existsSync(f.installRoot)).toBe(false);
+    expect(readFileSync(appears, 'utf8')).toBe('not yours');
+  });
 
   it('keeps the copies of a failed update unless they are named', () => {
     const f = installed();

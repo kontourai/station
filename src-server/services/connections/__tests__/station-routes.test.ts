@@ -62,8 +62,8 @@ describe('createStationRoutesResolver', () => {
     const resolve = createStationRoutesResolver({
       boundAddress: () => ({ address: '0.0.0.0', family: 'IPv4', port: 3774 }),
       networkInterfaces: () => INTERFACES,
-      servedOrigins: async () => ['https://kontour.python-smelt.ts.net'],
-      magicDnsHost: async () => 'kontour.python-smelt.ts.net',
+      servedOrigins: async () => ['https://kontour.example.ts.net'],
+      magicDnsHost: async () => 'kontour.example.ts.net',
       environmentId: async () => 'env-home',
     });
     expect(await resolve()).toEqual({
@@ -71,10 +71,10 @@ describe('createStationRoutesResolver', () => {
       routes: [
         { kind: 'lan', url: 'http://192.168.50.16:3774' },
         { kind: 'tailscale', url: 'http://100.77.142.114:3774' },
-        { kind: 'tailscale', url: 'http://kontour.python-smelt.ts.net:3774' },
+        { kind: 'tailscale', url: 'http://kontour.example.ts.net:3774' },
         {
           kind: 'tailscale-https',
-          url: 'https://kontour.python-smelt.ts.net',
+          url: 'https://kontour.example.ts.net',
         },
       ],
     });
@@ -106,7 +106,7 @@ describe('createStationRoutesResolver', () => {
       }),
       networkInterfaces: () => INTERFACES,
       servedOrigins: async () => undefined,
-      magicDnsHost: async () => 'kontour.python-smelt.ts.net',
+      magicDnsHost: async () => 'kontour.example.ts.net',
       environmentId: async () => 'env-home',
     });
     expect((await resolve()).routes).toEqual([

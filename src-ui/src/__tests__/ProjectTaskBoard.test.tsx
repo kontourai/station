@@ -242,6 +242,8 @@ describe('ProjectTaskBoard', () => {
       1,
     );
     const card = within(lane('In progress')).getByRole('article');
+    expect(within(card).getByText('Working')).toBeTruthy();
+    expect(within(card).queryByText(/^(Active|Updated) /)).toBeNull();
     const title = within(card).getByRole('link', { name: 'Work running' });
     const pullRequest = within(card).getByRole('button', {
       name: 'PR #12 · Ready to merge',
@@ -280,6 +282,8 @@ describe('ProjectTaskBoard', () => {
     const pending = session('run', {
       lifecycleState: 'review_pending',
       pendingReview: true,
+      hasActiveTurn: true,
+      updatedAt: new Date(NOW).toISOString(),
     });
     const tasks = [
       task('approval', { sessionId: 'run' }),
@@ -291,6 +295,9 @@ describe('ProjectTaskBoard', () => {
     expect(
       within(lane('In progress')).getByText('Waiting on you'),
     ).toBeTruthy();
+    expect(
+      within(lane('In progress')).queryByText(/^(Active |Updated |Working)/),
+    ).toBeNull();
     expect(screen.queryByRole('region', { name: 'Needs you' })).toBeNull();
     const shelf = screen.getByRole('button', {
       name: /Blocked · 1 · 1 waiting on you/,
@@ -381,7 +388,7 @@ describe('ProjectTaskBoard', () => {
     expect(cardTitles('In progress')).toEqual(['Work approve']);
   });
 
-  test('a kept PR without a current session shows its own status alone', () => {
+  test('a kept PR shows its own status and its refresh never dates the Task', () => {
     const tasks = [task('kept')];
     given({
       tasks,
@@ -392,9 +399,78 @@ describe('ProjectTaskBoard', () => {
       screen.getByRole('button', { name: 'PR #12 · Ready to merge' }),
     ).toBeTruthy();
     expect(screen.queryByText('Not started')).toBeNull();
+    expect(screen.getByText('Updated 5d ago')).toBeTruthy();
   });
 
-  test('cards label dates, relative times and current activity consistently', () => {
+  test('a PR waiting for another reviewer names the wait once without a date', () => {
+    const tasks = [task('review')];
+    given({
+      tasks,
+      pullRequests: {
+        review: [
+          pr('12', { readiness: 'blocked', reviewDecision: 'review_required' }),
+        ],
+      },
+    });
+    render(<Harness tasks={tasks} />);
+    expect(
+      screen.getByRole('button', { name: 'PR #12 · Waiting for review' }),
+    ).toBeTruthy();
+    expect(screen.queryByText(/^(Active |Updated |Waiting on you)/)).toBeNull();
+  });
+
+  test('run waits stay visible without a second activity line', () => {
+    const tasks = ['engine', 'limit', 'scheduled', 'peer'].map((id) =>
+      task(id, { sessionId: id }),
+    );
+    given({
+      tasks,
+      sessions: [
+        session('engine', {
+          lifecycleState: 'running',
+          hasActiveTurn: true,
+          engineStartWait: { since: '2026-11-15T11:59:50Z' },
+        }),
+        session('limit', {
+          lifecycleState: 'failed',
+          lastEventMethod: 'runtime.error',
+          lastRuntimeErrorUsageLimit: true,
+        }),
+        session('scheduled', {
+          lifecycleState: 'idle',
+          nextWakeUpAt: '2026-11-15T12:30:00Z',
+        }),
+        session('peer', {
+          lifecycleState: 'canceled',
+          ownedWork: {
+            state: 'waiting-on-peer',
+            ownLifecycleState: 'canceled',
+            runningChildCount: 0,
+            pendingStopCount: 1,
+            pendingStops: [{ custody: 'peer', reason: 'pending', count: 1 }],
+          },
+        }),
+      ],
+    });
+    render(<Harness tasks={tasks} />);
+    const card = (id: string) =>
+      within(
+        screen.getByRole('link', { name: `Work ${id}` }).closest('article')!,
+      );
+    expect(
+      card('engine').getByText('Waiting for another engine to start'),
+    ).toBeTruthy();
+    expect(
+      card('limit').getByText('Waiting on you · Usage limit reached'),
+    ).toBeTruthy();
+    expect(card('scheduled').getByText('Waiting')).toBeTruthy();
+    expect(
+      card('peer').getByText('Waiting on another Station process'),
+    ).toBeTruthy();
+    expect(screen.queryByText(/^(Active |Updated |Working)/)).toBeNull();
+  });
+
+  test('idle cards date the update even when it just happened', () => {
     const tasks = [
       task('old', { status: 'done', updatedAt: '2026-11-03T12:00:00Z' }),
       task('current', { updatedAt: new Date(NOW).toISOString() }),
@@ -403,10 +479,11 @@ describe('ProjectTaskBoard', () => {
     ];
     given({ tasks });
     render(<Harness tasks={tasks} />);
-    expect(within(lane('Done')).getByText(/^Active /)).toBeTruthy();
-    expect(within(lane('In review')).getByText('Active 20m ago')).toBeTruthy();
-    expect(screen.getByText('Active now')).toBeTruthy();
-    expect(screen.getByText('Active 1h ago')).toBeTruthy();
+    expect(within(lane('Done')).getByText(/^Updated /)).toBeTruthy();
+    expect(within(lane('In review')).getByText('Updated 20m ago')).toBeTruthy();
+    expect(screen.getByText('Updated just now')).toBeTruthy();
+    expect(screen.getByText('Updated 1h ago')).toBeTruthy();
+    expect(screen.queryByText(/^Active /)).toBeNull();
     expect(screen.queryByText('Not started')).toBeNull();
   });
 

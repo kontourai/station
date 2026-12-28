@@ -1,0 +1,7 @@
+{
+  "revision": "1866066a9b307601713488e156ee180704257381",
+
+  "notes": [
+    {"path":"docs/reference/api.md","note":"Edited: plugin operator-only routes need owner-device standing; a host-shell grant is the approver's to give only with operator standing; on a personal Station only the operator views every Project's Sessions. Checked against operator-standing.ts, pairing-decision-authority.ts and heldToProjectRoles.","inputs":["docs/reference/api.md"]}
+  ]
+}

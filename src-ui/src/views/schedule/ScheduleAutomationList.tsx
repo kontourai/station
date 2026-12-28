@@ -136,6 +136,8 @@ export function automationRowId(job: SchedulerJob): string {
 }
 
 export interface AutomationRowActions {
+  /** Whether one this person makes would run. */
+  maySetUp: boolean;
   /** Run now answered: a run started. */
   onRunStarted: (job: SchedulerJob) => void;
   /** Run now failed to start one (the row says how; this is for the page). */
@@ -386,6 +388,7 @@ function AutomationRow({
               label: 'Run now',
               disabled:
                 !!job.projectHold ||
+                !!job.wontRun ||
                 running ||
                 runNow.pending ||
                 pending === 'delete',
@@ -407,14 +410,16 @@ function AutomationRow({
                         key: 'resume',
                         label: 'Resume',
                         disabled:
-                          Boolean(pending) || job.projectHold === 'unavailable',
+                          Boolean(pending) ||
+                          !!job.wontRun ||
+                          job.projectHold === 'unavailable',
                         onSelect: () => actions.onResume(job),
                       },
                 ]),
             {
               key: 'edit',
               label: 'Edit',
-              disabled: job.projectHold === 'unavailable',
+              disabled: !!job.wontRun || job.projectHold === 'unavailable',
               haspopup: 'dialog' as const,
               onSelect: () => actions.onEdit(job),
             },
@@ -422,6 +427,7 @@ function AutomationRow({
               key: 'duplicate',
               label: 'Duplicate',
               haspopup: 'dialog' as const,
+              disabled: !actions.maySetUp,
               onSelect: () => actions.onDuplicate(job),
             },
             {

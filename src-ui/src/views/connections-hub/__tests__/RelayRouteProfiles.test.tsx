@@ -557,7 +557,7 @@ function configureEnrollmentHost() {
   );
 }
 
-function configureEnrollmentReadyRoute() {
+function configureEnrollmentReadyRoute(expiresAt = Date.now() + 3_600_000) {
   configureEnrollmentHost();
   const liveStore = currentProfileStore();
   const grant = {
@@ -570,7 +570,7 @@ function configureEnrollmentReadyRoute() {
     },
     stationSigningKeyId: 'sha256:station-signing-key',
     stationSigningGeneration: 3,
-    expiresAt: Date.now() + 3_600_000,
+    expiresAt,
   };
   mocks.grantInvoke.mockImplementation(async (command: string) => {
     if (command === 'station_profile_store_read') return liveStore;
@@ -580,7 +580,7 @@ function configureEnrollmentReadyRoute() {
         profileRevision: 12,
         stationId,
         enrollmentId,
-        grants: [{ metadata: grant, expired: false }],
+        grants: [{ metadata: grant, expired: expiresAt <= Date.now() }],
         cleanups: [],
       };
     throw new Error(`Unexpected native grant command: ${command}`);
@@ -879,6 +879,19 @@ describe('RelayRouteProfiles', () => {
     ).toBeTruthy();
   });
 
+  test('shows when saved access ended without promising renewal', async () => {
+    const expiresAt = new Date(2020, 11, 29, 4, 40).getTime();
+    configureEnrollmentReadyRoute(expiresAt);
+    renderRoutes();
+    fireEvent.click(await screen.findByText('Access'));
+    const ended = screen.getByText(/^Saved access ended/);
+    expect(ended.querySelector('time')?.textContent).toContain('2020');
+    expect(ended.querySelector('time')?.dateTime).toBe(
+      new Date(expiresAt).toISOString(),
+    );
+    expect(screen.queryByText(/While this app is open/)).toBeNull();
+  });
+
   test('redeems only from the explicit mounted route action and invalidates host grant status', async () => {
     const invitation = {
       version: 'station-broker-native-route-invitation/v2',
@@ -976,14 +989,36 @@ describe('RelayRouteProfiles', () => {
       'Invitation saved on this device. This does not confirm a live connection or current Station access.',
     );
     const expiryDetails = screen
-      .getByText('Expiry details')
+      .getByText('Access')
       .closest('details') as HTMLDetailsElement;
     expect(expiryDetails.open).toBe(false);
-    fireEvent.click(screen.getByText('Expiry details'));
+    fireEvent.click(screen.getByText('Access'));
     expect(expiryDetails.open).toBe(true);
-    expect(expiryDetails.textContent).toContain(
-      'This is its local expiry, not a live check of Station availability.',
+    const ends = within(expiryDetails).getByText(/^Saved access ends/);
+    const end = new Date(grant.expiresAt);
+    const time = ends.querySelector('time');
+    expect(time?.dateTime).toBe(end.toISOString());
+    expect(time?.textContent).toBe(
+      end.toLocaleString(undefined, {
+        day: 'numeric',
+        month: 'short',
+        year:
+          end.getFullYear() === new Date().getFullYear()
+            ? undefined
+            : 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+      }),
     );
+    const info = within(expiryDetails).getByRole('button', {
+      name: 'More about saved access',
+    });
+    expect(info.getAttribute('aria-expanded')).toBe('false');
+    fireEvent.click(info);
+    const explanation = screen.getByRole('tooltip', {
+      name: /whether the Station is available now/,
+    });
+    expect(info.getAttribute('aria-describedby')).toBe(explanation.id);
     expect(mocks.grantInvoke).toHaveBeenCalledWith(
       'station_native_relay_grant_redeem',
       expect.objectContaining({
@@ -2287,7 +2322,7 @@ describe('RelayRouteProfiles', () => {
     );
   });
 
-  test('explains foreground grant renewal and route cap on mobile', () => {
+  test('explains how to choose a Station while renewal is paused on mobile', () => {
     mocks.isDesktop = false;
     const template = mocks.profiles[0];
     mocks.profiles = Array.from({ length: 65 }, (_, index) => ({
@@ -2300,9 +2335,10 @@ describe('RelayRouteProfiles', () => {
     );
     expect(
       screen.getByText(
-        /approved routing grants renew while this app is awake/i,
+        'Choose a Station, then finish its steps to see shared Projects.',
       ),
     ).toBeTruthy();
+    expect(screen.queryByText(/While this app is open/)).toBeNull();
     expect(screen.getByText(/automatic grant renewal is paused/i)).toBeTruthy();
   });
 

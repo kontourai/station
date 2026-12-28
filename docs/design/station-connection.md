@@ -448,8 +448,11 @@ R's answer as S's. Do not change that middleware's trust semantics.
 ### Failure attribution and ownership on R
 
 The [request-principal owner](../../src-server/runtime/bootstrap/orchestration-request-principal.ts)
-resolves the peer credential to R's device principal labelled with S's name,
-or an independently bound person where that resolver establishes one. S's
+resolves a delegation credential to S's remote Station principal on R
+(`station:<deviceId>`, labelled with S's name), never a person (RD-10). An S
+released before that kind does not send `X-Station-Principal-Kinds: station`,
+so R's JSON answers name it in the older `human:device:<deviceId>` form it
+parses. S's
 people generally share that owner on R. Its inventory can include S's portable
 delegated work. Do not show this as a per-person private inbox or fabricate
 person attribution, presence, personal defaults or verified human authorship.
@@ -492,8 +495,10 @@ was doing: `describeReadFailure` says `<Station> refused this device access.`,
 and `describeWriteFailure` says `<Station> refused to <action>.` (for example
 `create the board`).
 Unknown errors get a useful fixed fallback. Raw `error.message` or `.code` is
-diagnostic data, never UI copy. Preserve domain-specific safe hints and their
-capability gates.
+diagnostic data, never UI copy. The exception is a few refusals with a known
+code, such as `owner_answers_first` and `chat-owner-unreadable`: their message
+is a sentence Station wrote for the person, and it is shown as it is. Preserve
+domain-specific safe hints and their capability gates.
 
 Locally authored validation guidance uses
 [`StationUiError`](../../src-ui/src/utils/StationUiError.ts). Construct it from

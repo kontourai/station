@@ -154,8 +154,11 @@ starting a second shell. Errors are `TerminalSessionError` with a `code`:
 `pty-unavailable` (the host's PTY backend is missing, or the host has no
 shell; its `message` is the server's reason), `connection-lost` and `protocol`. A refused ticket
 (`refused`, `credential-unavailable`) keeps the host's response as `cause`, a
-`StationHttpError` with its status, code and details, and uses its message. See the
-[socket protocol](api.md#terminal-socket-operator-transport).
+`StationHttpError` with its status, code and details. The terminal uses the
+host's message and adds a suggestion to ask the owner to connect the device
+for the general `station_owner_only` refusal. Specific sign-out advice stays
+unchanged, as does advice for a device awaiting ownership confirmation.
+See the [socket protocol](api.md#terminal-socket-operator-transport).
 
 `list` records carry `ordinal`, a shell's stable "Shell N" within its binding,
 and `restoredAt` when the shell was reopened after its host restarted.
@@ -733,7 +736,7 @@ This source addition requires a published version that exports `/agent`.
 | Durable delegation | `discoverDelegationOptions`, `delegateTask`, `observeDelegatedTask`, `observeDelegatedTaskEvents`, `continueDelegatedTask`, `listDelegatedTasks`, `lookupDelegationAttempt` |
 | Decisions and interruption | `respondToDelegatedTaskRequest`, `interruptDelegatedTask`, `respondToRequest`, `interruptTurn` |
 | Session observation | `getOrchestrationSession`, `getOrchestrationSessionDetailWindow`, `getOrchestrationSessionEventPage`, `getOrchestrationSessionEventWindow`, `getOrchestrationConversationEventWindow`, `getConversationUsageTree` |
-| Outputs | `listSessionOutputs`, `inspectSessionOutput` and their contract types. A `SessionOutputsRequestError` with status 503 means that Station could not read the file; its `code` is `session-output-changed` when the file was changed, moved or deleted since the agent delivered it |
+| Outputs | `listSessionOutputs`, `inspectSessionOutput` and their contract types. A `SessionOutputsRequestError` with status 503 means that Station could not read the file; its `code` is `session-output-changed` when the file was changed, moved or deleted since the agent delivered it, and `session-output-folder-gone` when the chat's folder is gone |
 | Failure handling | Canonical HTTP/authority errors, `ChatHttpError`, `ForegroundMessageIndeterminateError`, `DelegationApiError`, `SessionOutputsRequestError` |
 
 When the receiver reports the initial provider turn, `delegateTask` exposes
@@ -809,6 +812,12 @@ containing it.
 cursor as `Last-Event-ID` on the first request and continues updating the cursor
 from accepted SSE frames during transport retries. Callers should provide the
 last event they applied for the same server authority.
+A `station:reconnect` frame (`SSE_PLANNED_RECONNECT_EVENT` in
+`@kontourai/station-contracts/http`) announces that the server is ending the
+stream on purpose. It is not passed to `onMessage`; when the stream then ends,
+`fetchSSE` calls neither `onError` nor `onRetry`, waits the frame's `afterMs`
+(at most 10 seconds) and reconnects from the same cursor, with its backoff
+untouched.
 Browser visibility, focus and online signals can shorten a transient backoff
 once its minimum wait has elapsed. Those signals are coalesced per wait and
 spread reconnects by 100–999 ms, within the existing retry deadline. Explicit
@@ -2015,6 +2024,19 @@ Returns a query whose data is the current inbound paired-device registry from
 copy them into session or event records. An authorization or response failure
 is a query error, not an empty device list.
 
+#### `usePairedDeviceInventoryQuery(requestScope)`
+
+Reads the same registry under the captured Station and authority. Its data
+contains `devices` and, when the Station allows this reader to answer,
+`loginAnswers`. The optional `stationLogin` names the Tailscale sign-in on
+Station’s computer. It is `null` while Station needs that sign-in and Tailscale
+hasn’t answered, and absent when there is nothing to check. Each Tailscale sign-in has a decision
+(`open`, `mine` or `keep`), an `ownLogin` flag and the IDs of active devices
+that a device on that sign-in approved or widened. Older Stations omit
+the two sign-in fields. The operator can call
+`answerLoginOwner(login, isMine, apiBase?)` to answer for the whole
+Tailscale sign-in. The React hook is `useAnswerLoginOwnerMutation`.
+
 #### `useAllowedAddressesQuery(apiBase?)`
 
 Returns the web addresses a Station accepts requests from, from
@@ -2050,7 +2072,12 @@ call its `reset()` once the secret is captured; the settled mutation is then
 evicted at once. `setStationPersonGroup` resolves `{ person, revocations }`,
 where `revocations` is keyed by each device whose full access was reset.
 
-The three operator writes explicitly reject HTTP 202 `step_up_required` with
+For a token marked `waiting`, the owner can use
+`useKeepStationPersonTokenMutation` with `{ principalId, tokenId }`, one token
+at a time; nothing keeps several with one answer. This decision is also
+available to the Station app on the host with its original local grant.
+
+The group, mint and revoke writes explicitly reject HTTP 202 `step_up_required` with
 `StationStepUpRequiredError` (a `StationAccessError` with `status: 202` and
 `code: 'step_up_required'`). Its `transaction` contains `id`, `reviewUrl` and
 `expiresAt` for the UI's consent review and status handoff. The pending request
@@ -2647,7 +2674,8 @@ their conversation read scope. A missing or unreadable Project answers
 `400 project_not_found`, exposed as
 `UnifiedSearchRequestError.kind: 'project-not-found'`. A 400 without this code,
 including on older Stations, still reads as `'unavailable'`. Unfiltered Task
-search and Task open also respect the caller's readable Projects.
+search and Task open also respect the caller's readable Projects. Project
+members see only Tasks shared with them in those Projects.
 
 A chat result from the linked pull request search carries `provider`, the
 forge of the pull request it matched (`github` or `gitlab`), so Find can head
@@ -2894,7 +2922,8 @@ it settles.
 ### `usePluginPaneAppsCapability()` and `useAddPluginPaneAppMutation(options?)`
 
 `usePluginPaneAppsCapability()` reads whether the host advertises
-`pluginPaneApps`; `null` means its handshake could not be read, and an older
+`pluginPaneApps`. An error means its handshake could not be read, which is not a
+"no"; the hook asks again every five seconds until it has an answer. An older
 host answers the route 404. `useAddPluginPaneAppMutation()` posts
 `{ plugin, paneId }` to `/api/me/layouts/from-plugin-pane` and answers the
 caller's Board that renders that pane, the one it already made when the pane
@@ -2917,7 +2946,7 @@ are still unchanged, and invalidates `['me', 'layouts']`.
 ### `usePluginLayoutAppsCapability(enabled?)` and `useAddPluginLayoutAppMutation(options?)`
 
 `usePluginLayoutAppsCapability()` reads whether the host advertises
-`pluginLayoutApps`, with the same `null` meaning as above.
+`pluginLayoutApps`, with the same errors and repeats as above.
 `useAddPluginLayoutAppMutation()` posts `{ plugin, layoutSlug? }` to
 `/api/me/layouts/from-plugin-layout` (client: `addPluginLayoutApp`) and
 answers the caller's Board made from that plugin layout, the one it already
@@ -3403,7 +3432,9 @@ A count that could not be read is `null`, not 0. `describeProjectDeletion`
 from `@kontourai/station-contracts/project-deletion` turns the preview into
 the lines the app and the command line show, and `projectDeletionRefusal` says
 why the Project can't be deleted now. `deleteProject` returns `{ cleaned }`;
-with `false`, Station keeps clearing the rest by itself.
+with `false`, Station keeps clearing the rest by itself. On a personal
+Station only the Station owner with full standing may delete a Project.
+The Project owner role alone is insufficient.
 
 ### `useProjectSchedulesCapability()`
 
@@ -4542,10 +4573,13 @@ is not release or physical-device qualification.
 slug and explicit `ClientRequestOptions`. Reads return the acting principal,
 exact Station/local/portable Project scope, members and invitations. Commands
 enable sharing, invite or revoke invitations, change a member, or transfer
-ownership. Capture the returned scope and member revision for writes; do not
+ownership. With `status: 'revoked'`, set `cancelInvitations: true` to also
+cancel open links addressed to nobody and pending invitations the removed
+person sent. Capture the returned scope and member revision for writes. Do not
 reconstruct authority from a slug or email. Enabling requires the expected local
-Project ID and current Station operator authority. For a paired Device with an
-operator passkey session, `changeProjectAccess` returns
+Project ID and current Station operator authority. A Device with owner-device
+standing can enable sharing directly. For a Device that needs an operator
+passkey session, `changeProjectAccess` returns
 `{ kind: 'step-up-required', transaction }` instead (#4306). Nothing has changed
 until the passkey confirmation on the consent origin, whose HTTPS review URL must
 share the API base's host name. `getProjectSharingEnablement` reports how the
@@ -4694,7 +4728,8 @@ array. Use the status-aware hook when presenting whether the scan completed.
 
 `useRegistrySourcesQuery()` reads `GET /api/registry/sources` through the current
 SDK request scope. Source reads and actions require `access:manage` plus the
-Station operator principal; the hooks do not grant that authority.
+Station operator in person or a device with owner-device standing; the hooks
+do not grant that authority.
 `useRegistrySourceActionMutation()` accepts `{action, id?,
 source?}` with `add`, `enable`, `disable`, `remove` or `refresh`; `add` supplies
 `{location, ref?, displayName?}`. Mutations invalidate Registry queries.
@@ -4730,8 +4765,9 @@ root barrel. For each Project whose folder is the source of an installed local-f
 plugin, whether the folder still holds the installed code:
 `PluginLocalSourceStatus` from `@kontourai/station-contracts/plugin`, with
 `status` `unchanged`, `changed` or `unknown` (and a `reason` for `unknown`).
-It names the plugin and the Project, never a host path. Operator-only: any
-other viewer receives an empty list. Reinstalling a `changed` source is the
+It names the plugin and the Project, never a host path. Operator-only, and on
+an operator's paired device only with the scope an install needs: any other
+viewer receives an empty list. Reinstalling a `changed` source is the
 ordinary preview, consent and `usePluginInstallMutation` with
 `dataPolicy: 'preserve'`; this query decides nothing. Cache key:
 `['plugin-sources']`.
@@ -5614,6 +5650,11 @@ is explicit. Station loads its voice runtime after the first view; that runtime
 registers the built-in providers and passes registry changes to
 `VoiceProviderContext`. Registering a browser object is not server-side provider
 registration, credential configuration or proof that microphone/playback works.
+
+Call `createVoiceSession(apiBase?)` before opening the Station voice socket.
+Its `VoiceSessionGrant` can include `sessionId`, `ticket` and `expiresAt`.
+A remote client needs the single-use ticket in its authentication frame.
+A loopback connection without a ticket provides speech alone.
 
 ### `voiceRegistry`
 
@@ -6648,7 +6689,8 @@ atomic write can still be overwritten. Existing model calls
 settle before queued work starts. Unchanged
 summary prompts reuse their cached result; changed inputs are not identified by
 rating count alone. Invalid model output remains an error rather than being
-saved as analyzed feedback.
+saved as analyzed feedback. Analysis runs on the Station owner's account. A
+rating of somebody else's chat stays stored but is excluded from analysis.
 
 `POST /api/feedback/analyze` accepts an omitted body or an optional JSON object
 with `maxReinforce` and `maxAvoid`, each an integer from 1 to 50. It returns 400
@@ -6885,6 +6927,12 @@ job does not transfer its earlier conversation's history to the new target.
 Older runs without a recorded target require the creator and current-target
 read access, except creatorless, untargeted jobs remain readable by the local
 operator. An agent can read only its own conversation's runs.
+On a personal Station only the Station owner may set up or start a job.
+A job with `wontRun` cannot run even when enabled. The owner in person can
+take it over with `takeOverJob(apiBase, target, jobId, opts?)` or
+`useTakeOverJob()` with `{ target, jobId }`. Use the ID from the reviewed row.
+A replacement with the same name does not qualify.
+
 `runJob(apiBase, target, opts?, requestKey?, jobId?)`: the request key is the
 **fourth** argument, after the `ClientRequestOptions`, and the job's id is the
 fifth; both go in the run's body. `useRunJob()` takes either the job name or
@@ -7664,7 +7712,8 @@ choice cannot collapse into ordinary per-tool trust.
 The host captures `requestScope`; do not reconstruct it from a URL or title.
 Response commands preserve their existing receipts. An event mismatch or lost
 request authority is a refusal to act, requiring fresh inspection rather than a
-blind mutation retry. Requests without canonical approval/permission evidence
+blind mutation retry. A `chat-part-somebody-elses` refusal leaves the request
+open. The owner can still deny it. Requests without canonical approval/permission evidence
 keep their ordinary Session or notification fallback.
 
 See the [hook](../../packages/sdk/src/request-inspection.ts),
@@ -8264,7 +8313,13 @@ read back). Engines with reviewed CLI account actions can return
 `operation: 'sign-out'` on a method and its attempt. Only the local owner
 sees the sign-out method. Ask once, naming its `accountName` and the other
 programs affected, then pass `{ kind: 'sign-out', methodId }` to
-`useEngineSignInMutation`. A successful sign-out must not resume a chat. For an engine Station
+`useEngineSignInMutation`. A successful sign-out must not resume a chat.
+When a start succeeds immediately or a running attempt succeeds, the SDK updates
+the cached sign-in status for that connection and authority. Earlier reads and
+checks return the updated view. An attempt already complete on the first read
+does not replace the current status.
+
+For an engine Station
 signs in itself, the view carries
 `hostAuth`, and `useEngineHostAuthLoginQuery` (polls every 2 seconds while the
 sign-in runs; it carries the device code), `useEngineHostAuthLoginMutation`
@@ -8997,6 +9052,11 @@ stopped `issue` or `pull_request` stream again from now;
 `useResetAutomationPollStream()` is its mutation hook and refreshes the
 Automation lists). Each accepts `ClientRequestOptions`. A rule's `action.projectId` and a grant's
 `projectId` may be a Project's id or slug; the returned rule carries the id.
+
+A `post-to-thread` rule can write only to the Station owner's chats.
+`listAutomationRules` can return `chatRefusals` keyed by rule ID. The codes
+are `chat-missing`, `chat-not-owners` and `chat-unknown`. Creating, changing
+or enabling a rule for such a chat returns 409. You can still disable it.
 
 `listAutomationDeliveries` returns `AutomationDeliveryPage` with `deliveries`
 and `polls`, including partial coverage and source failures. A delivery's

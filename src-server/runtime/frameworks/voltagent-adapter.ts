@@ -34,6 +34,7 @@ import {
   publicAgentIdFromRuntimeKey,
   runtimeAgentKey,
 } from '../../services/agents/runtime-agent-identity.js';
+import { TOOL_OUTCOME_UNKNOWN } from '../../services/plugins/tool-server-oauth.js';
 import { stationDenial } from '../agents/denial-message.js';
 import {
   bindDurableAgent,
@@ -143,6 +144,7 @@ export function normalizeVoltAgentToolErrors(
       const output = (chunk as { output?: unknown })?.output as
         | {
             error?: unknown;
+            toolOutcomeUnknown?: unknown;
             policyDenied?: unknown;
             stationComposedReason?: unknown;
             message?: unknown;
@@ -185,7 +187,16 @@ export function normalizeVoltAgentToolErrors(
           yield { ...outward, error: output.message, ...badge };
           continue;
         }
-        yield { ...outward, error: GENERIC_TOOL_FAILURE_MESSAGE, ...badge };
+        // VoltAgent flattens the exception into output. Only select fixed
+        // Station text here, never echo the tool's message or stack.
+        yield {
+          ...outward,
+          error:
+            output.toolOutcomeUnknown === true
+              ? TOOL_OUTCOME_UNKNOWN
+              : GENERIC_TOOL_FAILURE_MESSAGE,
+          ...badge,
+        };
         continue;
       }
       yield chunk;

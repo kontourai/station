@@ -14,7 +14,6 @@ describe('createRuntimeInitializationDeps', () => {
     const replaceTemplateVariables = vi.fn(
       (text: string, agentName?: string) => `${text}:${agentName ?? ''}`,
     );
-    const checkBedrockCredentials = vi.fn(async () => true);
     const createDefaultSkillRegistryProvider = vi.fn(async () => ({
       id: 'provider',
     }));
@@ -39,9 +38,15 @@ describe('createRuntimeInitializationDeps', () => {
         authorizeCredential: vi.fn(() => true),
         identifyDevice: vi.fn(() => null),
         canSharePersonalConversation: vi.fn(() => false),
+        accessState: vi.fn(() => undefined),
         personalConversationOwnerIds: vi.fn(() => undefined),
         deviceHoldsFullAccess: vi.fn(() => false),
+        onlyOwnersSoFar: vi.fn(() => false),
         readExistingRecord: vi.fn(),
+        isOperatorOwnedPrincipalId: vi.fn(() => false),
+        devicePairing: {
+          operatorOwnedPrincipalIds: vi.fn(() => []),
+        } as any,
         resolveGrantedScope: vi.fn(
           () =>
             'orchestration:read orchestration:operate terminal:operate access:manage',
@@ -102,7 +107,6 @@ describe('createRuntimeInitializationDeps', () => {
       createVoltAgentInstance,
       configureRoutes,
       replaceTemplateVariables,
-      checkBedrockCredentials,
       createDefaultSkillRegistryProvider,
       runStartupMigrations,
       startHealthChecks,
@@ -131,13 +135,11 @@ describe('createRuntimeInitializationDeps', () => {
     expect(deps.onVoltAgentCreated).toBe(onVoltAgentCreated);
     expect(deps.mcpToolProvenanceGeneration).toBe(mcpToolProvenanceGeneration);
 
-    await expect(deps.checkBedrockCredentials()).resolves.toBe(true);
     await expect(deps.createDefaultSkillRegistryProvider()).resolves.toEqual({
       id: 'provider',
     });
     await deps.runStartupMigrations('/tmp/project');
 
-    expect(checkBedrockCredentials).toHaveBeenCalledTimes(1);
     expect(createDefaultSkillRegistryProvider).toHaveBeenCalledTimes(1);
     expect(runStartupMigrations).toHaveBeenCalledWith('/tmp/project');
   });

@@ -1,9 +1,7 @@
+import { KNOWN_FAMILY } from '@kontourai/station-shared/model-label';
+
 /** Claude's short names. Each stands for whichever version is current. */
 const CLAUDE_SHORT_NAMES = new Set(['opus', 'sonnet', 'haiku', 'fable']);
-
-/** Names that say which model they are. A deployment's own name does not. */
-const KNOWN_FAMILY =
-  /^(claude|gpt|o\d|gemini|gemma|glm|qwen|llama|mistral|deepseek|grok|kimi)/;
 
 /**
  * A model name as its words and its version, without what only says where or

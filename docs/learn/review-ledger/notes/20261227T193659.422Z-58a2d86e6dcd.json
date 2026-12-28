@@ -1,0 +1,7 @@
+{
+  "revision": "155781f5a51825a34cb64065c5404ce5cc1444fe",
+
+  "notes": [
+    {"path":"docs/plans/multiplayer-validation.md","note":"Checked the guest browser journey against the invitation row and local run instructions. The operator selects the named Commenter’s device and still approves the account with the host CLI. The local live test passed with separate Commenter and Viewer browsers, including guest presence and reading checks. This run did not repeat the dated multi-computer observations or demonstrate an unaided passkey flow.","inputs":["docs/plans/multiplayer-validation.md","tests/project-guest-shared-task-live.spec.ts"]}
+  ]
+}

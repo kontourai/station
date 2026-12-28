@@ -35,7 +35,11 @@ export async function runInstaller(
     tmp = mkdtempSync(join(tmpdir(), 'station-install.'));
     ownsTmp = true;
   }
-  const context = { env, io, tmp };
+  // A copy: the Station started from here keeps the person's own Temp folder.
+  const context = { env: { ...env }, io, tmp };
+  // What helps the installer itself works in the private one, which install.ps1
+  // made and removes at the end.
+  if (provided) process.env.TEMP = process.env.TMP = provided;
   try {
     const action = argv[0] ?? 'install';
     if (action === 'uninstall')

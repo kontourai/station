@@ -358,6 +358,7 @@ describe('configureRuntimeRoutes: station-control dispatch stays in scope (slice
         sessionRecordedOwnerId: (threadId: string) => ownerOf(threadId),
         hasSessionStartRecord: (threadId: string) =>
           !threadId.startsWith('new-'),
+        ownerWritesInSomebodyElses: () => false,
         currentConversationSessionId: (conversationId: string) =>
           conversationId,
         canUserReadSession: () => true,
@@ -434,21 +435,43 @@ describe('configureRuntimeRoutes: station-control dispatch stays in scope (slice
       }),
       // One account member: `contributor` (execute) in project-acct only.
       projectMembership: deepStub({
+        // RD-7: every person is held to Project roles. `person-*` sessions'
+        // owner stands where main put a person who is not an account: a
+        // member of every Project, with every action but approve.
         admissionsForResolvedPrincipal: (principalId: string) =>
-          principalId === ACCOUNT
-            ? [
-                {
-                  scope: {
-                    localProjectId: 'project-acct',
-                    localProjectSlug: 'account-slug',
-                  },
+          principalId === 'human:local:someone-else'
+            ? ['project-a', 'project-b', 'project-n', 'project-acct'].map(
+                (localProjectId) => ({
+                  scope: { localProjectId, localProjectSlug: localProjectId },
                   member: {
                     status: 'active',
-                    actions: support.accountActions,
+                    actions: [
+                      'view',
+                      'discuss',
+                      'edit',
+                      'execute',
+                      'manage-members',
+                      'manage-extensions',
+                      'manage-layouts',
+                      'manage-compute',
+                    ],
                   },
-                },
-              ]
-            : [],
+                }),
+              )
+            : principalId === ACCOUNT
+              ? [
+                  {
+                    scope: {
+                      localProjectId: 'project-acct',
+                      localProjectSlug: 'account-slug',
+                    },
+                    member: {
+                      status: 'active',
+                      actions: support.accountActions,
+                    },
+                  },
+                ]
+              : [],
       }),
       taskGraphService: routeTaskGraphStub(),
       // No Project names a default Environment: a Project dispatch stays on
@@ -1886,43 +1909,42 @@ describe('configureRuntimeRoutes: station-control dispatch stays in scope (slice
     });
   });
 
-  test('a bound caller acting for another person: own sessions anywhere local, never another owner’s, never remote', async () => {
+  test('a bound caller acting for another person: a member’s Agent turn is not available yet, whatever the target', async () => {
     const { base } = await setup();
     support.hostThreads.add('person-host-b');
     const bound = as('bound', 'person-caller-a');
     const chat = (aim: Aim) => ROUTES['POST /chat']!(aim)!;
-    const cases: Array<[string, Aim, string]> = [
+    // Another person is a Project member now, and a
+    // member's Agent turn is not available yet (#3277). The Agent audience
+    // gate answers before the scope rule with the uniform not-found, for the
+    // person's own sessions and for the operator's, remote and ownerless
+    // targets alike, so none of them reaches a dispatch.
+    const cases: Array<[string, Aim]> = [
       [
         'own other-Project thread',
         { kind: 'thread', threadId: 'person-thread-b' },
-        'reached',
       ],
-      [
-        'own host thread',
-        { kind: 'thread', threadId: 'person-host-b' },
-        'reached',
-      ],
+      ['own host thread', { kind: 'thread', threadId: 'person-host-b' }],
       [
         'own global thread',
         { kind: 'thread', threadId: 'person-thread-global' },
-        'reached',
       ],
-      ['new in another Project', { kind: 'new', workspace: Q }, 'reached'],
-      [
-        'the operator’s thread',
-        { kind: 'thread', threadId: 'op-thread-a' },
-        ROLE,
-      ],
-      ['remote', { kind: 'new', workspace: P, remote: true }, ROLE],
-      ['an ownerless thread', { kind: 'thread', threadId: 'x-thread-a' }, ROLE],
+      ['new in another Project', { kind: 'new', workspace: Q }],
+      ['the operator’s thread', { kind: 'thread', threadId: 'op-thread-a' }],
+      ['remote', { kind: 'new', workspace: P, remote: true }],
+      ['an ownerless thread', { kind: 'thread', threadId: 'x-thread-a' }],
     ];
-    for (const [label, aim, expected] of cases) {
+    const outcomes: Array<[string, string]> = [];
+    for (const [label, aim] of cases) {
       const request = chat(aim);
-      expect([
+      outcomes.push([
         label,
         await outcome(base, request.path, bound(), request.body),
-      ]).toEqual([label, expected]);
+      ]);
     }
+    expect(outcomes).toEqual(
+      cases.map(([label]) => [label, 'not reached (404 )']),
+    );
   });
 
   test('an account member cannot dispatch an operator-only Agent, even where its membership may execute (#3276)', async () => {
@@ -3200,7 +3222,17 @@ describe('configureRuntimeRoutes: station-control dispatch stays in scope (slice
       const callers: Array<[string, () => Record<string, string>, string]> = [
         ['bearer-exposed', as('bearer-exposed', 'op-caller-a'), POSTURE],
         ['delegated-custody', as('delegated-custody', 'op-caller-a'), POSTURE],
-        ['bound, another person', as('bound', 'person-caller-a'), POSTURE],
+        // Another person is a Project member now, and a
+        // member's Agent turn is not available yet (#3277): a new dispatch
+        // finds no Agent its audience admits, a continue is refused as a
+        // member turn. Neither reaches the posture check.
+        [
+          'bound, another person',
+          as('bound', 'person-caller-a'),
+          route.includes('continue')
+            ? 'not reached (403 member_agent_turns_unavailable)'
+            : 'not reached (404 )',
+        ],
         ['raw token', () => internal(), 'station_control_caller_required'],
         ['bound operator', as('bound', 'op-caller-a'), 'reached'],
         ['operator UI', () => operatorUi, 'reached'],

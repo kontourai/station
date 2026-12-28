@@ -48,6 +48,7 @@ vi.mock('../contexts/AuthorityPersistenceContext', () => ({
 }));
 
 import { InputRequestCard } from '../components/chat/InputRequestCard';
+import { InputRequestRecordRow } from '../components/chat/InputRequestRecordRow';
 import { InputRequestRequest } from '../components/chat/InputRequestRequest';
 
 const HARNESS: InputRequestForm = {
@@ -136,7 +137,7 @@ test('a guided round validates each step locally and sends the reviewed answers 
   expect(screen.getByText('Question 1 of 2')).toBeTruthy();
   expect(screen.queryByRole('checkbox')).toBeNull();
   click('Next');
-  expect(screen.getByText('Which colour? is required.')).toBeTruthy();
+  expect(screen.getByText('Choose an answer.')).toBeTruthy();
   fireEvent.click(screen.getByRole('radio', { name: /Blue/ }));
   fireEvent.submit(screen.getByRole('form'));
   expect(screen.getByText('Question 2 of 2')).toBeTruthy();
@@ -178,7 +179,7 @@ test('a refused Send marks every invalid field, ties its message to it, and focu
   const message = document.getElementById(
     colour.getAttribute('aria-describedby')!.split(' ').at(-1)!,
   );
-  expect(message?.textContent).toBe('Which colour? is required.');
+  expect(message?.textContent).toBe('Choose an answer.');
   await waitFor(() =>
     expect(document.activeElement).toBe(
       screen.getByRole('radio', { name: /Blue/ }),
@@ -189,6 +190,28 @@ test('a refused Send marks every invalid field, ties its message to it, and focu
   fireEvent.click(screen.getByRole('radio', { name: /Blue/ }));
   expect(colour.getAttribute('aria-invalid')).toBeNull();
   expect(features.getAttribute('aria-invalid')).toBe('true');
+});
+
+test('a saved draft never implies that an empty Other was accepted', async () => {
+  render(
+    <InputRequestCard
+      form={{
+        ...HARNESS,
+        body: { kind: 'form', fields: [HARNESS.body.fields[0]] },
+      }}
+      draftKey="draft"
+      onRespond={respond}
+    />,
+  );
+  fireEvent.click(screen.getByRole('radio', { name: /Other/ }));
+  fireEvent.change(screen.getByRole('textbox'), { target: { value: '   ' } });
+  await screen.findByText('Saved');
+  fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+  expect(screen.queryByText('Saved')).toBeNull();
+  expect(
+    screen.getByText('Write your answer, or choose an option.'),
+  ).toBeTruthy();
+  expect(respond).not.toHaveBeenCalled();
 });
 
 test('an own answer rides in the option slot, and a blank one is refused on its field', async () => {
@@ -378,7 +401,7 @@ test('a stored pre-#3390 Claude question answers through the real SDK transport 
   fireEvent.click(screen.getByRole('radio', { name: /Production/ }));
   fireEvent.click(screen.getByRole('checkbox', { name: /Unit/ }));
   fireEvent.click(screen.getByRole('button', { name: 'Send' }));
-  expect(await screen.findByText('Sent to Claude')).toBeTruthy();
+  expect(await screen.findByText('Sent to Claude Code')).toBeTruthy();
   expect(posted).toEqual([
     {
       type: 'respondToRequest',
@@ -671,6 +694,125 @@ test('a plan review is labelled as one, and a question stays a question', () => 
     [opened('cursor/ask_question', 'question')],
   );
   render(<InputRequestRequest request={question} />);
-  expect(screen.getByText('Question')).toBeTruthy();
+  expect(screen.queryByText('Question')).toBeNull();
+  expect(screen.getByText("Approve Cursor's plan?")).toBeTruthy();
   expect(screen.queryByText('Plan review')).toBeNull();
 });
+
+test('one agent question leads with its prompt and shows sharing guidance only when typing', () => {
+  const { container } = render(
+    <InputRequestCard
+      form={{
+        ...HARNESS,
+        body: { kind: 'form', fields: [HARNESS.body.fields[0]] },
+      }}
+      onRespond={respond}
+    />,
+  );
+  const form = screen.getByRole('form', { name: 'Answer Claude Code' });
+  expect(form.firstElementChild?.textContent).toBe('Claude Code');
+  expect(screen.getByRole('group', { name: 'Which colour?' })).toBeTruthy();
+  expect(form.textContent).not.toMatch(
+    /needs your input|Question|has questions|Colour|required|Share only/,
+  );
+  fireEvent.click(screen.getByRole('radio', { name: /Other/ }));
+  expect(
+    screen
+      .getByText(/Share only/)
+      .closest('.action-row')
+      ?.contains(screen.getByRole('button', { name: 'Send' })),
+  ).toBe(true);
+  fireEvent.click(screen.getByRole('radio', { name: /Blue/ }));
+  expect(container.textContent).not.toContain('Share only');
+});
+
+test('a tool server gets a sharing reminder even when it offers only choices', () => {
+  const form = inputRequestFromMcpElicitation('Trail Maps', {
+    message: 'Choose a map for the report.',
+    requestedSchema: {
+      type: 'object',
+      properties: {
+        map: { type: 'string', title: 'Map', enum: ['Terrain', 'Streets'] },
+      },
+      required: ['map'],
+    },
+  })!;
+  render(<InputRequestCard form={form} onRespond={respond} />);
+  expect(screen.getByRole('radio', { name: 'Terrain' })).toBeTruthy();
+  expect(screen.queryByRole('textbox')).toBeNull();
+  expect(
+    screen.getByText(/Share only what you would give Trail Maps directly/),
+  ).toBeTruthy();
+});
+
+test('a free text round marks optional fields and gives one reminder by Send', () => {
+  render(
+    <InputRequestCard
+      form={{
+        ...HARNESS,
+        source: 'harness:codex',
+        requester: 'Codex',
+        body: {
+          kind: 'form',
+          fields: [
+            {
+              kind: 'string',
+              name: 'place',
+              title: 'Where should we meet?',
+              required: true,
+            },
+            {
+              kind: 'string',
+              name: 'time',
+              title: 'What time?',
+              required: false,
+            },
+          ],
+        },
+      }}
+      onRespond={respond}
+    />,
+  );
+  expect(
+    screen
+      .getByRole('textbox', { name: 'Where should we meet?' })
+      .getAttribute('aria-required'),
+  ).toBe('true');
+  expect(
+    screen
+      .getByRole('textbox', { name: 'What time? (optional)' })
+      .getAttribute('aria-required'),
+  ).toBe('false');
+  expect(
+    screen
+      .getByText(/Share only/)
+      .closest('.action-row')
+      ?.contains(screen.getByRole('button', { name: 'Send' })),
+  ).toBe(true);
+});
+
+test.each([
+  ['accepted', 'You answered'],
+  ['declined', 'You declined'],
+] as const)(
+  'a %s question records the prompts and outcome',
+  (outcome, label) => {
+    const { container } = render(
+      <InputRequestRecordRow
+        record={{
+          requestId: 'r',
+          threadId: 't',
+          eventId: 'e',
+          kind: 'form',
+          requester: 'Claude Code',
+          message: 'Which colour?',
+          questions: ['Which colour?', 'Which features?'],
+          outcome,
+        }}
+      />,
+    );
+    expect(container.textContent).toBe(
+      `Which colour? Which features? · ${label}`,
+    );
+  },
+);

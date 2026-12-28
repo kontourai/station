@@ -177,7 +177,11 @@ export function AutomationWhen({
     <PageSection title="When" className="automation-page__card">
       <ScheduleReadBack
         schedule={scheduleForJob(job)}
-        holdReason={job.projectHold && projectHoldText[job.projectHold]}
+        holdReason={
+          job.wontRun
+            ? "Won't run"
+            : job.projectHold && projectHoldText[job.projectHold]
+        }
         paused={paused}
         finished={finished}
         nextRun={job.nextRun}

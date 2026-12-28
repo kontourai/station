@@ -34,6 +34,7 @@ import {
   createInboxHarness,
   eventually,
   OWNER,
+  READ_ONLY_READER,
   READER,
   STRANGER,
 } from './helpers/thread-inbox-harness.js';
@@ -229,8 +230,9 @@ describe('coordination wakes through the inbox harness', () => {
 });
 
 describe('POST /chat whenBusy queue (#3568)', () => {
-  const station = createInboxHarness();
+  // First, so that its folders go after the harness has closed its stores.
   const makeTempDir = trackTempDirs();
+  const station = createInboxHarness();
 
   test.each(['queued', 'capacity'] as const)(
     'records the patch comment only after successful inbox placement (%s)',
@@ -540,7 +542,11 @@ describe('POST /chat whenBusy queue (#3568)', () => {
       previous: 'old text',
       message: revised,
     };
-    expect((await world.as(READER, () => update(edit))).status).toBe(409);
+    // Somebody who may read the chat but is not its owner changes nothing
+    // in it; READER is one of the owner's own ids, so it is the owner here.
+    expect((await world.as(READ_ONLY_READER, () => update(edit))).status).toBe(
+      409,
+    );
     expect((await update(edit)).status).toBe(200);
     expect((await update(edit)).status).toBe(409);
     expect(
@@ -614,6 +620,59 @@ describe('POST /chat whenBusy queue (#3568)', () => {
       { ...valid, state: 'queued' },
     ]);
     expect(world.adapter.turns).toHaveLength(1);
+  });
+
+  test('a phone the owner is asked about is told that it can’t change, move, remove or steer what others have waiting', async () => {
+    const world = station();
+    await world.busy();
+    for (const key of ['one', 'two'])
+      expect((await world.send(key, key, { whenBusy: 'queue' })).status).toBe(
+        202,
+      );
+    const before = world.inbox.list(CONVERSATION);
+    const held = vi.spyOn(world.inbox, 'heldToItsOwn').mockReturnValue(true);
+    const inbox = `/api/orchestration/conversations/${CONVERSATION}/inbox`;
+    const post = (body: object) =>
+      world.app.request(inbox, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+    for (const [touched, ask] of [
+      [
+        ['one'],
+        () => post({ kind: 'edit', key: 'one', previous: 'one', message: 'x' }),
+      ],
+      [
+        ['two', 'one'],
+        () =>
+          post({ kind: 'move', key: 'two', neighbor: 'one', direction: 'up' }),
+      ],
+      [
+        ['one'],
+        () =>
+          post({
+            kind: 'promote',
+            key: '00000000-0000-4000-8000-000000000001',
+            source: 'one',
+            message: 'one',
+            expectedTurn: 'turn',
+          }),
+      ],
+      [['one'], () => world.app.request(`${inbox}/one`, { method: 'DELETE' })],
+    ] as const) {
+      held.mockClear();
+      const answer = await ask();
+      expect(answer.status).toBe(403);
+      expect(await answer.json()).toEqual({
+        success: false,
+        code: 'device_waiting',
+        error:
+          'You can change this once the Station owner has confirmed this phone.',
+      });
+      expect(held.mock.calls[0]?.slice(0, 2)).toEqual([CONVERSATION, touched]);
+    }
+    expect(world.inbox.list(CONVERSATION)).toEqual(before);
   });
 
   test.each(['steer', 'follow-up'] as const)(
@@ -1779,14 +1838,25 @@ describe('POST /chat whenBusy queue (#3568)', () => {
       whenBusy: 'queue',
     });
     expect(held.status, await held.clone().text()).toBe(202);
-    // The reader may read and continue the conversation, so the live path
-    // would otherwise take the key's turn claim.
+    // READER is one of the owner's own ids: other words under the owner's
+    // own held key are a conflict, never a second entry.
     for (const extra of [{}, { whenBusy: 'queue' }]) {
       const squat = await world.as(READER, () =>
         world.send('owner-key', 'from the reader', extra),
       );
       expect(squat.status, await squat.clone().text()).toBe(409);
-      expect(await squat.json()).toMatchObject({ code: 'inbox_key_held' });
+      expect(await squat.json()).toMatchObject({
+        code: 'client_turn_input_conflict',
+      });
+    }
+    // Somebody who may read the chat but is not its owner is told the key
+    // is held, and nothing of theirs is sent under it.
+    for (const extra of [{}, { whenBusy: 'queue' }]) {
+      const reader = await world.as(READ_ONLY_READER, () =>
+        world.send('owner-key', 'from a reader', extra),
+      );
+      expect(reader.status, await reader.clone().text()).toBe(409);
+      expect(await reader.json()).toMatchObject({ code: 'inbox_key_held' });
     }
     // Someone who may not read the conversation is not told about the key.
     const stranger = await world.as(STRANGER, () =>
@@ -1815,12 +1885,28 @@ describe('POST /chat whenBusy queue (#3568)', () => {
       whenBusy: 'queue',
     });
     expect(held.status).toBe(202);
-    const squat = await world.as(READER, () =>
+    // Here the change rule answers before any key: somebody who may read the
+    // chat but is not its owner may not continue it, so nobody but its
+    // owner reaches the held-key answer on this route, and nothing is sent.
+    const reader = await world.as(READ_ONLY_READER, () =>
+      world.continueSend('owner-key', 'from a reader'),
+    );
+    expect(reader.status, await reader.clone().text()).toBe(400);
+    expect(await reader.json()).toMatchObject({
+      error: 'The requested conversation is unavailable.',
+    });
+    expect(world.continuations).toEqual([]);
+    // READER is one of the owner's own ids: it is not refused as somebody
+    // else and goes on to the owner's continuation (a stand-in here; the
+    // runtime's answers from the held entry, `execution-target-execution.ts`).
+    const own = await world.as(READER, () =>
       world.continueSend('owner-key', 'from the reader'),
     );
-    expect(squat.status, await squat.clone().text()).toBe(409);
-    expect(await squat.json()).toMatchObject({ code: 'inbox_key_held' });
-    expect(world.continuations).toEqual([]);
+    expect(await own.text()).not.toContain('inbox_key_held');
+    expect(world.continuations).toEqual([
+      { clientTurnId: 'owner-key', userId: READER },
+    ]);
+    world.continuations.length = 0;
     // Control: a key of the reader's own reaches the continuation.
     await world.as(READER, () => world.continueSend('reader-key', 'mine'));
     expect(world.continuations).toEqual([
@@ -2294,7 +2380,19 @@ describe('restart continuation and the person’s Continue (#4512)', () => {
 
   test("another member's tap on the held Continue key is refused: it is already being continued", async () => {
     const { world } = await queuedContinuation();
-    const other = await world.as(READER, () =>
+    // READER is one of the owner's own ids: its tap is the owner's own
+    // Continue, which answers the entry already waiting.
+    const own = await world.as(READER, () =>
+      world.send(
+        turnInterruptedContinueClientTurnId(BOUNDARY),
+        TURN_INTERRUPTED_CONTINUE_PROMPT,
+      ),
+    );
+    expect(own.status, await own.clone().text()).toBe(202);
+    expect(await own.json()).toMatchObject({ data: { outcome: 'queued' } });
+    // Somebody who may read the chat but is not its owner is told the key
+    // is held, and nothing of theirs is sent under it.
+    const other = await world.as(READ_ONLY_READER, () =>
       world.send(
         turnInterruptedContinueClientTurnId(BOUNDARY),
         TURN_INTERRUPTED_CONTINUE_PROMPT,
@@ -2309,8 +2407,9 @@ describe('restart continuation and the person’s Continue (#4512)', () => {
 });
 
 describe('a chat whose engine refused the model it was moved to', () => {
-  const station = createInboxHarness();
+  // First, so that its folders go after the harness has closed its stores.
   const makeTempDir = trackTempDirs();
+  const station = createInboxHarness();
   const on = (model: string) => ({
     target: {
       environment: { kind: 'current' },

@@ -1,9 +1,15 @@
 import { createHash, webcrypto } from 'node:crypto';
+
 /**
  * @vitest-environment jsdom
  */
 
-import { QueryClient, useQuery } from '@tanstack/react-query';
+import { StationHttpError } from '@kontourai/station-sdk/client';
+import {
+  QueryClient,
+  QueryClientProvider,
+  useQuery,
+} from '@tanstack/react-query';
 import {
   act,
   fireEvent,
@@ -14,6 +20,10 @@ import {
 } from '@testing-library/react';
 import { type ReactNode, Suspense, useEffect } from 'react';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
+import {
+  phoneObservation,
+  waitingDeviceReply,
+} from '../../../tests/helpers/waiting-device';
 import App from '../App';
 import { markHomeStartPainted } from '../app-shell/after-home-paint';
 import { resolveLayoutChatPlacement } from '../app-shell/project-layout-kind';
@@ -23,6 +33,8 @@ import {
   useOpenUpdatesRequest,
   useUpdateNotices,
 } from '../components/updates/updatesEvents';
+import { AuthorityPersistenceContext } from '../contexts/AuthorityPersistenceContext';
+import { AuthorityQueryProvider } from '../contexts/AuthorityQueryContext';
 import { bannerStore } from '../contexts/banner-store';
 import { openChatsStore } from '../contexts/open-chats-store';
 import { MOBILE_MEDIA_QUERY } from '../hooks/useIsMobile';
@@ -200,7 +212,13 @@ const {
   unsubscribePushNotifications: vi.fn().mockResolvedValue(undefined),
 }));
 
-vi.mock('@kontourai/station-sdk', () => ({
+vi.mock('@kontourai/station-sdk', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@kontourai/station-sdk')>().then(
+    ({ OrchestrationSessionsContext, PERSISTED_QUERY_GC_TIME_MS }) => ({
+      OrchestrationSessionsContext,
+      PERSISTED_QUERY_GC_TIME_MS,
+    }),
+  )),
   authenticatedFetch,
   useSystemStatusForApiBaseQuery: () => ({
     data: undefined,
@@ -283,6 +301,8 @@ vi.mock('@kontourai/station-connect', async (importOriginal) => ({
     await importOriginal<typeof import('@kontourai/station-connect')>()
   ).connectionFailureCopy,
   useConnections: () => ({
+    apiBase: homeConnection.apiBase,
+    credentialAuthorityGeneration: () => 0,
     activeConnection: homeConnection,
   }),
   useConnectionStatus: () => ({
@@ -476,6 +496,10 @@ vi.mock('../components/chat-dock/ChatDock', () => ({
 // stub does not carry. Reduced to its one contract this file relies on:
 // the host renders Chat's pane through the renderer it is handed, with the
 // open dock's chrome that renderer reads.
+let chatFile: { surfaceId: string } | null = null;
+vi.mock('../contexts/ChatFileOrigin', () => ({
+  useChatFileOrigin: () => chatFile,
+}));
 vi.mock('../workspace-panes/RegionPaneHost', async () => {
   const { useRegionModelOptional } = await import(
     '../contexts/RegionModelContext'
@@ -494,6 +518,12 @@ vi.mock('../workspace-panes/RegionPaneHost', async () => {
       ) => ReactNode;
     }) => {
       const model = useRegionModelOptional();
+      if (model?.regions[regionId].occupant?.startsWith('file-preview:'))
+        return (
+          <div data-testid="chat-file-preview">
+            {model.regions[regionId].occupant}
+          </div>
+        );
       return model?.regions[regionId].panes.includes('chat')
         ? renderChatPane(undefined, undefined, {
             isDockOpen: true,
@@ -554,14 +584,19 @@ vi.mock('../contexts/AgentsContext', () => ({
   useAgents: () => [],
   useAgentsLoaded: () => true,
 }));
-vi.mock('../contexts/ApiBaseContext', () => ({
-  useApiBase: () => ({ apiBase: homeConnection.apiBase }),
-  useHostRequestAuthorityScope: () => ({
-    apiBase: homeConnection.apiBase,
+vi.mock('../contexts/ApiBaseContext', () => {
+  const scope = {
+    get apiBase() {
+      return homeConnection.apiBase;
+    },
     authorityKey: 'app-home-route:test-authority',
     isCurrent: () => true,
-  }),
-}));
+  };
+  return {
+    useApiBase: () => ({ apiBase: homeConnection.apiBase }),
+    useHostRequestAuthorityScope: () => scope,
+  };
+});
 vi.mock('../contexts/ConfigContext', () => ({
   useConfig: () => ({ defaultModel: 'codex-mini' }),
   useConfigActions: () => ({ updateConfig: vi.fn() }),
@@ -670,6 +705,7 @@ function resetHooks() {
     dockMode: 'bottom',
   };
   hooks.regionModel = null;
+  chatFile = null;
   routeDialog.open = false;
   registerRegionSurfaceHost.mockClear();
   coreUpdateStatus.data = undefined;
@@ -693,6 +729,87 @@ describe('App home route resolution', () => {
     authenticatedFetch.mockReset();
     exercisePushLifecycle = false;
     unsubscribePushNotifications.mockClear();
+  });
+
+  test('a waiting phone sees confirmation help instead of the failed workspace or first steps', async () => {
+    const { status, body } = waitingDeviceReply;
+    hooks.projects = {
+      isLoading: false,
+      isError: true,
+      error: new StationHttpError(status, body.error, body),
+    };
+    const phone = (principalId?: string) => (
+      <AuthorityPersistenceContext.Provider
+        value={{
+          status: 'verified',
+          namespace: 'phone',
+          observation: phoneObservation(principalId),
+        }}
+      >
+        <App />
+      </AuthorityPersistenceContext.Provider>
+    );
+    vi.stubGlobal('innerWidth', 390);
+    try {
+      const view = render(phone());
+      expect(screen.queryByText("Couldn't load your workspace")).toBeNull();
+      expect(
+        await screen.findByText('This device isn’t set up as yours yet.'),
+      ).toBeTruthy();
+      expect(
+        screen.getByText(
+          'If this is your Station, confirm it on its computer in Manage Station › Devices with access. If you’re a guest, ask the owner to connect it.',
+        ),
+      ).toBeTruthy();
+      expect(screen.queryByTestId('home-continuation')).toBeNull();
+      expect(
+        screen.queryByText(/New Project|Create your first|Choose an engine/i),
+      ).toBeNull();
+      hooks.projects = {
+        data: [{ slug: 'notes' }],
+        isLoading: false,
+        isError: false,
+      };
+      view.rerender(phone());
+      expect(screen.getByText(/isn’t set up as yours yet/)).toBeTruthy();
+      view.rerender(phone('human:local:operator'));
+      expect(screen.queryByText(/isn’t set up as yours yet/)).toBeNull();
+      expect(screen.getByTestId('home-continuation').textContent).toContain(
+        'notes',
+      );
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  test('Home stays closed with confirmation help when the waiting probe fails to load', async () => {
+    hooks.projects = { data: [{ slug: 'notes' }], isLoading: false };
+    const failLoad = vi.fn(async () => {
+      throw new Error('Waiting probe unavailable');
+    });
+    vi.doMock('../contexts/waitingDeviceProbe', failLoad);
+    const client = new QueryClient();
+    try {
+      render(
+        <QueryClientProvider client={client}>
+          <AuthorityQueryProvider
+            localUiApiBase="http://local.test"
+            fetchObservation={async () => phoneObservation()}
+          >
+            <App />
+          </AuthorityQueryProvider>
+        </QueryClientProvider>,
+      );
+      await waitFor(() => expect(failLoad).toHaveBeenCalled());
+      await act(async () => vi.dynamicImportSettled());
+      expect(
+        await screen.findByText('This device isn’t set up as yours yet.'),
+      ).toBeTruthy();
+      expect(screen.queryByTestId('home-continuation')).toBeNull();
+    } finally {
+      vi.doUnmock('../contexts/waitingDeviceProbe');
+      client.clear();
+    }
   });
 
   test('starts the app-wide event subscription after its startup boundary loads', async () => {
@@ -1387,8 +1504,8 @@ describe('App home route resolution', () => {
   });
 
   /**
-   * #928. `RegionShells` is the only host that renders a region surface, and
-   * App mounts it solely while `showAmbientChatDock` holds. That suppression
+   * #928. `RegionShells` registers for general commands only while
+   * `showAmbientChatDock` holds. That suppression
    * is why `showSurface` alone could not reveal anything from a Chat
    * workspace layout, so the host's own registration — what `useShowSurface`
    * reads to decide between commanding the model and navigating — is asserted
@@ -1399,6 +1516,39 @@ describe('App home route resolution', () => {
     lastShownRegion: 'bottom',
     registerRegionSurfaceHost,
     placeSurface: vi.fn(),
+  });
+
+  test('full Chats shows the requested file beside its one conversation', async () => {
+    window.history.replaceState({}, '', '/chats/repair');
+    hooks.chatWorkspace = true;
+    const surfaceId = 'file-preview:0123456789abcdef0123456789abcdef';
+    hooks.regionModel = {
+      ...regionModelStub(),
+      lastShownRegion: 'right',
+      regions: {
+        ...DEFAULT_DEVICE_REGION_ARRANGEMENT,
+        right: {
+          visible: true,
+          size: 400,
+          panes: [surfaceId],
+          occupant: surfaceId,
+          maximized: false,
+        },
+      },
+    };
+    const view = render(<App />);
+    expect(
+      await screen.findByTestId('fullscreen-chat-controller'),
+    ).toBeTruthy();
+    expect(screen.queryByTestId('chat-file-preview')).toBeNull();
+    chatFile = { surfaceId };
+    view.rerender(<App />);
+    expect((await screen.findByTestId('chat-file-preview')).textContent).toBe(
+      surfaceId,
+    );
+    expect(screen.getByTestId('fullscreen-chat-controller')).toBeTruthy();
+    expect(screen.queryByTestId('ambient-chat-controller')).toBeNull();
+    expect(registerRegionSurfaceHost).not.toHaveBeenCalled();
   });
 
   /**

@@ -3,7 +3,10 @@ import type { Context } from 'hono';
 import type { createAttentionRoutes } from '../../routes/orchestration/attention.js';
 import { scopeDispatch } from '../../routes/orchestration/dispatch-scope.js';
 import { isNonPersonCaller } from '../../routes/plugins/plugin-person-approval.js';
-import { isOperatorInPersonNotAgent } from '../../security/coding-authority.js';
+import {
+  isNarrowedDeviceRequest,
+  isOperatorActingInPerson,
+} from '../../security/narrowed-operator-device.js';
 import {
   pairingScopeSatisfiesHttpRoute,
   requiredPairingScope,
@@ -13,12 +16,20 @@ import {
   type CurrentRuntimeRequestPrincipalSecurity,
   getRuntimeAuthenticatedRequestPrincipal,
   isDesktopOperatorMintKind,
+  isNarrowedDevicePrincipal,
   runtimeRequestPrincipalMayAccessHttpRoute,
 } from '../../security/runtime-request-security.js';
 import { LOCAL_OPERATOR_PRINCIPAL_ID } from '../../services/identity/principal-resolver.js';
+import type { DevicePairingService } from '../../services/ssh/device-pairing-service.js';
+import { isHostedTenantExecutionRequired } from '../bootstrap/runtime-tenant-context.js';
 import { isAgentOriginatedRequest } from '../mcp/station-control-caller.js';
 import type { StationControlDispatchScope } from '../mcp/station-control-dispatch-scope.js';
-import { pairingDecisionAuthority } from './pairing-decision-authority.js';
+import {
+  ownerLoginUnconfirmed,
+  pairingDecisionAuthority,
+  pairingDeviceOwnerChoice,
+  pairingLoginAuthority,
+} from './pairing-decision-authority.js';
 
 type AttentionRouteOptions = NonNullable<
   Parameters<typeof createAttentionRoutes>[1]
@@ -28,11 +39,14 @@ export interface RuntimeAttentionRouteDependencies {
   readAuthorityForRequest: (request: Request) => SessionReadAuthority;
   resolvePrincipal: (c: Context) => { id: string };
   security: CurrentRuntimeRequestPrincipalSecurity & {
+    readonly devicePairing?: DevicePairingService;
     credentialMayDecidePairingRequests(credential: string): boolean;
     /** The pairing service's own answers, which the decision rules read. */
     credentialMayManagePairing?(credential: string): boolean;
     credentialLocality?(credential: string): 'home-possession' | undefined;
     credentialMintKind?(credential: string): CredentialMintKind | undefined;
+    /** See `DevicePairingService.scopeGivesOwnerStanding`. Absent, never. */
+    scopeGivesOwnerStanding?(scope: string): boolean;
   };
   stationControlDispatchScope: StationControlDispatchScope | undefined;
   /** A member's own Projects, by slug; every Project for anybody else. */
@@ -54,6 +68,18 @@ export interface RuntimeAttentionRouteDependencies {
   operatorSessionCurrent?: (request: Request, credential: string) => boolean;
   /** Read under the automations' own rules. Absent on a hosted Station. */
   stoppedAutomations?: AttentionRouteOptions['viewerStoppedAutomations'];
+  /**
+   * The owner-answer rules of the pairing routes themselves, so the inbox
+   * offers an answer exactly where its route takes it. Absent, none.
+   */
+  ownerAnswers?: () => OwnerAnswerRules | undefined;
+}
+
+export interface OwnerAnswerRules {
+  /** Devices with access's `viewerCanAnswerOwner`. */
+  mayAnswerOwner(c: Context): boolean;
+  /** Who the waiting-token keep routes let keep a token. */
+  mayKeepWaitingTokens(c: Context): boolean;
 }
 
 /**
@@ -99,7 +125,11 @@ export function runtimeAttentionRouteOptions(
         path: `/api/projects/${encodeURIComponent(projectSlug)}/flow/runs/${encodeURIComponent(runId)}/exception`,
       }) &&
       !(await deps.isProjectMemberCaller(c.req.raw)),
-    viewerIsOperator: isOperator,
+    viewerIsOperator: (c) =>
+      !isNarrowedDeviceRequest(c.req.raw) && isOperator(c),
+    viewerMayAnswerOwner: (c) => ownerRule(deps, c, 'mayAnswerOwner'),
+    viewerMayKeepWaitingTokens: (c) =>
+      ownerRule(deps, c, 'mayKeepWaitingTokens'),
     // Models the two gates this Station applies before the handler of the
     // route that answers a paired-Station request: the HTTP boundary
     // (credential + pairing scope for that exact path), then the
@@ -208,7 +238,7 @@ export function runtimePairingDecisionFor(
     !security.credentialMayDecidePairingRequests(credential)
   )
     return { approve: false, deny: false };
-  return pairingDecisionAuthority(
+  const decision = pairingDecisionAuthority(
     {
       internal: principal.kind === 'internal',
       operatorSession,
@@ -226,10 +256,56 @@ export function runtimePairingDecisionFor(
         device &&
         principal.standing === 'owner-device' &&
         security.credentialHasOwnerStanding?.(credential) === true,
-      ownerInPerson: isOperatorInPersonNotAgent(request),
+      // RD-1: whether the request would make an owner device here.
+      givesOwnerStanding:
+        pending.kind !== 'delegation' &&
+        security.scopeGivesOwnerStanding?.(pending.scope) === true,
+      // A device can't hand out what it doesn't hold.
+      ...(isNarrowedDevicePrincipal(principal)
+        ? { approverScope: security.resolveGrantedScope(credential) ?? '' }
+        : {}),
+      ownerInPerson: isOperatorActingInPerson(request),
     },
     pending,
   );
+  if (
+    security.devicePairing &&
+    ownerLoginUnconfirmed(request, security.devicePairing)
+  )
+    return { approve: false, deny: decision.deny };
+  const entry = pending.pairingRequest;
+  if (!entry || !security.devicePairing || isHostedTenantExecutionRequired())
+    return decision;
+  const pairing = security.devicePairing;
+  const authority =
+    decision.approve && !operatorSession
+      ? pairingLoginAuthority(
+          request,
+          pairing,
+          (token) => security.verifyOperatorCredential?.(token) === true,
+        )
+      : undefined;
+  const deviceOwner = pairingDeviceOwnerChoice(
+    entry,
+    pairing,
+    authority,
+    authority?.kind === 'person',
+  );
+  if (!deviceOwner) return decision;
+  const login = entry.requester?.login;
+  return {
+    ...decision,
+    deviceOwner,
+    ...(pairing.scopeGivesOwnerStanding(entry.scope)
+      ? { ownDeviceActsAsOwner: true as const }
+      : {}),
+    ...(login && pairing.ownLogin() === login.toLowerCase()
+      ? { ownerHostLogin: true as const }
+      : {}),
+    ...(deviceOwner === 'operator-required'
+      ? { approve: false, numberEntry: undefined }
+      : {}),
+  };
 }
 
 /**
@@ -269,4 +345,19 @@ export function mayAnswerDelegatedRequest(
       answer ? 'execute' : 'approve',
     )
   );
+}
+
+function ownerRule(
+  deps: RuntimeAttentionRouteDependencies,
+  c: Context,
+  rule: keyof OwnerAnswerRules,
+): boolean {
+  if (isNonPersonCaller(c.req.raw) || isNarrowedDeviceRequest(c.req.raw))
+    return false;
+  try {
+    return deps.ownerAnswers?.()?.[rule](c) === true;
+  } catch {
+    // An unanswerable check offers nothing.
+    return false;
+  }
 }

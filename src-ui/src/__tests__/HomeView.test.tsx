@@ -114,6 +114,7 @@ vi.mock('../app-shell/AfterFirstView', () => ({
   AfterFirstView: ({ children }: { children: ReactNode }) => children,
 }));
 
+import { phoneObservation } from '../../../tests/helpers/waiting-device';
 import { HiddenWarningsPreviewContext } from '../components/notifications/hidden-warnings';
 import { AuthorityPersistenceContext } from '../contexts/AuthorityPersistenceContext';
 import { HomeView } from '../views/HomeView';
@@ -169,6 +170,7 @@ const BUILD_BOX = {
 
 const fixtures = vi.hoisted(() => ({
   setupError: null as unknown,
+  observePicker: vi.fn(),
   refreshSetup: vi.fn(async () => undefined),
   projects: [{ id: 'p1', slug: 'station', name: 'Station' }],
   projectsByAuthority: {} as Record<
@@ -188,6 +190,7 @@ const fixtures = vi.hoisted(() => ({
   tasksError: false,
   tasksLoading: false,
   defaultAgent: { slug: 'codex-agent', name: 'Codex' } as any,
+  engines: [] as unknown[],
   defaultModelLabel: 'gpt-5.3-codex',
   /** The dock's remembered project binding (device setting). */
   chatDockProjectSlug: null as string | null,
@@ -319,13 +322,16 @@ vi.mock('@kontourai/station-sdk', () => ({
   // its rows name a model the way the New Chat cards do. Empty here — these
   // tests supply labels through their own fixtures, and an empty catalog is
   // the honest "this Station knows no models" case rather than a stub name.
-  useModelPickerCatalogQuery: () => ({
-    data: {
-      agentConnections: [],
-      modelConnections: [],
-      excluded: { agents: 0, models: 0 },
-    },
-  }),
+  useModelPickerCatalogQuery: (options?: { enabled?: boolean }) => {
+    fixtures.observePicker(options);
+    return {
+      data: {
+        agentConnections: [],
+        modelConnections: [],
+        excluded: { agents: 0, models: 0 },
+      },
+    };
+  },
   useConversationInventoryQuery: () => ({
     data: fixtures.conversationInventory,
     isError: false,
@@ -538,7 +544,7 @@ vi.mock('../hooks/useNewChatSelectionModel', () => ({
         effectiveModel: { label: fixtures.defaultModelLabel },
       },
       acpConnections: [],
-      agentConnections: [],
+      agentConnections: fixtures.engines,
       modelConnections: [],
       runtimeLoading: false,
       modelsLoading: false,
@@ -567,6 +573,13 @@ vi.mock('../hooks/useNewChatSelectionModel', () => ({
 vi.mock('../views/home/useWorkspaceHomeRole', () => ({
   useWorkspaceHomeRoleStatus: () => undefined,
   useRevokeWorkspaceHomeRole: () => vi.fn(),
+}));
+
+// The line itself is covered in `EngineSignInLine.test.tsx`.
+vi.mock('../components/engine-sign-in/EngineSignInLine', () => ({
+  EngineSignInLine: ({ engineName }: { engineName: string }) => (
+    <span>{engineName} needs you to sign in.</span>
+  ),
 }));
 
 /**
@@ -738,6 +751,7 @@ describe('HomeView', () => {
     fixtures.tasksError = false;
     fixtures.tasksLoading = false;
     fixtures.defaultAgent = { slug: 'codex-agent', name: 'Codex' };
+    fixtures.engines = [];
     fixtures.defaultModelLabel = 'gpt-5.3-codex';
     fixtures.sessionsRefetch.mockClear();
     fixtures.discardDraft.mockClear();
@@ -746,6 +760,84 @@ describe('HomeView', () => {
     fixtures.remoteSessionsResult = undefined;
     fixtures.setupError = null;
     fixtures.refreshSetup.mockClear();
+  });
+
+  test.each([true, false])(
+    'Home omits member turns and owner setup (shared Project: %s)',
+    async (shared) => {
+      if (!shared) {
+        fixtures.projects = [];
+        fixtures.agents = [];
+      }
+      fixtures.observePicker.mockClear();
+      fixtures.setupError = new StationHttpError(403, 'station_owner_only');
+      render(
+        <QueryClientProvider client={new QueryClient()}>
+          <AuthorityPersistenceContext.Provider
+            value={{
+              status: 'verified',
+              namespace: 'member',
+              observation: phoneObservation(
+                'human:tailscale-serve:ben@example.test',
+              ),
+            }}
+          >
+            <HomeView continuation={null} onNavigate={vi.fn()} />
+          </AuthorityPersistenceContext.Provider>
+        </QueryClientProvider>,
+      );
+      await settleRecentWork();
+      expect(fixtures.observePicker).toHaveBeenCalled();
+      for (const [options] of fixtures.observePicker.mock.calls)
+        expect(options?.enabled).toBe(false);
+      expect(screen.queryByRole('form', { name: 'Start work' })).toBeNull();
+      expect(screen.queryByRole('button', { name: 'New Project' })).toBeNull();
+      expect(screen.queryByText('Try again in a moment.')).toBeNull();
+      expect(
+        screen.getByText(
+          shared
+            ? 'You can use the Projects you’ve been added to.'
+            : 'You haven’t been added to a Project yet. Ask the Station’s owner to add you.',
+        ),
+      ).toBeTruthy();
+    },
+  );
+
+  test('the box says that the Agent’s engine needs a sign-in, and stops once it is there', async () => {
+    fixtures.defaultAgent = {
+      slug: 'codex-agent',
+      name: 'Codex',
+      execution: { agentConnectionId: 'codex' },
+      // As Station answers while its engine is signed out.
+      available: false,
+      unavailableReason: 'Codex is not signed in.',
+    };
+    const codex = {
+      id: 'codex',
+      name: 'Codex',
+      enabled: true,
+      config: { signInNeeded: true },
+      prerequisites: [],
+    };
+    fixtures.engines = [codex];
+    const props = { continuation: null, onNavigate: vi.fn() };
+    const { unmount } = await renderHomeView(props);
+    expect(await screen.findByText('Codex needs you to sign in.')).toBeTruthy();
+    // One way to fix it, not two: the setup card stays away.
+    expect(
+      screen.queryByRole('region', { name: 'Set up an engine' }),
+    ).toBeNull();
+    expect(
+      screen.queryByRole('status', { name: 'Loading setup options' }),
+    ).toBeNull();
+    unmount();
+    fixtures.defaultAgent = {
+      ...fixtures.defaultAgent,
+      available: true,
+    } as never;
+    fixtures.engines = [{ ...codex, config: {} }];
+    await renderHomeView(props);
+    expect(screen.queryByText('Codex needs you to sign in.')).toBeNull();
   });
 
   test('a failed setup read says what happened in plain words and retries', async () => {

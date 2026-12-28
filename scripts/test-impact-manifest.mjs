@@ -976,6 +976,8 @@ const COMPOSITION_EDGES = Object.freeze([
  * cannot see.
  */
 export const REPO_SCAN_SUITES = Object.freeze([
+  // Reads every tracked test file for a look for an installed engine.
+  'scripts/__tests__/no-installed-engines.test.ts',
   // Walks src-ui/src, packages/connect/src/react and packages/sdk/src/components
   // for hardcoded current-device nouns in UI copy (#6687).
   'scripts/__tests__/current-device-noun-copy.test.ts',
@@ -1061,9 +1063,14 @@ export const REPO_SCAN_SUITES = Object.freeze([
   // registrations that must reach a command-effect withdrawal (#1419), the
   // same tree reserved-plugin-identities.test.ts walks.
   'src-server/routes/plugins/__tests__/plugin-command-effect-withdrawal-sites.test.ts',
+  'src-server/runtime/bootstrap/__tests__/person-query-names.test.ts',
   'src-server/runtime/conversation/__tests__/ui-block-provenance-writer-inventory.test.ts',
+  'src-server/security/__tests__/account-reads.scan.test.ts',
   // Walks src-server for who may decide or carry the person-authorship mark
   // and pins a classification for every turn-producing file (#4827).
+  // Walks src-server for operator checks outside the shared narrowed-device
+  // check and pins the reviewed uses (RD-1).
+  'src-server/security/__tests__/operator-standing-checks.scan.test.ts',
   'src-server/security/__tests__/person-authorship-ingress.test.ts',
   'src-server/security/__tests__/svg-response-tripwire.test.ts',
   'src-server/services/__tests__/store-async-lock-cutover.scan.test.ts',
@@ -1072,6 +1079,10 @@ export const REPO_SCAN_SUITES = Object.freeze([
   'src-server/services/notifications/__tests__/notification-service.scan.test.ts',
   // Greps src-server for provider engine starts outside the reviewed list (#6819).
   'src-server/services/orchestration/__tests__/engine-start-seam.test.ts',
+  // Walks src-server for every way to an engine and to a turn; a new one has no
+  // import edge to this suite.
+  'src-server/services/orchestration/__tests__/what-station-starts-by-itself.test.ts',
+  'src-server/services/orchestration/__tests__/internal-starts.test.ts',
   'src-server/services/orchestration/__tests__/orchestration-service.scan.test.ts',
   'src-server/services/orchestration/__tests__/orchestration-source-invariants.test.ts',
   'src-server/services/plugins/__tests__/reserved-plugin-identities.test.ts',
@@ -1569,6 +1580,7 @@ export const TEST_IMPACT_MANIFEST = Object.freeze([
     tests: [
       'scripts/__tests__/install-script-generated.test.ts',
       'scripts/__tests__/install-script.test.ts',
+      'scripts/__tests__/install-private-folder.test.ts',
       'scripts/__tests__/ecosystem-manifest.test.ts',
     ],
     reason: 'installer is run by its tests, not imported',
@@ -1582,10 +1594,21 @@ export const TEST_IMPACT_MANIFEST = Object.freeze([
     tests: [
       'scripts/__tests__/install-ps1.test.ts',
       'scripts/__tests__/install-ps1-full.test.ts',
+      'scripts/__tests__/install-private-folder.test.ts',
       'scripts/__tests__/install-script-generated.test.ts',
       'scripts/__tests__/release-manifest-vectors.test.ts',
     ],
     reason: 'Windows installer is run and read by its tests, not imported',
+  },
+  {
+    // Embedded in install.ps1 and compiled into the desktop app.
+    pattern: 'packages/shared/src/installer/private-folder.ps1',
+    supplemental: true,
+    tests: [
+      'scripts/__tests__/install-private-folder.test.ts',
+      'scripts/__tests__/install-script-generated.test.ts',
+    ],
+    reason: 'the working folder of installs and updates on Windows',
   },
   {
     pattern: 'config/channel-ports.json',

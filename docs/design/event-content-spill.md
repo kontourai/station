@@ -555,7 +555,7 @@ so it can never be attributed to, or decline, an unrelated request.
 ## Removing #4118
 
 Delete `codex-adapter-transport.ts:932-965` and its warning code. Update
-`codex-approval-delivery.test.ts` and `docs/reference/session-api.md:563-566`.
+`codex-approval-delivery.test.ts` and `docs/reference/session-api.md:564-567`.
 This lands with the gate and the residual decline, never before.
 
 ## Retention, deletion and migration

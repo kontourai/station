@@ -13,7 +13,24 @@ import {
   within,
 } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+
+// The passkey step names the Station it opens; no connections are set up here.
+vi.mock('../../../hooks/useActiveStationName', () => ({
+  useThisStationName: () => 'Studio',
+}));
+
+vi.mock('../../../contexts/ApiBaseContext', () => ({
+  useApiBase: () => ({ apiBase: 'http://station.test' }),
+}));
+
+import {
+  insufficientScope,
+  operatorRequired,
+} from '../../../../../tests/helpers/people-replies';
+import { phoneObservation } from '../../../../../tests/helpers/waiting-device';
+import { AuthorityPersistenceContext } from '../../../contexts/AuthorityPersistenceContext';
 import { mountedDecisionSurfaces } from '../../../lib/custom-appearance/decision-surfaces';
+import { StationPeople } from '../../station/StationPeople';
 import { OwnAccessTokensPanel } from '../OwnAccessTokensPanel';
 import { PeopleSection } from '../PeopleSection';
 
@@ -280,20 +297,22 @@ describe('People section', () => {
   test.each([
     {
       status: 401,
-      error: 'authentication_required',
+      body: { error: 'authentication_required' },
       remedy: 'Reconnect to Station.',
     },
     {
-      status: 403,
-      error: { code: 'operator_credential_required' },
-      remedy: 'Use the Station host CLI to change groups and tokens.',
+      ...operatorRequired,
+      remedy:
+        'To change this, sign in with a passkey in the browser. How to set up a passkey',
     },
   ])(
     'a $status group refusal gives the correct remedy and keeps the group',
-    async ({ status, error, remedy }) => {
+    async ({ status, body, remedy }) => {
       const list = peopleRoute(() => [ada()]);
       handler = (call) =>
-        call.method === 'PUT' ? json({ error }, status) : list(call);
+        call.method === 'PUT' && call.path === `${ADA_PATH}/group`
+          ? json(body, status)
+          : list(call);
       mount(<PeopleSection />);
 
       const select = (await screen.findByLabelText(
@@ -506,6 +525,154 @@ describe('People section', () => {
         },
       ]),
     );
+  });
+
+  test('one Station can’t tell the maker of says so in a line, to keep or to revoke', async () => {
+    let waiting: PersonalAccessToken['waiting'] = 'maker-not-recorded';
+    const list = peopleRoute(() => [
+      ada({
+        devices: [],
+        tokens: [
+          token({
+            effectiveScope: waiting ? '' : 'orchestration:read',
+            waiting,
+          }),
+        ],
+      }),
+    ]);
+    handler = (call) => {
+      if (call.path !== `${ADA_PATH}/tokens/tok-1/keep`) return list(call);
+      waiting = undefined;
+      return json({ kept: true });
+    };
+    mount(<PeopleSection />);
+
+    expect(await screen.findByText(/^Doesn’t work: Station/)).toBeTruthy();
+    // It is no group's doing.
+    expect(screen.queryByText(/^Limited by/)).toBeNull();
+    expect(
+      screen.getByRole('button', { name: 'Revoke token Release script' }),
+    ).toBeTruthy();
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Keep token Release script' }),
+    );
+    expect(writes()).toEqual([]);
+    fireEvent.click(
+      within(await screen.findByRole('dialog')).getByRole('button', {
+        name: 'Keep',
+      }),
+    );
+    await waitFor(() =>
+      expect(writes()).toEqual([
+        {
+          method: 'POST',
+          path: `${ADA_PATH}/tokens/tok-1/keep`,
+          body: undefined,
+        },
+      ]),
+    );
+    await waitFor(() => expect(screen.queryByText(/^Doesn’t work/)).toBeNull());
+  });
+
+  test('several that wait are kept one at a time, in their own rows; nothing keeps them all', async () => {
+    const waiting: PersonalAccessToken['waiting'] = 'maker-not-recorded';
+    handler = peopleRoute(() => [
+      ada({ tokens: [token({ effectiveScope: '', waiting })] }),
+      grace({
+        tokens: [token({ id: 'tok-g', name: 'Old script', waiting })],
+      }),
+    ]);
+    mount(<PeopleSection />);
+
+    // Each person says so; there is no one answer for all of them.
+    expect(await screen.findAllByText('1 token to confirm')).toHaveLength(2);
+    expect(screen.queryByRole('button', { name: /Keep all/ })).toBeNull();
+    expect(screen.queryByText(/access tokens stopped/)).toBeNull();
+    expect(writes()).toEqual([]);
+  });
+
+  test('keeping one that asks for a passkey opens that step, which closes by itself', async () => {
+    let waiting: PersonalAccessToken['waiting'] = 'maker-not-found';
+    const list = peopleRoute(() => [
+      ada({ tokens: [token({ effectiveScope: '', waiting })] }),
+    ]);
+    handler = (call) =>
+      call.path === `${ADA_PATH}/tokens/tok-1/keep`
+        ? json(
+            {
+              status: 'step_up_required',
+              transaction: {
+                id: 'tx',
+                reviewUrl: 'https://station.test:9443/review/tx',
+                expiresAt: Date.now() + 60_000,
+              },
+            },
+            202,
+          )
+        : list(call);
+    mount(<PeopleSection />);
+
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Keep token Release script' }),
+    );
+    fireEvent.click(
+      within(await screen.findByRole('dialog')).getByRole('button', {
+        name: 'Keep',
+      }),
+    );
+    expect(
+      await screen.findByRole('button', { name: 'Confirm with passkey' }),
+    ).toBeTruthy();
+    // Confirmed on the other page.
+    waiting = undefined;
+    await waitFor(
+      () =>
+        expect(
+          screen.queryByRole('button', { name: 'Confirm with passkey' }),
+        ).toBeNull(),
+      { timeout: 5_000 },
+    );
+    expect(screen.queryByText(/^Doesn’t work/)).toBeNull();
+  });
+
+  test('a waiting token refused here names the Station app and the passkey, with the way to one', async () => {
+    const list = peopleRoute(() => [
+      ada({
+        tokens: [token({ effectiveScope: '', waiting: 'maker-not-recorded' })],
+      }),
+    ]);
+    handler = (call) => {
+      if (
+        (call.path === `${ADA_PATH}/tokens/tok-1/keep` &&
+          call.method === 'POST') ||
+        (call.path === `${ADA_PATH}/tokens/tok-1` && call.method === 'DELETE')
+      )
+        return json(operatorRequired.body, operatorRequired.status);
+      return list(call);
+    };
+    mount(<PeopleSection />);
+    for (const action of ['Keep', 'Revoke']) {
+      fireEvent.click(
+        await screen.findByRole('button', {
+          name: `${action} token Release script`,
+        }),
+      );
+      const dialog = await screen.findByRole(
+        action === 'Keep' ? 'dialog' : 'alertdialog',
+      );
+      fireEvent.click(within(dialog).getByRole('button', { name: action }));
+      const alert = await within(dialog).findByRole('alert');
+      expect(alert.textContent).toMatch(
+        /^Open the Station app on the computer Station runs on, or sign in with a passkey/,
+      );
+      expect(
+        within(alert)
+          .getByRole('link', { name: /How to set up a passkey/ })
+          .getAttribute('href'),
+      ).toContain('operator-passkeys.md');
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+      await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
+    }
   });
 
   test('a person who cannot hold tokens gets no + New, says why, and can still lose one', async () => {
@@ -865,25 +1032,76 @@ describe('People section', () => {
     expect(await screen.findByText('Nothing here yet')).toBeTruthy();
   });
 
-  test('an explicitly opened People section explains a denied read once', async () => {
-    handler = () => json({ error: { code: 'insufficient_scope' } }, 403);
-    mount(<PeopleSection showReadRefusal />);
-    await screen.findByText('This device can’t show people');
-    expect(
-      screen.getByText('Open Station on the computer it runs on.'),
-    ).toBeTruthy();
-    expect(
-      calls.filter((call) => call.path === '/api/pairing/people'),
-    ).toHaveLength(1);
-    expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
-    expect(screen.queryByText('What each group allows')).toBeNull();
-  });
+  test.each([
+    ['owner', phoneObservation('human:local:operator')],
+    ['member', phoneObservation('human:tailscale-serve:ada@example.com')],
+    ['waiting device', phoneObservation()],
+    ['unknown', null],
+  ] as const)(
+    'People refused to %s gives only directions for that viewer',
+    async (viewer, observation) => {
+      handler = () => json(insufficientScope.body, insufficientScope.status);
+      mount(
+        <AuthorityPersistenceContext.Provider
+          value={
+            observation
+              ? { status: 'verified', namespace: viewer, observation }
+              : { status: 'unavailable', namespace: null, observation: null }
+          }
+        >
+          <StationPeople />
+        </AuthorityPersistenceContext.Provider>,
+      );
+      await screen.findByText('This device can’t show people');
+      const ask = 'Ask the Station’s owner who can connect.';
+      // Every Station, also one without the app: the command on its computer,
+      // or the Station app on another device of the owner's.
+      // One sentence, short enough to read at a glance.
+      const ways = [
+        'Use “station environment people” on Station’s computer, or the Station app on your other device: Settings, Devices, Your access tokens.',
+      ];
+      if (viewer === 'owner') {
+        for (const way of ways) await screen.findByText(way);
+        expect(screen.queryByText(/Open People in the Station app/)).toBeNull();
+        expect(screen.queryByText(ask)).toBeNull();
+      } else {
+        await screen.findByText(ask);
+        for (const way of ways) expect(screen.queryByText(way)).toBeNull();
+      }
+      expect(
+        calls.filter((call) => call.path === '/api/pairing/people'),
+      ).toHaveLength(1);
+      expect(screen.queryByRole('button')).toBeNull();
+      expect(screen.queryByText('What each group allows')).toBeNull();
+    },
+  );
 
   test('a caller the route refuses sees no People section at all', async () => {
-    handler = () => json({ error: { code: 'insufficient_scope' } }, 403);
+    handler = () => json(insufficientScope.body, insufficientScope.status);
     const { client, container } = mount(<PeopleSection />);
     await waitFor(() => expect(settledInError(client, PEOPLE_KEY)).toBe(true));
     expect(container.textContent).toBe('');
+  });
+
+  test('the owner’s own tokens stand under “You”, without a group or devices', async () => {
+    const own = ada({
+      principalId: 'human:local:operator',
+      displayName: 'This Station’s owner',
+      stationOwner: true,
+      devices: [],
+      tokens: [token()],
+      canHoldTokens: false,
+    });
+    handler = (call) =>
+      call.path === '/api/pairing/people' ? json({ people: [own] }) : undefined;
+    mount(<PeopleSection />);
+    // The only one listed stands open.
+    expect(await screen.findByText('Release script')).toBeTruthy();
+    expect(screen.getByRole('button', { name: /^You/ })).toBeTruthy();
+    expect(screen.queryByLabelText(/^Group for/)).toBeNull();
+    expect(screen.queryByText('Devices')).toBeNull();
+    expect(screen.queryByText('human:local:operator')).toBeNull();
+    expect(screen.getByText(/Make a new one on your phone/)).toBeTruthy();
   });
 
   test('a server failure is shown, not hidden', async () => {
@@ -949,6 +1167,25 @@ describe('Your access tokens', () => {
         ),
       ).not.toContain('stp_own_secret'),
     );
+  });
+
+  test('their own token that waits names who can keep it', async () => {
+    handler = () =>
+      json({
+        tokens: [
+          token({ id: 'a', effectiveScope: '', waiting: 'maker-not-found' }),
+          token({ id: 'b', effectiveScope: '', waiting: 'maker-narrowed' }),
+          token({ id: 'c', effectiveScope: '', waiting: 'maker-unconfirmed' }),
+        ],
+      });
+    mount(<OwnAccessTokensPanel />);
+    const lines = await screen.findAllByText(/^Doesn’t work:/);
+    expect(lines.map((line) => line.textContent)).toEqual([
+      expect.stringContaining('This Station’s owner can keep it.'),
+      expect.not.stringContaining('can keep it'),
+      expect.stringContaining('answer about the device that made it'),
+    ]);
+    expect(screen.queryByRole('button', { name: /^Keep token/ })).toBeNull();
   });
 
   test('the secret survives the panel being refused after the mint', async () => {
