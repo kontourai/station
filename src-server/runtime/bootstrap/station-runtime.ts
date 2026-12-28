@@ -939,7 +939,12 @@ export class StationRuntime {
         await this.configLoader.loadAppConfig(),
         await this.listEngineConnections(),
       ),
-    reload: () => this.reloadDefaultAgent(),
+    reload: async () => {
+      await this.reloadDefaultAgent();
+      // An open page shows the engine found, and Settings reads it anew.
+      this.emitAgentsChanged();
+      this.eventBus.emit(SERVER_EVENTS.CONFIG_CHANGED, { source: 'config' });
+    },
     stopped: () => this.agentConfigurationMutationsClosed,
     onError: (error) =>
       this.logger.warn('Built-in agent engine could not be rechecked', {
@@ -3065,7 +3070,8 @@ export class StationRuntime {
 
   /**
    * Plain-data engine connections used to resolve the built-in binding. With
-   * `check: false` no engine is asked anything, and none reads as ready.
+   * `check: false` no engine is asked anything: none reads as ready, and none
+   * as having answered.
    */
   private async listEngineConnections({
     checkTimeoutMs,
@@ -3112,7 +3118,7 @@ export class StationRuntime {
       // reads — so the bootstrap binding and the picker derive the same
       // capability from the same evidence.
       controlPlaneObservation: connection.controlPlaneObservation,
-      unverified: connection.config.inspectionPartial === true,
+      unverified: !check || connection.config.inspectionPartial === true,
     }));
   }
 
@@ -3130,7 +3136,9 @@ export class StationRuntime {
     const explicitConnectionId = appConfig.builtinAgentEngineConnectionId;
     const binding = await this.bindBuiltinEngine(
       appConfig,
-      connections ?? (await this.enginesForBinding(appConfig)),
+      // Startup asks no engine, chosen or not: Station opens first, and
+      // `builtinEngineRecheck` looks for one nobody has chosen.
+      connections ?? (await this.listEngineConnections({ check: false })),
     );
     // Record an adoption so the choice stops being a per-boot guess. Reading
     // readiness again must never take back an engine that is already the
@@ -3146,8 +3154,25 @@ export class StationRuntime {
   }
 
   /**
-   * Finishes a first adoption's own write before a reload fences its inputs,
-   * as startup does. Recording it inside the fence made the reload refuse
+   * Whether nobody has chosen the built-in Agent's engine and Station is still
+   * finding one. Until then the Agent runs on Station's own engine as a
+   * stopgap, so nothing may be started on it.
+   */
+  builtinEngineUndecided(): boolean {
+    return this.builtinEngineRecheck?.undecided === true;
+  }
+
+  /**
+   * Looks for that engine now, or joins the look that is running. It may end
+   * undecided, when an engine stays silent; the caller brings its own limit.
+   */
+  async settleBuiltinEngine(): Promise<void> {
+    await this.builtinEngineRecheck?.settle();
+  }
+
+  /**
+   * Finishes a first adoption's own write before a reload fences its inputs.
+   * Recording it inside the fence made the reload refuse
    * itself. An engine that becomes ready after this runs is used by the reload
    * and recorded by the next one.
    */
@@ -6329,6 +6354,7 @@ export class StationRuntime {
     this.rebuildGlobalToolRegistry();
     this.lateToolServersReady = true;
     void this.lateToolServers.publish();
+    this.builtinEngineRecheck.begin();
 
     const pluginEventSubscriptions =
       await this.pluginOperationalEventSubscriptions.start();

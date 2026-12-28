@@ -1256,8 +1256,8 @@ export async function initializeRuntime(
   // inputs is the archive#1588/#3063 reload-loop anti-pattern.
   await materializeBuiltinIntegrations(deps.configLoader);
 
-  // First-run engine adoption persists AppConfig; finish that owned write before
-  // fencing agent construction against subsequent configuration changes.
+  // Asks no engine, so none can hold Station up. One nobody has chosen yet is
+  // found, and recorded, once Station is open.
   const builtinEngineBinding =
     await deps.resolveBuiltinEngineBinding?.(appConfig);
   const registryPolicyApplication =
