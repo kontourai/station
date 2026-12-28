@@ -149,6 +149,40 @@ describe('resolveWorkspacePaneCatalogPresentation', () => {
       rendererGate: 'remote-isolation',
     });
   });
+  test('says that an app was turned off, and nothing about a pane of no app', () => {
+    const { provenance: _, ...withoutOrigin } = descriptor('preview');
+    const plugin = {
+      ...descriptor('review'),
+      id: 'plugin:review:pane',
+      renderer: { kind: 'plugin-component', name: 'review' },
+      provenance: { origin: 'plugin', pluginId: 'review' },
+    } as unknown as WorkspacePaneDescriptor;
+    const before = pluginRegistry.turnOff;
+    pluginRegistry.turnOff = {
+      isOff: (name: string) => name === 'review',
+    } as unknown as typeof before;
+    try {
+      const { entries } = resolveWorkspacePaneCatalogPresentation(
+        {
+          descriptors: [withoutOrigin, plugin],
+          instances: [],
+          availability: [],
+        } as any,
+        profile,
+        undefined,
+        true,
+        false,
+      );
+      expect(
+        entries.map(({ rendererGate, app }) => [rendererGate, app]),
+      ).toEqual([
+        [undefined, undefined],
+        ['app-off', 'review'],
+      ]);
+    } finally {
+      pluginRegistry.turnOff = before;
+    }
+  });
   test('names the layout of a pane only when it can be turned on and off', () => {
     const pane = (id: string) =>
       ({
