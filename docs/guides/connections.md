@@ -1583,7 +1583,7 @@ Station runs on. Its engine page has a **Sign-in** panel, and a chat the engine
 refused because it needs a sign-in offers **Sign in**, which opens that page.
 
 **Status.** The panel reads **Signed in**, **Signed out**, **Not signed in** or **Not checked**
-and says where that came from:
+depending on what Station knows about the engine:
 
 - The engine's own status command, for the engines whose vendor documents what
   it prints, including Kiro CLI (`kiro-cli whoami`), Grok Build (`grok models`) and Cursor
@@ -1628,7 +1628,10 @@ the program named in the question before confirming. This signs out every
 program on that computer that uses the same login. Both Kiro CLI connections
 share one login. Kiro (KAS, no CLI) keeps its own.
 
-Station checks the login before and after the command. Once the panel says
+Station checks the login before and after the command. While the action runs,
+the panel says **Checking…** and hides the sign-in and sign-out buttons.
+As soon as the engine confirms the change, the panel shows the result.
+Once the panel says
 **Signed out**, choose a sign-in method. If Kiro CLI supports social sign-in
 with a device code, choose **Sign in with Google** or **Sign in with GitHub**
 and follow the instructions in the terminal.

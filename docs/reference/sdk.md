@@ -8314,7 +8314,13 @@ read back). Engines with reviewed CLI account actions can return
 `operation: 'sign-out'` on a method and its attempt. Only the local owner
 sees the sign-out method. Ask once, naming its `accountName` and the other
 programs affected, then pass `{ kind: 'sign-out', methodId }` to
-`useEngineSignInMutation`. A successful sign-out must not resume a chat. For an engine Station
+`useEngineSignInMutation`. A successful sign-out must not resume a chat.
+When a start succeeds immediately or a running attempt succeeds, the SDK updates
+the cached sign-in status for that connection and authority. Earlier reads and
+checks return the updated view. An attempt already complete on the first read
+does not replace the current status.
+
+For an engine Station
 signs in itself, the view carries
 `hostAuth`, and `useEngineHostAuthLoginQuery` (polls every 2 seconds while the
 sign-in runs; it carries the device code), `useEngineHostAuthLoginMutation`
