@@ -68,6 +68,7 @@ const ALLOWED_COMPUTED_KEY_FILES = new Set([
   'components/chat-dock/conversationContextBoundaryUiState.ts', // Boundary UI state is scoped by conversation id; `key` is module-private and every export takes the semantic id, never a raw key.
   'components/SplitPaneLayout.tsx', // Pane geometry is scoped by the caller-provided pane id.
   'components/split-pane-metrics.ts', // Shared pane restoration reads the same pane-id-scoped geometry key.
+  'components/notifications/for-you-seen.ts', // Up to when this device has shown "For you", for the bell's dot: one time under a module-private prefix for each Station address and person, no content. Every write replaces the last, so it grows only with the Stations and people used here. Exports take notifications, never a raw key. Not a setting and never sent.
   'components/updates/usePostUpdateChangelog.ts', // Last observed installed app version (module-private `station.release-notes.last-version`), optionally suffixed by the connected server identity; presentation bookkeeping only, and the hook accepts a server identity, never a raw key.
   'core/remotePluginBundleConsent.ts', // Consent is scoped by the normalized remote plugin origin.
   'platform/native/deliveryFeed.ts', // The alert cursor is scoped by the feed's scope key; the prefix is module-private and only the default deps read or write it.
