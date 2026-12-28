@@ -64,9 +64,9 @@ const TONE_GLYPH = {
   info: InfoGlyph,
 };
 
-/** What a press can land on. */
+/** What a press can land on, and what else must stay readable. */
 const CONTROLS =
-  'a[href],button,input,select,textarea,summary,[role="switch"],[tabindex="0"]';
+  'a[href],button,input,select,textarea,summary,[role="switch"],[tabindex="0"],[data-notice-stops]';
 const MOST_LINES = 6;
 
 /** What an element scrolls with, or is fixed with. */
@@ -115,11 +115,14 @@ function useRoom(
     open,
     lines,
     up,
+    stops,
   }: {
     said: string | undefined;
     open: boolean;
     lines: number | undefined;
     up: boolean;
+    /** Never over the next control, not even to say what happened in full. */
+    stops: boolean;
   },
 ) {
   const [cut, setCut] = useState(false);
@@ -192,7 +195,7 @@ function useRoom(
       }
       // What happened is said in full: Details gives up its room for it, and
       // then the strip grows.
-      if (shown && cutsFirst(words)) {
+      if (shown && !stops && cutsFirst(words)) {
         element.setAttribute('data-short', '');
         while (shown < MOST_LINES && cutsFirst(words)) show(++shown);
       }
@@ -203,7 +206,7 @@ function useRoom(
     const watch = new ResizeObserver(measure);
     watch.observe(element.parentElement);
     return () => watch.disconnect();
-  }, [strip, text, said, open, lines, up, cut]);
+  }, [strip, text, said, open, lines, up, stops, cut]);
   return cut;
 }
 
@@ -213,7 +216,9 @@ function useRoom(
  * with too little room before it ends in "…" and Details opens the rest.
  *
  * `place="line"` takes over a line that is always there; `children` is what
- * that line says otherwise. `place="over"` is for a control without such a
+ * that line says otherwise. With `side="top"` it is the last line of a box it
+ * must not leave: it grows up, and stops before the next control even where
+ * that cuts what happened. `place="over"` is for a control without such a
  * line: it lies over what follows (`side="bottom"`) or precedes it, and its
  * parent must be `position: relative`. A text that needs more room grows over
  * neighbours that can't be pressed.
@@ -233,7 +238,7 @@ export function AttachedNotice({
 }: {
   notice: AttachedNoticeMessage | null;
   place?: 'line' | 'over';
-  /** For `over`: the edge of the parent it hangs from. */
+  /** For `over`: the edge of the parent it hangs from. For `line`: it grows. */
   side?: 'top' | 'bottom';
   /** The most lines of text before Details, also where there is more room. */
   lines?: number;
@@ -254,7 +259,8 @@ export function AttachedNotice({
     said,
     open,
     lines,
-    up: place === 'over' && side === 'top',
+    up: side === 'top',
+    stops: place === 'line' && side === 'top',
   });
   useEffect(() => {
     if (shown && attempt !== undefined)

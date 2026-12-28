@@ -273,7 +273,9 @@ with its feature. A new rule should have real consumers and one style owner.
   and empty states are not messages.
   [`AttachedNotice`](../../src-ui/src/components/state/AttachedNotice.tsx) shows
   it on a field, row or box: it takes over a line that is always there, or lies
-  over an edge where there is none. The result of a write beside its button is
+  over an edge where there is none. On a card in a list or column it stays
+  inside that card (`side="top"`), in few enough words for the narrowest one.
+  The result of a write beside its button is
   `WriteOutcome`. A toast is for a message whose place is gone or elsewhere,
   never a second copy. `npm run lint:component-style` refuses a new message
   outside these pieces; a state that is there when the page opens goes inside

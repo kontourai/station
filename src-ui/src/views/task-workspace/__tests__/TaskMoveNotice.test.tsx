@@ -20,7 +20,9 @@ afterEach(() => {
 test('a move without an answer is looked up by Station, with growing pauses', () => {
   const check = vi.fn(async () => undefined);
   const show = (state: WriteState) => (
-    <TaskMoveNotice write={{ state, check, retry: vi.fn(), reset: vi.fn() }} />
+    <TaskMoveNotice write={{ state, check, reset: vi.fn() }}>
+      <p>2 hours ago</p>
+    </TaskMoveNotice>
   );
   const { rerender } = render(show({ kind: 'unconfirmed' }));
   expect(screen.getByRole('status').textContent).toBe('Still moving…');
@@ -38,24 +40,40 @@ test('a move without an answer is looked up by Station, with growing pauses', ()
   expect(screen.getByRole('status').textContent).toBe('');
 });
 
-test('a refusal takes the card’s own line; without one it can be put away', () => {
+test('a refusal takes the card’s own line until a press or Escape', () => {
   const write = {
-    state: { kind: 'refused', said: 'It starts.', retryable: true } as const,
+    state: {
+      kind: 'refused',
+      said: 'This Task is still starting.',
+      retryable: true,
+    } as const,
     check: vi.fn(),
-    retry: vi.fn(),
     reset: vi.fn(),
   };
-  const { rerender } = render(
-    <TaskMoveNotice write={write}>
-      <p>2 hours ago</p>
-    </TaskMoveNotice>,
+  render(
+    <>
+      <article className="task-card">
+        <a href="#task">Write the notes</a>
+        <TaskMoveNotice write={write}>
+          <p>2 hours ago</p>
+        </TaskMoveNotice>
+      </article>
+      <textarea aria-label="Message" />
+    </>,
   );
-  expect(screen.getByRole('status').textContent).toBe('Not movedIt starts.');
+  const notice = screen.getByRole('status');
+  expect(notice.textContent).toBe('Not moved: still starting.');
   expect(screen.getByText('2 hours ago').closest('[inert]')).not.toBeNull();
   expect(screen.queryByRole('button')).toBeNull();
-  rerender(<TaskMoveNotice write={write} />);
-  fireEvent.click(screen.getByRole('button', { name: 'Move again' }));
-  expect(write.retry).toHaveBeenCalledOnce();
-  fireEvent.click(screen.getByRole('button', { name: 'Dismiss' }));
-  expect(write.reset).toHaveBeenCalledOnce();
+  // Escape in a message being written is not about this card.
+  const message = screen.getByLabelText('Message');
+  message.focus();
+  fireEvent.keyDown(message, { key: 'Escape' });
+  expect(write.reset).not.toHaveBeenCalled();
+  const title = screen.getByRole('link');
+  title.focus();
+  fireEvent.keyDown(title, { key: 'Escape' });
+  expect(write.reset).toHaveBeenCalledTimes(1);
+  fireEvent.click(notice);
+  expect(write.reset).toHaveBeenCalledTimes(2);
 });

@@ -790,8 +790,9 @@ describe('ProjectTasksSection', () => {
     expect(updateTaskStatus).not.toHaveBeenCalled();
     fireEvent.click(markDone);
     fireEvent.click(screen.getByRole('button', { name: 'Mark done' }));
-    expect(await within(card).findByText('Not moved')).toBeTruthy();
-    expect(within(card).getByText(/Blocked can't change to Done/)).toBeTruthy();
+    expect(
+      await within(card).findByText("Not moved: Blocked can't change to Done."),
+    ).toBeTruthy();
     expect(updateTaskStatus).toHaveBeenCalledExactlyOnceWith(
       expect.objectContaining({ taskId: 'task-1', status: 'done' }),
     );

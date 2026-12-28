@@ -492,24 +492,17 @@ function TaskCard({
   // for every card on the board, and then stays to show how a move ended.
   if (menu && !menuUsed) setMenuUsed(true);
   // How a move ended stands in place of a line of the card: beside its button,
-  // its last line, or its status. Where links follow the status there is no
-  // free line, and it lies over the edge.
+  // its last line, or its status.
   const hasButton =
     !list && (action.kind !== 'open-task' || action.label !== 'Open Task');
   const facts =
-    (branch && branch !== projectBranch) ||
-    task.taskWorktreeUnknown ||
-    task.taskWorktree?.kept ||
-    task.agentId;
-  const moveIn = list
-    ? 'edge'
-    : hasButton || facts
-      ? 'facts'
-      : (onOpenPullRequest && derivation.evidence.pullRequests?.length) ||
-          turns?.length
-        ? 'edge'
-        : 'status';
-  const moved = (place: typeof moveIn, line?: ReactNode) =>
+    !list &&
+    ((branch && branch !== projectBranch) ||
+      task.taskWorktreeUnknown ||
+      task.taskWorktree?.kept ||
+      task.agentId);
+  const moveIn = hasButton || facts ? 'facts' : 'status';
+  const moved = (place: typeof moveIn, line: ReactNode) =>
     menuUsed && place === moveIn ? (
       <TaskStatusMover task={task} handleRef={mover}>
         {line}
@@ -560,7 +553,7 @@ function TaskCard({
       }}
     >
       {list ? (
-        <span className="task-card__title" id={titleId}>
+        <span className="task-card__title" id={titleId} data-notice-stops="">
           {task.title}
         </span>
       ) : (
@@ -641,7 +634,6 @@ function TaskCard({
           ) : null}
         </div>
       )}
-      {moved('edge')}
       {menu}
     </article>
   );

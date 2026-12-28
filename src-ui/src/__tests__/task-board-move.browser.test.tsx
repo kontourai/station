@@ -79,17 +79,27 @@ export async function openBoard(width: number, list = false) {
     await card.waitFor();
     await card.locator('.task-card__title').click({ button: 'right' });
     await view.page.getByRole('menuitem', { name: 'Blocked' }).click();
-    await card.getByText('Not moved').waitFor();
+    await card.getByText('Not moved: still starting.').waitFor();
     return card;
   };
   return { ...view, move };
 }
 
-for (const width of [390, 1440])
-  test(`at ${width}px a refused move stands in the card's own line and moves no card`, async () => {
-    const { page, browser, errors, move } = await openBoard(width);
+const NOTICE = '.attached-notice__strip[data-tone]';
+
+// 1040: the narrowest columns the board has.
+for (const [width, list] of [
+  [390, false],
+  [1040, false],
+  [1440, false],
+  [320, true],
+  [390, true],
+  [1440, true],
+] as const)
+  test(`at ${width}px${list ? ' in the list' : ''} a refused move stands inside its card and moves nothing`, async () => {
+    const { page, browser, errors, move } = await openBoard(width, list);
     try {
-      for (const title of width === 390
+      for (const title of width < 700 && !list
         ? ['Write the notes', 'Repaint the markers']
         : ['Write the notes', 'Repaint the markers', 'Fix the map']) {
         const card = page.locator('.task-card').filter({ hasText: title });
@@ -103,44 +113,68 @@ for (const width of [390, 1440])
         const before = await stand();
         await move(title);
         expect(await stand(), title).toEqual(before);
-        expect(await card.textContent()).toContain(
-          'This Task is still starting.',
-        );
-        // In the card's line there is nothing to put away.
-        expect(
-          await card.getByRole('button', { name: 'Dismiss' }).count(),
-        ).toBe(0);
-        const covered = await card
-          .locator('.attached-notice__strip[data-tone]')
-          .evaluate((strip) => {
-            const over = strip.getBoundingClientRect();
-            return [...document.querySelectorAll('.task-card :is(a, button)')]
+        const seen = await card.locator(NOTICE).evaluate((strip) => {
+          const over = strip.getBoundingClientRect();
+          const inside = strip.closest('.task-card')!.getBoundingClientRect();
+          const words = strip.querySelector('.attached-notice__text')!;
+          const text = document.createRange();
+          text.selectNodeContents(words.querySelector('span')!.firstChild!);
+          const said = text.getBoundingClientRect();
+          return {
+            leaves:
+              over.bottom > inside.bottom - 1 ||
+              over.left < inside.left ||
+              over.right > inside.right,
+            lines: text.getClientRects().length,
+            // Between the lines of text and the border.
+            air: Math.min(said.top - over.top, over.bottom - said.bottom) >= 2,
+            // No line of the card is half covered.
+            sliced: [
+              ...strip
+                .closest('.task-card')!
+                .querySelectorAll('.task-agent-line__updated'),
+            ].some((line) => {
+              const box = line.getBoundingClientRect();
+              return box.bottom > over.top + 1 && box.top < over.top - 1;
+            }),
+            cut: words.scrollHeight > words.clientHeight + 6,
+            covers: [
+              ...document.querySelectorAll(
+                '.task-card :is(a, button, .task-card__title)',
+              ),
+            ]
               .filter((control) => !control.closest('.attached-notice'))
               .filter((control) => {
                 const box = control.getBoundingClientRect();
                 return (
                   Math.min(box.bottom, over.bottom) -
                     Math.max(box.top, over.top) >
-                    1.5 &&
+                    0.5 &&
                   Math.min(box.right, over.right) -
                     Math.max(box.left, over.left) >
-                    1.5
+                    0.5
                 );
               })
-              .map((control) => control.textContent);
-          });
-        expect(covered, title).toEqual([]);
-        // Nor is it cut off by the column, also under its last card.
-        expect(
-          await card
-            .locator('.attached-notice__strip[data-tone]')
-            .evaluate((strip) => {
-              const column = strip.closest('.project-task-board__cards')!;
-              return column.scrollHeight - column.clientHeight;
-            }),
-          title,
-        ).toBe(0);
+              .map((control) => control.textContent),
+          };
+        });
+        // There the button leaves room for half of it.
+        const narrow = width === 1040 && title !== 'Write the notes';
+        expect(seen, title).toEqual({
+          leaves: false,
+          lines: narrow ? 2 : 1,
+          air: true,
+          sliced: false,
+          cut: false,
+          covers: [],
+        });
       }
+      // Escape puts away what stands in the card one is in, a press any other.
+      await page.locator('.task-card__title').first().press('Escape');
+      const left = page.locator(NOTICE);
+      for (let count = await left.count(); count; count -= 1)
+        await left.first().click();
+      expect(await left.count()).toBe(0);
       expect(errors).toEqual([]);
     } finally {
       await browser.close();

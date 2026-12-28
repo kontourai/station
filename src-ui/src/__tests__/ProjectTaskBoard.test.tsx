@@ -727,12 +727,43 @@ describe('a card’s right-click', () => {
     choose('Blocked');
     const card = screen.getByRole('article');
     await vi.waitFor(() => expect(card.textContent).toContain('Not moved'));
-    expect(card.textContent).toContain('This Task is still starting.');
+    expect(card.textContent).toContain('Not moved: still starting.');
     writeStatus.mockResolvedValue({});
     rightClick('Work todo');
     choose('Blocked');
     await vi.waitFor(() => expect(card.textContent).not.toContain('Not moved'));
     expect(writeStatus).toHaveBeenCalledTimes(2);
+  });
+
+  test('a refusal goes once the Task has started, and once it moves', async () => {
+    writeStatus.mockRejectedValue(
+      new StationHttpError(409, 'refused', {
+        code: 'task_status_locked',
+        persisted: false,
+        details: {},
+      }),
+    );
+    const show = (overrides: Partial<TaskRecord>) => {
+      const tasks = [task('todo', overrides)];
+      given({ tasks });
+      return <Harness tasks={tasks} />;
+    };
+    const { rerender } = render(show({ status: 'todo' }));
+    const says = () => screen.getByRole('article').textContent;
+    const refuse = async () => {
+      rightClick('Work todo');
+      choose('Blocked');
+      await vi.waitFor(() => expect(says()).toContain('Not moved'));
+    };
+    await refuse();
+    // The page learns that it is starting: that is what the notice says.
+    rerender(show({ status: 'todo', statusLocked: true }));
+    expect(says()).toContain('Not moved');
+    rerender(show({ status: 'todo' }));
+    expect(says()).not.toContain('Not moved');
+    await refuse();
+    rerender(show({ status: 'in_progress' }));
+    expect(says()).not.toContain('Not moved');
   });
 
   test.each([
