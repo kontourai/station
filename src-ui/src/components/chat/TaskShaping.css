@@ -30,10 +30,22 @@
   align-items: center;
   padding-block: var(--k-space-1);
 }
-.task-proposal--created {
+/* Reserve the confirmed label's width while the link is checked. */
+.task-proposal__result {
+  display: inline-grid;
+}
+.task-proposal__result::before,
+.task-proposal__result > span {
+  grid-area: 1 / 1;
+}
+.task-proposal__result::before {
+  content: attr(data-confirmed);
+  visibility: hidden;
+}
+.task-proposal--created[data-confirmed="true"] {
   border-color: color-mix(in srgb, var(--k-positive) 45%, var(--k-line));
 }
-.task-proposal--created .live-status-glyph {
+.task-proposal--created[data-confirmed="true"] .live-status-glyph {
   color: var(--k-positive);
 }
 .task-proposal--declined {

@@ -6,14 +6,25 @@ import type {
 } from '@kontourai/station-contracts/task-graph';
 import { StationHttpError, taskQueries } from '@kontourai/station-sdk';
 import { QueryClient } from '@tanstack/react-query';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react';
 import { beforeEach, expect, test, vi } from 'vitest';
 import { TaskProposalCard } from '../components/chat/TaskProposalCard';
+import { AuthorityPersistenceContext } from '../contexts/AuthorityPersistenceContext';
 import { activeChatsStore } from '../contexts/active-chats-store';
 
 const queryClient = new QueryClient();
 const host = vi.hoisted(() => ({
   source: undefined as string | undefined,
+  loading: false,
+  error: null as Error | null,
+  refetch: vi.fn(),
+  updatedAt: 1,
   create: vi.fn(),
   navigate: vi.fn(),
   links: [] as {
@@ -30,7 +41,15 @@ vi.mock('@kontourai/station-sdk', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@kontourai/station-sdk')>()),
   useQueryClient: () => queryClient,
   useSessionRelationsQuery: () => ({
-    data: { links: host.links, shapingIssueRef: host.source },
+    data:
+      host.loading || host.error
+        ? undefined
+        : { links: host.links, shapingIssueRef: host.source },
+    error: host.error,
+    errorUpdatedAt: host.error ? 1 : 0,
+    dataUpdatedAt: host.updatedAt,
+    refetch: host.refetch,
+    isFetching: host.loading,
   }),
   useCreateTaskMutation: () => ({ mutateAsync: host.create, isPending: false }),
 }));
@@ -72,6 +91,10 @@ beforeEach(() => {
   localStorage.clear();
   host.source = undefined;
   host.links = [];
+  host.loading = false;
+  host.error = null;
+  host.refetch.mockReset();
+  host.updatedAt = 1;
   remoteCatalog = [];
 
   queryClient.clear();
@@ -280,26 +303,184 @@ test('opening a proposal creates no Task before acceptance', () => {
   expect(host.navigate).not.toHaveBeenCalled();
 });
 
-test('a reloaded accepted card opens its linked Task without accepting again', () => {
-  host.links = [
-    {
-      sourceType: 'task',
-      targetType: 'session',
-      targetId: 'shape-session',
-      source: 'user',
-      relationType: 'spawned_session',
-      sourceId: 'accepted-task',
-      metadata: { shapingTurnId: 'shape-turn', proposalBriefSaved: true },
-    },
-  ];
-  render(
-    <TaskProposalCard
-      proposal={proposal}
-      sessionId="shape-session"
-      turnId="shape-turn"
-      projectId="alpha"
-    />,
+function savedLink(sourceId = acceptedTask.id) {
+  return {
+    sourceType: 'task',
+    targetType: 'session',
+    targetId: 'shape-session',
+    source: 'user',
+    relationType: 'spawned_session',
+    sourceId,
+    metadata: { shapingTurnId: 'shape-turn', proposalBriefSaved: true },
+  };
+}
+
+function offer(namespace = 'station-one', turnId = 'shape-turn') {
+  return (
+    <AuthorityPersistenceContext.Provider
+      value={{ status: 'verified', namespace, observation: null }}
+    >
+      <TaskProposalCard
+        proposal={proposal}
+        sessionId="shape-session"
+        turnId={turnId}
+        projectId="alpha"
+      />
+    </AuthorityPersistenceContext.Provider>
   );
+}
+
+const button = (name: string) =>
+  screen.getByRole<HTMLButtonElement>('button', { name });
+
+async function acceptAndClose() {
+  const view = render(offer());
+  fireEvent.click(button('Create Task'));
+  await screen.findByRole('button', { name: 'Open Task' });
+  view.unmount();
+}
+
+test('a slow reload keeps the accepted card compact until its link is confirmed', async () => {
+  await acceptAndClose();
+  host.loading = true;
+  const view = render(offer());
+  const open = button('Open Task');
+  expect(open.disabled).toBe(true);
+  expect(screen.queryByText(/Task created:/)).toBeNull();
+  expect(screen.queryByText('Create Task')).toBeNull();
+  fireEvent.click(open);
+  expect(host.navigate).not.toHaveBeenCalled();
+  host.loading = false;
+  host.links = [savedLink('confirmed-task')];
+  view.rerender(offer());
+  expect(button('Open Task')).toBe(open);
+  fireEvent.click(open);
+  expect(host.navigate).toHaveBeenCalledWith('/tasks/confirmed-task');
+  expect(host.create).toHaveBeenCalledTimes(1);
+});
+
+test('another device locks both answers while the first link check is pending', () => {
+  host.loading = true;
+  const view = render(offer());
+  for (const name of ['Not now', 'Create Task']) {
+    expect(button(name).disabled).toBe(true);
+    fireEvent.click(button(name));
+  }
+  expect(host.create).not.toHaveBeenCalled();
+  host.loading = false;
+  host.links = [savedLink()];
+  view.rerender(offer());
+  expect(button('Open Task').disabled).toBe(false);
+});
+
+test('a failed first check unlocks both answers and retries in the background', () => {
+  vi.useFakeTimers();
+  try {
+    host.error = new Error('Disconnected');
+    const view = render(offer());
+    expect(button('Not now').disabled).toBe(false);
+    expect(button('Create Task').disabled).toBe(false);
+    act(() => {
+      vi.advanceTimersByTime(5000);
+    });
+    expect(host.refetch).toHaveBeenCalledOnce();
+    host.error = null;
+    host.links = [savedLink()];
+    view.rerender(offer());
+    expect(button('Open Task').disabled).toBe(false);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+test('a Create click survives the retry finding the same Task', async () => {
+  let finish!: (task: TaskRecord) => void;
+  host.create.mockReturnValueOnce(
+    new Promise<TaskRecord>((resolve) => {
+      finish = resolve;
+    }),
+  );
+  host.error = new Error('Disconnected');
+  const view = render(offer());
+  fireEvent.click(button('Create Task'));
+  expect(host.create).toHaveBeenCalledOnce();
+  host.error = null;
+  host.links = [savedLink()];
+  view.rerender(offer());
+  await act(async () => {
+    finish(acceptedTask);
+  });
+  fireEvent.click(button('Open Task'));
+  expect(host.navigate).toHaveBeenCalledWith('/tasks/accepted-task');
+  expect(host.create).toHaveBeenCalledOnce();
+});
+
+test('a remembered answer stays compact on failure and retries without creating again', () => {
+  host.links = [savedLink()];
+  render(offer()).unmount();
+  host.error = new Error('Disconnected');
+  vi.useFakeTimers();
+  try {
+    render(offer());
+    expect(button('Open Task').disabled).toBe(true);
+    expect(screen.queryByText('Create Task')).toBeNull();
+    expect(screen.getByRole('alert').textContent).toContain(
+      'Couldn’t check the Task link',
+    );
+    act(() => {
+      vi.advanceTimersByTime(5000);
+    });
+    expect(host.refetch).toHaveBeenCalledOnce();
+    fireEvent.click(button('Retry'));
+    expect(host.refetch).toHaveBeenCalledTimes(2);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+test('a deleted Task loses its remembered link after a successful empty check', async () => {
+  await acceptAndClose();
+  host.loading = true;
+  const view = render(offer());
+  expect(button('Open Task').disabled).toBe(true);
+  host.loading = false;
+  view.rerender(offer());
+  expect(screen.queryByText('Open Task')).toBeNull();
+  expect(button('Create Task').disabled).toBe(false);
+  view.unmount();
+  host.loading = true;
+  render(offer());
+  expect(screen.queryByText('Open Task')).toBeNull();
+  expect(host.navigate).not.toHaveBeenCalled();
+});
+
+test('the answer from one Station or turn cannot hide another offer', async () => {
+  await acceptAndClose();
+  host.loading = true;
+  for (const card of [
+    offer('station-two'),
+    offer('station-one', 'next-turn'),
+  ]) {
+    const view = render(card);
+    expect(button('Not now').disabled).toBe(true);
+    expect(screen.queryByText('Open Task')).toBeNull();
+    view.unmount();
+  }
+});
+
+test('new links supersede a creation even before the chat is closed', async () => {
+  const view = render(offer());
+  fireEvent.click(button('Create Task'));
+  await screen.findByRole('button', { name: 'Open Task' });
+  host.updatedAt++;
+  view.rerender(offer());
+  expect(screen.queryByText('Open Task')).toBeNull();
+  expect(button('Create Task').disabled).toBe(false);
+});
+
+test('a reloaded accepted card opens its linked Task without accepting again', () => {
+  host.links = [savedLink()];
+  render(offer());
   expect(screen.getByText(/Task created:/)).toBeTruthy();
   expect(screen.queryByRole('button', { name: 'Create Task' })).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: 'Open Task' }));
