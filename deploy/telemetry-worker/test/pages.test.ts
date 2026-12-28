@@ -489,7 +489,7 @@ test("no bar, chart label or table cell shows a value within its card's noise th
   // Every number in a card clears that card's threshold: m is its number of
   // candidate cells (weeks for the chart).
   for (const [title, m] of [
-    ['Weekly active networks', 4],
+    ['Weekly active installations', 4],
     ['Platform', 5],
     ['Architecture', 1],
     ['Harnesses used', 2],
@@ -517,7 +517,7 @@ test("no bar, chart label or table cell shows a value within its card's noise th
   const arch = card('Architecture');
   expect(arch?.querySelectorAll('.bars .name')).toHaveLength(0);
   expect(arch?.textContent).toContain('1 other value within noise');
-  const trend = card('Weekly active networks');
+  const trend = card('Weekly active installations');
   expect(trend?.querySelectorAll('svg.chart .col.noise')).toHaveLength(2);
   expect(rows(trend)).toEqual(
     expect.arrayContaining([
@@ -602,14 +602,14 @@ test('the public page never sums clipped cells and names a top value only above 
   expect(text).not.toContain('1,450');
   const hero = document.querySelector('.tile.hero');
   expect(hero?.querySelector('.label')?.textContent).toBe(
-    'Weekly active networks, week of Oct 26',
+    'Weekly active installations, week of Oct 26',
   );
   expect(hero?.querySelector('.value')?.textContent).toBe('Too few to show');
   // The only week is within noise: placeholders, no scale and no numbers.
   const trendText = [...document.querySelectorAll('.card')]
     .find(
       (card) =>
-        card.querySelector('h2')?.textContent === 'Weekly active networks',
+        card.querySelector('h2')?.textContent === 'Weekly active installations',
     )
     ?.querySelector('svg.chart')?.textContent;
   // Only the week's date label and the note: no tick values.

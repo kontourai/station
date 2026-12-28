@@ -45,7 +45,7 @@ flowchart LR
 ```
 
 Add a separately disclosed, off-by-default mode behind a Feature Preview.
-Keep Don't share and identifier-free Anonymous usage counts available. The
+Keep sending nothing and the daily report without an identifier available. The
 new explanation must say that its random code links activity over time and
 is therefore pseudonymous. Existing consent never authorizes the new mode.
 

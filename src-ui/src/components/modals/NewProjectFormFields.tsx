@@ -88,19 +88,21 @@ interface IdentityFieldProps {
   iconDisabled: boolean;
   name: string;
   derivedName: string;
-  /** The name is still taken from the folder or URL, not typed. */
-  derived?: boolean;
   /** The duplicate name a REFRESHED project list supported, and a free one. */
   nameConflict?: ProjectNameConflict | null | undefined;
-  /** The same suspicion from the possibly-stale cache: a warning, not a veto. */
-  nameAdvisory?: string | undefined;
+  /** The id of what the form says about this name, at its button. */
+  nameNoticeId?: string | undefined;
+  /** A Project has this name for certain: this is the field to change. */
+  nameRefused?: boolean;
   showIconChoices: boolean;
   iconCandidatesFetching: boolean;
   onIconChange: (icon: string, disabled?: boolean) => void;
   onNameChange: (name: string) => void;
   onToggleIconChoices: () => void;
   /** What the name is taken from, or how to change the icon. */
-  hint: string;
+  hint?: string;
+  /** Stands in the hint's place. */
+  children?: ReactNode;
 }
 
 export function NewProjectIdentityField({
@@ -109,15 +111,16 @@ export function NewProjectIdentityField({
   iconDisabled,
   name,
   derivedName,
-  derived = false,
   nameConflict,
-  nameAdvisory,
+  nameNoticeId,
+  nameRefused = false,
   showIconChoices,
   iconCandidatesFetching,
   onIconChange,
   onNameChange,
   onToggleIconChoices,
   hint,
+  children,
   inputRef,
 }: IdentityFieldProps) {
   const iconLabelId = useId();
@@ -149,35 +152,24 @@ export function NewProjectIdentityField({
         <input
           ref={inputRef}
           id="new-project-name"
-          className={`editor-input new-project-modal__name-input${
-            derived ? ' new-project-modal__name-input--derived' : ''
-          }`}
+          className="editor-input new-project-modal__name-input"
           type="text"
           value={name}
           required
-          aria-invalid={nameConflict ? true : undefined}
-          aria-describedby={nameConflict ? 'new-project-name-error' : undefined}
+          aria-invalid={nameRefused ? true : undefined}
+          aria-describedby={nameNoticeId}
           onChange={(event) => onNameChange(event.target.value)}
         />
       </div>
-      {nameConflict ? (
+      {nameConflict && (
         <NameTaken
           id="new-project-name-error"
           suggestedName={nameConflict.suggestedName}
           onUse={onNameChange}
         />
-      ) : (
-        nameAdvisory && (
-          <p
-            className="new-project-modal__field-advisory"
-            id="new-project-name-advisory"
-            role="status"
-          >
-            {nameAdvisory}
-          </p>
-        )
       )}
-      <p className="editor-field-hint">{hint}</p>
+      {hint && <p className="editor-field-hint">{hint}</p>}
+      {children}
       {showIconChoices && (
         <ProjectIconPicker
           idPrefix="new-project-icon"

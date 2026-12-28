@@ -4,6 +4,8 @@
 
 import { principalIdMatchesKind } from '@kontourai/station-contracts/principal';
 import {
+  TOOL_SERVER_CHANGED_CODE,
+  TOOL_SERVER_CHANGED_MESSAGE,
   type ToolDef,
   type ToolServerEventStreamFrame,
 } from '@kontourai/station-contracts/tool';
@@ -34,7 +36,10 @@ import { resolveMCPToolUIRef } from '../../runtime/mcp/mcp-ui-resolver.js';
 import { readBoundedRequestBody } from '../../security/bounded-request-body.js';
 import { requestMayBeAnAgent } from '../../security/coding-authority.js';
 import { normalizePersistedToolServerReason } from '../../security/tool-server-reason.js';
-import { toolServerExecutionReview } from '../../security/tool-server-review.js';
+import {
+  toolServerExecutionReview,
+  toolServerRevision,
+} from '../../security/tool-server-review.js';
 import {
   type ApprovalOutcome,
   ApprovalRegistry,
@@ -45,6 +50,7 @@ import {
   type MCPService,
   MCPToolDisabledError,
   type ToolServerAccountActor,
+  ToolServerChangedError,
 } from '../../services/plugins/mcp-service.js';
 import { parseRequestedOAuthScopes } from '../../services/plugins/tool-server-oauth.js';
 import {
@@ -70,6 +76,7 @@ import {
   integrationEnabledSchema,
   integrationSchema,
   integrationToolsApplySchema,
+  integrationUpdateSchema,
   param,
   validate,
 } from '../schemas/schemas.js';
@@ -722,6 +729,7 @@ export function createToolRoutes(
         success: true,
         data: {
           ...integrationReadProjection(def),
+          revision: toolServerRevision(def),
           instanceId: mcpService.installedInstanceId?.(def.id),
           executionReview: mcpService.executionReview?.(def),
           ...coverageOf(
@@ -1390,10 +1398,12 @@ export function createToolRoutes(
   });
 
   // Update integration (PUT /integrations/:id)
-  app.put('/:id', validate(integrationSchema.partial()), async (c) => {
+  app.put('/:id', validate(integrationUpdateSchema), async (c) => {
     try {
       const id = param(c, 'id');
-      const update = getBody(c) as Partial<ToolDef>;
+      const { expectedRevision, ...update } = getBody(c) as Partial<ToolDef> & {
+        expectedRevision?: string;
+      };
       // Secret submission is merge-based: submitted env keys upsert, omitted
       // keys remain unchanged, and `{ env: {} }` is a no-op. Deletion is only
       // through `removeSecretEnvKeys`, which names every key to remove.
@@ -1405,6 +1415,11 @@ export function createToolRoutes(
         delete update.env;
       }
       const existing = await mcpService.getIntegration(id);
+      if (
+        expectedRevision !== undefined &&
+        toolServerRevision(existing) !== expectedRevision
+      )
+        throw new ToolServerChangedError();
       if (update.enabled !== false) delete update.enabled;
       const next = { ...existing, ...update };
       if (update.transport && update.transport !== existing.transport) {
@@ -1470,12 +1485,25 @@ export function createToolRoutes(
       }
       // #3483: the config writer records untrusted-content permission
       // changes; the authenticated request principal is who made them.
-      await mcpService.saveIntegration(merged, ...attribution(c, update));
+      const [author] = attribution(c, update);
+      await mcpService.saveIntegration(merged, {
+        ...author,
+        ...(expectedRevision === undefined ? {} : { expectedRevision }),
+      });
       return c.json({
         success: true,
         ...(launchChanged && { data: { enabled: false } }),
       });
     } catch (error: unknown) {
+      if (error instanceof ToolServerChangedError)
+        return c.json(
+          {
+            success: false,
+            code: TOOL_SERVER_CHANGED_CODE,
+            error: TOOL_SERVER_CHANGED_MESSAGE,
+          },
+          409,
+        );
       return c.json({ success: false, error: errorMessage(error) }, 400);
     }
   });

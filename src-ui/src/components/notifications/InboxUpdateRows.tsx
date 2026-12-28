@@ -67,7 +67,7 @@ export function InboxUpdateRows({
       return inlineUndo ? (
         <div className="notification-history__done" key={key}>
           <span className="notification-history__done-label" role="status">
-            {phase === 'pending' ? 'Marked done' : 'Saving…'}
+            {phase === 'pending' ? 'Marking done…' : 'Saving…'}
           </span>
           {phase === 'pending' && (
             <Button

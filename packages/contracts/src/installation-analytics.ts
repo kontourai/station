@@ -1,4 +1,4 @@
-/** Installation reports are separate from anonymous daily counts and Full. */
+/** Installation reports are separate from the daily report and Full. */
 export const INSTALLATION_PROTOCOL = 'station-installation/v1';
 export const INSTALLATION_POPULATIONS = [
   'external',

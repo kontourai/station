@@ -773,7 +773,7 @@ test.describe('Settings', () => {
       name: 'Shortcut for Toggle settings',
     });
     await settingsShortcut.click();
-    await page.keyboard.press('Meta+K');
+    await page.keyboard.press('ControlOrMeta+K');
 
     const conflict = page.getByRole('dialog', {
       name: 'Shortcut already in use',
@@ -782,7 +782,7 @@ test.describe('Settings', () => {
     await conflict.getByRole('button', { name: 'Cancel' }).click();
 
     await settingsShortcut.click();
-    await page.keyboard.press('Meta+K');
+    await page.keyboard.press('ControlOrMeta+K');
     await page
       .getByRole('dialog', { name: 'Shortcut already in use' })
       .getByRole('button', { name: 'Replace' })
@@ -1131,7 +1131,7 @@ test.describe('Settings discovery and preferences', () => {
     },
     {
       query: 'usage disclosure',
-      title: 'What usage sharing includes',
+      title: 'Everything a report can hold',
       id: 'usage-disclosure',
     },
     {
@@ -1178,26 +1178,23 @@ test.describe('Settings discovery and preferences', () => {
         const original = page.viewportSize();
         if (!original)
           throw new Error('Settings discovery requires a viewport.');
-        const summary = target.getByText('View included fields', {
-          exact: true,
+        const contents = target.getByRole('region', {
+          name: 'What’s in a report',
         });
         for (const width of [320, 390, 1440]) {
           await page.setViewportSize({ width, height: 844 });
-          await summary.scrollIntoViewIfNeeded();
+          const look = target.getByRole('button', { name: 'Show the list' });
+          await look.scrollIntoViewIfNeeded();
           if (width <= 390) {
             await expect
-              .poll(async () => (await summary.boundingBox())?.height ?? 0)
+              .poll(async () => (await look.boundingBox())?.height ?? 0)
               .toBeGreaterThanOrEqual(44);
           }
-          await summary.click();
-          await expect(
-            target.getByRole('region', { name: 'Anonymous usage counts' }),
-          ).toBeVisible();
+          await look.click();
+          await expect(contents).toBeVisible();
           await expect(target.getByRole('radio')).toHaveCount(0);
-          await summary.click();
-          await expect(
-            target.getByRole('region', { name: 'Anonymous usage counts' }),
-          ).toBeHidden();
+          await target.getByRole('button', { name: 'Close' }).click();
+          await expect(contents).toBeHidden();
         }
         await page.setViewportSize(original);
       }

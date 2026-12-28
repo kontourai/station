@@ -69,7 +69,9 @@ export async function runGroupCommand(
   const inspectReceipt = parsed.flags['include-context-sync'];
   if (typeof inspectReceipt === 'string')
     throw new Error('--include-context-sync does not take a value.');
-  let result: unknown;
+  let result:
+    | Awaited<ReturnType<typeof getCliSessionGroup>>
+    | Awaited<ReturnType<typeof listCliSessionGroups>>;
   if (fromFile) {
     const file = optionalValueFlag(parsed, 'file');
     if (!file) throw new Error('--file=<path> is required.');
@@ -132,6 +134,12 @@ export async function runGroupCommand(
     result = await withGroupInterrupt((signal) =>
       runCliSessionGroup(apiBase, groupId!, { signal }),
     );
+  if (!parsed.flags.json) {
+    for (const group of 'groups' in result ? result.groups : [result]) {
+      if (group.completionIssue)
+        console.error(terminalSafeText(group.completionIssue.message));
+    }
+  }
   console.log(
     terminalSafeJson(result).split('\n').map(terminalSafeText).join('\n'),
   );

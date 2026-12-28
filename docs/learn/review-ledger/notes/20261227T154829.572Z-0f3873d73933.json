@@ -1,0 +1,37 @@
+{
+  "revision": "9319a86ee18611bf994bf9e9d3a4b3cddcaf44e8",
+
+  "notes": [
+    {"path":"docs/guides/connections.md","note":"Only adds the new class page-row__opened: what a row's button opens stands under the row. No existing rule changed, and only the two rows on the Usage numbers page use it, so nothing described or pictured here changes.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/guides/knowledge.md","note":"Only adds the new class page-row__opened: what a row's button opens stands under the row. No existing rule changed, and only the two rows on the Usage numbers page use it, so nothing described or pictured here changes.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Only adds the new class page-row__opened: what a row's button opens stands under the row. No existing rule changed, and only the two rows on the Usage numbers page use it, so nothing described or pictured here changes.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/learn/media/connections-models.png","note":"Only adds the new class page-row__opened: what a row's button opens stands under the row. No existing rule changed, and only the two rows on the Usage numbers page use it, so nothing described or pictured here changes.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/learn/media/connections-tour.webm","note":"Only adds the new class page-row__opened: what a row's button opens stands under the row. No existing rule changed, and only the two rows on the Usage numbers page use it, so nothing described or pictured here changes.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/learn/media/inspect-request.png","note":"Only adds the new class page-row__opened: what a row's button opens stands under the row. No existing rule changed, and only the two rows on the Usage numbers page use it, so nothing described or pictured here changes.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/learn/media/inspect-request.webm","note":"Only adds the new class page-row__opened: what a row's button opens stands under the row. No existing rule changed, and only the two rows on the Usage numbers page use it, so nothing described or pictured here changes.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/learn/media/project-with-task.png","note":"Only adds the new class page-row__opened: what a row's button opens stands under the row. No existing rule changed, and only the two rows on the Usage numbers page use it, so nothing described or pictured here changes.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/learn/media/repository-knowledge-narrow.png","note":"Only adds the new class page-row__opened: what a row's button opens stands under the row. No existing rule changed, and only the two rows on the Usage numbers page use it, so nothing described or pictured here changes.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/learn/media/repository-knowledge.png","note":"Only adds the new class page-row__opened: what a row's button opens stands under the row. No existing rule changed, and only the two rows on the Usage numbers page use it, so nothing described or pictured here changes.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/learn/media/shared-task-document.png","note":"Only adds the new class page-row__opened: what a row's button opens stands under the row. No existing rule changed, and only the two rows on the Usage numbers page use it, so nothing described or pictured here changes.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Only adds the new class page-row__opened: what a row's button opens stands under the row. No existing rule changed, and only the two rows on the Usage numbers page use it, so nothing described or pictured here changes.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Only adds the new class page-row__opened: what a row's button opens stands under the row. No existing rule changed, and only the two rows on the Usage numbers page use it, so nothing described or pictured here changes.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"Only adds the new class page-row__opened: what a row's button opens stands under the row. No existing rule changed, and only the two rows on the Usage numbers page use it, so nothing described or pictured here changes.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/user/getting-started.md","note":"Only adds the new class page-row__opened: what a row's button opens stands under the row. No existing rule changed, and only the two rows on the Usage numbers page use it, so nothing described or pictured here changes.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"examples/knowledge-library/README.md","note":"Only adds the new class page-row__opened: what a row's button opens stands under the row. No existing rule changed, and only the two rows on the Usage numbers page use it, so nothing described or pictured here changes.","inputs":["src-ui/src/views/page-layout.css"]}
+  ]
+}

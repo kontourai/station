@@ -147,7 +147,6 @@
     "tests/sidebar-geometry.spec.ts",
     "tests/skills-command-routes.spec.ts",
     "tests/ssh-environments-ui.spec.ts",
-    "tests/starter-clean-install.spec.ts",
     "tests/station-connection-chat.spec.ts",
     "tests/station-conversation-handoff.spec.ts",
     "tests/status-token-contrast.spec.ts",
@@ -169,5 +168,10 @@
     "tests/workspace-pane-host-actions-live.spec.ts",
     "tests/workspace-pane-host-actions.spec.ts"
   ],
-  "exceptions": {}
+  "exceptions": {
+    "tests/undo-finishes.spec.ts": {
+      "reason": "All 12 cases passed in one local run on 27 December 2026, at e029d98d3c on a Mac. No workflow runs it yet: that comes with a change of its own to the browser lists.",
+      "owner": "Undo in Boards, apps and the Inbox (recovered/undo-results)"
+    }
+  }
 }

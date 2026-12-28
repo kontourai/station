@@ -8,6 +8,7 @@ import type { Notification } from '@kontourai/station-contracts/notification';
 import { completeInboxUpdate } from '@kontourai/station-sdk';
 import { toastStore } from '../../contexts/ToastContext';
 import type { AttentionInboxController } from '../../hooks/useAttentionInbox';
+import { countPhrase } from '../../utils/phrases';
 import {
   offerUndoableAction,
   pendingUndoKeys,
@@ -55,9 +56,12 @@ export function inboxUpdates(
   });
 }
 
-function completion(
-  row: InboxUpdate,
-): Parameters<typeof completeInboxUpdate>[0] | undefined {
+type InboxCompletion = Parameters<typeof completeInboxUpdate>[0];
+
+/** Let the browser finish requests even if the page closes. */
+const OUTLIVES_PAGE = { keepalive: true };
+
+function completion(row: InboxUpdate): InboxCompletion | undefined {
   if (row.kind === 'attention') {
     return isPendingAttentionItem(row.item) &&
       !isNeedsYouAttentionItem(row.item) &&
@@ -102,35 +106,71 @@ export function useInboxUpdateCompletion(inbox: AttentionInboxController) {
       inbox.notifications.map((row) => [row.id, row.completionRevision]),
     );
     const n = captured.length;
+    /** The notification rows that show the same failed turn as `target`. */
+    const mirrors = (target: InboxCompletion) =>
+      target.kind === 'attention'
+        ? (pairs.get(target.id) ?? []).flatMap((id) => {
+            const revision = revisions.get(id);
+            return revision === undefined
+              ? []
+              : [{ kind: 'notification' as const, id, revision }];
+          })
+        : [];
+    // Try again sends only what is not saved yet.
+    let remaining = captured;
     offerUndoableAction({
       key: captured[0].key,
       relatedKeys: captured.slice(1).map((row) => row.key),
+      pendingMessage: bulk
+        ? countPhrase(n, {
+            one: 'Marking {count} update done…',
+            other: 'Marking {count} updates done…',
+          })
+        : 'Marking done…',
       message: bulk
-        ? `${n} update${n === 1 ? '' : 's'} marked done`
+        ? countPhrase(n, {
+            one: '{count} update marked done',
+            other: '{count} updates marked done',
+          })
         : 'Marked done',
       restoredMessage: bulk ? 'Updates reopened' : 'Reopened',
       failureMessage: bulk
         ? "Couldn't mark all updates done."
         : "Couldn't mark it done.",
       isCurrent: authority.isCurrent,
-      commit: async () => {
+      commit: async ({ leaving }) => {
+        if (leaving) {
+          // Everything goes out now: nothing after an answer would run.
+          const results = await Promise.all(
+            remaining.flatMap(({ target }) => [
+              completeInboxUpdate(target, authority, OUTLIVES_PAGE),
+              ...mirrors(target).map((mirror) =>
+                completeInboxUpdate(mirror, authority, OUTLIVES_PAGE),
+              ),
+            ]),
+          );
+          if (!results.every(Boolean))
+            throw new Error(
+              'An update changed before it could be marked done.',
+            );
+          return;
+        }
+        const attempted = remaining;
         const results = await Promise.allSettled(
-          captured.map(async ({ target }) => {
+          attempted.map(async ({ target }) => {
             if (!authority.isCurrent()) return { saved: false };
-            const saved = await completeInboxUpdate(target, authority);
+            const saved = await completeInboxUpdate(
+              target,
+              authority,
+              OUTLIVES_PAGE,
+            );
             if (!saved || target.kind !== 'attention') return { saved };
             const paired = await Promise.allSettled(
-              (pairs.get(target.id) ?? []).flatMap((id) => {
-                const revision = revisions.get(id);
-                return revision !== undefined && authority.isCurrent()
-                  ? [
-                      completeInboxUpdate(
-                        { kind: 'notification', id, revision },
-                        authority,
-                      ),
-                    ]
-                  : [];
-              }),
+              authority.isCurrent()
+                ? mirrors(target).map((mirror) =>
+                    completeInboxUpdate(mirror, authority, OUTLIVES_PAGE),
+                  )
+                : [],
             );
             return {
               saved,
@@ -140,11 +180,15 @@ export function useInboxUpdateCompletion(inbox: AttentionInboxController) {
             };
           }),
         );
+        if (!authority.isCurrent()) return;
         await inbox.retry();
         if (!authority.isCurrent()) return;
-        const saved = results.filter(
-          (result) => result.status === 'fulfilled' && result.value.saved,
-        ).length;
+        const saved =
+          n -
+          attempted.length +
+          results.filter(
+            (result) => result.status === 'fulfilled' && result.value.saved,
+          ).length;
         const mirrorFailed = results.some(
           (result) =>
             result.status === 'fulfilled' && result.value.mirrorFailed,
@@ -157,7 +201,11 @@ export function useInboxUpdateCompletion(inbox: AttentionInboxController) {
             tone: 'error',
             duration: 0,
           });
-        if (saved !== n) throw new Error(summary);
+        remaining = attempted.filter((_, index) => {
+          const result = results[index];
+          return result?.status !== 'fulfilled' || !result.value.saved;
+        });
+        if (remaining.length > 0) throw new Error(summary);
       },
     });
   };

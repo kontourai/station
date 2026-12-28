@@ -646,8 +646,25 @@ export function RoomConversation({
     const element = scroller.current;
     if (element) readerAnchor.current = captureChatScrollAnchor(element);
   };
+  // Reaching for older messages is reading, however it was done: a screen
+  // reader moves the focus and presses without a key or pointer event. In a
+  // short room the button shows beside the newest message, and nothing changes.
+  const leaveTheEnd = (button?: HTMLElement) => {
+    const element = scroller.current;
+    if (!element) return;
+    const above =
+      !!button &&
+      button.getBoundingClientRect().top < element.getBoundingClientRect().top;
+    if (
+      above ||
+      element.scrollHeight - element.scrollTop - element.clientHeight >
+        FOLLOW_SLACK_PX
+    )
+      setFollowing(false);
+  };
   const loadOlder = () => {
     if (!onLoadOlder || loadingOlder) return;
+    leaveTheEnd();
     captureReader();
     setAnchorVersion((version) => version + 1);
     onLoadOlder();
@@ -798,6 +815,7 @@ export function RoomConversation({
               className="room-conversation__older"
               pending={loadingOlder}
               pendingLabel="Loading earlier messages"
+              onFocus={(event) => leaveTheEnd(event.currentTarget)}
               onClick={loadOlder}
             >
               Load earlier messages

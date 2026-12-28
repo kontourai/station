@@ -1,0 +1,7 @@
+{
+  "revision": "362f566611e89a60e3320acdafda21380773caf4",
+
+  "notes": [
+    {"path":"docs/guides/monitoring.md","note":"It cites the principal route test. In that file only the clone case changed, which now looks at the visible place; the monitoring tests in it and the claims here are untouched.","inputs":["docs/guides/monitoring.md","src-server/runtime/routes/__tests__/runtime-routes-device-session-chat-principal.test.ts"]}
+  ]
+}

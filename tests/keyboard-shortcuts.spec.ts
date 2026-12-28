@@ -1,4 +1,5 @@
 import { expect, type Page, test } from '@playwright/test';
+import { dispatchPrimaryShortcut } from './helpers/primary-shortcut';
 import { fulfillStationShellRead } from './helpers/station-shell-fixtures';
 
 function json(body: unknown, status = 200) {
@@ -9,23 +10,12 @@ function json(body: unknown, status = 200) {
   };
 }
 
-// Open the shortcuts cheatsheet via its real registered ⌘/ shortcut. As with
-// ⌘K in command-palette.spec.ts, a genuine key press is intercepted by the
-// browser, so we dispatch the keydown the global KeyboardShortcutsContext
-// listens for on `window`, retrying until the app shell has registered it.
+// Open the shortcuts cheatsheet via its real registered ⌘/ or Ctrl+/ shortcut,
+// retrying until the app shell has registered it.
 async function openCheatsheet(page: Page) {
   const dialog = page.getByRole('dialog', { name: 'Keyboard shortcuts' });
   await expect(async () => {
-    await page.evaluate(() => {
-      window.dispatchEvent(
-        new KeyboardEvent('keydown', {
-          key: '/',
-          metaKey: true,
-          bubbles: true,
-          cancelable: true,
-        }),
-      );
-    });
+    await dispatchPrimaryShortcut(page, '/');
     await expect(dialog).toBeVisible({ timeout: 1000 });
   }).toPass({ timeout: 15000 });
 }

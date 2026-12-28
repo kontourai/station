@@ -618,6 +618,23 @@ export interface RepositoryAcquisitionRequest {
   sourceRef?: string;
   /** Optional repository-relative working directory, using forward slashes. */
   subdirectory?: string;
+  /** What the clone's folder is called after. Omitted: the repository's name. */
+  projectName?: string;
+  /** Where that folder is made. Omitted: the place chosen last. */
+  parentDirectory?: string;
+}
+
+/** Where Station would make a new Project's folder. Paths under home start with `~`. */
+export interface NewProjectFolder {
+  parent: string;
+  /** The first free one. Whoever creates decides again: it may be another. */
+  folder: string;
+  /** What has the name already, in `parent`; `folder` got a number then. */
+  taken?: string;
+  /** Station's own folder for Projects, when this place is another one. */
+  usual?: string;
+  /** No folder can be made there. */
+  problem?: 'missing-parent' | 'not-writable' | 'inside-station';
 }
 
 export interface RepositoryAcquisition {

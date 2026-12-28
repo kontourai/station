@@ -4155,6 +4155,50 @@ describe('useSendMessage canonical ExecutionTarget path', () => {
     );
   });
 
+  it.each([
+    ['a channel answer', 'guide', 400, true],
+    ['a different engine', 'codex', 400, false],
+    ['a temporary failure', 'guide', 503, false],
+  ] as const)(
+    'points back to the channel only for a refused reply to a channel answer (%s)',
+    async (_label, executionAgentId, status, inChannel) => {
+      activeChatsStore.updateChat(sessionId, {
+        agentSlug: 'guide',
+        executionAgentId,
+        conversationId: sessionId,
+        input: 'What changed?',
+      });
+      sendExecutionMessageMock.mockRejectedValueOnce(
+        Object.assign(
+          new Error(
+            'Execution override requires an available receiver-owned default engine Agent',
+          ),
+          { status, stationEnvelope: true },
+        ),
+      );
+      const { result } = renderHook(() => useSendMessage('http://api.test'));
+      await act(async () => {
+        await result.current(sessionId, 'guide', sessionId, 'What changed?');
+      });
+      expect(sendExecutionMessageMock).toHaveBeenCalledOnce();
+      const chat = activeChatsStore.getSnapshot()[sessionId];
+      const message = chat.messages?.at(-1);
+      const reason = 'This answer was given in a channel. Reply there.';
+      if (inChannel) {
+        expect(message?.deliveryNotice).toMatchObject({
+          state: 'not-sent',
+          description: reason,
+          canRetry: false,
+        });
+        expect(chat.error).toBe(reason);
+        expect(message?.action).toBeUndefined();
+      } else {
+        expect(message?.deliveryNotice?.description).not.toBe(reason);
+        expect(message?.action?.label).toBe('Retry');
+      }
+    },
+  );
+
   it.each(['provider_session_starting', 'provider_turn_in_progress'])(
     'keeps a definitive %s refusal in the composer when Station did not queue it',
     async (code) => {

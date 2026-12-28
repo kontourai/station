@@ -103,7 +103,8 @@
 /* Opening a section puts the focus here, so that a screen reader goes on from
    there. Nobody types into it or tabs to it, so it shows no ring; the controls
    inside keep theirs. */
-.page-section:focus {
+.page-section:focus,
+.section-nav-rail__body:focus {
   outline: none;
 }
 
@@ -321,6 +322,11 @@
   align-items: center;
 }
 
+.page-row__opened {
+  flex: none;
+  inline-size: 100%;
+}
+
 .page-row__status {
   color: var(--text-muted);
   font-size: var(--st-meta);
@@ -363,6 +369,10 @@
 
 /* Beside its line a button is small enough to miss, so touch gets the floor. */
 @media (max-width: 768px), (pointer: coarse) {
+  .page-row__control .button {
+    min-height: var(--touch-target-min);
+  }
+
   .page-row--control-inline .page-row__control > button:not([role="switch"]) {
     min-height: 44px;
     min-width: 44px;

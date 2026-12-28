@@ -118,6 +118,10 @@ describe('SystemSection', () => {
       ),
     ).not.toBeNull();
     expect(screen.getByText('station home backup')).not.toBeNull();
+    // Projects lie outside Station's own data, so it doesn't promise them.
+    expect(
+      screen.getByText(/Files of Projects outside Station/),
+    ).not.toBeNull();
   });
 
   it('starts the Station name from the name every device shows', () => {

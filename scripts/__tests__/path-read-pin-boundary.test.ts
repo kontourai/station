@@ -678,6 +678,8 @@ const DIRECTORY_WALKS_THAT_ARE_NOT_REPO_SCANS: Readonly<
     'lists src-server/runtime/bootstrap to pin every gate module to its impact edge; asserts nothing about their content',
   'packages/cli/src/__tests__/profile.test.ts':
     'lists the saved Station store directory under its temporary STATION_HOME',
+  'src-server/services/projects/__tests__/repository-acquisition-service.cancel.test.ts':
+    'its stand-in for Git looks whether the temporary folder it was given to clone into is empty',
   'packages/cli/src/__tests__/service-launcher-link.test.ts':
     'lists the versions directory of the temporary install root its harness creates',
   'scripts/__tests__/service-update-recovery.test.ts':
@@ -690,6 +692,8 @@ const DIRECTORY_WALKS_THAT_ARE_NOT_REPO_SCANS: Readonly<
     'lists the kept Task requests under its temporary Station home, to prove they stay after their Project is deleted',
   'src-server/routes/projects/project-room-routes.test.ts':
     'lists the attachment bindings directory under its temporary Station home to prove a deleted message and an expired unsent upload free their files (#4852)',
+  'src-server/services/projects/__tests__/project-places.test.ts':
+    'lists the projects folder and the Station home it makes under trackTempDirs, to prove a refused place leaves nothing behind and a taken name gets its own folder',
   'src-server/services/infra/__tests__/workload-budget.test.ts':
     'lists the config directory under its temporary Station home to prove a refused settings save leaves no temporary file beside workload-budgets.json',
   'src-server/security/confinement/__tests__/confinement-preflight-factory.test.ts':

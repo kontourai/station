@@ -150,6 +150,11 @@ describe('buildStationResetPlan', () => {
       // System. #3851: the Automatic server download select SystemSection
       // renders; clearing it (`null`) restores `after-24h`.
       'serverUpdateDownloadPolicy',
+      // Your own monitoring: destinations and credential references are Station settings.
+      'otelTelemetryEndpoint',
+      'otelTelemetryKeyRef',
+      'productTelemetryEndpoint',
+      'productTelemetryKeyRef',
       // Station host
       'terminalShell',
       // #3994: terminal history retention. A reset clears each to its
@@ -173,11 +178,6 @@ describe('buildStationResetPlan', () => {
       'registryUrl',
       'disableDefaultSkillRegistries',
       'distributionProfile',
-      // Telemetry destinations and credential references are Station settings.
-      'productTelemetryEndpoint',
-      'productTelemetryKeyRef',
-      'otelTelemetryEndpoint',
-      'otelTelemetryKeyRef',
       // Permissions
       'defaultApprovalMode',
       'approvalGuardian',

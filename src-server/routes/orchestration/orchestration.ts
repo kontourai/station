@@ -6580,7 +6580,16 @@ export function createOrchestrationRoutes(
         if (error instanceof CliSessionGroupUnavailable) {
           const { code } = error;
           return c.json(
-            { success: false, code },
+            {
+              success: false,
+              code,
+              ...(error.reason === 'windows-folder-permissions'
+                ? {
+                    message:
+                      'Station could not verify that the session groups folder is private to your Windows account. Check the permissions on runtime/cli-session-groups in your Station home.',
+                  }
+                : {}),
+            },
             code === 'group_request_aborted'
               ? // The client closed the request; nobody reads this answer,
                 // but logs and proxies see it as a client close, not a 403.
