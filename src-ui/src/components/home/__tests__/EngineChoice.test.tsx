@@ -12,9 +12,18 @@ import {
   fireEvent,
   render,
   screen,
+  waitFor,
   within,
 } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import {
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  test,
+  vi,
+} from 'vitest';
 
 const host = vi.hoisted(() => ({
   /** What the installer view answers for each engine id. */
@@ -43,12 +52,30 @@ vi.mock('@kontourai/station-sdk/engine-setup', () => ({
   useEngineInstallTerminal: (id: string) => {
     host.asked.push(id);
     return {
+      isError: false,
+      isFetching: false,
+      refetch: host.refetch,
+      ...(host.installer[id] ?? { data: {}, isSuccess: true }),
+    };
+  },
+  isInstalling: (record?: { state: string }) => record?.state === 'running',
+  // One of them runs at most: the card whose terminal says so.
+  useInstallation: () => {
+    const [id] =
+      Object.entries(host.installer).find(
+        ([, one]) =>
+          (one?.data as { terminal?: { status: string } } | undefined)?.terminal
+            ?.status === 'running',
+      ) ?? [];
+    return {
       query: {
-        isError: false,
-        isFetching: false,
+        data: id
+          ? { state: 'running', number: 'fixture.2', tool: { id, name: id } }
+          : { state: 'none', number: 'fixture.1' },
+        isSuccess: true,
         refetch: host.refetch,
-        ...(host.installer[id] ?? { data: {}, isSuccess: true }),
       },
+      change: { error: null, reset: vi.fn(), mutate: vi.fn() },
     };
   },
 }));
@@ -143,6 +170,13 @@ function installerWith(
   };
 }
 
+// What knows the installer loads once; from then on a card has it at once.
+// The moment before is `EngineChoice.loading.test.tsx`.
+beforeAll(async () => {
+  mount();
+  await waitFor(() => expect(host.asked).toContain('codex'));
+  cleanup();
+});
 beforeEach(() => {
   host.installer = {};
   host.refetch = vi.fn();

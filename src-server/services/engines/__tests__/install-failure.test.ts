@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { describe, expect, test } from 'vitest';
 import {
   classifyInstallFailure,
+  downloadFailure,
   endsWithQuestion,
 } from '../install-failure.js';
 
@@ -265,5 +266,17 @@ describe('an installer that waits for an answer', () => {
         output: 'curl: (28) timed out, trying again\nStart it now? [Y/n] ',
       }).kind,
     ).toBe('needs-answer');
+  });
+});
+
+describe('a download that never came, behind a good exit code', () => {
+  test.each([
+    ['curl: (6) Could not resolve host: example.test\n', 'network'],
+    ['\r\nsh: 1: curl: not found\r\n', 'missing-tool'],
+    ['', undefined],
+    ['Installing fixture\ncurl: (28) timed out\nDone\n', undefined],
+    ['curl: (22) The requested URL returned error: 404\n', undefined],
+  ])('reads %j as %s', (output, kind) => {
+    expect(downloadFailure(output)?.kind).toBe(kind);
   });
 });

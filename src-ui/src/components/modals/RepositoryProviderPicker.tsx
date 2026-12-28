@@ -8,6 +8,7 @@ import { useId, useState } from 'react';
 import type { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { ActionRow } from '../ActionRow';
 import { Button } from '../Button';
+import { InlineLink } from '../InlineLink';
 import { ForgeMark } from '../icons/ForgeMark';
 import { LinkGlyph } from '../icons/Glyph';
 import { RepositoryProviderRecovery } from './RepositoryProviderRecovery';
@@ -112,6 +113,20 @@ export function RepositoryProviderPicker({
             />
           ) : catalog.data ? (
             <>
+              <p className="editor-hint">
+                Signed in as {catalog.data.account.login}
+                {provider === 'github' ? (
+                  <>
+                    {' · '}
+                    <InlineLink
+                      to="/customize/engines"
+                      label="Manage the GitHub sign-in"
+                    >
+                      Manage
+                    </InlineLink>
+                  </>
+                ) : null}
+              </p>
               <label htmlFor={protocolId}>Clone protocol</label>
               <select
                 id={protocolId}

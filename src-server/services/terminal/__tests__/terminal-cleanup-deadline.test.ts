@@ -88,3 +88,79 @@ describe('a missed terminal cleanup deadline', () => {
     processes[0]!.end();
   });
 });
+
+describe('a terminal whose ending went wrong', () => {
+  class Failing extends StallingProcess {
+    fails = true;
+    gone = false;
+    asked = 0;
+    override terminate(): Promise<void> {
+      if (this.fails) return Promise.reject(new Error('census refused'));
+      this.end();
+      return Promise.resolve();
+    }
+    async isGone(): Promise<boolean> {
+      this.asked += 1;
+      return this.gone;
+    }
+  }
+  const installer = {
+    projectId: '.engine-install',
+    bindingKey: 'install:fixture',
+  };
+
+  async function started() {
+    const process = new Failing();
+    const root = await realpath(temp('terminal-gone-root-'));
+    const sessions = new TerminalSessions<string>(
+      temp('terminal-gone-home-'),
+      { spawn: async () => process },
+      {
+        authorize: () => true,
+        resolveRoot: async () => root,
+        legacyProjectSlug: async () => '.engine-install',
+      },
+    );
+    opened.push(sessions);
+    const { terminalId } = await sessions.openInternal(
+      installer,
+      { cwd: root, cols: 80, rows: 24, launch: { file: 'fixture', args: [] } },
+      async () => {},
+    );
+    const listed = async () =>
+      (await sessions.listInternal(installer.projectId)).find(
+        (one) => one.terminalId === terminalId,
+      );
+    const isGone = () => sessions.isGoneInternal(installer, terminalId);
+    return { process, sessions, terminalId, listed, isGone };
+  }
+
+  test('its shell has gone and something of it may not have: that is said until a new look finds nothing', async () => {
+    const { process, sessions, terminalId, listed, isGone } = await started();
+    expect(await listed()).toMatchObject({ live: true, active: true });
+    await expect(sessions.closeInternal(installer, terminalId)).rejects.toThrow(
+      'census refused',
+    );
+    process.end();
+    await vi.waitFor(async () =>
+      expect(await listed()).toMatchObject({ live: false, active: true }),
+    );
+    expect(await isGone()).toBe(false);
+    expect(await listed()).toMatchObject({ active: true });
+    process.gone = true;
+    expect(await isGone()).toBe(true);
+    expect(process.asked).toBe(2);
+    expect(await listed()).toMatchObject({ live: false, active: false });
+  });
+
+  test('while its shell is there it is ended once more', async () => {
+    const { process, sessions, terminalId, listed, isGone } = await started();
+    await expect(sessions.closeInternal(installer, terminalId)).rejects.toThrow(
+      'census refused',
+    );
+    expect(await isGone()).toBe(false);
+    process.fails = false;
+    await vi.waitFor(async () => expect(await isGone()).toBe(true));
+    expect(await listed()).toMatchObject({ live: false, active: false });
+  });
+});

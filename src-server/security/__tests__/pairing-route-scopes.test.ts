@@ -238,16 +238,14 @@ function scanMountedRouteBases(): string[] {
 test.each([
   ['GET', '/acp/setup', 'orchestration:read'],
   ['GET', '/acp/registry/antigravity/install-terminal', 'orchestration:read'],
-  [
-    'POST',
-    '/acp/registry/antigravity/install-terminal',
-    'orchestration:operate',
-  ],
-  [
-    'DELETE',
-    '/acp/registry/antigravity/install-terminal',
-    'orchestration:operate',
-  ],
+  ['GET', '/acp/installation', 'orchestration:read'],
+  ['POST', '/acp/installation', 'orchestration:operate'],
+  ['DELETE', '/acp/installation', 'orchestration:operate'],
+  ['POST', '/acp/installation/check', 'orchestration:operate'],
+  ['POST', '/acp/installation/clear', 'orchestration:operate'],
+  ['GET', '/api/github-tool', 'orchestration:read'],
+  ['POST', '/api/github-tool', 'orchestration:operate'],
+  ['DELETE', '/api/github-tool', 'orchestration:operate'],
   ['GET', '/acp/connections/antigravity/station-tools', 'orchestration:read'],
   [
     'POST',

@@ -1,4 +1,3 @@
-import type { RepositoryProvider } from '@kontourai/station-contracts/project';
 import { REPOSITORY_SIGN_IN_COMMANDS } from '@kontourai/station-contracts/terminal-transport';
 import type { ApiRequestScope } from '@kontourai/station-sdk/client';
 import { useState } from 'react';
@@ -9,12 +8,11 @@ import { TerminalPanel } from './coding-layout/TerminalPanel';
 import { PlayGlyph, TerminalGlyph } from './icons/Glyph';
 import { TerminalCommandCard } from './TerminalCommandCard';
 
+/** GitLab's sign-in. GitHub's needs no terminal: `GitHubSignInCard`. */
 export function TerminalCommandAction({
-  provider,
   authority,
   stationName,
 }: {
-  provider: RepositoryProvider;
   authority: ApiRequestScope;
   stationName: string;
 }) {
@@ -25,7 +23,7 @@ export function TerminalCommandAction({
     projectSlug: string;
   }>();
   const [terminalId, setTerminalId] = useState<string>();
-  const command = REPOSITORY_SIGN_IN_COMMANDS[provider].join(' ');
+  const command = REPOSITORY_SIGN_IN_COMMANDS.gitlab.join(' ');
   const targetMatches = Boolean(
     host?.apiBase === authority.apiBase &&
       host.authorityKey === authority.authorityKey &&
@@ -64,7 +62,7 @@ export function TerminalCommandAction({
             terminalId={terminalId}
             onOpened={setTerminalId}
             target={{ projectId: runTarget.projectId, bindingKey: 'project' }}
-            launch={{ kind: 'repository-sign-in', provider }}
+            launch={{ kind: 'repository-sign-in', provider: 'gitlab' }}
             ended={{
               message:
                 'Sign-in command ended. Retry repositories to check access.',

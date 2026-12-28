@@ -151,7 +151,8 @@ without adding a model API key:
    many changes are uncommitted. Choose **Clone from Git** to clone a repository:
    pick **URL** to paste an HTTPS or SSH URL, or **GitHub** or **GitLab** to
    browse with a signed-in account on the Station host. Station suggests a name
-   until you edit it. Choose **Create project** and watch the clone progress.
+   until you edit it. If the Station host has no Git, New Project says so first.
+   Choose **Create project** and watch the clone progress.
    **Cancel clone** stops the clone and cleans up the partial checkout. If setup
    is interrupted, reopen **New project** and choose **Finish setup**. Station
    rechecks the clone before creation and retains its source and exact commit.
@@ -188,6 +189,33 @@ workspace**, set **Workspace → Folder** in Project settings, then choose
 choose **Up to Files** to return to the selected file. On a phone, **Back**
 leaves the docked file browser. If the tree stays visible, you can hide the
 preview alongside it.
+
+If the folder has no history yet, **Changes** offers **Track changes**. The card
+says how many files are saved and what stays out: files that often hold secrets,
+such as `.env` or a private key, very large files, and what your `.gitignore`
+names. One press saves exactly that and shows what your agents change from then
+on. If the folder looks different by then, the card shows it again first. A
+password in an ordinary file isn't recognized and is saved too.
+
+The history is kept in the folder, where only you can open it. If the folder is
+synced or shared, so is the history, and an upload sends the first snapshot too.
+Until something else is saved, **Stop tracking** moves the history to a folder
+called `.station-history` and the date. Your files stay as they are.
+
+If the computer has no Git, **Changes** offers **Install Git** and goes on by
+itself once it is there. It says beforehand what else is downloaded or accepted.
+It never asks for your computer's password: the system's own window does, or you
+run the command yourself.
+
+If the computer has no GitHub tool (`gh`), the list of your GitHub repositories
+offers **Set up GitHub**. Station fetches GitHub's own tool for itself, then you
+sign in. If you have the tool already or install it later, Station uses yours.
+To sign out, open **Customize → Engines** and look under **Tools on** your computer.
+
+With the copy Station fetched, Station itself can clone and push. Agents can't use
+that sign-in in their own commands, such as a `git push` of theirs over HTTPS. If
+they should, install [GitHub's tool](https://cli.github.com/) yourself and sign in
+once more.
 
 Use **Changes** to inspect a Git diff and **Terminal** for a shell. Open
 either from **Files → Add a pane** or the dock’s pane chooser. In a Coding

@@ -31,6 +31,21 @@ vi.mock('../contexts/ApiBaseContext', () => ({
   useHostRequestAuthorityScope: () => authority.scope,
 }));
 
+vi.mock('../contexts/NavigationContext', () => ({
+  useNavigation: () => ({ navigate: vi.fn() }),
+}));
+vi.mock('../hooks/useDevicePresentation', () => ({
+  useDevicePresentation: () => ({
+    hostName: 'Kontour Station',
+    deviceClass: 'host',
+  }),
+}));
+
+const git = vi.hoisted(() => ({ missing: false }));
+vi.mock('../hooks/useGitMissing', () => ({
+  useGitMissing: () => git.missing,
+}));
+
 import { NewProjectRepositorySource } from '../components/modals/NewProjectRepositorySource';
 
 const clients: QueryClient[] = [];
@@ -55,6 +70,7 @@ beforeEach(() => {
   });
 });
 afterEach(() => {
+  git.missing = false;
   cleanup();
   for (const client of clients.splice(0)) client.clear();
   setClientCredentialResolver(undefined);
@@ -87,6 +103,18 @@ function enterSource() {
   });
   fireEvent.click(screen.getByRole('button', { name: 'Add repository' }));
 }
+
+test('without Git on the Station computer it says so instead of asking for an address', () => {
+  git.missing = true;
+  mount();
+  expect(
+    screen.getByText("Git isn't installed on Kontour Station."),
+  ).toBeTruthy();
+  expect(
+    screen.getByText('Install it to copy a repository there.'),
+  ).toBeTruthy();
+  expect(screen.queryByLabelText('Address of the repository')).toBeNull();
+});
 
 test.each([
   '/Users/alice/dev/research',
@@ -123,7 +151,7 @@ test.each([
 
 test('missing provider CLI offers setup and can retry in the same picker', async () => {
   const fetch = vi.fn(async (url: string) => {
-    if (!url.endsWith('/repository-providers/github?page=1'))
+    if (!url.endsWith('/repository-providers/gitlab?page=1'))
       throw new Error(`Unexpected fixture request: ${url}`);
     return new Response(
       JSON.stringify({
@@ -136,17 +164,145 @@ test('missing provider CLI offers setup and can retry in the same picker', async
   });
   vi.stubGlobal('fetch', fetch);
   mount();
-  fireEvent.click(screen.getByRole('button', { name: 'GitHub' }));
+  fireEvent.click(screen.getByRole('button', { name: 'GitLab' }));
   expect(
-    await screen.findByRole('button', { name: 'Set up GitHub CLI' }),
+    await screen.findByRole('button', { name: 'Set up GitLab CLI' }),
   ).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: 'Retry repositories' }));
   await waitFor(() => expect(fetch).toHaveBeenCalledTimes(2));
   fireEvent.click(screen.getByRole('button', { name: 'URL' }));
   expect(screen.getByLabelText('Address of the repository')).toBeTruthy();
   expect(
-    screen.queryByRole('button', { name: 'Set up GitHub CLI' }),
+    screen.queryByRole('button', { name: 'Set up GitLab CLI' }),
   ).toBeNull();
+});
+
+test('without a GitHub sign-in the picker offers it, and the repositories come by themselves', async () => {
+  let signedIn = false;
+  let signIn: Record<string, unknown> | null = null;
+  const expiresAt = '2026-12-27T20:00:00.000Z';
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: string, init?: RequestInit) => {
+      if (url.endsWith('/repository-providers/github/sign-in')) {
+        if (init?.method === 'POST')
+          signIn = {
+            phase: 'awaiting-approval',
+            expiresAt,
+            userCode: '4F2A-91CD',
+          };
+        else if (signIn) {
+          signedIn = true;
+          signIn = { phase: 'completed', expiresAt };
+        }
+        return Response.json({
+          success: true,
+          data: { signIn, gitKeepsOwnSignIn: false },
+        });
+      }
+      if (!url.endsWith('/repository-providers/github?page=1'))
+        throw new Error(`Unexpected fixture request: ${url}`);
+      if (!signedIn)
+        return Response.json(
+          {
+            success: false,
+            code: 'repository_sign_in_required',
+            error: 'Sign in to the provider on this Station.',
+          },
+          { status: 503 },
+        );
+      return Response.json({
+        success: true,
+        data: {
+          provider: 'github',
+          account: { id: '1', login: 'maya' },
+          page: 1,
+          hasMore: false,
+          observedAt: expiresAt,
+          repositories: [
+            {
+              id: '7',
+              fullName: 'harbour/menu-board',
+              webUrl: 'https://github.com/harbour/menu-board',
+              httpsCloneUrl: 'https://github.com/harbour/menu-board.git',
+              sshCloneUrl: 'git@github.com:harbour/menu-board.git',
+              visibility: 'private',
+            },
+          ],
+        },
+      });
+    }),
+  );
+  mount();
+  fireEvent.click(screen.getByRole('button', { name: 'GitHub' }));
+  fireEvent.click(
+    await screen.findByRole('button', { name: 'Sign in to GitHub' }),
+  );
+  expect(await screen.findByText('4F2A-91CD')).toBeTruthy();
+  expect(
+    await screen.findByText('harbour/menu-board', undefined, {
+      timeout: 4_000,
+    }),
+  ).toBeTruthy();
+  expect(screen.queryByText('4F2A-91CD')).toBeNull();
+});
+
+test("without GitHub's tool one press sets it up, and the code follows by itself", async () => {
+  let found = false;
+  let signIn: Record<string, unknown> | null = null;
+  const presses: string[] = [];
+  const expiresAt = '2026-12-27T20:00:00.000Z';
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: string, init?: RequestInit) => {
+      const method = init?.method ?? 'GET';
+      if (method !== 'GET') presses.push(`${method} ${new URL(url).pathname}`);
+      if (new URL(url).pathname === '/api/github-tool') {
+        if (method === 'POST') found = true;
+        return Response.json({
+          success: true,
+          data: {
+            version: '2.97.0',
+            bytes: 14_000_000,
+            number: '1',
+            ...(found ? { found: 'station' } : {}),
+          },
+        });
+      }
+      if (url.endsWith('/repository-providers/github/sign-in')) {
+        if (method === 'POST')
+          signIn = {
+            phase: 'awaiting-approval',
+            expiresAt,
+            userCode: '4F2A-91CD',
+          };
+        return Response.json({
+          success: true,
+          data: { signIn, gitKeepsOwnSignIn: false, onlyForStation: true },
+        });
+      }
+      if (url.endsWith('/repository-providers/github?page=1'))
+        return Response.json(
+          {
+            success: false,
+            code: 'repository_cli_missing',
+            error: 'The provider CLI is missing on this Station.',
+          },
+          { status: 503 },
+        );
+      throw new Error(`Unexpected fixture request: ${url}`);
+    }),
+  );
+  mount();
+  fireEvent.click(screen.getByRole('button', { name: 'GitHub' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Set up GitHub' }));
+  expect(
+    await screen.findByText('4F2A-91CD', undefined, { timeout: 5_000 }),
+  ).toBeTruthy();
+  expect(presses).toEqual([
+    'POST /api/github-tool',
+    'POST /api/projects/repository-providers/github/sign-in',
+  ]);
 });
 
 test.each(['github', 'gitlab'] as const)(
@@ -206,9 +362,14 @@ test.each(['github', 'gitlab'] as const)(
     });
     fireEvent.click(tile);
     expect(tile.getAttribute('aria-pressed')).toBe('true');
-    // The repository list is the signed-in account's; no login or timestamp.
+    // The repository list says whose it is, without a timestamp. GitHub's
+    // sign-in has a page of its own.
     await screen.findByLabelText('Clone protocol');
-    expect(screen.queryByText(/Signed in as/)).toBeNull();
+    expect(screen.getByText(/Signed in as operator/)).toBeTruthy();
+    expect(
+      screen.queryByRole('link', { name: 'Manage the GitHub sign-in' }) !==
+        null,
+    ).toBe(provider === 'github');
     expect(screen.queryByText(/2026-10-22/)).toBeNull();
     expect(acquired).toBeUndefined();
     fireEvent.change(screen.getByLabelText('Clone protocol'), {

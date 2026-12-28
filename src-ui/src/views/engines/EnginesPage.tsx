@@ -17,6 +17,7 @@ import { asksForSignIn } from '../../components/engine-sign-in/account-sign-in-e
 import { EngineSignInButton } from '../../components/engine-sign-in/EngineSignInButton';
 import { InlineLink } from '../../components/InlineLink';
 import { BrandIcon } from '../../components/icons/BrandIcon';
+import { LazyBoundary } from '../../components/LazyBoundary';
 import { PageGroup, PageGroupList } from '../../components/PageGroup';
 import { PageRow } from '../../components/PageRow';
 import { StatusChip } from '../../components/StatusChip';
@@ -105,6 +106,9 @@ const GROUP_WORDS: Record<
     description: 'Not added yet',
   },
 };
+
+const loadStationTools = () =>
+  import('./StationTools').then((module) => ({ default: module.StationTools }));
 
 type ApiScope = NonNullable<ReturnType<typeof useHostRequestAuthorityScope>>;
 
@@ -476,6 +480,19 @@ export function EnginesPage() {
         />
       </div>
     );
+  // Always last: what stands beside the engines never comes before them.
+  const tools = scope ? (
+    <LazyBoundary
+      key={`${scope.apiBase}:${scope.authorityKey}`}
+      load={loadStationTools}
+      componentProps={{
+        scope,
+        stationName: hostName ?? currentDeviceNoun().stationComputer,
+      }}
+      surface={{ id: 'station-tools', label: 'the tools on this Station' }}
+      pending={null}
+    />
+  ) : null;
   if (rows.length === 0)
     return (
       <div className="engines-page">
@@ -484,6 +501,7 @@ export function EnginesPage() {
           label="Add an engine to get started"
           description="Engines Station finds or you add show here."
         />
+        {tools}
       </div>
     );
 
@@ -548,6 +566,7 @@ export function EnginesPage() {
         );
       })}
       {addError && <ErrorState variant="compact" title={addError} />}
+      {tools}
     </div>
   );
 }

@@ -239,6 +239,8 @@ vi.mock('@kontourai/station-sdk', async (importOriginal) => ({
     await importOriginal<typeof import('@kontourai/station-sdk')>()
   ).resolveOrchestrationRequest,
   useAgentsQuery: () => ({ data: [] }),
+  // An empty diff asks whether tracking has only just begun.
+  useGitStatusQuery: () => ({ data: undefined }),
   useFeaturePreviewsQuery: () => ({ data: featurePreviews }),
   // #5066: the Task's pull request watch panel; this host does not serve it.
   usePullRequestFeedbackCapability: () => ({ data: false }),

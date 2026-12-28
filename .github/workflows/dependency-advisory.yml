@@ -51,6 +51,13 @@ jobs:
         if: '!cancelled()'
         timeout-minutes: 10
         run: node scripts/native-advisory-gate.mjs "$GITHUB_WORKSPACE" "$GITHUB_SHA" "$GITHUB_SHA" "$RUNNER_TEMP/native-advisory.json"
+      # GitHub's own tool, which Station fetches for people who lack it.
+      - name: Read GitHub's notices about the gh Station fetches
+        if: '!cancelled()'
+        timeout-minutes: 3
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node scripts/github-tool-advisory.mjs
       - name: Retain native dependency decision
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

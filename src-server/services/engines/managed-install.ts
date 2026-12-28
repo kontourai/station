@@ -398,7 +398,7 @@ function removeTree(root: string): void {
  * directory (anywhere on Windows) at most three levels down: a runtime build
  * unpacks to `<dist>/bin/node`.
  */
-function locateRuntime(
+export function locateRuntime(
   root: string,
   name: string,
   platform: NodeJS.Platform,
@@ -429,6 +429,46 @@ function locateRuntime(
     if (!(mode & 0o100)) chmodSync(runtime, mode | 0o111);
   }
   return runtime;
+}
+
+/** Vets the names in an archive, extracts it, and vets what is there then. */
+export async function extractVetted(
+  deps: Pick<ManagedInstallDeps, 'listEntries' | 'extract'>,
+  archive: string,
+  into: string,
+): Promise<void> {
+  let entries: ArchiveEntryListing[];
+  try {
+    entries = await deps.listEntries(archive);
+  } catch (error) {
+    throw new ManagedInstallError(
+      'unsafe-entry-name',
+      `Could not list the archive: ${(error as Error).message}`,
+    );
+  }
+  if (entries.length === 0)
+    throw new ManagedInstallError('unsafe-entry-name', 'The archive is empty.');
+  const problem = vetArchiveEntries(entries);
+  if (problem)
+    throw new ManagedInstallError(
+      'unsafe-entry-name',
+      `The archive has an entry Station will not extract: ${problem}.`,
+    );
+  mkdirSync(into, { recursive: true });
+  try {
+    await deps.extract(archive, into);
+  } catch (error) {
+    throw new ManagedInstallError(
+      'tree-verification-failed',
+      `Could not extract the archive: ${(error as Error).message}`,
+    );
+  }
+  const escaping = findEscapingEntry(into);
+  if (escaping !== undefined)
+    throw new ManagedInstallError(
+      'tree-verification-failed',
+      `An extracted entry resolves outside the install directory: ${escaping}`,
+    );
 }
 
 interface InstallRecord {
@@ -717,44 +757,6 @@ export class ManagedInstaller {
     }
   }
 
-  async #extractVetted(archive: string, into: string): Promise<void> {
-    let entries: ArchiveEntryListing[];
-    try {
-      entries = await this.deps.listEntries(archive);
-    } catch (error) {
-      throw new ManagedInstallError(
-        'unsafe-entry-name',
-        `Could not list the archive: ${(error as Error).message}`,
-      );
-    }
-    if (entries.length === 0)
-      throw new ManagedInstallError(
-        'unsafe-entry-name',
-        'The archive is empty.',
-      );
-    const problem = vetArchiveEntries(entries);
-    if (problem)
-      throw new ManagedInstallError(
-        'unsafe-entry-name',
-        `The archive has an entry Station will not extract: ${problem}.`,
-      );
-    mkdirSync(into, { recursive: true });
-    try {
-      await this.deps.extract(archive, into);
-    } catch (error) {
-      throw new ManagedInstallError(
-        'tree-verification-failed',
-        `Could not extract the archive: ${(error as Error).message}`,
-      );
-    }
-    const escaping = findEscapingEntry(into);
-    if (escaping !== undefined)
-      throw new ManagedInstallError(
-        'tree-verification-failed',
-        `An extracted entry resolves outside the install directory: ${escaping}`,
-      );
-  }
-
   async #install(
     definition: ManagedInstallDefinition,
     progress: { receivedBytes: number; totalBytes?: number },
@@ -815,9 +817,10 @@ export class ManagedInstaller {
         );
       }
       const engineDir = join(staging, 'engine');
-      await this.#extractVetted(engineArchive, engineDir);
+      await extractVetted(this.deps, engineArchive, engineDir);
       const runtimeDir = join(staging, 'runtime');
-      if (runtimeArchive) await this.#extractVetted(runtimeArchive, runtimeDir);
+      if (runtimeArchive)
+        await extractVetted(this.deps, runtimeArchive, runtimeDir);
       rmSync(downloads, { recursive: true, force: true });
 
       const script = join(engineDir, ...manifest.entry.split('/'));

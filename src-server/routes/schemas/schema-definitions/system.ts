@@ -89,6 +89,17 @@ export const gitCheckoutSchema = z.object({
 // #2363: commit and push act on a Project's own folder. `path` only selects
 // a repository inside it (a multi-repo workspace); the route refuses one
 // outside the Project.
+// The folder the view shows; the route starts only in the Project's own.
+export const trackChangesSchema = z.object({
+  projectSlug: z.string().min(1).max(200),
+  path: z.string().min(1).max(4096),
+  /** What the person looked at, from the offer. */
+  fingerprint: z
+    .string()
+    .regex(/^[0-9a-f]{64}$/)
+    .optional(),
+});
+
 export const gitCommitSchema = z.object({
   projectSlug: z.string().min(1).max(200),
   path: z.string().min(1).optional(),

@@ -489,6 +489,15 @@ async function seedRoutes(
         await route.fulfill(json(ACP_READS[path]));
         return;
       }
+      if (request.method() === 'GET' && path === '/acp/installation') {
+        await route.fulfill(
+          json({
+            success: true,
+            data: { state: 'none', number: 'fixture.1' },
+          }),
+        );
+        return;
+      }
       // Home's engine cards ask whether this person may start an installer.
       // Here they may not, and none has run.
       const installer = path.match(
