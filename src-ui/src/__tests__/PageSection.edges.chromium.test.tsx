@@ -198,6 +198,15 @@ describe.skipIf(!chromiumIsInstalled(REPO_ROOT))('the edges of a card', () => {
           return {
             header: box('.page__header').height - box('.page__title').height,
             arrow: box('.page-row__chevron'),
+            glyph: box('.page-row__chevron > svg'),
+            outside: Math.max(
+              ...['.page-section', '.page-row', '.page-row__aside'].map(
+                (selector) => {
+                  const element = document.querySelector(selector)!;
+                  return element.scrollWidth - element.clientWidth;
+                },
+              ),
+            ),
             content,
             row,
             above: content.top - row.top,
@@ -208,8 +217,11 @@ describe.skipIf(!chromiumIsInstalled(REPO_ROOT))('the edges of a card', () => {
         expect(measured.below).toBeCloseTo(measured.above, 0);
         expect(measured.arrow.width).toBeGreaterThan(0);
         expect(measured.arrow.left).toBeGreaterThan(measured.content.right - 1);
-        // The drawing keeps 4 px inside its box, and ends where the row ends.
-        expect(measured.arrow.right - 4).toBeCloseTo(measured.row.right, 0);
+        // The drawing keeps 4 px free inside its box, and ends where the row
+        // ends. The free edge is cut off, so nothing lies outside the row.
+        expect(measured.glyph.right - 4).toBeCloseTo(measured.row.right, 0);
+        expect(measured.arrow.right).toBeCloseTo(measured.row.right, 0);
+        expect(measured.outside).toBe(0);
       } finally {
         await page.close();
       }

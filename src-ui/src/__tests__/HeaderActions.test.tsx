@@ -964,3 +964,30 @@ describe('HeaderActions — connection state precedence', () => {
     expect(button.title).toBe('No Station, Station menu');
   });
 });
+
+test('a phone’s search button stands between the Station button and the bell', () => {
+  render(
+    <HeaderActions
+      search={<button type="button">Search</button>}
+      showHelp={false}
+      showNotifications={false}
+      showOverflow={false}
+      userInitials="ST"
+      onCloseHelp={vi.fn()}
+      onCloseNotifications={vi.fn()}
+      onCloseOverflow={vi.fn()}
+      onOpenConnections={vi.fn()}
+      onOpenStation={vi.fn()}
+      onOpenProfile={vi.fn()}
+      onOpenHelp={vi.fn()}
+      onOpenNotifications={vi.fn()}
+      onToggleOverflow={vi.fn()}
+      onViewAllNotifications={vi.fn()}
+    />,
+    { wrapper: KeyboardShortcutsProvider },
+  );
+  const [station, search, bell] = screen.getAllByRole('button');
+  expect(station).toBe(screen.getByTestId('app-toolbar-connection'));
+  expect(search.textContent).toBe('Search');
+  expect(bell.getAttribute('aria-label')).toMatch(/^Inbox/);
+});
