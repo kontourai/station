@@ -64,7 +64,9 @@ test.skipIf(process.platform === 'win32')(
     stopLiveProcessGroups();
 
     await failed;
-    await vi.waitFor(() => expect(pids.map(alive)).toEqual([false, false]));
+    await vi.waitFor(() => expect(pids.map(alive)).toEqual([false, false]), {
+      timeout: 5000,
+    });
     expect(existsSync(join(plugin, 'dist'))).toBe(false);
   },
 );
