@@ -1,0 +1,45 @@
+/* Beside the question of a box that is one line, else under it, where the
+   field has a second line for it (`data-new`, StartComposer.css). It lies over
+   the field, so nothing moves when it comes or goes. Each step is a clamp on
+   the box's own width: under 44rem, less its frame, it is no
+   longer one line. */
+.start-composer__box .start-suggestion {
+  position: absolute;
+  inset-block-start: clamp(
+    var(--k-space-2),
+    calc((44rem - 2px - 100cqi) * 1000),
+    44px
+  );
+  inset-inline-start: clamp(
+    var(--k-space-2),
+    calc((100cqi - 44rem + 2px) * 1000),
+    calc(
+      var(--k-space-4) +
+      13.5 *
+      max(var(--st-body), var(--st-field-floor, 0px))
+    )
+  );
+  gap: var(--k-space-2);
+  max-inline-size: calc(100% - 2 * var(--k-space-2));
+  min-block-size: 44px;
+  padding: 0 var(--k-space-2);
+  color: var(--k-text-muted);
+}
+.start-composer--first-run .start-composer__box .start-suggestion {
+  inset-block-start: clamp(28px, calc((44rem - 2px - 100cqi) * 1000), 44px);
+  inset-inline-start: var(--k-space-4);
+}
+.start-suggestion > svg {
+  flex: none;
+  color: var(--k-brand);
+}
+.start-suggestion > span {
+  font-size: var(--st-body);
+  font-weight: var(--st-w-regular);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.start-suggestion__job {
+  color: var(--k-text);
+}

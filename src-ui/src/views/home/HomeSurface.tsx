@@ -260,6 +260,7 @@ export function HomeSurface({ model, onNavigate }: HomeSurfaceProps) {
         <HomeStartComposer
           compact={!showWelcome}
           firstSession={showWelcome}
+          newcomer={held.chats ? undefined : model}
           chooseEngineFirst={choosingEngine}
           allowSetupHandoff={!awaitingFirstRun}
           lede={found.lede}

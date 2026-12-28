@@ -540,6 +540,134 @@ test('Needs you lists four and opens the rest in place', async ({ page }) => {
   await expect(needs.getByRole('button', { name: 'Show fewer' })).toBeFocused();
 });
 
+for (const width of [320, 390, 1440])
+  test.describe(`${width}px, somebody new`, () => {
+    test.use({ hasTouch: width < 768, isMobile: width < 768 });
+    test(`one job is suggested in the box, on one line, and moves nothing at ${width}px`, async ({
+      page,
+    }) => {
+      await openHome(page, {
+        width,
+        sessions: [],
+        tasks: [],
+        asks: [],
+        answers: (page) =>
+          page.route('**/api/conversations?**', (route) =>
+            route.fulfill(json({ hasMore: false, items: [] })),
+          ),
+      });
+      const form = page.getByRole('form', { name: 'Start work' });
+      const field = form.getByRole('textbox');
+      const job = form.getByRole('button', { name: /^Use suggestion: / });
+      await expect(job).toHaveText('Try: Plan a small app for this weekend');
+      const [frame, at] = [await box(form), await box(job)];
+      expect(at.x).toBeGreaterThanOrEqual(frame.x);
+      expect(at.x + at.width).toBeLessThanOrEqual(frame.x + frame.width);
+      expect(at.y + at.height).toBeLessThanOrEqual(frame.y + frame.height);
+      expect(at.height).toBeGreaterThanOrEqual(44);
+      // Whole, and on one line; beside the question it covers none of it.
+      const words = job.locator('span').first();
+      expect(
+        await words.evaluate((node) => [
+          node.scrollWidth <= node.clientWidth,
+          node.getClientRects().length,
+        ]),
+      ).toEqual([true, 1]);
+      if (width === 1440) {
+        const question = await field.evaluate((node: HTMLTextAreaElement) => {
+          const context = document.createElement('canvas').getContext('2d');
+          if (!context) throw new Error('No canvas');
+          const style = getComputedStyle(node);
+          context.font = style.font;
+          return (
+            node.getBoundingClientRect().x +
+            Number.parseFloat(style.paddingInlineStart) +
+            context.measureText(node.placeholder).width
+          );
+        });
+        expect(at.x).toBeGreaterThanOrEqual(question);
+      }
+
+      const before = await places(page);
+      const line = await box(field);
+      await job.click();
+      await expect(field).toHaveValue('Plan a small app for this weekend');
+      await expect(field).toBeFocused();
+      await expect(job).toHaveCount(0);
+      await page.keyboard.type(', please');
+      await expect(field).toHaveValue(
+        'Plan a small app for this weekend, please',
+      );
+      expect((await box(field)).y).toBeCloseTo(line.y, 0);
+      expect(await places(page)).toEqual(before);
+    });
+  });
+
+test('somebody who used Station before this was kept never sees a first job, nor room for one', async ({
+  browser,
+}) => {
+  for (const [chats, record] of [
+    // Chats that answer late, with and without what this device kept.
+    ['sessions', true],
+    ['sessions', false],
+    ['inventory', false],
+  ] as const) {
+    const context = await browser.newContext({
+      viewport: { width: 390, height: 844 },
+      isMobile: true,
+      hasTouch: true,
+    });
+    const page = await context.newPage();
+    await page.addInitScript((kept) => {
+      const seen = window as unknown as { jobs: number };
+      seen.jobs = 0;
+      new MutationObserver(() => {
+        if (document.querySelector('.start-suggestion')) seen.jobs += 1;
+      }).observe(document, { childList: true, subtree: true });
+      // As written before `chats` was in it.
+      if (kept)
+        localStorage.setItem(
+          `station.home-card-sizes.v1:${location.origin}`,
+          JSON.stringify({ projects: 1, finished: 1, seenAt: 1 }),
+        );
+    }, record);
+    let answer = () => {};
+    const waits = new Promise<void>((resolve) => {
+      answer = resolve;
+    });
+    const late =
+      chats === 'inventory'
+        ? '**/api/conversations?**'
+        : '**/api/orchestration/sessions/read-model';
+    await openHome(page, {
+      width: 390,
+      tasks: [],
+      asks: [],
+      ...(chats === 'inventory' && { sessions: [] }),
+      answers: (page) =>
+        page.route(late, async (route) => {
+          await waits;
+          await route.fallback();
+        }),
+    });
+    const form = page.getByRole('form', { name: 'Start work' });
+    await expect(form).toBeVisible();
+    await page.waitForTimeout(1_500);
+    if (record) await expect(form).not.toHaveAttribute('data-new');
+    const answered = page.waitForResponse(late);
+    answer();
+    await answered;
+    if (chats === 'sessions')
+      await expect(part(page, 'Finished 1')).toBeVisible();
+    await page.waitForTimeout(1_000);
+    expect(
+      await page.evaluate(() => (window as unknown as { jobs: number }).jobs),
+      `${chats}, ${record}`,
+    ).toBe(0);
+    await context.close();
+  }
+});
+
 test('the message box opens over the page: nothing under it moves', async ({
   page,
 }) => {

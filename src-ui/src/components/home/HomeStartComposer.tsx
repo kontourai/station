@@ -7,6 +7,7 @@ import React, {
   useState,
   useSyncExternalStore,
 } from 'react';
+import { AfterFirstView } from '../../app-shell/AfterFirstView';
 import { markHomeStartPainted } from '../../app-shell/after-home-paint';
 import { showChatPageOrDock } from '../../app-shell/chat-placement';
 import { useChatWorkspacePreview } from '../../app-shell/chat-workspace-preview';
@@ -86,11 +87,16 @@ import type { AttachedNoticeMessage } from '../state/AttachedNotice';
 import { engineAgentFor, signInTargetFor } from './first-run-sign-in';
 import { useFirstRunStart, useHomeAutopilotStation } from './first-run-start';
 import { publishHomeEngineAsk } from './homeEngineAsk';
+import type { Newcomer } from './StartSuggestion';
 import { useKeptStart } from './useKeptStart';
 import { useSettlingEngine } from './useSettlingEngine';
 
 // The setup guidance loads on first use, outside Home's bundle.
 const loadHomeChatSetupHelper = () => import('./HomeChatSetupHelper');
+const loadSuggestion = () =>
+  import('./StartSuggestion').then((module) => ({
+    default: module.StartSuggestion,
+  }));
 
 /**
  * Personal Home draft returns stay with their originating verified authority,
@@ -246,6 +252,7 @@ function HomePromptComposer({
 export function HomeStartComposer({
   compact = false,
   firstSession = false,
+  newcomer,
   chooseEngineFirst = false,
   allowSetupHandoff = true,
   lede,
@@ -257,6 +264,8 @@ export function HomeStartComposer({
 }: {
   compact?: boolean;
   firstSession?: boolean;
+  /** No chat of the person's own is known on this device yet. */
+  newcomer?: Newcomer;
   /**
    * Nothing is installed and no engine can run: the cards above this composer
    * ask for that choice (and hold the page's heading), so Start waits and says
@@ -824,9 +833,8 @@ export function HomeStartComposer({
       window.removeEventListener(MANAGE_FLEET_EVENT, takeDraftToFleet);
   }, []);
 
-  const canStart =
+  const ready =
     !worktreeBaseNote &&
-    hasMessage &&
     !chooseEngineFirst &&
     !preparing &&
     !addFirst &&
@@ -839,6 +847,7 @@ export function HomeStartComposer({
     (Boolean(signInTarget) ||
       needsChoice ||
       (agent ? agentRunnability(agent).runnable : canHandOffSetup));
+  const canStart = ready && hasMessage;
 
   const stationChoice = useStartStationChoice({
     environmentId: agent
@@ -1120,13 +1129,38 @@ export function HomeStartComposer({
     firstSession && !chooseEngineFirst
       ? 'Start your first conversation'
       : undefined;
+  // What the box has to say comes first.
+  const speaks = Boolean(kept.notice || notice || feedback || held.length > 0);
   const startSurface = (
     <div hidden={composerHidden}>
       <HomePromptComposer
         compact={compact}
         placeholder={line ? 'What would you like to do?' : projectPrompt}
         rest={line ? 'line' : undefined}
-        keepOpen={Boolean(kept.notice || notice || feedback || held.length > 0)}
+        keepOpen={speaks}
+        suggestion={
+          newcomer && (
+            <AfterFirstView>
+              <LazyBoundary
+                load={loadSuggestion}
+                pending={null}
+                unavailable={() => null}
+                componentProps={{
+                  newcomer,
+                  ready:
+                    ready &&
+                    !signInTarget &&
+                    (agent || needsChoice) &&
+                    !speaks &&
+                    !startFiles.length,
+                  place: workspaceHint.kind,
+                  field: textareaRef,
+                  draft: promptStore,
+                }}
+              />
+            </AfterFirstView>
+          )
+        }
         menuOpen={menu !== null}
         hideLocation={
           Boolean(projectSlug) || (firstSession && !stationChoice.choosable)

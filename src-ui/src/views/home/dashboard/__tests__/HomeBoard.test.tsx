@@ -245,6 +245,7 @@ function mount(
             apiBase: scope.apiBase,
             projects: [{ slug: 'web', name: 'Web' }],
             agents: [],
+            workItems: [],
             remoteUnavailable: [],
             remoteAuthenticationRequired: [],
             retryWork: vi.fn(),
@@ -957,6 +958,28 @@ describe('the page keeps its shape', () => {
     reads.usage.mockReturnValue(new Promise(() => {}));
     mount();
     expect(full('Tokens')).toBe(true);
+  });
+
+  test('a first chat of their own is remembered, a Task or an automation is not', () => {
+    const nightly = work('nightly');
+    const only = (item: HomeLaneItem) =>
+      mount(
+        {},
+        {
+          workItems: [work('a', { kind: 'task' }), item],
+          workFacts: new Map([['nightly', { startedByAutomation: true }]]),
+        },
+      );
+    only(nightly).unmount();
+    expect(readCardSizes(scope.apiBase).chats).toBe(0);
+    only(work('mine')).unmount();
+    expect(readCardSizes(scope.apiBase).chats).toBe(1);
+  });
+
+  test('an older chat, which only the inventory still knows, counts as well', async () => {
+    reads.inventory.mockResolvedValue([{ id: 'long ago' }]);
+    mount({}, { workItems: [] });
+    await waitFor(() => expect(readCardSizes(scope.apiBase).chats).toBe(1));
   });
 
   const kept = {

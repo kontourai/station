@@ -15,6 +15,7 @@ const SHORT: HomeCardSizes = {
   projects: 0,
   loose: 0,
   elsewhere: 0,
+  chats: 0,
   seenAt: 0,
 };
 
@@ -37,10 +38,22 @@ describe('what Home held last time', () => {
       projects: 3,
       loose: 1,
       elsewhere: 1,
+      chats: 0,
       seenAt: 1_800_000_000_000,
     });
     expect(readCardSizes('http://b.test')).toEqual(SHORT);
     expect(readCardSizes(undefined)).toEqual(SHORT);
+  });
+
+  test('a record from before first chats were kept is not that of somebody new', () => {
+    writeCardSizes(A, { projects: 1 });
+    const key = localStorage.key(0)!;
+    const { chats: _, ...old } = readCardSizes(A);
+    localStorage.setItem(key, JSON.stringify({ ...old, seenAt: 1 }));
+    expect(readCardSizes(A).chats).toBe(1);
+    // What is written from then on keeps it.
+    writeCardSizes(A, { needs: 2 });
+    expect(readCardSizes(A)).toMatchObject({ chats: 1, needs: 2 });
   });
 
   test.each([

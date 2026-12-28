@@ -104,6 +104,8 @@ export interface HomeCardSizes {
   loose: number;
   /** Lines about chats that waited on other Stations. */
   elsewhere: number;
+  /** Whether the person has had a chat of their own (0 or 1). */
+  chats: number;
   /** When it was last known what had finished, epoch ms; 0 for never. */
   seenAt: number;
 }
@@ -126,6 +128,7 @@ export function readCardSizes(apiBase: string | undefined): HomeCardSizes {
     projects?: unknown;
     loose?: unknown;
     elsewhere?: unknown;
+    chats?: unknown;
     seenAt?: unknown;
   } | null = null;
   try {
@@ -134,7 +137,7 @@ export function readCardSizes(apiBase: string | undefined): HomeCardSizes {
     // Start short.
   }
   const { charts, needs, working, finished, projects, loose } = kept ?? {};
-  const { elsewhere, seenAt } = kept ?? {};
+  const { elsewhere, chats, seenAt } = kept ?? {};
   const count = (value: unknown) =>
     typeof value === 'number' && value > 0 && value < 1000
       ? Math.floor(value)
@@ -149,6 +152,8 @@ export function readCardSizes(apiBase: string | undefined): HomeCardSizes {
     projects: count(projects),
     loose: count(loose),
     elsewhere: count(elsewhere),
+    // A record from before this was kept is that of somebody who isn't new.
+    chats: seenAt && chats === undefined ? 1 : count(chats),
     seenAt: typeof seenAt === 'number' && seenAt > 0 ? seenAt : 0,
   };
 }

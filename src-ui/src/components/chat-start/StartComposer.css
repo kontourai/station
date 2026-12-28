@@ -968,6 +968,13 @@
   .start-line::before {
     block-size: calc(92px + 2 * var(--k-space-2) + 2 * var(--k-border-thin));
   }
+  /* Somebody new has a job suggested on a second line (`StartSuggestion.css`). */
+  .start-line:has(> [data-new])::before {
+    margin-block-end: 36px;
+  }
+  .start-composer[data-new] .start-composer__input {
+    min-height: 80px;
+  }
   .start-composer[data-rest]:not([data-open]) {
     & > .start-composer__box {
       flex-direction: column;

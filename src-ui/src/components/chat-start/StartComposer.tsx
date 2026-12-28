@@ -389,6 +389,7 @@ export function StartComposer({
   menuOpen = false,
   notice = null,
   note,
+  suggestion,
   files,
   voice,
   children,
@@ -487,6 +488,8 @@ export function StartComposer({
   notice?: AttachedNoticeMessage | null;
   /** One quiet line under the bar: what Start will do when it is unusual. */
   note?: ReactNode;
+  /** A first job, over the empty field, which has a line of room for it. */
+  suggestion?: ReactNode;
   /** Attach, paste or drop files for the first message. */
   files?: StartComposerFiles;
   voice?: StartComposerVoice | StartComposerDictation | 'pending';
@@ -706,6 +709,7 @@ export function StartComposer({
       className={`start-composer${compact ? ' start-composer--compact' : ''}${draft ? ' start-composer--draft' : ''}${firstRun ? ' start-composer--first-run' : ''}`}
       data-rest={rest}
       data-open={open || undefined}
+      data-new={suggestion ? '' : undefined}
       data-coarse-pointer={coarsePointer || undefined}
       aria-label="Start work"
       onSubmit={(event) => {
@@ -835,6 +839,7 @@ export function StartComposer({
             files.onAdd(pasted);
           }}
         />
+        {suggestion}
         {files && files.list.length > 0 && (
           <ul
             className="start-composer__files"

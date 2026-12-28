@@ -20,6 +20,7 @@ import {
   rowsShown,
   writeCardSizes,
 } from '../home-card-sizes';
+import { hasOwnChat } from '../own-chat';
 import type { HomeRooms } from '../useHomeRooms';
 import type { useHomeViewModel } from '../useHomeViewModel';
 import type { HomeWorkLanes } from '../useHomeWorkLanes';
@@ -129,6 +130,11 @@ export function HomeBoard({
     if (!unreadPending)
       writeCardSizes(apiBase, { finished: done, seenAt: Date.now() });
   }, [apiBase, unreadPending, done]);
+  // From then on this device keeps no room for a first job in the message box.
+  const ownChat = hasOwnChat(model.workItems, inventory.data, workFacts);
+  useEffect(() => {
+    if (ownChat) writeCardSizes(apiBase, { chats: 1 });
+  }, [apiBase, ownChat]);
   const elsewhereKnown = model.remoteRead?.answered;
   useEffect(() => {
     if (elsewhereKnown)

@@ -37,6 +37,7 @@ import {
   publishHomeEngineAsk,
   useHomeEngineAsk,
 } from '../components/home/homeEngineAsk';
+import type { Newcomer } from '../components/home/StartSuggestion';
 import { displayableProjectIcon } from '../components/icons/ProjectIcon';
 import { projectAccents } from '../components/project-sidebar/projectAccent';
 import type { AgentData } from '../contexts/AgentsContext';
@@ -69,9 +70,12 @@ function render(ui: Parameters<typeof renderView>[0]) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false, refetchOnWindowFocus: false } },
   });
-  return renderView(
-    <QueryClientProvider client={client}>{ui}</QueryClientProvider>,
-  );
+  // As a wrapper, so that it is still there after `rerender`.
+  return renderView(ui, {
+    wrapper: ({ children }) => (
+      <QueryClientProvider client={client}>{children}</QueryClientProvider>
+    ),
+  });
 }
 
 vi.mock('../contexts/AccountPreferencesContext', () => ({
@@ -96,6 +100,7 @@ const state = vi.hoisted(() => {
   return {
     /** App config as `useConfig` serves it; absent unless a test sets it. */
     config: undefined as Record<string, unknown> | undefined,
+    inventory: [] as { id: string }[],
     dockOpen: false,
     dockMaximized: false,
     /** The chat the dock shows (`?chat=`), or null for an empty dock. */
@@ -149,6 +154,7 @@ vi.mock('@kontourai/station-sdk', () => ({
   useNewChatDefaultCapability: () => ({ data: false }),
   useRecordNewChatDefaultMutation: () => ({ mutate: state.recordDefault }),
   useEngineConnectionsQuery: () => ({ data: undefined, isFetching: false }),
+  useConversationInventoryQuery: () => ({ data: state.inventory }),
   useFeaturePreviewsQuery: () => ({ data: state.featurePreviews }),
   useSshEnvironmentsQuery: () => ({
     data: state.environments,
@@ -398,6 +404,7 @@ beforeAll(() => {
 beforeEach(() => {
   // Two Agents are ready, and the person settled on one long ago.
   state.config = { newChatDefault: { agent: 'claude', reason: 'chosen' } };
+  state.inventory = [];
   state.dockOpen = false;
   state.dockMaximized = false;
   state.requestAuthority.epoch = 0;
@@ -1379,6 +1386,127 @@ describe('a Project’s new-chat defaults preselect the composer', () => {
     startInDock(dock);
     expect(ui.dockSelect.mock.calls[0][4]).toBe('opus');
     ui.cleanupListener();
+  });
+});
+
+describe('a first job for somebody new', () => {
+  beforeEach(() => {
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        observe() {}
+        unobserve() {}
+        disconnect() {}
+      },
+    );
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+  const newcomer = {
+    workItems: [],
+    unreadPending: false,
+  } as unknown as Newcomer;
+  const mine = [
+    { id: 'mine', kind: 'orchestration' },
+  ] as unknown as Newcomer['workItems'];
+  const home = (extra: Partial<Newcomer> = {}) => (
+    <AuthorityPersistenceContext.Provider
+      value={{ status: 'verified', namespace: 'ns-1', observation: null }}
+    >
+      <div data-testid="home">
+        <HomeStartComposer compact newcomer={{ ...newcomer, ...extra }} />
+      </div>
+    </AuthorityPersistenceContext.Provider>
+  );
+  const field = () =>
+    screen.getByRole('textbox', {
+      name: 'What would you like done?',
+    }) as HTMLTextAreaElement;
+  const job = (text: string) =>
+    screen.findByRole(
+      'button',
+      { name: `Use suggestion: ${text}` },
+      { timeout: 15_000 },
+    );
+  const noJob = () =>
+    expect(
+      screen.queryByRole('button', { name: /^Use suggestion/ }),
+    ).toBeNull();
+  /** The agent has been looked for, so Start answers to the message. */
+  const settled = async () => {
+    fireEvent.change(field(), { target: { value: 'A' } });
+    await waitFor(() =>
+      expect(
+        (screen.getByRole('button', { name: 'Start' }) as HTMLButtonElement)
+          .disabled,
+      ).toBe(false),
+    );
+    fireEvent.change(field(), { target: { value: '' } });
+  };
+
+  test('fills the box, leaves the cursor at the end and starts nothing', async () => {
+    const started = vi.fn();
+    window.addEventListener('station:open-new-chat', started);
+    render(home());
+    const text = 'Plan a small app for this weekend';
+    fireEvent.click(await job(text));
+    expect(field().value).toBe(text);
+    expect(document.activeElement).toBe(field());
+    expect(field().selectionStart).toBe(text.length);
+    expect(started).not.toHaveBeenCalled();
+    noJob();
+    // Right takes it only from an empty box, and Tab never does.
+    fireEvent.change(field(), { target: { value: '' } });
+    await job(text);
+    fireEvent.keyDown(field(), { key: 'Tab' });
+    expect(field().value).toBe('');
+    fireEvent.keyDown(field(), { key: 'ArrowRight' });
+    expect(field().value).toBe(text);
+    fireEvent.change(field(), { target: { value: 'My own' } });
+    fireEvent.keyDown(field(), { key: 'ArrowRight' });
+    expect(field().value).toBe('My own');
+    window.removeEventListener('station:open-new-chat', started);
+  });
+
+  test('fits the Project whose folder the chat runs in', async () => {
+    render(home());
+    await job('Plan a small app for this weekend');
+    await pickProject(screen.getByTestId('home'), 'station');
+    await job('Explain what this project does');
+  });
+
+  test('is gone with the first chat of their own', async () => {
+    const { rerender } = render(home({ unreadPending: true }));
+    await settled();
+    await act(() => new Promise((resolve) => setTimeout(resolve, 200)));
+    // Whether there is one is not known yet.
+    noJob();
+    const task = { id: 'task', kind: 'task' } as Newcomer['workItems'][number];
+    const nightly = { ...mine[0], id: 'nightly' };
+    rerender(
+      home({
+        workItems: [task, nightly],
+        workFacts: new Map([['nightly', { startedByAutomation: true }]]),
+      }),
+    );
+    // Neither a Task nor an automation's chat is one.
+    await job('Plan a small app for this weekend');
+    rerender(home({ workItems: mine }));
+    noJob();
+    // An older one is only in the inventory.
+    rerender(home());
+    await job('Plan a small app for this weekend');
+    state.inventory = [{ id: 'long ago' }];
+    rerender(home());
+    noJob();
+  });
+
+  test('says nothing while no agent can start', async () => {
+    state.agents = [];
+    render(home());
+    await act(() => new Promise((resolve) => setTimeout(resolve, 200)));
+    noJob();
   });
 });
 
