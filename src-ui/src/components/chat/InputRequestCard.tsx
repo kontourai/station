@@ -23,6 +23,7 @@ import { userFacingErrorMessage } from '../../utils/errorText';
 import { ActionRow } from '../ActionRow';
 import { Button } from '../Button';
 import { DecisionChoices } from '../DecisionChoices';
+import { LastingState } from '../state/LastingState';
 import {
   CUSTOM_CHOICE,
   clearInputRequestDraft,
@@ -541,6 +542,11 @@ export function InputRequestCard({
       : planReview
         ? 'Plan review'
         : 'Tool server request';
+  const progressLabel = progress && (
+    <LastingState>
+      <span aria-live="polite">{progress}</span>
+    </LastingState>
+  );
   const body = (
     <>
       {!question && message}
@@ -684,7 +690,7 @@ export function InputRequestCard({
         {sheet.open && (
           <RequestSheet
             title={title}
-            subtitle={progress && <span aria-live="polite">{progress}</span>}
+            subtitle={progressLabel}
             onDismiss={sheet.dismiss}
             returnFocusTarget={sheet.triggerRef.current}
             actions={actions}
@@ -719,7 +725,7 @@ export function InputRequestCard({
     >
       <div className="input-request-card__heading">
         <strong>{title}</strong>
-        {progress && <span aria-live="polite">{progress}</span>}
+        {progressLabel}
       </div>
       {body}
       <div className="input-request-card__footer">
