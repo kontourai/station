@@ -159,8 +159,8 @@ describe('per-project attention counts', () => {
     // The bell's own number, over the same array — three pending decisions.
     expect(needsYouCount).toBe(3);
     expect([...attentionProjectCounts(items).entries()].sort()).toEqual([
-      ['orchard', 1],
       ['ferry', 2],
+      ['orchard', 1],
     ]);
   });
 });
