@@ -265,10 +265,21 @@ test.each([
       }
       const oldMap = page.getByRole('link', { name: 'old map' });
       await oldMap.click();
-      await page.getByText('This file is no longer in the Project.').waitFor();
+      const notice = page.getByText('This file is no longer in the Project.');
+      await notice.waitFor();
       await expect
         .poll(() => oldMap.evaluate((el) => document.activeElement === el))
         .toBe(true);
+      if (phone) {
+        const strip = page
+          .locator('.attached-notice__strip')
+          .filter({ has: notice });
+        const box = (await strip.boundingBox())!;
+        expect(box.y).toBeGreaterThanOrEqual(0);
+        expect(box.y + box.height).toBeLessThanOrEqual(
+          (await oldMap.boundingBox())!.y,
+        );
+      }
       if (!phone && first === 'camp') {
         await page
           .getByRole('button', { name: 'Dismiss', exact: true })
@@ -288,6 +299,12 @@ test.each([
         expect(await tab.evaluate((el) => document.activeElement === el)).toBe(
           true,
         );
+      } else {
+        await page.keyboard.press('Escape');
+        await notice.waitFor({ state: 'hidden', timeout: 1500 });
+        expect(
+          await oldMap.evaluate((el) => document.activeElement === el),
+        ).toBe(true);
       }
       expect(errors).toEqual([]);
     } finally {

@@ -10,7 +10,6 @@ import {
   useRef,
   useState,
 } from 'react';
-import { createPortal } from 'react-dom';
 import { useLayoutChatPlacement } from '../../app-shell/chat-placement';
 import { useChatWorkspacePreview } from '../../app-shell/chat-workspace-preview';
 import { getLegacyPathRedirect } from '../../app-shell/routing';
@@ -33,6 +32,7 @@ import {
   openNativeExternalLink,
 } from '../../platform/openExternalLink';
 import type { PaneOpener } from '../../regions/pane-relations';
+import { AnchoredMenu } from '../AnchoredMenu';
 import { AttachedNotice } from '../state/AttachedNotice';
 import {
   chipFor,
@@ -500,10 +500,16 @@ function FileLinkNotice({
   }, [dismiss]);
   if (!bounds) return null;
   const rect = trigger.getBoundingClientRect();
-  const above = bounds.top < rect.top;
-  return createPortal(
-    <div
-      className="chat-file-notice"
+  // Leave the composer below the last message clear whenever the notice fits above.
+  const above =
+    rect.top - (window.visualViewport?.offsetTop ?? 0) >= bounds.height + 16;
+  return (
+    <AnchoredMenu
+      anchor={trigger}
+      role="presentation"
+      focusOnOpen={false}
+      onClose={dismiss}
+      layer="--layer-popover"
       style={{
         left: bounds.left,
         top: above ? rect.top - 4 : rect.bottom + 4,
@@ -515,8 +521,7 @@ function FileLinkNotice({
         side={above ? 'top' : 'bottom'}
         notice={{ tone: 'warning', text, onDismiss: dismiss }}
       />
-    </div>,
-    document.body,
+    </AnchoredMenu>
   );
 }
 

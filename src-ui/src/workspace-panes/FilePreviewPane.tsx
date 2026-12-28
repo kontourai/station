@@ -46,6 +46,7 @@ import {
   isPreviewSyntaxRole,
   type PreviewTokenLine,
 } from '../highlight/preview-tokens';
+import { dismissOnEscape } from '../hooks/useMenuFocus';
 import { copyToClipboard } from '../lib/clipboard';
 import {
   browserEpochMs,
@@ -1519,16 +1520,11 @@ export function FilePreviewPane({
       className="workspace-file-preview"
       onKeyDown={(event: ReactKeyboardEvent) => {
         if (
-          event.key === 'Escape' &&
-          !event.defaultPrevented &&
           chip &&
-          closePreview
-        ) {
-          event.preventDefault();
-          event.stopPropagation();
-          closePreview(stateKey);
+          closePreview &&
+          dismissOnEscape(event, () => closePreview(stateKey))
+        )
           return;
-        }
         if (
           (event.metaKey || event.ctrlKey) &&
           !event.altKey &&

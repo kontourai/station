@@ -87,8 +87,3 @@
   -webkit-user-select: none;
   user-select: none;
 }
-
-.chat-file-notice {
-  position: fixed;
-  z-index: var(--layer-popover);
-}
