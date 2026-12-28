@@ -166,6 +166,15 @@ export const REVIEWED_DIRECT_ROUTE_MESSAGE_EGRESS = new Set([
   'src-server/routes/orchestration/orchestration.ts :: function dispatchAuthorizedDelegation :: error.message :: 2',
   'src-server/routes/orchestration/orchestration.ts :: function dispatchAuthorizedDelegation :: error.message :: 3',
   'src-server/routes/orchestration/orchestration.ts :: function dispatchAuthorizedDelegation :: error.message :: 4',
+  // A model the chat's connection doesn't offer. Answered only to Station's
+  // own relay of a waiting message (`matchedRelay`), and only for
+  // `instanceof ModelNotOfferedError`: one fixed sentence with the model the
+  // chat asked for and the connection's name from Station's settings, never a
+  // caught error's text.
+  //
+  // What would make this unsafe: putting the provider's own answer, an
+  // address or a key into that class, or answering it without the relay check.
+  'src-server/routes/chat/chat.ts :: route POST /:slug/chat :: error.message :: 1',
   // Why a chat can't be deleted now. Both routes answer only a person in one
   // of Station's apps, for a chat of their own (copied chats: the operator),
   // and only `instanceof` the two classes below:
