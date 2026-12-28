@@ -1369,10 +1369,17 @@ on every device. If only one engine is ready, Station uses it and, once it has
 checked its sign-in, records it as the default. If several are ready and nothing says
 which, **Start** asks who should do it. Without a project, your answer becomes the default
 once your message is in. An engine signed in later does
-not change it, and the agent menu tags it. Any of these that
-is not set up is skipped for the next one that is, so a new chat never opens on
-an Agent that cannot start. An Agent you pick from the menu in this tab stays
-visible with its setup action.
+not change it, and the agent menu tags it.
+
+A message goes to no other Agent than the one the box names. An Agent you
+picked, the one you used last and a saved default stay named when they can't
+start: the line under the message says "Codex isn't available right now.", and
+the setup card says why under **Details**. **Start** then opens the agent list, keeps your
+message and sends nothing until you choose. If only one other is ready, it
+stands first in that list. The line goes once the Agent is back. If the one you
+used last is no longer on this Station and a default is saved, an empty box
+shows the default instead. In a project, an Agent the project doesn't offer
+doesn't count.
 
 On a computer, an empty chat pane opens straight to **New chat**. In a
 full-screen layout such as Coding, Escape keeps that starting draft in place.

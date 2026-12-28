@@ -2,6 +2,7 @@ import { isStationAgentIdentity } from '@kontourai/station-contracts/agent-ident
 import type { AppConfig } from '@kontourai/station-contracts/config';
 import { engineDisplayLabel } from '@kontourai/station-contracts/engine-display';
 import { Skeleton } from '../state';
+import { type SettledAgent, settledAgentName } from './start-agent-problem';
 import './CheckingAgent.css';
 
 export const CHECKING_AGENT = 'Checking which Agent will start';
@@ -12,13 +13,18 @@ export function checkingAgentLabel(
     | Pick<AppConfig, 'newChatDefault' | 'builtinAgentEngineConnectionId'>
     | null
     | undefined,
+  /** Whom the person counts on, picked or used last. */
+  settled?: SettledAgent,
 ): string {
   const agent = config?.newChatDefault?.agent;
   const engine =
     agent && !isStationAgentIdentity(agent)
       ? agent
       : config?.builtinAgentEngineConnectionId;
-  const name = engine && engineDisplayLabel(engine);
+  const name =
+    settled && settled.by !== 'default'
+      ? settledAgentName(settled)
+      : engine && engineDisplayLabel(engine);
   return name ? `Checking ${name}…` : CHECKING_AGENT;
 }
 
