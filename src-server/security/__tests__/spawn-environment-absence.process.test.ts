@@ -32,6 +32,10 @@ import {
 import { connectMCP } from '@kontourai/station-shared/mcp';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import {
+  testProcessLimit,
+  waitForTestChild,
+} from '../../../scripts/__tests__/helpers/test-process.js';
+import {
   canaryLeaks,
   plantSpawnCanaries,
   type SpawnCanaries,
@@ -69,12 +73,6 @@ async function until(
     if (Date.now() > deadline) throw new Error(`timed out waiting: ${what}`);
     await new Promise((resolve) => setTimeout(resolve, 25));
   }
-}
-
-function exited(child: {
-  once(event: 'close', listener: () => void): unknown;
-}): Promise<void> {
-  return new Promise((resolve) => child.once('close', () => resolve()));
 }
 
 describe.skipIf(!posix)('spawn-environment absence (#6019 S3)', () => {
@@ -123,7 +121,7 @@ describe.skipIf(!posix)('spawn-environment absence (#6019 S3)', () => {
       stdio: 'ignore',
       windowsHide: true,
     });
-    await exited(child);
+    expect(await waitForTestChild(child, 'inherited dumper', 15_000)).toBe(0);
     const [dump] = canaries.dumpsFor('inherited');
     expect(dump).toBeDefined();
     const leaks = canaryLeaks(canaries, dump!);
@@ -139,9 +137,12 @@ describe.skipIf(!posix)('spawn-environment absence (#6019 S3)', () => {
     const child = spawnChildWorkload(canaries.dumper, ['workload-spawn'], {
       stdio: 'ignore',
     });
-    await exited(child);
+    expect(await waitForTestChild(child, 'workload-spawn dumper', 15_000)).toBe(
+      0,
+    );
     await execFileChildWorkload(canaries.dumper, ['workload-execfile'], {
       encoding: 'utf8',
+      ...testProcessLimit(15_000),
     });
     await expectCleanChild('workload-spawn');
     await expectCleanChild('workload-execfile');
@@ -151,12 +152,12 @@ describe.skipIf(!posix)('spawn-environment absence (#6019 S3)', () => {
   test('git: a command git runs for the repository (an alias here) gets none', async () => {
     const repo = join(workspace, 'repo');
     mkdirSync(repo);
-    await execGit(['init', '-q'], { cwd: repo });
+    await execGit(['init', '-q'], { cwd: repo, timeout: 15_000 });
     await execGit(
       ['config', 'alias.dumpenv', `!"${canaries.dumper}" git-alias`],
-      { cwd: repo },
+      { cwd: repo, timeout: 15_000 },
     );
-    await execGit(['dumpenv'], { cwd: repo });
+    await execGit(['dumpenv'], { cwd: repo, timeout: 15_000 });
     await expectCleanChild('git-alias');
     expectCleanTrace();
   });

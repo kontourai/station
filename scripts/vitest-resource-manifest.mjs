@@ -1201,6 +1201,8 @@ export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
   // children, one of which writes 64 MiB to prove the rejection path. It
   // imports no child_process itself; the helper under test does.
   'scripts/__tests__/bounded-capture.test.ts',
+  // A child ignores SIGTERM to prove the test command deadlines.
+  'scripts/__tests__/test-process.test.ts',
   // station#2822: shells out to the packaging dry-run and the publish
   // boundary script, so it spawns children like its install-script sibling.
   'scripts/__tests__/ecosystem-manifest.test.ts',

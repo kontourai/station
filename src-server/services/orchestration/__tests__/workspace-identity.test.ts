@@ -23,7 +23,7 @@ afterEach(async () => {
 test('shares one git identity across root and subdirectory without blocking the event loop', async () => {
   const root = await mkdtemp(join(tmpdir(), 'workspace-identity-'));
   roots.push(root);
-  await execGit(['init'], { cwd: root });
+  await execGit(['init'], { cwd: root, timeout: 15_000 });
   const child = join(root, 'nested');
   await mkdir(child);
   let ticked = false;
@@ -63,7 +63,7 @@ describe
         join(root, name),
       ) as [string, string, string];
       await Promise.all([plain, repo, path].map((dir) => mkdir(dir)));
-      await execGit(['init'], { cwd: repo });
+      await execGit(['init'], { cwd: repo, timeout: 15_000 });
       vi.stubEnv('PATH', standInGitPath(path, fault));
       return { plain, repo };
     }
