@@ -2629,7 +2629,10 @@ photographed, recorded per screen as `uiAudit` in `gallery/capture.json`
   a modal `<dialog>`, or the expanded chat dock. Content behind, or partly
   under, a covering sheet, including the non-modal expanded chat dock, is
   cleared; a user can still tap the visible part of such content, which
-  this check accepts. Scroll position is not credited, so content a user
+  this check accepts. A control under an open list (`role="listbox"`) is
+  cleared too, when only one of the two is in a list and the list takes the
+  press across the whole visible overlap; one that shows through at an edge is
+  reported. Scroll position is not credited, so content a user
   could scroll clear of a bar is still reported (conservative by design);
   controls the UA does not render, inside a closed `<details>`, are
   skipped; accepted limitation: the sheet test trusts markup, so a bar that
@@ -2663,8 +2666,9 @@ own sticky header or footer over its own content is reported. A popup is
 open when it is a shown popover or non-modal `<dialog>`, or when a trigger
 outside it has `aria-expanded="true"` and names it (`aria-controls`,
 `aria-owns`, `aria-describedby`) or, controlling nothing else on the page,
-has the matching `aria-haspopup`; a dialog, tooltip or listbox role nobody
-opened is not exempt. Content outside an open modal, and content under a
+has the matching `aria-haspopup`. A listbox is also open while a field outside
+it points at one of its options (`aria-activedescendant`). A dialog, tooltip or
+listbox role nobody opened is not exempt. Content outside an open modal, and content under a
 full-viewport scrim while a dialog is shown, is exempt too. A row in a
 scroll area that can bring it fully above the layer is credited as it is
 for the dock. No other scroll position is credited.

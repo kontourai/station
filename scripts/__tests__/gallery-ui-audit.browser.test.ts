@@ -680,6 +680,94 @@ describe('gallery finding identities', { timeout: 60_000 }, () => {
     ]);
   });
 
+  // A control of the page under a list, as a message's menu button is under
+  // the channel's @ list. The option covers the button's lower 30px.
+  const listOver = ({
+    field = '',
+    list = 'role="listbox" aria-label="People"',
+    action = '',
+  }) =>
+    `<button class="under-list" aria-label="More actions" style="position:absolute;left:300px;top:100px;width:44px;height:44px">${action}</button><div id="people" class="people" ${list} style="position:absolute;left:10px;top:110px;width:360px;height:200px;z-index:1;background:#fff"><button id="person" class="person" role="option" aria-selected="true" aria-label="Jonas" style="position:absolute;left:4px;top:4px;width:350px;height:44px">Jonas</button></div><textarea aria-label="Message" ${field} style="position:absolute;left:10px;top:400px;width:300px;height:60px;font-size:16px"></textarea>`;
+  const LIST_OVERLAP =
+    'hit-target:overlap:button.under-list[More actions] / button.person[Jonas]';
+  const overlapsOf = async (body: string) => {
+    await render(body);
+    const audit = await auditGalleryScreen(page, 'fixture');
+    return audit.findings
+      .map(({ identity }) => identity)
+      .filter((identity) => identity.startsWith('hit-target:overlap:'));
+  };
+
+  it.each([
+    [
+      'a field points at an option of',
+      'aria-controls="people" aria-activedescendant="person"',
+    ],
+    [
+      'an expanded combobox controls',
+      'role="combobox" aria-expanded="true" aria-controls="people"',
+    ],
+  ])('exempts a control under a list %s', async (_kind, field) => {
+    const found = await overlapsOf(listOver({ field }));
+    expect(await pressAt('.under-list')).toEqual({
+      onTarget: false,
+      landedOn: 'button.person',
+    });
+    expect(found).toEqual([]);
+  });
+
+  const choosing = 'aria-controls="people" aria-activedescendant="person"';
+  it.each([
+    ['a list nobody opened', listOver({})],
+    [
+      'an open surface that is no list',
+      listOver({
+        field: 'role="combobox" aria-expanded="true" aria-controls="people"',
+        list: 'role="group" aria-label="People"',
+      }),
+    ],
+    [
+      'a list while the field points outside it',
+      `${listOver({ field: 'aria-activedescendant="elsewhere"' })}<span id="elsewhere"></span>`,
+    ],
+  ])('reports a control under %s', async (_kind, body) => {
+    const found = await overlapsOf(body);
+    expect(await pressAt('.under-list')).toEqual({
+      onTarget: false,
+      landedOn: 'button.person',
+    });
+    expect(found).toEqual([LIST_OVERLAP]);
+  });
+
+  it('reports a control that shows through an open list at the edge of the overlap', async () => {
+    // The badge is the button's own and stands above the list; the middle of
+    // the overlap still belongs to the list.
+    const found = await overlapsOf(
+      listOver({
+        field: choosing,
+        action:
+          '<span class="badge" style="position:absolute;right:0;bottom:0;width:8px;height:8px;z-index:2;background:red"></span>',
+      }),
+    );
+    expect(await pressAt('.under-list')).toEqual({
+      onTarget: false,
+      landedOn: 'button.person',
+    });
+    expect(await pressAt('.under-list', 340, 140)).toMatchObject({
+      onTarget: true,
+    });
+    expect(found).toEqual([LIST_OVERLAP]);
+  });
+
+  it('reports two overlapping options of one open list', async () => {
+    const found = await overlapsOf(
+      `<div id="people" role="listbox" aria-label="People" style="position:absolute;left:0;top:0;width:360px;height:200px"><button id="person" class="person" role="option" aria-selected="true" aria-label="Jonas" style="position:absolute;left:0;top:0;width:300px;height:44px">Jonas</button><button class="other" role="option" aria-selected="false" aria-label="Maya" style="position:absolute;left:0;top:30px;width:300px;height:44px">Maya</button></div><textarea aria-label="Message" ${choosing} style="position:absolute;left:10px;top:400px;width:300px;height:60px;font-size:16px"></textarea>`,
+    );
+    expect(found).toEqual([
+      'hit-target:overlap:button.person[Jonas] / button.other[Maya]',
+    ]);
+  });
+
   it('exempts content the expanded chat dock covers', async () => {
     const dock = (state: string) =>
       `<button class="docked-behind" aria-label="Docked behind" style="display:block;width:200px;height:60px;margin-top:400px">Behind</button><section class="chat-dock${state}" style="position:fixed;left:0;right:0;top:380px;bottom:0;background:#111">Chat</section>`;
