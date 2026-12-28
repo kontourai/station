@@ -1,0 +1,7 @@
+{
+  "revision": "2cfc733d6aaa554710ceb6d3cc240736485c7f6b",
+
+  "notes": [
+    {"path":"docs/user/getting-started.md","note":"Reviewed the Inbox change from 057e32a469 to 2cfc733d6a. UnsentRow always offers Open chat. Send now requires a Station and a sendable message. Discard requires the Station. outboundQueue retries the same client turn and guards against resending or discarding a turn that may have started. Reused six earlier Windows UnsentRow cases on fffef7dfc9. No new live delivery or device test. Other sections retain their prior reviews.","inputs":["docs/user/getting-started.md"]}
+  ]
+}
