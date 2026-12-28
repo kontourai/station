@@ -12,6 +12,7 @@ type Options = Parameters<
 let engines: Array<{
   saved: { id: string } & Record<string, unknown>;
   answer?: Record<string, unknown>;
+  answerDelayMs?: number;
   /** What it answers when it is asked for its models, too. */
   offer?: Record<string, unknown>;
 }>;
@@ -51,6 +52,8 @@ const listRuntimeConnections = async (options: Options = {}) => {
     return new Promise<never>((_, stopped) =>
       options.signal!.addEventListener('abort', () => stopped(new Error())),
     );
+  if (engine.answerDelayMs)
+    await new Promise((resolve) => setTimeout(resolve, engine.answerDelayMs));
   return [row({ ...engine.saved, ...engine.answer })];
 };
 const states = async () =>
@@ -248,15 +251,25 @@ describe('how the engines stand, without waiting for any', () => {
 
   test('"Check again" on one engine leaves the others as they are', async () => {
     engines = [
-      { saved: { id: 'codex' }, answer: { status: 'ready' } },
+      {
+        saved: { id: 'codex' },
+        answer: { status: 'ready' },
+        answerDelayMs: 50,
+      },
       { saved: { id: 'claude' }, answer: { status: 'ready' } },
     ];
     await states();
     await pass(300);
+    expect(await states()).toEqual(['codex ready', 'claude ready']);
+    engines[0]!.answer = { status: 'missing_prerequisites' };
     await readiness.askAgain('codex');
     expect(await states()).toEqual(['codex checking', 'claude ready']);
-    await pass(300);
-    expect(await states()).toEqual(['codex ready', 'claude ready']);
+    await pass(50);
+    expect(await states()).toEqual([
+      'codex missing_prerequisites',
+      'claude ready',
+    ]);
+    expect(asked).toEqual(['codex', 'claude', 'codex']);
   });
 
   test('a message sent to try an engine renews its answer without unsaying it', async () => {
