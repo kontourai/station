@@ -13,6 +13,7 @@ import {
   useQueryClient,
 } from '@tanstack/react-query';
 import { z } from 'zod';
+import { envelopeError } from './client/api-error-message';
 import { type ApiRequestScope, getJson, mutateJson } from './client/http';
 import { unlessDeadline } from './client/request-deadline';
 import { invalidateEngineReadiness } from './server-events';
@@ -211,13 +212,10 @@ async function readBody(response: Response): Promise<unknown> {
     !('success' in body) ||
     body.success !== true
   )
-    throw new Error(
-      body &&
-        typeof body === 'object' &&
-        'error' in body &&
-        typeof body.error === 'string'
-        ? body.error
-        : 'This Station could not complete the sign-in request.',
+    throw envelopeError(
+      response,
+      body,
+      'This Station could not complete the sign-in request.',
     );
   return 'data' in body ? body.data : null;
 }

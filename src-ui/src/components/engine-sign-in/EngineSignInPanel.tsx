@@ -16,7 +16,6 @@ import { useNavigationActions } from '../../contexts/NavigationContext';
 import { useBackgroundStatusReconciliation } from '../../hooks/useBackgroundStatusReconciliation';
 import { useDevicePresentation } from '../../hooks/useDevicePresentation';
 import { openExternalLink } from '../../platform/openExternalLink';
-import { describeStationFailure } from '../../utils/stationFailure';
 import { Button } from '../Button';
 import { TerminalPanel } from '../coding-layout/TerminalPanel';
 import { hostActionCopy, hostLabel } from '../host-action/host-action-copy';
@@ -25,6 +24,7 @@ import { PageSection } from '../PageSection';
 import { StatusChip } from '../StatusChip';
 import { SkeletonBlock } from '../state';
 import { EngineHostAuthSection } from './EngineHostAuthSection';
+import { describeEngineSignInFailure } from './engineSignInFailure';
 import './EngineSignInPanel.css';
 
 const loadSignOutConfirmation = () =>
@@ -691,7 +691,7 @@ function ScopedEngineSignInPanel({
       )}
       {error && (
         <p role="alert" className="engine-sign-in__error">
-          {describeStationFailure(error).body}
+          {describeEngineSignInFailure(error)}
         </p>
       )}
     </>,
