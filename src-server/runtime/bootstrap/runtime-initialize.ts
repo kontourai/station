@@ -96,6 +96,7 @@ import type { FeedbackService } from '../../services/feedback/feedback-service.j
 import { FlowRunService } from '../../services/flow/flow-run-service.js';
 import {
   isOperatorOwner,
+  ownerIsAsked,
   registerOperatorOwnerSource,
 } from '../../services/identity/operator-owner.js';
 import { LOCAL_OPERATOR_PRINCIPAL_ID } from '../../services/identity/principal-resolver.js';
@@ -965,6 +966,7 @@ export async function initializeRuntime(
           requesterId,
         ),
       ownedByOperator: isOperatorOwner,
+      ownerIsAsked,
     },
     flowRunService,
     resourcePosture,

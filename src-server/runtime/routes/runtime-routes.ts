@@ -123,6 +123,7 @@ import {
   type GrantMakerPorts,
   grantEndedWithMaker,
 } from '../../routes/system/grant-makers.js';
+import { keptHomeDataFor } from '../../routes/system/kept-home-data.js';
 import { createLocalAccountAdministrationRoutes } from '../../routes/system/local-account-administration-routes.js';
 import {
   createNativeRelayEnrollmentOperatorRoutes,
@@ -11185,6 +11186,8 @@ export function configureRuntimeRoutes(
       ),
       isConversationDeleted: (conversationId, userId) =>
         context.orchestrationService.isDeletedFor(conversationId, userId),
+      olderDataCopies: (request) =>
+        keptHomeDataFor(request, context.configLoader.getProjectHomeDir()),
       memoriesFromConversation: async (c, conversationId) => {
         const store = context.orchestrationEventStore;
         if (!store) return {};

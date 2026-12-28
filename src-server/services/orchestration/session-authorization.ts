@@ -58,6 +58,8 @@ export interface PersonalConversationAccess {
   ownerIds(requesterId: string): readonly string[] | undefined;
   /** The operator, or a device tied to no person. Never decides about reading. */
   ownedByOperator?(ownerId: string): boolean;
+  /** The operator has still to say whose this device or login is. */
+  ownerIsAsked?(ownerId: string): boolean;
 }
 
 interface SessionAuthorizationDeps {

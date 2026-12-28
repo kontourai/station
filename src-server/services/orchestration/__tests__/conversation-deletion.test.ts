@@ -6,6 +6,7 @@ import {
   ConversationDeletionFlow,
   type ConversationDeletionPorts,
   ConversationDeletionRefusedError,
+  chatIsNotTheirs,
   type EngineCopyOutcome,
   mayDeleteConversationOf,
 } from '../conversation-deletion.js';
@@ -451,12 +452,16 @@ test('a chat goes for its own person, not for everyone who may read it', () => {
   const OPERATOR = 'human:local:operator';
   const OWN_PHONE = 'human:device:phone';
   const COLLEAGUE = 'human:github:colleague';
-  const ownedByOperator = (id: string) => id === OPERATOR || id === OWN_PHONE;
+  const ASKED = 'human:device:asked';
+  const owners = {
+    operators: (id: string) => id === OPERATOR || id === OWN_PHONE,
+    asked: (id: string) => id === ASKED,
+  };
   const may = (
     owner: string | undefined,
     userId?: string,
     asOperator = false,
-  ) => mayDeleteConversationOf(owner, { userId, asOperator }, ownedByOperator);
+  ) => mayDeleteConversationOf(owner, { userId, asOperator }, owners);
   // One person: the computer and their own phone, both ways.
   expect(may(OWN_PHONE, OPERATOR, true)).toBe(true);
   expect(may(OPERATOR, OWN_PHONE, true)).toBe(true);
@@ -465,9 +470,10 @@ test('a chat goes for its own person, not for everyone who may read it', () => {
   expect(may(OPERATOR, COLLEAGUE)).toBe(false);
   expect(may(OWN_PHONE, COLLEAGUE)).toBe(false);
   expect(may(COLLEAGUE, OPERATOR, true)).toBe(false);
-  // A device nobody has answered for yet keeps its own chats only.
-  expect(may(OWN_PHONE, OWN_PHONE)).toBe(true);
-  expect(may(OPERATOR, OWN_PHONE)).toBe(false);
+  // While nobody has said whose a device is, its chats go for nobody.
+  expect(may(ASKED, ASKED)).toBe(false);
+  expect(may(ASKED, OPERATOR, true)).toBe(false);
+  expect(may(OPERATOR, ASKED)).toBe(false);
   // A device of the operator's that was paired for less has the operator's
   // name, and deletes none of their chats.
   expect(may(OPERATOR, OPERATOR)).toBe(false);
@@ -476,6 +482,22 @@ test('a chat goes for its own person, not for everyone who may read it', () => {
   // Nobody asked, or nobody is recorded.
   expect(may(OPERATOR)).toBe(false);
   expect(may(undefined, OPERATOR, true)).toBe(false);
+
+  const said = (owner: string, userId: string, asOperator = false) =>
+    chatIsNotTheirs([owner], { userId, asOperator }, owners).message;
+  expect(said(OPERATOR, OPERATOR)).toBe(
+    'This device can’t delete chats. Use one with full access.',
+  );
+  const first =
+    'First this Station’s owner has to say whose device this chat was started on.';
+  expect(said(ASKED, ASKED)).toBe(first);
+  expect(said(ASKED, OPERATOR, true)).toBe(first);
+  // Somebody it doesn't concern learns none of that.
+  const theirs = 'Only the person this chat belongs to can delete it.';
+  expect(said(ASKED, COLLEAGUE)).toBe(theirs);
+  expect(said(OPERATOR, COLLEAGUE)).toBe(theirs);
+  expect(said(COLLEAGUE, OPERATOR, true)).toBe(theirs);
+  expect(said(COLLEAGUE, OPERATOR)).toBe(theirs);
 });
 
 test('an engine’s copy that cannot be deleted does not keep the others', async () => {

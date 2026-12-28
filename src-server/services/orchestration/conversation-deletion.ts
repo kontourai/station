@@ -54,29 +54,64 @@ export interface ConversationDeletionCaller {
   asOperator?: boolean;
 }
 
+/** What Station knows of the people behind recorded owners. */
+export interface ConversationOwners {
+  /** The operator, or a device of theirs. */
+  operators(ownerId: string): boolean;
+  /** The operator has still to say whose this device or login is. */
+  asked(ownerId: string): boolean;
+}
+
 /**
  * Whose chat it is, which is not the same as who may read it. A chat goes for
  * its recorded owner. What is the operator's goes only for the operator with
  * full standing: a device of theirs that was paired for less has their name,
- * and doesn't delete their chats.
+ * and doesn't delete their chats. While the operator has still to say whose a
+ * device or login is, what it made goes for nobody: it may be the operator's.
  */
 export function mayDeleteConversationOf(
   ownerId: string | undefined,
   caller: ConversationDeletionCaller,
-  ownedByOperator: (ownerId: string) => boolean,
+  owners: ConversationOwners,
 ): boolean {
-  if (!ownerId || !caller.userId) return false;
-  if (caller.asOperator === true && ownedByOperator(ownerId)) return true;
+  if (!ownerId || !caller.userId || owners.asked(ownerId)) return false;
+  if (caller.asOperator === true && owners.operators(ownerId)) return true;
   return (
     ownerId === caller.userId && !isLocalOperatorPrincipalId(caller.userId)
   );
 }
 
-export const chatIsNotTheirs = () =>
-  new ConversationDeletionRefusedError(
-    'chat_not_yours',
-    'Only the person this chat belongs to can delete it.',
+/**
+ * Says what helps, to somebody whose chat it is or may be. Everybody else
+ * learns only that it is not theirs.
+ */
+export function chatIsNotTheirs(
+  ownerIds: readonly (string | undefined)[],
+  caller: ConversationDeletionCaller,
+  owners: ConversationOwners,
+): ConversationDeletionRefusedError {
+  const kept = ownerIds.filter(
+    (ownerId) => !mayDeleteConversationOf(ownerId, caller, owners),
   );
+  const all = (test: (ownerId: string) => boolean) =>
+    kept.length > 0 &&
+    kept.every((ownerId) => ownerId !== undefined && test(ownerId));
+  return new ConversationDeletionRefusedError(
+    'chat_not_yours',
+    all(
+      (ownerId) =>
+        owners.asked(ownerId) &&
+        (caller.asOperator === true || ownerId === caller.userId),
+    )
+      ? 'First this Station’s owner has to say whose device this chat was started on.'
+      : caller.asOperator !== true &&
+          caller.userId !== undefined &&
+          isLocalOperatorPrincipalId(caller.userId) &&
+          all(owners.operators)
+        ? 'This device can’t delete chats. Use one with full access.'
+        : 'Only the person this chat belongs to can delete it.',
+  );
+}
 export const chatIsWorking = () =>
   new ConversationDeletionRefusedError(
     'chat_working',

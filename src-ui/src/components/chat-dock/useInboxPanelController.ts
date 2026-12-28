@@ -15,6 +15,7 @@ import type { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext
 import { useAuthorityPersistence } from '../../contexts/AuthorityPersistenceContext';
 import { navigationStore } from '../../contexts/navigation-store';
 import { useCoarseNow } from '../../hooks/useCoarseNow';
+import { useOperatorNarrowedByDevice } from '../../hooks/useOperatorNarrowedByDevice';
 import { showUnsent } from '../../lib/showUnsent';
 import { migrateSnoozeKeys } from '../../utils/activity-snooze-store';
 import { migrateInboxDismissals } from '../../utils/inbox-dismissal-store';
@@ -113,12 +114,15 @@ export function useInboxPanelController(options: InboxPanelControllerOptions) {
       ),
     [inventory.data],
   );
+  const narrowed = useOperatorNarrowedByDevice();
   /**
    * The chat a row stands for, where this person can ask to delete it. One
    * copied from another tool can't be renamed, but Station's copy can go.
    */
   const deletable = useCallback(
     (item: HomeWorkItem): ChatToDelete | undefined => {
+      // Station refuses it from a device of the owner's paired for less.
+      if (narrowed) return undefined;
       const row = { rowId: item.id, title: item.title };
       const file = savedFileChatOf(item);
       if (file) return { kind: 'file', ...row, ...file };
@@ -138,7 +142,7 @@ export function useInboxPanelController(options: InboxPanelControllerOptions) {
           }
         : undefined;
     },
-    [renamable],
+    [renamable, narrowed],
   );
   const changeSnooze = useChangeWorkSnooze();
   const now = useCoarseNow(options.now, { enabled: open });

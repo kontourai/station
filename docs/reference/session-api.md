@@ -1728,7 +1728,7 @@ names what to do, and `code` is one of:
 | `chat_remote_work` | Another Station is still working for it |
 | `chat_needed_by_split` | A chat split from it still needs it |
 | `chat_kept_as_file` | It is an older chat kept as a file, with its own delete |
-| `chat_not_yours` | It belongs to somebody else |
+| `chat_not_yours` | It belongs to somebody else, this device may not delete chats, or the Station's owner has still to say whose device it was started on |
 | `chat_unreadable` | Station can't check what depends on it right now, or the archive that holds the chat is damaged or missing |
 
 Its messages, search entries, archived copy, saved summaries, attached files that

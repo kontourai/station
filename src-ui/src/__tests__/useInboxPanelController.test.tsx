@@ -11,6 +11,7 @@ import userEvent from '@testing-library/user-event';
 import type { ReactNode } from 'react';
 import { useRef, useState } from 'react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { phoneObservation } from '../../../tests/helpers/waiting-device';
 import { ChatDockInboxPanel } from '../components/chat-dock/ChatDockInboxPanel';
 import { ChatWorkspaceLists } from '../components/chat-dock/ChatWorkspaceLists';
 import { MobileInboxPanel } from '../components/chat-dock/MobileInboxPanel';
@@ -288,6 +289,69 @@ function mount(
   );
   return { failures, acknowledge, unmount: rendered.unmount };
 }
+
+test.each([
+  ['the owner’s device with full access', false, true],
+  ['a device of the owner’s paired for less', true, false],
+])(
+  '%s: Delete is offered only where Station would do it',
+  async (_name, limited, offered) => {
+    const client = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+    clients.push(client);
+    function Panel() {
+      const refresh = useListRefresh({
+        scope: 'station-a',
+        refresh: async () => {},
+      });
+      return (
+        <ChatDockInboxPanel
+          authority={{
+            apiBase: 'http://station-a',
+            authorityKey: 'station-a',
+            isCurrent: () => true,
+          }}
+          items={[{ ...items[0]!, controlMode: 'read-only-attached' }]}
+          activeChatSessionId={null}
+          openChatSessionIds={[]}
+          onFocusChat={() => {}}
+          onOpenConversation={async () => true}
+          onOpenSession={() => {}}
+          onOpenFailed={() => {}}
+          onAcknowledgeConversation={() => {}}
+          now={NOW}
+          exiting={false}
+          onCloseChat={() => {}}
+          sync={{ failed: false, pending: false, updating: false, refresh }}
+        />
+      );
+    }
+    renderWithIsolatedConnections(
+      <QueryClientProvider client={client}>
+        <AuthorityPersistenceContext.Provider
+          value={{
+            status: 'verified',
+            namespace: 'principal-a',
+            observation: phoneObservation('human:local:operator', { limited }),
+          }}
+        >
+          <Panel />
+        </AuthorityPersistenceContext.Provider>
+      </QueryClientProvider>,
+      { wrapper: InApp },
+    );
+    fireEvent.contextMenu(
+      await screen.findByRole('button', { name: /First selection/ }),
+    );
+    expect(
+      await screen.findByRole('menuitem', { name: 'Copy link' }),
+    ).toBeTruthy();
+    expect(screen.queryByRole('menuitem', { name: /^Delete/ }) !== null).toBe(
+      offered,
+    );
+  },
+);
 
 test('the palette keeps a stored chat open request alive through Ctrl+Enter', async () => {
   const user = userEvent.setup();

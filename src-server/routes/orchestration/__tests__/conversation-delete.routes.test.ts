@@ -32,6 +32,8 @@ const OTHER_CHAT = 'claude:1790099829000';
 const OWNER = 'human:local:operator';
 const SOMEBODY = 'human:local:somebody-else';
 const PHONE = 'device:phone-1';
+/** Nobody has said yet whose this device is. */
+const ASKED = 'human:device:asked';
 const AT = '2026-12-23T10:00:00.000Z';
 const WORDS = 'the harbour invoice is late';
 
@@ -228,6 +230,7 @@ beforeEach(async () => {
       canRead: () => true,
       ownerIds: () => undefined,
       ownedByOperator: (owner) => owner === OWNER || owner === PHONE,
+      ownerIsAsked: (owner) => owner === ASKED,
     },
   });
   service.initialize();
@@ -527,9 +530,38 @@ describe('who may ask', () => {
     seed(fromPhone, fromPhone, PHONE);
     operatorStanding = false;
     expect((await remove(fromPhone)).body.code).toBe('chat_not_yours');
+    // The operator's name alone, as a device paired for less has it.
+    expect((await remove(CHAT)).body).toMatchObject({
+      code: 'chat_not_yours',
+      error: 'This device can’t delete chats. Use one with full access.',
+    });
+    kept();
     operatorStanding = true;
     expect((await remove(fromPhone)).body.data.outcome).toBe('deleted');
   });
+
+  test.each([
+    ['the device itself', ASKED, false],
+    ['the operator', OWNER, true],
+  ])(
+    'a chat goes for nobody while nobody has said whose device it is: %s',
+    async (_who, as, standing) => {
+      service.bindConversationDeletion(services);
+      const fromAsked = 'claude:1790099829778';
+      seed(fromAsked, fromAsked, ASKED);
+      actor = as;
+      operatorStanding = standing;
+      expect(await remove(fromAsked)).toMatchObject({
+        status: 409,
+        body: {
+          code: 'chat_not_yours',
+          error:
+            'First this Station’s owner has to say whose device this chat was started on.',
+        },
+      });
+      expect(store.readSessionByThread(fromAsked)).toBeDefined();
+    },
+  );
 });
 
 const ask = async (id = CHAT, headers = surface('web')) => {

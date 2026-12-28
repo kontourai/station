@@ -517,6 +517,7 @@ import {
   type ConversationDeletionOutcome,
   type ConversationDeletionPorts,
   ConversationDeletionRefusedError,
+  type ConversationOwners,
   chatIsNotTheirs,
   chatIsWorking,
   chatSentMessageIds,
@@ -16901,7 +16902,7 @@ export class OrchestrationService {
       mayDeleteConversationOf(
         this.sessionAuthz.sessionOwnerUserId(sessionId),
         caller,
-        this.ownedByOperator,
+        this.conversationOwners,
       )
     );
   }
@@ -16933,7 +16934,7 @@ export class OrchestrationService {
       this.sessionAuthz.sessionOwnerUserId(sessionId);
     return owner === undefined
       ? undefined
-      : mayDeleteConversationOf(owner, caller, this.ownedByOperator);
+      : mayDeleteConversationOf(owner, caller, this.conversationOwners);
   }
 
   /**
@@ -17151,7 +17152,7 @@ export class OrchestrationService {
     if (
       !members.every((sessionId) => this.mayDeleteWith(sessionId, own, caller))
     )
-      return kept(chatIsNotTheirs());
+      return kept(this.notTheirs(members, caller));
     try {
       const sessions = await this.deletedSessions(eventStore, members);
       const conversationIds = [
@@ -17261,7 +17262,7 @@ export class OrchestrationService {
       );
       if (
         !this.options.requireTenantExecutionContext?.() &&
-        mayDeleteConversationOf(owner, caller, this.ownedByOperator)
+        mayDeleteConversationOf(owner, caller, this.conversationOwners)
       )
         throw refusal;
       return false;
@@ -17296,6 +17297,28 @@ export class OrchestrationService {
   private readonly ownedByOperator = (ownerId: string): boolean =>
     this.options.personalConversationAccess?.ownedByOperator?.(ownerId) ===
     true;
+
+  private readonly conversationOwners: ConversationOwners = {
+    operators: this.ownedByOperator,
+    asked: (ownerId) =>
+      this.options.personalConversationAccess?.ownerIsAsked?.(ownerId) === true,
+  };
+
+  /** Why these parts of a chat are not the caller's to delete. */
+  private notTheirs(
+    sessionIds: readonly string[],
+    caller: ConversationDeletionCaller,
+  ): ConversationDeletionRefusedError {
+    return chatIsNotTheirs(
+      sessionIds.map(
+        (id) =>
+          this.sessionAuthz.sessionOwnerUserId(id) ??
+          this.options.eventStore?.listedOwnerOf(id),
+      ),
+      caller,
+      this.conversationOwners,
+    );
+  }
 
   /**
    * Whether this was a chat that is deleted, and this person may know it: whose
@@ -17421,7 +17444,7 @@ export class OrchestrationService {
       this.mayDeleteWith(sessionId, own, caller);
     const members = sessions();
     // Before anything is written down or paused, and before a Task is named.
-    if (!members.every(mayRetire)) throw chatIsNotTheirs();
+    if (!members.every(mayRetire)) throw this.notTheirs(members, caller);
     const admit = (session: DeletionSubject) => {
       const refusal = this.deletionRefusal(eventStore, session, own);
       if (refusal) throw refusal;
@@ -17443,7 +17466,7 @@ export class OrchestrationService {
               'chat_busy',
               'This chat changed on another device or tab. Try again in a moment.',
             ),
-          notAuthorized: chatIsNotTheirs,
+          notAuthorized: () => this.notTheirs(sessions(), caller),
           admit: ({ session }) => admit(session),
           admitRow: admit,
           admitAll: askAgain,
