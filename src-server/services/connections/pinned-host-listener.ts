@@ -33,6 +33,10 @@ import {
   readOwnerOnlyFileSync,
   writeOwnerOnlyFileSync,
 } from '@kontourai/station-shared/owner-only-file';
+import {
+  hardenWindowsPathsTrusted,
+  runWindowsTrustCommand,
+} from '@kontourai/station-shared/windows-path-trust';
 import { HostEnrollmentRequests } from '../../security/host-enrollment-requests.js';
 import {
   HOST_LISTENER_CERTIFICATE_LIFETIME_MS,
@@ -465,7 +469,15 @@ export class PinnedHostListener {
       ownerPid: process.pid,
     };
     mkdirSync(dirname(path), { recursive: true, mode: 0o700 });
-    writeOwnerOnlyFileSync(path, Buffer.from(JSON.stringify(record), 'utf8'));
+    writeOwnerOnlyFileSync(path, Buffer.from(JSON.stringify(record), 'utf8'), {
+      // The app reads it on Windows only when folder and file are this user's
+      // alone. One call for both: each one starts a program there.
+      protect: (temporaryPath) =>
+        hardenWindowsPathsTrusted(runWindowsTrustCommand, [
+          { kind: 'directory', path: dirname(path) },
+          { kind: 'file', path: temporaryPath },
+        ]),
+    });
   }
 
   private unpublish(): void {

@@ -14,7 +14,7 @@ import {
   createServer as createTcpServer,
   type Server,
 } from 'node:net';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { connect as tlsConnect } from 'node:tls';
 import { PUBLIC_HOST_ENROLLMENT_REQUESTS_PATH } from '@kontourai/station-contracts/environment-security';
 import {
@@ -28,6 +28,10 @@ import {
   pinnedHostRequest,
   resolvePinnedHost,
 } from '@kontourai/station-shared/pinned-host-client';
+import {
+  assertWindowsPathsTrusted,
+  runWindowsTrustCommand,
+} from '@kontourai/station-shared/windows-path-trust';
 import { afterEach, describe, expect, test } from 'vitest';
 import {
   PINNED_HOST_PROBE_PATH,
@@ -368,6 +372,20 @@ describe('#6019 pinned local listener', () => {
     ).toBe('enrollment-refused');
     expect((await probe(host, again.credential)).status).toBe(200);
   });
+
+  // The app checks both before it believes the port, and refuses otherwise.
+  test.runIf(process.platform === 'win32')(
+    'the published port and its folder belong to this user alone on Windows',
+    async () => {
+      const station = await startStation();
+      const path = hostTlsEndpointPath(station.homeDir);
+      assertWindowsPathsTrusted(runWindowsTrustCommand, [
+        { kind: 'directory', path: dirname(path) },
+        { kind: 'file', path },
+      ]);
+    },
+    120_000,
+  );
 
   test('turning the preview off closes the listener and refuses enrollment; turning it on brings both back', async () => {
     const station = await startStation();
