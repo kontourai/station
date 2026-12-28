@@ -1267,6 +1267,54 @@ esac
   },
 );
 
+describe.skipIf(process.platform === 'win32')(
+  'Nightly ledger timing step',
+  () => {
+    function runTimingStep(outcome: string) {
+      const script = stepRun(
+        workflow('nightly-native-cohort.yml').jobs['record-native-completion'],
+        'Check for a finishing merge group before the Nightly ledger push',
+      );
+      const result = spawnSync(
+        'bash',
+        [
+          '-eo',
+          'pipefail',
+          '-c',
+          [
+            'node() { echo "called $*"; bash -c "$OUTCOME"; }',
+            script,
+            'echo continued',
+          ].join('\n'),
+        ],
+        {
+          env: { PATH: process.env.PATH, OUTCOME: outcome },
+          encoding: 'utf8',
+          windowsHide: true,
+        },
+      );
+      expect(result.stdout).toContain(
+        'called scripts/nightly-ledger-window.mjs',
+      );
+      return result;
+    }
+
+    it('warns and continues recording on a script error', () => {
+      const result = runTimingStep('exit 1');
+      expect(result.status).toBe(0);
+      expect(result.stdout).toContain('::warning::Queue timing unavailable');
+      expect(result.stdout).toContain('continued');
+    });
+
+    it('propagates termination before recording', () => {
+      const result = runTimingStep('kill -TERM $$');
+      expect(result.status).toBe(143);
+      expect(result.stdout).not.toContain('::warning::');
+      expect(result.stdout).not.toContain('continued');
+    });
+  },
+);
+
 describe('the workflow wiring of the one-commit Nightly ledger', () => {
   const nightly = workflow('nightly.yml');
   const fallback = nightly.jobs['record-cli-ledger'];

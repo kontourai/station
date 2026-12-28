@@ -726,12 +726,41 @@ would not peel. A failure of `record-cli-ledger` counts against the CLI leg in
 health monitoring. Stable releases and package publication still write one
 record per commit.
 
-Before minting the ledger token, the Nightly cohort gives the oldest active
-main merge group one 90-second window to land if its current attempt passed
-`fast-checks`, first paint and the diff and shows no failure or cancellation.
-This costs at most 90 seconds of runner time plus an eight-second lookup.
-An unavailable queue or an unfinished check skips the wait. A group can still
-rebuild if it misses the window. The ledger writer always proceeds.
+Before minting the app token, the native record job gives the merge group
+based on current main up to 60 minutes to land. It identifies that group by
+its queue ref, even if source checks have just started or have already
+finished while an iOS build is pending. An unreadable or ambiguous initial
+lookup skips the wait. Every minute the job checks only the original
+group. The wait ends when its ref disappears or changes, the commit lands,
+or a required job fails. For a failed iOS workflow the current attempt's
+required verdict still counts if a later Mac succeeded. Later read errors
+consume the same hour. After the group leaves or the hour expires, the writer
+fetches current main and derives the rows there, retaining the published source SHA.
+A competing push triggers the existing bounded fetch and re-derive path.
+The job has 95 minutes in total. If the timing script fails, the step warns
+and recording proceeds. A signal or cancellation stops the step. The independent
+CLI fallback depends on the native cohort, so it cannot write during the wait.
+Once the cohort ends, the fallback can record a missing CLI row without another
+wait. Nightly runs one publication at a time. The next scheduled run waits for
+this one, and a newer trigger can replace a pending run.
+
+**Cancellation during the wait.** No native ledger token has been minted and
+no native rows or Android marker have been written by this job. Publication
+may already have happened. The promotion fence remains and the next native
+plan stops before allocation. The release owner checks the run’s final receipt,
+Android and desktop provider evidence, markers and ledger rows for that source.
+Check the independent npm row separately. Never infer a ship from a marker alone.
+
+After reconciling the run, the release owner reads the annotated tag object
+behind `refs/tags/nightly-promotion-fence` and validates it against that run’s
+downloaded plan and admission with
+`node scripts/release-cohort-workflow.mjs assert-promotion-fence-tag-object tag.json cohort-plan.json cohort-admission.json`.
+Only if the run has ended, the evidence agrees and the ref still names that
+object, remove the exact fence ref and confirm a 404 on readback. Leave any
+recovery lock intact. If the owner or provider state is uncertain, keep the
+fence and investigate. After clearance the planner identifies a marker at the
+candidate SHA without its platform’s row and requests a rebuild. It does not
+backfill a cancelled run automatically.
 
 If the combined commit fails for any reason, the record job falls back to the
 earlier behaviour. It records the Android and then the desktop row in their own
