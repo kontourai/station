@@ -496,7 +496,8 @@ export async function resolveExternalEngineReadiness(
           const cannotVerify = adapterReadiness.prerequisites.some(
             (prerequisite) =>
               prerequisite.status === 'error' &&
-              !prerequisite.id.endsWith('-cli'),
+              (!prerequisite.id.endsWith('-cli') ||
+                prerequisite.reason === 'timed_out'),
           );
           const completedCliError = adapterReadiness.prerequisites.some(
             (prerequisite) =>

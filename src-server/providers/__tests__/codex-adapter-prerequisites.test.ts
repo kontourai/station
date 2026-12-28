@@ -20,13 +20,13 @@ const mockBuildCliRuntimePrerequisites = vi.mocked(
 const mockRunReadinessProbe = vi.mocked(runReadinessProbe);
 
 type DetectedAuthState = () => Promise<
-  'authenticated' | 'unauthenticated' | 'unknown'
+  'authenticated' | 'unauthenticated' | 'unknown' | 'silent'
 >;
 
 /** Drives the adapter's readiness derivation and evaluates the auth detector it handed the shared builder. */
 async function readinessAuthState(
   options: ConstructorParameters<typeof CodexAdapter>[0],
-): Promise<'authenticated' | 'unauthenticated' | 'unknown'> {
+): Promise<Awaited<ReturnType<DetectedAuthState>>> {
   const adapter = new CodexAdapter(options);
   await adapter.getPrerequisites?.();
   const call = mockBuildCliRuntimePrerequisites.mock.calls.at(-1)?.[0];
@@ -122,6 +122,18 @@ describe('codex connection readiness auth state', () => {
       undefined,
       undefined,
     );
+  });
+
+  test('a status that is not answered in time is silence, not a sign-in problem', async () => {
+    mockRunReadinessProbe.mockResolvedValue({
+      stdout: '',
+      stderr: '',
+      code: 1,
+      timedOut: true,
+    });
+    await expect(
+      readinessAuthState({ findBinary: () => '/usr/bin/codex' }),
+    ).resolves.toBe('silent');
   });
 
   test('a rejected probe answers unknown instead of guessing', async () => {
