@@ -101,6 +101,8 @@ async function openHome(
     wait?: () => Promise<void> | undefined;
     /** Every read of Home is answered with this instead. */
     refusal?: () => number | undefined;
+    /** Station still says who is asking while it refuses the reads. */
+    stillKnown?: boolean;
     /** Holds the shared Tasks back until it settles. */
     tasksWait?: Promise<void>;
     /** Projects that are refused although they were listed. */
@@ -118,7 +120,7 @@ async function openHome(
   await installMockOrchestrationSse(page);
   // Who is asking is refused like every other read of a sign-in that ran out.
   await page.route('**/api/auth/authority', (route) => {
-    const status = options.refusal?.();
+    const status = options.stillKnown ? undefined : options.refusal?.();
     return status
       ? route.fulfill({
           status,
@@ -412,14 +414,17 @@ test('all of it is read together, and none twice while an answer is on its way',
   let slow: Promise<void> | undefined;
   let answer = () => {};
   const open = new Map<string, number>();
-  const twice = new Set<string>();
   const count = (url: string, by: number) => {
     const { pathname } = new URL(url);
     if (!THEIRS.test(pathname)) return;
-    const running = (open.get(pathname) ?? 0) + by;
-    open.set(pathname, running);
-    if (running > 1) twice.add(pathname);
+    open.set(pathname, (open.get(pathname) ?? 0) + by);
   };
+  // Nothing is answered, so a read sent a second time stays beside the first.
+  // One the app gave up and asks again has left by the time this looks.
+  const expectNoneTwice = () =>
+    expect
+      .poll(() => [...open].filter(([, running]) => running > 1))
+      .toEqual([]);
   await page.clock.install();
   const asked = await openHome(page, { width: 1440, wait: () => slow });
   await expect(home(page).getByText('New in #general')).toBeVisible();
@@ -445,12 +450,12 @@ test('all of it is read together, and none twice while an answer is on its way',
   await expect
     .poll(() => together.filter((path) => !asked.includes(path)))
     .toEqual([]);
+  await expectNoneTwice();
   // In steps, so a read that gives up has ended before it is tried again.
   for (let step = 0; step < 12; step += 1) {
     await page.clock.runFor(5_000);
-    await page.waitForTimeout(100);
+    await expectNoneTwice();
   }
-  expect([...twice]).toEqual([]);
 
   // Nothing at all while nobody can see the page.
   slow = undefined;
@@ -470,7 +475,7 @@ test('all of it is read together, and none twice while an answer is on its way',
 });
 
 for (const reload of [false, true])
-  test(`a sign-in that ran out says so, and shows nobody else's Home, ${reload ? 'also after a reload' : 'on the open page'}`, async ({
+  test(`a sign-in that ran out shows nobody's Home, but the way back, ${reload ? 'also after a reload' : 'on the open page'}`, async ({
     page,
   }) => {
     let status: number | undefined;
@@ -482,13 +487,39 @@ for (const reload of [false, true])
     status = 401;
     if (reload) await page.reload();
     else await page.clock.fastForward(31_000);
-    // The app puts away what was read for them, and offers the way back.
+    await expect(
+      page.getByRole('heading', { name: 'Station access required' }),
+    ).toBeVisible();
     await expect(page.getByText(/^Request access to reconnect/)).toBeVisible();
-    await expect(home(page)).toContainText(
-      'Renew your access to see what is shared with you',
+    await expect(home(page)).toHaveCount(0);
+    await expect(page.getByRole('textbox')).toHaveCount(0);
+    await expect(page.getByText(/Acme Web|Needs you|Working now/)).toHaveCount(
+      0,
     );
-    await expect(home(page)).not.toContainText(/Nothing is shared|Loading/);
-    // Not the owner's, without its content.
-    await expect(home(page).getByRole('textbox')).toHaveCount(0);
-    await expect(home(page)).not.toContainText(/Needs you|Working now/);
   });
+
+test('refused before Station says who it no longer knows, their Home says what to do', async ({
+  page,
+}) => {
+  let status: number | undefined;
+  await page.clock.install();
+  await openHome(page, {
+    width: 1440,
+    refusal: () => status,
+    stillKnown: true,
+  });
+  await expect(
+    home(page).getByRole('button', { name: 'Open Acme Web' }),
+  ).toBeVisible();
+  status = 401;
+  await page.clock.fastForward(31_000);
+  // The app puts away what was read for them, and offers the way back.
+  await expect(page.getByText(/^Request access to reconnect/)).toBeVisible();
+  await expect(home(page)).toContainText(
+    'Renew your access to see what is shared with you',
+  );
+  await expect(home(page)).not.toContainText(/Nothing is shared|Loading/);
+  // Not the owner's, without its content.
+  await expect(home(page).getByRole('textbox')).toHaveCount(0);
+  await expect(home(page)).not.toContainText(/Needs you|Working now/);
+});
