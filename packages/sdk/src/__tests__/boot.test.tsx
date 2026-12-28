@@ -14,7 +14,6 @@ import {
   useAuthStatusQuery,
   useBrandingQuery,
   useConfigQuery,
-  useModelsQuery,
   useProjectsQuery,
   useServerCapabilitiesQuery,
 } from '../queries';
@@ -47,7 +46,6 @@ describe('boot payload seeding', () => {
             },
           },
           projects: { data: { success: true, data: [] } },
-          models: { data: { success: true, data: [] } },
         },
       },
       Date.now(),
@@ -67,7 +65,6 @@ describe('boot payload seeding', () => {
         useBrandingQuery(),
         useAgentsQuery(),
         useProjectsQuery(),
-        useModelsQuery(),
       ],
       { wrapper },
     );
@@ -104,7 +101,6 @@ describe('boot payload seeding', () => {
       'useBrandingQuery',
       'useAgentsQuery',
       'useProjectsQuery',
-      'useModelsQuery',
     ];
     const notSeeded = result.current
       .map((query, index) => (query.data === undefined ? hookNames[index] : ''))
@@ -144,14 +140,16 @@ describe('boot payload seeding', () => {
         version: 1,
         sections: {
           projects: { data: { success: true, data: ['boot'] } },
-          models: { data: { success: true, data: ['models'] } },
+          branding: { data: { success: true, data: { name: 'Mine' } } },
         },
       },
       Date.now(),
       () => true,
     );
     expect(client.getQueryData(BOOT_SEED_KEYS.projects)).toEqual(['boot']);
-    expect(client.getQueryData(BOOT_SEED_KEYS.models)).toEqual(['models']);
+    expect(client.getQueryData(BOOT_SEED_KEYS.branding)).toMatchObject({
+      appName: 'Mine',
+    });
   });
 
   test('guarded seed drops every write once the captured scope lapses (same-origin rotation)', async () => {
@@ -164,14 +162,14 @@ describe('boot payload seeding', () => {
         version: 1,
         sections: {
           projects: { data: { success: true, data: ['stale'] } },
-          models: { data: { success: true, data: ['stale'] } },
+          branding: { data: { success: true, data: { name: 'Stale' } } },
         },
       },
       Date.now(),
       () => false,
     );
     expect(client.getQueryState(BOOT_SEED_KEYS.projects)).toBeUndefined();
-    expect(client.getQueryState(BOOT_SEED_KEYS.models)).toBeUndefined();
+    expect(client.getQueryState(BOOT_SEED_KEYS.branding)).toBeUndefined();
   });
 
   test('captured-origin fetch never resolves the module global', async () => {

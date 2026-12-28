@@ -567,7 +567,11 @@ async function enrichLastMessage(
     if (last?.role !== 'assistant') return;
     if (!modelId) return;
 
-    const models = await deps.modelCatalog?.listModels();
+    // Bedrock's catalogue describes Bedrock's models, as with its prices.
+    const models =
+      providerType === 'bedrock'
+        ? await deps.modelCatalog?.listModels()
+        : undefined;
     const modelInfo = models?.find((m: any) => m.modelId === modelId);
     const pricingInfo = await findModelPricing(
       deps.modelCatalog,

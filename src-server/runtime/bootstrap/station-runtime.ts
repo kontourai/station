@@ -5907,12 +5907,6 @@ export class StationRuntime {
           agentLeftOut: (slug, error) => this.agentLeftOut(slug, error),
           replaceTemplateVariables: (text, agentName) =>
             this.replaceTemplateVariables(text, agentName),
-          checkBedrockCredentials: async () => {
-            const { checkBedrockCredentials } = await import(
-              '../../providers/llm/bedrock.js'
-            );
-            return checkBedrockCredentials();
-          },
           createDefaultSkillRegistryProvider: async () => {
             const { FilesystemSkillRegistryProvider } = await import(
               '../../providers/registries/filesystem-skill-registry.js'

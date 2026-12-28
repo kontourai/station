@@ -7657,9 +7657,14 @@ GET /api/models/capabilities
 
 The handler calls Bedrock `ListFoundationModels`, keeps ACTIVE/LEGACY rows, and
 maps input/output modalities to `supportsImages`, `supportsVideo`,
-`supportsAudio`, and streaming/lifecycle fields. Its one-hour cache is keyed by
-the effective region. Region uses current app config before `AWS_REGION` and the
+`supportsAudio`, and streaming/lifecycle fields. `GET /api/models` returns the
+same rows as Bedrock sent them; both read one answer, kept for an hour for this
+region and connection. Region uses current app config before `AWS_REGION` and the
 default; the runtime supplies Bedrock auth separately.
+
+Without an enabled Bedrock connection these routes don't contact AWS or look for
+credentials. They answer 200 with `data: []`, a `warning`, and here
+`complete: false`.
 
 ```json
 { "success": true, "source": "bedrock", "complete": true, "data": [] }
@@ -7668,7 +7673,8 @@ default; the runtime supplies Bedrock auth separately.
 `complete: true` means this Bedrock catalog fetch succeeded, including a cached
 successful fetch. It is not a cross-provider catalog or proof of live model
 execution. Credential-classified failures return 200 with `data: []`,
-`complete: false`, and an AWS-credentials warning. Other failures return 500.
+`complete: false`, and an AWS-credentials warning, remembered for five minutes or
+until the connection is changed or checked. Other failures return 500.
 Never interpret a missing row as unsupported merely because `complete` is true.
 
 The current image-support UI helper matches IDs directly or by suffix and

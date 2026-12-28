@@ -16,10 +16,13 @@ export interface BootPayloadProviders {
   branding: BootSection;
   agents: BootSection;
   projects: BootSection;
-  models: BootSection;
 }
 
-/** A best-effort, cache-seeding read: no individual section can block boot. */
+/**
+ * A best-effort, cache-seeding read. The apps hold their first screen for it,
+ * so a section answers from this computer and never asks another one: a model
+ * list, for one, is left out and the page asks for it itself.
+ */
 export function createBootRoutes(providers: BootPayloadProviders) {
   const app = new Hono();
   app.get('/', async (c) => {
