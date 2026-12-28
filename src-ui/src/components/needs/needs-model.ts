@@ -23,6 +23,8 @@ import {
   type WorkStatusRung,
   workStatus,
 } from '../../views/home/work-status';
+import { unsentChat } from '../notifications/unsent-here';
+import type { UnsentMessage } from '../notifications/unsent-messages';
 import { jobLabel } from '../scheduler/jobName';
 
 /** What one waiting thing asks for, which decides its mark and its button. */
@@ -55,6 +57,8 @@ export interface Need {
     | { work: HomeLaneItem }
     | { attention: AttentionItem }
     | { automation: string }
+    /** A chat no list here has, by its id. */
+    | { chat: string }
     /** Several things in one row, which the Inbox unfolds. */
     | { inbox: true };
 }
@@ -285,6 +289,24 @@ const SEVERAL: Partial<Record<NeedKind, string>> = {
   approval: 'approvals',
 };
 
+/** A message this device could not send: its chat, where that can be done. */
+function unsentNeed(
+  message: UnsentMessage,
+  projectNames: ReadonlyMap<string, string>,
+): Need {
+  const place = message.projectSlug && projectNames.get(message.projectSlug);
+  return {
+    key: `unsent:${message.id}`,
+    kind: 'failed',
+    title: message.text,
+    place: place || message.why,
+    ...(place ? { what: message.why } : {}),
+    at: message.at,
+    action: 'Open chat',
+    target: { chat: unsentChat(message) },
+  };
+}
+
 /** The things one chat needs the person for, as its one row. */
 function together(needs: readonly Need[]): Need {
   const [first] = needs;
@@ -300,7 +322,9 @@ function together(needs: readonly Need[]): Need {
     (a, b) => ORDER.indexOf(a.kind) - ORDER.indexOf(b.kind),
   );
   // A request for a tool is titled with what it asks, never with its chat.
-  const named = needs.find(({ kind }) => kind !== 'approval') ?? first;
+  const asked = needs.filter(({ target }) => !('chat' in target));
+  const named =
+    asked.find(({ kind }) => kind !== 'approval') ?? asked[0] ?? first;
   const place = needs.find(({ what }) => what !== undefined)?.place;
   return {
     ...urgent,
@@ -329,60 +353,88 @@ function together(needs: readonly Need[]): Need {
  *
  * A Task that waits is its Project's, not a question to one person, and work
  * on another Station is that Station's (`waitsElsewhere`). Until the bell has
- * answered, the chats that wait stand for it.
+ * answered, the chats that wait stand for it. What this device could not send
+ * belongs to its chat, wherever that is listed.
  */
 export function collectNeeds({
   lanes,
   workFacts,
   attention,
   jobs = [],
+  unsent = [],
   projectNames,
 }: {
-  lanes: Pick<HomeWorkLanes, 'needsYou' | 'snoozed' | 'now'>;
+  lanes: Pick<HomeWorkLanes, 'needsYou' | 'snoozed' | 'now'> &
+    Partial<
+      Pick<HomeWorkLanes, 'running' | 'idle' | 'recentlyFinished' | 'settled'>
+    >;
   workFacts?: WorkFactsById;
   attention?: readonly AttentionItem[];
   /** The automations this person may see. */
   jobs?: readonly SchedulerJob[];
+  /** The messages this device could not send. */
+  unsent?: readonly UnsentMessage[];
   projectNames: ReadonlyMap<string, string>;
 }): Need[] {
   const { now } = lanes;
   const work = [...lanes.needsYou, ...lanes.snoozed].filter(
     (item) => !item.environmentId,
   );
-  if (!attention)
-    return work
-      .filter((item) => item.kind !== 'task' && lanes.needsYou.includes(item))
-      .map((item) => workNeed(item, now, workFacts));
-  const asks = attention.filter(isNeedsYouAttentionItem);
+  const asks = (attention ?? []).filter(isNeedsYouAttentionItem);
   // A question left on a Task stands at the Task, any other at its chat.
   const isOf = (request: AttentionItem, item: HomeLaneItem) =>
     (request.kind === 'task-question') === (item.kind === 'task') &&
     isRequestOf(request, workRequestIds(item, workFacts?.get(item.id)));
-  const chats = new Map<string, AttentionItem[]>();
-  for (const item of asks) {
-    const key = needsYouKey(item);
-    chats.set(key, [...(chats.get(key) ?? []), item]);
-  }
+  const chats = new Map<
+    string,
+    { items: AttentionItem[]; messages: UnsentMessage[] }
+  >();
+  const chatOf = (key: string) => {
+    const chat = chats.get(key) ?? { items: [], messages: [] };
+    chats.set(key, chat);
+    return chat;
+  };
+  for (const item of asks) chatOf(needsYouKey(item)).items.push(item);
+  for (const message of unsent)
+    chatOf(unsentChat(message)).messages.push(message);
   // A chat a restart cut off that needs more than that has its own row.
   const restarts = new Map<string, AttentionItem[]>();
-  for (const [item, ...others] of chats.values())
-    if (item.restart && !others.length)
-      restarts.set(item.restart, [...(restarts.get(item.restart) ?? []), item]);
+  for (const { items, messages } of chats.values())
+    if (items[0]?.restart && items.length === 1 && !messages.length)
+      restarts.set(items[0].restart, [
+        ...(restarts.get(items[0].restart) ?? []),
+        items[0],
+      ]);
   const cutOff = [...restarts].filter(([, items]) => items.length > 1);
   const inRestart = new Set(cutOff.flatMap(([, items]) => items));
-  const ownerOf = (items: readonly AttentionItem[]) =>
-    ['chat', 'task']
-      .flatMap((kind) =>
-        work.filter((one) => (one.kind === 'task') === (kind === 'task')),
-      )
-      .find((one) => items.some((item) => isOf(item, one)));
-  const groups = [...chats.values()]
-    .filter(([item]) => !inRestart.has(item))
-    .map((items) => ({ items, owner: ownerOf(items) }));
-  const rows = groups.map(({ items, owner }) => {
-    const need = together(
-      items.map((item) => attentionNeed(item, projectNames, now)),
-    );
+  const chatsFirst = (list: readonly HomeLaneItem[]) => [
+    ...list.filter(({ kind }) => kind !== 'task'),
+    ...list.filter(({ kind }) => kind === 'task'),
+  ];
+  const others = [
+    ...(lanes.running ?? []),
+    ...(lanes.idle ?? []),
+    ...(lanes.recentlyFinished ?? []),
+    ...(lanes.settled ?? []),
+  ].filter((item) => !item.environmentId);
+  const groups = [...chats]
+    .filter(([, { items }]) => !items[0] || !inRestart.has(items[0]))
+    .map(([key, { items, messages }]) => ({
+      items,
+      messages,
+      owner:
+        chatsFirst(work).find((one) => items.some((item) => isOf(item, one))) ??
+        (messages.length
+          ? chatsFirst([...work, ...others]).find((one) =>
+              workRequestIds(one, workFacts?.get(one.id)).includes(key),
+            )
+          : undefined),
+    }));
+  const rows = groups.map(({ items, messages, owner }) => {
+    const need = together([
+      ...items.map((item) => attentionNeed(item, projectNames, now)),
+      ...messages.map((message) => unsentNeed(message, projectNames)),
+    ]);
     // What the bell counts as two chats stays two rows, each in its own words.
     const chat =
       groups.filter((one) => one.owner === owner).length === 1
@@ -400,7 +452,16 @@ export function collectNeeds({
         }
       : need;
   });
+  const waiting = attention
+    ? []
+    : lanes.needsYou.filter(
+        (item) =>
+          !item.environmentId &&
+          item.kind !== 'task' &&
+          groups.every(({ owner }) => owner !== item),
+      );
   return [
+    ...waiting.map((item) => workNeed(item, now, workFacts)),
     ...rows,
     ...cutOff.map(([restart, items]) => ({
       ...restartNeed(items),
@@ -408,7 +469,7 @@ export function collectNeeds({
       action: 'Open',
       target: { inbox: true as const },
     })),
-    ...automationNeeds(automationsNeedingPerson(jobs, attention), now),
+    ...automationNeeds(automationsNeedingPerson(jobs, attention ?? []), now),
   ].sort((a, b) => ORDER.indexOf(a.kind) - ORDER.indexOf(b.kind));
 }
 

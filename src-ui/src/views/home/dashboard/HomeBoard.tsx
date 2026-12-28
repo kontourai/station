@@ -63,6 +63,7 @@ export function HomeBoard({
   const { apiBase, projects, workFacts } = model;
   const {
     needs,
+    count,
     answered: needsAnswered,
     incomplete: missed,
     stoppedBySignIn,
@@ -230,6 +231,7 @@ export function HomeBoard({
         <PartBoundary name="needs" title="Needs you">
           <HomeNeeds
             needs={needs}
+            count={count}
             elsewhere={elsewhere}
             elsewhereRoom={rooms.elsewhere}
             room={rooms.needs}

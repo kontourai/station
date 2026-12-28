@@ -9,8 +9,14 @@ import { useKeepTrying } from '../../hooks/useKeepTrying';
 import { useScopedAttention } from '../../hooks/useScopedAttention';
 import type { HomeWorkLanes } from '../../views/home/useHomeWorkLanes';
 import type { WorkFactsById } from '../../views/home/work-facts';
+import { needsYouHere, useUnsentHere } from '../notifications/unsent-here';
 import { useRetainedReadFailure } from '../state/useRetainedReadFailure';
-import { collectNeeds, type Need, signInChats } from './needs-model';
+import {
+  collectNeeds,
+  type Need,
+  needsCount,
+  signInChats,
+} from './needs-model';
 
 /**
  * Everything that asks something of the person, from the bell's own read, with
@@ -27,6 +33,8 @@ export function useNeeds({
   projects: readonly { slug: string; name?: string }[];
 }): {
   needs: Need[];
+  /** How many that is, by the bell's own function. */
+  count: number;
   /** Whether the bell has answered, or failed to. */
   answered: boolean;
   /** Something could not be read, so the list may be short. It is read again. */
@@ -56,16 +64,20 @@ export function useNeeds({
     [attention],
   );
   const asked = useMemo(() => needsYou(attention), [attention]);
+  const unsent = useUnsentHere();
+  const needs = collectNeeds({
+    lanes,
+    workFacts,
+    attention: attention?.items,
+    jobs: attention?.automationsNeedingYou ? jobs.data : undefined,
+    unsent,
+    projectNames,
+  });
   return {
     stoppedBySignIn,
     asked,
-    needs: collectNeeds({
-      lanes,
-      workFacts,
-      attention: attention?.items,
-      jobs: attention?.automationsNeedingYou ? jobs.data : undefined,
-      projectNames,
-    }),
+    needs,
+    count: attention ? needsYouHere(attention, unsent) : needsCount(needs),
     answered: Boolean(answer || attentionFailure),
     incomplete: Boolean(unread || (attentionFailure && !attention)),
   };

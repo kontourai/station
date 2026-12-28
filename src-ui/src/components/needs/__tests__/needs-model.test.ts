@@ -7,6 +7,7 @@ import {
 import type { SchedulerJob } from '@kontourai/station-contracts/scheduler';
 import { describe, expect, test } from 'vitest';
 import type { HomeLaneItem } from '../../../views/home/home-lane-model';
+import type { UnsentMessage } from '../../notifications/unsent-messages';
 import {
   attentionNeeds,
   collectNeeds,
@@ -324,6 +325,49 @@ describe('what needs the person', () => {
       ['alone', 'Continue'],
       ['2 chats were interrupted when Station restarted', 'Open'],
     ]);
+  });
+
+  test('a message this device could not send belongs to its chat, wherever that is listed', () => {
+    const message = (
+      sessionId: string,
+      extra: Partial<UnsentMessage> = {},
+    ) => ({
+      id: `m:${sessionId}`,
+      sessionId,
+      text: 'Forty rolls please',
+      why: 'Not sent · only on this device',
+      at: minutes(3),
+      ...extra,
+    });
+    const unsent = [
+      message('quiet'),
+      message('quiet', { id: 'second' }),
+      message('unknown', { projectSlug: 'web' }),
+      message('nowhere'),
+    ];
+    const rows = (attention?: AttentionItem[]) =>
+      collectNeeds({
+        lanes: { ...lanes([waiting('asks')]), idle: [work('quiet')] },
+        attention,
+        unsent,
+        projectNames: names,
+      }).map(({ title, place, what, action, target }) => [
+        title,
+        place,
+        what,
+        action,
+        'work' in target ? target.work.id : target,
+      ]);
+    const why = 'Not sent · only on this device';
+    const theirs = [
+      ['quiet', 'Web', why, 'Open chat', 'quiet'],
+      ['Forty rolls please', 'Web', why, 'Open chat', { chat: 'unknown' }],
+      ['Forty rolls please', why, undefined, 'Open chat', { chat: 'nowhere' }],
+    ];
+    expect(rows([])).toEqual(theirs);
+    // Also while the bell has not answered, beside the chats that wait.
+    expect(rows().slice(1)).toEqual(theirs);
+    expect(rows()[0]?.[0]).toBe('asks');
   });
 
   test('until the bell has answered, the chats that wait stand for it', () => {

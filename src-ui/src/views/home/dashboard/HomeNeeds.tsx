@@ -3,10 +3,9 @@ import { Button } from '../../../components/Button';
 import { InfoTip } from '../../../components/InfoTip';
 import { CheckGlyph } from '../../../components/icons/Glyph';
 import { NeedRow } from '../../../components/needs/NeedRow';
-import {
-  type Need,
-  needsCount,
-  type waitsElsewhere,
+import type {
+  Need,
+  waitsElsewhere,
 } from '../../../components/needs/needs-model';
 import { useOpenNeed } from '../../../components/needs/useOpenNeed';
 import { useInboxSnooze } from '../../../components/notifications/snooze';
@@ -25,6 +24,7 @@ import type { Fit } from './useStanding';
 /** What asks something of the person: the bell's things, one row each. */
 export function HomeNeeds({
   needs,
+  count,
   elsewhere,
   elsewhereRoom,
   room,
@@ -40,6 +40,8 @@ export function HomeNeeds({
 }: Pick<HomeBoardProps, 'lanes' | 'model'> & {
   /** One row for each chat, and each other thing, the bell counts. */
   needs: readonly Need[];
+  /** The bell's number. */
+  count: number;
   elsewhere: ReturnType<typeof waitsElsewhere>;
   /** Lines of them that have a place here; the others stand at the end. */
   elsewhereRoom: number;
@@ -75,6 +77,7 @@ export function HomeNeeds({
   );
   // "Nothing needs you" is an answer, so it waits for every read.
   const calm =
+    count === 0 &&
     needs.length === 0 &&
     answered &&
     !incomplete &&
@@ -91,7 +94,7 @@ export function HomeNeeds({
       <HomeHeading
         id="home-needs-you-heading"
         title="Needs you"
-        count={needsCount(needs)}
+        count={count}
         notice={
           failed ? (
             <CardNotice

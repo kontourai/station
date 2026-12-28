@@ -1,15 +1,12 @@
-import { Component, type ReactNode, useSyncExternalStore } from 'react';
+import { Component, type ReactNode } from 'react';
 import { APP_DESTINATION_REGISTRY } from '../../app-shell/destination-registry';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { useMenuTriggerToggle } from '../../hooks/useMenuTriggerToggle';
 import { useScopedAttention } from '../../hooks/useScopedAttention';
-import {
-  hasFailedAttention,
-  needsYouAttentionTotal,
-} from '../../utils/attention';
+import { hasFailedAttention } from '../../utils/attention';
 import { BarCount } from '../BarCount';
 import { BellGlyph } from '../icons/Glyph';
-import { unsentChatsBeside, unsentHere } from '../notifications/unsent-here';
+import { needsYouHere, useUnsentHere } from '../notifications/unsent-here';
 import { useBellNews } from './useBellNews';
 
 /** A fault while the bell draws takes away the bell, not the page around it. */
@@ -65,15 +62,9 @@ function Bell({
     throw new Error('Notifications destination is not registered');
   }
   const notificationLabel = notificationDestination.label();
-  const unsent = useSyncExternalStore(
-    unsentHere.subscribe,
-    unsentHere.get,
-    unsentHere.get,
-  );
+  const unsent = useUnsentHere();
   const notificationBadge = notificationDestination.badge?.({
-    attentionCount:
-      needsYouAttentionTotal(attention) +
-      unsentChatsBeside(unsent, attention?.items),
+    attentionCount: needsYouHere(attention, unsent),
   });
   const failed = hasFailedAttention(attention);
   const news = useBellNews(

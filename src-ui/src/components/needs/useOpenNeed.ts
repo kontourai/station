@@ -1,3 +1,4 @@
+import { notificationSessionHref } from '@kontourai/station-contracts/notification';
 import { INBOX_PATH } from '@kontourai/station-contracts/surface-deep-link';
 import { useNavigationActions } from '../../contexts/NavigationContext';
 import { navigateToAttentionTarget } from '../../utils/attentionOpen';
@@ -10,6 +11,10 @@ export function useOpenNeed(openWork: (item: HomeLaneItem) => void) {
   return ({ target }: Need) => {
     if ('work' in target) return openWork(target.work);
     if ('inbox' in target) return navigate(INBOX_PATH);
+    if ('chat' in target)
+      return navigateToAttentionTarget(
+        notificationSessionHref({ sessionId: target.chat }),
+      );
     if ('automation' in target)
       return navigate(`/automations/${encodeURIComponent(target.automation)}`);
     const { attention } = target;

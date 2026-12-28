@@ -104,6 +104,7 @@ vi.mock('../../../../hooks/useActiveStationName', () => ({
   useActiveStationName: () => 'Studio',
 }));
 
+import { unsentHere } from '../../../../components/notifications/unsent-here';
 import { deviceSettingsStore } from '../../../../lib/device-settings-store';
 import type { HomeLaneItem } from '../../home-lane-model';
 import { HomeBoard, type HomeBoardProps } from '../HomeBoard';
@@ -278,6 +279,7 @@ beforeEach(() => {
 afterEach(() => {
   vi.useRealTimers();
   vi.clearAllMocks();
+  unsentHere.set([]);
 });
 
 const asks = (thread: string, extra = {}) => ({
@@ -371,6 +373,28 @@ describe('Needs you', () => {
       needs.getByRole('button', { name: 'Answer: Which region?' }),
     );
     expect(continueWork).toHaveBeenCalledWith(chat);
+  });
+
+  test('a message this device could not send stands at its chat, and counts as at the bell', () => {
+    const chat = work('Order the bread', { orchestrationThreadId: 'bread' });
+    unsentHere.set([
+      {
+        id: 'm1',
+        sessionId: 'bread',
+        text: 'Forty rolls please',
+        why: 'Not sent · only on this device',
+        at: Date.now(),
+      },
+    ]);
+    mount({ idle: [chat] });
+    const needs = part('Needs you 1');
+    expect(needs.getByText(/Not sent · only on this device/)).toBeTruthy();
+    fireEvent.click(
+      needs.getByRole('button', { name: 'Open chat: Order the bread' }),
+    );
+    expect(continueWork).toHaveBeenCalledWith(chat);
+    act(() => unsentHere.set([]));
+    expect(screen.getByText('Nothing needs you')).toBeTruthy();
   });
 
   test('"Nothing needs you" waits for the bell', () => {

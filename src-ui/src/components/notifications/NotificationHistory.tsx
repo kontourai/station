@@ -5,13 +5,7 @@ import {
 import { requestInstanceKey } from '@kontourai/station-contracts/attention-request-instance';
 import { INBOX_PATH } from '@kontourai/station-contracts/surface-deep-link';
 import { useSchedulerJobs } from '@kontourai/station-sdk';
-import {
-  type RefObject,
-  useEffect,
-  useLayoutEffect,
-  useRef,
-  useSyncExternalStore,
-} from 'react';
+import { type RefObject, useEffect, useLayoutEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { useProjects } from '../../contexts/ProjectsContext';
 import { toastStore } from '../../contexts/ToastContext';
@@ -60,7 +54,7 @@ import {
 } from './inbox-updates';
 import { useInboxContext } from './inboxContext';
 import { snoozeMenuItems, useInboxSnooze } from './snooze';
-import { unsentChatsBeside, unsentHere } from './unsent-here';
+import { needsYouHere, useUnsentHere } from './unsent-here';
 import { useMarkChatOpened, useUnreadChats } from './useUnreadChats';
 import './NotificationHistory.css';
 
@@ -138,11 +132,7 @@ function NotificationHistoryPanel({
   const projectNames = new Map(
     projects.map(({ slug, name }) => [slug, name || slug]),
   );
-  const unsent = useSyncExternalStore(
-    unsentHere.subscribe,
-    unsentHere.get,
-    unsentHere.get,
-  );
+  const unsent = useUnsentHere();
 
   useClickOutside(!sheet, dropdownRef, onClose);
   useMenuFocus(!sheet, onClose, dropdownRef, { retainFocus: isDialogTarget });
@@ -200,7 +190,10 @@ function NotificationHistoryPanel({
   const unsentAlone = shownRest.flatMap(({ item, gone }) =>
     item.kind === 'unsent' && !gone ? [item.message] : [],
   );
-  const total = inbox.needsYouCount + unsentChatsBeside(unsent, inbox.items);
+  const total = needsYouHere(
+    { items: inbox.items, needsYouCount: inbox.needsYouCount },
+    unsent,
+  );
   const pendingPairingCount = inbox.items.filter(
     isPendingPairingRequest,
   ).length;

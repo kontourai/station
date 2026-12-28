@@ -1,8 +1,11 @@
 import {
   type AttentionItem,
   isNeedsYouAttentionItem,
+  type NeedsYouRead,
+  needsYou,
   needsYouKey,
 } from '@kontourai/station-contracts/attention';
+import { useSyncExternalStore } from 'react';
 import type { UnsentMessage } from './unsent-messages';
 
 /**
@@ -29,6 +32,9 @@ export const unsentHere = {
   },
 };
 
+export const useUnsentHere = () =>
+  useSyncExternalStore(unsentHere.subscribe, unsentHere.get, unsentHere.get);
+
 /** The chat a message was written in, as `needsYouKey` names it. */
 export const unsentChat = (message: UnsentMessage): string =>
   message.conversationId ?? message.sessionId;
@@ -44,3 +50,9 @@ export function unsentChatsBeside(
   return new Set(unsent.map(unsentChat).filter((chat) => !counted.has(chat)))
     .size;
 }
+
+/** THE number of the bell, its list and Home: the Station's and this device's. */
+export const needsYouHere = (
+  read: NeedsYouRead | undefined,
+  unsent: readonly UnsentMessage[],
+): number => needsYou(read).requests + unsentChatsBeside(unsent, read?.items);
