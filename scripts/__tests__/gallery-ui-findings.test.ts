@@ -241,16 +241,32 @@ describe('gallery-ui-findings check', () => {
       },
     ];
     capture.lostFileCaptures = [
-      { screen: 'home', files, second: 'passed' },
-      { screen: 'room', files, second: 'lost-again' },
+      { screen: 'home', files, secondFiles: [], second: 'passed' },
+      {
+        screen: 'room',
+        files,
+        secondFiles: [
+          ...files,
+          { path: '/assets/index-abcdefgh.css', error: 'HTTP 404' },
+        ],
+        second: 'lost-again',
+      },
+    ];
+    // The error surface was gone the second time, the file was not.
+    capture.secondCaptures = [
+      { screen: 'room', identity: 'app-error-surface', second: 'passed' },
     ];
     writeFileSync(path, JSON.stringify(capture));
     const list = allowlist(root, {});
     const run = judge(['check', `--gallery=${dir}`, `--allowlist=${list}`]);
     expect(run.status).toBe(1);
     expect(run.out).toContain(
-      'LOST FILE home: /assets/HeaderBreadcrumb-abcdefgh.js (net::ERR_ABORTED); fine on the second capture',
+      'LOST FILE home: first capture without /assets/HeaderBreadcrumb-abcdefgh.js (net::ERR_ABORTED); fine on the second capture',
     );
+    expect(run.out).toContain(
+      'LOST FILE room: first capture without /assets/HeaderBreadcrumb-abcdefgh.js (net::ERR_ABORTED); lost on both captures: /assets/HeaderBreadcrumb-abcdefgh.js (net::ERR_ABORTED); lost only on the second capture: /assets/index-abcdefgh.css (HTTP 404)',
+    );
+    expect(run.out).toContain('TRANSIENT room: came up on a second capture');
     expect(run.out).toContain(`FAIL room: ${identity}`);
     expect(run.out).not.toContain('FAIL home');
   });

@@ -2666,8 +2666,9 @@ own sticky header or footer over its own content is reported. A popup is
 open when it is a shown popover or non-modal `<dialog>`, or when a trigger
 outside it has `aria-expanded="true"` and names it (`aria-controls`,
 `aria-owns`, `aria-describedby`) or, controlling nothing else on the page,
-has the matching `aria-haspopup`. A listbox is also open while a field outside
-it points at one of its options (`aria-activedescendant`). A dialog, tooltip or
+has the matching `aria-haspopup`. A listbox is also open while a text field
+outside it points at one of its own options (`aria-activedescendant`), unless
+the field has `aria-expanded="false"` or controls something else. A dialog, tooltip or
 listbox role nobody opened is not exempt. Content outside an open modal, and content under a
 full-viewport scrim while a dialog is shown, is exempt too. A row in a
 scroll area that can bring it fully above the layer is credited as it is
@@ -2943,9 +2944,12 @@ screens had one. Such a screen is captured once more, within a limit of its own
 (`MAX_LOST_FILE_CAPTURES`, 5 for each shard). If every file comes, it passes with a
 `::warning` and a `LOST FILE <screen>: ...` line in the summary, so that one can see
 how often it happens; `lostFileCaptures` in `capture.json` has the record and
-`gallery/transients/` the first image. If a file is lost again, the screen gets the
-finding `lost-file:<its name without the hash>`. Past the limit the first capture
-stands, and the line says so.
+`gallery/transients/` the first image. There is never a third capture, so a file that
+the second one lacks is the finding `lost-file:<its name without the hash>`, also
+when an app error surface was the reason for the second capture. The record keeps
+both captures' files and compares their exact paths: `lost-again` means that one was
+lost both times, `lost-other` that all were lost the second time alone. Past the
+limit the first capture stands, and the line says so.
 
 Each screen's page is replaced with an empty one before its `cleanup` runs, so a
 cleanup puts back stored values, routes and server data and never uses the app.

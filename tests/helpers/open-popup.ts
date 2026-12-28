@@ -8,10 +8,12 @@
  * needs a trigger outside it whose `aria-expanded` is true and that names it
  * by `aria-controls`, `aria-owns` or `aria-describedby`, or, when that
  * trigger controls nothing on the page, whose `aria-haspopup` is the popup's
- * kind. A listbox is also open while a field outside it points at one of its
- * options (`aria-activedescendant`): a plain text field that suggests people
- * or commands has no `aria-expanded` to set. A persistent dialog, tooltip or
- * listbox nobody opened is no popup.
+ * kind. A listbox is also open while a text field outside it is choosing from
+ * it: a plain field that suggests people or commands has no `aria-expanded` to
+ * set, so its `aria-activedescendant` says so. That counts only for an option
+ * whose own list this is, from a field that is not marked closed and that
+ * controls no other element instead. A persistent dialog, tooltip or listbox
+ * nobody opened is no popup.
  */
 export const OPEN_POPUP_SOURCE = `
   const POPUP = ':popover-open, dialog[open], [role="menu"], [role="listbox"], [role="tooltip"], [role="dialog"], [role="alertdialog"], [data-surface="menu"]';
@@ -25,12 +27,24 @@ export const OPEN_POPUP_SOURCE = `
     .flatMap((attribute) => (trigger.getAttribute(attribute) || '').split(/\\s+/))
     .filter(Boolean).map((id) => document.getElementById(id)).filter(Boolean);
   const triggers = Array.from(document.querySelectorAll('[aria-expanded="true"]'));
-  const choosing = Array.from(document.querySelectorAll('[aria-activedescendant]'));
+  // Text fields with a current choice; a tree or a grid also has one, but
+  // that is a place in itself, not a list it opened.
+  const TEXT_ROLES = ['combobox', 'textbox', 'searchbox'];
+  const choosing = Array.from(document.querySelectorAll('[aria-activedescendant]')).filter((field) =>
+    (field.hasAttribute('role') ? TEXT_ROLES.includes(field.getAttribute('role')) : field.matches('input, textarea')) &&
+    field.getAttribute('aria-expanded') !== 'false');
+  const choosesFrom = (field, list) => {
+    if (list.contains(field)) return false;
+    const option = document.getElementById(field.getAttribute('aria-activedescendant'));
+    if (!option || !option.matches('[role="option"]') || option.closest('[role="listbox"]') !== list) return false;
+    // A field that names what it controls must name this list, or its frame.
+    const names = ['aria-controls', 'aria-owns'].some((attribute) => (field.getAttribute(attribute) || '').trim() !== '');
+    return !names || named(field, ['aria-controls', 'aria-owns']).some((target) => target.contains(list));
+  };
   const isOpenPopup = (popup) => {
     if (popup.matches(':popover-open, dialog[open]')) return true;
     const kind = kindOf(popup);
-    if (kind === 'listbox' && choosing.some((field) => !popup.contains(field) &&
-        named(field, ['aria-activedescendant']).some((option) => popup.contains(option)))) return true;
+    if (kind === 'listbox' && choosing.some((field) => choosesFrom(field, popup))) return true;
     return triggers.some((trigger) => {
       if (popup.contains(trigger)) return false;
       const controls = named(trigger, ['aria-controls', 'aria-owns']);

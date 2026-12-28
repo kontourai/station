@@ -99,6 +99,8 @@ export type AttemptOutcome<Audit> =
        * icon that never came fails its check without saying why.
        */
       lostFiles?: string[];
+      /** Station's own files this page never got, whatever failed. */
+      lostOwnFiles?: LostOwnFile[];
     };
 
 /**
@@ -158,6 +160,7 @@ export async function attemptScreen<Audit>(
         appError: null,
         photoTaken: true,
         cleanupError,
+        ...(outcome.lostOwnFiles ? { lostOwnFiles: outcome.lostOwnFiles } : {}),
       }
     : { ...outcome, cleanupError };
 }
@@ -250,15 +253,15 @@ async function attemptOnPage<Audit>(
     }
     // Keep the photo when one was taken; otherwise show what rendered.
     if (!photoTaken) await ports.fallbackScreenshot().catch(() => {});
-    const lostFiles = appError
-      ? []
-      : lostAppFiles(ports.evidence().failedRequests);
+    const { failedRequests, lostOwnFiles = [] } = ports.evidence();
+    const lostFiles = appError ? [] : lostAppFiles(failedRequests);
     return {
       ok: false,
       message: appError ? formatAppErrorIdentity(appError) : message,
       appError,
       photoTaken,
       ...(lostFiles.length > 0 ? { lostFiles } : {}),
+      ...(lostOwnFiles.length > 0 ? { lostOwnFiles } : {}),
     };
   }
 }
@@ -348,19 +351,64 @@ export interface SecondCaptureRecord {
  */
 export const MAX_LOST_FILE_CAPTURES = 5;
 
-/** A screen that came up although one of Station's own files was lost. */
+/** A screen that came up, on either capture, without one of Station's own files. */
 export interface LostFileRecord {
   screen: string;
   /** What the first capture did not get. */
   files: LostOwnFile[];
+  /** What the second capture did not get, when there was one. */
+  secondFiles: LostOwnFile[];
   /** The first capture's image, kept beside the gallery. */
   firstFile: string | null;
   /**
    * `passed`: every file came the second time; a note, not a finding.
-   * `lost-again`: a finding. `failed`: the second capture failed the screen.
+   * `lost-again`: a finding, and at least one file was lost on both captures.
+   * `lost-other`: a finding, and every file was lost on the second capture
+   * alone. `failed`: the second capture failed the screen.
    * `budget-exhausted`: not captured again; the first capture stands.
    */
-  second: 'passed' | 'lost-again' | 'failed' | 'budget-exhausted';
+  second:
+    | 'passed'
+    | 'lost-again'
+    | 'lost-other'
+    | 'failed'
+    | 'budget-exhausted';
+}
+
+/**
+ * The second capture's files, by whether the first lost the very same one.
+ * Exact paths: two builds of one name are two files.
+ */
+function compareLosses(files: LostOwnFile[], secondFiles: LostOwnFile[]) {
+  const before = new Set(files.map(({ path }) => path));
+  return {
+    again: secondFiles.filter(({ path }) => before.has(path)),
+    only: secondFiles.filter(({ path }) => !before.has(path)),
+  };
+}
+
+const lossNames = (files: LostOwnFile[]) =>
+  files.map(describeLostFile).join(', ');
+
+/** What a second capture that came up says about lost files. */
+function lossOutcome(files: LostOwnFile[], secondFiles: LostOwnFile[]) {
+  const { again, only } = compareLosses(files, secondFiles);
+  return {
+    second:
+      again.length > 0
+        ? ('lost-again' as const)
+        : only.length > 0
+          ? ('lost-other' as const)
+          : ('passed' as const),
+    text: [
+      ...(again.length > 0
+        ? [`lost on both captures: ${lossNames(again)}`]
+        : []),
+      ...(only.length > 0
+        ? [`lost only on the second capture: ${lossNames(only)}`]
+        : []),
+    ].join('; '),
+  };
 }
 
 export type ScreenResult<Audit> = {
@@ -373,9 +421,11 @@ export type ScreenResult<Audit> = {
 };
 
 /**
- * The audit with a finding for each of Station's own files that was lost on
- * both captures, which `scripts/gallery-ui-findings.mjs` judges like any other.
- * An audit that could not run is left alone: it fails the screen already.
+ * The audit with a finding for each of Station's own files that the final
+ * photo lacks after a second capture, which `scripts/gallery-ui-findings.mjs`
+ * judges like any other. It does not matter why there was a second capture:
+ * there is no third, so nothing shows that the file would come. An audit that
+ * could not run is left alone: it fails the screen already.
  */
 export function withLostFiles<Audit extends object>(
   audit: Audit,
@@ -383,19 +433,34 @@ export function withLostFiles<Audit extends object>(
 ): Audit {
   const { final, lostFiles } = result;
   if (
-    lostFiles?.second !== 'lost-again' ||
+    !lostFiles ||
+    !['lost-again', 'lost-other'].includes(lostFiles.second) ||
     !final.ok ||
     !('findings' in audit) ||
     !Array.isArray(audit.findings)
   )
     return audit;
+  const { again, only } = compareLosses(lostFiles.files, lostFiles.secondFiles);
+  // One finding for each name without its hash, as the allowlist knows it.
+  const details = new Map<string, string[]>();
+  const add = (files: LostOwnFile[], when: string) => {
+    for (const { path, error } of files) {
+      const identity = `lost-file:${withoutAssetHash(path)}`;
+      details.set(identity, [
+        ...(details.get(identity) ?? []),
+        `${when} (${error})`,
+      ]);
+    }
+  };
+  add(again, 'on both captures');
+  add(only, 'on the second capture alone');
   return {
     ...audit,
     findings: [
       ...audit.findings,
-      ...(final.lostOwnFiles ?? []).map((file) => ({
-        identity: `lost-file:${withoutAssetHash(file.path)}`,
-        detail: `one of Station's own files did not load, on both captures (${file.error})`,
+      ...[...details].map(([identity, when]) => ({
+        identity,
+        detail: `one of Station's own files did not load, ${when.join('; ')}`,
       })),
     ],
   };
@@ -437,7 +502,7 @@ async function captureAfterLoss<Audit>(
   budget: RetryBudget,
   hooks: { keepFirstImage(): string | null; log(line: string): void },
 ): Promise<ScreenResult<Audit>> {
-  const names = files.map(describeLostFile).join(', ');
+  const names = lossNames(files);
   const note = (text: string) =>
     hooks.log(
       `::warning title=Gallery lost one of Station's files::${screen} came up without ${names}; ${text}`,
@@ -452,6 +517,7 @@ async function captureAfterLoss<Audit>(
       lostFiles: {
         screen,
         files,
+        secondFiles: [],
         firstFile: null,
         second: 'budget-exhausted',
       },
@@ -459,24 +525,27 @@ async function captureAfterLoss<Audit>(
   }
   const firstFile = hooks.keepFirstImage();
   const { second } = await secondAttempt(attempt);
-  const outcome = !second.ok
-    ? 'failed'
-    : second.lostOwnFiles
-      ? 'lost-again'
-      : 'passed';
+  const secondFiles = second.lostOwnFiles ?? [];
+  const loss = lossOutcome(files, secondFiles);
   note(
-    {
-      passed: 'fine on the second capture',
-      'lost-again': 'and again on the second capture, which is a finding',
-      failed: 'and the second capture failed',
-    }[outcome],
+    [
+      ...(second.ok ? [] : ['the second capture failed']),
+      ...(loss.text ? [loss.text] : []),
+      ...(second.ok && loss.text ? ['which is a finding'] : []),
+    ].join('; ') || 'fine on the second capture',
   );
   return {
     final: second,
     attempts: 2,
     errorLines: errorLinesOf(second),
     record: null,
-    lostFiles: { screen, files, firstFile, second: outcome },
+    lostFiles: {
+      screen,
+      files,
+      secondFiles,
+      firstFile,
+      second: second.ok ? loss.second : 'failed',
+    },
   };
 }
 
@@ -549,9 +618,15 @@ export async function captureScreen<Audit>(
           ? 'app-error-surface'
           : 'failed',
   };
+  // The surface is gone, but the photo that stands can still lack a file.
+  const files = first.lostOwnFiles ?? [];
+  const secondFiles = second.ok ? (second.lostOwnFiles ?? []) : [];
+  const loss = lossOutcome(files, secondFiles);
   if (second.ok)
     hooks.log(
-      `::warning title=Gallery transient app error::${screen} passed on its second capture after ${identity}`,
+      loss.second === 'passed'
+        ? `::warning title=Gallery transient app error::${screen} passed on its second capture after ${identity}`
+        : `::warning title=Gallery lost one of Station's files::${screen} came up on its second capture after ${identity}; ${loss.text}; which is a finding`,
     );
   return {
     final: second,
@@ -561,6 +636,17 @@ export async function captureScreen<Audit>(
       ? [identity, ...errorLinesOf(second)]
       : errorLinesOf(second),
     record,
+    ...(loss.second === 'passed'
+      ? {}
+      : {
+          lostFiles: {
+            screen,
+            files,
+            secondFiles,
+            firstFile,
+            second: loss.second,
+          },
+        }),
   };
 }
 

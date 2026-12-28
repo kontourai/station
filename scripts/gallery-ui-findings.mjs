@@ -517,6 +517,13 @@ function transientLines(capture, screens) {
   const records = Array.isArray(capture.secondCaptures)
     ? capture.secondCaptures
     : [];
+  // Its error surface is gone, but its photo lacks a file: not a pass.
+  const incomplete = new Set(
+    (Array.isArray(capture.lostFileCaptures)
+      ? capture.lostFileCaptures
+      : []
+    ).map((record) => record?.screen),
+  );
   return records
     .filter(
       (record) =>
@@ -526,22 +533,34 @@ function transientLines(capture, screens) {
     )
     .map(
       (record) =>
-        `TRANSIENT ${record.screen}: passed on a second capture after ${typeof record.identity === 'string' ? record.identity : 'an app error surface'}`,
+        `TRANSIENT ${record.screen}: ${incomplete.has(record.screen) ? 'came up' : 'passed'} on a second capture after ${typeof record.identity === 'string' ? record.identity : 'an app error surface'}`,
     );
 }
 
 /**
  * One line per screen that came up without one of Station's own files, from the
- * capture's `lostFileCaptures`. A file lost once is a note, so that one can see
- * how often it happens; lost on both captures it is a finding of that screen
+ * capture's `lostFileCaptures`: what each capture lost, by exact path. A screen
+ * whose second capture got every file is a note, so that one can see how often
+ * it happens; a file the second capture lacks is a finding of that screen
  * (`lost-file:`), which the judge reports by itself.
  */
 function lostFileLines(capture, screens) {
-  const outcome = {
-    passed: 'fine on the second capture',
-    'lost-again': 'and again on the second capture',
-    failed: 'and the second capture failed',
-    'budget-exhausted': 'not captured again',
+  const names = (files) =>
+    files.map(({ path, error }) => `${path} (${error})`).join(', ');
+  const outcomes = ({ files, secondFiles, second }) => {
+    if (second === 'passed') return ['fine on the second capture'];
+    if (second === 'budget-exhausted') return ['not captured again'];
+    const later = Array.isArray(secondFiles) ? secondFiles : [];
+    const before = new Set(files.map(({ path }) => path));
+    const again = later.filter(({ path }) => before.has(path));
+    const only = later.filter(({ path }) => !before.has(path));
+    return [
+      ...(second === 'failed' ? ['the second capture failed'] : []),
+      ...(again.length > 0 ? [`lost on both captures: ${names(again)}`] : []),
+      ...(only.length > 0
+        ? [`lost only on the second capture: ${names(only)}`]
+        : []),
+    ];
   };
   const records = Array.isArray(capture.lostFileCaptures)
     ? capture.lostFileCaptures
@@ -554,8 +573,13 @@ function lostFileLines(capture, screens) {
         (!screens || screens.includes(screen)),
     )
     .map(
-      ({ screen, files, second }) =>
-        `LOST FILE ${screen}: ${files.map(({ path, error }) => `${path} (${error})`).join(', ')}; ${outcome[second] ?? 'outcome unknown'}`,
+      (record) =>
+        `LOST FILE ${record.screen}: ${[
+          ...(record.files.length > 0
+            ? [`first capture without ${names(record.files)}`]
+            : []),
+          ...outcomes(record),
+        ].join('; ')}`,
     );
 }
 
