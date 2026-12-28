@@ -41,7 +41,7 @@ export function ChatElsewhere() {
     <Empty
       variant="compact"
       label="This chat runs on another computer"
-      description="Its files are there too. Open a chat that runs here to work with files on this computer."
+      description="Its files are there too. To work with files here, open a chat that runs on this Station."
     />
   );
 }
