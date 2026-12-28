@@ -67,8 +67,11 @@ into engine or personalization questions. There is no setup run to open afterwar
 found (section 4.1), and About you is an optional section in Settings.
 
 New chat opens the start composer (Agent & model, Project and Start) as a draft
-in the chat dock. A setup card appears when no Agent can respond (or the
-Agent picked in the menu cannot). Under each Agent's **Details** it shows the
+in the chat dock. With the **Paired Station chats** preview on, a person
+without a ready local engine can [choose a connected Station](chat-composer.md#paired-station-foreground-chats)
+or set up an engine here. Without that choice, a setup card appears when no
+Agent can respond or the selected Agent needs setup. Under each Agent's
+**Details** it shows the
 server's reason, server-supplied prerequisites and links
 to engine installation instructions, existing account sign-in, or **Add a
 model connection**. For Station's own agent, **Choose AI for Station** opens the

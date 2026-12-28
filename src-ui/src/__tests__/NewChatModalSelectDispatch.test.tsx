@@ -280,6 +280,7 @@ vi.mock('../hooks/useExecutionStationCatalog', async (importOriginal) => ({
   useExecutionStations: () => ({
     enabled: true,
     settled: true,
+    peers: { dataUpdatedAt: 0 },
     stations: [
       { id: 'current', name: 'This Station' },
       { id: 'peer-kontour', name: 'Kontour' },
@@ -1720,7 +1721,6 @@ describe('the start composer in the dock', () => {
       fireEvent.click(
         await screen.findByRole('button', {
           name: 'Project: Choose a project on Kontour',
-          exact: true,
         }),
       );
       fireEvent.click(
