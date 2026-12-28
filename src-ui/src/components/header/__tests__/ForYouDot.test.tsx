@@ -1,7 +1,6 @@
 /** @vitest-environment jsdom */
 import type { Notification } from '@kontourai/station-contracts/notification';
 import { act, cleanup, render, screen } from '@testing-library/react';
-import { useRef } from 'react';
 import { afterEach, expect, test, vi } from 'vitest';
 import { useForYouSeen } from '../../notifications/for-you-seen';
 import { ForYouDot } from '../ForYouDot';
@@ -71,9 +70,15 @@ vi.stubGlobal(
     }
   },
 );
-function List({ items }: { items: Notification[] }) {
-  const list = useRef<HTMLUListElement>(null);
-  useForYouSeen(items, list);
+function List({
+  items,
+  loading,
+}: {
+  items: Notification[];
+  loading?: boolean;
+}) {
+  const list = useForYouSeen(items);
+  if (loading) return null;
   return (
     <ul ref={list}>
       <li>first</li>
@@ -120,4 +125,20 @@ test('what one person has seen stays new for another on the same device', () => 
   feed.person = 'maya';
   render(<ForYouDot id="dot" />);
   expect(dot()).toBeTruthy();
+});
+
+test('a list that is drawn only once the rest has loaded takes the dot away too', () => {
+  const sent = mention();
+  feed.items = [sent];
+  const both = (loading: boolean) => (
+    <>
+      <ForYouDot id="dot" />
+      <List items={[sent]} loading={loading} />
+    </>
+  );
+  const view = render(both(true));
+  expect(dot()).toBeTruthy();
+  act(() => view.rerender(both(false)));
+  act(() => inView?.(true));
+  expect(dot()).toBeNull();
 });

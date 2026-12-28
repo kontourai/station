@@ -183,8 +183,7 @@ function NotificationHistoryPanel({
     inPanel,
   ).rows;
   const newestForYou = sent.slice(0, FOR_YOU_LIMIT).map(({ item }) => item);
-  const forYouList = useRef<HTMLUListElement>(null);
-  useForYouSeen(newestForYou, forYouList);
+  const forYouList = useForYouSeen(newestForYou);
   const done = useHeldRows(
     lists.finished,
     inbox.notificationsComplete && !aboveLoading,
