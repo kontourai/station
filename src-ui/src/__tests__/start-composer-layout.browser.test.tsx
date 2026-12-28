@@ -64,8 +64,9 @@ test('Start keeps Agent & model beside it, the trailing edge and the tools’ ro
         buttonBox.y + buttonBox.height / 2,
         0,
       );
+      // This standalone composer gets the full viewport, without dock gutters.
       expect(buttonBox.x - (setupBox.x + setupBox.width)).toBeCloseTo(
-        width <= 390 ? 4 : 8,
+        width <= 360 ? 4 : 8,
         0,
       );
       expect(buttonBox.x + buttonBox.width).toBeCloseTo(
