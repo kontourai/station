@@ -22,12 +22,14 @@ export interface LastKnownAnswersDeps<Row extends { id: string }> {
   saved(): Promise<readonly Row[]>;
   /** Differs once a saved change makes an earlier answer worthless. */
   version(row: Row): string;
-  /** Asks one provider or engine. It may ignore `signal` and answer late. */
+  /** Asks one provider or engine. It rejects when no answer came. */
   check(row: Row, signal: AbortSignal): Promise<Row>;
   /** A read would now differ. Called at most once a second. */
   changed(): void;
   /** After this long without an answer a row says so. */
   limitMs: number;
+  /** The check itself goes on this long: an answer after `limitMs` counts. */
+  attemptMs: number;
   /** An answer this old is asked for again when somebody reads it. */
   freshMs: number;
   /** When to ask a silent one again by itself; the last delay repeats. */
@@ -36,7 +38,7 @@ export interface LastKnownAnswersDeps<Row extends { id: string }> {
 
 interface Answer<Row> {
   version: string;
-  /** Of the check it came from; an earlier check never overwrites it. */
+  /** Of the check it came from: that one says it is silent only once. */
   order: number;
   at: number;
   /** Absent: the limit passed without one. */
@@ -49,6 +51,8 @@ interface Answer<Row> {
 interface Check {
   version: string;
   order: number;
+  stop: AbortController;
+  /** An answer came, or the limit passed. The check may still be running. */
   settled: Promise<void>;
 }
 
@@ -59,7 +63,7 @@ export class LastKnownAnswers<Row extends { id: string }> {
   private readonly answers = new Map<string, Answer<Row>>();
   private readonly checks = new Map<string, Check>();
   private readonly retries = new Map<string, NodeJS.Timeout>();
-  private readonly ended = new AbortController();
+  private disposed = false;
   private signal: NodeJS.Timeout | undefined;
   private lastOrder = 0;
   private signalledAt = Number.NEGATIVE_INFINITY;
@@ -84,25 +88,32 @@ export class LastKnownAnswers<Row extends { id: string }> {
 
   /** A person asks for this one again: it is being checked from now on. */
   async askAgain(id: string): Promise<void> {
-    this.answers.delete(id);
     const row = (await this.deps.saved()).find((saved) => saved.id === id);
-    if (row) this.ask(row);
-    this.announce();
+    if (row) this.startOver(row);
   }
 
-  /** This one row once its check has ended, for a caller that needs it now. */
+  /** What was asked about has just been changed: every answer is worthless. */
+  async askAllAgain(): Promise<void> {
+    for (const row of await this.deps.saved()) this.startOver(row);
+  }
+
+  /** This one row once its check has settled, for a caller that needs it. */
   async settled(id: string): Promise<KnownRow<Row> | undefined> {
     const row = (await this.deps.saved()).find((saved) => saved.id === id);
     if (!row) return undefined;
-    if (this.known(row).readiness) await this.ask(row);
+    const { readiness } = this.known(row);
+    if (readiness === 'no-answer') await this.startOver(row);
+    else if (readiness) await this.ask(row);
     return this.known(row);
   }
 
   dispose(): void {
-    this.ended.abort();
+    this.disposed = true;
     clearTimeout(this.signal);
-    for (const retry of this.retries.values()) clearTimeout(retry);
-    this.retries.clear();
+    const running = [...this.checks.values()];
+    this.checks.clear();
+    for (const { stop } of running) stop.abort();
+    for (const id of [...this.retries.keys()]) this.stopRetry(id);
   }
 
   private known(row: Row): KnownRow<Row> {
@@ -112,53 +123,64 @@ export class LastKnownAnswers<Row extends { id: string }> {
     return answer.row ? { row: answer.row } : { row, readiness: 'no-answer' };
   }
 
+  private startOver(row: Row): Promise<void> {
+    this.stopCheck(row.id);
+    if (this.answers.delete(row.id)) this.announce();
+    return this.ask(row);
+  }
+
   /** One check at a time for a row; whoever asks meanwhile joins it. */
   private ask(row: Row): Promise<void> {
+    if (this.disposed) return Promise.resolve();
     const version = this.deps.version(row);
     const running = this.checks.get(row.id);
     if (running?.version === version) return running.settled;
-    if (this.ended.signal.aborted) return Promise.resolve();
-    clearTimeout(this.retries.get(row.id));
-    this.retries.delete(row.id);
+    this.stopCheck(row.id);
+    this.stopRetry(row.id);
     this.lastOrder += 1;
     const check: Check = {
       version,
       order: this.lastOrder,
+      stop: new AbortController(),
       settled: Promise.resolve(),
     };
-    check.settled = this.run(row, check).finally(() => {
-      if (this.checks.get(row.id) === check) this.checks.delete(row.id);
-    });
     this.checks.set(row.id, check);
+    check.settled = this.run(row, check);
     return check.settled;
   }
 
-  private async run(row: Row, check: Check): Promise<void> {
-    const limit = AbortSignal.timeout(this.deps.limitMs);
-    const signal = AbortSignal.any([limit, this.ended.signal]);
-    let answered = false;
-    // Not started inside the read that asked for it: that one returns first.
-    const answer = Promise.resolve()
-      .then(() => this.deps.check(row, signal))
-      .then(
-        // An answer after the limit still counts: it is what is true now.
-        (now) => {
-          answered = true;
-          this.keepAnswer(row.id, check, now);
-        },
-        () => undefined,
-      );
-    await Promise.race([
-      answer,
-      new Promise<void>((done) =>
-        signal.addEventListener('abort', () => done(), { once: true }),
-      ),
-    ]);
-    if (!answered) this.keepSilence(row.id, check);
+  private run(row: Row, check: Check): Promise<void> {
+    return new Promise((settled) => {
+      const end = (answer?: Row) => {
+        clearTimeout(limit);
+        clearTimeout(attempt);
+        // One that ignores being stopped must not keep its place for good.
+        if (this.checks.get(row.id) === check) {
+          if (answer) this.keepAnswer(row.id, check, answer);
+          else {
+            this.keepSilence(row.id, check);
+            this.retryLater(row.id);
+          }
+          this.checks.delete(row.id);
+        }
+        settled();
+      };
+      const limit = setTimeout(() => {
+        this.keepSilence(row.id, check);
+        settled();
+      }, this.deps.limitMs);
+      const attempt = setTimeout(() => check.stop.abort(), this.deps.attemptMs);
+      limit.unref?.();
+      attempt.unref?.();
+      check.stop.signal.addEventListener('abort', () => end(), { once: true });
+      // Not started inside the read that asked for it: that one returns first.
+      void Promise.resolve()
+        .then(() => this.deps.check(row, check.stop.signal))
+        .then(end, () => end());
+    });
   }
 
   private keepAnswer(id: string, check: Check, row: Row): void {
-    if (!this.isCurrent(id, check)) return;
     const before = this.answers.get(id);
     const text = JSON.stringify(row);
     this.answers.set(id, {
@@ -174,8 +196,10 @@ export class LastKnownAnswers<Row extends { id: string }> {
   }
 
   private keepSilence(id: string, check: Check): void {
-    if (!this.isCurrent(id, check)) return;
+    if (this.checks.get(id) !== check) return;
     const before = this.answers.get(id);
+    // The limit has said so already; now the check itself has given up.
+    if (before?.order === check.order) return;
     const same = before?.version === check.version ? before : undefined;
     const silentRounds = (same?.silentRounds ?? 0) + 1;
     // One missed check does not undo what was confirmed before it.
@@ -189,25 +213,15 @@ export class LastKnownAnswers<Row extends { id: string }> {
       text,
       silentRounds,
     });
-    this.retryLater(id, silentRounds);
     if (!same || same.text !== text) this.announce();
   }
 
-  /** A late answer counts only while no later check has begun or ended. */
-  private isCurrent(id: string, check: Check): boolean {
-    const running = this.checks.get(id);
-    return (
-      !this.ended.signal.aborted &&
-      check.order >= (this.answers.get(id)?.order ?? 0) &&
-      (running === undefined || running === check)
-    );
-  }
-
-  private retryLater(id: string, silentRounds: number): void {
+  private retryLater(id: string): void {
     const delays = this.deps.retryDelaysMs;
-    const delay = delays[Math.min(silentRounds, delays.length) - 1];
-    if (delay === undefined) return;
-    clearTimeout(this.retries.get(id));
+    const rounds = this.answers.get(id)?.silentRounds ?? 1;
+    const delay = delays[Math.min(rounds, delays.length) - 1];
+    if (this.disposed || delay === undefined) return;
+    this.stopRetry(id);
     const retry = setTimeout(() => {
       this.retries.delete(id);
       void this.deps.saved().then(
@@ -215,7 +229,7 @@ export class LastKnownAnswers<Row extends { id: string }> {
           const row = rows.find((saved) => saved.id === id);
           if (row) void this.ask(row);
         },
-        () => this.retryLater(id, silentRounds),
+        () => this.retryLater(id),
       );
     }, delay);
     retry.unref?.();
@@ -224,7 +238,7 @@ export class LastKnownAnswers<Row extends { id: string }> {
 
   /** Answers that arrive together are one signal; more follow at most each second. */
   private announce(): void {
-    if (this.signal || this.ended.signal.aborted) return;
+    if (this.signal || this.disposed) return;
     const wait = Math.max(
       FIRST_SIGNAL_MS,
       this.signalledAt + NEXT_SIGNAL_MS - Date.now(),
@@ -239,11 +253,23 @@ export class LastKnownAnswers<Row extends { id: string }> {
 
   private forgetAllBut(rows: readonly Row[]): void {
     const saved = new Set(rows.map(({ id }) => id));
-    for (const id of this.answers.keys())
+    for (const id of new Set([...this.answers.keys(), ...this.checks.keys()]))
       if (!saved.has(id)) {
         this.answers.delete(id);
-        clearTimeout(this.retries.get(id));
-        this.retries.delete(id);
+        this.stopCheck(id);
+        this.stopRetry(id);
       }
+  }
+
+  /** It leaves its place first, so that it has nothing more to say. */
+  private stopCheck(id: string): void {
+    const check = this.checks.get(id);
+    this.checks.delete(id);
+    check?.stop.abort();
+  }
+
+  private stopRetry(id: string): void {
+    clearTimeout(this.retries.get(id));
+    this.retries.delete(id);
   }
 }

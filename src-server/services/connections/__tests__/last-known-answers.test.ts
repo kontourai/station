@@ -8,9 +8,10 @@ interface Row {
 }
 
 const LIMIT_MS = 5_000;
+const ATTEMPT_MS = 60_000;
 const FRESH_MS = 30_000;
 let rows: Row[];
-/** How each row's next check ends; absent: it never does. */
+/** How each row's next check ends; absent: only when it is stopped. */
 let answers: Record<string, () => Promise<Row>>;
 let asked: string[];
 let signals: number;
@@ -35,12 +36,6 @@ const pass = (ms: number) => vi.advanceTimersByTimeAsync(ms);
 
 beforeEach(() => {
   vi.useFakeTimers();
-  // `AbortSignal.timeout` runs on a clock of its own.
-  vi.spyOn(AbortSignal, 'timeout').mockImplementation((ms) => {
-    const controller = new AbortController();
-    setTimeout(() => controller.abort(), ms);
-    return controller.signal;
-  });
   rows = [saved('quick'), saved('silent')];
   answers = { quick: ready('quick') };
   asked = [];
@@ -48,14 +43,20 @@ beforeEach(() => {
   memory = new LastKnownAnswers<Row>({
     saved: async () => rows,
     version: ({ address }) => address,
-    check: (row) => {
+    check: (row, signal) => {
       asked.push(row.id);
-      return answers[row.id]?.() ?? new Promise(() => undefined);
+      return (
+        answers[row.id]?.() ??
+        new Promise((_, stopped) =>
+          signal.addEventListener('abort', () => stopped(signal.reason)),
+        )
+      );
     },
     changed: () => {
       signals += 1;
     },
     limitMs: LIMIT_MS,
+    attemptMs: ATTEMPT_MS,
     freshMs: FRESH_MS,
     retryDelaysMs: [15_000, 60_000],
   });
@@ -80,22 +81,35 @@ describe('what providers and engines last answered', () => {
     expect(asked).toEqual(['quick', 'silent']);
   });
 
-  test('a silent one is asked again by itself, and its late answer counts', async () => {
-    await read();
-    await pass(LIMIT_MS + 1);
-    answers.silent = ready('silent');
-    await pass(15_000);
-    expect(await read()).toEqual(['quick ready', 'silent ready']);
-
+  test('an answer after the limit counts, without a second check beside it', async () => {
     let answerLate: (row: Row) => void = () => undefined;
-    rows = [saved('late')];
-    answers.late = () => new Promise((done) => (answerLate = done));
+    answers.silent = () => new Promise((done) => (answerLate = done));
     await read();
-    await pass(LIMIT_MS);
-    expect(await read()).toEqual(['late no-answer']);
-    answerLate({ ...rows[0]!, status: 'ready' });
-    await pass(0);
-    expect(await read()).toEqual(['late ready']);
+    await pass(20_000);
+    expect(await read()).toEqual(['quick ready', 'silent no-answer']);
+    expect(asked).toEqual(['quick', 'silent']);
+    answerLate({ ...rows[1]!, status: 'ready' });
+    await pass(300);
+    expect(await read()).toEqual(['quick ready', 'silent ready']);
+    expect(signals).toBe(3);
+  });
+
+  test('one that stays silent is asked again by itself', async () => {
+    await read();
+    await pass(ATTEMPT_MS);
+    expect(asked).toEqual(['quick', 'silent']);
+    answers.silent = ready('silent');
+    await pass(60_000);
+    expect(asked.filter((id) => id === 'silent')).toHaveLength(2);
+    expect(await read()).toEqual(['quick ready', 'silent ready']);
+  });
+
+  test('one that ignores being stopped does not keep its place for good', async () => {
+    answers.silent = () => new Promise(() => undefined);
+    await read();
+    await pass(ATTEMPT_MS + 15_000 + LIMIT_MS);
+    expect(asked).toEqual(['quick', 'silent', 'silent']);
+    expect(await read()).toEqual(['quick ready', 'silent no-answer']);
   });
 
   test('one missed check does not undo a confirmed answer, a second does', async () => {
@@ -107,7 +121,7 @@ describe('what providers and engines last answered', () => {
     expect(await read()).toEqual(['quick ready']);
     await pass(LIMIT_MS);
     expect(await read()).toEqual(['quick ready']);
-    await pass(15_000 + LIMIT_MS);
+    await pass(ATTEMPT_MS + 15_000 + LIMIT_MS);
     expect(await read()).toEqual(['quick no-answer']);
   });
 
@@ -169,11 +183,17 @@ describe('what providers and engines last answered', () => {
     expect(await memory.settled('gone')).toBeUndefined();
   });
 
-  test('asked again by a person, a row is being checked at once', async () => {
+  test('asked again by a person, a row is being checked at once, by a new check', async () => {
     await read();
     await pass(LIMIT_MS + 300);
     await memory.askAgain('silent');
     expect(await read()).toEqual(['quick ready', 'silent checking']);
+    await pass(LIMIT_MS);
+    expect(await read()).toEqual(['quick ready', 'silent no-answer']);
+    expect(asked).toEqual(['quick', 'silent', 'silent']);
+
+    await memory.askAllAgain();
+    expect(await read()).toEqual(['quick checking', 'silent checking']);
   });
 
   test('a removed row is forgotten, with its timer', async () => {
