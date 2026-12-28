@@ -9,6 +9,7 @@ import type { ChatUIState } from '../contexts/active-chats-state';
 import type { BindingStatus } from '../utils/execution';
 import {
   engineCommandLine,
+  findAuthoredCommand,
   findMatchingSkillCommand,
   isPersonCommand,
   typedCommandWord,
@@ -139,10 +140,7 @@ export async function dispatchSlashCommand(
     return true;
   }
 
-  const authored =
-    agent?.commands && Object.hasOwn(agent.commands, cmd)
-      ? agent.commands[cmd]
-      : undefined;
+  const authored = findAuthoredCommand(agent?.commands, cmd);
   if (authored) {
     const params = authored.params ?? [];
     const refuse = (reason: string) => {

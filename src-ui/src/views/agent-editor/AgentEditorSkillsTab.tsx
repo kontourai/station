@@ -125,12 +125,11 @@ export function AgentEditorSkillsTab({
         </p>
       )}
       <p className="editor-hint">
-        A command is a skill you call with “/” in a chat. Turn it on in the
-        skill itself.
+        A command is a skill you call with “/” in a chat.
       </p>
       <p className="editor-hint">
         <InlineLink to="/skills">
-          Write new skills in Customize › Skills
+          Turn it on, or write a new skill, in Customize › Skills
         </InlineLink>
       </p>
     </div>

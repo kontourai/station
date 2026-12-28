@@ -61,6 +61,11 @@ test('skills are rows with origin tags and run counts labelled all agents, never
   expect(
     screen.getByText(/A command is a skill you call with “\/”/),
   ).toBeTruthy();
+  expect(
+    screen
+      .getByRole('link', { name: /^Turn it on, or write a new skill/ })
+      .getAttribute('href'),
+  ).toBe('/skills');
   expect(screen.queryByText('0 runs · all agents')).toBeNull();
 });
 

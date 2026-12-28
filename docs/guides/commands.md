@@ -87,8 +87,8 @@ existing valid specification; this is not a complete Agent file:
 }
 ```
 
-Keep the map key and `name` identical and lowercase. The catalog displays
-`name`; dispatch looks up the lowercase typed word in the map. Parameters have
+Keep the map key and `name` identical. The catalog displays `name`; the typed
+word finds its key in any letter case. Parameters have
 names, descriptions, an optional `required` declaration, and string defaults;
 they do not have a typed-value conversion system. Authored commands stay saved
 with the Agent and appear in the eligible chat command catalog. For this

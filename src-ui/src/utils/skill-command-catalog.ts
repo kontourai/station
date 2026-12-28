@@ -34,6 +34,19 @@ export function engineCommandLine(line: string): string | null {
   return /^\S/.test(rest) ? `/${rest}` : null;
 }
 
+/**
+ * The agent's own command for a typed word. Words are matched in any letter
+ * case, so one saved as `Review` in `agent.json` answers to `/review`.
+ */
+export function findAuthoredCommand<T>(
+  commands: Readonly<Record<string, T>> | undefined,
+  word: string,
+): T | undefined {
+  return Object.entries(commands ?? {}).find(
+    ([name]) => name.toLowerCase() === word,
+  )?.[1];
+}
+
 /** Whether a word is the person's: this agent's own command or its skill. */
 export function isPersonCommand(
   word: string,
@@ -44,7 +57,7 @@ export function isPersonCommand(
   skills: readonly Skill[] | undefined,
 ): boolean {
   return (
-    (!!agent?.commands && Object.hasOwn(agent.commands, word)) ||
+    findAuthoredCommand(agent?.commands, word) !== undefined ||
     findMatchingSkillCommand(skills, word, agent) !== undefined
   );
 }

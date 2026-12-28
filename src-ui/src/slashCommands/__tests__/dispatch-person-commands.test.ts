@@ -92,6 +92,22 @@ describe.each(ENGINES)("the person's commands on %s", (provider, acp) => {
     await expect(result).resolves.toBe('Explain tides.');
   });
 
+  test.each(['/tides now', '/Tides now', '/TIDES now'])(
+    'a command saved with a capital letter answers to %s',
+    async (line) => {
+      const { result } = run(provider, acp, line, {
+        commands: {
+          Tides: {
+            name: 'Tides',
+            prompt: 'Tides {{when}}.',
+            params: [{ name: 'when', required: true }],
+          },
+        },
+      });
+      await expect(result).resolves.toBe('Tides now.');
+    },
+  );
+
   test('a missing value sends nothing and keeps the line', async () => {
     const { result, addEphemeralMessage, takeLine } = run(
       provider,
