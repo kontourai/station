@@ -5339,7 +5339,9 @@ export function configureRuntimeRoutes(
   const appName = (id: string) =>
     scanInstalledPluginInventory(
       join(context.configLoader.getProjectHomeDir(), 'plugins'),
-    ).find((app) => app.manifest?.name === id)?.manifest?.displayName;
+    )
+      .flatMap((app) => (app.state === 'valid' ? [app.manifest] : []))
+      .find((manifest) => manifest.name === id)?.displayName;
   context.app.route(
     '/api/auth',
     createAuthRoutes(

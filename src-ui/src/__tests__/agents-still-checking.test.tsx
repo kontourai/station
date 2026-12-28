@@ -87,8 +87,15 @@ describe('an Agent whose engine has not answered yet', () => {
 
   test('a login that has expired is still said first', () => {
     expect(
-      agentReadinessState(on('claude', { ...CHECKING, signInExpired: true }))
-        .label,
+      agentReadinessState(
+        on('claude', {
+          ...CHECKING,
+          signInExpired: {
+            engineConnectionId: 'claude',
+            reason: 'Your sign-in has expired.',
+          },
+        }),
+      ).label,
     ).toBe('Sign-in expired');
   });
 

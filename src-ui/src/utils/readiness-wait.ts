@@ -16,7 +16,7 @@ export function waitLabel(row: {
  */
 export function connectionMayStart(connection: {
   enabled: boolean;
-  status: string;
+  status?: string;
   readiness?: 'checking' | 'no-answer';
 }): boolean {
   return (

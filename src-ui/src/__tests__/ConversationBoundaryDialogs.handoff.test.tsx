@@ -92,6 +92,7 @@ vi.mock('../hooks/useNewChatSelectionModel', () => ({
       capabilities: ['agent-runtime'],
     })),
     selectedProjectConfig: { agents: ['claude', 'codex'] },
+    stillAnsweringFor: () => [],
     modelsForAgent: () => [{ id: 'gpt-5', name: 'GPT-5' }],
     defaultEffectiveModelForAgent: () => ({ id: 'gpt-5' }),
   }),

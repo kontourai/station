@@ -257,10 +257,15 @@ export function ConversationHandoffDialog({
       !executionPreset.executionAgentId &&
       !executionPreset.modelId,
   );
+  const modelsUnknown =
+    selection.modelsLoading ||
+    (executionTarget !== undefined &&
+      targetModels.length === 0 &&
+      selection.stillAnsweringFor(executionTarget).length > 0);
   useEffect(() => {
     if (mutationLocked || inheritsAgentDefaults) return;
-    // A list still loading says nothing about the model already chosen.
-    if (selection.modelsLoading) return;
+    // A list that isn't there yet says nothing about the model already chosen.
+    if (modelsUnknown) return;
     if (!target) {
       setModelId(undefined);
       return;
@@ -271,8 +276,8 @@ export function ConversationHandoffDialog({
   }, [
     defaultModel,
     inheritsAgentDefaults,
+    modelsUnknown,
     mutationLocked,
-    selection.modelsLoading,
     target,
     targetModels,
   ]);
