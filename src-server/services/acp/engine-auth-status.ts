@@ -250,6 +250,25 @@ export function invalidateEngineStatus(connectionId: string): void {
   inFlight.delete(connectionId);
 }
 
+/**
+ * A person signed in or out here, or saved or removed a key. Unlike a failed
+ * attempt, this makes everything worthless that was known about the account.
+ */
+export function engineAccountChanged(connectionId: string): void {
+  invalidateEngineStatus(connectionId);
+  for (const changed of accountListeners) changed(connectionId);
+}
+
+const accountListeners = new Set<(connectionId: string) => void>();
+
+/** For whoever keeps an answer that depends on the account. */
+export function onEngineAccountChanged(
+  changed: (connectionId: string) => void,
+): () => void {
+  accountListeners.add(changed);
+  return () => accountListeners.delete(changed);
+}
+
 /** Retire observations when a connection is removed or its invocation changes. */
 export function forgetEngineAuthStatus(connectionId: string): void {
   invalidateEngineStatus(connectionId);

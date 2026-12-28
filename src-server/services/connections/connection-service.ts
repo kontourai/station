@@ -1098,8 +1098,12 @@ export class ConnectionService {
     return failure && !failure.signedInAgainAt ? failure : null;
   }
 
-  /** Which saved account an engine runs on; read only where it matters here. */
-  private async accountsInUse(
+  /**
+   * Which saved account an engine runs on, by connection; read only where it
+   * matters here. Never shown: it tells an answer about one account from one
+   * about another.
+   */
+  async accountsInUse(
     runtimes: readonly { id: string; config: Record<string, unknown> }[],
   ): Promise<ReadonlyMap<string, string | undefined>> {
     const known = runtimes.filter(
