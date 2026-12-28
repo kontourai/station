@@ -179,7 +179,7 @@ test.describe('Skill commands', () => {
           .getByText(INITIAL_REPLY, { exact: true }),
       ).toBeVisible({ timeout: 20_000 });
 
-      const composer = page.getByPlaceholder(/^Type a message/);
+      const composer = page.getByPlaceholder(/^Write a message/);
       await composer.click();
       await composer.pressSequentially('/');
       await expect(

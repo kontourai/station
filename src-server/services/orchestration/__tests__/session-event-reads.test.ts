@@ -509,6 +509,57 @@ describe('SessionEventReads host sequences on the summary', () => {
   });
 });
 
+describe('SessionEventReads process-level terminal sequence', () => {
+  // #5784: a process-level error names no turn, so the summary assigns it to
+  // none, but it still carries the store's own sequence for that error.
+  test('the event window and page name the process-level error’s own sequence with no terminal turn', async () => {
+    const store = createStore();
+    const threadId = 'process-error-child';
+    seedRoot(store, threadId);
+    const base = {
+      provider: 'claude' as const,
+      threadId,
+      createdAt: '2026-10-21T00:00:00.000Z',
+    };
+    store.appendEvent({
+      ...base,
+      eventId: 'proc-start',
+      method: 'turn.started',
+      turnId: 'turn-1',
+      prompt: 'go',
+    } as never);
+    store.appendEvent({
+      ...base,
+      eventId: 'proc-error',
+      method: 'runtime.error',
+      message: 'the engine process died',
+    } as never);
+    const expected = store
+      .listSessionProjectionEvents(threadId)
+      .find((event) => event.payload.eventId === 'proc-error')?.globalSequence;
+    expect(expected).toBeDefined();
+    try {
+      const reads = readsFor(store, threadId);
+      const window = await reads.readSessionEventWindow(threadId, {
+        authority: INTERNAL_SESSION_READ_SCOPE,
+        turnLimit: 10,
+        direction: 'newest' as const,
+      });
+      expect(window?.session?.lastTurnTerminalSequence).toBe(expected);
+      expect(window?.session).not.toHaveProperty('lastTurnTerminalTurnId');
+      const page = await reads.readSessionEventPage(threadId, {
+        authority: INTERNAL_SESSION_READ_SCOPE,
+        afterSequence: 0,
+        limit: 10,
+      } as never);
+      expect(page?.session?.lastTurnTerminalSequence).toBe(expected);
+      expect(page?.session).not.toHaveProperty('lastTurnTerminalTurnId');
+    } finally {
+      store.close();
+    }
+  });
+});
+
 describe('SessionEventReads current-turn tool activity', () => {
   test('fresh capped windows retain the own latest tool start and reset at the next turn', async () => {
     const store = createStore();

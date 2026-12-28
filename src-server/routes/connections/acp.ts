@@ -26,6 +26,7 @@ import {
   recaptureLoginShellPath,
   resolveAugmentedPath,
 } from '../../providers/auth/cli-auth.js';
+import { forgetCliProbes } from '../../providers/auth/shared-cli-probe.js';
 import { listProviders } from '../../providers/registries/registry.js';
 import type { RuntimeContext } from '../../runtime/types.js';
 import { isOperatorInPersonNotAgent } from '../../security/coding-authority.js';
@@ -1212,6 +1213,8 @@ export function createACPRoutes(
     // The check has given up (its deadline passed or its caller left) while a
     // read was stuck: nothing is left to look for.
     throwIfAborted(signal);
+    // This look must run each program itself, not read an answer from before.
+    forgetCliProbes();
     beginLook();
     // Without a current PATH the look would search the one held from before
     // the install, and its miss would not be the engine's.

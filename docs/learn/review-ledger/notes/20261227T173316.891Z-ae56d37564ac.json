@@ -1,0 +1,13 @@
+{
+  "revision": "7805208a91f77b8d68995afaa7053f9db6f46880",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Joined train 9: the palette's shortcuts draw with the shared Keycap (#5899); commands, keys and search are as these pages say.","inputs":["src-ui/src/components/CommandPalette.tsx"]},
+
+    {"path":"docs/guides/desktop-tray.md","note":"Joined train 9: the palette's shortcuts draw with the shared Keycap (#5899); commands, keys and search are as these pages say.","inputs":["src-ui/src/components/CommandPalette.tsx"]},
+
+    {"path":"docs/guides/keyboard-shortcuts.md","note":"Joined train 9: the palette's shortcuts draw with the shared Keycap (#5899); commands, keys and search are as these pages say.","inputs":["src-ui/src/components/CommandPalette.tsx"]},
+
+    {"path":"docs/reference/sdk.md","note":"Joined train 9: the palette's shortcuts draw with the shared Keycap (#5899); commands, keys and search are as these pages say.","inputs":["src-ui/src/components/CommandPalette.tsx"]}
+  ]
+}

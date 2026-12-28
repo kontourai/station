@@ -1,0 +1,7 @@
+{
+  "revision": "02df5b1aa8228a0ba510951222c947680295389b",
+
+  "notes": [
+    {"path":"docs/user/getting-started.md","note":"Checked the pull request reference passage (GitLab reads !4242, now also in the draft text) and the Open MR next action; phone row recency is now compact, which this page does not contradict.","inputs":["docs/user/getting-started.md","docs/guides/starter-work.md","src-ui/src/components/chat-dock/ChatDockInboxRows.tsx","src-ui/src/components/chat/composer-mentions.ts"]}
+  ]
+}

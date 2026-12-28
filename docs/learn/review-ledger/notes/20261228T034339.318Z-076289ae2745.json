@@ -1,0 +1,7 @@
+{
+  "revision": "d4789869533e84350a7e222f92a50ccef48ae08c",
+
+  "notes": [
+    {"path":"docs/guides/responsive-ui.md","note":"Compared the section on the phone's app toolbar with the changed rules: the chip still keeps the word's room free, shows Offline or Busy whole and without the chevron, and no button moves. The room is now one length for both states, taken from the letter size, so this also holds with wider letters or larger text.","inputs":["docs/guides/responsive-ui.md","src-ui/src/components/control-surfaces.css","packages/sdk/src/client/http.ts","packages/sdk/src/index.ts","src-ui/src/index.css","src-ui/src/__tests__/ProjectSidebarBoards.coarseGeometry.test.tsx"]}
+  ]
+}

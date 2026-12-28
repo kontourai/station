@@ -5841,7 +5841,11 @@ describe('useCancelMessage', () => {
     });
   });
 
-  afterEach(() => activeChatsStore.removeChat(sessionId));
+  afterEach(() => {
+    activeChatsStore.removeChat(sessionId);
+    // Server activity survives closing a chat and is reused when it reopens.
+    activeChatsStore.clearAllConversationActivity();
+  });
 
   it('interrupts the server turn before aborting the local stream', async () => {
     const { result } = renderHook(() => useCancelMessage('http://api.test'));
@@ -6027,6 +6031,57 @@ describe('useCancelMessage', () => {
     );
     expect(controller.signal.aborted).toBe(true);
     expect(activeChatsStore.getSnapshot()[sessionId]?.status).toBe('idle');
+  });
+
+  it.each(['cooperative', 'forced'] as const)(
+    'a %s receipt leaves the end of the tracked reply to its transcript',
+    async (outcome) => {
+      activeChatsStore.updateChat(sessionId, { openTurnId: 'turn-1' });
+      interruptOrchestrationTurnMock.mockResolvedValueOnce({
+        ...cooperativeStop,
+        outcome,
+      });
+      const { result } = renderHook(() => useCancelMessage('http://api.test'));
+      let receipt!: StopTurnOutcome;
+      await act(async () => {
+        receipt = await result.current(sessionId);
+      });
+      const tracked = activeChatsStore.getSnapshot()[sessionId]?.stoppingTurnId;
+      expect(tracked).toBe('turn-1');
+      expect(describeStopTurnOutcome(receipt, tracked)).toBeUndefined();
+      expect(describeStopTurnOutcome(receipt, 'other')).toMatch(/^Stopped/);
+    },
+  );
+
+  it('keeps only the stopped reply pending across the receipt and the closed activity record', async () => {
+    const record = { conversationId: 'server-thread-1', asOfSequence: 1 };
+    const openTurn = {
+      turnId: 'turn-1',
+      threadId: 'server-thread-1',
+      startedAt: '2026-12-26T12:00:00Z',
+    };
+    activeChatsStore.updateChat(sessionId, {
+      conversationActivity: { ...record, openTurn },
+    });
+    const { result } = renderHook(() => useCancelMessage('http://api.test'));
+    await act(async () => {
+      await result.current(sessionId);
+    });
+    const stopped = () =>
+      activeChatsStore.getSnapshot()[sessionId]?.stoppingTurnId;
+    expect(stopped()).toBe('turn-1');
+    activeChatsStore.updateChat(sessionId, {
+      conversationActivity: { ...record, asOfSequence: 2 },
+    });
+    expect(stopped()).toBe('turn-1');
+    activeChatsStore.updateChat(sessionId, {
+      conversationActivity: {
+        ...record,
+        asOfSequence: 3,
+        openTurn: { ...openTurn, turnId: 'turn-2' },
+      },
+    });
+    expect(stopped()).toBeUndefined();
   });
 
   // The hang: while the request is outstanding the composer must show a

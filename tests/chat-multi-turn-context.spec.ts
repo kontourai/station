@@ -433,7 +433,7 @@ test.describe('Multi-turn context retention', () => {
 
     const composer = page
       .locator('#chat-dock, #chat-workspace-pane')
-      .getByPlaceholder(/^Type a message/);
+      .getByPlaceholder(/^Write a message/);
     const transcript = page.getByRole('log', {
       name: 'Conversation transcript',
     });

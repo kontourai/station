@@ -441,9 +441,11 @@ When that request is handed to the application shell, the dialog's status line
 follows it: waiting for approval, then saved. Station checks compatibility and displays the destination's
 reported identity. That public response is not a signing-key trust decision.
 In a browser, the destination must permit the current page's exact origin
-through its existing `--allowed-origin` startup setting. (An address added on
-the destination's Station page lets a device there connect with a code; it does
-not let the page read the destination's identity before it holds a bearer.)
+through its existing `--allowed-origin` startup setting, or list it under
+**Allowed addresses** on the destination's Station page. A page on a listed
+address can read which Station answers, its version and what it supports, and
+connect with a code there; everything else it does needs the device's own
+access.
 HTTPS pages may also block an HTTP destination. If identification fails, no access request has been
 submitted. Use the native app or open the destination directly for Device
 pairing when the browser cannot read its response. The current receiver also
@@ -1363,7 +1365,11 @@ opens on that entry's first step.
 An engine's page names the engine once, in the page header. The way back to Engines is in the top bar on a computer and above the name on a phone.
 The main column holds **Runs through**, the account and its **Activity**, **Sign-in**,
 installation, **Models**, **Knowledge and docs**, **About** and **Advanced**, where applicable.
-The aside shows **Details**, including **Used by**, and what happens when an account runs out. **About**, **Advanced**, **Allowance history**, its **View observations**, **What the installer printed** and
+The aside shows **Details**, including **Used by**, and what happens when an account runs out.
+**Details** shows **Default for** when something starts on the engine: **New chats** when
+the Station's default for new chats runs on it, then each Project whose default Agent (set in
+the Project's settings) runs on it, for example "New chats · Acme Web". Archived Projects are
+not listed. **About**, **Advanced**, **Allowance history**, its **View observations**, **What the installer printed** and
 the recovery details open and close with one toggle. A broken program path opens
 **Advanced** by default. **Details** names the computer the
 sign-in is on by its own name; with no name it says "this computer" only on that computer itself. An engine that
@@ -1567,15 +1573,15 @@ An engine Station runs as a command keeps its own sign-in on the computer
 Station runs on. Its engine page has a **Sign-in** panel, and a chat the engine
 refused because it needs a sign-in offers **Sign in**, which opens that page.
 
-**Status.** The panel reads **Signed in**, **Not signed in** or **Not checked**
+**Status.** The panel reads **Signed in**, **Signed out**, **Not signed in** or **Not checked**
 and says where that came from:
 
 - The engine's own status command, for the engines whose vendor documents what
-  it prints: Kiro CLI (`kiro-cli whoami`) and Cursor
+  it prints, including Kiro CLI (`kiro-cli whoami`), Grok Build (`grok models`) and Cursor
   (`cursor-agent status --format json`). Station runs it without a shell,
   stops it after 8 seconds or 64 KB of output, and reuses the answer for a
-  minute; **Check again** runs it now. An exit code alone never reads as signed
-  in. With a key for the engine present, a "signed out" answer reads as not
+  minute. Choose **Refresh** for a shared CLI login or **Check again** for
+  other engines to run it now. An exit code alone never reads as signed in. With a key for the engine present, a "signed out" answer reads as not
   checked, because no vendor documents the status command reading the key.
   Only this check feeds the engine's readiness: signed out is a required
   prerequisite, and an inconclusive check is optional.
@@ -1603,6 +1609,20 @@ API-key method, which the key field replaces):
   that computer; links it prints are shown with **Open link**, and Station never
   opens them itself. Station gives up after five minutes (a terminal sign-in
   after 15).
+
+**Changing the login for Kiro CLI or Grok Build.** Station checks the
+installed program’s help for the commands and flags it supports. For these
+actions it runs the program with the login or logout arguments alone.
+On the Station computer, the owner can choose **Sign out** in the engine’s
+**Sign-in** panel if the installed Kiro CLI or Grok Build supports it. Check
+the program named in the question before confirming. This signs out every
+program on that computer that uses the same login. Both Kiro CLI connections
+share one login. Kiro (KAS, no CLI) keeps its own.
+
+Station checks the login before and after the command. Once the panel says
+**Signed out**, choose a sign-in method. If Kiro CLI supports social sign-in
+with a device code, choose **Sign in with Google** or **Sign in with GitHub**
+and follow the instructions in the terminal.
 
 **Keys.** For engines that read a key from the environment (for example
 `FACTORY_API_KEY`, `CURSOR_API_KEY`, `WINDSURF_API_KEY`,
@@ -1633,7 +1653,7 @@ an engine's own credentials (see
 [ADR 0013](../adr/0013-bind-agent-extensions-to-the-declared-mechanism-not-method-names.md)).
 
 Live sign-in against real vendor accounts has not been verified; the flows are
-tested against a stand-in engine that speaks the same protocol.
+tested against stand-in engines and simulated terminal exits.
 
 ### Sign in to Kiro without kiro-cli
 
@@ -2894,17 +2914,28 @@ text, except upstream 401: Station refreshes once, then returns HTTP 403 with
 “Open Customize › Tools” needs-sign-in guidance if authorization is missing
 or rejected again. That response has no `WWW-Authenticate` and does not invite
 the engine to discover OAuth on Station. Transient refresh unavailability
-returns HTTP 503. Invalid, expired or revoked proxy credentials return HTTP 401.
-Remote 3xx (including 304) map to HTTP 502; redirects are refused. A GET refusal
+returns HTTP 503. Invalid, expired or revoked proxy credentials return HTTP 401
+when a request arrives. A credential revoked while its request is in flight
+returns HTTP 502 instead, and the remote result is not forwarded. Remote
+redirects (301, 302, 303, 307 and 308) are refused and never followed; like
+other remote 3xx responses (including 304), they return HTTP 502. A GET refusal
 with HTTP 405 (and `Allow`, when supplied) tells the engine there is no optional
 SSE stream. Remote 429 forwards `Retry-After`. Remote authentication headers,
 cookies and error prose are never forwarded to the engine.
 
-A start command that fails during post-creation attachment or binding revokes
-its proxy credentials and attempts to stop that Session. If the stop fails or
+A start command that fails after the engine created its Session revokes
+its proxy credentials and attempts to stop that Session. This covers recording
+the start, attachment, the check that the start is still current (an aborted
+start, or an adapter replaced while starting) and binding. If the stop fails or
 times out, Station logs the cleanup failure and preserves the original start
 error and ownership; it does not retire a current adapter or stop unrelated
-Sessions. Only a replaced adapter may be retired. An indeterminate
+Sessions. Only a replaced adapter may be retired, so an aborted start on a
+current adapter whose stop fails no longer retires that adapter. The Session
+whose stop failed is recorded as failed, not `ready`, and refuses every turn
+and command; it stays that way until its engine exits. Station has no control
+to kill a single Session's engine process, so that process can keep running
+until it exits or the adapter is restarted or retired. Its tool calls fail
+with HTTP 401 from the proxy in the meantime. An indeterminate
 accepted-receipt write retains the known Session for reconciliation and must
 not be retried automatically.
 

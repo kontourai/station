@@ -9,6 +9,7 @@
  * does). A terminal sign-in runs a command on the host, so a paired device
  * additionally needs both `coding:exec` and `terminal:operate` to start it,
  * and `terminal:operate` to attach to it.
+ * Only the local owner can confirm a shared CLI logout.
  * A request that may be an agent's can do none of these.
  *
  * Station-run sign-in, for an engine that delegates its credential to the
@@ -49,7 +50,10 @@ import {
   managedEngineRefusalBody,
 } from '../../security/managed-engine-limits.js';
 import { grantedPairingScope } from '../../security/pairing-route-scopes.js';
-import { getRuntimeAuthenticatedRequestPrincipal } from '../../security/runtime-request-security.js';
+import {
+  getRuntimeAuthenticatedRequestPrincipal,
+  isBoundRuntimeLocalOperator,
+} from '../../security/runtime-request-security.js';
 import {
   managedRuntimeEntryFor,
   registryAuthFor,
@@ -130,6 +134,18 @@ function installStateView(state: ManagedInstallState): ManagedInstallStateView {
  */
 function browserOnHost(c: Context): boolean {
   return classifyOperatorCredentialPosition(c) !== 'off-host';
+}
+
+/** A shared CLI logout also ends the login used outside Station. */
+function maySignOutHere(c: Context): boolean {
+  const request = c.req.raw;
+  return (
+    isOperatorInPersonNotAgent(request) &&
+    (isBoundRuntimeLocalOperator(request) ||
+      getRuntimeAuthenticatedRequestPrincipal(request)?.authority ===
+        'operator-credential') &&
+    browserOnHost(c)
+  );
 }
 
 /** The credential scope a connection's Station-run sign-in uses. */
@@ -231,7 +247,7 @@ async function viewFor(
   const configured = new Set(
     engineCredentials()?.configuredNames(config.id, names) ?? [],
   );
-  const methods = service.methodsView(config);
+  const methods = service.methodsView(config, mayStart && maySignOutHere(c));
   const termsNotice = service.engineTermsNotice(config);
   const signIn = maySignInEngines(c);
   const hostAuth = hostAuthView(c, config);
@@ -271,17 +287,17 @@ function failure(c: Context, error: unknown) {
   );
 }
 
-async function readMethodId(c: Context): Promise<string | null> {
+async function readStart(c: Context) {
   const body: unknown = await c.req.json().catch(() => null);
-  const methodId =
-    body && typeof body === 'object' && 'methodId' in body
-      ? (body as { methodId: unknown }).methodId
-      : undefined;
-  return typeof methodId === 'string' &&
-    methodId.length > 0 &&
-    methodId.length <= 256
-    ? methodId
-    : null;
+  if (!body || typeof body !== 'object' || !('methodId' in body)) return null;
+  const { methodId } = body;
+  if (typeof methodId !== 'string' || !methodId || methodId.length > 256)
+    return null;
+  return {
+    methodId,
+    confirmedSignOut:
+      'confirmedSignOut' in body && body.confirmedSignOut === true,
+  };
 }
 
 /**
@@ -364,13 +380,27 @@ export function createACPSignInRoutes(input: {
     if (!config) return notFound(c);
     const refused = managedRefusal(config);
     if (refused) return c.json(managedEngineRefusalBody(refused), 403);
-    const methodId = await readMethodId(c);
-    if (!methodId)
+    const input = await readStart(c);
+    if (!input)
       return c.json({ success: false, error: 'Choose a way to sign in.' }, 400);
+    const { methodId, confirmedSignOut } = input;
+    const signOut =
+      registryAuthFor(config)?.auth.terminalAccount?.signOut.id === methodId;
+    if (
+      signOut &&
+      (!maySignOutHere(c) ||
+        !(await acpConnectionMayStart(ctx.configLoader, config)))
+    )
+      return c.json(SIGN_IN_NOT_GRANTED, 403);
+    if (signOut !== confirmedSignOut)
+      return c.json(
+        { success: false, error: 'Confirm the sign-out first.' },
+        400,
+      );
     if (!service.methodsView(config).methods)
       await service.refreshMethods(config);
     const method = service
-      .methodsView(config)
+      .methodsView(config, signOut)
       .methods?.find((candidate) => candidate.id === methodId);
     try {
       // Kind is decided again from the live handshake inside the service;
@@ -379,7 +409,7 @@ export function createACPSignInRoutes(input: {
         if (!mayRunTerminalSignIn(c)) return c.json(TERMINAL_NOT_GRANTED, 403);
         return c.json({
           success: true,
-          data: await service.startTerminal(config, methodId),
+          data: await service.startTerminal(config, methodId, confirmedSignOut),
         });
       }
       return c.json({
@@ -395,13 +425,25 @@ export function createACPSignInRoutes(input: {
     if (!maySignInEngines(c)) return c.json(SIGN_IN_NOT_GRANTED, 403);
     const config = await connection(c);
     if (!config) return notFound(c);
-    return c.json({ success: true, data: service.attempt(config.id) });
+    const attempt = service.attempt(config.id);
+    return c.json({
+      success: true,
+      data:
+        attempt?.operation === 'sign-out' && !maySignOutHere(c)
+          ? null
+          : attempt,
+    });
   });
 
   app.delete('/connections/:id/sign-in/attempt', async (c) => {
     if (!maySignInEngines(c)) return c.json(SIGN_IN_NOT_GRANTED, 403);
     const config = await connection(c);
     if (!config) return notFound(c);
+    if (
+      service.attempt(config.id)?.operation === 'sign-out' &&
+      !maySignOutHere(c)
+    )
+      return c.json(SIGN_IN_NOT_GRANTED, 403);
     service.cancel(config.id);
     return c.json({ success: true, data: service.attempt(config.id) });
   });

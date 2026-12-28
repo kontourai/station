@@ -151,7 +151,7 @@ async function completeStartedTurn(
   });
   await expect(page.locator('.chat-dock textarea')).toHaveAttribute(
     'placeholder',
-    /^Type a message/,
+    /^Write a message/,
   );
 }
 

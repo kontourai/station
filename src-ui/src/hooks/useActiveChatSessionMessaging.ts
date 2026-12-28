@@ -2840,9 +2840,20 @@ export type StopTurnOutcome =
   | { kind: 'not-running' };
 
 /** The user-facing sentence for a settled/failed/indeterminate Stop. */
-export function describeStopTurnOutcome(outcome: StopTurnOutcome): string {
+export function describeStopTurnOutcome(
+  outcome: StopTurnOutcome,
+  stoppingTurnId?: string,
+): string | undefined {
   switch (outcome.kind) {
     case 'settled':
+      // The answer itself will say Canceled. An extra message at receipt
+      // time would both announce the end too soon and move the answer.
+      if (
+        (outcome.result.outcome === 'cooperative' ||
+          outcome.result.outcome === 'forced') &&
+        outcome.result.turnId === stoppingTurnId
+      )
+        return;
       switch (outcome.result.outcome) {
         case 'cooperative':
           // Deliberately not "the engine was stopped": on this path Station
@@ -2930,8 +2941,11 @@ export function useCancelMessage(
         (abortController as UserCancelableAbortController)._userInitiated =
           true;
       }
-      updateChat(sessionId, { stopPending: true });
       const target = liveTurnTarget(state, sessionId);
+      updateChat(sessionId, {
+        stopPending: true,
+        stoppingTurnId: target.turnId ?? state.openTurnId,
+      });
       const stillOwnsTurn = () => {
         const latest = activeChatsStore.getSnapshot()[sessionId];
         const latestTarget = latest
@@ -3011,6 +3025,7 @@ export function useCancelMessage(
             status: 'idle',
             abortController: undefined,
             stopPending: false,
+            ...(!turnSettled && { stoppingTurnId: undefined }),
             ...(turnSettled
               ? {
                   orchestrationTurnOpen: false,

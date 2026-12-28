@@ -1,0 +1,9 @@
+{
+  "revision": "71501bee2a9961ae37ee9dabda5520b43d4067e0",
+
+  "notes": [
+    {"path":"docs/design/first-release.md","note":"Automation page sheet: file-output runs are run rows whose link opens Output (#7046 plus #5776's link row); the run table sentence is replaced.","inputs":["docs/design/first-release-automations-inbox.md"]},
+
+    {"path":"docs/plans/first-release-ui.md","note":"Automation page sheet: file-output runs are run rows whose link opens Output (#7046 plus #5776's link row); the run table sentence is replaced.","inputs":["docs/design/first-release-automations-inbox.md"]}
+  ]
+}

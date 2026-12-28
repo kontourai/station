@@ -2068,8 +2068,7 @@ export interface ReadyEngineConnection {
  * historical, byte-identical default), matching every other engine-identity
  * resolution in this module (`resolveEngineCapabilityMatrix`'s own "no id, no
  * connection -> station" default). A resolved non-null value always names a
- * connection present in `readyExternalEngines` — this function never returns
- * a dangling id.
+ * connection the caller passed in — this function never returns a dangling id.
  */
 export interface BuiltinAgentEngineBinding {
   connectionId: EngineConnectionId;
@@ -2104,11 +2103,15 @@ export interface BuiltinAgentEngineBinding {
  *   single ready external engine (ambiguous — two or more ready external
  *   engines with no Station model — safely defaults to Station rather than
  *   guessing which one the user meant).
- * - An explicit choice that no longer resolves to a ready external engine
- *   (disabled, removed, or gone unready) fails safe to Station for THIS
- *   resolution only; the persisted choice itself is untouched; a
- *   reappearing connection resolves again on the next call with no user
- *   action required.
+ * - An explicit choice that is connected and turned on, but not ready now
+ *   (`unreadyExternalEngines`: signed out, not answering, its program
+ *   missing), keeps the binding. Readiness decides whether the Agent can
+ *   start, which every reader asks for itself, so it says what is missing and
+ *   works again as soon as the engine does. Dropping the binding instead took
+ *   the Agent away until the next restart, and new chats went to another one.
+ * - An explicit choice that is turned off or removed fails safe to Station for
+ *   THIS resolution only; the persisted choice itself is untouched, and the
+ *   connection resolves again once it is back.
  * - Only control-plane-capable engines can carry the binding (offer only
  *   capable engines, keyed off
  *   capability). The built-in default agent's whole identity is "assistant
@@ -2132,6 +2135,8 @@ export function resolveBuiltinAgentEngineBinding(input: {
   explicitConnectionId: EngineConnectionId | null | undefined;
   stationChatReady: boolean;
   readyExternalEngines: ReadyEngineConnection[];
+  /** Connected and turned on, but not ready. Only a chosen one is ever used. */
+  unreadyExternalEngines?: ReadyEngineConnection[];
 }): BuiltinAgentEngineBinding | null {
   const capableEngines = input.readyExternalEngines.filter(
     // `=== 'full'` deliberately, not `!== 'chat-only'` — an
@@ -2149,7 +2154,18 @@ export function resolveBuiltinAgentEngineBinding(input: {
     return (
       capableEngines.find(
         (engine) => engine.connectionId === input.explicitConnectionId,
-      ) ?? null
+      ) ??
+      // Not met yet since the start, so `observation-required` is no verdict
+      // here; it was capable when it was chosen.
+      input.unreadyExternalEngines?.find(
+        (engine) =>
+          engine.connectionId === input.explicitConnectionId &&
+          engineControlPlaneCapability(
+            engine.matrix,
+            engine.controlPlaneObservation,
+          ) !== 'chat-only',
+      ) ??
+      null
     );
   }
   if (input.stationChatReady) return null;

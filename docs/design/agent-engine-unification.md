@@ -569,14 +569,15 @@ here because leaving it implicit is what produced archive#3662:
   implicit for that boot.
 - **It is resolved per boot, not persisted onto the Agent.**
   `resolveBuiltinAgentEngineBinding` weighs live readiness, control-plane capability
-  and per-connection runtime observation, and fails safe to Station's own engine *for
+  and per-connection runtime observation. A stored choice that is connected and turned
+  on keeps its binding when it isn't ready (signed out, silent, program missing): the
+  Agent stays, says what is missing, and works again when the engine does. One that is
+  turned off, removed or can't run the Agent fails safe to Station's own engine *for
   that resolution only*. Writing the resolution into `agents/station/agent.json` would
-  let one boot with an unready engine destroy the user's stored choice, and would
+  let one boot with the engine turned off destroy the user's stored choice, and would
   freeze out the recovery where the same stored choice starts resolving again the
   moment evidence arrives (archive#1549). That is why the recorded choice lives in
-  `AppConfig`, where a resolution can never rewrite it, and why an engine that is
-  merely unready or ambiguous resolves to Station for THIS boot without the stored
-  choice being touched.
+  `AppConfig`, where a resolution can never rewrite it.
 - **The persisted record therefore never carries `execution.agentConnectionId`**, and
   that is enforced twice, not merely asserted:
   - **A submitted binding is REFUSED at the service seam.** `AgentService`'s

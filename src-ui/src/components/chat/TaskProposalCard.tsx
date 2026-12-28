@@ -19,11 +19,11 @@ import {
   setTaskProposalDeclined,
   taskProposalDeclined,
 } from '../../lib/task-proposal-answer';
+import { describeStationFailure } from '../../utils/stationFailure';
 import {
   CREATE_TASK_LABEL,
-  describeStationFailure,
   describeTaskProposalFailure,
-} from '../../utils/stationFailure';
+} from '../../utils/stationFailure.taskProposal';
 import { Button } from '../Button';
 import { TrackerBrand } from '../icons/TrackerBrand';
 import { LazyTaskMarkdown } from '../LazyTaskMarkdown';

@@ -1181,6 +1181,25 @@ describe('RegistryView', () => {
       reviewPluginInstall();
       fireEvent.click(screen.getByRole('button', { name: 'Install' }));
       await waitFor(() => expect(mutationCalls).toHaveLength(1));
+      expect(requestInstallConsent).toHaveBeenCalledWith(
+        'demo-layout',
+        'Demo Layout',
+        [
+          {
+            permission: 'providers.register',
+            tier: 'trusted',
+            dependency: 'shared-providers',
+          },
+        ],
+      );
+      // The approval sent back names the permission itself, not the prompt row.
+      expect(mutationCalls[0]).toMatchObject({
+        consent: {
+          dependencyApprovals: [
+            { id: 'shared-providers', permissions: ['providers.register'] },
+          ],
+        },
+      });
       if (state === 'pending') {
         await waitFor(() =>
           expect(requestConsent).toHaveBeenCalledWith(

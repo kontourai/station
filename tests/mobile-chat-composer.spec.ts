@@ -289,7 +289,7 @@ async function openComposer(
     },
   ]);
   await page.goto(`/?dock=open&chat=${encodeURIComponent(sessionId)}`);
-  const textarea = page.locator('textarea[placeholder*="Type a message"]');
+  const textarea = page.locator('textarea[placeholder*="Write a message"]');
   await expect(textarea).toBeVisible({ timeout: 15_000 });
   if (agentSlug === 'claude') {
     const composer = page.locator('.chat-input').filter({ has: textarea });
@@ -389,7 +389,7 @@ for (const [slug, name] of [
     ).toBeVisible();
     // Choosing the Agent did not start anything.
     await expect(
-      page.locator('textarea[placeholder*="Type a message"]'),
+      page.locator('textarea[placeholder*="Write a message"]'),
     ).toHaveCount(0);
     expect(dispatched).toHaveLength(0);
     await closeRunSetup(page);
@@ -670,7 +670,7 @@ test('ChatDock sends scoped file and conversation references while preserving a 
     .poll(() => page.evaluate(() => window.getSelection()?.toString()))
     .toBe(quote.excerpt);
   await page.getByRole('button', { name: 'Cite', exact: true }).click();
-  const composer = page.locator('textarea[placeholder*="Type a message"]');
+  const composer = page.locator('textarea[placeholder*="Write a message"]');
   const activeDraftId = await page
     .getByRole('log', { name: 'Conversation transcript' })
     .getAttribute('data-chat-session-id');
@@ -762,7 +762,7 @@ test('ChatDock sends scoped file and conversation references while preserving a 
       .getAttribute('data-chat-session-id'),
   ).toBe(activeDraftId);
   const restoredComposer = page.locator(
-    'textarea[placeholder*="Type a message"]',
+    'textarea[placeholder*="Write a message"]',
   );
   await expect(restoredComposer).toHaveValue(
     '“1 Review @alpha.ts ↗Earlier work ',
@@ -1009,7 +1009,7 @@ test('virtualizes a long real transcript while preserving reader controls on mob
     );
   await expect.poll(() => messageRows.count()).toBeGreaterThan(1);
   await expect.poll(countHintedMessageRows).toBe(0);
-  const composer = page.locator('textarea[placeholder*="Type a message"]');
+  const composer = page.locator('textarea[placeholder*="Write a message"]');
   await closeRunSetup(page);
   await composer.fill('Live question');
   await closeRunSetup(page);
@@ -2833,7 +2833,7 @@ test('switches between mobile tasks and restores the exact active chat context',
   expect(menuBox?.x ?? -1).toBeGreaterThanOrEqual(0);
   expect((menuBox?.x ?? 0) + (menuBox?.width ?? 0)).toBeLessThanOrEqual(390);
 
-  const textarea = page.locator('textarea[placeholder*="Type a message"]');
+  const textarea = page.locator('textarea[placeholder*="Write a message"]');
   await profileJourney(
     page,
     testInfo,
@@ -3571,7 +3571,7 @@ for (const reducedMotion of ['no-preference', 'reduce'] as const) {
         const isInbox = this.matches('section[aria-label="Chats"]');
         const content = isInbox
           ? this
-          : this.querySelector('textarea[placeholder*="Type a message"]');
+          : this.querySelector('textarea[placeholder*="Write a message"]');
         if (content) {
           const view = isInbox ? 'inbox' : 'reader';
           const initialLeft = content.getBoundingClientRect().left;
@@ -3593,7 +3593,7 @@ for (const reducedMotion of ['no-preference', 'reduce'] as const) {
     });
     await seedMobileTaskSwitcher(page);
     await page.goto('/?dock=open&maximize=true&chat=conv-running');
-    const composer = page.locator('textarea[placeholder*="Type a message"]');
+    const composer = page.locator('textarea[placeholder*="Write a message"]');
     await expect(composer).toBeVisible();
     await page.reload();
     await expect(composer).toBeVisible();
@@ -4116,7 +4116,7 @@ test('Chat workspace opens the collapsed desktop dock and exposes Chats, Details
     dock.getByText('The stored answer is back on screen.'),
   ).toBeVisible();
   await expect(
-    dock.locator('textarea[placeholder*="Type a message"]'),
+    dock.locator('textarea[placeholder*="Write a message"]'),
   ).toBeFocused();
 });
 
@@ -4142,7 +4142,7 @@ for (const preview of [false, true]) {
     if (preview) await enableChatWorkspacePreview(page);
     await openComposer(page, true);
     const dock = page.locator('#chat-dock');
-    const composer = dock.locator('textarea[placeholder*="Type a message"]');
+    const composer = dock.locator('textarea[placeholder*="Write a message"]');
     await (preview
       ? composer
       : dock.getByRole('button', { name: 'Chat settings', exact: true })
@@ -5094,7 +5094,7 @@ for (const viewport of [
       const readyHint = readyEmptyState.locator('.empty__description');
       await expect(readyHint).toBeVisible();
       await expect(
-        readyHint.getByText('Type a message below to chat with Claude', {
+        readyHint.getByText('Write a message below to chat with Claude', {
           exact: true,
         }),
       ).toBeVisible();
@@ -5643,8 +5643,7 @@ test('mobile model provider filters keep a non-overlapping horizontal rail (#226
   expect(modelHit).toBe(true);
   await modelButton.click();
 
-  // #2266: the filters (now the Agent rail) never overlap the models they
-  // filter, even in a short phone sheet.
+  // #2266: the named agent stays above its models even in a short sheet.
   const picker = modelPicker(page);
   const agentRail = picker.getByRole('navigation', { name: 'Agents' });
   const models = picker.getByRole('region', { name: 'Models', exact: true });
@@ -5654,12 +5653,14 @@ test('mobile model provider filters keep a non-overlapping horizontal rail (#226
   });
   await expect(agentRail).toBeVisible();
   await expect(sonnet).toBeVisible();
+  await settleModelPicker(picker);
   const railBox = (await agentRail.boundingBox())!;
   const modelsBox = (await models.boundingBox())!;
-  expect(railBox.x + railBox.width).toBeLessThanOrEqual(modelsBox.x + 0.5);
+  await expect(agentRail.getByText('Station', { exact: true })).toBeVisible();
+  expect(railBox.y + railBox.height).toBeLessThanOrEqual(modelsBox.y + 0.5);
   for (const button of await agentRail.getByRole('button').all()) {
     const box = (await button.boundingBox())!;
-    expect(box.x + box.width).toBeLessThanOrEqual(modelsBox.x + 0.5);
+    expect(box.y + box.height).toBeLessThanOrEqual(modelsBox.y + 0.5);
   }
   const remembered = page.waitForResponse(
     (response) =>
@@ -6323,7 +6324,7 @@ test('mobile chat link Back restores the source message and draft', async ({
   }
 
   await page.goto('/?dock=open&maximize=true&chat=conv-running');
-  const composer = page.locator('textarea[placeholder*="Type a message"]');
+  const composer = page.locator('textarea[placeholder*="Write a message"]');
   await composer.fill('Draft in the originating chat');
   const transcript = page.getByRole('log', { name: 'Conversation transcript' });
   const link = transcript.getByRole('link', { name: 'Open review chat' });
@@ -7172,7 +7173,7 @@ test('profiles switching between authoritative conversations', async ({
   await page.goto('/?dock=open&chat=conv-running');
   const switcher = page.getByRole('button', { name: 'Chats', exact: true });
   const menu = page.getByRole('region', { name: 'Chats', exact: true });
-  const textarea = page.locator('textarea[placeholder*="Type a message"]');
+  const textarea = page.locator('textarea[placeholder*="Write a message"]');
   await expect(switcher).toBeVisible();
   await expect
     .poll(() =>
@@ -8148,7 +8149,7 @@ async function queueSendForRetry(
   await page.setViewportSize(viewport);
   await installMockOrchestrationSse(page);
   await mockChatShell(page);
-  const textarea = page.locator('textarea[placeholder*="Type a message"]');
+  const textarea = page.locator('textarea[placeholder*="Write a message"]');
   if (options.withHistory) {
     const threadId = retryHistoryId;
     const turns = buildLongSessionTurns({ threadId, turnCount: 8 });

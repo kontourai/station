@@ -1,0 +1,7 @@
+{
+  "revision": "f4b622808912dc61a641215901e7d074a6c18293",
+
+  "notes": [
+    {"path":"docs/plans/memory-and-sources.md","note":"The guide it links to only changed the example sentence of the vault check. The linked section on live Markdown folders and the plan's statement about them are unaffected.","inputs":["docs/plans/memory-and-sources.md","docs/guides/knowledge.md"]}
+  ]
+}

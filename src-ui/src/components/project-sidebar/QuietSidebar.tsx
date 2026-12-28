@@ -22,6 +22,7 @@ import { ProjectSidebarApps } from './ProjectSidebarApps';
 import { QuietRow } from './QuietRow';
 import { SidebarAccountControl } from './SidebarAccountControl';
 import './QuietSidebar.css';
+import { Keycap } from '../Keycap';
 
 /**
  * Runs `use` with the route preloader, which loads once Home has painted or a
@@ -208,7 +209,7 @@ function QuietNewChat({
         hint && !collapsed ? (
           <>
             {/* A space, so the words on screen read "New chat Ctrl+T". */}{' '}
-            <kbd className="sidebar__quiet-hint">{hint}</kbd>
+            <Keycap className="sidebar__quiet-hint">{hint}</Keycap>
           </>
         ) : null
       }

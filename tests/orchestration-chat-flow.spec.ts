@@ -12,6 +12,7 @@ import { monitorBrowserHealth } from './helpers/browser-health';
 import { openCodingView } from './helpers/coding-stack';
 import { backgroundPaint, contrastRatio } from './helpers/color-contrast';
 import { rejectUnexpectedFixtureRequest, test } from './helpers/fixture-audit';
+import { assertScreenTheme } from './helpers/gallery-screen-theme';
 import {
   CODING_LAYOUT,
   emitMockOrchestrationEvent,
@@ -29,6 +30,13 @@ import {
 } from './helpers/region-placement';
 import { enableChatWorkspacePreview } from './helpers/station-shell-fixtures';
 import { MIN_TOUCH_TARGET_PX } from './helpers/touch-target';
+import {
+  attachTimeline,
+  installTranscriptFrameSampler,
+  markTimeline,
+  trackTimelineRow,
+  waitForStableTranscript,
+} from './helpers/transcript-frame-sampler';
 
 const isDevConversationRoute = (url: URL) =>
   url.pathname === '/chats/conv-1' && url.searchParams.get('project') === 'dev';
@@ -744,6 +752,144 @@ test.describe('Orchestration Chat Flow', () => {
       await expect(failure).toHaveCount(failures);
       await capture('reloaded');
     });
+  }
+
+  for (const width of [390, 1440]) {
+    for (const theme of ['light', 'dark'] as const) {
+      test.describe(`Stop at ${width}px in ${theme}`, () => {
+        test.use({
+          viewport: { width, height: width === 390 ? 844 : 900 },
+          hasTouch: width === 390,
+          colorScheme: theme,
+        });
+
+        test('keeps the reply and composer still until the stopped answer ends', async ({
+          page,
+        }, testInfo) => {
+          await installTranscriptFrameSampler(page);
+          await page.clock.setFixedTime(new Date('2026-04-05T12:00:06.000Z'));
+          const { emit, say } = await openLiveConversation(page);
+          const turnId = 'stock';
+          let release!: () => void;
+          const receipt = new Promise<void>((resolve) => {
+            release = resolve;
+          });
+          await page.route('**/api/orchestration/commands', async (route) => {
+            const command = route.request().postDataJSON();
+            if (
+              command.type !== 'interruptTurn' ||
+              command.threadId !== 'session-1'
+            )
+              return rejectUnexpectedFixtureRequest(route);
+            await receipt;
+            return route.fulfill({
+              json: {
+                success: true,
+                data: { outcome: 'cooperative', threadId: 'session-1', turnId },
+              },
+            });
+          });
+
+          // The end must actually scroll on both screens or a jump can go unnoticed.
+          await emit({
+            method: 'turn.started',
+            turnId: 'earlier',
+            prompt: 'Show the daily counts.',
+          });
+          await emit({
+            method: 'turn.completed',
+            turnId: 'earlier',
+            outputText: Array.from(
+              { length: 36 },
+              (_, i) => `Day ${i + 1} had ${20 + i} orders.`,
+            ).join('\n\n'),
+          });
+          await emit({
+            method: 'turn.started',
+            turnId,
+            prompt: 'How much flour do we have left?',
+          });
+          await say(turnId, 'Counting stock…');
+          const log = page.getByRole('log', {
+            name: 'Conversation transcript',
+          });
+          const row = log
+            .locator('.chat-message-anchor')
+            .filter({ hasText: 'Counting stock…' });
+          await expect(row).toBeInViewport();
+          const key = await row.getAttribute('data-chat-message-key');
+          if (!key) throw new Error('The live reply has no transcript key');
+          await trackTimelineRow(page, key);
+          await waitForStableTranscript(page);
+          expect(
+            await log.evaluate((element) => element.scrollTop),
+          ).toBeGreaterThan(0);
+          await assertScreenTheme(page, 'stop', theme);
+          const capture = (stage: string) =>
+            page.screenshot({
+              path: testInfo.outputPath(`stop-${width}-${theme}-${stage}.png`),
+            });
+          await markTimeline(page, 'before-stop');
+          await capture('working');
+          const status = page.locator('[data-chat-status-pill]');
+          try {
+            await page
+              .getByRole('button', { name: 'Stop the current turn' })
+              .click();
+            await expect(status).toHaveText('Stopping…');
+            await capture('stopping');
+          } finally {
+            release();
+          }
+          await waitForStableTranscript(page);
+          await expect(status).toHaveText('Stopping…');
+          await expect(log.getByText(/^Stopped\./)).toHaveCount(0);
+          await expect(
+            row.getByRole('button', { name: 'Copy answer' }),
+          ).toHaveCount(0);
+          await emit({ method: 'turn.aborted', turnId, reason: 'interrupted' });
+          await expect(
+            row.getByText('Canceled', { exact: true }),
+          ).toBeVisible();
+          // Desktop hides action buttons until hover. The outcome must stay.
+          await page.mouse.move(0, 0);
+          const outcome = row
+            .getByRole('group', { name: 'Message actions' })
+            .getByText('Canceled', { exact: true });
+          await expect(outcome).toHaveCSS('opacity', '1');
+          const reply = row.getByText('Counting stock…', { exact: true });
+          expect((await outcome.boundingBox())!.x).toBeCloseTo(
+            (await reply.boundingBox())!.x,
+            0,
+          );
+          await expect(status).toHaveCount(0);
+          await expect(
+            row.getByRole('button', { name: 'Copy answer' }),
+          ).toBeInViewport();
+          await waitForStableTranscript(page);
+          await capture('canceled');
+          const timeline = await attachTimeline(page, testInfo, 'stop');
+          const start = timeline.marks.find(
+            (mark) => mark.label === 'before-stop',
+          )!.t;
+          const frames = timeline.frames.filter((frame) => frame.t >= start);
+          expect(frames.length).toBeGreaterThan(20);
+          expect(frames.every((frame) => frame.tracked && frame.composer)).toBe(
+            true,
+          );
+          for (const positions of [
+            frames.map(
+              (frame) =>
+                frame.logBottom - frame.clientHeight + frame.tracked!.offset,
+            ),
+            frames.map((frame) => frame.composer!.top),
+          ])
+            expect(
+              Math.max(...positions) - Math.min(...positions),
+            ).toBeLessThanOrEqual(1);
+        });
+      });
+    }
   }
 
   test('a reply that is cut off is explained once, live and after a reload', async ({

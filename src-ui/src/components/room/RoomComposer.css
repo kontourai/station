@@ -179,6 +179,13 @@
   box-shadow: var(--st-elev-2);
 }
 
+.room-mention-picker__options {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: inherit;
+}
+
 .room-mention-picker .button.room-mention-picker__option {
   display: flex;
   align-items: center;

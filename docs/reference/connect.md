@@ -888,7 +888,8 @@ device's name, granted scope, address and that `access` receipt, and
 `describeConnectedAccess` says what the device may do from them: only what the
 known scope proves, so a device with just its grant is told no more than the
 grant bounds. The compatibility handshake that follows carries the device's own
-bearer, because a Station answers a page on an added address only with it.
+bearer, so a Station that isn't updated yet answers a page on an added address
+too.
 
 With a code or scanned invitation, the dialog's action is **Connect**; only an
 address-only request reads **Request access**. When the code still needs

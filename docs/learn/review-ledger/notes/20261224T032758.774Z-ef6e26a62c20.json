@@ -1,0 +1,7 @@
+{
+  "revision": "a4cac5a85e26724ea03b2d6b1d40fae7d6cffa4c",
+
+  "notes": [
+    {"path":"docs/reference/station-docs.md","note":"Regenerated the shipped docs bundle after the api.md, sdk.md and workspace-surfaces.md edits.","inputs":["docs/reference/station-docs.md","src-server/tools/station-control-platform-tools.ts","src-server/tools/station-docs-content.ts"]}
+  ]
+}

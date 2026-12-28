@@ -1,0 +1,7 @@
+{
+  "revision": "a4cac5a85e26724ea03b2d6b1d40fae7d6cffa4c",
+
+  "notes": [
+    {"path":"docs/architecture/modules/workspace-surfaces.md","note":"Linked pull request search rows always carry provider now; the ?include=provider opt-in is gone (#4834).","inputs":["docs/architecture/modules/workspace-surfaces.md","src-server/services/search/__tests__/runtime-search.test.ts"]}
+  ]
+}
