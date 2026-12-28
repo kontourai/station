@@ -3231,6 +3231,13 @@ with that status rather than reporting an older host. The answers that mean
 `STATION_NOT_ANSWERING` (`station_not_answering`). The fetchers send the configured credential as a
 person and never send a station-control caller.
 
+For a compact preview, `@kontourai/station-sdk/session-digest` exports
+`getLatestTurnDigest(apiBase, conversationId, options?)`. It requests one
+turn directly. A 403, a 404 or an empty turn list returns `null`. Other
+request failures reject the call. Pass the current request scope and
+compare the returned `turnId` with the turn you intend to show. A newer
+turn may have finished since a notification arrived.
+
 ### `listMilestones` and `followMilestones`
 
 `@kontourai/station-sdk/client` reads the

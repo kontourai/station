@@ -2,6 +2,11 @@
 
 Canonical cross-package contract ownership for Station.
 
+Use `@kontourai/station-contracts/github-tool` for the detected GitHub CLI,
+download details and setup failures. `@kontourai/station-contracts/track-changes`
+describes the first Git snapshot of a Project folder, including the files
+that stay out and the reasons Station can refuse to start tracking.
+
 [`RunStatus`](../../packages/contracts/src/runs.ts) adds the nonterminal
 `request_unavailable` value for orchestration runs. Clients with exhaustive
 status handling should show that the request cannot currently be answered

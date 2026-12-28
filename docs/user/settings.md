@@ -1018,7 +1018,7 @@ replies. Station checks the channel and linked identity on each delivery.
 Turning off the preview pauses delivery and keeps the binding. Phone push
 and Slack bindings are pending.
 
-For **Crash-durable Station Agent**, an output-limit message means you should start a new turn to continue. Recovery replay for finished turns (completed, failed or cancelled) expires after seven days; this cleanup does not delete conversation history.
+For **Crash-durable Station Agent**, an output-limit message means you should start a new turn to continue. Station keeps recovery data for finished turns for up to seven days. When that time runs out, your chat history stays available. Deleting a chat also removes its recovery data once the agent is idle and its turns have settled.
 
 With **Hide warnings until they change** enabled, choose **Hide until it
 changes** on a supported warning. For example, you can hide a stale checkout

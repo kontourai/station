@@ -2739,9 +2739,11 @@ photographed, recorded per screen as `uiAudit` in `gallery/capture.json`
   this check accepts. A control under an open list (`role="listbox"`) is
   cleared too, when only one of the two is in a list and the list takes the
   press across the whole visible overlap; one that shows through at an edge is
-  reported. Scroll position is not credited, so content a user
-  could scroll clear of a bar is still reported (conservative by design);
-  controls the UA does not render, inside a closed `<details>`, are
+  reported. For the mobile New chat button over the Inbox list and the
+  closed dock over the content view, the floating action must take the
+  centre hit and the remaining scroll must let every control the list
+  scrolls clear that action. Other bar overlaps still count.
+  Controls the UA does not render, inside a closed `<details>`, are
   skipped; accepted limitation: the sheet test trusts markup, so a bar that
   carries `aria-modal="true"` or the `chat-dock` class is treated as a
   sheet), and, at the touch layout (600px wide or less), targets under 44px. Desktop is exempt from
