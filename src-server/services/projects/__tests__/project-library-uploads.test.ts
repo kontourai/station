@@ -161,6 +161,15 @@ test.each(['writeFile', 'sync', 'close'] as const)(
   },
 );
 
+test('a Project can be deleted before anybody has put a file into a Library', async () => {
+  const homeDir = makeTempDir('station-library-unused-');
+  const uploads = new ProjectLibraryUploads({ homeDir });
+  const deleteProject = vi.fn(async () => {});
+  await uploads.removeProject('never-used', deleteProject);
+  expect(deleteProject).toHaveBeenCalledOnce();
+  expect(await readdir(homeDir)).toEqual([]);
+});
+
 test('a changed upload folder leaves no temporary files beside the independent file', async () => {
   const homeDir = makeTempDir('library-exclusive-open-');
   const library = new ProjectLibraryUploads({ homeDir });

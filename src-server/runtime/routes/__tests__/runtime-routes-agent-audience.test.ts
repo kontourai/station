@@ -1412,7 +1412,9 @@ describe('configureRuntimeRoutes: an Agent is listed and usable only by its audi
     const deleted = await asOperator(base, '/api/projects/b-project', {
       method: 'DELETE',
     });
-    expect([deleted.status, deleted.body.success]).toEqual([200, true]);
+    // A refusal says why.
+    expect(deleted.status, JSON.stringify(deleted.body)).toBe(200);
+    expect(deleted.body.success).toBe(true);
     expect(
       membership.service
         .admissionsForResolvedPrincipal(B_REF.id)
