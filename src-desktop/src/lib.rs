@@ -17511,6 +17511,8 @@ mod tests {
         let root = directory.path();
         ensure_station_profile_store_root(root).unwrap();
         std::fs::create_dir(root.join("config")).unwrap();
+        // As in the app: on Windows the list is only read below protected folders.
+        prepare_station_profile_directories(root).unwrap();
         write_profile_store_genesis_marker(root).unwrap();
         let path = root.join("config/profiles.json");
         write_empty_station_profile_store(&path).unwrap();
@@ -18256,6 +18258,8 @@ mod tests {
         let root = directory.path();
         ensure_station_profile_store_root(root).unwrap();
         std::fs::create_dir(root.join("config")).unwrap();
+        // As in the app: on Windows the list is only read below protected folders.
+        prepare_station_profile_directories(root).unwrap();
         write_profile_store_genesis_marker(root).unwrap();
         let path = root.join("config/profiles.json");
         write_empty_station_profile_store(&path).unwrap();
