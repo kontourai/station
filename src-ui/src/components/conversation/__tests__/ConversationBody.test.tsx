@@ -10,7 +10,14 @@ import {
 import { EXECUTION_MODE } from '@kontourai/station-contracts/tool';
 import { setClientCredentialResolver } from '@kontourai/station-sdk/client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
+import {
+  act,
+  cleanup,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { afterEach, describe, expect, onTestFinished, test, vi } from 'vitest';
@@ -1388,9 +1395,14 @@ test.each(['host', 'direct', 'relay'] as const)(
     );
     expect(diagnostic.closest('details')?.open).toBe(false);
     expect(container.textContent).not.toMatch(/via Source|via Receiver/i);
-    await user.click(screen.getByRole('button', { name: /^Retry$/ }));
+    await user.click(screen.getByRole('button', { name: /^Send now$/ }));
     expect(retry).toHaveBeenCalledOnce();
-    await user.click(screen.getByRole('button', { name: /^Edit$/ }));
+    await user.click(
+      within(bubble as HTMLElement).getByRole('button', {
+        name: 'More message actions',
+      }),
+    );
+    await user.click(await screen.findByRole('menuitem', { name: 'Edit' }));
     await waitFor(() =>
       expect(container.querySelector('.message--delivery-not-sent')).toBeNull(),
     );

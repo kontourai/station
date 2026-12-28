@@ -84,6 +84,7 @@ async function fixtureHome(page: Page, origin: string, unexpected: string[]) {
     },
     '/config/app': { success: true, data: appConfig },
     '/notifications': { success: true, data: [] },
+    '/api/me/notifications': { success: true, data: [] },
     '/acp/connections': { success: true, data: [] },
   };
   await page.route(

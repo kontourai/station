@@ -37,19 +37,21 @@ export function useStillBeforeAllow(ref: RefObject<HTMLElement | null>) {
     let begun: Element | null = null;
     let frame = 0;
 
-    const shut = (button: HTMLElement) =>
-      performance.now() - (movedAt.get(button) ?? Number.NEGATIVE_INFINITY) <
-      STILL_MS;
+    /** How long it still stays shut. */
+    const rest = (button: HTMLElement) =>
+      (movedAt.get(button) ?? Number.NEGATIVE_INFINITY) +
+      STILL_MS -
+      performance.now();
+    const shut = (button: HTMLElement) => rest(button) > 0;
     const open = () => {
       opening = undefined;
       for (const button of movedAt.keys()) {
-        if (shut(button)) {
-          opening ??= setTimeout(open, STILL_MS);
-          continue;
-        }
+        if (shut(button)) continue;
         button.removeAttribute('aria-disabled');
         movedAt.delete(button);
       }
+      if (movedAt.size > 0)
+        opening = setTimeout(open, Math.min(...[...movedAt.keys()].map(rest)));
     };
     // A list that scrolls keeps its size while what is in it grows.
     const watched = new WeakSet<Element>();

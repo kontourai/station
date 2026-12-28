@@ -1,4 +1,5 @@
 import { Component, type ReactNode, type RefObject, useId } from 'react';
+import { AfterFirstView } from '../../app-shell/AfterFirstView';
 import { APP_DESTINATION_REGISTRY } from '../../app-shell/destination-registry';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { useMenuTriggerToggle } from '../../hooks/useMenuTriggerToggle';
@@ -142,13 +143,15 @@ function Bell({
           />
         ) : (
           authority && (
-            <LazyBoundary
-              load={loadForYouDot}
-              componentProps={{ id: forYou }}
-              pending={null}
-              // The bell works without it, and has no room to say more.
-              unavailable={() => null}
-            />
+            <AfterFirstView>
+              <LazyBoundary
+                load={loadForYouDot}
+                componentProps={{ id: forYou }}
+                pending={null}
+                // The bell works without it, and has no room to say more.
+                unavailable={() => null}
+              />
+            </AfterFirstView>
           )
         )}
       </button>

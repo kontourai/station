@@ -242,7 +242,7 @@ describe('ProjectTaskBoard', () => {
       1,
     );
     const card = within(lane('In progress')).getByRole('article');
-    expect(within(card).getByText('Working')).toBeTruthy();
+    expect(within(card).getByText('Claude Code is working')).toBeTruthy();
     expect(within(card).queryByText(/^(Active|Updated) /)).toBeNull();
     const title = within(card).getByRole('link', { name: 'Work running' });
     const pullRequest = within(card).getByRole('button', {
@@ -508,7 +508,7 @@ describe('ProjectTaskBoard', () => {
       card('engine').getByText('Waiting for another engine to start'),
     ).toBeTruthy();
     expect(
-      card('limit').getByText('Waiting on you · Usage limit reached'),
+      card('limit').getByText('Failed · Usage limit reached'),
     ).toBeTruthy();
     expect(card('scheduled').getByText('Waiting')).toBeTruthy();
     expect(
