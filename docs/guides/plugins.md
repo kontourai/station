@@ -1666,7 +1666,7 @@ whatever this provider answers.
 
 Station waits one second for `getStatus()`, then shows **Checking your
 sign-in…** and goes on asking. After ten seconds it shows **No answer from** your
-app's name with **Try again**.
+app's name, with **Try again** for the person who runs this Station.
 
 ```js
 // providers/auth.js

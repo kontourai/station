@@ -1,4 +1,5 @@
 import { describe, expect, test, vi } from 'vitest';
+import { withOperatorPrincipal } from '../../../__test-utils__/operator-principal.js';
 import { readJson as json } from '../../../__test-utils__/read-json.js';
 import {
   bindRuntimeLocalOperator,
@@ -50,6 +51,14 @@ describe('Auth Routes', () => {
         status: 'checking',
         expiresAt: null,
         message: '',
+        user: null,
+      });
+      // Only who runs this Station can see to it that the App answers.
+      expect(
+        await json(await withOperatorPrincipal(routes).request('/status')),
+      ).toMatchObject({
+        status: 'checking',
+        mayAskAgain: true,
         user: null,
       });
     } finally {

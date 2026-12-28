@@ -12,6 +12,8 @@ export interface AuthStatus {
  */
 export interface AppSignInWait extends Omit<AuthStatus, 'status'> {
   status: 'checking' | 'no-answer';
+  /** The reader runs this Station, and could see to it that the App answers. */
+  mayAskAgain?: true;
 }
 
 /** The words for that, where the name and the sign-in stand. */
