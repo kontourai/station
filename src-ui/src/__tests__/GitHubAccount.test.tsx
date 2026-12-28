@@ -127,7 +127,7 @@ test.each([
     says: 'Station refused to sign out of GitHub.',
   },
 ])(
-  'a sign-out that failed stays open with the reason, and the page reads again ($code)',
+  'a sign-out that failed with $code stays open with the reason, and the page reads again',
   async ({ status, code, says }) => {
     refusal = { status, code, error: 'Words of the server.' };
     const onSignedOut = open();
