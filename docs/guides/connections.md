@@ -2436,9 +2436,10 @@ for a repository added to an existing Project: the Project names it by an
 address other Stations can reach, so a path is refused before it is copied.
 Without Git on the Station computer, choosing **Clone from Git** says "Git isn't
 installed on" that Station, with **Use a folder** where a folder can be chosen,
-and **Add a repository** says the same. Station looks again every five seconds,
-so the form comes back once Git is there. On a Mac without Apple's developer
-tools it never starts `/usr/bin/git`, which would open Apple's install window.
+and **Add a repository** says the same. The form asks again by itself, and
+Station checks its computer again after at most a minute, so the form comes back
+about a minute after Git is installed. On a Mac without Apple's developer tools
+Station never starts `/usr/bin/git`, which would open Apple's install window.
 
 If Station refuses the source or the clone fails, the form stays open and the
 reason stands beside the URL, with **Use a folder instead** (only where a folder
