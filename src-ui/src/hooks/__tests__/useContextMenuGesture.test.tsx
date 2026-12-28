@@ -106,6 +106,39 @@ it('is not ended by a second finger beside the one that holds', () => {
   expect(pressed).not.toHaveBeenCalled();
 });
 
+it('guards only the first primary mousedown after the holding finger lifts', () => {
+  render(<List />);
+  hold();
+  const target = item('neighbour');
+  fireEvent.pointerUp(target, { pointerType: 'touch', pointerId: 2 });
+  expect(fireEvent.mouseDown(target)).toBe(true);
+  lift(item('held'));
+  expect(fireEvent.mouseDown(target, { button: 2 })).toBe(true);
+  expect(fireEvent.mouseDown(target)).toBe(false);
+  expect(fireEvent.mouseDown(target)).toBe(true);
+  expect(fireEvent.click(target)).toBe(false);
+});
+
+it('leaves a real mouse press alone even immediately after a hold', () => {
+  render(<List />);
+  hold();
+  lift(item('held'));
+  const target = item('neighbour');
+  fireEvent.pointerDown(target, { pointerType: 'mouse', isPrimary: true });
+  expect(fireEvent.mouseDown(target)).toBe(true);
+  fireEvent.pointerUp(target, { pointerType: 'mouse' });
+  fireEvent.mouseUp(target);
+  fireEvent.click(target);
+  expect(pressed.mock.calls).toEqual([['neighbour']]);
+});
+
+it('does not guard a mousedown after pointer cancellation', () => {
+  render(<List />);
+  hold();
+  fireEvent.pointerCancel(item('held'), { pointerType: 'touch' });
+  expect(fireEvent.mouseDown(item('neighbour'))).toBe(true);
+});
+
 it.each([
   ['a new press', () => finger(item('neighbour'))],
   ['a key', () => fireEvent.keyDown(item('neighbour'), { key: 'Enter' })],
