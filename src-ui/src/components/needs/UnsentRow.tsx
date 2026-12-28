@@ -1,9 +1,5 @@
 import { notificationSessionHref } from '@kontourai/station-contracts/notification';
 import { useState } from 'react';
-import {
-  type AnchoredMenuAction,
-  AnchoredMenuActions,
-} from '../AnchoredMenuActions';
 import { Button } from '../Button';
 import { unsentChat } from '../notifications/unsent-here';
 import type { UnsentMessage } from '../notifications/unsent-messages';
@@ -17,7 +13,7 @@ import { describeStationFailure } from '../../utils/stationFailure';
 
 /**
  * A message that never left this device: what it says, and the way to its chat,
- * where it can be sent. With `station` its menu can also deal with it here.
+ * where it can be sent. With `station` it can also be dealt with here.
  */
 export function UnsentRow({
   message,
@@ -28,7 +24,7 @@ export function UnsentRow({
   station?: OutboundStationIdentity;
   onOpen?: () => void;
 }) {
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState<'send' | 'discard'>();
   const [failure, setFailure] = useState<string>();
   const { id, conversationId, send } = message;
   const openChat = () => {
@@ -39,7 +35,7 @@ export function UnsentRow({
   };
   const run = async (action: 'send' | 'discard') => {
     if (busy || !station) return;
-    setBusy(true);
+    setBusy(action);
     setFailure(undefined);
     try {
       const { outboundDispatch } = await import('../../lib/outboundQueue');
@@ -52,57 +48,59 @@ export function UnsentRow({
     } catch (error) {
       setFailure(describeStationFailure(error).body);
     } finally {
-      setBusy(false);
+      setBusy(undefined);
     }
   };
-  const menu: AnchoredMenuAction[] = [
-    ...(send
-      ? [
-          {
-            id: 'send',
-            label: 'Send again',
-            onSelect: () => void run('send'),
-          },
-        ]
-      : []),
-    {
-      id: 'discard',
-      label: 'Discard message',
-      danger: true,
-      onSelect: () => void run('discard'),
-    },
-  ];
+  // Only these words are the sign; the rest of the line says why.
+  const [, sign, why] = /^(Not sent)?(.*)$/.exec(failure ?? message.why)!;
   return (
-    <li className="need-row">
+    <li className="need-row need-row--unsent">
       {/* The chat list's sign for "Not sent". */}
       <NeedMark kind="failed" />
       <button type="button" className="need-row__text" onClick={openChat}>
         <span className="need-row__title">{message.text}</span>
         <span className="need-row__detail" role="status">
-          {failure ?? message.why}
+          {sign && <span className="need-row__unsent">{sign}</span>}
+          {why}
         </span>
       </button>
       <span className="need-row__time">
         {formatNotificationTime(new Date(message.at).toISOString())}
       </span>
-      {/* Visible on touch as well: Discard is half of this decision. */}
-      {station && (
-        <span className="need-row__own-menu">
-          <AnchoredMenuActions
-            items={menu}
-            label={`Actions for ${message.text}`}
-          />
-        </span>
-      )}
-      <Button
-        size="sm"
-        className="need-row__do"
-        pending={busy}
-        aria-label={`Open chat: ${message.text}`}
-        onClick={openChat}
-      >
-        Open chat
-      </Button>
+      <span className="need-row__answers">
+        {station && send && (
+          <Button
+            size="sm"
+            pending={busy === 'send'}
+            disabled={busy !== undefined}
+            aria-label={`Send now: ${message.text}`}
+            onClick={() => void run('send')}
+          >
+            Send now
+          </Button>
+        )}
+        {station && (
+          <Button
+            size="sm"
+            variant="ghost"
+            pending={busy === 'discard'}
+            disabled={busy !== undefined}
+            aria-label={`Discard: ${message.text}`}
+            onClick={() => void run('discard')}
+          >
+            Discard
+          </Button>
+        )}
+        <Button
+          size="sm"
+          // Where it can't be sent from here, this is the way on.
+          variant={station && send ? 'ghost' : 'secondary'}
+          aria-label={`Open chat: ${message.text}`}
+          onClick={openChat}
+        >
+          Open chat
+        </Button>
+      </span>
     </li>
   );
 }

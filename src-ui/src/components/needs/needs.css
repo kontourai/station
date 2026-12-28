@@ -177,8 +177,47 @@
   border-block-start: var(--k-border-thin) solid var(--k-line);
 }
 
-/* A menu that is half of the decision, so it shows on touch as well. */
-.need-row__own-menu {
-  display: inline-flex;
+/* A message that was not sent: its answers in one line beside it, and on a
+   narrow list below its words, which then have the whole width. */
+.need-row__unsent {
+  color: var(--st-danger-ink);
+}
+.need-row__answers {
+  display: flex;
   flex: none;
+  align-items: center;
+  gap: var(--k-space-1);
+}
+.need-row__answers > .button {
+  min-block-size: max(var(--st-control-h), var(--touch-target-min, 0px));
+  font-size: var(--st-body);
+}
+@container (inline-size < 30rem) {
+  .need-row--unsent {
+    flex-wrap: wrap;
+    align-content: center;
+    padding-block: var(--k-space-3) var(--k-space-2);
+    row-gap: var(--k-space-1);
+  }
+  .need-row--unsent > .need-row__text {
+    flex-basis: calc(100% - 2rem - var(--k-space-3));
+    block-size: auto;
+  }
+  .need-row > .need-row__text .need-row__detail:has(> .need-row__unsent) {
+    display: block;
+    white-space: nowrap;
+  }
+  .need-row__answers {
+    flex-basis: 100%;
+    flex-wrap: wrap;
+    /* Under the words, or on the narrowest phones under the mark: all three
+       answers stay in one line. */
+    padding-inline-start: clamp(
+      0px,
+      (100cqi - 19rem) *
+      999,
+      2rem +
+      var(--k-space-3)
+    );
+  }
 }

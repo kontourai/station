@@ -10,7 +10,7 @@ export interface UnsentMessage {
   projectSlug?: string;
   conversationId?: string;
   sessionId: string;
-  /** How "Send again" sends it; absent when sending again can't work. */
+  /** How "Send now" sends it; absent when sending can't work. */
   send?: 'retry' | 'held';
 }
 
