@@ -17,6 +17,13 @@ const FOR_YOU_CATEGORIES: ReadonlySet<string> = new Set([
   'agent-offer',
 ]);
 
+/** A member's Inbox while nothing is for them, on the page and in the bell. */
+export const MENTIONS_EMPTY = {
+  label: 'No mentions yet',
+  description:
+    'When someone mentions you in one of your Projects, it shows here.',
+};
+
 /** The same-origin path a record opens, or undefined. */
 function targetPath(notification: Notification) {
   const target = readNotificationEnvelope(notification)?.target;

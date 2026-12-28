@@ -65,7 +65,7 @@ import {
   useInboxUpdateCompletion,
 } from './inbox-updates';
 import { useInboxContext } from './inboxContext';
-import { usePersonMentions } from './person-mentions';
+import { MENTIONS_EMPTY, usePersonMentions } from './person-mentions';
 import { snoozeMenuItems, useInboxSnooze } from './snooze';
 import { needsYouHere, useUnsentHere } from './unsent-here';
 import { useMarkChatOpened, useUnreadChats } from './useUnreadChats';
@@ -527,8 +527,10 @@ function NotificationHistoryPanel({
               </>
             )}
             {current &&
-              inbox.attentionComplete &&
-              inbox.notificationsComplete &&
+              // A member reads neither list; theirs is what is for them.
+              (inbox.member
+                ? !feed.isError
+                : inbox.attentionComplete && inbox.notificationsComplete) &&
               !aboveLoading &&
               !error &&
               !inbox.unavailableSources.length &&
@@ -539,8 +541,14 @@ function NotificationHistoryPanel({
                 <div className="notification-history__content--state">
                   <Empty
                     variant="compact"
-                    label="Nothing needs you"
-                    description={INBOX_EMPTY_DESCRIPTION}
+                    label={
+                      inbox.member ? MENTIONS_EMPTY.label : 'Nothing needs you'
+                    }
+                    description={
+                      inbox.member
+                        ? MENTIONS_EMPTY.description
+                        : INBOX_EMPTY_DESCRIPTION
+                    }
                   />
                 </div>
               )}

@@ -640,14 +640,18 @@ function AttentionAction({
     // Taken over, paused or deleted on its own page, where what it does stands.
     case 'automations-held':
       return (
-        <a className="attention-open-link" href={item.openHref}>
-          {item.source.jobIds.length === 1
-            ? 'Open automation'
-            : 'Open automations'}
-        </a>
+        <OneStepThere
+          href={item.openHref}
+          label={
+            item.source.jobIds.length === 1
+              ? 'Open automation'
+              : 'Open automations'
+          }
+          onOpen={onOpen}
+        />
       );
     case 'access-tokens-waiting':
-      return <OpenPeople href={item.openHref} />;
+      return <OpenPeople href={item.openHref} onOpen={onOpen} />;
     case 'login-owner':
       return <LoginOwnerActions item={item} onOpen={onOpen} />;
     case 'automation-stopped':
@@ -950,14 +954,10 @@ function ProposedChangeActions({
   );
 }
 
-function OpenPeople({ href }: { href: string }) {
+function OpenPeople({ href, onOpen }: { href: string; onOpen?: () => void }) {
   const people = useStationPeopleQuery(undefined, { refetchOnMount: 'always' });
   if (!people.isSuccess) return null;
-  return (
-    <a className="attention-open-link" href={href}>
-      Open People
-    </a>
-  );
+  return <OneStepThere href={href} label="Open People" onOpen={onOpen} />;
 }
 
 /** "Is <login> you?": one answer for everything under that login. */
