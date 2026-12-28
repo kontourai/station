@@ -6,7 +6,7 @@ import {
   listProjectLayouts,
 } from '@kontourai/station-sdk/client';
 import { useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
+import { type RefObject, useRef, useState } from 'react';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { useSettledWrite } from '../../hooks/useSettledWrite';
 import { ADD_WORDS, writeWords } from '../SettledOutcome';
@@ -19,7 +19,13 @@ type ViewAction =
   | { kind: 'add'; id: string; app: string; found?: string }
   | { kind: 'show'; slug: string };
 
-export function useAddAppView(projectSlug: string) {
+export function useAddAppView(
+  projectSlug: string,
+  /** Shared by the rows of one project; without it this write is alone. */
+  shared?: RefObject<Promise<unknown>>,
+) {
+  const own = useRef<Promise<unknown>>(Promise.resolve());
+  const turn = shared ?? own;
   const scope = useHostRequestAuthorityScope();
   const client = useQueryClient();
   const update = useUpdateProjectMutation();
@@ -36,19 +42,25 @@ export function useAddAppView(projectSlug: string) {
         );
         return view.slug;
       }
-      const project = await getProject(scope.apiBase, projectSlug, {
-        requestScope: scope,
+      // It writes the whole list of hidden views, so two of them take turns.
+      const showing = turn.current.then(async () => {
+        const project = await getProject(scope.apiBase, projectSlug, {
+          requestScope: scope,
+        });
+        if (!scope.isCurrent()) throw new Error('Station connection changed.');
+        await update.mutateAsync({
+          slug: projectSlug,
+          requestScope: scope,
+          views: {
+            ...project.views,
+            hidden:
+              project.views?.hidden?.filter((slug) => slug !== action.slug) ??
+              [],
+          },
+        });
       });
-      if (!scope.isCurrent()) throw new Error('Station connection changed.');
-      await update.mutateAsync({
-        slug: projectSlug,
-        requestScope: scope,
-        views: {
-          ...project.views,
-          hidden:
-            project.views?.hidden?.filter((slug) => slug !== action.slug) ?? [],
-        },
-      });
+      turn.current = showing.catch(() => {});
+      await showing;
       return action.slug;
     },
     readBack: async (action) => {
@@ -97,7 +109,6 @@ export function useAddAppView(projectSlug: string) {
   }
   return {
     pending: write.pending,
-    target,
     notice:
       write.state.kind === 'saved'
         ? { tone: 'success' as const, text: words.done }
