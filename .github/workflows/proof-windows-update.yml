@@ -77,9 +77,9 @@ jobs:
       - name: The lock, the first start and the waiting dialog
         shell: pwsh
         run: |
-          cargo test --manifest-path src-desktop/Cargo.toml --lib -- --test-threads=4 an_old_empty_lock a_store_that_stays_busy a_busy_store a_first_start_that_is_stuck wherever_the_first native_private_acl 2>&1 | Tee-Object own.log
+          cargo test --manifest-path src-desktop/Cargo.toml --lib -- --test-threads=4 an_old_empty_lock a_store_that_stays_busy a_busy_store a_first_start_that_is_stuck wherever_the_first native_private_acl a_waiting_app_clears a_write_that_lost_its_lock a_read_takes_the_lock 2>&1 | Tee-Object own.log
           $own = $LASTEXITCODE
-          if ((Select-String -Path own.log -Pattern '^test result: ok\. (\d+) passed').Matches[0].Groups[1].Value -lt 6) { throw 'not all six ran' }
+          if ((Select-String -Path own.log -Pattern '^test result: ok\. (\d+) passed').Matches[0].Groups[1].Value -lt 9) { throw 'not all nine ran' }
           if ($own -ne 0) { throw 'red' }
       - name: Everything else, for comparison
         if: always()
@@ -101,7 +101,7 @@ jobs:
       fail-fast: false
       max-parallel: 3
       matrix:
-        part: [both, orphan, history, look, look-noscan, count]
+        part: [locks, both, count]
     permissions: { contents: read, actions: read }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -122,5 +122,37 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: first-start-${{ matrix.part }}
+          path: ${{ runner.temp }}/proof
+          retention-days: 14
+  update:
+    name: Attempt ${{ matrix.attempt }}
+    needs: [build, first-start]
+    # Three machines at a time in all, so one after the other, whatever the first says.
+    if: ${{ !cancelled() && needs.build.result == 'success' }}
+    runs-on: windows-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      max-parallel: 3
+      matrix:
+        attempt: [0, 1] # the others had their own run: 52165221653
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version-file: .nvmrc }
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: { name: windows-installer, path: built }
+      - name: Download the older version
+        shell: pwsh
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: gh release download nightly-desktop --repo kontourai/station --dir older --pattern 'station-0.2.0-nightly.20261225.3-windows-x86_64-setup.exe'
+      - name: Update
+        shell: pwsh
+        run: ./proof/windows-update/proof.ps1 -InstallerA (Resolve-Path older/*setup.exe) -InstallerB (Get-ChildItem built -Recurse -Filter *setup.exe | Select-Object -First 1).FullName -Out "$env:RUNNER_TEMP/proof" -Attempt ${{ matrix.attempt }}
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: windows-update-${{ matrix.attempt }}
           path: ${{ runner.temp }}/proof
           retention-days: 14

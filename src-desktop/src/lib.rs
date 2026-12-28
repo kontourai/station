@@ -7838,10 +7838,19 @@ fn profile_lock_record_created_at(record: &ParsedStationProfileLockRecord) -> u6
 }
 
 #[cfg(not(mobile))]
+#[track_caller]
 fn lock_station_profiles_for_app(
     app: &AppHandle,
     path: &std::path::Path,
 ) -> Result<StationProfileLock, String> {
+    log::info!("proof: the list's lock, asked for in {}", {
+        let caller = std::panic::Location::caller();
+        format!(
+            "{}:{}",
+            caller.file().rsplit(['/', '\\']).next().unwrap_or(""),
+            caller.line()
+        )
+    });
     let own_pid = std::process::id();
     let birth = native_profile_lock_birth(app, own_pid)?
         .ok_or_else(|| "saved Station lock process identity is unavailable".to_string())?;
@@ -8389,6 +8398,7 @@ fn station_profile_store_write_internal(
 trait ProfileWriteHost {
     fn path(&self) -> Result<std::path::PathBuf, String>;
     fn genesis(&self, root: &std::path::Path) -> Result<(), String>;
+    #[track_caller]
     fn lock(&self, path: &std::path::Path) -> Result<StationProfileLock, String>;
     fn invalidate_removed_routes(
         &self,
@@ -8432,6 +8442,7 @@ impl ProfileWriteHost for AppProfileWriteHost<'_> {
             Ok(())
         }
     }
+    #[track_caller]
     fn lock(&self, path: &std::path::Path) -> Result<StationProfileLock, String> {
         lock_station_profiles_for_app(self.app, path)
     }
