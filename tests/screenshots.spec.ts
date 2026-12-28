@@ -7915,7 +7915,8 @@ function factoryRehearsalScreens(): Screen[] {
     (['dark', 'light'] as const).flatMap((theme) =>
       [DESKTOP, MOBILE].map((viewport): Screen => {
         const name = `factory-rehearsal-${mode}-${theme}-${viewport === MOBILE ? 'mobile' : 'desktop'}`;
-        const slug = `gallery-${name}`;
+        const baseSlug = `gallery-${name}`;
+        let slug = baseSlug;
         const api = resolveE2EApiBase();
         const setting = `${api}/api/feature-previews/open-factory-runs`;
         let request: ReturnType<typeof createAuthenticatedE2ERequest>;
@@ -7937,7 +7938,9 @@ function factoryRehearsalScreens(): Screen[] {
         return {
           name,
           title: `Factory rehearsal — ${mode}, ${theme}, ${viewport.width}px`,
-          path: `/projects/${slug}/edit?section=open-factory-runs`,
+          get path() {
+            return `/projects/${slug}/edit?section=open-factory-runs`;
+          },
           viewport,
           captureTheme: theme,
           async beforeGoto(page) {
@@ -7962,12 +7965,11 @@ function factoryRehearsalScreens(): Screen[] {
                 })
               ).ok(),
             ).toBe(true);
-            // Deleting the Project leaves its checkout intact. A second
-            // capture needs its own initial commit in a fresh repository.
+            // Deletion leaves the checkout and any rehearsal Task behind.
+            // The Task still reserves the Project's short name.
             attempt++;
-            const workingDirectory = test
-              .info()
-              .outputPath(attempt === 1 ? slug : `${slug}-attempt-${attempt}`);
+            slug = attempt === 1 ? baseSlug : `${baseSlug}-attempt-${attempt}`;
+            const workingDirectory = test.info().outputPath(slug);
             mkdirSync(workingDirectory);
             repository = workingDirectory;
             mkdirSync(join(workingDirectory, 'workers/foreman'), {
@@ -13516,14 +13518,21 @@ test('Factory rehearsal can start a fresh capture after stopping before navigati
   if (!screen?.beforeGoto || !screen.cleanup)
     throw new Error(`Missing rehearsal fixture for ${name}`);
   const request = createAuthenticatedE2ERequest(page.request);
-  const url = `${resolveE2EApiBase()}/api/projects/gallery-${name}`;
+  const slugs = new Set<string>();
   const directories = new Set<string>();
   for (let attempt = 1; attempt <= 2; attempt++) {
     try {
       await screen.beforeGoto(page);
-      const response = await request.get(url);
+      const [projectPath] = screen.path.split('/edit?');
+      const response = await request.get(
+        `${resolveE2EApiBase()}/api${projectPath}`,
+      );
       expect(response.ok()).toBe(true);
-      const { workingDirectory } = (await response.json()).data;
+      const { slug, workingDirectory } = (await response.json()).data;
+      expect(screen.path).toBe(
+        `/projects/${slug}/edit?section=open-factory-runs`,
+      );
+      slugs.add(slug);
       expect(workingDirectory).toBeTruthy();
       directories.add(workingDirectory);
       const committed = execFileSyncBounded(
@@ -13539,6 +13548,7 @@ test('Factory rehearsal can start a fresh capture after stopping before navigati
       await screen.cleanup();
     }
   }
+  expect(slugs.size).toBe(2);
   expect(directories.size).toBe(2);
   for (const directory of directories)
     expect(existsSync(directory)).toBe(false);
