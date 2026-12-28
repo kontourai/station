@@ -65,6 +65,9 @@ function encodePng(width: number, height: number, noise = false): Buffer {
 
 const makeTempDir = trackTempDirs();
 
+/** Windows has other rights and links: see `host-image-capture.windows.test.ts`. */
+const windows = process.platform === 'win32';
+
 describe('host image destinations', () => {
   test('reads inline, angle-bracketed, titled and reference images, not code', () => {
     const markdown = [
@@ -204,7 +207,10 @@ describe('captureHostImages', () => {
     ]);
   });
 
-  test('a shared temp directory, an ancestor of one, or a world-writable folder is never a working-folder root', async () => {
+  test('a shared temp directory, an ancestor of one, or a world-writable folder is never a working-folder root', async ({
+    skip,
+  }) => {
+    skip(windows, 'POSIX rights');
     const shared = join(base, 'shared-tmp');
     const open = join(base, 'world-writable');
     const project = join(shared, 'project');
@@ -233,7 +239,10 @@ describe('captureHostImages', () => {
     ).toEqual([]);
   });
 
-  test('a folder under a world-writable, non-sticky ancestor is not a root; under a sticky one it is', async () => {
+  test('a folder under a world-writable, non-sticky ancestor is not a root; under a sticky one it is', async ({
+    skip,
+  }) => {
+    skip(windows, 'POSIX rights');
     const open = join(base, 'open');
     const sticky = join(base, 'sticky');
     mkdirSync(join(open, 'proj'), { recursive: true });
@@ -254,7 +263,10 @@ describe('captureHostImages', () => {
     ]);
   });
 
-  test('a working folder swapped for a link under an open ancestor is refused, judged on the path as given', async () => {
+  test('a working folder swapped for a link under an open ancestor is refused, judged on the path as given', async ({
+    skip,
+  }) => {
+    skip(windows, 'POSIX rights');
     const open = join(base, 'open');
     const secret = join(base, 'private', 'secret');
     mkdirSync(open);
@@ -275,7 +287,10 @@ describe('captureHostImages', () => {
     expect(await workingFolderSwappable(secret)).toBe(false);
   });
 
-  test('a link chain is walked one hop at a time: a link held in an open folder further along is caught', async () => {
+  test('a link chain is walked one hop at a time: a link held in an open folder further along is caught', async ({
+    skip,
+  }) => {
+    skip(windows, 'POSIX rights');
     // The review probe: x is open (0777, no sticky) and holds b, a link to a
     // safe folder; a is a link to x/b/proj. Resolving a whole chain at once
     // skips x, and anyone could replace x/b.
@@ -296,7 +311,10 @@ describe('captureHostImages', () => {
     expect(await workingFolderSwappable(join(base, 'rel-safe'))).toBe(false);
   });
 
-  test('a chain of 41 links is refused, 40 is followed: the link cap, not the depth cap', async () => {
+  test('a chain of 41 links is refused, 40 is followed: the link cap, not the depth cap', async ({
+    skip,
+  }) => {
+    skip(windows, 'POSIX rights');
     const target = join(base, 'chain-target');
     mkdirSync(target);
     const link = (i: number) => join(base, `chain-${i}`);
@@ -323,7 +341,8 @@ describe('captureHostImages', () => {
     expect(refusals).toEqual([['relative/worktree', 'not-absolute']]);
   });
 
-  test('depth and link count are limited separately', async () => {
+  test('depth and link count are limited separately', async ({ skip }) => {
+    skip(windows, 'POSIX rights');
     // 70 nested folders: deeper than the old 64-step cap, a normal path.
     let deep = join(base, 'deep');
     for (let i = 0; i < 70; i += 1) deep = join(deep, 'd');
@@ -347,7 +366,8 @@ describe('captureHostImages', () => {
     ]);
   });
 
-  test('a refused working folder says why', async () => {
+  test('a refused working folder says why', async ({ skip }) => {
+    skip(windows, 'POSIX rights');
     const refusals: Array<[string, string]> = [];
     const open = join(base, 'why-open');
     mkdirSync(join(open, 'proj'), { recursive: true });
@@ -385,7 +405,10 @@ describe('captureHostImages', () => {
     expect(await workingFolderSwappable(join(shared, 'proj'))).toBe(true);
   });
 
-  test('the default shared-temp list covers /tmp, /var/tmp and the process temp dir, through the real resolver', async () => {
+  test('the default shared-temp list covers /tmp, /var/tmp and the process temp dir, through the real resolver', async ({
+    skip,
+  }) => {
+    skip(windows, 'POSIX rights');
     const shared = await defaultSharedTempDirs();
     for (const path of ['/tmp', '/var/tmp', tmpdir()])
       expect(containsSharedTemp(realpathSync(path), shared), path).toBe(true);
@@ -416,7 +439,10 @@ describe('captureHostImages', () => {
     ]);
   });
 
-  test('admits a path through a symlinked prefix of a root (macOS /tmp is /private/tmp)', async () => {
+  test('admits a path through a symlinked prefix of a root (macOS /tmp is /private/tmp)', async ({
+    skip,
+  }) => {
+    skip(windows, 'POSIX rights');
     writeFileSync(join(root, 'shot.png'), fixture('chromium.png'));
     const alias = join(base, 'alias');
     symlinkSync(root, alias);
@@ -430,7 +456,10 @@ describe('captureHostImages', () => {
     ]);
   });
 
-  test('refuses a symlink inside the root that resolves outside it', async () => {
+  test('refuses a symlink inside the root that resolves outside it', async ({
+    skip,
+  }) => {
+    skip(windows, 'POSIX rights');
     writeFileSync(join(outside, 'secret.png'), fixture('chromium.png'));
     symlinkSync(join(outside, 'secret.png'), join(root, 'link.png'));
     symlinkSync(outside, join(root, 'linked-dir'));
@@ -459,7 +488,10 @@ describe('captureHostImages', () => {
     ]);
   });
 
-  test('refuses an image in a folder every user can write to, inside the root', async () => {
+  test('refuses an image in a folder every user can write to, inside the root', async ({
+    skip,
+  }) => {
+    skip(windows, 'POSIX rights');
     mkdirSync(join(root, 'drop'));
     chmodSync(join(root, 'drop'), 0o777);
     writeFileSync(join(root, 'drop', 'x.png'), fixture('chromium.png'));
