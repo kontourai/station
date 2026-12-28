@@ -1,4 +1,9 @@
 #!/usr/bin/env node
+import { spawn } from 'node:child_process';
+import { existsSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 /**
  * CLI / agent end-to-end lane.
  *
@@ -25,11 +30,7 @@
  * unavailable, so it is safe to run anywhere — it only adds signal when a local
  * model is present. Run via `npm run verify:cli-e2e`.
  */
-import { spawn } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { isolatedRunnerEnv } from './lib/e2e-host-engines.mjs';
 import { findFreePort } from './lib/free-ports.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -90,7 +91,7 @@ function run(cmd, args, opts = {}) {
   return new Promise((resolve) => {
     const child = spawn(cmd, args, {
       cwd: ROOT,
-      env: { ...process.env, ...opts.env },
+      env: { ...isolatedRunnerEnv(), ...opts.env },
       stdio: ['ignore', 'pipe', 'pipe'],
     });
     let stdout = '';
@@ -123,7 +124,7 @@ async function main() {
   const server = spawn('node', ['dist-server/command-station.js'], {
     cwd: ROOT,
     env: {
-      ...process.env,
+      ...isolatedRunnerEnv(),
       // STATION_HOME isolates the data dir; a wrong/missing var silently falls
       // back to the real ~/.station.
       STATION_ROOT: root,

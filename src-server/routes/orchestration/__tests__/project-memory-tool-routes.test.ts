@@ -31,7 +31,16 @@ const SESSIONS: Record<string, string | undefined> = {
   'session-export': 'export',
   'session-billing': 'billing',
   'session-loose': undefined,
+  'session-member-export': 'export',
+  'session-for-nobody': 'export',
 };
+/** Sessions that belong to the Project owner; the member's does not. */
+const OWNERS_SESSIONS = new Set([
+  'session-export',
+  'session-billing',
+  'session-loose',
+  'session-for-nobody',
+]);
 
 describe('Project memory tool routes', () => {
   const makeTempDir = trackTempDirs();
@@ -48,7 +57,14 @@ describe('Project memory tool routes', () => {
         bindStationControlRequestAuthority(c.req.raw, {
           kind: 'caller',
           boundOperator: false,
-          caller: { sessionId, assurance: 'bound' },
+          caller: {
+            sessionId,
+            assurance: 'bound',
+            // As Station recorded it; an agent nobody acts through has none.
+            ...(sessionId === 'session-for-nobody'
+              ? {}
+              : { principal: { id: 'owner', source: 'session-owner' } }),
+          },
         } as never);
       await next();
     });
@@ -61,6 +77,9 @@ describe('Project memory tool routes', () => {
         memory,
         projectOfSession: (sessionId) => SESSIONS[sessionId],
         authorLabel: () => 'coder',
+        sessionOwnerMayReadMemory: (sessionId, projectSlug) =>
+          OWNERS_SESSIONS.has(sessionId) && projectSlug === SESSIONS[sessionId],
+        actingPersonMayChangeMemory: (principalId) => principalId === 'owner',
       }),
     );
     return root;
@@ -122,6 +141,65 @@ describe('Project memory tool routes', () => {
         .status,
     ).toBe(200);
     expect(await memory.listNotes('export')).toEqual([]);
+  });
+
+  // The memory is the Project owner's: an Agent of a member's Session in the
+  // same Project reads, adds and forgets none of it.
+  test('an Agent of a Session that is not the owner’s is refused every leaf', async () => {
+    const memory = new ProjectMemoryStore(makeTempDir('memory-tools-member-'));
+    const root = app(memory);
+    const saved = await body(
+      await call(root, 'session-export', '', {
+        method: 'POST',
+        body: JSON.stringify({ title: 'Owner only', body: 'Pricing.' }),
+      }),
+    );
+    for (const [path, init] of [
+      ['', {}],
+      [`/${saved.data.id}`, {}],
+      ['', { method: 'POST', body: JSON.stringify({ title: 'x', body: 'y' }) }],
+      [`/${saved.data.id}`, { method: 'DELETE' }],
+    ] as const) {
+      const refused = await call(root, 'session-member-export', path, init);
+      const text = await refused.text();
+      expect(refused.status, `${init.method ?? 'GET'} ${path}`).toBe(403);
+      expect(JSON.parse(text).code).toBe('restricted');
+      expect(text).not.toContain('Owner only');
+    }
+    expect((await memory.listNotes('export')).map((n) => n.title)).toEqual([
+      'Owner only',
+    ]);
+  });
+
+  test('an Agent that acts for nobody reads, but saves and forgets nothing', async () => {
+    const memory = new ProjectMemoryStore(makeTempDir('memory-tools-'));
+    const note = await memory.createNote(
+      'export',
+      { title: 'Friday release', body: 'Moved.' },
+      { kind: 'person', label: 'Owner' },
+    );
+    const root = app(memory);
+    const nobody = 'session-for-nobody';
+    expect((await call(root, nobody)).status).toBe(200);
+    expect((await call(root, nobody, `/${note.id}`)).status).toBe(200);
+    for (const [path, init] of [
+      [
+        '',
+        {
+          method: 'POST',
+          // Naming somebody in the call changes nothing.
+          body: JSON.stringify({ title: 'A', body: 'B', principal: 'owner' }),
+        },
+      ],
+      [`/${note.id}`, { method: 'DELETE' }],
+    ] as const) {
+      const refused = await call(root, nobody, path, init);
+      expect(refused.status).toBe(403);
+      expect((await body(refused)).code).toBe('acting_person_required');
+    }
+    expect((await memory.listNotes('export')).map(({ id }) => id)).toEqual([
+      note.id,
+    ]);
   });
 
   test('refuses outside a Project, without a caller, from outside, and while off', async () => {

@@ -10,7 +10,7 @@
  * control: the same planted file does widen an operator session, which proves
  * the plant reached Codex. Hosts without a `codex` binary skip loudly.
  */
-import { spawnSync } from 'node:child_process';
+
 import {
   chmodSync,
   existsSync,
@@ -29,6 +29,7 @@ import type {
 } from '@kontourai/station-contracts/provider';
 import type { CanonicalRuntimeEvent } from '@kontourai/station-contracts/runtime-events';
 import { afterAll, beforeAll, describe, expect, test, vi } from 'vitest';
+import { spawnSync } from '../../../scripts/__tests__/helpers/test-process.js';
 import { trackTempDirs } from '../../__test-utils__/temp-dirs.js';
 import { ConfinementRefusedError } from '../../security/confinement/confinement-provider.js';
 import {

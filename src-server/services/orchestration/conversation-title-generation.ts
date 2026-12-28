@@ -24,6 +24,12 @@ export interface ConversationTitleGenerationDeps {
   /** Whether a title model is configured now (`resolveTitleModel`). */
   enabled(): boolean;
   /**
+   * Whether the chat is the Station owner's. The owner's title model names
+   * only the owner's chats; anyone else's keeps the title its first message
+   * gave it. Absent: every chat.
+   */
+  ownersChat?(threadId: string): boolean;
+  /**
    * One bounded model call (`generateConversationTitle`): resolves null on
    * timeout, failure or a disabled model, and never throws by contract. A
    * throw is still caught here.
@@ -78,6 +84,7 @@ export class ConversationTitleGeneration {
     if (this.stopped || event.method !== 'turn.completed') return;
     if (this.attempted.has(event.threadId)) return;
     if (!this.deps.enabled()) return;
+    if (this.deps.ownersChat && !this.deps.ownersChat(event.threadId)) return;
     const candidate = this.deps.eventStore.conversationTitleGenerationCandidate(
       event.threadId,
     );

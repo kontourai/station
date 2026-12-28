@@ -1,0 +1,9 @@
+{
+  "revision": "246541be9fca6b3c1b9ec89011da1eb411558288",
+
+  "notes": [
+    {"path":"docs/architecture/modules/work-and-projects.md","note":"Integration review of project-library-routes.ts after merging the Library path-integrity fix with authority model v2: the file is the Library fix's version plus the v2 rule that a session owner other than the operator's gets no session Library (heldToProjectRoles with isOperatorOwnerId). The Library section's claims (the operator's chats in the Project read the Library, refused for chats started before the Project was recorded, unavailable on unverifiable filesystems) are unaffected.","inputs":["src-server/routes/projects/project-library-routes.ts"]},
+
+    {"path":"docs/user/concepts.md","note":"Integration review of project-library-routes.ts after merging the Library path-integrity fix with authority model v2: the file is the Library fix's version plus the v2 rule that a session owner other than the operator's gets no session Library (heldToProjectRoles with isOperatorOwnerId). The Library section's claims (the operator's chats in the Project read the Library, refused for chats started before the Project was recorded, unavailable on unverifiable filesystems) are unaffected.","inputs":["src-server/routes/projects/project-library-routes.ts"]}
+  ]
+}

@@ -237,7 +237,13 @@ describe('central runtime HTTP security boundary', () => {
     expect(observed).toEqual([
       {
         version: 1,
-        actor: { kind: 'device', deviceId: 'device-auth-7' },
+        // RD-1: the device has no owner standing, so the origin a send
+        // records says it is narrowed.
+        actor: {
+          kind: 'device',
+          deviceId: 'device-auth-7',
+          standing: 'narrowed',
+        },
         reported: { version: 1, surface: 'mobile', build: '1.2.3' },
       },
     ]);

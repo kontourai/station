@@ -865,6 +865,8 @@ export class ConnectionService {
     string,
     ModelCheckObservation
   >();
+  /** Checks a person asked for; a listing of the models is not one. */
+  private readonly testedModelConnections = new Map<string, string>();
   private modelInventoryEpoch = 0;
   private modelInventorySnapshot: LaunchableModelInventory | null = null;
   private modelInventoryRefresh: ModelInventoryRefreshGeneration | null = null;
@@ -1193,6 +1195,11 @@ export class ConnectionService {
         ),
       source: 'catalog-discovery',
     });
+  }
+
+  /** When a person last checked this model connection, in this run. */
+  testedAt(connectionId: string): string | undefined {
+    return this.testedModelConnections.get(connectionId);
   }
 
   /**
@@ -3931,6 +3938,7 @@ export class ConnectionService {
       // so the connection view, the hub card and the provider page all read
       // one derivation instead of the prerequisite guess.
       const checkedAt = new Date().toISOString();
+      this.testedModelConnections.set(id, checkedAt);
       this.recordModelCheck(id, {
         configurationFingerprint: connectionFingerprint(providerConnection),
         checkedAt,

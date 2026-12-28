@@ -1,0 +1,105 @@
+{
+  "revision": "6f5a5ce1bc0ec64b950733c5067172123f807908",
+
+  "notes": [
+    {"path":".agents/skills/troubleshoot-report-intake/SKILL.md","note":"Only the owner caller role gained 'with owner-device standing'; the intake skill's use of the caller role still holds.","inputs":["docs/design/troubleshoot-in-app.md"]},
+
+    {"path":"CONTEXT-MAP.md","note":"Token entries gained 'one made from a paired device ends with that device'; citing pages use the glossary terms unchanged.","inputs":["docs/glossary.md"]},
+
+    {"path":"CONTEXT.md","note":"Token entries gained 'one made from a paired device ends with that device'; citing pages use the glossary terms unchanged.","inputs":["docs/glossary.md"]},
+
+    {"path":"docs/design/tracker-backed-tasks.md","note":"Token entries gained 'one made from a paired device ends with that device'; citing pages use the glossary terms unchanged.","inputs":["docs/glossary.md"]},
+
+    {"path":"docs/plans/task-tracker-sync-upstream-gaps.md","note":"Token entries gained 'one made from a paired device ends with that device'; citing pages use the glossary terms unchanged.","inputs":["docs/glossary.md"]},
+
+    {"path":"README.md","note":"Checked each citing page's use of this page: the edit only adds owner-device standing, narrowed-turn, member-caller or prepared-access qualifiers, and no citing page's summary of it now contradicts the page.","inputs":["docs/guides/deployment.md"]},
+
+    {"path":"deployment/telemetry/README.md","note":"Checked each citing page's use of this page: the edit only adds owner-device standing, narrowed-turn, member-caller or prepared-access qualifiers, and no citing page's summary of it now contradicts the page.","inputs":["docs/guides/deployment.md"]},
+
+    {"path":"docs/architecture/abstraction-review.md","note":"Checked each citing page's use of this page: the edit only adds owner-device standing, narrowed-turn, member-caller or prepared-access qualifiers, and no citing page's summary of it now contradicts the page.","inputs":["docs/guides/deployment.md"]},
+
+    {"path":"docs/design/automations.md","note":"Checked each citing page's use of this page: the edit only adds owner-device standing, narrowed-turn, member-caller or prepared-access qualifiers, and no citing page's summary of it now contradicts the page.","inputs":["docs/guides/deployment.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Checked each citing page's use of this page: the edit only adds owner-device standing, narrowed-turn, member-caller or prepared-access qualifiers, and no citing page's summary of it now contradicts the page.","inputs":["docs/guides/deployment.md"]},
+
+    {"path":"README.md","note":"Checked each citing page's use of this page: the edit only adds owner-device standing, narrowed-turn, member-caller or prepared-access qualifiers, and no citing page's summary of it now contradicts the page.","inputs":["docs/reference/cli.md"]},
+
+    {"path":"docs/architecture/abstraction-review.md","note":"Checked each citing page's use of this page: the edit only adds owner-device standing, narrowed-turn, member-caller or prepared-access qualifiers, and no citing page's summary of it now contradicts the page.","inputs":["docs/reference/cli.md"]},
+
+    {"path":"docs/design/cli-triage.md","note":"Checked each citing page's use of this page: the edit only adds owner-device standing, narrowed-turn, member-caller or prepared-access qualifiers, and no citing page's summary of it now contradicts the page.","inputs":["docs/reference/cli.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Checked each citing page's use of this page: the edit only adds owner-device standing, narrowed-turn, member-caller or prepared-access qualifiers, and no citing page's summary of it now contradicts the page.","inputs":["docs/reference/cli.md"]},
+
+    {"path":"packages/cli/README.md","note":"Checked each citing page's use of this page: the edit only adds owner-device standing, narrowed-turn, member-caller or prepared-access qualifiers, and no citing page's summary of it now contradicts the page.","inputs":["docs/reference/cli.md"]},
+
+    {"path":"README.md","note":"Checked each citing page's use of this page: the edit only adds owner-device standing, narrowed-turn, member-caller or prepared-access qualifiers, and no citing page's summary of it now contradicts the page.","inputs":["docs/guides/deployment-authentication.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Checked each citing page's use of this page: the edit only adds owner-device standing, narrowed-turn, member-caller or prepared-access qualifiers, and no citing page's summary of it now contradicts the page.","inputs":["docs/guides/deployment-authentication.md"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked each citing page's use of this page: the edit only adds owner-device standing, narrowed-turn, member-caller or prepared-access qualifiers, and no citing page's summary of it now contradicts the page.","inputs":["docs/guides/deployment-authentication.md"]},
+
+    {"path":"README.md","note":"Checked each citing page's use of this page: the edit only adds owner-device standing, narrowed-turn, member-caller or prepared-access qualifiers, and no citing page's summary of it now contradicts the page.","inputs":["docs/guides/plugins.md"]},
+
+    {"path":"docs/design/extensibility-audit.md","note":"Checked each citing page's use of this page: the edit only adds owner-device standing, narrowed-turn, member-caller or prepared-access qualifiers, and no citing page's summary of it now contradicts the page.","inputs":["docs/guides/plugins.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Checked each citing page's use of this page: the edit only adds owner-device standing, narrowed-turn, member-caller or prepared-access qualifiers, and no citing page's summary of it now contradicts the page.","inputs":["docs/guides/plugins.md"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked each citing page's use of this page: the edit only adds owner-device standing, narrowed-turn, member-caller or prepared-access qualifiers, and no citing page's summary of it now contradicts the page.","inputs":["docs/guides/plugins.md"]},
+
+    {"path":"docs/adr/0010-route-managed-chat-through-orchestration-behind-a-flag.md","note":"Checked each citing page's use of this page: the edit only adds owner-device standing, narrowed-turn, member-caller or prepared-access qualifiers, and no citing page's summary of it now contradicts the page.","inputs":["docs/reference/session-api.md"]},
+
+    {"path":"docs/design/event-content-spill.md","note":"Checked each citing page's use of this page: the edit only adds owner-device standing, narrowed-turn, member-caller or prepared-access qualifiers, and no citing page's summary of it now contradicts the page.","inputs":["docs/reference/session-api.md"]},
+
+    {"path":"docs/architecture/abstraction-review.md","note":"Checked each citing page's use of this page: the edit only adds owner-device standing, narrowed-turn, member-caller or prepared-access qualifiers, and no citing page's summary of it now contradicts the page.","inputs":["docs/guides/monitoring.md"]},
+
+    {"path":"docs/architecture/abstraction-review.md","note":"Checked each citing page's use of this page: the edit only adds owner-device standing, narrowed-turn, member-caller or prepared-access qualifiers, and no citing page's summary of it now contradicts the page.","inputs":["docs/reference/config.md"]},
+
+    {"path":"docs/design/ai-sdk-engine-consolidation.md","note":"Checked each citing page's use of this page: the edit only adds owner-device standing, narrowed-turn, member-caller or prepared-access qualifiers, and no citing page's summary of it now contradicts the page.","inputs":["docs/reference/config.md"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"Checked each citing page's use of this page: the edit only adds owner-device standing, narrowed-turn, member-caller or prepared-access qualifiers, and no citing page's summary of it now contradicts the page.","inputs":["docs/reference/config.md"]},
+
+    {"path":"docs/decisions/browser-agent-actions-and-bound-channel.md","note":"Checked each citing page's use of this page: the edit only adds owner-device standing, narrowed-turn, member-caller or prepared-access qualifiers, and no citing page's summary of it now contradicts the page.","inputs":["docs/guides/browser-workspace.md"]},
+
+    {"path":"docs/design/agent-interaction-capabilities.md","note":"Checked each citing page's use of this page: the edit only adds owner-device standing, narrowed-turn, member-caller or prepared-access qualifiers, and no citing page's summary of it now contradicts the page.","inputs":["docs/guides/browser-workspace.md"]},
+
+    {"path":"docs/design/verified-action-replay.md","note":"Checked each citing page's use of this page: the edit only adds owner-device standing, narrowed-turn, member-caller or prepared-access qualifiers, and no citing page's summary of it now contradicts the page.","inputs":["docs/guides/browser-workspace.md"]},
+
+    {"path":"docs/decisions/ended-task-resume.md","note":"Only 'with owner-device standing' was added to who counts as the operator in person; the decision record's rule still matches.","inputs":["docs/design/ended-task-resume.md"]},
+
+    {"path":"docs/design/mcp-subregistry-curation.md","note":"Checked each citing page's use of this page: the edit only adds owner-device standing, narrowed-turn, member-caller or prepared-access qualifiers, and no citing page's summary of it now contradicts the page.","inputs":["docs/guides/connections.md"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Checked each citing page's use of this page: the edit only adds owner-device standing, narrowed-turn, member-caller or prepared-access qualifiers, and no citing page's summary of it now contradicts the page.","inputs":["docs/guides/connections.md"]},
+
+    {"path":"docs/design/shared-task-channels.md","note":"Checked each citing page's use of this page: the edit only adds owner-device standing, narrowed-turn, member-caller or prepared-access qualifiers, and no citing page's summary of it now contradicts the page.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/design/terminal.md","note":"Checked each citing page's use of this page: the edit only adds owner-device standing, narrowed-turn, member-caller or prepared-access qualifiers, and no citing page's summary of it now contradicts the page.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Checked each citing page's use of this page: the edit only adds owner-device standing, narrowed-turn, member-caller or prepared-access qualifiers, and no citing page's summary of it now contradicts the page.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/plans/agent-identity-supported-surface-inventory.md","note":"Checked each citing page's use of this page: the edit only adds owner-device standing, narrowed-turn, member-caller or prepared-access qualifiers, and no citing page's summary of it now contradicts the page.","inputs":["docs/guides/agent-configuration.md"]},
+
+    {"path":"docs/glossary.md","note":"Read state now names ownerDevicePredicate (every live device with no person binding); citing AGENTS guidance about contracts is unaffected.","inputs":["docs/reference/contracts.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Read state now names ownerDevicePredicate (every live device with no person binding); citing AGENTS guidance about contracts is unaffected.","inputs":["docs/reference/contracts.md"]},
+
+    {"path":"packages/contracts/AGENTS.md","note":"Read state now names ownerDevicePredicate (every live device with no person binding); citing AGENTS guidance about contracts is unaffected.","inputs":["docs/reference/contracts.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Checked each citing page's use of this page: the edit only adds owner-device standing, narrowed-turn, member-caller or prepared-access qualifiers, and no citing page's summary of it now contradicts the page.","inputs":["docs/reference/sdk.md"]},
+
+    {"path":"packages/sdk/AGENTS.md","note":"Checked each citing page's use of this page: the edit only adds owner-device standing, narrowed-turn, member-caller or prepared-access qualifiers, and no citing page's summary of it now contradicts the page.","inputs":["docs/reference/sdk.md"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked: the test now compares every target at once, and a member's Agent turn gets the audience not-found whatever the target; citing pages already say member Agent turns are refused until #3277.","inputs":["src-server/runtime/routes/__tests__/runtime-routes-station-control-dispatch-scope.test.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Checked: the test now compares every target at once, and a member's Agent turn gets the audience not-found whatever the target; citing pages already say member Agent turns are refused until #3277.","inputs":["src-server/runtime/routes/__tests__/runtime-routes-station-control-dispatch-scope.test.ts"]},
+
+    {"path":"docs/reference/cli.md","note":"Checked: the test now compares every target at once, and a member's Agent turn gets the audience not-found whatever the target; citing pages already say member Agent turns are refused until #3277.","inputs":["src-server/runtime/routes/__tests__/runtime-routes-station-control-dispatch-scope.test.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Checked: the test now compares every target at once, and a member's Agent turn gets the audience not-found whatever the target; citing pages already say member Agent turns are refused until #3277.","inputs":["src-server/runtime/routes/__tests__/runtime-routes-station-control-dispatch-scope.test.ts"]},
+
+    {"path":"examples/self-configuring-agent/README.md","note":"Checked: the test now compares every target at once, and a member's Agent turn gets the audience not-found whatever the target; citing pages already say member Agent turns are refused until #3277.","inputs":["src-server/runtime/routes/__tests__/runtime-routes-station-control-dispatch-scope.test.ts"]},
+
+    {"path":"docs/design/project-membership.md","note":"Header comment only: member callers are every person but the operator (RD-7) and a remote Station is no caller (RD-10), matching project-membership.md and api.md.","inputs":["src-server/runtime/bootstrap/agent-audience-gate.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Header comment only: member callers are every person but the operator (RD-7) and a remote Station is no caller (RD-10), matching project-membership.md and api.md.","inputs":["src-server/runtime/bootstrap/agent-audience-gate.ts"]}
+  ]
+}

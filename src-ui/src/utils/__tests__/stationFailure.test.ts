@@ -373,6 +373,29 @@ describe('Station authority failure translation', () => {
       /arbitrary_machine_code|ECONNRESET|Unexpected token|local model/i,
     );
   });
+  it("says Station's own sentence for a chat with a part of somebody else's, and offers no second try", () => {
+    const said = describeStationFailure(
+      new ChatHttpError(
+        400,
+        'Somebody else started all or part of this chat, so this request can’t be approved. You can still deny it.',
+        'chat-part-somebody-elses',
+      ),
+      connection('direct'),
+    );
+    expect(said).toMatchObject({
+      title: 'Not sent',
+      body: 'Somebody else started all or part of this chat, so this request can’t be approved. You can still deny it.',
+      retryable: false,
+      delivery: 'refused',
+    });
+    // Any other refusal without words of its own keeps the general line.
+    expect(
+      describeStationFailure(
+        new ChatHttpError(400, 'Something', 'another-code'),
+        connection('direct'),
+      ).body,
+    ).toBe('Try again in a moment.');
+  });
   it('composes typed approval repair and terminal workspace policy', () => {
     const approval = describeStationFailure(
       new ChatHttpError(

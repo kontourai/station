@@ -25,6 +25,7 @@ import { sessionReadAuthorityFromRequest } from '@kontourai/station-contracts/te
 import { Hono } from 'hono';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { readJson } from '../../../__test-utils__/read-json.js';
+import { testUsesOwnerIds } from '../../../__test-utils__/station-owner.js';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import type {
   ProviderAdapterMetadata,
@@ -53,6 +54,8 @@ import { createTaskRoutes } from '../tasks.js';
 const CURRENT_API = 'http://task-dispatch-agent.test';
 const ENVIRONMENT_ID = 'environment-current';
 const OWNER = 'owner';
+// The person who dispatches is the Station's owner.
+testUsesOwnerIds(OWNER);
 
 class FakeClaudeAdapter implements ProviderAdapterShape {
   readonly provider = 'claude' as const;
@@ -531,10 +534,13 @@ describe('Task dispatch binds its Session to the Task Agent (#4005)', () => {
       actorId: OWNER,
       createdAt: new Date().toISOString(),
     });
-    await service.dispatch({
-      type: 'startSession',
-      input: { threadId: successor, provider: 'claude', cwd: workspace },
-    });
+    await service.dispatch(
+      {
+        type: 'startSession',
+        input: { threadId: successor, provider: 'claude', cwd: workspace },
+      },
+      { userId: OWNER },
+    );
     expect(service.currentConversationSessionId(sessionId)).toBe(successor);
     expect(claude.startSession).toHaveBeenCalledTimes(2);
 

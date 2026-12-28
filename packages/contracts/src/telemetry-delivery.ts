@@ -223,6 +223,11 @@ export interface OtelTelemetryDeliveryStatus {
     | 'stopped'
     | 'restart-required';
   endpointConfigured: boolean;
+  /**
+   * The host this process sends to, wherever the address was set; never its
+   * path, credentials or query. Absent without one and on older servers.
+   */
+  host?: string;
   identity: 'unconfigured' | 'pending' | 'ready' | 'failed';
   /** Exporter/collector acceptance does not prove downstream persistence or querying. */
   downstreamDelivery: 'unverified';

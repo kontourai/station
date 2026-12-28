@@ -7,6 +7,7 @@ import {
   GateTestAdapter,
 } from '../../../__test-utils__/orchestration-gate-test-harness.js';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
+import { LOCAL_OPERATOR_PRINCIPAL_ID } from '../../identity/principal-resolver.js';
 import { EventBus } from '../../orchestration/event-bus.js';
 import { EventStore } from '../../orchestration/event-store.js';
 import { OrchestrationService } from '../../orchestration/orchestration-service.js';
@@ -97,7 +98,7 @@ describe('owned desktop child restart', () => {
     const send = (target = threadId) =>
       service.dispatch(
         { type: 'sendTurn', input: { threadId: target, input: 'work' } },
-        { userId: 'owner' },
+        { userId: LOCAL_OPERATOR_PRINCIPAL_ID },
       );
     try {
       service.initialize();
@@ -109,10 +110,10 @@ describe('owned desktop child restart', () => {
             input: {
               threadId,
               provider: 'claude',
-              metadata: { userId: 'owner' },
+              metadata: { userId: LOCAL_OPERATOR_PRINCIPAL_ID },
             },
           },
-          { userId: 'owner' },
+          { userId: LOCAL_OPERATOR_PRINCIPAL_ID },
         );
       expect((await start(threadId)).status).toBe('accepted');
       expect((await start('second')).status).toBe('accepted');

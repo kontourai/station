@@ -123,6 +123,7 @@ const running = (key: string) =>
   isTurnInFlight(activeChatsStore.getSnapshot()[key]);
 const phase = () => getStreamConnectionState(base).phase;
 const pass = (ms: number) => vi.advanceTimersByTimeAsync(ms);
+const realSetTimeout = setTimeout;
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -429,30 +430,35 @@ test('a Station left before the feed has arrived is asked nothing', async () => 
   expect(opened).toEqual([]);
 });
 
-test('a feed that could not be loaded is loaded again by itself', async () => {
-  let gone = true;
+test('a feed that could not be loaded is loaded again by itself, however often that fails', async () => {
+  let loads = 0;
   vi.doMock('../relayedChatFeed', async (original) => {
-    if (gone) throw new Error('The part could not be loaded');
+    loads += 1;
+    if (loads <= 3) throw new Error('The part could not be loaded');
     return original<object>();
   });
+  // Loading a file takes real time, however fast the clock of the page goes:
+  // each step waits for what it is about, and only the test's limit ends it.
+  const until = async (done: () => boolean) => {
+    while (!done()) {
+      await pass(1_000);
+      await new Promise((resolve) => realSetTimeout(resolve));
+    }
+  };
   try {
     const page = await freshPage();
     start(page.ensureOrchestrationEventStream);
-    await arrived();
-    expect(net.reach).not.toHaveBeenCalled();
-    gone = false;
-    // The clock moves only once the failure is known, which a busy computer
-    // may take a while to notice.
-    for (let turn = 0; turn < 5 && !net.reach.mock.calls.length; turn++) {
-      await pass(10_000);
-      await arrived();
+    for (const failed of [1, 2, 3]) {
+      await until(() => loads === failed);
+      expect(net.reach).not.toHaveBeenCalled();
     }
-    expect(net.reach).toHaveBeenCalled();
+    await until(() => net.reach.mock.calls.length > 0);
+    expect(loads).toBe(4);
   } finally {
     vi.doUnmock('../relayedChatFeed');
     vi.resetModules();
   }
-});
+}, 60_000);
 
 describe('the history of an open chat', () => {
   type Read = {

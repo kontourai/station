@@ -54,7 +54,14 @@ async function readData(response: Response): Promise<{
   recovery: ConnectionRecoveryProjection | null;
   result?: UsageLimitActionResult;
 }> {
-  let body: { success?: boolean; data?: Record<string, unknown> } | undefined;
+  let body:
+    | {
+        success?: boolean;
+        data?: Record<string, unknown>;
+        code?: string;
+        error?: string;
+      }
+    | undefined;
   try {
     body = (await response.json()) as typeof body;
   } catch {
@@ -62,7 +69,13 @@ async function readData(response: Response): Promise<{
   }
   const data = body?.data;
   if (!response.ok || body?.success !== true || !data)
-    throw new Error(`Usage-limit recovery request failed (${response.status})`);
+    throw Object.assign(
+      new Error(
+        body?.error ??
+          `Usage-limit recovery request failed (${response.status})`,
+      ),
+      { code: body?.code },
+    );
   const recovery = isProjection(data.recovery) ? data.recovery : null;
   const result = data.result as UsageLimitActionResult | undefined;
   return {

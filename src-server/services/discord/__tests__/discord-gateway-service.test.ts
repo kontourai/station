@@ -9,6 +9,7 @@ import { afterEach, describe, expect, test, vi } from 'vitest';
 import { createStandingAgentRoutes } from '../../../routes/orchestration/standing-agents.js';
 import { ChatAppCore } from '../../chat-apps/chat-app-core.js';
 import { FeaturePreviewRegistry } from '../../feature-previews/feature-preview-registry.js';
+import { EngineOwnerOnlyError } from '../../orchestration/coding-engine-for-others.js';
 import { StandingAgentsService } from '../../orchestration/standing-agents-service.js';
 import {
   type DiscordAuthorizationRequest,
@@ -167,7 +168,7 @@ describe('Discord authorization', () => {
         identities: [
           {
             discordUserId: '4'.repeat(18),
-            stationIdentity: 'station-user',
+            stationIdentity: 'human:local:operator',
           },
         ],
       }),
@@ -193,7 +194,7 @@ describe('Discord authorization', () => {
         identities: [
           {
             discordUserId: '3'.repeat(18),
-            stationIdentity: 'station-user',
+            stationIdentity: 'human:local:operator',
             capabilities: ['turn:start'],
           },
         ],
@@ -203,7 +204,7 @@ describe('Discord authorization', () => {
 
     expect(authorization.authorize(request('turn:start'))).toEqual({
       allowed: true,
-      stationIdentity: 'station-user',
+      stationIdentity: 'human:local:operator',
     });
 
     store.write(
@@ -211,7 +212,7 @@ describe('Discord authorization', () => {
         identities: [
           {
             discordUserId: '3'.repeat(18),
-            stationIdentity: 'station-user',
+            stationIdentity: 'human:local:operator',
             capabilities: ['turn:start'],
             revokedAt: '2026-08-16T00:00:00.000Z',
           },
@@ -232,7 +233,7 @@ describe('Discord authorization', () => {
         identities: [
           {
             discordUserId: '3'.repeat(18),
-            stationIdentity: 'station-user',
+            stationIdentity: 'human:local:operator',
             capabilities: ['turn:start'],
           },
           {
@@ -270,7 +271,7 @@ describe('Discord authorization', () => {
         identities: [
           {
             discordUserId: '3'.repeat(18),
-            stationIdentity: 'station-user',
+            stationIdentity: 'human:local:operator',
             capabilities: ['project-files:read'],
             projectFileProjects: ['project-a'],
           },
@@ -284,7 +285,7 @@ describe('Discord authorization', () => {
         ...request('project-files:read'),
         projectSlug: 'project-a',
       }),
-    ).toEqual({ allowed: true, stationIdentity: 'station-user' });
+    ).toEqual({ allowed: true, stationIdentity: 'human:local:operator' });
     expect(
       authorization.authorize({
         ...request('project-files:read'),
@@ -304,7 +305,7 @@ describe('DiscordGatewayService', () => {
         identities: [
           {
             discordUserId: '3'.repeat(18),
-            stationIdentity: 'station-user',
+            stationIdentity: 'human:local:operator',
             capabilities: ['turn:start'],
           },
         ],
@@ -382,7 +383,7 @@ describe('DiscordGatewayService', () => {
         identities: [
           {
             discordUserId: '3'.repeat(18),
-            stationIdentity: 'station-user',
+            stationIdentity: 'human:local:operator',
             capabilities: ['turn:start'],
           },
         ],
@@ -436,7 +437,7 @@ describe('DiscordGatewayService', () => {
     emitMessage(first);
     await settle();
     expect(authorizations).toEqual([
-      { allowed: true, stationIdentity: 'station-user' },
+      { allowed: true, stationIdentity: 'human:local:operator' },
     ]);
 
     configurationStore.write(
@@ -446,7 +447,7 @@ describe('DiscordGatewayService', () => {
         identities: [
           {
             discordUserId: '3'.repeat(18),
-            stationIdentity: 'station-user',
+            stationIdentity: 'human:local:operator',
             capabilities: ['turn:start'],
             revokedAt: '2026-08-16T00:00:00.000Z',
           },
@@ -456,7 +457,7 @@ describe('DiscordGatewayService', () => {
     emitMessage(first, { id: 'message-b' });
     await settle();
     expect(authorizations).toEqual([
-      { allowed: true, stationIdentity: 'station-user' },
+      { allowed: true, stationIdentity: 'human:local:operator' },
       { allowed: false, reason: 'unmapped_identity' },
     ]);
 
@@ -618,7 +619,7 @@ describe('DiscordGatewayService', () => {
         identities: [
           {
             discordUserId: '3'.repeat(18),
-            stationIdentity: 'station-user',
+            stationIdentity: 'human:local:operator',
             capabilities: ['turn:start'],
           },
           {
@@ -664,7 +665,7 @@ describe('DiscordGatewayService', () => {
     expect(executeForegroundMessage).toHaveBeenCalledWith({
       conversationId: 'session-a',
       message: 'hello Station',
-      userId: 'station-user',
+      userId: 'human:local:operator',
       clientTurnId: 'discord:message-a',
     });
     expect(delivered).toEqual([]);
@@ -686,6 +687,11 @@ describe('DiscordGatewayService', () => {
       new Error('private provider detail'),
       'Station could not start this turn.',
     ],
+    [
+      'owner-only',
+      new EngineOwnerOnlyError(),
+      "This agent works on the owner's computer and can't be used by others yet.",
+    ],
   ])(
     'acknowledges %s dispatch without exposing content or errors',
     async (_kind, failure, expected) => {
@@ -704,7 +710,7 @@ describe('DiscordGatewayService', () => {
           identities: [
             {
               discordUserId: '3'.repeat(18),
-              stationIdentity: 'station-user',
+              stationIdentity: 'human:local:operator',
               capabilities: ['turn:start'],
             },
           ],
@@ -731,6 +737,69 @@ describe('DiscordGatewayService', () => {
     },
   );
 
+  test.each([
+    ['the owner by the exact id', 'human:local:operator', true],
+    ['another person', 'human:local-account:guest', true],
+    ['a bare name', 'operator', false],
+    ['the owner in other letters', 'Human:Local:Operator', false],
+    ['the owner with a space', ' human:local:operator', false],
+    ['another Station', 'station:0f4c', false],
+    ['Station itself', 'service:scheduler', false],
+  ])(
+    'a Discord account linked to %s starts a turn only for a person',
+    async (_who, stationIdentity, starts) => {
+      const directory = home();
+      new DiscordGatewayConfigurationStore(directory).write(
+        configuration({
+          enabled: true,
+          token: 'test-token',
+          sessionBindings: [
+            {
+              guildId: '1'.repeat(18),
+              channelId: '2'.repeat(18),
+              sessionId: 'session-a',
+            },
+          ],
+          identities: [
+            {
+              discordUserId: '3'.repeat(18),
+              stationIdentity,
+              capabilities: ['turn:start'],
+            },
+          ],
+        }),
+      );
+      const socket = new FakeSocket();
+      const delivered: string[] = [];
+      const executeForegroundMessage = vi
+        .fn()
+        .mockResolvedValue({ providerTurnId: 'turn-a' });
+      const service = new DiscordGatewayService({
+        homeDir: directory,
+        logger: silentLogger,
+        socketFactory: () => socket,
+        executeForegroundMessage,
+        deliverMessage: async ({ content }) => {
+          delivered.push(content);
+        },
+      });
+      service.start();
+      emitMessage(socket);
+      await settle();
+      expect(executeForegroundMessage).toHaveBeenCalledTimes(starts ? 1 : 0);
+      // An id that isn't even well formed is no link: like any unlinked
+      // account's, its message gets no answer.
+      expect(delivered).toEqual(
+        starts || stationIdentity.startsWith(' ')
+          ? []
+          : [
+              'Station does not know the person this Discord account is linked to. Ask the owner to correct the link.',
+            ],
+      );
+      await service.stop();
+    },
+  );
+
   test('re-resolves revocation on the next message and retains the Station-persisted binding across reconnect', async () => {
     vi.useFakeTimers();
     const directory = home();
@@ -748,7 +817,7 @@ describe('DiscordGatewayService', () => {
       identities: [
         {
           discordUserId: '3'.repeat(18),
-          stationIdentity: 'station-user',
+          stationIdentity: 'human:local:operator',
           capabilities: ['turn:start'],
         },
       ],
@@ -796,7 +865,7 @@ describe('DiscordGatewayService', () => {
         identities: [
           {
             discordUserId: '3'.repeat(18),
-            stationIdentity: 'station-user',
+            stationIdentity: 'human:local:operator',
             capabilities: ['turn:start'],
             revokedAt: '2026-08-16T00:00:00.000Z',
           },
@@ -825,7 +894,7 @@ describe('DiscordGatewayService', () => {
         identities: [
           {
             discordUserId: '3'.repeat(18),
-            stationIdentity: 'station-user',
+            stationIdentity: 'human:local:operator',
             capabilities: ['turn:start'],
           },
         ],
@@ -883,7 +952,7 @@ describe('DiscordGatewayService', () => {
         identities: [
           {
             discordUserId: '3'.repeat(18),
-            stationIdentity: 'station-user',
+            stationIdentity: 'human:local:operator',
             capabilities: ['turn:start', 'transcript:read'],
           },
         ],

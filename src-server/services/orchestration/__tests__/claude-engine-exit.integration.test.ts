@@ -42,9 +42,13 @@ import {
 } from '../../../providers/__tests__/claude-engine-process-test-utils.js';
 import { ClaudeAdapter } from '../../../providers/adapters/claude-adapter.js';
 import type { IProviderAdapterRegistry } from '../../../providers/provider-interfaces.js';
+import { LOCAL_OPERATOR_PRINCIPAL_ID } from '../../identity/principal-resolver.js';
 import { EventBus } from '../event-bus.js';
 import { EventStore } from '../event-store.js';
 import { OrchestrationService } from '../orchestration-service.js';
+
+/** The chats here are the Station owner's own. */
+const OWNER = { userId: LOCAL_OPERATOR_PRINCIPAL_ID };
 
 function endableQuery() {
   const pending: unknown[] = [];
@@ -147,10 +151,13 @@ const settle = async (n = 10) => {
 async function start(threadId = T) {
   const q = endableQuery();
   mockQuery.mockReturnValue(q);
-  await service.dispatch({
-    type: 'startSession',
-    input: { threadId, provider: 'claude' },
-  } as never);
+  await service.dispatch(
+    {
+      type: 'startSession',
+      input: { threadId, provider: 'claude', metadata: OWNER },
+    } as never,
+    OWNER,
+  );
   const child = startEngine();
   return { q, child };
 }
@@ -196,29 +203,33 @@ async function continueConversation(message: string) {
   if (!cont.startRequired) return { cont, sent: await send(cont.sessionId) };
   const ck = `succ-${++key}`;
   mockQuery.mockReturnValue(endableQuery());
-  await service.dispatch({
-    type: 'startSession',
-    input: {
-      threadId: cont.sessionId,
-      provider: 'claude',
-      ...(cont.resumeCursor !== undefined
-        ? { resumeCursor: cont.resumeCursor }
-        : {}),
-      persistSession: true,
-      metadata: {
-        conversationId: T,
-        ...(cont.contextSeed
-          ? {
-              conversationStartSeedCarrier: {
-                pinDigest: cont.contextSeed.pinDigest,
-                seedDigest: cont.contextSeed.seedDigest,
-                clientTurnId: ck,
-              },
-            }
+  await service.dispatch(
+    {
+      type: 'startSession',
+      input: {
+        threadId: cont.sessionId,
+        provider: 'claude',
+        ...(cont.resumeCursor !== undefined
+          ? { resumeCursor: cont.resumeCursor }
           : {}),
+        persistSession: true,
+        metadata: {
+          ...OWNER,
+          conversationId: T,
+          ...(cont.contextSeed
+            ? {
+                conversationStartSeedCarrier: {
+                  pinDigest: cont.contextSeed.pinDigest,
+                  seedDigest: cont.contextSeed.seedDigest,
+                  clientTurnId: ck,
+                },
+              }
+            : {}),
+        },
       },
-    },
-  } as never);
+    } as never,
+    OWNER,
+  );
   startEngine();
   const sent = await service
     .dispatch({
@@ -561,15 +572,19 @@ describe('a Claude engine that dies after its launch configuration was replaced'
   async function startResumable() {
     const q = endableQuery();
     mockQuery.mockReturnValue(q);
-    await service.dispatch({
-      type: 'startSession',
-      input: {
-        threadId: T,
-        provider: 'claude',
-        persistSession: true,
-        resumeCursor: 'native-original',
-      },
-    } as never);
+    await service.dispatch(
+      {
+        type: 'startSession',
+        input: {
+          threadId: T,
+          provider: 'claude',
+          persistSession: true,
+          resumeCursor: 'native-original',
+          metadata: OWNER,
+        },
+      } as never,
+      OWNER,
+    );
     return { q, child: startEngine() };
   }
   /** The engine ignores signals until the test lets it exit. */

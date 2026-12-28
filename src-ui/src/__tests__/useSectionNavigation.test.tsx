@@ -31,6 +31,28 @@ describe('useSectionNavigation', () => {
     expect(result.current.activeSection).toBe('agents');
   });
 
+  test.each([
+    ['none', '', 'models', false],
+    ['a supported one', '?section=agents', 'agents', true],
+    ['an alias', '?section=people', 'agents', true],
+    ['a retired one', '?section=overview', 'models', false],
+  ])(
+    'knows on the first render whether the address names a section: %s',
+    (_name, search, active, named) => {
+      window.history.replaceState({}, '', `/customize/knowledge${search}`);
+      const renders: [string, boolean][] = [];
+      renderHook(() => {
+        const { activeSection, hasSection } = useSectionNavigation(
+          sections,
+          'models',
+          { sectionAliases: { people: 'agents' } },
+        );
+        renders.push([activeSection, hasSection]);
+      });
+      for (const render of renders) expect(render).toEqual([active, named]);
+    },
+  );
+
   test('reveals a deep-linked section that renders after the hook mounts', async () => {
     window.history.replaceState(
       {},

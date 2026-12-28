@@ -149,7 +149,8 @@ test('creates an email-restricted invitation and reveals its link to copy', asyn
   expect(
     screen.getByText('Edit room notes and channels, but not Task briefs.'),
   ).toBeTruthy();
-  expect(screen.getByText(/separate compute access/)).toBeTruthy();
+  // Agents in channels are run by the owner, so nothing is promised.
+  expect(screen.queryByText(/agent/i)).toBeNull();
   expect(screen.queryByText(/Manage members/)).toBeNull();
   fireEvent.click(create);
 

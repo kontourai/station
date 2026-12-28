@@ -1,3 +1,8 @@
+/**
+ * Not for Windows: every test here is skipped there, and a focused run fails for
+ * a file in which nothing passes. Windows' own cases are in
+ * `project-library-uploads.test.ts`.
+ */
 import {
   chmod,
   link,

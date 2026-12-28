@@ -304,9 +304,11 @@ conversation names it for settlement. After a discard the conversation cannot
 continue (`continuation_workspace_worktree_gone`). Details marks the
 workspace discarded and the composer displays that reason before a send.
 
-Project settings lists kept worktrees under **Chat workspace**. The list
-reads activity from the chat's current Session and worktree ownership from
-its first Session. Station applies the 1,024-chat limit to the Project recorded
+Project settings lists kept worktrees under **Chat workspace**. On a personal
+Station only the owner sees full paths and commands. Other readers see the
+folder name. Discard requires `orchestration:operate`, access to the discard
+route and permission to end that chat. The list reads activity from the
+chat's current Session and worktree ownership from its first Session. Station applies the 1,024-chat limit to the Project recorded
 when each worktree started. Requests for the same Project share a Git listing
 when they arrive before the read starts. The view refreshes after a
 discard and when the window regains focus. If the repository changes during

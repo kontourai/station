@@ -1,7 +1,7 @@
-import { rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
+import { removeTempDirs } from '../../../__test-utils__/temp-dirs.js';
 
 const tempDir =
   process.env.STATION_HOME ||
@@ -18,7 +18,7 @@ function read<T>(
 }
 
 beforeEach(() => {
-  rmSync(join(tempDir, 'scheduler'), { recursive: true, force: true });
+  removeTempDirs([join(tempDir, 'scheduler')]);
   ledger = createSchedulerLedger();
 });
 

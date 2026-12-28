@@ -777,6 +777,28 @@ button.tool-call__line:hover {
   font-size: var(--k-text-sm);
 }
 
+/* Station's own note under the message it is about: a quiet notice, so it is
+   neither read as the sender's words nor lost on the chat's picture. */
+.message-noted > .message-row {
+  margin-bottom: var(--k-space-1);
+}
+
+.message__full-access-note {
+  width: fit-content;
+  max-width: var(--st-narrow-width, min(70%, 60ch));
+  margin: 0 0 16px auto;
+  padding: var(--k-space-1) var(--k-space-3);
+  border: 1px solid var(--k-line);
+  border-radius: var(--st-radius-control);
+  background: var(--k-panel);
+  color: var(--k-text-muted);
+  font-size: var(--k-text-sm);
+}
+
+.message__full-access-note--agent {
+  margin-inline: 0 auto;
+}
+
 /* A steer that stopped the running step says so inside its own bubble, on
    the bubble's accent background. */
 

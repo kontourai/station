@@ -8,6 +8,16 @@ import {
   type ScopeBaseChoice,
 } from '@kontourai/station-connect';
 import { currentDeviceNoun } from '@kontourai/station-connect/current-device';
+import {
+  answerDeviceOwner,
+  answerSignIn,
+  checkStationLogin,
+  DeviceOwnerCard,
+  type FailedOwnerAnswer,
+  LoginOwnerSection,
+  needsOwnerAnswer,
+  useStationLoginCheck,
+} from '@kontourai/station-connect/device-owner-card';
 import type { PairedDevice } from '@kontourai/station-contracts';
 import {
   PAIRING_SCOPE_DESCRIPTIONS,
@@ -25,8 +35,10 @@ import {
   StationHttpError,
   useAttentionQuery,
   useFeaturePreviewsQuery,
+  usePairedDeviceInventoryQuery,
   useStationPeopleQuery,
 } from '@kontourai/station-sdk';
+import { useQueryClient } from '@tanstack/react-query';
 import {
   useContext,
   useId,
@@ -35,6 +47,10 @@ import {
   useState,
   useSyncExternalStore,
 } from 'react';
+import {
+  AccountIdentityConflict,
+  isAccountIdentityConflict,
+} from '../../components/AccountIdentityConflict';
 import { Button } from '../../components/Button';
 import { LockGlyph } from '../../components/icons/Glyph';
 import { LazyBoundary } from '../../components/LazyBoundary';
@@ -58,7 +74,7 @@ import { DeviceName } from './DeviceName';
 import { DeviceAdminError, useDeviceAdmin } from './device-admin';
 import { NearbyDiscovery } from './NearbyDiscovery';
 import { PendingAccessRequests } from './PendingAccessRequests';
-import { useDevicesWithAccess } from './useStationData';
+import { devicesWithAccess } from './useStationData';
 import { useThisDeviceId } from './useThisDevice';
 
 /** The four choices the editor offers; the labels and meanings are the Station's. */
@@ -630,8 +646,12 @@ export function StationDevices() {
 }
 
 /** A first answer still on its way. A failed or paused read holds nothing. */
-function arriving(read: { isLoading: boolean; failureCount: number }) {
-  return read.isLoading && read.failureCount === 0;
+function arriving(read: {
+  isLoading: boolean;
+  failureCount: number;
+  isFetched: boolean;
+}) {
+  return read.isLoading && read.failureCount === 0 && !read.isFetched;
 }
 
 function DeviceInventory({
@@ -639,11 +659,13 @@ function DeviceInventory({
 }: {
   scope: NonNullable<ReturnType<typeof useHostRequestAuthorityScope>>;
 }) {
-  const request = useSyncExternalStore(
+  const search = useSyncExternalStore(
     navigationStore.subscribe,
-    () => new URLSearchParams(window.location.search).get('request'),
-    () => null,
+    () => window.location.search,
+    () => '',
   );
+  const params = new URLSearchParams(search);
+  const request = params.get('request');
   const isMobile = useIsMobile();
   const section = useRef<HTMLDivElement>(null);
   const [narrow, setNarrow] = useState(false);
@@ -658,7 +680,12 @@ function DeviceInventory({
     return () => observer.disconnect();
   }, []);
   const cards = isMobile || narrow;
-  const { query, devices } = useDevicesWithAccess(scope);
+  const query = usePairedDeviceInventoryQuery(scope);
+  const devices = query.data
+    ? devicesWithAccess(query.data.devices)
+    : undefined;
+  const client = useQueryClient();
+  const [failedAnswer, setFailedAnswer] = useState<FailedOwnerAnswer>();
   const people = useStationPeopleQuery();
   // Requests sit above the devices and people add a line to each. Wait for
   // both, so neither moves a device's buttons as someone reaches for them.
@@ -674,7 +701,11 @@ function DeviceInventory({
   const [renaming, setRenaming] = useState<{ id: string; name: string } | null>(
     null,
   );
-  const [confirmRemove, setConfirmRemove] = useState<PairedDevice | null>(null);
+  const [removal, setRemoval] = useState<{
+    device: PairedDevice;
+    fromOwnerCard?: boolean;
+  } | null>(null);
+  const confirmRemove = removal?.device ?? null;
   const canContinueEdit =
     !editing ||
     devices?.some(
@@ -683,7 +714,7 @@ function DeviceInventory({
   useLayoutEffect(() => {
     if (canContinueEdit) return;
     setEditing(null);
-    setConfirmRemove(null);
+    setRemoval(null);
   }, [canContinueEdit]);
   const [busy, setBusy] = useState<string | null>(null);
   const [problems, setProblems] = useState<Record<string, string>>({});
@@ -698,13 +729,47 @@ function DeviceInventory({
       return message === null ? rest : { ...rest, [id]: message };
     });
 
+  const check = useStationLoginCheck(async () => {
+    const login = await checkStationLogin(admin.request);
+    if (scope.isCurrent()) void client.invalidateQueries();
+    return login;
+  });
+
+  async function answer(
+    failure: FailedOwnerAnswer,
+    send: () => Promise<Response>,
+  ) {
+    setBusy(failure.id);
+    setFailedAnswer(undefined);
+    try {
+      const response = await send();
+      if (!response.ok) setFailedAnswer(failure);
+    } catch {
+      setFailedAnswer(failure);
+    } finally {
+      if (scope.isCurrent()) await client.invalidateQueries();
+      setBusy(null);
+    }
+  }
+
   async function act(
     device: PairedDevice,
     work: () => Promise<Response>,
     what: 'rename' | 'access' | 'remove' | 'share',
     attemptedName = '',
   ): Promise<boolean> {
-    setProblem(device.id, null);
+    function report(message: string | null) {
+      if (what === 'remove' && removal?.fromOwnerCard) {
+        setFailedAnswer(
+          message
+            ? { id: device.id, decision: 'remove', text: message }
+            : undefined,
+        );
+      } else {
+        setProblem(device.id, message);
+      }
+    }
+    report(null);
     setBusy(device.id);
     try {
       const response = await work();
@@ -720,8 +785,7 @@ function DeviceInventory({
           scope.isCurrent()
         )
           await query.refetch();
-        setProblem(
-          device.id,
+        report(
           changeFailure(
             response.status,
             typeof body?.error === 'string' ? body.error : undefined,
@@ -740,8 +804,7 @@ function DeviceInventory({
       }
       return true;
     } catch (error) {
-      setProblem(
-        device.id,
+      report(
         error instanceof DeviceAdminError
           ? error.message
           : describeStationFailure(error).body,
@@ -804,13 +867,21 @@ function DeviceInventory({
         }),
       'remove',
     ).then((done) => {
-      setConfirmRemove(null);
+      setRemoval(null);
       if (done)
         setEditing((current) => (current?.id === device.id ? null : current));
     });
 
   let body: React.ReactNode;
   if (loading) body = <SkeletonList count={3} label="Loading devices" />;
+  else if (isAccountIdentityConflict(query.error))
+    body = (
+      <AccountIdentityConflict
+        apiBase={scope.apiBase}
+        cause={query.error}
+        onRecovered={() => void query.refetch()}
+      />
+    );
   else if (
     query.error instanceof StationHttpError &&
     query.error.status === 403
@@ -884,7 +955,7 @@ function DeviceInventory({
         }}
         onSave={(scope, expected) => void save(device, scope, expected)}
         onRename={(name) => rename(device, name)}
-        onRemove={() => setConfirmRemove(device)}
+        onRemove={() => setRemoval({ device })}
         onShareLoad={(shared) => void shareLoad(device, shared)}
       />
     ));
@@ -929,6 +1000,63 @@ function DeviceInventory({
         onClick={() => openConnectionsModal({ mode: 'pair-host' })}
       />
       <PendingAccessRequests focusRequest={request} />
+      {!loading &&
+        !query.isError &&
+        devices
+          ?.filter(needsOwnerAnswer)
+          .map((device) => (
+            <DeviceOwnerCard
+              key={device.id}
+              device={device}
+              busy={busy !== null}
+              destination={
+                query.data?.loginAnswers?.length
+                  ? 'You can change this under Tailscale sign-ins below.'
+                  : undefined
+              }
+              failed={failedAnswer}
+              onDismiss={() => setFailedAnswer(undefined)}
+              onRemove={(device) => setRemoval({ device, fromOwnerCard: true })}
+              onAnswer={(decision) =>
+                void answer({ id: device.id, decision }, () =>
+                  answerDeviceOwner(admin.request, device.id, decision),
+                )
+              }
+            />
+          ))}
+      {!loading &&
+        !query.isError &&
+        devices
+          ?.filter(
+            (device) =>
+              device.ownerConfirmation !== undefined &&
+              device.revokedAt === null &&
+              !needsOwnerAnswer(device),
+          )
+          .map((device) => (
+            // Nobody may answer from here: say where it can be done.
+            <p key={`waiting-${device.id}`} className="station-devices__note">
+              {`“${device.name}” isn’t confirmed yet. If it’s the Station owner’s, they can confirm it on Station’s computer.`}
+            </p>
+          ))}
+      {!loading && !query.isError && devices && (
+        <LoginOwnerSection
+          answers={query.data?.loginAnswers}
+          stationLogin={query.data?.stationLogin}
+          check={check}
+          focus={params.get('section') === 'tailscale-sign-ins'}
+          devices={devices}
+          busy={busy !== null}
+          failed={failedAnswer}
+          onDismiss={() => setFailedAnswer(undefined)}
+          onAnswer={(login, decision) =>
+            void answer({ id: login, decision }, () =>
+              answerSignIn(admin.request, login, decision),
+            )
+          }
+          onRemove={(device) => setRemoval({ device })}
+        />
+      )}
       {body}
       {!loading && !query.isError && devices && devices.length > 0 ? (
         <p className="station-devices__footnote">
@@ -971,7 +1099,7 @@ function DeviceInventory({
         overlayClassName="responsive-sheet"
         pending={busy !== null}
         onConfirm={() => confirmRemove && void remove(confirmRemove)}
-        onCancel={() => setConfirmRemove(null)}
+        onCancel={() => setRemoval(null)}
       />
       {admin.review ? (
         <ConfirmWithPasskey

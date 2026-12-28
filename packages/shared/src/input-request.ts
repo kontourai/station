@@ -27,6 +27,10 @@ import {
   INPUT_REQUEST_URL_MAX_CHARS,
 } from '@kontourai/station-contracts/input-request';
 import type { ApprovalStatus } from '@kontourai/station-contracts/runtime-events';
+import {
+  toolRequestFromPayload,
+  toolRequestIsPlanReview,
+} from './tool-request-preview.js';
 
 /**
  * #3390: the one reader and validator for `station.input-request/v1`. The
@@ -38,6 +42,7 @@ import type { ApprovalStatus } from '@kontourai/station-contracts/runtime-events
  * asked for would return content the source did not get to ask about.
  */
 export const INPUT_REQUEST_MAX_FIELDS = 32;
+/** Wire fallback shared with older clients. The card uses the field prompts. */
 export const HARNESS_QUESTION_MESSAGE = 'The agent has questions for you';
 export const INPUT_REQUEST_MAX_OPTIONS = 64;
 export const INPUT_REQUEST_MAX_MESSAGE_CHARS = 8000;
@@ -628,8 +633,29 @@ export function inputRequestFromRequestEvent(
 ): InputRequestForm | null {
   const payload = own(event?.payload);
   if (!payload || !event) return null;
-  if (payload.inputRequest !== undefined)
-    return readInputRequestForm(payload.inputRequest);
+  if (payload.inputRequest !== undefined) {
+    const form = readInputRequestForm(payload.inputRequest);
+    // Kiro stores the prompt in the message and generates a label for its
+    // single answer. Read existing events the same way as new ones.
+    if (
+      payload.toolName === '_kiro/userInput' &&
+      form?.source.startsWith('harness:') &&
+      form.body.fields.length === 1 &&
+      form.body.fields[0].name === 'answer' &&
+      form.message.trim() &&
+      form.message !== HARNESS_QUESTION_MESSAGE
+    ) {
+      const title =
+        form.message.length > MAX_LABEL_CHARS
+          ? inputRequestSummary(form.message)
+          : form.message;
+      return {
+        ...form,
+        body: { kind: 'form', fields: [{ ...form.body.fields[0], title }] },
+      };
+    }
+    return form;
+  }
   if (payload.mcpElicitation !== undefined) {
     const legacyForm = own(payload.mcpElicitation);
     if (
@@ -806,6 +832,48 @@ export function inputRequestFieldLabel(field: InputRequestField): string {
   return field.title?.trim() || field.name;
 }
 
+export function inputRequestQuestionContext(
+  form: InputRequestForm,
+): string | undefined {
+  const message = form.message.trim();
+  if (
+    !message ||
+    message === HARNESS_QUESTION_MESSAGE ||
+    form.body.fields.some((field) => inputRequestFieldLabel(field) === message)
+  )
+    return undefined;
+  return form.message;
+}
+
+export function inputRequestAgentName(form: InputRequestForm): string {
+  return form.source === 'harness:claude' && form.requester === 'Claude'
+    ? 'Claude Code'
+    : form.requester;
+}
+
+/** Use the same prompts in a live turn and in history, without any answers. */
+export function inputRequestFormRecord(
+  form: InputRequestForm,
+  payload: Record<string, unknown> | undefined,
+) {
+  if (
+    !form.source.startsWith('harness:') ||
+    toolRequestIsPlanReview(toolRequestFromPayload(payload).toolName)
+  )
+    return {
+      requester: form.requester,
+      message: inputRequestSummary(form.message),
+    };
+  const questions = form.body.fields.map((field) =>
+    inputRequestSummary(inputRequestFieldLabel(field)),
+  );
+  return {
+    requester: inputRequestAgentName(form),
+    message: questions[0],
+    questions,
+  };
+}
+
 function isCustomAnswer(value: unknown): value is InputRequestCustomAnswer {
   const answer = own(value);
   return (
@@ -868,7 +936,7 @@ function fieldProblem(field: InputRequestField, value: unknown): string | null {
       const values = value.filter((item) => typeof item === 'string');
       if (new Set(values).size !== values.length || customs > 1)
         return `${name} must use only the offered choices, once each.`;
-      if (field.required && value.length === 0) return `${name} is required.`;
+      if (field.required && value.length === 0) return 'Choose an answer.';
       if (field.minItems !== undefined && value.length < field.minItems)
         return field.minItems === 1
           ? `${name}: choose at least one.`
@@ -888,7 +956,7 @@ function customProblem(
   if (!field.allowCustom) return `${name} must be one of the offered choices.`;
   if (typeof answer.custom !== 'string') return `${name} must be text.`;
   if (blank(answer.custom, field.secret === true))
-    return `${name}: write your answer, or choose an option.`;
+    return 'Write your answer, or choose an option.';
   if (answer.custom.length > INPUT_REQUEST_MAX_TEXT_CHARS)
     return `${name} is longer than ${INPUT_REQUEST_MAX_TEXT_CHARS} characters.`;
   return null;
@@ -969,7 +1037,10 @@ function problemsOf(
       Object.hasOwn(value, field.name) && value[field.name] !== undefined;
     if (!has) {
       if (field.required)
-        fields[field.name] = `${inputRequestFieldLabel(field)} is required.`;
+        fields[field.name] =
+          field.kind === 'choice' || field.kind === 'multi-choice'
+            ? 'Choose an answer.'
+            : `${inputRequestFieldLabel(field)} is required.`;
       continue;
     }
     const problem = fieldProblem(field, value[field.name]);

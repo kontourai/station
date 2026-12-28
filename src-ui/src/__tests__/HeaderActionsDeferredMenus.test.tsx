@@ -109,6 +109,7 @@ vi.mock('../components/header/OverflowMenu', () => ({
 }));
 
 import { HeaderActions } from '../components/header/HeaderActions';
+import { OPEN_NEW_CHAT_EVENT } from '../lib/newChatIntent';
 
 type OpenState = {
   showHelp?: boolean;
@@ -280,8 +281,44 @@ describe('HeaderActions deferred dropdowns', () => {
     expect(stubs.navigate).not.toHaveBeenCalled();
   });
 
-  test('opens Engines without sending when Help has no eligible agent', async () => {
-    agents = agents.map((agent) => ({ ...agent, available: false }));
+  test('opens the prompt as a draft on the Assistant when it cannot start, and sends nothing to the Agent that can', async () => {
+    agents = agents.map((agent) =>
+      agent.slug === 'station' ? { ...agent, available: false } : agent,
+    );
+    const drafts: unknown[] = [];
+    const dock = (event: Event) => {
+      event.preventDefault();
+      drafts.push((event as CustomEvent).detail);
+    };
+    window.addEventListener(OPEN_NEW_CHAT_EVENT, dock);
+    try {
+      render(header({ showHelp: true }, { type: 'project', slug: 'alpha' }));
+      fireEvent.click(
+        await screen.findByRole('button', {
+          name: 'What is happening in this project?',
+        }),
+      );
+      expect(drafts).toEqual([
+        {
+          initialPrompt: expect.stringContaining('project "alpha"'),
+          fillOnlyIfEmpty: true,
+          selection: { context: 'alpha', agentSlug: 'station' },
+        },
+      ]);
+    } finally {
+      window.removeEventListener(OPEN_NEW_CHAT_EVENT, dock);
+    }
+    expect(stubs.launchChat).not.toHaveBeenCalled();
+    expect(stubs.navigate).not.toHaveBeenCalled();
+    expect(stubs.telemetryTrack).toHaveBeenCalledWith('ui.chat.entry', {
+      source: 'header-help',
+      outcome: 'draft-opened',
+      projectScoped: 1,
+    });
+  });
+
+  test('opens Engines without sending when this Station lists no Assistant', async () => {
+    agents = agents.filter((agent) => agent.slug !== 'station');
     render(header({ showHelp: true }));
 
     fireEvent.click(

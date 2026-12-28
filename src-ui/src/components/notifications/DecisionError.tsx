@@ -1,4 +1,7 @@
-import { describeStationFailure } from '../../utils/stationFailure';
+import {
+  describeStationFailure,
+  somebodyElsesPart,
+} from '../../utils/stationFailure';
 import { Button } from '../Button';
 import { ErrorState } from '../state';
 
@@ -54,9 +57,11 @@ export function DecisionError({
       <ErrorState
         variant="compact"
         title={
-          describeStationFailure(error).delivery === 'refused'
-            ? 'Decision refused'
-            : 'Decision not confirmed'
+          somebodyElsesPart(error)
+            ? 'Not approved'
+            : describeStationFailure(error).delivery === 'refused'
+              ? 'Decision refused'
+              : 'Decision not confirmed'
         }
         description={message}
         action={

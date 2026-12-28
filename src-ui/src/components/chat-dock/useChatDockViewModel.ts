@@ -26,6 +26,7 @@ import { useModelImageSupport } from '../../contexts/ModelCapabilitiesContext';
 import { useProject } from '../../contexts/ProjectsContext';
 import { useGitStatus } from '../../hooks/useGitStatus';
 import { useReadRecently } from '../../hooks/useReadRecently';
+import { useIsStationMember } from '../../hooks/useStationPolicyReadOnly';
 import type { ChatSession } from '../../types';
 import { chatExecutionBinding } from '../../utils/engine';
 import {
@@ -163,6 +164,8 @@ export function useChatDockViewModel({
         activeSession &&
         chatBelongsToStation(activeSession, connection),
     );
+  const member = useIsStationMember();
+  const readConnections = readsOwnStation && (!member || remote);
   const sessionThreadId =
     activeSessionForHook?.currentSessionId ||
     activeSessionForHook?.conversationId ||
@@ -340,7 +343,7 @@ export function useChatDockViewModel({
     isLoading: stationModelsLoading,
     isFetching: stationModelsFetching,
   } = useModelPickerCatalogQuery({
-    enabled: readsOwnStation,
+    enabled: readConnections,
     readTarget: connection,
   });
   const readRecently = useReadRecently();
@@ -596,7 +599,7 @@ export function useChatDockViewModel({
   // images and only learned otherwise on send. The engine inventory query is
   // the same read the send path already subscribes to.
   const { data: engineConnections } = useEngineConnectionsQuery({
-    enabled: readsOwnStation,
+    enabled: readConnections,
     readTarget: connection,
   });
   const observedImagePrompt = engineConnections?.find(

@@ -282,12 +282,11 @@ export function TaskRoomHeader({
       </div>
       {derivation && (
         <div className="task-room-attention">
-          {derivation.rung !== 'roomRequest' && (
-            <TaskAgentLine
-              derivation={derivation}
-              presentation={presentation}
-            />
-          )}
+          <TaskAgentLine
+            derivation={derivation}
+            presentation={presentation}
+            surface="header"
+          />
           {engine && <span>{engine}</span>}
           {(task.taskWorktree?.branch ?? task.workspaceBinding?.branch) && (
             <Tag className="tag--wrap">

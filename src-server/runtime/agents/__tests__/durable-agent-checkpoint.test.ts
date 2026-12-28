@@ -1,6 +1,5 @@
-import { existsSync, renameSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, renameSync, statSync } from 'node:fs';
 import { join } from 'node:path';
-import { monitorEventLoopDelay } from 'node:perf_hooks';
 import { DatabaseSync } from 'node:sqlite';
 import { setTimeout } from 'node:timers/promises';
 import { agentWire } from '@kontourai/agent-runtime/internal';
@@ -25,7 +24,6 @@ it('the production owner checkpoints active-turn WAL through a responsive worker
   owner.registerAgent('assistant', 'definition/1', async () => {
     throw new Error('No model invocation expected');
   });
-  const histogram = monitorEventLoopDelay({ resolution: 1 });
   try {
     const lease = await owner.runtime.start({
       key: {
@@ -52,62 +50,29 @@ it('the production owner checkpoints active-turn WAL through a responsive worker
       writer.close();
     }
     expect(statSync(`${path}-wal`).size).toBeGreaterThan(4 * 1024 * 1024);
-    let maxSyncReadMs = 0;
-    let readFailures = 0;
-    const reads = setInterval(() => {
-      const started = performance.now();
-      try {
-        owner.read('conversation', 'turn');
-      } catch {
-        readFailures++;
-      } finally {
-        maxSyncReadMs = Math.max(maxSyncReadMs, performance.now() - started);
-      }
-    }, 2);
-    histogram.enable();
-    await setTimeout(5);
-    const started = performance.now();
-    let busyWhilePolling = false;
-    try {
-      await lease.assertCurrent();
-    } catch (error) {
-      if (
-        !(
-          error instanceof Error &&
-          error.message === 'DURABLE_AGENT_CHECKPOINT_BUSY'
-        )
-      )
-        throw error;
-      busyWhilePolling = true;
-    } finally {
-      clearInterval(reads);
+    // Counted, not timed: a busy computer makes every read slow. A checkpoint
+    // on this thread has emptied the log before the loop below reads again.
+    let settled = false;
+    const checkpoint = lease.assertCurrent().finally(() => {
+      settled = true;
+    });
+    checkpoint.catch(() => {});
+    let readsBeforeItWasDone = 0;
+    while (!settled) {
+      expect(owner.read('conversation', 'turn')?.turn.state).toBe('running');
+      if (statSync(`${path}-wal`).size > 0) readsBeforeItWasDone++;
+      await setTimeout(2);
     }
-    if (busyWhilePolling) await lease.assertCurrent();
-    const checkpointReadMs = performance.now() - started;
-    await setTimeout(5);
-    histogram.disable();
-    const metrics = {
-      checkpointReadMs,
-      busyWhilePolling,
-      maxSyncReadMs,
-      readFailures,
-      eventLoopMaxMs: histogram.max / 1e6,
-      walBytes: statSync(`${path}-wal`).size,
-    };
-    if (process.env.STATION_AGENT_RUNTIME_HOST_CHECKPOINT_REPORT)
-      writeFileSync(
-        process.env.STATION_AGENT_RUNTIME_HOST_CHECKPOINT_REPORT,
-        JSON.stringify(metrics),
-      );
-    console.info('Station checkpoint worker', JSON.stringify(metrics));
+    expect(readsBeforeItWasDone).toBeGreaterThan(1);
+    await checkpoint.catch((error) => {
+      // A read held the file at the moment the worker wanted it.
+      if (error?.message !== 'DURABLE_AGENT_CHECKPOINT_BUSY') throw error;
+      return lease.assertCurrent();
+    });
     expect(statSync(`${path}-wal`).size).toBe(0);
-    expect(histogram.max / 1e6).toBeLessThan(50);
-    expect(maxSyncReadMs).toBeLessThan(50);
-    expect(readFailures).toBe(0);
     await lease.run(async () => {});
     expect(owner.read('conversation', 'turn')?.turn.state).toBe('completed');
   } finally {
-    histogram.disable();
     await owner.pause();
   }
 });

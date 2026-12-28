@@ -5,6 +5,7 @@ import { beforeEach, expect, test, vi } from 'vitest';
 
 const state = vi.hoisted(() => ({
   devices: [] as PairedDevice[],
+  navigate: vi.fn(),
   error: null as Error | null,
 }));
 vi.mock('@kontourai/station-sdk', async () => ({
@@ -19,6 +20,9 @@ vi.mock('@kontourai/station-sdk', async () => ({
     isLoading: false,
     refetch: vi.fn(),
   }),
+}));
+vi.mock('../../contexts/NavigationContext', () => ({
+  useNavigationActions: () => ({ navigate: state.navigate }),
 }));
 vi.mock('../../contexts/ApiBaseContext', () => ({
   useHostRequestAuthorityScope: () => ({
@@ -60,6 +64,16 @@ function device(
 beforeEach(() => {
   state.devices = [];
   state.error = null;
+});
+
+test('the empty People panel takes the owner to Devices with access', () => {
+  render(<StationPeoplePanel />);
+  fireEvent.click(
+    screen.getByRole('button', {
+      name: 'Manage Station › Devices with access',
+    }),
+  );
+  expect(state.navigate).toHaveBeenCalledWith('/station/devices');
 });
 
 test('groups approved devices by person and removes revoked or unbound devices', () => {

@@ -9,6 +9,7 @@ import {
   runAsRequest,
   runInPinnedHostScope,
   runOutsidePinnedHostScope,
+  transferPinnedHostRequest,
 } from '../pinned-host-scope';
 
 const PIN = 'p'.repeat(43);
@@ -120,6 +121,29 @@ describe('pinned host scope', () => {
       ),
     ).toBeUndefined();
     expect(pinnedHostScopePin()).toBeUndefined();
+  });
+
+  it('moves a pinned request only to its replacement at the same URL and method', () => {
+    const url = 'https://127.0.0.1/api/pairing/requests/one/confirm';
+    const original = new Request(url, { method: 'POST' });
+    const replacement = new Request(url, { method: 'POST', body: '{}' });
+    const pin = (request: Request) => runAsRequest(request, pinnedHostScopePin);
+    runInPinnedHostScope(PIN, () =>
+      transferPinnedHostRequest(original, replacement),
+    );
+    expect(pin(replacement)).toBeUndefined();
+    markPinnedHostRequest(original, PIN);
+    for (const other of [
+      new Request(url),
+      new Request(url + '?x', { method: 'POST' }),
+    ]) {
+      transferPinnedHostRequest(original, other);
+      expect(pin(other)).toBeUndefined();
+      expect(pin(original)).toBe(PIN);
+    }
+    transferPinnedHostRequest(original, replacement);
+    expect(pin(original)).toBeUndefined();
+    expect(pin(replacement)).toBe(PIN);
   });
 
   it('leaves nothing pinned behind a later check either', async () => {

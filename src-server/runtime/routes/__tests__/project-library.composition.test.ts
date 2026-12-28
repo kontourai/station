@@ -92,7 +92,7 @@ test('the operator can write and read the Library, and account-bound members get
   ).toBe(200);
 });
 
-test('a plain paired device gets the same Library 404 with or without a member cookie', async () => {
+test('a plain paired device gets one answer for every Project, with or without a member signed in', async () => {
   const f = await projectAuthorityFixture();
   const other = await f.projects.createProject({
     name: 'Private Project',
@@ -125,8 +125,14 @@ test('a plain paired device gets the same Library 404 with or without a member c
   expect(pairing.credentialHasOwnerStanding(credential)).toBe(false);
   const path = (slug: string) => `/api/projects/${slug}/library`;
   expect((await f.operatorRequest(path(f.project.slug))).status).toBe(200);
-  const bodies = new Set<string>();
+  // Whether a Project exists is never told: each way of asking gets one
+  // answer for all three. Without a sign-in that's the route's 404; with a
+  // member signed in on the device, the person gate answers first, the same
+  // for every address, and says signing out helps.
+  const answers = new Map<string, Set<string>>();
   for (const cookie of [undefined, f.people[0].cookie]) {
+    const asked = cookie ? 'signed in' : 'not signed in';
+    answers.set(asked, new Set());
     for (const slug of [f.project.slug, other.slug, 'absent']) {
       const response = await f.app.request(fixtureOrigin + path(slug), {
         headers: {
@@ -135,11 +141,32 @@ test('a plain paired device gets the same Library 404 with or without a member c
           ...(cookie ? { Cookie: cookie } : {}),
         },
       });
-      expect(response.status).toBe(404);
-      bodies.add(await response.text());
+      // Headers that could tell something belong to the answer too.
+      const telling = [...response.headers.entries()]
+        .filter(
+          ([name]) => name === 'cache-control' || name.startsWith('x-station-'),
+        )
+        .sort(([a], [b]) => a.localeCompare(b))
+        .map(([name, value]) => `${name}=${value}`)
+        .join(';');
+      answers
+        .get(asked)!
+        .add(`${response.status} ${telling}\n${await response.text()}`);
     }
   }
-  expect([...bodies].map((body) => JSON.parse(body))).toEqual([
-    { success: false, error: 'Project not found' },
-  ]);
+  const only = (asked: string) => {
+    const seen = [...answers.get(asked)!];
+    expect(seen, asked).toHaveLength(1);
+    const [head, ...body] = seen[0]!.split('\n');
+    const [status] = head!.split(' ');
+    return { status: Number(status), body: JSON.parse(body.join('\n')) };
+  };
+  expect(only('not signed in')).toEqual({
+    status: 404,
+    body: { success: false, error: 'Project not found' },
+  });
+  expect(only('signed in')).toMatchObject({
+    status: 403,
+    body: { success: false, code: 'station_owner_only' },
+  });
 });

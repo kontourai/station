@@ -53,6 +53,7 @@ describe('createOrchestrationBoardAuthorization — real wiring smoke test', () 
       },
       taskGraphService: { readTask: () => null },
       readAuthorityForRequest: () => REAL_AUTHORITY,
+      canChangeSession: () => true,
     });
 
     const fakeRequest = new Request(
@@ -75,6 +76,7 @@ describe('createOrchestrationBoardAuthorization — real wiring smoke test', () 
           taskId === 'task-1' ? { projectId: 'proj-1' } : null,
       },
       readAuthorityForRequest: () => REAL_AUTHORITY,
+      canChangeSession: () => true,
     });
 
     expect(authorization.taskExists('proj-1', 'task-1')).toBe(true);
@@ -98,6 +100,7 @@ describe('createOrchestrationBoardAuthorization — real wiring smoke test', () 
       },
       taskGraphService: { readTask: () => null },
       readAuthorityForRequest: () => REAL_AUTHORITY,
+      canChangeSession: () => true,
     });
     const app = createBoardRoutes(store, authorization);
 
@@ -120,6 +123,7 @@ describe('createOrchestrationBoardAuthorization — real wiring smoke test', () 
           taskId === 'real-task' ? { projectId: 'real-project' } : null,
       },
       readAuthorityForRequest: () => REAL_AUTHORITY,
+      canChangeSession: () => true,
     });
     const app = createBoardRoutes(store, authorization);
 

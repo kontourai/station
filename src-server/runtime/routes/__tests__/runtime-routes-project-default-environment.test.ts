@@ -54,18 +54,26 @@ describe('POST /chat with the production default-environment callback', () => {
         providerTurnId: `provider-turn-placement-${id}`,
         target: { kind: 'agent', id: 'codex' },
       });
-      const app = createOrchestrationRoutes({} as any, {
-        getUserId: () => ROUTE_TEST_USER_ID,
-        eventBus: new EventBus(),
-        logger: { debug: vi.fn() },
-        executeForegroundMessage,
-        // The REAL production callback via the factory the route wiring uses —
-        // not a hand-written arrow. Reintroducing `current` substitution in
-        // runtime-routes fails this composition.
-        projectDefaultEnvironment: createProjectDefaultEnvironmentCallback(
-          stubProjectService({ kind: 'saved', id } as EnvironmentRef),
-        ),
-      });
+      const app = createOrchestrationRoutes(
+        // Continuing a chat asks whose parts it has and whether the caller
+        // reads it; this chat is the caller's own and unread here.
+        {
+          ownerWritesInSomebodyElses: () => false,
+          hasReadableSession: async () => false,
+        } as any,
+        {
+          getUserId: () => ROUTE_TEST_USER_ID,
+          eventBus: new EventBus(),
+          logger: { debug: vi.fn() },
+          executeForegroundMessage,
+          // The REAL production callback via the factory the route wiring uses —
+          // not a hand-written arrow. Reintroducing `current` substitution in
+          // runtime-routes fails this composition.
+          projectDefaultEnvironment: createProjectDefaultEnvironmentCallback(
+            stubProjectService({ kind: 'saved', id } as EnvironmentRef),
+          ),
+        },
+      );
 
       const response = await app.request('/chat', {
         method: 'POST',

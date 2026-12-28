@@ -23,7 +23,10 @@ import {
   InboxMarkTile,
   notificationMark,
 } from '../components/notifications/inboxPresentation';
-import { usePersonMentions } from '../components/notifications/PersonMentionsSection';
+import {
+  MENTIONS_EMPTY,
+  usePersonMentions,
+} from '../components/notifications/PersonMentionsSection';
 import {
   snoozeMenuItems,
   useInboxSnooze,
@@ -60,7 +63,7 @@ import './NotificationInbox.css';
 const VIEWS = 'notification-views';
 const emptyLabels: Record<string, string> = {
   attention: 'Nothing needs your attention',
-  mentions: 'No mentions yet',
+  mentions: MENTIONS_EMPTY.label,
   activity: 'No activity yet',
   all: 'No notifications',
 };

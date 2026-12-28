@@ -6,6 +6,7 @@ import {
   GateTestAdapter,
 } from '../../../__test-utils__/orchestration-gate-test-harness.js';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
+import { LOCAL_OPERATOR_PRINCIPAL_ID } from '../../identity/principal-resolver.js';
 import { EventBus } from '../event-bus.js';
 import { EventStore } from '../event-store.js';
 import { OrchestrationService } from '../orchestration-service.js';
@@ -69,10 +70,10 @@ test.each(['delayed events', 'confirmed configuration'])(
           input: {
             provider: 'claude',
             threadId: 'owned-start',
-            metadata: { userId: 'owner' },
+            metadata: { userId: LOCAL_OPERATOR_PRINCIPAL_ID },
           },
         },
-        { userId: 'owner' },
+        { userId: LOCAL_OPERATOR_PRINCIPAL_ID },
         {},
       );
       expect(started.status).toBe('accepted');
@@ -103,7 +104,9 @@ test.each(['delayed events', 'confirmed configuration'])(
         service.dispatchWithReceipt(command, { userId: 'other' }),
       ).rejects.toThrow('Session not found');
       expect(send).not.toHaveBeenCalled();
-      await service.dispatchWithReceipt(command, { userId: 'owner' });
+      await service.dispatchWithReceipt(command, {
+        userId: LOCAL_OPERATOR_PRINCIPAL_ID,
+      });
       expect(send).toHaveBeenCalledTimes(1);
       if (ordering === 'delayed events') {
         expect(store.findSessionOwnerUserId('owned-start')).toBeUndefined();
@@ -119,10 +122,14 @@ test.each(['delayed events', 'confirmed configuration'])(
           metadata: input.metadata,
         });
         await vi.waitFor(() =>
-          expect(store.findSessionOwnerUserId('owned-start')).toBe('owner'),
+          expect(store.findSessionOwnerUserId('owned-start')).toBe(
+            LOCAL_OPERATOR_PRINCIPAL_ID,
+          ),
         );
       } else {
-        expect(store.findSessionOwnerUserId('owned-start')).toBe('owner');
+        expect(store.findSessionOwnerUserId('owned-start')).toBe(
+          LOCAL_OPERATOR_PRINCIPAL_ID,
+        );
       }
     } finally {
       await service.shutdown();

@@ -1,0 +1,11 @@
+{
+  "revision": "9ac82800a11e83ba0db468bdfbb78d1d6cf65aab",
+
+  "notes": [
+    {"path":"docs/design/shared-task-channels.md","note":"Rechecked against the api.md edit (deviceOwner ask also counts enabled local accounts); this page's references remain accurate.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/design/terminal.md","note":"Rechecked against the api.md edit (deviceOwner ask also counts enabled local accounts); this page's references remain accurate.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Rechecked against the api.md edit (deviceOwner ask also counts enabled local accounts); this page's references remain accurate.","inputs":["docs/reference/api.md"]}
+  ]
+}

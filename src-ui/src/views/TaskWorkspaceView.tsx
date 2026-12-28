@@ -129,6 +129,7 @@ import { TaskWriteBackSection } from './task-workspace/TaskWriteBackSection';
 import { LazyWorkMap } from './work-follow-up/LazyWorkMap';
 import './page-layout.css';
 import './TaskWorkspaceView.css';
+import { useIsStationMember } from '../hooks/useStationPolicyReadOnly';
 
 const TASK_VIEWS = {
   overview: 'Overview',
@@ -296,7 +297,17 @@ export function TaskWorkspaceView({ taskId }: { taskId: string }) {
     new URLSearchParams(window.location.search).get('thread'),
   );
   const { navigate, updateParams } = useNavigationActions();
-  const { data: graph, isLoading, error, refetch } = useTaskGraphQuery(taskId);
+  // RD-7: a Project member opens a shared Task from its Project; the Task
+  // board's own view is the Station owner's.
+  const stationMember = useIsStationMember();
+  const {
+    data: graph,
+    isLoading,
+    error,
+    refetch,
+  } = useTaskGraphQuery(taskId, {
+    enabled: taskId.length > 0 && !stationMember,
+  });
   const setTab = useCallback(
     (tab: string) => {
       const view = Object.entries(TASK_VIEWS).find(
@@ -317,6 +328,7 @@ export function TaskWorkspaceView({ taskId }: { taskId: string }) {
     new URLSearchParams(window.location.search).get('starterLink') ===
       'not-verified' &&
     new URLSearchParams(window.location.search).get('starter') === 'start-task';
+  if (stationMember) return <TaskInYourProject />;
   if (isLoading || projectsQuery.isLoading) return <TaskLoadingState />;
   if (error || !graph) {
     return (
@@ -2188,6 +2200,19 @@ function TaskProjectCheckError({
           }
         />
       </div>
+    </div>
+  );
+}
+
+/** Where a Project member opens a Task shared with them. */
+function TaskInYourProject() {
+  return (
+    <div className="page page--full task-workspace task-workspace__state">
+      <Empty
+        variant="prominent"
+        label="Open this Task from its Project"
+        description="Tasks shared with you are in the Projects you're in. Open the Project in the sidebar and find it under shared work."
+      />
     </div>
   );
 }

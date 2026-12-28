@@ -389,6 +389,13 @@ export const DELEGATION_APPROVAL_DEFAULT_METADATA_KEY =
  * stripped before Station writes its own.
  */
 export const STATION_SESSION_TOOLS_METADATA_KEY = 'stationSessionTools';
+/**
+ * What a stored event's origin carried beyond the shape every Station version
+ * reads (`storableClientOrigin` in `client-origin.ts`): kept beside it, where
+ * an older Station ignores it. Station's own; stripped from caller input.
+ */
+export const CLIENT_ORIGIN_STANDING_METADATA_KEY =
+  'stationClientOriginStanding';
 
 export interface StationSessionToolsRecord {
   version: 1;
@@ -421,6 +428,16 @@ export const STATION_TOOLS_START_PARAMETER_METADATA_KEY = 'stationTools';
  * independently reported identity are all server- or adapter-derived facts.
  */
 export const SKILL_EXPERIENCE_METADATA_KEY = 'stationSkillExperience' as const;
+
+/**
+ * Set on a session whose answers somebody besides its owner may read: in a
+ * shared Project's channel or in a shared Task, or delegated from one. Station
+ * starts it without the owner's private notes, profile and personal
+ * instructions; what its tools reach is not decided here. Decided once, at its
+ * start: what a run was already given can't be taken back when somebody joins
+ * later. Station's own; stripped from caller input.
+ */
+export const READ_BY_OTHERS_METADATA_KEY = 'stationReadByOthers' as const;
 
 export const RESERVED_ORCHESTRATION_METADATA_KEYS = [
   'usageAccountKey',
@@ -457,6 +474,8 @@ export const RESERVED_ORCHESTRATION_METADATA_KEYS = [
   DELEGATION_APPROVAL_DEFAULT_METADATA_KEY,
   PARALLEL_WRITER_DECISION_METADATA_KEY,
   STATION_SESSION_TOOLS_METADATA_KEY,
+  CLIENT_ORIGIN_STANDING_METADATA_KEY,
+  READ_BY_OTHERS_METADATA_KEY,
 ] as const;
 
 /**

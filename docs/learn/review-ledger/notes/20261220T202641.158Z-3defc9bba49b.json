@@ -1,0 +1,7 @@
+{
+  "revision": "b5d92810a277fdb35feb843d584dc96f81bddf28",
+
+  "notes": [
+    {"path":"docs/guides/agent-efficiency.md","note":"Authority model v2 source review of context-efficiency-runtime.ts: the Task source execute check holds persons to their Project role. Searched this page for claims about device principals, operator rules for non-account callers, WhoIs precedence, pairing approval, Project settings writes and conversation ownership; contradicting claims were updated in this change and this page's cited claims are otherwise unaffected. Not a full re-read of unrelated sections.","inputs":["src-server/runtime/context-efficiency-runtime.ts"]}
+  ]
+}

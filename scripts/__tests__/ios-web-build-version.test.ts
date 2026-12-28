@@ -1,10 +1,10 @@
-import { spawnSync } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { describe, expect, test } from 'vitest';
 import { parse } from 'yaml';
 import { trackTempDirs } from '../../src-server/__test-utils__/temp-dirs.js';
 import { nightlyVersion } from '../lib/nightly-build-identity.mjs';
+import { spawnSync } from './helpers/test-process.js';
 
 /**
  * #2675: an iOS build's Apple marketing version is the bare X.Y.Z, but its

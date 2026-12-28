@@ -305,6 +305,9 @@ including actual native revocation and host-deadline-clamped public scope. The
 [entry boundary](../../src-ui/src/platform/native/NativeRelayEntryBoundary.tsx)
 loads an [ephemeral member shell](../../src-ui/src/views/native-relay/NativeRelayMemberShell.tsx)
 for the selected native route, independently of operator Workspace providers.
+It also loads that shell when no Station is active and a relay route is saved.
+The person then chooses a Station there, or **Other ways to connect** for the
+ordinary app; no route is selected for them.
 Membership reads require the current account, Device and Project authority;
 contribution writes remain outside the fixed read-only enrollment grant.
 The simulator Station manager broker action now reaches the real relay-profile

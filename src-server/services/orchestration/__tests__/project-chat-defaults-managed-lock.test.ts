@@ -33,12 +33,13 @@ import { ConfigLoader } from '../../../domain/config-loader.js';
 import { FileStorageAdapter } from '../../../domain/file-storage-adapter.js';
 import { installManagedAppSettings } from '../../../domain/managed-settings.js';
 import type { ProviderAdapterMetadata } from '../../../providers/adapter-shape.js';
+import { LOCAL_OPERATOR_PRINCIPAL_ID } from '../../identity/principal-resolver.js';
 import { createProjectChatDefaultsService } from '../../projects/project-chat-defaults.js';
 import { EventBus } from '../event-bus.js';
 import { EventStore } from '../event-store.js';
 import { OrchestrationService } from '../orchestration-service.js';
 
-const USER = 'managed-lock-owner';
+const USER = LOCAL_OPERATOR_PRINCIPAL_ID;
 const OPERATOR_ORIGIN: ClientOrigin = {
   version: 1,
   actor: { kind: 'operator' },
@@ -132,6 +133,7 @@ async function harness(project: Partial<ProjectConfig>) {
           provider: 'claude',
           ...(approvalMode ? { modelOptions: { approvalMode } } : {}),
           metadata: {
+            userId: USER,
             agentSlug: 'claude',
             projectSlug: 'alpha',
             conversationId,

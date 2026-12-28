@@ -72,6 +72,9 @@ function createMockDeps() {
     monitoringEvents: new EventEmitter(),
     queryEventsFromDisk: vi.fn().mockResolvedValue([]),
     acpBridge: { getStatus: () => ({ connections: [] }) },
+    // These fixtures read as the operator in person, who may name whose rows
+    // to read (`?userId=`); the tests below that it is refused otherwise.
+    mayNameRowOwner: (_request: Request) => true,
     resolveAgentModel: undefined as
       | ((slug: string, agent: any) => Promise<string | null | undefined>)
       | undefined,
@@ -114,6 +117,43 @@ describe('Monitoring Routes', () => {
 
     expect(body.success).toBe(true);
     expect(body.data.agents[0].model).toBe('claude-3');
+  });
+
+  test('RD-7: the agent roster and metrics are the operator’s; a caller held to Project roles gets the empty projection', async () => {
+    const deps = createMockDeps();
+    deps.metricsLog.push({
+      timestamp: Date.now(),
+      agentSlug: 'default',
+      event: 'chat',
+      messageCount: 5,
+    });
+    const held = new Set<Request>();
+    const app = createMonitoringRoutes({
+      ...deps,
+      heldToProjects: (request: Request) => held.has(request),
+    } as any);
+    const as = async (path: string, member: boolean) => {
+      const request = new Request(`http://station.test${path}`);
+      if (member) held.add(request);
+      return json(await app.request(request));
+    };
+    const operatorStats = await as('/stats', false);
+    expect(operatorStats.data.agents.map((a: any) => a.slug)).toEqual([
+      'default',
+    ]);
+    const operatorMetrics = await as('/metrics?range=today', false);
+    expect(operatorMetrics.data.metrics.length).toBeGreaterThan(0);
+
+    const memberStats = await as('/stats', true);
+    expect(memberStats).toEqual({
+      success: true,
+      data: {
+        agents: [],
+        summary: { totalAgents: 0, activeAgents: 0, runningAgents: 0 },
+      },
+    });
+    const memberMetrics = await as('/metrics?range=today', true);
+    expect(memberMetrics.data.metrics).toEqual([]);
   });
 
   test('GET /metrics returns filtered metrics', async () => {
@@ -811,6 +851,30 @@ describe('historical event slicing (station#3076)', () => {
     expect(body.data).toHaveLength(1);
     expect(body.data[0][K_USER]).toBe('alice');
   });
+
+  // Only the operator in person, with full standing, names whose rows to read;
+  // for anybody else the read is about whoever is asking.
+  test.each([
+    ['userId', '/events?start=0&userId=alice', {}],
+    ['x-user-id', '/events?start=0', { 'x-user-id': 'alice' }],
+  ] as const)(
+    'a %s named by somebody else is ignored: they read their own rows',
+    async (_label, path, headers) => {
+      const app = appWith(
+        [
+          row({ [K_TOOL]: 'Bash', [K_USER]: 'alice' }),
+          row({ [K_TOOL]: 'Bash', [K_USER]: 'bob' }),
+        ],
+        {
+          mayNameRowOwner: () => false,
+          readAuthorityForRequest: () =>
+            sessionReadAuthorityFromRequest('bob', undefined, undefined),
+        },
+      );
+      const body = await json(await app.request(path, { headers }));
+      expect(body.data.map((item: any) => item[K_USER])).toEqual(['bob']);
+    },
+  );
 
   test('redacts content on the way out', async () => {
     const app = appWith([

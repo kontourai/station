@@ -101,6 +101,8 @@ removes the model round trips between dependent actions. It does not promise
 an exact N-to-one saving, because a model can already batch independent calls. It does not mean running without a caller. The decision
 record's authority chain starts with a verified, bound Session owner, its
 canonical Project, current operator/admin standing and the exact profile grant.
+Even a bound Session cannot call browser tools in a turn sent or steered
+from a device with limited access.
 A replay outside a Session would need a new principal kind, so that is out of
 scope here.
 

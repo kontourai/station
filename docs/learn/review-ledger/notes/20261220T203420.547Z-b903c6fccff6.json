@@ -1,0 +1,7 @@
+{
+  "revision": "b5d92810a277fdb35feb843d584dc96f81bddf28",
+
+  "notes": [
+    {"path":"docs/glossary.md","note":"Project brief: the operator, or a member with edit in a shared Project, saves it. Checked against memberMayWriteProjectSettings in runtime-routes.ts.","inputs":["docs/glossary.md"]}
+  ]
+}

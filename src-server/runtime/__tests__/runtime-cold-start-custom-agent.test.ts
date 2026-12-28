@@ -78,6 +78,10 @@ import { listProviders } from '../../providers/registries/registry.js';
 import * as chatTitleGeneration from '../../routes/chat/chat-title-generation.js';
 import type { AccountSharingRuntimeState } from '../../routes/system/account-sharing-routes.js';
 import {
+  credentialAuthorizedForScope,
+  PAIRING_WS_SCOPES,
+} from '../../security/pairing-route-scopes.js';
+import {
   principalKey,
   UnattendedGrantStore,
 } from '../../services/agents/unattended-grant-store.js';
@@ -327,6 +331,23 @@ const storeIntegrityVerification = vi.hoisted(() => {
 vi.mock('../bootstrap/store-integrity-verification.js', () => ({
   startStoreIntegrityVerification: storeIntegrityVerification.start,
 }));
+
+/** A person added Amazon Bedrock before this start; nothing adds it by itself. */
+function addBedrockConnection(home: string) {
+  writeFileSync(
+    join(home, 'config', 'providers.json'),
+    JSON.stringify([
+      {
+        id: 'cloud',
+        type: 'bedrock',
+        name: 'Amazon Bedrock',
+        enabled: true,
+        capabilities: ['llm'],
+        config: { region: 'eu-west-1' },
+      },
+    ]),
+  );
+}
 
 /**
  * station#1586 (item 6, fix round M2): boot fires the engine prerequisite
@@ -1480,12 +1501,24 @@ describe('StationRuntime.initialize() — cold boot with a custom agent (#208)',
     const subject = runtime as unknown as {
       appConfig: { titleModel?: string };
       orchestrationEventStore: EventStore;
+      orchestrationService: {
+        sessionRecordedOwnerId(threadId: string): string | undefined;
+        shutdown(): Promise<void>;
+      };
     };
     subject.appConfig = {
       ...subject.appConfig,
       titleModel: 'test-title-model',
     };
     const store = subject.orchestrationEventStore;
+    // Orchestration events come from the orchestration service, which the
+    // runtime holds before any event is published. This runtime is not
+    // initialized, so it holds one that answers the chat's recorded owner
+    // from the same store, as the service does.
+    subject.orchestrationService = {
+      sessionRecordedOwnerId: (id) => store.findSessionOwnerUserId(id),
+      shutdown: async () => {},
+    };
     const candidate = vi.spyOn(store, 'conversationTitleGenerationCandidate');
     const write = vi.spyOn(store, 'recordGeneratedConversationTitle');
     const threadId = 'claude:title-shutdown';
@@ -2139,6 +2172,7 @@ describe('StationRuntime.initialize() — cold boot with a custom agent (#208)',
         region: 'eu-west-1',
       }),
     );
+    addBedrockConnection(home);
 
     const port = TEST_PORT;
     runtime = new StationRuntime({
@@ -2153,16 +2187,6 @@ describe('StationRuntime.initialize() — cold boot with a custom agent (#208)',
       BedrockAdapter.prototype,
       'configureLaunchability',
     );
-    // Not `mockResolvedValueOnce`: the startup-migration connection listing
-    // (archive#954) now runs `connectionService.listRuntimeConnections()`
-    // during boot, which evaluates every registered adapter's readiness —
-    // including Bedrock's, which calls this same `checkBedrockCredentials`
-    // internally (`bedrock-adapter.ts`). That's a real, additional call
-    // ahead of the provider-connection-seeding step this mock originally
-    // targeted; a `-Once` value would be consumed there instead, starving
-    // seeding and breaking `custom-writer`'s own Bedrock model resolution.
-    // The test's intent — "Bedrock credentials are available for this cold
-    // boot" — holds regardless of how many times it's checked.
     vi.mocked(checkBedrockCredentials).mockResolvedValue(true);
 
     // Anchor assertion: cold boot must not throw / reject.
@@ -2214,7 +2238,7 @@ describe('StationRuntime.initialize() — cold boot with a custom agent (#208)',
       expect.anything(),
       '127.0.0.1',
       expect.objectContaining({
-        verifyCredential: expect.any(Function),
+        redeemTicket: expect.any(Function),
         limiter: expect.anything(),
         browserOrigins: stationBrowserOriginsFor(port).browserOrigins,
       }),
@@ -2450,6 +2474,7 @@ describe('StationRuntime.initialize() — cold boot with a custom agent (#208)',
         region: 'eu-west-1',
       }),
     );
+    addBedrockConnection(home);
 
     runtime = new StationRuntime({
       projectHomeDir: home,
@@ -2576,8 +2601,7 @@ describe('StationRuntime.initialize() — cold boot with a custom agent (#208)',
   });
 
   // #3586 security review: through the real runtime composition, (1) the
-  // voice listener's credential check refuses account-bound devices and
-  // personal tokens, and (2) loading local accounts installs the account
+  // voice scope check refuses account-bound devices and personal tokens, and (2) loading local accounts installs the account
   // directory on device pairing, and shutdown removes it.
   it('voice refuses account-bound devices and tokens; local accounts install and remove the account directory', async () => {
     home = await createSchemaHome('station-coldstart-account-tokens-');
@@ -2648,10 +2672,15 @@ describe('StationRuntime.initialize() — cold boot with a custom agent (#208)',
         requestId: request.requestId,
       }).credential;
     };
-    const voice = vi.mocked(attachVoiceWebSocket).mock.calls.at(-1)?.[3];
-    expect(voice).toBeDefined();
-    await expect(voice!.verifyCredential(pair(false))).resolves.toBe(true);
-    await expect(voice!.verifyCredential(pair(true))).resolves.toBe(false);
+    // What a voice session's request asks before it hands out a ticket.
+    const mayUseVoice = (credential: string) =>
+      credentialAuthorizedForScope(
+        security,
+        PAIRING_WS_SCOPES.voice,
+        credential,
+      );
+    await expect(mayUseVoice(pair(false))).resolves.toBe(true);
+    await expect(mayUseVoice(pair(true))).resolves.toBe(false);
 
     await runtime.shutdown();
     runtime = undefined;
@@ -3072,7 +3101,7 @@ describe('StationRuntime.initialize() — cold boot with a custom agent (#208)',
       expect.anything(),
       '127.0.0.1',
       expect.objectContaining({
-        verifyCredential: expect.any(Function),
+        redeemTicket: expect.any(Function),
         browserOrigins: stationBrowserOriginsFor(port).browserOrigins,
       }),
     );
