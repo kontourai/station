@@ -65,6 +65,7 @@ const ALLOWED_COMPUTED_KEY_FILES = new Set([
   'utils/retired-activity-storage.ts', // Module-private prefix; removes only legacy Activity keys, with no caller-supplied keys.
   'lib/project-onboarding-recovery.ts', // Exact Project creation/import recovery pointers derive keys from Station authority and Project/request identities; no public raw-key writer.
   'components/chat-dock/conversationContextBoundaryUiState.ts', // Boundary UI state is scoped by conversation id; `key` is module-private and every export takes the semantic id, never a raw key.
+  'components/BrandingThemeBridge.tsx', // One private helper writes the App's look and name under the two station-branding keys above; nothing else can name a key.
   'components/SplitPaneLayout.tsx', // Pane geometry is scoped by the caller-provided pane id.
   'components/split-pane-metrics.ts', // Shared pane restoration reads the same pane-id-scoped geometry key.
   'contexts/ToastContext.tsx', // Recent messages use a module-private prefix plus Station scope; only bounded caller-approved recall text persists, never actions or raw diagnostics.
