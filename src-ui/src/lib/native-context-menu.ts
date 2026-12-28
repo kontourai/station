@@ -108,3 +108,32 @@ export function wantsNativeContextMenu(event: PlatformMenuEvent): boolean {
   }
   return false;
 }
+
+/** Keep native editing, selection and links, even when React bubbles a portal. */
+export function rowMenuPoint(event: MouseEvent, row: Element) {
+  if (
+    event.defaultPrevented ||
+    !(event.target instanceof Node && row.contains(event.target)) ||
+    isTouchContextMenu(event) ||
+    wantsNativeContextMenu(event) ||
+    onInnerLink(event.target, row)
+  )
+    return undefined;
+  const { clientX: x, clientY: y } = event;
+  return x === 0 && y === 0 ? null : { x, y };
+}
+
+/** A keyboard request is anchored to the focused control. */
+export function requestsContextMenu(event: KeyboardEvent) {
+  return (
+    !event.defaultPrevented &&
+    (event.key === 'ContextMenu' || (event.shiftKey && event.key === 'F10')) &&
+    !wantsNativeContextMenu({
+      shiftKey: false,
+      button: 0,
+      target: event.target,
+      clientX: 0,
+      clientY: 0,
+    })
+  );
+}

@@ -10,12 +10,15 @@ import {
   useNavigationActions,
 } from '../../contexts/NavigationContext';
 import type { ProjectMetadata } from '../../contexts/ProjectsContext';
-import {
-  type ContextMenuPoint,
-  useContextMenuGesture,
-} from '../../hooks/useContextMenuGesture';
+import type { ContextMenuPoint } from '../../hooks/useContextMenuGesture';
 import { useIsMobile } from '../../hooks/useIsMobile';
 import { useLongPress } from '../../hooks/useLongPress';
+import { useMenuFocus } from '../../hooks/useMenuFocus';
+import {
+  isTouchContextMenu,
+  requestsContextMenu,
+  rowMenuPoint,
+} from '../../lib/native-context-menu';
 import {
   projectViewPreferences,
   sessionBoardPosition,
@@ -56,6 +59,33 @@ const loadProjectSidebarConversations = () =>
   import('./ProjectSidebarConversations').then((module) => ({
     default: module.ProjectSidebarConversations,
   }));
+
+// Dismiss only the pending request. Once loaded, the menu owns its layer.
+function PendingActions({
+  cancel,
+  label,
+  className,
+}: {
+  cancel: () => void;
+  label: string;
+  className: string;
+}) {
+  const ref = useMenuFocus<HTMLButtonElement>(true, cancel, undefined, {
+    focusOnOpen: false,
+    dismissOnOutsidePress: true,
+  });
+  return (
+    <button
+      ref={ref}
+      type="button"
+      className={className}
+      aria-label={label}
+      disabled
+    >
+      ⋯
+    </button>
+  );
+}
 
 export function ProjectSidebarRow({
   project,
@@ -205,14 +235,36 @@ export function ProjectSidebarRow({
     onLongPress: openActions,
     onClick: handleClick,
   });
-  const gesture = useContextMenuGesture({
-    enabled: !phone && !member && !collapsed,
-    touchHold: false,
-    onOpen: (_, point) => {
-      setMenuRequest({ point });
-      return true;
-    },
-  });
+  // Capture the request now. The menu and the app-wide Mac keyboard
+  // listener can both still be downloading on the first gesture.
+  const hasActions = !member && !collapsed;
+  const touchDown = useRef(false);
+  const endTouch = () => {
+    touchDown.current = false;
+  };
+  const requestMenu = (event: React.MouseEvent | React.KeyboardEvent) => {
+    if (!hasActions) return;
+    let point: ContextMenuPoint | null;
+    if ('key' in event) {
+      if (
+        !(
+          event.target instanceof Node &&
+          event.currentTarget.contains(event.target)
+        ) ||
+        !requestsContextMenu(event.nativeEvent)
+      )
+        return;
+      point = null;
+    } else {
+      if (phone || touchDown.current) return;
+      const at = rowMenuPoint(event.nativeEvent, event.currentTarget);
+      if (at === undefined) return;
+      point = at;
+    }
+    event.preventDefault();
+    event.stopPropagation();
+    setMenuRequest({ point });
+  };
   const actionsLabel = `${project.name} actions`;
   const actionsClass = `sidebar__project-actions${phone ? ' sidebar__project-actions--touch' : ''}`;
 
@@ -289,7 +341,16 @@ export function ProjectSidebarRow({
       }`}
       ref={reorder?.registerRow}
     >
-      <div className="sidebar__project-row-main" {...gesture}>
+      <div
+        className="sidebar__project-row-main"
+        onContextMenu={requestMenu}
+        onKeyDown={requestMenu}
+        onPointerDown={(event) => {
+          touchDown.current = event.pointerType === 'touch';
+        }}
+        onPointerUp={endTouch}
+        onPointerCancel={endTouch}
+      >
         <button
           type="button"
           className={btnClass}
@@ -300,11 +361,28 @@ export function ProjectSidebarRow({
           }
           aria-haspopup={collapsed ? 'dialog' : undefined}
           aria-expanded={collapsed ? menuOpen : undefined}
+          onClick={handleClick}
+          {...(hasActions ? holdActions : {})}
+          onContextMenu={(event) => {
+            // Android may raise its own menu before the timer and cancel the touch.
+            if (
+              hasActions &&
+              (phone ||
+                touchDown.current ||
+                isTouchContextMenu(event.nativeEvent))
+            )
+              holdActions.onContextMenu(event);
+          }}
           onPointerDown={(event) => {
             if (collapsed && menuOpen) event.preventDefault();
+            if (
+              hasActions &&
+              (phone ||
+                event.pointerType === 'touch' ||
+                event.pointerType === 'pen')
+            )
+              holdActions.onPointerDown(event);
           }}
-          onClick={handleClick}
-          {...(!member && !collapsed && phone ? holdActions : {})}
           title={collapsed ? railLabel : `Open ${project.name}`}
         >
           {collapsed ? (
@@ -347,14 +425,11 @@ export function ProjectSidebarRow({
             <LazyBoundary
               load={loadProjectRowMenu}
               pending={
-                <button
-                  type="button"
+                <PendingActions
                   className={actionsClass}
-                  aria-label={actionsLabel}
-                  disabled
-                >
-                  ⋯
-                </button>
+                  label={actionsLabel}
+                  cancel={() => setMenuRequest(undefined)}
+                />
               }
               componentProps={{
                 project,

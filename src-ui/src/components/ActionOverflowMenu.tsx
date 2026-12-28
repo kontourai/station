@@ -11,11 +11,7 @@ import {
 } from 'react';
 import { useCoarsePointer } from '../hooks/useCoarsePointer';
 import type { ContextMenuPoint } from '../hooks/useContextMenuGesture';
-import {
-  isTouchContextMenu,
-  onInnerLink,
-  wantsNativeContextMenu,
-} from '../lib/native-context-menu';
+import { rowMenuPoint } from '../lib/native-context-menu';
 import {
   getFoldGeometry,
   subscribeFoldGeometry,
@@ -563,22 +559,10 @@ export function ActionOverflowMenu({
       : null;
     if (!row) return;
     const onContextMenu = (event: MouseEvent) => {
-      if (
-        event.defaultPrevented ||
-        isTouchContextMenu(event) ||
-        wantsNativeContextMenu(event) ||
-        onInnerLink(event.target, row)
-      )
-        return;
-      const { clientX: x, clientY: y } = event;
+      const point = rowMenuPoint(event, row);
+      if (point === undefined) return;
       const buttons = ownRef.current?.closest('[data-row-buttons]');
-      if (
-        !openMenu(
-          x === 0 && y === 0 ? null : { x, y },
-          buttons ? { buttons } : [],
-        )
-      )
-        return;
+      if (!openMenu(point, buttons ? { buttons } : [])) return;
       event.preventDefault();
       event.stopPropagation();
     };
