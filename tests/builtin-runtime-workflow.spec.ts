@@ -125,6 +125,35 @@ async function listApproval(
   };
 }
 
+/** The running Session behind the chat, as Station lists it. */
+async function seedRunningSession(page: Page, threadId: string, title: string) {
+  await page.route('**/api/orchestration/sessions/read-model', (route) =>
+    route.fulfill(
+      json({
+        success: true,
+        data: [
+          {
+            threadId,
+            conversationId: threadId,
+            displayTitle: title,
+            provider: 'claude',
+            assignedAgentSlug: 'claude',
+            projectSlug: 'default',
+            status: 'running',
+            controlMode: 'station-owned',
+            answerability: { answerable: true },
+            createdAt: '2026-04-12T00:00:00Z',
+            updatedAt: '2026-04-12T00:00:02Z',
+            isLoaded: true,
+            isPersisted: true,
+            eventCount: 3,
+          },
+        ],
+      }),
+    ),
+  );
+}
+
 async function seedRuntimeRoutes(
   page: import('@playwright/test').Page,
   commandBodies: any[] = [],
@@ -998,9 +1027,16 @@ test.describe('Built-in runtime chat workflows', () => {
     );
     await page.setViewportSize({ width: 390, height: 844 });
     await listApproval(page, threadId, 'req-phone');
+    await seedRunningSession(page, threadId, 'delete a file');
+    // Station names every event it sends; a card answers by that name.
     for (const event of [
-      { method: 'session.started', sessionId: threadId },
       {
+        eventId: 'phone-started',
+        method: 'session.started',
+        sessionId: threadId,
+      },
+      {
+        eventId: 'phone-tool',
         method: 'tool.started',
         turnId: 'turn-1',
         itemId: 'item-1',
@@ -1009,6 +1045,7 @@ test.describe('Built-in runtime chat workflows', () => {
         arguments: { path: 'secret.txt' },
       },
       {
+        eventId: 'req-phone-opened',
         method: 'request.opened',
         requestId: 'req-phone',
         requestType: 'permission',
@@ -1075,6 +1112,7 @@ test.describe('Built-in runtime chat workflows', () => {
         provider: 'claude',
         threadId,
         createdAt: '2026-04-12T00:00:00.000Z',
+        eventId: 'approval-started',
         method: 'session.started',
         sessionId: threadId,
       },
@@ -1085,6 +1123,7 @@ test.describe('Built-in runtime chat workflows', () => {
         provider: 'claude',
         threadId,
         createdAt: '2026-04-12T00:00:01.000Z',
+        eventId: 'approval-tool',
         method: 'tool.started',
         turnId: 'turn-1',
         itemId: 'item-1',
@@ -1095,11 +1134,14 @@ test.describe('Built-in runtime chat workflows', () => {
     });
     // ...and the runtime opens an approval request for it.
     const approval = await listApproval(page, threadId, 'req-1');
+    await seedRunningSession(page, threadId, 'delete a file');
     await emitMockOrchestrationEvent(page, 'orchestration:event', {
       event: {
         provider: 'claude',
         threadId,
         createdAt: '2026-04-12T00:00:02.000Z',
+        // Station names every event it sends; a card answers by that name.
+        eventId: 'req-1-opened',
         method: 'request.opened',
         turnId: 'turn-1',
         requestId: 'req-1',

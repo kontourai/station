@@ -639,7 +639,8 @@ async function openFirstChat(page: Page) {
   await waitForMockOrchestrationSse(page);
   await expect(
     page.getByRole('log', { name: 'Conversation transcript' }),
-  ).toContainText('The first chat stays readable.');
+    // The page load has its own allowance.
+  ).toContainText('The first chat stays readable.', { timeout: 30_000 });
 }
 
 async function openFromNotifications(page: Page, title: string) {

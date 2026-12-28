@@ -6262,6 +6262,14 @@ test('mobile chat link Back restores the source message and draft', async ({
       return entry instanceof PerformanceMark ? entry.detail : null;
     });
   await seedMobileTaskSwitcher(page);
+  // Nothing waits here: a Session that needs the person opens on that instead.
+  await page.route('**/api/attention*', (route) =>
+    route.request().method() === 'GET'
+      ? route.fulfill(
+          json({ success: true, data: { items: [], pendingCount: 0 } }),
+        )
+      : rejectUnexpectedFixtureRequest(route),
+  );
   await installMockOrchestrationSse(page, { generalEvents: true });
   for (const id of ['conv-running', 'conv-review']) {
     const turns = buildLongSessionTurns({

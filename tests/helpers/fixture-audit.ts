@@ -12,6 +12,7 @@ const AGENT_STATION_TOOLS_PATH = /^\/agents\/[^/]+\/station-tools$/;
 
 const USAGE_ROLLUP_PATH = '/api/analytics/usage-rollup';
 const SCHEDULER_JOBS_PATH = '/scheduler/jobs';
+const PERSON_NOTIFICATIONS_PATH = '/api/me/notifications';
 
 const unexpected = new WeakMap<Page, Set<string>>();
 
@@ -129,6 +130,20 @@ export async function rejectUnexpectedFixtureRequest(
   if (
     route.request().method() === 'GET' &&
     url.pathname === SCHEDULER_JOBS_PATH
+  ) {
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({ success: true, data: [] }),
+    });
+    return;
+  }
+  // Every mounted App reads what others sent this person, for the bell's dot.
+  // A fixture models no other person, so nobody sent anything; journeys that
+  // show such an entry route it themselves.
+  if (
+    route.request().method() === 'GET' &&
+    url.pathname === PERSON_NOTIFICATIONS_PATH
   ) {
     await route.fulfill({
       status: 200,

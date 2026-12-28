@@ -1066,6 +1066,9 @@ test.describe('Default agent workflow', () => {
             data: [
               {
                 threadId: conversationId,
+                conversationId,
+                assignedAgentSlug: 'station',
+                projectSlug: 'default',
                 displayTitle: 'Failed Chat',
                 provider: 'station-agent',
                 status: 'failed',
