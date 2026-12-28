@@ -213,13 +213,11 @@
 }
 
 /* Grow the hit area into the space between fields without stretching the hint. */
-@media (max-width: 768px), (pointer: coarse) {
-  .agent-defaults__link {
-    display: inline-flex;
-    align-items: center;
-    min-block-size: var(--touch-target-min);
-    margin-block: min(0px, calc((1lh - var(--touch-target-min)) / 2));
-  }
+.agent-defaults__link {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: var(--touch-target-min, 0px);
+  margin-block: min(0px, calc((1lh - var(--touch-target-min, 0px)) / 2));
 }
 
 /* ── Core Update Status ── */
