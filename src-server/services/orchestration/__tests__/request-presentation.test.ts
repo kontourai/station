@@ -1,6 +1,7 @@
 import { isInputRequestEvent } from '@kontourai/station-shared/input-request';
 import { describe, expect, test } from 'vitest';
 import {
+  type PresentableOpenRequest,
   presentOpenRequest,
   presentQuestion,
 } from '../request-presentation.js';
@@ -69,11 +70,15 @@ describe('presentQuestion', () => {
       { value: 'b', label: 'South gate' },
     ],
   });
-  const asked = (fields: unknown[], title?: string) => ({
-    requestType: 'approval' as const,
-    ...(title ? { title } : {}),
+  const asked = (
+    fields: unknown[],
+    title = '',
+    toolName = 'question',
+  ): PresentableOpenRequest => ({
+    requestType: 'approval',
+    title,
     payload: {
-      toolName: 'question',
+      toolName,
       inputRequest: {
         schema: 'station.input-request/v1',
         source: 'harness:opencode',
@@ -135,8 +140,11 @@ describe('presentQuestion', () => {
   });
 
   test('a plan to accept is none, though it brings a form', () => {
-    const plan = asked([question(where, 'Plan')], 'Review the plan');
-    plan.payload.toolName = 'ExitPlanMode';
+    const plan = asked(
+      [question(where, 'Plan')],
+      'Review the plan',
+      'ExitPlanMode',
+    );
     expect(isInputRequestEvent(plan)).toBe(false);
     expect(presentQuestion(plan)).toBeUndefined();
   });

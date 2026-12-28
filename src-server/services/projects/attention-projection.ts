@@ -911,9 +911,12 @@ export class AttentionProjectionService {
           : acknowledgements?.get(item.id);
       const snoozedUntil = snoozes?.get(item.id);
       const conversationId = this.otherConversationId(item, sessionsById);
-      const ownSession = item.sessionId && sessionsById.get(item.sessionId);
+      const ownSession =
+        'sessionId' in item && item.sessionId
+          ? sessionsById.get(item.sessionId)
+          : undefined;
       const engineName =
-        ownSession && ownSession.provider === 'acp'
+        ownSession?.provider === 'acp'
           ? this.sources.connectedEngine?.(ownSession.threadId)?.name
           : undefined;
       return {

@@ -86,6 +86,7 @@ export function ExactRequestInline({
   reference,
   openHref,
   chatLinked = false,
+  asksQuestion = false,
   gone = false,
   onOpen,
   onConfirmed,
@@ -96,6 +97,8 @@ export function ExactRequestInline({
   openHref?: string;
   /** The chat's name above it leads there already. */
   chatLinked?: boolean;
+  /** Known before it is read: the answer is given in the chat. */
+  asksQuestion?: boolean;
   /** Its list says that it no longer waits. */
   gone?: boolean;
   onOpen?: () => void;
@@ -127,6 +130,7 @@ export function ExactRequestInline({
         reference={reference}
         openHref={openHref}
         chatLinked={chatLinked}
+        asksQuestion={asksQuestion}
         gone={gone}
         onOpen={onOpen}
         onConfirmed={onConfirmed}
@@ -142,6 +146,7 @@ function ExactRequestDecisionRow({
   reference,
   openHref,
   chatLinked,
+  asksQuestion,
   gone,
   onOpen,
   onConfirmed,
@@ -149,6 +154,7 @@ function ExactRequestDecisionRow({
 }: {
   conversationRow: boolean;
   chatLinked: boolean;
+  asksQuestion: boolean;
   gone: boolean;
   authority: CapturedAuthority;
   reference: AttentionRequestReference;
@@ -186,11 +192,14 @@ function ExactRequestDecisionRow({
     initialDelayMs: 1_500,
     intervalsMs: [2_500, 5_000],
   });
-  const answersInChat = result?.state === 'open' && !!result.requiresAnswers;
+  const answersInChat = result
+    ? result.state === 'open' && !!result.requiresAnswers
+    : asksQuestion;
   const chatLink = (
     <InboxOpenChat
       href={openHref}
       onOpen={onOpen}
+      asButton={answersInChat}
       label={answersInChat ? 'Answer in chat' : undefined}
     />
   );
@@ -242,14 +251,8 @@ function ExactRequestDecisionRow({
         {result.message}
       </p>
     );
-  } else if (result?.state === 'open') {
-    if (result.requiresAnswers) {
-      state = (
-        <p className="exact-request__note">
-          Everything you need to answer is in the chat.
-        </p>
-      );
-    } else if (!result.canRespond || !answer.answerAllowed) {
+  } else if (result?.state === 'open' && !answersInChat) {
+    if (!result.canRespond || !answer.answerAllowed) {
       state = (
         <p className="exact-request__note">
           This chat can’t answer the request right now.
@@ -283,6 +286,14 @@ function ExactRequestDecisionRow({
       decision={response.variables.decision}
       openLink={openLink}
     />
+  ) : answersInChat ? (
+    <>
+      {state}
+      <GuardianApprovalReason reason={openRequest?.guardianReason} />
+      <div className="exact-request__bar">
+        <div className="exact-request__actions">{chatLink}</div>
+      </div>
+    </>
   ) : openRequest && !waits ? (
     <ExactDecisionControls
       key={command}
@@ -334,7 +345,7 @@ function ExactRequestDecisionRow({
     <div
       className={`exact-request${conversationRow ? ' exact-request--row inbox-row__approval' : ' exact-request--card'}`}
       data-testid="exact-request-inline"
-      data-own-link={chatLinked ? undefined : ''}
+      data-own-link={chatLinked || answersInChat ? undefined : ''}
       data-expanded={(summary && reviewing) || undefined}
       tabIndex={-1}
       ref={rowRef}
@@ -497,7 +508,7 @@ function ExactDecisionControls({
             {command}
           </pre>
         </div>
-      ) : detail.body && !detail.requiresAnswers ? (
+      ) : detail.body ? (
         <p className="exact-request__body">{detail.body}</p>
       ) : null}
       {state}
@@ -519,18 +530,15 @@ function ExactDecisionControls({
       <div className="exact-request__bar">
         <div className="exact-request__links">
           {openLink}
-          {/* The question stands above; its form says the rest. */}
-          {!detail.requiresAnswers && (
-            <button
-              className="exact-request__toggle"
-              type="button"
-              aria-expanded={details}
-              aria-controls={detailsId}
-              onClick={() => setDetails(!details)}
-            >
-              {details ? 'Hide details' : 'Details'}
-            </button>
-          )}
+          <button
+            className="exact-request__toggle"
+            type="button"
+            aria-expanded={details}
+            aria-controls={detailsId}
+            onClick={() => setDetails(!details)}
+          >
+            {details ? 'Hide details' : 'Details'}
+          </button>
           {(clamped || expanded) && (
             <button
               className="exact-request__toggle"

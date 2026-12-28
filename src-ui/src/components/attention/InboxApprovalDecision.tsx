@@ -31,6 +31,7 @@ export function InboxApprovalDecision({
         instanceKey={requestInstanceKey(item)}
         openHref={item.openHref}
         chatLinked={chatLinked}
+        asksQuestion={item.asksQuestion}
         gone={gone}
         onOpen={onOpen}
         onConfirmed={onDecisionConfirmed}

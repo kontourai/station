@@ -744,11 +744,7 @@ test.each([
     { ...inspected, decisionBody: undefined, body: 'A bounded preview' },
     'A bounded preview',
   ],
-  [
-    'form',
-    { ...inspected, requiresAnswers: true },
-    'Everything you need to answer is in the chat.',
-  ],
+  ['form', { ...inspected, requiresAnswers: true }, undefined],
   [
     'stale',
     { state: 'changed', reference, message: 'This request changed' },
@@ -760,12 +756,29 @@ test.each([
     attention.items = [
       { ...approval(), ...(status === 'form' ? { asksQuestion: true } : {}) },
     ];
+    let arrive = () => {};
+    const read = new Promise<void>((resolve) => {
+      arrive = resolve;
+    });
     vi.stubGlobal(
       'fetch',
-      vi.fn(async () => Response.json({ success: true, data })),
+      vi.fn(async () => {
+        await read;
+        return Response.json({ success: true, data });
+      }),
     );
     mount();
+    // Its step stands there before it is read, so nothing moves under a finger.
+    if (status === 'form') {
+      await screen.findByRole('link', { name: 'Answer in chat' });
+      expect(screen.queryByText('Loading request')).toBeNull();
+    }
+    arrive();
     if (evidence) await screen.findByText(evidence);
+    else if (status === 'form')
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 20));
+      });
     else await screen.findByRole('button', { name: 'Deny' });
     expect(screen.queryByRole('button', { name: 'Approve once' })).toBeNull();
     expect(
