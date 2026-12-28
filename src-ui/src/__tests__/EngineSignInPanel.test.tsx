@@ -76,8 +76,14 @@ function serve(
       };
       calls.push(call);
       const custom = respond(call, view) as
-        | { view?: Record<string, unknown>; attempt?: unknown; data?: unknown }
+        | {
+            view?: Record<string, unknown>;
+            attempt?: unknown;
+            data?: unknown;
+            answer?: Response;
+          }
         | undefined;
+      if (custom?.answer) return custom.answer;
       if (custom?.view) view = custom.view;
       if (custom && 'data' in custom) return reply(custom.data);
       if (custom && 'attempt' in custom) attempt = custom.attempt;
@@ -1109,3 +1115,62 @@ test('a social sign-in that timed out says what to do instead', async () => {
     await screen.findByText(/did not finish\. No answer came back/),
   ).toBeTruthy();
 });
+
+const refusal = (status: number, body: unknown) => ({
+  answer: new Response(typeof body === 'string' ? body : JSON.stringify(body), {
+    status,
+    headers: { 'Content-Type': 'application/json' },
+  }),
+});
+
+test.each([
+  [
+    'a turned-down sign-in',
+    409,
+    {
+      success: false,
+      code: 'engine-sign-in-refused',
+      error: 'A sign-in for this engine is already running.',
+    },
+    'A sign-in for this engine is already running.',
+  ],
+  [
+    'a device without the right',
+    403,
+    {
+      success: false,
+      code: 'engine-login-not-granted',
+      error: 'Sign-in access is disabled for this device.',
+    },
+    'Sign-in access is disabled for this device.',
+  ],
+  [
+    'a guard in front of the routes',
+    403,
+    { success: false, error: 'insufficient_scope' },
+    'Station refused this change.',
+  ],
+  [
+    'a proxy in between',
+    502,
+    '<html>Bad gateway</html>',
+    'Try again in a moment.',
+  ],
+])(
+  '%s says why, and never shows a machine word',
+  async (_, status, body, sentence) => {
+    serve(
+      {
+        ...baseView,
+        methods: [],
+        credentials: [{ name: 'PI_KEY', configured: false }],
+      },
+      (call) => (call.method === 'PUT' ? refusal(status, body) : undefined),
+    );
+    renderPanel();
+    const field = await screen.findByLabelText('PI_KEY');
+    fireEvent.change(field, { target: { value: 'typed' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save key' }));
+    expect((await screen.findByRole('alert')).textContent).toBe(sentence);
+  },
+);
