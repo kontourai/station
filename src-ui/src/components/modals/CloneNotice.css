@@ -31,6 +31,10 @@
   gap: 0 var(--k-space-3);
   margin: var(--k-space-2) 0 0;
 }
+/* The shared error row centres its buttons; these stand under the words. */
+.clone-notice .empty.empty--compact > .empty__action {
+  justify-content: flex-start;
+}
 /* On the failure tint the green link colour measures 3.8:1; the text colour
    passes, and the control stays a link-style button. */
 .clone-notice .button--link {
