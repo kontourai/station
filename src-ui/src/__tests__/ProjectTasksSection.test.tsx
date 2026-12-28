@@ -440,11 +440,18 @@ describe('ProjectTasksSection', () => {
   });
 
   test('opens the exact Task from the flat list without starting an agent', () => {
-    tasks[0] = { ...tasks[0], id: 'task/one ?' };
+    tasks[0] = {
+      ...tasks[0],
+      id: 'task/one ?',
+      updatedAt: new Date().toISOString(),
+    };
     render(<ProjectTasksSection slug="project-alpha" />);
     const entry = screen.getByRole('link', {
       name: 'Open Task: Existing task',
     });
+    expect(
+      within(entry.closest('article')!).getByText('Active now'),
+    ).toBeTruthy();
     expect(entry.getAttribute('href')).toBe('/tasks/task%2Fone%20%3F');
     expect(screen.queryByRole('button', { name: 'Dispatch' })).toBeNull();
     fireEvent.click(entry, { metaKey: true });
@@ -481,7 +488,7 @@ describe('ProjectTasksSection', () => {
     ).toBe(false);
   });
 
-  test('Start on a Not started card dispatches it exactly as Dispatch does', async () => {
+  test('Start on a card without a run dispatches it without a placeholder status', async () => {
     dispatchTask.mockResolvedValue({ task: { ...tasks[0] } });
     render(
       <ProjectTasksSection
@@ -491,7 +498,7 @@ describe('ProjectTasksSection', () => {
       />,
     );
     const idle = screen.getByRole('region', { name: 'To do' });
-    expect(within(idle).getByText('Not started')).toBeTruthy();
+    expect(within(idle).queryByText('Not started')).toBeNull();
     fireEvent.click(
       within(idle).getByRole('button', { name: 'Start Existing task' }),
     );
@@ -1663,10 +1670,9 @@ describe('ProjectTasksSection', () => {
     // gone, and selection falls back to the local task instead of leaving
     // the pane stuck rendering nothing for the vanished item forever.
     expect(screen.queryByTestId('source-chip-detail')).toBeNull();
-    // The local Task is still on the board, as Not started.
-    await waitFor(() =>
-      expect(screen.getAllByText('Not started').length).toBeGreaterThan(0),
-    );
+    expect(
+      await screen.findByRole('link', { name: 'Open Task: Existing task' }),
+    ).toBeTruthy();
   });
 
   /** #5869: a Task an automation rule started is not started again here. */
@@ -1687,7 +1693,8 @@ describe('ProjectTasksSection', () => {
         name: 'Open Task: Existing task',
       });
       const row = link.closest('article')!;
-      expect(within(row).getByText(`Not started · ${REASON}`)).toBeTruthy();
+      expect(within(row).getByText(REASON)).toBeTruthy();
+      expect(within(row).queryByText(/Not started/)).toBeNull();
       expect(
         within(row).queryByRole('button', { name: /Start|Dispatch/ }),
       ).toBeNull();
@@ -1713,7 +1720,7 @@ describe('ProjectTasksSection', () => {
     test('with the preview off, Start dispatches the Task', async () => {
       dispatchTask.mockResolvedValue({ task: tasks[0] });
       render(<ProjectTasksSection slug="project-alpha" presentation="board" />);
-      expect(screen.queryByText(`Not started · ${REASON}`)).toBeNull();
+      expect(screen.queryByText(REASON)).toBeNull();
       fireEvent.click(
         screen.getByRole('button', { name: 'Start Existing task' }),
       );
