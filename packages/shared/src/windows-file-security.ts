@@ -264,6 +264,15 @@ function isDefaultAdminOwner(owner: unknown): boolean {
   }
 }
 
+export class WindowsJournalOwnerError extends Error {
+  constructor(file: string) {
+    super(
+      `Station can't record starts and stops in ${file}. Another Windows account or the Administrators group owns it. Rename the file, then try again.`,
+    );
+    this.name = 'WindowsJournalOwnerError';
+  }
+}
+
 function assertPrivateHandle(
   handle: number,
   policy:
@@ -271,6 +280,7 @@ function assertPrivateHandle(
     | 'inheritable'
     | 'allow-inherited'
     | 'continuity' = 'protected',
+  journal?: string,
 ): boolean {
   const requireInheritance = policy === 'inheritable';
   const requireProtected = policy === 'protected' || requireInheritance;
@@ -326,6 +336,7 @@ function assertPrivateHandle(
     }
     const protectedDacl = (control[0] & 0x1000) !== 0;
     if (!functions.EqualSid(owner[0], sid)) {
+      if (journal) throw new WindowsJournalOwnerError(journal);
       if (
         policy !== 'continuity' ||
         protectedDacl ||
@@ -1357,6 +1368,7 @@ function openPrivateFile(
       !assertPrivateHandle(
         handle,
         continuity ? 'continuity' : 'allow-inherited',
+        operation === 'append' ? file : undefined,
       )
     ) {
       const status = functions.SetSecurityInfo(

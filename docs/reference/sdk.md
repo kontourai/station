@@ -6738,6 +6738,10 @@ Developer runtime queries are available from
 config)` scopes its cache to the supplied host and supports an opt-in numeric
 `config.refetchInterval`; it does not poll by default. Parameters include level,
 text, time bounds and limit. Its result exposes bounded-scan coverage.
+The optional `journalOwnerMismatch: true` means Windows refused to record
+this start because the journal belongs to another account or group. The
+response omits the path. This warning is independent of `notKept`, which
+concerns the daily server log. Older hosts can omit both fields.
 
 `@kontourai/station-sdk/resource-posture` queries retain the CPU response and
 accept optional `resources` on `ResourcePostureVM`. The resource snapshot uses

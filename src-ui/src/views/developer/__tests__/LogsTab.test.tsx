@@ -15,7 +15,12 @@ import { render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 
 const logsState: {
-  data: { entries: Array<Record<string, unknown>>; truncated?: boolean };
+  data: {
+    entries: Array<Record<string, unknown>>;
+    truncated?: boolean;
+    journalOwnerMismatch?: true;
+    notKept?: 'unprotected';
+  };
   error: unknown;
   isLoading: boolean;
 } = { data: { entries: [] }, error: null, isLoading: false };
@@ -48,6 +53,25 @@ beforeEach(() => {
 });
 
 describe('LogsTab', () => {
+  test('a missed start is separate from the daily log and clears on a healthy response', () => {
+    logsState.data.journalOwnerMismatch = true;
+    const { rerender } = render(<LogsTab />);
+    const title = "Station couldn't record this start.";
+    expect(screen.getByText(title)).toBeTruthy();
+    expect(
+      screen.getByText(/rename the file named in the startup message/),
+    ).toBeTruthy();
+    expect(screen.getByLabelText('Server logs')).toBeTruthy();
+    expect(screen.queryByText("Station isn't keeping this log.")).toBeNull();
+    logsState.data.notKept = 'unprotected';
+    rerender(<LogsTab />);
+    expect(screen.getByText(title)).toBeTruthy();
+    expect(screen.getByText("Station isn't keeping this log.")).toBeTruthy();
+    logsState.data = { entries: [] };
+    rerender(<LogsTab />);
+    expect(screen.queryByText(title)).toBeNull();
+  });
+
   test('on a paired device it says where the full logs are, beside the read it still renders', () => {
     devicePresentation = { deviceClass: 'paired', hostName: 'workshop' };
     render(<LogsTab />);
