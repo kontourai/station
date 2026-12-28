@@ -14,6 +14,7 @@ import { NATIVE_PUSH_SEALED_AAD_PREFIX } from '@kontourai/station-contracts/nati
 import type { SessionControlMode } from '@kontourai/station-contracts/provider';
 import type { CanonicalRuntimeEvent } from '@kontourai/station-contracts/runtime-events';
 import { SERVER_EVENTS } from '@kontourai/station-contracts/runtime-events';
+import { TURN_INTERRUPTED_WAITING_MESSAGE } from '@kontourai/station-shared/runtime-event-projection';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { parseSendRequest } from '../../../../deploy/push-gateway/src/send-request.js';
 import { verifyStationRequest } from '../../../../deploy/push-gateway/src/station-auth.js';
@@ -716,60 +717,39 @@ describe('agent-activity publisher', () => {
     await h.publisher.stop();
   });
 
-  test.each([
-    ['a question it waited on', undefined, 'before you answered.'],
-    ['a request that never held it up', false, 'while this was running.'],
-  ])(
-    'one chat a restart cut off, with %s, says what happened to it',
-    async (_open, blocking, sentence) => {
-      const h = await harness();
-      const events = sessionEvents('s1', 'running', START - 1000);
-      const request = {
+  test('one cut-off chat says on the phone what happened to it', async () => {
+    const h = await harness();
+    const events = sessionEvents('s1', 'running', START - 1000);
+    events.push(
+      ev('s1', START, {
+        method: 'turn.aborted',
         turnId: 'turn-2',
-        requestId: 'req-1',
-        ...(blocking === undefined ? {} : { blocking }),
-      };
-      events.push(
-        ev('s1', START - 500, {
-          method: 'request.opened',
-          requestType: 'input',
-          title: 'REQUEST_TITLE_SECRET',
-          ...request,
-        }),
-        ev('s1', START, {
-          method: 'request.resolved',
-          status: 'expired',
-          response: { reason: 'turn-interrupted' },
-          ...request,
-        }),
-        ev('s1', START, {
-          method: 'turn.aborted',
-          turnId: 'turn-2',
-          reason: 'Turn interrupted',
-          recoveryTerminal: true,
-        }),
-        ev('s1', START, {
-          method: 'session.state-changed',
-          sessionId: 's1',
-          from: 'running',
-          to: 'awaiting-approval',
-          sessionState: 'needs_input',
-          transitionReason: 'runtime_exit',
-          transitionSource: 'system_recovery',
-          interruptedTurnBoundary: { boundaryId: 'boundary-1' },
-        }),
-      );
-      h.sessions.set('s1', events);
-      await h.pairAndRegister();
-      h.emit('session.state-changed');
-      await h.settle();
-      expect(h.delivered[0]?.card).toMatchObject({
-        alert_title: 'Work interrupted',
-        alert_body: `Fix the flaky login test · Login App · Station restarted ${sentence}`,
-      });
-      await h.publisher.stop();
-    },
-  );
+        reason: TURN_INTERRUPTED_WAITING_MESSAGE,
+        recoveryTerminal: true,
+      }),
+      ev('s1', START, {
+        method: 'session.state-changed',
+        sessionId: 's1',
+        from: 'running',
+        to: 'awaiting-approval',
+        reason: TURN_INTERRUPTED_WAITING_MESSAGE,
+        sessionState: 'needs_input',
+        transitionReason: 'runtime_exit',
+        transitionSource: 'system_recovery',
+        interruptedTurnBoundary: { boundaryId: 'boundary-1' },
+      }),
+    );
+    h.sessions.set('s1', events);
+    await h.pairAndRegister();
+    h.emit('session.state-changed');
+    await h.settle();
+    expect(h.delivered[0]?.card).toMatchObject({
+      alert_title: 'Work interrupted',
+      alert_body:
+        'Fix the flaky login test · Login App · Station restarted before you answered.',
+    });
+    await h.publisher.stop();
+  });
 
   test('a question an engine sent as an approval alerts as a question, without its text', async () => {
     const h = await harness();

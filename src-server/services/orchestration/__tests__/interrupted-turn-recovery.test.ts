@@ -32,7 +32,10 @@ import { join } from 'node:path';
 import type { CanonicalRuntimeEvent } from '@kontourai/station-contracts/runtime-events';
 import { sessionAttentionDisposition } from '@kontourai/station-contracts/session-attention';
 import { INTERNAL_SESSION_READ_SCOPE } from '@kontourai/station-contracts/tenancy';
-import { TURN_INTERRUPTED_MESSAGE } from '@kontourai/station-shared/runtime-event-projection';
+import {
+  TURN_ENGINE_ENDED_MESSAGE,
+  TURN_INTERRUPTED_MESSAGE,
+} from '@kontourai/station-shared/runtime-event-projection';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import type { ProviderAdapterShape } from '../../../providers/adapter-shape.js';
@@ -3353,6 +3356,7 @@ describe('#3071: a request the interrupted turn opened is settled', () => {
       transitionSource: 'system_recovery',
       pendingReview: false,
       hasActiveTurn: false,
+      interruptedWork: 'waiting',
       lastEventMethod: 'session.state-changed',
     });
     const listed = (
@@ -3364,9 +3368,62 @@ describe('#3071: a request the interrupted turn opened is settled', () => {
       lifecycleState: 'needs_input',
       transitionReason: 'runtime_exit',
       pendingReview: false,
+      interruptedWork: 'waiting',
       openRequestIds: [],
       blockingOpenRequestIds: [],
     });
+  });
+
+  test('a recovery that stopped after ending the request still says the turn waited', async () => {
+    const threadId = 'thread-approval-two-passes';
+    const eventStore = bootAfterCrash({
+      path: databasePath(),
+      threadId,
+      provider: 'acp',
+      boundaryState: 'accepted',
+      duringTurn: [approval(threadId, 'req-dead')],
+    });
+    stores.push(eventStore);
+    upsertRunning(eventStore, threadId);
+    const service = serviceFor(eventStore);
+    const { deps } = (service as any).interruptedTurns;
+    const publish = deps.publishEvent;
+    let refused = 0;
+    deps.publishEvent = (event: { method: string }) =>
+      event.method === 'turn.aborted' && refused++ === 0
+        ? false
+        : publish(event);
+    await (service as any).interruptedTurns.consume();
+    expect(refused).toBeGreaterThan(1);
+    const detail = await service.readSession(
+      threadId,
+      INTERNAL_SESSION_READ_SCOPE,
+    );
+    expect(detail?.session.interruptedWork).toBe('waiting');
+  });
+
+  test('an engine that ended under a running Station is no restart, also while its turn waited', async () => {
+    const threadId = 'thread-engine-ended-waiting';
+    const eventStore = bootAfterCrash({
+      path: databasePath(),
+      threadId,
+      provider: 'acp',
+      boundaryState: 'accepted',
+      duringTurn: [approval(threadId, 'req-dead')],
+    });
+    stores.push(eventStore);
+    upsertRunning(eventStore, threadId);
+    const service = serviceFor(eventStore);
+    const held = eventStore.takeInterruptedTurnBoundaries();
+    expect(held).toHaveLength(1);
+    await (service as any).interruptedTurns.settleHeldTurnStarts(
+      held,
+      TURN_ENGINE_ENDED_MESSAGE,
+    );
+    expect(
+      (await service.readSession(threadId, INTERNAL_SESSION_READ_SCOPE))
+        ?.session.interruptedWork,
+    ).toBe('agentStoppedWaiting');
   });
 
   test('a second consume, and a fresh boot, write no second resolution', async () => {
@@ -3442,7 +3499,8 @@ describe('#3071: a request the interrupted turn opened is settled', () => {
     stores.push(eventStore);
     upsertRunning(eventStore, threadId);
 
-    await (serviceFor(eventStore) as any).interruptedTurns.consume();
+    const service = serviceFor(eventStore);
+    await (service as any).interruptedTurns.consume();
 
     const resolved = eventStore
       .listEvents(threadId)
@@ -3452,6 +3510,11 @@ describe('#3071: a request the interrupted turn opened is settled', () => {
       status: 'expired',
       blocking: false,
     });
+    // It never held the turn up, so the turn was at work, not waiting.
+    expect(
+      (await service.readSession(threadId, INTERNAL_SESSION_READ_SCOPE))
+        ?.session.interruptedWork,
+    ).toBe('working');
   });
 
   test('a declined resolution (quarantined thread) writes nothing and retains the boundary row', async () => {

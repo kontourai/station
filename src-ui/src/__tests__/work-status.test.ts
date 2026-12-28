@@ -1214,6 +1214,7 @@ it('an interrupted chat stays under Needs you when it is opened, and rests once 
     lifecycleChangedAt: '2026-09-30T10:01:00.000Z',
     transitionReason: 'runtime_exit',
     transitionSource: 'system_recovery',
+    interruptedWork: 'waiting',
   };
   const [item] = buildOrchestrationItems([session], []);
   const facts = buildWorkFacts({ items: [item!], sessions: [session] }).get(
@@ -1225,7 +1226,11 @@ it('an interrupted chat stays under Needs you when it is opened, and rests once 
       ...facts,
       ...(openRequests === undefined ? {} : { openRequests }),
     });
-  const waits = { lane: 'needsYou', word: 'Interrupted' };
+  const waits = {
+    lane: 'needsYou',
+    word: 'Interrupted',
+    reason: 'Station restarted before you answered.',
+  };
   expect(status()).toMatchObject(waits);
   expect(status(1)).toMatchObject(waits);
   expect(status(0)).toMatchObject({

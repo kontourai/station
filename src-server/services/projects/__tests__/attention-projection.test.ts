@@ -9,10 +9,7 @@ import type { Notification } from '@kontourai/station-contracts/notification';
 import { pluginProposalHref } from '@kontourai/station-contracts/plugin';
 import type { ProviderSession } from '@kontourai/station-contracts/provider';
 import type { CanonicalRuntimeEvent } from '@kontourai/station-contracts/runtime-events';
-import {
-  RESTART_INTERRUPTION_SENTENCES,
-  sessionAttentionDisposition,
-} from '@kontourai/station-contracts/session-attention';
+import { sessionAttentionDisposition } from '@kontourai/station-contracts/session-attention';
 import {
   SESSION_LIFECYCLE_STATES,
   type SessionLifecycleState,
@@ -1547,14 +1544,14 @@ describe('AttentionProjectionService', () => {
 
       test('is listed by name as interrupted, though the connection is closed', async () => {
         const { items, needsYouCount } = await makeService({
-          sessions: [cutOff()],
+          sessions: [cutOff({ interruptedWork: 'working' })],
         }).list();
         expect(needsYouCount).toBe(1);
         expect(items[0]).toEqual(
           expect.objectContaining({
             kind: 'needs_input',
             title: 'Check the contact pages',
-            body: RESTART_INTERRUPTION_SENTENCES.working,
+            body: 'Station restarted while this was running.',
             interrupted: { conversationId: 'thread-cut-off' },
           }),
         );
@@ -1572,54 +1569,20 @@ describe('AttentionProjectionService', () => {
         });
       });
 
-      test('says a waiting approval ended, without repeating what it asked for', async () => {
-        const { items } = await makeService({
-          sessions: [cutOff()],
-          sessionEvents: {
-            'thread-cut-off': [
-              requestOpened({ title: 'npm run publish-site' }),
-              requestResolved({
-                status: 'expired',
-                createdAt: cutOffAt,
-                response: { reason: 'turn-interrupted' },
-              }),
-            ],
-          },
-        }).list();
-        expect(items[0]?.body).toBe(RESTART_INTERRUPTION_SENTENCES.waiting);
-        expect(JSON.stringify(items[0])).not.toContain('publish-site');
-        expect(items[0]).not.toHaveProperty('requestReference');
-      });
-
       test.each([
-        ['as an input', { requestType: 'input' as const }],
-        [
-          'as an approval with a form',
-          {
-            requestType: 'approval' as const,
-            payload: {
-              toolName: 'question',
-              inputRequest: {
-                schema: 'station.input-request/v1',
-                source: 'harness:opencode',
-                requester: 'OpenCode',
-                message: 'The agent has questions for you',
-                body: {
-                  kind: 'form',
-                  fields: [{ name: 'q', kind: 'string', required: true }],
-                },
-              },
-            },
-          },
-        ],
-      ])(
-        'says a waiting question ended, when it was asked %s',
-        async (_how, asked) => {
+        ['waiting', 'Station restarted before you answered.'],
+        ['working', 'Station restarted while this was running.'],
+        ['agentStopped', 'The agent stopped while this was running.'],
+        ['agentStoppedWaiting', 'The agent stopped before you answered.'],
+        [undefined, undefined],
+      ] as const)(
+        'says what cut it off (%s), without repeating what it asked for',
+        async (interruptedWork, sentence) => {
           const { items, needsYouCount } = await makeService({
-            sessions: [cutOff()],
+            sessions: [cutOff({ interruptedWork })],
             sessionEvents: {
               'thread-cut-off': [
-                requestOpened({ title: 'Which gate?', ...asked }),
+                requestOpened({ title: 'npm run publish-site' }),
                 requestResolved({
                   status: 'expired',
                   createdAt: cutOffAt,
@@ -1631,29 +1594,13 @@ describe('AttentionProjectionService', () => {
           expect(needsYouCount).toBe(1);
           expect(items[0]).toMatchObject({
             title: 'Check the contact pages',
-            body: RESTART_INTERRUPTION_SENTENCES.waiting,
             interrupted: { conversationId: 'thread-cut-off' },
           });
+          expect(items[0]?.body).toBe(sentence);
+          expect(JSON.stringify(items[0])).not.toContain('publish-site');
+          expect(items[0]).not.toHaveProperty('requestReference');
         },
       );
-
-      test('a request that never held the work up is not what it waited for', async () => {
-        const { items } = await makeService({
-          sessions: [cutOff()],
-          sessionEvents: {
-            'thread-cut-off': [
-              requestOpened({ title: 'Sign in to Maps', blocking: false }),
-              requestResolved({
-                status: 'expired',
-                createdAt: cutOffAt,
-                blocking: false,
-                response: { reason: 'turn-interrupted' },
-              }),
-            ],
-          },
-        }).list();
-        expect(items[0]?.body).toBe(RESTART_INTERRUPTION_SENTENCES.working);
-      });
 
       test('stays when the person only opens the chat', async () => {
         const acknowledgementStore = store();

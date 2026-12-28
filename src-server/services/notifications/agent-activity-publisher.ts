@@ -62,7 +62,6 @@ import { isInputRequestEvent } from '@kontourai/station-shared/input-request';
 import { errorMessage } from '../../utils/error-message.js';
 import { KeyedCoalescingWorker } from '../infra/keyed-coalescing-worker.js';
 import type { EventBus } from '../orchestration/event-bus.js';
-import { cutOffWhileWaiting } from '../orchestration/interrupted-turn-recovery.js';
 import { collectOpenRequests } from '../orchestration/open-requests.js';
 import {
   type AgentActivityCard,
@@ -217,8 +216,6 @@ export interface AgentActivitySessionRow extends AgentActivitySessionFacts {
     key: string;
     at: number;
     allowedDecisions?: AllowedApprovalDecision[];
-    /** A restart cut it off while it waited for a person. */
-    cutOffWaiting?: true;
   };
   /**
    * Its completion episode's release (`finished-alert-episodes.ts`): a Done
@@ -275,6 +272,9 @@ export function agentActivityRowFromSummary(
       ? {
           transitionReason: summary.transitionReason,
           transitionSource: summary.transitionSource,
+          ...(summary.interruptedWork
+            ? { interruptedWork: summary.interruptedWork }
+            : {}),
           threadId: summary.threadId,
           ...(summary.currentSessionId
             ? { currentSessionId: summary.currentSessionId }
@@ -391,7 +391,6 @@ function phaseEntryFromEvents(
 ): AgentActivitySessionRow['entry'] {
   let event: CanonicalRuntimeEvent | undefined;
   let key: string | undefined;
-  let waited = false;
   if (phase === 'waiting_for_approval' || phase === 'waiting_for_input') {
     const wantInput = phase === 'waiting_for_input';
     const open = [...collectOpenRequests([...events]).values()].filter(
@@ -410,10 +409,7 @@ function phaseEntryFromEvents(
         ),
         ['session.state-changed'],
       );
-      if (event) {
-        key = `event:${event.eventId}`;
-        if (cutOffWhileWaiting(events).has(event.createdAt)) waited = true;
-      }
+      if (event) key = `event:${event.eventId}`;
     }
   } else if (phase === 'running' || phase === 'starting') {
     event = latestOf(events, ['turn.started']);
@@ -454,7 +450,6 @@ function phaseEntryFromEvents(
         key,
         at,
         ...(allowedDecisions ? { allowedDecisions } : {}),
-        ...(waited ? { cutOffWaiting: true as const } : {}),
       }
     : undefined;
 }
@@ -843,9 +838,7 @@ export function wireAgentActivityPublisher(
           : {}),
         ...(phase === 'waiting_for_input' && isRecordedInterruption(row)
           ? {
-              interrupted: row.entry?.cutOffWaiting
-                ? ('waiting' as const)
-                : ('working' as const),
+              interrupted: row.interruptedWork ?? ('unknown' as const),
             }
           : {}),
         ...(phase === 'waiting_for_input' && row.asksQuestion

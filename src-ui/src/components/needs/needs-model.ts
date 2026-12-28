@@ -10,6 +10,7 @@ import {
   automationNeedsPerson,
   type SchedulerJob,
 } from '@kontourai/station-contracts/scheduler';
+import { SESSION_STATUS_WORDS } from '@kontourai/station-contracts/session-attention';
 import { explainSessionFailure, signInNeededName } from '../../utils/attention';
 import { messageTime } from '../../utils/relativeTime';
 import { sessionFailureFacts } from '../../utils/sessionFailureFacts';
@@ -119,7 +120,9 @@ function workNeed(
         ? attentionWord('approval')
         : kind === 'answer'
           ? 'Needs an answer'
-          : (status.detail ?? 'Waits for you'),
+          : (status.detail ??
+            status.reason?.replace(/\.$/, '') ??
+            'Waits for you'),
     at: status.since ?? item.updatedAt,
     action: ACTIONS[kind],
     target: { work: item },
@@ -236,7 +239,8 @@ function attentionNeed(
       : (KIND_OF_ATTENTION[item.kind] ?? 'approval');
   const place = item.projectSlug && projectNames.get(item.projectSlug);
   const what = cutOff
-    ? 'Interrupted when Station restarted'
+    ? // One line: the entry's own sentence, without its full stop.
+      (item.body?.replace(/\.$/, '') ?? SESSION_STATUS_WORDS.interrupted)
     : item.kind === 'session-failed'
       ? // When a limit resets and how often it failed come before the cause.
         [
@@ -253,8 +257,8 @@ function attentionNeed(
     kind,
     interrupted: Boolean(cutOff),
     title: item.title,
-    place: place || what,
-    ...(place ? { what } : {}),
+    place: place || (cutOff ? '' : what),
+    ...(place || cutOff ? { what } : {}),
     at: epoch(item.updatedAt),
     action: cutOff ? 'Continue' : ACTIONS[kind],
     attention: item,
@@ -281,7 +285,7 @@ export function restartNeed(
     chats: items.length,
     kind: 'failed',
     interrupted: true,
-    title: `${items.length} chats were interrupted when Station restarted`,
+    title: `${items.length} chats were interrupted`,
     place: 'Nothing you wrote is lost',
     at: epoch(items[0]?.updatedAt),
   };

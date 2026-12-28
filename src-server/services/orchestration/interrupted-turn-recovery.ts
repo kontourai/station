@@ -9,7 +9,12 @@ import {
   isProviderTriggeredTurn,
   PROVIDER_TURN_TRIGGER,
 } from '@kontourai/station-contracts/runtime-events';
-import { TURN_INTERRUPTED_MESSAGE } from '@kontourai/station-shared/runtime-event-projection';
+import {
+  TURN_ENGINE_ENDED_MESSAGE,
+  TURN_ENGINE_ENDED_WAITING_MESSAGE,
+  TURN_INTERRUPTED_MESSAGE,
+  TURN_INTERRUPTED_WAITING_MESSAGE,
+} from '@kontourai/station-shared/runtime-event-projection';
 // Same directory depth as the service, so this specifier resolves to the id
 // `interrupted-turn-recovery.test.ts` already `vi.mock`s. A module at a
 // different depth would silently get the REAL resolver and red the
@@ -42,18 +47,11 @@ export function isRequestCutOff(event: CanonicalRuntimeEvent): boolean {
   );
 }
 
-/**
- * When this chat's work was cut off while it waited for a person. Recovery ends
- * the request, the turn and the Session's state at one instant, which is the
- * summary's `lifecycleChangedAt`.
- */
-export function cutOffWhileWaiting(
-  events: readonly CanonicalRuntimeEvent[],
-): ReadonlySet<string> {
-  return new Set(
-    events.filter(isRequestCutOff).map(({ createdAt }) => createdAt),
-  );
-}
+/** The reason of a pass, for a turn that waited for a person when it ended. */
+const REASON_WHILE_WAITING: ReadonlyMap<string, string> = new Map([
+  [TURN_INTERRUPTED_MESSAGE, TURN_INTERRUPTED_WAITING_MESSAGE],
+  [TURN_ENGINE_ENDED_MESSAGE, TURN_ENGINE_ENDED_WAITING_MESSAGE],
+]);
 
 /** Starts the event id of recovery's abort of a cut-off turn; its boundary id follows. */
 export const INTERRUPTED_TURN_ABORT_EVENT_PREFIX = 'turn-interrupted-abort:';
@@ -951,6 +949,7 @@ export class InterruptedTurnRecovery {
         // #3562: a derived turn that already ended is closed; recovery
         // banners it but neither settles its requests nor aborts it again.
         const providerTurnId = ownEnding === 'ended' ? undefined : ownTurnId;
+        let reason = pass.reason;
         if (providerTurnId !== undefined) {
           // #3071: settle what the dead turn was waiting on, BEFORE the
           // abort. Every live abort path has an adapter holding the pending
@@ -1040,6 +1039,20 @@ export class InterruptedTurnRecovery {
             failed.push(record);
             continue;
           }
+          // Read back rather than taken from the loop above: an earlier pass
+          // may have settled them and stopped before the abort.
+          if (
+            turnStartSequence !== undefined &&
+            eventStore
+              .listEventsByMethodsAfterSequence(
+                record.threadId,
+                ['request.resolved'],
+                turnStartSequence,
+                1_000,
+              )
+              .some(({ payload }) => isRequestCutOff(payload))
+          )
+            reason = REASON_WHILE_WAITING.get(reason) ?? reason;
           const abortEventId = `${INTERRUPTED_TURN_ABORT_EVENT_PREFIX}${record.boundaryId}`;
           if (!eventStore.hasEventId(abortEventId)) {
             const published = this.deps.publishEvent({
@@ -1049,7 +1062,7 @@ export class InterruptedTurnRecovery {
               turnId: providerTurnId,
               createdAt: now,
               method: 'turn.aborted',
-              reason: pass.reason,
+              reason,
               // Carries the marker `TurnAbortedEvent.recoveryTerminal`
               // documents: the boundary-retirement machinery must NOT treat
               // this abort as the turn's own terminal fact (which would
@@ -1094,7 +1107,7 @@ export class InterruptedTurnRecovery {
             sessionId: record.threadId,
             from: 'running',
             to: 'awaiting-approval',
-            reason: pass.reason,
+            reason,
             sessionState: 'needs_input',
             transitionReason: 'runtime_exit',
             transitionSource: 'system_recovery',
@@ -1135,7 +1148,7 @@ export class InterruptedTurnRecovery {
               parts: [
                 {
                   type: 'text',
-                  text: `[SYSTEM_EVENT] [TURN_INTERRUPTED] ${pass.reason}`,
+                  text: `[SYSTEM_EVENT] [TURN_INTERRUPTED] ${reason}`,
                 },
               ],
               metadata: { interruptedTurnBoundaryId: record.boundaryId },

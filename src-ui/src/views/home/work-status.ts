@@ -1,4 +1,5 @@
 import {
+  INTERRUPTION_SENTENCES,
   OWNED_WORK_STATUS_WORDS,
   SESSION_STATUS_WORDS,
 } from '@kontourai/station-contracts/session-attention';
@@ -260,6 +261,9 @@ function ownRungFor(item: HomeWorkItem, facts: WorkFacts | undefined): Rung {
           kind === 'approval' || kind === 'answer' || kind === 'waiting'
             ? WORK_STATUS_WORDS.needsYou
             : SESSION_STATUS_WORDS[kind],
+        ...(kind === 'interrupted' && facts?.interruptedWork
+          ? { reason: INTERRUPTION_SENTENCES[facts.interruptedWork] }
+          : {}),
         ...(facts?.attentionStartedAt !== undefined
           ? { since: facts.attentionStartedAt }
           : {}),

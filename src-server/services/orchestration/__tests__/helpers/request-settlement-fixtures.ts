@@ -15,7 +15,10 @@
 import type { OrchestrationSessionSummary } from '@kontourai/station-contracts/orchestration';
 import type { ProviderSession } from '@kontourai/station-contracts/provider';
 import type { CanonicalRuntimeEvent } from '@kontourai/station-contracts/runtime-events';
-import { TURN_INTERRUPTED_MESSAGE } from '@kontourai/station-shared/runtime-event-projection';
+import {
+  TURN_INTERRUPTED_MESSAGE,
+  TURN_INTERRUPTED_WAITING_MESSAGE,
+} from '@kontourai/station-shared/runtime-event-projection';
 import type { SessionAnswerabilityObservation } from '../../open-requests.js';
 
 export const SETTLEMENT_THREAD_ID = 'thread-settle';
@@ -158,6 +161,7 @@ export function recoveryAbortAndBanner(
   turnId: string,
   second: number,
   boundaryId = BOUNDARY_ID,
+  reason = TURN_INTERRUPTED_MESSAGE,
 ): CanonicalRuntimeEvent[] {
   return [
     {
@@ -166,7 +170,7 @@ export function recoveryAbortAndBanner(
       createdAt: at(second),
       method: 'turn.aborted',
       turnId,
-      reason: TURN_INTERRUPTED_MESSAGE,
+      reason,
       recoveryTerminal: true,
     },
     {
@@ -177,7 +181,7 @@ export function recoveryAbortAndBanner(
       sessionId: SETTLEMENT_THREAD_ID,
       from: 'running',
       to: 'awaiting-approval',
-      reason: TURN_INTERRUPTED_MESSAGE,
+      reason,
       sessionState: 'needs_input',
       transitionReason: 'runtime_exit',
       transitionSource: 'system_recovery',
@@ -206,7 +210,12 @@ export const INTERRUPTED_WITH_SETTLED_APPROVAL_EVENTS: CanonicalRuntimeEvent[] =
     turnStarted('turn-1', 1),
     requestOpened('req-1', 2),
     recoveryRequestResolved('req-1', 'turn-1', 5),
-    ...recoveryAbortAndBanner('turn-1', 5),
+    ...recoveryAbortAndBanner(
+      'turn-1',
+      5,
+      BOUNDARY_ID,
+      TURN_INTERRUPTED_WAITING_MESSAGE,
+    ),
   ];
 
 /**
@@ -259,7 +268,7 @@ const SUMMARY_BASE = {
 /**
  * Interrupted with its approval settled. Identical for the post-#3071 log
  * (resolved at the source) and the pre-#3071 log (settled by the fold),
- * except `eventCount`.
+ * except `eventCount`, and that recovery did not yet record that it waited.
  */
 export const INTERRUPTED_WITH_SETTLED_APPROVAL_SUMMARY: OrchestrationSessionSummary =
   {
@@ -270,6 +279,7 @@ export const INTERRUPTED_WITH_SETTLED_APPROVAL_SUMMARY: OrchestrationSessionSumm
     previousLifecycleState: 'needs_input',
     transitionReason: 'runtime_exit',
     transitionSource: 'system_recovery',
+    interruptedWork: 'waiting',
     pendingReview: false,
     lastEventAt: '2026-09-30T10:00:05.000Z',
     lastEventMethod: 'session.state-changed',
@@ -289,6 +299,7 @@ export const INTERRUPTED_WITH_NO_REQUEST_SUMMARY: OrchestrationSessionSummary =
     previousLifecycleState: 'needs_input',
     transitionReason: 'runtime_exit',
     transitionSource: 'system_recovery',
+    interruptedWork: 'working',
     pendingReview: false,
     lastEventAt: '2026-09-30T10:00:05.000Z',
     lastEventMethod: 'session.state-changed',

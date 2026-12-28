@@ -524,8 +524,10 @@ describe('agentActivityAlertFields', () => {
   test.each([
     ['waiting', 'Station restarted before you answered.'],
     ['working', 'Station restarted while this was running.'],
+    ['agentStopped', 'The agent stopped while this was running.'],
+    ['agentStoppedWaiting', 'The agent stopped before you answered.'],
   ] as const)(
-    'one chat a restart cut off while %s says so, several are counted',
+    'one cut-off chat (%s) says what happened, several are counted',
     (interrupted, sentence) => {
       const chat = (id: string) =>
         snapshot(id, 'waiting_for_input', 0, { interrupted });
@@ -543,6 +545,19 @@ describe('agentActivityAlertFields', () => {
       });
     },
   );
+
+  test('a cut-off chat with a reason Station does not know claims none', () => {
+    expect(
+      agentActivityAlertFields(
+        card([
+          snapshot('s0', 'waiting_for_input', 0, { interrupted: 'unknown' }),
+        ]).alertables,
+      ),
+    ).toMatchObject({
+      alert_title: 'Work interrupted',
+      alert_body: 'Title s0 · Station',
+    });
+  });
 
   test('a question alerts as one, whichever way the engine asked', () => {
     expect(

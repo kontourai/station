@@ -15,7 +15,11 @@ import {
   type SessionState,
   type TurnObservationLoss,
 } from '@kontourai/station-contracts/runtime-events';
-import { ENGINE_ERROR_LEAD } from '@kontourai/station-contracts/session-attention';
+import {
+  ENGINE_ERROR_LEAD,
+  type InterruptedWork,
+  isRecordedInterruption,
+} from '@kontourai/station-contracts/session-attention';
 import type {
   SessionLifecycleState,
   SessionTransitionReason,
@@ -30,6 +34,7 @@ import {
 import { requestIdsSettledByTurnAbort } from '@kontourai/station-shared/request-settlement';
 import {
   currentTurnObservationLoss,
+  interruptedWorkOf,
   withoutCompletedTurnRecovery,
 } from '@kontourai/station-shared/runtime-event-projection';
 import {
@@ -58,6 +63,8 @@ export interface LifecycleProjection {
   lifecycleChangedAt?: string;
   transitionReason?: SessionTransitionReason;
   transitionSource?: SessionTransitionSource;
+  /** See `OrchestrationSessionSummary.interruptedWork`. */
+  interruptedWork?: InterruptedWork;
   pendingReview: boolean;
   blockedReason?: string;
   failureCode?: string;
@@ -217,6 +224,7 @@ export function projectSessionLifecycle<
   // `idle` report does not make an old finish look recent.
   let lifecycleChangedAt: string | undefined;
   let pendingReview = false;
+  let interruptedWork: InterruptedWork | undefined;
   let blockedReason: string | undefined;
   let terminalEvent: CanonicalRuntimeEvent | undefined;
   let projectSlug: string | undefined;
@@ -281,6 +289,7 @@ export function projectSessionLifecycle<
       lifecycleState = event.sessionState;
       transitionReason = event.transitionReason ?? transitionReason;
       transitionSource = event.transitionSource ?? transitionSource;
+      interruptedWork = interruptedWorkOf(event.reason);
       if (event.sessionState === 'blocked' && !event.turnObservationLost) {
         blockedReason = event.reason ?? blockedReason;
       }
@@ -435,6 +444,14 @@ export function projectSessionLifecycle<
     ...(lifecycleChangedAt ? { lifecycleChangedAt } : {}),
     ...(transitionReason ? { transitionReason } : {}),
     ...(transitionSource ? { transitionSource } : {}),
+    ...(interruptedWork &&
+    isRecordedInterruption({
+      lifecycleState,
+      transitionReason,
+      transitionSource,
+    })
+      ? { interruptedWork }
+      : {}),
     pendingReview,
     ...(blockedReason ? { blockedReason } : {}),
     ...(lastBlockingError?.method === 'runtime.error' &&

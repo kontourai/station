@@ -314,6 +314,22 @@ describe('what needs the person', () => {
     expect(titles).toEqual(['Once failed', 'Paused paused itself']);
   });
 
+  test('a cut-off chat says what happened to it in the words of its entry', () => {
+    const [need] = collectNeeds({
+      lanes: lanes([]),
+      attention: [
+        asks('one', {
+          interrupted: { conversationId: 'one' },
+          body: 'Station restarted before you answered.',
+        } as Partial<AttentionItem>),
+      ],
+      projectNames: names,
+    });
+    expect(need?.what ?? need?.place).toBe(
+      'Station restarted before you answered',
+    );
+  });
+
   test('chats one restart cut off are one row, which counts each of them', () => {
     const cut = (id: string, restart: string) =>
       asks(id, {
@@ -338,7 +354,7 @@ describe('what needs the person', () => {
     expect(needs.map(({ title, action }) => [title, action])).toEqual([
       ['more', 'Open'],
       ['alone', 'Continue'],
-      ['2 chats were interrupted when Station restarted', 'Open'],
+      ['2 chats were interrupted', 'Open'],
     ]);
   });
 

@@ -51,8 +51,9 @@ import { pluginProposalHref } from '@kontourai/station-contracts/plugin';
 import { ENGINE_SIGN_IN_REQUIRED_CODE } from '@kontourai/station-contracts/provider';
 import type { RequestOpenedEvent } from '@kontourai/station-contracts/runtime-events';
 import {
+  INTERRUPTION_SENTENCES,
+  type InterruptedWork,
   isRecordedInterruption,
-  RESTART_INTERRUPTION_SENTENCES,
   SESSION_STATUS_WORDS,
   type SessionAwaitingVia,
   sessionAttentionDisposition,
@@ -99,7 +100,6 @@ import {
   type ConversationAcknowledgementStore,
   conversationAcknowledgementKey,
 } from '../orchestration/conversation-acknowledgement-store.js';
-import { cutOffWhileWaiting } from '../orchestration/interrupted-turn-recovery.js';
 import {
   collectOpenRequests,
   OPEN_REQUEST_EVENT_METHODS,
@@ -329,7 +329,6 @@ export class AttentionProjectionService {
     string,
     {
       requests: Map<string, RequestOpenedEvent>;
-      cutOffWaiting: ReadonlySet<string>;
       expiresAt: number;
     }
   >();
@@ -1226,13 +1225,9 @@ export class AttentionProjectionService {
     const cached = this.openRequestsCache.get(threadId);
     const now = Date.now();
     if (cached && cached.expiresAt > now) return cached.requests;
-    const { requests, cutOffWaiting } = await this.readOpenRequests(
-      threadId,
-      authority,
-    );
+    const requests = await this.readOpenRequests(threadId, authority);
     this.openRequestsCache.set(threadId, {
       requests,
-      cutOffWaiting,
       expiresAt: now + FLOW_RUN_CACHE_TTL_MS,
     });
     return requests;
@@ -1241,10 +1236,7 @@ export class AttentionProjectionService {
   private async readOpenRequests(
     threadId: string,
     authority: SessionReadAuthority,
-  ): Promise<{
-    requests: Map<string, RequestOpenedEvent>;
-    cutOffWaiting: ReadonlySet<string>;
-  }> {
+  ): Promise<Map<string, RequestOpenedEvent>> {
     try {
       // #5739: only the methods `collectOpenRequests` folds. A full read
       // replays the whole Session for every listed Session on every poll.
@@ -1257,13 +1249,9 @@ export class AttentionProjectionService {
       // presents both `needs_input` and `review_pending` items, so it wants
       // the unfiltered set. The shared derivation buries no filter — see
       // `open-requests.ts`.
-      const events = detail?.events ?? [];
-      return {
-        requests: collectOpenRequests(events),
-        cutOffWaiting: cutOffWhileWaiting(events),
-      };
+      return collectOpenRequests(detail?.events ?? []);
     } catch {
-      return { requests: new Map(), cutOffWaiting: new Set() };
+      return new Map();
     }
   }
 
@@ -1444,12 +1432,7 @@ export class AttentionProjectionService {
             via,
             session.blockedReason,
             interrupted,
-            session.lifecycleChangedAt !== undefined &&
-              this.openRequestsCache
-                .get(session.threadId)
-                ?.cutOffWaiting.has(session.lifecycleChangedAt)
-              ? 'waiting'
-              : 'working',
+            session.interruptedWork,
           );
 
     const requestReference =
@@ -2390,7 +2373,7 @@ function fallbackLifecyclePresentation(
   via: SessionAwaitingVia,
   blockedReason?: string,
   interrupted = false,
-  cutOff: keyof typeof RESTART_INTERRUPTION_SENTENCES = 'working',
+  work?: InterruptedWork,
 ): { title: string; body?: string } {
   switch (via) {
     case 'needs_input':
@@ -2398,7 +2381,7 @@ function fallbackLifecyclePresentation(
       if (interrupted)
         return {
           title: SESSION_STATUS_WORDS.interrupted,
-          body: RESTART_INTERRUPTION_SENTENCES[cutOff],
+          ...(work ? { body: INTERRUPTION_SENTENCES[work] } : {}),
         };
       return {
         title: 'Input needed',

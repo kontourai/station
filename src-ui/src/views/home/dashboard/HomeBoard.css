@@ -314,6 +314,10 @@ span.home-projects__days {
     display: block;
     white-space: nowrap;
   }
+  /* Cut-off work then says what happened, whole; the rest is in the entry. */
+  .home-board__card[data-tight] .need-row__then {
+    display: none;
+  }
   .home-projects__row {
     position: relative;
   }

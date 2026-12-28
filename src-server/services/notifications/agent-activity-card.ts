@@ -20,8 +20,9 @@ import {
 } from '@kontourai/station-contracts/native-push';
 import type { ProviderSession } from '@kontourai/station-contracts/provider';
 import {
+  INTERRUPTION_SENTENCES,
+  type InterruptedWork,
   isRecordedInterruption,
-  RESTART_INTERRUPTION_SENTENCES,
   SESSION_STATUS_WORDS,
   type SessionAttentionSubject,
   sessionAttentionDisposition,
@@ -103,6 +104,8 @@ export interface AgentActivitySessionFacts extends SessionAttentionSubject {
    * where the engine sent it as an approval with a form.
    */
   asksQuestion?: true;
+  /** `OrchestrationSessionSummary.interruptedWork`. */
+  interruptedWork?: InterruptedWork;
   /**
    * The turn ended but its completion episode has not been released
    * (`finished-alert-episodes.ts`): running work holds it, or its
@@ -179,8 +182,8 @@ export function agentActivityPhaseFor(
   return facts.hasActiveTurn === true ? 'starting' : null;
 }
 
-/** What work was doing when a restart cut it off. */
-export type CutOffWork = keyof typeof RESTART_INTERRUPTION_SENTENCES;
+/** `unknown`: cut off for a reason Station has no sentence for. */
+export type CutOffWork = InterruptedWork | 'unknown';
 
 export interface AgentActivitySnapshot {
   sessionId: string;
@@ -464,8 +467,8 @@ export function agentActivityAlertFields(
         ALERT_TITLE_MAX,
       ),
       alert_body: clean(
-        first.interrupted
-          ? `${about} · ${RESTART_INTERRUPTION_SENTENCES[first.interrupted]}`
+        first.interrupted && first.interrupted !== 'unknown'
+          ? `${about} · ${INTERRUPTION_SENTENCES[first.interrupted]}`
           : about,
         ALERT_BODY_MAX,
       ),

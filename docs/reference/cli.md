@@ -4316,8 +4316,8 @@ started without the supervisor is refused with the `station start --force`
 remedy.
 
 A restart interrupts every agent turn that is running: engines do not survive
-the swap, and each of those chats shows **Interrupted when Station restarted**
-afterwards.
+the swap, and each of those chats shows **Station restarted while this was running**
+or **Station restarted before you answered** afterwards.
 Before the handoff, `restart` prints how many turns are running and will be
 interrupted, with up to ten of the titles this device may read and a count of
 the rest. It reads them from the instance

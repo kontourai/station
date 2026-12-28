@@ -13,6 +13,8 @@ import {
  * looks at the chat, until they continue it or mark it done. The engine is a
  * stand-in program; the restart is a real one.
  */
+const BEFORE_YOU_ANSWERED = 'Station restarted before you answered';
+
 test.use({ locale: 'en-US', timezoneId: 'UTC' });
 test.describe
   .serial('a restart while an agent waits for an answer', () => {
@@ -79,6 +81,7 @@ test.describe
       // Opened once more, by somebody who looks at it.
       await page.reload();
       await expect(carryOn(page)).toBeVisible({ timeout: 45_000 });
+      await expect(chat(page).getByText(BEFORE_YOU_ANSWERED)).toBeVisible();
       return page.url();
     }
 
@@ -87,12 +90,12 @@ test.describe
       await page.goto(`${station.live.ui}/inbox`);
       await expect(
         page.getByRole('region', { name: 'Needs you 1' }).first(),
-      ).toContainText('Interrupted', { timeout: 30_000 });
+      ).toContainText(BEFORE_YOU_ANSWERED, { timeout: 30_000 });
       await expect(bell(page).first()).toHaveAccessibleName(/1 needs you/);
       await page.goto(station.live.ui);
       await expect(
         page.getByRole('main').getByRole('region', { name: /^Needs you/ }),
-      ).toContainText('Interrupted', { timeout: 30_000 });
+      ).toContainText(BEFORE_YOU_ANSWERED, { timeout: 30_000 });
       await page.goto(`${station.live.ui}/?dock=open&maximize=true`);
       await expect(
         page

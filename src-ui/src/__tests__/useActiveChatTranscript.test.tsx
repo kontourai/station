@@ -2388,10 +2388,20 @@ describe('useActiveChatTranscript', () => {
         'Canceled',
         { text: 'No progress for too long', title: stallText },
       ],
-      ['turn-5', 0, 'Canceled', { text: 'Station restarted mid-turn' }],
+      [
+        'turn-5',
+        0,
+        'Canceled',
+        { text: 'Station restarted while this was running' },
+      ],
       ['turn-5c', 1, 'Canceled', undefined],
-      ['turn-5b', 0, 'Canceled', { text: 'Station restarted mid-turn' }],
-      ['turn-6', 0, 'Canceled', { text: 'The agent exited before starting' }],
+      [
+        'turn-5b',
+        0,
+        'Canceled',
+        { text: 'Station restarted while this was running' },
+      ],
+      ['turn-6', 0, 'Canceled', { text: 'The agent stopped before starting' }],
     ]);
     expect(
       result.current.messages.filter((message) => message.role === 'user'),
