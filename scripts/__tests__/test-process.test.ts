@@ -48,7 +48,10 @@ test.each(['spawnSync', 'execFileSync'])(
 
 test('a stalled close fails the wait and kills the child', async () => {
   const { args, state } = stubbornChild();
-  const child = spawn(process.execPath, args, { stdio: 'ignore' });
+  const child = spawn(process.execPath, args, {
+    stdio: 'ignore',
+    windowsHide: true,
+  });
   const closed = once(child, 'close');
   await expect(
     waitForTestChild(child, 'stubborn.cjs', timeout),
@@ -71,11 +74,12 @@ test('times out after the leader exits while a grandchild holds its pipes open',
   `;
   const launcher = `
     require('node:child_process').spawn(process.execPath, ['-e', ${JSON.stringify(holder)}],
-      { stdio: ['ignore', 'inherit', 'inherit'] }).unref();
+      { stdio: ['ignore', 'inherit', 'inherit'], windowsHide: true }).unref();
     process.stdin.once('data', () => process.exit(0));
   `;
   const leader = spawn(process.execPath, ['-e', launcher], {
     cwd,
+    windowsHide: true,
     ...testProcessLimit(15_000),
   });
   let closed = false;
