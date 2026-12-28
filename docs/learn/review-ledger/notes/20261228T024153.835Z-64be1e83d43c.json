@@ -1,0 +1,7 @@
+{
+  "revision": "04489c55b3ebc8148ea32eb7c32c409f1cc470de",
+
+  "notes": [
+    {"path":"docs/pages/README.md","note":"Only corpus.json changed (purpose and tagline). Read the passages on the manifest's mirrored sources and excluded files: neither depends on the changed fields.","inputs":["docs/pages/README.md","corpus.json"]}
+  ]
+}

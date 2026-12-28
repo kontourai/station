@@ -1,0 +1,7 @@
+{
+  "revision": "04489c55b3ebc8148ea32eb7c32c409f1cc470de",
+
+  "notes": [
+    {"path":"README.md","note":"Headline changed to the public promise in differentiators.md, word for word. Checked that the page still backs it: the introduction names checking tests from a phone, and Direct work from another device names pairing and its limits. No other sentence changed.","inputs":["README.md"]}
+  ]
+}
