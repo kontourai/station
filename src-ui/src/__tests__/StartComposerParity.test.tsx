@@ -33,6 +33,7 @@ import {
 } from 'vitest';
 import { publishDockNewChatDraftOpen } from '../components/chat-dock/dockNewChatDraftPresence';
 import { StartComposer } from '../components/chat-start/StartComposer';
+import { conversationConnection } from '../components/conversation/__tests__/fixtures';
 import {
   publishHomeEngineAsk,
   useHomeEngineAsk,
@@ -91,6 +92,15 @@ vi.mock('../contexts/AccountPreferencesContext', () => ({
 }));
 vi.mock('../contexts/ConfigContext', () => ({
   useConfig: () => ({ defaultApprovalMode: 'auto' }),
+}));
+
+const stationResolver = vi.hoisted(() => ({
+  current: null as ReturnType<
+    typeof import('../connections/StationConnectionsContext').useStationConnectionsOptional
+  >,
+}));
+vi.mock('../connections/StationConnectionsContext', () => ({
+  useStationConnectionsOptional: () => stationResolver.current,
 }));
 
 const state = vi.hoisted(() => {
@@ -168,6 +178,7 @@ vi.mock('@kontourai/station-sdk', () => ({
   }),
   usePeerCredentialsQuery: () => ({
     data: state.peers,
+    refetch: async () => ({ isSuccess: true, data: state.peers }),
     isSuccess: true,
     isError: false,
   }),
@@ -443,6 +454,7 @@ beforeEach(() => {
   state.approvalDefault = undefined;
   state.runLocations = undefined;
   state.peers = [];
+  stationResolver.current = null;
   state.chatDefaults = {};
   state.liveChatDefaults = false;
   state.device = undefined;
@@ -507,9 +519,11 @@ function renderBoth(
     only?: 'home' | 'dock';
     automatic?: boolean;
     dockActive?: boolean;
+    noEngine?: boolean;
   } = {},
 ) {
   const dockSelect = vi.fn();
+  const remoteStart = vi.fn();
   const starts: CustomEvent[] = [];
   // A dock that takes the intent, as ChatDock does.
   const listener = (event: Event) => {
@@ -523,7 +537,11 @@ function renderBoth(
     >
       {options.only !== 'dock' && (
         <div data-testid="home">
-          <HomeStartComposer projectSlug={projectSlug} />
+          <HomeStartComposer
+            projectSlug={projectSlug}
+            firstSession={options.noEngine}
+            chooseEngineFirst={options.noEngine}
+          />
         </div>
       )}
       {options.only !== 'home' && (
@@ -553,6 +571,7 @@ function renderBoth(
               )
             }
             onSelect={dockSelect}
+            onConversationStarted={options.noEngine ? remoteStart : undefined}
             onFirstSend={state.firstSend}
             onClose={vi.fn()}
           />
@@ -566,6 +585,7 @@ function renderBoth(
     /** Reads `state` again, as a new answer from Station does. */
     rerender: () => view.rerender(tree()),
     dockSelect,
+    remoteStart,
     starts,
     home: () => within(screen.getByTestId('home')),
     dock: () => screen.getByRole('region', { name: 'New chat' }),
@@ -983,6 +1003,201 @@ test.each(['home', 'dock'] as const)(
     }
   },
 );
+
+describe('a first chat with no engine here', () => {
+  const receiver = {
+    environmentId: 'receiver',
+    label: 'Workshop',
+    apiBase: 'https://receiver.test',
+    scope: 'orchestration:operate',
+    readiness: { status: 'online', checkedAt: 1 },
+  };
+  beforeEach(() => {
+    state.config = {};
+    state.agents = [
+      {
+        ...CLAUDE,
+        available: false,
+        definitionFingerprint: 'profile-v1',
+        unavailableFix: { kind: 'model-connection' },
+      },
+    ];
+    state.featurePreviews = [{ id: 'paired-station-chats', enabled: true }];
+    state.peers = [receiver];
+  });
+
+  test.each(['home', 'dock'] as const)(
+    'on %s a connected Station waits for a choice and a matching remote model before Start',
+    async (surface) => {
+      const connection = {
+        ...conversationConnection('relay'),
+        requestScope: state.requestScope,
+        targetApiBase:
+          'http://station.test/api/environments/peers/receiver/chat-api',
+      };
+      stationResolver.current = {
+        ready: true,
+        remoteEnabled: true,
+        resolve: async () => ({ connection, release: () => {} }),
+      };
+      sdk.setClientCredentialResolver(() => ({
+        origin: state.requestScope.apiBase,
+        requestAuthority: state.requestScope,
+      }));
+      let resolveModels!: (response: Response) => void;
+      const models = new Promise<Response>((resolve) => {
+        resolveModels = resolve;
+      });
+      const read = vi.fn(async (url: string) => {
+        if (url.startsWith(`${connection.targetApiBase}/api/projects`))
+          return Response.json({ success: true, data: [] });
+        expect(url).toBe(
+          'http://station.test/api/orchestration/delegations/options',
+        );
+        return models;
+      });
+      vi.stubGlobal('fetch', read);
+      try {
+        if (surface === 'dock') publishHomeEngineAsk('choose');
+        const ui = renderBoth(undefined, { only: surface, noEngine: true });
+        const root =
+          surface === 'home' ? screen.getByTestId('home') : ui.dock();
+        const form = within(formOf(root));
+        const button = () =>
+          form.getByRole<HTMLButtonElement>('button', { name: 'Start' });
+        const field = form.getByRole<HTMLTextAreaElement>('textbox', {
+          name: 'What would you like done?',
+        });
+        fireEvent.change(field, { target: { value: 'Keep this draft' } });
+        const offer = await form.findByRole('button', { name: 'Use Workshop' });
+        expect(
+          form.getByRole('button', { name: 'Choose an engine' }),
+        ).toBeTruthy();
+        expect(form.getByTestId('run-setup-trigger')).toBeTruthy();
+        expect(button().disabled).toBe(true);
+        expect(read).not.toHaveBeenCalled();
+        fireEvent.click(offer);
+        const search = await screen.findByRole('textbox', {
+          name: 'Search agents',
+        });
+        fireEvent.keyDown(search, { key: 'Enter' });
+        await form.findByRole('button', { name: /Runs on Workshop/ });
+        await form.findByText('Checking models on Workshop…');
+        if (surface === 'dock')
+          fireEvent.click(
+            await within(root).findByRole('button', {
+              name: 'start without a project',
+            }),
+          );
+        expect(button().disabled).toBe(true);
+        expect(field.value).toBe('Keep this draft');
+        resolveModels(
+          Response.json({
+            success: true,
+            data: {
+              environment: { id: 'receiver' },
+              targets: [
+                {
+                  id: 'claude',
+                  definitionFingerprint: 'profile-v1',
+                  engineId: 'claude',
+                  ready: true,
+                  executionReady: true,
+                  executionDefault: true,
+                  models: [{ id: 'opus', name: 'Opus' }],
+                },
+              ],
+            },
+          }),
+        );
+        await waitFor(() => expect(button().disabled).toBe(false));
+        expect(ui.starts).toHaveLength(0);
+        expect(ui.remoteStart).not.toHaveBeenCalled();
+        expect(field.value).toBe('Keep this draft');
+        fireEvent.click(button());
+        if (surface === 'home') {
+          expect(ui.starts.at(-1)?.detail).toMatchObject({
+            initialPrompt: 'Keep this draft',
+            selection: {
+              agentSlug: 'claude',
+              model: {
+                environmentId: 'receiver',
+                executionAgentId: 'claude',
+                modelId: 'opus',
+              },
+            },
+          });
+        } else {
+          expect(ui.remoteStart).toHaveBeenCalledWith(
+            expect.objectContaining({ slug: 'claude' }),
+            expect.objectContaining({
+              connection,
+              model: 'opus',
+              text: 'Keep this draft',
+            }),
+          );
+        }
+        expect(ui.dockSelect).not.toHaveBeenCalled();
+      } finally {
+        vi.unstubAllGlobals();
+        sdk.setClientCredentialResolver(undefined);
+      }
+    },
+  );
+  test('the last check catches a disconnect and keeps the draft here', async () => {
+    publishHomeEngineAsk('choose');
+    const ui = renderBoth(undefined, { only: 'dock', noEngine: true });
+    const form = within(formOf(ui.dock()));
+    const field = form.getByRole<HTMLTextAreaElement>('textbox', {
+      name: 'What would you like done?',
+    });
+    fireEvent.change(field, { target: { value: 'Stay here' } });
+    const offer = await form.findByRole('button', { name: 'Use Workshop' });
+    state.peers = [];
+    fireEvent.click(offer);
+    await within(ui.dock()).findByText(/Workshop isn’t connected/);
+    expect(field.value).toBe('Stay here');
+    expect(screen.queryByRole('textbox', { name: 'Search agents' })).toBeNull();
+    expect(ui.remoteStart).not.toHaveBeenCalled();
+  });
+  test('only connected Stations with permission are offered, behind the preview', async () => {
+    state.peers = [
+      receiver,
+      { ...receiver, environmentId: 'second', label: 'Library' },
+      {
+        ...receiver,
+        environmentId: 'away',
+        label: 'Garage',
+        readiness: { status: 'recovering' },
+      },
+      {
+        ...receiver,
+        environmentId: 'read',
+        label: 'Office',
+        scope: 'orchestration:read',
+      },
+    ];
+    const ui = renderBoth(undefined, { only: 'home', noEngine: true });
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Use another Station' }),
+    );
+    const list = within(
+      await screen.findByRole('dialog', { name: 'Where this work runs' }),
+    );
+    expect(list.queryByRole('button', { name: /Garage|Office/ })).toBeNull();
+    expect(list.getByRole('button', { name: /Workshop/ })).toBeTruthy();
+    const library = list.getByRole('button', { name: /Library/ });
+    state.peers = [receiver];
+    fireEvent.click(library);
+    await screen.findByText(/Library isn’t connected/);
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Use Workshop' })).toBeTruthy();
+    state.featurePreviews = [];
+    ui.rerender();
+    expect(screen.queryByRole('button', { name: 'Use Workshop' })).toBeNull();
+    expect(screen.getByText('Choose an engine above to start')).toBeTruthy();
+  });
+});
 
 describe('an Agent that is not set up is never selected for you', () => {
   const MUSE = {
