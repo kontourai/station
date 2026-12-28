@@ -4492,6 +4492,13 @@ six overruns had more than 40 process-heavy files a shard, and none of the 895
 at 40 or fewer overran. That plan now takes six shards; on that sample the term
 adds 92 legs to 4,153, where a 300-file large-plan target would add 584 and
 still leave one overrunning plan at 49 process-heavy files a shard.
+
+On the Ubuntu shards, each process-heavy file logs a start when a worker
+begins collection and an end with elapsed milliseconds when its tests finish.
+After five minutes the runner names the file in a warning and lets it continue.
+A start without an end locates unfinished work. Only the shard receipt records
+the verdict. The existing twenty-minute budget still applies to the shard.
+
 On GitHub's runners every shard of an ordinary PR still takes one of the five
 shared PR slots, a train's one of its own, and
 one run has at most four shard legs in flight (`max-parallel: 4`) on every
