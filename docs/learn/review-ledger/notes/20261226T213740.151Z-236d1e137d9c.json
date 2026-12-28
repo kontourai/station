@@ -1,0 +1,11 @@
+{
+  "revision": "8e7257a04039a5502c8546c27e0eebd38527bb59",
+
+  "notes": [
+    {"path":"docs/design/settings-architecture.md","note":"One sentence reworded with the same meaning: messages and the text of errors are not sent. The citing pages say the same.","inputs":["src-ui/src/views/settings/privacy/OwnMonitoringSection.tsx"]},
+
+    {"path":"docs/guides/monitoring.md","note":"One sentence reworded with the same meaning: messages and the text of errors are not sent. The citing pages say the same.","inputs":["src-ui/src/views/settings/privacy/OwnMonitoringSection.tsx"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"One sentence reworded with the same meaning: messages and the text of errors are not sent. The citing pages say the same.","inputs":["src-ui/src/views/settings/privacy/OwnMonitoringSection.tsx"]}
+  ]
+}

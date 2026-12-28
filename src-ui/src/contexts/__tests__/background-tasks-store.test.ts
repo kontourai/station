@@ -1991,6 +1991,74 @@ describe('reconcileBackgroundTasksSnapshot', () => {
         expect(state.entries[THREAD]?.sequence).toBe(12);
       });
 
+      // #5784: a process-level error names no turn. The summary carries its
+      // own terminal sequence and no terminal turn id; the card orders it by
+      // that sequence, not by a timestamp a host clock can step backward.
+      const processError = (
+        sequence: number | undefined,
+        endedAt = '2026-07-29T00:01:00.000Z',
+      ) => {
+        const base = summaryFor('failed', false, endedAt);
+        return payload([
+          {
+            ...base.sessions[0]!,
+            ...(sequence !== undefined
+              ? { lastTurnTerminalSequence: sequence }
+              : {}),
+          },
+        ]);
+      };
+
+      test('a later process-level error fails a finished card by its own sequence, whatever its clock', () => {
+        // t1 finished whole at 110 (END); the process died at 130 with a
+        // clock stepped back before END.
+        const before = SEQ_PRIORS.completed!();
+        expect(label(before.entries[THREAD]!)).toBe('Run finished');
+        const after = reconcileBackgroundTasksSnapshot(
+          before,
+          processError(130),
+        );
+        expect(label(after.entries[THREAD]!)).toBe('Failed');
+        expect(after.entries[THREAD]).toMatchObject({
+          sequence: 130,
+          // Not assigned to a turn: the card keeps the turn it last named.
+          turnId: 't1',
+        });
+        // The same summary again is the same fact: nothing changes.
+        const again = reconcileBackgroundTasksSnapshot(
+          after,
+          processError(130),
+        );
+        expect(again.entries[THREAD]).toBe(after.entries[THREAD]);
+      });
+
+      test('an earlier process-level error never changes a card that took a later fact', () => {
+        const before = SEQ_PRIORS['completed cut off']!();
+        const after = reconcileBackgroundTasksSnapshot(
+          before,
+          processError(50, '2026-07-29T00:08:00.000Z'),
+        );
+        expect(after.entries[THREAD]).toBe(before.entries[THREAD]);
+        expect(label(after.entries[THREAD]!)).toBe('Cut off');
+      });
+
+      test('a card first seen through a process-level error records its sequence, so an older summary cannot replace it', () => {
+        const seeded = reconcileBackgroundTasksSnapshot(
+          createEmptyBackgroundTasksState(),
+          processError(130),
+        );
+        expect(seeded.entries[THREAD]).toMatchObject({
+          state: 'failed',
+          sequence: 130,
+        });
+        expect(seeded.entries[THREAD]).not.toHaveProperty('turnId');
+        const stale = reconcileBackgroundTasksSnapshot(
+          seeded,
+          sequenced('completed', true, 'a', 120, '2026-07-29T00:08:00.000Z'),
+        );
+        expect(stale.entries[THREAD]).toBe(seeded.entries[THREAD]);
+      });
+
       const SEQ = { lower: 50, higher: 200, absent: undefined } as const;
       const FACTS_SEQ = {
         'completed whole': ['completed', false, 'Run finished'],

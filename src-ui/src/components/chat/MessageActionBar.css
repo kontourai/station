@@ -1,5 +1,14 @@
+/* The answer stays put when its actions become available. */
+.message-action-bar,
+.message-action-space {
+  --message-action-hit: max(28px, var(--touch-target-min, 0px));
+}
+
+.message-action-space {
+  block-size: var(--message-action-hit);
+}
+
 .message-action-bar {
-  --message-action-hit: 28px;
   display: flex;
   align-items: center;
   gap: var(--k-space-1);
@@ -22,8 +31,13 @@
 }
 
 .message-action-bar[data-coarse],
-.message-row[data-message-mobile="true"] .message-action-bar {
+.message-row[data-message-mobile="true"]
+  :is(.message-action-bar, .message-action-space) {
   --message-action-hit: 44px;
+}
+
+.message-action-bar > .message__turn-outcome-label {
+  order: -2;
 }
 
 .message-action-bar__meta {

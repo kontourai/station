@@ -86,6 +86,9 @@ function setup(overrides: Record<string, unknown> = {}) {
   return { app: createEnrichedAgentRoutes(deps as any), deps };
 }
 
+const OPENCODE_NOT_READY =
+  'OpenCode isn\u2019t ready. Customize \u203a Engines says why, and can check it again.';
+
 /** An ACP agent connection with a live capability catalog. */
 function acpAgentConnection(
   overrides: Partial<AgentConnectionView> = {},
@@ -1280,74 +1283,68 @@ describe('registry-backed enriched Agent routes', () => {
   // (its capability inventory freshness was live), so the catalog refused the
   // bound Agent — and `station delegate` printed the evidence summary's
   // POSITIVE sentence, "A live model or capability catalog is available.", as
-  // the rejection. The refusal must state the missing proof and carry the
-  // engine's actual observation plus the supported action.
-  test('refuses a proven-nothing engine with its actual observation, not the evidence summary', async () => {
-    const initializeFailure = "OpenCode didn't answer within a minute.";
-    // The REAL evidence derivation and projection feed the route, so the
-    // positive summary really is what the connection carries.
-    const connection = acpAgentConnection({
-      status: 'degraded',
-      config: { engineId: 'acp', readinessReason: initializeFailure },
-    });
-    const evidence = deriveConnectionReadinessEvidence(
-      connection,
-      null,
-      new Date('2026-09-20T12:00:00.000Z'),
-    );
-    // Discriminating precondition: the live catalog earns `catalog-ready`,
-    // whose summary is the affirmative sentence that shipped as the refusal.
-    expect(evidence.level).toBe('catalog-ready');
-    expect(evidence.summary).toBe(
-      'A live model or capability catalog is available.',
-    );
-    const { app } = setup({
-      loadAgent: vi.fn(async (slug: string) => {
-        if (slug === 'writer')
-          return {
-            name: 'Writer',
-            prompt: 'Write.',
-            execution: { agentConnectionId: engineConnectionId('opencode') },
-          };
-        throw new Error('registry defaults are not stored as authored Agents');
-      }),
-      getRuntimeConnections: vi.fn().mockResolvedValue([
-        runtimeConnectionSummary({
-          ...connection,
-          readinessEvidence: evidence,
-          parseEngineId: (value) => value as never,
+  // the rejection. The refusal must say that the engine is not ready, and
+  // where the reason is: what the check recorded can hold a path or a program's
+  // own output, which is for the engine's page.
+  test.each([
+    "OpenCode didn't answer within a minute.",
+    'Station could not start /private/tmp/station-home/bin/opencode: it is not installed, or not runnable, on the computer Station runs on. Install it there, then check the engine again.',
+    'OpenCode stopped before it finished starting. It said: Error: EACCES open C:\\Users\\someone\\config.json',
+  ])(
+    'refuses a proven-nothing engine in one plain sentence (%s)',
+    async (initializeFailure) => {
+      // The REAL evidence derivation and projection feed the route, so the
+      // positive summary really is what the connection carries.
+      const connection = acpAgentConnection({
+        status: 'degraded',
+        config: { engineId: 'acp', readinessReason: initializeFailure },
+      });
+      const evidence = deriveConnectionReadinessEvidence(
+        connection,
+        null,
+        new Date('2026-09-20T12:00:00.000Z'),
+      );
+      // Discriminating precondition: the live catalog earns `catalog-ready`,
+      // whose summary is the affirmative sentence that shipped as the refusal.
+      expect(evidence.level).toBe('catalog-ready');
+      expect(evidence.summary).toBe(
+        'A live model or capability catalog is available.',
+      );
+      const { app } = setup({
+        loadAgent: vi.fn(async (slug: string) => {
+          if (slug === 'writer')
+            return {
+              name: 'Writer',
+              prompt: 'Write.',
+              execution: { agentConnectionId: engineConnectionId('opencode') },
+            };
+          throw new Error(
+            'registry defaults are not stored as authored Agents',
+          );
         }),
-      ]),
-    });
+        getRuntimeConnections: vi.fn().mockResolvedValue([
+          runtimeConnectionSummary({
+            ...connection,
+            readinessEvidence: evidence,
+            parseEngineId: (value) => value as never,
+          }),
+        ]),
+      });
 
-    const body = await json(await app.request('/'));
-    const writer = body.data.find((agent: any) => agent.slug === 'writer');
-    expect(writer.available).toBe(false);
-    expect(writer.unavailableReason).toContain(
-      'has not yet proved it can complete a chat turn',
-    );
-    // The engine's ACTUAL observation travels in the refusal.
-    expect(writer.unavailableReason).toContain(initializeFailure);
-    // The supported first action for a command-backed ACP engine is the free
-    // handshake retry, not a billable smoke (which does not flip the gate).
-    // The UI path is named first; the CLI command stays for SDK callers who
-    // are not reading this in a UI at all.
-    expect(writer.unavailableReason).toContain(
-      "Reconnect the engine from its page in Station's Customize → Engines",
-    );
-    expect(writer.unavailableReason).not.toContain("Station's Connections");
-    expect(writer.unavailableReason).toContain(
-      'station acp connections reconnect opencode',
-    );
-    // The contradiction that shipped is gone.
-    expect(writer.unavailableReason).not.toContain(
-      'A live model or capability catalog is available',
-    );
-    expect(writer.unavailableFix).toEqual({
-      kind: 'connection-broken',
-      target: 'opencode',
-    });
-  });
+      const body = await json(await app.request('/'));
+      const writer = body.data.find((agent: any) => agent.slug === 'writer');
+      expect(writer.available).toBe(false);
+      expect(writer.unavailableReason).toBe(OPENCODE_NOT_READY);
+      // The contradiction that shipped is gone.
+      expect(writer.unavailableReason).not.toContain(
+        'A live model or capability catalog is available',
+      );
+      expect(writer.unavailableFix).toEqual({
+        kind: 'connection-broken',
+        target: 'opencode',
+      });
+    },
+  );
 
   test('a readiness summary that names a failure still travels verbatim', () => {
     const refusal = externalEngineUnavailable(
@@ -1497,12 +1494,28 @@ describe('registry-backed enriched Agent routes', () => {
     );
   });
 
+  test('an engine nobody has checked yet gets the same sentence', () => {
+    const summary = {
+      id: 'opencode',
+      name: 'OpenCode',
+      type: 'acp',
+      enabled: true,
+      status: 'error',
+      readinessReason: 'A live model or capability catalog is available.',
+      readinessLevel: 'catalog-ready',
+    } as never;
+    expect(
+      externalEngineUnavailable('opencode', new Map([['opencode', summary]]))
+        .reason,
+    ).toBe(OPENCODE_NOT_READY);
+  });
+
   // The remaining observation-only level: a fresh PASSED smoke outranks an
   // older failed check, so `deriveConnectionReadinessEvidence` returns
   // `smoke-passed` — whose canned summary is affirmative — while the
   // connection's CURRENT status can be bad (typed `error`; stringly
   // `disconnected` producers take the same path). Neither the passing
-  // summary nor the "has not yet proved it can complete a chat turn"
+  // summary nor the "has not completed a chat yet"
   // sentence is truthful there: the engine DID prove a chat turn, and its
   // current state is what failed. Runs the REAL evidence derivation; the
   // route request is the exact projection `station delegate` reads.
@@ -1569,7 +1582,9 @@ describe('registry-backed enriched Agent routes', () => {
       // The current state is the refusal — never the passing summary, and
       // never a false claim that the engine never proved a chat turn.
       expect(writer.unavailableReason).toBe(
-        currentReason ?? 'OpenCode failed its readiness check.',
+        currentReason
+          ? OPENCODE_NOT_READY
+          : 'OpenCode failed its readiness check.',
       );
       expect(writer.unavailableFix).toEqual({
         kind: 'connection-broken',
@@ -1577,7 +1592,7 @@ describe('registry-backed enriched Agent routes', () => {
       });
       expect(writer.unavailableReason).not.toContain('completed successfully');
       expect(writer.unavailableReason).not.toContain(
-        'has not yet proved it can complete a chat turn',
+        'has not completed a chat',
       );
     },
   );

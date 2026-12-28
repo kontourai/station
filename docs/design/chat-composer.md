@@ -35,7 +35,7 @@ Then it offers Attach, Saved drafts and Clear message only, because the
 conversation's own actions are not yet available. The bar sits inset from the
 screen's side edges but not its bottom, so above the keyboard the draft keeps
 its two-line floor. An empty draft shows Mic. Typing or showing a suggested prompt replaces
-it with Send. No empty Send slot remains. Hints stay to one line (**Type a message…**,
+it with Send. No empty Send slot remains. Hints stay to one line (**Write a message…**,
 **Start typing…**, **Draft a follow-up…**), so the empty bar keeps one height as
 the hint changes. The field grows as text wraps and scrolls internally once it reaches
 30% of the available height, bounded between 88px and 160px. During a turn,
@@ -221,8 +221,10 @@ characters is searched through the
 [references route](../../src-server/routes/pull-requests/pull-request-routes.ts).
 No repository, no provider, a refused read and the preview being off each
 show a sentence instead of an empty list. A choice becomes a `#123` chip
-whose token keeps the provider, host, repository, URL and title; sending
-expands it to a Markdown link. Choosing a pull request the chat does not link
+(`!123` for a GitLab merge request, through `pullRequestWording`) whose token
+keeps the provider, host, repository, URL and title; sending expands it to a
+Markdown link, or to `owner/repo#123` (`group/repo!123`) text when the forge
+reported no page. Choosing a pull request the chat does not link
 offers **Link** through the conversation link store, which the pull requests
 pane and Details read too.
 
@@ -1200,7 +1202,7 @@ status appearing, changing or leaving moves nothing and, at the end, covers no
 message. A phone composer's own frame reaches up around a floating status and
 draws back when it leaves, so an idle chat has nothing above its draft. The
 reply placeholder keeps to one line and never sets the draft's height; a phone
-shows **Type a message…** without the `@` and `/` hints. Anything that takes
+shows **Write a message…** without the `@` and `/` hints. Anything that takes
 room between the transcript and the composer (a
 notice card such as "Couldn't check this chat", the pending list, a banner),
 a shorter transcript, a next-turn or composer notice, scheduled notes or
@@ -2854,7 +2856,8 @@ the selected pull request beside Chat. If several are linked, it opens a chooser
 The pull request picker below search and scope filters or sorts Chats by observed state.
 Filtering includes only matching observations. Closing a PR opened from a row
 returns focus to that row. With the device Linked pull requests preview on, the
-chip shows a state glyph and `#N` (`+N` for more links) and keeps the words in
+chip shows a state glyph and `#N` (`!N` for a GitLab merge request, `+N` for
+more links) and keeps the words in
 its tooltip and accessible name, and inbox search and Search's Chats rows also
 match a linked pull request's number, `owner/repo#N`, URL or observed title
 through `matchLinkedPullRequests` in the conversation pull request links

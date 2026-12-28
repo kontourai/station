@@ -1,7 +1,9 @@
-import type {
-  ConversationPullRequestLinkObservation,
-  LinkedPullRequestSnapshot,
-  PullRequestLinkIdentity,
+import {
+  type ConversationPullRequestLinkObservation,
+  type LinkedPullRequestSnapshot,
+  type PullRequestLinkIdentity,
+  pullRequestListWording,
+  pullRequestWording,
 } from './conversation-pull-request-links.js';
 import type { OrchestrationSessionSummary } from './orchestration.js';
 import type {
@@ -228,7 +230,8 @@ export type TaskNextAction =
       kind: 'open-pull-request';
       pullRequest: PullRequestLinkIdentity;
       url?: string;
-      label: 'Merge…' | 'Open PR';
+      /** `Open MR` for a GitLab merge request (#4834). */
+      label: 'Merge…' | 'Open PR' | 'Open MR';
     }
   | { kind: 'mark-done'; label: 'Mark done' }
   | { kind: 'dispatch'; label: 'Start' };
@@ -372,19 +375,43 @@ function openPullRequestRung(fact: CurrentFact): OpenPullRequestRung {
   return 'prOpen';
 }
 
-const OPEN_RUNG_WORDS: Record<OpenPullRequestRung, string> = {
-  changesRequested: 'Changes requested',
-  conflict: 'Conflicts with base',
-  checksNotPassing: 'Checks not passing',
-  draft: 'Draft PR',
-  stationReviewNeeded: 'Station review needs you',
-  stationReviewPending: 'Station review pending',
-  awaitingReview: 'Waiting for review',
-  repoBlocked: 'Blocked by repository rules',
-  behind: 'Behind base',
-  readyToMerge: 'Ready to merge',
-  prOpen: 'PR open',
-};
+/**
+ * The rung's word for the change request it names: `PR` for a pull request,
+ * `MR` for a GitLab merge request ("Draft MR", "MR open", #4834).
+ */
+const openRungWord = (
+  rung: OpenPullRequestRung,
+  abbreviation: ChangeAbbreviation,
+): string =>
+  ({
+    changesRequested: 'Changes requested',
+    conflict: 'Conflicts with base',
+    checksNotPassing: 'Checks not passing',
+    draft: `Draft ${abbreviation}`,
+    stationReviewNeeded: 'Station review needs you',
+    stationReviewPending: 'Station review pending',
+    awaitingReview: 'Waiting for review',
+    repoBlocked: 'Blocked by repository rules',
+    behind: 'Behind base',
+    readyToMerge: 'Ready to merge',
+    prOpen: `${abbreviation} open`,
+  })[rung];
+
+type ChangeAbbreviation = 'PR' | 'MR' | 'PR and MR';
+
+/** One fact's or a list's abbreviation, singular: `PR`, `MR`, `PR and MR`. */
+const changeAbbreviation = (
+  facts: readonly Pick<PullRequestLinkIdentity, 'provider'>[],
+): ChangeAbbreviation =>
+  (({ PRs: 'PR', MRs: 'MR', 'PRs and MRs': 'PR and MR' }) as const)[
+    pullRequestListWording(facts).abbreviation
+  ];
+
+/** The card's open action for the change request it opens. */
+const openAction = (fact: Pick<PullRequestLinkIdentity, 'provider'>) =>
+  changeAbbreviation([fact]) === 'MR'
+    ? ('Open MR' as const)
+    : ('Open PR' as const);
 
 const OPEN_RUNG_TONES: Record<OpenPullRequestRung, TaskLaneTone> = {
   changesRequested: 'caution',
@@ -400,7 +427,8 @@ const OPEN_RUNG_TONES: Record<OpenPullRequestRung, TaskLaneTone> = {
   prOpen: 'neutral',
 };
 
-const pullRequestLabel = (fact: PullRequestLinkIdentity) => `#${fact.ref}`;
+const pullRequestLabel = (fact: PullRequestLinkIdentity) =>
+  pullRequestWording(fact).reference;
 
 /** A pull request's feedback, only while it is about the head the provider reported. */
 const feedbackOnHead = (fact: CurrentFact) =>
@@ -504,7 +532,10 @@ export function describeTaskPullRequest(fact: TaskPullRequestFact): {
   if (isCurrent(fact)) {
     if (isOpen(fact)) {
       const rung = openPullRequestRung(fact);
-      return { word: OPEN_RUNG_WORDS[rung], tone: OPEN_RUNG_TONES[rung] };
+      return {
+        word: openRungWord(rung, changeAbbreviation([fact])),
+        tone: OPEN_RUNG_TONES[rung],
+      };
     }
     if (fact.status.pullRequestState === MERGED)
       return { word: 'Merged', tone: 'neutral' };
@@ -707,7 +738,7 @@ function deriveTaskActivity(input: TaskLaneInput): TaskLaneDerivation {
       kind: 'open-pull-request' as const,
       pullRequest: identityOf(fact),
       ...(fact.url ? { url: fact.url } : {}),
-      label: 'Open PR' as const,
+      label: openAction(fact),
     },
     certainty: 'unknown' as const,
   });
@@ -727,9 +758,11 @@ function deriveTaskActivity(input: TaskLaneInput): TaskLaneDerivation {
       placement: lane('needs_you'),
       rung: 'merged',
       tone: 'neutral',
-      word: 'PR merged',
+      word: `${changeAbbreviation(merged)} merged`,
       detail:
-        merged.length > 1 ? `${merged.length} PRs` : pullRequestLabel(first),
+        merged.length > 1
+          ? `${merged.length} ${pullRequestListWording(merged).abbreviation}`
+          : pullRequestLabel(first),
       statusGlyph: 'pr-merged',
       factTime: first.observedAt,
       nextAction: { kind: 'mark-done', label: 'Mark done' },
@@ -756,10 +789,10 @@ function deriveTaskActivity(input: TaskLaneInput): TaskLaneDerivation {
         placement: lane(ready ? 'ready_to_merge' : 'in_review'),
         rung: worst.rung,
         tone: OPEN_RUNG_TONES[worst.rung],
-        word: OPEN_RUNG_WORDS[worst.rung],
+        word: openRungWord(worst.rung, changeAbbreviation([worst.fact])),
         detail:
           ready && open.length > 1
-            ? `${open.length} PRs`
+            ? `${open.length} ${pullRequestListWording(open).abbreviation}`
             : pullRequestLabel(worst.fact),
         ...(feedbackNote ? { feedbackNote } : {}),
         ...(worst.fact.status.title ? { reason: worst.fact.status.title } : {}),
@@ -769,7 +802,7 @@ function deriveTaskActivity(input: TaskLaneInput): TaskLaneDerivation {
           kind: 'open-pull-request',
           pullRequest: identityOf(worst.fact),
           ...(worst.fact.url ? { url: worst.fact.url } : {}),
-          label: ready ? 'Merge…' : 'Open PR',
+          label: ready ? 'Merge…' : openAction(worst.fact),
         },
         certainty: pullRequestCertainty,
       };
@@ -783,7 +816,7 @@ function deriveTaskActivity(input: TaskLaneInput): TaskLaneDerivation {
       placement: lane('in_review'),
       rung: 'prUnknown',
       tone: 'caution',
-      word: 'PR status unavailable',
+      word: `${changeAbbreviation([unread])} status unavailable`,
       detail: pullRequestLabel(unread),
       reason:
         unread.status.state !== 'current'
@@ -795,7 +828,7 @@ function deriveTaskActivity(input: TaskLaneInput): TaskLaneDerivation {
         kind: 'open-pull-request',
         pullRequest: identityOf(unread),
         ...(unread.url ? { url: unread.url } : {}),
-        label: 'Open PR',
+        label: openAction(unread),
       },
       certainty: 'unknown',
     };

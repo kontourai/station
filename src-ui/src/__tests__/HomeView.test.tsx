@@ -494,16 +494,16 @@ vi.mock('../components/home/FoundEngines', () => ({
     </nav>
   ),
 }));
-// The disclosure reaches a real API base. Answered here rather than stood up.
-vi.mock('../components/UsageTelemetryDisclosure', () => ({
-  useUsageTelemetryDisclosureState: () => ({
+// The read about usage numbers reaches a real API base. Answered here.
+vi.mock('../hooks/useUsageSharing', () => ({
+  useUsageSharing: () => ({
     data: undefined,
-    isError: false,
+    readError: false,
     settled: true,
-    outstanding: false,
+    question: [],
+    askedAgain: false,
+    questionId: '',
   }),
-  UsageTelemetryDisclosureStep: () => null,
-  UsageTelemetryDisclosure: () => null,
 }));
 vi.mock('../contexts/NavigationContext', () => ({
   useNavigation: () => ({ selectedProject: null }),

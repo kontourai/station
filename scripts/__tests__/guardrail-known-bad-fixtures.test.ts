@@ -285,8 +285,8 @@ describe('state-primitives:ratchet rejects its known-bad tree', {
           'import { Dialog as Surface } from "../components/Dialog";\n' +
           'export function View() { return <Surface role="alertdialog" />; }\n',
         'src-ui/src/views/ProjectChooser.tsx':
-          'import { SidebarPopover } from "../components/project-sidebar/SidebarPopover";\n' +
-          'export function View() { return <SidebarPopover role="dialog" />; }\n',
+          'import { AnchoredMenu } from "../components/AnchoredMenu";\n' +
+          'export function View() { return <AnchoredMenu role="dialog" />; }\n',
       },
     });
     const result = runStatePrimitives(dir);

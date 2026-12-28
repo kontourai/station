@@ -353,6 +353,14 @@ jobs:
                   return;
                 }
               }
+            } else if (workflowName === 'PR: iOS build') {
+              // Retry jobs are queue-only. A main push must actually build
+              // and pass its verdict on this attempt to close a tracker.
+              const required = ['iOS build attempt 1', 'build-ios-verification'];
+              if (!run.run_attempt || !required.every(name => jobs.some(job =>
+                job.name === name && job.run_id === run.id &&
+                job.run_attempt === run.run_attempt && job.conclusion === 'success'
+              ))) return;
             } else if (workflowName === 'Nightly') {
               // The incomplete-cohort receipt job and the unused half of the
               // reusable iOS workflow are intentionally skipped even in a

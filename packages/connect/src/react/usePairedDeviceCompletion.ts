@@ -15,8 +15,8 @@ import {
  *
  * `passesCompatibility` answers whether this build may talk to the Station at
  * that address, and says why not on its own screen when it may not. It is given
- * the bearer the exchange just issued, so a Station that answers a page on an
- * added address only when it carries one can be asked. The
+ * the bearer the exchange just issued, so a Station that isn't updated yet and
+ * answers a page on an added address only when it carries one can be asked. The
  * result is the saved connection, or null when the Station was refused.
  */
 export function usePairedDeviceCompletion({

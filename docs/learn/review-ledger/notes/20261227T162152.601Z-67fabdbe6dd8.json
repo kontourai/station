@@ -1,0 +1,15 @@
+{
+  "revision": "da30407931c92a8409ddac66cfae476e4478cb7a",
+
+  "notes": [
+    {"path":"docs/guides/commands.md","note":"Cites the Agent projection only for the commands it exposes; the change words why a connected engine is not ready and touches no command.","inputs":["docs/guides/commands.md","src-server/routes/agents/enriched-agents.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Read the steps for an unavailable ACP engine: they lead to the engine page, where the check result and its retry are. The Agent now says the same in one sentence.","inputs":["docs/guides/connections.md","src-server/routes/agents/enriched-agents.ts"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Read the failed-check and sign-in paragraphs: a failed smoke or check still travels in its own words; only the wording for a connected engine that is not ready changed.","inputs":["docs/reference/agent-smoke-confidence.md","src-server/routes/agents/enriched-agents.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Read the refusal and readiness statements: fields and codes are unchanged, unavailableReason stays explanatory text beside unavailableFix.","inputs":["docs/reference/api.md","src-server/routes/agents/enriched-agents.ts"]},
+
+    {"path":"docs/reference/station-docs.md","note":"Read the statements about unavailable engines: none quotes the reason text; the fields are unchanged.","inputs":["docs/reference/station-docs.md","src-server/routes/agents/enriched-agents.ts"]}
+  ]
+}

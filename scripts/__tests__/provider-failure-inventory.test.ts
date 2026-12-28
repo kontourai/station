@@ -13,6 +13,10 @@ const exclusions = {
     'settings_file_changed',
     'Request refusal: a settings save answers 409 with this code when the settings file was edited meanwhile, and nothing is saved; no turn, start or engine failure.',
   ],
+  'packages/contracts/src/tool.ts:TOOL_SERVER_CHANGED_CODE': [
+    'tool-server-changed',
+    'A stale tool server save returns HTTP 409 before the write. No engine runs.',
+  ],
   'packages/contracts/src/catalog.ts:SKILL_CHANGED_CODE': [
     'skill-changed',
     'Request refusal (#7013): saving a skill answers 409 with this code when a newer version was saved in the meantime; no turn, start or engine failure.',
@@ -388,6 +392,11 @@ const exclusions = {
     [
       'input_binding_unsupported',
       'Delegation input-request binding validation before provider dispatch.',
+    ],
+  'src-server/services/scheduling/scheduled-conversation-runs.ts:TOO_OLD_CODE':
+    [
+      'automation_run_too_old',
+      'Queue refusal: an automation run that waited past its limit is taken out and counts as skipped; it never reached a provider.',
     ],
   'src-server/routes/schemas/schema-definitions/runtime.ts:CONNECTION_ADDRESS_REQUIRED_CODE':
     [

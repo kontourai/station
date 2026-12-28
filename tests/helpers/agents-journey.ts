@@ -364,7 +364,7 @@ export function createButton(page: Page): Locator {
 /** Open the desktop region or mobile dock without matching the inbox toggle. */
 export async function ensureChatDockOpen(page: Page): Promise<void> {
   const expand = page.getByRole('button', {
-    name: /^(?:Expand chat(?: dock)?|Full screen chat|Show Chat)$/,
+    name: /^(?:Expand chat(?: dock)?|Full screen chat|Show Chat|Show Chats(?: \d.*)?)$/,
   });
   const openControl = page
     .getByRole('button', {
@@ -466,7 +466,7 @@ export async function openChatWithAgent(
   const picker = page.getByRole('dialog');
   await expect(picker).toBeVisible({ timeout: 15_000 });
   await picker.getByRole('button', { name: new RegExp(agentName) }).click();
-  await expect(page.getByPlaceholder(/^Type a message/)).toBeVisible({
+  await expect(page.getByPlaceholder(/^Write a message/)).toBeVisible({
     timeout: 20_000,
   });
 }
@@ -478,7 +478,7 @@ export async function sendComposerTurn(
   expected: RegExp,
   timeout = 90_000,
 ): Promise<void> {
-  const composer = page.getByPlaceholder(/^Type a message/);
+  const composer = page.getByPlaceholder(/^Write a message/);
   await composer.fill(text);
   await page.getByRole('button', { name: 'Send', exact: true }).click();
   await expect(

@@ -319,6 +319,9 @@ export function HeaderActions({
     if (showNotifications) setHasOpenedNotifications(true);
   }, [showNotifications]);
 
+  // The notification tray opens anchored to the bell (#6215).
+  const bellRef = useRef<HTMLButtonElement>(null);
+
   // archive#3311: the connection surface is self-describing — status dot +
   // state as visible text + labeled identity — instead of an unlabeled name
   // that vanished when it happened to be 'Default' and a tooltip-only
@@ -403,6 +406,7 @@ export function HeaderActions({
     pendingApproval?.matchNumber
       ? pendingMatchNumberDescription(pendingApproval.matchNumber)
       : undefined,
+    stationConditions.length > 0 ? 'needs a look' : undefined,
     'Station menu',
   ]
     .filter(Boolean)
@@ -556,6 +560,7 @@ export function HeaderActions({
       )}
 
       <HeaderBell
+        buttonRef={bellRef}
         showNotifications={showNotifications}
         onOpenNotifications={onOpenNotifications}
         onCloseNotifications={onCloseNotifications}
@@ -567,6 +572,7 @@ export function HeaderActions({
             isOpen: showNotifications,
             onClose: onCloseNotifications,
             onViewAll: onViewAllNotifications,
+            anchorRef: bellRef,
           }}
           pending={null}
           // Kept mounted after closing, so a failure shows only while open.

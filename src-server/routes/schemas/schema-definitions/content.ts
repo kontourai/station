@@ -238,6 +238,8 @@ export const projectCreateSchema = z
     icon: projectIconSchema,
     iconDisabled: z.boolean().optional(),
     workingDirectory: z.string().optional(),
+    /** Without a folder of its own: where Station makes one. */
+    parentDirectory: z.string().min(1).max(4096).optional(),
     repositoryAcquisitionId: z.string().uuid().optional(),
     creationRequestId: z.string().uuid().optional(),
     personalLayouts: z

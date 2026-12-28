@@ -1,15 +1,17 @@
 /**
- * Signing an engine in from Station, using only what the engine itself
- * advertises in a live ACP handshake, or a reviewed built-in login whose
- * required flag was observed in the installed CLI's help. Credentials stay
+ * Managing an engine's login from Station, using only what the engine itself
+ * advertises in a live ACP handshake, or a reviewed CLI action whose
+ * command or required flags were observed in the installed CLI's help. Credentials stay
  * in the engine's own store.
  *
  * - The handshake is a short-lived process that offers `auth.terminal`, so an
  *   engine may list terminal methods. Raw methods (with their `args`/`env`)
- *   stay in this module; only id, name, description and kind leave it.
+ *   stay in this module.
  * - A terminal method runs the connection's own program with its configured
  *   arguments plus the method's `args`, in a host terminal session a client
  *   can attach to. Exit 0 is the protocol's success signal.
+ * - Reviewed CLI actions use their own argument list instead of the ACP
+ *   invocation. Exit 0 also needs a fresh status check confirming the change.
  * - Any other method is passed to ACP `authenticate` on its own short-lived
  *   process. https links the engine prints to stderr meanwhile are shown to
  *   the person; nothing here opens them.
@@ -48,6 +50,7 @@ import { antigravityOutcomeProfile } from './antigravity-prompt-outcome.js';
 import {
   engineSignInStatus,
   forgetEngineAuthStatus,
+  forgetSharedEngineAccountStatus,
   invalidateEngineStatus,
   recordEngineAuthenticated,
 } from './engine-auth-status.js';
@@ -103,7 +106,9 @@ export interface SignInTerminalHost {
 }
 
 interface MethodsObservation {
-  cliLogin?: AuthMethodTerminal & { type: 'terminal' };
+  cliMethods?: Array<
+    AuthMethodTerminal & { type: 'terminal'; operation?: 'sign-out' }
+  >;
   key: string;
   at: number;
   methods?: AuthMethod[];
@@ -113,6 +118,7 @@ interface MethodsObservation {
 interface LiveAttempt {
   view: EngineSignInAttempt;
   connectionId: string;
+  accountScope?: string;
   finish: (
     state: Exclude<EngineSignInAttempt['state'], 'running'>,
     message?: string,
@@ -336,36 +342,59 @@ export class EngineSignInService {
     } finally {
       await process.destroy().catch(() => undefined);
     }
-    const binding = registryAuthFor(config)?.auth.terminalLogin;
-    if (binding) {
-      const help = await runCliCommand(
-        config.command,
-        binding.helpArgs,
-        undefined,
-        registryLaunchEnvFor(config),
-        { timeoutMs: 8_000, maxBuffer: 64 * 1024 },
-      );
-      this.#requireCurrent(config, generation);
-      if (
-        help?.code === 0 &&
-        !help.timedOut &&
-        !help.outputTruncated &&
-        `${help.stdout}\n${help.stderr}`.includes(binding.requiredHelpText)
-      ) {
-        const observed = this.#methods.get(config.id);
-        this.#methods.set(config.id, {
-          ...observed,
+    const auth = registryAuthFor(config)?.auth;
+    const account = this.#terminal ? auth?.terminalAccount : undefined;
+    const choices = [
+      ...(auth?.terminalLogin ? [auth.terminalLogin] : []),
+      ...(account?.signInMethods ?? []),
+      ...(account ? [account.signOut] : []),
+    ];
+    // Inspect top-level help for logout. Never invoke logout during discovery.
+    const helpByArgs = new Map<string, string>();
+    const cliMethods: NonNullable<MethodsObservation['cliMethods']> = [];
+    for (const binding of choices) {
+      const key = JSON.stringify(binding.helpArgs);
+      if (!helpByArgs.has(key)) {
+        const help = await runCliCommand(
+          config.command,
+          binding.helpArgs,
+          undefined,
+          registryLaunchEnvFor(config),
+          { timeoutMs: 8_000, maxBuffer: 64 * 1024 },
+        );
+        this.#requireCurrent(config, generation);
+        helpByArgs.set(
           key,
-          at: this.#now(),
-          methods: observed?.methods ?? [],
-          cliLogin: {
-            id: binding.id,
-            name: binding.name,
-            type: 'terminal',
-            args: [...binding.args],
-          },
+          help?.code === 0 && !help.timedOut && !help.outputTruncated
+            ? `${help.stdout}\n${help.stderr}`
+            : '',
+        );
+      }
+      const help = helpByArgs.get(key);
+      if (
+        help?.includes(binding.requiredHelpText) &&
+        binding.args.every((arg) => !arg.startsWith('--') || help.includes(arg))
+      ) {
+        cliMethods.push({
+          id: binding.id,
+          name: binding.name,
+          type: 'terminal',
+          args: [...binding.args],
+          ...(binding === account?.signOut
+            ? { operation: 'sign-out' as const }
+            : {}),
         });
       }
+    }
+    if (cliMethods.length > 0) {
+      const observed = this.#methods.get(config.id);
+      this.#methods.set(config.id, {
+        ...observed,
+        key,
+        at: this.#now(),
+        methods: observed?.methods ?? [],
+        cliMethods,
+      });
     }
   }
 
@@ -377,7 +406,10 @@ export class EngineSignInService {
   }
 
   /** The advertised methods Station offers, as the person sees them. */
-  methodsView(config: ACPConnectionConfig): {
+  methodsView(
+    config: ACPConnectionConfig,
+    allowSignOut = false,
+  ): {
     methods?: EngineSignInMethod[];
     observedAt?: string;
     error?: string;
@@ -386,8 +418,15 @@ export class EngineSignInService {
     if (!observed) return {};
     const observedAt = new Date(observed.at).toISOString();
     if (!observed.methods) return { observedAt, error: observed.error };
-    const hidden = new Set(registryAuthFor(config)?.auth.hiddenAuthMethodIds);
-    if (observed.cliLogin) hidden.add(observed.cliLogin.id);
+    const auth = registryAuthFor(config)?.auth;
+    const hidden = new Set(auth?.hiddenAuthMethodIds);
+    const cliMethods = observed.cliMethods ?? [];
+    for (const method of cliMethods) hidden.add(method.id);
+    const account = auth?.terminalAccount;
+    if (account) {
+      hidden.add(account.signOut.id);
+      for (const method of account.signInMethods) hidden.add(method.id);
+    }
     const methods: EngineSignInMethod[] = [];
     for (const method of observed.methods) {
       const id = boundedText(method?.id, 256);
@@ -404,20 +443,21 @@ export class EngineSignInService {
       });
       if (methods.length >= 32) break;
     }
-    if (observed.cliLogin)
-      methods.unshift({
-        id: observed.cliLogin.id,
-        name: observed.cliLogin.name,
-        kind: 'terminal',
-      });
+    methods.unshift(
+      ...cliMethods
+        .filter((method) => allowSignOut || !method.operation)
+        .map(({ id, name, operation }) => ({
+          id,
+          name,
+          kind: 'terminal' as const,
+          ...(operation ? { operation, accountName: account?.scope } : {}),
+        })),
+    );
     return { methods, observedAt };
   }
 
   /** A raw advertised method from a handshake no older than the TTL, refreshed if needed. */
-  async #liveMethod(
-    config: ACPConnectionConfig,
-    methodId: string,
-  ): Promise<AuthMethod> {
+  async #liveMethod(config: ACPConnectionConfig, methodId: string) {
     let observed = this.#observation(config);
     if (
       !observed?.methods ||
@@ -431,17 +471,27 @@ export class EngineSignInService {
         observed?.error ?? 'The engine did not answer.',
         502,
       );
-    const hidden = registryAuthFor(config)?.auth.hiddenAuthMethodIds ?? [];
+    const auth = registryAuthFor(config)?.auth;
+    const hidden = auth?.hiddenAuthMethodIds ?? [];
+    const cliMethod = observed.cliMethods?.find(
+      (candidate) => candidate.id === methodId,
+    );
+    const account = auth?.terminalAccount;
+    // A handshake cannot supply the arguments for a Station-owned action.
+    const reserved =
+      account?.signOut.id === methodId ||
+      account?.signInMethods.some((method) => method.id === methodId);
     const method =
-      observed.cliLogin?.id === methodId
-        ? observed.cliLogin
-        : observed.methods.find((candidate) => candidate?.id === methodId);
+      cliMethod ??
+      (reserved
+        ? undefined
+        : observed.methods.find((candidate) => candidate?.id === methodId));
     if (!method || hidden.includes(methodId))
       throw new EngineSignInError(
         'The engine does not offer that sign-in.',
         404,
       );
-    return method;
+    return { method, reviewedMethod: cliMethod };
   }
 
   attempt(connectionId: string): EngineSignInAttempt | null {
@@ -466,8 +516,16 @@ export class EngineSignInService {
     if (live?.view.state === 'running') live.cancel();
   }
 
-  #claim(connectionId: string): void {
-    if (this.#attempts.get(connectionId)?.view.state === 'running')
+  #claim(config: ACPConnectionConfig): void {
+    const scope = registryAuthFor(config)?.auth.terminalAccount?.scope;
+    if (
+      [...this.#attempts.values()].some(
+        (attempt) =>
+          attempt.view.state === 'running' &&
+          (attempt.connectionId === config.id ||
+            (scope !== undefined && attempt.accountScope === scope)),
+      )
+    )
       throw new EngineSignInError(
         'A sign-in for this engine is already running.',
         409,
@@ -492,6 +550,7 @@ export class EngineSignInService {
     const live: LiveAttempt = {
       view,
       connectionId: config.id,
+      accountScope: registryAuthFor(config)?.auth.terminalAccount?.scope,
       cancel,
       finish: (state, message) => {
         if (live.view.state !== 'running') return;
@@ -502,10 +561,28 @@ export class EngineSignInService {
           state = 'cancelled';
         live.view = { ...live.view, state, ...(message ? { message } : {}) };
         live.finishedAt = this.#now();
-        if (state === 'succeeded') recordEngineAuthenticated(config);
+        if (
+          view.operation === 'sign-out' ||
+          (state === 'succeeded' && live.accountScope)
+        )
+          forgetSharedEngineAccountStatus(config.id);
+        // The other Kiro route must not replay a previous success when its
+        // panel reopens after this shared login changed.
+        if (state === 'succeeded' && live.accountScope) {
+          for (const [id, prior] of this.#attempts) {
+            if (
+              prior !== live &&
+              prior.accountScope === live.accountScope &&
+              prior.view.state !== 'running'
+            )
+              this.#attempts.delete(id);
+          }
+        }
+        const signedIn = state === 'succeeded' && view.operation !== 'sign-out';
+        if (signedIn) recordEngineAuthenticated(config);
         else invalidateEngineStatus(config.id);
         onFinish();
-        if (state === 'succeeded') this.#onSignedIn?.(config);
+        if (signedIn) this.#onSignedIn?.(config);
       },
     };
     this.#attempts.set(config.id, live);
@@ -516,6 +593,7 @@ export class EngineSignInService {
   async startTerminal(
     config: ACPConnectionConfig,
     methodId: string,
+    confirmedSignOut = false,
   ): Promise<EngineSignInAttempt> {
     const terminal = this.#terminal;
     if (!terminal)
@@ -524,9 +602,33 @@ export class EngineSignInService {
         503,
       );
     const generation = this.#generation(config);
-    this.#claim(config.id);
-    const method = await this.#liveMethod(config, methodId);
-    const reviewedCliLogin = method === this.#observation(config)?.cliLogin;
+    this.#claim(config);
+    const { method, reviewedMethod } = await this.#liveMethod(config, methodId);
+    const signOut = reviewedMethod?.operation === 'sign-out';
+    const accountAction =
+      reviewedMethod !== undefined &&
+      reviewedMethod.id !== registryAuthFor(config)?.auth.terminalLogin?.id;
+    if (signOut !== confirmedSignOut)
+      throw new EngineSignInError('Confirm the sign-out first.', 409);
+    if (accountAction) {
+      invalidateEngineStatus(config.id);
+      const before = await engineSignInStatus(config, {
+        refresh: true,
+        commandOnly: true,
+      });
+      if (!signOut && before.state === 'authenticated')
+        throw new EngineSignInError(
+          'This engine is already signed in. Sign out before switching accounts.',
+          409,
+        );
+      if (before.state !== (signOut ? 'authenticated' : 'unauthenticated'))
+        throw new EngineSignInError(
+          signOut
+            ? 'Station could not verify an active sign-in.'
+            : 'Station could not verify that this engine is signed out.',
+          409,
+        );
+    }
     this.#requireCurrent(config, generation);
     if (!isTerminalMethod(method))
       throw new EngineSignInError('That sign-in does not run in a terminal.');
@@ -552,9 +654,17 @@ export class EngineSignInService {
       );
     const path = await resolveAugmentedPath();
     this.#requireCurrent(config, generation);
+    if (
+      reviewedMethod &&
+      !this.#observation(config)?.cliMethods?.includes(reviewedMethod)
+    )
+      throw new EngineSignInError(
+        'This account action is no longer available.',
+        409,
+      );
     // Recheck: the steps above awaited, and another request may have
     // started a sign-in meanwhile.
-    this.#claim(config.id);
+    this.#claim(config);
 
     const env: Record<string, string> = {
       PATH: path,
@@ -566,7 +676,7 @@ export class EngineSignInService {
     const methodEnv = sanitizeConnectionEnvMap(method.env);
     let profile: ReturnType<typeof antigravityOutcomeProfile>;
     if (
-      !reviewedCliLogin &&
+      !reviewedMethod &&
       basename(program) === 'agy' &&
       extra.length === 1 &&
       extra[0] === '--login'
@@ -596,6 +706,7 @@ export class EngineSignInService {
       id: randomUUID(),
       methodId,
       kind: 'terminal',
+      ...(signOut ? { operation: 'sign-out' as const } : {}),
       state: 'running',
       startedAt: new Date(this.#now()).toISOString(),
     };
@@ -623,7 +734,7 @@ export class EngineSignInService {
         rows: 30,
         launch: {
           file: program,
-          args: reviewedCliLogin
+          args: reviewedMethod
             ? extra
             : [...configuredArgs, ...(profile?.args ?? []), ...extra],
           env: { ...env, ...methodEnv },
@@ -633,16 +744,21 @@ export class EngineSignInService {
       void opened.exited
         .then(async ({ exitCode }) => {
           if (live.view.state !== 'running') return;
-          if (exitCode === 0 && reviewedCliLogin) {
+          if (exitCode === 0 && reviewedMethod) {
+            invalidateEngineStatus(config.id);
             const status = await engineSignInStatus(config, {
               refresh: true,
               commandOnly: true,
             });
+            const expected = signOut ? 'unauthenticated' : 'authenticated';
+            const verified = status.state === expected;
             live.finish(
-              status.state === 'authenticated' ? 'succeeded' : 'failed',
-              status.state === 'authenticated'
+              verified ? 'succeeded' : 'failed',
+              verified
                 ? undefined
-                : 'The engine has not confirmed sign-in. Check its sign-in status before trying again.',
+                : signOut
+                  ? 'The engine did not confirm sign-out.'
+                  : 'The engine did not confirm sign-in.',
             );
             return;
           }
@@ -650,11 +766,16 @@ export class EngineSignInService {
             exitCode === 0 ? 'succeeded' : 'failed',
             exitCode === 0
               ? undefined
-              : `The sign-in ended with exit code ${exitCode ?? 'unknown'}.`,
+              : `The ${signOut ? 'sign-out' : 'sign-in'} ended with exit code ${exitCode ?? 'unknown'}.`,
           );
         })
         .catch(() =>
-          live.finish('failed', 'The engine could not confirm sign-in.'),
+          live.finish(
+            'failed',
+            signOut
+              ? 'The engine could not confirm sign-out.'
+              : 'The engine could not confirm sign-in.',
+          ),
         );
       if (live.view.state === 'running')
         live.view = {
@@ -669,7 +790,9 @@ export class EngineSignInService {
     } catch (error) {
       live.finish('failed', errorText(error));
       throw new EngineSignInError(
-        'Station could not open a terminal for this sign-in.',
+        signOut
+          ? 'Station could not open a terminal for sign-out.'
+          : 'Station could not open a terminal for this sign-in.',
         503,
       );
     }
@@ -689,12 +812,12 @@ export class EngineSignInService {
     methodId: string,
   ): Promise<EngineSignInAttempt> {
     const generation = this.#generation(config);
-    this.#claim(config.id);
-    const method = await this.#liveMethod(config, methodId);
+    this.#claim(config);
+    const { method } = await this.#liveMethod(config, methodId);
     this.#requireCurrent(config, generation);
     if (isTerminalMethod(method))
       throw new EngineSignInError('That sign-in runs in a terminal.');
-    this.#claim(config.id);
+    this.#claim(config);
 
     let scanned = 0;
     const view: EngineSignInAttempt = {

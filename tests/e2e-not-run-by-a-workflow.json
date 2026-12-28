@@ -147,7 +147,6 @@
     "tests/sidebar-geometry.spec.ts",
     "tests/skills-command-routes.spec.ts",
     "tests/ssh-environments-ui.spec.ts",
-    "tests/starter-clean-install.spec.ts",
     "tests/station-connection-chat.spec.ts",
     "tests/station-conversation-handoff.spec.ts",
     "tests/status-token-contrast.spec.ts",
@@ -169,5 +168,14 @@
     "tests/workspace-pane-host-actions-live.spec.ts",
     "tests/workspace-pane-host-actions.spec.ts"
   ],
-  "exceptions": {}
+  "exceptions": {
+    "tests/appearing-messages.spec.ts": {
+      "reason": "All 18 cases passed in one run on 27 December 2026, on Linux, at e587d97802 (the train's c6dd5448b0 with this file's microphone case corrected). No workflow runs it yet: it takes about three minutes and has never run in the PR smoke lane, so joining that lane is a change of its own.",
+      "owner": "Messages at their control (#7007, fix/appearing-messages)"
+    },
+    "tests/undo-finishes.spec.ts": {
+      "reason": "All 12 cases passed in one local run on 27 December 2026, at e029d98d3c on a Mac. No workflow runs it yet: that comes with a change of its own to the browser lists.",
+      "owner": "Undo in Boards, apps and the Inbox (recovered/undo-results)"
+    }
+  }
 }

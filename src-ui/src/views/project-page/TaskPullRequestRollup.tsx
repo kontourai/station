@@ -2,6 +2,8 @@ import {
   type ConversationPullRequestLinkObservation,
   linkedPullRequestMatches,
   type PullRequestLinkIdentity,
+  pullRequestListWording,
+  pullRequestWording,
 } from '@kontourai/station-contracts/conversation-pull-request-links';
 import { pullRequestFeedbackKey } from '@kontourai/station-contracts/pull-request-feedback';
 import type { TaskPullRequestFactsEntry } from '@kontourai/station-contracts/task-lane';
@@ -31,7 +33,7 @@ function linkedTaskRequests(entry: TaskPullRequestFactsEntry) {
               ? status
               : {
                   state: 'current',
-                  title: status.title ?? `#${fact.ref}`,
+                  title: status.title ?? pullRequestWording(fact).reference,
                   pullRequestState: status.pullRequestState,
                   checks: status.checks,
                   isDraft: status.draft,
@@ -118,9 +120,19 @@ function tally(requests: ReturnType<typeof linkedTaskRequests>) {
   return counts;
 }
 
-function rollupLabel(counts: ReturnType<typeof tally>, total: number) {
+function rollupLabel(
+  counts: ReturnType<typeof tally>,
+  requests: ReturnType<typeof linkedTaskRequests>,
+) {
+  const [first] = requests;
   return [
-    `${total} PR${total === 1 ? '' : 's'}`,
+    // "1 PR", "2 PRs", "1 MR", "2 PRs and MRs" (#4834).
+    `${requests.length} ${
+      requests.length === 1 && first
+        ? pullRequestWording(first.identity).abbreviation
+        : pullRequestListWording(requests.map(({ identity }) => identity))
+            .abbreviation
+    }`,
     ...Object.entries(labels).flatMap(([key, label]) => {
       const count = counts.get(key as keyof typeof labels);
       return count ? [`${count} ${label}`] : [];
@@ -155,9 +167,7 @@ export function ProjectPullRequestRollup({
   if (!requests.length) return null;
   const counts = tally(requests);
   return (
-    <StatusChip tone={tone(counts)}>
-      {rollupLabel(counts, requests.length)}
-    </StatusChip>
+    <StatusChip tone={tone(counts)}>{rollupLabel(counts, requests)}</StatusChip>
   );
 }
 
@@ -173,7 +183,8 @@ export function TaskPullRequestRollup({
   const requests = linkedTaskRequests(entry);
   if (!requests.length) return null;
   const counts = tally(requests);
-  const text = rollupLabel(counts, requests.length);
+  const text = rollupLabel(counts, requests);
+  const list = pullRequestListWording(requests.map(({ identity }) => identity));
   const open = ({ identity }: (typeof requests)[number]) =>
     openPullRequest(identity);
   const label = <StatusChip tone={tone(counts)}>{text}</StatusChip>;
@@ -183,15 +194,15 @@ export function TaskPullRequestRollup({
     </Button>
   ) : (
     <AnchoredMenuActions
-      label="Open a Task pull request"
+      label={`Open a Task ${list.noun}`}
       triggerClassName="choice-trigger"
       triggerContent={label}
       items={requests.map((request) => ({
         id: pullRequestFeedbackKey(request.identity),
         label:
           request.status.state === 'current'
-            ? `#${request.identity.ref} ${request.status.title}`
-            : `${request.identity.repository.name} #${request.identity.ref}`,
+            ? `${pullRequestWording(request.identity).reference} ${request.status.title}`
+            : `${request.identity.repository.name} ${pullRequestWording(request.identity).reference}`,
         onSelect: () => open(request),
       }))}
     />

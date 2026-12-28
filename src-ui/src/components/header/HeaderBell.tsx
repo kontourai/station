@@ -1,4 +1,4 @@
-import { Component, type ReactNode } from 'react';
+import { Component, type ReactNode, type RefObject } from 'react';
 import { APP_DESTINATION_REGISTRY } from '../../app-shell/destination-registry';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { useMenuTriggerToggle } from '../../hooks/useMenuTriggerToggle';
@@ -35,6 +35,8 @@ class BellBoundary extends Component<
 }
 
 type HeaderBellProps = {
+  /** The bell itself, which the notification tray anchors to (#6215). */
+  buttonRef?: RefObject<HTMLButtonElement | null>;
   showNotifications: boolean;
   onOpenNotifications: () => void;
   onCloseNotifications: () => void;
@@ -49,6 +51,7 @@ export function HeaderBell(props: HeaderBellProps) {
 }
 
 function Bell({
+  buttonRef,
   showNotifications,
   onOpenNotifications,
   onCloseNotifications,
@@ -66,10 +69,10 @@ function Bell({
 
   /**
    * #2081. A plain toggle on `onClick` could not close this
-   * popover: the press that reaches it is a `mousedown` outside the panel, and
-   * the panel's own `useClickOutside` shuts it on exactly that, so the toggle
-   * ran against an already-false state and re-opened what the user pressed to
-   * dismiss.
+   * popover: the press that reaches it left the panel, and the panel shut on
+   * exactly that, so the toggle ran against an already-false state and
+   * re-opened what the user pressed to dismiss. The panel now names the bell
+   * as its anchor, so a press on it is the trigger's alone.
    *
    * The trigger takes an OPEN and a CLOSE rather than the toggle this prop
    * used to be: the hook calls one or the other from the press-time state, and
@@ -100,6 +103,7 @@ function Bell({
   return (
     <div style={{ position: 'relative' }}>
       <button
+        ref={buttonRef}
         type="button"
         className="app-toolbar__icon-btn"
         {...notificationTrigger}

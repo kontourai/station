@@ -276,6 +276,226 @@ for (const theme of ['dark', 'light'] as const) {
   }
 }
 
+// A narrow window with the sidebar open leaves the bar about 580px. The search
+// box keeps "Search" readable, so there it gives its place to the page's name.
+test('in a narrow window the page name keeps its room and nothing runs under the search box', async () => {
+  const markup = await headerMarkup(PANE);
+  const page = await browser.newPage({ viewport: { width: 800, height: 120 } });
+  try {
+    await page.setContent(
+      `<!doctype html><html data-theme="light"><head><style>${css}</style></head>` +
+        `<body style="margin:0 0 0 216px">${markup}</body></html>`,
+    );
+    // A trail of three, and a stand-in for the bar's own buttons at its end.
+    await page.evaluate(() => {
+      const crumb = document.querySelector('.app-toolbar__breadcrumb')!;
+      const separator =
+        '<span class="app-toolbar__breadcrumb-sep" aria-hidden="true">›</span>';
+      crumb.innerHTML =
+        '<span class="app-toolbar__breadcrumb-link">Customize</span>' +
+        separator +
+        '<span class="app-toolbar__breadcrumb-link">Agents</span>' +
+        separator +
+        '<span class="app-toolbar__breadcrumb-current">Compare the harbor map with last year’s printed edition</span>';
+      const actions = document.createElement('div');
+      actions.style.cssText = 'flex:none;inline-size:250px';
+      crumb.parentElement!.append(actions);
+    });
+    const narrow = await page.evaluate(() => {
+      const at = (selector: string) =>
+        document.querySelector(selector)!.getBoundingClientRect();
+      const bar = document.querySelector('.app-toolbar')!;
+      return {
+        name: at('.app-toolbar__breadcrumb-current').width,
+        crumbsEnd: at('.app-toolbar__breadcrumb').right,
+        search: at('.app-toolbar__palette-entry').left,
+        searchWidth: at('.app-toolbar__palette-entry').width,
+        overflow: bar.scrollWidth - bar.clientWidth,
+      };
+    });
+    expect(narrow.name).toBeGreaterThanOrEqual(80);
+    expect(narrow.crumbsEnd).toBeLessThanOrEqual(narrow.search);
+    expect(narrow.searchWidth).toBeLessThan(60);
+    expect(narrow.overflow).toBe(0);
+    // The Station's button as `HeaderActions` draws it. When the connection
+    // drops, the word takes the name's place: the button, the search glyph and
+    // the trail stay where they are, and no button leaves the bar.
+    // The word has to fit there in this test's fallback font too, so the longest
+    // one goes with a long name.
+    for (const [name, dropped] of [
+      ['Studio', 'Offline'],
+      ['Workshop computer upstairs', 'Reconnecting…'],
+    ] as const) {
+      const at = (word: string | null) =>
+        page.evaluate(
+          ([name, word]) => {
+            const bar = document.querySelector('.app-toolbar')!;
+            const actions = bar.lastElementChild as HTMLElement;
+            // One row, like the bar's own actions.
+            actions.className = 'app-toolbar__actions';
+            actions.style.inlineSize = 'auto';
+            actions.innerHTML =
+              '<button type="button" class="app-toolbar__icon-btn app-toolbar__conn">' +
+              '<span style="inline-size:7px"></span>' +
+              `<span class="app-toolbar__conn-label">${name}</span>` +
+              (word
+                ? ` <span class="app-toolbar__conn-state">${word}</span>`
+                : '') +
+              '<svg class="choice-caret" width="12" height="12"></svg></button>' +
+              '<span style="flex:none;inline-size:130px"></span>';
+            const box = (selector: string) => {
+              const { left, right } = document
+                .querySelector(selector)!
+                .getBoundingClientRect();
+              return [left, right];
+            };
+            const shown = (selector: string) => {
+              const element = document.querySelector(selector);
+              return (
+                !!element &&
+                getComputedStyle(element).visibility === 'visible' &&
+                element.getBoundingClientRect().width > 0
+              );
+            };
+            return {
+              places: [
+                '.app-toolbar__breadcrumb',
+                '.app-toolbar__palette-entry',
+                '.app-toolbar__conn',
+              ].map(box),
+              overflow: bar.scrollWidth - bar.clientWidth,
+              name: shown('.app-toolbar__conn-label'),
+              word: shown('.app-toolbar__conn-state'),
+            };
+          },
+          [name, word] as const,
+        );
+      const calm = await at(null);
+      expect(calm).toMatchObject({ name: true, word: false, overflow: 0 });
+      expect(await at(dropped)).toEqual({
+        ...calm,
+        name: false,
+        word: true,
+      });
+    }
+  } finally {
+    await page.close();
+  }
+});
+
+// A connection drops without asking: what a finger is on its way to must still
+// be there when it lands.
+test('on a phone nothing moves when the Station goes offline', async () => {
+  mobile.value = true;
+  const pane = await headerMarkup(PANE).finally(() => {
+    mobile.value = false;
+  });
+  for (const width of [390, 375, 360, 320]) {
+    for (const trail of [true, false]) {
+      const page = await browser.newPage({ viewport: { width, height: 120 } });
+      try {
+        await page.setContent(
+          `<!doctype html><html data-theme="light"><head><style>${css}</style></head>` +
+            `<body style="margin:0">${pane}</body></html>`,
+        );
+        const at = (word: string | null) =>
+          page.evaluate(
+            ([word, trail]) => {
+              const bar = document.querySelector('.app-toolbar')!;
+              if (!trail)
+                bar.querySelector('.app-toolbar__breadcrumb')?.remove();
+              bar.querySelector('.app-toolbar__actions')?.remove();
+              const actions = document.createElement('div');
+              actions.className = 'app-toolbar__actions';
+              const icon = (name: string) =>
+                `<button type="button" class="app-toolbar__icon-btn" aria-label="${name}"><svg width="16" height="16"></svg></button>`;
+              actions.innerHTML =
+                '<button type="button" class="app-toolbar__icon-btn app-toolbar__conn">' +
+                '<span style="flex:none;inline-size:7px"></span>' +
+                '<span class="app-toolbar__conn-label">Studio</span>' +
+                (word
+                  ? ` <span class="app-toolbar__conn-state app-toolbar__conn-state--said">${word}</span>`
+                  : '') +
+                '<svg class="choice-caret" width="14" height="14"></svg></button>' +
+                icon('Inbox') +
+                icon('More');
+              bar.append(actions);
+              const word_ = document.querySelector('.app-toolbar__conn-state');
+              return {
+                places: [
+                  '.app-toolbar__sidebar-toggle',
+                  '.app-toolbar__logo',
+                  '.app-toolbar__palette-entry',
+                  '[aria-label="Inbox"]',
+                  '[aria-label="More"]',
+                ].map((selector) =>
+                  Math.round(
+                    document.querySelector(selector)!.getBoundingClientRect()
+                      .left,
+                  ),
+                ),
+                // Whole or sensibly shortened, or not there at all.
+                names: [
+                  ...bar.querySelectorAll(
+                    '.app-toolbar__breadcrumb-link, .app-toolbar__breadcrumb-current',
+                  ),
+                ].map((name) => Math.round(name.getBoundingClientRect().width)),
+                overflow: bar.scrollWidth - bar.clientWidth,
+                cut: !!word_ && word_.scrollWidth > word_.clientWidth,
+              };
+            },
+            [word, trail] as const,
+          );
+        const calm = await at(null);
+        expect(calm.overflow, `${width}`).toBe(0);
+        for (const name of calm.names)
+          expect(name === 0 || name >= 48, `${name} at ${width}`).toBe(true);
+        // The usual phone shows it; the narrower ones have no room.
+        if (trail && width === 390) expect(Math.min(...calm.names)).not.toBe(0);
+        if (trail && width < 390) expect(Math.max(...calm.names)).toBe(0);
+        for (const word of ['Offline', 'Busy'])
+          expect(await at(word), `${word} at ${width}`).toEqual(calm);
+      } finally {
+        await page.close();
+      }
+    }
+  }
+});
+
+test('with room for both, the search box keeps its words beside a long page name', async () => {
+  const page = await browser.newPage({
+    viewport: { width: 1024, height: 120 },
+  });
+  try {
+    await page.setContent(
+      `<!doctype html><html data-theme="light"><head><style>${css}</style></head>` +
+        `<body style="margin:0 0 0 216px">${await headerMarkup(PANE)}</body></html>`,
+    );
+    await page.evaluate(() => {
+      document.querySelector('.app-toolbar__breadcrumb-current')!.textContent =
+        'Compare the harbor map with last year’s printed edition';
+      const actions = document.createElement('div');
+      actions.style.cssText = 'flex:none;inline-size:250px';
+      document.querySelector('.app-toolbar')!.append(actions);
+    });
+    const wide = await page.evaluate(() => {
+      const at = (selector: string) =>
+        document.querySelector(selector)!.getBoundingClientRect();
+      return {
+        name: at('.app-toolbar__breadcrumb-current').width,
+        crumbsEnd: at('.app-toolbar__breadcrumb').right,
+        search: at('.app-toolbar__palette-entry').left,
+        searchWidth: at('.app-toolbar__palette-entry').width,
+      };
+    });
+    expect(wide.searchWidth).toBeGreaterThanOrEqual(144);
+    expect(wide.name).toBeGreaterThanOrEqual(80);
+    expect(wide.crumbsEnd).toBeLessThanOrEqual(wide.search);
+  } finally {
+    await page.close();
+  }
+});
+
 test('a Project route names the project in the phone toolbar', async () => {
   const markup = await headerMarkup({ type: 'project', slug: 'demo' });
   expect((await crumb(markup, 390, 'dark', 'project-crumb')).text).toBe(

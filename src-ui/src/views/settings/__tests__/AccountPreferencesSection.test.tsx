@@ -52,7 +52,11 @@ test('shows the saved default send mode and saves Queue to the account', () => {
   const select = screen.getByRole('combobox', { name: 'Default send mode' });
   expect(select).toHaveProperty('value', 'steer');
   fireEvent.change(select, { target: { value: 'queue' } });
-  expect(save).toHaveBeenCalledWith({ chatDefaultSendMode: 'queue' });
+  expect(save).toHaveBeenCalledWith(
+    { chatDefaultSendMode: 'queue' },
+    false,
+    expect.any(Function),
+  );
 });
 
 const engine = (id: string) => ({ id, config: { engineId: id } });
@@ -125,9 +129,11 @@ test('engine overrides show the account default and can reset to it', () => {
   ).toBeTruthy();
   const codex = screen.getByLabelText('New Codex chats approval mode');
   fireEvent.change(codex, { target: { value: 'connection-default' } });
-  expect(save).toHaveBeenCalledWith({
-    interactiveApprovalModes: { codex: null },
-  });
+  expect(save).toHaveBeenCalledWith(
+    { interactiveApprovalModes: { codex: null } },
+    false,
+    expect.any(Function),
+  );
   const claude = screen.getByLabelText('New Claude chats approval mode');
   expect(claude).toHaveProperty('value', 'connection-default');
   expect(claude.querySelector('option:checked')?.textContent).toBe(
@@ -145,5 +151,9 @@ test('Full access on all engines requires confirmation before saving', () => {
   fireEvent.click(
     screen.getByRole('button', { name: 'Save full access default' }),
   );
-  expect(save).toHaveBeenCalledWith({ interactiveApprovalDefault: 'never' });
+  expect(save).toHaveBeenCalledWith(
+    { interactiveApprovalDefault: 'never' },
+    false,
+    expect.any(Function),
+  );
 });

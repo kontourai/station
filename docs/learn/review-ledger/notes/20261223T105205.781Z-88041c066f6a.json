@@ -1,0 +1,7 @@
+{
+  "revision": "a180114b8c762c40c7bfa60b3075c1707d216725",
+
+  "notes": [
+    {"path":"docs/user/automations.md","note":"Merged main; Runs still shows the strip, the chat/Project log with Show more, and the file-output table with Output; Open in chat and Open task are unchanged.","inputs":["docs/user/automations.md","src-ui/src/views/schedule/AutomationRunsSection.tsx"]}
+  ]
+}

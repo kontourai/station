@@ -2,6 +2,7 @@
 import type { AgentConnectionView } from '@kontourai/station-contracts/tool';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -13,14 +14,24 @@ import { createPortal } from 'react-dom';
 import { afterEach, expect, test, vi } from 'vitest';
 
 const { accounts } = vi.hoisted(() => ({
-  accounts: { mayNot: false },
+  accounts: { mayNot: false, authState: 'unauthenticated', phone: false },
 }));
 vi.mock('@kontourai/station-sdk/engine-accounts', async (importOriginal) => ({
   ...(await importOriginal<object>()),
   useEngineAccountsQuery: () => ({
     data: { allowed: { signIn: !accounts.mayNot }, accounts: [] },
     error: null,
+    refetch,
   }),
+}));
+// What the engine itself says when it is asked again.
+const refetch = vi.fn(async () => ({
+  data: { accounts: [{ ref: null, authState: accounts.authState }] },
+  error: null,
+}));
+vi.mock('../../../hooks/useIsMobile', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  useIsMobile: () => accounts.phone,
 }));
 vi.mock('../../../contexts/ApiBaseContext', async (importOriginal) => ({
   ...(await importOriginal<object>()),
@@ -62,7 +73,13 @@ const { engineSignInLine } = await import('../engine-sign-in-line');
 
 afterEach(() => {
   cleanup();
-  accounts.mayNot = false;
+  vi.useRealTimers();
+  vi.clearAllMocks();
+  Object.assign(accounts, {
+    mayNot: false,
+    authState: 'unauthenticated',
+    phone: false,
+  });
 });
 
 const NEEDS = 'Claude Code needs you to sign in.';
@@ -142,6 +159,84 @@ test('signing in from the box starts nothing and keeps what was written', async 
     expect(invalidate).toHaveBeenCalledWith({ queryKey });
   fireEvent.click(screen.getByRole('button', { name: 'Start' }));
   expect(onStart).toHaveBeenCalledTimes(1);
+});
+
+test('a sign-in made in a terminal is found without anybody pressing anything', async () => {
+  render(<Box claude={engine()} />);
+  await screen.findByText(NEEDS, { exact: false });
+  vi.useFakeTimers();
+  // Back in the window, still signed out: only the one engine was asked.
+  await act(async () => window.dispatchEvent(new Event('focus')));
+  expect(refetch).toHaveBeenCalledTimes(1);
+  expect(invalidate).not.toHaveBeenCalled();
+  accounts.authState = 'authenticated';
+  await act(async () => vi.advanceTimersByTimeAsync(2_000));
+  await act(async () => window.dispatchEvent(new Event('focus')));
+  for (const queryKey of [
+    ['connections'],
+    ['model-picker-catalog'],
+    ['agents'],
+  ])
+    expect(invalidate).toHaveBeenCalledWith({ queryKey });
+});
+
+test('it looks again by itself while the page is seen, and not behind another', async () => {
+  // Only the clock of the looks is held: the line itself is loaded on demand.
+  vi.useFakeTimers({
+    shouldAdvanceTime: true,
+    toFake: ['setTimeout', 'clearTimeout', 'Date'],
+  });
+  const seen = vi.spyOn(document, 'visibilityState', 'get');
+  try {
+    render(<Box claude={engine()} />);
+    await screen.findByText(NEEDS, { exact: false });
+    seen.mockReturnValue('hidden');
+    await act(async () => vi.advanceTimersByTimeAsync(15_100));
+    expect(refetch).not.toHaveBeenCalled();
+    seen.mockReturnValue('visible');
+    await act(async () => vi.advanceTimersByTimeAsync(15_100));
+    expect(refetch).toHaveBeenCalledTimes(1);
+  } finally {
+    seen.mockRestore();
+  }
+});
+
+test.each([
+  { phone: false, where: 'the text field' },
+  { phone: true, where: 'nothing that opens the keyboard' },
+])(
+  'after signing in, $where has the focus (phone: $phone)',
+  async ({ phone }) => {
+    accounts.phone = phone;
+    const { rerender } = render(<Box claude={engine()} />);
+    const signIn = await screen.findByRole('button', {
+      name: 'Sign in to Claude Code',
+    });
+    fireEvent.click(signIn);
+    const submit = await screen.findByRole('button', { name: 'Submit code' });
+    act(() => submit.focus());
+    rerender(<Box claude={engine({ prerequisites: [] })} />);
+    await waitFor(() => expect(submit.isConnected).toBe(false));
+    await act(
+      () => new Promise((done) => requestAnimationFrame(() => done(undefined))),
+    );
+    expect(document.activeElement === field()).toBe(!phone);
+  },
+);
+
+test('the focus stays where it is when the line goes by itself', async () => {
+  const { rerender } = render(<Box claude={engine()} />);
+  await screen.findByText(NEEDS, { exact: false });
+  const start = screen.getByRole('button', { name: 'Start' });
+  act(() => start.focus());
+  rerender(<Box claude={engine({ prerequisites: [] })} />);
+  await waitFor(() =>
+    expect(screen.queryByText(NEEDS, { exact: false })).toBeNull(),
+  );
+  await act(
+    () => new Promise((done) => requestAnimationFrame(() => done(undefined))),
+  );
+  expect(document.activeElement).toBe(start);
 });
 
 test('somebody who may not sign the engine in reads who can', async () => {

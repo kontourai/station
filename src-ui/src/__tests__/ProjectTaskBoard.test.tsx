@@ -9,6 +9,7 @@ import {
 } from '@kontourai/station-contracts/task-lane';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
+  act,
   fireEvent,
   render as renderUI,
   screen,
@@ -227,6 +228,29 @@ describe('ProjectTaskBoard', () => {
     expect(document.activeElement).toBe(pullRequest);
   });
 
+  // #4834: a GitLab merge request is "MR !n" on the card's chip, worded MR.
+  test('a GitLab merge request reads MR !n on its card', () => {
+    const tasks = [task('review', { status: 'review' })];
+    given({
+      tasks,
+      pullRequests: {
+        review: [
+          {
+            ...pr('42', { readiness: 'unknown' }),
+            provider: 'gitlab',
+            host: 'gitlab.com',
+          },
+        ],
+      },
+    });
+    render(<Harness tasks={tasks} />);
+    const card = within(lane('In review')).getByRole('article');
+    expect(
+      within(card).getByRole('button', { name: 'MR !42 · MR open' }),
+    ).toBeTruthy();
+    expect(card.textContent).not.toMatch(/#42|\bPR\b/);
+  });
+
   test('a pending approval flags its status lane and a closed Blocked shelf counts waiting work', () => {
     const pending = session('run', {
       lifecycleState: 'review_pending',
@@ -332,7 +356,7 @@ describe('ProjectTaskBoard', () => {
     expect(cardTitles('In progress')).toEqual(['Work approve']);
   });
 
-  test('a phone selects the requested lane and exposes the lane picker counts', () => {
+  function stubPhoneViewport() {
     vi.stubGlobal(
       'matchMedia',
       vi.fn(() => ({
@@ -341,6 +365,10 @@ describe('ProjectTaskBoard', () => {
         removeEventListener: vi.fn(),
       })),
     );
+  }
+
+  test('a phone selects the requested lane and exposes the lane picker counts', () => {
+    stubPhoneViewport();
     const review = task('review', { status: 'review' });
     const derivation = deriveTaskLane({
       task: review,
@@ -370,6 +398,92 @@ describe('ProjectTaskBoard', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Done · 0' }));
       expect(lane('Done').hasAttribute('inert')).not.toBe(true);
     } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  test('phone scrolling, presses and resize keep the most visible lane interactive', () => {
+    stubPhoneViewport();
+    vi.useFakeTimers({
+      toFake: ['requestAnimationFrame', 'cancelAnimationFrame'],
+    });
+    let resize!: () => void;
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(private callback: () => void) {}
+        observe(target: Element) {
+          if (target.classList.contains('project-task-board__lanes'))
+            resize = this.callback;
+        }
+        disconnect() {}
+      },
+    );
+    try {
+      const tasks = [task('finished', { status: 'done' })];
+      given({ tasks });
+      const { rerender } = render(<Harness tasks={tasks} />);
+      const labels = ['To do', 'In progress', 'In review', 'Done'];
+      const lanes = labels.map(lane);
+      const strip = lanes[0].parentElement!;
+      let width = 360;
+      vi.spyOn(strip, 'getBoundingClientRect').mockImplementation(
+        () => new DOMRect(16, 0, width, 200),
+      );
+      lanes.forEach((element, index) => {
+        vi.spyOn(element, 'getBoundingClientRect').mockImplementation(
+          () =>
+            new DOMRect(16 + index * width - strip.scrollLeft, 0, width, 200),
+        );
+      });
+      function scroll(left: number) {
+        strip.scrollLeft = left;
+        fireEvent.scroll(strip);
+      }
+      function expectLane(index: number) {
+        act(() => {
+          vi.advanceTimersToNextFrame();
+        });
+        expect(
+          screen.getByRole('button', {
+            pressed: true,
+            name: new RegExp(`^${labels[index]} ·`),
+          }),
+        ).toBeTruthy();
+        expect(
+          lanes.filter((element) => !element.hasAttribute('inert')),
+        ).toEqual([lanes[index]]);
+      }
+
+      scroll(0);
+      expectLane(0);
+      scroll(0);
+      // The last snap point can be just beyond the scroll limit.
+      scroll(3 * width - 1);
+      expectLane(3);
+      scroll(1.6 * width);
+      expectLane(2);
+      scroll(1.5 * width);
+      expectLane(2);
+
+      // A queued scroll must read the position after a later press.
+      scroll(0);
+      fireEvent.click(screen.getByRole('button', { name: 'Done · 1' }));
+      expect(strip.scrollLeft).toBe(3 * width);
+      expectLane(3);
+      scroll(width);
+      expectLane(1);
+
+      width = 200;
+      resize();
+      expectLane(2);
+      const moved = [task('finished', { status: 'review' })];
+      given({ tasks: moved });
+      rerender(<Harness tasks={moved} />);
+      expectLane(2);
+      expect(cardTitles('In review')).toEqual(['Work finished']);
+    } finally {
+      vi.useRealTimers();
       vi.unstubAllGlobals();
     }
   });

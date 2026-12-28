@@ -183,8 +183,8 @@ describe('HeaderActions + NotificationHistory — undo survives closing', () => 
       });
       expect(screen.getByRole('button', { name: 'Undo' })).toBeTruthy();
 
-      // Close the way a user does: a click anywhere outside the popover.
-      fireEvent.mouseDown(document.body);
+      // Close the way a user does: a press anywhere outside the popover.
+      fireEvent.pointerDown(document.body);
       expect(onClose).toHaveBeenCalled();
       rerenderWith(false);
 
@@ -205,6 +205,54 @@ describe('HeaderActions + NotificationHistory — undo survives closing', () => 
     }
   });
 
+  test('closing the page saves two shown updates and their related notification together', async () => {
+    const time = notifications[0].updatedAt;
+    attention = {
+      items: [
+        {
+          id: 'session-failed:nightly',
+          kind: 'session-failed',
+          title: 'Nightly build',
+          createdAt: time,
+          updatedAt: time,
+          openHref: '/?chat=nightly&dock=open',
+          source: { threadId: 'nightly' },
+        },
+      ],
+      pendingCount: 1,
+    };
+    notifications.push({
+      ...notifications[0],
+      id: 'mirror',
+      category: 'turn-failed',
+      metadata: { threadId: 'nightly' },
+    });
+    await openPanel();
+    fireEvent.click(screen.getByRole('button', { name: 'Mark updates done' }));
+    const offers = toastStore.getSnapshot().filter((notice) => notice.undo);
+    expect(offers.map((notice) => notice.message)).toEqual([
+      'Marking 2 updates done…',
+    ]);
+    expect(dismiss).not.toHaveBeenCalled();
+
+    await act(async () => {
+      window.dispatchEvent(new Event('pagehide'));
+      // A closing page cannot wait for the first answer to send the next request.
+      expect(dismiss).toHaveBeenCalledTimes(3);
+      for (const target of [
+        { kind: 'attention', id: 'session-failed:nightly', version: time },
+        { kind: 'notification', id: 'mirror', revision: 3 },
+        { kind: 'notification', id: 'notif-1', revision: 3 },
+      ])
+        expect(dismiss).toHaveBeenCalledWith(target, expect.anything(), {
+          keepalive: true,
+        });
+    });
+    expect(toastStore.getSnapshot().map((notice) => notice.message)).toContain(
+      '2 updates marked done',
+    );
+  });
+
   test('a dismissal left pending still commits once its window elapses', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     try {
@@ -219,7 +267,7 @@ describe('HeaderActions + NotificationHistory — undo survives closing', () => 
 
       const offer = toastStore
         .getSnapshot()
-        .find((toast) => toast.message === 'Marked done');
+        .find((toast) => toast.message === 'Marking done…');
       expect(offer).toBeDefined();
       // The application's persistent notification rail exposes the notice
       // even after the bell closes.
@@ -231,6 +279,7 @@ describe('HeaderActions + NotificationHistory — undo survives closing', () => 
       expect(dismiss).toHaveBeenCalledWith(
         { kind: 'notification', id: 'notif-1', revision: 3 },
         expect.anything(),
+        { keepalive: true },
       );
     } finally {
       vi.useRealTimers();

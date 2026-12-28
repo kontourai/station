@@ -1,0 +1,15 @@
+{
+  "revision": "4868f6b4d84ff18ab5b83704c941e78fcd94cc76",
+
+  "notes": [
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"The list loads TypeScript on first use instead of at import, so that it can be read without installed packages. No entry, suite, surface or rationale changed, so what these pages say about the specs holds.","inputs":["tests/e2e-manifest.mjs"]},
+
+    {"path":"docs/plans/multiplayer-validation.md","note":"The list loads TypeScript on first use instead of at import, so that it can be read without installed packages. No entry, suite, surface or rationale changed, so what these pages say about the specs holds.","inputs":["tests/e2e-manifest.mjs"]},
+
+    {"path":"docs/plans/whole-app-ux-campaign.md","note":"The list loads TypeScript on first use instead of at import, so that it can be read without installed packages. No entry, suite, surface or rationale changed, so what these pages say about the specs holds.","inputs":["tests/e2e-manifest.mjs"]},
+
+    {"path":"docs/testing/browser-smoke.md","note":"The list loads TypeScript on first use instead of at import, so that it can be read without installed packages. No entry, suite, surface or rationale changed, so what these pages say about the specs holds.","inputs":["tests/e2e-manifest.mjs"]},
+
+    {"path":"tests/fixtures/layout-stack-parity/README.md","note":"The list loads TypeScript on first use instead of at import, so that it can be read without installed packages. No entry, suite, surface or rationale changed, so what these pages say about the specs holds.","inputs":["tests/e2e-manifest.mjs"]}
+  ]
+}

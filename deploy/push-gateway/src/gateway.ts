@@ -17,6 +17,7 @@ import {
 import type { ApnsCredentials } from './apns-token.ts';
 import { DAILY_STARTS_PER_DEVICE, type Ledger } from './channel-ledger.ts';
 import { FcmSender, type SendOutcome, type ServiceAccount } from './fcm.ts';
+import { logCrash } from './log-safe.ts';
 import { parseSendRequest } from './send-request.ts';
 import { bodyHash, verifyStationRequest } from './station-auth.ts';
 
@@ -400,7 +401,9 @@ async function liveActivity(
           }),
         forget: (channelId) => apns.ledger.forget(channelOf(channelId)),
         defer: (work) => {
-          const settled = work.catch(() => {});
+          const settled = work.catch((error: unknown) =>
+            logCrash('follow-up', error),
+          );
           if (signed.defer) signed.defer(settled);
           else pending.push(settled);
         },

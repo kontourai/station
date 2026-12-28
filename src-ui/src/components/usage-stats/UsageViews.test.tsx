@@ -418,6 +418,13 @@ test('two models that read alike stay apart in usage by model', () => {
   fireEvent.click(screen.getByRole('tab', { name: 'By model' }));
   for (const name of ['GPT 5.5 (gpt-5.5)', 'GPT 5.5 (gpt-5-5)', 'GPT 6'])
     expect(screen.getByRole('button', { name })).toBeTruthy();
+  // In the table, a name that hides the exact ID gives it on request.
+  change('Chart', 'Table');
+  expect(screen.getAllByRole('button', { name: /^More about/ })).toHaveLength(
+    1,
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'More about GPT 6' }));
+  expect(screen.getByRole('tooltip').textContent).toBe('Model ID: gpt-6');
 });
 
 test('turning off the server preview hides the Agent preset and grouping', () => {
@@ -651,9 +658,9 @@ test('Usage shows the local summary and cost provenance for each engine', async 
   expect(screen.getByText('Show estimates')).toBeTruthy();
   expect(
     screen
-      .getByRole('link', { name: 'Privacy & sharing › Usage sharing' })
+      .getByRole('link', { name: 'Privacy & sharing › Usage numbers' })
       .getAttribute('href'),
-  ).toBe('/settings?view=telemetry&highlight=usage-telemetry');
+  ).toBe('/settings?view=usage-numbers&highlight=usage-telemetry');
   expect(screen.getByRole('button', { name: 'Split by, None' })).toBeTruthy();
   change('Split by', 'Engine');
   expect(

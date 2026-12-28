@@ -1,0 +1,7 @@
+{
+  "revision": "7805208a91f77b8d68995afaa7053f9db6f46880",
+
+  "notes": [
+    {"path":"docs/user/pull-request-guides.md","note":"Joined train 9: the chat's own copy list (train 8) with GitLab's Merge requests wording (#4834).","inputs":["src-ui/src/components/coding-layout/PullRequestsPanel.tsx"]}
+  ]
+}

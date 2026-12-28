@@ -807,6 +807,7 @@ also serve release/Nightly callers and the shared delivery-validation workflow.
 | [`android-test.yml`](../../.github/workflows/android-test.yml) | Android Tests | **Main: Android tests** | after `Main: Android build`; manual dispatch. |
 | [`backlog-priority-policy.yml`](../../.github/workflows/backlog-priority-policy.yml) | Backlog disposition policy | **Repo: Backlog policy** | UTC schedule: `23 13 * * *`; manual dispatch. |
 | [`bubblewrap-kernel.yml`](../../.github/workflows/bubblewrap-kernel.yml) | — | **Tool: bubblewrap kernel legs** | manual dispatch. |
+| [`browser-specs.yml`](../../.github/workflows/browser-specs.yml) | Browser specs result | **Tool: Browser specs** | manual dispatch from `main`. |
 | [`build-android.yml`](../../.github/workflows/build-android.yml) | Build Android verification artifact | **Main: Android build** | main pushes (path filtered); manual dispatch. |
 | [`build-ios.yml`](../../.github/workflows/build-ios.yml) | Build iOS verification artifact | **PR: iOS build** | PR events (build skipped for drafts and the release PR); merge queue; main pushes (classifier-filtered: UI-only landings); manual dispatch. |
 | [`ci-extended.yml`](../../.github/workflows/ci-extended.yml) | CI Extended | **Tool: CI extended** | manual dispatch. |
@@ -1574,6 +1575,43 @@ lists it with a reason and an owner. Its `before` list holds the specs nothing
 ran when the check was added and may only become shorter. The runner refuses an
 argument it does not know, so `tests/new-chat-provider-managed.spec.ts` without
 `--spec=` runs nothing.
+
+**Tool: Browser specs** runs browser specs of a branch on GitHub's free machines,
+started by hand. Use it before one of our own machines when the branch is on
+GitHub and its specs may run there:
+
+```sh
+gh workflow run browser-specs.yml -f branch=<branch> -f specs="task-first-home settings"
+```
+
+- **How many files:** name the ones your change touches, up to about ten. That
+  takes about ten minutes. One run goes at a time, so a longer list keeps the next
+  person waiting. Without `specs` it runs every spec that may run there, which
+  takes hours: leave that to the nights.
+- **Machines:** at most three Linux ones, and never a Mac or Windows. It waits while
+  pull requests or the merge queue wait for a Linux machine, or for any once all 20
+  places are taken. If they still do after 20 minutes, the result begins with
+  **Not run, others needed the machines**, and is red so that it never looks like a
+  pass: use **Re-run failed jobs** later.
+- **Result:** one line for each file: passed, failed with the first failure, skipped,
+  or did not finish. A part with a red file is red too, and the run's page names the
+  red files. Pictures and traces of the failures are its artifacts for seven days.
+  It informs; nothing waits for it.
+- **Title:** the branch and whether you selected specs. The names appear once the
+  plan has left out the private ones.
+- **Left out and only counted**, because the log is public: specs about access,
+  sign-in or devices, those that pair two Stations, and those that need an account.
+
+Whoever started a run watches it. A part ends after 35 minutes at most; anybody
+with write access may cancel a run that hangs, and the next one starts:
+
+```sh
+gh run list --workflow browser-specs.yml --limit 5
+gh run cancel <run id>
+```
+
+[`browser-specs-by-hand.mjs`](../../scripts/browser-specs-by-hand.mjs) splits the
+specs and writes the result.
 
 The bounded [CI browser installer](../../scripts/install-playwright-browsers.mjs)
 uses the installed Playwright package. Windows runs its advertised CLI binary
@@ -2408,10 +2446,17 @@ request's layout (#5028). It is not excused, because a pull request that breaks
 a chunk's delivery fails the same way.
 So a break already on `main` does not turn unrelated
 PRs red, while breaking the same screen another way stays red. A crash or
-test-level assertion with no failing screen, a failing screen `main` lacks,
-more than 40 failing screens, an incomplete capture, or an attribution that
-cannot run also stays red; when a tool failed or the capture is incomplete, the
-verdict says the failure was not compared with `main` instead of naming the PR. A PR failure hidden behind an earlier failing
+test-level assertion with no failing screen, a failing screen `main` lacks, an
+incomplete capture, or an attribution that cannot run also stays red; when a
+tool failed or the capture is incomplete, the verdict says the failure was not
+compared with `main` instead of naming the PR. Up to 100 failing screens are all
+compared. Of more, the job compares 100, one for each different failure first. If
+`main` lacks one of the compared failures, that is the PR's. If `main` has them
+all, the job stays red under **Gallery fails on main too**: that shows no fault of
+the PR and does not rule one out, because a shared style or loading change can
+affect a screen that was not compared. Every answer about a sample lists the
+failures it did not compare; review them and capture the relevant screens on both
+revisions. A PR failure hidden behind an earlier failing
 assertion in the same test is not seen until `main` is fixed, a different
 console error on an otherwise identical failure is not distinguished, and the
 excused screens get no pixel report. The base judge is authoritative for honest
@@ -2532,6 +2577,7 @@ one still fails its job. The screenshots and traces of failed specs are kept for
 are public, so [`e2e-public-failures.mjs`](../../scripts/e2e-public-failures.mjs)
 leaves out specs about connections, sign-in, devices, approvals and similar areas
 and says only that they are red.
+A suite that stops before its first test is named there as red too.
 [`e2e-public-log.mjs`](../../scripts/e2e-public-log.mjs) does the same for the job
 log: a check that may include such a spec prints counts and names, not its output.
 Reproduce such a failure locally and take it to
@@ -3707,6 +3753,18 @@ already on the base cannot fail it. The separately required
 `fast-checks` owns affected tests, fixed invariants, all typecheck lanes and
 critical browser smoke; security and relevant platform checks remain required.
 
+Most required Station checkout steps have a five-minute limit. The Windows
+portable floor allows 30 minutes for full history within a 75-minute job.
+[One successful Windows checkout](https://github.com/kontourai/station/actions/runs/52041594201/job/160911332236)
+took 24 minutes and 30 seconds. On all these runners Git stops a transfer
+that averages less than one byte per second for a minute so the checkout
+action can retry. These settings apply only to the checkout step. The title
+publisher and source reconciler have eight minutes each. They fetch one
+revision and use sparse checkout for `.nvmrc`, the policy script and its
+imports. The final merge queue job uses the same sparse source policy with
+a four-minute checkout limit, leaving two of its six minutes for setup and
+publication. Jobs that compare revisions still fetch full history.
+
 On each merge-queue candidate, `fast-checks-plan` computes one affected-test
 plan against the queue base. The decision consumes those same local bytes;
 test shards consume that run's uploaded plan. There is no second planner or
@@ -4468,8 +4526,8 @@ and publishes source status. Charging those fences gives about 106 minutes
 with measured setup and 119 with five minutes of setup, assuming the other prerequisites
 finish in time. Runner queueing is excluded from every figure, and the
 eight-minute actionlint producer, which runs alongside the planner, can become
-the longer prerequisite. The twenty-minute shard budget, not the 70-minute job
-fence, bounds the test run of a wave, but a shard job's setup can exceed five
+the longer prerequisite. Shard jobs have a 75-minute limit. The test run of
+each wave has a twenty-minute budget, but setup can exceed five
 minutes under the existing install and Chromium step limits, and waiting for a
 hosted runner is the one term the arithmetic cannot bound. The 2,758-file plan
 takes two waves. Hosted runs must establish the actual timing and savings; an

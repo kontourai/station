@@ -26,7 +26,7 @@ and where results go, the schedule as a sentence ("Weekdays at 8:00 AM", with
 the zone named when it is not yours), the next run on your clock ("Next: Fri
 1:00 AM your time" beside a zone that is not yours), and a strip of its last 12
 runs. A filled square worked, a red square with a dot failed, an outline was
-skipped because it was too late, and a dashed outline means Station cannot
+skipped, and a dashed outline means Station cannot
 tell how it ended, or that you can't open that run. The status reads **Active**, **Paused** or **Running**,
 **Waiting for you** when a run asks something in its chat, **Needs a decision**
 when it stopped at a tool only you can allow (both list first), or **Done** for a one-time automation that has had its run (it lists last, says
@@ -106,8 +106,9 @@ no forecast while the hold lasts. You can still pause or delete it.
   reason. A run that Station tried again is one row, with its latest try. A
   run that asks you something reads **Waiting for you**, and **Answer in
   chat** beside it and at the top of the page opens the question. A skipped run says
-  "It was more than 6 hours late." under "Skipped". Station records the
-  lateness, not why, so the page does not say Station was off. **Open in chat** opens the
+  why under "Skipped": "It was more than 6 hours late.", "Its chat was still
+  waiting for an answer." or "Its chat was still busy." Of a late run Station
+  records the lateness, not the cause, so the page does not say Station was off. **Open in chat** opens the
   chat the run was sent to (for a Project schedule, **Open task** opens the
   Task a run that worked started). It opens the chat, not that run's message.
   A run that saved a file has **Output** in the same place, also after the
@@ -338,10 +339,16 @@ again. **Hasn’t run yet** means the read succeeded but found no runs.
 - If Station was not running, or its computer was asleep, when a chat
   automation was due and it is more than **6 hours** late, that run is
   recorded as missed instead of running late.
+- A run waits its turn in its chat. If it still hasn't started after **30
+  minutes**, because the chat waits for your answer or is busy, Station takes it
+  out and lists it as skipped, so runs don't pile up and then all start at once.
+  That is not a failure: it sends no notice and doesn't count toward the 5 runs.
 - Station never repeats a run that may already have reached the engine. If a
   run's outcome is unknown (Station restarted, could not record how the turn
-  ended, or the turn ran longer than 30 minutes), the run says so; open the
-  chat to see what happened.
+  ended, or the turn worked longer than 30 minutes), the run says so; open the
+  chat to see what happened. The time a run waits for your answer doesn't count
+  toward the 30 minutes. If a question stays open for more than 12 hours, the run
+  ends as unknown, and the question still waits in the chat.
 
 ## Templates
 

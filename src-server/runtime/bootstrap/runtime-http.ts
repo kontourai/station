@@ -15,6 +15,7 @@ import {
   PUBLIC_DEVICE_PAIRING_ADDRESS_STATUS_PATH,
   PUBLIC_DEVICE_PAIRING_EXCHANGE_PATH,
   PUBLIC_DEVICE_PAIRING_REQUEST_PATH,
+  PUBLIC_STATION_HANDSHAKE_PATH,
   pairingScopeIncludes,
 } from '@kontourai/station-contracts/environment-security';
 import {
@@ -988,7 +989,9 @@ function isPairingOnlyRequest(c: Context): boolean {
  *   `Authorization` bearer and no `Cookie`. A bearer is never ambient: only
  *   script that already holds the device's own token can send it, so a page
  *   on an added address gains nothing it did not already have. Its CORS is
- *   credential-free too.
+ *   credential-free too. The one read without a bearer is the public
+ *   handshake, which Station gives everybody who asks: it tells the page
+ *   which Station answers.
  *
  * Both HTTP origin gates below share this one decision.
  */
@@ -1047,11 +1050,14 @@ function runtimeOriginAdmission(
     // The pairing requests read no cookie: account authentication is skipped
     // for them, and a cookie exchange is refused for such a page by its handler.
     if (isPairingOnlyRequest(c)) return 'pairing-only';
-    // Everything else is the device's own bearer or nothing. (A cookie is
-    // dropped before anything reads it; see `dropAmbientCookies`.)
+    // Everything else but the public handshake is the device's own bearer or
+    // nothing. (A cookie is dropped before anything reads it; see
+    // `dropAmbientCookies`.)
     // A preflight carries no Authorization; the request it asks about does.
     return c.req.method === 'OPTIONS' ||
-      parseStrictBearer(c.req.header('authorization')) !== undefined
+      parseStrictBearer(c.req.header('authorization')) !== undefined ||
+      (requestedMethodOf(c) === 'GET' &&
+        c.req.path === PUBLIC_STATION_HANDSHAKE_PATH)
       ? 'bearer-only'
       : 'refused';
   };

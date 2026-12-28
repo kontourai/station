@@ -1,3 +1,4 @@
+/** @vitest-environment jsdom */
 import { APP_SETTINGS_REGISTRY } from '@kontourai/station-contracts/settings-registry';
 import { describe, expect, test } from 'vitest';
 import {

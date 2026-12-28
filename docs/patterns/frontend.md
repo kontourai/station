@@ -218,6 +218,19 @@ with its feature. A new rule should have real consumers and one style owner.
   and [PageRow](../../src-ui/src/components/PageRow.tsx). The row owns its
   label, density-sensitive description and internal spacing. Compare the
   description at both densities before adding a feature override.
+- A row with one way onward at its end (a run's "Open in chat") is a link row:
+  `.page-link-row` on the row, `.page-link-row__target` on its link, the link's
+  words in `.page-link-row__label` and an `ArrowRightGlyph` in
+  `.page-link-row__chevron` ([page-layout.css](../../src-ui/src/views/page-layout.css)).
+  On a phone the whole row is the link, with a trailing chevron and no link
+  words; wider screens show the words. The Automation page's run log uses it
+  ([AutomationRunsSection](../../src-ui/src/views/schedule/AutomationRunsSection.tsx)).
+  A page never adds its own phone breakpoint for this.
+- Something an agent proposes in chat (an automation, an appearance, device
+  access) uses [ProposalCard](../../src-ui/src/components/chat/ProposalCard.tsx):
+  title and status, then facts, then the card's own text, then one
+  `ActionRow`. The card keeps its data, approval behavior and words; only the
+  frame is shared. A Task proposal has its own card, "Make this a Task?".
 - A card has one inset, `--st-card-pad`. `PageSection` uses it for its header
   and body (`--page-section-inset`), so a title and what it heads share an edge;
   a page that needs another inset sets that one property. Content on a flush
@@ -258,6 +271,16 @@ with its feature. A new rule should have real consumers and one style owner.
   put it between blocks as body text. Compare positions before and after: a
   screen that shifts when a message arrives is not done. Permanent help, hints
   and empty states are not messages.
+  [`AttachedNotice`](../../src-ui/src/components/state/AttachedNotice.tsx) shows
+  it on a field, row or box: it takes over a line that is always there, or lies
+  over an edge where there is none. The result of a write beside its button is
+  `WriteOutcome`. A toast is for a message whose place is gone or elsewhere,
+  never a second copy. `npm run lint:component-style` refuses a new message
+  outside these pieces; a state that is there when the page opens goes inside
+  `LastingState`. The check reads structure and names, so it misses a text
+  chosen inside one permanent element.
+  [`expectNothingMoves`](../../tests/helpers/no-movement.ts) proves in a browser
+  test that a screen holds still, whatever the message is made of.
 - **Show what changes.** Use previews for spacing, proportions and appearance.
   For a short list, show the value and an icon on a choice trigger. Use a
   labelled switch for an immediate setting. Reserve the shared `Checkbox`

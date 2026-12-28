@@ -101,7 +101,8 @@ forwarded through this proxy to the API listener. The dedicated voice listener
 is separate; this proxy has no upgrade bridge to it, and the default mapping
 does not publish its port.
 The image runs as Node's unprivileged UID/GID `1000` and persists its home
-in the `station-data` volume. One Station runs per data volume. A second
+in the `station-data` volume. So are the folders Station makes for new Projects,
+in `/data/station/workspaces`. One Station runs per data volume. A second
 container on it waits until the first one ends, and then goes on by itself, so
 an update to a new container needs nothing else. After a crash or a power cut
 the container starts again by itself. Using the same data folder from two
@@ -309,6 +310,8 @@ that the published client can restore a server home:
 ```
 
 The archive contains sensitive home files and is not an encrypted transport.
+It doesn't hold the files of Projects whose folder lies elsewhere, such as
+`~/Station`; the command names one at its end. Copy those folders as well.
 Use a v2-capable CLI for newly written home archives; it preserves empty
 directories and can also read older v1 archives. A v1 archive cannot recover
 empty directories it never recorded. This format compatibility does not

@@ -97,6 +97,10 @@ describe('scheduler event invalidation', () => {
       ['scheduler'],
       ['runs'],
     ]);
+    expect(getSchedulerEventInvalidationKeys('job.skipped')).toEqual([
+      ['scheduler'],
+      ['runs'],
+    ]);
     expect(getSchedulerEventInvalidationKeys('job.failed')).toEqual([
       ['scheduler'],
       ['runs'],

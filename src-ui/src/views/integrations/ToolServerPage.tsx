@@ -77,6 +77,7 @@ export function ToolServerPage({
   onRemove,
   onSave,
   onDiscard,
+  changedElsewhere,
 }: {
   form: IntegrationViewModel;
   isNew: boolean;
@@ -96,6 +97,7 @@ export function ToolServerPage({
   onRemove: () => void;
   onSave: () => void;
   onDiscard?: () => void;
+  changedElsewhere?: ReactNode;
 }) {
   const mobile = useIsMobile();
   const framed = useIsPageFramed();
@@ -386,8 +388,14 @@ export function ToolServerPage({
         )}
       </div>
       {!isNew && dirtyCount > 0 && (
-        <div className="tool-server-save-bar">
-          <span role="status">{dirtyCount} unsaved</span>
+        <div
+          className={
+            mobile
+              ? 'tool-server-save-bar tool-server-save-bar--phone'
+              : 'tool-server-save-bar'
+          }
+        >
+          {changedElsewhere || <span role="status">{dirtyCount} unsaved</span>}
           <ActionRow
             overflowLabel="More save actions"
             secondary={

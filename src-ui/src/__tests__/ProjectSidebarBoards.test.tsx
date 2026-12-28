@@ -88,7 +88,7 @@ const {
   /** Whether the panel believes it is on a phone. */
   viewport: { isMobile: false },
   /** Whether the next delete is refused; see the delete mock below. */
-  deleteOutcome: { rejects: false },
+  deleteOutcome: { rejects: false, status: 500 },
   readState: {
     status: 'success',
     refetch: vi.fn(),
@@ -338,10 +338,19 @@ vi.mock('@kontourai/station-sdk', () => {
       return {
         mutate: remove,
         // #4688: the row menu's delete is deferred behind Undo and awaits it.
-        mutateAsync: async (slug: string) => {
+        mutateAsync: async ({ layoutSlug: slug }: { layoutSlug: string }) => {
           if (deleteOutcome.rejects) {
             calls.remove.push(slug);
-            throw new Error('Board storage is unavailable');
+            throw Object.assign(
+              new Error(
+                deleteOutcome.status === 404
+                  ? 'Board not found'
+                  : 'Board storage is unavailable',
+              ),
+              {
+                status: deleteOutcome.status,
+              },
+            );
           }
           remove(slug);
         },
@@ -451,6 +460,7 @@ beforeEach(() => {
   setViewportWidth(DESKTOP_WIDTH);
   openSurfaceInRegion.mockClear();
   deleteOutcome.rejects = false;
+  deleteOutcome.status = 500;
   resetUndoableActionsForTest();
   toastStore.clear();
   boards.length = 0;
@@ -1317,8 +1327,8 @@ describe('promoting a Board from the panel', () => {
     expect(calls.promote).toEqual([]);
     await closeUndoWindow();
 
-    expect(calls.promote).toEqual([
-      { layoutSlug: 'daily', projectSlug: 'other' },
+    expect(calls.promote).toMatchObject([
+      { layoutSlug: 'daily', projectSlug: 'other', keepalive: true },
     ]);
     // A MOVE: the Board is no longer a Board, so the section that listed it
     // is gone. A panel that treated promote as a copy would still show it.
@@ -1538,11 +1548,11 @@ describe('undoing a Board delete or move', () => {
     await renderSidebar(<ProjectSidebar />);
     deleteFromMenu('Daily brief');
     expect(screen.queryByRole('button', { name: 'Daily brief' })).toBeNull();
-    expect(notice('Deleted Daily brief')?.actions?.[0]?.label).toBe('Undo');
+    expect(notice('Deleting Daily brief…')?.actions?.[0]?.label).toBe('Undo');
 
     pressUndo();
     expect(screen.getByRole('button', { name: 'Daily brief' })).toBeTruthy();
-    expect(notice('Restored Daily brief')).toBeDefined();
+    expect(notice('Kept Daily brief')).toBeDefined();
     await closeUndoWindow();
     expect(calls.remove).toEqual([]);
     expect(boards.map((board) => board.slug)).toEqual(['daily']);
@@ -1569,7 +1579,7 @@ describe('undoing a Board delete or move', () => {
     fireEvent.keyDown(input, { key: 'Enter' });
 
     act(() => {
-      toastStore.runAction(notice('Deleted Daily brief')!.id, 0);
+      toastStore.runAction(notice('Deleting Daily brief…')!.id, 0);
     });
     // No snapshot is written back: both edits stand.
     expect(screen.getByRole('button', { name: 'Morning brief' })).toBeTruthy();
@@ -1620,10 +1630,32 @@ describe('undoing a Board delete or move', () => {
     deleteFromMenu('Daily brief');
     await closeUndoWindow();
     expect(calls.remove).toEqual(['daily']);
-    const failure = notice('Could not delete Daily brief.');
+    const failure = notice('Daily brief was not deleted.');
     expect(failure?.type).toBe('error');
     expect(failure?.metadata?.detail).toBe('Board storage is unavailable');
     expect(screen.getByRole('button', { name: 'Daily brief' })).toBeTruthy();
+  });
+
+  test('reloading or closing the page finishes the delete, once', async () => {
+    boards.push({ id: boardId('daily'), slug: 'daily', name: 'Daily brief' });
+    await renderSidebar(<ProjectSidebar />);
+    deleteFromMenu('Daily brief');
+    expect(calls.remove).toEqual([]);
+    act(() => window.dispatchEvent(new Event('pagehide')));
+    expect(calls.remove).toEqual(['daily']);
+    await closeUndoWindow();
+    expect(calls.remove).toEqual(['daily']);
+  });
+
+  test('a Board that is already gone counts as deleted', async () => {
+    boards.push({ id: boardId('daily'), slug: 'daily', name: 'Daily brief' });
+    deleteOutcome.rejects = true;
+    deleteOutcome.status = 404;
+    await renderSidebar(<ProjectSidebar />);
+    deleteFromMenu('Daily brief');
+    await closeUndoWindow();
+    expect(notice('Daily brief was not deleted.')).toBeUndefined();
+    expect(notice('Deleted Daily brief')).toBeDefined();
   });
 
   test('Undo keeps a moved Board in Apps and nothing is moved', async () => {
@@ -1640,7 +1672,7 @@ describe('undoing a Board delete or move', () => {
       fireEvent.click(screen.getByRole('menuitem', { name: 'Demo' }));
     });
     expect(screen.queryByRole('button', { name: 'Daily brief' })).toBeNull();
-    expect(notice('Moved Daily brief to Demo')).toBeDefined();
+    expect(notice('Moving Daily brief to Demo…')).toBeDefined();
     pressUndo();
     expect(screen.getByRole('button', { name: 'Daily brief' })).toBeTruthy();
     await closeUndoWindow();

@@ -291,6 +291,9 @@ function fixture(conversationId = 'owned-chat') {
           turnAdapter: { invoke: unexpected },
           jobRefusal: (job) => service.routineRefusal(job),
           conversationRuns: new ScheduledConversationRuns({
+            withdraw: () => false,
+            personWait: () => ({ waitedMs: 0 }),
+            waitsForPerson: () => false,
             submit,
             entry,
             prepareRoutine: (input, key) => ({

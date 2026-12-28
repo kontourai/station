@@ -199,7 +199,9 @@ failure. A conflicting composite save names the other-device change and offers
 a reload. Offline mutations wait in memory and say they are not saved yet;
 closing the page can lose those pending changes. Errors belong to the authority
 that initiated the save. The client refreshes on activation, focus and reconnect.
-It reports loading and save failure separately from saved values. Account changes retire
+It reports loading and save failure separately from saved values. The row that
+was changed shows the failure; a toast does when that page is gone or the change
+was made elsewhere. Account changes retire
 the in-memory overlay; late responses cannot populate the replacement authority.
 Only the rendered appearance (mode, color theme, density and motion) outlives it: it is held
 for that account until it answers again, a different account binds, or a
@@ -366,16 +368,14 @@ feature flags (env-derived ones shown **read-only with provenance**, e.g.
 Storage: `<STATION_HOME>/config/app.json`, typed contract at the route
 boundary. One instance = one settings document; every client sees the same values.
 
-Usage sharing also uses S1. Privacy & sharing has one primary choice for both
-built-in destinations: Don't share (`off`), Anonymous usage counts (`lite`), or
-Detailed usage to help improve Station (`full`). Independent destination choices
-and delivery details remain under a collapsed Advanced section, whose mounted
-rows preserve canonical deep links. Detailed selection shows the server-owned
-included fields; Save acknowledges each configured destination's displayed
-revision before storing Full. Kontour additionally binds its acknowledgement to
-the displayed build address. Importing a setting never acknowledges unseen
-fields. Do Not Track status uses the shared callout, and resets preserve saved
-choices. Telemetry destinations and SecretBinding references also use S1. Product
+Usage numbers also use S1. Privacy & sharing has one row for each receiver, and
+the choice for it is one click further: Send nothing (`off`), Daily report (`lite`)
+or, where the receiver takes it, Detailed (`full`). The pages behind a row are
+sections of their own (`usage-numbers`, `answer-shares`, `own-monitoring`), so deep
+links and search reach them. Picking Detailed shows what it adds; Save acknowledges
+that displayed revision before storing Full. Kontour additionally binds its
+acknowledgement to the displayed build address. Importing a setting never
+acknowledges unseen fields. Resets preserve saved choices. Telemetry destinations and SecretBinding references also use S1. Product
 observations need their own disclosure; operator metrics/traces use a separate
 collector configuration. Saved references require explicit instance destination
 grants and never store key material in `app.json`. Product changes fence the

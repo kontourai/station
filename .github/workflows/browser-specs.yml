@@ -1,0 +1,190 @@
+name: "Tool: Browser specs"
+# Never the typed names: this line is public before the plan has read them.
+run-name: "Browser specs of ${{ inputs.branch }}, ${{ inputs.specs && 'selected' || 'all' }} (${{ github.run_number }})"
+
+# Browser specs of a branch, started by hand:
+#
+#   gh workflow run browser-specs.yml -f branch=<branch> -f specs="task-first-home settings"
+#
+# No spec named means every spec that may run here. The workflow and its
+# script are always main's; the branch only supplies the code under test.
+# Specs about access, sign-in or devices are left out and counted, never named.
+#
+# That code runs with a token that can only read, no secret and no cache. This
+# run belongs to main, so main would restore a cache that it wrote.
+on:
+  workflow_dispatch:
+    inputs:
+      branch:
+        description: A branch of this repository. Pull requests go first, so the run may wait 20 minutes or not run.
+        required: true
+        type: string
+      specs:
+        description: Spec names, separated by spaces; empty means all. Those about access, sign-in or devices are left out. The log shows what you type.
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+
+# One run at a time, so never more machines than `max-parallel` below.
+concurrency:
+  group: browser-specs-by-hand
+  cancel-in-progress: false
+  queue: max
+
+jobs:
+  choose:
+    name: Choose browser specs
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      # To see whether pull requests or the merge queue wait for a machine.
+      actions: read
+    outputs:
+      sha: ${{ steps.branch.outputs.sha }}
+      parts: ${{ steps.plan.outputs.parts }}
+      left: ${{ steps.plan.outputs.left }}
+      gave-way: ${{ steps.turn.outputs.gave-way }}
+    steps:
+      - &tools
+        name: Check out main's script
+        uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1.8.3
+        with:
+          persist-credentials: false
+          path: .main
+      - &setup-node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .main/.nvmrc
+          package-manager-cache: false
+      - id: turn
+        name: Let pull requests and the merge queue go first
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node .main/scripts/browser-specs-by-hand.mjs wait --minutes=20
+      - id: branch
+        name: Find the branch
+        env:
+          BRANCH: ${{ inputs.branch }}
+        run: |
+          set -euo pipefail
+          git check-ref-format --branch "$BRANCH" > /dev/null
+          sha=$(git ls-remote "https://github.com/${GITHUB_REPOSITORY}.git" "refs/heads/$BRANCH" | cut -f1)
+          [[ "$sha" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::This repository has no such branch."; exit 1; }
+          echo "sha=$sha" | tee -a "$GITHUB_OUTPUT"
+      - name: Check out the branch
+        uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1.8.3
+        with:
+          persist-credentials: false
+          ref: ${{ steps.branch.outputs.sha }}
+          path: code
+      - id: plan
+        name: Split the specs
+        env:
+          SPECS: ${{ inputs.specs }}
+        run: node .main/scripts/browser-specs-by-hand.mjs plan --root=code --specs="$SPECS"
+
+  run:
+    name: Part ${{ matrix.part }} (${{ matrix.suite }})
+    needs: choose
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    permissions:
+      contents: read
+      actions: read
+    container:
+      image: mcr.microsoft.com/playwright:v1.66.0-noble@sha256:34fd38488e4367bb217f88795119f8f07eb2822ee8684d7f24d3430945319bbe
+      options: --ipc=host --init
+    strategy:
+      fail-fast: false
+      max-parallel: 3
+      matrix:
+        include: ${{ fromJSON(needs.choose.outputs.parts) }}
+    defaults:
+      run:
+        shell: bash
+    env:
+      PLAYWRIGHT_BROWSERS_PATH: /ms-playwright
+      STATION_CI_ACCOUNTS: absent
+      STATION_E2E_STARTUP_DEADLINE_MS: '600000'
+    steps:
+      # In the root, where the pnpm step and the runner expect a checkout. It
+      # comes first because it empties the folder. Nothing of it runs before
+      # the step that reads GitHub with a token is over.
+      - name: Check out the branch
+        uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1.8.3
+        with:
+          persist-credentials: false
+          ref: ${{ needs.choose.outputs.sha }}
+      - *tools
+      - *setup-node
+      - id: turn
+        name: Give way if somebody waits for a machine
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node .main/scripts/browser-specs-by-hand.mjs wait --minutes=5
+      - name: Say that this part did not run
+        if: failure() && steps.turn.outputs.gave-way == 'true'
+        env:
+          SPECS: ${{ matrix.specs }}
+        run: node .main/scripts/browser-specs-by-hand.mjs gave-way --specs="$SPECS" --out=part
+      - name: Setup pinned pnpm
+        uses: kontourai/station/.github/actions/setup-verified-pnpm@382b4af65e5f8bc5e3d62bd64ef1eba8653af50f
+      - name: Trust both checkouts inside the container
+        run: git config --global --add safe.directory '*'
+      - run: bash .main/scripts/install-ci-ubuntu-packages.sh build-essential python3
+      - run: npm run dependencies:ci
+      - run: npm run build:connect && npm run build:sdk
+      # A red spec makes its part red. The steps after it and the other parts
+      # still run, so the report has every file.
+      - id: specs
+        name: Run the specs
+        # Twice what a part is planned for: one that hangs blocks the next run.
+        timeout-minutes: 20
+        env:
+          SUITE: ${{ matrix.suite }}
+          SPECS: ${{ matrix.specs }}
+        run: |
+          export PW_REPORTER="list,$PWD/.main/scripts/browser-specs-reporter.mjs"
+          export BROWSER_SPECS_RESULTS="$RUNNER_TEMP/browser-specs.ndjson"
+          read -ra specs <<< "$SPECS"
+          node scripts/run-e2e-suite.mjs "--suite=$SUITE" "${specs[@]/#/--spec=}"
+      - name: Collect results, pictures and traces
+        if: always() && steps.specs.outcome != 'skipped'
+        env:
+          SPECS: ${{ matrix.specs }}
+        run: node .main/scripts/browser-specs-by-hand.mjs collect --root=. --specs="$SPECS" --results="$RUNNER_TEMP/browser-specs.ndjson" --out=part
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always() && (steps.specs.outcome != 'skipped' || steps.turn.outputs.gave-way == 'true')
+        with:
+          name: part-${{ matrix.part }}
+          path: part/
+          overwrite: true
+          retention-days: 7
+
+  report:
+    name: Browser specs result
+    needs: [choose, run]
+    if: always() && (needs.choose.result == 'success' || needs.choose.outputs.gave-way == 'true')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - *tools
+      - *setup-node
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        # No part at all is a result too: every spec did not finish.
+        continue-on-error: true
+        with:
+          pattern: part-*
+          path: parts
+      - name: One line per file
+        env:
+          PARTS: ${{ needs.choose.outputs.parts }}
+          LEFT: ${{ needs.choose.outputs.left }}
+          SHA: ${{ needs.choose.outputs.sha }}
+          GAVE_WAY: ${{ needs.choose.outputs.gave-way }}
+          RUN: ${{ needs.run.result }}
+        run: node .main/scripts/browser-specs-by-hand.mjs report --from=parts

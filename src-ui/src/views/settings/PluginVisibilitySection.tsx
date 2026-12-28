@@ -99,7 +99,12 @@ function PrincipalRow({
   );
 }
 
-export function PluginVisibilitySection() {
+export function PluginVisibilitySection({
+  hideWhenEmpty = false,
+}: {
+  /** On a page of several parts: not there while there is nothing to choose. */
+  hideWhenEmpty?: boolean;
+} = {}) {
   const directory = usePluginVisibilityQuery();
   const installed = usePluginsQuery();
   const setVisibility = useSetPluginVisibilityMutation();
@@ -128,6 +133,8 @@ export function PluginVisibilitySection() {
     (principal) => !principal.operator,
   );
 
+  if (hideWhenEmpty && !directory.isError && plugins.length === 0) return null;
+
   return (
     <SettingsSection
       icon="◇"
@@ -135,11 +142,13 @@ export function PluginVisibilitySection() {
       id="section-plugin-visibility"
     >
       <div {...settingsRow('plugin-visibility')} tabIndex={-1}>
-        <p className="plugin-visibility__intro">
-          Choose which plugins each paired person can see and build Boards from.
-          Hidden plugins don’t appear for them, and their Board panes say the
-          plugin isn’t shared.
-        </p>
+        {plugins.length > 0 && (
+          <p className="plugin-visibility__intro">
+            Choose which plugins each paired person can see and build Boards
+            from. Hidden plugins don’t appear for them, and their Board panes
+            say the plugin isn’t shared.
+          </p>
+        )}
 
         {installed.isLoading && <Skeleton variant="line" />}
 
@@ -184,21 +193,23 @@ export function PluginVisibilitySection() {
           />
         )}
 
-        {people.map((principal) => (
-          <PrincipalRow
-            key={principal.id}
-            principal={principal}
-            plugins={plugins}
-            busyKey={busyKey}
-            onChange={(plugin, grant) => {
-              setBusyKey(`${principal.id} ${plugin}`);
-              setVisibility.mutate(
-                { principalId: principal.id, plugin, grant },
-                { onSettled: () => setBusyKey(null) },
-              );
-            }}
-          />
-        ))}
+        {/* Without a plugin there is nothing to choose for anybody. */}
+        {plugins.length > 0 &&
+          people.map((principal) => (
+            <PrincipalRow
+              key={principal.id}
+              principal={principal}
+              plugins={plugins}
+              busyKey={busyKey}
+              onChange={(plugin, grant) => {
+                setBusyKey(`${principal.id} ${plugin}`);
+                setVisibility.mutate(
+                  { principalId: principal.id, plugin, grant },
+                  { onSettled: () => setBusyKey(null) },
+                );
+              }}
+            />
+          ))}
       </div>
     </SettingsSection>
   );

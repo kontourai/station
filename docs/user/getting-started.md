@@ -141,8 +141,9 @@ without adding a model API key:
    engine** opens **Customize → Engines** when no agent is runnable. On Home, open the Agent/model control beside **Start**. Choose
    **Agent**, then **Codex**, write a request, and choose **Start**. You can start without a Project. The detected Codex Agent is
    enough; creating a custom Agent is optional.
-4. Choose **New Project** on Home. **Start empty** creates an empty
-   Station-managed directory when your workspace mode allows it. Choose
+4. Choose **New Project** on Home. **Start empty** makes an empty folder called
+   like the Project in **Station**, a folder in your home folder. The line under
+   **Name** shows where it goes, and **Change** picks another place. Choose
    **A folder** to use one already on the Station host: Station fills the name
    from the folder and says when it is a Git repository, on which branch and how
    many changes are uncommitted. Choose **Clone from Git** to clone a repository:
@@ -221,14 +222,15 @@ Otherwise, choose **⋯** then **Chat inventory** in the chat header. Pick a gro
 then **View details** on an item to read the authored message, attachment
 metadata, or recorded tool result. **Recorded origin** identifies the Session,
 turn and event; **Open session** opens the surrounding work. Output rows keep
-their **Inspect output** action. Items that cannot be read show an unavailable
+their **Inspect output** action. If a delivered file was changed, moved or
+deleted since, the window says so. Items that cannot be read show an unavailable
 state rather than an empty result. For a single answer, choose **Basis** from
 its footer on desktop or its **⋯** menu on a phone.
 
 To see how much of the model's context window a chat has used, read the meter
-beside Send under the message box, or choose **⋯** then **Conversation
-stats** in the phone chat header, which names the share used. Either opens the
-chat's stats.
+beside Send under the message box, or choose **⋯** then **Usage** in the
+phone chat header, which names the share used. Either opens the chat's
+**Usage** view.
 
 ## MCP app previews in chat
 
@@ -407,7 +409,9 @@ new-chat approval mode returns it to the Agent, Station or engine setting.
 
 While offline, changes wait on this page and are not saved yet. Keep the page
 open until saving finishes. If another device changed a composite preference,
-**Reload saved preferences** shows the current choice before you try again.
+**Reload saved preferences** shows the current choice before you try again. A
+choice in Settings that may not be saved says so on its own row, with **Reload**
+beside it.
 
 Microphone/output providers, push permission, haptics, keyboard behavior and
 shortcuts, screen layout and device access stay on the device. Settings labels
@@ -432,8 +436,8 @@ outside a sandbox, needs a restart.
 
 ## Read recent conversations offline
 
-In the browser, open **Settings › Privacy & sharing** and enable **Save offline
-reading copies**. It starts off. Then open conversations while connected to save
+In the browser, open **Settings › Privacy & sharing** and turn on **Read chats
+without a connection**. It starts off. Then open conversations while connected to save
 text from their most recent history read: at most 20 conversations, 10 recent
 turns per conversation, 256 KiB per conversation and 2 MiB in total. Copies expire
 after 24 hours or a build change. Tools, reasoning, attachments and provider
@@ -443,7 +447,8 @@ read again; this is not a continuous backup.
 Message text can contain pasted secrets. These local IndexedDB copies have no
 additional encryption, and anyone using this browser profile can read them
 while offline. Enable this only on a device where that trade-off is acceptable.
-**Clear copies and stop saving** removes local text. Turning the switch off does the same. Signing out,
+Turning the switch off removes the local text; **Clear** below it removes the
+copies and leaves the switch on. Signing out,
 changing credential authority or account, or switching Station also clears the
 copies. A build change also turns saving off with the expired copies, so enable it
 again after an update. Reachability failures leave saved copies and the saving
@@ -765,8 +770,8 @@ show what **Start** will use:
 - **Run settings** shows the Agent’s icon, the model it will use, and any
   effort you chose, such as **Opus · High**. A model reached through a
   provider shows its own name (**GLM-5.4** for `zai-coding-plan/GLM-5.4`). A
-  model without a name of its own shows its ID in readable words, the same on
-  every screen. On
+  model without a name of its own gets a label in the picker based on its ID,
+  such as **Opus 5.5** for `claude-opus-5-5`. On
   a narrow screen the control shows the icon alone and the line under the
   box says **Uses** and the model. Choose an Agent first, then select
   the displayed model to open **Agent & model**. The picker shows that Agent’s
@@ -1243,14 +1248,13 @@ engine. Those engines run on the computer hosting your Station, including when
 you use a phone.
 An agent's setup warning names that agent; other ready agents can still run.
 
-You can start from Home while usage sharing is still undecided. On a new
-Station, one card under the message field asks about it, with your current
-setting selected and **See exactly what is sent**. **Save choice** keeps what you
-picked. Closing the card with × decides nothing and records nothing. If Station
-has not shown its usage notice yet, it sends no anonymous usage counts until
-you save a choice, here or in **Settings → Privacy & sharing**; detailed usage
-you already confirmed is not held back by that notice. A Station started from a
-terminal shows that notice when it starts. If saving fails, Station puts back what it had recorded for the choice and your earlier setting, so no usage is sent on it; if it cannot, it sends nothing until your next choice or the next start sets that right, and the card says so. After it, Home can offer
+You can start from Home without deciding about usage numbers. A card under the
+message field asks once: **Send nothing** or **Send the daily report**. Nothing is
+marked beforehand, and nothing is sent until you choose. Closing the card with ×
+decides nothing, and it does not come back; the choice stays in **Settings →
+Privacy & sharing → Usage numbers**. If you said yes when the report was still
+called “anonymous”, Station asks once more. A Station started from a terminal also
+prints how to choose. After the card, Home can offer
 to import your Codex prompts as skills when Station finds a Codex prompts folder
 on the computer it runs on (**Import…**, or × to leave it), then a tip about apps
 with **Discover apps**. Each card shows once. Recent work shows this
@@ -1950,7 +1954,7 @@ The pull requests linked to this chat come first, then the repository's
 recent ones. Type words to search titles (on GitLab, only the recent list), or a number such as `#4242` to find
 an older pull request. Arrow keys move through the list; Enter or Tab
 chooses. The draft shows a chip, and the sent message links to the pull
-request's page. When the chat is not linked to that pull request yet, Station
+request's page. A GitLab merge request reads `!4242` rather than `#4242`. When the chat is not linked to that pull request yet, Station
 offers **Link** so it appears in the chat's pull requests; **Not now** leaves
 it unlinked. The menu says so when the project has no repository remote or
 no supported forge. Each search reads the repository through the host's

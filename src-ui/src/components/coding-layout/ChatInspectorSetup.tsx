@@ -62,7 +62,7 @@ export function ChatInspectorSetup({
           </div>
           <div>
             <dt>Model</dt>
-            <dd>{data.model ?? 'Not reported'}</dd>
+            <dd title={data.modelId}>{data.model ?? 'Not reported'}</dd>
             {(data.onOpenModel || data.modelBlockedReason) && (
               <dd>
                 <Button

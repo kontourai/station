@@ -1,0 +1,15 @@
+{
+  "revision": "0a5ca3350987ce446e1a38e0f9a643d3defad9cd",
+
+  "notes": [
+    {"path":"README.md","note":"#6655 added one paragraph to the station import section: a new status tool server is refused before anything is applied and a stored one still updates. No CLI command, flag or claim the citing pages rely on changes.","inputs":["docs/reference/cli.md"]},
+
+    {"path":"docs/architecture/abstraction-review.md","note":"#6655 added one paragraph to the station import section: a new status tool server is refused before anything is applied and a stored one still updates. No CLI command, flag or claim the citing pages rely on changes.","inputs":["docs/reference/cli.md"]},
+
+    {"path":"docs/design/cli-triage.md","note":"#6655 added one paragraph to the station import section: a new status tool server is refused before anything is applied and a stored one still updates. No CLI command, flag or claim the citing pages rely on changes.","inputs":["docs/reference/cli.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"#6655 added one paragraph to the station import section: a new status tool server is refused before anything is applied and a stored one still updates. No CLI command, flag or claim the citing pages rely on changes.","inputs":["docs/reference/cli.md"]},
+
+    {"path":"packages/cli/README.md","note":"#6655 added one paragraph to the station import section: a new status tool server is refused before anything is applied and a stored one still updates. No CLI command, flag or claim the citing pages rely on changes.","inputs":["docs/reference/cli.md"]}
+  ]
+}

@@ -1,0 +1,7 @@
+{
+  "revision": "354ff3d895b73b6b49a89d0fadcb18d2944635f0",
+
+  "notes": [
+    {"path":"packages/sdk/AGENTS.md","note":"SDK reference gained a unified search provider paragraph; this file's routing to the SDK reference and its plugin import rules are unchanged.","inputs":["packages/sdk/AGENTS.md","docs/reference/sdk.md"]}
+  ]
+}

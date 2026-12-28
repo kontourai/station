@@ -482,6 +482,77 @@ describe('ChatDockBody composer status pill', () => {
     expect(pill()?.textContent).toContain('Working');
   });
 
+  test('Stop says Stopping in the same line until the end of the turn is known', async () => {
+    const reply = (over: Partial<ChatSession> = {}) =>
+      buildSession({
+        orchestrationSessionStarted: true,
+        orchestrationTurnOpen: true,
+        conversationActivity: {
+          conversationId: 'pill-session',
+          asOfSequence: 4,
+          openTurn: {
+            threadId: 'pill-session',
+            turnId: 'turn-1',
+            startedAt: new Date().toISOString(),
+          },
+        },
+        messages: [{ role: 'user', content: 'Go', timestamp: 1 }],
+        ...over,
+      });
+    const view = renderDock(reply());
+    await waitFor(() => expect(pill()?.textContent).toContain('Working'));
+
+    view.update(reply({ stopPending: true, stoppingTurnId: 'turn-1' }));
+    expect(pill()?.textContent).toContain('Stopping…');
+    // Station has answered, the turn's end isn't on the record yet.
+    view.update(
+      reply({
+        orchestrationTurnOpen: false,
+        stopSettledTurnId: 'turn-1',
+        stoppingTurnId: 'turn-1',
+      }),
+    );
+    expect(pill()?.textContent).toContain('Stopping…');
+
+    view.update(
+      reply({
+        orchestrationTurnOpen: false,
+        conversationActivity: {
+          conversationId: 'pill-session',
+          asOfSequence: 5,
+        },
+        stoppingTurnId: 'turn-1',
+      }),
+    );
+    await waitFor(() => expect(pill()).toBeNull());
+  });
+
+  test.each(['aborted', 'completed'] as const)(
+    'waits for the exact final row (%s) after the activity record closes',
+    async (turnEnded) => {
+      const partial = {
+        role: 'assistant' as const,
+        turnId: 'one',
+        content: 'Counting stock…',
+      };
+      const other = {
+        role: 'assistant' as const,
+        turnId: 'two',
+        turnEnded,
+        content: 'My earlier reply',
+      };
+      const session = buildSession({
+        stoppingTurnId: 'one',
+        orchestrationTurnOpen: false,
+        messages: [other, partial],
+      });
+      const view = renderDock(session);
+      await waitFor(() => expect(pill()?.textContent).toContain('Stopping…'));
+      view.update({ ...session, messages: [other, { ...partial, turnEnded }] });
+      await waitFor(() => expect(pill()).toBeNull());
+    },
+  );
+
   test('a request the user already answered is no longer an approval in the pill', async () => {
     renderDock(
       buildSession({

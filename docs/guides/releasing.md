@@ -161,8 +161,8 @@ allocates no work and grants no admission. The old fifteen-minute runner-held
 capacity loop is removed.
 
 Pinned actionlint does not yet parse GitHub's queue field. The workflow gate
-validates three workflow-level queues (delivery validation, full regression
-and Main Guardian) and the two PR source-job
+validates four workflow-level queues (delivery validation, full regression,
+Main Guardian and browser specs by hand) and the two PR source-job
 queues, then removes that field
 from private lint copies. All other actionlint checks and the original-document
 security checks still run; unknown queue shapes fail rather than being ignored.
@@ -581,8 +581,13 @@ as the newest report. A failing-checks removal names the merge group's
 failing checks, useful annotations, and available artifacts, including the
 redacted Vitest JSON report from a failing `fast-checks` shard.
 
-On a confirmed iOS runner-acquisition failure, the same job can enqueue the
-human-enqueued head again through the existing Station Automation GitHub App.
+The [iOS verification workflow](mobile-release.md#pre-release-ci-verification-unsigned-debug-only--not-this-docs-flow)
+can ask for a Mac three times in the same merge group. If none starts,
+the required verdict fails and the dequeue job leaves the PR out of the queue.
+
+For earlier runs where the required check itself failed to acquire a Mac,
+the dequeue job can enqueue the human-enqueued head again through the
+existing Station Automation GitHub App.
 It uses the enqueue actor in the GitHub timeline and matches the dequeue
 workflow run to the recorded removal and PR head. It reserves each of the
 two attempts in the app's report before calling GitHub. An app-origin enqueue

@@ -146,71 +146,90 @@ export function RoomMentionPicker({
   if (!state.open || !state.mention) return null;
   const { filtered, selected, mention } = state;
   const refused = state.refused ? filtered[selected] : undefined;
+  const none = !loading && !filtered.length;
+  const nothing = mention.query
+    ? `No people or agents match “${mention.query}”`
+    : 'Nothing available';
   return (
-    <div
-      id={id}
-      role="listbox"
-      aria-label="Mention a person or agent"
-      className="room-mention-picker"
-    >
+    <div className="room-mention-picker">
+      {/* One region says what the list can't: the list itself may hold only
+          its options, and is there only while it has some. */}
       <span className="sr-only" role="status">
-        {refused && `${refused.name}: ${reasonOf(refused)}`}
+        {refused
+          ? `${refused.name}: ${reasonOf(refused)}`
+          : loading
+            ? 'Finding people and agents'
+            : none
+              ? nothing
+              : ''}
       </span>
-      {loading && <SkeletonList count={3} label="Finding people and agents" />}
+      {loading && <SkeletonList count={3} announce={false} />}
       {failed && (
         <p className="room-mention-picker__note" role="alert">
           Agent choices are unavailable.
         </p>
       )}
-      {!loading && !filtered.length ? (
-        mention.query ? (
+      {none &&
+        (mention.query ? (
           <FilteredEmpty
             query={mention.query}
-            noun="people or agents"
+            title={nothing}
             onClear={onClearQuery}
           />
         ) : (
-          <Empty variant="compact" label="Nothing available" />
-        )
-      ) : null}
-      {filtered.map((candidate, index) => (
-        <Button
-          key={`${candidate.agent ? 'agent' : 'person'}:${candidate.id}`}
-          id={`${id}-option-${index}`}
-          role="option"
-          tabIndex={-1}
-          variant="ghost"
-          className="room-mention-picker__option"
-          aria-selected={selected === index}
-          // Not `disabled`: choosing one that can't answer says why.
-          aria-disabled={!candidate.ready}
-          data-refused={refused === candidate || undefined}
-          // Keep focus (and the caret) in the field while picking.
-          onMouseDown={(event) => event.preventDefault()}
-          onClick={() => state.pick(index)}
+          <Empty variant="compact" label={nothing} />
+        ))}
+      {filtered.length > 0 && (
+        <div
+          id={id}
+          role="listbox"
+          aria-label="Mention a person or agent"
+          className="room-mention-picker__options"
         >
-          <RoomAvatar name={candidate.name} agent={candidate.agent} />
-          <span className="room-mention-picker__text">
-            <span className="room-mention-picker__name">
-              {candidate.name}
-              {/* Whitespace keeps the accessible name readable; flex
+          {filtered.map((candidate, index) => (
+            <Button
+              key={`${candidate.agent ? 'agent' : 'person'}:${candidate.id}`}
+              id={`${id}-option-${index}`}
+              role="option"
+              tabIndex={-1}
+              variant="ghost"
+              className="room-mention-picker__option"
+              aria-selected={selected === index}
+              // Not `disabled`: choosing one that can't answer says why.
+              aria-disabled={!candidate.ready}
+              data-refused={refused === candidate || undefined}
+              // Keep focus (and the caret) in the field while picking.
+              onMouseDown={(event) => event.preventDefault()}
+              onClick={() => state.pick(index)}
+            >
+              <RoomAvatar name={candidate.name} agent={candidate.agent} />
+              <span className="room-mention-picker__text">
+                <span className="room-mention-picker__name">
+                  {candidate.name}
+                  {/* Whitespace keeps the accessible name readable; flex
                   layout does not draw it. */}
-              {candidate.agent && ' '}
-              {candidate.agent && (
-                <span className="room-row__badge">Agent</span>
-              )}
-            </span>{' '}
-            <span className="room-mention-picker__description">
-              {[
-                candidate.agent ? `@${candidate.handle ?? candidate.id}` : '',
-                candidate.ready ? candidate.description : reasonOf(candidate),
-              ]
-                .filter(Boolean)
-                .join(' · ')}
-            </span>
-          </span>
-        </Button>
-      ))}
+                  {candidate.agent && ' '}
+                  {candidate.agent && (
+                    <span className="room-row__badge">Agent</span>
+                  )}
+                </span>{' '}
+                <span className="room-mention-picker__description">
+                  {[
+                    candidate.agent
+                      ? `@${candidate.handle ?? candidate.id}`
+                      : '',
+                    candidate.ready
+                      ? candidate.description
+                      : reasonOf(candidate),
+                  ]
+                    .filter(Boolean)
+                    .join(' · ')}
+                </span>
+              </span>
+            </Button>
+          ))}
+        </div>
+      )}
     </div>
   );
 }

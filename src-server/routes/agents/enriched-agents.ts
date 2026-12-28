@@ -271,25 +271,29 @@ function isProvenChatEvidence(connection: RuntimeConnectionSummary): boolean {
 }
 
 /**
- * The refusal for a connection whose evidence has not proven a chat turn:
- * name the missing proof, the engine's own observation, and the supported
- * action — for an ACP engine the free handshake retry, since a billable smoke
- * does not flip its probe gate. The sentence names both paths to it: the
- * connection's setup page in Station (where the Reconnect action lives) and
- * the equivalent CLI command for callers reading this through the SDK rather
- * than the UI.
+ * What a connected (ACP) engine's own check recorded names the command Station
+ * ran, with its path, and may quote the program's last line. That belongs on
+ * the engine's page, where `unavailableFix` leads: here one plain sentence
+ * stands for it, whatever the check said and also when none has run yet.
  */
-function unprovenEngineRefusal(connection: RuntimeConnectionSummary): string {
-  const engine = connection.name?.trim() || 'This agent\u2019s engine';
-  const detail = connection.stateReason?.trim();
-  const observed = detail
-    ? `Last engine observation: ${detail}`
-    : 'No live engine observation is available.';
-  const action =
-    connection.type === 'acp'
-      ? `Reconnect the engine from its page in Station's Customize → Engines (or run: station acp connections reconnect ${connection.id}), then retry.`
-      : 'Run the connection\u2019s explicit smoke, then retry.';
-  return `${engine} has not yet proved it can complete a chat turn. ${observed} ${action}`;
+function connectedEngineNotReady(engine: string): string {
+  return `${engine} isn\u2019t ready. Customize \u203a Engines says why, and can check it again.`;
+}
+
+/**
+ * The refusal for a connection whose evidence has not proven a chat turn.
+ * Station words the state of its built-in engines itself, so that is the
+ * reason, alone: it already says what to do.
+ */
+function unprovenEngineRefusal(
+  connection: RuntimeConnectionSummary,
+  engine: string,
+): string {
+  if (connection.type === 'acp') return connectedEngineNotReady(engine);
+  return (
+    connection.stateReason?.trim() ||
+    `${engine} has not completed a chat yet. Run its connection check in Customize \u203a Engines.`
+  );
 }
 
 /**
@@ -342,7 +346,7 @@ export function externalEngineUnavailable(
       reason:
         isObservationOnlyEvidenceLevel(connection.readinessLevel) &&
         !connection.summaryNamesFailure
-          ? unprovenEngineRefusal(connection)
+          ? unprovenEngineRefusal(connection, engine)
           : connection.readinessReason,
       fix: {
         kind:
@@ -355,7 +359,10 @@ export function externalEngineUnavailable(
   }
   if (connection.status !== 'ready' && connection.stateReason) {
     return {
-      reason: connection.stateReason,
+      reason:
+        connection.type === 'acp'
+          ? connectedEngineNotReady(engine)
+          : connection.stateReason,
       fix: {
         kind:
           connection.status === 'missing_prerequisites'

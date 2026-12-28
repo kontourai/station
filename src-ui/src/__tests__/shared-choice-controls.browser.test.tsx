@@ -146,7 +146,7 @@ test('Usage compares the selected period and group, keeping missing values and e
     const chart = page.getByRole('list', { name: 'Reported tokens by model' });
     await browserExpect(chart.getByRole('button')).toHaveCount(5);
     await browserExpect(chart.getByRole('button').first()).toHaveAccessibleName(
-      'LongModelIdentifierWithoutBreaks-6 7 tokens',
+      'LongModelIdentifierWithoutBreaks 6 7 tokens',
     );
     await browserExpect(page.getByRole('table')).toHaveCount(0);
     await button('Tokens & costs').tap();
@@ -158,13 +158,28 @@ test('Usage compares the selected period and group, keeping missing values and e
     const next = button('Next rows in Tokens & costs');
     await next.tap();
     await browserExpect(table.getByRole('rowheader')).toHaveCount(2);
-    await browserExpect(table.getByRole('rowheader').last()).toHaveText(
-      'LongModelIdentifierWithoutBreaks-6',
+    await browserExpect(table.getByRole('rowheader').last()).toContainText(
+      'LongModelIdentifierWithoutBreaks 6',
     );
+    // The exact ID, for a bill: by tap, and by keyboard.
+    const exact = button('More about LongModelIdentifierWithoutBreaks 6');
+    const hint = page.getByRole('tooltip');
+    await exact.tap();
+    await browserExpect(hint).toHaveText(
+      'Model ID: LongModelIdentifierWithoutBreaks-6',
+    );
+    expect(
+      await hint.evaluate((tip) => tip.scrollWidth <= tip.clientWidth),
+    ).toBe(true);
+    await page.keyboard.press('Escape');
+    await browserExpect(hint).toHaveCount(0);
+    await exact.press('Enter');
+    await browserExpect(hint).toBeVisible();
+    await page.keyboard.press('Escape');
     await browserExpect(next).toBeDisabled();
     await button('Previous rows in Tokens & costs').press('Enter');
-    await browserExpect(table.getByRole('rowheader').first()).toHaveText(
-      'LongModelIdentifierWithoutBreaks-0',
+    await browserExpect(table.getByRole('rowheader').first()).toContainText(
+      'LongModelIdentifierWithoutBreaks 0',
     );
     const estimates = page.getByRole('switch', {
       name: 'Show estimated costs',
