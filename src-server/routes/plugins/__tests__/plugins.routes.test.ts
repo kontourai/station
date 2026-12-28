@@ -17,6 +17,7 @@ import {
   assertSafeContextText,
   ContextSafetyError,
 } from '../../../services/orchestration/context-safety.js';
+import { withdrawPluginFolder } from '../../../services/plugins/plugin-folder-change.js';
 import { PluginIncarnationError } from '../../../services/plugins/plugin-incarnation.js';
 import { hasGrant } from '../../../services/plugins/plugin-permissions.js';
 
@@ -675,6 +676,7 @@ describe('Plugin Routes', () => {
     vi.mocked(cp).mockClear();
     postUpdateManifest.text = null;
     vi.mocked(rmSync).mockClear();
+    vi.mocked(withdrawPluginFolder).mockClear();
     vi.mocked(existsSync).mockImplementation((p) => {
       if (
         typeof p === 'string' &&
@@ -1857,12 +1859,15 @@ describe('Plugin Routes', () => {
     expect(response.status, JSON.stringify(await json(response.clone()))).toBe(
       200,
     );
-    expect(vi.mocked(rmSync)).toHaveBeenCalledWith(
-      '/tmp/project/plugins/actual-plugin',
-      { recursive: true, force: true },
-    );
+    // Only the folder of the app the alias stands for is taken out.
+    expect(vi.mocked(withdrawPluginFolder).mock.calls).toEqual([
+      [
+        '/tmp/project/plugins',
+        expect.objectContaining({ plugin: 'actual-plugin' }),
+      ],
+    ]);
     expect(vi.mocked(rmSync)).not.toHaveBeenCalledWith(
-      '/tmp/project/plugins/demo',
+      expect.stringMatching(/\/plugins\/(actual-plugin|demo)$/),
       expect.anything(),
     );
     // The route's job here is to drop the alias, and nothing asserted that:
