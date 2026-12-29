@@ -416,8 +416,7 @@ export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
   'scripts/__tests__/ci-merge-group-verdict.test.ts',
   // Builds small Git graphs and runs the main landing range step as one short Node child each.
   'scripts/__tests__/main-landing-base.test.ts',
-  // One short Node child each proves that the step refuses unusable input.
-  'scripts/__tests__/main-landing-evidence.test.ts',
+  // One short Node child proves that the step refuses unusable input.
   'scripts/__tests__/main-first-paint-budget.test.ts',
   // Runs the Nightly source-gate receipt step as one short Node child against a loopback Actions API.
   'scripts/__tests__/nightly-source-gate-receipt.test.ts',

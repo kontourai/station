@@ -89,8 +89,8 @@ jobs:
     if: ${{ github.ref == 'refs/heads/main' && needs.delivery-decide.outputs.publish == 'true' }}
     runs-on: ${{ (vars.STATION_CI_RUNNERS == 'depot' || vars.STATION_CI_RUNNERS == 'depot-queue' && github.event_name == 'merge_group') && 'depot-ubuntu-22.04-4' || (vars.STATION_CI_RUNNERS == 'blacksmith' || vars.STATION_CI_RUNNERS == 'blacksmith-queue' && github.event_name == 'merge_group') && 'blacksmith-4vcpu-ubuntu-2404' || 'ubuntu-22.04' }}
     timeout-minutes: 45
-    # Read the landing runs, their PR evidence and open Guardian incidents.
-    permissions: { contents: read, actions: read, issues: read, pull-requests: read, statuses: read }
+    # actions: read is for the merge-queue receipt lookup's run and job listings.
+    permissions: { contents: read, actions: read }
     outputs:
       source_sha: ${{ steps.source.outputs.sha }}
     steps:
@@ -120,13 +120,6 @@ jobs:
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with: { node-version-file: .nvmrc, cache: pnpm, cache-dependency-path: pnpm-lock.yaml }
-      - name: Check Nightly publication authority
-        timeout-minutes: 5
-        env:
-          GH_TOKEN: ${{ github.token }}
-          STATION_INTEGRATION_PAUSED: ${{ vars.STATION_INTEGRATION_PAUSED }}
-          SOURCE_SHA: ${{ steps.source.outputs.sha }}
-        run: node scripts/nightly-publication-gate.mjs
       # ci.yml ran these exact checks on this exact SHA when its merge_group or
       # push-to-main run passed fast-checks statics, journey step included
       # (scripts/nightly-source-gate-receipt.mjs). Only accepted=true skips
@@ -374,7 +367,7 @@ jobs:
     if: ${{ always() && !cancelled() && github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && needs['test-gate'].result == 'success' && needs['test-gate'].outputs.source_sha == github.sha && needs['native-reservation'].outputs.version_code != '' && ((needs['native-stage'].result == 'success' && (github.run_attempt != '1' || needs['native-reservation'].outputs.stage == 'ready')) || needs['native-reservation'].outputs.stage == 'recovered') }}
     # Reusable workflows can only reduce the caller's token. The cohort writes
     # recovery locks and promotion fences and attests the final receipt.
-    permissions: { contents: write, id-token: write, attestations: write, actions: read, issues: read, pull-requests: read, statuses: read }
+    permissions: { contents: write, actions: read, id-token: write, attestations: write }
     uses: ./.github/workflows/nightly-native-cohort.yml
     with:
       source_sha: ${{ needs.test-gate.outputs.source_sha }}
@@ -488,7 +481,7 @@ jobs:
     if: ${{ always() && !cancelled() && github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && needs['test-gate'].result == 'success' && needs['test-gate'].outputs.source_sha == github.sha && needs['native-reservation'].result == 'success' && needs['native-reservation'].outputs.build == 'true' && needs['native-reservation'].outputs.published == 'false' && needs['native-reservation'].outputs.version_code != '' }}
     # Reusable workflows can only reduce the caller's token. Only the callee's
     # owner-gated publish job uses the write scope.
-    permissions: { contents: write, actions: read, issues: read, pull-requests: read, statuses: read }
+    permissions: { contents: write }
     uses: ./.github/workflows/portable-nightly-publish.yml
     with:
       source_sha: ${{ needs.test-gate.outputs.source_sha }}
@@ -512,7 +505,7 @@ jobs:
     # Nothing here writes the repository any more (the deploy-ledger push
     # moved out), so contents is read: checkout, OIDC npm publish, the run's
     # created_at lookup (actions: read) and the receipt upload need no more.
-    permissions: { contents: read, id-token: write, actions: read, issues: read, pull-requests: read, statuses: read }
+    permissions: { contents: read, id-token: write, actions: read }
     # This job no longer writes the deploy ledger. Its registry-verified
     # publish is recorded in the run's one ledger commit: by the native
     # cohort's record job, or by record-cli-ledger below when the cohort
@@ -661,14 +654,6 @@ jobs:
           [ -n "$problem" ] || exit 0
           echo "::$level::Nightly security decision is $problem. Enforcement stops this publication; report mode lets it continue."
           [ "$level" = warning ]
-      - name: Check Nightly publication authority
-        if: steps.cli_source_decide.outputs.build == 'true' && steps.npm_idempotency.outputs.publish == 'true' && steps.cli_npm_preflight.outputs.trusted_publisher == 'true'
-        timeout-minutes: 5
-        env:
-          GH_TOKEN: ${{ github.token }}
-          STATION_INTEGRATION_PAUSED: ${{ vars.STATION_INTEGRATION_PAUSED }}
-          SOURCE_SHA: ${{ needs.test-gate.outputs.source_sha }}
-        run: node scripts/nightly-publication-gate.mjs
       - id: cli_npm_publish
         name: Publish @kontourai/station-cli to npm nightly
         if: steps.cli_source_decide.outputs.build == 'true' && steps.npm_idempotency.outputs.publish == 'true' && steps.cli_npm_preflight.outputs.trusted_publisher == 'true'

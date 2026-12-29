@@ -27,6 +27,8 @@ on:
       # build-ios.yml). PR and merge-group runs fail the head_branch guard below;
       # a push run that skipped its build never closes the tracker.
       - "PR: iOS build"
+      # A skipped Windows floor leaves the tracker open under the default close guard.
+      - "PR: Windows"
       # Scheduled housekeeping on main. Its scheduled runs skip no job, so
       # a green run closes the tracker; a dry-run dispatch skips the issue
       # jobs and never does.

@@ -549,6 +549,7 @@ describe('CI verification workflow contracts', () => {
       // Only its main push run reaches the head_branch guard: the sole iOS
       // build of a UI-only change happens there (build-ios.yml).
       '.github/workflows/build-ios.yml',
+      '.github/workflows/windows-pr-verification.yml',
       // Scheduled housekeeping that went red unnoticed: the docs sweep for
       // weeks (#4270).
       '.github/workflows/docs-freshness-sweep.yml',
@@ -4145,13 +4146,13 @@ describe('every pinned Playwright image matches the lockfile', () => {
     expect(on.schedule).toEqual([{ cron: '17 5 * * 2' }]);
     const { 'packaged-start': start, ...weekly } = jobs;
     expect(start.if).toBe(
-      "\${{ github.event_name == 'workflow_dispatch' && inputs.only_packaged_start }}",
+      "${{ github.event_name == 'workflow_dispatch' && inputs.only_packaged_start }}",
     );
     expect(start.permissions).toEqual({ contents: 'read' });
     expect(start['timeout-minutes']).toBeLessThanOrEqual(45);
     expect(Object.keys(weekly)).toEqual(['baseline', 'ui-journeys', 'macos']);
     for (const [name, job] of Object.entries(weekly))
-      expect(job.if, name).toBe('\${{ !inputs.only_packaged_start }}');
+      expect(job.if, name).toBe('${{ !inputs.only_packaged_start }}');
     expect(JSON.stringify(start)).not.toContain('secrets.');
     expect(start.steps.map(({ run }) => run)).toContain(
       'npm run test:tauri-shell -- --build --lane=packaged-start',
