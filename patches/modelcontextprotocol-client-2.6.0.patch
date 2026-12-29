@@ -1,17 +1,17 @@
 --- a/dist/stdio.mjs
 +++ b/dist/stdio.mjs
-@@ -74 +74 @@
+@@ -84 +84 @@
 -			this._process = spawn(this._serverParams.command, this._serverParams.args ?? [], {
 +			this._process = (this._serverParams.spawnProcess ?? spawn)(this._serverParams.command, this._serverParams.args ?? [], {
-@@ -87 +87 @@
+@@ -94 +94 @@
 -			});
 +			}, spawn);
 --- a/dist/stdio.cjs
 +++ b/dist/stdio.cjs
-@@ -77 +77 @@
+@@ -87 +87 @@
 -			this._process = (0, cross_spawn.default)(this._serverParams.command, this._serverParams.args ?? [], {
 +			this._process = (this._serverParams.spawnProcess ?? cross_spawn.default)(this._serverParams.command, this._serverParams.args ?? [], {
-@@ -90 +90 @@
+@@ -97 +97 @@
 -			});
 +			}, cross_spawn.default);
 --- a/dist/stdio.d.mts
