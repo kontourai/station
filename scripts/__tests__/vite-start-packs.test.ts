@@ -109,18 +109,30 @@ describe('what every page loads', () => {
     mkdirSync(path.join(root, 'src'));
     const entry = path.join(root, 'src/boot.js');
     writeFileSync(entry, 'console.log("standalone");');
-    const bundle = (input: string) =>
+    const bundle = (input?: string, replacePage = false) =>
       build({
         root,
         configFile: false,
-        plugins: [stationStartPacks(root)],
+        plugins: [
+          stationStartPacks(root),
+          replacePage && {
+            name: 'replace-page-after-config',
+            options: (options) => ({ ...options, input: entry }),
+          },
+        ],
         logLevel: 'silent',
         build: { write: false, rollupOptions: { input } },
       });
 
     await expect(bundle(entry)).resolves.toBeDefined();
+    await expect(bundle()).rejects.toThrow(
+      'main.tsx is no longer loaded with import()',
+    );
     await expect(bundle(path.join(root, 'index.html'))).rejects.toThrow(
       'main.tsx is no longer loaded with import()',
+    );
+    await expect(bundle(undefined, true)).rejects.toThrow(
+      '../index.html is no longer loaded with import()',
     );
   });
 

@@ -110,16 +110,24 @@ export function stationStartPacks(appRoot: string): Plugin {
   const source = path.join(appRoot, 'src');
   return {
     name: 'station-start-packs',
-    config: ({ root = '' }) =>
-      path.resolve(root) === path.resolve(appRoot)
-        ? {
-            build: {
-              rollupOptions: { output: startPacks(source) },
-            },
-          }
-        : undefined,
+    apply({ root = '', build }, { command }) {
+      if (command !== 'build' || path.resolve(root) !== path.resolve(appRoot))
+        return false;
+      // A browser fixture can name its own entry under the same root.
+      // Station uses Vite's default. Never infer a fixture from a missing file.
+      const input = build?.rollupOptions?.input;
+      if (!input) return true;
+      const entries =
+        typeof input === 'string' ? [input] : Object.values(input);
+      return entries.some(
+        (file) =>
+          normalizePath(path.resolve(root, file)) === idOf(source, ENTRY),
+      );
+    },
+    config: () => ({
+      build: { rollupOptions: { output: startPacks(source) } },
+    }),
     generateBundle(_options, bundle) {
-      if (!this.getModuleInfo(idOf(source, ENTRY))) return;
       const chunks = Object.values(bundle).filter(
         (file) => file.type === 'chunk',
       );
@@ -198,8 +206,6 @@ const idOf = (sourceRoot: string, part: string) =>
 
 function assign(sourceRoot: string, start: Packs, graph: ModuleGraph) {
   const packs = new Map<string, string>();
-  // Browser fixtures also build from the app root, with their own entry.
-  if (!graph.getModuleInfo(idOf(sourceRoot, ENTRY))) return packs;
   const needs = neededModules(graph);
   /** Late parts asked for by what is placed so far. */
   const late = new Set<string>();
