@@ -44,13 +44,16 @@ jobs:
     # already admits merge_group by event, so its outputs were unread there
     # and its runner hop only delayed every later job.
     if: ${{ github.event_name != 'pull_request_target' && github.event_name != 'merge_group' }}
-    # `actions: read` is for merge-group-verdict's run and job listings, which
-    # work undeclared only while the repository is public. This job never
+    # The read grants are for the proof lookups (runs, jobs, the landed pull
+    # request and its statuses), which work undeclared only while the
+    # repository is public. This job never
     # runs on pull_request_target (its `if` above), so no candidate code holds
     # it; the actionlint gate allows the grant only with that exact `if`.
     permissions:
       contents: read
       actions: read
+      pull-requests: read
+      statuses: read
     runs-on: ${{ (vars.STATION_CI_RUNNERS == 'depot' || vars.STATION_CI_RUNNERS == 'depot-queue' && github.event_name == 'merge_group') && 'depot-ubuntu-24.04' || (vars.STATION_CI_RUNNERS == 'blacksmith' || vars.STATION_CI_RUNNERS == 'blacksmith-queue' && github.event_name == 'merge_group') && 'blacksmith-2vcpu-ubuntu-2404' || 'ubuntu-24.04' }}
     timeout-minutes: 10
     outputs:
@@ -60,9 +63,10 @@ jobs:
       # exact SHA and base already passed fast-checks and Merge-queue
       # regression; direct pushes, batches and any lookup failure keep the
       # classifier's answer.
-      # That proof covers only the push's own range. If an earlier landing is
-      # still unproven, the range starts before it and the lane runs.
-      heavy: ${{ steps.merge-group-verdict.outputs.verified == 'true' && steps.landing-base.outputs.base == github.event.before && 'false' || steps.classify.outputs.heavy }}
+      # That proof covers only the push's own range. If an earlier landing that
+      # needs checks is still unproven, the range starts before it and the
+      # lane runs. A direct landing of an unchanged, proven tree counts too.
+      heavy: ${{ steps.merge-group-verdict.outputs.verified == 'true' && steps.landing-base.outputs.settled == 'true' && 'false' || steps.classify.outputs.heavy }}
       # Where the unchecked part of main starts; empty on dispatch.
       base: ${{ steps.landing-base.outputs.base }}
       container: ${{ steps.classify.outputs.container }}
@@ -1264,7 +1268,20 @@ jobs:
         id: delta
         env:
           STATION_UI_BUNDLE_DELTA_BASE: ${{ github.event.pull_request.base.sha }}
+          STATION_FIRST_PAINT_REPORT: ${{ runner.temp }}/ui-first-paint.json
         run: node scripts/ui-bundle-delta-report.mjs
+
+      # Main reads this for a head whose growth the owner approved
+      # (scripts/main-first-paint-budget.mjs).
+      - name: Keep the start size measured on this head
+        if: ${{ steps.delta.outputs.first-paint == 'pass' || steps.delta.outputs.first-paint == 'regression' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: first-paint-${{ github.event.pull_request.head.sha }}
+          path: ${{ runner.temp }}/ui-first-paint.json
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 90
 
   fork-smoke:
     name: Fork pull-request smoke
@@ -1570,6 +1587,63 @@ jobs:
           echo "::error::$message"
           echo "$message" >> "$GITHUB_STEP_SUMMARY"
 
+  # The cold Home start of the combined range on main. Each pull request was
+  # measured against its own merge base, so only this sees landings together.
+  # It runs landed code only. No UI build input in the range ends it before the
+  # install; a commit the merge queue proved never gets here.
+  main-first-paint:
+    name: Main cold Home start
+    needs: classify
+    if: ${{ always() && !cancelled() && github.event_name == 'push' && needs.classify.outputs.heavy == 'true' }}
+    permissions: { contents: read, actions: read, pull-requests: read }
+    runs-on: ubuntu-22.04
+    timeout-minutes: 35
+    outputs:
+      # pass, not-applicable or accounted. `regression` is a finding; empty
+      # means that nothing was measured or judged.
+      state: ${{ steps.budget.outputs.accounted == 'true' && 'accounted' || steps.delta.outputs.first-paint }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        timeout-minutes: 5
+        env:
+          GIT_HTTP_LOW_SPEED_LIMIT: '1'
+          GIT_HTTP_LOW_SPEED_TIME: '60'
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Setup pinned pnpm
+        uses: kontourai/station/.github/actions/setup-verified-pnpm@382b4af65e5f8bc5e3d62bd64ef1eba8653af50f
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version-file: .nvmrc, package-manager-cache: false }
+      - name: Measure the start since the newest green landing
+        id: delta
+        env:
+          STATION_UI_BUNDLE_DELTA_BASE: ${{ needs.classify.outputs.base }}
+          STATION_FIRST_PAINT_REPORT: ${{ runner.temp }}/ui-first-paint.json
+        run: node scripts/ui-bundle-delta-report.mjs
+      - name: Compare growth with what the landings were allowed
+        id: budget
+        if: ${{ steps.delta.outputs.first-paint == 'regression' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          LANDING_BASE: ${{ needs.classify.outputs.base }}
+          STATION_FIRST_PAINT_APPROVERS: ${{ vars.STATION_FIRST_PAINT_APPROVERS }}
+          STATION_FIRST_PAINT_REPORT: ${{ runner.temp }}/ui-first-paint.json
+        run: node scripts/main-first-paint-budget.mjs
+      - name: Keep the measurement
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: main-first-paint-${{ github.sha }}
+          path: ${{ runner.temp }}/ui-first-paint.json
+          if-no-files-found: ignore
+          retention-days: 14
+      - name: Report a start that was not measured
+        if: ${{ !cancelled() && steps.delta.outputs.first-paint == '' }}
+        run: |
+          echo '::error::The cold Home start on main was not measured: infrastructure, not a regression. Re-run this job.'
+          exit 1
+
   # The one answer about a commit on main: did everything pass that lies
   # between the newest green landing and this commit? A replaced or cancelled
   # run has no green verdict, and the next range then includes its landing
@@ -1578,7 +1652,7 @@ jobs:
   # regression, as in the merge queue.
   main-landing-verdict:
     name: Main landing verdict
-    needs: [classify, fast-checks]
+    needs: [classify, fast-checks, main-first-paint]
     if: ${{ always() && github.event_name == 'push' }}
     permissions: { contents: read }
     runs-on: ${{ (vars.STATION_CI_RUNNERS == 'depot' || vars.STATION_CI_RUNNERS == 'depot-queue' && github.event_name == 'merge_group') && 'depot-ubuntu-24.04' || (vars.STATION_CI_RUNNERS == 'blacksmith' || vars.STATION_CI_RUNNERS == 'blacksmith-queue' && github.event_name == 'merge_group') && 'blacksmith-2vcpu-ubuntu-2404' || 'ubuntu-24.04' }}
@@ -1594,8 +1668,10 @@ jobs:
             (.classify.outputs.base | test("^[0-9a-f]{40}$")) and
             (
               (.classify.outputs.heavy == "true" and .["fast-checks"].result == "success" and .["fast-checks"].outputs.landing == "true" and
-                (.["fast-checks"].outputs.coverage | . == "planned" or . == "provisional")) or
-              (.classify.outputs.heavy == "false" and .["fast-checks"].result == "skipped")
+                (.["fast-checks"].outputs.coverage | . == "planned" or . == "provisional") and
+                .["main-first-paint"].result == "success" and
+                (.["main-first-paint"].outputs.state | . == "pass" or . == "not-applicable" or . == "accounted")) or
+              (.classify.outputs.heavy == "false" and .["fast-checks"].result == "skipped" and .["main-first-paint"].result == "skipped")
             )
           ' > /dev/null
       - name: Mark the landing verdict provisional

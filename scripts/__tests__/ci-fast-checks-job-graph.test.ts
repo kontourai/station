@@ -580,9 +580,15 @@ describe('the verdict about a commit on main', () => {
     outcomes: Record<string, Result> = {},
     landing = 'true',
     coverage = 'planned',
+    state = 'pass',
   ) =>
     simulate(jobs, push, {
-      outputs: { ...COMPLETE, classify, 'fast-checks': { landing, coverage } },
+      outputs: {
+        ...COMPLETE,
+        classify,
+        'fast-checks': { landing, coverage },
+        'main-first-paint': { state },
+      },
       outcomes,
     });
 
@@ -603,6 +609,20 @@ describe('the verdict about a commit on main', () => {
     [
       'a lane that did not say what it covered',
       landed({ heavy: 'true', base }, {}, 'true', ''),
+    ],
+    [
+      'a red start size',
+      landed(
+        { heavy: 'true', base },
+        { 'main-first-paint': 'failure' },
+        'true',
+        'planned',
+        'regression',
+      ),
+    ],
+    [
+      'a start size nobody measured',
+      landed({ heavy: 'true', base }, {}, 'true', 'planned', ''),
     ],
     ['an unknown range', landed({ heavy: 'true' })],
     ['a range that could not be found', landed({}, { classify: 'failure' })],

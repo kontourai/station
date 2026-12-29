@@ -91,7 +91,7 @@ jobs:
   # main, on landed code.
   queue-verdict:
     if: github.event_name == 'push'
-    permissions: { contents: read, actions: read }
+    permissions: { contents: read, actions: read, pull-requests: read, statuses: read }
     runs-on: ubuntu-24.04
     timeout-minutes: 8
     outputs:

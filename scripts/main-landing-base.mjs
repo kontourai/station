@@ -5,6 +5,7 @@ import {
   findMergeGroupVerdict,
   githubRequest,
 } from './ci-merge-group-verdict.mjs';
+import { classifyGitRange } from './classify-ci-change.mjs';
 import { invokedDirectly } from './lib/module-entry.mjs';
 
 /**
@@ -211,8 +212,17 @@ export async function main(
     console.log(
       `Landing range starts at ${result.base.slice(0, 12)} (${result.reason})`,
     );
+    // Commits between the proven one and this push that need no check, such
+    // as Nightly's record commits, do not make a proven push unproven.
+    const parent = parentOf(env.GITHUB_SHA);
+    const settled =
+      result.base === parent ||
+      classifyGitRange({ before: result.base, after: parent }).heavy === false;
     if (env.GITHUB_OUTPUT)
-      appendFileSync(env.GITHUB_OUTPUT, `base=${result.base}\n`);
+      appendFileSync(
+        env.GITHUB_OUTPUT,
+        `base=${result.base}\nsettled=${settled}\n`,
+      );
     return 0;
   } catch (error) {
     console.error(

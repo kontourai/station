@@ -19,6 +19,13 @@ import { invokedDirectly } from './lib/module-entry.mjs';
  * - in that run attempt, the `fast-checks` aggregate and the required
  *   `Merge-queue regression` job each concluded `success`.
  *
+ * Without a merge-group run, the pull request's own proof counts when it is
+ * about the very same files: the landed commit has exactly the tree of the
+ * pull request's head, that head already contained the push's `before`, and
+ * its newest `Landing proof` is a success from GitHub Actions. Then the checks
+ * on main would repeat the same tests on the same tree over the same diff. If
+ * main had moved, the trees or the merge base differ and the lane runs.
+ *
  * Anything else (direct or admin pushes, batches, an API error, a timeout,
  * pagination it cannot see past, an unexpected shape) answers `verified:
  * false`, which keeps the classifier's verdict and runs the full lane. Skipping
@@ -141,6 +148,69 @@ export async function findMergeGroupVerdict({
   };
 }
 
+const LANDING_PROOF_CONTEXT = 'Landing proof';
+
+/** Decide from the landed pull request; throws only through `request`. */
+export async function findLandedHeadProof({
+  sha,
+  before,
+  repository,
+  request,
+}) {
+  const api = `repos/${repository}`;
+  const pulls = await request(`${api}/commits/${sha}/pulls?per_page=100`);
+  if (!Array.isArray(pulls)) return unverified('malformed-pull-listing');
+  const landed = pulls.filter(
+    (pull) => pull?.merge_commit_sha === sha && pull.merged_at,
+  );
+  if (landed.length !== 1)
+    return unverified(`landed-pull-request-count-${landed.length}`);
+  const [{ number, base, head }] = landed;
+  if (
+    base?.ref !== 'main' ||
+    base.repo?.full_name !== repository ||
+    head?.repo?.full_name !== repository ||
+    !SHA.test(head.sha ?? '')
+  )
+    return unverified('landed-pull-request-not-ours');
+  const [commit, candidate, comparison] = await Promise.all([
+    request(`${api}/git/commits/${sha}`),
+    request(`${api}/git/commits/${head.sha}`),
+    request(`${api}/compare/${before}...${head.sha}?per_page=1`),
+  ]);
+  if (
+    commit?.sha !== sha ||
+    candidate?.sha !== head.sha ||
+    !SHA.test(commit.tree?.sha ?? '') ||
+    !SHA.test(comparison?.merge_base_commit?.sha ?? '')
+  )
+    return unverified('malformed-landed-commit');
+  if (commit.parents?.length !== 1 || commit.parents[0].sha !== before)
+    return unverified('landed-commit-has-another-parent');
+  if (
+    commit.tree.sha !== candidate.tree?.sha ||
+    comparison.merge_base_commit.sha !== before
+  )
+    return unverified('landed-on-a-newer-main');
+  const statuses = await request(
+    `${api}/commits/${head.sha}/statuses?per_page=100`,
+  );
+  if (!Array.isArray(statuses)) return unverified('malformed-status-listing');
+  // Newest first. One that is no success, or not from Actions, decides too.
+  const proof = statuses.find(
+    (status) => status?.context === LANDING_PROOF_CONTEXT,
+  );
+  if (
+    proof?.state !== 'success' ||
+    proof.creator?.login !== 'github-actions[bot]'
+  )
+    return unverified('landed-head-has-no-proof');
+  return {
+    verified: true,
+    reason: `landing-proof:pull-request-${number}/head:${head.sha}`,
+  };
+}
+
 /**
  * The workflow step: never throws and never exits nonzero. It writes
  * `verified` and `reason` to GITHUB_OUTPUT; only `verified=true` skips work.
@@ -158,7 +228,7 @@ export async function runVerdictStep({
     ) {
       result = unverified('not-a-main-push');
     } else {
-      result = await findMergeGroupVerdict({
+      const landing = {
         sha: env.GITHUB_SHA,
         before: env.PUSH_BEFORE,
         repository: env.GITHUB_REPOSITORY,
@@ -167,7 +237,10 @@ export async function runVerdictStep({
           fetchImpl,
           apiUrl: env.GITHUB_API_URL,
         }),
-      });
+      };
+      result = await findMergeGroupVerdict(landing);
+      if (result.reason === 'no-merge-group-run')
+        result = await findLandedHeadProof(landing);
     }
   } catch (error) {
     result = unverified(`lookup-failed: ${error?.message ?? String(error)}`);
@@ -182,12 +255,12 @@ export async function runVerdictStep({
   // so it still fails closed but as a warning.
   const lookupBroken =
     !result.verified &&
-    !/^(?:not-a-main-push$|no-merge-group-run$|queue-base-differs-from-push-before$|merge-group-run-|required-job-not-success:)/.test(
+    !/^(?:not-a-main-push$|no-merge-group-run$|landed-(?:pull-request-|commit-|on-|head-)|queue-base-differs-from-push-before$|merge-group-run-|required-job-not-success:)/.test(
       reason,
     );
   log(
     result.verified
-      ? `::notice::Merge queue already verified this exact SHA (${reason}); the heavy push lane is skipped.`
+      ? `::notice::This exact tree is already verified (${reason}); the heavy push lane is skipped.`
       : lookupBroken
         ? `::warning title=Merge-queue verdict lookup failed::Could not read the merge-queue verdict (${reason.replaceAll('%', '%25')}); the push runs the classifier's full lane.`
         : `::notice::No reusable merge-queue verdict (${reason}); the push runs the classifier's full lane.`,

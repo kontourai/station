@@ -9,6 +9,7 @@
  * `first-paint` says what is known about the start size: `pass`,
  * `regression`, or `not-applicable` when no UI build input changed. It stays
  * empty when a build or the probe failed, and `Landing proof` refuses that.
+ * On main the range is everything since the newest green landing.
  *
  * Scoping runs before dependency installation. If a measurement fails,
  * the job reports why in a notice.
@@ -293,7 +294,9 @@ function measureComparisonBase(baseSha) {
   try {
     const measurement = installBuildAndMeasure(root);
     // Both independently installed production builds exist only here.
-    if (process.env.GITHUB_EVENT_NAME === 'pull_request_target') {
+    if (
+      ['pull_request_target', 'push'].includes(process.env.GITHUB_EVENT_NAME)
+    ) {
       try {
         runNpm(['run', 'install:playwright:ci'], candidateRoot, process.env);
         runNpm(
@@ -303,6 +306,9 @@ function measureComparisonBase(baseSha) {
             '--',
             join(root, DELTA_BUILD_DIR),
             join(candidateRoot, DELTA_BUILD_DIR),
+            ...(process.env.STATION_FIRST_PAINT_REPORT
+              ? [process.env.STATION_FIRST_PAINT_REPORT]
+              : []),
           ],
           candidateRoot,
           process.env,

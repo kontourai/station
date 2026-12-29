@@ -1444,12 +1444,23 @@ in the range until a later run has passed over it. For commits from before
 these verdicts, the merge queue's proof of that exact commit counts instead.
 [`main-landing-base.mjs`](../../scripts/main-landing-base.mjs) fails the run when
 it cannot prove a starting point. A commit that the merge queue already proved
-is not checked twice, unless an earlier landing is still unproven. The iOS push
+is not checked twice, and neither is a direct landing whose files are exactly
+those of the proven pull-request head on the same parent. In both cases an
+earlier landing that is still unproven brings the checks back; Nightly's record
+commits change only generated documentation and do not. The iOS push
 run builds native inputs too, unless the queue already built that commit.
 
 These verdicts have the same bounds as the merge queue: tests that the plan
 defers belong to the full regression, which a release still needs on its exact
-commit. The start size is judged per pull request, not again on main.
+commit.
+
+`Main cold Home start` measures the start over the whole range when a UI build
+input changed in it. The range may grow by what its landings were allowed: the
+normal allowance each, or, where the owner approved more for a head, what was
+measured on exactly that head
+([`main-first-paint-budget.mjs`](../../scripts/main-first-paint-budget.mjs)).
+Growth beyond that comes from the combination and fails. A failed build,
+browser or lookup fails too, but says that nothing was measured.
 
 On merge groups alone, a failed shard stops its matrix siblings.
 The shards and statics check the public jobs API with

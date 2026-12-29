@@ -7,6 +7,7 @@ import { promisify } from 'node:util';
 import { describe, expect, it } from 'vitest';
 import { trackTempDirs } from '../../src-server/__test-utils__/temp-dirs.js';
 import {
+  findLandedHeadProof,
   findMergeGroupVerdict,
   githubRequest,
   runVerdictStep,
@@ -74,6 +75,116 @@ function jobsWith(mutate: (jobs: Json[], listing: Json) => void) {
   mutate(listing.jobs, listing);
   return listing;
 }
+
+describe('findLandedHeadProof', () => {
+  const head = 'a'.repeat(40);
+  const tree = 'b'.repeat(40);
+  const api = `repos/${REPOSITORY}`;
+  const full = { full_name: REPOSITORY };
+  const landed = () => ({
+    pull: {
+      number: 7,
+      merge_commit_sha: SHA,
+      merged_at: '2026-12-28T00:00:00Z',
+      base: { ref: 'main', repo: full },
+      head: { sha: head, repo: full },
+    },
+    commit: {
+      sha: SHA,
+      tree: { sha: tree },
+      parents: [{ sha: BEFORE }],
+    },
+    candidate: { sha: head, tree: { sha: tree } },
+    comparison: { merge_base_commit: { sha: BEFORE } },
+    statuses: [
+      {
+        context: 'Landing proof',
+        state: 'success',
+        creator: { login: 'github-actions[bot]' },
+      },
+    ],
+  });
+  const prove = (change: (state: ReturnType<typeof landed>) => void) => {
+    const state = landed();
+    change(state);
+    const { request } = requestFrom({
+      [`${api}/commits/${SHA}/pulls?per_page=100`]: [
+        state.pull,
+      ] as unknown as Json,
+      [`${api}/git/commits/${SHA}`]: state.commit,
+      [`${api}/git/commits/${head}`]: state.candidate,
+      [`${api}/compare/${BEFORE}...${head}?per_page=1`]: state.comparison,
+      [`${api}/commits/${head}/statuses?per_page=100`]:
+        state.statuses as unknown as Json,
+    });
+    return findLandedHeadProof({
+      sha: SHA,
+      before: BEFORE,
+      repository: REPOSITORY,
+      request,
+    });
+  };
+
+  it('reuses the proof of a head with exactly the landed tree and base', async () => {
+    expect(await prove(() => {})).toEqual({
+      verified: true,
+      reason: `landing-proof:pull-request-7/head:${head}`,
+    });
+  });
+
+  it.each<[string, (state: ReturnType<typeof landed>) => void]>([
+    [
+      'main had moved and the trees differ',
+      (state) => {
+        state.candidate.tree.sha = 'c'.repeat(40);
+      },
+    ],
+    [
+      'the head started from an older main',
+      (state) => {
+        state.comparison.merge_base_commit.sha = 'c'.repeat(40);
+      },
+    ],
+    [
+      'the push carried more than this landing',
+      (state) => {
+        state.commit.parents[0].sha = 'c'.repeat(40);
+      },
+    ],
+    [
+      'the head came from a fork',
+      (state) => {
+        state.pull.head.repo = { full_name: 'fork/station' };
+      },
+    ],
+    [
+      'the pull request landed as another commit',
+      (state) => {
+        state.pull.merge_commit_sha = 'c'.repeat(40);
+      },
+    ],
+    [
+      'the head has no landing proof',
+      (state) => {
+        state.statuses = [];
+      },
+    ],
+    [
+      'the newest proof is pending again',
+      (state) => {
+        state.statuses.unshift({ ...state.statuses[0], state: 'pending' });
+      },
+    ],
+    [
+      'somebody else set the status',
+      (state) => {
+        state.statuses[0].creator.login = 'somebody';
+      },
+    ],
+  ])('runs the full lane when %s', async (_name, change) => {
+    expect((await prove(change)).verified).toBe(false);
+  });
+});
 
 describe('findMergeGroupVerdict', () => {
   it('reuses the verdict of a real queue landing whose base is the push before', async () => {
@@ -412,11 +523,17 @@ describe('runVerdictStep (fail open)', () => {
     const result = await runVerdictStep({
       env: mainPush(outputFile()),
       log: (line: string) => lines.push(line),
-      fetchImpl: async () => respond({ total_count: 0, workflow_runs: [] }),
+      fetchImpl: async (url: string | URL | Request) =>
+        String(url).includes('/pulls')
+          ? respond([])
+          : respond({ total_count: 0, workflow_runs: [] }),
     });
-    expect(result).toEqual({ verified: false, reason: 'no-merge-group-run' });
+    expect(result).toEqual({
+      verified: false,
+      reason: 'landed-pull-request-count-0',
+    });
     expect(lines).toEqual([
-      "::notice::No reusable merge-queue verdict (no-merge-group-run); the push runs the classifier's full lane.",
+      "::notice::No reusable merge-queue verdict (landed-pull-request-count-0); the push runs the classifier's full lane.",
     ]);
   });
 

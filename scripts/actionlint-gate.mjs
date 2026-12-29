@@ -421,6 +421,11 @@ function matchesPolicyDigest(document, digest) {
 }
 
 const UI_FIRST_PAINT_JOB = 'ui-first-paint';
+// Runs only on a push to main, so on landed code. Pinned whole, because two
+// of its steps read run data and pull requests with the job's read-only token.
+const MAIN_FIRST_PAINT_JOB = 'main-first-paint';
+const MAIN_FIRST_PAINT_JOB_SHA256 =
+  '48ec6d328a7827bd7a7675e9bb5b113e981d509a8cfc5b515780739ab9dde175';
 const UI_BUNDLE_DELTA_JOB = 'ui-bundle-delta';
 const UI_BUNDLE_DELTA_CONDITION = `\${{ always() && !cancelled() && needs.pr-admission.outputs.heavy != 'false' && github.event_name == 'pull_request_target' && (github.event.action != 'edited' || github.event.changes.base) && (github.event.action != 'auto_merge_enabled' || vars.STATION_PR_HEAVY_CHECKS == 'when-armed') && github.event.pull_request.head.repo.full_name == github.repository }}`;
 const UI_BUNDLE_DELTA_STEP = Object.freeze({
@@ -445,6 +450,7 @@ const PRIMARY_ROUTER_JOBS = new Set([
   'fork-smoke',
   UI_BUNDLE_DELTA_JOB,
   UI_FIRST_PAINT_JOB,
+  MAIN_FIRST_PAINT_JOB,
   'full-regression',
   'manual-completion-diagnostics',
   'repo-scans',
@@ -973,7 +979,7 @@ function isExactDocsGateCall(file, jobId, job) {
 const CANDIDATE_FREE_JOBS = new Map([
   [
     'build-ios.yml#queue-verdict',
-    '362847d4754fa81d24b8ebc0838b2e02d3cecb25380efba3a146a6d64a047ddf',
+    '2105e1ddc0026d4efdf335dfe6864245f11247921e3cf8c43f3ad2435493c3cb',
   ],
   [
     'build-ios.yml#confirm-first',
@@ -993,7 +999,7 @@ const CANDIDATE_FREE_JOBS = new Map([
   ],
   [
     'windows-pr-verification.yml#landing-range',
-    'ffca42582b29ce2e8b5f5801943e22f910e16fc21ddee17be81dfb5bfb3123c8',
+    '66a0ece5aef88df1c49cff9549edf07d193effaf0fcf7c9bbaabacb05cbac95a',
   ],
   [
     'windows-pr-verification.yml#windows-landing-verdict',
@@ -1757,6 +1763,7 @@ function uiBundleDeltaJobFindings(file, job) {
     ...unapprovedActionFindings(file, jobId, job, [
       'actions/checkout@',
       'actions/setup-node@',
+      'actions/upload-artifact@',
     ]),
     ...unapprovedShellFindings(file, jobId, job, [
       { name: UI_BUNDLE_DELTA_STEP.name, run: UI_BUNDLE_DELTA_STEP.run },
@@ -1874,8 +1881,10 @@ function ciCredentialFindings(file, jobs) {
       if (jobId === 'pr-admission' && isExactPrAdmission(job)) return false;
       if (isExactMergeQueueRegressionAggregate(file, jobId, job)) return false;
       if (
-        jobId === UI_FIRST_PAINT_JOB &&
-        matchesPolicyDigest(job, UI_FIRST_PAINT_JOB_SHA256)
+        (jobId === UI_FIRST_PAINT_JOB &&
+          matchesPolicyDigest(job, UI_FIRST_PAINT_JOB_SHA256)) ||
+        (jobId === MAIN_FIRST_PAINT_JOB &&
+          matchesPolicyDigest(job, MAIN_FIRST_PAINT_JOB_SHA256))
       )
         return false;
       if (jobId === 'classify')
@@ -3028,8 +3037,10 @@ function primaryCiRouterFindings(file, document) {
       !isExactSourcePublisher(file, jobId, job) &&
       !(jobId === 'pr-admission' && isExactPrAdmission(job)) &&
       !(
-        jobId === UI_FIRST_PAINT_JOB &&
-        matchesPolicyDigest(job, UI_FIRST_PAINT_JOB_SHA256)
+        (jobId === UI_FIRST_PAINT_JOB &&
+          matchesPolicyDigest(job, UI_FIRST_PAINT_JOB_SHA256)) ||
+        (jobId === MAIN_FIRST_PAINT_JOB &&
+          matchesPolicyDigest(job, MAIN_FIRST_PAINT_JOB_SHA256))
       ) &&
       !(
         jobId === 'delivery-plan' &&
@@ -3060,9 +3071,13 @@ function primaryCiRouterFindings(file, document) {
       !(
         jobId === 'classify' &&
         job.if === EXACT_TARGET_SKIP_GUARDS.classify &&
-        hasExactKeys(job.permissions, ['contents', 'actions']) &&
-        job.permissions.contents === 'read' &&
-        job.permissions.actions === 'read'
+        hasExactKeys(job.permissions, [
+          'contents',
+          'actions',
+          'pull-requests',
+          'statuses',
+        ]) &&
+        Object.values(job.permissions).every((access) => access === 'read')
       )
     )
       findings.push({
@@ -3379,6 +3394,14 @@ function primaryCiRouterFindings(file, document) {
       jobId: UI_FIRST_PAINT_JOB,
       message:
         'Cold Home first paint must retain its reviewed merge-group runner, read-only permissions and step-scoped token',
+    });
+  const mainPaint = jobs[MAIN_FIRST_PAINT_JOB];
+  if (mainPaint && !matchesPolicyDigest(mainPaint, MAIN_FIRST_PAINT_JOB_SHA256))
+    findings.push({
+      file,
+      jobId: MAIN_FIRST_PAINT_JOB,
+      message:
+        'the cold Home start on main must retain its reviewed push-only admission, checkout, read-only permissions and step-scoped token',
     });
   if (jobs[UI_BUNDLE_DELTA_JOB])
     findings.push(...uiBundleDeltaJobFindings(file, jobs[UI_BUNDLE_DELTA_JOB]));
