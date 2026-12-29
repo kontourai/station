@@ -38,7 +38,7 @@
 }
 
 .auth-badge--waiting {
-  gap: 8px;
+  gap: var(--k-space-2, 8px);
   min-inline-size: 0;
   max-inline-size: 100%;
   color: var(--text-secondary, #9ca3af);
