@@ -113,7 +113,7 @@ describe('the plan', () => {
       [model, recovery, chat],
       [recovery, model, chat],
     ]) {
-      const plan = planParts(names, entries, (path) =>
+      const plan = planParts(names, entries, (path: string) =>
         readFileSync(path, 'utf8'),
       );
       expect(plan.left).toBe(0);
