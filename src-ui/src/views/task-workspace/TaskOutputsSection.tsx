@@ -25,7 +25,7 @@ import {
 import { ActionRow } from '../../components/ActionRow';
 import { Button } from '../../components/Button';
 import { Dialog } from '../../components/Dialog';
-import { Empty, ErrorState, SkeletonBlock } from '../../components/state';
+import { AttachedNotice, Empty, SkeletonBlock } from '../../components/state';
 import {
   useApiBase,
   useHostRequestAuthorityScope,
@@ -248,11 +248,7 @@ export function TaskOutputsSection({
             </>
           }
         >
-          <p id={confirmationHint} className="station-dialog__message">
-            This removes this immutable output from the Task. Type its exact
-            title to confirm.
-          </p>
-          <label className="task-outputs__confirmation">
+          <label>
             <span className="editor-label">Output title</span>
             <input
               className="editor-input"
@@ -263,9 +259,19 @@ export function TaskOutputsSection({
               disabled={remove.isPending}
             />
           </label>
-          {deleteError && (
-            <ErrorState variant="compact" mark="glyph" title={deleteError} />
-          )}
+          <div id={confirmationHint}>
+            <AttachedNotice
+              className="task-outputs__confirmation"
+              notice={
+                deleteError ? { tone: 'warning', text: deleteError } : null
+              }
+            >
+              <p className="station-dialog__message">
+                This removes this immutable output from the Task. Type its exact
+                title to confirm.
+              </p>
+            </AttachedNotice>
+          </div>
         </Dialog>
       ) : null}
     </section>

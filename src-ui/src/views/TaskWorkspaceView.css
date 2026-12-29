@@ -854,8 +854,9 @@
   line-height: 1.5;
 }
 
+/* The instruction and a wrapped refusal share the space below the input. */
 .task-outputs__confirmation {
-  display: block;
+  min-block-size: 4lh;
   margin-top: var(--k-space-4);
 }
 

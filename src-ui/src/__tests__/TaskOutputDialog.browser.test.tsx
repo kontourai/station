@@ -148,16 +148,23 @@ for (const [width, height] of [
       await field.fill(`${title} `);
       await browserExpect(remove).toBeDisabled();
       await field.fill(title);
+      const positions = () =>
+        Promise.all(
+          [field, cancel, remove].map((control) => control.boundingBox()),
+        );
+      const ready = await positions();
       await remove.click();
       for (const control of [field, cancel, remove])
         await browserExpect(control).toBeDisabled();
       await page.keyboard.press('Escape');
       await browserExpect(dialog).toBeVisible();
       release();
-      const alert = dialog.getByRole('alert');
-      await browserExpect(alert).toContainText('Couldn’t delete');
+      const refusal = dialog.getByRole('status');
+      await browserExpect(refusal).toContainText('Couldn’t delete');
+      await browserExpect(refusal).toBeInViewport({ ratio: 1 });
+      expect(await positions()).toEqual(ready);
       expect(
-        await alert.evaluate((el) => el.scrollWidth <= el.clientWidth),
+        await refusal.evaluate((el) => el.scrollWidth <= el.clientWidth),
       ).toBe(true);
       const shots = process.env.STATION_TASK_OUTPUT_SCREENSHOTS;
       if (shots)
