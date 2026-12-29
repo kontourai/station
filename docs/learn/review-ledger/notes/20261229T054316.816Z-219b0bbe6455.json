@@ -1,0 +1,29 @@
+{
+  "revision": "5f27c5f06e8d74ef7798850cc8fbcff4cbb3d9b1",
+
+  "notes": [
+    {"path":"docs/adr/0009-treat-knowledge-stores-as-canonical-and-index-as-derived.md","note":"The historical decision keeps the file store authoritative and the search index derived. Cleaning the index after chat deletion or clearing history follows that split. The current guide still distinguishes separate Neo4j copies.","inputs":["docs/adr/0009-treat-knowledge-stores-as-canonical-and-index-as-derived.md","docs/guides/knowledge.md"]},
+
+    {"path":"docs/architecture/modules/knowledge.md","note":"ChatsLeftInIndex records pending IDs, removes them after the index answers and retries after contention or restart. The owner route also cleans up after clearing stored history. The private memory journal and review store remain separate from this chat queue.","inputs":["docs/architecture/modules/knowledge.md"]},
+
+    {"path":"docs/guides/knowledge.md","note":"The guide distinguishes a selected private memory from chat history, explains dependent titles and surviving copies, and describes manual retry after an uncertain reply. Checked the dialog against the SDK and memory route, including refreshed previews on memory_changed and deferred file cleanup. Unreadable named records stay out of recall and keep their reviews.","inputs":["docs/guides/knowledge.md","src-server/knowledge-store/memory-review.ts","src-ui/src/views/settings/MemoryDelete.tsx","src-ui/src/views/settings/__tests__/MemoryReview.test.tsx"]},
+
+    {"path":"docs/plans/memory-and-sources.md","note":"The rollout still calls for evidence across dependent claims, older indexes and rebuild recovery. The guide describes the owner’s private memory preview and limits on copies. It makes no general guarantee for every source or the rollout as a whole.","inputs":["docs/plans/memory-and-sources.md","docs/guides/knowledge.md"]},
+
+    {"path":"docs/reference/api.md","note":"The owner route returns memory_changed on a stale revision and a boolean cleaned on confirmed deletion. The guide to retrying the same revision agrees with the repeat request test. Clearing stored history also schedules index cleanup while the context route keeps its existing ownership checks and response shape.","inputs":["docs/reference/api.md","src-server/knowledge-store/memory-review.ts","src-server/routes/chat/conversations.ts"]},
+
+    {"path":"docs/reference/station-docs.md","note":"The static manual still describes how architecture topics are shipped. Regeneration includes the Knowledge description of pending chat IDs and retries without changing the credential-free documentation tool or the topic catalog.","inputs":["docs/reference/station-docs.md","src-server/tools/station-docs-content.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"First chat, copied chat and side chat instructions still use the same entry points. Closing a tab leaves the chat stored. The cleanup follows a removed chat or cleared history and leaves the source of a deleted side chat in place.","inputs":["docs/user/getting-started.md","src-server/routes/chat/conversations.ts"]},
+
+    {"path":"docs/design/shared-task-channels.md","note":"The linked shared Task decision still names one agent request. The private memory revision and cleanup result belong to a separate owner-only route and leave shared Task requests unchanged.","inputs":["docs/design/shared-task-channels.md","docs/reference/api.md"]},
+
+    {"path":"docs/design/terminal.md","note":"Checked the linked terminal socket and output session sections. The new memory deletion response handling changes neither the credit protocol nor the terminal session controls.","inputs":["docs/design/terminal.md","docs/reference/api.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"The integration guide still points external callers to the API and SDK references and asks them to verify version, authentication, success and refusal. The references now explain how to distinguish a stale memory revision from an unconfirmed response.","inputs":["docs/guides/integrating-station.md","docs/reference/api.md","docs/reference/sdk.md"]},
+
+    {"path":"docs/reference/sdk.md","note":"The SDK preserves the code from an explicit failure, validates the preview titles and revision, and requires a boolean cleaned on success. Verified the retry and refusal descriptions against the SDK tests and the Settings dialog.","inputs":["docs/reference/sdk.md"]},
+
+    {"path":"packages/sdk/AGENTS.md","note":"The SDK guide remains the public surface for the new optional error code and confirmed removal behavior. No export map or plugin import changes were needed. The Settings consumer tests exercise the SDK through fetch.","inputs":["packages/sdk/AGENTS.md","docs/reference/sdk.md"]}
+  ]
+}
