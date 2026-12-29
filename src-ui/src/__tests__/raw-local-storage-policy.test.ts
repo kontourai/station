@@ -83,6 +83,7 @@ const ALLOWED_COMPUTED_KEY_FILES = new Set([
   'views/home/home-viewer.ts', // Whose Home this device showed last, `Owner` or `Member`, so an invited person does not get the owner's page while the Station can't say who is looking. It only picks the page and grants nothing; any other value is ignored. The prefix is module-private and the export takes the Station's address, never a raw key. One word per Station address opened here, never removed, so it grows only with those addresses. Not a setting and never sent.
   'utils/home-card-dismissals.ts', // Which Home cards this device closed, kept per verified Station: the key is `[module-private prefix, authority namespace]` and never leaves the module, every export takes a semantic card id and namespace, and with no verified authority nothing is read or written. Bounded to five known card ids, not a setting and never sent to the server.
   'utils/inbox-dismissal-store.ts', // Authority-partitioned bounded dismissal map; storageKey is private and exported operations accept work-item identity and namespace, never a raw key.
+  'views/settings/account-sharing-review-draft.ts', // Interrupted native sharing review: only the proposed choice and its expiry, keyed by Station address and operator namespace. Removed when the dialog finishes or the draft is taken; an expired draft is discarded on read. Not a setting, never a review URL or decision grant.
 ]);
 
 function productionFiles(directory: string): string[] {

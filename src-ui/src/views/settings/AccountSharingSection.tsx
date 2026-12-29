@@ -34,6 +34,10 @@ import {
   type ReviewNotDecided,
 } from '../../platform/native/accountSharingConsent';
 import { userFacingErrorMessage } from '../../utils/errorText';
+import {
+  rememberSharingReview,
+  takeInterruptedSharingDraft,
+} from './account-sharing-review-draft';
 import { settingsRow } from './settings-catalog';
 
 /** How often to look again while the Station restarts into a change. */
@@ -160,58 +164,6 @@ interface SharingConfirmation {
   choice: AccountSharingChoice;
 }
 
-// The native requester session dies with the app. Save only the proposed
-// setting, never a review URL, request ID or permission to send a decision.
-function rememberReview(key: string, request: SharingConfirmation) {
-  const value = JSON.stringify({
-    choice: request.choice,
-    expiresAt: request.expiresAt,
-  });
-  try {
-    localStorage.setItem(key, value);
-  } catch {
-    return;
-  }
-  return () => {
-    try {
-      if (localStorage.getItem(key) === value) localStorage.removeItem(key);
-    } catch {
-      // A storage failure cannot change the result of the system dialog.
-    }
-  };
-}
-
-function takeInterruptedDraft(
-  key: string,
-  view: AccountSharingSettingView,
-): AccountSharingChoice | undefined {
-  try {
-    const raw = localStorage.getItem(key);
-    if (!raw) return;
-    localStorage.removeItem(key);
-    const { choice, expiresAt } = JSON.parse(raw);
-    if (
-      typeof expiresAt !== 'number' ||
-      expiresAt <= Date.now() ||
-      view.source !== 'setting' ||
-      view.pending?.ready ||
-      view.storedUnreadable
-    )
-      return;
-    if (choice.enabled === false) return { enabled: false };
-    if (
-      choice.enabled === true &&
-      view.origins.some(
-        (option) =>
-          !option.unavailable && option.origin === choice.publicOrigin,
-      )
-    )
-      return { enabled: true, publicOrigin: choice.publicOrigin };
-  } catch {
-    // Recovery is optional on devices that block local storage.
-  }
-}
-
 interface SharingError {
   title: string;
   description?: string;
@@ -306,10 +258,7 @@ function SharingControls({
   const [confirmation, setConfirmation] = useState<SharingConfirmation>();
   const native = accountSharingConsentReviewMode() === 'native';
   const { namespace } = useAuthorityPersistence();
-  const recoveryKey =
-    native && namespace
-      ? JSON.stringify(['station.sharing-review', authority.apiBase, namespace])
-      : undefined;
+  const recoveryReady = Boolean(native && namespace);
   const [error, setError] = useState<SharingError>();
   const [reviewing, setReviewing] = useState(false);
   const [commitDelayed, setCommitDelayed] = useState(false);
@@ -359,7 +308,8 @@ function SharingControls({
   const recovered = useRef(false);
   useEffect(() => {
     if (
-      !recoveryKey ||
+      !recoveryReady ||
+      !namespace ||
       recovered.current ||
       !query.isFetchedAfterMount ||
       !query.isSuccess ||
@@ -367,10 +317,21 @@ function SharingControls({
     )
       return;
     recovered.current = true;
-    const saved = takeInterruptedDraft(recoveryKey, view);
+    const saved = takeInterruptedSharingDraft(
+      authority.apiBase,
+      namespace,
+      view,
+    );
     if (saved && !sameChoice(saved, activeChoice(view)))
       setDraft((current) => current ?? saved);
-  }, [recoveryKey, query.isFetchedAfterMount, query.isSuccess, view]);
+  }, [
+    recoveryReady,
+    namespace,
+    authority.apiBase,
+    query.isFetchedAfterMount,
+    query.isSuccess,
+    view,
+  ]);
   useEffect(() => {
     if (
       query.isSuccess &&
@@ -602,9 +563,15 @@ function SharingControls({
     setError(undefined);
     setReviewing(true);
     setConfirmation({ ...request, opened: true });
-    const forget = recoveryKey
-      ? rememberReview(recoveryKey, request)
-      : undefined;
+    const forget =
+      recoveryReady && namespace
+        ? rememberSharingReview(
+            authority.apiBase,
+            namespace,
+            request.choice,
+            request.expiresAt,
+          )
+        : undefined;
     // A late read may already include this decision. Snapshot only what
     // arrived while the dialog was open, without delaying the restart watch.
     let previousApplyAt = request.previousApplyAt;
