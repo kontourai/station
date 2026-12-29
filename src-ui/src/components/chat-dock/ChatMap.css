@@ -206,6 +206,9 @@
 .chat-map__offline {
   padding: var(--k-space-3);
 }
+.chat-map__offline > ul {
+  padding-inline-start: var(--k-space-5);
+}
 
 .chat-map[data-phone] {
   --map-gap: var(--k-space-3);
