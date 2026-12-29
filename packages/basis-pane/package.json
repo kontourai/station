@@ -43,7 +43,7 @@
     "access": "public"
   },
   "dependencies": {
-    "@modelcontextprotocol/ext-apps": "^2.1.0",
+    "@modelcontextprotocol/ext-apps": "^2.2.0",
     "@kontourai/station-contracts": "^0.15.0",
     "@kontourai/station-sdk": "^0.15.0",
     "@kontourai/surface": "^6.3.0",
@@ -55,9 +55,9 @@
   "devDependencies": {
     "@testing-library/dom": "^10.4.2",
     "@testing-library/react": "^16.3.3",
-    "@types/react": "^19.3.3",
+    "@types/react": "^19.3.4",
     "esbuild": "^0.28.2",
-    "jsdom": "^31.0.1",
+    "jsdom": "^31.3.0",
     "typescript": "7.0.2",
     "vitest": "4.1.12"
   }
