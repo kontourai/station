@@ -977,38 +977,38 @@ function VerifiedStep({
             .filter(Boolean)
             .join(' ') || undefined}
         </PageCallout>
-      ) : turnedOff ? (
-        <PageCallout
-          calloutId="provider-turned-off"
-          tone="warning"
-          filled
-          icon={<WarningGlyph />}
-          role="alert"
-          titleAs="h2"
-          title={`${current.name} is turned off.`}
-          ariaLabel="Provider turned off"
-        >
-          Open the provider, select Enabled under Advanced and save before
-          routing an engine through it.
-        </PageCallout>
       ) : (
         <PageCallout
-          calloutId="provider-saved-unconfirmed"
+          calloutId={
+            turnedOff ? 'provider-turned-off' : 'provider-saved-unconfirmed'
+          }
           tone="warning"
           filled
           icon={<WarningGlyph />}
           role="alert"
           titleAs="h2"
-          title={`${saved.name} is saved, but Station could not confirm it afterwards.`}
-          ariaLabel="Provider saved, not confirmed"
+          title={
+            turnedOff
+              ? `${current.name} is turned off.`
+              : `${saved.name} is saved, but Station could not confirm it afterwards.`
+          }
+          ariaLabel={
+            turnedOff ? 'Provider turned off' : 'Provider saved, not confirmed'
+          }
         >
-          {recheck.state === 'failed'
-            ? (shortReason(recheck.reason) ??
-              'The connection check failed after saving.')
-            : recheck.state === 'unknown'
-              ? 'Station received no result for the check after saving.'
-              : 'Station needs to check the saved address and its formats again.'}{' '}
-          Open the provider and choose Retry check.
+          {turnedOff ? (
+            'Open the provider, select Enabled under Advanced and save before routing an engine through it.'
+          ) : (
+            <>
+              {recheck.state === 'failed'
+                ? (shortReason(recheck.reason) ??
+                  'The connection check failed after saving.')
+                : recheck.state === 'unknown'
+                  ? 'Station received no result for the check after saving.'
+                  : 'Station needs to check the saved address and its formats again.'}{' '}
+              Open the provider and choose Retry check.
+            </>
+          )}
         </PageCallout>
       )}
       {confirmed && (
