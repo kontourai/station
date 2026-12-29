@@ -8,11 +8,13 @@ import type { DirectWebDriver } from './direct-webdriver.js';
  */
 export async function reportVisible(
   driver: DirectWebDriver,
+  onReady?: () => void,
 ): Promise<'hidden' | 'visible'> {
   await driver.waitUntil(
     () => driver.execute(() => document.readyState !== 'loading'),
     { timeout: 60_000, timeoutMsg: 'The app page never loaded.' },
   );
+  onReady?.();
   return driver.execute(() => {
     const wasHidden = document.visibilityState === 'hidden';
     if (wasHidden) {

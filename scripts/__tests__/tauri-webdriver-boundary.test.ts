@@ -1,11 +1,22 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { runInNewContext } from 'node:vm';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import {
   DirectWebDriver,
   SCRIPT_TIMEOUT_MS,
+  webDriverFailureKind,
 } from '../../tests/tauri-shell/direct-webdriver';
 import {
+  captureSidecarExit,
+  publicSidecarExit,
+} from '../../tests/tauri-shell/packaged-start-diagnostic.js';
+import {
+  type HomeStep,
+  waitForHome,
+} from '../../tests/tauri-shell/packaged-start-page.js';
+import {
+  packagedComparisonEnv,
   SHELL_E2E_LANES,
   tauriShellBinaryCandidates,
 } from '../run-tauri-shell-e2e.mjs';
@@ -14,6 +25,176 @@ const root = new URL('../../', import.meta.url);
 const read = (path: string) => readFileSync(new URL(path, root), 'utf8');
 
 describe('Tauri embedded WebDriver boundary', () => {
+  test('requires the requested older build only for packaged start', () => {
+    const request = { STATION_TAURI_E2E_OLDER_SHA: 'a'.repeat(40) };
+    const comparison = {
+      ...request,
+      STATION_TAURI_E2E_OLDER_BINARY: '/older app/station',
+    };
+    expect(() => packagedComparisonEnv('packaged-start', request)).toThrow(
+      /older binary/,
+    );
+    expect(
+      packagedComparisonEnv('packaged-start', {
+        ...comparison,
+        UNRELATED: 'private',
+      }),
+    ).toEqual(comparison);
+    expect(packagedComparisonEnv('packaged-start', {})).toEqual({});
+    expect(packagedComparisonEnv('device-pane', comparison)).toEqual({});
+  });
+
+  describe('packaged Home diagnostics', () => {
+    afterEach(() => vi.unstubAllGlobals());
+
+    function homeDriver(failAt: number, code: string) {
+      const driver = new DirectWebDriver(23783);
+      driver.sessionId = 'private-session';
+      let calls = 0;
+      vi.stubGlobal('fetch', async (url: string, init: RequestInit) => {
+        const { script, value } = JSON.parse(String(init.body));
+        if (++calls === failAt) {
+          return Response.json(
+            { value: { error: code, message: 'private message' } },
+            { status: 500 },
+          );
+        }
+        if (url.endsWith('/element')) {
+          expect(value).toBe('main .start-composer textarea');
+          return Response.json({ value: { ELEMENT: 'composer' } });
+        }
+        const document = {
+          readyState: 'complete',
+          visibilityState: 'visible',
+          querySelector: () => ({
+            innerText: 'private page',
+            querySelectorAll: () => [],
+          }),
+        };
+        return Response.json({
+          value: runInNewContext(`(function(){${script}})()`, { document }),
+        });
+      });
+      return driver;
+    }
+
+    test.each([
+      [1, 'invalid session id', 'ready-state', 'invalid session id'],
+      [2, 'script timeout', 'visibility', 'script timeout'],
+      [2, 'private code', 'visibility', 'other webdriver error'],
+      [3, 'no such window', 'on-screen', 'no such window'],
+      [4, 'no such frame', 'find-element', 'no such frame'],
+    ] as const)(
+      'reports only safe facts when request %i fails with %s',
+      async (at, code, step, kind) => {
+        let homeStep: HomeStep | undefined;
+        const attempt = waitForHome(homeDriver(at, code), (current) => {
+          homeStep = current;
+        });
+        await expect(attempt).rejects.toMatchObject({ webDriverError: code });
+        const failure = await attempt.catch((error) => ({
+          homeStep,
+          errorKind: webDriverFailureKind(error),
+        }));
+        expect(failure).toEqual({ homeStep: step, errorKind: kind });
+      },
+    );
+
+    test('looks at the page again after a missing composer and accepts a later match', async () => {
+      const steps: HomeStep[] = [];
+      await waitForHome(homeDriver(4, 'no such element'), (step) =>
+        steps.push(step),
+      );
+      expect(steps).toEqual([
+        'ready-state',
+        'visibility',
+        'on-screen',
+        'find-element',
+        'on-screen',
+        'find-element',
+      ]);
+    });
+
+    test('distinguishes exhausting the polling budget from a single script timeout', async () => {
+      const driver = new DirectWebDriver(23783);
+      const outcome = await driver
+        .waitUntil(() => false, {
+          timeout: 0,
+          timeoutMsg: 'private',
+        })
+        .catch(webDriverFailureKind);
+      expect(outcome).toBe('wait timeout');
+      expect(webDriverFailureKind(new Error('private'))).toBe('unknown');
+    });
+  });
+
+  test('publishes only bounded exit facts through the WebDriver response envelope', async () => {
+    const status = {
+      phase: 'failed',
+      attempt: 5,
+      failClosed: false,
+      lastExitCode: 1,
+      detail: [
+        'const sample = "STATION_HOME_UPDATE_UNFINISHED: private";',
+        'Error: Station requires Node.js 24.x (found v22.24.0). /private',
+      ].join('\n'),
+      message: 'private',
+      bootId: 'private',
+      errorLogPath: '/private',
+    };
+    const driver = new DirectWebDriver(4444);
+    driver.sessionId = 'session-under-test';
+    const invoke = vi.fn(async () => status);
+    vi.stubGlobal('fetch', async (_url: string, init: RequestInit) => {
+      const { script, args } = JSON.parse(String(init.body));
+      expect(args).toEqual([]);
+      const value = await new Promise((done) => {
+        runInNewContext(`(function(){${script}})(done)`, {
+          window: { __TAURI_INTERNALS__: { invoke } },
+          setTimeout,
+          clearTimeout,
+          done,
+        });
+      });
+      expect(JSON.stringify(value)).not.toContain('private');
+      return Response.json({ value });
+    });
+    try {
+      expect(await captureSidecarExit(driver)).toEqual({
+        phase: 'failed',
+        attempt: 5,
+        failClosed: false,
+        exit: 1,
+        refusal: null,
+        mentionsUpdate: true,
+        errorKind: 'unsupported-node',
+        nodeMajor: 22,
+      });
+      expect(invoke).toHaveBeenCalledWith('bundled_server_status');
+      invoke.mockRejectedValueOnce(new Error('private'));
+      expect(await captureSidecarExit(driver)).toBeNull();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  test('rejects unknown exit values and recognizes a real refusal', () => {
+    const refusal = publicSidecarExit({
+      phase: '/private',
+      attempt: 98765,
+      lastExitCode: 'private',
+      detail: 'STATION_HOME_UPDATE_UNFINISHED: private\nTypeError: private',
+    });
+    expect(refusal).toMatchObject({
+      phase: 'unknown',
+      attempt: null,
+      exit: null,
+      refusal: 'STATION_HOME_UPDATE_UNFINISHED',
+      errorKind: 'TypeError',
+    });
+    expect(JSON.stringify(refusal)).not.toContain('private');
+  });
+
   test('keeps the real-keyring relay lane explicit', () => {
     for (const name of [
       'native-relay-key-prepare',

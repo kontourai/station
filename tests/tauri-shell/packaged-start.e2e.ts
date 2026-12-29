@@ -16,14 +16,29 @@
  */
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
+import {
+  createStationTempDirSync,
+  removeStationTempDirSync,
+} from '@kontourai/station-shared/temp-dir';
 import {
   type DirectWebDriver,
   startTauriShellFixture,
   type TauriShellFixture,
+  webDriverFailureKind,
 } from './direct-webdriver.js';
-import { reportVisible } from './report-visible.js';
+import {
+  captureSidecarExit,
+  packagedShell,
+} from './packaged-start-diagnostic.js';
+import {
+  type HomeStep,
+  MISSING,
+  onScreen,
+  waitFor,
+  waitForHome,
+} from './packaged-start-page.js';
 
 const OUTPUT = resolve(
   import.meta.dirname,
@@ -43,15 +58,34 @@ const LATE_PAGES = [
   { open: `${PROJECT_PATH}/files`, shows: 'elevation.ts' },
 ] as const;
 
-/** What the app says when a part or a page did not arrive. */
-const MISSING =
-  /Couldn.t (?:load|open)|Trying again|Station was updated|Reload Station/u;
-
+type Role = 'older' | 'current' | 'reopen';
 const result: {
-  starts: Array<{ version: string; homeAfterMs: number }>;
+  shell: 'preflight' | 'node24';
+  requestedOlder: boolean;
+  launches: Array<{
+    role: Role;
+    stage: 'launch' | 'webdriver' | 'home' | 'revision' | 'verified';
+  }>;
+  failure?: {
+    homeStep?: HomeStep;
+    errorKind: string;
+    server: Awaited<ReturnType<typeof captureSidecarExit>>;
+    logDirectory: boolean;
+    serviceDirectory: boolean;
+  };
+  starts: Array<{ role: Role; version: string; homeAfterMs: number }>;
   pages: Array<{ version: string; page: string; afterMs: number }>;
   cut?: { seen: string[]; backAfterMs: number };
-} = { starts: [], pages: [] };
+} = {
+  shell: 'preflight',
+  requestedOlder: Boolean(
+    process.env.STATION_TAURI_E2E_OLDER_SHA ||
+      process.env.STATION_TAURI_E2E_OLDER_BINARY,
+  ),
+  launches: [],
+  starts: [],
+  pages: [],
+};
 
 function addProject({ stationHome }: { stationHome: string }) {
   const folder = join(stationHome, '..', '..', 'trail-notes');
@@ -74,41 +108,8 @@ function addProject({ stationHome }: { stationHome: string }) {
   );
 }
 
-/** The page's own words, or the names of what it shows while it loads. */
-function onScreen(driver: DirectWebDriver) {
-  return driver.execute(() => {
-    const main = document.querySelector<HTMLElement>('main');
-    if (!main) return '';
-    const waiting = Array.from(
-      main.querySelectorAll('[role="status"], [aria-busy="true"]'),
-      (element) => element.getAttribute('aria-label') ?? '',
-    );
-    return [main.innerText, ...waiting].join(' ').replace(/\s+/gu, ' ').trim();
-  });
-}
-
 async function photograph(driver: DirectWebDriver, name: string) {
   writeFileSync(join(OUTPUT, `${name}.png`), await driver.screenshot());
-}
-
-async function waitFor(
-  driver: DirectWebDriver,
-  what: string,
-  isThere: (words: string) => boolean | Promise<boolean>,
-) {
-  let last = '';
-  try {
-    await driver.waitUntil(
-      async () => {
-        last = await onScreen(driver);
-        return !MISSING.test(last) && (await isThere(last));
-      },
-      { timeout: 60_000, timeoutMsg: `${what} did not open.` },
-    );
-  } catch (error) {
-    await photograph(driver, 'failed').catch(() => {});
-    throw new Error(`${String(error)} It showed: ${last.slice(0, 600)}`);
-  }
 }
 
 function isAt(driver: DirectWebDriver, path: string) {
@@ -142,29 +143,41 @@ async function press(driver: DirectWebDriver, name: string) {
   await driver.clickElement(entry!);
 }
 
-async function start(binary: string): Promise<{
+async function start(
+  binary: string,
+  role: Role,
+  env: Record<string, string>,
+): Promise<{
   fixture: TauriShellFixture;
   version: string;
 }> {
+  const launch: (typeof result.launches)[number] = { role, stage: 'launch' };
+  result.launches.push(launch);
   const chosen = process.env.STATION_TAURI_E2E_BINARY;
   process.env.STATION_TAURI_E2E_BINARY = binary;
   const began = Date.now();
   let fixture: TauriShellFixture;
   try {
     fixture = await startTauriShellFixture({
+      env,
+      onProcessStarted: () => {
+        launch.stage = 'webdriver';
+      },
       seedRemoteProfile: false,
       beforeLaunch: addProject,
     });
   } finally {
     process.env.STATION_TAURI_E2E_BINARY = chosen;
   }
+  let homeStep: HomeStep | undefined;
   try {
     const { driver } = fixture;
-    await reportVisible(driver);
-    await waitFor(driver, 'Home', async () =>
-      Boolean(await driver.findElement('main .start-composer textarea')),
-    );
+    launch.stage = 'home';
+    await waitForHome(driver, (step) => {
+      homeStep = step;
+    });
     const homeAfterMs = Date.now() - began;
+    launch.stage = 'revision';
     const version = await driver.execute(
       () =>
         document
@@ -172,11 +185,28 @@ async function start(binary: string): Promise<{
           ?.getAttribute('content') ?? '',
     );
     assert.match(version, /^[0-9a-f]{7,40}$/u, 'the page names its version');
-    result.starts.push({ version, homeAfterMs });
+    const expected =
+      role === 'older'
+        ? process.env.STATION_TAURI_E2E_OLDER_SHA
+        : process.env.STATION_TAURI_E2E_SOURCE_SHA;
+    if (role !== 'older' || expected)
+      assert.ok(expected?.startsWith(version), 'unexpected packaged revision');
+    launch.stage = 'verified';
+    result.starts.push({ role, version, homeAfterMs });
     await photograph(driver, `home-${version}`);
     return { fixture, version };
   } catch (error) {
-    await fixture.stop();
+    try {
+      result.failure = {
+        homeStep: launch.stage === 'home' ? homeStep : undefined,
+        errorKind: webDriverFailureKind(error),
+        server: await captureSidecarExit(fixture.driver),
+        logDirectory: existsSync(join(fixture.stationHome, 'logs', 'server')),
+        serviceDirectory: existsSync(join(fixture.stationHome, 'service')),
+      };
+    } finally {
+      await fixture.stop();
+    }
     throw error;
   }
 }
@@ -235,7 +265,7 @@ async function openWhileCut(fixture: TauriShellFixture) {
       // One look may fall between two pages; an empty page stays empty.
       blank = words ? 0 : blank + 1;
       assert.ok(blank < 4, 'the page stayed empty while Station was away');
-      seen.add(words.slice(0, 200));
+      seen.add(!words ? 'blank' : MISSING.test(words) ? 'missing' : 'visible');
       await driver.pause(500);
     }
     await photograph(driver, 'cut');
@@ -260,11 +290,15 @@ async function main() {
   mkdirSync(OUTPUT, { recursive: true });
   const binary = process.env.STATION_TAURI_E2E_BINARY;
   assert.ok(binary, 'STATION_TAURI_E2E_BINARY is required.');
+  const shell = createStationTempDirSync('packaged-shell');
   try {
+    const env = packagedShell(shell);
+    result.shell = 'node24';
     let before: string | undefined;
     const older = process.env.STATION_TAURI_E2E_OLDER_BINARY;
-    if (older) {
-      const { fixture, version } = await start(older);
+    if (result.requestedOlder) {
+      assert.ok(older, 'Missing requested older binary.');
+      const { fixture, version } = await start(older, 'older', env);
       before = version;
       try {
         await openLatePages(fixture.driver, version);
@@ -273,25 +307,22 @@ async function main() {
       }
     }
 
-    const first = await start(binary);
+    const first = await start(binary, 'current', env);
     try {
-      assert.ok(
-        process.env.STATION_TAURI_E2E_SOURCE_SHA?.startsWith(first.version),
-        `the app shows version ${first.version}, not the one just built`,
-      );
       assert.notEqual(first.version, before, 'the older page is still shown');
       await openLatePages(first.fixture.driver, first.version);
     } finally {
       await first.fixture.stop();
     }
 
-    const second = await start(binary);
+    const second = await start(binary, 'reopen', env);
     try {
       await openWhileCut(second.fixture);
     } finally {
       await second.fixture.stop();
     }
   } finally {
+    removeStationTempDirSync(shell);
     writeFileSync(
       join(OUTPUT, 'result.json'),
       `${JSON.stringify(result, null, 2)}\n`,
@@ -300,7 +331,9 @@ async function main() {
   }
 }
 
-main().catch((error) => {
-  console.error(error);
+main().catch(() => {
+  console.error(
+    'Packaged start failed. See the last recorded stage in result.json.',
+  );
   process.exitCode = 1;
 });

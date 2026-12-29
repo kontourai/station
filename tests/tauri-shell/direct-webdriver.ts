@@ -129,8 +129,7 @@ const REQUEST_TIMEOUT_MS = SCRIPT_TIMEOUT_MS + 30_000;
  * before this class existed, because every other caller only ever reads it:
  * the timeout messages desktop lanes print are built from `String(error)`.
  *
- * Not exported. The one caller that needs to discriminate is `findElement`
- * below, in this file.
+ * Keep the raw response here. Reports can use webDriverFailureKind.
  */
 class WebDriverErrorResponse extends Error {
   /** The W3C error code, e.g. `no such element`, when the payload carried one. */
@@ -162,6 +161,33 @@ const SESSION_FATAL_WEBDRIVER_ERRORS: ReadonlySet<string> = new Set([
   'session not created',
   'unknown command',
 ]);
+
+class WebDriverWaitTimeout extends Error {}
+
+// The protocol allows arbitrary text in the response. Never copy an unknown
+// code or the request (which includes the session id) into a shared report.
+const REPORTABLE_CODES = new Set([
+  ...SESSION_FATAL_WEBDRIVER_ERRORS,
+  'script timeout',
+  'timeout',
+  'javascript error',
+  'unknown error',
+  'stale element reference',
+  'invalid argument',
+  'invalid selector',
+  'unexpected alert open',
+]);
+
+export function webDriverFailureKind(error: unknown) {
+  if (error instanceof WebDriverWaitTimeout) return 'wait timeout';
+  if (error instanceof WebDriverErrorResponse) {
+    const code = error.webDriverError;
+    return code && REPORTABLE_CODES.has(code) ? code : 'other webdriver error';
+  }
+  if (error instanceof TypeError) return 'type error';
+  if (error instanceof SyntaxError) return 'syntax error';
+  return 'unknown';
+}
 
 export class DirectWebDriver {
   readonly origin: string;
@@ -435,7 +461,7 @@ export class DirectWebDriver {
       }
       await sleep(options.interval ?? 100);
     }
-    throw new Error(
+    throw new WebDriverWaitTimeout(
       `${options.timeoutMsg}${lastError ? ` Last error: ${String(lastError)}` : ''}`,
     );
   }
