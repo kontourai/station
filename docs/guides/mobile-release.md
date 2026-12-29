@@ -170,17 +170,17 @@ build only after landing: `scripts/vite-ui-assets.ts` (its native
 `precompress: false` branch) and `scripts/lib/desktop-build-manifest.mjs`
 (imported by the native manifest writers). `scripts/classify-ci-change.mjs` owns both lists, and
 its test derives them from the job's commands and the UI's imports; files
-read only at run time are not derived. A `main` push builds when its range
-has a post-merge change and no native input, since the merge queue
-fast-forwards `main` to the candidate it already built whenever a native
-input was present. Post-merge builds coalesce to one running and one
-pending, and a red one opens a `main-health.yml` tracker. A commit pushed to
-`main` without the merge queue is the gap: if it has a native input, no
-build covers it until someone dispatches the workflow on `main`.
+read only at run time are not derived. When the merge queue proved the exact
+commit, a `main` push builds only if its range has a post-merge change and no
+native input, since the queue already built that tree whenever a native
+input was present. Without that proof a native input builds too, so a commit
+that reached `main` without the queue is covered. Post-merge builds coalesce
+to one running and one pending, and a red one opens a `main-health.yml`
+tracker.
 Test-only `__tests__/`, `*.test.*` and `*.spec.*` TypeScript files under
 `src-ui/` and `src-shared/`, and a package's top-level `src/__tests__/`,
-never count: the app's builds never compile them. Unrelated candidates, drafts and the automation
-release PR receive a successful skipped job without consuming macOS capacity;
+never count: the app's builds never compile them. Unrelated candidates, drafts and the unarmed
+automation release PR receive a successful skipped job without consuming macOS capacity;
 the merge group still builds a relevant candidate. The cancellation group
 supersedes stale runs for the same candidate.
 
@@ -194,8 +194,8 @@ the simulator package. TestFlight and release Android also build the client
 inside Tauri and retain their own signed archive provenance checks.
 
 The required `build-ios-verification` check runs on Linux and follows the
-Mac build. On a pull request it skips when the build skips. Otherwise, a
-pull request gets a single attempt. For a merge group it reports the
+Mac build. On a pull request it skips when the build skips. Otherwise, for a
+pull request and for a merge group it reports the
 result of up to three requests for a GitHub-hosted Mac in the same run.
 Before another request, a Linux job checks that GitHub cancelled the previous
 job, assigned no runner and recorded no steps. The build must also have left

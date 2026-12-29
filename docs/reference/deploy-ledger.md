@@ -28,6 +28,7 @@ The public raw JSON URL can be read without authentication. Publishing workflows
 
 | Date (UTC) | Channel | Version | Ship SHA | Gate | Run |
 | --- | --- | --- | --- | --- | --- |
+| 2026-12-29T14:15:59Z | nightly-npm | 0.13.0-nightly.20261229.52535999069 | `4d76e11` | Nightly exact gates success; npm registry gitHead equals source SHA | [run](https://github.com/kontourai/station/actions/runs/52535999069) |
 | 2026-12-29T05:12:52Z | nightly-npm | 0.13.0-nightly.20261229.52452717582 | `1cd2ba3` | Nightly exact gates success; npm registry gitHead equals source SHA | [run](https://github.com/kontourai/station/actions/runs/52452717582) |
 | 2026-12-28T23:13:33Z | nightly-npm | 0.13.0-nightly.20261228.52404037016 | `f59afbc` | Nightly exact gates success; npm registry gitHead equals source SHA | [run](https://github.com/kontourai/station/actions/runs/52404037016) |
 | 2026-12-28T13:42:05Z | nightly-desktop | 0.2.0-nightly.20261228.1 | `3e8867a` | native cohort final receipt complete | [run](https://github.com/kontourai/station/actions/runs/52295135320) |
@@ -736,6 +737,22 @@ The public raw JSON URL can be read without authentication. Publishing workflows
 | 2026-08-28T16:30:48Z | stable-npm | 0.7.0 | `b4fe42e` | npm trusted-publisher OIDC preflight success; changeset publish from refs/heads/main (b4fe42e5cc089fc95f8f513d549d78b82f198d96) | [run](https://github.com/kontourai/station/actions/runs/33188020921) |
 | 2026-08-28T16:25:30Z | stable-npm | 0.7.0 | `b4fe42e` | npm trusted-publisher OIDC preflight success; changeset publish from refs/heads/main (b4fe42e5cc089fc95f8f513d549d78b82f198d96) | [run](https://github.com/kontourai/station/actions/runs/33188020921) |
 | 2026-08-27T10:54:02Z | nightly-android | 0.1.2-nightly.2430 | `c4229f4` | no test gate existed for this ship: the nightly test gate landed after it (station#4565 merged 2026-08-27T16:04:07Z, this nightly job completed 2026-08-27T10:54:02Z) | [run](https://github.com/kontourai/station-archive/actions/runs/33064078473) |
+
+## 2026-12-29T14:15:59Z · nightly-npm · 0.13.0-nightly.20261229.52535999069
+
+- Ship SHA: `4d76e11d88caad0448b9b19cec50cb9f39fb31b4`
+- Artifact built at: `unknown` (no immutable artifact manifest binding)
+- Artifact: npm:@kontourai/station-cli@0.13.0-nightly.20261229.52535999069 (dist-tag nightly; artifactBuiltAt unknown)
+- Note: artifactBuiltAt is null: npm package has no native artifact manifest
+- Note: Command line only. Native staging did not finish.
+
+### Changelog
+
+Commits since `1cd2ba3` ([full sha](https://github.com/kontourai/station/commit/1cd2ba3e079b4e04a74a8ebf05215d03d614f594)):
+
+**Other**
+
+- [#7121](https://github.com/kontourai/station/pull/7121) build(deps): refresh the eligible packages and pin node-forge 1.5.0
 
 ## 2026-12-29T05:12:52Z · nightly-npm · 0.13.0-nightly.20261229.52452717582
 

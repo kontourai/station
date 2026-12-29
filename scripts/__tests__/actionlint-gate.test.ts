@@ -1089,7 +1089,7 @@ describe('persistent runner policy', () => {
       [
         'fast-checks-shard',
         'fast-checks-shard must provision pinned and checksummed actionlint before its tests',
-        'pr-admission, fast-checks-plan, actionlint-artifact',
+        'classify, pr-admission, fast-checks-plan, actionlint-artifact',
         'ci.yml fast-checks-shard must be admitted only by a successful, non-legacy fast-checks-plan',
       ],
       [
@@ -1651,11 +1651,13 @@ describe('persistent runner policy', () => {
     const OVERRIDE =
       'base-controlled PR job permission overrides must declare only permissions: { contents: read }';
 
-    test('declares exactly contents: read and actions: read on the push-only job', () => {
+    test('declares exactly its read grants on the push-only job', () => {
       const [{ document }] = primaryCiJobFixture('classify', () => {});
       expect(document.jobs.classify.permissions).toEqual({
         contents: 'read',
         actions: 'read',
+        'pull-requests': 'read',
+        statuses: 'read',
       });
     });
 

@@ -7,10 +7,13 @@ import { promisify } from 'node:util';
 import { describe, expect, it } from 'vitest';
 import { trackTempDirs } from '../../src-server/__test-utils__/temp-dirs.js';
 import {
+  findLandedHeadProof,
   findMergeGroupVerdict,
   githubRequest,
   runVerdictStep,
 } from '../ci-merge-group-verdict.mjs';
+
+import { LANDING_PROOF_TEXTS } from '../source-verification-policy.mjs';
 
 const exec = promisify(execFile);
 const makeTempDir = trackTempDirs();
@@ -24,8 +27,18 @@ const fixtures = resolve(
 // 1005fcd1 (#4879): merge_group run 43514715024 and its attempt-1 jobs.
 const realRuns = () =>
   JSON.parse(readFileSync(join(fixtures, 'merge-group-runs.json'), 'utf8'));
-const realJobs = () =>
-  JSON.parse(readFileSync(join(fixtures, 'merge-group-run-jobs.json'), 'utf8'));
+// The recorded jobs were trimmed of their steps; the real run listed this one.
+const realJobs = () => {
+  const listing = JSON.parse(
+    readFileSync(join(fixtures, 'merge-group-run-jobs.json'), 'utf8'),
+  );
+  for (const job of listing.jobs)
+    if (job.name === 'fast-checks')
+      job.steps = [
+        { name: 'Mark fast-checks provisional', conclusion: 'skipped' },
+      ];
+  return listing;
+};
 // Literals pinned independently of the fixture files.
 const SHA = '1005fcd1245b43cba1e38f7c9ff1a5f5d906069e';
 const BEFORE = '2ef7f1758d1e0d72e9b11ca74467443a84a7c0fd';
@@ -75,6 +88,150 @@ function jobsWith(mutate: (jobs: Json[], listing: Json) => void) {
   return listing;
 }
 
+describe('findLandedHeadProof', () => {
+  const head = 'a'.repeat(40);
+  const tree = 'b'.repeat(40);
+  const api = `repos/${REPOSITORY}`;
+  const full = { full_name: REPOSITORY };
+  const landed = () => ({
+    pull: {
+      number: 7,
+      merge_commit_sha: SHA,
+      merged_at: '2026-12-28T00:00:00Z',
+      base: { ref: 'main', repo: full },
+      head: { sha: head, repo: full },
+    },
+    commit: {
+      sha: SHA,
+      tree: { sha: tree },
+      parents: [{ sha: BEFORE }],
+    },
+    candidate: { sha: head, tree: { sha: tree } },
+    comparison: { merge_base_commit: { sha: BEFORE } },
+    statuses: [
+      {
+        context: 'Landing proof',
+        state: 'success',
+        description: 'Every landing check passed on this head',
+        creator: { login: 'github-actions[bot]' },
+      },
+    ],
+  });
+  const prove = (change: (state: ReturnType<typeof landed>) => void) => {
+    const state = landed();
+    change(state);
+    const { request } = requestFrom({
+      [`${api}/commits/${SHA}/pulls?per_page=100`]: [
+        state.pull,
+      ] as unknown as Json,
+      [`${api}/git/commits/${SHA}`]: state.commit,
+      [`${api}/git/commits/${head}`]: state.candidate,
+      [`${api}/compare/${BEFORE}...${head}?per_page=1`]: state.comparison,
+      [`${api}/commits/${head}/statuses?per_page=100`]:
+        state.statuses as unknown as Json,
+    });
+    return findLandedHeadProof({
+      sha: SHA,
+      before: BEFORE,
+      repository: REPOSITORY,
+      request,
+    });
+  };
+
+  it('reuses the proof of a head with exactly the landed tree and base', async () => {
+    expect(await prove(() => {})).toEqual({
+      verified: true,
+      coverage: 'planned',
+      reason: `landing-proof:pull-request-7/head:${head}`,
+    });
+  });
+
+  it('keeps the mark of a proof whose plan deferred tests', async () => {
+    expect(
+      await prove((state) => {
+        state.statuses[0].description = LANDING_PROOF_TEXTS.provisional;
+      }),
+    ).toMatchObject({ verified: true, coverage: 'provisional' });
+  });
+
+  it.each<[string, (state: ReturnType<typeof landed>) => void]>([
+    [
+      'main had moved and the trees differ',
+      (state) => {
+        state.candidate.tree.sha = 'c'.repeat(40);
+      },
+    ],
+    [
+      'the head started from an older main',
+      (state) => {
+        state.comparison.merge_base_commit.sha = 'c'.repeat(40);
+      },
+    ],
+    [
+      'the push carried more than this landing',
+      (state) => {
+        state.commit.parents[0].sha = 'c'.repeat(40);
+      },
+    ],
+    [
+      'the head came from a fork',
+      (state) => {
+        state.pull.head.repo = { full_name: 'fork/station' };
+      },
+    ],
+    [
+      'the pull request landed as another commit',
+      (state) => {
+        state.pull.merge_commit_sha = 'c'.repeat(40);
+      },
+    ],
+    [
+      'the head has no landing proof',
+      (state) => {
+        state.statuses = [];
+      },
+    ],
+    [
+      'the newest proof is pending again',
+      (state) => {
+        state.statuses.unshift({ ...state.statuses[0], state: 'pending' });
+      },
+    ],
+    [
+      'the proof does not say what it covered',
+      (state) => {
+        state.statuses[0].description = '';
+      },
+    ],
+    [
+      'the proof says something unknown',
+      (state) => {
+        state.statuses[0].description += ' (partly)';
+      },
+    ],
+    [
+      'the proof is provisional for another reason',
+      (state) => {
+        state.statuses[0].description += ' (provisional: anything)';
+      },
+    ],
+    [
+      'the proof says more than the policy publishes',
+      (state) => {
+        state.statuses[0].description = `${LANDING_PROOF_TEXTS.provisional}.`;
+      },
+    ],
+    [
+      'somebody else set the status',
+      (state) => {
+        state.statuses[0].creator.login = 'somebody';
+      },
+    ],
+  ])('runs the full lane when %s', async (_name, change) => {
+    expect((await prove(change)).verified).toBe(false);
+  });
+});
+
 describe('findMergeGroupVerdict', () => {
   it('reuses the verdict of a real queue landing whose base is the push before', async () => {
     const result = await decide({
@@ -87,6 +244,43 @@ describe('findMergeGroupVerdict', () => {
       reason: 'merge-group-run:43514715024/attempt:1',
     });
     expect(result.seen).toEqual([RUNS_PATH, JOBS_PATH]);
+  });
+
+  const mark = (conclusion: string) => ({
+    name: 'Mark fast-checks provisional',
+    conclusion,
+  });
+  const withSteps = (steps: unknown) =>
+    decide({
+      [RUNS_PATH]: realRuns(),
+      [JOBS_PATH]: jobsWith((rows) => {
+        Object.assign(rows.find((row) => row.name === 'fast-checks') as Json, {
+          steps,
+        });
+      }),
+    });
+
+  it.each([
+    ['skipped', 'planned'],
+    ['success', 'provisional'],
+  ])('reads a %s mark as %s', async (conclusion, coverage) => {
+    expect(await withSteps([mark(conclusion)])).toMatchObject({
+      verified: true,
+      coverage,
+    });
+  });
+
+  it.each([
+    ['no mark', []],
+    ['no step listing', undefined],
+    ['two marks', [mark('success'), mark('success')]],
+    ['a cancelled mark', [mark('cancelled')]],
+    ['a failed mark', [mark('failure')]],
+  ])('does not reuse a run with %s', async (_name, steps) => {
+    expect(await withSteps(steps)).toMatchObject({
+      verified: false,
+      reason: 'coverage-not-recorded',
+    });
   });
 
   // The bypass path: a direct or admin push to main has no merge-group run.
@@ -342,7 +536,7 @@ describe('runVerdictStep (fail open)', () => {
     expect(result.verified).toBe(true);
     expect(auth).toEqual(['Bearer token', 'Bearer token']);
     expect(readFileSync(output, 'utf8')).toBe(
-      'verified=true\nreason=merge-group-run:43514715024/attempt:1\n',
+      'verified=true\nreason=merge-group-run:43514715024/attempt:1\ncoverage=planned\n',
     );
   });
 
@@ -412,11 +606,17 @@ describe('runVerdictStep (fail open)', () => {
     const result = await runVerdictStep({
       env: mainPush(outputFile()),
       log: (line: string) => lines.push(line),
-      fetchImpl: async () => respond({ total_count: 0, workflow_runs: [] }),
+      fetchImpl: async (url: string | URL | Request) =>
+        String(url).includes('/pulls')
+          ? respond([])
+          : respond({ total_count: 0, workflow_runs: [] }),
     });
-    expect(result).toEqual({ verified: false, reason: 'no-merge-group-run' });
+    expect(result).toEqual({
+      verified: false,
+      reason: 'landed-pull-request-count-0',
+    });
     expect(lines).toEqual([
-      "::notice::No reusable merge-queue verdict (no-merge-group-run); the push runs the classifier's full lane.",
+      "::notice::No reusable merge-queue verdict (landed-pull-request-count-0); the push runs the classifier's full lane.",
     ]);
   });
 
@@ -563,7 +763,7 @@ describe('the workflow step as a child process', () => {
       async (url) => {
         const { output } = await step(url);
         expect(output).toBe(
-          'verified=true\nreason=merge-group-run:43514715024/attempt:1\n',
+          'verified=true\nreason=merge-group-run:43514715024/attempt:1\ncoverage=planned\n',
         );
       },
     );

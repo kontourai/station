@@ -2,9 +2,8 @@
 
 The `fast-checks-statics` job runs `npm run test:e2e:pr-smoke` for
 same-repository runtime changes and viable merge-group candidates. Metadata
-edits do not repeat browser verification. On PRs only, the base classifier
-defers changes confined to documentation, changesets and UI or shared test
-sources until the queue. Unknown inputs or a classifier error run the smoke. With `STATION_PR_HEAVY_CHECKS=when-armed`
+edits do not repeat browser verification. Every heavy run executes the full
+smoke, on pull requests too. With `STATION_PR_HEAVY_CHECKS=when-armed`
 an unarmed pull request skips the smoke until it is armed, and the source
 policy keeps that head pending
 ([heavy checks when armed](../guides/testing.md#heavy-checks-when-armed)). On full runs,
