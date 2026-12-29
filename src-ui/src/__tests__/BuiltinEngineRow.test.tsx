@@ -313,7 +313,22 @@ describe('BuiltinEngineRow', () => {
 
     const user = userEvent.setup();
     const change = screen.getByRole('button', { name: 'Change…' });
-    await user.click(change);
+    const file = Promise.withResolvers<void>();
+    vi.doMock(import('../components/EnginePicker'), async (original) => {
+      await file.promise;
+      return original();
+    });
+    try {
+      await user.click(change);
+      const waiting = await screen.findByRole('dialog', {
+        name: "Choose the built-in assistant's engine",
+      });
+      expect(document.activeElement).toBe(waiting);
+      expect(within(waiting).getByLabelText('Loading')).toBeTruthy();
+    } finally {
+      file.resolve();
+      vi.doUnmock('../components/EnginePicker');
+    }
 
     const dialog = await screen.findByRole('dialog', {
       name: 'No connected engine can run the Station agent yet',

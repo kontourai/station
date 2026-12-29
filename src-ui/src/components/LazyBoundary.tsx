@@ -27,6 +27,7 @@ import { markTranscriptPhase } from './chat/transcriptLayoutTrace';
 import { Dialog } from './Dialog';
 import { CloseGlyph, WarningGlyph } from './icons/Glyph';
 import {
+  DialogOpener,
   ResponsiveDialogHeader,
   ResponsiveDialogSurface,
 } from './ResponsiveDialogSurface';
@@ -509,6 +510,7 @@ export function LazyBoundary<Props extends object>({
   shareAcrossMounts = false,
 }: LazyBoundaryProps<Props>) {
   const [attempt, setAttempt] = useState(0);
+  const opener = useRef<HTMLElement[] | null>(null);
   // `attempt` is a dependency on purpose: a retry must build (or, when
   // shared, look up again after forgetting the failed one) a new component.
   // biome-ignore lint/correctness/useExhaustiveDependencies: see above.
@@ -524,7 +526,7 @@ export function LazyBoundary<Props extends object>({
       onClose: (componentProps as Partial<WaitingWindow>).onClose,
       ...(opens as object),
     } as WaitingWindow);
-  return (
+  const content = (
     <LazyImportErrorBoundary
       key={attempt}
       load={load}
@@ -552,6 +554,9 @@ export function LazyBoundary<Props extends object>({
         {createElement(component as ComponentType<Props>, componentProps)}
       </Suspense>
     </LazyImportErrorBoundary>
+  );
+  return (
+    <DialogOpener.Provider value={opener}>{content}</DialogOpener.Provider>
   );
 }
 
@@ -676,7 +681,12 @@ function LatePartWindow({
   ) : (
     <SkeletonList count={3} withIcon={false} label="Loading" />
   );
-  if (!anchor) return <Dialog {...window}>{notice}</Dialog>;
+  if (!anchor)
+    return (
+      <Dialog {...window} waitingForDialog>
+        {notice}
+      </Dialog>
+    );
   return (
     <ResponsiveDialogSurface
       layer="popover"
@@ -684,6 +694,7 @@ function LatePartWindow({
       onClose={window.onClose}
       anchorRef={anchorRef}
       returnFocusTarget={anchor}
+      waitingForDialog
       initialFocusPolicy="desktop"
       overlayClassName={`composer-popover-overlay composer-popover-overlay--start ${frame}__overlay`}
       panelClassName={`composer-popover-panel late-part-window ${frame}__panel`}

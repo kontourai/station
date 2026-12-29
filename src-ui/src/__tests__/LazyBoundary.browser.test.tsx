@@ -52,6 +52,69 @@ test('remounts a real lazy surface twice with the same settled loader promise', 
   }
 });
 
+const windowFixture = `
+import { useState } from 'react';
+import { createRoot } from 'react-dom/client';
+import { Dialog } from './src-ui/src/components/Dialog';
+import { inItsWindow, latePart } from './src-ui/src/components/LazyBoundary';
+
+const Options = latePart(
+  () => new Promise(resolve => {
+    window.addEventListener('deliver', () => resolve({
+      default: ({ onClose }) => <Dialog title="Options" onClose={onClose}>Ready</Dialog>,
+    }), { once: true });
+  }),
+  inItsWindow(({ onClose }) => ({ title: 'Options', closeLabel: 'Cancel', onClose })),
+);
+function Harness() {
+  const [open, setOpen] = useState(false);
+  return <>
+    <button id="opener" onClick={() => setOpen(true)}>Open options</button>
+    {open && <Options onClose={() => setOpen(false)} />}
+  </>;
+}
+createRoot(document.getElementById('root')).render(<Harness />);
+`;
+
+test.each(['cancel', 'deliver'])(
+  'a slow window keeps its opener through %s',
+  async (step) => {
+    const { browser, page, errors } = await scrollBrowserFixture(windowFixture);
+    page.setDefaultTimeout(5000);
+    try {
+      const opener = page.locator('#opener');
+      const dialog = page.getByRole('dialog', { name: 'Options' });
+      const deliver = () =>
+        page.evaluate(() => window.dispatchEvent(new Event('deliver')));
+      const cancel = step === 'cancel';
+      await opener.press('Enter');
+      await dialog.getByLabel('Loading').waitFor();
+      expect(await dialog.evaluate((el) => el === document.activeElement)).toBe(
+        true,
+      );
+      if (!cancel) {
+        await deliver();
+        await dialog.getByText('Ready').waitFor();
+        await page.evaluate(() => new Promise(requestAnimationFrame));
+        expect(
+          await dialog.evaluate((el) => el === document.activeElement),
+        ).toBe(true);
+      }
+      await page.keyboard.press('Escape');
+      await page.locator('#opener:focus').waitFor();
+      if (cancel) await deliver();
+      await page.evaluate(() => new Promise(requestAnimationFrame));
+      expect(await dialog.count()).toBe(0);
+      expect(await opener.evaluate((el) => el === document.activeElement)).toBe(
+        true,
+      );
+      expect(errors).toEqual([]);
+    } finally {
+      await browser.close();
+    }
+  },
+);
+
 const recoveryFixture = `
 import { useState } from 'react';
 import { createRoot } from 'react-dom/client';

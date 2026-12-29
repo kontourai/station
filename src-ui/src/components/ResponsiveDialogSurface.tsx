@@ -6,6 +6,7 @@ import {
 import {
   type ButtonHTMLAttributes,
   type CSSProperties,
+  createContext,
   type KeyboardEvent,
   type MouseEvent,
   type ReactNode,
@@ -46,6 +47,11 @@ type InitialFocusPolicy = 'always' | 'desktop' | 'panel';
 type ResponsiveSurfaceLayer = 'dialog' | 'popover' | 'system';
 type DialogHistoryMode = 'entry' | 'route' | 'none';
 
+/** The window replacing a loading dialog can inherit its original opener. */
+export const DialogOpener = createContext<RefObject<
+  HTMLElement[] | null
+> | null>(null);
+
 export interface ResponsiveDialogSurfaceProps {
   children: ReactNode;
   /** Keep content mounted while releasing modal history and focus when closed. */
@@ -81,6 +87,8 @@ export interface ResponsiveDialogSurfaceProps {
   initialFocusRef?: RefObject<HTMLElement | null>;
   initialFocusPolicy?: InitialFocusPolicy;
   returnFocusTarget?: HTMLElement | null;
+  /** Keep the opener for the dialog that replaces this loading state. */
+  waitingForDialog?: boolean;
   /** Set false when the caller restores or hands off focus on close. */
   restoreFocusOnClose?: boolean;
   /** A compact composer popover can leave an already focused draft active. */
@@ -255,6 +263,7 @@ function ResponsiveDialogFrame({
   initialFocusRef,
   initialFocusPolicy = 'panel',
   returnFocusTarget,
+  waitingForDialog = false,
   restoreFocusOnClose = true,
   preserveComposerFocus = false,
   composerTextareaRef,
@@ -318,6 +327,7 @@ function ResponsiveDialogFrame({
     return yieldingParent.hide();
   }, [open, yieldingParent]);
   const returnFocusRef = useRef<HTMLElement[] | null>(null);
+  const opener = useContext(DialogOpener);
   const appliedFocusPolicy = useRef(initialFocusPolicy);
   const restoreFrame = useRef<number | null>(null);
   const dialogHistoryId = useId();
@@ -446,7 +456,17 @@ function ResponsiveDialogFrame({
     appliedFocusPolicy.current = initialFocusPolicy;
     const textarea = preserveComposerFocus ? textareaRef?.current : null;
     const draft = textarea === document.activeElement ? textarea : null;
-    returnFocusRef.current ??= captureReturnFocus(draft ?? returnFocusTarget);
+    if (!returnFocusRef.current) {
+      const targets = captureReturnFocus(draft ?? returnFocusTarget);
+      // React removes the loading panel before mounting its replacement.
+      // Only inherit when that left focus on body. An explicit target or a
+      // different active control still wins.
+      returnFocusRef.current = targets.length
+        ? targets
+        : (opener?.current ?? []);
+      if (opener)
+        opener.current = waitingForDialog ? returnFocusRef.current : null;
+    }
     if (draft) {
       setPreservedTextarea(draft);
       return;
@@ -462,10 +482,12 @@ function ResponsiveDialogFrame({
     initialFocusPolicy,
     initialFocusRef,
     isMobile,
+    opener,
     returnFocusTarget,
     open,
     preserveComposerFocus,
     textareaRef,
+    waitingForDialog,
   ]);
 
   useEffect(() => {
