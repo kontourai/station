@@ -128,9 +128,11 @@ async function boot(root: string) {
     path: string,
     body?: unknown,
     method = body ? 'POST' : 'GET',
+    signal?: AbortSignal,
   ): Promise<T> {
     const res = await fetch(base + path, {
       method,
+      signal,
       headers: {
         Authorization: `Bearer ${credential}`,
         'Content-Type': 'application/json',
@@ -209,10 +211,15 @@ async function seed(station: Station, root: string, agent: string) {
     agent,
     dir,
     entries,
-    transcript: async (server: Station) => {
+    transcript: async (server: Station, signal?: AbortSignal) => {
       const { events } = await server.api<{
         events: { event: { method: string } }[];
-      }>(path.replace(/inbox$/, 'event-window?direction=newest'));
+      }>(
+        path.replace(/inbox$/, 'event-window?direction=newest'),
+        undefined,
+        'GET',
+        signal,
+      );
       return events
         .map((row) => row.event)
         .filter((event) =>
@@ -267,11 +274,29 @@ test('a restart sends follow-ups once, in order, as each ACP engine connects', a
     true,
   );
   writeFileSync(join(exiting.dir, 'fail-after-probe'), '');
-  rmSync(exiting.gate);
+  const hold = join(exiting.dir, 'hold-first-start');
+  writeFileSync(hold, '');
   const exits = join(exiting.dir, 'exit-on-start');
   const starts = () =>
     readFileSync(exits, 'utf8').trim().split('\n').filter(Boolean).map(Number);
   const start = performance.now();
+  try {
+    rmSync(exiting.gate);
+    await vi.waitFor(
+      () =>
+        expect(existsSync(join(exiting.dir, 'first-start-held'))).toBe(true),
+      { timeout: 15000 },
+    );
+    // Reading the reserved tail asks all adapters for their sessions.
+    const heldLines = await exiting.transcript(
+      second,
+      AbortSignal.timeout(5000),
+    );
+    expect(heldLines).toEqual(originalLines);
+    expect(exiting.prompts()).toHaveLength(1);
+  } finally {
+    rmSync(hold, { force: true });
+  }
   for (const [index, ms] of [500, 5000, 30000].entries()) {
     if (index === 2) {
       for (const chat of [removed, signedOut, disabled])
@@ -340,6 +365,7 @@ test('a restart sends follow-ups once, in order, as each ACP engine connects', a
     },
     { timeout: 5000, interval: 100 },
   );
+  expect(existsSync(join(exiting.dir, 'first-start-released'))).toBe(true);
   const times = starts();
   expect(times.length).toBeGreaterThanOrEqual(2);
   expect(Date.now() - times[0]!).toBeGreaterThanOrEqual(15000);

@@ -4227,6 +4227,22 @@ describe('AcpAdapter', () => {
       const { adapter, processes, iterator, started, releaseLoad } =
         await startHeldReattach('thread-resume-race');
 
+      // session.started is already public even though session/load is held.
+      try {
+        const event = await nextEvent(iterator, 'session.started');
+        expect(event).toMatchObject({
+          method: 'session.started',
+          threadId: 'thread-resume-race',
+        });
+        await expect(adapter.listSessions()).resolves.toMatchObject([
+          { threadId: 'thread-resume-race' },
+        ]);
+      } catch (error) {
+        releaseLoad();
+        await Promise.allSettled([started]);
+        await adapter.stopAll();
+        throw error;
+      }
       let ready = false;
       const waiting = adapter
         .whenSessionReady('thread-resume-race')
@@ -6293,6 +6309,50 @@ describe('AcpAdapter', () => {
     }
   });
 
+  test('Stop owns an initializing child before discovery can see it', async () => {
+    const threadId = 'stop-before-initialize';
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    let initializing = false;
+    const { adapter, processes } = createAdapter({
+      onProcess(proc) {
+        const start = proc.start.bind(proc);
+        proc.start = async () => {
+          initializing = true;
+          await gate;
+          return start();
+        };
+      },
+    });
+    const started = adapter.startSession({
+      provider: 'acp',
+      threadId,
+      cwd: '/tmp/project',
+      metadata: { connectionId: 'kiro' },
+    });
+    let stopping: Promise<void> | undefined;
+    try {
+      await vi.waitFor(() => expect(initializing).toBe(true));
+      await expect(adapter.hasSession(threadId)).resolves.toBe(true);
+      await expect(adapter.listSessions()).resolves.toEqual([]);
+      stopping = adapter.stopSession(threadId);
+      release();
+      await expect(started).rejects.toMatchObject({
+        name: 'AcpSessionStartCancelledError',
+      });
+      await stopping;
+      expect(processes[0].newSessionCalls).toBe(0);
+      expect(processes[0].destroyCalls).toBe(1);
+      await expect(adapter.hasSession(threadId)).resolves.toBe(false);
+    } finally {
+      release();
+      await Promise.allSettled([started, stopping]);
+      await adapter.stopAll();
+    }
+  });
+
   test('an exit before initialize logs the redacted diagnosis and keeps it out of chat', async () => {
     const warn = vi.fn();
     const stderr = vi.spyOn(process.stderr, 'write').mockReturnValue(true);
@@ -6384,8 +6444,12 @@ describe('AcpAdapter', () => {
       true,
     );
 
+    await expect(adapter.listSessions()).resolves.toMatchObject([
+      { threadId: 'startup-cleanup-failure', status: 'error' },
+    ]);
     processes[0].destroyError = undefined;
     await adapter.stopSession('startup-cleanup-failure');
+    await expect(adapter.listSessions()).resolves.toEqual([]);
     await expect(adapter.hasSession('startup-cleanup-failure')).resolves.toBe(
       false,
     );

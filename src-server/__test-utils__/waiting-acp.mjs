@@ -13,12 +13,19 @@ import { setTimeout as delay } from 'node:timers/promises';
 const root = process.argv[2];
 const gate = join(root, 'hold-initialize');
 const exits = join(root, 'exit-on-start');
+const hold = join(root, 'hold-first-start');
+const held = join(root, 'first-start-held');
+function failStart() {
+  process.stderr.write('Missing library. Bearer fake-launch-secret\n');
+  process.exit(1);
+}
+let holdLaunch = false;
 if (existsSync(exits)) {
   appendFileSync(exits, `${Date.now()}\n`);
   // Bound a broken server's loop while leaving enough starts to detect it.
   if (readFileSync(exits, 'utf8').trim().split('\n').length <= 9) {
-    process.stderr.write('Missing library. Bearer fake-launch-secret\n');
-    process.exit(1);
+    if (!existsSync(hold) || existsSync(held)) failStart();
+    holdLaunch = true;
   }
 }
 const send = (message) =>
@@ -30,6 +37,20 @@ for await (const line of createInterface({ input: process.stdin })) {
   const answer = (result) => send({ id, result });
   switch (method) {
     case 'initialize':
+      if (holdLaunch) {
+        // The availability probe offers no terminal. Only a real chat launch
+        // may take the one hold, before it answers initialize.
+        if (params?.clientCapabilities?.terminal !== true) failStart();
+        writeFileSync(held, '', { flag: 'wx' });
+        const deadline = Date.now() + 10000;
+        while (existsSync(hold) && !process.stdin.destroyed) {
+          if (Date.now() >= deadline) process.exit(2);
+          await delay(20);
+        }
+        if (process.stdin.destroyed) process.exit(2);
+        writeFileSync(join(root, 'first-start-released'), '');
+        failStart();
+      }
       if (existsSync(gate)) {
         writeFileSync(join(root, 'checking'), '');
         while (existsSync(gate) && !process.stdin.destroyed) await delay(20);
