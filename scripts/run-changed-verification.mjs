@@ -144,6 +144,42 @@ const vitest = await createVitest('test', {
   root, watch: false, run: true, passWithNoTests: true, related,
 });
 const repoPath = (path) => relative(root, path).split(sep).join('/');
+// Match Vitest's getTestDependencies, including dynamic edges. Resolve every
+// shared file once per project instead of walking its subtree for every test.
+async function importsOf(project, id) {
+  const ssr = project.vite.environments.ssr;
+  const transformed = ssr.moduleGraph.getModuleById(id)?.transformResult || await ssr.transformRequest(id);
+  if (!transformed) return [];
+  return [...(transformed.deps || []), ...(transformed.dynamicDeps || [])].map((dep) =>
+    dep.startsWith('/@fs/') ? dep.slice(process.platform === 'win32' ? 5 : 4) : join(project.config.root, dep))
+    .filter((path) => !path.includes('node_modules') && existsSync(path));
+}
+
+async function hostedSpecifications() {
+  const targets = vitest.config.related;
+  if (!targets.length) return [];
+  // Keep Vitest's own path for multi-project configurations. A module can
+  // resolve to different files in different projects.
+  if (vitest.projects.length !== 1) return vitest.getRelevantTestSpecifications();
+  const specs = await vitest.globTestSpecifications();
+  const parents = new Map();
+  async function visit(id) {
+    if (parents.has(id)) return;
+    parents.set(id, new Set());
+    const imports = await importsOf(vitest.projects[0], id);
+    await Promise.all(imports.map(async (dep) => {
+      await visit(dep);
+      parents.get(dep).add(id);
+    }));
+  }
+  await Promise.all(specs.map((spec) => visit(spec.moduleId)));
+  const affected = new Set(targets);
+  // Iterating a Set visits newly added entries and stops on cycles.
+  for (const id of affected)
+    for (const importer of parents.get(id) ?? []) affected.add(importer);
+  return specs.filter((spec) => affected.has(spec.moduleId));
+}
+
 // The suites within two import edges of each escalated seed, read from the
 // same Vite SSR module graph getRelevantTestSpecifications walks (and reusing
 // its transforms when it already walked them). Seeds and graph modules are
@@ -160,14 +196,7 @@ async function escalatedImporters({ seeds, limits }) {
   const direct = new Map();
   const depsOf = (project, id) => {
     const key = project.name + '\\0' + id;
-    if (!direct.has(key)) direct.set(key, (async () => {
-      const ssr = project.vite.environments.ssr;
-      const transformed = ssr.moduleGraph.getModuleById(id)?.transformResult || await ssr.transformRequest(id);
-      if (!transformed) return [];
-      return [...new Set([...(transformed.deps || []), ...(transformed.dynamicDeps || [])].map((dep) =>
-        dep.startsWith('/@fs/') ? dep.slice(process.platform === 'win32' ? 5 : 4) : join(project.config.root, dep))
-        .filter((path) => !path.includes('node_modules') && existsSync(path)).map(real))];
-    })());
+    if (!direct.has(key)) direct.set(key, importsOf(project, id).then((paths) => [...new Set(paths.map(real))]));
     return direct.get(key);
   };
   const bySeed = new Map(seeds.map((seed) => [real(seed), seed]));
@@ -216,7 +245,7 @@ try {
       return false;
     });
   }
-  const specifications = await vitest.getRelevantTestSpecifications();
+  const specifications = deferGlobalTriggers ? await hostedSpecifications() : await vitest.getRelevantTestSpecifications();
   const files = [...new Set(specifications.map((item) => repoPath(item.moduleId)))].sort();
   const importers = escalated ? { escalatedImporters: await escalatedImporters(escalated) } : {};
   process.stdout.write(JSON.stringify(deferGlobalTriggers ? { files, globalTriggeredPaths, ...importers } : files));

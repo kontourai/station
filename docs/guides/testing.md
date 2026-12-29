@@ -4818,6 +4818,17 @@ at 40 or fewer overran. That plan now takes six shards; on that sample the term
 adds 92 legs to 4,153, where a 300-file large-plan target would add 584 and
 still leave one overrunning plan at 49 process-heavy files a shard.
 
+For a single Vitest project, hosted related discovery builds one reverse
+index of Vite's static and dynamic imports and follows it from changed files
+to their importing tests. Local discovery and multi-project configurations
+use Vitest's native walk.
+
+The planner places the slowest measured process-heavy files first in the
+least loaded slices, keeping each slice's file count. The checked-in
+[time estimates](../../scripts/lib/fast-checks-timings.json) affect only
+the order in the plan. When no file has an estimate, the original order
+stands. The receipt check still derives each slice from the uploaded plan.
+
 On the Ubuntu shards, each process-heavy file logs a start when a worker
 begins collection and an end with elapsed milliseconds when its tests finish.
 After five minutes the runner names the file in a warning and lets it continue.

@@ -2089,6 +2089,33 @@ describe('the plan records its related-discovery cost (#2803)', () => {
 });
 
 describe('hosted mapped tests beside broad deferred obligations', () => {
+  test('hosted discovery agrees with Vitest for shared, cyclic, dynamic and direct dependencies', async () => {
+    const directory = realpathSync(makeTempDir('station-shared-graph-'));
+    symlinkSync(join(root, 'node_modules'), join(directory, 'node_modules'));
+    for (const [name, source] of Object.entries({
+      'leaf.ts': 'export const leaf = 1;',
+      'hub.ts': 'import "./cycle"; export * from "./leaf";',
+      'cycle.ts': 'import "./hub";',
+      'first.test.ts': 'import "./hub";',
+      'second.test.ts': 'export const load = () => import("./cycle");',
+      'direct.test.ts': 'export {};',
+      'unrelated.test.ts': 'export {};',
+    }))
+      writeFileSync(join(directory, name), source);
+    const paths = ['leaf.ts', 'direct.test.ts'];
+    const native = await discoverRelatedTestFiles(directory, paths);
+    expect(native).toEqual([
+      'direct.test.ts',
+      'first.test.ts',
+      'second.test.ts',
+    ]);
+    expect(
+      await discoverRelatedTestFiles(directory, paths, {
+        deferGlobalTriggers: true,
+      }),
+    ).toEqual(native);
+  });
+
   test.each([false, true])(
     'keeps mapped caller feedback and defers resolved global triggers, custom=%s',
     async (custom) => {

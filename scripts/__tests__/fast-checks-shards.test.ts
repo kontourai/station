@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import {
+  balanceHeavyFiles,
   digestText,
   FAST_CHECKS_PART_JOBS,
   FAST_CHECKS_PLAN_KIND,
@@ -251,6 +252,39 @@ describe('fast-checks process-heavy shard density (#6693)', () => {
 });
 
 describe('fast-checks shard slicing', () => {
+  test('balances measured files without changing group capacities or selecting old paths', () => {
+    const files = ['a', 'b', 'c', 'd', 'e', 'f', 'g'].map(
+      (id) => id + '.test.ts',
+    );
+    const times = {
+      'a.test.ts': 70,
+      'd.test.ts': 60,
+      'g.test.ts': 50,
+      'removed.test.ts': 100,
+    };
+    const ordered = balanceHeavyFiles(files, 3, times);
+    expect([...ordered].sort()).toEqual(files);
+    expect(balanceHeavyFiles(files, 3, {})).toEqual(files);
+    expect(balanceHeavyFiles(files, 3, times)).toEqual(ordered);
+    const subject = plan(
+      [
+        { resourceGroup: 'ordinary', files: ['other.test.ts'] },
+        { resourceGroup: 'process-heavy', files: ordered },
+      ],
+      { shardCount: 3 },
+    );
+    const slices = [1, 2, 3].map(
+      (index) =>
+        sliceFastChecksPlan(subject, { index, count: 3 }).groups.at(-1)!.files,
+    );
+    expect(slices.map((files) => files.length)).toEqual([2, 3, 2]);
+    for (const files of slices)
+      expect(files.filter((file) => Object.hasOwn(times, file))).toHaveLength(
+        1,
+      );
+    expect(verify({ subject }).findings).toEqual([]);
+  });
+
   test('parses exactly k/n within bounds', () => {
     expect(parseFastChecksShard('3/4')).toEqual({ index: 3, count: 4 });
     for (const value of ['0/4', '5/4', '4', '1/17', '01/4', '1/4 ', '-1/4'])
