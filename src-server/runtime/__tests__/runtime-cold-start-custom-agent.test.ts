@@ -131,7 +131,10 @@ async function createSchemaHome(prefix: string): Promise<string> {
 
 const routeMocks = vi.hoisted(() => {
   const servicePairs: Array<{
-    schedulerService: { stop: ReturnType<typeof vi.fn> };
+    schedulerService: {
+      countRunning: () => number;
+      stop: ReturnType<typeof vi.fn>;
+    };
     notificationService: { shutdown: ReturnType<typeof vi.fn> };
   }> = [];
   const taskDispatches: Array<Promise<unknown>> = [];
@@ -171,7 +174,10 @@ const routeMocks = vi.hoisted(() => {
       );
       taskDispatches.push(dispatch);
       const services = {
-        schedulerService: { stop: vi.fn(async () => {}) },
+        schedulerService: {
+          countRunning: () => 0,
+          stop: vi.fn(async () => {}),
+        },
         notificationService: { shutdown: vi.fn() },
         kitLifecycleReady: routeMocks.kitLifecycleReady,
       };
@@ -3476,6 +3482,7 @@ describe('StationRuntime.initialize() — cold boot with a custom agent (#208)',
     const notificationFailure = new Error('notification cleanup failed');
     const services = {
       schedulerService: {
+        countRunning: () => 0,
         stop: vi
           .fn()
           .mockRejectedValueOnce(schedulerFailure)
