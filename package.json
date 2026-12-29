@@ -184,6 +184,7 @@
     "qualify:telemetry-broker": "node packages/telemetry-broker/qualify.mjs",
     "qualify:telemetry-companion": "node scripts/qualify-telemetry-companion.mjs",
     "qualify:isolated-repair": "node scripts/qualify-isolated-repair.mjs",
+    "qualify:isolated-repair:journey": "tsx scripts/qualify-repair-journey.ts",
     "qualify:isolated-repair:prepare": "flow-agents kit prepare-worker",
     "qualify:tool-disclosure": "tsx scripts/qualify-tool-disclosure.ts",
     "typecheck:contracts": "node scripts/tsc-slot.mjs -p packages/contracts/tsconfig.json --noEmit",

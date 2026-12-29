@@ -30,6 +30,8 @@ interface PageRowProps {
    * and without a description it lies over the gap below the control.
    */
   notice?: AttachedNoticeMessage | null;
+  /** Of the notice's text, for the control it is about. */
+  noticeId?: string;
   /**
    * What the row's own button opens: under the row at its full width, so the
    * button that was pressed stays where it is.
@@ -72,6 +74,7 @@ export function PageRow({
   control,
   outcome,
   notice,
+  noticeId,
   opened,
   children,
   className,
@@ -158,7 +161,7 @@ export function PageRow({
           (notice === undefined ? (
             <div className="page-row__description">{description}</div>
           ) : (
-            <AttachedNotice notice={notice}>
+            <AttachedNotice notice={notice} id={noticeId}>
               <div className="page-row__description">{description}</div>
             </AttachedNotice>
           ))}
@@ -176,7 +179,7 @@ export function PageRow({
         </div>
       )}
       {!description && notice !== undefined && (
-        <AttachedNotice place="over" notice={notice} />
+        <AttachedNotice place="over" notice={notice} id={noticeId} />
       )}
       {outcome}
       {opened && <div className="page-row__opened">{opened}</div>}

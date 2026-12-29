@@ -5,6 +5,7 @@ import {
   pullRequestListWording,
   pullRequestWording,
 } from './conversation-pull-request-links.js';
+import { isolatedRepairStopWords } from './isolated-repair.js';
 import type { OrchestrationSessionSummary } from './orchestration.js';
 import type {
   PullRequest,
@@ -210,6 +211,7 @@ export type TaskLaneRung =
   | 'prUnknown'
   | 'markedBlocked'
   | 'fixAttemptsUsed'
+  | 'repairStopped'
   | 'markedReview'
   | 'runUnknown'
   | 'elsewhere'
@@ -895,6 +897,22 @@ function deriveTaskActivity(input: TaskLaneInput): TaskLaneDerivation {
       nextAction: openTask,
       certainty: 'observed',
     };
+  // 4a'. Station blocked the Task: its isolated repair stopped.
+  if (task.status === 'blocked' && task.repairStop) {
+    const words = isolatedRepairStopWords(task.repairStop);
+    return {
+      ...base,
+      placement: lane('needs_you'),
+      rung: 'repairStopped',
+      tone: 'attention',
+      word: words.word,
+      reason: `${words.reason} ${words.nextStep}`,
+      statusGlyph: glyph,
+      factTime: task.repairStop.at,
+      nextAction: openTask,
+      certainty: 'observed',
+    };
+  }
   // 4b. A person or agent marked the Task blocked: a recorded decision that
   // no pull request state outranks (a clean PR does not unblock a Task).
   if (task.status === 'blocked')

@@ -121,6 +121,10 @@ import { memberProjectChannelScreens } from './helpers/member-project-channel-ga
 import { modelPicker } from './helpers/model-picker';
 import { openChooserFromToggle } from './helpers/region-placement';
 import {
+  repairOfTaskStopped,
+  repairsCannotWorkHere,
+} from './helpers/repair-stops';
+import {
   GALLERY_DESIGN_ROOM_ID,
   installProjectConversationsFixture,
   installProjectRoomFixture,
@@ -8466,6 +8470,74 @@ function projectFactoryScreens(): Screen[] {
   );
 }
 
+/** A repair that cannot work on this computer, and one that didn't start. */
+function repairStopScreens(): Screen[] {
+  return (['switch', 'task'] as const).flatMap((state) =>
+    (['dark', 'light'] as const).flatMap((theme) =>
+      [DESKTOP, MOBILE].map((viewport): Screen => {
+        const name = `repair-stop-${state}-${theme}-${viewport === MOBILE ? 'mobile' : 'desktop'}`;
+        const slug = `gallery-${name}`;
+        const api = resolveE2EApiBase();
+        let request: ReturnType<typeof createAuthenticatedE2ERequest>;
+        let created = false;
+        let restore: (() => Promise<void>) | undefined;
+        const screen: Screen = {
+          name,
+          title: `${state === 'switch' ? 'Repairs cannot work on this computer' : 'A repair did not start'} — ${theme}, ${viewport.width}px`,
+          path: '/settings?view=feature-previews',
+          viewport,
+          captureTheme: theme,
+          async beforeGoto(page) {
+            if (state === 'switch') {
+              restore = await repairsCannotWorkHere(page);
+              return;
+            }
+            request = createAuthenticatedE2ERequest(page.request);
+            const project = await request.post(`${api}/api/projects`, {
+              data: { name: 'Website', slug },
+            });
+            expect(project.ok()).toBe(true);
+            created = true;
+            const task = await request.post(`${api}/api/tasks`, {
+              data: {
+                projectId: slug,
+                title: 'Review isolated GitHub repair',
+              },
+            });
+            expect(task.ok()).toBe(true);
+            const { id } = (await task.json()).data;
+            restore = await repairOfTaskStopped(page, id);
+            screen.path = `/tasks/${id}`;
+          },
+          async afterGoto(page) {
+            if (state === 'task') {
+              await expect(
+                page.getByRole('region', { name: "Repair didn't start" }),
+              ).toBeVisible();
+              return;
+            }
+            const control = page.getByRole('switch', {
+              name: 'Enable Isolated GitHub repairs',
+            });
+            await control.scrollIntoViewIfNeeded();
+            await expect(control).toBeDisabled();
+          },
+          async cleanup() {
+            await restore?.();
+            restore = undefined;
+            if (!created) return;
+            expect(
+              (await request.delete(`${api}/api/projects/${slug}`)).ok(),
+            ).toBe(true);
+            created = false;
+          },
+        };
+        return screen;
+      }),
+    ),
+  );
+}
+
 function factoryRehearsalScreens(): Screen[] {
   return (['off', 'project', 'task'] as const).flatMap((mode) =>
     (['dark', 'light'] as const).flatMap((theme) =>
@@ -10816,6 +10888,7 @@ const SCREENS: Screen[] = [
   ...shareAnswerPairingScreens(),
   ...externalHistoryScreens(),
   ...projectFactoryScreens(),
+  ...repairStopScreens(),
   ...projectCoordinationScreens(),
   ...roomConversationScreens(),
   ...roomCoordinatorScreens(),

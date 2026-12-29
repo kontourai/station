@@ -1193,6 +1193,13 @@ are materialized only after admission and worker-stop verification. Provider
 and App references are separate, and external secret-tool reads are bounded
 asynchronous process groups.
 
+A repair that stops blocks its Task and keeps why (`TaskRecord.repairStop`).
+Until Station's relay passes on a model request, nothing ran: the attempt ends
+as `failed`, its episode closes and the next event starts afresh. After that the
+result is unknown and the episode is fenced. On Windows a repair rule cannot go
+`live`, and a retained intent is refused as `docker_repairs_on_windows` before a
+Task exists or a credential is read.
+
 Unknown worker or publication effects remain indeterminate. Recovery inspects
 only the planned container name and exact owner/run labels and never relaunches
 an unknown attempt. Explicit operator resolution can release global admission
@@ -1205,8 +1212,8 @@ The container [qualification command](../guides/agent-efficiency.md#qualify-the-
 uses a real pinned CLI and synthetic Responses. The caller fixture uses a real
 Task graph and Git source/patch application, with fixture worker and GitHub
 transports. Neither establishes live inference/billing or hosted operation.
-The ordinary Docker bridge permits outbound traffic; desktop UID mapping and
-Windows execution remain unverified. No source or action is enabled by
+The ordinary Docker bridge permits outbound traffic; desktop UID mapping remains
+unverified. No source or action is enabled by
 installation. CI's `QUALIFICATION_REPAIR_AGENT` selector is unchanged; Station's
 poller is configured independently and requires no AI key in GitHub CI.
 

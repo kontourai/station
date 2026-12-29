@@ -46,6 +46,10 @@ import {
   isClientOrigin,
   withStorableClientOrigins,
 } from '@kontourai/station-contracts/client-origin';
+import {
+  ISOLATED_REPAIR_STOP_REASONS,
+  type IsolatedRepairStop,
+} from '@kontourai/station-contracts/isolated-repair';
 import { projectEffortApplies } from '@kontourai/station-contracts/project';
 import type {
   EngineId,
@@ -836,6 +840,7 @@ const TASK_RECORD_KEYS = [
   'overviewReopenedAt',
   'pullRequestWatch',
   'pullRequestWatchHold',
+  'repairStop',
   'dispatchReservation',
 ] as const;
 const TASK_RESUME_RECORD_KEYS = [
@@ -1409,6 +1414,28 @@ function validateTaskGraphStoreData(
           `${at}.pullRequestWatchHold.at`,
           problems,
         );
+    }
+    if (task.repairStop !== undefined) {
+      const stop = task.repairStop as unknown;
+      const record =
+        stop && typeof stop === 'object' && !Array.isArray(stop)
+          ? (stop as Record<string, unknown>)
+          : undefined;
+      if (
+        !record ||
+        Object.keys(record).some(
+          (key) => !['ran', 'reason', 'detail', 'at'].includes(key),
+        ) ||
+        typeof record.ran !== 'boolean' ||
+        !(ISOLATED_REPAIR_STOP_REASONS as readonly unknown[]).includes(
+          record.reason,
+        ) ||
+        (record.detail !== undefined &&
+          (typeof record.detail !== 'string' || record.detail.length > 300))
+      )
+        problems.push(`${at}.repairStop: must say what stopped the repair`);
+      else
+        validateCanonicalTimestamp(record.at, `${at}.repairStop.at`, problems);
     }
     if (task.workspaceBinding === undefined) {
       problems.push(`${at}.workspaceBinding: required`);
@@ -2144,6 +2171,7 @@ type TaskChangeFunction =
   | 'startTaskRoomWork'
   | 'updateTaskTitle'
   | 'updateTaskStatus'
+  | 'blockTaskForRepairStop'
   | 'setCloseOnMerge'
   | 'reopenOnOverview'
   | 'setPullRequestWatch'
@@ -3644,8 +3672,12 @@ export class TaskGraphService {
       const ending =
         (status === 'done' || status === 'canceled') && task.status !== status;
       // #5066: the hold says why Station blocked the Task; any move
-      // settles it.
-      const { pullRequestWatchHold: _hold, ...unheld } = task;
+      // settles it. So does a stopped repair's reason.
+      const {
+        pullRequestWatchHold: _hold,
+        repairStop: _stop,
+        ...unheld
+      } = task;
       const nextTask: TaskRecord = {
         ...(status === task.status ? task : unheld),
         status,
@@ -3801,6 +3833,44 @@ export class TaskGraphService {
           pullRequest: input.hold.pullRequest.slice(0, 300),
           at: input.hold.at,
         },
+        updatedAt: new Date().toISOString(),
+      };
+      return {
+        data: {
+          ...data,
+          tasks: data.tasks.map((item) =>
+            item.id === input.taskId ? nextTask : item,
+          ),
+        },
+        result: true,
+      };
+    });
+  }
+
+  /**
+   * An isolated repair stopped: move its Task to `blocked` and keep why.
+   * Applies only to the Task the repair was created for (`createdAt`), in a
+   * status that may be blocked now. Returns whether the Task was changed.
+   */
+  async blockTaskForRepairStop(input: {
+    taskId: string;
+    createdAt: string;
+    stop: IsolatedRepairStop;
+  }): Promise<boolean> {
+    return this.mutateStore((data) => {
+      const task = data.tasks.find((item) => item.id === input.taskId);
+      if (
+        !task ||
+        task.createdAt !== input.createdAt ||
+        task.dispatchReservation ||
+        (task.status !== 'blocked' &&
+          !canTransitionTaskStatus(task.status, 'blocked'))
+      )
+        return { data, result: false };
+      const nextTask: PersistedTaskRecord = {
+        ...task,
+        status: 'blocked',
+        repairStop: input.stop,
         updatedAt: new Date().toISOString(),
       };
       return {

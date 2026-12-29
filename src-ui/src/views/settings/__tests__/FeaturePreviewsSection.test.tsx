@@ -1,5 +1,6 @@
 /** @vitest-environment jsdom */
 
+import { DOCKER_REPAIRS_ON_WINDOWS } from '@kontourai/station-contracts/isolated-repair';
 import { StationHttpError } from '@kontourai/station-sdk';
 import {
   act,
@@ -140,6 +141,29 @@ describe('FeaturePreviewsSection', () => {
     expect(catalogEntry).toBeTruthy();
     expect(catalogEntry!.id).toBe('feature-previews');
     expect(catalogEntry!.tabIndex).toBe(-1);
+  });
+
+  test('a preview that cannot work here says why at its switch, cannot be turned on, and can still be turned off', () => {
+    state.query.error = null;
+    const offered = {
+      id: 'isolated-github-repairs',
+      label: 'Isolated GitHub repairs',
+      description: 'Run bounded repairs in Docker.',
+      enabled: false,
+      unavailable: DOCKER_REPAIRS_ON_WINDOWS,
+    };
+    state.query.data = [offered];
+    const { rerender } = render(<FeaturePreviewsSection />);
+    const control = () =>
+      screen.getByRole<HTMLButtonElement>('switch', {
+        name: 'Enable Isolated GitHub repairs',
+        description: DOCKER_REPAIRS_ON_WINDOWS,
+      });
+    expect(control().disabled).toBe(true);
+    expect(screen.getAllByText(DOCKER_REPAIRS_ON_WINDOWS)).toHaveLength(1);
+    state.query.data = [{ ...offered, enabled: true }];
+    rerender(<FeaturePreviewsSection />);
+    expect(control().disabled).toBe(false);
   });
 
   test('the coordinator preview row carries the product name Home uses', () => {

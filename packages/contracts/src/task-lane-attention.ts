@@ -10,4 +10,5 @@ export const WAITING_ON_YOU_RUNGS: ReadonlySet<TaskLaneRung> =
     'taskQuestion',
     'failed',
     'markedBlocked',
+    'repairStopped',
   ]);
