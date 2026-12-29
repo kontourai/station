@@ -162,24 +162,28 @@
   display: grid;
   box-sizing: border-box;
   grid-template:
-    "name days" auto
-    "tasks tasks" auto
-    "last last" minmax(0, 1fr) / minmax(0, 1fr) auto;
+    "name days" 1fr
+    "tasks tasks" 1fr
+    "last last" 1fr / minmax(0, 1fr) auto;
   align-items: center;
-  gap: var(--k-space-1) var(--k-space-3);
+  column-gap: var(--k-space-3);
   block-size: var(--home-project-row);
-  padding: var(--k-space-2) var(--k-space-4) 0;
+  padding-inline: var(--k-space-4);
 }
 .home-projects__name {
   grid-area: name;
   min-inline-size: 0;
   font-weight: var(--st-w-medium);
 }
-.home-projects__name > * {
+.home-projects__name > *,
+.home-projects__tasks > a {
   display: flex;
   align-items: center;
+  min-inline-size: 44px;
+  min-block-size: 44px;
+}
+.home-projects__name > * {
   gap: var(--k-space-3);
-  min-inline-size: 0;
   color: inherit;
   text-decoration: none;
 }
@@ -297,9 +301,6 @@ span.home-projects__days {
 .home-projects__tasks [data-titled] {
   display: none;
 }
-/* Three lines of text are too close for three fingers: the upper half opens
-   the Project, the lower one its last chat, wherever the words stand. In
-   columns the count opens its Tasks. */
 @container home-board (inline-size < 46rem) {
   /* A row in the place of one line, or with nothing to press: one line of
      title, as in Finished. */
@@ -318,28 +319,16 @@ span.home-projects__days {
   .home-board__card[data-tight] .need-row__then {
     display: none;
   }
-  .home-projects__row {
-    position: relative;
-  }
-  .home-projects__name > a::before {
-    position: absolute;
-    inset: 0 0 auto;
-    block-size: max(3rem, 3em);
-    content: "";
-  }
-  .home-projects__row > :is(.home-projects__last, .home-projects__none) {
-    position: absolute;
-    inset: auto 0 0;
-    display: flex;
-    align-items: center;
-    block-size: max(2.75rem, 2.9em);
-  }
 }
 @container home-board (inline-size >= 46rem) {
   .home-projects__names,
   .home-projects__row {
     display: grid;
-    grid-template: none / minmax(8rem, 1fr) 11rem 8.5rem minmax(0, 2.4fr);
+    /* Keep a short Project name whole when the columns first fit. */
+    grid-template: none / minmax(9.5rem, 1fr) clamp(7rem, 100cqi - 39rem, 11rem) 8.5rem minmax(
+        0,
+        2.4fr
+      );
     align-items: center;
     gap: var(--k-space-5);
     padding: 0 var(--k-space-4);

@@ -2,6 +2,7 @@ import { resolve } from 'node:path';
 import { expect, test } from 'vitest';
 import { resolveCssImports } from '../../../tests/helpers/css-cascade-fixture';
 import {
+  fixtureRequestScope,
   scrollBrowserFixture,
   serveStationFonts,
 } from './scroll-browser-fixture';
@@ -15,7 +16,10 @@ const entryCss = resolveCssImports(resolve('src-ui/src/index.css'));
 
 const fixture = `
   import {createRoot} from 'react-dom/client';
-  import {useState} from 'react';
+  import {useRef, useState} from 'react';
+  import {StartSuggestion} from './src-ui/src/components/home/StartSuggestion';
+  import {HomeProjects} from './src-ui/src/views/home/dashboard/HomeProjects';
+  import {NavigationProvider} from './src-ui/src/contexts/NavigationContext';
   import {QueryClient, QueryClientProvider} from '@tanstack/react-query';
   import {ChatSetupHelper} from './src-ui/src/components/chat-start/ChatSetupHelper';
   import {StartComposer} from './src-ui/src/components/chat-start/StartComposer';
@@ -33,6 +37,15 @@ const fixture = `
   function Home() {
     const [newcomer, setNewcomer] = useState(true);
     const [more, setMore] = useState();
+    const [projects, setProjects] = useState(false);
+    const [prompt, setPrompt] = useState('');
+    const field = useRef(null);
+    window.showProjects = () => setProjects(true);
+    const rows = [
+      {slug:'demo', name:'Demo Project'},
+      {slug:'site', name:'Website', tasks:{open:2},
+        last:{kind:'chat', id:'welcome', title:'Review the new page', updatedAt:1}},
+    ];
     window.setNewcomer = setNewcomer;
     window.setMore = setMore;
     return <section className="home-view">
@@ -42,9 +55,12 @@ const fixture = `
           <StartComposer
             rest="line"
             compact
-            prompt=""
-            onPromptChange={noop}
-            suggestion={newcomer ? <span /> : undefined}
+            prompt={prompt}
+            textareaRef={field}
+            placeholder="What would you like to do?"
+            onPromptChange={setPrompt}
+            suggestion={newcomer && <StartSuggestion newcomer={{workItems:[]}} ready={!more}
+              place="home" field={field} draft={{read:()=>prompt, set:setPrompt, subscribe:()=>noop}} />}
             agent={{status: 'ready', needsSetup: more === 'card', agent: codex, modelLabel: 'GPT 5.3 Codex'}}
             project={{status: 'ready', label: 'No project', isGlobal: true}}
             onOpenAgents={noop}
@@ -62,7 +78,10 @@ const fixture = `
         </div>
       </div>
       <div className="home-view__dash">
-        <HomeBoardFrame rooms={rooms} none={false} charts={[]} />
+        {projects ? <NavigationProvider><div className="home-board">
+          <HomeProjects rows={rows} room={2} expected={2} fit={{limit:2}}
+            tasks={{data:[]}} model={{projects:rows,continueWork:noop}} now={60001} />
+        </div></NavigationProvider> : <HomeBoardFrame rooms={rooms} none={false} charts={[]} />}
         <div className="home-board">
           <section className="home-board__finished" data-empty>
             <HomeHeading id="finished" title="Finished" notice={<p>Nothing new</p>} />
@@ -251,6 +270,137 @@ test('Home keeps the full selection accessible and setup actions reachable above
         }
       }
     }
+    expect(errors).toEqual([]);
+  } finally {
+    await browser.close();
+  }
+});
+
+test('Home gives the field, suggestion, Project, Tasks and last work separate touch targets', async () => {
+  const { browser, page, errors } = await scrollBrowserFixture(
+    fixture,
+    [fixtureRequestScope],
+    { hasTouch: true, isMobile: true },
+    serveStationFonts,
+  );
+  try {
+    expect(errors).toEqual([]);
+    const field = page.getByRole('textbox');
+    const text = 'Plan a small app for this weekend';
+    const job = page.getByRole('button', { name: `Try: ${text}`, exact: true });
+    await job.waitFor();
+    await page.evaluate(async () => {
+      Reflect.get(window, 'showProjects')();
+      await document.fonts.ready;
+    });
+    const project = page.getByRole('link', { name: 'Demo Project' });
+    const tasks = page.getByRole('link', { name: 'No Tasks open' });
+    await tasks.waitFor();
+    await page.addScriptTag({
+      path: resolve('node_modules/axe-core/axe.min.js'),
+    });
+    const audit = await job.evaluate(async (node) => {
+      const axe = Reflect.get(window, 'axe') as typeof import('axe-core');
+      const { passes, violations } = await axe.run(node, {
+        runOnly: ['label-content-name-mismatch', 'button-name'],
+      });
+      return {
+        passed: passes.map((rule) => rule.id),
+        violations: violations.map((rule) => rule.id),
+      };
+    });
+    expect(audit.violations).toEqual([]);
+    expect(audit.passed).toContain('button-name');
+    for (const width of [320, 390, 768, 1440]) {
+      await page.setViewportSize({ width, height: 844 });
+      for (const theme of ['light', 'dark']) {
+        await page.evaluate((value) => {
+          document.documentElement.dataset.theme = value;
+        }, theme);
+        await page.screenshot({
+          path: `.kontourai/home-targets/${width}-${theme}.png`,
+          animations: 'disabled',
+        });
+        const at = `${width} ${theme}`;
+        const targets = page.locator(
+          'textarea, .start-suggestion, .home-projects__row :is(a, button)',
+        );
+        expect(await targets.count(), at).toBe(7);
+        const missed = await targets.evaluateAll((nodes) =>
+          nodes
+            .filter((node) => {
+              const { left, top, width, height } = node.getBoundingClientRect();
+              return (
+                width < 44 ||
+                height < 44 ||
+                [1, height / 2, height - 1].some(
+                  (y) =>
+                    !node.contains(
+                      document.elementFromPoint(left + width / 2, top + y),
+                    ),
+                )
+              );
+            })
+            .map((node) => node.outerHTML),
+        );
+        expect(missed, at).toEqual([]);
+        expect(
+          await job
+            .locator('span')
+            .first()
+            .evaluate((node) => node.scrollWidth <= node.clientWidth),
+          at,
+        ).toBe(true);
+        const input = (await field.boundingBox())!;
+        const button = (await job.boundingBox())!;
+        expect(
+          input.y + input.height <= button.y ||
+            input.x + input.width <= button.x,
+          at,
+        ).toBe(true);
+      }
+    }
+    await page.setViewportSize({ width: 320, height: 844 });
+    await page.evaluate(() => {
+      const root = document.documentElement;
+      root.dataset.density = 'compact';
+      root.style.setProperty('--st-font-scale', '1.25');
+    });
+    await page.screenshot({
+      path: '.kontourai/home-targets/320-compact.png',
+      animations: 'disabled',
+    });
+    expect(
+      await job.evaluate(
+        (node) =>
+          node.scrollHeight <= node.clientHeight &&
+          node.scrollWidth <= node.clientWidth,
+      ),
+    ).toBe(true);
+    await page.evaluate(() => {
+      const root = document.documentElement;
+      delete root.dataset.density;
+      root.style.removeProperty('--st-font-scale');
+    });
+    await page.setViewportSize({ width: 390, height: 844 });
+    await project.tap();
+    await expect
+      .poll(() => new URL(page.url()).pathname)
+      .toBe('/projects/demo');
+    await tasks.tap();
+    await expect
+      .poll(() => new URL(page.url()).pathname)
+      .toBe('/projects/demo/layouts/tasks');
+    const before = (await project.boundingBox())!.y;
+    await field.tap();
+    await page.locator('.start-composer[data-open]').waitFor();
+    expect(await field.inputValue()).toBe('');
+    await job.tap();
+    await expect.poll(() => field.inputValue()).toBe(text);
+    expect(
+      await field.evaluate((node) => document.activeElement === node),
+    ).toBe(true);
+    expect((await project.boundingBox())!.y).toBe(before);
     expect(errors).toEqual([]);
   } finally {
     await browser.close();
