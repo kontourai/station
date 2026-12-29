@@ -188,6 +188,7 @@ it('requests one hosted macOS runner at a time while staging the native cohort',
     'stage-macos-2',
     'stage-macos-3',
     'stage-ios',
+    'stage-ios-2',
     'stage-linux',
     'stage-windows',
   ]);

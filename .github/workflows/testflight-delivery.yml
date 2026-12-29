@@ -5,6 +5,10 @@ name: "Release: TestFlight delivery"
 # workflow never resolves main or a tag itself.
 on:
   workflow_call:
+    outputs:
+      started:
+        description: Whether the package job reached its first step.
+        value: ${{ jobs.deliver.outputs.started }}
     inputs:
       channel:
         required: true
@@ -118,7 +122,12 @@ jobs:
       NATIVE_APP_UPDATE_ACTION_URL: ${{ inputs.update_action_url }}
       NATIVE_APP_UPDATE_ACTION_KIND: ${{ inputs.update_action_kind }}
       NATIVE_APP_UPDATE_ACTION_ORIGINS: ${{ inputs.update_action_origins }}
+    outputs:
+      started: ${{ steps.started.outputs.started }}
     steps:
+      - id: started
+        name: Record build start
+        run: echo 'started=true' >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         timeout-minutes: 5
         env:
@@ -604,8 +613,8 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: station-${{ inputs.channel }}-ios-staged-${{ inputs.bundle_version }}
-          # A rerun of a lost macOS build rebuilds a staged IPA nothing has used yet.
-          overwrite: ${{ inputs.delivery == 'build' }}
+          # A same-attempt replacement must never overwrite a staged IPA.
+          overwrite: ${{ inputs.delivery == 'build' && github.run_attempt != '1' }}
           path: |
             release-assets
             provider-receipts

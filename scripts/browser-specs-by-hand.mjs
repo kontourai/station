@@ -86,6 +86,12 @@ export function planParts(names, manifest, read) {
     for (const path of runs) {
       if (entries.get(path).bucket !== suite) continue;
       const tests = read(path).match(/\btest\(/g)?.length ?? 1;
+      // A part shares one Station. Other model fixtures can exhaust its
+      // connection write limit before delivery recovery reaches its first send.
+      if (path === 'tests/message-delivery-recovery.spec.ts') {
+        parts.push({ suite, tests, specs: [path] });
+        continue;
+      }
       if (!part || part.tests + tests > TESTS_PER_PART) {
         part = { suite, tests: 0, specs: [] };
         parts.push(part);
@@ -227,8 +233,12 @@ const COMES_FIRST = new Set([
 const WAITS_AFTER_MS = 60_000;
 /** Hosted machines this account may use at one time, of all kinds together. */
 const PLACES = 20;
+const MERGE_RESERVE = 5;
 const labelled = (job, pattern) =>
   (job.labels ?? []).some((label) => pattern.test(label));
+
+const hosted = (job) =>
+  job.status === 'in_progress' && !labelled(job, /^self-hosted$/);
 
 /**
  * Jobs that wait for a machine this run would take: Linux ones, and every
@@ -237,15 +247,54 @@ const labelled = (job, pattern) =>
  * pull requests and the merge queue, `all` those of every run.
  */
 export function waitingJobs(first, all, now = Date.now()) {
-  const taken = all.filter(
-    (job) => job.status === 'in_progress' && !labelled(job, /^self-hosted$/),
-  ).length;
+  const taken = all.filter(hosted).length;
   return first.filter(
     (job) =>
       job.status === 'queued' &&
       now - Date.parse(job.created_at) > WAITS_AFTER_MS &&
       (taken >= PLACES || labelled(job, /^ubuntu-/)),
   ).length;
+}
+
+// Read every page before deciding the extra runner fits. A merge group
+// can be queued before its first jobs appear in the API.
+async function* pages(read, path, field) {
+  for (let page = 1; ; page++) {
+    const data = await read(`${path}&per_page=100&page=${page}`);
+    if (!Number.isSafeInteger(data.total_count))
+      throw new Error('Missing Actions result count.');
+    yield* data[field];
+    if (page * 100 >= data.total_count) return;
+    if (!data[field].length) throw new Error('Incomplete Actions listing.');
+  }
+}
+
+async function waitReason(read, short) {
+  const first = [];
+  const all = [];
+  const seen = new Set();
+  for (const status of ['queued', 'in_progress']) {
+    for await (const run of pages(read, `?status=${status}`, 'workflow_runs')) {
+      if (seen.has(run.id)) continue;
+      seen.add(run.id);
+      if (short && run.event === 'merge_group')
+        return 'The merge queue has priority.';
+      // One short job at a time. Account for it even before GitHub lists it.
+      if (short && String(run.id) === process.env.GITHUB_RUN_ID) continue;
+      for await (const job of pages(
+        read,
+        `/${run.id}/jobs?filter=latest`,
+        'jobs',
+      )) {
+        all.push(job);
+        if (COMES_FIRST.has(run.event)) first.push(job);
+      }
+    }
+  }
+  if (short && all.filter(hosted).length + 1 > PLACES - MERGE_RESERVE)
+    return 'Leaving five hosted places for the merge queue.';
+  const waiting = waitingJobs(first, all);
+  return waiting ? `${waiting} job(s) of others wait for a machine.` : null;
 }
 
 /** `true` as soon as no pull request or merge group waits for our machines. */
@@ -259,23 +308,17 @@ async function machinesAreFree(minutes) {
     if (!response.ok) throw new Error(`GitHub answered ${response.status}.`);
     return response.json();
   };
+  const short = process.env.BROWSER_QUEUE === 'short';
   const end = Date.now() + minutes * 60_000;
   for (;;) {
-    const first = [];
-    const all = [];
-    for (const status of ['queued', 'in_progress'])
-      for (const run of (await read(`?status=${status}&per_page=100`))
-        .workflow_runs) {
-        const { jobs } = await read(`/${run.id}/jobs?per_page=100`);
-        all.push(...jobs);
-        if (COMES_FIRST.has(run.event)) first.push(...jobs);
-      }
-    const waiting = waitingJobs(first, all);
-    if (waiting === 0) {
+    const reason = await waitReason(read, short);
+    if (!reason) {
       console.log('Nobody else waits for a machine: going ahead.');
       return true;
     }
-    console.log(`${waiting} job(s) of others wait for a machine.`);
+    console.log(reason);
+    // The extra runner is already allocated. Release it promptly.
+    if (short) return false;
     if (Date.now() >= end) return false;
     await new Promise((done) => setTimeout(done, 120_000));
   }
@@ -310,7 +353,14 @@ async function main([command, ...args]) {
     );
   } else if (command === 'plan') {
     const read = (path) => readFileSync(join(options.root, path), 'utf8');
+    const short = process.env.BROWSER_QUEUE === 'short';
+    if (short && !names.length)
+      throw new Error('Name specs for the short queue.');
     const plan = planParts(names, manifestOf(options.root), read);
+    if (short && plan.parts.length > 2)
+      throw new Error(
+        'The short queue accepts at most two parts. Use the ordinary queue.',
+      );
     for (const { part, suite, specs } of plan.parts)
       console.log(`Part ${part}, ${suite}: ${specs}`);
     console.log(`${plan.left} spec(s) are not run here.`);

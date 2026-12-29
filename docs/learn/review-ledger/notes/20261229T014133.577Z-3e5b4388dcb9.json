@@ -1,0 +1,21 @@
+{
+  "revision": "2d67aa3311078710be546be0cab27fd7141e9b1b",
+
+  "notes": [
+    {"path":"docs/guides/testing.md","note":"Checked both manual browser modes at the CLI boundary with a fixed time and simulated Actions responses. Only short runs give way as soon as a merge group exists, including when no jobs are visible. Ordinary runs proceed with no queued job or at 60 seconds. Both yield at 61 seconds for Linux merge-group or pull-request contention. The five-place short margin, ordinary width, two-part bound and selection remain intact. All 675 focused cases passed. No hosted dispatch.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"docs/guides/code-quality.md","note":"Rechecked this priority correction against the testing, code quality, qualification, server, UI and contributor references. The change restores ordinary manual browser admission and clarifies the short exception. Local checks, mandatory gates, release authority, nightly eligibility, and documented test procedures in the referring guides are unchanged.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"docs/strategy/daily-driver-qualification.md","note":"Rechecked this priority correction against the testing, code quality, qualification, server, UI and contributor references. The change restores ordinary manual browser admission and clarifies the short exception. Local checks, mandatory gates, release authority, nightly eligibility, and documented test procedures in the referring guides are unchanged.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"scripts/AGENTS.md","note":"Rechecked this priority correction against the testing, code quality, qualification, server, UI and contributor references. The change restores ordinary manual browser admission and clarifies the short exception. Local checks, mandatory gates, release authority, nightly eligibility, and documented test procedures in the referring guides are unchanged.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"scripts/README.md","note":"Rechecked this priority correction against the testing, code quality, qualification, server, UI and contributor references. The change restores ordinary manual browser admission and clarifies the short exception. Local checks, mandatory gates, release authority, nightly eligibility, and documented test procedures in the referring guides are unchanged.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"src-server/AGENTS.md","note":"Rechecked this priority correction against the testing, code quality, qualification, server, UI and contributor references. The change restores ordinary manual browser admission and clarifies the short exception. Local checks, mandatory gates, release authority, nightly eligibility, and documented test procedures in the referring guides are unchanged.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Rechecked this priority correction against the testing, code quality, qualification, server, UI and contributor references. The change restores ordinary manual browser admission and clarifies the short exception. Local checks, mandatory gates, release authority, nightly eligibility, and documented test procedures in the referring guides are unchanged.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"tests/AGENTS.md","note":"Rechecked this priority correction against the testing, code quality, qualification, server, UI and contributor references. The change restores ordinary manual browser admission and clarifies the short exception. Local checks, mandatory gates, release authority, nightly eligibility, and documented test procedures in the referring guides are unchanged.","inputs":["docs/guides/testing.md"]}
+  ]
+}

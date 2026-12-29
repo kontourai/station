@@ -746,11 +746,23 @@ tracker exists yet.
 A cancelled run is attributed from its jobs' annotations. Only a person's
 cancel ("The run was canceled by @…") and a run superseded in its concurrency
 group ("Canceling since a higher priority waiting request for … exists") write
-nothing. A job GitHub never gave a runner, or whose runner was lost, is
-reported, and so is any cancel whose cause is not recognised, including an API
-cancel by automation, which leaves no annotation. Push and dispatch runs on
-`main` of a watched workflow report too; `Nightly: iOS Rust cache` and the
-push-only `Main: Seatbelt kernel legs` are the push-triggered ones.
+nothing. Main Health reports jobs that never acquired a runner, lost their
+runner or exceeded the job time limit. GitHub may mark a timeout as
+`cancelled`. The tracker identifies it from the maximum execution time
+annotation and quotes the limit. An unexplained cancellation also opens a
+tracker. The one-day hold checks run conclusions only, so it counts
+`failure`, `timed_out` and `startup_failure` but excludes `cancelled` even
+when a job timed out.
+
+Watched workflows also report pushes and manual runs on `main`. For example,
+`Main: Room copy across operating systems` checks whether separate runners can
+exchange a Room copy after a change to the transfer code or workflow.
+For Room copy, Main Health reads the jobs from the triggering attempt. If
+every unsuccessful job was cancelled before any step ran, has no assigned
+runner and carries only GitHub’s hosted runner acquisition failure, Main
+Health warns that Room copy was not checked. It leaves any existing tracker
+unchanged. A failed job alongside that cancellation still opens or updates
+the tracker.
 
 A schedule that stops firing is a failure as well. On every Main: Health run,
 its `overdue-schedules` job reads each watched scheduled workflow's cron from
@@ -884,7 +896,7 @@ also serve release/Nightly callers and the shared delivery-validation workflow.
 | [`issue-lifecycle.yml`](../../.github/workflows/issue-lifecycle.yml) | Issue lifecycle | **Repo: Issue lifecycle** | opened and reopened issues, `needs:reporter` label additions and reporter comments on issues carrying that label. |
 | [`landing-automation.yml`](../../.github/workflows/landing-automation.yml) | Landing automation | **Repo: Landing automation** | PR events; after `PR: CI`. |
 | [`main-guardian.yml`](../../.github/workflows/main-guardian.yml) | — | **Main: Guardian** | after `PR: CI` `push` runs on `main`; manual dispatch. |
-| [`main-health.yml`](../../.github/workflows/main-health.yml) | Main pipeline health | **Main: Health** | after `Nightly`, `Nightly: Gallery`, `Main: Qualification health`, `Main: Container smoke`, `Main: Daily-driver baseline`, `Main: Browser journeys`, `PR: Secret scan`, `Repo: Dependency advisory`, `PR: Security analysis`, `Main: Android tests`, `PR: iOS build`, `Repo: Docs freshness sweep`, `Repo: Backlog policy`, `Repo: Dated TODO sweep`, `Repo: Starved PR report`, `Repo: Duplicate sweep`, `Nightly: Fresh-home walkthrough`, `Nightly: iOS Rust cache`, `Main: Seatbelt kernel legs`, filtered to runs on `main`. |
+| [`main-health.yml`](../../.github/workflows/main-health.yml) | Main pipeline health | **Main: Health** | after `Nightly`, `Nightly: Gallery`, `Main: Qualification health`, `Main: Container smoke`, `Main: Daily-driver baseline`, `Main: Browser journeys`, `Main: Engine compatibility`, `Weekly: Engine installers`, `PR: Secret scan`, `Repo: Dependency advisory`, `PR: Security analysis`, `Main: Android tests`, `PR: iOS build`, `Repo: Docs freshness sweep`, `Repo: Backlog policy`, `Repo: Dated TODO sweep`, `Repo: Starved PR report`, `Repo: Duplicate sweep`, `Nightly: Fresh-home walkthrough`, `Nightly: iOS Rust cache`, `Main: Seatbelt kernel legs`, `Main: Room copy across operating systems`, filtered to runs on `main`. |
 | [`main-qualification.yml`](../../.github/workflows/main-qualification.yml) | Main qualification | **Main: Qualification** | UTC schedule: `17 */6 * * *`; manual dispatch. |
 | [`merge-queue-regression.yml`](../../.github/workflows/merge-queue-regression.yml) | Merge integration | **Diagnostic (manual): Merge integration** | manual full-corpus diagnosis, never a required check; automatic integration belongs to `PR: CI`. |
 | [`native-store-preflight.yml`](../../.github/workflows/native-store-preflight.yml) | Native store credential preflight | **Tool: Native store preflight** | manual dispatch. |
@@ -905,6 +917,7 @@ also serve release/Nightly callers and the shared delivery-validation workflow.
 | [`recover-terminal-capacity-owner.yml`](../../.github/workflows/recover-terminal-capacity-owner.yml) | Recover terminal physical-host capacity owner | **Tool: Recover terminal capacity owner** | manual dispatch. |
 | [`release-advisory.yml`](../../.github/workflows/release-advisory.yml) | Release dependency advisory gate | **Release: Dependency advisory gate** | reused by `Nightly`, tagged staging, protected release publication, manual npm publication and TestFlight. |
 | [`release.yml`](../../.github/workflows/release.yml) | Stage Station release | **Release: Stage** | `v*` tag pushes. |
+| [`room-copy-platforms.yml`](../../.github/workflows/room-copy-platforms.yml) | — | **Main: Room copy across operating systems** | Path-filtered pushes to main and manual runs. |
 | [`seatbelt-kernel.yml`](../../.github/workflows/seatbelt-kernel.yml) | Tool: Seatbelt kernel legs | **Main: Seatbelt kernel legs** | main pushes (path filtered); manual dispatch. |
 | [`secret-scan-controls.yml`](../../.github/workflows/secret-scan-controls.yml) | — | **Tool: Secret scan controls** | manual dispatch. |
 | [`secret-scan.yml`](../../.github/workflows/secret-scan.yml) | Secret Scan | **PR: Secret scan** | PR events, merge queue, main pushes and manual dispatch. |
@@ -1631,8 +1644,9 @@ and accepts only regular test files in that tree. Never name a branch whose
 contents must stay private. Each group lists the commit and a result per
 file in the run summary. A failure leaves the group red, prints up to 200
 lines of diagnostic output in the job log and lets the other files run.
-No artifacts are uploaded. The two manual tools share one queue and
-at most three hosted Ubuntu runners. Both give priority to required checks.
+No artifacts are uploaded. Focused tests share the ordinary Browser specs
+queue and its three Ubuntu runners. Short browser runs can use one more
+Ubuntu runner. Both tools give priority to required checks.
 A passing manual run does not replace the required merge checks.
 
 **Main: Browser journeys** checks public browser specs nightly on one main
@@ -1671,15 +1685,25 @@ GitHub and its specs may run there:
 gh workflow run browser-specs.yml -f branch=<branch> -f specs="task-first-home settings"
 ```
 
-- **How many files:** name the ones your change touches, up to about ten. That
-  takes about ten minutes. One run goes at a time, so a longer list keeps the next
-  person waiting. Without `specs` it runs every spec that may run there, which
-  takes hours: leave that to the nights.
-- **Machines:** at most three Linux ones, and never a Mac or Windows. It waits while
-  pull requests or the merge queue wait for a Linux machine, or for any once all 20
-  places are taken. If they still do after 20 minutes, the result begins with
-  **Not run, others needed the machines**, and is red so that it never looks like a
-  pass: use **Re-run failed jobs** later.
+Add `-f short=true` for a small selection that should run alongside a long
+run. This queue runs one request at a time on one Ubuntu runner. Name the
+specs explicitly. After exclusions, deduplication and splitting by suite and
+size, the planner must have one or two parts. A larger plan stops before
+any tests start. Use the ordinary queue for that selection.
+
+- **Ordinary queue** runs up to three Linux parts at once. Omitting `specs`
+  selects every eligible file and can take hours.
+- **Priority** is checked after runner allocation, before planning and again
+  before each part. Both queues give way when a pull request or merge group
+  has waited more than a minute for Linux or, when all 20 places are taken,
+  for any runner. The ordinary queue waits up to 20 minutes before planning
+  and five minutes before a part.
+- **Short queue** also gives way as soon as a merge group is queued or running,
+  even before its jobs appear. It gives way if counting its runner would leave
+  fewer than five of the 20 places free. In each case it exits without waiting.
+  This check sees only this repository's current jobs. Coordinate starts
+  with the CI owner. A running part cannot give its runner back early.
+  A run that gives way is red and marked **Not run**.
 - **Result:** one line for each file: passed, failed with the first failure, skipped,
   or did not finish. A part with a red file is red too, and the run's page names the
   red files. Pictures and traces of the failures are its artifacts for seven days.

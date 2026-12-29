@@ -49,7 +49,10 @@ async function enabledLlmConnections(
   request: AuthenticatedE2ERequest,
 ): Promise<LlmConnection[]> {
   const response = await request.get('/api/connections/models');
-  expect(response.ok()).toBe(true);
+  expect(
+    response.ok(),
+    `GET /api/connections/models returned HTTP ${response.status()}`,
+  ).toBe(true);
   const body = (await response.json()) as { data?: LlmConnection[] };
   return (body.data ?? []).filter(
     (connection) =>
@@ -68,7 +71,10 @@ async function setConnectionsEnabled(
       `/api/connections/${encodeURIComponent(connection.id)}`,
       { data: { ...connection, enabled } },
     );
-    expect(response.ok()).toBe(true);
+    expect(
+      response.ok(),
+      `PUT /api/connections/:id (${enabled ? 'enable' : 'disable'}) returned HTTP ${response.status()}`,
+    ).toBe(true);
   }
 }
 
@@ -212,7 +218,10 @@ test.describe('A send whose app closed before Station answered', () => {
         },
       },
     );
-    expect(connectionCreated.ok()).toBe(true);
+    expect(
+      connectionCreated.ok(),
+      `POST /api/connections returned HTTP ${connectionCreated.status()}`,
+    ).toBe(true);
     const stamp = Date.now();
     const agentSlug = `e2e-message-delivery-${stamp}`;
     const agentName = `E2E Message Delivery ${stamp}`;
@@ -223,7 +232,10 @@ test.describe('A send whose app closed before Station answered', () => {
         prompt: 'Answer in one short sentence.',
       },
     });
-    expect(agentCreated.ok()).toBe(true);
+    expect(
+      agentCreated.ok(),
+      `POST /agents returned HTTP ${agentCreated.status()}`,
+    ).toBe(true);
     seededAgentSlug = agentSlug;
     await waitForSeededAgent(authenticatedRequest, agentSlug);
     // The conversation's first turn goes in directly, so the journey starts
@@ -240,7 +252,10 @@ test.describe('A send whose app closed before Station answered', () => {
         },
       },
     );
-    expect(firstSend.ok(), await firstSend.text()).toBe(true);
+    expect(
+      firstSend.ok(),
+      `POST /api/orchestration/chat returned HTTP ${firstSend.status()}`,
+    ).toBe(true);
     await expect
       .poll(() => turnPrompts(authenticatedRequest, conversationId), {
         timeout: 60_000,
