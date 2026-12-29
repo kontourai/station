@@ -1044,8 +1044,9 @@ off-by-default plugin build as the Live Activity. The gateway route is not
 dormant: a gateway deployed with its APNs secrets set and the route's own
 `ALERT_PER_TOKEN_LIMITER` binding (declared in `wrangler.jsonc`) serves
 `/v1/apns/alert` live to any correctly signed request; without that binding
-the route answers 503. The gateway is deployed by hand
-(`deploy/push-gateway/README.md`); no workflow deploys it.
+the route answers 503. Kontour deploys the gateway from its own
+infrastructure; no workflow in this repository deploys it
+(`deploy/push-gateway/README.md`).
 
 - **Token.** The Live Activity push-to-start token cannot address a regular
   alert, so the app also asks UIKit for its APNs device token
