@@ -519,7 +519,7 @@
     "fallow": "^3.59.1",
     "glob": "^15.0.9",
     "js-tiktoken": "1.0.21",
-    "jsdom": "^31.3.0",
+    "jsdom": "^31.0.1",
     "node-datachannel": "0.33.7",
     "node-gyp": "13.2.0",
     "object-hash": "3.0.0",
