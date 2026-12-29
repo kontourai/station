@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join, win32 } from 'node:path';
 import { isCanonicalPluginId } from '@kontourai/station-contracts/plugin';
 import { ensureStationHomeSchemaSync } from '@kontourai/station-shared/station-home-schema';
-import { loadConfigFile, writeConfigFileAtomically } from './config.js';
+import { configFileForWriting, writeConfigFileAtomically } from './config.js';
 import { withRequestTimeout } from './core-api.js';
 import { PROJECT_HOME } from './helpers.js';
 import {
@@ -109,7 +109,7 @@ function persistRegistryUrl(registryUrl: string): void {
   // #4517: `registryUrl` is a Station setting the managed policy can lock.
   if (Object.keys(withoutManagedNoOpsOffline({ registryUrl })).length === 0)
     return;
-  const config = loadConfigFile();
+  const config = configFileForWriting();
   config.registryUrl = registryUrl;
   writeConfigFileAtomically(config);
 }
