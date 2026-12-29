@@ -766,6 +766,55 @@ describe('scheduled workflow failure reporting', () => {
     }
   });
 
+  it('reports a Windows failure on main and keeps the tracker open if the floor skipped', async () => {
+    const name = 'PR: Windows';
+    expect(mainHealth().on?.workflow_run?.workflows).toContain(name);
+    const fake = fakeGithub();
+    const floor = 'Windows PR portable floor';
+    const step = 'Run bounded Windows portable floor';
+    fake.setRun({
+      jobs: [job(21, floor, 'failure', [[step, 'failure']])],
+      annotations: {},
+    });
+    const failure = workflowRunEvent(name, 'failure', { event: 'push' });
+    await runMainHealth(fake, failure, { only: REPORT });
+    expect(fake.issues).toHaveLength(1);
+    const [tracker] = fake.issues;
+    expect(tracker.title).toBe('Main pipeline red: PR: Windows');
+    expect(tracker.body).toContain(failure.event.workflow_run.html_url);
+    expect(tracker.body).toContain(`${floor} > ${step} (failure)`);
+    fake.setRun({
+      jobs: [
+        job(22, floor, 'skipped'),
+        job(23, 'Windows landing verdict', 'success'),
+      ],
+      annotations: {},
+    });
+    await runMainHealth(
+      fake,
+      workflowRunEvent(name, 'success', { event: 'push' }),
+      {
+        only: REPORT,
+      },
+    );
+    expect(tracker.state).toBe('open');
+    fake.setRun({
+      jobs: [
+        job(24, floor, 'success'),
+        job(25, 'Windows landing verdict', 'success'),
+      ],
+      annotations: {},
+    });
+    await runMainHealth(
+      fake,
+      workflowRunEvent(name, 'success', { event: 'push' }),
+      {
+        only: REPORT,
+      },
+    );
+    expect(tracker.state).toBe('closed');
+  });
+
   it('opens one tracker on the first red run, updates it on the second, and closes it on green', async () => {
     const fake = fakeGithub();
     fake.setRun(RED_SWEEP);

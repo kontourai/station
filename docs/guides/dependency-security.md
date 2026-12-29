@@ -1060,7 +1060,8 @@ is needed during such a complete publication outage.
 
 The isolated [source-policy workflow](../../.github/workflows/source-verification-policy.yml)
 also receives `statuses:write`. It checks out trusted policy, never candidate
-code, and publishes only `Source verification policy` from existing GitHub run
+code, and publishes only `Source verification policy` and
+[`Landing proof`](testing.md#landing-without-the-merge-queue) from existing GitHub run
 and job evidence. `PR: CI` calls it after core source checks and before optional
 delivery work for source-changing PR events. On merge groups the
 `Merge-queue regression` job shares its runner with the publisher. It has

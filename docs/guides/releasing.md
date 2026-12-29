@@ -220,6 +220,8 @@ verification policy` after real statuses were verified on the intended heads;
 CodeQL, dependency review, Windows, iOS, merge-queue regression and title
 policy remain required (the ruleset lists required contexts). The legacy `fast-checks` source aggregate remains available through migration;
 its skipped metadata job is never admission evidence.
+The same publisher sets [`Landing proof`](testing.md#landing-without-the-merge-queue),
+which is not required while the merge queue is on.
 Use the publisher's explicit exact-SHA dispatch only to reconcile existing
 trusted evidence during rollout; do not manually write successful statuses.
 The event-driven publisher uses short jobs, not waiting runners. Metadata
@@ -562,8 +564,9 @@ failing checks, useful annotations, and available artifacts, including the
 redacted Vitest JSON report from a failing `fast-checks` shard.
 
 The [iOS verification workflow](mobile-release.md#pre-release-ci-verification-unsigned-debug-only--not-this-docs-flow)
-can ask for a Mac three times in the same merge group. If none starts,
-the required verdict fails and the dequeue job leaves the PR out of the queue.
+can ask for a Mac three times in the same pull request run or merge group. If
+none starts, the required verdict fails; in the queue, the dequeue job then
+leaves the PR out.
 
 For earlier runs where the required check itself failed to acquire a Mac,
 the dequeue job can enqueue the human-enqueued head again through the
