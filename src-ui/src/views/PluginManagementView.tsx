@@ -155,7 +155,9 @@ export function PluginManagementView() {
         error={pluginsError}
         onRetry={() => void refetchPlugins()}
         listErrorTitle="Couldn't load plugins"
-        selectedId={selectedPlugin}
+        // Keep the URL while loading. After removal or rejection, an old
+        // link must not hide the list or select a different row by name.
+        selectedId={isLoading || selected ? selectedPlugin : null}
         onSelect={selectPlugin}
         onDeselect={deselectPlugin}
         onSearch={setSearch}

@@ -45,10 +45,11 @@ vi.mock('../views/plugin-management/WorkspaceHomeRoleSection', () => ({
 vi.mock('../hooks/useDevicePresentation', () => ({
   useDevicePresentation: () => undefined,
 }));
+let stacked = false;
 vi.mock('../hooks/useIsMobile', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../hooks/useIsMobile')>()),
-  useIsMobile: () => false,
-  useStackedListDetail: () => false,
+  useIsMobile: () => stacked,
+  useStackedListDetail: () => stacked,
   MOBILE_MEDIA_QUERY: '(max-width: 768px)',
 }));
 
@@ -308,6 +309,69 @@ describe('the double-empty rule (station#4463 slice 2)', () => {
       screen.getByText('Nothing in plugins matches “zzz-does-not-match”'),
     ).toBeTruthy();
     expect(screen.queryByText('Nothing selected')).toBeNull();
+  });
+});
+
+describe.each(['phone', 'desktop'])('Library links on %s', (device) => {
+  const rejected = {
+    status: 'rejected',
+    name: 'alpha',
+    displayName: 'alpha',
+    rejection: {
+      code: 'manifest-missing',
+      reason: 'Files missing.',
+      recovery: { kind: 'reinstall-plugin', instruction: 'Install again.' },
+    },
+  };
+
+  beforeEach(() => {
+    stacked = device === 'phone';
+  });
+  afterEach(() => {
+    stacked = false;
+  });
+
+  test('a removed plugin leaves the list available without changing history', () => {
+    viewModel = baseViewModel({ selectedPlugin: 'alpha' });
+    render(<PluginManagementView />);
+    expect(screen.getByText('No plugins installed yet')).toBeTruthy();
+    expect(screen.queryByText('← Back to list')).toBeNull();
+    expect(viewModel.deselectPlugin).not.toHaveBeenCalled();
+  });
+
+  test('after restart the old link leaves a rejected directory for the person to choose', () => {
+    viewModel = baseViewModel({
+      selectedPlugin: 'alpha',
+      plugins: [rejected],
+      filtered: [rejected],
+      items: [{ id: 'rejected:alpha', name: 'alpha' }],
+    });
+    render(<PluginManagementView />);
+    expect(screen.queryByText('← Back to list')).toBeNull();
+    if (!stacked) expect(screen.getByText('Nothing selected')).toBeTruthy();
+    expect(screen.queryByText('Install again')).toBeNull();
+    expect(viewModel.selectPlugin).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'alpha' }));
+    expect(viewModel.selectPlugin).toHaveBeenCalledWith('rejected:alpha');
+    expect(viewModel.deselectPlugin).not.toHaveBeenCalled();
+  });
+
+  test('a valid link still opens when the inventory arrives', () => {
+    const deselectPlugin = vi.fn();
+    const link = { selectedPlugin: 'rejected:alpha', deselectPlugin };
+    viewModel = baseViewModel({ ...link, isLoading: true });
+    const { rerender } = render(<PluginManagementView />);
+    viewModel = baseViewModel({
+      ...link,
+      selected: rejected,
+      plugins: [rejected],
+      filtered: [rejected],
+      items: [{ id: link.selectedPlugin, name: 'alpha' }],
+    });
+    rerender(<PluginManagementView />);
+    expect(screen.getByRole('alert').textContent).toBe('Files missing.');
+    expect(screen.getByRole('button', { name: 'Install again' })).toBeTruthy();
+    expect(deselectPlugin).not.toHaveBeenCalled();
   });
 });
 

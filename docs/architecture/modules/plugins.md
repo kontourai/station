@@ -390,10 +390,13 @@ structured warning through the supplied logger. A failure resolving a managed al
 currently returns a rejected row without that warning; collection visibility and logging
 are separate. Provider resolution and Registry installed-state consume only valid scan
 entries, while `GET /api/plugins` projects both valid and rejected entries. A rejected
-directory has no trustworthy plugin version, permissions, bundle, settings, update, or
-removal claim. Apps › Library therefore gives it a distinct selection identity,
-renders the exact rejection and repair instruction, and offers only the existing Reload
-plugins recovery action.
+directory does not establish a plugin's identity, version, permissions or settings.
+Apps › Library gives it a distinct selection identity. Once the inventory loads,
+a link without a matching row leaves the list available. The operator can select
+the rejected row to read the reason and repair instructions. If another Station
+might still be changing the plugin, the operator must confirm that it has stopped
+before taking further action. Otherwise the row offers removal and, when allowed,
+reinstallation. Reload plugins is available unless the plugin's files are gone.
 
 **Seam, Implementation, callers, and tests.** The canonical collection route, provider
 resolver, and JSON manifest registry share this scanner; the SDK validates the
