@@ -4,6 +4,7 @@ import { chmod, lstat, mkdir, open, readFile, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import {
   type AppConfig,
+  newHomeAppConfig,
   SETTINGS_FILE_CHANGED_MESSAGE,
 } from '@kontourai/station-contracts/config';
 import {
@@ -309,25 +310,7 @@ async function loadAppConfigFileInternal(
   for (let attempt = 0; attempt < APP_CONFIG_LOAD_MAX_ATTEMPTS; attempt += 1) {
     const sourceSignature = appConfigSourceSignature(projectHomeDir);
     if (sourceSignature === null) {
-      const defaultConfig: AppConfig = {
-        defaultModel: DEFAULT_MODEL,
-        invokeModel: DEFAULT_INVOKE_MODEL,
-        structureModel: DEFAULT_STRUCTURE_MODEL,
-        systemPrompt: APP_CONFIG_SEED.systemPrompt,
-        templateVariables: [...DEFAULT_TEMPLATE_VARIABLES],
-        // The ONLY place `pending` is ever written (UX audit RT-02). This
-        // branch runs when there is no `config/app.json` at all, i.e. for a
-        // home being created right now — so `pending` means exactly "this
-        // home is new and nobody has answered the first-run chapter yet".
-        //
-        // Deliberately NOT a self-healing back-fill like the migrations
-        // below: adding the field to an EXISTING home would claim a home
-        // already in use had never been set up, and re-run the guided chapter
-        // on every Station that upgrades. Absent stays absent, and the UI
-        // reads absent as "not offered" (`resolveFirstRunOffer`).
-        firstRun: { status: 'pending' },
-        attachedSessionsOutsideProjects: false,
-      };
+      const defaultConfig = newHomeAppConfig();
       try {
         await saveAppConfigFileInternal(
           projectHomeDir,
@@ -411,8 +394,9 @@ async function loadAppConfigFileInternal(
     }
 
     if (
-      LEGACY_DEFAULT_MODELS.has(data.defaultModel || '') &&
-      !data.defaultLLMProvider
+      // Older offline writes could leave just one setting in the file.
+      data.defaultModel == null ||
+      (LEGACY_DEFAULT_MODELS.has(data.defaultModel) && !data.defaultLLMProvider)
     ) {
       data.defaultModel = DEFAULT_MODEL;
       shouldPersist = true;

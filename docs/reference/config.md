@@ -131,7 +131,14 @@ also validates and migrates `app.json`. Prefer those interfaces to editing a
 running home's file. A machine's [managed policy](../guides/managed-policy.md#settings)
 can fix or default settings: Station applies those values for every reader,
 never writes them to `app.json`, and refuses a change to a locked setting. This page covers the main settings; the registry includes
-additional workspace, approval, contribution, and preview settings, and the `firstRun` compatibility record (written only by `POST /config/first-run`; Home no longer reads it).
+additional workspace, approval, contribution, and preview settings, and the `firstRun` compatibility record. Home no longer reads it.
+
+If `station config set --offline` or `station registry <url>` creates
+`config/app.json` before the first start, it uses the same initial settings
+as the server, including a pending `firstRun` record. Only
+`POST /config/first-run` can change that status. When Station loads an older
+file with just one setting, it supplies missing model defaults and leaves
+an absent `firstRun` record absent.
 
 ### core fields
 
