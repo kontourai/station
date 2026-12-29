@@ -439,6 +439,8 @@ async function harness(
       { token, packageName, platform: 'android' },
       key.thumbprint,
     );
+    if (registration.platform !== 'android')
+      throw new Error('Expected an Android registration');
     registered.set(registration.registrationId, registration);
     return { deviceId: paired.device.id, registration };
   }
