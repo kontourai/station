@@ -278,10 +278,9 @@ native through `prepareStep`. A deny throws `AiSdkToolDeniedError` before
   would also defeat prompt caching keyed on the prefix;
 - **project phases nothing reads.** Station has no before-model or
   session-start policy for `evaluate` to call;
-- **wait for a Station bump.** Conduit 0.9.0 is on npm (published
-  2026-12-17T23:25Z as `latest`, with provenance), but Station pins `0.8.0`
-  ([package.json](../../package.json), line 377), which has no `./ai-sdk`
-  export. Step 4a takes the bump.
+- **wait for a Station bump.** When this was written, Station pinned
+  Conduit `0.8.0`, which has no `./ai-sdk` export. Station has since moved to
+  `0.9.0` ([package.json](../../package.json)), so this wait is over.
 
 ### 5.3 Option two: Station's own projection (recommended)
 
