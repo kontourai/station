@@ -277,7 +277,7 @@ async function waitReason(read, short) {
     for await (const run of pages(read, `?status=${status}`, 'workflow_runs')) {
       if (seen.has(run.id)) continue;
       seen.add(run.id);
-      if (run.event === 'merge_group' && process.env.BROWSER_QUEUE)
+      if (short && run.event === 'merge_group')
         return 'The merge queue has priority.';
       // One short job at a time. Account for it even before GitHub lists it.
       if (short && String(run.id) === process.env.GITHUB_RUN_ID) continue;

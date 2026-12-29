@@ -424,13 +424,19 @@ describe('giving way', () => {
     expect(waitingJobs(first, first, now)).toBe(2);
   });
 
-  it('gives way immediately to a new merge group and keeps five places free on the short queue', () => {
+  function turn(
+    event: string,
+    taken: number,
+    short: boolean,
+    jobs: ReturnType<typeof job>[] = [],
+  ) {
     const root = makeTempDir('browser-turn-');
     const stub = join(root, 'actions.cjs');
     writeFileSync(
       stub,
       `
-      const {event, taken} = JSON.parse(process.env.FIXTURE);
+      const {event, taken, priorityJobs, now} = JSON.parse(process.env.FIXTURE);
+      Date.now = () => now;
       global.fetch = async (url) => {
         const {pathname, searchParams} = new URL(url);
         const page = Number(searchParams.get('page') ?? 1);
@@ -442,12 +448,14 @@ describe('giving way', () => {
           }),
         });
         if (searchParams.has('status')) {
-          return reply('workflow_runs', searchParams.get('status') === 'queued'
-            ? [{id:1, event}]
-            : [{id:2, event:'push'}, {id:3, event:'workflow_dispatch'}]);
+          const runs = searchParams.get('status') === 'queued'
+            ? [] : [{id:2, event:'push'}, {id:3, event:'workflow_dispatch'}];
+          const status = priorityJobs.length ? 'in_progress' : 'queued';
+          if (searchParams.get('status') === status) runs.push({id:1, event});
+          return reply('workflow_runs', runs);
         }
         if (pathname.endsWith('/1/jobs'))
-          return reply('jobs', [{status:'queued', created_at:new Date().toISOString(), labels:['ubuntu-24.04']}]);
+          return reply('jobs', priorityJobs);
         // The last occupied place is on the second page of another run.
         const jobs = pathname.endsWith('/2/jobs')
           ? [...Array(86).fill({status:'completed'}), ...Array(taken).fill({status:'in_progress'})]
@@ -456,41 +464,62 @@ describe('giving way', () => {
       };
     `,
     );
-    function turn(event: string, taken: number, short = true) {
-      const output = join(root, 'turn');
-      writeFileSync(output, '');
-      const result = spawnSync(
-        process.execPath,
-        [
-          '--require',
-          stub,
-          SCRIPT,
-          'wait',
-          short ? '--minutes=5' : '--minutes=0',
-        ],
-        {
-          timeout: 5000,
-          windowsHide: true,
-          encoding: 'utf8',
-          env: {
-            ...process.env,
-            GITHUB_TOKEN: '',
-            GITHUB_API_URL: 'https://example.invalid',
-            GITHUB_REPOSITORY: 'example/example',
-            GITHUB_RUN_ID: '3',
-            GITHUB_OUTPUT: output,
-            BROWSER_QUEUE: short ? 'short' : 'ordinary',
-            FIXTURE: JSON.stringify({ event, taken }),
-          },
+    const output = join(root, 'turn');
+    writeFileSync(output, '');
+    const result = spawnSync(
+      process.execPath,
+      [
+        '--require',
+        stub,
+        SCRIPT,
+        'wait',
+        short ? '--minutes=5' : '--minutes=0',
+      ],
+      {
+        timeout: 5000,
+        windowsHide: true,
+        encoding: 'utf8',
+        env: {
+          ...process.env,
+          GITHUB_TOKEN: '',
+          GITHUB_API_URL: 'https://example.invalid',
+          GITHUB_REPOSITORY: 'example/example',
+          GITHUB_RUN_ID: '3',
+          GITHUB_OUTPUT: output,
+          BROWSER_QUEUE: short ? 'short' : 'ordinary',
+          FIXTURE: JSON.stringify({ event, taken, priorityJobs: jobs, now }),
         },
-      );
-      expect(result.stderr).toBe('');
-      return [result.status, readFileSync(output, 'utf8').trim()];
-    }
-    expect(turn('pull_request', 14)).toEqual([0, '']);
-    expect(turn('merge_group', 0)).toEqual([1, 'gave-way=true']);
-    expect(turn('merge_group', 0, false)).toEqual([1, 'gave-way=true']);
-    expect(turn('push', 15)).toEqual([1, 'gave-way=true']);
+      },
+    );
+    expect(result.stderr).toBe('');
+    return [result.status, readFileSync(output, 'utf8').trim()];
+  }
+
+  it.each([
+    { state: 'no jobs yet', jobs: [] },
+    { state: 'a running job', jobs: running(1) },
+    {
+      state: 'a Linux job queued for one minute',
+      jobs: [job('queued', 'ubuntu-24.04', '2026-12-26T11:59:00Z')],
+    },
+  ])('only the short queue yields to a merge group with $state', ({ jobs }) => {
+    expect(turn('merge_group', 0, true, jobs)).toEqual([1, 'gave-way=true']);
+    expect(turn('merge_group', 0, false, jobs)).toEqual([0, '']);
+  });
+
+  it.each(['merge_group', 'pull_request'])(
+    'both queues yield to a waiting Linux job for %s',
+    (event) => {
+      const waiting = [job('queued', 'ubuntu-24.04', '2026-12-26T11:58:59Z')];
+      expect(turn(event, 0, true, waiting)).toEqual([1, 'gave-way=true']);
+      expect(turn(event, 0, false, waiting)).toEqual([1, 'gave-way=true']);
+    },
+  );
+
+  it('keeps five places free on the short queue and allows a fresh PR', () => {
+    const fresh = [job('queued', 'ubuntu-24.04', '2026-12-26T11:59:50Z')];
+    expect(turn('pull_request', 14, true, fresh)).toEqual([0, '']);
+    expect(turn('push', 15, true)).toEqual([1, 'gave-way=true']);
     expect(turn('push', 15, false)).toEqual([0, '']);
   });
 

@@ -1656,12 +1656,13 @@ any tests start. Use the ordinary queue for that selection.
 - **Ordinary queue** runs up to three Linux parts at once. Omitting `specs`
   selects every eligible file and can take hours.
 - **Priority** is checked after runner allocation, before planning and again
-  before each part. A queued or running merge group takes priority immediately.
-  Pull requests get priority after a minute waiting for Linux or, when all 20
-  places are taken, any runner. An ordinary run waits up to 20 minutes before
-  planning and five minutes before a part.
-- **Short queue** gives way without waiting if those checks block it or if
-  counting its runner would leave fewer than five of the 20 places free.
+  before each part. Both queues give way when a pull request or merge group
+  has waited more than a minute for Linux or, when all 20 places are taken,
+  for any runner. The ordinary queue waits up to 20 minutes before planning
+  and five minutes before a part.
+- **Short queue** also gives way as soon as a merge group is queued or running,
+  even before its jobs appear. It gives way if counting its runner would leave
+  fewer than five of the 20 places free. In each case it exits without waiting.
   This check sees only this repository's current jobs. Coordinate starts
   with the CI owner. A running part cannot give its runner back early.
   A run that gives way is red and marked **Not run**.
