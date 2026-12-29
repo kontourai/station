@@ -542,9 +542,7 @@
     "task-capabilities-dark-desktop": [
       "src-ui/src/views/TaskWorkspaceView.tsx"
     ],
-    "task-capabilities-dark-mobile": [
-      "src-ui/src/views/TaskWorkspaceView.tsx"
-    ],
+    "task-capabilities-dark-mobile": ["src-ui/src/views/TaskWorkspaceView.tsx"],
     "task-capabilities-light-desktop": [
       "src-ui/src/views/TaskWorkspaceView.tsx"
     ],
@@ -565,18 +563,10 @@
       "src-ui/src/views/HomeView.tsx",
       "src-ui/src/components/UsageNumbersCard.tsx"
     ],
-    "telemetry-settings-desktop": [
-      "src-ui/src/views/SettingsView.tsx"
-    ],
-    "telemetry-settings-mobile": [
-      "src-ui/src/views/SettingsView.tsx"
-    ],
-    "telemetry-settings-dnt-desktop": [
-      "src-ui/src/views/SettingsView.tsx"
-    ],
-    "telemetry-settings-dnt-mobile": [
-      "src-ui/src/views/SettingsView.tsx"
-    ],
+    "telemetry-settings-desktop": ["src-ui/src/views/SettingsView.tsx"],
+    "telemetry-settings-mobile": ["src-ui/src/views/SettingsView.tsx"],
+    "telemetry-settings-dnt-desktop": ["src-ui/src/views/SettingsView.tsx"],
+    "telemetry-settings-dnt-mobile": ["src-ui/src/views/SettingsView.tsx"],
     "mobile-http-consent-320": [
       "src-ui/src/views/SettingsView.tsx",
       "src-ui/src/views/connections-hub/ConnectStationDialog.tsx"
@@ -593,9 +583,7 @@
       "src-ui/src/views/SettingsView.tsx",
       "src-ui/src/views/connections-hub/ConnectStationDialog.tsx"
     ],
-    "home": [
-      "src-ui/src/views/HomeView.tsx"
-    ],
+    "home": ["src-ui/src/views/HomeView.tsx"],
     "agents": [
       "src-ui/src/views/AgentsView.tsx",
       "src-ui/src/views/agent-editor/AgentsListPage.tsx",
@@ -636,21 +624,11 @@
       "src-ui/src/views/PluginManagementView.tsx",
       "src-ui/src/views/apps/AppsLoadFailure.tsx"
     ],
-    "schedule": [
-      "src-ui/src/views/ScheduleView.tsx"
-    ],
-    "sample-workspace-automation": [
-      "src-ui/src/views/ScheduleView.tsx"
-    ],
-    "developer-telemetry": [
-      "src-ui/src/views/DeveloperView.tsx"
-    ],
-    "profile": [
-      "src-ui/src/pages/ProfilePage.tsx"
-    ],
-    "settings": [
-      "src-ui/src/views/SettingsView.tsx"
-    ],
+    "schedule": ["src-ui/src/views/ScheduleView.tsx"],
+    "sample-workspace-automation": ["src-ui/src/views/ScheduleView.tsx"],
+    "developer-telemetry": ["src-ui/src/views/DeveloperView.tsx"],
+    "profile": ["src-ui/src/pages/ProfilePage.tsx"],
+    "settings": ["src-ui/src/views/SettingsView.tsx"],
     "appearance": [
       "src-ui/src/pages/AppearancePage.tsx",
       "src-ui/src/pages/CustomAppearanceSection.tsx",
@@ -658,68 +636,36 @@
       "src-ui/src/pages/AppearanceStudio.css",
       "src-ui/src/lib/custom-appearance/visual-css.ts"
     ],
-    "settings-info-tip": [
-      "src-ui/src/views/SettingsView.tsx"
-    ],
-    "agent-editor": [
-      "src-ui/src/views/AgentsView.tsx"
-    ],
-    "agent-editor-not-runnable": [
-      "src-ui/src/views/AgentsView.tsx"
-    ],
-    "mobile-home": [
-      "src-ui/src/views/HomeView.tsx"
-    ],
-    "home-start-dark-mobile": [
-      "src-ui/src/views/HomeView.tsx"
-    ],
-    "home-start-light-mobile": [
-      "src-ui/src/views/HomeView.tsx"
-    ],
-    "home-start-typed-125-320": [
-      "src-ui/src/views/HomeView.tsx"
-    ],
-    "home-start-typed-125-360": [
-      "src-ui/src/views/HomeView.tsx"
-    ],
-    "home-start-typed-125-390": [
-      "src-ui/src/views/HomeView.tsx"
-    ],
+    "settings-info-tip": ["src-ui/src/views/SettingsView.tsx"],
+    "agent-editor": ["src-ui/src/views/AgentsView.tsx"],
+    "agent-editor-not-runnable": ["src-ui/src/views/AgentsView.tsx"],
+    "mobile-home": ["src-ui/src/views/HomeView.tsx"],
+    "home-start-dark-mobile": ["src-ui/src/views/HomeView.tsx"],
+    "home-start-light-mobile": ["src-ui/src/views/HomeView.tsx"],
+    "home-start-typed-125-320": ["src-ui/src/views/HomeView.tsx"],
+    "home-start-typed-125-360": ["src-ui/src/views/HomeView.tsx"],
+    "home-start-typed-125-390": ["src-ui/src/views/HomeView.tsx"],
     "mobile-agents": [
       "src-ui/src/views/AgentsView.tsx",
       "src-ui/src/views/agent-editor/AgentsListPage.tsx",
       "src-ui/src/views/agent-editor/AgentsListPage.css"
     ],
-    "mobile-agent-editor-save-footer": [
-      "src-ui/src/views/AgentsView.tsx"
-    ],
-    "mobile-agent-editor-project-control": [
-      "src-ui/src/views/AgentsView.tsx"
-    ],
-    "mobile-settings-overview": [
-      "src-ui/src/views/SettingsView.tsx"
-    ],
+    "mobile-agent-editor-save-footer": ["src-ui/src/views/AgentsView.tsx"],
+    "mobile-agent-editor-project-control": ["src-ui/src/views/AgentsView.tsx"],
+    "mobile-settings-overview": ["src-ui/src/views/SettingsView.tsx"],
     "agents-empty": [
       "src-ui/src/views/AgentsView.tsx",
       "src-ui/src/views/agent-editor/AgentsListPage.tsx",
       "src-ui/src/views/agent-editor/AgentsListPage.css"
     ],
-    "command-palette-empty": [
-      "src-ui/src/views/HomeView.tsx"
-    ],
-    "motion-reduced-navigation": [
-      "src-ui/src/views/AgentsView.tsx"
-    ],
-    "motion-reduced-schedule-loading": [
-      "src-ui/src/views/ScheduleView.tsx"
-    ],
+    "command-palette-empty": ["src-ui/src/views/HomeView.tsx"],
+    "motion-reduced-navigation": ["src-ui/src/views/AgentsView.tsx"],
+    "motion-reduced-schedule-loading": ["src-ui/src/views/ScheduleView.tsx"],
     "motion-reduced-schedule-modal": [
       "src-ui/src/views/ScheduleView.tsx",
       "src-ui/src/components/scheduler/SchedulerJobDialog.tsx"
     ],
-    "motion-reduced-notification": [
-      "src-ui/src/views/HomeView.tsx"
-    ],
+    "motion-reduced-notification": ["src-ui/src/views/HomeView.tsx"],
     "motion-reduced-mobile-chat": [
       "src-ui/src/views/HomeView.tsx",
       "src-ui/src/components/chat-dock/ChatDock.tsx"
@@ -728,15 +674,9 @@
       "src-ui/src/views/HomeView.tsx",
       "src-ui/src/components/chat-dock/ChatDock.tsx"
     ],
-    "overlay-command-palette-results": [
-      "src-ui/src/views/HomeView.tsx"
-    ],
-    "overlay-agent-actions-menu": [
-      "src-ui/src/views/AgentsView.tsx"
-    ],
-    "overlay-connection-banner": [
-      "src-ui/src/views/SettingsView.tsx"
-    ],
+    "overlay-command-palette-results": ["src-ui/src/views/HomeView.tsx"],
+    "overlay-agent-actions-menu": ["src-ui/src/views/AgentsView.tsx"],
+    "overlay-connection-banner": ["src-ui/src/views/SettingsView.tsx"],
     "overlay-new-project-layout-control": [
       "src-ui/src/views/HomeView.tsx",
       "src-ui/src/components/modals/NewProjectModal.tsx"
@@ -749,9 +689,7 @@
       "src-ui/src/views/ScheduleView.tsx",
       "src-ui/src/components/scheduler/SchedulerJobDialog.tsx"
     ],
-    "overlay-confirm-dialog": [
-      "src-ui/src/views/ScheduleView.tsx"
-    ],
+    "overlay-confirm-dialog": ["src-ui/src/views/ScheduleView.tsx"],
     "overlay-mobile-sheet": [
       "src-ui/src/views/HomeView.tsx",
       "src-ui/src/components/chat-dock/ChatDock.tsx"
@@ -790,15 +728,9 @@
       "src-ui/src/views/HomeView.tsx",
       "src-ui/src/components/chat-dock/ChatDock.tsx"
     ],
-    "mobile-connections": [
-      "src-ui/src/views/customize/CustomizeLanding.tsx"
-    ],
-    "mobile-agent-editor": [
-      "src-ui/src/views/AgentsView.tsx"
-    ],
-    "mobile-onboarding-setup": [
-      "src-ui/src/views/HomeView.tsx"
-    ],
+    "mobile-connections": ["src-ui/src/views/customize/CustomizeLanding.tsx"],
+    "mobile-agent-editor": ["src-ui/src/views/AgentsView.tsx"],
+    "mobile-onboarding-setup": ["src-ui/src/views/HomeView.tsx"],
     "inventory-drilldown-read-dark-desktop": [
       "src-ui/src/views/HomeView.tsx",
       "src-ui/src/components/chat-dock/ChatDock.tsx"
@@ -1054,9 +986,7 @@
     "room-empty-dark-desktop": [
       "src-ui/src/views/project-page/ProjectRoom.tsx"
     ],
-    "room-empty-dark-mobile": [
-      "src-ui/src/views/project-page/ProjectRoom.tsx"
-    ],
+    "room-empty-dark-mobile": ["src-ui/src/views/project-page/ProjectRoom.tsx"],
     "room-empty-light-desktop": [
       "src-ui/src/views/project-page/ProjectRoom.tsx"
     ],
@@ -1066,27 +996,19 @@
     "room-short-dark-desktop": [
       "src-ui/src/views/project-page/ProjectRoom.tsx"
     ],
-    "room-short-dark-mobile": [
-      "src-ui/src/views/project-page/ProjectRoom.tsx"
-    ],
+    "room-short-dark-mobile": ["src-ui/src/views/project-page/ProjectRoom.tsx"],
     "room-short-light-desktop": [
       "src-ui/src/views/project-page/ProjectRoom.tsx"
     ],
     "room-short-light-mobile": [
       "src-ui/src/views/project-page/ProjectRoom.tsx"
     ],
-    "room-long-dark-desktop": [
-      "src-ui/src/views/project-page/ProjectRoom.tsx"
-    ],
-    "room-long-dark-mobile": [
-      "src-ui/src/views/project-page/ProjectRoom.tsx"
-    ],
+    "room-long-dark-desktop": ["src-ui/src/views/project-page/ProjectRoom.tsx"],
+    "room-long-dark-mobile": ["src-ui/src/views/project-page/ProjectRoom.tsx"],
     "room-long-light-desktop": [
       "src-ui/src/views/project-page/ProjectRoom.tsx"
     ],
-    "room-long-light-mobile": [
-      "src-ui/src/views/project-page/ProjectRoom.tsx"
-    ],
+    "room-long-light-mobile": ["src-ui/src/views/project-page/ProjectRoom.tsx"],
     "room-new-messages-dark-desktop": [
       "src-ui/src/views/project-page/ProjectRoom.tsx"
     ],
@@ -1798,9 +1720,7 @@
       "src-ui/src/views/HomeView.tsx",
       "src-ui/src/components/chat-dock/ChatDock.tsx"
     ],
-    "task-pr-watch-dark-desktop": [
-      "src-ui/src/views/TaskWorkspaceView.tsx"
-    ],
+    "task-pr-watch-dark-desktop": ["src-ui/src/views/TaskWorkspaceView.tsx"],
     "project-pull-requests-dark-desktop": [
       "src-ui/src/views/ProjectSettingsView.tsx"
     ],
@@ -1816,21 +1736,15 @@
     "project-pull-requests-no-repository-light-mobile": [
       "src-ui/src/views/ProjectSettingsView.tsx"
     ],
-    "task-pr-watch-dark-mobile": [
-      "src-ui/src/views/TaskWorkspaceView.tsx"
-    ],
+    "task-pr-watch-dark-mobile": ["src-ui/src/views/TaskWorkspaceView.tsx"],
     "project-pull-requests-dark-mobile": [
       "src-ui/src/views/ProjectSettingsView.tsx"
     ],
-    "task-pr-watch-light-desktop": [
-      "src-ui/src/views/TaskWorkspaceView.tsx"
-    ],
+    "task-pr-watch-light-desktop": ["src-ui/src/views/TaskWorkspaceView.tsx"],
     "project-pull-requests-light-desktop": [
       "src-ui/src/views/ProjectSettingsView.tsx"
     ],
-    "task-pr-watch-light-mobile": [
-      "src-ui/src/views/TaskWorkspaceView.tsx"
-    ],
+    "task-pr-watch-light-mobile": ["src-ui/src/views/TaskWorkspaceView.tsx"],
     "project-pull-requests-light-mobile": [
       "src-ui/src/views/ProjectSettingsView.tsx"
     ],
@@ -1982,18 +1896,10 @@
       "src-ui/src/views/ProjectPage.tsx",
       "src-ui/src/components/modals/NewProjectFormFields.tsx"
     ],
-    "project-unknown-dark-desktop": [
-      "src-ui/src/views/ProjectPage.tsx"
-    ],
-    "project-unknown-dark-mobile": [
-      "src-ui/src/views/ProjectPage.tsx"
-    ],
-    "project-unknown-light-desktop": [
-      "src-ui/src/views/ProjectPage.tsx"
-    ],
-    "project-unknown-light-mobile": [
-      "src-ui/src/views/ProjectPage.tsx"
-    ],
+    "project-unknown-dark-desktop": ["src-ui/src/views/ProjectPage.tsx"],
+    "project-unknown-dark-mobile": ["src-ui/src/views/ProjectPage.tsx"],
+    "project-unknown-light-desktop": ["src-ui/src/views/ProjectPage.tsx"],
+    "project-unknown-light-mobile": ["src-ui/src/views/ProjectPage.tsx"],
     "project-unknown-settings-dark-desktop": [
       "src-ui/src/app-shell/WorkspaceProjectRoute.tsx"
     ],
@@ -2006,18 +1912,10 @@
     "project-unknown-settings-light-mobile": [
       "src-ui/src/app-shell/WorkspaceProjectRoute.tsx"
     ],
-    "project-legacy-files-dark-desktop": [
-      "src-ui/src/views/ProjectPage.tsx"
-    ],
-    "project-legacy-files-dark-mobile": [
-      "src-ui/src/views/ProjectPage.tsx"
-    ],
-    "project-legacy-files-light-desktop": [
-      "src-ui/src/views/ProjectPage.tsx"
-    ],
-    "project-legacy-files-light-mobile": [
-      "src-ui/src/views/ProjectPage.tsx"
-    ],
+    "project-legacy-files-dark-desktop": ["src-ui/src/views/ProjectPage.tsx"],
+    "project-legacy-files-dark-mobile": ["src-ui/src/views/ProjectPage.tsx"],
+    "project-legacy-files-light-desktop": ["src-ui/src/views/ProjectPage.tsx"],
+    "project-legacy-files-light-mobile": ["src-ui/src/views/ProjectPage.tsx"],
     "project-legacy-settings-dark-desktop": [
       "src-ui/src/app-shell/ProjectAdminRoute.tsx"
     ],
@@ -2106,18 +2004,10 @@
     "project-legacy-review-pending-light-mobile": [
       "src-ui/src/components/review/ReviewLayout.tsx"
     ],
-    "project-legacy-coding-dock-dark-desktop": [
-      "src-ui/src/App.tsx"
-    ],
-    "project-legacy-coding-dock-dark-mobile": [
-      "src-ui/src/App.tsx"
-    ],
-    "project-legacy-coding-dock-light-desktop": [
-      "src-ui/src/App.tsx"
-    ],
-    "project-legacy-coding-dock-light-mobile": [
-      "src-ui/src/App.tsx"
-    ],
+    "project-legacy-coding-dock-dark-desktop": ["src-ui/src/App.tsx"],
+    "project-legacy-coding-dock-dark-mobile": ["src-ui/src/App.tsx"],
+    "project-legacy-coding-dock-light-desktop": ["src-ui/src/App.tsx"],
+    "project-legacy-coding-dock-light-mobile": ["src-ui/src/App.tsx"],
     "project-long-name-dark-desktop": [
       "src-ui/src/components/project-sidebar/ProjectSidebarRow.tsx"
     ],
@@ -2872,29 +2762,15 @@
       "src-ui/src/views/CustomizeSectionFrame.tsx",
       "src-ui/src/views/AgentConnectionView.tsx"
     ],
-    "repair-stop-switch-dark-desktop": [
-      "src-ui/src/views/SettingsView.tsx"
-    ],
-    "repair-stop-switch-dark-mobile": [
-      "src-ui/src/views/SettingsView.tsx"
-    ],
-    "repair-stop-switch-light-desktop": [
-      "src-ui/src/views/SettingsView.tsx"
-    ],
-    "repair-stop-switch-light-mobile": [
-      "src-ui/src/views/SettingsView.tsx"
-    ],
-    "repair-stop-task-dark-desktop": [
-      "src-ui/src/views/TaskWorkspaceView.tsx"
-    ],
-    "repair-stop-task-dark-mobile": [
-      "src-ui/src/views/TaskWorkspaceView.tsx"
-    ],
+    "repair-stop-switch-dark-desktop": ["src-ui/src/views/SettingsView.tsx"],
+    "repair-stop-switch-dark-mobile": ["src-ui/src/views/SettingsView.tsx"],
+    "repair-stop-switch-light-desktop": ["src-ui/src/views/SettingsView.tsx"],
+    "repair-stop-switch-light-mobile": ["src-ui/src/views/SettingsView.tsx"],
+    "repair-stop-task-dark-desktop": ["src-ui/src/views/TaskWorkspaceView.tsx"],
+    "repair-stop-task-dark-mobile": ["src-ui/src/views/TaskWorkspaceView.tsx"],
     "repair-stop-task-light-desktop": [
       "src-ui/src/views/TaskWorkspaceView.tsx"
     ],
-    "repair-stop-task-light-mobile": [
-      "src-ui/src/views/TaskWorkspaceView.tsx"
-    ]
+    "repair-stop-task-light-mobile": ["src-ui/src/views/TaskWorkspaceView.tsx"]
   }
 }
