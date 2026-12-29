@@ -58,6 +58,7 @@ import {
 } from './git-read-repository.js';
 import { copiesFolderOf, makeCopiesFolder } from './project-places.js';
 import { usesJj } from './version-control.js';
+import type { NamedFiles } from './worktree-ignored-work.js';
 import {
   parseWorktreeList,
   type WorktreeListEntry,
@@ -1253,7 +1254,7 @@ export class WorktreeProvisioningService {
    */
   private readonly repositoryQueue = createKeyedSerialQueue();
   private readonly git: GitCommandRunner;
-  private readonly namedFiles: (folder: string) => readonly string[];
+  private readonly namedFiles: (folder: string) => NamedFiles;
   private readonly ownRepository: (
     folder: string,
     projectRoot: string,
@@ -1277,10 +1278,11 @@ export class WorktreeProvisioningService {
     options: {
       commandTimeoutMs?: number;
       /** The files that a folder's chats named; see `files-named-in-chats.ts`. */
-      namedFiles?: (folder: string) => readonly string[];
+      namedFiles?: (folder: string) => NamedFiles;
     } = {},
   ) {
-    this.namedFiles = options.namedFiles ?? (() => []);
+    this.namedFiles =
+      options.namedFiles ?? (() => ({ names: [], kept: new Set() }));
     const timeoutMs =
       options.commandTimeoutMs ?? DEFAULT_GIT_COMMAND_TIMEOUT_MS;
     this.git = {

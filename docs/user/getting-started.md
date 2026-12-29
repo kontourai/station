@@ -253,11 +253,15 @@ Open **Details** from the chat header (or press ⌘I) and expand **Work**. A cha
 that runs on another Station keeps its work there, and Work says so. Pick a group,
 then **View details** on an item to read the authored message, attachment
 metadata, or recorded tool result. **Recorded origin** identifies the Session,
-turn and event; **Open session** opens the surrounding work. Output rows keep
-their **Inspect output** action. If a delivered file was changed, moved or
-deleted since, or its folder is gone, the window says so. Items that cannot be
-read show an unavailable state rather than an empty result. For a single answer,
-an assessed answer's **Basis** chip opens Work scoped to that answer.
+turn and event. **Open session** opens the surrounding work.
+
+Under **Produced**, open the file’s actions and choose **Open**. If the folder
+still has the delivered version, Station can open it beside the chat. If the
+file changed, moved or disappeared, the window offers the copy kept with the
+chat and **Download**. Download web pages to view them. If no copy is
+available, the window explains what happened. For a declared pull or merge
+request, choose **Inspect output**. An assessed answer’s **Basis** chip opens
+Work scoped to that answer.
 
 To see how much of the model's context window a chat has used, read the meter
 beside Send under the message box, or choose **⋯** then **Usage** in the
@@ -1212,10 +1216,10 @@ Settled and **Reopen** brings it back. **Mark done** is not offered while the
 chat is working or waiting on you.
 
 In **Work**, choose **Whole chat** or **Latest answer**. Under **Produced**,
-choose **Inspect output** to read a file or **View details** to see its metadata.
+choose **Open** to read a file or **View details** to see its metadata.
 In a Project chat, **Keep in Task** saves the answer that produced the item
 when that answer is available. It leaves the file in its original location.
-Under **Before handoff**, you can inspect earlier files. **Keep in Task**
+Under **Before handoff**, you can open files from earlier sessions. **Keep in Task**
 is unavailable there. Open a file under **Changed files**
 to see its turns. Select a tool outcome or a message count to find the related
 turn. With only part of the history open, **4+** means at least four
@@ -2703,8 +2707,12 @@ wrote that Git ignores does, such as `.env`, and Station names it. A folder call
 `build`, `dist`, `out`, `obj`, `target`, `coverage` or `vendor` is build output only when a
 file such as `package.json` shows that a tool made it. Even then, a document, picture or
 video in the first five counts, unless it's a copy of a committed file. So does any
-file that the agent named in its answer or handed over, wherever it is. A file that a
-Git filter converts, such as an encrypted one, always keeps the folder. So does a
+file that the agent named in its answer, wherever it is. For a file the agent
+handed over, Station counts the chat’s copy as saved only if it matches the
+file exactly and has no expiry date. If attachments never expire and the chat
+has no copy, Station tries to save the unchanged file before removing the folder.
+A file that a Git filter converts, such as an encrypted one, always keeps the
+folder. So does a
 Git repository that somebody made inside it, also among installed packages. A program
 that still writes into the copy at the very moment its folder goes can lose what
 it wrote. Open the agent's chat to continue with the work, or choose **Discard** when

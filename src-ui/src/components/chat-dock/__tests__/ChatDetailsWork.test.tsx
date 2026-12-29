@@ -22,6 +22,7 @@ import {
 } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, expect, test, vi } from 'vitest';
+import { MarkdownLinkContext } from '../../chat/MarkdownLinkContext';
 import { ChatDetailsWork } from '../ChatDetailsWork';
 
 const authority = vi.hoisted(() => ({
@@ -81,6 +82,11 @@ function mount(
   binding = true,
   hostInventory = true,
   conversationId?: string,
+  file?: {
+    threadId: string;
+    open: (path: string) => void;
+    dismiss: () => void;
+  },
 ) {
   const posts: unknown[] = [];
   let inspectionAllowed = true;
@@ -125,6 +131,7 @@ function mount(
                 item: output.output,
                 kind: 'text',
                 text: 'Private report',
+                folderFile: 'same',
               },
             })
           : Response.json({ success: false }, { status: 404 });
@@ -210,15 +217,32 @@ function mount(
   }));
   render(
     <QueryClientProvider client={client}>
-      <ChatDetailsWork
-        sessionId={sessionId}
-        conversationId={conversationId}
-        messages={[]}
-        hostInventory={hostInventory}
-        stationName={hostInventory ? undefined : 'Peer Station'}
-        projectId={projectId}
-        conversationCanMutate
-      />
+      <MarkdownLinkContext.Provider
+        value={
+          file
+            ? {
+                threadId: file.threadId,
+                projectId: 'project-id',
+                projectSlug: 'project-1',
+                dockProjectSlug: 'project-1',
+                projectRoots: ['/work'],
+                sessionDirectory: '/work',
+                openPathInMain: file.open,
+              }
+            : null
+        }
+      >
+        <ChatDetailsWork
+          onCloseDetails={file?.dismiss}
+          sessionId={sessionId}
+          conversationId={conversationId}
+          messages={[]}
+          hostInventory={hostInventory}
+          stationName={hostInventory ? undefined : 'Peer Station'}
+          projectId={projectId}
+          conversationCanMutate
+        />
+      </MarkdownLinkContext.Provider>
     </QueryClientProvider>,
   );
   return {
@@ -294,13 +318,33 @@ test('Produced names a linked GitLab merge request with its forge reference', as
   expect(await screen.findByText('!42 Fix report')).toBeTruthy();
 });
 
-test('a refused refresh clears the report and shows the error in Inspect output', async () => {
+test('Open dismisses Details before opening the matching file in the chat checkout', async () => {
+  const open = vi.fn();
+  const dismiss = vi.fn();
+  mount(undefined, true, true, undefined, {
+    threadId: sessionId,
+    open,
+    dismiss,
+  });
+  const menu = await openProducedMenu();
+  fireEvent.click(within(menu).getByRole('menuitem', { name: 'Open' }));
+  const opening = screen.getByRole('status', { name: 'Opening file' });
+  expect(opening.getAttribute('aria-busy')).toBe('true');
+  expect(open).not.toHaveBeenCalled();
+  await waitFor(() =>
+    expect(open).toHaveBeenCalledWith('report.txt', undefined),
+  );
+  expect(screen.queryByRole('status', { name: 'Opening file' })).toBeNull();
+  expect(open).toHaveBeenCalledTimes(1);
+  expect(dismiss).toHaveBeenCalledBefore(open);
+  expect(screen.queryByRole('dialog')).toBeNull();
+});
+
+test('a refused refresh clears the report and shows the error in the file dialog', async () => {
   const { client, refuseInspection } = mount();
   const menu = await openProducedMenu();
-  fireEvent.click(
-    within(menu).getByRole('menuitem', { name: 'Inspect output' }),
-  );
-  const dialog = await screen.findByRole('dialog', { name: 'Session output' });
+  fireEvent.click(within(menu).getByRole('menuitem', { name: 'Open' }));
+  const dialog = await screen.findByRole('dialog', { name: 'Report' });
   expect(await within(dialog).findByText('Private report')).toBeTruthy();
   const queryKey = [
     'session-output-inspection',
@@ -319,9 +363,7 @@ test('a refused refresh clears the report and shows the error in Inspect output'
   ).toBeTruthy();
   expect(within(dialog).queryByText('Private report')).toBeNull();
   expect(client.getQueryData(queryKey)).toBeUndefined();
-  fireEvent.click(
-    within(dialog).getByRole('button', { name: 'Close Session output' }),
-  );
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Close Report' }));
   expect(screen.queryByRole('dialog')).toBeNull();
   expect(
     screen.getByRole('button', { name: 'Actions for Report' }),

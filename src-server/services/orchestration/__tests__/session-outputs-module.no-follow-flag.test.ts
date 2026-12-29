@@ -45,6 +45,12 @@ function delivered() {
   writeFileSync(join(outside, 'report.txt'), 'ok');
   const module = createSessionOutputsModule({
     eventStore: {
+      // Older deliveries have no retained copy. Inspection must read the folder.
+      readDeliveredFile: () => undefined,
+      listDeclaredOutputDescriptors: vi.fn(),
+      readSessionByThread: vi.fn(),
+      issueDeclaredOutputCursor: vi.fn(),
+      readDeclaredOutputCursor: vi.fn(),
       readDeclaredOutputDescriptor: () => ({
         declarationId: 'declaration-0',
         eventId: 'event-0',
@@ -60,7 +66,7 @@ function delivered() {
           length: 2,
         },
       }),
-    } as never,
+    },
     canReadSession: () => true,
     workspaceForSession: () => root,
   });
@@ -81,7 +87,7 @@ function delivered() {
 test('opens what an agent delivered where the system has no O_NOFOLLOW', async () => {
   await expect(delivered().inspect()).resolves.toMatchObject({
     status: 'found',
-    inspection: { kind: 'text', text: 'ok' },
+    inspection: { kind: 'text', text: 'ok', folderFile: 'same' },
   });
 });
 
