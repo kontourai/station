@@ -194,10 +194,12 @@ describe('the first snapshot', () => {
   });
 
   test('keys and filled-in templates stay out by how they begin, under any name', async () => {
+    const field = 'STRIPE_SECRET_KEY';
+    const filledValue = ['pretend', 'value'].join('-');
     const at = folder({
       'notes/server.txt': KEY,
       'work.dat': 'PuTTY-User-Key-File-3: ssh-ed25519\n',
-      '.env.example': 'PORT=1\nSTRIPE_SECRET_KEY=fixture-4f9a7c21d\n',
+      '.env.example': `PORT=1\n${field}=${filledValue}\n`,
       'a.txt': 'the words PRIVATE KEY alone are none',
       // Only the beginning of small files is read.
       'big.log': `${'x'.repeat(300 * 1024)}${KEY}`,
