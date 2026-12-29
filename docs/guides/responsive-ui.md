@@ -589,7 +589,9 @@ shows elapsed time, a scheduled time, or recency. On Chats, Inbox and Home rows,
 an active turn uses compact elapsed time such as `1m` or `1h 34m`.
 A running row with no recorded start leaves the time slot blank. Sub-agent
 work without an open turn shows its last activity instead, on phones and
-desktop alike. When the watchdog detects silence, the status reads **Quiet**
+desktop alike. The compact Inbox row shows `5m` for an update five minutes
+ago. Its accessible name says `5m ago` so the time is distinct from a running
+turn’s duration. When the watchdog detects silence, the status reads **Quiet**
 and the time slot shows
 elapsed and quiet time, as in `34m · quiet 5m`. If only the start of silence
 is known, the slot shows `quiet 5m`. Where the word stands right beside the
