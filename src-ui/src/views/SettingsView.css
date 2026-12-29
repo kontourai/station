@@ -583,18 +583,6 @@
   margin-top: 0.25rem;
 }
 
-/* ── Context Provider Toggles ── */
-.context-provider-section {
-  margin-bottom: 1rem;
-}
-/* Group label over the toggle list — subordinate to the toggles' own names,
-   which keep --text-primary below. */
-.context-provider-section__label {
-  font-size: var(--k-text-md);
-  font-weight: 500;
-  margin-bottom: 0.5rem;
-  color: var(--text-secondary);
-}
 /* ── Template Variables ── */
 .settings__vars {
   display: flex;
