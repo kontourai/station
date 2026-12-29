@@ -1,0 +1,7 @@
+{
+  "revision": "20933180452bcdfd2a73fd1e8571572272c0fe9c",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Checked the UI module boundaries. The account provider owns startup preference reads. Task results use the existing pane host and the SDK-authorized projection. No new authority or module owner.","inputs":["docs/architecture/module-map.md","src-ui/src/contexts/AccountPreferencesProvider.tsx","src-ui/src/views/TaskWorkspaceView.tsx","src-ui/src/views/task-workspace/TaskRoomPage.tsx"]}
+  ]
+}
