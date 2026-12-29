@@ -1846,15 +1846,16 @@ describe('server build package portability', () => {
       windowsWixResourceRoot: resourceRoot,
     });
     expect(
-      finalizeWindowsDesktopResourcePaths({ projectRoot }).maxInstallRootLength,
+      finalizeWindowsDesktopResourcePaths({ projectRoot, bundlerRoot: 'D:' })
+        .maxInstallRootLength,
     ).toBe(70);
     expect(
       readFileSync(join(resourceRoot, 'installer-path-budget.nsh'), 'utf8'),
     ).toBe('!define STATION_WINDOWS_MAX_INSTALL_ROOT 70\n');
     writeFileSync(join(schemas, 'x'.repeat(206)), 'too deep');
-    expect(() => finalizeWindowsDesktopResourcePaths({ projectRoot })).toThrow(
-      /Windows installer path exceeds/,
-    );
+    expect(() =>
+      finalizeWindowsDesktopResourcePaths({ projectRoot, bundlerRoot: 'D:' }),
+    ).toThrow(/Windows installer path exceeds/);
     expect(existsSync(join(resourceRoot, 'installer-path-budget.nsh'))).toBe(
       false,
     );
@@ -1905,7 +1906,47 @@ describe('server build package portability', () => {
     const legacyWixSource = `${outputRoot}/${deepTarget}/${packageName}/runtime.js`;
     const shallowWixSource = `E:/station/src-desktop/${aliasSource}/${packageName}/runtime.js`;
     expect(legacyWixSource.length).toBeGreaterThan(260);
-    expect(shallowWixSource.length).toBeLessThanOrEqual(260);
+    expect(shallowWixSource.length).toBeLessThanOrEqual(259);
+  });
+
+  it('refuses a bundler source path of 260 characters, with the package name counted', () => {
+    const root = makeTempDir('station-desktop-wix-source-');
+    const projectRoot = join(root, 'project');
+    const name = `@station-fixture/${'long-package-name-'.repeat(3)}runtime`;
+    const packageRoot = join(projectRoot, 'node_modules', name);
+    mkdirSync(packageRoot, { recursive: true });
+    writeFileSync(
+      join(packageRoot, 'package.json'),
+      JSON.stringify({ name, version: '1.0.0' }),
+    );
+    const configRoot = join(projectRoot, 'src-desktop');
+    mkdirSync(configRoot);
+    writeFileSync(
+      join(configRoot, 'tauri.windows.conf.json'),
+      JSON.stringify({ bundle: { resources: {} } }),
+    );
+    // GitHub's checkout, and the path as Tauri writes it for WiX.
+    const bundlerRoot = 'D:\\a\\station\\station\\src-desktop';
+    const prefix = `${bundlerRoot}\\..\\${WINDOWS_DESKTOP_RUNTIME_RESOURCE_DIR}\\modules-0000\\${name}\\`;
+    const stage = (length: number) => {
+      const file = 'x'.repeat(length - prefix.length);
+      writeFileSync(join(packageRoot, file), 'payload');
+      stageDesktopServerRuntime({
+        projectRoot,
+        outputRoot: join(projectRoot, 'dist-desktop-runtime'),
+        packages: [name],
+        platform: 'win32',
+        windowsWixResourceRoot: join(
+          projectRoot,
+          WINDOWS_DESKTOP_RUNTIME_RESOURCE_DIR,
+        ),
+      });
+      return finalizeWindowsDesktopResourcePaths({ projectRoot, bundlerRoot });
+    };
+    expect(stage(259).maxSourceLength).toBe(259);
+    expect(() => stage(260)).toThrow(
+      /source path has 260 characters, more than 259/,
+    );
   });
 
   it('lists each node_modules directory once, installs every file and keeps the Tauri overrides short', async () => {

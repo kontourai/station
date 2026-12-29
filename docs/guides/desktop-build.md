@@ -314,7 +314,9 @@ per `node_modules` directory: the Tauri CLI passes the whole list to WiX in the
 failed with 32,766 characters and passed with 32,000. The Windows build therefore stops
 when `TAURI_CONFIG` is longer than 16,000. The NSIS preinstall
 hook enforces the maximum installation-root length computed from all staged
-resource destinations before its runtime cleanup. Longer custom roots
+resource destinations before its runtime cleanup. Staging also refuses
+a source path of more than 259 characters as Tauri passes it on, so a checkout in
+a very deep directory has to move. Longer custom roots
 must be shortened. This does not require changing the machine's long-path policy.
 Windows Nightly uses Tauri's per-user NSIS installer. The in-app updater
 passes `/UPDATE` to skip the uninstaller. The installer still downloads in

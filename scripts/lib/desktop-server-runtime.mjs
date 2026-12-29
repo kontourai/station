@@ -616,9 +616,14 @@ function windowsInstallRootLimit(currentLimit, installedPath, isDirectory) {
   return limit;
 }
 
+/** The longest file path WiX and NSIS can read without long-path support. */
+const WINDOWS_SOURCE_FILE_MAX_LENGTH = 259;
+
 export function finalizeWindowsDesktopResourcePaths({
   projectRoot,
   resourceRoot = join(projectRoot, WINDOWS_DESKTOP_RUNTIME_RESOURCE_DIR),
+  // Tauri joins its config directory and a resource as written, so `..` counts.
+  bundlerRoot = join(projectRoot, 'src-desktop'),
 }) {
   const header = join(resourceRoot, 'installer-path-budget.nsh');
   rmSync(header, { force: true });
@@ -637,9 +642,12 @@ export function finalizeWindowsDesktopResourcePaths({
     ...overlay.bundle.resources,
   };
   let maxInstallRootLength = 259;
+  let maxSourceLength = 0;
   for (const [source, target] of Object.entries(resources)) {
     if (target === null) continue;
-    const pending = [{ source: resolve(configRoot, source), target }];
+    const resourceSource = resolve(configRoot, source);
+    const bundlerPrefix = `${bundlerRoot}/${source}`.length;
+    const pending = [{ source: resourceSource, target }];
     while (pending.length > 0) {
       const current = pending.pop();
       const isDirectory = lstatSync(current.source).isDirectory();
@@ -655,14 +663,23 @@ export function finalizeWindowsDesktopResourcePaths({
             target: join(current.target, entry),
           });
         }
+        continue;
       }
+      const sourceLength =
+        bundlerPrefix + current.source.length - resourceSource.length;
+      if (sourceLength > WINDOWS_SOURCE_FILE_MAX_LENGTH) {
+        throw new Error(
+          `Windows installer source path has ${sourceLength} characters, more than ${WINDOWS_SOURCE_FILE_MAX_LENGTH}: ${current.target}. Build from a shorter directory`,
+        );
+      }
+      maxSourceLength = Math.max(maxSourceLength, sourceLength);
     }
   }
   writeFileSync(
     header,
     `!define STATION_WINDOWS_MAX_INSTALL_ROOT ${maxInstallRootLength}\n`,
   );
-  return { maxInstallRootLength };
+  return { maxInstallRootLength, maxSourceLength };
 }
 
 export function stageDesktopServerRuntime({
