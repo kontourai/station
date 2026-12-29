@@ -350,8 +350,37 @@ test.each([320, 390, 1440])(
         const route = (await delegated
           .locator('.agent-line__route')
           .boundingBox())!;
-        expect(kind.x).toBeGreaterThan(state.x + state.width);
-        expect(route.y).toBeGreaterThanOrEqual(kind.y + kind.height);
+        if (mobile) {
+          expect(kind.width).toBeLessThanOrEqual(1);
+          expect(route.y).toBeGreaterThanOrEqual(state.y + state.height);
+          expect(await delegated.getByText('Needs approval').isVisible()).toBe(
+            true,
+          );
+          await expect(retry.getAttribute('title')).resolves.toContain(
+            'Sub-agent',
+          );
+          expect(
+            await retry
+              .locator('.live-status-glyph[data-kind="working"]')
+              .isVisible(),
+          ).toBe(true);
+          expect(
+            await delegated
+              .locator('.agent-line__timing .live-status-glyph')
+              .count(),
+          ).toBe(0);
+          const hierarchy = await retry.evaluate((button) => {
+            const size = (selector: string) =>
+              Number.parseFloat(
+                getComputedStyle(button.querySelector(selector)!).fontSize,
+              );
+            return size('strong') - size('.agent-line__meta');
+          });
+          expect(hierarchy).toBeGreaterThanOrEqual(2);
+        } else {
+          expect(kind.x).toBeGreaterThan(state.x + state.width);
+          expect(route.y).toBeGreaterThanOrEqual(kind.y + kind.height);
+        }
         const engineMark = delegated.locator(
           '.agent-line__engine [data-brand-key="codex"] svg',
         );
@@ -483,11 +512,11 @@ test.each([320, 390, 1440])(
           mobile,
         );
         expect.soft(misses).toEqual([]);
-        if (width === 320) {
+        if (mobile) {
           const padding = await delegated.evaluate(
             (el) => getComputedStyle(el).paddingBlockStart,
           );
-          expect(padding).toBe('2px');
+          expect(Number.parseFloat(padding)).toBeGreaterThanOrEqual(6);
         }
         const openBox = (await delegated.boundingBox())!;
         const insets = await delegated.evaluate((el) => {

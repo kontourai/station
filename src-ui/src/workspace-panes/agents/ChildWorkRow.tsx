@@ -36,6 +36,7 @@ import {
   pairedStationName,
   StationRunLabel,
 } from '../../components/StationRunLabel';
+import { LiveStatusGlyph } from '../../components/status/LiveStatusGlyph';
 import type { StationConnection } from '../../connections/station-connection';
 import { useModelName } from '../../contexts/ModelNameContext';
 import {
@@ -328,11 +329,16 @@ export function ChildWorkRow({
           <span className="agent-line__body">
             <span className="agent-line__heading">
               <strong>{row.title}</strong>{' '}
-              {elapsedMs !== undefined && (
-                <span className="agent-line__elapsed">
-                  {formatChildWorkElapsed(elapsedMs)}
-                </span>
-              )}
+              <span className="agent-line__timing">
+                {status === 'running' && !row.attention && (
+                  <LiveStatusGlyph kind="working" animate={false} />
+                )}
+                {elapsedMs !== undefined && (
+                  <span className="agent-line__elapsed">
+                    {formatChildWorkElapsed(elapsedMs)}
+                  </span>
+                )}
+              </span>
             </span>{' '}
             <span className="agent-line__meta">
               <span className="agent-line__state">{state}</span>

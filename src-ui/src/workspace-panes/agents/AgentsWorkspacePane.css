@@ -226,36 +226,73 @@
   min-width: 0;
   overflow-wrap: anywhere;
 }
-@media (max-width: 374px) {
+/* In the sheet the leading glyph identifies the kind of work. The
+   activity ring beside the clock uses the same key as the summary. */
+.agent-line__timing {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--k-space-1);
+}
+.agent-line__timing .live-status-glyph {
+  display: none;
+}
+@container activity (width < 26rem) {
   .agent-line {
-    --agent-inset: var(--k-space-1);
-    --agent-pad: calc(var(--k-space-1) / 2);
-  }
-
-  .agent-line__open {
-    gap: var(--k-space-1);
-  }
-
-  .agent-line__body,
-  .agent-line__meta,
-  .agent-line__route {
-    gap: calc(var(--k-space-1) / 2) var(--k-space-1);
-  }
-
-  .agent-line__meta {
-    row-gap: var(--k-space-1);
-  }
-  .agent-line__kind {
-    padding-inline-start: var(--k-space-1);
-  }
-  .agents-pane__note.agents-pane__linked {
-    margin-block-end: var(--k-space-1);
+    --agent-pad: calc(var(--k-space-3) / 2);
   }
   .agent-line__body strong {
-    font-size: var(--k-text-md);
+    font-size: calc(16px * var(--st-font-scale));
   }
-  .agents-pane__summary .live-status-glyph {
-    display: none;
+  .agent-line__timing {
+    padding-block-start: calc(var(--k-space-1) / 2);
+    color: var(--st-info-ink);
+  }
+  .agent-line__timing .live-status-glyph {
+    display: inline-grid;
+  }
+  .agent-line__elapsed {
+    min-inline-size: 0;
+  }
+  .agent-line__kind,
+  .agent-line[data-status="running"][data-waiting="false"] .agent-line__state {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    white-space: nowrap;
+    clip-path: inset(50%);
+    padding: 0;
+    border: 0;
+  }
+  .agent-line__meta,
+  .agent-line__route {
+    column-gap: var(--k-space-3);
+  }
+  .agents-pane__summary {
+    justify-content: space-between;
+  }
+  .agent-line__linked {
+    color: var(--st-info-ink);
+    font-weight: var(--st-w-medium);
+  }
+  .agents-pane__note.agents-pane__linked {
+    margin-block: var(--k-space-1);
+    text-wrap: balance;
+  }
+}
+@container activity (width < 23rem) {
+  .agent-line {
+    --agent-inset: var(--k-space-1);
+  }
+  .agent-line__action {
+    margin-inline-start: 0;
+  }
+  .agent-line__body strong {
+    font-size: var(--st-heading);
+  }
+  .agents-pane__summary > span {
+    flex-direction: column;
+    flex: 1 0 auto;
   }
 }
 
