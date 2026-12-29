@@ -1657,6 +1657,7 @@ describe('agent-activity publisher', () => {
           throw new Error('registry unreadable');
         },
         clearNativePush: () => {},
+        clearNativePushIosToken: () => {},
         recordNativePushAlerts: () => {},
         updateNativePushLiveActivity: () => {},
         recordNativePushCardShown: () => {},
@@ -1712,6 +1713,7 @@ describe('agent-activity publisher', () => {
       devicePairing: {
         listNativePushRegistrations: () => [],
         clearNativePush: () => {},
+        clearNativePushIosToken: () => {},
         recordNativePushAlerts: () => {},
         updateNativePushLiveActivity: () => {},
         recordNativePushCardShown: () => {},

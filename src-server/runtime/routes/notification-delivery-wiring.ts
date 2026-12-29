@@ -147,7 +147,13 @@ export function wireNotificationDelivery(
       ),
       desktopHostChannel,
       ...(deps.apnsAlert
-        ? [new ApnsAlertChannel({ ...deps.apnsAlert, logger: deps.logger })]
+        ? [
+            new ApnsAlertChannel({
+              readNotification: deps.getNotification,
+              ...deps.apnsAlert,
+              logger: deps.logger,
+            }),
+          ]
         : []),
       ...(deps.fcmAlert
         ? [new FcmAlertChannel({ ...deps.fcmAlert, logger: deps.logger })]

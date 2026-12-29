@@ -49,6 +49,7 @@ import {
   isToolCallAwaitingApproval,
   type ToolCallKind,
   toolCallOutcomes,
+  toolCallOutcomeText,
   toolCallPhase,
   toolCallServerLabel,
 } from './tool-call-labels';
@@ -223,8 +224,8 @@ export function ToolCallRow({
   // The one "executing now" rule (`isToolCallActive`): verb, highlight and
   // live progress line all follow it.
   const running = isToolCallActive(toolCall);
-  // The flags beside the label (Failed, Cancelled, No result recorded, User
-  // denied, Blocked by Station) come from `toolCallOutcomes`: one derivation.
+  // The flags beside the label (Failed, Canceled, Expired, Allowed, User
+  // denied, Blocked by Station and the others) come from `toolCallOutcomes`: one derivation.
   const outcomes = toolCallOutcomes({ ...toolCall, outputTruncated });
   const toolTitle = toolCall.toolTitle;
   const label = useMemo(
@@ -304,7 +305,7 @@ export function ToolCallRow({
           tone={outcome.tone}
           className="tool-call__flag"
         >
-          {outcome.word}
+          {toolCallOutcomeText(outcome)}
         </StatusChip>
       ))}
       {running && !awaitingApproval ? (

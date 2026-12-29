@@ -277,13 +277,14 @@ function harness(
     name = 'iPhone',
     token = IOS_TOKEN,
     alertToken?: string,
+    withCard = true,
   ) {
     const deviceId = await pair(name);
     const key = await keys.loadOrCreate();
     const registration = pairing.setNativePush(
       deviceId,
       {
-        token,
+        ...(withCard ? { token } : {}),
         packageName: 'io.kontourai.station',
         platform: 'ios',
         apnsEnvironment: 'production',
@@ -483,6 +484,31 @@ describe('agent-activity publisher: iOS Live Activities', () => {
       expect(card).toMatchObject({ activity_line_0: expect.any(String) });
       expect(card?.alert_title !== undefined).toBe(!hasToken);
     }
+    await h.publisher.stop();
+  });
+
+  test('an iPhone with alerts and no Live Activities is sent no card, and does not hold up the others', async () => {
+    const h = harness({ withPushes: true });
+    const { registration } = await h.registerIos(
+      'no card',
+      undefined,
+      'ab'.repeat(32),
+      false,
+    );
+    expect(registration).not.toHaveProperty('token');
+    await h.registerIos('card', 'cd'.repeat(32));
+    await h.change([row('s1', 'approval', START - 1000)]);
+    h.advance(10_000);
+    await h.change([row('s1', 'running', START + 9_000)]);
+    expect(h.refused).toEqual([]);
+    expect(
+      h
+        .iosCalls()
+        .filter(
+          (call) => call.body.registrationId === registration.registrationId,
+        ),
+    ).toEqual([]);
+    expect(h.iosCalls().map(kind)).toEqual(['start', 'update']);
     await h.publisher.stop();
   });
 
@@ -1096,6 +1122,45 @@ describe('agent-activity publisher: iOS review regressions', () => {
     const before = h.iosCalls().length;
     await h.change([row('s1', 'running', START - 1000)]);
     expect(h.iosCalls()).toHaveLength(before);
+    await h.publisher.stop();
+  });
+
+  test('turning the card off during a start ends that activity and keeps alerts', async () => {
+    const alertToken = 'cd'.repeat(32);
+    const h = harness({
+      answer: (call) => {
+        if (call.body.event === 'start') {
+          h.pairing.setNativePush(
+            deviceId,
+            {
+              platform: 'ios',
+              packageName: 'io.kontourai.station',
+              apnsEnvironment: 'production',
+              alertToken,
+            },
+            registration.stationKey,
+          );
+        }
+        return undefined;
+      },
+    });
+    const { deviceId, registration } = await h.registerIos(
+      'phone',
+      IOS_TOKEN,
+      alertToken,
+    );
+    await h.change([row('s1', 'running', START - 1000)]);
+    expect(h.iosCalls().map(kind)).toEqual(['start', 'end', 'delete']);
+    expect(h.channels.size).toBe(0);
+    const stored = new NativePushIosRegistrationStore(h.homeDir)
+      .list()
+      .get(deviceId);
+    expect(stored).toMatchObject({
+      registrationId: registration.registrationId,
+      alertToken,
+    });
+    expect(stored).not.toHaveProperty('activity');
+    expect(stored).not.toHaveProperty('token');
     await h.publisher.stop();
   });
 

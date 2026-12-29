@@ -40,6 +40,7 @@ import {
   type ChannelTarget,
   type DeliveryChannel,
   deliveryEnvelopeFor,
+  isStillWanted,
   type SurfaceId,
 } from './channel.js';
 import {
@@ -465,7 +466,7 @@ export function wireNotificationDeliveryRouter(
    * behaviour: only NOTIFICATION_DELIVERED reaches a device.
    */
   function isContentEdit(notification: Notification): boolean {
-    if (typeof notification.id !== 'string' || !stillWanted(notification))
+    if (typeof notification.id !== 'string' || !isStillWanted(notification))
       return false;
     const envelope = readNotificationEnvelope(notification);
     const previous = contentSeen.get(notification.id);
@@ -488,7 +489,7 @@ export function wireNotificationDeliveryRouter(
     if (!entry || !deferred) return;
     entry.deferred = undefined;
     const current = await options.readNotification?.(id);
-    if (!current || !stillWanted(current)) {
+    if (!current || !isStillWanted(current)) {
       if (!hasRetractable(entry)) tracked.delete(id);
       return;
     }
@@ -535,7 +536,7 @@ export function wireNotificationDeliveryRouter(
   function settle(notification: Notification): void {
     if (!notification || typeof notification.id !== 'string') return;
     const entry = tracked.get(notification.id);
-    if (!entry || stillWanted(notification)) return;
+    if (!entry || isStillWanted(notification)) return;
     forget(notification.id);
     const byChannel = new Map<ChannelKind, ChannelTarget[]>();
     for (const { channel, target } of entry.delivered.values()) {
@@ -594,13 +595,6 @@ export function wireNotificationDeliveryRouter(
         .map(([id]) => id);
     },
   };
-}
-
-/** Delivered, unread and not dismissed: still worth interrupting for. */
-function stillWanted(notification: Notification): boolean {
-  if (notification.status !== 'delivered') return false;
-  const envelope = readNotificationEnvelope(notification);
-  return !envelope?.readAt && !envelope?.dismissedAt;
 }
 
 function inAudience(surface: SurfaceId, audience: AudienceResolution): boolean {

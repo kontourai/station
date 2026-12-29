@@ -792,11 +792,14 @@ test('a free text round marks optional fields and gives one reminder by Send', (
 });
 
 test.each([
-  ['accepted', 'You answered'],
-  ['declined', 'You declined'],
+  ['accepted', undefined, 'Answered'],
+  ['declined', undefined, 'Declined'],
+  ['expired', undefined, 'Expired'],
+  ['accepted', 'Ada', 'Answered by Ada'],
+  ['declined', 'Ada', 'Declined by Ada'],
 ] as const)(
-  'a %s question records the prompts and outcome',
-  (outcome, label) => {
+  'a question that was %s (by %s) records the prompts and outcome',
+  (outcome, decidedBy, label) => {
     const { container } = render(
       <InputRequestRecordRow
         record={{
@@ -808,6 +811,7 @@ test.each([
           message: 'Which colour?',
           questions: ['Which colour?', 'Which features?'],
           outcome,
+          ...(decidedBy ? { decidedBy } : {}),
         }}
       />,
     );
@@ -839,6 +843,15 @@ test('only the one-hour form timeout explains the missing answer and offers no r
   );
   expect(container.textContent).toContain(
     'This form expired after an hour. No answer was sent.',
+  );
+  expect(container.querySelector('button')).toBeNull();
+  rerender(
+    <InputRequestRecordRow
+      record={{ ...record, questions: ['Who?'], formExpiredAfterHour: true }}
+    />,
+  );
+  expect(container.textContent).toBe(
+    'Who? · This form expired after an hour. No answer was sent.',
   );
   expect(container.querySelector('button')).toBeNull();
 });

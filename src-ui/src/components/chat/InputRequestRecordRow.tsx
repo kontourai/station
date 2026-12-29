@@ -43,16 +43,15 @@ export function InputRequestRecordRow({
         card.approvalThreadId === record.threadId &&
         card.approvalEventId === record.eventId,
     );
+  // A question can be answered on another device. Only name a recorded person.
   const outcome =
     record.kind === 'form' &&
     record.outcome === 'expired' &&
     record.formExpiredAfterHour
       ? 'This form expired after an hour. No answer was sent.'
-      : questions && record.outcome === 'accepted'
-        ? 'You answered'
-        : questions && record.outcome === 'declined'
-          ? 'You declined'
-          : OUTCOME_LABEL[record.outcome];
+      : `${OUTCOME_LABEL[record.outcome]}${
+          record.decidedBy ? ` by ${record.decidedBy}` : ''
+        }`;
   const row = (
     <div
       className="input-request-record"

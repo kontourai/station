@@ -359,4 +359,6 @@ export interface InputRequestRecord {
   outcome: InputRequestOutcome;
   /** Only an explicit Station form timeout, never a restart or an older expiry. */
   formExpiredAfterHour?: true;
+  /** Who decided, where Station recorded it. */
+  decidedBy?: string;
 }

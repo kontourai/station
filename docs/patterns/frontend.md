@@ -440,7 +440,9 @@ unavailable and `aria-busy`: a pending write is said once, by the chip. A tool c
 `toolCallOutcomes` (`components/chat/tool-call-labels`): one word and one tone
 each. A call a person or Station refused reads **User denied** or **Blocked by
 Station**, after a reload as well, and never also **No result recorded**, the one
-phrase for a call with no result.
+phrase for a call with no result. One a person allowed also reads **Allowed**,
+and one nobody decided in time **Expired**. Where Station recorded who decided
+(`approvalDecidedBy`, `InputRequestRecord.decidedBy`), the name follows.
 Check `node_modules/@kontourai/ui/tokens/tokens.css` before using a token that
 is not listed here. Existing components also use the older Station variables
 in `src-ui/src/index.css` (`--text-primary`, `--bg-secondary` and similar);

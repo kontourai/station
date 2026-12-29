@@ -2092,7 +2092,10 @@ function createRuntimeMessageProjection(
             target.approvalStatus = 'user-denied';
             // #6170: a denied call never runs; the denial ends it.
             target.completedAt ??= ev.createdAt;
-          } else retireApprovalCard(target, ev.createdAt);
+          } else {
+            retireApprovalCard(target, ev.createdAt);
+            if (ev.status === 'expired') target.approvalStatus = 'expired';
+          }
         }
         break;
       }
