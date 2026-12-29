@@ -352,12 +352,16 @@ test('the phone + opens attachments first, runs the other actions and returns fo
     const start = form.getByRole('button', { name: 'Start', exact: true });
     const before = await start.boundingBox();
     await add.press('Enter');
-    const loading = page.getByRole('status', { name: 'Loading actions' });
-    await check(loading).toBeVisible();
-    await add.click();
-    await check(loading).toBeVisible();
-    await check(add).toHaveAttribute('aria-expanded', 'true');
-    expect(await start.boundingBox()).toEqual(before);
+    // Repeat the press before the delayed window makes the form inert.
+    await page.keyboard.press('Enter');
+    const waiting = page.getByRole('dialog', { name: 'Composer actions' });
+    await check(waiting.getByRole('status', { name: 'Loading' })).toBeVisible();
+    await check(
+      form.locator('.composer-actions-menu__trigger'),
+    ).toHaveAttribute('aria-expanded', 'true');
+    expect(await form.locator('.start-composer__start').boundingBox()).toEqual(
+      before,
+    );
     await page.evaluate(() => Reflect.get(window, 'finishMenu')());
     const menu = page.getByRole('menu', { name: 'Composer actions' });
     const attach = menu.getByRole('menuitem', { name: 'Attach files' });

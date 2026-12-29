@@ -54,13 +54,7 @@ import {
   WarningGlyph,
 } from '../icons/Glyph';
 import { displayableProjectIcon, ProjectIcon } from '../icons/ProjectIcon';
-import {
-  inItsWindow,
-  LazyBoundary,
-  LazyBoundaryError,
-  latePart,
-  noCard,
-} from '../LazyBoundary';
+import { inItsWindow, LazyBoundary, latePart, noCard } from '../LazyBoundary';
 import {
   AttachedNotice,
   type AttachedNoticeMessage,
@@ -213,10 +207,13 @@ function StartAttachments({
             <LazyBoundary
               load={loadStartActions}
               shareAcrossMounts
-              pending={<SkeletonBlock count={1} label="Loading actions" />}
-              unavailable={(retry) => (
-                <LazyBoundaryError onRetry={retry} onClose={close} />
-              )}
+              opens={{
+                title: 'Composer actions',
+                anchor: attachButtonRef.current,
+                frame: 'composer-actions-menu',
+                closeLabel: 'Close actions menu',
+                onClose: close,
+              }}
               componentProps={{
                 triggerRef: attachButtonRef,
                 close,
