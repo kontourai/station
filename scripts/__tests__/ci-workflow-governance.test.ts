@@ -7,6 +7,7 @@ import {
   collectCiWorkflowGovernanceFindings,
   collectPrimaryCiWorkflowTriggerFindings,
   collectRequiredBrowserSmokeFindings,
+  collectStatusWriterFindings,
   FAST_CHECKS_AGGREGATE_RUN,
   FAST_CHECKS_AGGREGATE_STEP_IF,
   FAST_CHECKS_LEGACY_DETECT_RUN,
@@ -1025,4 +1026,52 @@ describe('the required fast-checks aggregator cannot pass over a missing part (#
     expect(mutated).not.toBe(cleanWorkflow);
     expect(collectRequiredBrowserSmokeFindings(mutated)).toContain(expected);
   });
+});
+
+describe('who may set a landing status', () => {
+  const job = (head: string, body = '') =>
+    `${head}jobs:\n  extra:\n${body}    runs-on: ubuntu-24.04\n`;
+
+  it.each([
+    ['its own permission', job('', '    permissions: { statuses: write }\n')],
+    [
+      'the permission to write checks',
+      job('', '    permissions: { checks: write }\n'),
+    ],
+    ['every permission', job('', '    permissions: write-all\n')],
+    ["the workflow's permission", job('permissions: { statuses: write }\n')],
+  ])('refuses another job with %s', (_name, text) => {
+    expect(collectStatusWriterFindings({ 'extra.yml': text })).toEqual([
+      expect.stringContaining('extra.yml job extra may write commit statuses'),
+    ]);
+  });
+
+  it('accepts a job that gives the permission of its workflow back', () => {
+    expect(
+      collectStatusWriterFindings({
+        'extra.yml': job(
+          'permissions: { statuses: write }\n',
+          '    permissions: { contents: read }\n',
+        ),
+      }),
+    ).toEqual([]);
+  });
+
+  it('accepts the reviewed publisher, and only in its own file', () => {
+    const text =
+      'jobs:\n  pr-title:\n    permissions: { statuses: write }\n    runs-on: x\n';
+    expect(collectStatusWriterFindings({ 'ci.yml': text })).toEqual([]);
+    expect(collectStatusWriterFindings({ 'copy.yml': text })).toHaveLength(1);
+  });
+
+  it.each(['Landing proof', 'Main is open', 'Source verification policy'])(
+    'refuses a job named like the status %s, without any permission',
+    (name) => {
+      expect(
+        collectStatusWriterFindings({
+          'extra.yml': job('', `    name: ${name}\n`),
+        }),
+      ).toEqual([expect.stringContaining('as a check run')]);
+    },
+  );
 });

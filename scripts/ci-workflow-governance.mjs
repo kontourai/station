@@ -975,6 +975,54 @@ export function collectRequiredBrowserSmokeFindings(workflowText) {
   return findings;
 }
 
+/** The only jobs that may set a commit status, as `file#job`. */
+const STATUS_WRITERS = Object.freeze([
+  'ci.yml#merge-queue-regression',
+  'ci.yml#pr-title',
+  'ci.yml#source-policy',
+  'source-verification-policy.yml#*',
+]);
+
+/** Commit statuses that decide a landing. A check run may not share the name. */
+const LANDING_STATUS_CONTEXTS = Object.freeze([
+  'Landing proof',
+  'Main is open',
+  'PR title policy',
+  'Source verification policy',
+]);
+
+/**
+ * A ruleset binds a required status to GitHub Actions as a whole, not to one
+ * workflow. So every other workflow must be unable to write one, and no job
+ * may carry its name: GitHub accepts a check run of that name as well.
+ *
+ * @param {Record<string, string>} workflows workflow text by file name
+ */
+export function collectStatusWriterFindings(workflows) {
+  const findings = [];
+  const writes = (permissions) =>
+    permissions === 'write-all' ||
+    permissions?.statuses === 'write' ||
+    permissions?.checks === 'write';
+  for (const [file, text] of Object.entries(workflows)) {
+    const workflow = load(text, { schema: JSON_SCHEMA });
+    for (const [id, job] of Object.entries(workflow?.jobs ?? {})) {
+      const allowed =
+        STATUS_WRITERS.includes(`${file}#${id}`) ||
+        STATUS_WRITERS.includes(`${file}#*`);
+      if (!allowed && writes(job?.permissions ?? workflow.permissions))
+        findings.push(
+          `${file} job ${id} may write commit statuses or check runs. Only the reviewed publishers may, because the landing rules trust every GitHub Actions status alike.`,
+        );
+      if (LANDING_STATUS_CONTEXTS.includes(job?.name ?? id))
+        findings.push(
+          `${file} job ${id} is named like the landing status "${job?.name ?? id}" and would satisfy it as a check run.`,
+        );
+    }
+  }
+  return findings;
+}
+
 /**
  * @param {{
  *   ciWorkflowPath: string;
