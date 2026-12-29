@@ -49,8 +49,9 @@ fn check_client_package() {
 }
 
 /// Tauri hands its merged `--config` files on in TAURI_CONFIG, and its bundler
-/// passes that variable to WiX. Windows Installer crashed while checking an MSI
-/// with one of 32,766 characters, so stop at half of that.
+/// passes that variable to WiX. In tests with neutral packages the MSI check
+/// failed with 32,766 and 49,162 characters and passed with 32,000. That is no
+/// exact limit, so stop at half of what passed.
 const LONGEST_WINDOWS_TAURI_CONFIG: usize = 16_000;
 
 fn check_windows_tauri_config_length() {

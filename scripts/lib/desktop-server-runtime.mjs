@@ -499,8 +499,8 @@ function stageWindowsWixPackage(
   work,
 ) {
   // One alias per node_modules directory, not per package. The Tauri CLI hands
-  // this whole list to WiX in one environment variable, and Windows Installer
-  // stops checking the MSI when that variable gets close to 32,767 characters.
+  // this whole list to WiX in one environment variable, and the MSI check failed
+  // in tests once that variable got close to 32,767 characters.
   const installed = relative(outputRoot, targetPackageRootPath).split(sep);
   const packageStart = installed.lastIndexOf('node_modules') + 1;
   const modules = installed.slice(0, packageStart).join('/');
