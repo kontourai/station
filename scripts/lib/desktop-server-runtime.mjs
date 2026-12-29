@@ -498,17 +498,25 @@ function stageWindowsWixPackage(
   target,
   work,
 ) {
-  const alias = `package-${String(windowsWixResources.entries.length).padStart(4, '0')}`;
-  const aliasRoot = join(windowsWixResources.root, alias);
-  cpSync(sourceRoot, aliasRoot, packageCopyOptions(sourceRoot, target, work));
+  // One alias per node_modules directory, not per package. The Tauri CLI hands
+  // this whole list to WiX in one environment variable, and Windows Installer
+  // stops checking the MSI when that variable gets close to 32,767 characters.
+  const installed = relative(outputRoot, targetPackageRootPath).split(sep);
+  const packageStart = installed.lastIndexOf('node_modules') + 1;
+  const modules = installed.slice(0, packageStart).join('/');
+  const { aliases } = windowsWixResources;
+  let aliasRoot = aliases.get(modules);
+  if (!aliasRoot) {
+    aliasRoot = join(
+      windowsWixResources.root,
+      `modules-${String(aliases.size).padStart(4, '0')}`,
+    );
+    aliases.set(modules, aliasRoot);
+  }
+  const destination = join(aliasRoot, ...installed.slice(packageStart));
+  mkdirSync(dirname(destination), { recursive: true });
+  cpSync(sourceRoot, destination, packageCopyOptions(sourceRoot, target, work));
   if (work) work.wixCopies += 1;
-  windowsWixResources.entries.push({
-    aliasRoot,
-    target: join(
-      'node_modules',
-      relative(join(outputRoot, 'node_modules'), targetPackageRootPath),
-    ),
-  });
 }
 
 function writeWindowsWixTauriConfig(
@@ -522,11 +530,11 @@ function writeWindowsWixTauriConfig(
     // with a shallow source path that WiX 3.14 can bind.
     '../dist-desktop-runtime/node_modules': null,
   };
-  for (const { aliasRoot, target } of windowsWixResources.entries) {
+  for (const [target, aliasRoot] of windowsWixResources.aliases) {
     const source = relative(windowsTauriConfigRoot, aliasRoot)
       .split(sep)
       .join('/');
-    resources[source] = target.split(sep).join('/');
+    resources[source] = target;
   }
   const configPath = join(
     windowsWixResources.root,
@@ -742,7 +750,7 @@ export function stageDesktopServerRuntime({
   };
   const runtimeTarget = { platform, arch };
   const windowsWixResources = windowsWixResourceRoot
-    ? { root: resolve(windowsWixResourceRoot), entries: [] }
+    ? { root: resolve(windowsWixResourceRoot), aliases: new Map() }
     : undefined;
   if (windowsWixResources?.root === resolve(outputRoot)) {
     throw new Error(

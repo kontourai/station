@@ -48,6 +48,30 @@ fn check_client_package() {
     }
 }
 
+/// Tauri passes its merged `--config` files on in TAURI_CONFIG, and its bundler
+/// hands every TAURI_* variable to WiX. Windows Installer crashed while checking
+/// an MSI with one of 32,766 characters, so stop at half of that.
+const LONGEST_WINDOWS_TAURI_VARIABLE: usize = 16_000;
+
+fn check_windows_tauri_variables() {
+    if std::env::var("CARGO_CFG_TARGET_OS").as_deref() != Ok("windows") {
+        return;
+    }
+    for (name, value) in std::env::vars_os() {
+        let name = name.to_string_lossy().into_owned();
+        if !name.to_ascii_uppercase().starts_with("TAURI") {
+            continue;
+        }
+        // Windows counts UTF-16 units. Print the length, never the contents.
+        let length = value.to_string_lossy().encode_utf16().count();
+        println!("station-tauri-variable-length={name}:{length}");
+        assert!(
+            length <= LONGEST_WINDOWS_TAURI_VARIABLE,
+            "{name} has {length} characters; more than {LONGEST_WINDOWS_TAURI_VARIABLE} can break the Windows MSI check. Shorten the --config files"
+        );
+    }
+}
+
 fn build_host_installer() {
     let script = "scripts/build-desktop-host-installer.mjs";
     println!("cargo:rerun-if-changed=../{script}");
@@ -64,6 +88,7 @@ fn build_host_installer() {
 
 fn main() {
     check_client_package();
+    check_windows_tauri_variables();
     if std::env::var_os("CARGO_FEATURE_MANAGED_HOST").is_some() {
         build_host_installer();
     }
