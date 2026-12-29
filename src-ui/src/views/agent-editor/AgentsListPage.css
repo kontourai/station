@@ -153,6 +153,19 @@
   }
 }
 @container roster (width < 26rem) {
+  .agents-list__row .page-row__description {
+    margin-block-start: var(--k-space-2);
+    font-size: var(--k-text-sm);
+    line-height: var(--st-leading);
+  }
+  .agents-list__engine,
+  .agents-list__model {
+    font-size: var(--st-body);
+  }
+  .agents-list__access {
+    font-size: var(--k-text-sm);
+    gap: var(--k-space-1);
+  }
   .agents-list__row .page-row__heading {
     flex-direction: column;
     align-items: flex-start;
@@ -160,9 +173,6 @@
   }
   .agents-list__row .page-row__label {
     max-inline-size: 100%;
-  }
-  .agents-list__row .page-row__description {
-    margin-block-start: var(--k-space-2);
   }
 }
 
