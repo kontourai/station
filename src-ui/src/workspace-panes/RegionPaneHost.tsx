@@ -17,7 +17,7 @@ import {
 } from 'react';
 import { Button } from '../components/Button';
 import { DockShell } from '../components/chat-dock/DockShell';
-import { LazyBoundary } from '../components/LazyBoundary';
+import { LazyBoundary, type PartAction } from '../components/LazyBoundary';
 import { SkeletonBlock } from '../components/Skeleton';
 import { Empty } from '../components/state';
 import { useChatFileOrigin } from '../contexts/ChatFileOrigin';
@@ -342,12 +342,12 @@ const loadRegionPluginPane = () =>
 function RegionPaneUnavailable({
   label,
   description,
-  onRetry,
+  action,
   onRemove,
 }: {
   label: string;
   description?: string;
-  onRetry?: () => void;
+  action?: PartAction;
   onRemove: () => void;
 }) {
   return (
@@ -358,7 +358,7 @@ function RegionPaneUnavailable({
         description={description}
         action={
           <>
-            {onRetry && <Button onClick={onRetry}>Retry</Button>}
+            {action && <Button onClick={action.onClick}>{action.label}</Button>}
             <Button onClick={onRemove}>Remove this pane</Button>
           </>
         }
@@ -790,10 +790,10 @@ export function RegionPaneHost({
                         pending={
                           <SkeletonBlock count={3} label="Loading pane" />
                         }
-                        unavailable={(onRetry) => (
+                        unavailable={(action) => (
                           <RegionPaneUnavailable
                             label="This pane could not be shown"
-                            onRetry={onRetry}
+                            action={action}
                             onRemove={() => closePane(owner, true)}
                           />
                         )}

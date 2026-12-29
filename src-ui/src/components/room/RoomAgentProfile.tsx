@@ -15,13 +15,13 @@ export function RoomAgentProfile(props: Profile & { name: string }) {
       load={loadAgentProfile}
       componentProps={{ ...props, children: avatar }}
       pending={avatar}
-      unavailable={(retry) => (
+      unavailable={(action) => (
         <Button
           variant="ghost"
           className="room-avatar-retry"
-          aria-label={`Retry loading profile for ${props.name}`}
-          title="Retry loading agent profile"
-          onClick={retry}
+          aria-label={`${action.label} to load the profile of ${props.name}`}
+          title={`${action.label} to load the agent profile`}
+          onClick={action.onClick}
         >
           {avatar}
         </Button>

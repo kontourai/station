@@ -11,20 +11,28 @@
  * runtime throw (an unclassified composite silently renders nothing).
  *
  * `ApprovalGuardianEditor` (low-traffic — most Stations never touch
- * approval guardian settings) is lazy-loaded via `React.lazy`;
+ * approval guardian settings) is loaded late via `latePart`;
  * `BuiltinEngineRow` internally lazy-loads its own `EnginePicker` modal
  * on demand instead.
  */
-import { type ComponentType, lazy } from 'react';
+
+import { type ComponentType } from 'react';
+import { inItsPlace, latePart } from '../../components/LazyBoundary';
+import { SkeletonBlock } from '../../components/state';
 import { BuiltinEngineRow } from './BuiltinEngineRow';
 import { DistributionProfileField } from './DistributionProfileField';
 import type { RegistryRowComponentProps } from './registry-row-types';
 import { TelemetryKeyRow } from './TelemetryKeyRow';
 
-const LazyApprovalGuardianEditor = lazy(() =>
-  import('./ApprovalGuardianEditor').then((m) => ({
-    default: m.ApprovalGuardianEditor,
-  })),
+const LazyApprovalGuardianEditor = latePart(
+  () =>
+    import('./ApprovalGuardianEditor').then((m) => ({
+      default: m.ApprovalGuardianEditor,
+    })),
+  inItsPlace(
+    'the approval guardian',
+    <SkeletonBlock label="Loading the approval guardian" />,
+  ),
 );
 
 /**

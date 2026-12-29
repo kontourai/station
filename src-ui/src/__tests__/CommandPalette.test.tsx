@@ -41,6 +41,7 @@ import {
 import { pluginRegistry } from '../core/PluginRegistry';
 import { deviceSettingsStore } from '../lib/device-settings-store';
 import { REGION_SURFACE_REGISTRY } from '../regions/region-model';
+import { findDialogWithControl } from './fixtures/dialog-with-control';
 
 // --- SDK + navigation mocks ------------------------------------------------
 
@@ -2946,8 +2947,12 @@ test('permission search finds the Settings page and opens the active chat’s ex
         name: /Change this chat’s permission mode/,
       }),
     );
-    const picker = await screen.findByRole('dialog', { name: 'Approval mode' });
-    fireEvent.click(within(picker).getByRole('radio', { name: /^Auto/ }));
+    const { control: auto } = await findDialogWithControl(
+      'Approval mode',
+      'radio',
+      /^Auto/,
+    );
+    fireEvent.click(auto);
     expect(onChange).toHaveBeenCalledExactlyOnceWith('auto');
   } finally {
     unmountChatSurface();

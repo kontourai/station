@@ -65,7 +65,7 @@ export function AutomationRequestMarker(
     <LazyBoundary
       load={loadAutomationRequestMarker}
       componentProps={props}
-      pending={null}
+      quiet
     />
   );
 }

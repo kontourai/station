@@ -85,7 +85,7 @@ export function ChatDockModalStack({
             onReplayConversation,
             replayCaptureSource,
           }}
-          pending={null}
+          opens={{ title: 'Chat settings', closeLabel: 'Close' }}
         />
       )}
 
@@ -102,7 +102,7 @@ export function ChatDockModalStack({
             onSelect: onSessionPickerSelect,
             onClose: onCloseSessionPicker,
           }}
-          pending={null}
+          opens={{ title: 'Open chat', closeLabel: 'Close' }}
         />
       )}
     </>

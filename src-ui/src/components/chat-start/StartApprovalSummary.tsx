@@ -219,7 +219,11 @@ export function StartApprovalSummary({
             isNewSession: true,
             draftAutopilot: autopilot,
           }}
-          pending={null}
+          opens={{
+            title: 'Approval mode',
+            closeLabel: 'Close mode picker',
+            anchor: triggerRef.current,
+          }}
         />
       )}
     </>

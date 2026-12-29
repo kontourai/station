@@ -463,6 +463,9 @@ describe('pull request feedback reaches Needs you through the production composi
         .map((item) => item.sessionId)
         .sort();
     };
+    // The first read starts what the list is read with, which can take longer
+    // than one try of the wait below. That wait is only for the approvals.
+    await waiting();
     await vi.waitFor(async () =>
       expect(await waiting()).toEqual(['login-name-chat', 'older-chat']),
     );

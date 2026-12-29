@@ -24,11 +24,7 @@ export default function DeferredAppOverlays() {
       <RemoteSessionReaderHost />
       <NotificationStationOpener />
       {isTauri && (
-        <LazyBoundary
-          load={loadNativeAppListeners}
-          componentProps={{}}
-          pending={null}
-        />
+        <LazyBoundary load={loadNativeAppListeners} componentProps={{}} quiet />
       )}
     </>
   );

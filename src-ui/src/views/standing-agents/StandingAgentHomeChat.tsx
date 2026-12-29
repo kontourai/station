@@ -3,8 +3,6 @@ import type {
   StandingAgentRecord,
 } from '@kontourai/station-contracts/standing-agents';
 import {
-  lazy,
-  Suspense,
   useCallback,
   useEffect,
   useLayoutEffect,
@@ -16,6 +14,7 @@ import {
   attachDockCompanion,
   type CompanionChat,
 } from '../../components/chat/ChatInteractionContexts';
+import { inItsPlace, latePart } from '../../components/LazyBoundary';
 import { PageFrameActions } from '../../components/page-frame';
 import { SkeletonBlock } from '../../components/state';
 import { useContextualChat } from '../../contexts/useContextualChat';
@@ -25,10 +24,12 @@ import { OrbitDashboardEditor } from './OrbitDashboardEditor';
 import { lastReply, type OrbitScope } from './orbitDashboardLayout';
 import './orbit-dashboard.css';
 
-const ChatWorkspacePane = lazy(() =>
-  import('../../components/chat-dock/ChatDock').then((module) => ({
-    default: module.ChatWorkspacePane,
-  })),
+const ChatWorkspacePane = latePart(
+  () =>
+    import('../../components/chat-dock/ChatDock').then((module) => ({
+      default: module.ChatWorkspacePane,
+    })),
+  inItsPlace('the chat', <SkeletonBlock label="Loading the chat" />),
 );
 
 // Register only the settled home conversation. A cold opening can finish after
@@ -149,13 +150,11 @@ export function StandingAgentHomeChat({
     return (
       <div className="orbit-chat-workspace">
         <div className="standing-agent-conversation">
-          <Suspense fallback={<SkeletonBlock />}>
-            <ChatWorkspacePane
-              placement="fullscreen"
-              conversationScope="ambient"
-              ownsDockShortcuts={false}
-            />
-          </Suspense>
+          <ChatWorkspacePane
+            placement="fullscreen"
+            conversationScope="ambient"
+            ownsDockShortcuts={false}
+          />
         </div>
       </div>
     );

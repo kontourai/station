@@ -72,7 +72,9 @@ describe('cold-launch presentation in the browser', () => {
             if (phase === 'waiting') return <><StartupHandoff/><StartupScreen message={message}/></>;
             return <><StartupHandoff/>{phase === 'failed' ? <div role="alert"><button>Reload Station</button></div> : new URL(location.href).searchParams.has('sheet') ? <SplitPaneLayout label="agents" title="Agents" items={[]} selectedId="new" onSelect={()=>{}} onSearch={()=>{}} onDeselect={fixture.wait} unselectedDetailOpen><h3>New agent</h3></SplitPaneLayout> : <><button onClick={fixture.wait}>Ready workspace</button>{createPortal(<button id="portal-action" style={{position:'fixed',inset:0,zIndex:10000}} onClick={fixture.wait}>Portal action</button>,document.body)}</>}</>;
           }
-          flushSync(() => createRoot(document.getElementById('root')).render(<StrictMode><App/></StrictMode>));
+          const mount = () => flushSync(() => createRoot(document.getElementById('root')).render(<StrictMode><App/></StrictMode>));
+          if (new URL(location.href).searchParams.has('late')) fixture.ready = mount;
+          else mount();
         `,
       },
       bundle: true,
@@ -151,6 +153,7 @@ describe('cold-launch presentation in the browser', () => {
     dark = false,
     stationReduced = false,
     missingDisplayFont = false,
+    lostMark = false,
     refuseDisplayFont = false,
   } = {}) {
     const page = await browser.newPage({
@@ -222,6 +225,7 @@ describe('cold-launch presentation in the browser', () => {
         }
         return route.fulfill({ contentType: 'font/woff2', body });
       }
+      if (lostMark && path.startsWith('/favicon')) return route.abort('failed');
       if (path === '/startup-theme.js' || path.startsWith('/favicon'))
         return route.fulfill({
           body: readFileSync(resolve(ROOT, 'src-ui/public', path.slice(1))),
@@ -552,6 +556,21 @@ describe('cold-launch presentation in the browser', () => {
     }
   });
 
+  test('a mark that did not arrive never leaves an empty page: the splash stays until the App is ready', async () => {
+    const page = await open({ lostMark: true });
+    try {
+      await page.clock.runFor(3500);
+      expect(await intro(page).textContent()).toContain(
+        'Preparing this device',
+      );
+      await page.evaluate(() => window.startupFixture.ready());
+      await page.clock.runFor(1);
+      expect(await intro(page).count()).toBe(0);
+    } finally {
+      await page.close();
+    }
+  });
+
   test('reduced motion and startup recovery do not wait for a running intro', async () => {
     for (const failure of [false, true]) {
       const page = await open({ reduced: !failure });
@@ -677,6 +696,30 @@ describe('cold-launch presentation in the browser', () => {
       }
     },
   );
+
+  test('Escape shows nothing sooner than there is something to show', async () => {
+    const page = await open({ query: '?late' });
+    try {
+      await page.clock.runFor(300);
+      // A browser asks once, and closes the dialog at the second press.
+      await page.keyboard.press('Escape');
+      await page.keyboard.press('Escape');
+      await page.clock.runFor(100);
+      expect(await intro(page).count()).toBe(1);
+      expect(
+        await page
+          .locator('#root')
+          .evaluate((root) => root instanceof HTMLElement && root.inert),
+      ).toBe(true);
+      await page.evaluate(() => window.startupFixture.ready());
+      await page.clock.runFor(100);
+      await page.keyboard.press('Escape');
+      await page.clock.runFor(100);
+      expect(await intro(page).count()).toBe(0);
+    } finally {
+      await page.close();
+    }
+  });
 
   test('time behind the native startup cover does not consume the visible intro', async () => {
     const page = await open({ query: '?native=covered' });

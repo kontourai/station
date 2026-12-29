@@ -18,6 +18,7 @@
  * resolvers are table-tested in `chat-dock-utils.test.ts`; these tests pin
  * that the pane hands their results to the right surfaces.
  */
+
 import { agentId } from '@kontourai/station-contracts/agent-identity';
 import type { ConversationOpenResolution } from '@kontourai/station-contracts/orchestration';
 import {
@@ -38,6 +39,7 @@ import {
 } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, beforeAll, describe, expect, test, vi } from 'vitest';
+import { findDialogWithControl } from '../../../__tests__/fixtures/dialog-with-control';
 import { flushHistoryTraversals as flushHistory } from '../../../__tests__/fixtures/history-traversals';
 import { ActiveChatsProvider } from '../../../contexts/ActiveChatsContext';
 import { activeChatsStore } from '../../../contexts/active-chats-store';
@@ -2516,10 +2518,12 @@ test.each([false, true])(
       fireEvent.click(
         await screen.findByRole('menuitem', { name: /^Open chat/ }),
       );
-      await screen.findByRole('dialog', { name: 'Open chat' });
-      fireEvent.click(
-        screen.getByRole('button', { name: /Other Project conversation/ }),
+      const { control: otherChat } = await findDialogWithControl(
+        'Open chat',
+        'button',
+        /Other Project conversation/,
       );
+      fireEvent.click(otherChat);
       if (deferred) {
         await waitFor(() => expect(resolveOpen).toBeDefined());
         fireEvent.keyDown(document, { key: 'Escape' });
@@ -4571,7 +4575,12 @@ describe('Session goals in Chat settings with the Chat workspace preview off (#6
     renderDockedPane();
     await screen.findByTestId('active-chat-body');
     fireEvent.click(screen.getByRole('button', { name: 'Chat settings' }));
-    return within(await screen.findByRole('dialog', { name: 'Chat settings' }));
+    const { dialog } = await findDialogWithControl(
+      'Chat settings',
+      'button',
+      'Done',
+    );
+    return within(dialog);
   }
 
   test("this Station's chat reaches its exact Session goal from Chat settings", async () => {

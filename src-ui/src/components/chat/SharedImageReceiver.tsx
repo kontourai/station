@@ -139,7 +139,7 @@ export function SharedImageReceiver({
             queued.filter((share) => share.id !== current.id),
           ),
       }}
-      pending={null}
+      opens={{ title: 'Share to…', closeLabel: 'Close share picker' }}
     />
   );
 }

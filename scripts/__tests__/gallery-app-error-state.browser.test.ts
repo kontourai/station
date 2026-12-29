@@ -47,6 +47,7 @@ import { judge } from '../gallery-ui-findings.mjs';
 // Station in reach (`useOwnFailure`, which has its own tests). A static render
 // runs no effects, so the fixture shows the state it settles in.
 vi.mock('../../src-ui/src/hooks/useOwnFailure', () => ({
+  useStationReachable: () => true,
   useOwnFailure: (failed: boolean) => failed,
 }));
 
@@ -81,9 +82,9 @@ beforeAll(async () => {
   const { LazyBoundaryError, LazyBoundaryPlacementProvider } = await import(
     LAZY_BOUNDARY_MODULE
   );
-  lazyRow = renderToStaticMarkup(
-    createElement(LazyBoundaryError, { onRetry: () => {} }),
-  );
+  const again = () => {};
+  const action = { label: 'Retry', onClick: again, needs: false, again };
+  lazyRow = renderToStaticMarkup(createElement(LazyBoundaryError, { action }));
   expect(lazyRow).toContain('lazy-boundary__error');
   lazySidebarFailures = (['row', 'rail'] as const)
     .map((placement) =>
@@ -92,7 +93,7 @@ beforeAll(async () => {
           LazyBoundaryPlacementProvider,
           { value: placement },
           createElement(LazyBoundaryError, {
-            onRetry: () => {},
+            action,
             surface: { id: 'sidebar-apps', label: 'apps' },
           }),
         ),

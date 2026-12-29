@@ -15,14 +15,13 @@ import type { ReactNode } from 'react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 
 /** What a part of the app does when a message asks for it. */
-type Download = 'arrives' | 'fails' | 'hangs';
+type Download = 'arrives' | 'fails' | 'breaks off' | 'hangs';
 const parts = vi.hoisted(() => ({
   quotes: 'arrives' as Download,
   dispatch: 'arrives' as Download,
   delivery: 'arrives' as Download,
-  /** The files asked for, and those that may be asked for as a new copy. */
+  /** The files asked for. */
   asked: [] as string[],
-  renewable: [] as string[],
 }));
 const station = vi.hoisted(() => ({
   /** Whether it answers this page at all. */
@@ -33,16 +32,23 @@ const station = vi.hoisted(() => ({
 const download = vi.hoisted(
   () => (which: 'quotes' | 'dispatch' | 'delivery') => async () => {
     if (parts[which] === 'hangs') await new Promise(() => {});
-    if (parts[which] === 'fails')
-      throw new TypeError(
+    if (parts[which] === 'arrives') return;
+    // As the build's import helper marks it: no answer means that it may still
+    // come, while a Station that answers no longer has the file.
+    const lost = parts[which] === 'breaks off' || !station.up;
+    throw Object.assign(
+      new TypeError(
         'Failed to fetch dynamically imported module: http://localhost/assets/part-abcdefgh.js',
-      );
+      ),
+      { [lost ? 'lost' : 'gone']: true },
+    );
   },
 );
 vi.mock('../lib/retryableUiChunk', () => ({
-  retryableUiChunk: (file: string, load: () => Promise<object>) => ({
-    file: parts.renewable.push(file),
+  // A part is known by the file its import names.
+  retryableUiChunk: (load: () => Promise<object>) => ({
     load: async () => {
+      const file = /([\w-]+)(?:\.tsx?)?["']/.exec(String(load))?.[1] ?? '';
       parts.asked.push(file);
       if (file === 'quote-composition') await download('quotes')();
       if (file === 'composerForegroundDispatch') await download('dispatch')();
@@ -316,6 +322,18 @@ test('after an update took this page’s files, it keeps the words and offers th
   page.unmount();
 }, 20_000);
 
+test('when only the connection broke off, it asks for no reload', async () => {
+  const page = open();
+  act(() => quoted());
+  parts.quotes = 'breaks off';
+  await page.send('Is this still right?');
+  await waitFor(() => expect(box()).toBe('Is this still right?'));
+  expect(notices()).toEqual([
+    'Not sent. Loading took too long. Your words are still here.',
+  ]);
+  page.unmount();
+}, 20_000);
+
 test('after an update took the sending itself, the message returns and none is left to go out twice', async () => {
   const page = open();
   parts.dispatch = 'fails';
@@ -373,6 +391,32 @@ test('a start with Autopilot comes back instead of going out later without it', 
   page.unmount();
 }, 20_000);
 
+test('a message never waits without its file: both return to the box', async () => {
+  // A file from before a reload: Station has it, the page only its number.
+  const stage = {
+    clientAttachmentId: 'file-1',
+    stageId: 'stage-1',
+    name: 'timetable.txt',
+    status: 'ready',
+  } as never;
+  activeChatsStore.updateChat(CHAT, { attachmentStages: [stage] });
+  const page = open();
+  parts.dispatch = 'breaks off';
+  await page.send('see the file');
+  await waitFor(() => expect(box()).toBe('see the file'));
+  expect(chatNow()?.attachmentStages).toEqual([
+    expect.objectContaining({ stageId: 'stage-1' }),
+  ]);
+  expect(await outboundDispatch.snapshot()).toEqual([]);
+  // Nothing goes out later by itself either.
+  parts.dispatch = 'arrives';
+  await page.station(false);
+  await page.station(true);
+  await new Promise((resolve) => setTimeout(resolve, 300));
+  expect(station.received).toEqual([]);
+  page.unmount();
+}, 20_000);
+
 test('a file returns to the box with its words', async () => {
   const file = {
     id: 'file-1',
@@ -407,12 +451,6 @@ test('where data costs, the parts are fetched only once somebody writes', async 
   act(() => page.result.current.handleInputChange('H'));
   await waitFor(() => expect(parts.asked).toContain('quote-composition'));
   page.unmount();
-});
-
-test('the browser’s queue is never loaded a second time beside itself', async () => {
-  // Two copies would not know of each other's messages on their way.
-  expect(parts.renewable).not.toContain('outboundQueue');
-  expect(parts.renewable).toContain('quote-composition');
 });
 
 test('a waiting message whose page can no longer ask about it says that a reload sends it', async () => {

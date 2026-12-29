@@ -26,8 +26,6 @@ import { useProjectTaskRoomDiscoveryQuery } from '@kontourai/station-sdk/project
 import { taskBasisQueries } from '@kontourai/station-sdk/task-basis';
 import { randomCorrelationId } from '@kontourai/station-shared/random-id';
 import {
-  lazy,
-  Suspense,
   useCallback,
   useEffect,
   useLayoutEffect,
@@ -47,7 +45,7 @@ import { DiffPanel } from '../components/coding-layout/DiffPanel';
 import { FileContentViewer } from '../components/coding-layout/FileContentViewer';
 import { useAutomationChatHold } from '../components/conversation/ConversationConnectionContext';
 import { TrackerBrand, trackerFromUrl } from '../components/icons/TrackerBrand';
-import { LazyBoundary } from '../components/LazyBoundary';
+import { inItsPlace, LazyBoundary, latePart } from '../components/LazyBoundary';
 import { LazyTaskMarkdown } from '../components/LazyTaskMarkdown';
 import { usePageHeader } from '../components/page-frame';
 import {
@@ -141,11 +139,16 @@ const TASK_VIEWS = {
 
 type ReferenceKind = 'artifact' | 'receipt' | 'file' | 'external';
 
-const LazyTaskBenchmarkPanel = lazy(() =>
-  import('./task-workspace/TaskBenchmarkPanel').then(
-    ({ TaskBenchmarkPanel }) => ({
-      default: TaskBenchmarkPanel,
-    }),
+const LazyTaskBenchmarkPanel = latePart(
+  () =>
+    import('./task-workspace/TaskBenchmarkPanel').then(
+      ({ TaskBenchmarkPanel }) => ({
+        default: TaskBenchmarkPanel,
+      }),
+    ),
+  inItsPlace(
+    'the benchmark case',
+    <SkeletonBlock label="Loading benchmark case" />,
   ),
 );
 
@@ -154,26 +157,39 @@ const loadFactoryRunPanel = () =>
     default: module.TaskOpenFactoryRunPanel,
   }));
 
-const LazyTaskBasisWorkspacePane = lazy(() =>
-  import('../workspace-panes/BasisWorkspacePane').then(
-    ({ BasisWorkspacePane }) => ({ default: BasisWorkspacePane }),
-  ),
+const LazyTaskBasisWorkspacePane = latePart(
+  () =>
+    import('../workspace-panes/BasisWorkspacePane').then(
+      ({ BasisWorkspacePane }) => ({ default: BasisWorkspacePane }),
+    ),
+  inItsPlace('Basis'),
 );
-const LazyTaskOverviewTimeline = lazy(() =>
-  import('./task-workspace/TaskOverviewTimeline').then(
-    ({ TaskOverviewTimeline }) => ({
-      default: TaskOverviewTimeline,
-    }),
-  ),
+const LazyTaskOverviewTimeline = latePart(
+  () =>
+    import('./task-workspace/TaskOverviewTimeline').then(
+      ({ TaskOverviewTimeline }) => ({
+        default: TaskOverviewTimeline,
+      }),
+    ),
+  inItsPlace('the timeline', <SkeletonBlock label="Loading Timeline" />),
 );
-const LazyTaskReviewTab = lazy(() =>
-  import('./task-workspace/review/TaskReviewTab').then(({ TaskReviewTab }) => ({
-    default: TaskReviewTab,
-  })),
+const LazyTaskReviewTab = latePart(
+  () =>
+    import('./task-workspace/review/TaskReviewTab').then(
+      ({ TaskReviewTab }) => ({
+        default: TaskReviewTab,
+      }),
+    ),
+  inItsPlace('the review', <SkeletonBlock label="Loading Review" />),
 );
-const LazyTaskBasisMcpWorkspacePane = lazy(() =>
-  import('../workspace-panes/BasisMcpWorkspacePane').then(
-    ({ BasisMcpWorkspacePane }) => ({ default: BasisMcpWorkspacePane }),
+const LazyTaskBasisMcpWorkspacePane = latePart(
+  () =>
+    import('../workspace-panes/BasisMcpWorkspacePane').then(
+      ({ BasisMcpWorkspacePane }) => ({ default: BasisMcpWorkspacePane }),
+    ),
+  inItsPlace(
+    'the Basis app',
+    <SkeletonBlock count={3} label="Loading Basis App" />,
   ),
 );
 
@@ -856,9 +872,7 @@ function TaskWorkspaceContent({
           id="task-panel-Review"
           aria-labelledby="task-tab-Review"
         >
-          <Suspense fallback={<SkeletonBlock label="Loading Review" />}>
-            <LazyTaskReviewTab task={graph.task} visible={tab === 'Review'} />
-          </Suspense>
+          <LazyTaskReviewTab task={graph.task} visible={tab === 'Review'} />
         </div>
       )}
       <div
@@ -948,9 +962,7 @@ function TaskWorkspaceContent({
         ) : null}
         {graph.task.status === 'done' &&
         flags.has('open-factory-benchmarks') ? (
-          <Suspense fallback={<SkeletonBlock label="Loading benchmark case" />}>
-            <LazyTaskBenchmarkPanel task={graph.task} />
-          </Suspense>
+          <LazyTaskBenchmarkPanel task={graph.task} />
         ) : null}
       </div>
       <div
@@ -1034,21 +1046,19 @@ function TaskWorkspaceContent({
           ) : null}
           <TaskResumeSection task={task} />
           {reviewEnabled && (
-            <Suspense fallback={<SkeletonBlock label="Loading Timeline" />}>
-              <LazyTaskOverviewTimeline
-                taskId={graph.task.id}
-                taskCreatedAt={graph.task.createdAt}
-                visible={tab === 'Overview'}
-                onOpenCapture={(id) =>
-                  updateParams({
-                    taskView: 'review',
-                    reviewKind: 'capture',
-                    reviewItem: id,
-                    reviewThread: null,
-                  })
-                }
-              />
-            </Suspense>
+            <LazyTaskOverviewTimeline
+              taskId={graph.task.id}
+              taskCreatedAt={graph.task.createdAt}
+              visible={tab === 'Overview'}
+              onOpenCapture={(id) =>
+                updateParams({
+                  taskView: 'review',
+                  reviewKind: 'capture',
+                  reviewItem: id,
+                  reviewThread: null,
+                })
+              }
+            />
           )}
         </div>
       </div>
@@ -1361,24 +1371,16 @@ function TaskRoomWorkspaceSection({
           const mcpBasis = resolveWorkspaceBasisMcpPaneOccurrence(instance);
           return instance.descriptorId ===
             WORKSPACE_BASIS_PANE_DESCRIPTOR.id ? (
-            <Suspense
-              fallback={<SkeletonBlock count={3} label="Loading Basis" />}
-            >
-              <LazyTaskBasisWorkspacePane
-                presentation="chromeless"
-                descriptor={WORKSPACE_BASIS_PANE_DESCRIPTOR}
-                instance={instance}
-              />
-            </Suspense>
+            <LazyTaskBasisWorkspacePane
+              presentation="chromeless"
+              descriptor={WORKSPACE_BASIS_PANE_DESCRIPTOR}
+              instance={instance}
+            />
           ) : mcpBasis ? (
-            <Suspense
-              fallback={<SkeletonBlock count={3} label="Loading Basis App" />}
-            >
-              <LazyTaskBasisMcpWorkspacePane
-                descriptor={mcpBasis.descriptor}
-                instance={instance}
-              />
-            </Suspense>
+            <LazyTaskBasisMcpWorkspacePane
+              descriptor={mcpBasis.descriptor}
+              instance={instance}
+            />
           ) : null;
         }}
       />

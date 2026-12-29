@@ -487,6 +487,35 @@ and supervisor unit tests use injected boundaries. Neither their passing result
 nor the existence of the shell lane establishes a completed native run here.
 Mobile background renewal and packaged-platform acceptance remain separate.
 
+### The packaged app's start
+
+The browser specs load the interface over HTTP. The app reads it from its own
+bundle, so this lane opens the packaged macOS app:
+
+```sh
+npm run test:tauri-shell -- --build --lane=packaged-start
+```
+
+It waits for Home, opens Automations, Settings, a Project and its files, and
+fails when a part says that it did not load. It then pauses the app's server
+for eight seconds while a Project opens: the page must show something all along
+and be complete afterwards without a press. Pictures and `result.json` land in
+`.kontourai/tauri-shell-e2e/packaged-start/`. The times in it are a hint only.
+
+`STATION_TAURI_E2E_OLDER_BINARY` names the packaged app of an older version. It
+then runs first and shares what the WebView keeps, as before an update.
+
+GitHub's Mac runs the lane when you start it by hand in the
+[daily-driver workflow](../../.github/workflows/daily-driver.yml), with an older
+version first if you want one:
+
+```sh
+gh workflow run daily-driver.yml --ref <branch> -f only_packaged_start=true -f older_ref=<full commit>
+```
+
+The app is an unsigned debug build. A signed release and the updater need their
+own check.
+
 ### A Station already running on this computer
 
 To watch the desktop app adopt a local Station over the pinned listener

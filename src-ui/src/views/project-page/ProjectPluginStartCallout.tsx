@@ -42,7 +42,7 @@ export function ProjectPluginStartCallout({
         <LazyBoundary
           load={loadStartPluginModal}
           componentProps={{ project, onClose: () => setOpen(false) }}
-          pending={null}
+          opens={{ title: 'Start a plugin', closeLabel: 'Close' }}
         />
       )}
     </>

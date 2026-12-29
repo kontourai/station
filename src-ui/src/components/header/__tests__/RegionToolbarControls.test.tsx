@@ -9,6 +9,7 @@ import {
   fireEvent,
   render,
   screen,
+  waitFor,
   within,
 } from '@testing-library/react';
 import {
@@ -966,6 +967,68 @@ describe('RegionToolbarControls', () => {
     expect(within(panel).queryAllByRole('menuitem')).toHaveLength(0);
     expect(within(panel).getByText(/Reading this dock/)).toBeTruthy();
   });
+
+  test.each(['Escape', 'backdrop', 'Tab', 'Shift+Tab'])(
+    'after the loading dialog gives way to the menu, %s uses the original toggle',
+    async (dismiss) => {
+      let deliver!: () => void;
+      const held = new Promise<void>((resolve) => {
+        deliver = resolve;
+      });
+      vi.doMock(
+        import('../../../workspace-panes/RegionChooserPanel'),
+        async (original) => {
+          await held;
+          return original();
+        },
+      );
+      try {
+        render(
+          <>
+            <RegionToolbarControls />
+            <button type="button">Next control</button>
+          </>,
+        );
+        const trigger = regionToggle('Right');
+        trigger.focus();
+        expect(document.activeElement).toBe(trigger);
+        // The keyboard's context-menu key has no pointer sequence.
+        fireEvent.contextMenu(trigger);
+        await holdFor(500);
+        const waiting = screen.getByRole('dialog', { name: 'Add a panel' });
+        expect(within(waiting).getByLabelText('Loading')).toBeTruthy();
+        expect(waiting.contains(document.activeElement)).toBe(true);
+        deliver();
+        // The menu enters focus in a passive effect after it mounts.
+        await waitFor(() => {
+          expect(chooserPanel('Right').contains(document.activeElement)).toBe(
+            true,
+          );
+        });
+        if (dismiss === 'backdrop') {
+          const backdrop = screen.getByRole('button', {
+            name: 'Close the Add to Right region menu',
+          });
+          fireEvent.pointerDown(backdrop);
+          fireEvent.pointerUp(backdrop);
+        } else {
+          fireEvent.keyDown(document.activeElement!, {
+            key: dismiss === 'Escape' ? 'Escape' : 'Tab',
+            shiftKey: dismiss === 'Shift+Tab',
+          });
+        }
+        expect(screen.queryByRole('menu')).toBeNull();
+        expect(document.activeElement).toBe(
+          dismiss === 'Tab'
+            ? screen.getByRole('button', { name: 'Next control' })
+            : trigger,
+        );
+      } finally {
+        deliver();
+        vi.doUnmock('../../../workspace-panes/RegionChooserPanel');
+      }
+    },
+  );
 
   /**
    * The chooser carries #2154's dismiss contract, which the toolbar gets by

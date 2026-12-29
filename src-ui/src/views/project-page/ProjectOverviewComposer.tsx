@@ -5,11 +5,16 @@ import { InlineLink } from '../../components/InlineLink';
 import { NavRow } from '../../components/NavRow';
 import { PageSection } from '../../components/PageSection';
 import { StationPath } from '../../components/StationPath';
+import { useIsMobile } from '../../hooks/useIsMobile';
 import {
   describeProjectChatDefault,
   type ProjectStartDefaults,
 } from '../../hooks/useResolvedProjectChatDefault';
 import '../../components/Segmented.css';
+import {
+  afterInitialStartup,
+  initialStartupIsActive,
+} from '../../lib/startup-presentation';
 import { requestTaskShaping } from '../../lib/task-shaping';
 import { useProjectSearch } from './project-room-navigation';
 
@@ -30,12 +35,18 @@ export function ProjectOverviewComposer({
   const [pickedMode, setPickedMode] = useState<'chat' | 'task'>();
   const taskMode = pickedMode ? pickedMode === 'task' : taskRequested;
   const input = useRef<HTMLTextAreaElement>(null);
-  const focusOnEntry = ready || taskRequested;
+  const mobile = useIsMobile();
+  const focusOnEntry = taskRequested || (ready && !mobile);
   useEffect(() => {
     if (!focusOnEntry) return;
-    // The empty Project can resolve after the user has moved into the sidebar.
-    if (document.activeElement === document.body)
-      input.current?.focus({ preventScroll: true });
+    // The launch dialog makes the page inert. A late Project must still
+    // leave someone who moved into the sidebar where they are.
+    const focus = () => {
+      if (document.activeElement === document.body)
+        input.current?.focus({ preventScroll: true });
+    };
+    if (initialStartupIsActive()) return afterInitialStartup(focus);
+    focus();
   }, [focusOnEntry]);
   const projectPath = `/projects/${encodeURIComponent(project.slug)}`;
   const settings = `${projectPath}/settings`;

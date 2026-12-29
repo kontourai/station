@@ -11,6 +11,8 @@ const FADE_MS = 150;
 let mounted = false;
 let visible = false;
 let painted = false;
+// The animation's own files did not arrive: the still mark stands in for it.
+let still = false;
 let elapsed = 0;
 let leaving = false;
 let fadeTimer: number | undefined;
@@ -45,6 +47,7 @@ const motion = surface
 function reconsider() {
   if (!surface?.isConnected || !mounted || pending.size > 0) return;
   if (
+    still ||
     !painted ||
     !visible ||
     document.hidden ||
@@ -141,7 +144,15 @@ if (surface && root) {
   frame!.setAttribute('aria-label', 'Starting Station');
   frame!.append(surface);
   document.body.append(frame!);
-  frame!.addEventListener('cancel', finish);
+  // Escape shows the app sooner, once there is one behind this. Browsers close
+  // a dialog at the second press whatever the first was told.
+  frame!.addEventListener('cancel', (event) => {
+    if (mounted) finish();
+    else event.preventDefault();
+  });
+  frame!.addEventListener('close', () => {
+    if (surface.isConnected && !mounted) frame!.showModal();
+  });
   frame!.showModal();
   root.inert = true;
   root.setAttribute('aria-hidden', 'true');
@@ -154,7 +165,11 @@ if (surface && root) {
         elapsed = time;
         reconsider();
       },
-      onUnavailable: finish,
+      // Never earlier than the app: the page behind this is still empty.
+      onUnavailable() {
+        still = true;
+        reconsider();
+      },
     });
   }
   if (!surface.isConnected) {

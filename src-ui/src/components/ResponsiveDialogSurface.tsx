@@ -6,6 +6,7 @@ import {
 import {
   type ButtonHTMLAttributes,
   type CSSProperties,
+  createContext,
   type KeyboardEvent,
   type MouseEvent,
   type ReactNode,
@@ -46,6 +47,11 @@ type InitialFocusPolicy = 'always' | 'desktop' | 'panel';
 type ResponsiveSurfaceLayer = 'dialog' | 'popover' | 'system';
 type DialogHistoryMode = 'entry' | 'route' | 'none';
 
+/** The window replacing a loading dialog can inherit its original opener. */
+export const DialogOpener = createContext<RefObject<
+  HTMLElement[] | null
+> | null>(null);
+
 export interface ResponsiveDialogSurfaceProps {
   children: ReactNode;
   /** Keep content mounted while releasing modal history and focus when closed. */
@@ -81,6 +87,8 @@ export interface ResponsiveDialogSurfaceProps {
   initialFocusRef?: RefObject<HTMLElement | null>;
   initialFocusPolicy?: InitialFocusPolicy;
   returnFocusTarget?: HTMLElement | null;
+  /** Keep the opener for the dialog that replaces this loading state. */
+  waitingForDialog?: boolean;
   /** Set false when the caller restores or hands off focus on close. */
   restoreFocusOnClose?: boolean;
   /** A compact composer popover can leave an already focused draft active. */
@@ -255,6 +263,7 @@ function ResponsiveDialogFrame({
   initialFocusRef,
   initialFocusPolicy = 'panel',
   returnFocusTarget,
+  waitingForDialog = false,
   restoreFocusOnClose = true,
   preserveComposerFocus = false,
   composerTextareaRef,
@@ -318,6 +327,7 @@ function ResponsiveDialogFrame({
     return yieldingParent.hide();
   }, [open, yieldingParent]);
   const returnFocusRef = useRef<HTMLElement[] | null>(null);
+  const opener = useContext(DialogOpener);
   const appliedFocusPolicy = useRef(initialFocusPolicy);
   const restoreFrame = useRef<number | null>(null);
   const dialogHistoryId = useId();
@@ -446,7 +456,16 @@ function ResponsiveDialogFrame({
     appliedFocusPolicy.current = initialFocusPolicy;
     const textarea = preserveComposerFocus ? textareaRef?.current : null;
     const draft = textarea === document.activeElement ? textarea : null;
-    returnFocusRef.current ??= captureReturnFocus(draft ?? returnFocusTarget);
+    if (!returnFocusRef.current) {
+      const targets = captureReturnFocus(draft ?? returnFocusTarget);
+      // React removes the loading panel before mounting its replacement.
+      // Only inherit when that left focus on body. An explicit target or a
+      // different active control still wins.
+      returnFocusRef.current = targets.length
+        ? targets
+        : (opener?.current ?? []);
+      if (opener) opener.current = null;
+    }
     if (draft) {
       setPreservedTextarea(draft);
       return;
@@ -462,11 +481,25 @@ function ResponsiveDialogFrame({
     initialFocusPolicy,
     initialFocusRef,
     isMobile,
+    opener,
     returnFocusTarget,
     open,
     preserveComposerFocus,
     textareaRef,
   ]);
+
+  // Only the replacement mounting in the same commit may inherit the chain.
+  // A cancelled window can leave its boundary mounted for a later opening.
+  useLayoutEffect(() => {
+    if (!open || !waitingForDialog || !opener) return;
+    const targets = returnFocusRef.current;
+    return () => {
+      opener.current = targets;
+      queueMicrotask(() => {
+        if (opener.current === targets) opener.current = null;
+      });
+    };
+  }, [open, waitingForDialog, opener]);
 
   useEffect(() => {
     if (!open || !preservedTextarea || !dismissible) return;
@@ -502,9 +535,17 @@ function ResponsiveDialogFrame({
     const panel = panelRef.current;
     const targets = returnFocusRef.current ?? [];
     return () => {
+      // The replacement has run its layout effects. If it took focus,
+      // only its own return should run, even if it closes in this frame.
+      if (
+        waitingForDialog &&
+        document.activeElement !== document.body &&
+        !panel?.contains(document.activeElement)
+      )
+        return;
       restoreFrame.current = restoreReturnFocus(targets, panel);
     };
-  }, [open, restoreFocusOnClose]);
+  }, [open, restoreFocusOnClose, waitingForDialog]);
 
   // A control that is disabled or removed while it holds focus (a primary
   // button that goes off while its write is pending) strands focus on `body`,

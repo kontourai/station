@@ -432,7 +432,7 @@ export default function TurnActionsMenu({
       {view === 'follow' && follow && taskTarget && (
         <LazyBoundary
           load={loadFollowUp}
-          pending={null}
+          opens={{ title: 'Keep a follow-up', closeLabel: 'Close follow-up' }}
           componentProps={{
             source: {
               sessionId: taskTarget.sessionId,
@@ -447,7 +447,10 @@ export default function TurnActionsMenu({
       {view === 'customize' && (
         <LazyBoundary
           load={loadReplySignatureCustomization}
-          pending={null}
+          opens={{
+            title: 'Reply signature',
+            closeLabel: 'Close reply signature',
+          }}
           componentProps={{
             onClose: closeDialog,
             returnFocusTarget: triggerRef.current ?? undefined,

@@ -217,8 +217,8 @@ export function ToolCallBatchBoundary<P extends ToolCallLike>({
       componentProps={{ run, renderCall, renderInterlude, disclosure, live }}
       pending={condensed()}
       // A chunk that cannot load keeps the run on one line; opening it shows
-      // every call and retries the import.
-      unavailable={(retry) => condensed(retry)}
+      // every call and asks for the import again.
+      unavailable={({ again }) => condensed(again)}
     />
   );
 }

@@ -1,3 +1,4 @@
+import { extractUIBlocks } from '@kontourai/station-sdk';
 import { MAX_TAPE_BYTES as MAX_TAPE_FILE_BYTES } from './limits';
 import { isSessionTape, SESSION_TAPE_KIND, type SessionTape } from './tape';
 import { tapeValidationError } from './tape-validation';
@@ -160,7 +161,6 @@ export async function readSessionTapeFile(
       tapeValidationError(value, SESSION_TAPE_KIND) ??
         'This file is not a supported Station recording.',
     );
-  const { extractUIBlocks } = await import('@kontourai/station-sdk');
   const parts = [
     value.initialChat?.streamingMessage?.contentParts,
     ...(value.initialChat?.messages ?? []).map(

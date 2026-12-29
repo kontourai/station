@@ -1278,7 +1278,7 @@ function DeviceStage({
                   visible: geometry.visible,
                 }}
                 load={loadDeviceAccessibilityOverlay}
-                pending={null}
+                quiet
               />
             ),
           }

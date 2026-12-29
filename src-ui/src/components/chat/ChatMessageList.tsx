@@ -3988,7 +3988,10 @@ function ChatMessageListComponent({
               {turnBrowserOpen && (
                 <LazyBoundary
                   load={loadTurnBrowser}
-                  pending={null}
+                  opens={{
+                    title: 'Browse turns',
+                    closeLabel: 'Close turn browser',
+                  }}
                   componentProps={{
                     conversationId: activeSession.conversationId,
                     landmarks: turnLandmarks,

@@ -254,7 +254,7 @@ export function AppViewContent(props: AppViewContentProps) {
           // One per route: a header action belongs to the route it mounted for.
           key={surfaceKey}
           load={loadUnpinHeaderAction}
-          pending={null}
+          quiet
           componentProps={{ id: itemRoot }}
         />
       ) : null}

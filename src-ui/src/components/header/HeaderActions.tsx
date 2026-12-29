@@ -41,7 +41,11 @@ import { resolveAgentExecution } from '../../utils/execution';
 import { AnchoredMenu } from '../AnchoredMenu';
 import { selectHelpPromptTarget } from '../agent-selection-policy';
 import { ArrowDownGlyph, WarningGlyph } from '../icons/Glyph';
-import { LazyBoundary, LazyBoundaryError } from '../LazyBoundary';
+import {
+  LazyBoundary,
+  LazyBoundaryError,
+  type PartAction,
+} from '../LazyBoundary';
 import { useStationConditions } from '../notifications/StationConditions';
 import { SkeletonBlock } from '../state';
 import { HeaderBell } from './HeaderBell';
@@ -187,21 +191,22 @@ function HelpMenuLoadFailure({
   isOpen,
   failedWhileClosed,
   onClose,
-  onRetry,
+  action,
   returnFocusTarget,
 }: {
   isOpen: boolean;
   failedWhileClosed: boolean;
   onClose: () => void;
-  onRetry: () => void;
+  action: PartAction;
   returnFocusTarget: HTMLElement | null;
 }) {
   const retried = useRef(false);
+  const { again } = action;
   useEffect(() => {
     if (!isOpen || !failedWhileClosed || retried.current) return;
     retried.current = true;
-    onRetry();
-  }, [isOpen, onRetry, failedWhileClosed]);
+    again();
+  }, [isOpen, again, failedWhileClosed]);
 
   if (!isOpen) return null;
   if (failedWhileClosed) return <HelpMenuPending />;
@@ -213,9 +218,12 @@ function HelpMenuLoadFailure({
       }}
     >
       <LazyBoundaryError
-        onRetry={() => {
-          retried.current = true;
-          onRetry();
+        action={{
+          ...action,
+          onClick: () => {
+            retried.current = !action.needs;
+            action.onClick();
+          },
         }}
       />
     </HelpMenuSurface>
@@ -263,7 +271,6 @@ export function HeaderActions({
   }, [showHelp]);
   const [helpMenu] = useState(() =>
     retryableUiChunk(
-      'HelpMenuController',
       () => import('./HelpMenuController'),
       () => helpIsOpen.current,
     ),
@@ -546,10 +553,10 @@ export function HeaderActions({
               : undefined,
           }}
           pending={null}
-          unavailable={(onRetry) => (
+          unavailable={(action) => (
             <HeaderLoadFailure
               onClose={() => setConnectionMenuOpen(false)}
-              onRetry={onRetry}
+              action={action}
             />
           )}
         />
@@ -583,11 +590,11 @@ export function HeaderActions({
           }}
           pending={null}
           // Kept mounted after closing, so a failure shows only while open.
-          unavailable={(onRetry) =>
+          unavailable={(action) =>
             showNotifications ? (
               <HeaderLoadFailure
                 onClose={onCloseNotifications}
-                onRetry={onRetry}
+                action={action}
                 surface={{ id: 'inbox', label: 'the inbox' }}
               />
             ) : null
@@ -598,14 +605,21 @@ export function HeaderActions({
       {(showHelp || keepHelpMounted) && (
         <LazyBoundary
           load={helpMenu.load}
-          unavailable={(onRetry) => (
+          unavailable={(action) => (
             <HelpMenuLoadFailure
               isOpen={showHelp}
               failedWhileClosed={helpMenu.failedWhileClosed()}
               onClose={onCloseHelp}
-              onRetry={() => {
-                helpMenu.resetFailure();
-                onRetry();
+              action={{
+                ...action,
+                onClick: () => {
+                  helpMenu.resetFailure();
+                  action.onClick();
+                },
+                again: () => {
+                  helpMenu.resetFailure();
+                  action.again();
+                },
               }}
               returnFocusTarget={helpOpener ?? null}
             />
@@ -654,8 +668,8 @@ export function HeaderActions({
             onOpenProfile,
           }}
           pending={null}
-          unavailable={(onRetry) => (
-            <HeaderLoadFailure onClose={onCloseOverflow} onRetry={onRetry} />
+          unavailable={(action) => (
+            <HeaderLoadFailure onClose={onCloseOverflow} action={action} />
           )}
         />
       )}
