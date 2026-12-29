@@ -9,6 +9,7 @@ if ($Kind -eq 'msi') { $install = Join-Path $env:ProgramFiles 'Station Nightly' 
 $data = Join-Path $env:LOCALAPPDATA 'io.kontourai.station.nightly'
 $offers = Join-Path $env:RUNNER_TEMP 'offers'; New-Item -ItemType Directory -Force $offers | Out-Null
 $work = Join-Path $env:RUNNER_TEMP 'work'
+$script:otherMade = $false
 $port = 47811
 $facts = [ordered]@{ kind = $Kind; case = $Case; steps = [ordered]@{}; updates = @() }
 
@@ -16,13 +17,14 @@ $facts = [ordered]@{ kind = $Kind; case = $Case; steps = [ordered]@{}; updates =
 function Picture([string]$Name) { }
 function KeepEvidence { }
 # A failure says one of our own words. Anything else says only its kind and the line, because its text may hold anything.
+function Number([Exception]$Of) { $text = 'result 0x{0:X8}' -f $Of.HResult; if ($Of -is [ComponentModel.Win32Exception]) { $text += ", Windows error $($Of.NativeErrorCode)" }; $text }
 function Fail([string]$Word) { throw "own:$Word" }
 function Step([string]$Name, [scriptblock]$Do) {
   if ($script:failed) { $facts.steps[$Name] = 'not reached'; return }
   $clock = [Diagnostics.Stopwatch]::StartNew()
   try { & $Do | Out-Null; $facts.steps[$Name] = "ok, $([int]$clock.Elapsed.TotalSeconds) s" } catch {
     $script:failed = $Name; $said = $_.Exception.Message
-    $why = if ($said.StartsWith('own:')) { $said.Substring(4) } elseif ($said -match '^[A-Za-z'' .]{1,60} did not happen within \d+ s\.$') { $said } else { "$($_.Exception.GetType().Name) at line $($_.InvocationInfo.ScriptLineNumber)" }
+    $why = if ($said.StartsWith('own:')) { $said.Substring(4) } elseif ($said -match '^[A-Za-z'' .]{1,60} did not happen within \d+ s\.$') { $said } else { "$($_.Exception.GetType().Name), $(Number $_.Exception.GetBaseException()), at line $($_.InvocationInfo.ScriptLineNumber)" }
     $facts.steps[$Name] = "FAILED: $why"
     try { $facts.labels = Labels } catch { $facts.labels = 'not readable' }
   }
@@ -89,26 +91,66 @@ function Folders { @(@((Join-Path $data 'desktop-update'), $env:USERPROFILE) | W
 function SetupPrograms { @(Get-CimInstance Win32_Process | Where-Object { ($_.ExecutablePath -match 'station-update\.') -or ($_.Name -eq 'msiexec.exe' -and $_.CommandLine -match 'station-update\.') }) }
 # An ordinary second account of this machine, only for this try. It must not be able to write into the update's folder or to move it.
 function MakeOther {
-  $script:word = [Security.SecureString]::new(); foreach ($c in ([guid]::NewGuid().ToString('N') + 'Aa1!').ToCharArray()) { $script:word.AppendChar($c) }
-  New-LocalUser 'trialother' -Password $script:word -AccountNeverExpires | Out-Null; Add-LocalGroupMember -Group 'Users' -Member 'trialother'
+  $script:word = [Security.SecureString]::new()
+  foreach ($c in ([guid]::NewGuid().ToString('N') + 'Aa1!').ToCharArray()) { $script:word.AppendChar($c) }
+  if (Get-LocalUser 'trialother' -ErrorAction SilentlyContinue) { Fail 'the second account is there already' }
+  New-LocalUser 'trialother' -Password $script:word -AccountNeverExpires | Out-Null; $script:otherMade = $true; Add-LocalGroupMember -Group 'Users' -Member 'trialother'
 }
-# Runs beside everything else. 47 only when all three are true: it could do both in a folder of its own, and Windows denied it
-# (error 5, not a missing folder) writing into and moving the update's folder.
-function StartOther([string]$Folder) {
-  $code = @"
-`$r = 40
-function Denied([scriptblock]`$Do) { try { & `$Do; `$false } catch { (`$_.Exception.GetBaseException().HResult -band 0xFFFF) -eq 5 } }
-`$own = Join-Path `$env:PUBLIC ([guid]::NewGuid().ToString('N'))
-try { [void][IO.Directory]::CreateDirectory(`$own); [IO.File]::WriteAllText("`$own\other.txt", 'x'); [IO.Directory]::Move(`$own, "`$own.away"); [IO.Directory]::Delete("`$own.away", `$true); `$r += 1 } catch { }
-if (Denied { [IO.File]::WriteAllText('$Folder\other.txt', 'x') }) { `$r += 2 }
-if (Denied { [IO.Directory]::Move('$Folder', '$Folder.away') }) { `$r += 4 }
-exit `$r
-"@
-  $as = [Management.Automation.PSCredential]::new("$env:COMPUTERNAME\trialother", $script:word)
-  $try = Start-Process powershell.exe -Credential $as -WorkingDirectory $env:PUBLIC -WindowStyle Hidden -PassThru -ArgumentList '-NoProfile', '-EncodedCommand', ([Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($code)))
-  $null = $try.Handle
-  $try
+# Asks Windows itself, as that account and inside this program: may it write into this folder, and may it move it? Needs no second program.
+Add-Type -TypeDefinition @'
+using System; using System.ComponentModel; using System.IO; using System.Runtime.InteropServices; using System.Security.Principal; using Microsoft.Win32.SafeHandles;
+public static class TrialOther {
+  [DllImport("advapi32", CharSet = CharSet.Unicode, SetLastError = true)] static extern bool LogonUserW(string name, string domain, IntPtr word, int type, int provider, out SafeAccessTokenHandle token);
+  static string Failed(Action act) { try { act(); return null; } catch (Exception e) { return Number(e.GetBaseException().HResult); } }
+  // Only Windows' own "access denied" counts as denied. Everything else stays a number, in full.
+  static string Number(int result) { return result == unchecked((int)0x80070005) ? "denied" : "failed 0x" + result.ToString("X8"); }
+  // The answer belongs to the act alone. Undoing it is a second question: when that fails, the act was still allowed, and it says so.
+  static string Said(Action act, Action undo) {
+    var denied = Failed(act); if (denied != null) return denied;
+    var left = Failed(undo); return left == null ? "allowed and undone" : "allowed, NOT undone: " + left;
+  }
+  // Two answers, for writing and for moving: "allowed ...", "denied", or the number of another failure of the act.
+  public static string[] Ask(string name, System.Security.SecureString word, string folder) {
+    var text = Marshal.SecureStringToGlobalAllocUnicode(word); SafeAccessTokenHandle token;
+    try { if (!LogonUserW(name, ".", text, 3, 0, out token)) throw new Win32Exception(Marshal.GetLastWin32Error()); } finally { Marshal.ZeroFreeGlobalAllocUnicode(text); }
+    using (token) {
+      var said = new string[2]; var file = Path.Combine(folder, "other.txt"); var away = folder + ".away";
+      WindowsIdentity.RunImpersonated(token, () => {
+        said[0] = Said(() => File.WriteAllText(file, "x"), () => File.Delete(file));
+        said[1] = Said(() => Directory.Move(folder, away), () => Directory.Move(away, folder));
+      });
+      return said;
+    }
+  }
 }
+'@
+# Only the account that this try has made.
+function RemoveOther { if ($script:otherMade) { try { Remove-LocalUser 'trialother'; $script:otherMade = $false } catch { Write-Host 'The second account could not be removed.' } } }
+function OtherSays([string]$Folder) { [TrialOther]::Ask('trialother', $script:word, $Folder) -join '; ' }
+# Before it counts, on new folders of this try alone: one where this account may do both, one closed like the update's, and one where it may
+# write but not delete. There the writing has to be said as allowed although undoing it is denied.
+function OtherControls {
+  $base = Join-Path $env:PUBLIC ([guid]::NewGuid().ToString('N')); $me = [Security.Principal.WindowsIdentity]::GetCurrent().User
+  $users = [Security.Principal.SecurityIdentifier]'S-1-5-32-545'
+  $make = { param($path, $forUsers)
+    $rights = [Security.AccessControl.DirectorySecurity]::new(); $rights.SetAccessRuleProtection($true, $false)
+    foreach ($one in $me, [Security.Principal.SecurityIdentifier]'S-1-5-18', [Security.Principal.SecurityIdentifier]'S-1-5-32-544') { $rights.AddAccessRule([Security.AccessControl.FileSystemAccessRule]::new($one, 'FullControl', 'ContainerInherit, ObjectInherit', 'None', 'Allow')) }
+    if ($forUsers) { $rights.AddAccessRule([Security.AccessControl.FileSystemAccessRule]::new($users, $forUsers, 'ContainerInherit, ObjectInherit', 'None', 'Allow')) }
+    New-Item -ItemType Directory $path | Out-Null; [IO.FileSystemAclExtensions]::SetAccessControl([IO.DirectoryInfo]$path, $rights) }
+  try {
+    # Each in a parent of its own, because whoever may change the parent may move what lies in it.
+    & $make $base $null; & $make "$base\a" 'FullControl'; & $make "$base\a\open" 'FullControl'; & $make "$base\b" $null; & $make "$base\b\closed" $null; & $make "$base\b\writable" 'ReadAndExecute, Write'
+    $said = [ordered]@{ open = OtherSays "$base\a\open"; closed = OtherSays "$base\b\closed"; writable = OtherSays "$base\b\writable" }
+    if ($said.open -ne 'allowed and undone; allowed and undone') { Fail "control, open folder: $($said.open)" }
+    if ($said.closed -ne 'denied; denied') { Fail "control, closed folder: $($said.closed)" }
+    if ($said.writable -ne 'allowed, NOT undone: denied; denied') { Fail "control, folder to write but not delete in: $($said.writable)" }
+    if (-not (AsBefore "$base\a\open") -or -not (AsBefore "$base\b\closed")) { Fail 'control: a folder is not as it was' }
+    if (AsBefore "$base\b\writable") { Fail 'control: what was left behind was not noticed' }
+  } finally { if (Test-Path -LiteralPath $base) { Remove-Item -LiteralPath $base -Recurse -Force -ErrorAction SilentlyContinue } }
+  if (Test-Path -LiteralPath $base) { Fail 'control: the folders could not be removed' }
+}
+# The folder is there, was not moved, and nothing of the second account is left in it.
+function AsBefore([string]$Folder) { (Test-Path -LiteralPath $Folder) -and -not (Test-Path -LiteralPath "$Folder.away") -and -not (Test-Path -LiteralPath (Join-Path $Folder 'other.txt')) }
 function OnlyTrusted([string]$Folder) {
   $trusted = @([Security.Principal.WindowsIdentity]::GetCurrent().User.Value, 'S-1-5-18', 'S-1-5-32-544')
   $rules = @((Get-Acl $Folder).GetAccessRules($true, $true, [Security.Principal.SecurityIdentifier]))
@@ -200,21 +242,22 @@ function Kept([string]$What) { $said = & node "$PSScriptRoot/data.mjs" $What (Ho
 
 # Presses the app's own way through an update and follows it until the new version is signed in to its Station.
 function Update([string]$To, [switch]$Busy) {
-  $seen = [ordered]@{ to = $To; toldRunning = $false; place = 'none'; onlyTrusted = $null; otherAccountCan = $null; ranFromFolder = $false; folderThereAfterTry = $null; pathLength = 0; installerSeconds = $null; backAfterSeconds = $null; folderGoneAfterSeconds = $null; messages = @() }
+  $seen = [ordered]@{ to = $To; toldRunning = $false; place = 'none'; onlyTrusted = $null; otherAccountCan = $null; ranFromFolder = $false; folderThereAfterTry = $null; pauseMilliseconds = $null; pathLength = 0; installerSeconds = $null; backAfterSeconds = $null; folderGoneAfterSeconds = $null; messages = @() }
   $facts.updates += $seen
   $before = @(Servers | ForEach-Object { $_.ProcessId }); $from = LogLength
   Press 'restart'; Shows 'dialog'
   if ($Busy) { Shows 'oneTurn' 90; $seen.toldRunning = $true } else { Shows 'nothingRuns' 90 }
   Press 'restartNow'
-  $clock = [Diagnostics.Stopwatch]::StartNew(); $started = $null; $ended = $null; $other = $null; $mine = $null
+  $clock = [Diagnostics.Stopwatch]::StartNew(); $started = $null; $ended = $null; $mine = $null
   while ($clock.Elapsed.TotalMinutes -lt 10) {
     $folder = Folders | Select-Object -First 1
     if ($folder -and -not $mine) {
       $mine = $folder.FullName
       $seen.place = if ($folder.Parent.FullName -eq (Join-Path $data 'desktop-update')) { 'app data' } elseif ($folder.Parent.FullName -eq $env:USERPROFILE) { 'user folder' } else { 'elsewhere' }
-      $seen.onlyTrusted = OnlyTrusted $mine; $other = StartOther $mine
+      $seen.onlyTrusted = OnlyTrusted $mine; $pause = [Diagnostics.Stopwatch]::StartNew(); $seen.otherAccountCan = OtherSays $mine; $seen.folderThereAfterTry = AsBefore $mine
+      # Nothing else was looked at meanwhile.
+      $seen.pauseMilliseconds = [int]$pause.ElapsedMilliseconds
     }
-    if ($other -and $other.HasExited -and $null -eq $seen.otherAccountCan) { $seen.folderThereAfterTry = Test-Path -LiteralPath $mine; $seen.otherAccountCan = if ($other.ExitCode -eq 47) { 'nothing' } else { "code $($other.ExitCode)" } }
     $setup = @(SetupPrograms)
     if ($setup.Count -and $null -eq $started) {
       $started = $clock.Elapsed.TotalSeconds
@@ -228,7 +271,7 @@ function Update([string]$To, [switch]$Busy) {
     if ($null -ne $ended -and (LogSince $from) -match 'desktop startup readiness revealed after identity and renderer mount') { break }
     Start-Sleep -Milliseconds 300
   }
-  if ($null -eq $started) { Fail 'the installer never started' }
+  if ($null -eq $started) { Fail 'incomplete: the installer was not seen' }
   if ($null -eq $ended) { Fail 'the installer never ended' }
   if (-not (Is $To)) { Fail 'not the new version' }
   if (-not ((LogSince $from) -match 'desktop startup readiness revealed after identity and renderer mount')) { Fail 'the app did not come back' }
@@ -237,7 +280,7 @@ function Update([string]$To, [switch]$Busy) {
   Until 30 { @(StationWindows).Count -gt 0 } 'The window of the app' | Out-Null
   if (-not $seen.ranFromFolder) { Fail 'the installer did not run from the folder that was looked at' }
   if (-not $seen.onlyTrusted) { Fail 'the folder lets others in' }
-  if ($seen.otherAccountCan -ne 'nothing' -or -not $seen.folderThereAfterTry) { Fail 'it is not shown that another account was denied' }
+  if ($seen.otherAccountCan -ne 'denied; denied' -or -not $seen.folderThereAfterTry) { Fail 'it is not shown that another account was denied' }
   if ($seen.pathLength -ge 260) { Fail 'the path is too long for a name of 20 letters' }
   Until 60 { @(Servers).Count -eq 1 } 'One server only' | Out-Null
   if (@(Servers | Where-Object { $before -contains $_.ProcessId }).Count) { Fail 'the old server still runs' }
@@ -249,14 +292,14 @@ function Update([string]$To, [switch]$Busy) {
 # Only the controls: a minute at the start of the run, before anything is built.
 if ($Case -eq 'controls') {
   $script:asked = @()
-  try { Step 'controls' { Controls } } finally { foreach ($left in $script:asked) { if (-not $left.HasExited) { try { $left.Kill() } catch { } } } }
+  try { Step 'controls, messages' { Controls }; Step 'controls, second account' { MakeOther; OtherControls } } finally { RemoveOther; foreach ($left in $script:asked) { if (-not $left.HasExited) { try { $left.Kill() } catch { } } } }
   $facts.failed = $script:failed; $facts | ConvertTo-Json -Depth 6 | Set-Content $Result
   exit [int][bool]$script:failed
 }
 $feed = Start-Process node -ArgumentList "`"$PSScriptRoot/feed.mjs`"", $port, "`"$offers`"" -PassThru -WindowStyle Hidden
 $script:asked = @(); $script:holder = $null
 try {
-  Step 'second account' { MakeOther }
+  Step 'second account' { MakeOther; OtherControls }
   Step 'install the first version' { InstallFirst }
   Step 'first start' { StartAndSignIn 'first' }
   Step 'make a Project' { Kept 'make' }
@@ -293,7 +336,7 @@ try {
   # An installer that still stands there belongs to this try.
   foreach ($left in @(SetupPrograms)) { try { Stop-Process -Id $left.ProcessId -Force } catch { } }
   try { StopOurs } catch { }
-  try { Remove-LocalUser 'trialother' } catch { }
+  RemoveOther
   $facts.failed = $script:failed
   $facts | ConvertTo-Json -Depth 6 | Tee-Object $Result
 }

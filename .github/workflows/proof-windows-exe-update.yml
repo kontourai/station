@@ -5,43 +5,24 @@ on:
     branches: [proof/windows-exe-update]
 permissions:
   contents: read
+  # To take the test-only installers that run 52428178456 of this branch has built, checked and kept for a day.
+  actions: read
 env:
   # Turns Station's usage sharing off in the installed app and its server.
   DO_NOT_TRACK: '1'
 jobs:
-  build:
-    name: Three versions as .exe
+  controls:
+    name: Controls of the trial itself
     runs-on: windows-latest
-    timeout-minutes: 150
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with: { fetch-depth: 0, persist-credentials: false }
-      - name: Controls of the trial itself, before anything is built
-        shell: pwsh
+        with: { persist-credentials: false }
+      - shell: pwsh
         run: ./proof/real-update/update.ps1 -Kind exe -Case controls -Built . -Result "$env:RUNNER_TEMP/controls.json"
-      - uses: pnpm/setup@731dfb6463bbd11c11fd0ee11fe00ed0e36d48a1 # v3.2.0
-        with: { install: false }
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with: { node-version-file: .nvmrc, cache: pnpm, cache-dependency-path: pnpm-lock.yaml }
-      - uses: dtolnay/rust-toolchain@631a55b12751854ce901bb631d5902ceb48146f7 # stable
-        with: { targets: x86_64-pc-windows-msvc }
-      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-        with: { workspaces: src-desktop, key: windows-nightly-x64, save-if: false }
-      - run: npm run dependencies:ci
-      - name: Build, and run the installer cases
-        shell: pwsh
-        run: ./proof/real-update/build.ps1 -Out dist-trial
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: TEST-ONLY-installers-not-a-release
-          path: |
-            dist-trial/*.exe
-            dist-trial/*.sig
-          compression-level: 0
-          retention-days: 1
   first:
     name: One update that works (.exe, twice in a row)
-    needs: build
+    needs: controls
     runs-on: windows-latest
     timeout-minutes: 60
     steps:
@@ -50,7 +31,8 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with: { node-version-file: .nvmrc }
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with: { name: TEST-ONLY-installers-not-a-release, path: built }
+        # TEST-ONLY-installers-not-a-release of that run, by its number.
+        with: { artifact-ids: 18108636869, merge-multiple: true, path: built, run-id: 52428178456, github-token: '${{ github.token }}' }
       - name: Update from inside the app
         shell: pwsh
         run: ./proof/real-update/update.ps1 -Kind exe -Case twice -Built (Resolve-Path built).Path -Result "$env:RUNNER_TEMP/result.json"
@@ -73,7 +55,8 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with: { node-version-file: .nvmrc }
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with: { name: TEST-ONLY-installers-not-a-release, path: built }
+        # TEST-ONLY-installers-not-a-release of that run, by its number.
+        with: { artifact-ids: 18108636869, merge-multiple: true, path: built, run-id: 52428178456, github-token: '${{ github.token }}' }
       - name: Update from inside the app
         shell: pwsh
         run: ./proof/real-update/update.ps1 -Kind exe -Case broken -Built (Resolve-Path built).Path -Result "$env:RUNNER_TEMP/result.json"
