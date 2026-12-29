@@ -952,6 +952,7 @@ type EngineStartAsker = Pick<EngineSessionStart, 'askerId' | 'sentByStation'>;
 
 /** #4568: the admission an engine start for an existing Session runs under. */
 interface RecoveredEngineStart {
+  sourceTurnId?: string;
   intent: RuntimeEngineStartIntent;
   /** Whose message needs the engine; absent: Station's own. */
   asker?: EngineStartAsker;
@@ -1685,6 +1686,7 @@ interface OrchestrationServiceOptions {
    * defaults above. Absent means off: an unattended resume spends quota.
    */
   resolveUsageLimitAutoResume?: () => Promise<boolean | undefined>;
+  usageLimitResumeReady?: Promise<void>;
   /**
    * #1796: whether the device that granted a session's `host` stamp still
    * holds `approval:full-access` (live, not revoked). Read at every turn
@@ -5155,6 +5157,7 @@ export class OrchestrationService {
         credentialRecovery: this.credentialRecovery,
         isCredentialRestarting: (threadId) =>
           this.credentialProfileRecovery.isRestarting(threadId),
+        usageLimitResumeReady: options.usageLimitResumeReady,
         autoResume: async () =>
           (await options.resolveUsageLimitAutoResume?.()) === true,
         resumeChoices: options.eventStore.usageLimitResumeChoices?.(),
@@ -24442,7 +24445,12 @@ export class OrchestrationService {
       threadId,
       admission,
       receiverAdmission,
-      { intent, asker, ...(cancel ? { signal: cancel.signal } : {}) },
+      {
+        intent,
+        asker,
+        sourceTurnId: target.turnId,
+        ...(cancel ? { signal: cancel.signal } : {}),
+      },
     ).finally(() => {
       this.materializingSessions.delete(threadId);
       this.materializingIntents.delete(threadId);
@@ -24466,9 +24474,18 @@ export class OrchestrationService {
       this.sessionReadModel.get(threadId) ??
       this.options.eventStore?.readSessionByThread(threadId);
     if (!session) return undefined;
-    if (session.status === 'closed' || session.status === 'dead') {
+    if (session.status === 'dead') return undefined;
+    if (
+      session.status === 'closed' &&
+      !(
+        start.sourceTurnId &&
+        this.recoveryCoordinator?.canRestartForReset(
+          threadId,
+          start.sourceTurnId,
+        )
+      )
+    )
       return undefined;
-    }
     const adapter = this.options.adapterRegistry.get(session.provider);
     if (!adapter) return undefined;
     // #484 phase A follow-up: ENGINE START is itself a provider effect for
