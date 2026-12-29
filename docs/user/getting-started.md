@@ -2076,6 +2076,10 @@ When something needs your attention instead, the bubble opens one short line:
   message's **⋯** menu (on a phone, listed in its sheet). Where sending again
   can't help yet, the reason stands there instead of **Send now**; if a question
   to you comes first, **See the question** leads to it
+- When a queued message offers **Send again**, pressing it sends the same
+  text and files as a new message. To change the text first, choose **Edit**
+  in the message’s **⋯** menu, then **Send now** when ready. If Station can’t
+  tell which provider to use, follow the instructions on the message instead
 - **May have reached the agent**, with **Check if it arrived**, which asks
   Station again and never resends
 - **Not confirmed**, for a message this device sent with no answer from Station

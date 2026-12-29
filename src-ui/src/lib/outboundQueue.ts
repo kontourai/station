@@ -435,6 +435,12 @@ export interface OutboundDispatchModule {
     station?: OutboundStationIdentity,
     conversationId?: string,
   ): Promise<OutboundDispatchTurn>;
+  /** Replace a definitive refusal with a new message only on explicit request. */
+  sendAgain(
+    clientTurnId: string,
+    station?: OutboundStationIdentity,
+    conversationId?: string,
+  ): Promise<OutboundDispatchTurn>;
   reorder(
     clientTurnId: string,
     direction: OutboundQueueMoveDirection,
@@ -2291,23 +2297,73 @@ async function edit(
 ): Promise<OutboundDispatchTurn> {
   const trimmed = content.trim();
   if (!trimmed) throw new Error('Queued turn content must not be empty');
-  return mutate((entries) => {
-    const index = entries.indexOf(
-      findTurn(entries, { clientTurnId, station, conversationId })!,
-    );
-    if (index === -1) throw new Error('Queued turn no longer exists');
-    if (protectedEvidence(entries[index]!)) {
-      throw mutationRefusal(entries[index]!, 'edited');
-    }
-    if (entries[index]!.heldBy) throw heldCopyRefusal('edited');
-    const edited = {
-      ...entries[index]!,
+  return replaceTurn(
+    { clientTurnId, station, conversationId },
+    { content: trimmed },
+  );
+}
+
+function sendAgain(
+  clientTurnId: string,
+  station = currentStation,
+  conversationId?: string,
+) {
+  return replaceTurn({ clientTurnId, station, conversationId }, 'send-again');
+}
+
+function replaceTurn(
+  reference: TurnReference,
+  action: 'send-again' | { content: string },
+) {
+  return mutateState((state) => {
+    const turns = prune(state.turns, Date.now());
+    const entry = findTurn(turns, reference);
+    if (!entry) throw new Error('Queued turn no longer exists');
+    if (protectedEvidence(entry)) throw mutationRefusal(entry, 'edited');
+    if (entry.heldBy) throw heldCopyRefusal('edited');
+    if (entry.refusalCode === MODEL_PROVIDER_AMBIGUOUS_CODE)
+      throw new Error('Provider configuration needs attention before sending.');
+    const sending = action === 'send-again';
+    if (
+      (sending || entry.refusalCode) &&
+      (entry.status !== 'failed' ||
+        !isRelayPreEffectRefusalCode(entry.refusalCode))
+    )
+      throw new Error('This message cannot be sent again.');
+
+    const replacement: QueuedOutboundTurn = {
+      ...entry,
       clientTurnId: randomCorrelationId(),
-      content: trimmed,
+      content: sending ? entry.content : action.content,
     };
-    const next = [...entries];
-    next[index] = edited;
-    return { entries: next, result: edited, changed: true };
+    if (entry.refusalCode) {
+      // Only Send again authorizes delivery. Saving an edit (including on
+      // blur) leaves the fresh draft waiting for Send now.
+      replacement.status = sending ? 'pending' : 'failed';
+      replacement.createdAt = Date.now();
+      replacement.attempts = 0;
+      replacement.refusalCode = undefined;
+      replacement.lastError = undefined;
+      replacement.lastAttemptAt = undefined;
+      replacement.claimedAt = undefined;
+      replacement.dispatchBootId = undefined;
+      replacement.providerTurnId = undefined;
+      replacement.deliveryLookupFailures = undefined;
+      replacement.deliveryCheck = undefined;
+      replacement.deferredAt = undefined;
+      replacement.origin = undefined;
+      replacement.memoryRetryRequested =
+        sending && entry.initialChatMemoryMode ? true : undefined;
+    }
+    turns[turns.indexOf(entry)] = replacement;
+    // Retire the refused key in the same write so another window cannot
+    // put it back after this one has replaced it.
+    const next = { ...state, turns };
+    return {
+      state: entry.refusalCode ? withRetired(next, entry, 'discarded') : next,
+      result: replacement,
+      changed: true,
+    };
   }).then(publicTurn);
 }
 
@@ -3547,6 +3603,7 @@ export const outboundDispatch: OutboundDispatchModule = {
   handOver,
   check,
   edit,
+  sendAgain,
   reorder,
   merge,
   unmerge,

@@ -478,6 +478,7 @@ export interface ChatSession {
     createdAt: number;
     status: 'pending' | 'invoking' | 'accepted' | 'failed' | 'may-have-started';
     lastError?: string;
+    refusalCode?: import('@kontourai/station-contracts/model-provider-ambiguous').RelayPreEffectRefusalCode;
     /** See ChatUIState.outboundQueuedTurns (active-chats-state.ts). */
     deliveryCheck?: {
       outcome: import('@kontourai/station-contracts/orchestration').TurnDeliveryOutcome;

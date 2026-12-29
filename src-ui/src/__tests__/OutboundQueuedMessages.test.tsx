@@ -971,21 +971,71 @@ describe('OutboundQueuedMessages (station#2522)', () => {
   });
 });
 
-it('a provider refusal uses the Outbox delivery-note slot and has no retry action', async () => {
+function renderProjectedFailure(
+  refusalCode: QueuedOutboundTurn['refusalCode'],
+  lastError: string,
+) {
+  const sessionId = 'fixture-chat';
+  projectOutboundQueueEntries([
+    {
+      clientTurnId: 'failed-key',
+      sessionId,
+      agentSlug: 'assistant',
+      content: 'Keep this draft visible',
+      createdAt: 1,
+      attempts: 1,
+      status: 'failed',
+      refusalCode,
+      lastError,
+    },
+  ]);
+  const retry = vi.fn();
   render(
     <OutboundQueuedMessages
-      sessionId="fixture-chat"
-      turns={[
-        {
-          clientTurnId: 'refused-key',
-          content: 'Keep this draft visible',
-          status: 'failed',
-          refusalCode: 'model_provider_ambiguous',
-        },
-      ]}
+      sessionId={sessionId}
+      turns={activeChatsStore.getSnapshot()[sessionId]!.outboundQueuedTurns!}
       onError={vi.fn()}
-      onRetry={vi.fn()}
+      onRetry={retry}
     />,
+  );
+  return retry;
+}
+
+it.each([
+  'agent_configuration_changed',
+  'agent_start_cancelled',
+  'provider_model_unavailable',
+] as const)('shows the saved %s refusal on its row without retry', (code) => {
+  const reason = 'This message was not sent. Start a new message.';
+  renderProjectedFailure(code, reason);
+  const row = screen
+    .getByText('Keep this draft visible')
+    .closest('.queued-message')!;
+  expect(
+    screen
+      .getByText(reason)
+      .closest('[role="status"]')
+      ?.closest('.queued-message'),
+  ).toBe(row);
+  expect(
+    screen
+      .getByRole('button', { name: 'Send again' })
+      .closest('.queued-message'),
+  ).toBe(row);
+  expect(screen.queryByRole('button', { name: 'Send now' })).toBeNull();
+});
+
+it('keeps retry available after projecting a failure without a refusal code', async () => {
+  const retry = renderProjectedFailure(undefined, 'Connection lost');
+  expect(screen.queryByRole('button', { name: 'Send again' })).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Send now' }));
+  await waitFor(() => expect(retry).toHaveBeenCalledWith('failed-key'));
+});
+
+it('a projected provider refusal offers recovery without retry or edit', async () => {
+  renderProjectedFailure(
+    'model_provider_ambiguous',
+    'Provider choice required',
   );
   expect(
     screen
@@ -998,5 +1048,10 @@ it('a provider refusal uses the Outbox delivery-note slot and has no retry actio
   const note = guidance.closest('.queued-message__delivery-note');
   expect(note).not.toBeNull();
   expect(note?.textContent).toContain('Couldn’t start: more than one provider');
+  expect(screen.queryByRole('button', { name: 'Send again' })).toBeNull();
   expect(screen.queryByRole('button', { name: 'Send now' })).toBeNull();
+  expect(
+    screen.queryByRole('button', { name: 'More message actions' }),
+  ).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Edit' })).toBeNull();
 });

@@ -129,9 +129,10 @@ chat with nothing in the outbox, one on another Station, and one with a turn
 running keep their own status, and the notice clears at the next successful
 read of the queue.
 A first send with a private memory choice of `read-only` or `temporary`
-always needs an explicit **Send now** after confirmed non-delivery. The outbox
-keeps its message key and choice together and uses the restricted chat
-route again. It never falls back to a Normal chat.
+always needs an explicit action after confirmed non-delivery. **Send now**
+keeps the original key. **Send again**, when offered after a refusal, uses a
+new key. Both keep the original memory choice and use the restricted chat
+route again. Neither falls back to a Normal chat.
 
 For ordinary sends the lookup examines released rows, and rows whose app was closed, at the next
 launch or reconnect: never received → sent again with the same key; started →
@@ -210,6 +211,13 @@ Sends carrying attachments or a visual skill keep their existing request and
 staging rules. Station-authored Continue messages retain their derived key and
 never borrow the composer's files or become a new-key steer while a turn runs.
 A definitive settled-key refusal requires a new deliberate user request.
+
+When Station refuses a queued message because the agent changed, its start
+was cancelled or the model was unavailable, **Send again** replaces the row
+in place with a fresh delivery key. It keeps the text, files, destination and
+execution choices. **Edit** also replaces the refused key, but saving the edit
+leaves the draft waiting for **Send now**. Both actions retire the old key in
+the same write. An ambiguous provider requires provider recovery instead.
 
 Configuration edits are excluded from the outbound chat queue by default. Station has no single
 configuration-mutation protocol: agent, connection, plugin, and system edits
