@@ -9,7 +9,7 @@ $lastStart = 20 * 60; $longest = 6 * 60   # seconds: no program starts or runs b
 $lengths = 1000, 8000, 16000, 24000, 32000, 32766, 49162   # the last is the estimate for Station from a runtime built on a Mac
 $smallFiles = 17110; $mainMiB = 90; $serverMiB = 40
 $wrong = [Collections.Generic.List[string]]::new(); $runs = [Collections.Generic.List[object]]::new()
-$samples = Join-Path $work 'samples.txt'; $sampler = $null; $serviceProcesses = @()
+$samples = Join-Path $work 'samples.txt'; $sampler = $null; $serviceProcesses = @(); $arrivedAsAsked = $false
 function Now { [DateTimeOffset]::UtcNow.ToUnixTimeSeconds() - $began }
 function State { try { "$((Get-CimInstance Win32_Service -Filter "Name='msiserver'").State)" } catch { 'not readable' } }
 $system = Get-CimInstance Win32_OperatingSystem
@@ -57,13 +57,13 @@ function Records {
   $facts.crashes = @(
     Events @{ LogName = 'Application'; ProviderName = 'Application Error'; Id = 1000; StartTime = $since } | Sort-Object TimeCreated | Select-Object -First 20 | ForEach-Object {
       # Depending on the Windows version, code and process come as text in base 16 or as numbers.
-      $field = @($_.Properties | ForEach-Object { if ($_.Value -is [string] -or $_.Value -isnot [ValueType]) { "$($_.Value)" } else { try { '0x{0:x8}' -f [long]$_.Value } catch { '' } } })
+      $field = @($_.Properties | ForEach-Object { if ($_.Value -is [string] -or $_.Value -isnot [ValueType]) { "$($_.Value)" } else { try { '0x{0:x8}' -f ([long]$_.Value -band 0xffffffffL) } catch { '' } } })
       if ($field.Count -lt 7) { 'a crash record without the expected fields' } else {
         $program = if ($field[0] -in $programs) { $field[0].ToLowerInvariant() } else { 'another program' }
         $module = if ($field[3] -in $modules) { $field[3].ToLowerInvariant() } else { 'another module' }
         $code = if ($field[6] -match '^(0x)?[0-9a-fA-F]{1,8}$') { $field[6] } else { 'no code' }
-        # Which of Windows Installer's processes it was, as far as the reading saw the service's own one.
-        $which = if ($program -ne 'msiexec.exe' -or $field.Count -lt 9 -or $field[8] -notmatch '^(0x)?[0-9a-fA-F]{1,8}$') { '' } elseif ("$([Convert]::ToInt64($field[8], 16))" -in $serviceProcesses) { ' (the service itself)' } else { ' (not a process seen as the service)' }
+        # Only a hint: whether the reading ever saw this process number as the service. Numbers can be used again.
+        $which = if ($program -ne 'msiexec.exe' -or $field.Count -lt 9 -or $field[8] -notmatch '^(0x)?[0-9a-fA-F]{1,8}$') { '' } elseif ("$([Convert]::ToInt64($field[8], 16))" -in $serviceProcesses) { ' (number seen as the service)' } else { ' (number not seen as the service)' }
         "$([int]($_.TimeCreated - $since).TotalSeconds) s: $program$which in $module, $code"
       }
     })
@@ -73,13 +73,15 @@ function Kinds([string]$Tool, [string]$Size, [string]$Surroundings) { @($runs | 
 function Pattern {
   $facts.lightByLength = [ordered]@{ none = (Kinds 'light' 'small' 'none' | Group-Object | ForEach-Object { "$($_.Count)x $($_.Name)" }) -join ', ' }
   $facts.big = @(Kinds 'light' 'big' 'none' | ForEach-Object { "none: $_" }) + @($runs | Where-Object { $_.tool -eq 'light' -and $_.package -eq 'big' -and $_.environment -ne 'none' } | ForEach-Object { "$($_.environment): $($_.kind)" })
+  if (-not $arrivedAsAsked) { return 'no statement: the environments did not arrive as asked, or were not checked' }
+  if (@($runs | Where-Object { $_.kind -in 'could not be started', 'not started' }).Count) { return 'no statement: not every program was started' }
   $cell = [ordered]@{}; foreach ($name in @($lengths | ForEach-Object { "one of $_" }) + 'spread') { $cell[$name] = @(Kinds 'light' 'small' $name); $facts.lightByLength[$name] = $cell[$name] -join ', ' }
   $plain = @(Kinds 'light' 'small' 'none')
   if (@($cell.Values | Where-Object { @($_).Count -ne 2 }).Count -or $plain.Count -ne 2 * $cell.Count + 1) { return 'incomplete: no statement' }
   if (@($plain | Where-Object { $_ -ne 'clean' }).Count) { return 'not every run without a variable was clean: read the runs one by one' }
   if (@($cell.Values | Where-Object { $_[0] -ne $_[1] }).Count) { return 'the same length ended differently the first and the second time: read the runs one by one' }
   $bad = @($lengths | Where-Object { $cell["one of $_"][0] -ne 'clean' }); $good = @($lengths | Where-Object { $cell["one of $_"][0] -eq 'clean' })
-  $spread = "the same amount in many short variables: $($cell['spread'][0])"
+  $spread = "32,000 characters of values in 32 variables: $($cell['spread'][0])"
   if (-not $bad.Count) { return "small package clean at every length; $spread" }
   if ($good.Count -and ($good | Measure-Object -Maximum).Maximum -gt ($bad | Measure-Object -Minimum).Minimum) { return "small package not clean at $($bad -join ', '), but clean at a greater length; $spread" }
   "small package clean up to $(if ($good.Count) { ($good | Measure-Object -Maximum).Maximum } else { 0 }) characters, not clean from $(($bad | Measure-Object -Minimum).Minimum); $spread"
@@ -187,17 +189,26 @@ function Surround([Diagnostics.ProcessStartInfo]$Info, [string]$Around) {
   if ((@($Info.Environment.Keys | Sort-Object) -join ', ') -ne 'SYSTEMROOT, TEMP, TMP') { return $false }
   if ($Around -match '^one of (\d+)$') { $Info.Environment['TAURI_CONFIG'] = Filler ([int]$Matches[1]) }
   elseif ($Around -eq 'spread') { foreach ($i in 1..32) { $Info.Environment["TAURI_NEUTRAL_$i"] = Filler 1000 } }
+  elseif ($Around -eq 'halves') { foreach ($i in 1..2) { $Info.Environment["TAURI_NEUTRAL_$i"] = Filler 16000 } }   # only for the witness's own control
   elseif ($Around -ne 'none') { throw 'unknown environment' }
   $true
 }
-# What arrives: a 32-bit program of the .NET Framework, as light is, started with the same environment, says how many characters it finds in TAURI*.
+# A witness for the way there: a 32-bit program of the .NET Framework, as light is, started with the same environment, lists the names in TAURI* with
+# the length of each. It shows what a program started this way can find, not what light reads.
 function Arrived([string]$Around) {
-  $info = [Diagnostics.ProcessStartInfo]::new("$env:SystemRoot\SysWOW64\WindowsPowerShell\v1.0\powershell.exe"); $info.UseShellExecute = $false; $info.RedirectStandardOutput = $true
-  foreach ($one in '-NoProfile', '-NonInteractive', '-Command', '$n = 0; foreach ($e in [Environment]::GetEnvironmentVariables().GetEnumerator()) { if ($e.Key -like "TAURI*") { $n += $e.Value.Length } }; [Console]::Write("$([IntPtr]::Size * 8) $n")') { $info.ArgumentList.Add($one) }
+  $info = [Diagnostics.ProcessStartInfo]::new("$env:SystemRoot\SysWOW64\WindowsPowerShell\v1.0\powershell.exe"); $info.UseShellExecute = $false; $info.RedirectStandardOutput = $true; $info.RedirectStandardError = $true
+  foreach ($one in '-NoProfile', '-NonInteractive', '-Command', '$f = foreach ($e in [Environment]::GetEnvironmentVariables().GetEnumerator()) { if ($e.Key -like "TAURI*") { "$($e.Key)=$($e.Value.Length)" } }; [Console]::Write("$([IntPtr]::Size * 8) $($f -join ",")")') { $info.ArgumentList.Add($one) }
   if (-not (Surround $info $Around)) { return 'wrong environment' }
   try { $child = [Diagnostics.Process]::Start($info) } catch { return 'could not be started' }
-  $said = $child.StandardOutput.ReadToEndAsync(); if (-not $child.WaitForExit(60000)) { $child.Kill($true); return 'did not end' }
-  if ($child.ExitCode -eq 0 -and $said.Result -match '^32 (\d+)$') { [int]$Matches[1] } else { 'no usable answer' }
+  $out = $child.StandardOutput.ReadToEndAsync(); $err = $child.StandardError.ReadToEndAsync()   # the second is read and dropped
+  if (-not $child.WaitForExit(60000)) { $child.Kill($true); $child.WaitForExit(); return 'did not end' }
+  if (-not [Threading.Tasks.Task]::WaitAll(@($out, $err), 30000)) { return 'text not readable' }
+  if ($child.ExitCode -ne 0 -or $out.Result.Length -gt 2000 -or $out.Result -notmatch '^32 ((TAURI_[A-Z0-9_]+=\d+(,|$))*)$') { return 'no usable answer' }
+  @($Matches[1] -split ',' | Where-Object { $_ } | Sort-Object) -join ','
+}
+# Names and lengths that have to arrive.
+function Asked([string]$Around) {
+  if ($Around -eq 'none') { '' } elseif ($Around -eq 'spread') { @(1..32 | ForEach-Object { "TAURI_NEUTRAL_$_=1000" } | Sort-Object) -join ',' } else { "TAURI_CONFIG=$($Around -replace '\D')" }
 }
 # Runs one program of WiX in such an environment.
 # Its text never leaves this function, only numbers and names of rules.
@@ -213,7 +224,7 @@ function Tool([string]$Tool, [string]$Package, [string]$Around, [string[]]$With,
   $run.variables = $info.Environment.Count
   if ($Output -and (Test-Path $Output)) { Remove-Item -LiteralPath $Output }
   $clock = [Diagnostics.Stopwatch]::StartNew(); $run.start = Now
-  try { $process = [Diagnostics.Process]::Start($info) } catch { $run.kind = 'could not be started'; $run.end = Now; return $run }
+  try { $process = [Diagnostics.Process]::Start($info) } catch { $run.kind = 'could not be started'; $run.end = Now; $wrong.Add("run $($run.number) could not be started"); return $run }
   $out = $process.StandardOutput.ReadToEndAsync(); $err = $process.StandardError.ReadToEndAsync()
   $memory = 0; $addresses = 0; $late = $false
   do {
@@ -271,13 +282,14 @@ function Light([string]$Size, [string]$Around, [switch]$Unchecked) {
   if (-not $run.sameObjects) { $wrong.Add("the objects or words of $Size were not the same before and after run $($run.number)") }
   $run
 }
-# Before anything is compared: the requested length has to be the one a program gets.
-$facts.arrived = [ordered]@{}
+# Before anything is compared: exactly the names and lengths asked for have to arrive. The same amount in another shape must not pass for them.
+$facts.arrived = [ordered]@{}; $arrivedAsAsked = $true
 foreach ($around in @('none') + @($lengths | ForEach-Object { "one of $_" }) + 'spread') {
-  $asked = if ($around -eq 'none') { 0 } elseif ($around -eq 'spread') { 32000 } else { [int]($around -replace '\D') }
-  $facts.arrived[$around] = Arrived $around
-  if ("$($facts.arrived[$around])" -ne "$asked") { $wrong.Add("$around`: a program got $($facts.arrived[$around]) instead of $asked characters") }
+  $got = Arrived $around; $same = $got -ceq (Asked $around); $facts.arrived[$around] = if ($same) { 'as asked' } elseif ($got -like 'TAURI*' -or $got -eq '') { 'other names or lengths' } else { $got }
+  if (-not $same) { $arrivedAsAsked = $false; $wrong.Add("the environment '$around' did not arrive as asked: $($facts.arrived[$around])") }
 }
+$got = Arrived 'halves'; $facts.arrived.wrongShape = if ($got -ceq 'TAURI_NEUTRAL_1=16000,TAURI_NEUTRAL_2=16000' -and $got -cne (Asked 'spread') -and $got -cne (Asked 'one of 32000')) { 'told apart' } else { 'not told apart' }
+if ($facts.arrived.wrongShape -ne 'told apart') { $arrivedAsAsked = $false; $wrong.Add('the witness does not tell 2 times 16,000 characters from 32 times 1,000 or once 32,000') }
 # Station's case first, while the service still sleeps: the big package with the greatest length a program can give itself. Then the big one without.
 if (-not $greatest) { $wrong.Add('no length could be set'); Done }
 $null = Light 'big' "one of $greatest"; $null = Light 'big' 'none'

@@ -13,12 +13,15 @@ characters; the real length on Windows is unknown. The neutral test before had n
 
 1. the big neutral package (17,112 files, about 486 MiB) with the longest text a program here can give itself, while the service still sleeps, then without;
 2. the small one with 1,000 to 49,162 characters, each length twice, rising and then falling, with a run without the variable before and after each;
-3. the small one with 32 variables of 1,000 characters, to tell one long variable from a large environment.
+3. the small one with 32 variables of 1,000 characters each. That is 32,000 characters of values only; names and separators come on top.
 
-Lengths a program cannot give itself (`canBeSet`) are still passed directly, but cannot be Station's case.
+`canBeSet` says which lengths this job's PowerShell could set for itself and read back. That is an observation about PowerShell, not about how
+Tauri's Rust code sets the variable. The other lengths are still passed directly.
 
-**The length that arrives:** before the comparison, a 32-bit .NET Framework program (as `light` is) gets each of these environments and says how many
-characters it finds. Anything but the requested length makes the result incomplete.
+**What arrives:** before the comparison, a 32-bit .NET Framework program (as `light` is) gets each of these environments and lists the names in `TAURI*`
+with the length of each. Anything else than asked makes the result incomplete, and so does a program that cannot be started; then no length is named as a
+limit. As a control, 2 times 16,000 characters must not pass for 32 times 1,000 or once 32,000. This shows what a program started this way can find. It
+does not prove what `light` reads.
 
 **Controls:** a package that breaks ICE38 and ICE64 has to be refused for exactly these, by `light` and `smoke`, and by `light` also at the greatest
 length that was clean. `smoke` checks the small package without the variable and with the longest one.
