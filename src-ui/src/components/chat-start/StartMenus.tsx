@@ -69,6 +69,7 @@ import {
 import '../chat/chat.css';
 import '../control-surfaces.css';
 import './StartComposer.css';
+import './StartMenus.css';
 import './StartStationMenu.css';
 
 /**

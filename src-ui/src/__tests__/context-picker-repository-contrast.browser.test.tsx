@@ -11,6 +11,7 @@ const fixture = `
   import { ContextPickerOptions } from './src-ui/src/components/chat-start/ContextPickerOptions';
   import './src-ui/src/components/control-surfaces.css';
   import './src-ui/src/components/chat-start/StartComposer.css';
+  import './src-ui/src/components/chat-start/StartMenus.css';
 
   const options = [
     { value: '__global__', label: 'No project', glyph: 'globe' },

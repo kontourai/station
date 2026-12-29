@@ -20,7 +20,7 @@ import { useDeviceSettings } from '../../contexts/DeviceSettingsContext';
 import { useAgentModelLabel } from '../../hooks/useAgentModelLabel';
 import { useChatPaneFileDrop } from '../../hooks/useChatPaneFileDrop';
 import { useFileAttachment } from '../../hooks/useFileAttachment';
-import { useDockSlotDevice } from '../../hooks/useIsMobile';
+import { useDockSlotDevice, useIsMobile } from '../../hooks/useIsMobile';
 import {
   composerReturnSends,
   isComposerSubmitKey,
@@ -39,6 +39,7 @@ import {
 import { ActionOverflowMenu, type OverflowAction } from '../ActionOverflowMenu';
 import { isEngineProvenanceAgent } from '../agent-provenance';
 import { Button } from '../Button';
+import { ComposerActionsTrigger } from '../ComposerActionsTrigger';
 import { ComposerChoice } from '../ComposerChoice';
 import { ComposerRunControl } from '../ComposerRunControl';
 import { InfoTip } from '../InfoTip';
@@ -46,13 +47,20 @@ import { AgentIcon } from '../icons/AgentIcon';
 import { resolveBrandKey } from '../icons/BrandIcon';
 import {
   ArrowDownGlyph,
+  AttachmentGlyph,
   CloseGlyph,
   GlobeGlyph,
   LockGlyph,
   WarningGlyph,
 } from '../icons/Glyph';
 import { displayableProjectIcon, ProjectIcon } from '../icons/ProjectIcon';
-import { inItsWindow, LazyBoundary, latePart, noCard } from '../LazyBoundary';
+import {
+  inItsWindow,
+  LazyBoundary,
+  LazyBoundaryError,
+  latePart,
+  noCard,
+} from '../LazyBoundary';
 import {
   AttachedNotice,
   type AttachedNoticeMessage,
@@ -109,6 +117,7 @@ export const StartPickerMenus = latePart(
   }),
 );
 
+const loadStartActions = () => import('./StartActions');
 const loadVoiceOrb = () =>
   import('../voice/VoiceOrb').then(({ VoiceOrb }) => ({ default: VoiceOrb }));
 const loadStartDictation = () => import('./StartDictation');
@@ -161,11 +170,15 @@ export interface StartComposerDictation {
 // HEIF some pickers do not class as image/*, and the document types.
 const START_FILE_ACCEPT = 'image/*,.heic,.heif,.pdf,.txt,.csv,.md,.json';
 
-function StartAttachButton({
+function StartAttachments({
+  phoneActions,
+  files,
   onAdd,
   disabled,
   disabledReason,
 }: {
+  phoneActions?: readonly OverflowAction[];
+  files?: StartComposerFiles;
   onAdd: (files: File[]) => void;
   disabled?: boolean;
   disabledReason?: string;
@@ -178,40 +191,57 @@ function StartAttachButton({
     });
   return (
     <>
-      <input
-        ref={fileInputRef}
-        type="file"
-        multiple
-        accept={START_FILE_ACCEPT}
-        onChange={handleFileSelect}
-        disabled={disabled}
-        hidden
-      />
-      <button
-        type="button"
-        ref={attachButtonRef}
-        className="start-composer__tool"
-        aria-label="Attach files"
-        title="Attach files"
-        disabled={disabled}
-        aria-describedby={disabled ? disabledReason : undefined}
-        onClick={openFilePicker}
-      >
-        <svg
-          aria-hidden="true"
-          focusable="false"
-          width="16"
-          height="16"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2"
-          strokeLinecap="round"
-          strokeLinejoin="round"
+      {files && (
+        <input
+          ref={fileInputRef}
+          type="file"
+          multiple
+          accept={START_FILE_ACCEPT}
+          onChange={handleFileSelect}
+          disabled={disabled}
+          hidden
+        />
+      )}
+      {phoneActions ? (
+        <ComposerActionsTrigger
+          triggerRef={attachButtonRef}
+          className="start-composer__tool"
+          disabled={disabled}
+          disabledReason={disabledReason}
         >
-          <path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48" />
-        </svg>
-      </button>
+          {(close) => (
+            <LazyBoundary
+              load={loadStartActions}
+              shareAcrossMounts
+              pending={<SkeletonBlock count={1} label="Loading actions" />}
+              unavailable={(retry) => (
+                <LazyBoundaryError onRetry={retry} onClose={close} />
+              )}
+              componentProps={{
+                triggerRef: attachButtonRef,
+                close,
+                attachAction: files
+                  ? { onSelect: openFilePicker, count: files.list.length }
+                  : undefined,
+                actions: phoneActions,
+              }}
+            />
+          )}
+        </ComposerActionsTrigger>
+      ) : (
+        <button
+          type="button"
+          ref={attachButtonRef}
+          className="start-composer__tool"
+          aria-label="Attach files"
+          title="Attach files"
+          disabled={disabled}
+          aria-describedby={disabled ? disabledReason : undefined}
+          onClick={openFilePicker}
+        >
+          <AttachmentGlyph />
+        </button>
+      )}
     </>
   );
 }
@@ -531,7 +561,7 @@ export function StartComposer({
   notice?: AttachedNoticeMessage | null;
   /** One quiet line under the bar: what Start will do when it is unusual. */
   note?: ReactNode;
-  /** A first job, over the empty field, which has a line of room for it. */
+  /** A first job beside or below the empty field. */
   suggestion?: ReactNode;
   /** Attach, paste or drop files for the first message. */
   files?: StartComposerFiles;
@@ -540,6 +570,7 @@ export function StartComposer({
   children?: ReactNode;
 }) {
   const { coarsePointer } = useDockSlotDevice();
+  const phone = useIsMobile();
   // The reply composer's submit keys (#4387): Return (per the device setting)
   // and Ctrl/Cmd+Return start the chat, so the first prompt sends the way
   // every later one does.
@@ -731,6 +762,14 @@ export function StartComposer({
       Boolean(files?.list.length || fileError || voiceError) ||
       drop.isDraggingFiles);
   const says = line && !open ? atRest : undefined;
+  const needsAgent = readyAgent && !agentName && !agentModel;
+  const choiceHint =
+    !says &&
+    !checking &&
+    !pending &&
+    !startBlockedReason &&
+    (needsModel ? agentModel : needsAgent ? agentText : undefined);
+  const reason = startUnavailableReason || choiceHint;
   /** To what it says at length, and never to the field: a phone's keyboard. */
   const openFromWords = () => {
     flushSync(openLine);
@@ -992,13 +1031,14 @@ export function StartComposer({
             {voiceError}
           </p>
         )}
-        {startUnavailableReason && (
+        {reason && (
           <span
             id={blockedReasonId}
+            data-choice={(!!choiceHint && !startUnavailableReason) || undefined}
             role="status"
             className="start-composer__start-reason"
           >
-            {startUnavailableReason}
+            {reason}
           </span>
         )}
         {remote && (
@@ -1018,8 +1058,13 @@ export function StartComposer({
         <div className="start-composer__bar">
           <div className="start-composer__actions">
             <span className="start-composer__tools">
-              {files && (
-                <StartAttachButton
+              {(files ||
+                (phone &&
+                  !promptReadOnly &&
+                  Boolean(overflowActions?.length))) && (
+                <StartAttachments
+                  files={files}
+                  phoneActions={phone ? (overflowActions ?? []) : undefined}
                   onAdd={addFiles}
                   disabled={promptReadOnly}
                   disabledReason={pendingReasonId}
@@ -1051,7 +1096,8 @@ export function StartComposer({
                   }}
                 />
               )}
-              {!promptReadOnly &&
+              {!phone &&
+                !promptReadOnly &&
                 overflowActions &&
                 overflowActions.length > 0 && (
                   <ActionOverflowMenu
@@ -1086,7 +1132,7 @@ export function StartComposer({
               ) : (
                 <fieldset
                   className="composer-choices start-composer__chips"
-                  data-needs-model={needsModel || undefined}
+                  data-needs-agent={needsAgent || undefined}
                   data-several-models={Boolean(modelChips) || undefined}
                   aria-label="Chat setup"
                   disabled={promptReadOnly}
@@ -1102,10 +1148,9 @@ export function StartComposer({
                         : undefined
                     }
                     label={agentIdentity.label}
-                    agentLabel={agentName}
-                    // A model still to be chosen comes first: on a phone
-                    // there is no room for the Agent's name as well.
-                    agentFirst={!needsModel}
+                    // A required model prompt takes the place of the Agent name.
+                    agentLabel={needsModel ? undefined : agentName}
+                    agentFirst
                     initials={Boolean(
                       readyAgent?.agent && madeByPerson(readyAgent.agent),
                     )}
@@ -1195,7 +1240,9 @@ export function StartComposer({
                   (!canStart && !(checking && prompt.trim()))
                 }
                 aria-describedby={
-                  startUnavailableReason || startBlockedReason
+                  startUnavailableReason ||
+                  startBlockedReason ||
+                  (!canStart && choiceHint)
                     ? blockedReasonId
                     : undefined
                 }

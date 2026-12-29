@@ -26,7 +26,12 @@ export function useRestingLine(
         const at = document.activeElement;
         if (!box) return;
         if (!box.contains(at)) {
-          if (!box.querySelector('[aria-expanded="true"]')) setOpen(false);
+          if (box.querySelector('[aria-expanded="true"]')) return;
+          // A closing dialog restores its trigger on this frame. Keep the
+          // tools visible until its focusin can cancel the pending close.
+          if (at === document.body)
+            frame = requestAnimationFrame(() => setOpen(false));
+          else setOpen(false);
         } else if (at?.matches('textarea, :focus-visible')) setOpen(true);
       });
     };

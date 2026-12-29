@@ -841,10 +841,10 @@ show what **Start** will use:
   effort you chose, such as **Opus · High**. A model reached through a
   provider shows its own name (**GLM-5.4** for `zai-coding-plan/GLM-5.4`).
   When a model has no name of its own, Station makes one from its ID, such
-  as **Claude Opus 5.5** for `claude-opus-5-5`. On
-  a narrow screen the control shows the icon alone and the line under the
-  box says **Uses** and the model. Choose an Agent first, then select
-  the displayed model to open **Agent & model**. The picker shows that Agent’s
+  as **Claude Opus 5.5** for `claude-opus-5-5`. If the names don’t fit,
+  tap the Agent icon to see the full selection. If no Agent is selected,
+  tap the person icon, then **Agent** in **Run settings**. Select the model
+  to open **Agent & model**. The picker shows that Agent’s
   models in **Favorites**, **Recent**,
   and **All**. Search covers the whole engine. Favorites from other engines
   stay saved and the picker counts them below the list.
@@ -871,8 +871,10 @@ show what **Start** will use:
   without a project** to **Home folder** (a sandboxed Codex chat still gets
   a private folder). The setting applies to new chats; a chat that already
   ran keeps its folder.
-- **⋯** holds **Use a visual skill** (in New Chat, once a visual skill is
-  installed), and **Copy link to this draft** while
+- On a phone, tap **+** then **Attach files**. The microphone stays beside
+  **+**. On a computer, use the paperclip. You can also paste or drop a file.
+- Open **+** on a phone or **⋯** on a computer for **Use a visual skill**
+  (in New Chat, once a visual skill is installed) and **Copy link to this draft** while
   [**Prompt links**](settings.md#feature-previews) is on.
 
 With [**Start on several models**](settings.md#feature-previews) enabled, open
