@@ -168,7 +168,7 @@ export async function readMainEvidence(options) {
   };
 }
 
-export async function main(
+async function main(
   args = process.argv.slice(2),
   env = process.env,
   fetchImpl = fetch,
