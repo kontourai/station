@@ -60,6 +60,8 @@
 <li><strong>Quit</strong> changes nothing. Closing the message is the same.
 </li>
 </ul>
+<p>Neither choice changes the files in your Projects' folders. A Project that you added after the update isn't listed after <strong>Restore earlier data…</strong>, but its folder is still there.</p>
+<p>Earlier versions made one mistake here: going back also reset the separate copies of a Project cloned by Station. If work in such a copy is missing, look in <code>service/kept-data</code> in your Station home. The newer files are there, in a folder called <code>checkout-1-worktrees</code>.</p>
 <p>The first two ask again and show where the other copy is kept. If a choice can't work, the message says why and doesn't offer it. Afterwards Station restarts. If Station was closed before a choice was finished, it finishes that choice the next time you open it. <strong>Don't restart the Station service instead</strong>: a service installed by an earlier release puts the earlier data back without asking.</p>
 <p>Without the desktop app, use <a href="https://github.com/kontourai/station/blob/main/docs/reference/cli.md#settle-a-failed-update"><code>station service recover</code></a>. If the installed Station doesn't have that command, run the current installer: it unpacks the new version, changes nothing else, and prints the command to use.</p>
 <p>This has not been proven on Windows with a complete failed update yet. Back up your Station home before updating a Station service there.</p>
