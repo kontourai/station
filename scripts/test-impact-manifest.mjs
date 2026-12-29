@@ -1471,6 +1471,16 @@ export const TEST_IMPACT_MANIFEST = Object.freeze([
     tests: ['scripts/__tests__/public-doc-contract-examples.test.ts'],
     reason: 'public npm-command example authority',
   },
+  // #7121 bumped root's signing libraries and left the standalone gateway's
+  // pins behind; the parity suite reads both manifests by path and first
+  // failed in main qualification. Supplemental, so both manifests keep their
+  // escalation: either can change more than these pins.
+  ...['package.json', 'deploy/push-gateway/package.json'].map((pattern) => ({
+    pattern,
+    supplemental: true,
+    tests: ['deploy/push-gateway/test/apns-token.test.ts'],
+    reason: 'push-gateway signing-library pin parity reads both manifests',
+  })),
   {
     pattern: 'src-server/openapi/spec.ts',
     tests: ['scripts/__tests__/public-doc-contract-examples.test.ts'],
