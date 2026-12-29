@@ -2642,6 +2642,120 @@
       "src-ui/src/views/project-page/ProjectLibrarySection.tsx",
       "src-ui/src/views/project-page/ProjectLibrarySection.css",
       "src-ui/src/views/project-page/project-library-upload-plan.ts"
+    ],
+    "hub-setup-choose-desktop": [
+      "src-ui/src/views/CustomizeSectionFrame.tsx",
+      "src-ui/src/views/providers/AddProviderPage.tsx"
+    ],
+    "hub-setup-choose-mobile": [
+      "src-ui/src/views/CustomizeSectionFrame.tsx",
+      "src-ui/src/views/providers/AddProviderPage.tsx"
+    ],
+    "hub-setup-address-desktop": [
+      "src-ui/src/views/CustomizeSectionFrame.tsx",
+      "src-ui/src/views/providers/AddProviderPage.tsx"
+    ],
+    "hub-setup-address-mobile": [
+      "src-ui/src/views/CustomizeSectionFrame.tsx",
+      "src-ui/src/views/providers/AddProviderPage.tsx"
+    ],
+    "hub-setup-attach-desktop": [
+      "src-ui/src/views/CustomizeSectionFrame.tsx",
+      "src-ui/src/views/providers/AddProviderPage.tsx",
+      "src-ui/src/views/providers/ProxyEngines.tsx"
+    ],
+    "hub-setup-attach-mobile": [
+      "src-ui/src/views/CustomizeSectionFrame.tsx",
+      "src-ui/src/views/providers/AddProviderPage.tsx",
+      "src-ui/src/views/providers/ProxyEngines.tsx"
+    ],
+    "hub-setup-confirm-desktop": [
+      "src-ui/src/views/CustomizeSectionFrame.tsx",
+      "src-ui/src/views/providers/AddProviderPage.tsx",
+      "src-ui/src/views/providers/ProxyEngines.tsx"
+    ],
+    "hub-setup-confirm-mobile": [
+      "src-ui/src/views/CustomizeSectionFrame.tsx",
+      "src-ui/src/views/providers/AddProviderPage.tsx",
+      "src-ui/src/views/providers/ProxyEngines.tsx"
+    ],
+    "hub-setup-attached-desktop": [
+      "src-ui/src/views/CustomizeSectionFrame.tsx",
+      "src-ui/src/views/providers/AddProviderPage.tsx",
+      "src-ui/src/views/providers/ProxyEngines.tsx"
+    ],
+    "hub-setup-attached-mobile": [
+      "src-ui/src/views/CustomizeSectionFrame.tsx",
+      "src-ui/src/views/providers/AddProviderPage.tsx",
+      "src-ui/src/views/providers/ProxyEngines.tsx"
+    ],
+    "hub-setup-not-confirmed-desktop": [
+      "src-ui/src/views/CustomizeSectionFrame.tsx",
+      "src-ui/src/views/providers/AddProviderPage.tsx",
+      "src-ui/src/views/providers/ProxyEngines.tsx"
+    ],
+    "hub-setup-not-confirmed-mobile": [
+      "src-ui/src/views/CustomizeSectionFrame.tsx",
+      "src-ui/src/views/providers/AddProviderPage.tsx",
+      "src-ui/src/views/providers/ProxyEngines.tsx"
+    ],
+    "hub-setup-engine-desktop": [
+      "src-ui/src/views/CustomizeSectionFrame.tsx",
+      "src-ui/src/views/AgentConnectionView.tsx",
+      "src-ui/src/views/engines/EngineRunsThrough.tsx"
+    ],
+    "hub-setup-engine-mobile": [
+      "src-ui/src/views/CustomizeSectionFrame.tsx",
+      "src-ui/src/views/AgentConnectionView.tsx",
+      "src-ui/src/views/engines/EngineRunsThrough.tsx"
+    ],
+    "engine-check-unclear-desktop": [
+      "src-ui/src/views/CustomizeSectionFrame.tsx",
+      "src-ui/src/views/AgentConnectionView.tsx"
+    ],
+    "engine-check-unclear-mobile": [
+      "src-ui/src/views/CustomizeSectionFrame.tsx",
+      "src-ui/src/views/AgentConnectionView.tsx"
+    ],
+    "engine-check-empty-desktop": [
+      "src-ui/src/views/CustomizeSectionFrame.tsx",
+      "src-ui/src/views/AgentConnectionView.tsx"
+    ],
+    "engine-check-empty-mobile": [
+      "src-ui/src/views/CustomizeSectionFrame.tsx",
+      "src-ui/src/views/AgentConnectionView.tsx"
+    ],
+    "engine-check-list-desktop": [
+      "src-ui/src/views/CustomizeSectionFrame.tsx",
+      "src-ui/src/views/AgentConnectionView.tsx"
+    ],
+    "engine-check-list-mobile": [
+      "src-ui/src/views/CustomizeSectionFrame.tsx",
+      "src-ui/src/views/AgentConnectionView.tsx"
+    ],
+    "engine-check-overview-desktop": [
+      "src-ui/src/views/customize/CustomizeLanding.tsx",
+      "src-ui/src/views/customize/CustomizeNav.tsx"
+    ],
+    "engine-check-overview-mobile": [
+      "src-ui/src/views/customize/CustomizeLanding.tsx",
+      "src-ui/src/views/customize/CustomizeNav.tsx"
+    ],
+    "engine-check-sign-in-elsewhere-desktop": [
+      "src-ui/src/views/CustomizeSectionFrame.tsx",
+      "src-ui/src/views/AgentConnectionView.tsx"
+    ],
+    "engine-check-sign-in-elsewhere-mobile": [
+      "src-ui/src/views/CustomizeSectionFrame.tsx",
+      "src-ui/src/views/AgentConnectionView.tsx"
+    ],
+    "engine-check-sign-in-refused-desktop": [
+      "src-ui/src/views/CustomizeSectionFrame.tsx",
+      "src-ui/src/views/AgentConnectionView.tsx"
+    ],
+    "engine-check-sign-in-refused-mobile": [
+      "src-ui/src/views/CustomizeSectionFrame.tsx",
+      "src-ui/src/views/AgentConnectionView.tsx"
     ]
   }
 }

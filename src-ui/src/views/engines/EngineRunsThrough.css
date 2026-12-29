@@ -17,10 +17,17 @@
   font-size: var(--k-text-sm);
 }
 
-/* A link on its own line owns its 44px of height; its width stays the words'. */
+/* Each link owns its 44px of height; its width stays the words'. */
+.engine-runs-through__links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--k-space-5);
+  margin-block-start: var(--k-space-3);
+}
 .engine-runs-through__link {
   display: inline-flex;
   align-items: center;
+  gap: var(--k-space-1);
   min-block-size: var(--touch-target-min, 0px);
   font-size: var(--k-text-sm);
 }

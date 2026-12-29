@@ -2,7 +2,7 @@
  * @vitest-environment jsdom
  *
  * The Engines page: its groups, the rows in them, and the actions on a row
- * (Add a found engine, Retry check). The grouping rule has its own test
+ * (Add a found engine, Connect again). The grouping rule has its own test
  * (`engine-rows.test.ts`); this one proves the page draws it.
  */
 
@@ -39,6 +39,8 @@ const state = vi.hoisted(() => ({
 const refetchEngines = vi.fn();
 const reconnect = vi.fn();
 const recheck = vi.fn();
+const check = vi.fn();
+const CHECKED = '2026-12-01T10:00:00.000Z';
 const addEngine = vi.fn();
 
 vi.mock('../../../contexts/NavigationContext', () => ({
@@ -96,6 +98,11 @@ vi.mock('@kontourai/station-sdk', async (importOriginal) => ({
   }),
   useTestAgentConnectionMutation: () => ({
     mutate: recheck,
+    isPending: false,
+    isError: false,
+  }),
+  useSmokeAgentConnectionMutation: () => ({
+    mutate: check,
     isPending: false,
     isError: false,
   }),
@@ -213,6 +220,7 @@ describe('EnginesPage', () => {
     refetchEngines.mockReset();
     reconnect.mockReset();
     recheck.mockReset();
+    check.mockReset();
     addEngine.mockReset();
     Object.assign(state, {
       engines: [CLAUDE, OPENCODE],
@@ -338,6 +346,9 @@ describe('EnginesPage', () => {
   test('lists engines in their groups, so only a checked sign-in reads as able to run', () => {
     render(<EnginesPage />);
     const running = group('What can run now');
+    expect(
+      within(running).getByText('Checked and ready for chats'),
+    ).toBeTruthy();
     expect(within(running).getByText('Claude Code')).toBeTruthy();
     expect(within(running).queryByText('OpenCode')).toBeNull();
     const unchecked = group('Installed, sign-in not checked');
@@ -445,7 +456,7 @@ describe('EnginesPage', () => {
       }),
     ];
     render(<EnginesPage />);
-    expect(screen.queryByRole('button', { name: /Retry check/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Connect again/ })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Sign in to Codex' }));
     await screen.findByRole('dialog', { name: 'Signing in to codex' });
     expect(navigate).not.toHaveBeenCalled();
@@ -464,7 +475,7 @@ describe('EnginesPage', () => {
     expect(screen.getByRole('link', { name: 'See why, Codex' })).toBeTruthy();
   });
 
-  test('an engine that needs attention gives its reason, Retry check and See why', () => {
+  test('an engine that needs attention gives its reason, Connect again and See why', () => {
     state.engines = [
       CLAUDE,
       engine('codex', 'Codex', {
@@ -476,9 +487,10 @@ describe('EnginesPage', () => {
     const attention = group('Needs attention');
     expect(within(attention).getByText('Codex')).toBeTruthy();
     fireEvent.click(
-      within(attention).getByRole('button', { name: 'Retry check, Codex' }),
+      within(attention).getByRole('button', { name: 'Connect again, Codex' }),
     );
-    expect(recheck).toHaveBeenCalledWith('codex');
+    expect(recheck).toHaveBeenCalledWith('codex', expect.anything());
+    expect(check).not.toHaveBeenCalled();
     expect(
       within(attention)
         .getByRole('link', { name: 'See why, Codex' })
@@ -501,22 +513,81 @@ describe('EnginesPage', () => {
         "Codex hasn't answered. Station asks again by itself.",
       ),
     ).toBeTruthy();
-    expect(screen.queryByRole('button', { name: /Retry check/ })).toBeNull();
+    expect(screen.queryByText('Checked and ready for chats')).toBeNull();
+    expect(screen.queryByRole('button', { name: /Check again/ })).toBeNull();
     fireEvent.click(
       within(attention).getByRole('button', { name: 'Connect again, Codex' }),
     );
-    expect(recheck).toHaveBeenCalledWith('codex');
+    expect(recheck).toHaveBeenCalledExactlyOnceWith('codex', expect.anything());
+    expect(check).not.toHaveBeenCalled();
   });
 
-  test('Retry check on a saved engine that never connected reconnects it', () => {
+  test.each([
+    ['Needs attention', 'start-failed', "Codex couldn't start."],
+    [
+      'What can run now',
+      'unexpected-response',
+      'Codex answered, but not as asked.',
+    ],
+  ] as const)(
+    '%s: Check again after %s sends one message',
+    (label, reasonCode, reason) => {
+      state.engines = [
+        CLAUDE,
+        engine(
+          'codex',
+          'Codex',
+          {
+            readinessEvidence: {
+              evidenceVersion: 1,
+              level: 'catalog-ready',
+              observedAt: CHECKED,
+              freshness: 'fresh',
+              summary: '',
+              smoke: {
+                status: 'failed',
+                freshness: 'fresh',
+                testedAt: CHECKED,
+                turnLimit: 1,
+                reasonCode,
+                reason,
+              },
+            },
+          },
+          true,
+        ),
+      ];
+      render(<EnginesPage />);
+      const again = within(group(label)).getByRole('button', {
+        name: 'Check again, Codex',
+      });
+      // The mark the engine's own page puts on it, beside the words.
+      expect(again.querySelector('svg')).toBeTruthy();
+      // In plain sight before it is pressed, not only on hover.
+      expect(
+        screen.getByText(
+          'Check again sends one short message, which can cost a little.',
+        ).id,
+      ).toBe(again.getAttribute('aria-describedby'));
+      fireEvent.click(again);
+      fireEvent.click(again);
+      expect(check).toHaveBeenCalledExactlyOnceWith(
+        { id: 'codex', confirmed: true },
+        expect.anything(),
+      );
+      expect(recheck).not.toHaveBeenCalled();
+    },
+  );
+
+  test('Connect again on a saved engine that never connected reconnects it', () => {
     state.unregistered = [{ id: 'lab', name: 'Lab Engine', status: 'error' }];
     render(<EnginesPage />);
     fireEvent.click(
       within(group('Needs attention')).getByRole('button', {
-        name: 'Retry check, Lab Engine',
+        name: 'Connect again, Lab Engine',
       }),
     );
-    expect(reconnect).toHaveBeenCalledWith('lab');
+    expect(reconnect).toHaveBeenCalledWith('lab', expect.anything());
   });
 
   test('a turned-off engine is in Off, not in what can run', () => {
@@ -567,6 +638,14 @@ describe('EnginesPage', () => {
     render(<EnginesPage />);
     const running = group('What can run now');
     expect(within(running).getByText('Nothing can run yet')).toBeTruthy();
+    expect(
+      within(running).queryByText('Checked and ready for chats'),
+    ).toBeNull();
+    expect(
+      within(running)
+        .getByRole('link', { name: 'Add a provider' })
+        .getAttribute('href'),
+    ).toBe('/customize/providers/new');
     expect(
       within(running).getByText(
         "Sign in to an engine, or add a provider so Station's own engine can run.",
@@ -688,9 +767,14 @@ describe('EnginesPage', () => {
         ),
       ).toBeTruthy();
       expect(document.body.textContent).not.toMatch(/add a provider/i);
+      expect(
+        within(running)
+          .getByRole('link', { name: 'Open Providers' })
+          .getAttribute('href'),
+      ).toBe('/customize/providers');
     });
 
-    test('with failing providers it names them and opens Providers, with no Retry check', () => {
+    test('with failing providers it names them and opens Providers, with no Connect again', () => {
       state.engines = [STATION];
       state.providers = [
         provider('zai', 'Z.AI', 'failed'),
@@ -707,7 +791,7 @@ describe('EnginesPage', () => {
           .getAttribute('href'),
       ).toBe('/customize/providers');
       expect(
-        within(attention).queryByRole('button', { name: /Retry check/ }),
+        within(attention).queryByRole('button', { name: /Connect again/ }),
       ).toBeNull();
       expect(
         within(attention).getByRole('link', { name: 'See why, Station' }),
@@ -777,7 +861,7 @@ describe('EnginesPage', () => {
       screen.queryByRole('region', { name: /^Needs attention/ }),
     ).toBeNull();
     expect(
-      screen.queryByRole('button', { name: /Retry check, Kiro/ }),
+      screen.queryByRole('button', { name: /Connect again, Kiro/ }),
     ).toBeNull();
   });
 

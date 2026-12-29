@@ -121,10 +121,13 @@
   font-size: var(--k-text-sm);
 }
 
-/* The primary action stays in reach: on a phone it sits above the chat dock. */
-.add-provider__actions {
+/* Keep Check and add above the dock. After saving, the route actions are
+   inside the list, so the navigation buttons must scroll with it. */
+.add-provider__key > .add-provider__actions {
   position: sticky;
   bottom: var(--dock-bottom-clearance, 0px);
+}
+.add-provider__actions {
   display: flex;
   flex-wrap: wrap;
   align-items: center;

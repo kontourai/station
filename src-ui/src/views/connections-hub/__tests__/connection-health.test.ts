@@ -72,7 +72,7 @@ const failedSmoke = {
   freshness: 'fresh',
   summary: '',
   smoke: { status: 'failed', freshness: 'fresh', turnLimit: 1 },
-} as unknown as AgentConnectionView['readinessEvidence'];
+} as unknown as NonNullable<AgentConnectionView['readinessEvidence']>;
 
 describe('deriveConnectionHealth', () => {
   test.each(['missing', 'error'] as const)(
@@ -230,13 +230,36 @@ describe('deriveConnectionHealth', () => {
       verdict: 'failing',
       label: 'Check failed',
       tone: 'negative',
-      action: { label: 'Check connection', id: 'check-connection' },
+      action: { label: 'Check again', id: 'check-again' },
     });
     expect(
       deriveConnectionHealth(
         modelHealthInput(model({ status: 'failed', checkedAt: OBSERVED })),
       ),
     ).toMatchObject({ verdict: 'failing', label: 'Check failed' });
+  });
+
+  test('an engine that answered, but not as asked, can be used and still says so', () => {
+    const evidence = {
+      ...failedSmoke,
+      smoke: {
+        ...failedSmoke.smoke,
+        reasonCode: 'unexpected-response' as const,
+        reason: 'Codex answered, but not as asked.',
+      },
+    };
+    expect(
+      deriveConnectionHealth(
+        engineHealthInput(engine({ readinessEvidence: evidence })),
+      ),
+    ).toEqual({
+      verdict: 'ready',
+      label: 'Unclear answer',
+      tone: 'caution',
+      needsAttention: false,
+      reason: 'Codex answered, but not as asked.',
+      action: { label: 'Check again', id: 'check-again' },
+    });
   });
 
   test('an added engine the server reports failing is unreachable, not "Setup required"', () => {

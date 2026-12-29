@@ -743,7 +743,7 @@ describe('ConnectionInspector Interface', () => {
     ).connections[0];
     expect(silentView.status).toBe('degraded');
     expect(silentView.config.readinessReason).toBe(
-      'No successful initialize handshake has been observed yet.',
+      "Station hasn't connected to this engine yet.",
     );
 
     const ready = await createConnectionInspector({
@@ -1045,7 +1045,7 @@ describe('ConnectionInspector Interface', () => {
     );
     expect(
       rows.find((row: any) => row.id === 'second').providerRouting.reason,
-    ).toContain('No successful initialize handshake');
+    ).toContain("hasn't connected to this engine");
     expect(
       rows.find((row: any) => row.id === 'third').providerRouting.reason,
     ).toContain('advertises no providers');

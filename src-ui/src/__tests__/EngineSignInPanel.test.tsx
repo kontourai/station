@@ -18,8 +18,9 @@ const initialScope = {
   isCurrent: () => true,
 };
 let scope: typeof initialScope | undefined = initialScope;
+const navigate = vi.fn();
 vi.mock('../contexts/NavigationContext', () => ({
-  useNavigationActions: () => ({ navigate: vi.fn() }),
+  useNavigationActions: () => ({ navigate }),
 }));
 vi.mock('../contexts/ApiBaseContext', () => ({
   useHostRequestAuthorityScope: () => scope,
@@ -46,6 +47,7 @@ afterEach(() => {
   cleanup();
   setClientCredentialResolver(undefined);
   openLink.mockClear();
+  navigate.mockClear();
   presentation = { deviceClass: 'host', hostName: 'studio' };
   scope = initialScope;
 });
@@ -470,6 +472,114 @@ test('an engine sign-in shows the link the engine printed, opened only on reques
   );
 });
 
+const startRefused = (error: string, data?: unknown) => ({
+  answer: new Response(
+    JSON.stringify({
+      success: false,
+      code: 'engine-sign-in-refused',
+      error,
+      ...(data ? { data } : {}),
+    }),
+    { status: 409, headers: { 'Content-Type': 'application/json' } },
+  ),
+});
+const agentMethod = { id: 'device-pairing', name: 'Pair', kind: 'agent' };
+
+test('a sign-in that another window has running is shown, not the refusal, and can be cancelled here', async () => {
+  const running = {
+    id: 'a1',
+    methodId: 'device-pairing',
+    kind: 'agent',
+    state: 'running',
+    startedAt: '2026-10-21T10:00:00.000Z',
+    links: ['https://sign-in.example.test/device'],
+  };
+  let live: unknown = null;
+  const calls = serve({ ...baseView, methods: [agentMethod] }, (call) => {
+    if (call.path.endsWith('/sign-in/start')) {
+      live = running;
+      return startRefused('A sign-in for this engine is already running.');
+    }
+    if (call.method === 'DELETE') live = { ...running, state: 'cancelled' };
+    return call.path.endsWith('/sign-in/attempt') ? { data: live } : undefined;
+  });
+  renderPanel();
+  fireEvent.click(await screen.findByRole('button', { name: 'Sign in' }));
+  expect(
+    await screen.findByText('https://sign-in.example.test/device'),
+  ).toBeTruthy();
+  expect(screen.queryByText(/already running/)).toBeNull();
+  // Nothing was stopped or started a second time to get here.
+  expect(
+    calls.filter(({ method }) => method !== 'GET').map(({ path }) => path),
+  ).toEqual(['/acp/connections/pi/sign-in/start']);
+  fireEvent.click(screen.getByRole('button', { name: 'Cancel sign-in' }));
+  expect(await screen.findByText('The sign-in was cancelled.')).toBeTruthy();
+  expect(screen.queryByText(/already running/)).toBeNull();
+});
+
+test('a sign-in running at another engine with the same account is named, with the way there', async () => {
+  serve({ ...baseView, methods: [agentMethod] }, (call) =>
+    call.path.endsWith('/sign-in/start')
+      ? startRefused(
+          'A sign-in for this account is already running at Kiro (ACP).',
+          { runningAt: { connectionId: 'kiro/acp', engineName: 'Kiro (ACP)' } },
+        )
+      : undefined,
+  );
+  renderPanel();
+  fireEvent.click(await screen.findByRole('button', { name: 'Sign in' }));
+  // At the method that was pressed, not somewhere below.
+  const method = (
+    await screen.findByText(/already running at Kiro \(ACP\)\./)
+  ).closest('li') as HTMLElement;
+  expect(within(method).getByRole('button', { name: 'Sign in' })).toBeTruthy();
+  fireEvent.click(within(method).getByRole('button', { name: 'Show it' }));
+  expect(navigate).toHaveBeenCalledWith('/customize/engines/kiro%2Facp');
+});
+
+test('a sign-out this device may not see says what to do, with no button to it', async () => {
+  serve({ ...baseView, methods: [agentMethod] }, (call) =>
+    call.path.endsWith('/sign-in/start')
+      ? startRefused(
+          "Somebody is signing out of pi right now. Try again when that's finished.",
+        )
+      : undefined,
+  );
+  renderPanel();
+  fireEvent.click(await screen.findByRole('button', { name: 'Sign in' }));
+  // At the pressed method, whose only button is the one that was pressed.
+  const method = (
+    await screen.findByText(/signing out of pi right now/)
+  ).closest('li') as HTMLElement;
+  expect(within(method).getAllByRole('button')).toEqual([
+    within(method).getByRole('button', { name: 'Sign in' }),
+  ]);
+});
+
+test('the end of an earlier try goes with the next press, refused or not', async () => {
+  serve({ ...baseView, methods: [agentMethod] }, (call) => {
+    if (call.path.endsWith('/sign-in/start'))
+      return startRefused('Terminals are not available on this Station.');
+    return call.path.endsWith('/sign-in/attempt')
+      ? {
+          data: {
+            id: 'old',
+            methodId: 'device-pairing',
+            kind: 'agent',
+            state: 'cancelled',
+            startedAt: '2026-10-21T10:00:00.000Z',
+          },
+        }
+      : undefined;
+  });
+  renderPanel();
+  expect(await screen.findByText('The sign-in was cancelled.')).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
+  expect(await screen.findByText(/Terminals are not available/)).toBeTruthy();
+  expect(screen.queryByText('The sign-in was cancelled.')).toBeNull();
+});
+
 test('a key is sent once and never shown back', async () => {
   const calls = serve(
     {
@@ -529,12 +639,13 @@ test('an unread engine is checked once, and a signed-in status says where it cam
   );
 });
 
-test('an engine that is turned off or not added is never checked on mount, and "Check again" still checks it', async () => {
+test('an engine that is turned off or not added is never checked on mount, and "Check sign-in" still checks it', async () => {
   const calls = serve(
     {
       ...baseView,
       methods: undefined,
       methodsObservedAt: undefined,
+      status: { state: 'unknown', source: 'none', checkable: true },
     },
     (call) =>
       call.path.endsWith('/sign-in/check')
@@ -556,7 +667,7 @@ test('an engine that is turned off or not added is never checked on mount, and "
   // The mount effect has had its chance: nothing was posted.
   await new Promise((resolve) => setTimeout(resolve, 50));
   expect(calls.some((call) => call.method === 'POST')).toBe(false);
-  fireEvent.click(screen.getByRole('button', { name: 'Check again' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Check sign-in' }));
   await waitFor(() =>
     expect(
       calls.filter((call) => call.path.endsWith('/sign-in/check')),
@@ -681,7 +792,7 @@ test('an off engine with a running sign-in attempt reads it once and never polls
   await new Promise((resolve) => setTimeout(resolve, 2_400));
   expect(attemptReads()).toBe(1);
   // The explicit status action still works by hand.
-  fireEvent.click(screen.getByRole('button', { name: 'Check again' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
   await waitFor(() =>
     expect(calls.some((call) => call.path.endsWith('/sign-in/check'))).toBe(
       true,
@@ -711,7 +822,7 @@ test('on a page the panel is a titled section: the state is a pill in its header
     name: 'Sign-in',
   });
   expect(heading.closest('section.page-section')).toBeTruthy();
-  // The state is a pill in the section's header, beside Check again.
+  // The state is a pill in the section's header, beside Check sign-in.
   const header = heading.closest('.page-section__header') as HTMLElement;
   await within(header).findByText('Signed in');
   expect(header.querySelector('.status-pill--positive')?.textContent).toBe(
@@ -719,7 +830,7 @@ test('on a page the panel is a titled section: the state is a pill in its header
   );
   expect(
     header.querySelector('.page-section__actions button')?.textContent,
-  ).toBe('Check again');
+  ).toBe('Check sign-in');
   expect(container.querySelector('h3')).toBeNull();
   expect(container.querySelector('.engine-sign-in--section')).toBeTruthy();
   // Its other callers keep the card.
@@ -741,6 +852,52 @@ const recorded = (observedAt: string) => ({
   },
 });
 
+test('an engine without a sign-in check offers Refresh for its sign-in options, and never a check', async () => {
+  const calls = serve(baseView);
+  renderPanel();
+  const refresh = await screen.findByRole('button', { name: 'Refresh' });
+  expect(screen.queryByRole('button', { name: 'Check sign-in' })).toBeNull();
+  expect(
+    screen.getByText(
+      'pi has no sign-in check Station can run. A chat will say if it needs a sign-in. Refresh updates its sign-in options.',
+    ),
+  ).toBeTruthy();
+  expect(calls.some((call) => call.path.endsWith('/sign-in/check'))).toBe(
+    false,
+  );
+  // It asks the engine for its options again.
+  fireEvent.click(refresh);
+  await waitFor(() =>
+    expect(
+      calls.filter((call) => call.path.endsWith('/sign-in/check')),
+    ).toHaveLength(1),
+  );
+});
+
+test.each([
+  {
+    when: 'it has reported a finished sign-in',
+    view: () => ({
+      ...baseView,
+      status: { state: 'authenticated', source: 'sign-in', checkable: false },
+    }),
+  },
+  {
+    when: 'Station signs it in itself',
+    view: () => bundleView,
+  },
+])(
+  'an engine without a sign-in check offers no button when $when',
+  async ({ view }) => {
+    serve(view());
+    renderPanel();
+    await screen.findByText(/^(Signed in|Not signed in|Not checked)$/);
+    expect(screen.queryByRole('button', { name: 'Refresh' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Check sign-in' })).toBeNull();
+    expect(screen.queryByText(/Refresh updates/)).toBeNull();
+  },
+);
+
 test('an off engine with no recorded status says it is off and that Station has not checked', async () => {
   serve({
     ...baseView,
@@ -751,7 +908,7 @@ test('an off engine with no recorded status says it is off and that Station has 
   expect(await screen.findByText('Not checked')).toBeTruthy();
   expect(
     screen.getByText(
-      'Review engine is off, so Station has not checked its sign-in. Check again checks it now.',
+      'Review engine is off, so Station has not checked its sign-in. Check sign-in checks it now.',
     ),
   ).toBeTruthy();
   expect(screen.queryByText(/could not tell/)).toBeNull();

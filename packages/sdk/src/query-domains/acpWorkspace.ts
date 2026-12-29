@@ -266,7 +266,7 @@ export async function fetchUnregisteredACPConnections(): Promise<
 }
 
 /**
- * Retry check: re-probe a saved connection from its saved config and
+ * Connect again: re-probe a saved connection from its saved config and
  * register it when it connects. Answers its status (`probing` while a first
  * start continues on the server).
  */

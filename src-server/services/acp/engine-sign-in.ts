@@ -81,6 +81,8 @@ export class EngineSignInError extends Error {
   constructor(
     message: string,
     readonly status: 400 | 404 | 409 | 429 | 502 | 503 = 400,
+    /** Another engine's running sign-in that is in the way. */
+    readonly runningAt?: { connectionId: string; engineName: string },
   ) {
     super(message);
   }
@@ -119,6 +121,7 @@ interface MethodsObservation {
 interface LiveAttempt {
   view: EngineSignInAttempt;
   connectionId: string;
+  engineName: string;
   accountScope?: string;
   finish: (
     state: Exclude<EngineSignInAttempt['state'], 'running'>,
@@ -520,18 +523,31 @@ export class EngineSignInService {
 
   #claim(config: ACPConnectionConfig): void {
     const scope = registryAuthFor(config)?.auth.terminalAccount?.scope;
-    if (
-      [...this.#attempts.values()].some(
-        (attempt) =>
-          attempt.view.state === 'running' &&
-          (attempt.connectionId === config.id ||
-            (scope !== undefined && attempt.accountScope === scope)),
-      )
-    )
+    const inTheWay = [...this.#attempts.values()].find(
+      (attempt) =>
+        attempt.view.state === 'running' &&
+        (attempt.connectionId === config.id ||
+          (scope !== undefined && attempt.accountScope === scope)),
+    );
+    if (inTheWay) {
+      const { connectionId, engineName, view } = inTheWay;
+      // Not every device may see a sign-out, so its sentence stands alone.
+      if (view.operation === 'sign-out')
+        throw new EngineSignInError(
+          `Somebody is signing out of ${engineName} right now. Try again when that's finished.`,
+          409,
+        );
+      if (connectionId !== config.id)
+        throw new EngineSignInError(
+          `A sign-in for this account is already running at ${engineName}.`,
+          409,
+          { connectionId, engineName },
+        );
       throw new EngineSignInError(
         'A sign-in for this engine is already running.',
         409,
       );
+    }
     const live = [...this.#attempts.values()].filter(
       (attempt) => attempt.view.state === 'running',
     ).length;
@@ -552,6 +568,7 @@ export class EngineSignInService {
     const live: LiveAttempt = {
       view,
       connectionId: config.id,
+      engineName: config.name || config.id,
       accountScope: registryAuthFor(config)?.auth.terminalAccount?.scope,
       cancel,
       finish: (state, message) => {
@@ -582,7 +599,8 @@ export class EngineSignInService {
         }
         const signedIn = state === 'succeeded' && view.operation !== 'sign-out';
         if (signedIn) recordEngineAuthenticated(config);
-        engineAccountChanged(config.id);
+        if (state === 'succeeded') engineAccountChanged(config.id);
+        else invalidateEngineStatus(config.id);
         onFinish();
         if (signedIn) this.#onSignedIn?.(config);
       },

@@ -74,6 +74,12 @@
   border-top: 1px solid var(--k-line);
   padding-top: var(--k-space-2);
 }
+/* A refusal that needs a third line stays inside the card. */
+@media (max-width: 780px) {
+  .engine-sign-in__methods {
+    padding-block-end: var(--k-space-2);
+  }
+}
 .engine-sign-in__methods li > div {
   flex: 1;
   min-width: 0;
@@ -82,6 +88,11 @@
 .engine-sign-in__key > button {
   flex: none;
   white-space: nowrap;
+}
+/* Its message hangs from the button. */
+.engine-sign-in__sign-out {
+  position: relative;
+  display: grid;
 }
 .engine-sign-in__keys {
   display: grid;

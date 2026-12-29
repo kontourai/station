@@ -118,14 +118,15 @@ type UnavailableFix = NonNullable<EnrichedAgentProjection['unavailableFix']>;
  */
 function evidenceSummaryNamesFailure(evidence: {
   level?: ConnectionEvidenceLevel;
-  smoke?: Pick<ConnectionSmokeEvidence, 'status' | 'freshness'>;
+  smoke?: Pick<ConnectionSmokeEvidence, 'status' | 'freshness' | 'reasonCode'>;
   check?: Pick<ConnectionCheckEvidence, 'status'> | null;
 }): boolean {
   if (
     evidence.smoke?.status === 'failed' &&
     evidence.smoke.freshness === 'fresh'
   ) {
-    return true;
+    // It answered, if not as asked: that refuses nobody a chat.
+    return evidence.smoke.reasonCode !== 'unexpected-response';
   }
   const spoken = evidence.level === 'smoke-passed' ? null : evidence.check;
   return (

@@ -70,10 +70,15 @@ const READINESS_VERDICT: Record<ProviderReadiness, ConnectionVerdict> = {
   'Unreachable — retrying': 'degraded',
   Limited: 'degraded',
   'Check failed': 'failing',
+  // It may still work, so it stops nobody; `health` keeps its own words.
+  'Unclear answer': 'ready',
   'Cannot reach provider': 'failing',
   Unreachable: 'failing',
   Disabled: 'off',
 };
+
+/** An engine that can be used and still has something to look at. */
+export const UNCLEAR_ANSWER = 'Unclear answer';
 
 export interface ConnectionHealthEvidence {
   /**
@@ -173,7 +178,10 @@ function health(
   return {
     verdict,
     label: presentation.readiness,
-    tone: connectionVerdictTone(verdict),
+    tone:
+      presentation.readiness === UNCLEAR_ANSWER
+        ? 'caution'
+        : connectionVerdictTone(verdict),
     // An engine's limited status is an observation the server recorded; a
     // model connection's degraded verdicts are all resting or transient.
     needsAttention:
@@ -181,7 +189,7 @@ function health(
       verdict === 'failing' ||
       (input.kind === 'agent' && verdict === 'degraded'),
     // Ready needs no reason and offers no fix; "Details" is not a fix.
-    ...(verdict === 'ready'
+    ...(verdict === 'ready' && presentation.readiness !== UNCLEAR_ANSWER
       ? {}
       : {
           reason: presentation.detail,

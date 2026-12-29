@@ -2,8 +2,6 @@ import {
   type AgentConnectionView,
   type ConnectionConfig,
   type ConnectionReadinessEvidence,
-  type ConnectionSmokeEvidence,
-  type ConnectionSmokeFailureReason,
   connectionCheckOutranksSmoke,
   type Prerequisite,
 } from '@kontourai/station-contracts/tool';
@@ -128,6 +126,8 @@ export type ProviderReadiness =
    * computed until something asks the provider and it answers.
    */
   | 'Saved — not verified'
+  /** The engine answered its check, but not as asked. It may be used. */
+  | 'Unclear answer'
   /** An explicit check ran against this configuration and was refused. */
   | 'Check failed'
   /**
@@ -317,35 +317,6 @@ export function blockingPrerequisite(
   );
 }
 
-/** What a failed check says when it recorded no reason Station can show. */
-const SMOKE_FAILURE_WORDS: Partial<
-  Record<ConnectionSmokeFailureReason, string>
-> = {
-  'start-failed': "The engine didn't start.",
-  timeout: "The engine didn't answer in time.",
-  'turn-failed': "The engine couldn't finish a turn.",
-  'empty-response': 'The engine answered with nothing.',
-  'unexpected-response': "The engine's answer wasn't one Station could read.",
-};
-
-/** A recorded reason that reads as an error message, not as a sentence. */
-const TRANSPORT_TEXT =
-  /\b(?:ECONN\w*|ENOENT|EPIPE|ETIMEDOUT|EAI_AGAIN)\b|fetch failed|json-?rpc|stderr|^\s*[{[]|\bat\s.+:\d+:\d+|\w+Error:/i;
-
-/**
- * Why the last connection check failed, in the words the check recorded.
- * Text that reads as a transport error is never shown: the reason's code says
- * it in Station's words instead.
- */
-function smokeFailureDetail(smoke: ConnectionSmokeEvidence): string {
-  const reason = smoke.reason?.trim();
-  if (reason && !TRANSPORT_TEXT.test(reason)) return reason;
-  return (
-    (smoke.reasonCode && SMOKE_FAILURE_WORDS[smoke.reasonCode]) ||
-    "The last connection check didn't finish."
-  );
-}
-
 /**
  * Which host-naming entry describes this remedy. The map owns the sentences;
  * this owns only the choice of which one applies, and it is deliberately the
@@ -444,7 +415,7 @@ export function resolveProviderPresentation(
         tone: 'error',
         detail:
           blocker.description?.trim() || 'The engine did not answer its check.',
-        actionLabel: 'Check connection',
+        actionLabel: 'Connect again',
       };
     }
     const presentation = REMEDY_PRESENTATION[remedy];
@@ -469,7 +440,7 @@ export function resolveProviderPresentation(
       detail: slow
         ? ACP_SLOW_DETAIL
         : (input.acpProbeStatus.reason ?? 'The engine check failed.'),
-      actionLabel: 'Retry check',
+      actionLabel: 'Connect again',
     };
   }
 
@@ -478,12 +449,14 @@ export function resolveProviderPresentation(
     input.readinessEvidence?.smoke.status === 'failed' &&
     input.readinessEvidence.smoke.freshness === 'fresh'
   ) {
+    const { smoke } = input.readinessEvidence;
+    const unclear = smoke.reasonCode === 'unexpected-response';
     return {
       brand,
-      readiness: 'Check failed',
-      tone: 'error',
-      detail: smokeFailureDetail(input.readinessEvidence.smoke),
-      actionLabel: 'Check connection',
+      readiness: unclear ? 'Unclear answer' : 'Check failed',
+      tone: unclear ? 'warn' : 'error',
+      detail: smoke.reason ?? "The last connection check didn't finish.",
+      actionLabel: 'Check again',
     };
   }
   if (input.setup?.state === 'ready') {
@@ -670,7 +643,11 @@ export function resolveProviderPresentation(
       readiness: 'Unreachable',
       tone: 'error',
       detail: 'Station cannot reach it right now.',
-      actionLabel: input.readOnly ? 'Details' : 'Reconnect',
+      actionLabel: input.readOnly
+        ? 'Details'
+        : input.kind === 'agent'
+          ? 'Connect again'
+          : 'Reconnect',
     };
   }
 

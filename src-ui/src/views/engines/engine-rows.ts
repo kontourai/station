@@ -1,11 +1,6 @@
 /**
- * What each Engines row says and which group it sits in, derived once from what
- * Station recorded.
- *
- * "What can run now" means checked: Station verified the engine's sign-in, or,
- * for Station's own engine, a provider passed its check. An engine that is
- * ready but has no sign-in check is never listed there; it has its own group,
- * so nine engines no longer read READY because their program was found.
+ * Checking engines stay where a successful answer would put them. An engine
+ * that stays silent moves to Needs attention and can reconnect without a send.
  */
 
 import { STATION_AGENT_ID } from '@kontourai/station-contracts/agent-identity';
@@ -29,8 +24,10 @@ import {
   deriveConnectionHealth,
   engineHealthInput,
   modelHealthInput,
+  UNCLEAR_ANSWER,
 } from '../connections-hub/connection-health';
 import type { ProviderConnection } from '../provider-settings/types';
+import { engineRepair } from './engine-repair';
 
 export type EngineGroupId =
   | 'running'
@@ -75,12 +72,14 @@ export interface EngineRowModel {
   /** Why an engine needs attention, in words. */
   reason?: string;
   /**
-   * What the "Retry check" and "See why" actions do; only attention rows. A
+   * What the repair and "See why" actions do; only attention rows, and one
+   * whose answer was unclear. A
    * row whose fix is somewhere else (Station's own engine, fixed on
-   * Providers) names that place and offers no Retry check.
+   * Providers) names that place and offers no repair.
    */
   attention?: {
-    retry: 'acp' | 'connection' | null;
+    /** `check` sends the engine a message; the others only connect to it. */
+    retry: 'acp' | 'connection' | 'check' | null;
     /** The engine only stayed silent, so asking it again sends no message. */
     silent?: true;
     fix?: { label: string; to: string };
@@ -253,6 +252,15 @@ function savedEngineRow(
       },
     };
 
+  // It answered, if not as asked: it stays where it can be used, marked.
+  const unclear =
+    health.label === UNCLEAR_ANSWER
+      ? ({
+          status: { label: UNCLEAR_ANSWER, tone: 'caution' },
+          attention: { retry: 'check' },
+        } as const)
+      : undefined;
+
   if (builtIn) {
     const { ready, failing, unchecked, waiting } = stationProviders(providers);
     // It stands where it will be once it has answered, so nothing moves.
@@ -269,6 +277,7 @@ function savedEngineRow(
         group: 'running',
         status: { label: 'Ready', tone: 'positive' },
         runsThrough: { kind: 'providers', ready, failing },
+        ...unclear,
       };
     // Station's own engine failed its own check: re-checking it is the fix.
     if (health.verdict !== 'ready')
@@ -280,7 +289,10 @@ function savedEngineRow(
           tone: failing.length > 0 ? 'negative' : 'caution',
         },
         ...(health.reason ? { reason: health.reason } : {}),
-        attention: { retry: 'connection' },
+        attention: {
+          retry:
+            engineRepair(health.action) === 'check' ? 'check' : 'connection',
+        },
         runsThrough: { kind: 'providers', ready, failing },
       };
     // Its own check passed but no provider did: the fix is on Providers, so
@@ -342,12 +354,14 @@ function savedEngineRow(
         status: proxy
           ? { label: 'Ready', tone: 'positive' }
           : { label: 'Signed in', tone: 'positive' },
+        ...unclear,
       };
     return {
       ...base,
       group: 'unchecked',
       runsThrough,
       status: { label: 'Not checked', tone: 'neutral' },
+      ...unclear,
     };
   }
 
@@ -375,7 +389,9 @@ function savedEngineRow(
     runsThrough,
     status,
     ...(health.reason ? { reason: health.reason } : {}),
-    attention: { retry: null },
+    attention: {
+      retry: engineRepair(health.action) === 'check' ? 'check' : null,
+    },
     ...(lastTried(connection) ? { lastTriedAt: lastTried(connection) } : {}),
   };
 }

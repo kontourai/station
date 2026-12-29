@@ -190,7 +190,7 @@ describe('what can run now', () => {
     expect(failedOnly[0].reason).toBe('Z.AI failed its last check.');
   });
 
-  test("Station's own engine sends a failing provider to Providers, with no Retry check that could not mend it", () => {
+  test("Station's own engine sends a failing provider to Providers, with no Connect again that could not mend it", () => {
     const [row] = build([STATION], { providers: [FAILED] });
     expect(row.reason).toBe('Z.AI failed its last check.');
     expect(row.attention).toEqual({
@@ -240,7 +240,7 @@ describe('what can run now', () => {
     });
   });
 
-  test("Station's own engine whose own check failed keeps Retry check", () => {
+  test("Station's own engine whose own check failed keeps Connect again", () => {
     const [row] = build([{ ...STATION, status: 'error' }], {
       providers: [PASSED],
     });

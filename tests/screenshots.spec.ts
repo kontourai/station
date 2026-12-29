@@ -58,6 +58,7 @@ import {
 } from './helpers/connection-fixtures';
 import { routeCoreUpdateCheck } from './helpers/core-update-route';
 import { resolveE2EApiBase } from './helpers/e2e-target';
+import { engineCheckScreens } from './helpers/engine-check-gallery';
 import { assertFirstRunEngineChoice } from './helpers/first-run-engine-choice';
 import { rejectUnexpectedFixtureRequest, test } from './helpers/fixture-audit';
 import {
@@ -110,6 +111,7 @@ import {
   auditGalleryScreen,
   type GalleryUiAudit,
 } from './helpers/gallery-ui-audit';
+import { hubSetupScreens } from './helpers/hub-setup-gallery';
 import {
   emulateKeyboard,
   installKeyboardEmulation,
@@ -10655,6 +10657,8 @@ const SCREENS: Screen[] = [
   ...projectRepositorySourceScreens(),
   ...projectOverviewScreens(),
   ...privacyScreens(),
+  ...hubSetupScreens(),
+  ...engineCheckScreens(),
   ...[DESKTOP, MOBILE].map((viewport): Screen => {
     const slug = 'gallery-project-retry-board';
     const layout = {

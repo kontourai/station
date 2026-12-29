@@ -44,6 +44,7 @@ import { useCustomizeDetailHeader } from '../CustomizeSectionFrame';
 import { filterProviderChoices } from '../provider-settings/providerChoiceSearch';
 import type { ProviderConnection } from '../provider-settings/types';
 import { capabilitiesForType } from '../provider-settings/utils';
+import { HubIcon } from './HubIcon';
 import { ProxyEngineRows } from './ProxyEngines';
 import {
   type CatalogueGroup,
@@ -57,6 +58,7 @@ import {
   addFoundWords,
   addUnconfirmedWords,
   checkRefusalWords,
+  shortReason,
 } from './provider-check-words';
 import { type Recheck, useProviderCheck } from './useProviderCheck';
 import { useSubscriptionProviders } from './useSubscriptionProviders';
@@ -117,6 +119,20 @@ function Steps({ at, way }: { at: 0 | 1 | 2; way?: CatalogueWay }) {
   );
 }
 
+/** Added by its own address: a hub, a proxy or a custom endpoint. */
+function byAddress(way: CatalogueWay): boolean {
+  return way.setup.kind === 'connection' && way.setup.askAddress === true;
+}
+
+/** "Hub", or "Hub 2" when that name is taken, so a second one can be told apart. */
+function freeName(base: string, taken: readonly string[]): string {
+  const used = new Set(taken.map((name) => name.trim().toLowerCase()));
+  let name = base;
+  for (let count = 2; used.has(name.toLowerCase()); count += 1)
+    name = `${base} ${count}`;
+  return name;
+}
+
 function SubscriptionStatus({ engineId }: { engineId: string }) {
   const scope = useHostRequestAuthorityScope();
   const accounts = useEngineAccountsQuery(
@@ -157,6 +173,7 @@ function ChooseStep({
       way.name,
       way.desc,
       group.service,
+      ...(way.finds ?? []),
     ]);
   }, [query]);
 
@@ -168,12 +185,16 @@ function ChooseStep({
       <PageRow
         key={way.id}
         icon={
-          <BrandIcon
-            name={way.name}
-            id={way.id}
-            icon={group.brand ? `brand:${group.brand}` : undefined}
-            size={24}
-          />
+          byAddress(way) ? (
+            <HubIcon name={way.name} />
+          ) : (
+            <BrandIcon
+              name={way.name}
+              id={way.id}
+              icon={group.brand ? `brand:${group.brand}` : undefined}
+              size={24}
+            />
+          )
         }
         title={way.name}
         tag={way.tag ? <Tag>{way.tag}</Tag> : undefined}
@@ -202,7 +223,7 @@ function ChooseStep({
           type="search"
           value={query}
           onChange={(event) => setQuery(event.target.value)}
-          placeholder='e.g. "Claude", "GLM", "Bedrock"'
+          placeholder='e.g. "Claude", "LiteLLM", "Bedrock"'
         />
       </Field>
       {matches ? (
@@ -317,10 +338,16 @@ interface Refusal {
 
 function KeyStep({
   way,
+  savedNames,
+  engineName,
   onBack,
   onVerified,
 }: {
   way: CatalogueWay;
+  /** The names in use, for one nobody typed. */
+  savedNames: readonly string[];
+  /** The engine whose page sent the person here. */
+  engineName?: string;
   onBack: () => void;
   onVerified: (
     saved: ProviderConnection,
@@ -339,9 +366,9 @@ function KeyStep({
   const authId = useId();
   const profileId = useId();
   const choiceId = useId();
-  const addressErrorId = useId();
-  const regionErrorId = useId();
-  const keyErrorId = useId();
+  const addressNoteId = useId();
+  const regionNoteId = useId();
+  const keyNoteId = useId();
   const [key, setKey] = useState('');
   // Counts the refusals that emptied the key field; the button that had focus
   // is disabled by then, so focus moves to the field.
@@ -354,12 +381,9 @@ function KeyStep({
   // A proxy or custom endpoint is named by the person; the placeholder shows
   // how, and the name it would otherwise get is used when they leave it empty.
   const endpoint = Boolean(setup?.askAddress && setup.keyOptional);
-  const fallbackName =
-    way.id === 'proxy'
-      ? 'Proxy'
-      : way.id === 'custom'
-        ? 'Custom endpoint'
-        : way.name;
+  const fallbackName = endpoint
+    ? freeName(way.id === 'proxy' ? 'Hub' : 'Custom endpoint', savedNames)
+    : way.name;
   const [name, setName] = useState(endpoint ? '' : fallbackName);
   const [apiFormat, setApiFormat] = useState<ApiFormatChoice>('detect');
   const [addressTouched, setAddressTouched] = useState(false);
@@ -528,8 +552,8 @@ function KeyStep({
       : field === 'address' && endpoint && addressTouched && addressEmpty
         ? EMPTY_ADDRESS_WORDS
         : undefined;
-  // The refusal is announced and read as the field's description, so a screen
-  // reader hears it after a check and again on the field.
+  // Field replaces the hint with its error. Both use the same description
+  // id so the input always points to the message the person can see.
   const refusalNote = (field: Refusal['field'], errorId: string) => {
     const words = errorFor(field);
     return words ? (
@@ -540,6 +564,11 @@ function KeyStep({
   };
   return (
     <form className="add-provider__key page-measure" onSubmit={submit}>
+      {endpoint && engineName && (
+        <p className="provider-page__quiet">
+          {`For ${engineName}. Its chats go through this address only after you confirm it at the end.`}
+        </p>
+      )}
       {endpoint && (
         <Field label="Name" htmlFor={nameId}>
           <Input
@@ -557,7 +586,14 @@ function KeyStep({
         <Field
           label="Address"
           htmlFor={addressId}
-          error={refusalNote('address', addressErrorId)}
+          error={refusalNote('address', addressNoteId)}
+          hint={
+            endpoint ? (
+              <span
+                id={addressNoteId}
+              >{`Station connects from its own computer. That’s where localhost points.${way.id === 'proxy' ? ' Try http://localhost:8317 for CLIProxyAPI or http://localhost:4000 for LiteLLM.' : ''}`}</span>
+            ) : undefined
+          }
         >
           <Input
             id={addressId}
@@ -565,7 +601,9 @@ function KeyStep({
             value={address}
             placeholder="e.g. http://localhost:8317"
             invalid={Boolean(errorFor('address'))}
-            aria-describedby={errorFor('address') ? addressErrorId : undefined}
+            aria-describedby={
+              endpoint || errorFor('address') ? addressNoteId : undefined
+            }
             onChange={(event) => setAddress(event.target.value)}
             onBlur={() => setAddressTouched(true)}
           />
@@ -575,8 +613,12 @@ function KeyStep({
         <Field
           label="Region"
           htmlFor={regionId}
-          error={refusalNote('region', regionErrorId)}
-          hint={`Station uses the AWS sign-in already ${currentDeviceNoun().onStationComputer}.`}
+          error={refusalNote('region', regionNoteId)}
+          hint={
+            <span
+              id={regionNoteId}
+            >{`Station uses the AWS sign-in already ${currentDeviceNoun().onStationComputer}.`}</span>
+          }
         >
           <Input
             id={regionId}
@@ -584,7 +626,7 @@ function KeyStep({
             value={region}
             placeholder="e.g. us-east-1"
             invalid={Boolean(errorFor('region'))}
-            aria-describedby={errorFor('region') ? regionErrorId : undefined}
+            aria-describedby={regionNoteId}
             onChange={(event) => setRegion(event.target.value)}
           />
         </Field>
@@ -607,13 +649,21 @@ function KeyStep({
           label="AWS profile"
           htmlFor={profileId}
           hint={
-            awsProfiles.data?.profiles.length === 0
-              ? 'Add named profiles to ~/.aws/config on the computer Station runs on to choose one.'
-              : undefined
+            awsProfiles.data?.profiles.length === 0 ? (
+              <span id={`${profileId}-hint`}>
+                Add named profiles to ~/.aws/config on the computer Station runs
+                on to choose one.
+              </span>
+            ) : undefined
           }
         >
           <Select
             id={profileId}
+            aria-describedby={
+              awsProfiles.data?.profiles.length === 0
+                ? `${profileId}-hint`
+                : undefined
+            }
             value={profile}
             onChange={(event) => setProfile(event.target.value)}
           >
@@ -630,11 +680,13 @@ function KeyStep({
         <Field
           label={endpoint ? 'Key' : keyLabel}
           htmlFor={keyId}
-          error={refusalNote('key', keyErrorId)}
+          error={refusalNote('key', keyNoteId)}
           hint={
-            endpoint
-              ? 'Only if the server needs one. Engines can only be routed through a proxy that has a key.'
-              : "The key stays on this Station. Agents can't read it, and it never appears in chats."
+            <span id={keyNoteId}>
+              {endpoint
+                ? 'Station can use an address without a key. Claude Code and Codex can only be routed through one that has a key.'
+                : "The key stays on this Station. Agents can't read it, and it never appears in chats."}
+            </span>
           }
         >
           <Input
@@ -645,7 +697,7 @@ function KeyStep({
             value={key}
             disabled={busy}
             invalid={Boolean(errorFor('key'))}
-            aria-describedby={errorFor('key') ? keyErrorId : undefined}
+            aria-describedby={keyNoteId}
             placeholder="Paste the key"
             onChange={(event) => setKey(event.target.value)}
           />
@@ -685,10 +737,16 @@ function KeyStep({
         <Field
           label="Default model"
           htmlFor={choiceId}
-          hint="More than one model is installed. Choose the one Station should use by default."
+          hint={
+            <span id={`${choiceId}-hint`}>
+              More than one model is installed. Choose the one Station should
+              use by default.
+            </span>
+          }
         >
           <Select
             id={choiceId}
+            aria-describedby={`${choiceId}-hint`}
             value={model}
             onChange={(event) => setModel(event.target.value)}
           >
@@ -757,10 +815,16 @@ function KeyStep({
               <Field
                 label="Default model"
                 htmlFor={modelId}
-                hint="Station sends one short test message to it when the provider lists no models."
+                hint={
+                  <span id={`${modelId}-hint`}>
+                    Station sends one short test message to it when the provider
+                    lists no models.
+                  </span>
+                }
               >
                 <Input
                   id={modelId}
+                  aria-describedby={`${modelId}-hint`}
                   type="text"
                   value={model}
                   placeholder="e.g. glm-5.3"
@@ -804,7 +868,7 @@ function KeyStep({
         {usesKey && (!endpoint || key.trim())
           ? 'Nothing is saved until the key works.'
           : 'Nothing is saved until Station reaches it.'}{' '}
-        {/* A category ("Proxy or gateway") is not a name, so it is not quoted. */}
+        {/* A category ("Hub or proxy") is not a name, so it is not quoted. */}
         {`${setup.askAddress ? 'If it' : `If ${way.name}`} lists no models, the check sends one short test message, which it may charge for.`}
       </p>
       <div className="add-provider__actions">
@@ -836,24 +900,53 @@ function modelNames(
 
 function VerifiedStep({
   way,
+  current,
   saved,
   check,
   recheck,
   engines,
+  intended,
 }: {
   way: CatalogueWay;
+  current: ProviderConnection | undefined;
   saved: ProviderConnection;
   check: ConnectionPreSaveCheck;
   recheck: Recheck;
-  engines: readonly AgentConnectionView[];
+  /** `undefined` until they were read. */
+  engines: readonly AgentConnectionView[] | undefined;
+  /** The engine whose page sent the person here. */
+  intended?: AgentConnectionView;
 }) {
   const { navigate } = useNavigation();
-  const listed = check.modelCount ?? check.models.length;
-  const names = modelNames(check.models);
-  // An address the person added is listed by format, with what its own check
-  // just found: Claude Code, Codex and OpenCode, as on its page. A service
-  // preset keeps its two plain rows.
-  const byAddress = way.setup.kind === 'connection' && way.setup.askAddress;
+  // Only Station can tell whether a saved key changed. Its current check
+  // retires the format answers on edits, even if a key is still configured.
+  const listsFormats = byAddress(way);
+  const evidence = current?.readinessEvidence?.check;
+  const turnedOff = listsFormats && current?.enabled === false;
+  const confirmed =
+    !turnedOff &&
+    recheck.state === 'passed' &&
+    (!listsFormats ||
+      (current?.config.baseUrl === saved.config.baseUrl &&
+        current?.config.apiFormat === saved.config.apiFormat &&
+        evidence?.status === 'passed' &&
+        !!evidence.formats));
+  const routed =
+    intended?.enabled && intended.config.proxyConnectionId === saved.id;
+  const listed = listsFormats ? 0 : (check.modelCount ?? check.models.length);
+  const names = listsFormats ? '' : modelNames(check.models);
+  const stationRow = (
+    <PageRow
+      title="Station's own engine"
+      description={
+        listsFormats
+          ? 'Choose a model from this provider in a Station chat.'
+          : names
+            ? `${names} ${listed > 1 ? 'appear' : 'appears'} in the model picker for Station chats.`
+            : 'Its models appear in the model picker for Station chats.'
+      }
+    />
+  );
   useCustomizeDetailHeader(
     useMemo(
       () => ({ title: saved.name, subtitle: way.desc }),
@@ -862,7 +955,7 @@ function VerifiedStep({
   );
   return (
     <div className="add-provider__verified page-measure">
-      {recheck.state === 'passed' ? (
+      {confirmed ? (
         <PageCallout
           calloutId="provider-verified"
           tone="positive"
@@ -877,12 +970,26 @@ function VerifiedStep({
             names
               ? `${names}${listed > check.models.length ? ' and more' : ''}.`
               : undefined,
-            check.testMessage === 'sent'
+            !listsFormats && check.testMessage === 'sent'
               ? 'A short test message was sent to confirm.'
               : undefined,
           ]
             .filter(Boolean)
             .join(' ') || undefined}
+        </PageCallout>
+      ) : turnedOff ? (
+        <PageCallout
+          calloutId="provider-turned-off"
+          tone="warning"
+          filled
+          icon={<WarningGlyph />}
+          role="alert"
+          titleAs="h2"
+          title={`${current.name} is turned off.`}
+          ariaLabel="Provider turned off"
+        >
+          Open the provider, select Enabled under Advanced and save before
+          routing an engine through it.
         </PageCallout>
       ) : (
         <PageCallout
@@ -895,51 +1002,61 @@ function VerifiedStep({
           title={`${saved.name} is saved, but Station could not confirm it afterwards.`}
           ariaLabel="Provider saved, not confirmed"
         >
-          The check before saving passed. Open the provider page and choose
-          Retry check to see where it stands.
+          {recheck.state === 'failed'
+            ? (shortReason(recheck.reason) ??
+              'The connection check failed after saving.')
+            : recheck.state === 'unknown'
+              ? 'Station received no result for the check after saving.'
+              : 'Station needs to check the saved address and its formats again.'}{' '}
+          Open the provider and choose Retry check.
         </PageCallout>
       )}
-      <PageGroup label="What can use it">
-        <PageGroupList>
-          <PageRow
-            title="Station's own engine"
-            description={
-              names
-                ? `${names} ${listed > 1 ? 'appear' : 'appears'} in the model picker for Station chats.`
-                : 'Its models appear in the model picker for Station chats.'
-            }
-          />
-          {byAddress ? (
-            <ProxyEngineRows
-              provider={saved}
-              engines={engines}
-              {...(check.formats ? { formats: check.formats } : {})}
-            />
-          ) : (
-            <>
-              <PageRow
-                title="Claude Code"
-                status={<StatusChip tone="neutral">Not offered</StatusChip>}
-                description="Claude Code needs a provider that answers in Anthropic's format, through a proxy."
+      {confirmed && (
+        <PageGroup label="What can use it">
+          <PageGroupList>
+            {!intended && stationRow}
+            {listsFormats && current ? (
+              <ProxyEngineRows
+                provider={current}
+                engines={engines}
+                intended={intended?.id}
               />
-              <PageRow
-                title="OpenCode"
-                status={<StatusChip tone="neutral">Not offered</StatusChip>}
-                description="OpenCode keeps its own provider setup. Add it in OpenCode itself."
-              />
-            </>
-          )}
-        </PageGroupList>
-      </PageGroup>
+            ) : (
+              <>
+                <PageRow
+                  title="Claude Code"
+                  status={<StatusChip tone="neutral">Not offered</StatusChip>}
+                  description="Claude Code needs a provider that answers in Anthropic's format, through a proxy."
+                />
+                <PageRow
+                  title="OpenCode"
+                  status={<StatusChip tone="neutral">Not offered</StatusChip>}
+                  description="OpenCode keeps its own provider setup. Add it in OpenCode itself."
+                />
+              </>
+            )}
+            {intended && stationRow}
+          </PageGroupList>
+        </PageGroup>
+      )}
       <div className="add-provider__actions">
         <Button
-          variant="primary"
-          onClick={() => navigate('/customize/providers')}
+          variant={confirmed && (!intended || routed) ? 'primary' : 'secondary'}
+          onClick={() =>
+            navigate(
+              intended
+                ? `/customize/engines/${encodeURIComponent(intended.id)}`
+                : '/customize/providers',
+            )
+          }
         >
-          Done
+          {intended ? `Back to ${intended.name}` : 'Done'}
         </Button>
-        <Button onClick={() => navigate(`/customize/providers/${saved.id}`)}>
-          Open provider page
+        <Button
+          variant={confirmed ? 'secondary' : 'primary'}
+          onClick={() => navigate(`/customize/providers/${saved.id}`)}
+        >
+          {confirmed ? 'Open provider page' : 'Open provider'}
         </Button>
       </div>
     </div>
@@ -965,6 +1082,18 @@ export function AddProviderPage({
   const signedInEngines = useMemo(
     () => new Set(subscriptions.providers.map((entry) => entry.id)),
     [subscriptions.providers],
+  );
+  // "Add a hub or proxy" on an engine's page names that engine. It stays the
+  // one this is for; an id Station doesn't know says nothing.
+  const [intendedId] = useState(() =>
+    typeof window === 'undefined'
+      ? null
+      : new URLSearchParams(window.location.search).get('engine'),
+  );
+  const intended = engines.data?.find(
+    (entry) =>
+      entry.id === intendedId &&
+      (entry.type === 'claude' || entry.type === 'codex'),
   );
   // A service found on this computer opens straight at its check.
   const [step, setStep] = useState<Step>(() => {
@@ -1016,6 +1145,8 @@ export function AddProviderPage({
           {step.name === 'key' ? (
             <KeyStep
               way={step.way}
+              savedNames={saved.map((provider) => provider.name ?? '')}
+              engineName={intended?.name}
               onBack={() => setStep({ name: 'choose' })}
               onVerified={(savedProvider, check, recheck) =>
                 setStep({
@@ -1031,9 +1162,11 @@ export function AddProviderPage({
             <VerifiedStep
               way={step.way}
               saved={step.saved}
+              current={saved.find((provider) => provider.id === step.saved.id)}
               check={step.check}
               recheck={step.recheck}
-              engines={engines.data ?? []}
+              engines={engines.data}
+              intended={intended}
             />
           )}
         </>
