@@ -118,8 +118,10 @@ async function relay(
   const app = new Hono();
   let outer = new Hono();
   app.all('/api/orchestration/*', (c) => outer.fetch(c.req.raw));
+  const metricsLog: RuntimeContext['metricsLog'] = [];
   const ctx = {
     monitoringEvents: [],
+    metricsLog,
     get orchestrationEventStore() {
       return store;
     },
@@ -355,6 +357,12 @@ async function relay(
 
   return {
     responses,
+    expectFinalizedOnce: () =>
+      vi.waitFor(() =>
+        expect(metricsLog).toEqual([
+          expect.objectContaining({ event: 'completion', agentSlug: agentId }),
+        ]),
+      ),
     createModel,
     getMemory,
     streamText,
@@ -827,6 +835,7 @@ test('the real relay keeps a setup failure after SSE opens unconfirmed across re
   expect(f.claim).toHaveBeenCalledOnce();
   expect(f.streamText).not.toHaveBeenCalled();
   expect(f.store.listEventPayloads(threadId, ['turn.started'])).toEqual([]);
+  await f.expectFinalizedOnce();
   await f.restart();
   await expect(f.sdk.continue('relay-key')).rejects.toMatchObject({
     status: 409,
@@ -859,6 +868,7 @@ test('the real relay preserves acceptance when the invoked model stream subseque
   expect(f.store.listEventPayloads(threadId, ['turn.started'])).toEqual([
     expect.objectContaining({ turnId: accepted.providerTurnId }),
   ]);
+  await f.expectFinalizedOnce();
   expect(await f.sdk.continue('relay-key')).toMatchObject({
     providerTurnId: accepted.providerTurnId,
   });
@@ -965,6 +975,7 @@ test.each(['applied', 'unavailable'] as const)(
       await expect(f.send()).resolves.toMatchObject({
         receipt: { status: 'accepted' },
       });
+      await f.expectFinalizedOnce();
       expect(f.streamText).toHaveBeenCalledOnce();
       expect(f.relayCalls()).toBe(2);
     } else {
@@ -1003,7 +1014,8 @@ test('fixing saved provider configuration admits a new key without replaying the
   await expect(f.sdk.continue('new-key')).resolves.toMatchObject({
     conversationId,
   });
-  await vi.waitFor(() => expect(f.streamText).toHaveBeenCalledOnce());
+  await f.expectFinalizedOnce();
+  expect(f.streamText).toHaveBeenCalledOnce();
   expect(f.createModel).toHaveBeenCalledWith(
     expect.objectContaining({
       execution: expect.objectContaining({ modelConnectionId: 'first' }),

@@ -28953,9 +28953,14 @@ describe('OrchestrationService', () => {
       .spyOn(AbortSignal, 'timeout')
       .mockReturnValue(limit.signal);
     try {
-      const silent = Object.assign(new FakeAdapter('acp', []), {
-        getPrerequisites: () => new Promise<never>(() => undefined),
-      });
+      const silent = new FakeAdapter('acp');
+      const check = vi
+        .spyOn(silent, 'getPrerequisites')
+        .mockImplementation(() => {
+          // Fire only after the public start has reached the selected engine.
+          queueMicrotask(() => limit.abort());
+          return new Promise<never>(() => undefined);
+        });
       const service = new OrchestrationService({
         adapterRegistry: createRegistry([silent]),
         eventBus,
@@ -28963,13 +28968,21 @@ describe('OrchestrationService', () => {
         logger: { debug: vi.fn(), warn: vi.fn() },
         readAddedEngineName: async (id) => (id === 'kiro' ? 'My Kiro' : id),
       });
-      const refused = service['assertAdapterReady'](silent, 'kiro');
-      limit.abort();
+      const refused = service.dispatch({
+        type: 'startSession',
+        input: {
+          threadId: 'silent-kiro-thread',
+          provider: 'acp',
+          metadata: { connectionId: 'kiro' },
+        },
+      });
       await expect(refused).rejects.toMatchObject({
         code: 'engine_no_answer',
         message: expect.stringMatching(/^My Kiro has not answered yet/),
       });
+      expect(check).toHaveBeenCalledWith({ connectionId: 'kiro' });
       expect(timeout).toHaveBeenCalledWith(25_000);
+      expect(silent.startSession).not.toHaveBeenCalled();
     } finally {
       timeout.mockRestore();
     }
