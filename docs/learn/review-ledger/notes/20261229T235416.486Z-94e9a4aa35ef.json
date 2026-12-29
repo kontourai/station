@@ -1,0 +1,7 @@
+{
+  "revision": "b928332d6638dfb7b2cca0e138efdf5fbccf7919",
+
+  "notes": [
+    {"path":"docs/design/placement.md","note":"Checked the Agents layout against ChildWorkRow, ModelIcon and BrandIcon. The transparent engine and model styling now leaves the shared initials tile intact. The existing glyph fallbacks, kind and activity marks, paired Station label, timestamps, ordering and Stop controls are unchanged.","inputs":["src-ui/src/workspace-panes/agents/AgentsWorkspacePane.css"]}
+  ]
+}
