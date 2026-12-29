@@ -637,28 +637,23 @@ test.each([1440, 390, 320])(
             await page
               .getByRole('button', { name: 'Save', exact: true })
               .click();
-            await page.getByText('Not saved', { exact: true }).waitFor();
-            const refusal = page.getByRole('alert').filter({
-              hasText: engineChangeRefusal,
-            });
-            const reason = refusal.getByText(engineChangeRefusal, {
-              exact: true,
-            });
-            await reason.waitFor();
-            const [callout, form, reasonBox] = await Promise.all([
+            const refusal = page.locator('.settled-outcome > [data-tone]');
+            await refusal
+              .getByText(`Not saved: ${engineChangeRefusal}`)
+              .waitFor();
+            const [strip, save] = await Promise.all([
               refusal.boundingBox(),
-              page.locator('.agent-page__panel .page-measure').boundingBox(),
-              reason.boundingBox(),
+              page
+                .getByRole('button', { name: 'Save', exact: true })
+                .boundingBox(),
             ]);
-            expect(callout?.x).toBe(form?.x);
-            expect(callout?.width).toBe(form?.width);
-            expect(reasonBox!.x).toBeGreaterThan(callout!.x);
-            expect(reasonBox!.x + reasonBox!.width).toBeLessThan(
-              callout!.x + callout!.width,
-            );
+            expect(strip!.x).toBeGreaterThanOrEqual(0);
+            expect(strip!.x + strip!.width).toBeLessThanOrEqual(width);
+            // Beside its button, never on it.
             expect(
-              await reason.evaluate((element) => element.scrollWidth),
-            ).toBeLessThanOrEqual(Math.ceil(reasonBox!.width));
+              strip!.y >= save!.y + save!.height - 1 ||
+                strip!.y + strip!.height <= save!.y + 1,
+            ).toBe(true);
             await capture('agent-engine-change-refusal');
             await page
               .getByRole('button', { name: 'Discard', exact: true })

@@ -4,12 +4,12 @@
  * A write may say **Saved** only when Station proves this write landed, and
  * **Not saved** only when Station proves it did not. An answer can get lost
  * on the way (a timeout, a gateway error, a lost connection). Then the control
- * goes on saying **Saving…**, later **Still saving…**, while `settleWrite`
- * looks until it knows. So does a write that takes long. The person never has to press anything to learn it.
+ * says **No answer yet** while `settleWrite` looks until it knows. A write that
+ * only takes long says **Still saving…**. The person never has to press anything to learn it.
  *
  * - Proof it landed: the write answered, or a read named this write's own
  *   effect (`readBack` answers `applied`).
- * - Proof it was refused: a 4xx carrying the refusal marker (`persisted:
+ * - Proof it was refused: an answer carrying the refusal marker (`persisted:
  *   false`), or a structured refusal the caller names in `refusal`. A status
  *   alone is never proof: the same 4xx can follow a write that landed, and a
  *   proxy answers 404 for a route that exists.
@@ -50,8 +50,10 @@ export type WriteState =
   | { kind: 'idle' }
   | {
       kind: 'saving';
-      /** Its answer got lost and Station is finding out. */
+      /** It takes longer than the first moments. */
       slow?: boolean;
+      /** Its answer got lost and Station is finding out. */
+      lost?: boolean;
       /** The Station does not answer at the moment. */
       stationAway?: boolean;
     }
@@ -119,7 +121,7 @@ interface Options<I, R> {
    * filled, and always for a form with a secret field.
    */
   keep?: {
-    /** Names the Station, the person and the form. */
+    /** `keptInputKey(authority, 'agent', slug)`. */
     key: string;
     /** Fills the form again. Returns the input to go on with. */
     restore: (input: I) => I;
@@ -173,12 +175,7 @@ const NOT_DONE: WriteState = {
  * before storing anything. The SDK keeps the marker on the error it throws.
  */
 function refusedBeforeWriting(error: unknown): error is StationHttpError {
-  return (
-    error instanceof StationHttpError &&
-    error.status >= 400 &&
-    error.status < 500 &&
-    error.persisted === false
-  );
+  return error instanceof StationHttpError && error.persisted === false;
 }
 
 const returnTo = (path: string) => () => navigationStore.navigate(path);
@@ -267,7 +264,7 @@ export function useSettledWrite<I, R = unknown>(options: Options<I, R>) {
       const refusedAs = (error: unknown): WriteState | undefined => {
         const known =
           options().refusal?.(error, input) ??
-          (refusedBeforeWriting(error) ? { retryable: true } : undefined);
+          (refusedBeforeWriting(error) ? {} : undefined);
         return (
           known && {
             kind: 'refused',
@@ -278,7 +275,13 @@ export function useSettledWrite<I, R = unknown>(options: Options<I, R>) {
               (refusedBeforeWriting(error) && error.message
                 ? error.message
                 : errorText(error)),
-            retryable: known.retryable ?? !known.fix,
+            // Without permission, or against a policy, it stays refused.
+            retryable:
+              known.retryable ??
+              !(
+                known.fix ||
+                (error instanceof StationHttpError && error.status === 403)
+              ),
             ...(known.fix ? { fix: known.fix } : {}),
           }
         );
@@ -333,7 +336,9 @@ export function useSettledWrite<I, R = unknown>(options: Options<I, R>) {
           return promised() ? options().write(input) : undefined;
         },
         resends: promised,
-        isRefusal: (error) => refusedAs(error) !== undefined,
+        // Refusing it the second time says nothing about the first: that one
+        // may be why (a revision that has moved on). The reads tell.
+        isRefusal: (error, resent) => !resent && refusedAs(error) !== undefined,
         restarted: watchForRestart(),
         onReturn: onStationReturn,
         onProgress: (progress) => {
@@ -341,6 +346,7 @@ export function useSettledWrite<I, R = unknown>(options: Options<I, R>) {
             show({
               kind: 'saving',
               slow: true,
+              ...(progress.lost ? { lost: true } : {}),
               ...(progress.stationAway ? { stationAway: true } : {}),
             });
           else if (here()) {

@@ -27,7 +27,7 @@ import { ActionRow } from '../ActionRow';
 import { Button } from '../Button';
 import { ProposalCard } from '../chat/ProposalCard';
 import { browserTimeZone } from '../scheduler/scheduleValue';
-import { ErrorState } from '../state/ErrorState';
+import { AttachedNotice } from '../state/AttachedNotice';
 import { WriteOutcome } from '../WriteOutcome';
 
 type Receipt = SchedulerCreateResponse | ConversationScheduledJob;
@@ -47,9 +47,11 @@ export function OpenApprovedAutomation({
 }) {
   const { navigate } = useNavigation();
   const [unavailable, setUnavailable] = useState(false);
+  const [tries, setTries] = useState(0);
   const open = async () => {
     if (!scope.isCurrent()) return;
     setUnavailable(false);
+    setTries((count) => count + 1);
     try {
       const receipt = await readReceipt();
       if (scope.isCurrent() && receipt?.jobId === jobId) {
@@ -64,7 +66,7 @@ export function OpenApprovedAutomation({
     setUnavailable(true);
   };
   return (
-    <>
+    <div className="job-proposal-card__footer">
       <ActionRow
         overflowLabel="More automation actions"
         primary={
@@ -73,14 +75,18 @@ export function OpenApprovedAutomation({
           </Button>
         }
       />
-      {unavailable && (
-        <ErrorState
-          variant="compact"
-          mark="glyph"
-          title="Couldn't load this automation"
-        />
-      )}
-    </>
+      <AttachedNotice
+        notice={
+          unavailable
+            ? {
+                tone: 'warning',
+                text: "Couldn't load this automation",
+                attempt: tries,
+              }
+            : null
+        }
+      />
+    </div>
   );
 }
 export type JobProposalOutcome =
@@ -122,6 +128,7 @@ export function JobProposalCard({
   useDecisionSurface('job-proposal');
   const [declining, setDeclining] = useState(false);
   const [declineFailed, setDeclineFailed] = useState(false);
+  const [declines, setDeclines] = useState(0);
   const [checking, setChecking] = useState(false);
   const [checkFailed, setCheckFailed] = useState(false);
   const key = useRef<string | undefined>(undefined);
@@ -246,6 +253,7 @@ export function JobProposalCard({
     if (!scope.isCurrent()) return;
     setDeclining(true);
     setDeclineFailed(false);
+    setDeclines((count) => count + 1);
     try {
       if (await onDecline()) onOutcome({ kind: 'declined' });
       else setDeclineFailed(true);
@@ -384,21 +392,26 @@ export function JobProposalCard({
                   </Button>
                 }
               />
-              {declineFailed && (
-                <ErrorState
-                  variant="compact"
-                  mark="glyph"
-                  title="Couldn’t confirm that the proposal was closed."
-                />
-              )}
               <div className="job-proposal-card__footer">
-                {outcome?.kind === 'edited-copy' ? (
-                  <p role="status">
-                    You created an edited copy. The proposal is still open.
-                  </p>
-                ) : (
-                  <p>Nothing runs until you create it.</p>
-                )}
+                <AttachedNotice
+                  notice={
+                    declineFailed
+                      ? {
+                          tone: 'warning',
+                          text: 'Couldn’t confirm that the proposal was closed.',
+                          attempt: declines,
+                        }
+                      : null
+                  }
+                >
+                  {outcome?.kind === 'edited-copy' ? (
+                    <p role="status">
+                      You created an edited copy. The proposal is still open.
+                    </p>
+                  ) : (
+                    <p>Nothing runs until you create it.</p>
+                  )}
+                </AttachedNotice>
                 <Button
                   variant="ghost"
                   disabled={unavailable}

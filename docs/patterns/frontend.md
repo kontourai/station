@@ -279,7 +279,9 @@ with its feature. A new rule should have real consumers and one style owner.
   and empty states are not messages.
   [`AttachedNotice`](../../src-ui/src/components/state/AttachedNotice.tsx) shows
   it on a field, row or box: it takes over a line that is always there, or lies
-  over an edge where there is none. The result of a write beside its button is
+  over an edge where there is none. On a card in a list or column it stays
+  inside that card (`side="top"`), in few enough words for the narrowest one.
+  The result of a write beside its button is
   `WriteOutcome`. A toast is for a message whose place is gone or elsewhere,
   never a second copy. `npm run lint:component-style` refuses a new message
   outside these pieces; a state that is there when the page opens goes inside
@@ -368,8 +370,8 @@ A write ends on one chip beside its control: `WriteOutcome`
 while a read is under way, **Couldn't confirm** with **Check**, **Not saved**
 with **Retry**, or the fix for a refusal a retry cannot change (**Name taken**
 in danger, with **Use {name} 2**). **Saved** needs proof the write landed;
-**Not saved** needs proof it was refused: the Station's own `persisted: false`
-on a 4xx, or a structured code the caller names with `refusal`. Anything else is
+**Not saved** needs proof it was refused: the Station's own `persisted: false`,
+whatever the status, or a structured code the caller names with `refusal`. Anything else is
 read back first (`readBack`, which answers `applied`, `absent` or `unknown`,
 each under its own deadline). Only `applied` ends **Saved**. A read that
 succeeds but shows no sign of the write (`absent`) is still **Couldn't confirm**
@@ -385,15 +387,23 @@ repeated request key with the first result (`capabilities` on
 caller. Nobody presses anything to learn how a change ended. When an answer gets
 lost (a timeout, a gateway error, a lost connection), `settleWrite`
 (`lib/confirmed-writes/settle-write`) reads with growing pauses, and at once when
-the connection, the page or the Station returns, until it knows. The chip reads
-**Saving…**, **Still saving…** once it takes longer than a moment, **Saved**, or
-**Not saved** with **Save again**.
+the connection, the page or the Station returns, until it knows. It reads
+**Saving…** after a moment, **Still saving…** once it takes longer, **No answer
+yet** when the answer got lost, **Saved**, or **Not saved: Another device changed
+it.** with **Save again**.
 
+- A refusal must never look like a lost answer. The route says `persisted: false`
+  whenever it refuses before anything is stored or started, and the SDK throws
+  `envelopeError(response, body, fallback)`, which keeps it. A plain `Error` there
+  makes the page wait for an answer it already has.
+- In a list every row has its own `useSettledWrite`, so one row never locks the
+  others. Test it refused, lost, slow and done, each time with a second row.
 - **Saved** needs proof the write landed: its own answer, or a read that shows
   this write's effect (`readBack` answers `applied`).
 - **Not saved** needs proof it did not: a refusal as above, or a read without the
   effect from a Station that was started again since. A missing effect on the same
   running Station proves nothing, because a save can wait behind a long change.
+  Nor does refusing a second sending: the first may be the reason for it.
 - Station sends a write again by itself only when it recognizes the second request
   for certain: its id is stored in the same step as the effect, survives a
   restart, and is kept for longer than the page repeats it. Then the caller passes
@@ -408,11 +418,20 @@ the connection, the page or the Station returns, until it knows. The chip reads
   out not to be saved, the person is told where they are. `keep` fills a form again
   after a reload. Never use it for a form with a secret field.
 
+- The reason Station gave stands in the sentence. Amber with a second try where one
+  can help; red without it where it can't, such as a missing permission. A reason
+  only a developer can read (`isPlainReason`), and what two lines can't hold, is
+  behind **Details**.
+- It lies over room that is there already, so nothing moves. A `PageRow` takes it as
+  `outcome` and shows it over the gap below the row. The other places (a page's
+  buttons, a phone's bar, a card) are in `SettledOutcome.css`; a new one needs its
+  own rule there. Pass `dismissible` where it covers something.
+
 Name the words of `WriteOutcome` with
 the `DELETE_WORDS`, `RUN_WORDS` or `INSTALL_WORDS` sets; `SettledOutcome` takes its
-own `words`. Either chip sits beside its
-control, in the slot the layout gives it (`ActionRow` `status`, `PageRow`
-`outcome`, a dialog footer or a card with `lead`), and its responsive rules live
+own `words`. The chip of `WriteOutcome` sits beside its
+control, in the slot the layout gives it (`ActionRow` `status`, a dialog
+footer or a card with `lead`), and its responsive rules live
 in the shared `@media` blocks only. `WriteOutcome` renders the chip as one
 element and puts an `id` you pass on it, never on a wrapper, so `lead` makes it
 the footer's own child in every host. While the chip says **Saving…**,

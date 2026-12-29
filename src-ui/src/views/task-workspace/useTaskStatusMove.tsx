@@ -11,8 +11,10 @@ import {
   taskBoardPlacement,
 } from '@kontourai/station-contracts/task-lane';
 import {
+  type ReactNode,
   type Ref,
   useEffect,
+  useId,
   useImperativeHandle,
   useRef,
   useState,
@@ -51,6 +53,21 @@ export function taskStatusMoves(
 export function useTaskStatusMove(task: TaskRecord) {
   const write = useTaskStatusWrite(task);
   const terminal = useConfirmTerminalStatus();
+  const { state, reset } = write;
+  const refused = state.kind === 'refused';
+  // A refusal is about the Task as it stood: it goes once that has moved, or has
+  // finished starting.
+  const { status, statusLocked } = task;
+  const stood = useRef({ status, statusLocked });
+  useEffect(() => {
+    const was = stood.current;
+    stood.current = { status, statusLocked };
+    if (
+      refused &&
+      (was.status !== status || (was.statusLocked && !statusLocked))
+    )
+      reset();
+  }, [status, statusLocked, refused, reset]);
   return {
     write,
     modal: terminal.modal,
@@ -65,22 +82,27 @@ export function useTaskStatusMove(task: TaskRecord) {
 }
 
 /**
- * What came of a card's move, hung over the card so that no other card shifts.
- * A move that worked says so by changing lanes. Without an answer Station goes
- * on looking by itself, with growing pauses.
+ * What came of a card's move, in place of one of the card's own lines
+ * (`children`). A refusal goes with a press on it, with Escape in its card and
+ * when the Task moves; the card's button or menu moves it again. A move that
+ * worked says so by changing lanes. Without an answer Station goes on looking
+ * by itself, with growing pauses.
  */
 export function TaskMoveNotice({
-  write: { state, check, retry },
+  write: { state, check, reset },
+  children,
 }: {
   write: {
     state: WriteState;
     check: () => Promise<unknown>;
-    retry: () => Promise<unknown>;
+    reset: () => void;
   };
+  children: ReactNode;
 }) {
   const [attempt, setAttempt] = useState(0);
   const looks = useRef(0);
   const { kind } = state;
+  const id = useId();
   useEffect(() => {
     if (kind === 'refused') setAttempt((count) => count + 1);
     if (kind === 'saving' || kind === 'saved') looks.current = 0;
@@ -92,26 +114,51 @@ export function TaskMoveNotice({
     );
     return () => clearTimeout(timer);
   }, [kind, check]);
+  useEffect(() => {
+    const words = document.getElementById(id);
+    if (kind !== 'refused' || !words) return;
+    const card = words.closest('.task-card');
+    const press = ({ target }: MouseEvent) => {
+      if (!(target as Element).closest('button')) reset();
+    };
+    const pressKey = (event: KeyboardEvent) => {
+      const at = document.activeElement;
+      if (event.key !== 'Escape' || event.defaultPrevented) return;
+      // Elsewhere, Escape is for what is open there.
+      if (at && at !== document.body && !card?.contains(at)) return;
+      event.preventDefault();
+      reset();
+    };
+    const strip = words.parentElement;
+    strip?.addEventListener('click', press);
+    document.addEventListener('keydown', pressKey);
+    return () => {
+      strip?.removeEventListener('click', press);
+      document.removeEventListener('keydown', pressKey);
+    };
+  }, [id, kind, reset]);
   const looking = kind === 'unconfirmed' || kind === 'checking';
   return (
     <AttachedNotice
-      place="over"
+      side="top"
+      className="task-move-notice"
+      lines={2}
+      id={id}
       notice={
         state.kind === 'refused'
           ? {
               tone: 'warning',
-              text: 'Not moved',
-              detail: state.said,
-              action: state.retryable
-                ? { label: 'Move again', onClick: () => void retry() }
-                : undefined,
+              // The narrowest cards have room for one line.
+              text: `Not moved: ${state.brief ?? state.said}`,
               attempt,
             }
           : looking
             ? { tone: 'info', text: 'Still moving…' }
             : null
       }
-    />
+    >
+      {children}
+    </AttachedNotice>
   );
 }
 
@@ -124,15 +171,17 @@ export interface TaskStatusMoverHandle {
 export function TaskStatusMover({
   task,
   handleRef,
+  children,
 }: {
   task: TaskRecord;
   handleRef: Ref<TaskStatusMoverHandle>;
+  children: ReactNode;
 }) {
   const { write, modal, disabled, move } = useTaskStatusMove(task);
   useImperativeHandle(handleRef, () => ({ disabled, move }));
   return (
     <>
-      <TaskMoveNotice write={write} />
+      <TaskMoveNotice write={write}>{children}</TaskMoveNotice>
       {modal}
     </>
   );

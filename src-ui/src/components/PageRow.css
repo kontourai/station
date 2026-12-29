@@ -47,29 +47,53 @@
 /* Without a description: from the control's edge down, over the gap to the next
    row. A list whose rows have no padding of their own at the end says so in
    `--page-row-end`, or the notice would lie on the control. */
-.page-row--notice {
+.page-row--notice,
+.page-row--outcome {
   position: relative;
 }
-.page-row--notice:last-child {
+:is(.page-row--notice, .page-row--outcome):last-child {
   --page-row-end: 0px;
 }
-.page-row--notice > .attached-notice {
-  --attached-notice-line: max(
-    var(--st-picker-h, 28px),
-    var(--touch-target-min, 0px) -
-    3 *
-    var(--k-space-1)
-  );
+/* 33px lie between the control and the next row's title: the last 4 stay free.
+   One line has 4 above it as well, two lines take the rest. An opened text
+   starts at the control and grows down. */
+:is(.page-row--notice, .page-row--outcome) > .attached-notice {
+  --attached-notice-line: 25px;
+  display: flex;
+  flex-direction: column;
   inset-block-start: calc(100% - var(--page-row-end, var(--k-space-4)));
+  block-size: calc(2 * var(--k-space-4) + 1px - var(--k-space-1));
 }
-/* It fills the gap; a shadow would only dim the next row's title. Two lines of
-   text, which wider letters or a longer message need on a phone, fit it too. */
-.page-row--notice > .attached-notice > .attached-notice__strip[data-tone] {
+/* No shadow, which would only dim the next row's title. The line is drawn
+   inside, so that two lines of text fit. */
+:is(.page-row--notice, .page-row--outcome)
+  > .attached-notice
+  > .attached-notice__strip[data-tone] {
+  margin-block-start: auto;
+  min-block-size: var(--attached-notice-line);
+  border-width: 0;
+  outline: var(--k-border-thin) solid var(--tone-line);
+  outline-offset: calc(-1 * var(--k-border-thin));
   box-shadow: none;
+  line-height: 1.1;
+}
+/* After the last row there is room for all of it. */
+:is(.page-row--notice, .page-row--outcome):last-child > .attached-notice {
+  block-size: auto;
+  margin-block-start: var(--k-space-1);
+}
+:is(.page-row--notice, .page-row--outcome):last-child
+  > .attached-notice
+  > .attached-notice__strip[data-tone] {
+  padding-block: var(--k-space-1);
   line-height: 1.2;
 }
+/* Only a dialog ends right after its last row and would cut the notice off. */
+.station-dialog__body > :is(.page-row--notice, .page-row--outcome):last-child {
+  margin-block-end: var(--k-space-5);
+}
 /* The rest of a thumb's height is below, not on the control. */
-.page-row--notice > .attached-notice .button::after {
+:is(.page-row--notice, .page-row--outcome) > .attached-notice .button::after {
   inset-block: calc(-1 * var(--k-border-thin))
     calc(
       min(0px, var(--attached-notice-line) - var(--touch-target-min, 0px)) -

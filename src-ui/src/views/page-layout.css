@@ -373,11 +373,6 @@
   max-width: 100%;
 }
 
-.page-row__outcome {
-  display: flex;
-  align-items: center;
-}
-
 .page-row__opened {
   flex: none;
   inline-size: 100%;
@@ -558,9 +553,6 @@
      description keeps the row's full width. */
   .page-row__aside {
     flex-wrap: wrap;
-  }
-  .page-row__outcome {
-    flex-basis: 100%;
   }
   /* A compact switch or icon group stays beside the label at phone widths. */
   .page-row--control-inline {

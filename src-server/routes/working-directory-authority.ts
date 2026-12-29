@@ -90,12 +90,16 @@ export function refuseUngrantedRuntimeCwd(
  * decision as for a folder ({@link refusesWorkingDirectoryChoice}); only the
  * code and wording differ. Nothing has been saved or run when it answers.
  */
-export function refuseUngrantedCommandChoice(c: Context): Response | undefined {
+export function refuseUngrantedCommandChoice(
+  c: Context,
+  refusal?: { persisted: false },
+): Response | undefined {
   if (!refusesWorkingDirectoryChoice(c.req.raw, grantedPairingScope(c)))
     return undefined;
   return c.json(
     {
       success: false,
+      ...refusal,
       code: COMMAND_NOT_GRANTED_CODE,
       error:
         "Only this Station's operator, or a device the operator allowed to run commands (the coding:exec grant), can choose a command for Station to run. Nothing was saved.",

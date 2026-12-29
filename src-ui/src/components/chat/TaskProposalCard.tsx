@@ -151,6 +151,7 @@ export function TaskProposalCard({
   const { projects } = useProjects();
   const [selectedProject, setSelectedProject] = useState(projectId ?? '');
   const [failure, setFailure] = useState<string>();
+  const [tries, setTries] = useState(0);
   const [declined, setDeclined] = useState(() =>
     taskProposalDeclined(sessionId, turnId),
   );
@@ -171,6 +172,7 @@ export function TaskProposalCard({
     if (create.isPending || taskId) return;
     if (!selectedProject || needsSource) return;
     setFailure(undefined);
+    setTries((count) => count + 1);
     const brief = taskProposalBrief(proposal);
     if (brief.length > 12_000) {
       setFailure(
@@ -348,14 +350,6 @@ export function TaskProposalCard({
           )}
         </div>
       )}
-      {importEnabled && projectId && !!relations.error && (
-        <ErrorState
-          variant="compact"
-          title="Couldn’t check the original issue"
-          onRetry={() => void relations.refetch()}
-          retrying={relations.isFetching}
-        />
-      )}
       {!projectId && (
         <label>
           Project
@@ -373,15 +367,29 @@ export function TaskProposalCard({
           </select>
         </label>
       )}
-      {failure && <ErrorState variant="compact" title={failure} />}
       <div className="task-proposal__foot">
-        {!failure && (
-          <span className="task-proposal__note">
-            {projectId && projectId === selectedProject
-              ? 'This chat goes on and is linked to the Task.'
-              : 'This chat goes on.'}
-          </span>
-        )}
+        <AttachedNotice
+          className="task-proposal__note"
+          notice={
+            failure
+              ? { tone: 'warning', text: failure, attempt: tries }
+              : importEnabled && projectId && relations.error
+                ? {
+                    tone: 'warning',
+                    text: 'Couldn’t check the original issue',
+                    action: {
+                      label: 'Retry',
+                      onClick: () => void relations.refetch(),
+                      pending: relations.isFetching,
+                    },
+                  }
+                : null
+          }
+        >
+          {projectId && projectId === selectedProject
+            ? 'This chat goes on and is linked to the Task.'
+            : 'This chat goes on.'}
+        </AttachedNotice>
         <div className="task-proposal__actions">
           <Button
             ref={next}

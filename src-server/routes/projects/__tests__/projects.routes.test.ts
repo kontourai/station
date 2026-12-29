@@ -1533,6 +1533,8 @@ describe('Project Routes', () => {
     expect(await json(response)).toEqual({
       success: false,
       error: 'Project storage changed before the operation could commit',
+      // Nothing was stored: the page may say so without asking again.
+      persisted: false,
     });
   });
 

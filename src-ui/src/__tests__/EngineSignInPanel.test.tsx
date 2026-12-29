@@ -1498,6 +1498,38 @@ test('a social sign-in that timed out says what to do instead', async () => {
   ).toBeTruthy();
 });
 
+test('reads the sign-in once on the first return, so a Keychain question cannot ask in a circle', async () => {
+  const calls = serve({
+    ...baseView,
+    status: {
+      state: 'unauthenticated',
+      source: 'status-command',
+      checkable: true,
+    },
+    methods: [],
+    signInHint: 'Run pi login on the computer Station runs on.',
+  });
+  renderPanel();
+  await screen.findByText('Run pi login on the computer Station runs on.');
+  const reads = () =>
+    calls.filter(
+      (call) => call.method === 'GET' && call.path.endsWith('/sign-in'),
+    ).length;
+  await waitFor(() => expect(reads()).toBeGreaterThan(0));
+  const before = reads();
+
+  vi.useFakeTimers();
+  try {
+    for (let i = 0; i < 4; i += 1) {
+      window.dispatchEvent(new Event('focus'));
+      await vi.advanceTimersByTimeAsync(5_000);
+    }
+  } finally {
+    vi.useRealTimers();
+  }
+  expect(reads()).toBe(before + 1);
+});
+
 const refusal = (status: number, body: unknown) => ({
   answer: new Response(typeof body === 'string' ? body : JSON.stringify(body), {
     status,

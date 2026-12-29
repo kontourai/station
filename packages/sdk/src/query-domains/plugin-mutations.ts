@@ -6,7 +6,8 @@ import {
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { _getApiBase, addProjectLayoutFromPlugin } from '../api';
 import { apiErrorMessage } from '../api-core';
-import { authenticatedFetch } from '../client/http';
+import { envelopeError } from '../client/api-error-message';
+import { authenticatedFetch, readJsonBody } from '../client/http';
 import type { MutationOptions } from '../query-core';
 
 function invalidatePluginQueries(
@@ -520,15 +521,13 @@ export async function requestPluginRegistryInstallAction(
             method: 'DELETE',
           },
         );
-  const result = await response.json();
+  const result = await readJsonBody(response);
   // Install and uninstall both answer the designed saved `202`; a saved
   // uninstall finishes unloading on the next reconciliation.
   const accepted =
     readPluginLifecycleResponse(response.status, result).state !== 'refused';
   if (!accepted) {
-    throw new Error(
-      apiErrorMessage(result, result.message || `${action} failed`),
-    );
+    throw envelopeError(response, result, `${action} failed`);
   }
   return result as PluginInstallResult;
 }

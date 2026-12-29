@@ -337,7 +337,9 @@ describe('WorkspacePaneAvailabilityList', () => {
         render(
           <TurnOnLayout
             layout={{ id: 'plugin:review:parity', name: 'Stack Parity' }}
-          />,
+          >
+            It comes with a layout.
+          </TurnOnLayout>,
         );
         expect(screen.queryByRole('button')).toBeNull();
       } finally {
@@ -351,7 +353,9 @@ describe('WorkspacePaneAvailabilityList', () => {
     render(
       <TurnOnLayout
         layout={{ id: 'plugin:review:parity', name: 'Stack Parity' }}
-      />,
+      >
+        It comes with a layout.
+      </TurnOnLayout>,
     );
     expect(screen.getByRole('status').textContent).not.toBe('');
     layoutAction.error = null;

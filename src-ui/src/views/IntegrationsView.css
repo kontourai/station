@@ -172,10 +172,6 @@
   block-size: 44px;
 }
 
-.tool-server-actions--phone > .action-row__status {
-  flex-basis: 100%;
-}
-
 .tool-server-add-footer {
   display: grid;
   inline-size: 100%;

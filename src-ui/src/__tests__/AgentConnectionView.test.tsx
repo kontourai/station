@@ -596,6 +596,7 @@ vi.mock('@kontourai/station-sdk', () => ({
   }),
   useApplyCredentialProfileMutation: () => ({
     mutate: applyMutate,
+    mutateAsync: async (input: unknown) => applyMutate(input),
     isPending: false,
     error: applyMutationError,
     data: null,
@@ -4145,10 +4146,11 @@ describe('AgentConnectionView', () => {
       expect(screen.getByText('Use Work for Claude Code?')).toBeTruthy();
       expect(applyMutate).not.toHaveBeenCalled();
       fireEvent.click(screen.getByRole('button', { name: 'Check and switch' }));
-      expect(applyMutate).toHaveBeenCalledWith(
-        { id: 'claude', ref: 'work', confirmed: true },
-        expect.anything(),
-      );
+      expect(applyMutate).toHaveBeenCalledExactlyOnceWith({
+        id: 'claude',
+        ref: 'work',
+        confirmed: true,
+      });
     });
 
     test('the account check cancels without a billable request when access changes', async () => {

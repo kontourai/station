@@ -4,6 +4,11 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
+vi.mock('../contexts/ApiBaseContext', async (original) => ({
+  ...(await original<typeof import('../contexts/ApiBaseContext')>()),
+  useHostRequestAuthorityScope: () => ({ isCurrent: () => true }),
+}));
+
 let integrations: unknown[] = [];
 let integrationsError: Error | null = null;
 const refetchIntegrations = vi.fn();

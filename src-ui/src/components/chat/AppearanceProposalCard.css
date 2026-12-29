@@ -1,5 +1,6 @@
 /* The frame is ProposalCard's; this draws the proposed look inside it. */
 .appearance-proposal > p,
+.appearance-proposal .attached-notice__rest > p,
 .appearance-proposal__visual > p {
   color: var(--k-text-muted);
   font-size: var(--k-text-sm);

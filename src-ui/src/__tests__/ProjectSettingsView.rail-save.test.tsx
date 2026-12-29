@@ -42,6 +42,7 @@ const fixture = vi.hoisted(() => {
     appsError: false,
     refetchApps: vi.fn(),
     applyView: vi.fn(),
+    listViews: vi.fn(),
     capabilities: vi.fn(),
     catalog: [] as { id: string; plugin: string; enabled: boolean }[],
     externalEngine: false,
@@ -141,6 +142,7 @@ vi.mock('@kontourai/station-sdk/client', async (original) => ({
       },
     }),
   getProject: (...args: unknown[]) => fixture.read(...args),
+  listProjectLayouts: (...args: unknown[]) => fixture.listViews(...args),
   applyProjectLayout: (...args: unknown[]) => fixture.applyView(...args),
   readProjectSettingsCapabilities: () => fixture.capabilities(),
 }));
@@ -203,6 +205,7 @@ beforeEach(() => {
   fixture.catalog = [];
   fixture.refetchApps.mockReset();
   fixture.applyView.mockReset();
+  fixture.listViews.mockReset();
   fixture.capabilities
     .mockReset()
     .mockResolvedValue({ instructions: true, views: true });
@@ -943,4 +946,33 @@ test('the reverse picker shows Added for a project that already has this view', 
   expect(await within(dialog).findByText('Added')).toBeTruthy();
   expect(within(dialog).queryByRole('button', { name: 'Add' })).toBeNull();
   expect(fixture.applyView).not.toHaveBeenCalled();
+});
+
+test('a lost Add view reply opens the chosen app from the project without adding it twice', async () => {
+  fixture.catalog = [
+    { id: 'plugin:notes:docs', plugin: 'notes', enabled: true },
+  ];
+  fixture.applyView.mockRejectedValue(new TypeError('Lost reply'));
+  fixture.listViews
+    .mockResolvedValueOnce([{ plugin: 'other', slug: 'wrong' }])
+    .mockResolvedValue([{ plugin: 'notes', slug: 'docs' }]);
+  const onAdded = vi.fn();
+  renderWithQuery(
+    <AddAppToProjectMenu
+      app={{ name: 'notes' }}
+      presentation="sheet"
+      onAdded={onAdded}
+      onClose={vi.fn()}
+    />,
+  );
+  fireEvent.click(await screen.findByRole('button', { name: 'Add' }));
+  await waitFor(() =>
+    expect(onAdded).toHaveBeenCalledExactlyOnceWith('dispatch', 'docs'),
+  );
+  expect(fixture.applyView).toHaveBeenCalledTimes(1);
+  expect(fixture.listViews).toHaveBeenCalledWith(
+    fixture.scope.apiBase,
+    'dispatch',
+    { requestScope: fixture.scope },
+  );
 });

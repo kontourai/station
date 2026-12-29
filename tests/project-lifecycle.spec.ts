@@ -894,7 +894,133 @@ test('Workspace resolves the Station mode and disables worktrees for a non-Git f
   ).toBeChecked();
 });
 
+async function openWithExtensionWarning(page: Page, section: string) {
+  const fixture = await seedProjectRoutes(page);
+  fixture.layouts.demo = [
+    { id: 'notes', slug: 'notes', name: 'Notes', type: 'custom' },
+  ];
+  await page.route('**/api/plugins', (route) =>
+    route.fulfill(
+      json({ success: false, error: 'Inventory unavailable' }, 404),
+    ),
+  );
+  await page.goto(`/projects/demo/settings?section=${section}`);
+  return page.getByTestId('toast-card').filter({
+    hasText: "Couldn't load extensions.",
+  });
+}
+
+test('an extension warning leaves Project workspace keyboard focus visible at 320px', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 844 });
+  const warning = await openWithExtensionWarning(page, 'workspace');
+  const change = page.getByRole('radio', { name: 'Work in the folder' });
+  await change.click();
+  await expect(change).toBeChecked();
+  const folder = page.getByLabel('Folder', { exact: true });
+  const browse = page.getByRole('button', { name: 'Browse', exact: true });
+  await warning.getByRole('button', { name: 'Open Apps' }).hover();
+
+  for (const backwards of [true, false]) {
+    const start = backwards
+      ? page.getByRole('combobox', { name: 'Runs on' })
+      : page.getByRole('link', { name: /^‹?\s*Settings$/ });
+    await start.focus();
+    // Scroll the row behind the paused warning before entering it by keyboard.
+    const card = await warning.boundingBox();
+    if (!card) throw new Error('Missing extension warning');
+    await browse.evaluate(
+      (button, center) => {
+        const row = button.getBoundingClientRect();
+        const pane = button.closest('.project-settings__scroll');
+        if (!pane) throw new Error('Missing settings scroll area');
+        pane.scrollTop += row.top + row.height / 2 - center;
+      },
+      card.y + card.height / 2,
+    );
+    expect(
+      await browse.evaluate((button) => {
+        const row = button.getBoundingClientRect();
+        return (
+          document
+            .elementFromPoint(row.x + row.width / 2, row.y + row.height / 2)
+            ?.closest('.toast-card') != null
+        );
+      }),
+    ).toBe(true);
+
+    for (const control of backwards ? [browse, folder] : [folder, browse]) {
+      await page.keyboard.press(backwards ? 'Shift+Tab' : 'Tab');
+      await expect(control).toBeFocused();
+      await expect(control).toBeInViewport({ ratio: 1 });
+      const box = await control.boundingBox();
+      if (!box) throw new Error('Missing focused folder control');
+      expect(box.y).toBeGreaterThanOrEqual(card.y + card.height + 4);
+    }
+  }
+  await warning.getByRole('button', { name: 'Dismiss notification' }).click();
+  await expect(warning).toHaveCount(0);
+  await expect(folder).toHaveValue('/tmp/demo');
+  await page.getByRole('button', { name: 'Discard', exact: true }).click();
+  await expect(change).not.toBeChecked();
+});
+
 for (const width of [390, 1440]) {
+  for (const section of ['views', 'workspace']) {
+    test(`an extension warning leaves Project ${section} draft actions usable at ${width}px`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height: 844 });
+      const warning = await openWithExtensionWarning(page, section);
+      const views = section === 'views';
+      const change = views
+        ? page.getByRole('switch', { name: 'Show Notes as a tab' })
+        : page.getByRole('radio', { name: 'Work in the folder' });
+      await expect(change).toBeChecked({ checked: views });
+      await change.click();
+      await expect(change).toBeChecked({ checked: !views });
+
+      const open = warning.getByRole('button', { name: 'Open Apps' });
+      const discard = page.getByRole('button', {
+        name: 'Discard',
+        exact: true,
+      });
+      const save = page.getByRole('button', { name: 'Save', exact: true });
+      // Hover keeps the toast up while we check for blocked buttons.
+      await open.hover();
+      await expect(warning).toBeInViewport({ ratio: 1 });
+      const controls = [discard, save];
+      // Workspace scrolls the link out of view to reach the folder option.
+      if (views && width === 390)
+        controls.push(page.getByRole('link', { name: /^‹?\s*Settings$/ }));
+      for (const control of controls) {
+        await expect(control).toBeInViewport({ ratio: 1 });
+        const [card, action] = await Promise.all([
+          warning.boundingBox(),
+          control.boundingBox(),
+        ]);
+        if (!card || !action)
+          throw new Error('Missing warning or settings control');
+        expect(
+          card.x >= action.x + action.width ||
+            card.x + card.width <= action.x ||
+            card.y >= action.y + action.height ||
+            card.y + card.height <= action.y,
+          `${await control.textContent()} must be clear of the extension warning`,
+        ).toBe(true);
+      }
+
+      await discard.click();
+      await expect(change).toBeChecked({ checked: views });
+      await change.click();
+      await save.click();
+      await expect(page.getByText('Saved', { exact: true })).toBeVisible();
+      await open.click();
+      await expect(page).toHaveURL(/\/apps\/discover/);
+    });
+  }
+
   test(`project settings and Files controls fit at ${width}px`, async ({
     page,
   }) => {

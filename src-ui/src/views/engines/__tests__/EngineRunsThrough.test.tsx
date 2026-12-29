@@ -20,7 +20,8 @@ const state: { providers: unknown[]; operator: boolean } = {
   operator: true,
 };
 const checkFormats = vi.fn();
-const apply = vi.fn();
+const apply = vi.fn(async (): Promise<unknown> => ({}));
+const readApplication = vi.fn();
 let accounts:
   | {
       activeProfileRef: string | null;
@@ -37,12 +38,20 @@ vi.mock('@kontourai/station-sdk', () => ({
   usePluginVisibilityQuery: () => ({ isSuccess: state.operator }),
   ProviderFormatsUnsupportedError: class extends Error {},
   useApplyCredentialProfileMutation: () => ({
-    mutate: apply,
-    isPending: false,
-    isError: false,
+    mutateAsync: apply,
+    variables: undefined,
   }),
   useCredentialRecoveryQuery: () => ({
-    data: { application: { capability: 'restart_resume' } },
+    data: {
+      application: {
+        capability: 'restart_resume',
+        activeProfileRef: accounts?.activeProfileRef,
+      },
+    },
+    refetch: async () => ({
+      isError: false,
+      data: { application: readApplication() },
+    }),
   }),
 }));
 vi.mock('@kontourai/station-sdk/engine-accounts', () => ({
@@ -178,6 +187,7 @@ beforeEach(() => {
   authorityKey = 'test';
   accounts = undefined;
   apply.mockClear();
+  readApplication.mockReset();
   state.operator = true;
   checkFormats.mockReset();
   checkFormats.mockResolvedValue({ formats: {}, checkedAt: 'now' });
@@ -397,11 +407,36 @@ test('an unknown active account stays distinct from the first choice, including 
   expect(apply).not.toHaveBeenCalled();
   fireEvent.change(select, { target: { value: 'work' } });
   fireEvent.click(screen.getByRole('button', { name: 'Check and switch' }));
-  expect(apply).toHaveBeenCalledExactlyOnceWith(
-    { id: 'claude', ref: 'work', confirmed: true },
-    expect.anything(),
-  );
+  expect(apply).toHaveBeenCalledExactlyOnceWith({
+    id: 'claude',
+    ref: 'work',
+    confirmed: true,
+  });
 });
+
+test.each([
+  ['is the active one', { activeProfileRef: 'work' }, 'Switched'],
+  ['is still the old one', { activeProfileRef: 'gone' }, /^Not switched:/],
+])(
+  'a switch whose answer got lost is looked up, never sent again: the account %s',
+  async (_, application, says) => {
+    accounts = {
+      activeProfileRef: 'gone',
+      accounts: [{ ref: 'work', label: 'Work', authState: 'authenticated' }],
+    };
+    apply.mockRejectedValueOnce(new TypeError('Failed to fetch'));
+    readApplication.mockReturnValue(application);
+    renderPicker();
+    fireEvent.change(screen.getByLabelText('Account'), {
+      target: { value: 'work' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Check and switch' }));
+    expect(await screen.findByText(says)).toBeTruthy();
+    expect(apply).toHaveBeenCalledOnce();
+    // Trying again can cost money, so it goes through the question again.
+    expect(screen.queryByRole('button', { name: 'Switch again' })).toBeNull();
+  },
+);
 
 describe('the route picker groups proxies by what the engine can use (customize-12b)', () => {
   test('a proxy that answers the engine’s format is offered, and one that does not is in the disabled group with the format reason', () => {

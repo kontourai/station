@@ -53,7 +53,9 @@ describe('settleWrite', () => {
     const outcome = settle();
     await vi.advanceTimersByTimeAsync(20_000);
     expect(await peek(outcome)).toBe('open');
-    expect(progress).toEqual([{ kind: 'slow', stationAway: false }]);
+    expect(progress).toEqual([
+      { kind: 'slow', stationAway: false, lost: true },
+    ]);
     at.answer = 'applied';
     await vi.advanceTimersByTimeAsync(30_000);
     expect(await peek(outcome)).toEqual({ kind: 'saved', result: undefined });
@@ -69,7 +71,7 @@ describe('settleWrite', () => {
     expect(at.reads).toBe(1);
     // The person can decide by then; it has not gone on looking.
     expect(progress).toEqual([
-      { kind: 'slow', stationAway: false },
+      { kind: 'slow', stationAway: false, lost: true },
       { kind: 'waited', tellable: false },
     ]);
     comeBack();
@@ -93,7 +95,9 @@ describe('settleWrite', () => {
     });
     await vi.advanceTimersByTimeAsync(5 * 60_000);
     expect(at.reads).toBe(0);
-    expect(progress).toEqual([{ kind: 'slow', stationAway: false }]);
+    expect(progress).toEqual([
+      { kind: 'slow', stationAway: false, lost: false },
+    ]);
     answer('done');
     expect(await peek(outcome)).toEqual({ kind: 'saved', result: 'done' });
   });
@@ -112,7 +116,7 @@ describe('settleWrite', () => {
     await vi.advanceTimersByTimeAsync(3_900);
     expect(progress).toEqual([]);
     await vi.advanceTimersByTimeAsync(200);
-    expect(progress).toEqual([{ kind: 'slow', stationAway: true }]);
+    expect(progress).toEqual([{ kind: 'slow', stationAway: true, lost: true }]);
   });
 
   it('never takes a missing effect on the same Station for "not saved", however long it lasts', async () => {
@@ -175,7 +179,7 @@ describe('settleWrite', () => {
     const { settle, progress } = station('unknown');
     void settle();
     await vi.advanceTimersByTimeAsync(10 * 60_000);
-    expect(progress).toEqual([{ kind: 'slow', stationAway: true }]);
+    expect(progress).toEqual([{ kind: 'slow', stationAway: true, lost: true }]);
   });
 
   it('looks at once when the connection returns', async () => {
@@ -228,7 +232,7 @@ describe('settleWrite', () => {
     const { settle, progress } = station('absent');
     void settle({ read: () => new Promise<ReadBack>(() => {}) });
     await vi.advanceTimersByTimeAsync(60_000);
-    expect(progress).toEqual([{ kind: 'slow', stationAway: true }]);
+    expect(progress).toEqual([{ kind: 'slow', stationAway: true, lost: true }]);
   });
 
   it('stops looking when it is no longer wanted', async () => {
@@ -262,7 +266,9 @@ describe('settleWrite', () => {
         }),
     });
     await vi.advanceTimersByTimeAsync(150_000);
-    expect(progress).toEqual([{ kind: 'slow', stationAway: false }]);
+    expect(progress).toEqual([
+      { kind: 'slow', stationAway: false, lost: false },
+    ]);
     expect(resend).not.toHaveBeenCalled();
     answer('installed');
     expect(await peek(outcome)).toEqual({ kind: 'saved', result: 'installed' });

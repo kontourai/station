@@ -2,7 +2,14 @@
 // file so that both are in the shell's first download: the bundler places whole
 // files, the shell draws `HeldReadNote`, and the start box must be able to say
 // that the Station is offline when nothing more can be downloaded.
-import { type ReactNode, useEffect, useRef } from 'react';
+import {
+  type ReactNode,
+  type RefObject,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react';
 import { useOnline } from '../../hooks/useOnline';
 import { messageTime } from '../../utils/relativeTime';
 import { Button } from '../Button';
@@ -27,6 +34,8 @@ export interface AttachedNoticeMessage {
   /** What happened, in a few words. Lists of names belong behind the action. */
   text: string;
   detail?: ReactNode;
+  /** Words for whoever asks: only shown once Details is pressed. */
+  behind?: ReactNode;
   /** The next step. */
   action?: {
     label: string;
@@ -62,15 +71,164 @@ const TONE_GLYPH = {
   info: InfoGlyph,
 };
 
+/** What a press can land on, and what else must stay readable. */
+const CONTROLS =
+  'a[href],button,input,select,textarea,summary,[role="switch"],[tabindex="0"],[data-notice-stops]';
+const MOST_LINES = 6;
+
+/** What an element scrolls with, or is fixed with. */
+function frame(element: Element) {
+  let up = element.parentElement;
+  while (up) {
+    const { overflowY, position } = getComputedStyle(up);
+    if (/auto|scroll/.test(overflowY) || position === 'fixed') break;
+    up = up.parentElement;
+  }
+  return up;
+}
+
+/** Whether a line is hidden. Tall letters alone reach a little out of theirs. */
+const isCut = (words: HTMLElement) =>
+  words.scrollHeight > words.clientHeight + 6;
+
+/** Whether the end of the first sentence, or of "Not saved:", is cut off. */
+function cutsFirst(words: HTMLElement) {
+  const text = words.querySelector('span')?.firstChild;
+  if (!text || !isCut(words)) return false;
+  const all = text.textContent ?? '';
+  const end = all.search(/[.!?…:](?=\s)/) + 1 || all.length;
+  const last = document.createRange();
+  last.setStart(text, end - 1);
+  last.setEnd(text, end);
+  const at = last.getBoundingClientRect();
+  const box = words.getBoundingClientRect();
+  const middle = at.top + at.height / 2;
+  // The "…" takes the end of the last line.
+  return (
+    middle > box.bottom ||
+    (middle + at.height > box.bottom && at.right + at.height > box.right)
+  );
+}
+
+/**
+ * Keeps the strip off the next control: as many lines as there is room for
+ * before it, or as its lowest height holds. Returns whether that cut the text.
+ */
+function useRoom(
+  strip: RefObject<HTMLDivElement | null>,
+  text: RefObject<HTMLDivElement | null>,
+  {
+    said,
+    open,
+    lines,
+    up,
+    stops,
+  }: {
+    said: string | undefined;
+    open: boolean;
+    lines: number | undefined;
+    up: boolean;
+    /** Never over the next control, not even to say what happened in full. */
+    stops: boolean;
+  },
+) {
+  const [cut, setCut] = useState(false);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: once cut, the text is measured again with Details beside it.
+  useLayoutEffect(() => {
+    const element = strip.current;
+    const words = text.current;
+    if (!element || !words) return;
+    const show = (most?: number) => {
+      if (most)
+        element.style.setProperty('--attached-notice-lines', String(most));
+      element.toggleAttribute('data-clamped', Boolean(most));
+    };
+    const measure = () => {
+      show();
+      element.removeAttribute('data-tight');
+      element.removeAttribute('data-short');
+      if (said === undefined) return setCut(false);
+      if (open) return;
+      show(lines);
+      let shown = lines ?? 0;
+      const covers = (box: DOMRect) => {
+        const own = element.getBoundingClientRect();
+        return (
+          box.right > own.left &&
+          box.left < own.right &&
+          (up
+            ? box.bottom < own.bottom && box.bottom > own.top + 0.5
+            : box.top > own.top && box.top < own.bottom - 0.5)
+        );
+      };
+      // What scrolls by itself, or stays while this scrolls, is not next to it.
+      const near = frame(element);
+      const next = [...(near ?? document).querySelectorAll(CONTROLS)].flatMap(
+        (control) => {
+          const box = control.getBoundingClientRect();
+          return covers(box) &&
+            !element.parentElement?.contains(control) &&
+            frame(control) === near
+            ? [box]
+            : [];
+        },
+      );
+      const fill = () => {
+        shown = 1;
+        show(1);
+        const least = element.offsetHeight;
+        while (shown < (lines ?? MOST_LINES)) {
+          show(shown + 1);
+          // Fewer lines help only where they make it lower.
+          if (element.offsetHeight > least && next.some(covers)) {
+            show(shown);
+            break;
+          }
+          shown += 1;
+        }
+        return element.offsetHeight;
+      };
+      if (next.length) {
+        element.setAttribute('data-tight', '');
+        const height = fill();
+        // Its buttons no longer fit beside the text: Details goes first.
+        if (next.some(covers)) {
+          element.setAttribute('data-short', '');
+          if (fill() >= height) {
+            element.removeAttribute('data-short');
+            fill();
+          }
+        }
+      }
+      // What happened is said in full: Details gives up its room for it, and
+      // then the strip grows.
+      if (shown && !stops && cutsFirst(words)) {
+        element.setAttribute('data-short', '');
+        while (shown < MOST_LINES && cutsFirst(words)) show(++shown);
+      }
+      setCut(isCut(words));
+    };
+    measure();
+    if (typeof ResizeObserver === 'undefined' || !element.parentElement) return;
+    const watch = new ResizeObserver(measure);
+    watch.observe(element.parentElement);
+    return () => watch.disconnect();
+  }, [strip, text, said, open, lines, up, stops, cut]);
+  return cut;
+}
+
 /**
  * What happened to one field, row or box, shown on it. Nothing else moves when
- * it comes, changes or goes.
+ * it comes, changes or goes, and the next control stays free to press: a text
+ * with too little room before it ends in "…" and Details opens the rest.
  *
  * `place="line"` takes over a line that is always there; `children` is what
- * that line says otherwise. `place="over"` is for a control without such a
+ * that line says otherwise. With `side="top"` it is the last line of a box it
+ * must not leave: it grows up, and stops before the next control even where
+ * that cuts what happened. `place="over"` is for a control without such a
  * line: it lies over what follows (`side="bottom"`) or precedes it, and its
  * parent must be `position: relative`. A text that needs more room grows over
- * its neighbours; it is never cut off.
+ * neighbours that can't be pressed.
  *
  * Keep it mounted and pass `notice={null}`: a status region that is inserted
  * already filled is not reliably announced. The result of a write beside its
@@ -80,22 +238,37 @@ export function AttachedNotice({
   notice,
   place = 'line',
   side = 'bottom',
+  lines,
   id,
   className,
   children,
 }: {
   notice: AttachedNoticeMessage | null;
   place?: 'line' | 'over';
-  /** For `over`: the edge of the parent it hangs from. */
+  /** For `over`: the edge of the parent it hangs from. For `line`: it grows. */
   side?: 'top' | 'bottom';
+  /** The most lines of text before Details, also where there is more room. */
+  lines?: number;
   /** Of the text, for the control it is about to be described by. */
   id?: string;
   className?: string;
   children?: ReactNode;
 }) {
   const strip = useRef<HTMLDivElement>(null);
+  const words = useRef<HTMLDivElement>(null);
   const attempt = notice?.attempt;
   const shown = notice !== null;
+  const said = notice ? `${attempt ?? ''} ${notice.text}` : undefined;
+  // Another message, or another try, starts closed again.
+  const [opened, setOpened] = useState<string>();
+  const open = shown && opened === said;
+  const cut = useRoom(strip, words, {
+    said,
+    open,
+    lines,
+    up: side === 'top',
+    stops: place === 'line' && side === 'top',
+  });
   useEffect(() => {
     if (shown && attempt !== undefined)
       strip.current?.scrollIntoView?.({ block: 'nearest' });
@@ -139,6 +312,7 @@ export function AttachedNotice({
           </span>
         )}
         <div
+          ref={words}
           className="attached-notice__text"
           role="status"
           id={id}
@@ -159,9 +333,24 @@ export function AttachedNotice({
               {notice.detail && (
                 <div className="attached-notice__detail">{notice.detail}</div>
               )}
+              {open && notice.behind && (
+                <div className="attached-notice__detail">{notice.behind}</div>
+              )}
             </>
           )}
         </div>
+        {notice && (open || cut || notice.behind) && (
+          <Button
+            variant="ghost"
+            tone="link"
+            size="sm"
+            className="attached-notice__details"
+            aria-expanded={open}
+            onClick={() => setOpened(open ? undefined : said)}
+          >
+            {open ? 'Less' : 'Details'}
+          </Button>
+        )}
         {notice?.action && (
           <Button
             variant={primary ? 'primary' : 'ghost'}

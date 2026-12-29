@@ -325,7 +325,7 @@ describe('FeaturePreviewsSection', () => {
       expect(await screen.findByText('Saved')).toBeTruthy();
       expect(state.mutate).toHaveBeenCalledTimes(1);
       expect(
-        container.querySelector('.page-row__outcome')?.textContent,
+        container.querySelector('.page-row > .settled-outcome')?.textContent,
       ).toContain('Saved');
       expect(
         container.querySelector('.page-row__control [role="switch"]'),
@@ -347,9 +347,9 @@ describe('FeaturePreviewsSection', () => {
       render(<FeaturePreviewsSection />);
       flip();
       expect(
-        await screen.findByText('Still saving…', undefined, { timeout: 6000 }),
+        await screen.findByText(/^No answer yet/, undefined, { timeout: 6000 }),
       ).toBeTruthy();
-      expect(screen.queryByText('Not saved')).toBeNull();
+      expect(screen.queryByText(/^Not saved/)).toBeNull();
       expect(screen.queryByRole('button', { name: /Check|again/ })).toBeNull();
       expect(state.query.refetch.mock.calls.length).toBeGreaterThan(1);
       // A lost change is only looked up here, never sent again by itself.
@@ -366,7 +366,7 @@ describe('FeaturePreviewsSection', () => {
       render(<FeaturePreviewsSection />);
       flip();
       expect(
-        await screen.findByText('Still saving…', undefined, { timeout: 6000 }),
+        await screen.findByText(/^No answer yet/, undefined, { timeout: 6000 }),
       ).toBeTruthy();
       state.query.refetch.mockImplementation(async () => {
         state.query.data = [memberPasskeys(true)];
@@ -411,9 +411,8 @@ describe('FeaturePreviewsSection', () => {
       );
       render(<FeaturePreviewsSection />);
       flip();
-      expect(await screen.findByText('Not saved')).toBeTruthy();
       expect(
-        screen.getByTitle('It said: Another device changed it'),
+        await screen.findByText('Not saved: Another device changed it.'),
       ).toBeTruthy();
       expect(screen.getByRole('button', { name: 'Save again' })).toBeTruthy();
     });

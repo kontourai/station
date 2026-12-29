@@ -11,7 +11,6 @@ import {
 import { useProjectSettingsCapabilities } from '../../hooks/useProjectSettingsCapabilities';
 import { Button } from '../Button';
 import { ErrorState, SkeletonBlock } from '../state';
-import { ADD_VIEW_WORDS, WriteOutcome } from '../WriteOutcome';
 import { AppViewPickerSurface } from './AppViewPickerSurface';
 import { AppViewRow } from './AppViewRow';
 import { appViewOffers, type InstalledApp } from './app-view-model';
@@ -57,40 +56,30 @@ function ProjectOffer({
     return <SkeletonBlock count={1} label="Loading views" />;
   const canAdd = offer.state === 'add' || !!hidden;
   return (
-    <>
-      <AppViewRow
-        name={project.name}
-        state={
-          hidden
-            ? 'Show'
-            : offer.state === 'added'
-              ? 'Added'
-              : canAdd
-                ? 'Add'
-                : 'Not for projects'
-        }
-        disabled={write.pending}
-        onClick={
-          canAdd
-            ? () => {
-                const attempt = hidden
-                  ? write.show(view.slug)
-                  : write.add(offer);
-                void attempt?.then((result) => {
-                  if (result.ok && result.result)
-                    onAdded(project.slug, result.result);
-                });
-              }
-            : undefined
-        }
-      />
-      <WriteOutcome
-        state={write.state}
-        words={hidden ? undefined : ADD_VIEW_WORDS}
-        onCheck={() => void write.check()}
-        onRetry={() => void write.retry()}
-      />
-    </>
+    <AppViewRow
+      name={project.name}
+      notice={write.notice}
+      state={
+        hidden
+          ? 'Show'
+          : offer.state === 'added'
+            ? 'Added'
+            : canAdd
+              ? 'Add'
+              : 'Not for projects'
+      }
+      disabled={write.pending}
+      onClick={
+        canAdd
+          ? () => {
+              const attempt = hidden ? write.show(view.slug) : write.add(offer);
+              void attempt?.then((result) => {
+                if (result) onAdded(project.slug, result);
+              });
+            }
+          : undefined
+      }
+    />
   );
 }
 
