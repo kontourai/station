@@ -1438,17 +1438,17 @@ locally merely because `main` moved.
 
 For a same-repository UI build change, check the **UI entry bundle delta
 (report only)** summary in `PR: CI`. It also runs the cold Home probe on
-two builds, the fetched tip of `main` and the PR merged into that tip.
-If the fetched tip is unavailable or does not descend from the event's base,
-the comparison uses the event's base. A merge conflict stops measurement
-before either install. Look for the
+two builds, the PR's head and its merge base with `main`. Both are fixed
+commits, so the answer stays true while `main` moves. Growth that only the
+combination with other landings causes shows in the merge queue and on
+[main](testing.md#landing-without-the-merge-queue). Look for the
 request and normalized byte deltas, including growth outside the entry chunk.
 For a failure, inspect the per-asset changes in the log. Defer unnecessary
 startup imports or use the approval path below for intentional growth.
 The entry bundle report stays advisory. A confirmed cold Home regression
 fails the PR's `fast-checks` aggregate unless the exact head has owner approval.
-A missing or failed measurement gives no evidence and leaves the decision to
-the queue. Leave headroom on both budgets where possible. Chunk boundaries
+A missing or failed measurement gives no evidence: the queue decides, and
+`Landing proof` stays pending. Leave headroom on both budgets where possible. Chunk boundaries
 and compressed sizes can shift as other work lands or joins the group.
 
 The `Cold Home first paint` check in `PR: CI` builds the merge group's exact
