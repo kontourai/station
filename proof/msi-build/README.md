@@ -4,7 +4,7 @@ Throwaway branch, never merged. TEST ONLY. It answers one question: does the rea
 WiX's check once Tauri's `TAURI_CONFIG` is short? Before the change in the commit below this one, the same build failed there. Nothing is installed, started, signed with a real key, uploaded or published. The probe itself starts and changes no service; WiX and `msiexec` may start it.
 
 **New against the earlier build:** the length of `TAURI_CONFIG` as the desktop build itself measured it (exactly one raw line, 1 to 16,000, no contents), the longest `File Source` in WiX's description (length and counts, no
-paths), crash records
+paths; one above 259 makes the result fail, even if WiX succeeds), crash records
 with program, module and code only (`crashes`), and each file below `node_modules` in the unpacked package against the staged runtime, by its bytes.
 
 **Result:** 0 = everything worked, 2 = the build failed and the facts about it are complete, 1 = anything else. The step runs under bash, because GitHub's

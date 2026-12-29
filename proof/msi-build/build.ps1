@@ -141,6 +141,8 @@ if (Test-Path $source) {
   $rows = [regex]::Matches((Get-Content -Raw $source), '<File\s[^>]*?>'); $facts.fileRowsForWix = $rows.Count
   $lengths = @($rows | ForEach-Object { if ($_.Value -match '\sSource="([^"]+)"') { [Net.WebUtility]::HtmlDecode($Matches[1]).Length } })
   $facts.longestFileSource = [int]($lengths | Measure-Object -Maximum).Maximum; $facts.fileSourcesOver259 = @($lengths | Where-Object { $_ -gt 259 }).Count
+  # Too long for Windows' ordinary limit is refused here even if this machine's WiX could read it.
+  if ($facts.fileSourcesOver259) { $wrong.Add("$($facts.fileSourcesOver259) file sources for WiX are longer than 259 characters") }
   if ($lengths.Count -ne $rows.Count -or -not $rows.Count) { $gaps.Add('not every file row for WiX has a readable source') }
 } else { $gaps.Add('the description for WiX is missing') }
 $staged = @(Get-ChildItem dist-desktop-runtime -Recurse -File -ErrorAction SilentlyContinue)
