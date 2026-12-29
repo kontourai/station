@@ -1,4 +1,5 @@
 import { expect, type Locator, type Page, test } from '@playwright/test';
+import { openProjectForFirstTime } from './helpers/open-project';
 import {
   enableChatWorkspacePreview,
   fulfillStationShellRead,
@@ -426,8 +427,8 @@ test('project tabs remain reachable at 390px and open canonical Files and Settin
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await seedProjectRoutes(page);
-  await page.goto('/projects/demo');
   const tabs = page.getByRole('tablist', { name: 'Demo Project views' });
+  await openProjectForFirstTime('/projects/demo', tabs);
   const files = tabs.getByRole('tab', { name: 'Files' });
   await expect(files).toBeVisible();
   expect((await files.boundingBox())?.height).toBeGreaterThanOrEqual(
@@ -516,12 +517,21 @@ test('project tabs remain reachable at 390px and open canonical Files and Settin
   });
 });
 
+// The Workspace title appears while the section is still loading. Folder is
+// the first heading inside the loaded editor, on both phone and desktop.
+function openWorkspaceSettings(page: Page) {
+  return openProjectForFirstTime(
+    '/projects/demo/settings?section=workspace',
+    page.getByRole('heading', { name: 'Folder', exact: true }),
+  );
+}
+
 test('Project workspace path suggestions dismiss before leaving settings on a phone', async ({
   page,
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await seedProjectRoutes(page);
-  await page.goto('/projects/demo/settings?section=workspace');
+  await openWorkspaceSettings(page);
 
   const directory = page.getByRole('textbox', {
     name: 'Folder',
@@ -708,13 +718,18 @@ test.describe('Project lifecycle', () => {
   test('project settings guards unsaved navigation and surfaces failed saves', async ({
     page,
   }) => {
-    await page.goto('/projects/demo/edit?section=basic-info');
+    const navigation = page.getByRole('navigation', {
+      name: 'Project settings sections',
+    });
+    await openProjectForFirstTime(
+      '/projects/demo/edit?section=basic-info',
+      navigation,
+    );
     await expect(page).toHaveURL(
       /\/projects\/demo\/settings\?section=general$/,
     );
 
-    await page
-      .getByRole('navigation', { name: 'Project settings sections' })
+    await navigation
       .getByRole('link', { name: 'General', exact: true })
       .click();
     const nameInput = page.getByRole('textbox', {
@@ -767,7 +782,10 @@ test('phone Views keeps the switch tappable and opens reorder and remove actions
       }),
     );
   });
-  await page.goto('/projects/demo/settings?section=views');
+  await openProjectForFirstTime(
+    '/projects/demo/settings?section=views',
+    page.getByRole('heading', { name: 'Views', exact: true }),
+  );
   const notes = page.getByRole('switch', { name: 'Show Notes as a tab' });
   await expect(notes).toBeChecked();
   await expect(page.getByRole('button', { name: 'Move Notes' })).toHaveCount(0);
@@ -812,7 +830,7 @@ test('Workspace shows the folder, Browse and the checked Git branch and remote',
       json({ success: true, data: { isRepo: true, branch: 'main' } }),
     ),
   );
-  await page.goto('/projects/demo/settings?section=workspace');
+  await openWorkspaceSettings(page);
   await expect(page.getByRole('textbox', { name: 'Folder' })).toHaveValue(
     '/tmp/demo',
   );
@@ -832,7 +850,7 @@ test('Workspace Runs on saves the chosen computer with the project draft', async
     kind: 'saved',
     id: 'fixture-computer',
   };
-  await page.goto('/projects/demo/settings?section=workspace');
+  await openWorkspaceSettings(page);
   await expect(page.getByRole('heading', { name: 'Computer' })).toBeVisible();
   const computer = page.getByRole('combobox', { name: 'Runs on' });
   await expect(computer).toHaveValue('fixture-computer');
@@ -866,12 +884,11 @@ test('Workspace resolves the Station mode and disables worktrees for a non-Git f
   await page.route('**/api/coding/git/status?**', (route) =>
     route.fulfill(json({ success: true, data: { isRepo: false } })),
   );
-  await page.goto('/projects/demo/settings?section=workspace');
+  await openWorkspaceSettings(page);
   const modes = page.getByRole('radiogroup', {
     name: 'How chats use the folder',
   });
-  // Station's first opening; it takes over five seconds on a slow machine.
-  await expect(modes).toBeVisible({ timeout: 15_000 });
+  await expect(modes).toBeVisible();
   await expect(modes.getByRole('radio')).toHaveCount(3);
   await expect(
     modes.getByRole('radio', { name: 'Station default (the folder)' }),
@@ -1031,10 +1048,10 @@ for (const width of [390, 1440]) {
       { id: 'notes', slug: 'notes', name: 'Notes', type: 'custom' },
     ];
 
-    await page.goto('/projects/demo/settings');
     const navigation = page.getByRole('navigation', {
       name: 'Project settings sections',
     });
+    await openProjectForFirstTime('/projects/demo/settings', navigation);
     if (phone) {
       const general = navigation.getByRole('link', {
         name: 'General Demo Project',
@@ -1066,10 +1083,9 @@ for (const width of [390, 1440]) {
       await back.click();
       await expect(general).toBeVisible();
     } else {
-      // Station's first opening, as above.
       await expect(
         navigation.getByRole('link', { name: 'General', exact: true }),
-      ).toBeVisible({ timeout: 15_000 });
+      ).toBeVisible();
     }
 
     await page.goto('/projects/demo/settings?section=views');
