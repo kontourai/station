@@ -32,7 +32,7 @@ File names group by prefix, so a pattern finds the family.
 | Proof lanes for Veritas | `proof-family-lane.mjs`, `proof-repo-guardrails.mjs`, `evidence-check-execution-gate.mjs` |
 | Documentation | `docs-*.mjs`, `documentation-impact.mjs`, `check-documentation-freshness.mjs`, `record-documentation-review.mjs`, `generate-*.mjs` (generated references), `build-learning-guide.mjs` |
 | Dependencies and supply chain | `dependency-*.mjs`, `lockfile-sync-gate.mjs`, `generate-*sbom*.mjs`, `verify-npm-registry-provenance.mjs` |
-| CI and PR automation | `classify-ci-change.mjs`, `ci-health.mjs`, `landing-automation.mjs`, `merge-queue-*.mjs`, `pr-*.mjs`, `main-health-comment-policy.mjs`, `hygiene-report.mjs` |
+| CI and PR automation | `classify-ci-change.mjs`, `ci-health.mjs`, `landing-automation.mjs`, `main-landing-*.mjs`, `merge-queue-*.mjs`, `pr-*.mjs`, `main-health-comment-policy.mjs`, `hygiene-report.mjs` |
 | Release, nightly and publishing | `release-*.mjs`, `nightly-*.mjs`, `portable-*-publication.mjs`, `publish-*.mjs`, `deploy-ledger.mjs`, `ecosystem-*.mjs` |
 | Installer | `install-script-generated.mjs`, `smoke-install-*`; the installer itself is `install.sh` at the repository root |
 | Desktop, Android and iOS builds | `build-desktop*.mjs`, `stage-desktop-server-runtime.mjs`, `*android*`, `*ios*`, `windows-*`, `write-*-build-manifest.mjs` |
