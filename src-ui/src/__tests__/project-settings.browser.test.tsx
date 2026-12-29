@@ -361,6 +361,51 @@ async function expectSeparateSaveBar(page: Page, run: string) {
   }
 }
 
+test('phone Project settings restore the fields on Back and Forward but start a new selection at the top', async () => {
+  const { browser, page, errors } = await openPhone(
+    {},
+    { width: 390, height: 640 },
+  );
+  try {
+    await selectSection(page, 'General');
+    const fields = fieldScroll(page);
+    const heading = page.locator('#section-general');
+    await expect.poll(() => isFocused(heading)).toBe(true);
+    await expect
+      .poll(() =>
+        fields.evaluate(
+          (element) => element.scrollHeight - element.clientHeight,
+        ),
+      )
+      .toBeGreaterThanOrEqual(150);
+    const position = () => fields.evaluate((element) => element.scrollTop);
+    await fields.evaluate((element) => {
+      element.scrollTop = 150;
+    });
+    expect(await position()).toBe(150);
+    await page.goBack();
+    await fields.waitFor({ state: 'detached' });
+    await page.goForward();
+    await expect.poll(position).toBe(150);
+
+    // Activating the link must not scroll it into view before navigation.
+    await page
+      .getByRole('link', { name: /^‹?\s*Settings$/ })
+      .dispatchEvent('click');
+    await fields.waitFor({ state: 'detached' });
+    await page.goBack();
+    await expect.poll(position).toBe(150);
+    await page.goForward();
+    await fields.waitFor({ state: 'detached' });
+    await selectSection(page, 'General');
+    await expect.poll(() => isFocused(heading)).toBe(true);
+    expect(await position()).toBe(0);
+    expect(errors).toEqual([]);
+  } finally {
+    await browser.close();
+  }
+});
+
 test('phone Memory scrolls the last note above the dock for pointer and keyboard actions', async () => {
   const { browser, page, errors } = await openPhone(
     {},
