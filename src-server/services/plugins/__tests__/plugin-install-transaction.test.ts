@@ -1,5 +1,6 @@
 import { createHash, generateKeyPairSync, sign } from 'node:crypto';
 import {
+  chmodSync,
   cpSync,
   existsSync,
   mkdirSync,
@@ -52,6 +53,7 @@ import {
   withUnreadable,
 } from '../../infra/__tests__/helpers/store-faults.js';
 import { ContextSafetyError } from '../../orchestration/context-safety.js';
+import { EventBus } from '../../orchestration/event-bus.js';
 import { EventStore } from '../../orchestration/event-store.js';
 import { readCurrentWorkspacePaneCatalog } from '../../projects/workspace-pane-catalog.js';
 import { AgentPluginLoader } from '../agent-plugin-loader.js';
@@ -136,6 +138,24 @@ const getPluginRegistryProviders = vi.hoisted(() =>
 const installIntegration = vi.hoisted(() => vi.fn());
 const installIntegrationByCommand = vi.hoisted(() => vi.fn());
 const integrationRestoreFault = vi.hoisted(() => ({ enabled: false }));
+/** The last step before a removal counts: its folder cannot be moved. */
+const lateRemovalFault = vi.hoisted(() => ({
+  message: undefined as string | undefined,
+}));
+vi.mock('../plugin-folder-change.js', async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import('../plugin-folder-change.js')>();
+  return {
+    ...actual,
+    completePluginFolder: (
+      ...args: Parameters<typeof actual.completePluginFolder>
+    ) => {
+      if (lateRemovalFault.message && args[1] === 'deleting')
+        throw new Error(lateRemovalFault.message);
+      actual.completePluginFolder(...args);
+    },
+  };
+});
 vi.mock('node:fs/promises', async (importOriginal) => {
   const original = await importOriginal<typeof import('node:fs/promises')>();
   return {
@@ -321,6 +341,7 @@ async function dependencyApproval(
 }
 
 afterEach(async () => {
+  lateRemovalFault.message = undefined;
   for (const store of packageStores.splice(0)) store.close();
   vi.clearAllMocks();
   getPluginRegistryProviders.mockReturnValue([]);
@@ -4350,6 +4371,44 @@ describe('installPluginFromSource', () => {
     expect(readFileSync(installed, 'utf8')).toBe(retained);
   });
 
+  test('an update leaves a tool server on that a person turned on', async () => {
+    const root = trackedTempDir('station-plugin-turned-on-');
+    const sourceDir = join(root, 'turned-on-plugin');
+    const release = (version: string) => {
+      writePlugin(sourceDir, { name: 'turned-on-plugin', version });
+      const tool = join(sourceDir, 'integrations', 'tool');
+      mkdirSync(tool, { recursive: true });
+      writeFileSync(
+        join(tool, 'integration.json'),
+        JSON.stringify({
+          id: 'tool',
+          kind: 'mcp',
+          transport: 'stdio',
+          command: 'node',
+          args: [version],
+          enabled: false,
+        }),
+      );
+    };
+    const stored = join(root, 'integrations', 'tool', 'integration.json');
+    release('1.0.0');
+    await installPluginFromSource(sourceDir, [], deps(root));
+    writeFileSync(
+      stored,
+      JSON.stringify({
+        ...JSON.parse(readFileSync(stored, 'utf8')),
+        enabled: true,
+      }),
+    );
+    // Only the version it replaces tells whose choice that was.
+    release('2.0.0');
+    await installPluginFromSource(sourceDir, [], deps(root));
+    expect(JSON.parse(readFileSync(stored, 'utf8'))).toMatchObject({
+      args: ['2.0.0'],
+      enabled: true,
+    });
+  });
+
   test('rejects symlinked plugin agent definitions during install', async () => {
     const root = mkdtempSync(join(tmpdir(), 'station-plugin-install-'));
     cleanupDirs.push(root);
@@ -4943,6 +5002,105 @@ describe('installPluginFromSource', () => {
         JSON.parse(readFileSync(join(agentDir, 'agent.json'), 'utf-8')).project,
       ).toBe('demo-project');
     });
+
+    test.each([
+      ['one folder', undefined],
+      ['retained versions', ['first', 'second']],
+    ])(
+      'an update that is cut off keeps every Agent and its Project (%s)',
+      async (_, generations) => {
+        const root = trackedTempDir('station-plugin-ownership-');
+        const agentsDir = join(root, 'agents');
+        const pluginName = 'three-agents-plugin';
+        const version = (number: number, slugs: string[]) => {
+          const pluginDir = join(root, `version-${number}`);
+          const manifest = {
+            name: pluginName,
+            version: `${number}.0.0`,
+            agents: slugs.map((slug) => ({ slug, source: `agents/${slug}` })),
+          };
+          for (const slug of slugs) {
+            mkdirSync(join(pluginDir, 'agents', slug), { recursive: true });
+            writeFileSync(
+              join(pluginDir, 'agents', slug, 'agent.json'),
+              JSON.stringify({ name: slug, prompt: `version ${number}` }),
+            );
+            writeFileSync(
+              join(pluginDir, 'agents', slug, `only-in-${number}.md`),
+              '',
+            );
+          }
+          return {
+            agentsDir,
+            pluginDir,
+            pluginName,
+            projectHomeDir: root,
+            manifest,
+            installationGeneration: generations?.[number - 1],
+            cleanupGenerations: generations,
+          };
+        };
+        const stored = (slug: string) =>
+          existsSync(join(agentsDir, slug, 'agent.json')) &&
+          JSON.parse(
+            readFileSync(join(agentsDir, slug, 'agent.json'), 'utf-8'),
+          );
+        const first = version(1, ['writer', 'editor', 'dropped']);
+        await synchronizePluginAgentDefinitions(first);
+        for (const slug of ['writer', 'editor', 'dropped']) {
+          writeFileSync(
+            join(agentsDir, slug, 'agent.json'),
+            JSON.stringify({ ...stored(slug), project: 'demo-project' }),
+          );
+          mkdirSync(join(agentsDir, slug, 'memory'));
+          writeFileSync(join(agentsDir, slug, 'memory', 'chat.json'), slug);
+        }
+
+        const second = {
+          ...version(2, ['writer', 'editor']),
+          previousManifest: first.manifest,
+        };
+        // As Station would find it after ending here, before the second Agent.
+        await expect(
+          synchronizePluginAgentDefinitions({
+            ...second,
+            engineFor: (slug) => {
+              if (slug === 'editor') throw new Error('cut off');
+              return undefined;
+            },
+          }),
+        ).rejects.toThrow('cut off');
+        expect(stored('writer')).toMatchObject({
+          prompt: 'version 2',
+          project: 'demo-project',
+        });
+        for (const slug of ['editor', 'dropped'])
+          expect(stored(slug)).toMatchObject({
+            prompt: 'version 1',
+            project: 'demo-project',
+          });
+
+        // The next attempt knows only what is stored.
+        await synchronizePluginAgentDefinitions(second);
+        for (const slug of ['writer', 'editor']) {
+          expect(stored(slug)).toMatchObject({
+            prompt: 'version 2',
+            project: 'demo-project',
+          });
+          expect(readdirSync(join(agentsDir, slug)).sort()).toEqual([
+            '.station-plugin-owner.json',
+            'agent.json',
+            'memory',
+            'only-in-2.md',
+          ]);
+        }
+        expect(stored('dropped')).toBe(false);
+        for (const slug of ['writer', 'editor', 'dropped'])
+          expect(
+            readFileSync(join(agentsDir, slug, 'memory', 'chat.json'), 'utf-8'),
+          ).toBe(slug);
+      },
+    );
 
     test('a plugin declaring an unknown owner installs without ownership and logs', async () => {
       const root = mkdtempSync(join(tmpdir(), 'station-plugin-ownership-'));
@@ -5821,7 +5979,7 @@ describe('plugin durable-state backup/restore (#1835 review finding 2)', () => {
   });
 
   test.skipIf(skipIfCannotChmod)(
-    'a PARTIAL plugin-dir backup failure fails the install without touching the existing installation (#1835 delta-2 review)',
+    'a file Station cannot read comes back with the rest when an install over it fails (#1835 delta-2 review)',
     async () => {
       const root = mkdtempSync(join(tmpdir(), 'station-partial-install-'));
       cleanupDirs.push(root);
@@ -5843,20 +6001,22 @@ describe('plugin durable-state backup/restore (#1835 review finding 2)', () => {
         join(integrationDir, 'integration.json'),
         'utf-8',
       );
-      // An unreadable file makes the backup cpSync fail PARTWAY: some files
-      // are already copied, the backup is incomplete.
+      // The folder is moved aside, never copied, so nothing in it has to be
+      // readable for a complete way back.
       writeFileSync(join(installedDir, 'state.bin'), 'live-bytes');
       await withUnreadable(join(installedDir, 'state.bin'), async () => {
-        const failure = await installPluginFromSource(
-          sourceDir,
-          [],
-          deps(root),
-        ).then(
+        let failed = false;
+        const failure = await installPluginFromSource(sourceDir, [], {
+          ...deps(root),
+          reconcileEngineConnections: async () => {
+            if (failed) return;
+            failed = true;
+            throw new Error('activation failed');
+          },
+        }).then(
           () => null,
           (error) => error,
         );
-        // Fails with the original backup error, not a rollback aggregate —
-        // the destructive path must not have run.
         expect(failure).toBeTruthy();
         expect(failure).not.toBeInstanceOf(AggregateError);
       });
@@ -5868,13 +6028,15 @@ describe('plugin durable-state backup/restore (#1835 review finding 2)', () => {
         'live-bytes',
       );
       expect(
-        readFileSync(join(integrationDir, 'integration.json'), 'utf-8'),
-      ).toBe(integrationBytes);
+        JSON.parse(
+          readFileSync(join(integrationDir, 'integration.json'), 'utf-8'),
+        ),
+      ).toMatchObject(JSON.parse(integrationBytes));
     },
   );
 
   test.skipIf(skipIfCannotChmod)(
-    'a PARTIAL plugin-dir backup failure fails the uninstall without touching the live plugin or integrations (#1835 delta-2 review)',
+    'a file Station cannot read does not keep a plugin from being removed',
     async () => {
       const root = mkdtempSync(join(tmpdir(), 'station-partial-uninstall-'));
       cleanupDirs.push(root);
@@ -5886,36 +6048,13 @@ describe('plugin durable-state backup/restore (#1835 review finding 2)', () => {
         join(integrationDir, 'integration.json'),
         JSON.stringify({ plugin: 'demo-plugin', id: 'demo-integration' }),
       );
-      const manifestBytes = readFileSync(
-        join(installedDir, 'plugin.json'),
-        'utf-8',
-      );
-      const integrationBytes = readFileSync(
-        join(integrationDir, 'integration.json'),
-        'utf-8',
-      );
       writeFileSync(join(installedDir, 'state.bin'), 'live-bytes');
-      await withUnreadable(join(installedDir, 'state.bin'), async () => {
-        const failure = await uninstallInstalledPlugin(
-          'demo-plugin',
-          deps(root),
-        ).then(
-          () => null,
-          (error) => error,
-        );
-        expect(failure).toBeTruthy();
-        expect(failure).not.toBeInstanceOf(AggregateError);
-      });
-
-      expect(readFileSync(join(installedDir, 'plugin.json'), 'utf-8')).toBe(
-        manifestBytes,
-      );
-      expect(readFileSync(join(installedDir, 'state.bin'), 'utf-8')).toBe(
-        'live-bytes',
-      );
-      expect(
-        readFileSync(join(integrationDir, 'integration.json'), 'utf-8'),
-      ).toBe(integrationBytes);
+      chmodSync(join(installedDir, 'state.bin'), 0o000);
+      await expect(
+        uninstallInstalledPlugin('demo-plugin', deps(root)),
+      ).resolves.toMatchObject({ success: true });
+      expect(existsSync(installedDir)).toBe(false);
+      expect(existsSync(integrationDir)).toBe(false);
     },
   );
 
@@ -7290,16 +7429,11 @@ describe('plugin install consent gate (station#4288)', () => {
         'consumer',
       ]);
       const expected = readPluginDependencyOwnership(root, 'creator');
+      lateRemovalFault.message = 'after handoff failure';
       await expect(
-        uninstallInstalledPlugin('creator', {
-          ...installDeps,
-          eventBus: {
-            emit() {
-              throw new Error('after handoff failure');
-            },
-          } as never,
-        }),
+        uninstallInstalledPlugin('creator', installDeps),
       ).rejects.toThrow('after handoff failure');
+      lateRemovalFault.message = undefined;
       expect(existsSync(join(root, 'plugins', 'creator'))).toBe(true);
       expect(existsSync(join(root, 'plugins', 'shared-providers'))).toBe(true);
       expect(readPluginDependencyOwnership(root, 'creator')).toEqual(expected);
@@ -8474,6 +8608,26 @@ describe('plugin install consent gate (station#4288)', () => {
       expect(existsSync(join(root, 'plugins', 'transitive-leaf'))).toBe(false);
     });
 
+    test('a listener that fails when it hears of a removal changes nothing about it', async () => {
+      const { root, installDeps } = await sharedParents(['creator']);
+      // The real one: by now the folder is gone, so nothing may undo this.
+      const eventBus = new EventBus();
+      const heard: string[] = [];
+      eventBus.subscribe(({ event }) => {
+        if (event === 'plugins:removed') throw new Error('listener failure');
+      });
+      eventBus.subscribe(({ event }) => {
+        heard.push(event);
+      });
+      await expect(
+        uninstallInstalledPlugin('creator', { ...installDeps, eventBus }),
+      ).resolves.toMatchObject({ success: true });
+      expect(heard).toContain('plugins:removed');
+      expect(existsSync(join(root, 'plugins', 'creator'))).toBe(false);
+      expect(existsSync(join(root, 'plugins', 'shared-providers'))).toBe(false);
+      expect(getPluginGrants(root, 'creator')).toEqual([]);
+    });
+
     test('restores removed dependencies when parent uninstall fails after cleanup', async () => {
       const root = mkdtempSync(join(tmpdir(), 'station-plugin-dependency-'));
       cleanupDirs.push(root);
@@ -8488,18 +8642,10 @@ describe('plugin install consent gate (station#4288)', () => {
       await installPluginFromSource(parentSource, [], installDeps, {
         consent: await approvedParent(parentSource, dependencySource, root),
       });
-      const failingDeps = {
-        ...installDeps,
-        eventBus: {
-          emit: () => {
-            throw new Error('event publication failed');
-          },
-        },
-      };
-
+      lateRemovalFault.message = 'after cleanup failure';
       await expect(
-        uninstallInstalledPlugin('enterprise-layout', failingDeps),
-      ).rejects.toThrow('event publication failed');
+        uninstallInstalledPlugin('enterprise-layout', installDeps),
+      ).rejects.toThrow('after cleanup failure');
       expect(existsSync(join(root, 'plugins', 'enterprise-layout'))).toBe(true);
       expect(existsSync(join(root, 'plugins', 'shared-providers'))).toBe(true);
     });

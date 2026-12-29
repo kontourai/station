@@ -283,6 +283,8 @@ import {
   PACKAGE_MCP_ADMISSION_SCHEMA,
   type PackageMcpAdmissionJournal,
 } from '../plugins/package-mcp-admission.js';
+import { currentPluginChangeHost } from '../plugins/plugin-change-host.js';
+import { observePluginRetirementOwner } from '../plugins/plugin-retirement-owner.js';
 import { registryReceiptMatchesAppliedPolicy } from '../plugins/registry-acquisition.js';
 import {
   createRegistryTrustPolicyDecisions as composeRegistryTrustPolicyDecisions,
@@ -16590,6 +16592,11 @@ export class EventStore extends SessionListingReader {
           receipt,
           this.createRegistryTrustPolicyDecisions().read(),
         ),
+      (owner, host) =>
+        observePluginRetirementOwner(owner, host, {
+          probe: (pid) => this.recoveryProcessIdentity.probe(pid),
+        }),
+      currentPluginChangeHost,
     );
     return this.packageMcpAdmissionJournal;
   }

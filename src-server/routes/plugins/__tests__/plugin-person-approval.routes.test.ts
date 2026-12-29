@@ -468,6 +468,38 @@ describe('#2323 S5: plugin lifecycle routes refuse Station’s agent caller', ()
     expect(recoverInstalledPlugin).toHaveBeenCalledTimes(1);
   });
 
+  test.each([
+    [
+      'POST',
+      'confirm-interrupted-change',
+      { change: '11111111-1111-4111-8111-111111111111' },
+      404,
+    ],
+    // Nothing is there to delete, and that is what the person wants.
+    ['DELETE', 'files-put-aside', undefined, 200],
+  ] as const)(
+    '%s /:name/%s: only the operator, in person',
+    async (method, route, body, absent) => {
+      const { home } = makeHome();
+      const { request } = createHarness(home);
+      const send = (caller: Parameters<typeof request>[0]) =>
+        request(caller, method, `/api/plugins/some-plugin/${route}`, body);
+      for (const caller of ['internal', 'delegation', 'unkinded'] as const) {
+        const refused = await send(caller);
+        expect(refused.status, caller).toBe(403);
+        expect((await readJson(refused)).code, caller).toBe(
+          PLUGIN_PERSON_APPROVAL_REQUIRED,
+        );
+      }
+      // A person, but not the one who runs this Station.
+      const member = await send('member');
+      expect(member.status).toBe(403);
+      expect((await readJson(member)).code).toBe(PLUGIN_OPERATOR_REQUIRED);
+      // The operator reaches the handler: there is no such plugin here.
+      expect((await send('person')).status).toBe(absent);
+    },
+  );
+
   test('#2998: POST /:name/recover answers install trust refusals with the install route status and code', async () => {
     const { home } = makeHome();
     const { request } = createHarness(home);

@@ -62,6 +62,13 @@ export function describePermission(permission: string): string {
   return typeof label === 'string' ? label : 'Custom permission';
 }
 
+/** One permission inside a sentence. A custom one is only its own identifier. */
+export function namePermission(permission: string): string {
+  return Object.hasOwn(PERMISSION_LABELS, permission)
+    ? describePermission(permission)
+    : `custom permission ${permission}`;
+}
+
 /**
  * What each tier means for the person deciding, in one line.
  *

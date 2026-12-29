@@ -3,6 +3,7 @@ import {
   cpSync,
   existsSync,
   lstatSync,
+  mkdirSync,
   readdirSync,
   readFileSync,
   rmSync,
@@ -537,6 +538,8 @@ type PluginPublicationOptions = {
   pluginName: string;
   /** Copies the plugin's integration trees into `stagingDir`; absent retires only. */
   stage?: (stagingDir: string) => string[];
+  /** The same for the version being replaced, where its files are still there. */
+  stagePrevious?: (stagingDir: string) => string[];
   validators?: readonly PluginIntegrationValidator[];
   now?: () => Date;
   /** Station's recovery backup, refreshed under the lock before retirement. */
@@ -583,6 +586,31 @@ export async function restorePluginIntegrations(options: {
   );
 }
 
+/**
+ * What a person turned off, or on again, is theirs; the rest is the author's.
+ * It is a person's where it differs from what the installed version shipped.
+ * If that is not known, off stays off, and an author's new off counts too.
+ */
+function keepTurnedOff(
+  current: ToolDef,
+  incoming: ToolDef,
+  shipped: ToolDef | undefined,
+): void {
+  const off = (is: (def: ToolDef) => boolean) =>
+    !shipped
+      ? is(current) || is(incoming)
+      : is(current) !== is(shipped)
+        ? is(current)
+        : is(incoming);
+  if (off((def) => def.enabled === false)) incoming.enabled = false;
+  else if (incoming.enabled === false) incoming.enabled = true;
+  const tools = [
+    ...new Set([current, incoming].flatMap((def) => def.disabledTools ?? [])),
+  ].filter((tool) => off((def) => def.disabledTools?.includes(tool) === true));
+  if (tools.length) incoming.disabledTools = tools;
+  else delete incoming.disabledTools;
+}
+
 async function publishPluginIntegrationsLocked(
   options: PluginPublicationOptions,
   restoring: boolean,
@@ -600,6 +628,21 @@ async function publishPluginIntegrationsLocked(
   let retainStaging = false;
   try {
     const staged = options.stage && stagingDir ? options.stage(stagingDir) : [];
+    const previousDir = stagingDir && join(stagingDir, '.previous');
+    if (previousDir && options.stagePrevious)
+      try {
+        mkdirSync(previousDir);
+        options.stagePrevious(previousDir);
+      } catch {
+        // Damaged: what it shipped is not known then.
+        await rm(previousDir, { recursive: true, force: true });
+      }
+    const shippedBefore = (id: string) =>
+      previousDir
+        ? (storedIntegration(join(previousDir, id, 'integration.json')) as
+            | ToolDef
+            | undefined)
+        : undefined;
     for (const id of staged) {
       assertSafeIntegrationId(id);
       // #6087: a plugin cannot ship the built-in browser's id. A restore puts
@@ -712,6 +755,8 @@ async function publishPluginIntegrationsLocked(
             ...incoming.oauthClient,
             clientSecretRef: bindingSource.oauthClient.clientSecretRef,
           };
+        if (current && !restoring)
+          keepTurnedOff(current, incoming, shippedBefore(id));
         const next = applyIntegrationTrustOverlay(
           withUntrustedContentChange(current, incoming, undefined, now),
           overlay,

@@ -66,6 +66,62 @@ export class PluginIncarnationError extends Error {
   }
 }
 
+/** Station selects this plugin, but its files are no longer in the folder. */
+export class PluginFilesMissingError extends Error {
+  readonly code = 'ENOENT';
+  constructor(
+    message = 'This plugin’s files are missing from Station’s data folder.',
+  ) {
+    super(message);
+    this.name = 'PluginFilesMissingError';
+  }
+}
+
+/** Its files differ from the installed ones, or can't be compared. */
+export class PluginFilesChangedError extends Error {
+  constructor() {
+    super(
+      'This plugin’s files are not the ones that were installed, so Station does not run it.',
+    );
+    this.name = 'PluginFilesChangedError';
+  }
+}
+
+/** Station stopped while changing it, and could not put it right by itself. */
+export class PluginChangeUnfinishedError extends Error {
+  constructor() {
+    super(
+      'Station stopped while changing this plugin and couldn’t finish or take it back.',
+    );
+    this.name = 'PluginChangeUnfinishedError';
+  }
+}
+
+/** Its code is there, what it had stored is not. */
+export class PluginDataMissingError extends PluginFilesMissingError {
+  constructor() {
+    super(
+      'What this plugin had stored is missing from Station’s data folder. Put it back, or remove the plugin and install it again to start empty.',
+    );
+    this.name = 'PluginDataMissingError';
+  }
+}
+
+/** Station's own record says where it is; this only looks. */
+export function pluginPlaceState(
+  pluginsDir: string,
+  pluginId: string,
+  selected: { generation: string; dataScope: string },
+): 'whole' | 'data-missing' | 'files-missing' {
+  const key = localPluginStorageKey(pluginId);
+  const root = join(pluginsDir, '.generations', key, selected.generation);
+  if (!existsSync(join(root, 'package'))) return 'files-missing';
+  return existsSync(join(root, 'data-scope')) &&
+    existsSync(join(pluginsDir, '.data', key, selected.dataScope))
+    ? 'whole'
+    : 'data-missing';
+}
+
 function directory(path: string): void {
   const stat = lstatSync(path);
   if (!stat.isDirectory() || stat.isSymbolicLink())
@@ -325,6 +381,59 @@ export function prepareLocalPluginDataScope(
     mode: 0o700,
   });
   return scope;
+}
+
+/**
+ * Gives a selected plugin whose files somebody deleted an empty place again,
+ * so that it can be removed or replaced like one whose `plugin.json` is
+ * damaged. Station's own record names the place; no code comes back, and what
+ * still exists is not touched. Call it for a removal or an install only.
+ */
+export function restoreMissingPluginPlace(
+  pluginsDir: string,
+  pluginId: string,
+  selected: { generation: string; dataScope: string },
+): void {
+  const { generation, dataScope } = selected;
+  if (!UUID.test(generation) || !UUID.test(dataScope))
+    throw new PluginIncarnationError('unsafe-pointer');
+  if (!existsSync(pluginsDir)) mkdirSync(pluginsDir, { mode: 0o700 });
+  const parent = canonicalPath(pluginsDir);
+  const key = localPluginStorageKey(pluginId);
+  const root = join(parent, '.generations', key, generation);
+  // Station can be cut off here as well: every piece is checked by itself, so
+  // the next attempt adds what is missing, and the package folder comes last.
+  // A package folder that is there is left as it is: damage is not absence.
+  for (const path of [
+    join(parent, '.generations'),
+    join(parent, '.generations', key),
+    root,
+    join(parent, '.data'),
+    join(parent, '.data', key),
+    join(parent, '.data', key, dataScope),
+  ]) {
+    if (!lstatSync(path, { throwIfNoEntry: false }))
+      mkdirSync(path, { mode: 0o700 });
+    directory(path);
+  }
+  const scopeFile = join(root, 'data-scope');
+  if (!lstatSync(scopeFile, { throwIfNoEntry: false })) {
+    // Whole or not at all.
+    const complete = join(root, `.data-scope-${randomUUID()}`);
+    writeFileSync(complete, dataScope, { mode: 0o600, flag: 'wx' });
+    renameSync(complete, scopeFile);
+  }
+  const packageRoot = join(root, 'package');
+  if (!lstatSync(packageRoot, { throwIfNoEntry: false }))
+    mkdirSync(packageRoot, { mode: 0o700 });
+  const alias = selectionAlias(parent, pluginId);
+  const pointer = lstatSync(alias, { throwIfNoEntry: false });
+  if (!pointer)
+    publishPluginIncarnation(
+      parent,
+      pluginId,
+      resolvePluginMaterialization(parent, pluginId, generation),
+    );
 }
 
 export function resolvePluginMaterialization(

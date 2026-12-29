@@ -168,7 +168,22 @@ export function usePluginManagementViewModel() {
   const [expandedProviders, setExpandedProviders] = useState<Set<string>>(
     new Set(),
   );
-  const [removeConfirm, setRemoveConfirm] = useState<string | null>(null);
+  const [removeConfirm, setRemoveConfirm] = useState<{
+    name: string;
+    /** What the person saw when they asked, however the list changes since. */
+    revision?: string;
+  } | null>(null);
+  const pluginsRef = useRef(plugins);
+  pluginsRef.current = plugins;
+  const askToRemove = useCallback(
+    (name: string) =>
+      setRemoveConfirm({
+        name,
+        revision: pluginsRef.current.find((plugin) => plugin.name === name)
+          ?.removalRevision,
+      }),
+    [],
+  );
   const [message, setMessage] = useState<PluginMessage | null>(null);
   const [search, setSearch] = useState('');
   const [layoutAssignment, setLayoutAssignment] = useState<{
@@ -317,9 +332,10 @@ export function usePluginManagementViewModel() {
     } else if (requestedProposal.kind === 'update') {
       setUpdateConfirm(requestedProposal);
     } else if (requestedProposal.pluginName) {
-      setRemoveConfirm(requestedProposal.pluginName);
+      askToRemove(requestedProposal.pluginName);
     }
   }, [
+    askToRemove,
     requestedProposalId,
     requestedProposal,
     requestedProposalError,
@@ -912,7 +928,10 @@ export function usePluginManagementViewModel() {
         : undefined;
     if (activeProposal?.kind === 'remove') setActiveProposal(null);
     const confirmProposal = captureProposal(proposalId);
-    const target = proposalId ? { name, proposalId } : name;
+    const revision =
+      removeConfirm?.name === name ? removeConfirm.revision : undefined;
+    const target =
+      proposalId || revision ? { name, proposalId, revision } : name;
     const mutation = removeMutation.mutateAsync(target, {
       onSuccess: async (result) => {
         // Short on purpose: the toast sits over the top of a phone's list and
@@ -1171,7 +1190,7 @@ export function usePluginManagementViewModel() {
     queryClient,
     quickProjectName,
     remove,
-    removeConfirm,
+    removeConfirm: removeConfirm?.name ?? null,
     requestConsent,
     revokeConfirm,
     revokePermission,
@@ -1189,7 +1208,7 @@ export function usePluginManagementViewModel() {
     setInstallMessage,
     setLayoutAssignment,
     setQuickProjectName,
-    setRemoveConfirm,
+    askToRemove,
     setSearch,
     setShowFolderPicker,
     setShowInstallModal,

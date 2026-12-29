@@ -10,6 +10,7 @@ import {
   localSkillCreateSchema,
   localSkillUpdateSchema,
   pluginInstallSchema,
+  pluginInterruptedChangeSchema,
   pluginOverridesSchema,
   pluginPreviewSchema,
   pluginRecoverySchema,
@@ -640,6 +641,26 @@ const REVIEWED_PATHS: Record<string, Partial<Record<HttpMethod, Operation>>> = {
       },
     },
   },
+  '/api/plugins/{name}/confirm-interrupted-change': {
+    post: {
+      operationId: 'confirmInterruptedPluginChange',
+      requestBodySchema: pluginInterruptedChangeSchema,
+      summary:
+        'Confirm that no other Station is still changing a plugin (operator only)',
+      tags: ['plugins'],
+      responses: {
+        409: 'A process that may be changing the plugin is running, or the change is not the one shown',
+      },
+    },
+  },
+  '/api/plugins/{name}/files-put-aside': {
+    delete: {
+      operationId: 'deletePluginFilesPutAside',
+      summary:
+        'Delete the earlier files Station put aside when it changed a plugin (operator only)',
+      tags: ['plugins'],
+    },
+  },
   '/api/plugins/{name}/update': {
     post: {
       operationId: 'updatePlugin',
@@ -819,6 +840,7 @@ const schemaEntries = {
   Integration: integrationSchema,
   IntegrationUpdate: integrationUpdateSchema,
   PluginInstall: pluginInstallSchema,
+  PluginInterruptedChange: pluginInterruptedChangeSchema,
   PluginOverrides: pluginOverridesSchema,
   PluginPreview: pluginPreviewSchema,
   PluginRecovery: pluginRecoverySchema,

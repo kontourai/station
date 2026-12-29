@@ -288,6 +288,11 @@ const pluginInstallationRevisionSchema = z
   })
   .strict();
 
+/** The `changeUnconfirmed` value of the row the person confirmed. */
+export const pluginInterruptedChangeSchema = z
+  .object({ change: z.string().uuid() })
+  .strict();
+
 export const pluginRecoverySchema = z
   .object({
     recoveryRevision: z.string().regex(/^sha256:[0-9a-f]{64}$/),

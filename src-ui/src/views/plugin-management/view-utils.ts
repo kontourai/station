@@ -41,8 +41,12 @@ export function filterPlugins(plugins: Plugin[], search: string) {
 function readinessPrefix(plugin: {
   installationReadiness?: { state: string };
   activationInFlight?: true;
+  changeInterrupted?: true;
+  changeUnconfirmed?: string;
 }) {
   const state = plugin.installationReadiness?.state;
+  if (plugin.changeInterrupted || plugin.changeUnconfirmed)
+    return 'Didn’t finish · ';
   if (state === 'pending')
     return plugin.activationInFlight ? 'Activating… · ' : 'Needs recovery · ';
   if (state === 'unavailable') return 'Unavailable · ';
@@ -59,7 +63,7 @@ export function buildPluginListItems(
       ? {
           id: pluginSelectionId(plugin),
           name: plugin.displayName,
-          subtitle: `Rejected · ${plugin.rejection.reason}`,
+          subtitle: `Not working · ${plugin.rejection.reason}`,
         }
       : {
           id: pluginSelectionId(plugin),
