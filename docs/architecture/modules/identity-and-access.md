@@ -716,7 +716,7 @@ and install/sign-in remain in the person's existing authority boundary.
 The [instruction composer](../../../src-server/runtime/agents/station-orchestration-instructions.ts)
 names these tools only when offered. Reconnect recovers a persisted-only
 connection through the configuration mutation owner and the same probe/register
-path as Retry check; it preserves authored Agent content.
+path as **Connect again**; it preserves authored Agent content.
 
 The [person-owned actions](../../../src-server/routes/connections/engine-setup-actions.ts)
 choose only reviewed built-in installer recipes, preserve a saved alias during

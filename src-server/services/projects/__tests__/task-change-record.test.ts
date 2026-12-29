@@ -47,6 +47,44 @@ afterEach(() => {
 });
 
 describe('who changed a Task', () => {
+  test('records a new repair reason even while the Task stays blocked', async () => {
+    const { store, graph } = open();
+    const task = await graph
+      .by(MAYA)
+      .createTask({ projectId: 'harbor', title: 'Repair the build' });
+    const repair = graph.by({ kind: 'automation', automation: 'rule:build' });
+    const first = { ran: false, reason: 'docker', at: task.createdAt } as const;
+    const next = { ...first, reason: 'space' } as const;
+    for (const stop of [first, next]) {
+      await expect(
+        repair.blockTaskForRepairStop({
+          taskId: task.id,
+          createdAt: task.createdAt,
+          stop,
+        }),
+      ).resolves.toBe(true);
+    }
+    const replaced = chainOf(store, task).at(-2)!;
+    expect(replaced).toMatchObject({
+      event: 'begun',
+      what: ['repair_stop'],
+      authorKind: 'automation',
+    });
+    expect(store.texts(replaced.id)).toEqual([
+      {
+        field: 'repair_stop',
+        before: JSON.stringify(first),
+        after: JSON.stringify(next),
+      },
+    ]);
+
+    await graph.by(MAYA).updateTaskStatus(task.id, 'ready');
+    expect(store.texts(chainOf(store, task).at(-2)!.id)).toContainEqual({
+      field: 'repair_stop',
+      before: JSON.stringify(next),
+    });
+  });
+
   test('records what changed, by whom, and keeps the sign-in out of it', async () => {
     const { store, graph } = open();
     const task = await graph

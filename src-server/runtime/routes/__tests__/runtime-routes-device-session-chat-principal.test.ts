@@ -723,6 +723,7 @@ describe('device-session chat principal resolution over the REAL auth path (stat
         pairing.credentialLocality(credential),
       credentialMintKind: (credential: string) =>
         pairing.credentialMintKind(credential),
+      groupAssignments: () => [],
       devicePairing: pairing,
       getPublicHandshake: async () => ({
         environmentId: pairing.environmentId(),
@@ -1000,6 +1001,8 @@ describe('device-session chat principal resolution over the REAL auth path (stat
     const consentChannel = new ConsentChannelService();
     consentChannel.markListening(4322);
     const context = deepStub({
+      // Let runtime routes build the real people sources from this home.
+      stationPeople: undefined,
       consentChannel,
       repositoryAcquisitions: new RepositoryAcquisitionService(
         roomHomeDir,
@@ -1424,13 +1427,7 @@ describe('device-session chat principal resolution over the REAL auth path (stat
       .map((row) => (row as { device_id: string | null }).device_id);
 
   test('a change to a Task is recorded for the sign-in that made it, and read back by the one who may', async () => {
-    const { app, roomRuntime, paired, referenceTask, store } = await setup(
-      'device',
-      true,
-    );
-    searchCleanup.unshift(async () => {
-      await roomRuntime.close();
-    });
+    const { app, paired, referenceTask, store } = await setup('device', true);
     const rename = (credential: string, title: string, extra = {}) =>
       app.request(
         `/api/tasks/${referenceTask!.id}/title`,
@@ -1547,9 +1544,6 @@ describe('device-session chat principal resolution over the REAL auth path (stat
       { service, publicOrigin: 'https://station.example.test' },
       true,
     );
-    searchCleanup.unshift(async () => {
-      await h.roomRuntime.close();
-    });
     const owner = {
       current: async () => ({
         principal: humanPrincipal('fixture', 'operator', 'Operator'),
@@ -5018,8 +5012,10 @@ describe('device-session chat principal resolution over the REAL auth path (stat
   describe('formerly OS-alias session reads decide with the request principal (#2561)', () => {
     // Production shares one personal conversation account across the
     // operator and approved devices (`personalConversationAccess`), so these
-    // setups wire the real pairing store's membership. `stranger-owned`
-    // belongs to someone who is neither the operator nor a paired device.
+    // setups wire the real pairing store's membership. The operator can
+    // read a login's history until they say it belongs to somebody else.
+    const STRANGER_LOGIN = 'stranger@example';
+    const STRANGER = `human:tailscale-serve:${STRANGER_LOGIN}`;
     type PrincipalReads = NonNullable<Parameters<typeof setup>[5]>;
     async function principalSetup(
       extra: PrincipalReads = {},
@@ -5029,13 +5025,20 @@ describe('device-session chat principal resolution over the REAL auth path (stat
         ...extra,
         extraOwners: [
           ['operator-owned', LOCAL_OPERATOR_PRINCIPAL_ID],
-          ['stranger-owned', 'human:tailscale-serve:stranger@example'],
+          ['stranger-owned', STRANGER],
         ],
         personalSharing: true,
       });
       return h;
     }
-    const operatorSetup = () => principalSetup();
+    async function setupWithOtherLogin(extra: PrincipalReads = {}) {
+      // Only personal Stations have a store for the operator's answers.
+      const h = await principalSetup({ ...extra, ownerDeviceStanding: true });
+      h.pairing.answerLogin(STRANGER_LOGIN, 'anothers');
+      expect(h.pairing.whoseLogin(STRANGER_LOGIN)).toBe('anothers');
+      return h;
+    }
+
     const operatorHeaders = {
       Authorization: `Bearer ${OPERATOR_SECRET}`,
       'Content-Type': 'application/json',
@@ -5855,8 +5858,6 @@ describe('device-session chat principal resolution over the REAL auth path (stat
         } as never);
       }
     }
-    const STRANGER = 'human:tailscale-serve:stranger@example';
-
     // M1 (round 3): the Neo4j projection is Station-wide; every read re-checks
     // each conversation node as the caller, and a path never crosses one the
     // caller cannot read.
@@ -5867,7 +5868,7 @@ describe('device-session chat principal resolution over the REAL auth path (stat
         neo4jFake.driver = driver;
         registerNeo4jGraphViewConnection({ uri: 'neo4j://localhost:7687' });
         try {
-          const { app, pairing } = await principalSetup({
+          const { app, pairing } = await setupWithOtherLogin({
             knowledge: true,
             seed: (seedStore) =>
               seedConversations(seedStore, [
@@ -5958,7 +5959,7 @@ describe('device-session chat principal resolution over the REAL auth path (stat
         neo4jFake.driver = driver;
         registerNeo4jGraphViewConnection({ uri: 'neo4j://localhost:7687' });
         try {
-          const { app, pairing } = await principalSetup({
+          const { app, pairing } = await setupWithOtherLogin({
             knowledge: true,
             seed: (seedStore) =>
               seedConversations(seedStore, [
@@ -6292,7 +6293,7 @@ describe('device-session chat principal resolution over the REAL auth path (stat
     test.each(OUTSIDERS)(
       'only the operator rebuilds the conversation index, and each caller then finds exactly what it may read (outsider: %s)',
       async (outsider) => {
-        const { app, pairing } = await principalSetup({
+        const { app, pairing } = await setupWithOtherLogin({
           knowledge: true,
           seed: (seedStore) =>
             seedConversations(seedStore, [
@@ -6864,7 +6865,7 @@ describe('device-session chat principal resolution over the REAL auth path (stat
             prompt: `knowledge note for ${threadId}`,
           },
         ];
-        const { app, pairing } = await principalSetup({
+        const { app, pairing } = await setupWithOtherLogin({
           knowledge: true,
           seed: (seedStore) => {
             for (const threadId of ['operator-note', 'stranger-note'])
@@ -7148,9 +7149,8 @@ describe('device-session chat principal resolution over the REAL auth path (stat
       async (outsider) => {
         const embedded: string[][] = [];
         const { app, pairing, paired, knowledgeProvider, roomHomeDir } =
-          await principalSetup({
+          await setupWithOtherLogin({
             knowledge: true,
-            ownerDeviceStanding: true,
             onKnowledgeEmbed: (texts) => embedded.push(texts),
           });
         expect(pairing.credentialHasOwnerStanding(paired.credential)).toBe(
@@ -7483,7 +7483,7 @@ describe('device-session chat principal resolution over the REAL auth path (stat
     );
 
     test('run inventory lists the personal account’s sessions for the operator and the paired device, never a stranger’s', async () => {
-      const { app, paired } = await operatorSetup();
+      const { app, paired } = await setupWithOtherLogin();
       const runsFor = async (credential: string) => {
         const response = await app.request(
           '/api/runs?source=orchestration',
@@ -8899,7 +8899,7 @@ describe('device-session chat principal resolution over the REAL auth path (stat
         const now = Date.now();
         const stranger = 'human:tailscale-serve:stranger@example';
         const eventLogPath = makeTempDir('station-principal-insights-');
-        const { app, paired, pairing } = await principalSetup({
+        const { app, paired, pairing } = await setupWithOtherLogin({
           eventLogPath,
           diskEventLog: true,
         });
@@ -9035,7 +9035,7 @@ describe('device-session chat principal resolution over the REAL auth path (stat
 
     test('the live relay delivers an answer update for the account’s session and not for a stranger’s', async () => {
       const eventBus = new EventBus();
-      const { app } = await principalSetup({
+      const { app } = await setupWithOtherLogin({
         eventBus,
         eventLogPath: makeTempDir('station-principal-relay-'),
       });
@@ -9073,7 +9073,7 @@ describe('device-session chat principal resolution over the REAL auth path (stat
     });
 
     test('an answer share mints, lists and opens for the operator-owned session, never for a made-up or foreign one', async () => {
-      const { app } = await operatorSetup();
+      const { app } = await setupWithOtherLogin();
       const mint = await app.request(
         '/api/shares',
         {

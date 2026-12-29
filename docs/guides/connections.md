@@ -1170,10 +1170,10 @@ Codex, Claude Code, OpenCode, Kiro, and similar agent apps are Engines. Use
 **Customize → Engines → Add engine** to add one.
 
 **Customize → Engines** groups what Station has by what can run now. **What can run now**
-lists an engine only once Station checked it: a verified sign-in (Claude Code, Codex and any
-engine with its own sign-in check), or, for Station's own engine, a provider that passed its
-check. An engine that is installed but has no sign-in check is under **Installed, sign-in not
-checked**, so *Ready* never means only that a program was found. **Needs attention** gives the
+lists engines with a verified sign-in and Station's own engine when a provider passed its
+check. While Station waits for an answer, the row shows **Checking…** in the group where
+the engine would appear if ready. Engines with no sign-in check have their own group,
+**Installed, sign-in not checked**. **Needs attention** gives the
 observed reason with **See why** and the step that helps: **Sign in** when the engine refuses
 or lacks its sign-in, **Connect again** when Station can't reach it, and **Check again** when its last check
 failed or its answer was unclear. **Connect again** sends nothing; **Check again** sends one short message, which can cost a little,

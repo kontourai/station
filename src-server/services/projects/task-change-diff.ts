@@ -30,6 +30,7 @@ const FIELDS: Record<keyof TaskRecord, string | false> = {
   title: 'title',
   description: 'description',
   status: 'status',
+  repairStop: 'repair_stop',
   priority: 'priority',
   projectId: 'project',
   agentId: 'agent',

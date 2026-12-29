@@ -778,7 +778,7 @@ potentially billable test message using the default model. When the check
 passes, the page says what was proved and which engines can use the provider.
 A hub or proxy that answers for many models, such as CLIProxyAPI or LiteLLM, is
 the first choice there: see [how to run an engine through
-one](../guides/connections.md#route-an-engine-through-a-model-proxy).
+one](https://github.com/kontourai/station/blob/main/docs/guides/connections.md#route-an-engine-through-a-model-proxy).
 Only the Station operator can run the check. A saved provider that stops working
 shows what is wrong on its own page, with a place to paste a new key that is
 checked the same way before it replaces the old one.
