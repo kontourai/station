@@ -281,6 +281,7 @@ it('says that an unreadable range is no finding about the start size', () => {
     [resolve(import.meta.dirname, '../main-first-paint-budget.mjs')],
     {
       encoding: 'utf8',
+      windowsHide: true,
       env: { PATH: process.env.PATH ?? '', GITHUB_SHA: 'a'.repeat(40) },
     },
   );

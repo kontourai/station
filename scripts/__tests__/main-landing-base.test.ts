@@ -277,6 +277,7 @@ describe('the workflow step', () => {
       execFileSync('git', args, {
         cwd: root,
         encoding: 'utf8',
+        windowsHide: true,
         env: {
           ...process.env,
           GIT_AUTHOR_NAME: 'Fixture',
@@ -302,6 +303,7 @@ describe('the workflow step', () => {
       {
         cwd: root,
         encoding: 'utf8',
+        windowsHide: true,
         env: {
           PATH: process.env.PATH ?? '',
           GITHUB_EVENT_NAME: 'push',
@@ -325,6 +327,7 @@ describe('the workflow step', () => {
       execFileSync('git', args, {
         cwd: root,
         encoding: 'utf8',
+        windowsHide: true,
         env: {
           ...process.env,
           GIT_AUTHOR_NAME: 'Fixture',
@@ -351,7 +354,7 @@ describe('the workflow step', () => {
           WORKFLOW,
           `name: ${JOB}`,
         ],
-        { cwd, encoding: 'utf8' },
+        { cwd, encoding: 'utf8', windowsHide: true },
       );
     expect(commits.map((commit) => ask(root, commit).stdout.trim())).toEqual([
       'false',

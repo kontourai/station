@@ -265,6 +265,7 @@ describe('the command', () => {
       {
         cwd: root,
         encoding: 'utf8',
+        windowsHide: true,
         env: { PATH: process.env.PATH ?? '', GITHUB_OUTPUT: output },
       },
     );
