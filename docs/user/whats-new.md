@@ -2,6 +2,23 @@
 
 Nightly publications record what changed since the previous ship on that channel. This page is generated from the [deploy ledger](https://github.com/kontourai/station/blob/main/docs/reference/deploy-ledger.md). It lists up to 8 of the newest slices that carry a changelog. One slice covers every channel that shipped the same commit with the same feature and fix lines. The ledger keeps the gate result, the workflow run, and every older row.
 
+## 2026-12-29
+
+Nightly npm package `0.13.0-nightly.20261229.52452717582`
+
+[`1cd2ba3`](https://github.com/kontourai/station/commit/1cd2ba3e079b4e04a74a8ebf05215d03d614f594)
+
+Command line only; no app this time: GitHub had no Mac
+
+### Features
+
+- [#7117](https://github.com/kontourai/station/pull/7117) feat: a quicker opening, questions that stay in view and tools beside every chat
+
+### Fixes
+
+- [#7096](https://github.com/kontourai/station/pull/7096) fix(ui): keep the start and the page when the connection breaks, and bring lost files back
+- [#7119](https://github.com/kontourai/station/pull/7119) fix(tasks): keep closing questions visible and connect saved answers to evidence
+
 ## 2026-12-28
 
 Nightly npm package `0.13.0-nightly.20261228.52404037016`
@@ -93,13 +110,3 @@ Nightly desktop `0.2.0-nightly.20261227.1` · Nightly for Android `0.2.0-nightly
 - [#7098](https://github.com/kontourai/station/pull/7098) fix(ci): select plugin route and Discover tests for bundled catalog changes
 - [#7099](https://github.com/kontourai/station/pull/7099) fix(ci): space heavy check starts across Mac queues
 - [#7097](https://github.com/kontourai/station/pull/7097) fix(ci): keep heavy checks queued under Mac load or memory pressure
-
-## 2026-12-27
-
-Nightly npm package `0.13.0-nightly.20261227.52069701499`
-
-[`dcc0da7`](https://github.com/kontourai/station/commit/dcc0da7708729b441e5e19bf2d3483d22c8ce93b)
-
-### Features
-
-- [#7101](https://github.com/kontourai/station/pull/7101) feat: from the first message to the first answer, a Task card in the chat, and even spacing everywhere

@@ -40,7 +40,7 @@ Station builds this adapter with Conduit's `createInProcessHostAdapter`, which
 applies Station's narrower capabilities after the framework adapter's own
 projection. An unavailable phase projects to `observe`, and a `modelContext` is
 dropped on every phase. Building it with a Conduit factory, not by hand, is what
-lets Conduit 0.8's probe use its inert install path. That path records the
+lets Conduit's probe use its inert install path. That path records the
 install receipt without registering anything. A hand-built adapter is refused
 with `UnsafeConformanceProbeError` (`no-inert-install`).
 

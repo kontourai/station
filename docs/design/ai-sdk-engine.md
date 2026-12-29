@@ -20,7 +20,7 @@
 > - Conduit's `src/ai-sdk.ts`, `docs/framework-bindings.md` and
 >   `docs/reference.md` at tag `v0.9.0` (`6d3d0fe`);
 > - the type definitions of `ai@6.0.350` and `ai@7.1.14`, unpacked with
->   `npm pack` on 2026-12-18. Station installs `ai@6.0.346`.
+>   `npm pack` on 2026-12-18. Station installs `ai@6.0.354`.
 >
 > No tests were run and no provider was called. Line numbers are from these
 > revisions, and they will drift.
@@ -278,10 +278,9 @@ native through `prepareStep`. A deny throws `AiSdkToolDeniedError` before
   would also defeat prompt caching keyed on the prefix;
 - **project phases nothing reads.** Station has no before-model or
   session-start policy for `evaluate` to call;
-- **wait for a Station bump.** Conduit 0.9.0 is on npm (published
-  2026-12-17T23:25Z as `latest`, with provenance), but Station pins `0.8.0`
-  ([package.json](../../package.json), line 377), which has no `./ai-sdk`
-  export. Step 4a takes the bump.
+- **wait for a Station bump.** When this was written, Station pinned
+  Conduit `0.8.0`, which has no `./ai-sdk` export. Station has since moved to
+  `0.9.0` ([package.json](../../package.json)), so this wait is over.
 
 ### 5.3 Option two: Station's own projection (recommended)
 
@@ -616,7 +615,7 @@ Risks that span the slice:
   safe, but slice 5's migration must drain or report in-flight turns.
 - `packages/agent-runtime` pins `ai` 6.0.300 and `@ai-sdk/provider` 3.0.18 as
   exact optional peers ([package.json](../../packages/agent-runtime/package.json)),
-  while Station installs `ai` 6.0.346. Slice 4 adds no new peer, but slice 6
+  while Station installs `ai` 6.0.354. Slice 4 adds no new peer, but slice 6
   must update these.
 - VoltAgent's HTTP host stays in place until slice 1, whatever engine runs
   turns (runtime-initialize.ts, lines 1411–1420).

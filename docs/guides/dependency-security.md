@@ -309,7 +309,7 @@ the installed bytes by a `remediations` record in the
 
 The workspace moved to the official node-forge 1.4.3 release and removed
 the patch, its `patchedDependencies` entry, its secret-scan allowlist and the
-`remediations` record. The lockfile now resolves 1.4.4. Release 1.4.1 contains upstream commit
+`remediations` record. The lockfile now resolves 1.5.0. Release 1.4.1 contains upstream commit
 `2bce9d477a2f` ("Require canonical DigestInfo in RSA PKCS#1 v1.5 verify"),
 which re-encodes the DigestInfo and requires a byte-identical canonical DER
 value with or without the NULL parameter, also rejecting the nested-element
@@ -602,9 +602,9 @@ no test runs the deferred serializers. An exporter package that cannot load now
 fails inside VoltAgent's existing processor setup, which drops VoltOps export
 quietly, as it already did for an exporter that could not be constructed.
 
-The stream finish tests pin Core 2.11.0 and AI SDK 6.0.347. The installed
+The stream finish tests pin Core 2.11.0 and AI SDK 6.0.354. The installed
 CommonJS and ESM entry points for `ai` and `ai/test` matched the registry
-archive verified against the lockfile. Between 6.0.346 and 6.0.347, only the
+archive verified against the lockfile. Between 6.0.347 and 6.0.354, only the
 version constant changed in the `ai` entry points. The `ai/test` entry points
 were byte-identical.
 
