@@ -859,10 +859,6 @@
   margin-top: var(--k-space-4);
 }
 
-.task-outputs__delete-error {
-  overflow-wrap: anywhere;
-}
-
 /* The Task room and its workspace on a phone: the one mobile breakpoint
    (`MOBILE_MEDIA_QUERY`, #4795). The thread summary's floor lives with it
    (RoomThreadSummary.css). */

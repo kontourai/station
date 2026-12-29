@@ -25,7 +25,7 @@ import {
 import { ActionRow } from '../../components/ActionRow';
 import { Button } from '../../components/Button';
 import { Dialog } from '../../components/Dialog';
-import { Empty, SkeletonBlock } from '../../components/state';
+import { Empty, ErrorState, SkeletonBlock } from '../../components/state';
 import {
   useApiBase,
   useHostRequestAuthorityScope,
@@ -264,9 +264,7 @@ export function TaskOutputsSection({
             />
           </label>
           {deleteError && (
-            <p className="editor-error task-outputs__delete-error" role="alert">
-              {deleteError}
-            </p>
+            <ErrorState variant="compact" mark="glyph" title={deleteError} />
           )}
         </Dialog>
       ) : null}

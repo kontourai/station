@@ -3,6 +3,7 @@ import { expect as browserExpect } from '@playwright/test';
 import { expect, test } from 'vitest';
 import { resolveCssImports } from '../../../tests/helpers/css-cascade-fixture';
 import {
+  captureSettledScreenshot,
   fixtureRequestScope,
   scrollBrowserFixture,
   serveStationFonts,
@@ -158,6 +159,9 @@ for (const [width, height] of [
       expect(
         await alert.evaluate((el) => el.scrollWidth <= el.clientWidth),
       ).toBe(true);
+      const shots = process.env.STATION_TASK_OUTPUT_SCREENSHOTS;
+      if (shots)
+        await captureSettledScreenshot(page, `${shots}/refusal-${width}.png`);
       await browserExpect(field).toHaveValue(title);
       await browserExpect(remove).toBeEnabled();
       await cancel.click();
