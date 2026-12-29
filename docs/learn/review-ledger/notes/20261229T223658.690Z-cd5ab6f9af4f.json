@@ -1,0 +1,25 @@
+{
+  "revision": "995547f73c8bc5ac140136c2c6a5e3bfffb42b93",
+
+  "notes": [
+    {"path":"deployment/telemetry/README.md","note":"Reviewed the runtime staging calls in buildPortableServerArchive and stageDesktopNodeRuntime. A cold build may repeat a transient Node download twice. Both still require the selected host, the same pinned bytes and a verified cache before staging. The archive, companion, platform matrix, install and publication contracts and historical installer examples remain unchanged. No signed release is claimed.","inputs":["scripts/lib/portable-server-archive.mjs"]},
+
+    {"path":"docs/guides/development.md","note":"Reviewed the runtime staging calls in buildPortableServerArchive and stageDesktopNodeRuntime. A cold build may repeat a transient Node download twice. Both still require the selected host, the same pinned bytes and a verified cache before staging. The archive, companion, platform matrix, install and publication contracts and historical installer examples remain unchanged. No signed release is claimed.","inputs":["scripts/lib/portable-server-archive.mjs"]},
+
+    {"path":"docs/guides/native-releases.md","note":"Reviewed the runtime staging calls in buildPortableServerArchive and stageDesktopNodeRuntime. A cold build may repeat a transient Node download twice. Both still require the selected host, the same pinned bytes and a verified cache before staging. The archive, companion, platform matrix, install and publication contracts and historical installer examples remain unchanged. No signed release is claimed.","inputs":["scripts/lib/portable-server-archive.mjs"]},
+
+    {"path":"docs/guides/nightly.md","note":"Reviewed the runtime staging calls in buildPortableServerArchive and stageDesktopNodeRuntime. A cold build may repeat a transient Node download twice. Both still require the selected host, the same pinned bytes and a verified cache before staging. The archive, companion, platform matrix, install and publication contracts and historical installer examples remain unchanged. No signed release is claimed.","inputs":["scripts/lib/portable-server-archive.mjs"]},
+
+    {"path":"docs/guides/release-rings.md","note":"Reviewed the runtime staging calls in buildPortableServerArchive and stageDesktopNodeRuntime. A cold build may repeat a transient Node download twice. Both still require the selected host, the same pinned bytes and a verified cache before staging. The archive, companion, platform matrix, install and publication contracts and historical installer examples remain unchanged. No signed release is claimed.","inputs":["scripts/lib/portable-server-archive.mjs"]},
+
+    {"path":"docs/plans/2675-slice-w-install-ps1.md","note":"Reviewed the runtime staging calls in buildPortableServerArchive and stageDesktopNodeRuntime. A cold build may repeat a transient Node download twice. Both still require the selected host, the same pinned bytes and a verified cache before staging. The archive, companion, platform matrix, install and publication contracts and historical installer examples remain unchanged. No signed release is claimed.","inputs":["scripts/lib/portable-server-archive.mjs"]},
+
+    {"path":"docs/reference/cli.md","note":"Reviewed the runtime staging calls in buildPortableServerArchive and stageDesktopNodeRuntime. A cold build may repeat a transient Node download twice. Both still require the selected host, the same pinned bytes and a verified cache before staging. The archive, companion, platform matrix, install and publication contracts and historical installer examples remain unchanged. No signed release is claimed.","inputs":["scripts/lib/portable-server-archive.mjs"]},
+
+    {"path":"docs/guides/testing.md","note":"Checked the focused packaging tests against obtainNodeDistribution. The new network fixtures exercise recovery, terminal HTTP and digest errors, exhausted retries and size limits. They do not change the Windows portable floor or substitute for published archive smoke coverage.","inputs":["scripts/__tests__/portable-server-archive.test.ts"]},
+
+    {"path":"docs/guides/native-releases.md","note":"Traced the package and Sigstore bundle downloads through their per-file limits, digest check, signer and manifest checks into the staged catalog. Only transient reads can repeat. Missing, oversized or invalid inputs still fail packaging. The selected versions, offline availability, permission review and install requirements remain the same.","inputs":["scripts/lib/optional-plugin-packages.mjs"]},
+
+    {"path":"examples/registry/README.md","note":"Traced the package and Sigstore bundle downloads through their per-file limits, digest check, signer and manifest checks into the staged catalog. Only transient reads can repeat. Missing, oversized or invalid inputs still fail packaging. The selected versions, offline availability, permission review and install requirements remain the same.","inputs":["scripts/lib/optional-plugin-packages.mjs"]}
+  ]
+}
