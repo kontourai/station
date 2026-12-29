@@ -2269,8 +2269,21 @@ history. A Project channel keeps the latest 500 messages in view: at that point
 it says so instead of offering more, and when new messages unload older ones,
 a note says so above **Load earlier messages**. A failed agent request stays in the room
 with **Retry** and **Open run**. When you ask an agent, the latest saved brief is included by default.
-Clear **Include brief** to leave it out of the request. Saved answers appear under **Ready to review** on Overview. Open
-**Answer details** in Details for their source and evidence. For engines that can resume, idle agent threads remain available after restarting Station. Ended or replaced runs still require a new agent request.
+Clear **Include brief** to leave it out of the request. Long replies ending in a
+question mark open in full. Choose **Show less** to fold one.
+
+Choose **Keep** on an agent answer to find it under **Overview → Ready to review**.
+A leading … means you’re reading the end. Expand the preview to read the whole
+answer, including any progress notes. **Inspect evidence** opens the record for
+that answer. **Open full run** takes you to its conversation.
+
+A test result in the text is the agent’s report. **No claim linked** means
+nobody has linked a supporting claim to that answer. See **Details → Answer
+details** for the source and any linked claim. With Task review enabled, check
+**Details → Verification evidence** separately for recorded reviews and gates.
+
+For engines that can resume, idle agent threads remain available after restarting
+Station. Ended or replaced runs still require a new agent request.
 
 Create Tasks from a Project; Home no longer offers a first-task card.
 Existing guided starter links keep their focused title entry and dispatch receipt. If the Agent is unavailable, Station

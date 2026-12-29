@@ -92,6 +92,19 @@
   min-width: calc(var(--k-space-6) * 2);
 }
 
+.task-room-result-support {
+  color: var(--k-text-muted);
+  font-size: var(--k-text-sm);
+}
+.task-room-answer-preview {
+  flex: 1 0 100%;
+  min-height: var(--st-touch);
+}
+.task-room-answer-preview .disclosure-toggle__label {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
 /* The plan's notice hangs past the card's lower edge, which cards clip. */
 .page-section.task-room-rail-content {
   overflow: visible;

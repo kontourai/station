@@ -2306,88 +2306,92 @@ describe('TaskWorkspaceView', () => {
     ).toBeTruthy();
   });
 
-  test('opens an exact kept answer in the real Task pane host on desktop', async () => {
-    const request = vi.fn<WorkspacePaneHostLockManager['request']>(
-      async (_name, _options, callback) => callback({}),
-    );
-    Object.defineProperty(window.navigator, 'locks', {
-      configurable: true,
-      value: { request },
-    });
-    roomDiscoveryResult = {
-      data: {
-        kind: 'existing',
-        scope: { taskId: 'task-alpha' },
-        capabilities: {
-          documentRead: true,
-          documentWrite: true,
-          historyRead: true,
-          messageWrite: true,
-          revisionLinks: true,
-          live: true,
+  test.each(['Overview', 'Details'])(
+    'opens the second kept answer in the real Task pane host from %s',
+    async (from) => {
+      const request = vi.fn<WorkspacePaneHostLockManager['request']>(
+        async (_name, _options, callback) => callback({}),
+      );
+      Object.defineProperty(window.navigator, 'locks', {
+        configurable: true,
+        value: { request },
+      });
+      roomDiscoveryResult = {
+        data: {
+          kind: 'existing',
+          scope: { taskId: 'task-alpha' },
+          capabilities: {
+            documentRead: true,
+            documentWrite: true,
+            historyRead: true,
+            messageWrite: true,
+            revisionLinks: true,
+            live: true,
+          },
         },
-      },
-      isLoading: false,
-    };
-    roomDocumentResult = {
-      data: { kind: 'snapshot', revision: 'revision-1', text: '' },
-      isLoading: false,
-      isFetching: false,
-      refetch: vi.fn(),
-    };
-    turnReferencesResult.data = [
-      {
-        id: 'answer-link',
-        state: 'available',
-        sessionId: 'session-answer',
-        turnId: 'turn-answer',
-        answer: {
-          role: 'assistant',
-          content: 'Pane-bound answer.',
+        isLoading: false,
+      };
+      roomDocumentResult = {
+        data: { kind: 'snapshot', revision: 'revision-1', text: '' },
+        isLoading: false,
+        isFetching: false,
+        refetch: vi.fn(),
+      };
+      turnReferencesResult.data = [
+        {
+          id: 'earlier',
+          state: 'available',
+          sessionId: 'session-answer',
+          turnId: 'earlier-turn',
+          answer: {
+            role: 'assistant',
+            content: 'Earlier answer.',
+            turnId: 'earlier-turn',
+          },
+          support: { state: 'unassessed' },
+        },
+        {
+          id: 'answer-link',
+          state: 'available',
+          sessionId: 'session-answer',
           turnId: 'turn-answer',
+          answer: {
+            role: 'assistant',
+            content: 'Pane-bound answer.',
+            turnId: 'turn-answer',
+          },
+          support: { state: 'unassessed' },
         },
-        support: { state: 'unassessed' },
-      },
-    ];
+      ];
 
-    const basisQueryClient = new QueryClient({
-      defaultOptions: { queries: { retry: false } },
-    });
-    const invalidations = starterQueryClient.invalidateQueries;
-    render(
-      <QueryClientProvider client={basisQueryClient}>
-        <TaskWorkspaceView taskId="task-alpha" />
-      </QueryClientProvider>,
-    );
-    openAnswerDetails();
-    expect(screen.queryByTestId('task-basis-pane')).toBeNull();
-    const open = await screen.findByRole('button', {
-      name: 'Inspect evidence',
-    });
-    await waitFor(() => expect(request).toHaveBeenCalled());
-    await act(async () => {});
-    fireEvent.click(open);
-    await waitFor(() =>
-      expect(
-        screen
-          .getAllByTestId('task-basis-pane')
-          .find((pane) => pane.textContent?.includes('basis:task-answer:')),
-      ).toBeTruthy(),
-    );
-    expect(screen.queryByRole('dialog', { name: 'Basis' })).toBeNull();
-    expect(invalidations).toHaveBeenCalledWith({
-      queryKey: [
-        'task-basis',
-        'task-alpha',
-        taskWorkspaceAuthorityScope.apiBase,
-        taskWorkspaceAuthorityScope.authorityKey,
-      ],
-    });
-    invalidations.mockClear();
-    fireEvent.click(
-      screen.getByRole('button', { name: 'Inspect Task evidence' }),
-    );
-    await waitFor(() =>
+      const basisQueryClient = new QueryClient({
+        defaultOptions: { queries: { retry: false } },
+      });
+      const invalidations = starterQueryClient.invalidateQueries;
+      render(
+        <QueryClientProvider client={basisQueryClient}>
+          <TaskWorkspaceView taskId="task-alpha" />
+        </QueryClientProvider>,
+      );
+      if (from === 'Overview') {
+        fireEvent.click(screen.getByRole('tab', { name: 'Overview' }));
+      } else openAnswerDetails();
+      expect(screen.queryByTestId('task-basis-pane')).toBeNull();
+      const panel = screen.getByRole('tabpanel', { name: from });
+      const [, open] = await within(panel).findAllByRole('button', {
+        name: 'Inspect evidence',
+      });
+      await waitFor(() => expect(request).toHaveBeenCalled());
+      await act(async () => {});
+      fireEvent.click(open);
+      await waitFor(() =>
+        expect(
+          screen
+            .getAllByTestId('task-basis-pane')
+            .find((pane) => pane.textContent?.endsWith(':answer-link')),
+        ).toBeTruthy(),
+      );
+      expect(screen.queryByRole('dialog', { name: 'Basis' })).toBeNull();
       expect(invalidations).toHaveBeenCalledWith({
         queryKey: [
           'task-basis',
@@ -2395,13 +2399,27 @@ describe('TaskWorkspaceView', () => {
           taskWorkspaceAuthorityScope.apiBase,
           taskWorkspaceAuthorityScope.authorityKey,
         ],
-      }),
-    );
-    Object.defineProperty(window.navigator, 'locks', {
-      configurable: true,
-      value: undefined,
-    });
-  });
+      });
+      invalidations.mockClear();
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Inspect Task evidence' }),
+      );
+      await waitFor(() =>
+        expect(invalidations).toHaveBeenCalledWith({
+          queryKey: [
+            'task-basis',
+            'task-alpha',
+            taskWorkspaceAuthorityScope.apiBase,
+            taskWorkspaceAuthorityScope.authorityKey,
+          ],
+        }),
+      );
+      Object.defineProperty(window.navigator, 'locks', {
+        configurable: true,
+        value: undefined,
+      });
+    },
+  );
 
   test('renders an unavailable answer as a generic typed state with no identity or count disclosure', () => {
     turnReferencesResult.data = [
@@ -2418,6 +2436,10 @@ describe('TaskWorkspaceView', () => {
     );
     expect(basis.textContent).not.toMatch(/\d/);
     expect(screen.queryByText(/session-answer|turn-answer/)).toBeNull();
+    fireEvent.click(screen.getByRole('tab', { name: 'Overview' }));
+    const results = screen.getByRole('region', { name: 'Task results' });
+    expect(within(results).getByText('Kept answer unavailable')).toBeTruthy();
+    expect(within(results).queryByRole('button')).toBeNull();
   });
 
   // AW-4: the three optional experiences used to be filtered out by a
@@ -3208,6 +3230,8 @@ describe('TaskWorkspaceView', () => {
       name: /Review incomplete/,
     });
     expect(review.textContent).not.toMatch(/clean|passed/i);
+    expect(review.textContent).toContain('Checkout revision changed');
+    expect(review.textContent).toContain('Requirements changed');
     fireEvent.click(review);
     const drawer = within(strip).getByRole('region', {
       name: /Review incomplete/,

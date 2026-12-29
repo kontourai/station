@@ -1,0 +1,7 @@
+{
+  "revision": "20933180452bcdfd2a73fd1e8571572272c0fe9c",
+
+  "notes": [
+    {"path":"docs/guides/feature-previews.md","note":"Checked the Settings edit against preview scope. The existing Task review switch still controls review visibility. No new preview or promotion.","inputs":["docs/guides/feature-previews.md","docs/user/settings.md"]}
+  ]
+}

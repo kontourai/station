@@ -450,6 +450,31 @@ test('a heading-only document does not substitute the description or later secti
   expect(goal.textContent).not.toContain('Not the goal');
 });
 
+test('a kept answer shows its ending and opens the full message without treating it as a check', async () => {
+  const start = 'I will investigate the missing climb.';
+  const end = 'The loop now reports 160 m. All four tests passed.';
+  mocks.answers = [
+    {
+      id: 'answer',
+      state: 'available',
+      sessionId: 'session',
+      turnId: 'turn',
+      answer: { content: [start, 'Progress. '.repeat(40), end].join('\n\n') },
+      support: { state: 'unassessed' },
+    },
+  ];
+  mount(<TaskRoomResults task={task} />);
+  const preview = screen.getByRole('button', {
+    name: /loop now reports 160 m/,
+  });
+  expect(preview.textContent).toBe(`… ${end}`);
+  expect(preview.getAttribute('aria-expanded')).toBe('false');
+  expect(screen.getByText('No claim linked')).toBeTruthy();
+  fireEvent.click(preview);
+  expect(preview.getAttribute('aria-expanded')).toBe('true');
+  expect(await screen.findByText(/I will investigate/)).toBeTruthy();
+});
+
 test('Results retries a failed read in place and preserves the kept content', async () => {
   mocks.get
     .mockReset()
@@ -464,6 +489,7 @@ test('Results retries a failed read in place and preserves the kept content', as
       sessionId: 'session',
       turnId: 'turn',
       answer: { content: 'Kept investigation' },
+      support: { state: 'unassessed' },
     },
   ];
   mount(<TaskRoomResults task={task} />);
