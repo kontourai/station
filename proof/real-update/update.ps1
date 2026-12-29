@@ -117,13 +117,29 @@ function OnlyTrusted([string]$Folder) {
 
 # The installer's and the app's own messages, as one of these words.
 $messages = [ordered]@{ stillWorking = 'Station is still finishing its work'; openAgain = 'Station is open again'; couldNotReplace = 'couldn.t replace Station.s files'; errorOpening = 'Error opening file for writing'; filesInUse = 'files? (that need|in use)|being used'; restartComputer = 'restart (your|the) (system|computer)' }
+# Windows' own messages: PowerShell can read their buttons but not always press them, so Cancel goes to the message itself, as when a
+# person presses it: only to a visible message of the named process that has a Cancel button (number 2).
+Add-Type -TypeDefinition @'
+using System; using System.Runtime.InteropServices; using System.Text;
+public static class TrialMessage {
+  [DllImport("user32")] static extern uint GetWindowThreadProcessId(IntPtr window, out uint process);
+  [DllImport("user32")] static extern IntPtr GetDlgItem(IntPtr window, int number);
+  [DllImport("user32")] static extern bool IsWindowVisible(IntPtr window);
+  [DllImport("user32")] static extern bool PostMessage(IntPtr window, uint message, IntPtr first, IntPtr second);
+  public static bool Cancel(IntPtr window, uint process) {
+    uint owner; GetWindowThreadProcessId(window, out owner);
+    var button = GetDlgItem(window, 2);
+    return owner == process && IsWindowVisible(window) && button != IntPtr.Zero && PostMessage(window, 0x0111, (IntPtr)2, button);
+  }
+}
+'@
 # With process numbers: only messages of those processes.
 function Message([int[]]$From) {
   foreach ($box in @([StationWindow]::All() | Where-Object { $_.Visible -and $_.Kind -eq '#32770' -and (-not $From -or $From -contains $_.Owner) })) {
     try { $all = [Windows.Automation.AutomationElement]::FromHandle($box.Handle).FindAll('Descendants', [Windows.Automation.Condition]::TrueCondition) } catch { continue }
     $text = @($all | ForEach-Object { $_.Current.Name }) -join ' '
-    foreach ($word in $messages.Keys) { if ($text -match $messages[$word]) { return @{ word = $word; all = $all } } }
-    if (@($all | Where-Object { $_.Current.Name -in 'Retry', 'Abort', 'Ignore' }).Count) { return @{ word = 'another question'; all = $all } }
+    foreach ($word in $messages.Keys) { if ($text -match $messages[$word]) { return @{ word = $word; box = $box } } }
+    if (@($all | Where-Object { $_.Current.Name -in 'Retry', 'Abort', 'Ignore' }).Count) { return @{ word = 'another question'; box = $box } }
   }
 }
 
@@ -144,7 +160,7 @@ function WatchRefusal([scriptblock]$Setups, [string[]]$Expected, [int]$Seconds) 
     if ($message) {
       if ($Expected -notcontains $message.word) { return & $end 'an unexpected message of the installer' }
       $told = $message.word
-      foreach ($button in @($message.all | Where-Object { $_.Current.Name -eq 'Cancel' })) { $p = $null; if ($button.TryGetCurrentPattern([Windows.Automation.InvokePattern]::Pattern, [ref]$p)) { $p.Invoke(); $cancelled = $true; break } }
+      if ([TrialMessage]::Cancel($message.box.Handle, $message.box.Owner)) { $cancelled = $true; Start-Sleep 1 }
     }
     Start-Sleep -Milliseconds 500
   }
@@ -174,7 +190,7 @@ function Controls {
   foreach ($one in $stranger, $strange) { if ($one.HasExited -or -not (Message $one.Id)) { Fail 'control: a message of another program was touched' } }
   $script:good = Ask $sentence
   $right = WatchRefusal { if (-not $script:good.HasExited) { [pscustomobject]@{ ProcessId = $script:good.Id } } } @('stillWorking') 20
-  if ($right.verdict -ne 'refused, cancelled and ended') { Fail "control, the right message: $($right.verdict)" }
+  if ($right.verdict -ne 'refused, cancelled and ended') { Fail "control, the right message: $($right.verdict), told $([bool]$right.told), cancelled $($right.cancelled)" }
 }
 
 function HomeFolder { (Get-ChildItem $root -Recurse -Filter local-grant.secret | Select-Object -First 1).Directory.Parent.FullName }
