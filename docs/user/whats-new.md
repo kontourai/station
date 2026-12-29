@@ -4,6 +4,18 @@ Nightly publications record what changed since the previous ship on that channel
 
 ## 2026-12-28
 
+Nightly npm package `0.13.0-nightly.20261228.52404037016`
+
+[`f59afbc`](https://github.com/kontourai/station/commit/f59afbc6fc446f1c47627594dde829d34b292b1c)
+
+Command line only. Native staging did not finish.
+
+### Features
+
+- [#7114](https://github.com/kontourai/station/pull/7114) feat: start again after a cut-off, simpler settings and commands on every engine
+
+## 2026-12-28
+
 Nightly desktop `0.2.0-nightly.20261228.1` · Nightly for Android `0.2.0-nightly.20261228.1`
 
 [`3e8867a`](https://github.com/kontourai/station/commit/3e8867ad387ac8e6e4887a1540d21ef52998d200)
@@ -91,20 +103,3 @@ Nightly npm package `0.13.0-nightly.20261227.52069701499`
 ### Features
 
 - [#7101](https://github.com/kontourai/station/pull/7101) feat: from the first message to the first answer, a Task card in the chat, and even spacing everywhere
-
-## 2026-12-27
-
-Nightly npm package `0.13.0-nightly.20261227.52029003497`
-
-[`88eaa43`](https://github.com/kontourai/station/commit/88eaa4313789c6a89cb30d806b8481aedd641c0f)
-
-### Features
-
-- [#7079](https://github.com/kontourai/station/pull/7079) feat: a left panel of places and Projects, tools in the chat's own folder, and Projects that are always complete
-
-### Fixes
-
-- [#6926](https://github.com/kontourai/station/pull/6926) fix(ci): photograph the full Gallery in two parallel parts
-- [#7098](https://github.com/kontourai/station/pull/7098) fix(ci): select plugin route and Discover tests for bundled catalog changes
-- [#7099](https://github.com/kontourai/station/pull/7099) fix(ci): space heavy check starts across Mac queues
-- [#7097](https://github.com/kontourai/station/pull/7097) fix(ci): keep heavy checks queued under Mac load or memory pressure
