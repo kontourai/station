@@ -189,7 +189,9 @@ vi.mock('../bootstrap/device-owner-migration.js', async (importOriginal) => {
 });
 vi.mock('chokidar', () => ({
   watch: () => ({
-    on: vi.fn().mockReturnThis(),
+    on() {
+      return this;
+    },
     close: async () => {},
   }),
 }));
@@ -233,8 +235,8 @@ vi.mock(
 );
 vi.mock('../../routes/operations/voice.js', async (original) => ({
   ...(await original<typeof import('../../routes/operations/voice.js')>()),
-  attachVoiceWebSocket: vi.fn(),
-  pinnedVoiceUpgrade: vi.fn(() => () => undefined),
+  attachVoiceWebSocket: () => {},
+  pinnedVoiceUpgrade: () => () => undefined,
 }));
 vi.mock('../../providers/llm/bedrock.js', async (original) => ({
   ...(await original<typeof import('../../providers/llm/bedrock.js')>()),
@@ -466,7 +468,48 @@ function chatOf(home: string, userId: string, prompt?: string) {
   store.close();
 }
 
-async function start(home: string) {
+// Avoid keeping per-boot services and callbacks in the mock registry.
+function replaceMethod<T extends object, K extends keyof T>(
+  target: T,
+  key: K,
+  method: T[K],
+) {
+  const original = Object.getOwnPropertyDescriptor(target, key);
+  target[key] = method;
+  return () => {
+    if (original) Object.defineProperty(target, key, original);
+    else Reflect.deleteProperty(target, key);
+  };
+}
+
+function replaceForTest<T extends object, K extends keyof T>(
+  target: T,
+  key: K,
+  method: T[K],
+) {
+  onTestFinished(replaceMethod(target, key, method));
+}
+
+async function initializeBeforeAgentFixture(
+  station: InstanceType<typeof StationRuntime>,
+) {
+  // ACP startup can finish after initialize and remove the default agent on
+  // a home without a model. Let that real reload settle before injecting one.
+  const ready = deferred();
+  const reload = station.reloadDefaultAgent.bind(station);
+  const restore = replaceMethod(station, 'reloadDefaultAgent', () => {
+    const completion = reload();
+    ready.resolve(completion);
+    return completion;
+  });
+  try {
+    await Promise.all([ready.promise, station.initialize()]);
+  } finally {
+    restore();
+  }
+}
+
+async function start(home: string, agent?: 'fixture') {
   // As the launcher does: the scheduler finds its home there.
   vi.stubEnv('STATION_HOME', home);
   runtime = new StationRuntime({
@@ -474,7 +517,8 @@ async function start(home: string) {
     port: 31_143,
     host: '127.0.0.1',
   });
-  await runtime.initialize();
+  if (agent === 'fixture') await initializeBeforeAgentFixture(runtime);
+  else await runtime.initialize();
   const { credential } = await new EnvironmentSecurityService({
     homeDir: home,
   }).initialize();
@@ -626,7 +670,7 @@ async function listenOnLoopback() {
 }
 
 function deferred() {
-  let resolve!: () => void;
+  let resolve!: (value: void | PromiseLike<void>) => void;
   const promise = new Promise<void>((done) => {
     resolve = done;
   });
@@ -663,7 +707,7 @@ describe.each([
     const matrix = replyCases.some(
       ([kind, action]) => client === kind && action === change,
     );
-    async function open() {
+    async function open(agent?: 'fixture') {
       const home = await homeWith();
       const login = 'phone@example.test';
       const phone = await paired(home, { login, untied: true });
@@ -674,7 +718,7 @@ describe.each([
               .spyOn(principalChecks, 'guardOwnerReply')
               .mockImplementation(() => (_c, next) => next())
           : undefined;
-      const station = await start(home).finally(() => {
+      const station = await start(home, agent).finally(() => {
         if (bypass) {
           try {
             expect(bypass).toHaveBeenCalledWith(security(), 'answer');
@@ -762,7 +806,7 @@ describe.each([
         if (change === 'check throws') {
           const live = security();
           const identify = live.identifyDevice.bind(live);
-          vi.spyOn(live, 'identifyDevice').mockImplementation((candidate) => {
+          replaceForTest(live, 'identifyDevice', (candidate) => {
             if (candidate === credential)
               throw new Error('Device check unavailable');
             return identify(candidate);
@@ -779,14 +823,25 @@ describe.each([
 
     const streams = matrix ? ['chat', 'integration events'] : ['chat'];
     test.each(streams)('%s', async (kind) => {
-      const { post, decide, phone } = await open();
+      const { post, decide, phone } = await open(
+        kind === 'chat' ? 'fixture' : undefined,
+      );
       const release = deferred();
       const finished = deferred();
       const { activeAgents, mcpService, monitoringEmitter } = runtimeServices();
-      const complete = vi.spyOn(monitoringEmitter, 'emitAgentComplete');
+      const completions: Parameters<
+        typeof monitoringEmitter.emitAgentComplete
+      >[] = [];
+      let eventReads = 0;
       const pieces = ['before-answer', 'next-piece', 'last-piece'];
       let source: AbortSignal | undefined;
       if (kind === 'chat') {
+        const emit =
+          monitoringEmitter.emitAgentComplete.bind(monitoringEmitter);
+        replaceForTest(monitoringEmitter, 'emitAgentComplete', (...args) => {
+          completions.push(args);
+          return emit(...args);
+        });
         activeAgents.set('default', {
           id: 'default',
           name: 'Station',
@@ -808,8 +863,11 @@ describe.each([
           },
         });
       } else {
-        vi.spyOn(mcpService, 'readMCPEventStream').mockImplementation(
+        replaceForTest(
+          mcpService,
+          'readMCPEventStream',
           async (_server, _input, publish, signal) => {
+            eventReads++;
             source = signal;
             await publish(
               {
@@ -846,7 +904,7 @@ describe.each([
             });
       if (kind === 'integration events' && client !== 'phone' && !response.ok) {
         expect(response.status, await response.text()).toBe(403);
-        expect(mcpService.readMCPEventStream).not.toHaveBeenCalled();
+        expect(eventReads).toBe(0);
         return;
       }
       if (!response.ok)
@@ -908,12 +966,12 @@ describe.each([
         if (kind === 'chat') {
           // The phone can finish reading before Station settles the turn.
           await vi.waitFor(() =>
-            expect(complete).toHaveBeenCalledWith(
+            expect(completions).toContainEqual([
               expect.objectContaining({
                 reason: 'stop',
                 artifacts: [{ type: 'text', content: pieces.join('') }],
               }),
-            ),
+            ]),
           );
         }
         const received = after
@@ -951,7 +1009,7 @@ describe.each([
       ['/invoke', { prompt: 'Hello' }],
       ['/agents/station/tools/report', {}],
     ] as const)('outstanding reply from %s', async (path, body) => {
-      const { post, decide } = await open();
+      const { post, decide } = await open('fixture');
       const { activeAgents, agentTools, framework } = runtimeServices();
       const started = deferred();
       const release = deferred();
@@ -974,21 +1032,22 @@ describe.each([
       activeAgents.set('default', agent);
       agentTools.set('default', [{ name: 'report', execute: result }]);
       if (path === '/invoke') {
-        vi.spyOn(
+        replaceForTest(
           runtimeServices().providerService,
           'listProviderConnections',
-        ).mockReturnValue([
-          {
-            id: 'fixture',
-            name: 'Fixture',
-            type: 'ollama',
-            enabled: true,
-            capabilities: ['llm'],
-            config: { defaultModel: 'fixture:latest' },
-          },
-        ]);
-        vi.spyOn(framework, 'createModel').mockResolvedValue({});
-        vi.spyOn(framework, 'createTempAgent').mockResolvedValue(agent);
+          () => [
+            {
+              id: 'fixture',
+              name: 'Fixture',
+              type: 'ollama',
+              enabled: true,
+              capabilities: ['llm'],
+              config: { defaultModel: 'fixture:latest' },
+            },
+          ],
+        );
+        replaceForTest(framework, 'createModel', async () => ({}));
+        replaceForTest(framework, 'createTempAgent', async () => agent);
       }
       const reply = post(path, body);
       try {
@@ -3210,7 +3269,7 @@ describe('work already open when the owner answers about a login', {
       { incoming: { socket: { remoteAddress: '127.0.0.1' } } } as never,
     );
 
-  async function openHome(learnLater = false) {
+  async function openHome(learnLater = false, agent?: 'fixture') {
     let guest!: Awaited<ReturnType<typeof paired>>;
     let mine!: typeof guest;
     const home = await homeWith(async (path) => {
@@ -3220,7 +3279,7 @@ describe('work already open when the owner answers about a login', {
       madeBy(path, 'owner-report', OPERATOR);
     });
     seen.login = learnLater ? undefined : OWN;
-    const station = await start(home);
+    const station = await start(home, agent);
     if (!learnLater) expect(await station.answer(OTHER, 'mine')).toBe(200);
     for (const device of [guest, mine])
       expect(security().credentialHasOwnerStanding(device.credential)).toBe(
@@ -3428,7 +3487,7 @@ describe('work already open when the owner answers about a login', {
   );
 
   test('the owner’s running agent finishes its automation after the answer changes', async () => {
-    const { change } = await openHome();
+    const { change } = await openHome(false, 'fixture');
     const { activeAgents, schedulerService } = services();
     const prior = activeAgents.get('default');
     let started!: (signal: AbortSignal) => void;
