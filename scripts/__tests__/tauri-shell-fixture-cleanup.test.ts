@@ -171,6 +171,7 @@ test
       cwd: root,
       timeout: 20000,
       encoding: 'utf8',
+      windowsHide: true,
       env: {
         HOME: root,
         TMPDIR: root,
