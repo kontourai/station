@@ -55,6 +55,11 @@ export const HEAVY_RAN_STEP = 'Record heavy checks ran';
  * every landing check present and passed in this one run. GitHub reports a
  * skipped required job as passed; this record is what makes the difference.
  */
+/** The only two texts of a green `Landing proof`; others are not reused. */
+export const LANDING_PROOF_TEXTS = Object.freeze({
+  planned: 'Every landing check passed on this head',
+  provisional: `Every landing check passed on this head${PROVISIONAL_NOTE}`,
+});
 export const LANDING_PROOF_STEP = 'Record complete landing proof';
 const LANDING_INCOMPLETE =
   'This head has no run with every landing check; arm it, or merge main if it is older';
@@ -932,7 +937,11 @@ export async function reconcileSourceVerification({
       const landing = landings.length
         ? combinedVerdict(
             landings,
-            `Every landing check passed on this head${landings.some((value) => value.description.endsWith(PROVISIONAL_NOTE)) ? PROVISIONAL_NOTE : ''}`,
+            landings.some((value) =>
+              value.description.endsWith(PROVISIONAL_NOTE),
+            )
+              ? LANDING_PROOF_TEXTS.provisional
+              : LANDING_PROOF_TEXTS.planned,
           )
         : undefined;
       return {

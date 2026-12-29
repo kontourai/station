@@ -13,6 +13,8 @@ import {
   runVerdictStep,
 } from '../ci-merge-group-verdict.mjs';
 
+import { LANDING_PROOF_TEXTS } from '../source-verification-policy.mjs';
+
 const exec = promisify(execFile);
 const makeTempDir = trackTempDirs();
 const script = resolve(import.meta.dirname, '../ci-merge-group-verdict.mjs');
@@ -147,8 +149,7 @@ describe('findLandedHeadProof', () => {
   it('keeps the mark of a proof whose plan deferred tests', async () => {
     expect(
       await prove((state) => {
-        state.statuses[0].description +=
-          ' (provisional: ci-fast/test-full deferred to full qualification)';
+        state.statuses[0].description = LANDING_PROOF_TEXTS.provisional;
       }),
     ).toMatchObject({ verified: true, coverage: 'provisional' });
   });
@@ -206,6 +207,18 @@ describe('findLandedHeadProof', () => {
       'the proof says something unknown',
       (state) => {
         state.statuses[0].description += ' (partly)';
+      },
+    ],
+    [
+      'the proof is provisional for another reason',
+      (state) => {
+        state.statuses[0].description += ' (provisional: anything)';
+      },
+    ],
+    [
+      'the proof says more than the policy publishes',
+      (state) => {
+        state.statuses[0].description = `${LANDING_PROOF_TEXTS.provisional}.`;
       },
     ],
     [

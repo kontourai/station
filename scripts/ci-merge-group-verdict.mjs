@@ -1,6 +1,11 @@
 #!/usr/bin/env node
 import { appendFileSync } from 'node:fs';
 import { invokedDirectly } from './lib/module-entry.mjs';
+import {
+  FAST_CHECKS_PROVISIONAL_STEP,
+  LANDING_PROOF_CONTEXT,
+  LANDING_PROOF_TEXTS,
+} from './source-verification-policy.mjs';
 
 /**
  * Should a push to main skip the heavy `PR: CI` lane because the merge queue
@@ -44,26 +49,19 @@ export const VERDICT_JOBS = Object.freeze([
   'Merge-queue regression',
 ]);
 
-/** fast-checks runs it when the plan deferred tests to the full regression. */
-const PROVISIONAL_STEP = 'Mark fast-checks provisional';
-
 /**
- * What a proof covered, from positive evidence only: the job lists that step
- * exactly once and it ran (`provisional`) or was skipped (`planned`). Anything
+ * What a proof covered, from positive evidence only: the job lists the
+ * provisional step exactly once and it ran (`provisional`) or was skipped (`planned`). Anything
  * else is null, and a proof that cannot say what it covered is not reused.
  */
 function coverageOf(job) {
   const markers = (job?.steps ?? []).filter(
-    (step) => step?.name === PROVISIONAL_STEP,
+    (step) => step?.name === FAST_CHECKS_PROVISIONAL_STEP,
   );
   if (markers.length !== 1) return null;
   if (markers[0].conclusion === 'success') return 'provisional';
   return markers[0].conclusion === 'skipped' ? 'planned' : null;
 }
-
-/** The two texts the source policy publishes with a green landing proof. */
-const LANDING_PROOF_TEXT =
-  /^Every landing check passed on this head( \(provisional: [^)]+\))?$/;
 
 const unverified = (reason) => ({ verified: false, reason });
 
@@ -172,8 +170,6 @@ export async function findMergeGroupVerdict({
   };
 }
 
-const LANDING_PROOF_CONTEXT = 'Landing proof';
-
 /** Decide from the landed pull request; throws only through `request`. */
 export async function findLandedHeadProof({
   sha,
@@ -229,11 +225,14 @@ export async function findLandedHeadProof({
     proof.creator?.login !== 'github-actions[bot]'
   )
     return unverified('landed-head-has-no-proof');
-  const text = LANDING_PROOF_TEXT.exec(proof.description ?? '');
-  if (!text) return unverified('landing-proof-coverage-not-recorded');
+  // Exactly what the source policy publishes, never a similar text.
+  const coverage = Object.keys(LANDING_PROOF_TEXTS).find(
+    (key) => LANDING_PROOF_TEXTS[key] === proof.description,
+  );
+  if (!coverage) return unverified('landing-proof-coverage-not-recorded');
   return {
     verified: true,
-    coverage: text[1] ? 'provisional' : 'planned',
+    coverage,
     reason: `landing-proof:pull-request-${number}/head:${head.sha}`,
   };
 }
