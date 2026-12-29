@@ -419,7 +419,8 @@ export class EnvironmentSecurityService {
   }
 
   async rotateCredential(): Promise<EnvironmentSecurityRecord> {
-    await this.#ensureSecurityDirectory();
+    // Without an identity there is nothing to change, so nothing is created.
+    this.#assertExistingSecurityDirectory();
     return this.#withExclusiveLock(async () => {
       const current = this.#readRecord();
       const rotated = createRecord(current.environmentId);
@@ -429,7 +430,7 @@ export class EnvironmentSecurityService {
   }
 
   async resetEnvironment(): Promise<EnvironmentSecurityRecord> {
-    await this.#ensureSecurityDirectory();
+    this.#assertExistingSecurityDirectory();
     return this.#withExclusiveLock(async () => {
       // A reset is explicit, but still refuses to overwrite corrupt state.
       const current = this.#readRecord();

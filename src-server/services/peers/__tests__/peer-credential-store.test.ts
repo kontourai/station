@@ -390,6 +390,8 @@ describe('PeerCredentialStore (station#1123 slice 2)', () => {
     const store = new PeerCredentialStore(root);
     const file = join(root, 'security', 'peer-credentials.json');
     const corrupt = '{ unreadable';
+    // The store only looks here, and makes no folder for that.
+    mkdirSync(join(root, 'security'), { mode: 0o700 });
     writeFileSync(file, corrupt, 'utf8');
 
     await expect(store.upsert(input('environment-new'))).rejects.toThrow();
