@@ -1436,6 +1436,11 @@ before these checks, and while another open pull request on the same commit
 lacks its own proof. Landing does not chase main: a proof stays valid while
 its base is an ancestor of main.
 
+A ruleset can bind a required status to GitHub Actions only as a whole, not to
+one workflow. The governance proof therefore refuses any job outside the reviewed
+publishers that may write statuses or check runs, or that is named like one of
+these statuses ([`ci-workflow-governance.mjs`](../../scripts/ci-workflow-governance.mjs)).
+
 **On main** every push is judged by `Main landing verdict` (`PR: CI`) and
 `Windows landing verdict` (`PR: Windows`). Runs coalesce: one runs, one waits,
 and a newer landing replaces the waiting one. The checked range starts at the
