@@ -1,7 +1,12 @@
+import { EventEmitter } from 'node:events';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { TYPECHECK_LANES } from '../typecheck-aggregate.mjs';
+import {
+  runTypecheckAggregate,
+  TYPECHECK_LANES,
+  typecheckConcurrency,
+} from '../typecheck-aggregate.mjs';
 
 const root = resolve(import.meta.dirname, '../..');
 
@@ -55,4 +60,32 @@ describe('the server tests program contains the production server program', () =
     );
     expect(ids).not.toContain('typecheck:server');
   });
+});
+
+it('runs every statics compiler alone, including those after a failure', async () => {
+  const started: string[] = [];
+  let running = 0;
+  let peak = 0;
+  const env = { STATION_TYPECHECK_SLOTS: '2' };
+  expect(typecheckConcurrency({ env })).toBe(2);
+  const ok = await runTypecheckAggregate({
+    env: { ...env, STATION_CI_FAST_SCOPE: 'statics' },
+    spawnFn: (_bin: string, args: string[]) => {
+      const script = args[2];
+      started.push(script);
+      running += 1;
+      peak = Math.max(peak, running);
+      const child = new EventEmitter();
+      queueMicrotask(() => {
+        running -= 1;
+        child.emit('close', script === 'typecheck:server-tests' ? 1 : 0);
+      });
+      return child;
+    },
+    log: () => {},
+    logError: () => {},
+  });
+  expect(peak).toBe(1);
+  expect(started).toEqual(TYPECHECK_LANES.map((lane) => lane.script));
+  expect(ok).toBe(false);
 });
