@@ -1,0 +1,51 @@
+{
+  "revision": "dd7dfbbe4880071f817ffdeea837c75927945a79",
+
+  "notes": [
+    {"path":".veritas/README.md","note":"Only the aggregate checkout narrows. Plan and shard counts, cold Home approval and statics readiness remain separate inputs to the verdict.","inputs":[".veritas/README.md",".github/workflows/ci.yml","scripts/fast-checks-shard.mjs","scripts/lib/fast-checks-shards.mjs"]},
+
+    {"path":"docs/guides/code-quality.md","note":"The plan changes file order within one resource class. Statics, readiness, typechecks, pre-push controls and admission conditions are unchanged.","inputs":["docs/guides/code-quality.md",".github/workflows/ci.yml","docs/guides/testing.md","scripts/fast-checks-shard.mjs","scripts/lib/fast-checks-shards.mjs"]},
+
+    {"path":"docs/guides/delegation-attempt-claims.md","note":"Only the receipt reader checks out fewer files. Delegation ownership and the tests that check attempt claims still use full source.","inputs":["docs/guides/delegation-attempt-claims.md",".github/workflows/ci.yml"]},
+
+    {"path":"docs/guides/dependency-security.md","note":"The sparse checkout runs the Node receipt reader without an install. The execution jobs retain verified pnpm, full workspace resolution, lifecycle checks and existing permissions.","inputs":["docs/guides/dependency-security.md",".github/workflows/ci.yml"]},
+
+    {"path":"docs/guides/development.md","note":"The candidate, checked-out ref, failure attribution and required contexts stay the same. Timing hints reorder planned work and never authorize another attempt.","inputs":["docs/guides/development.md",".github/workflows/ci.yml","scripts/fast-checks-shard.mjs","scripts/lib/fast-checks-shards.mjs"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"Only the aggregate job reads a smaller tree. The controller and transfer measurement jobs retain their original inputs and budgets.","inputs":["docs/guides/home-transfer-controller.md",".github/workflows/ci.yml"]},
+
+    {"path":"docs/guides/private-runner-partition.md","note":"Reviewed the checkout step against the runner switches. No runner labels, pool assignment, concurrency caps or provider variables changed.","inputs":["docs/guides/private-runner-partition.md",".github/workflows/ci.yml"]},
+
+    {"path":"docs/guides/product-law-authoring.md","note":"The new planner still receives product-law selections. The aggregate consumes the plan and receipts without executing or generating product laws.","inputs":["docs/guides/product-law-authoring.md",".github/workflows/ci.yml"]},
+
+    {"path":"docs/guides/releasing.md","note":"Checked concurrency and landing requirements. No change to the ten parallel job cap, full qualification, release triggers or publication.","inputs":["docs/guides/releasing.md",".github/workflows/ci.yml"]},
+
+    {"path":"docs/guides/repository-layout.md","note":"Local selector commands and the difference between explaining scope and executing tests remain intact. Only the final CI receipt job uses a sparse checkout.","inputs":["docs/guides/repository-layout.md",".github/workflows/ci.yml"]},
+
+    {"path":"docs/guides/testing.md","note":"Reviewed the hosted reverse import walk, adaptive heavy-file ordering and per-shard transform reuse against their callers. Counts, deadlines and receipt verification remain in force.","inputs":["docs/guides/testing.md",".github/workflows/ci.yml","scripts/__tests__/ci-workflow-contract.test.ts","scripts/__tests__/fast-checks-shard-cli.test.ts","scripts/fast-checks-shard.mjs","scripts/lib/fast-checks-shards.mjs","scripts/run-changed-verification.mjs"]},
+
+    {"path":"docs/guides/work-board-security.md","note":"Only the aggregate job changes its checkout. Work Board authorization tests and security reviews retain their execution environment.","inputs":["docs/guides/work-board-security.md",".github/workflows/ci.yml"]},
+
+    {"path":"docs/guides/workspace-packages.md","note":"Checked workspace coverage. Test jobs still install all workspace dependencies and verify their resolution. The receipt job uses only Node and scripts.","inputs":["docs/guides/workspace-packages.md",".github/workflows/ci.yml"]},
+
+    {"path":"docs/reference/interactive-workspace-performance.md","note":"The smaller checkout applies after smoke execution. The separate reference workflow, hardware requirements and performance budgets do not change.","inputs":["docs/reference/interactive-workspace-performance.md",".github/workflows/ci.yml"]},
+
+    {"path":"docs/reference/verification-receipts.md","note":"The hosted discovery child keeps its deadline and error paths. The selector still records elapsed time, scope, executed suites and incomplete runs independently of module reuse.","inputs":["docs/reference/verification-receipts.md","scripts/run-changed-verification.mjs"]},
+
+    {"path":"docs/strategy/daily-driver-qualification.md","note":"The testing guide changes describe hosted test selection and distribution. The combined preview and busy-server acceptance evidence still require their own runs.","inputs":["docs/strategy/daily-driver-qualification.md","docs/guides/testing.md"]},
+
+    {"path":"docs/testing/browser-smoke.md","note":"Statics still owns browser smoke and builds. The aggregate requires a matching plan and exact receipts even when file order reflects previous timings.","inputs":["docs/testing/browser-smoke.md",".github/workflows/ci.yml","scripts/fast-checks-shard.mjs","scripts/lib/fast-checks-shards.mjs"]},
+
+    {"path":"scripts/AGENTS.md","note":"Checked the guide update against host admission, test effectiveness and mutation guidance. Existing heavy check slots and fixture responsibilities still apply.","inputs":["scripts/AGENTS.md","docs/guides/testing.md"]},
+
+    {"path":"scripts/README.md","note":"The testing guide adds implementation detail for the hosted planner. Script entry points and the distinction between local and hosted verification remain the same.","inputs":["scripts/README.md","docs/guides/testing.md"]},
+
+    {"path":"scripts/__tests__/fixtures/changed-verification/README.md","note":"The narrow demo still uses the local Vitest walk and disposable checkout. Its elapsed time and overall liveness limit retain their original scope.","inputs":["scripts/__tests__/fixtures/changed-verification/README.md","scripts/run-changed-verification.mjs"]},
+
+    {"path":"src-server/AGENTS.md","note":"The testing guide edits concern hosted selection and execution only. Server fixture isolation and request-scope verification requirements are unchanged.","inputs":["src-server/AGENTS.md","docs/guides/testing.md"]},
+
+    {"path":"src-ui/AGENTS.md","note":"The selector explanation does not replace mounted UI evidence. Journey profiling, phone sizing, combined previews and gallery guidance remain unchanged.","inputs":["src-ui/AGENTS.md","docs/guides/testing.md"]},
+
+    {"path":"tests/AGENTS.md","note":"Reviewed the testing guide changes against the fixture and cleanup route. Selection, actual execution and mutation evidence remain distinct.","inputs":["tests/AGENTS.md","docs/guides/testing.md"]}
+  ]
+}

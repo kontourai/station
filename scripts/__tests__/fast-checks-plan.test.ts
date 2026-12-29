@@ -17,6 +17,7 @@ function repository() {
   for (const file of [
     'scripts/fast-checks-shard.mjs',
     'scripts/lib/fast-checks-shards.mjs',
+    'scripts/lib/fast-checks-timings.json',
     'scripts/lib/module-entry.mjs',
   ]) {
     mkdirSync(join(directory, file, '..'), { recursive: true });
@@ -113,6 +114,44 @@ describe('adaptive planner outputs (child process)', () => {
     expect(readFileSync(output, 'utf8')).toBe(
       `shards=${JSON.stringify(Array.from({ length: expected }, (_, i) => i + 1))}\nshard-count=${expected}\nempty=${fileCount === 0}\n`,
     );
+  });
+
+  test('the uploaded adaptive plan separates slow suites in the same round-robin slot', () => {
+    const { directory, head } = repository();
+    const files = Array.from(
+      { length: 101 },
+      (_, i) => 'h/suite-' + i + '.test.ts',
+    );
+    const selected = planFor(head, files);
+    selected.groups[0].resourceGroup = 'process-heavy';
+    writeFileSync(
+      join(directory, 'scripts/lib/fast-checks-timings.json'),
+      JSON.stringify({
+        seconds: { [files[0]]: 70, [files[2]]: 65, 'absent.test.ts': 80 },
+      }),
+    );
+    writeFileSync(
+      join(directory, 'scripts/run-ci-fast.mjs'),
+      'export const fastBase = () => "base-sha";',
+    );
+    writeFileSync(
+      join(directory, 'scripts/run-changed-verification.mjs'),
+      `export const planChangedVerificationShards = async () => (${JSON.stringify(selected)});`,
+    );
+    const result = cli(['plan', '--out=plan.json'], {
+      cwd: directory,
+      env: { STATION_FAST_CHECKS_ADAPTIVE_SHARDS: 'true' },
+    });
+    expect(result.status, result.stderr).toBe(0);
+    const planned = JSON.parse(
+      readFileSync(join(directory, 'plan.json'), 'utf8'),
+    );
+    expect(planned.shardCount).toBe(2);
+    const actual = planned.groups[0].files;
+    expect(actual.indexOf(files[0]) % 2).not.toEqual(
+      actual.indexOf(files[2]) % 2,
+    );
+    expect([...actual].sort()).toEqual([...files].sort());
   });
 
   // #6693: above 300 files the process-heavy group also sets the count, at

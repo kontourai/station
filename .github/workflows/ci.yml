@@ -997,6 +997,9 @@ jobs:
           GIT_HTTP_LOW_SPEED_LIMIT: '1'
           GIT_HTTP_LOW_SPEED_TIME: '60'
         with:
+          # This job checks receipts with Node alone. Keep the candidate's
+          # scripts and root metadata, including the runtime pin.
+          sparse-checkout: scripts
           fetch-depth: 1
           persist-credentials: false
           repository: ${{ github.event_name == 'pull_request_target' && github.event.pull_request.head.repo.full_name || github.repository }}
