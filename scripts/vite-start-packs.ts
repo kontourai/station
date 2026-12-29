@@ -57,10 +57,11 @@ const START_PACKS: Packs = {
     'components/project-sidebar/CustomizeAttention.tsx',
     'hooks/OutboundQueueFlushMount.tsx',
     'hooks/ServerEventsMount.tsx',
-    'hooks/focusReporter.ts',
-    'providers/voice/VoiceRuntime.tsx',
     'views/project-page/ProjectWaitingOnYouSource.tsx',
   ],
+  // These owners already wait for the first view or an interaction. The
+  // event stream and outbox in start-rest should not fetch them on Home.
+  'start-after': ['hooks/focusReporter.ts', 'providers/voice/VoiceRuntime.tsx'],
 };
 
 /**

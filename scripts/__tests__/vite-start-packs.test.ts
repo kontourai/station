@@ -223,6 +223,36 @@ describe('what every page loads', () => {
     expect(holding('src/recover.js')).toBe(holding('src/main.js'));
   });
 
+  it.each(['hooks/focusReporter.ts', 'providers/voice/VoiceRuntime.tsx'])(
+    'keeps %s out of the initial stream and queue download',
+    (part) => {
+      const source = path.resolve('src-ui/src');
+      const chunks = [
+        {
+          name: 'start-rest',
+          fileName: 'rest.js',
+          imports: [],
+          moduleIds: [
+            normalizePath(path.join(source, 'hooks/ServerEventsMount.tsx')),
+          ],
+        },
+        {
+          name: 'start-after',
+          fileName: 'after.js',
+          imports: [],
+          moduleIds: [normalizePath(path.join(source, part))],
+        },
+      ];
+      expect(packFault(chunks, source)).toBeUndefined();
+      expect(
+        packFault([{ ...chunks[0], imports: ['after.js'] }, chunks[1]], source),
+      ).toContain("start-rest can't open without start-after");
+      expect(
+        packFault([{ ...chunks[0], moduleIds: chunks[1].moduleIds }], source),
+      ).toContain(part + ' is in start-rest instead of start-after');
+    },
+  );
+
   it('refuses a pack that needs a later one', async () => {
     const { chunks, source } = await cut(APP);
     expect(packFault(chunks, source, PACKS)).toBeUndefined();
