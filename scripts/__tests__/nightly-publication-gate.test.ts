@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { load } from 'js-yaml';
 import { expect, it, vi } from 'vitest';
+import { readMainEvidence } from '../main-landing-evidence.mjs';
 import { requireNightlyPublication } from '../nightly-publication-gate.mjs';
 
 const sha = 'a'.repeat(40);
@@ -63,34 +64,130 @@ function live(rules = protections(), issues: unknown = []) {
   };
 }
 
-it('keeps the existing source gate only under a verified queue', async () => {
-  const reader = vi.fn();
-  await expect(
-    requireNightlyPublication(env, live(protections(true)), reader),
-  ).resolves.toEqual({ mode: 'queue', sha });
+const parent = 'b'.repeat(40);
+function queueRequest({
+  absent = false,
+  before = parent,
+  marker = 'skipped',
+  pause = false,
+  conclusion = 'success',
+} = {}) {
+  const rules = protections(true);
+  const policy = live(rules);
+  const repository = { full_name: env.GITHUB_REPOSITORY };
+  return async (path: string) => {
+    if (
+      path ===
+      `repos/kontourai/station/actions/workflows/ci.yml/runs?event=merge_group&head_sha=${sha}&per_page=100`
+    ) {
+      if (absent) return { total_count: 0, workflow_runs: [] };
+      return {
+        total_count: 1,
+        workflow_runs: [
+          {
+            id: 3,
+            run_attempt: 2,
+            head_sha: sha,
+            event: 'merge_group',
+            path: '.github/workflows/ci.yml',
+            repository,
+            head_repository: repository,
+            status: 'completed',
+            conclusion,
+            head_branch: `gh-readonly-queue/main/pr-42-${before}`,
+          },
+        ],
+      };
+    }
+    if (
+      path ===
+      'repos/kontourai/station/actions/runs/3/attempts/2/jobs?per_page=100'
+    ) {
+      if (pause) rules.push(rule('update'));
+      return {
+        total_count: 2,
+        jobs: ['fast-checks', 'Merge-queue regression'].map((name) => ({
+          name,
+          run_id: 3,
+          run_attempt: 2,
+          head_sha: sha,
+          status: 'completed',
+          conclusion: 'success',
+          steps: [{ name: 'Mark fast-checks provisional', conclusion: marker }],
+        })),
+      };
+    }
+    return policy(path);
+  };
+}
+
+it.each(['skipped', 'success'])(
+  'requires an exact queue proof with coverage marker %s',
+  async (marker) => {
+    const reader = vi.fn();
+    const getParent = vi.fn(() => parent);
+    await expect(
+      requireNightlyPublication(
+        env,
+        queueRequest({ marker }),
+        reader,
+        getParent,
+      ),
+    ).resolves.toEqual({
+      mode: 'queue',
+      sha,
+      provisional: marker === 'success',
+    });
+    expect(getParent).toHaveBeenCalledWith(sha);
+    expect(reader).not.toHaveBeenCalled();
+  },
+);
+it('rejects an invalid queue proof and a live hold raised while reading it', async () => {
+  const reader = vi.fn(async () => proof);
+  for (const opts of [
+    { before: sha },
+    { marker: 'cancelled' },
+    { conclusion: 'failure' },
+    { pause: true },
+  ])
+    await expect(
+      requireNightlyPublication(env, queueRequest(opts), reader, () => parent),
+    ).rejects.toThrow(/queue proof|paused/);
   expect(reader).not.toHaveBeenCalled();
   await expect(
     requireNightlyPublication(env, live([]), reader),
   ).rejects.toThrow();
 });
-it('reads both workflow files even when a statics receipt would pass', async () => {
-  const request = live();
+it('requires landing evidence after rollback, allowing qualified record-only sources', async () => {
+  const request = queueRequest({ absent: true });
+  const reader = vi.fn(async () => proof);
+  await expect(
+    requireNightlyPublication(env, request, reader, () => parent),
+  ).resolves.toEqual({ mode: 'queue', sha, provisional: false });
+  expect(reader).toHaveBeenCalledWith(
+    expect.objectContaining({ sha, request }),
+  );
   await expect(
     requireNightlyPublication(
       env,
       request,
-      async (
-        opts: Parameters<
-          typeof import('../main-landing-evidence.mjs').readMainEvidence
-        >[0],
-      ) => {
-        const { readMainEvidence } = await import(
-          '../main-landing-evidence.mjs'
-        );
-        return readMainEvidence({ ...opts, fileAt: () => '' });
-      },
+      async () => ({ ...proof, ready: false }),
+      () => parent,
     ),
-  ).rejects.toThrow('has no job');
+  ).rejects.toThrow('incomplete');
+});
+it('blocks a missing verdict job with or without a restored queue', async () => {
+  for (const request of [live(), queueRequest({ absent: true })]) {
+    await expect(
+      requireNightlyPublication(
+        env,
+        request,
+        (opts: Parameters<typeof readMainEvidence>[0]) =>
+          readMainEvidence({ ...opts, fileAt: () => '' }),
+        () => parent,
+      ),
+    ).rejects.toThrow('has no job');
+  }
 });
 it.each([false, true])(
   'requires a positive verdict for Nightly and reports provisional=%s',

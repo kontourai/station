@@ -1,5 +1,8 @@
 #!/usr/bin/env node
-import { githubRequest } from './ci-merge-group-verdict.mjs';
+import {
+  findMergeGroupVerdict,
+  githubRequest,
+} from './ci-merge-group-verdict.mjs';
 import { classifyGitRange } from './classify-ci-change.mjs';
 import { invokedDirectly } from './lib/module-entry.mjs';
 import { everHad, fileAt, parentOf } from './main-landing-base.mjs';
@@ -86,6 +89,7 @@ export async function requireNightlyPublication(
   env,
   request,
   readEvidence = readMainEvidence,
+  getParent = parentOf,
 ) {
   const sha = env.SOURCE_SHA;
   if (
@@ -98,12 +102,35 @@ export async function requireNightlyPublication(
   if (!['', 'false'].includes(env.STATION_INTEGRATION_PAUSED))
     throw new Error('Manual integration hold or unknown state');
   const mode = await requireOpen(request);
-  if (mode === 'queue') return { mode, sha };
+  const source = { sha, repository, request, parentOf: getParent };
+  const provisional = await verifySource(mode, source, readEvidence);
+  // Evidence can take several API calls. A hold raised meanwhile wins.
+  if ((await requireOpen(request)) !== mode)
+    throw new Error('Main protections changed during verification');
+  return { mode, sha, provisional };
+}
+
+// Restoring the queue does not retroactively put a source through it.
+// Record-only commits and direct landings must still qualify as a range.
+async function verifySource(mode, source, readEvidence) {
+  const { sha } = source;
+  if (mode === 'queue') {
+    const queue = await findMergeGroupVerdict({
+      sha,
+      repository,
+      request: source.request,
+      before: source.parentOf(sha),
+    });
+    if (
+      queue.verified === true &&
+      ['planned', 'provisional'].includes(queue.coverage)
+    )
+      return queue.coverage === 'provisional';
+    if (queue.reason !== 'no-merge-group-run')
+      throw new Error(`Unusable queue proof for ${sha}: ${queue.reason}`);
+  }
   const evidence = await readEvidence({
-    sha,
-    repository,
-    request,
-    parentOf,
+    ...source,
     fileAt,
     everHad,
     needsChecks: (before, after) =>
@@ -118,10 +145,7 @@ export async function requireNightlyPublication(
       `Missing or incomplete Nightly landing verdicts for ${sha}`,
     );
   }
-  // Evidence can take several API calls. A hold raised meanwhile wins.
-  if ((await requireOpen(request)) !== mode)
-    throw new Error('Main protections changed during verification');
-  return { mode, sha, provisional: evidence.provisional };
+  return evidence.provisional;
 }
 
 if (invokedDirectly(import.meta.url)) {

@@ -109,10 +109,14 @@ checks. The notice and job summary name the accepted run (see
 
 **Publication holds.** Before looking for a reusable source receipt, Nightly
 checks the effective rules on main, the manual `STATION_INTEGRATION_PAUSED`
-setting and open Guardian incidents. With the merge queue in place, the
-existing source checks still apply. Without it, Nightly also requires the
-main and Windows landing verdicts and applicable iOS evidence for the
-workflow event commit. A missing verdict, an unreadable policy or a failed
+setting and open Guardian incidents. When the queue is active, Nightly can
+use a successful merge group for the exact event commit on its first parent.
+A failed or ambiguous queue result blocks publication. Without a queue run,
+including after rollback, Nightly requires the main and Windows landing
+verdicts and applicable iOS evidence for the event commit. The same evidence
+is required while the queue is disabled. A record-only commit can inherit
+verified evidence if no intervening change needs checks and no run failed,
+was cancelled or remains unfinished. A missing verdict, an unreadable policy or a failed
 check stops publication even if the static checks passed. An explicitly
 deferred test plan stays visible as provisional. It can qualify for Nightly
 only while the required checks pass and no hold is active. It cannot clear
@@ -121,8 +125,12 @@ an incident or qualify a release candidate or Stable.
 Publishers check again after staging, including when resuming from retained
 artifacts. A hold stops the next guarded write. It cannot undo a provider
 upload that already started. GitHub supplies repository variables when a
-run queues. To stop an in-flight run, use the live main update restriction
-or Guardian incident as well. Keep the hold until recovery is verified.
+run queues. For a manual pause, first apply a separate active update
+restriction on `refs/heads/main` with no bypasses and confirm it in the
+effective branch rules. Then set `STATION_INTEGRATION_PAUSED=true`. Keep
+the restriction through rollback. Check the sources of in-flight runs and
+verify recovery before an operator clears the variable and removes the
+restriction. Leave any independent hold in place.
 
 **Signing and upload.** `nightly-native-stage.yml` authenticates through Google
 OIDC, fetches the upload key from Secret Manager, and checks the APK/AAB package,
