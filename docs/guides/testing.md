@@ -2007,7 +2007,9 @@ suite runs there as well: output caps, exits and ACP engine terminals without a
 PTY (its PTY restart cases are POSIX-only). So do the terminal session,
 real-socket and retention suites, typing into cmd.exe on ConPTY, their cases
 built on POSIX job control POSIX-only; the history file privacy suite, which
-reads the permissions Windows reports; the saved history suite, which trims
+reads the permissions Windows reports; the private database suite, which
+opens a database in a folder that others may read and checks that Windows then
+shuts them out; the saved history suite, which trims
 while another program holds a history file open; and the agent-run and script-runner
 suite with the launch builder's cases: package managers' batch shims run
 through cmd.exe, and an approved command reaches cmd with its quotes as shown

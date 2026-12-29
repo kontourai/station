@@ -1,0 +1,19 @@
+{
+  "revision": "bea4fc7cde33c90cc3e8f3f74aa3e3d382e6fa16",
+
+  "notes": [
+    {"path":"docs/guides/code-quality.md","note":"The testing guide gained the private database suite in its list of what the Windows portable floor runs. Searched every page that cites the guide for the floor, its script and that suite: only docs/guides/code-quality.md names the floor, and it says that the merge queue runs it, which did not change.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"docs/strategy/daily-driver-qualification.md","note":"The testing guide gained the private database suite in its list of what the Windows portable floor runs. Searched every page that cites the guide for the floor, its script and that suite: only docs/guides/code-quality.md names the floor, and it says that the merge queue runs it, which did not change.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"scripts/AGENTS.md","note":"The testing guide gained the private database suite in its list of what the Windows portable floor runs. Searched every page that cites the guide for the floor, its script and that suite: only docs/guides/code-quality.md names the floor, and it says that the merge queue runs it, which did not change.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"scripts/README.md","note":"The testing guide gained the private database suite in its list of what the Windows portable floor runs. Searched every page that cites the guide for the floor, its script and that suite: only docs/guides/code-quality.md names the floor, and it says that the merge queue runs it, which did not change.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"src-server/AGENTS.md","note":"The testing guide gained the private database suite in its list of what the Windows portable floor runs. Searched every page that cites the guide for the floor, its script and that suite: only docs/guides/code-quality.md names the floor, and it says that the merge queue runs it, which did not change.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"src-ui/AGENTS.md","note":"The testing guide gained the private database suite in its list of what the Windows portable floor runs. Searched every page that cites the guide for the floor, its script and that suite: only docs/guides/code-quality.md names the floor, and it says that the merge queue runs it, which did not change.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"tests/AGENTS.md","note":"The testing guide gained the private database suite in its list of what the Windows portable floor runs. Searched every page that cites the guide for the floor, its script and that suite: only docs/guides/code-quality.md names the floor, and it says that the merge queue runs it, which did not change.","inputs":["docs/guides/testing.md"]}
+  ]
+}
