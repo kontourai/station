@@ -48,18 +48,22 @@ export const VERDICT_JOBS = Object.freeze([
 const PROVISIONAL_STEP = 'Mark fast-checks provisional';
 
 /**
- * `planned` only when the job lists that step exactly once and skipped it.
- * Anything else, an unlisted step included, is `provisional`: enough to land,
- * never enough to end a pause.
+ * What a proof covered, from positive evidence only: the job lists that step
+ * exactly once and it ran (`provisional`) or was skipped (`planned`). Anything
+ * else is null, and a proof that cannot say what it covered is not reused.
  */
 function coverageOf(job) {
   const markers = (job?.steps ?? []).filter(
     (step) => step?.name === PROVISIONAL_STEP,
   );
-  return markers.length === 1 && markers[0].conclusion === 'skipped'
-    ? 'planned'
-    : 'provisional';
+  if (markers.length !== 1) return null;
+  if (markers[0].conclusion === 'success') return 'provisional';
+  return markers[0].conclusion === 'skipped' ? 'planned' : null;
 }
+
+/** The two texts the source policy publishes with a green landing proof. */
+const LANDING_PROOF_TEXT =
+  /^Every landing check passed on this head( \(provisional: [^)]+\))?$/;
 
 const unverified = (reason) => ({ verified: false, reason });
 
@@ -158,10 +162,12 @@ export async function findMergeGroupVerdict({
     if (named[0].status !== 'completed' || named[0].conclusion !== 'success')
       return unverified(`required-job-not-success:${name}`);
   }
+  const coverage = coverageOf(jobs.find((job) => job?.name === 'fast-checks'));
+  if (!coverage) return unverified('coverage-not-recorded');
   return {
     verified: true,
     runId: run.id,
-    coverage: coverageOf(jobs.find((job) => job?.name === 'fast-checks')),
+    coverage,
     reason: `merge-group-run:${run.id}/attempt:${run.run_attempt}`,
   };
 }
@@ -223,11 +229,11 @@ export async function findLandedHeadProof({
     proof.creator?.login !== 'github-actions[bot]'
   )
     return unverified('landed-head-has-no-proof');
+  const text = LANDING_PROOF_TEXT.exec(proof.description ?? '');
+  if (!text) return unverified('landing-proof-coverage-not-recorded');
   return {
     verified: true,
-    coverage: /\(provisional: /.test(proof.description ?? '(provisional: ')
-      ? 'provisional'
-      : 'planned',
+    coverage: text[1] ? 'provisional' : 'planned',
     reason: `landing-proof:pull-request-${number}/head:${head.sha}`,
   };
 }

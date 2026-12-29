@@ -25,8 +25,18 @@ const fixtures = resolve(
 // 1005fcd1 (#4879): merge_group run 43514715024 and its attempt-1 jobs.
 const realRuns = () =>
   JSON.parse(readFileSync(join(fixtures, 'merge-group-runs.json'), 'utf8'));
-const realJobs = () =>
-  JSON.parse(readFileSync(join(fixtures, 'merge-group-run-jobs.json'), 'utf8'));
+// The recorded jobs were trimmed of their steps; the real run listed this one.
+const realJobs = () => {
+  const listing = JSON.parse(
+    readFileSync(join(fixtures, 'merge-group-run-jobs.json'), 'utf8'),
+  );
+  for (const job of listing.jobs)
+    if (job.name === 'fast-checks')
+      job.steps = [
+        { name: 'Mark fast-checks provisional', conclusion: 'skipped' },
+      ];
+  return listing;
+};
 // Literals pinned independently of the fixture files.
 const SHA = '1005fcd1245b43cba1e38f7c9ff1a5f5d906069e';
 const BEFORE = '2ef7f1758d1e0d72e9b11ca74467443a84a7c0fd';
@@ -137,7 +147,8 @@ describe('findLandedHeadProof', () => {
   it('keeps the mark of a proof whose plan deferred tests', async () => {
     expect(
       await prove((state) => {
-        state.statuses[0].description += ' (provisional: ci-fast deferred)';
+        state.statuses[0].description +=
+          ' (provisional: ci-fast/test-full deferred to full qualification)';
       }),
     ).toMatchObject({ verified: true, coverage: 'provisional' });
   });
@@ -186,6 +197,18 @@ describe('findLandedHeadProof', () => {
       },
     ],
     [
+      'the proof does not say what it covered',
+      (state) => {
+        state.statuses[0].description = '';
+      },
+    ],
+    [
+      'the proof says something unknown',
+      (state) => {
+        state.statuses[0].description += ' (partly)';
+      },
+    ],
+    [
       'somebody else set the status',
       (state) => {
         state.statuses[0].creator.login = 'somebody';
@@ -210,37 +233,42 @@ describe('findMergeGroupVerdict', () => {
     expect(result.seen).toEqual([RUNS_PATH, JOBS_PATH]);
   });
 
-  it.each([
-    [
-      [{ name: 'Mark fast-checks provisional', conclusion: 'skipped' }],
-      'planned',
-    ],
-    [
-      [{ name: 'Mark fast-checks provisional', conclusion: 'success' }],
-      'provisional',
-    ],
-    [[], 'provisional'],
-    [undefined, 'provisional'],
-    [
-      [
-        { name: 'Mark fast-checks provisional', conclusion: 'skipped' },
-        { name: 'Mark fast-checks provisional', conclusion: 'skipped' },
-      ],
-      'provisional',
-    ],
-  ])(
-    'says what the queue covered from its steps %j',
-    async (steps, coverage) => {
-      const jobs = jobsWith((rows) => {
+  const mark = (conclusion: string) => ({
+    name: 'Mark fast-checks provisional',
+    conclusion,
+  });
+  const withSteps = (steps: unknown) =>
+    decide({
+      [RUNS_PATH]: realRuns(),
+      [JOBS_PATH]: jobsWith((rows) => {
         Object.assign(rows.find((row) => row.name === 'fast-checks') as Json, {
           steps,
         });
-      });
-      expect(
-        await decide({ [RUNS_PATH]: realRuns(), [JOBS_PATH]: jobs }),
-      ).toMatchObject({ verified: true, coverage });
-    },
-  );
+      }),
+    });
+
+  it.each([
+    ['skipped', 'planned'],
+    ['success', 'provisional'],
+  ])('reads a %s mark as %s', async (conclusion, coverage) => {
+    expect(await withSteps([mark(conclusion)])).toMatchObject({
+      verified: true,
+      coverage,
+    });
+  });
+
+  it.each([
+    ['no mark', []],
+    ['no step listing', undefined],
+    ['two marks', [mark('success'), mark('success')]],
+    ['a cancelled mark', [mark('cancelled')]],
+    ['a failed mark', [mark('failure')]],
+  ])('does not reuse a run with %s', async (_name, steps) => {
+    expect(await withSteps(steps)).toMatchObject({
+      verified: false,
+      reason: 'coverage-not-recorded',
+    });
+  });
 
   // The bypass path: a direct or admin push to main has no merge-group run.
   it('runs the full lane when the exact SHA has no merge-group verdict', async () => {
@@ -495,7 +523,7 @@ describe('runVerdictStep (fail open)', () => {
     expect(result.verified).toBe(true);
     expect(auth).toEqual(['Bearer token', 'Bearer token']);
     expect(readFileSync(output, 'utf8')).toBe(
-      'verified=true\nreason=merge-group-run:43514715024/attempt:1\ncoverage=provisional\n',
+      'verified=true\nreason=merge-group-run:43514715024/attempt:1\ncoverage=planned\n',
     );
   });
 
@@ -722,7 +750,7 @@ describe('the workflow step as a child process', () => {
       async (url) => {
         const { output } = await step(url);
         expect(output).toBe(
-          'verified=true\nreason=merge-group-run:43514715024/attempt:1\ncoverage=provisional\n',
+          'verified=true\nreason=merge-group-run:43514715024/attempt:1\ncoverage=planned\n',
         );
       },
     );

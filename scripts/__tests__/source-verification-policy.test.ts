@@ -591,6 +591,10 @@ describe('source verification reconciler API boundary', () => {
       const { state: verdict, description } = await landing();
       expect(verdict).toBe('success');
       expect(description).toContain('provisional');
+      // ci-merge-group-verdict.mjs reads the coverage from exactly this text.
+      expect(description).toMatch(
+        /^Every landing check passed on this head \(provisional: [^)]+\)$/,
+      );
       // GitHub refuses a longer status description.
       expect(description.length).toBeLessThanOrEqual(140);
     });
