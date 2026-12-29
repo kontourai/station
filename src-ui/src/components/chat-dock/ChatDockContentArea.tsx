@@ -228,7 +228,7 @@ function ChatDockContentAreaImpl({
                 </div>
               </div>
             }
-            unavailable={(onRetry) => (
+            unavailable={(action) => (
               <div className="conversation-history">
                 <div className="conversation-history__header">
                   <span className="conversation-history__title">History</span>
@@ -244,7 +244,7 @@ function ChatDockContentAreaImpl({
                 </div>
                 <div className="conversation-history__list">
                   <LazyBoundaryError
-                    onRetry={onRetry}
+                    action={action}
                     surface={{ id: 'conversation-history', label: 'History' }}
                   />
                 </div>

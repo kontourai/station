@@ -4,10 +4,11 @@ import {
   useToolLibrary,
   useToolLibraryChange,
 } from '@kontourai/station-sdk/tool-library';
-import { lazy, Suspense, useState } from 'react';
+import { useState } from 'react';
 import { Button } from '../../components/Button';
 import { Checkbox } from '../../components/Checkbox';
 import { ArrowDownGlyph } from '../../components/icons/Glyph';
+import { inItsPlace, latePart } from '../../components/LazyBoundary';
 import { PageHeaderScope } from '../../components/page-frame';
 import { Empty, SkeletonList } from '../../components/state';
 import type { Tool } from '../../types';
@@ -26,10 +27,12 @@ import {
 } from './utils';
 import './AgentToolPicker.css';
 
-const Registry = lazy(() =>
-  import('../RegistryView').then((module) => ({
-    default: module.RegistryView,
-  })),
+const Registry = latePart(
+  () =>
+    import('../RegistryView').then((module) => ({
+      default: module.RegistryView,
+    })),
+  inItsPlace('the tool library', <SkeletonList count={2} />),
 );
 
 /**
@@ -109,17 +112,15 @@ export function AgentToolLibrary({
         <Button variant="ghost" onClick={() => setPlugin(undefined)}>
           Back
         </Button>
-        <Suspense fallback={<SkeletonList count={2} />}>
-          <Registry
-            initialTab="plugins"
-            toolPicker
-            installTarget={plugin.id}
-            onInstalled={() => {
-              setPlugin(undefined);
-              void library.refetch();
-            }}
-          />
-        </Suspense>
+        <Registry
+          initialTab="plugins"
+          toolPicker
+          installTarget={plugin.id}
+          onInstalled={() => {
+            setPlugin(undefined);
+            void library.refetch();
+          }}
+        />
       </PageHeaderScope>
     );
   if (library.isPending || access.isPending)

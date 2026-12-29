@@ -1,20 +1,23 @@
-import { lazy, Suspense } from 'react';
-import { SkeletonBlock } from '../components/state';
+import { inItsPlace, latePart } from '../components/LazyBoundary';
 import type { BasisPaneHostScope } from './BasisPaneLauncher';
 
-const LazyConnectedSessionInventory = lazy(() =>
-  import('./ConnectedSessionInventory').then(
-    ({ ConnectedSessionInventory }) => ({
-      default: ConnectedSessionInventory,
-    }),
-  ),
+const LazyConnectedSessionInventory = latePart(
+  () =>
+    import('./ConnectedSessionInventory').then(
+      ({ ConnectedSessionInventory }) => ({
+        default: ConnectedSessionInventory,
+      }),
+    ),
+  inItsPlace('Basis'),
 );
-const LazyConnectedStationBasisPane = lazy(() =>
-  import('./ConnectedStationBasisPane').then(
-    ({ ConnectedStationBasisPane }) => ({
-      default: ConnectedStationBasisPane,
-    }),
-  ),
+const LazyConnectedStationBasisPane = latePart(
+  () =>
+    import('./ConnectedStationBasisPane').then(
+      ({ ConnectedStationBasisPane }) => ({
+        default: ConnectedStationBasisPane,
+      }),
+    ),
+  inItsPlace('Basis'),
 );
 
 /** One fallback dispatcher with per-scope chunks; neither pane is eager here. */
@@ -27,23 +30,19 @@ export function ConnectedBasisFallbackPane({
   currentProjectId?: string;
   onDismiss?(): void;
 }) {
-  return (
-    <Suspense fallback={<SkeletonBlock count={3} label="Loading Basis" />}>
-      {scope.kind === 'session-inventory' ? (
-        <LazyConnectedSessionInventory
-          sessionId={scope.sessionId}
-          currentProjectId={currentProjectId}
-          initialScope={scope.initialScope}
-          onDismiss={onDismiss}
-          // The fallback dialog's chrome names this surface (#4176).
-          titleOwner="host"
-        />
-      ) : (
-        <LazyConnectedStationBasisPane
-          scope={scope}
-          currentProjectId={currentProjectId}
-        />
-      )}
-    </Suspense>
+  return scope.kind === 'session-inventory' ? (
+    <LazyConnectedSessionInventory
+      sessionId={scope.sessionId}
+      currentProjectId={currentProjectId}
+      initialScope={scope.initialScope}
+      onDismiss={onDismiss}
+      // The fallback dialog's chrome names this surface (#4176).
+      titleOwner="host"
+    />
+  ) : (
+    <LazyConnectedStationBasisPane
+      scope={scope}
+      currentProjectId={currentProjectId}
+    />
   );
 }

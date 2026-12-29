@@ -1873,8 +1873,12 @@ until Station answers instead.
 
 You can go on writing while Station restarts for an update. A text message waits in the
 chat and goes out once, by itself, when Station is back. A message that needs a part this
-page never loaded, such as one with a quote, returns to the box and says so. If the update
-replaced the page itself, the words stay in the box and the notice offers **Reload**.
+page never loaded, such as one with a quote, returns to the box and says so. So does a
+message with files, which come back with it. If the update replaced the page itself, the
+words stay in the box and the notice offers **Reload**. When another part of the page is
+missing for that reason, one notice says that Station was updated and offers
+**Reload Station**. Station always asks before a reload you press, as text you
+haven’t sent may be lost.
 
 If Station cannot confirm delivery after three automatic checks, the row shows
 **May have reached the agent** and pauses those checks. **Check** asks what

@@ -510,6 +510,7 @@ export function IntegrationEditorPanel({
               (editForm.transport ??
                 (editForm.command ? 'stdio' : undefined)) !== 'stdio',
           }}
+          surface={{ id: 'secret-picker', label: 'your saved secrets' }}
           pending={null}
         />
       )}
@@ -518,6 +519,7 @@ export function IntegrationEditorPanel({
         <LazyBoundary
           load={loadSecretBindingsSection}
           componentProps={{}}
+          surface={{ id: 'secret-bindings', label: 'linked secrets' }}
           pending={null}
         />
       )}

@@ -166,6 +166,7 @@ function ShareAction({
         <LazyBoundary
           load={loadShareAnswerPairingPrompt}
           componentProps={{}}
+          surface={{ id: 'pairing', label: 'pairing' }}
           pending={null}
         />
       )}

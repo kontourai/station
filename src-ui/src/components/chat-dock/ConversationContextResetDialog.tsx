@@ -8,7 +8,11 @@ import {
   isSessionLifecycleStateAtRest,
 } from '@kontourai/station-contracts/session-lifecycle';
 import type { OrchestrationSessionSummary } from '@kontourai/station-sdk';
-import { isProvablyNotSent } from '@kontourai/station-sdk';
+import {
+  dispatchOrchestrationCommandWithReceipt,
+  isProvablyNotSent,
+  STOP_REQUEST_BUDGET_MS,
+} from '@kontourai/station-sdk';
 import {
   ChatHttpError,
   cancelConversationContextBoundary,
@@ -246,11 +250,6 @@ export function ConversationContextResetDialog({
     setStopNote(false);
     try {
       try {
-        const {
-          dispatchOrchestrationCommandWithReceipt,
-          STOP_REQUEST_BUDGET_MS,
-        } = await import('@kontourai/station-sdk');
-        if (!scope.isCurrent()) return;
         await dispatchOrchestrationCommandWithReceipt(
           { type: 'stopSession', threadId: sessionId },
           apiBase,

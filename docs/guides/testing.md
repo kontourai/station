@@ -827,7 +827,7 @@ also serve release/Nightly callers and the shared delivery-validation workflow.
 | [`ci-extended.yml`](../../.github/workflows/ci-extended.yml) | CI Extended | **Tool: CI extended** | manual dispatch. |
 | [`ci.yml`](../../.github/workflows/ci.yml) | CI | **PR: CI** | PR events; merge queue; main pushes (heavy lane skipped when the merge queue already verified that exact SHA and base); manual dispatch. |
 | [`container-smoke.yml`](../../.github/workflows/container-smoke.yml) | Container smoke | **Main: Container smoke** | main pushes; manual dispatch. |
-| [`daily-driver.yml`](../../.github/workflows/daily-driver.yml) | Tool: Daily-driver baseline | **Main: Daily-driver baseline** | Tuesdays at 05:17 UTC (`17 5 * * 2`) and manual dispatch. |
+| [`daily-driver.yml`](../../.github/workflows/daily-driver.yml) | Tool: Daily-driver baseline | **Main: Daily-driver baseline** | Tuesdays at 05:17 UTC (`17 5 * * 2`) and manual dispatch, which can also run only the packaged macOS app's start. |
 | [`dated-todo-sweep.yml`](../../.github/workflows/dated-todo-sweep.yml) | Dated TODO sweep | **Repo: Dated TODO sweep** | UTC schedule: `41 4 * * 1`; manual dispatch. |
 | [`dependency-advisory.yml`](../../.github/workflows/dependency-advisory.yml) | Scheduled dependency advisory floor | **Repo: Dependency advisory** | UTC schedule: `23 2,8,14,20 * * *`; manual dispatch. |
 | [`delivery-validation.yml`](../../.github/workflows/delivery-validation.yml) | — | **Delivery validation** | selected after PR core checks; all families after scheduled full qualification. |
@@ -2942,17 +2942,96 @@ loader's original promise separate from the tracing promise React receives.
 This lets a caller reuse its settled promise across mounts. A rejected import
 can be retried through the boundary, which creates a fresh lazy attempt.
 
-When the Station answers again after an outage or a restart, each failed import
-is requested once more, one at a time
-([recoverLazyBoundaries](../../src-ui/src/components/recoverLazyBoundaries.ts)).
-The failure row stays until its import succeeds, and one that fails again keeps
-Retry. A page whose own code failed ([routeLazy](../../src-ui/src/app-shell/route-lazy.ts))
-is retried the same way, and Station never reloads the app for it. A surface
-that loaded and then threw is not retried. The build asks for
-a stylesheet only once, so every retry, by hand or automatic, first fetches the
-ones that failed. The
-[reconnect spec](../../tests/connect-reconnect-banner.spec.ts) covers this with
-text half typed in another field.
+**A late file that does not arrive comes back by itself.** Three pieces share
+the work:
+
+- The build's import helper
+  ([vite-station-parts.mjs](../../scripts/vite-station-parts.mjs)) preloads
+  every script and stylesheet of a late part before the browser's module loader
+  sees it, and asks up to four times. The loader keeps a failure in some
+  browsers, a preload does not. Each file is asked for once when all goes well.
+  Its errors carry a mark, read with `missingFile(error)`
+  ([startup-wait.ts](../../src-ui/src/lib/startup-wait.ts)): `lost` did not
+  arrive, `refused` was answered by somebody without the file, such as a
+  sign-in page, `gone` no longer exists, `stuck` is here but the loader keeps
+  refusing. The page's own stylesheets, which a browser asks for only once, go
+  through the same helper
+  ([startup-styles.ts](../../src-ui/src/lib/startup-styles.ts)). Code that arrived and threw has no mark, and is never retried.
+- Everything on screen that is still missing shares one clock (`planRecovery`):
+  5, 15, 30, then every 60 seconds, at once when the network or the Station is
+  back, and not while the window is hidden. One pass asks for one part at a time
+  ([recoverLazyBoundaries](../../src-ui/src/components/recoverLazyBoundaries.ts))
+  and ends early while nothing answers. A page's own code
+  ([routeLazy](../../src-ui/src/app-shell/route-lazy.ts)) recovers the same way.
+- A start cannot go on without its first files, the shell, Home and Chat.
+  `untilHere` waits for them with one sentence on the start screen. For a file
+  that is `refused`, or when the reloads below are used up or somebody has used the
+  page, the start screen offers **Reload Station** instead. `lookAgain` goes on behind it: after 5, 10,
+  then every 30 seconds, not while the window is hidden, and it opens Station by
+  itself. If not even
+  the entry file arrives, a few lines in the page itself do that
+  ([entry-file-watch.ts](../../packages/cli/src/commands/entry-file-watch.ts)).
+
+A part that is a single file reaches the helper without its address. If it fails,
+the helper asks whether the page's first script still exists; if not, the part
+counts as `gone`.
+
+Station reloads the page only where nothing else helps (`gone`, `stuck`). One
+module decides about every such reload, for the app and for the few lines that
+watch the entry file
+([page-reload.ts](../../packages/shared/src/page-reload.ts)): only once the page
+itself can be fetched, and three times in a run. After that it takes ten minutes,
+or the network or the person coming back, for one more.
+
+Station never reloads a page by itself once somebody has used it: pressed,
+touched, typed, pasted, dropped or scrolled anything, or handed something over
+from another app (`pageIsUsed` in
+[startup-wait.ts](../../src-ui/src/lib/startup-wait.ts)). That lasts until the
+page is left, so no part has to say what it holds. A running app nobody has used
+is reloaded only for `stuck`. Everywhere else the message offers
+**Reload Station**, which always asks first; a `stuck` part is still asked for
+beside it. The first part
+found `gone` also says so once for the whole page (`offerReload` in
+[reload-station.ts](../../src-ui/src/lib/reload-station.ts)), because some parts
+show nothing while they are missing. That notice lies behind an open
+window, so a part whose failure stands in a window of its own uses
+`MissingPart`. Reload a page for a missing part
+with that file's `reloadStation`, never with `window.location.reload()`.
+
+A place that writes its own message gets one finished `action` from
+`LazyBoundary` (`unavailable`): **Retry**, or **Reload Station** where only that
+helps. Use its `label` and `onClick` for the button. `again` asks for the file
+without a word, and is only for a press on something else.
+
+While Station cannot be reached, a part nobody answered for shows one quiet
+line, "Comes back with Station.", instead of **Retry** and **Reload Station**,
+which cannot help then. A part whose own words matter keeps them: a chat row
+still says that a message may not have arrived, and only its **Check** waits.
+
+A new late part uses `LazyBoundary`, or `latePart` when it stands inside
+something people are using, such as a message box: the box and its text stay.
+Each part says what stands there while its file is missing:
+
+| The part | `LazyBoundary` | `latePart` | What people see |
+| --- | --- | --- | --- |
+| opens at a press | `opens` | `inItsWindow` | its own window, by its name: placeholder rows, then "Couldn't load this. Trying again." |
+| fills a place | `surface` | `inItsPlace` | "Couldn't load Logs." with **Retry**, in that place |
+| stands in a frame of its own | none | `missingNotice` | the same sentence, naming the part where no title does |
+| was asked for by nobody | `quiet` | the default | nothing |
+
+A part whose code arrived but failed is not asked for again by itself. It says
+"Couldn't open this." and offers **Retry**.
+
+The [lazy boundary ratchet](../../scripts/lazy-boundary-ratchet.mjs) refuses a
+part that shows nothing while it loads and does not say this. It also counts
+plain `lazy()` parts; that number may only fall.
+
+The [reconnect spec](../../tests/connect-reconnect-banner.spec.ts) covers a
+return with text half typed in another field, and the
+[start spec](../../tests/home-placeholder.spec.ts) holds a first file back. That
+spec also cuts a late file off, keeps it away, removes it and answers it with a
+page. Run it once more with `STATION_UI_JOURNEY_BROWSER=webkit`: the two browsers
+keep a failed file differently.
 
 The live first-run journey observes **Chat actions** and **Chats** by their
 stable `data-lazy-surface` IDs on visible failure rows. An unrelated failure
@@ -2969,8 +3048,8 @@ cover those contracts with controlled loaders and saved failure markup.
 
 #### Gallery app error states and the after-photo control record
 
-When a lazily loaded part of the product fails, it shows an error surface and
-does not retry on its own unless the Station connection drops and returns. Photographed and audited, that state produced
+When a lazily loaded part of the product fails, it can show an error surface
+until its file arrives. Photographed and audited, that state produced
 hit-target findings that attribution, which re-captures only on `main`, blamed
 on the pull request: 7 certain and 3 probable of 312 finished runs between
 2026-11-13 and 2026-11-15. `tests/screenshots.spec.ts` therefore checks every
@@ -4330,6 +4409,15 @@ artifacts, not visual-baseline comparisons. Keep mocked
 fixtures shaped like the real project and orchestration read models; do not
 invent a resumable URL for an orchestration row that Station can only open via
 Sessions.
+
+`tests/home-placeholder.spec.ts` owns what the start of Home holds in place: the
+start box at 1440, 390 and 320 pixels, the sidebar rows, the search pill and a
+sidebar that snaps. It also holds back a first file and expects one sentence and
+an opening without a press. The Search cases keep a draft in the box while
+files are unavailable. They check that a different Station entry offers
+**Reload Station**, that Cancel preserves the draft and that Search opens
+after a confirmed reload. A pull request runs the spec when one of its
+`whenChanged` inputs changes.
 
 `tests/home-font-swap.spec.ts` owns delayed-font Home geometry and draft focus
 at 360, 390 and 1440 pixels in both themes, using the same canonical fixture in

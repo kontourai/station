@@ -1,5 +1,5 @@
 import type { TaskRoomContextSnapshot } from '@kontourai/station-contracts/task-room-work';
-import { lazy, Suspense, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { taskPlan } from '../../views/task-workspace/task-plan';
 import { AnchoredMenu } from '../AnchoredMenu';
 import { IconButton } from '../IconButton';
@@ -10,10 +10,17 @@ import {
   MoreGlyph,
   TrashGlyph,
 } from '../icons/Glyph';
+import { inItsPlace, latePart } from '../LazyBoundary';
 import { SkeletonBlock } from '../state';
 import './TaskReferences.css';
 
-const TaskReferences = lazy(() => import('./TaskReferences'));
+const TaskReferences = latePart(
+  () => import('./TaskReferences'),
+  inItsPlace(
+    'Task references',
+    <SkeletonBlock label="Loading Task references" />,
+  ),
+);
 const sources = [
   { kind: 'context', title: 'Task context', glyph: DocumentGlyph },
   { kind: 'requirement', title: 'Link requirement', glyph: ChecklistGlyph },
@@ -113,18 +120,16 @@ export default function TaskReferenceMenu({
         </AnchoredMenu>
       )}
       {choice && !disabled && (
-        <Suspense fallback={<SkeletonBlock label="Loading Task references" />}>
-          <TaskReferences
-            {...task}
-            kind={choice.kind}
-            title={choice.title}
-            onClose={() => setChoice(undefined)}
-            onAdd={(request) => {
-              setChoice(undefined);
-              onAdd(request);
-            }}
-          />
-        </Suspense>
+        <TaskReferences
+          {...task}
+          kind={choice.kind}
+          title={choice.title}
+          onClose={() => setChoice(undefined)}
+          onAdd={(request) => {
+            setChoice(undefined);
+            onAdd(request);
+          }}
+        />
       )}
     </>
   );

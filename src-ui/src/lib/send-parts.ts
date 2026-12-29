@@ -1,4 +1,5 @@
 import { retryableUiChunk } from './retryableUiChunk';
+import { missingFile } from './startup-wait';
 
 /**
  * The parts of the app a message needs on its way from the box to Station.
@@ -40,27 +41,28 @@ const stationAnswers = () =>
   );
 
 /**
- * @param file The part's file name, to ask for it under another address once
- * it failed. Left out for a part that remembers something: a second copy of it
- * would know nothing of the first, and could send a message twice.
+ * The build's import helper asks for a file that did not arrive again, always
+ * under its own address (`scripts/vite-station-parts.mjs`). So no part is ever
+ * here twice: a second copy of the queue would know nothing of the first, and
+ * could send a message twice.
  */
 function sendPart<Module extends object>(
   load: () => Promise<Module>,
-  file?: string,
 ): () => Promise<Module> {
-  const chunk = file ? retryableUiChunk(file, load, () => true) : { load };
+  const chunk = retryableUiChunk(load, () => true);
   const fetched = async () => {
     try {
       return await chunk.load();
     } catch (cause) {
-      if (!(await stationAnswers()))
-        throw new SendPartMissingError('away', { cause });
+      // Only a file that did not arrive may still come; for the rest it takes
+      // a new page.
+      const why = !['lost', 'refused'].includes(missingFile(cause)!)
+        ? 'gone'
+        : (await stationAnswers())
+          ? 'slow'
+          : 'away';
+      throw new SendPartMissingError(why, { cause });
     }
-    // It is back. A browser may keep a failed file as failed, so this asks
-    // under another address; failing again, only a new page has it.
-    return chunk.load().catch((cause: unknown) => {
-      throw new SendPartMissingError('gone', { cause });
-    });
   };
   return () =>
     new Promise((resolve, reject) => {
@@ -76,28 +78,19 @@ function sendPart<Module extends object>(
 }
 
 export const loadSendPart = {
-  quotes: sendPart(
-    () => import('../utils/quote-composition'),
-    'quote-composition',
-  ),
-  mentions: sendPart(
-    () => import('../components/chat/composer-mention-wire'),
-    'composer-mention-wire',
-  ),
-  citations: sendPart(() => import('../utils/citations'), 'citations'),
+  quotes: sendPart(() => import('../utils/quote-composition')),
+  mentions: sendPart(() => import('../components/chat/composer-mention-wire')),
+  citations: sendPart(() => import('../utils/citations')),
   queue: sendPart(() => import('./outboundQueue')),
-  delivery: sendPart(() => import('./deliveryLookup'), 'deliveryLookup'),
-  dispatch: sendPart(
-    () => import('./composerForegroundDispatch'),
-    'composerForegroundDispatch',
-  ),
-  autopilot: sendPart(() => import('./startAutopilot'), 'startAutopilot'),
+  delivery: sendPart(() => import('./deliveryLookup')),
+  dispatch: sendPart(() => import('./composerForegroundDispatch')),
+  autopilot: sendPart(() => import('./startAutopilot')),
 };
 
 /**
  * Fetches them ahead of the first message. One that fails is asked for again
- * at Send. Only parts nobody else needs: a browser may keep a failed file as
- * failed, and a screen must not go missing because this asked too early.
+ * at Send. Only parts nobody else needs, so a screen never waits for one that
+ * was asked for too early.
  */
 export function preloadSendParts(): void {
   const { quotes, mentions, dispatch, autopilot } = loadSendPart;

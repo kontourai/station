@@ -1486,6 +1486,37 @@ npm run install:playwright:ci
 npm run ui:first-paint -- <base-worktree>/dist-ui-first-paint dist-ui-first-paint [report.json]
 ```
 
+#### What every page loads
+
+[vite-start-packs.ts](../../scripts/vite-start-packs.ts) decides which built file
+holds which module. Everything that every page needs goes into the page's first
+script, `main`, and packs in the order they are needed: `start-guard`,
+`start-connect`, `start-shell` (Home and the sidebar), `start-chat` and
+`start-rest`.
+Left to itself the bundler gave each shared module a file of its own, and Home
+asked for 198 scripts before it could paint. Everything else goes with exactly
+the late parts that need it, so a page never loads a file it has no use for.
+
+- **A part that no page goes without** belongs in `START_PACKS`, in the pack for
+  the moment it is needed. A part that only some pages use does not: there it
+  would cost every other page its bytes.
+- **Safe mode stands apart.** `start-guard` holds the check of Home and Chat and
+  the Safe mode page, and may import nothing from a pack after it: code that
+  fails in one of those files must not take the way out along.
+- **Pages outside the workspace** (signing in, a shared answer, a guest's Tasks)
+  load none of this. What a start has in common with them is in `start-entry` and
+  `start-guest`. The build finds these pages by their folders, `views/account` and
+  `views/share`, and stops if one brings Home or Chat along.
+- **A listed part stays in its own pack.** The build stops when something before it
+  imports it as well, because then its faults would break there.
+- **The build stops** then, and when a listed part is no longer loaded with
+  `import()`, when a start part brings highlighting, Markdown, the terminal,
+  documents or graphs along (`NEVER_AT_THE_START`), or when two files import each other. Such
+  a circle can run code in the wrong order and leave the page white.
+- **Do not load an index late.** `await import('@kontourai/station-sdk')` brings
+  every name the package passes on. Import the name normally when it is in the
+  first script anyway, or load the module that declares it.
+
 If a feature needs more JavaScript before Home paints, explain the increase
 in its PR and get the owner's approval. A designated maintainer applies
 `first-paint-approved`, and a designated maintainer submits an approving

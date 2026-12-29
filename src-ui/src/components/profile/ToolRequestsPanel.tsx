@@ -5,22 +5,25 @@ import {
   useToolLibraryChange,
   useToolRequests,
 } from '@kontourai/station-sdk/tool-library';
-import { lazy, Suspense, useState } from 'react';
+import { useState } from 'react';
 import { useRecordInboxDecision } from '../../hooks/useRecordInboxDecision';
 import { describeStationFailure } from '../../utils/stationFailure';
 import { AgentToolConnection } from '../../views/agent-editor/AgentToolDiscovery';
 import { useToolLibraryClient } from '../../views/agent-editor/ToolLibraryContext';
 import { Button } from '../Button';
 import { Dialog } from '../Dialog';
+import { inItsPlace, latePart } from '../LazyBoundary';
 import { PageHeaderScope } from '../page-frame';
 import { SkeletonList } from '../state';
 import './ToolRequestsPanel.css';
 import { useDecisionSurface } from '../../lib/custom-appearance/decision-surfaces';
 
-const Registry = lazy(() =>
-  import('../../views/RegistryView').then((module) => ({
-    default: module.RegistryView,
-  })),
+const Registry = latePart(
+  () =>
+    import('../../views/RegistryView').then((module) => ({
+      default: module.RegistryView,
+    })),
+  inItsPlace('the tool library', <SkeletonList count={2} />),
 );
 export function ToolRequestsPanel({ requestId }: { requestId?: string }) {
   const recordDecision = useRecordInboxDecision();
@@ -140,18 +143,16 @@ export function ToolRequestsPanel({ requestId }: { requestId?: string }) {
           size="lg"
         >
           <PageHeaderScope>
-            <Suspense fallback={<SkeletonList count={2} />}>
-              <Registry
-                initialTab="plugins"
-                toolPicker
-                installTarget={plugin.sourceId}
-                onInstalled={() => {
-                  void act(plugin, 'complete').finally(() =>
-                    setPlugin(undefined),
-                  );
-                }}
-              />
-            </Suspense>
+            <Registry
+              initialTab="plugins"
+              toolPicker
+              installTarget={plugin.sourceId}
+              onInstalled={() => {
+                void act(plugin, 'complete').finally(() =>
+                  setPlugin(undefined),
+                );
+              }}
+            />
           </PageHeaderScope>
         </Dialog>
       )}

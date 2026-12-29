@@ -17,6 +17,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { findDialogWithControl } from './fixtures/dialog-with-control';
 
 const refetchPlugins = vi.fn();
 const refetchUpdateCheck = vi.fn();
@@ -820,8 +821,13 @@ describe('a viewer who is not the operator', () => {
     expect(screen.queryByRole('button', { name: 'New plugin' })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Ask to add' }));
     // The dialog loads on demand, so it is out of the operator's chunk.
-    expect(await screen.findByText('Ask to add an app')).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    const { dialog, control: cancel } = await findDialogWithControl(
+      'Ask to add an app',
+      'button',
+      'Cancel',
+    );
+    expect(within(dialog).getByText('Ask to add an app')).toBeTruthy();
+    fireEvent.click(cancel);
 
     expect(screen.queryByRole('button', { name: /^Update/ })).toBeNull();
     expect(

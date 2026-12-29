@@ -1,12 +1,6 @@
-import {
-  lazy,
-  memo,
-  type ReactNode,
-  Suspense,
-  useLayoutEffect,
-  useState,
-} from 'react';
+import { memo, type ReactNode, useLayoutEffect, useState } from 'react';
 import type { Options } from 'react-markdown';
+import { LazyBoundary } from '../LazyBoundary';
 import { markTranscriptPhase } from './transcriptLayoutTrace';
 
 type RendererModule = typeof import('./MarkdownRenderer');
@@ -27,7 +21,6 @@ function loadRenderer(): Promise<RendererModule> {
   );
   return rendererLoad;
 }
-const LazyMarkdownRenderer = lazy(loadRenderer);
 
 /**
  * Starts fetching the renderer before any Markdown mounts (the chat dock
@@ -76,9 +69,14 @@ function LazyMarkdownComponent({
   if (!rendererEnabled) return loadingProjection;
 
   return (
-    <Suspense fallback={loadingProjection}>
-      <LazyMarkdownRenderer {...options}>{children}</LazyMarkdownRenderer>
-    </Suspense>
+    <LazyBoundary
+      load={loadRenderer}
+      componentProps={{ ...options, children }}
+      pending={loadingProjection}
+      // The source stays readable while its formatting is missing.
+      unavailable={() => loadingProjection}
+      shareAcrossMounts
+    />
   );
 }
 

@@ -8,7 +8,7 @@ const native = vi.hoisted(() => ({
   capability: vi.fn(() => ({ state: 'enabled' })),
   hapticFeedback: vi.fn(async () => ({ status: 'ok' })),
 }));
-vi.mock('../platform/native/index', () => ({
+vi.mock('../platform/native/host', () => ({
   nativePlatformPromise: Promise.resolve(native),
 }));
 let now = 1000;
@@ -60,7 +60,7 @@ describe('streaming haptics native dispatch', () => {
       );
       rerender({ length: 1 });
       await act(async () => {
-        await import('../platform/native/index');
+        await import('../platform/native/host');
       });
       expect(native.hapticFeedback).not.toHaveBeenCalled();
     },

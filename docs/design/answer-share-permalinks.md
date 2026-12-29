@@ -267,8 +267,9 @@ inline layout keeps **Reload** usable even if the reader's stylesheet fails
 to load. A display failure alone tells the reader nothing about expiry or
 revocation. Station checks the link again on reload.
 
-The browser still downloads the operator application because `main.tsx`
-statically imports `App` (security review L-2). On `/share`, React mounts
+The browser still downloads the application's shell, because `main.tsx`
+statically imports `App` (security review L-2), but not Home, Chat or what they
+bring along ([what every page loads](../guides/development.md)). On `/share`, React mounts
 the reader outside `OnboardingGate` and `PersistQueryClientProvider`. The
 reader can open a single answer without signing in or adding that answer to
 the operator's persisted query cache.
@@ -324,8 +325,9 @@ accepted with rationale rather than fixed in this slice):
   `projectEnvelopeForShareViewer` now enumerates the forwarded envelope fields.
   The later archive#1598 note below records that correction; newly added fields are
   not automatically disclosed to a share holder.
-- **The share recipient downloads the whole operator app** (L-2). Only the
-  share VIEW is lazy; `main.tsx` still statically imports the app tree. No
+- **The share recipient downloads the app's shell** (L-2). `main.tsx` still
+  statically imports the app tree; the build stops if a shared answer brings
+  Home or Chat along. No
   operator data is fetched or persisted for them, but the bundle is. Fixing it
   means putting the app tree behind its own lazy boundary.
 - **No `Cache-Control: no-store` on the share view response** (L-4). The

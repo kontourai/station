@@ -15,6 +15,7 @@ import {
   waitFor,
 } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { findDialogWithControl } from '../../../__tests__/fixtures/dialog-with-control';
 import {
   OPEN_REPORT_PROBLEM_EVENT,
   requestTroubleshoot,
@@ -116,8 +117,13 @@ describe('TroubleshootHost', () => {
     expect(mocks.capability).toHaveBeenCalledWith('http://viewed-station.test');
     expect(mocks.prepare).toHaveBeenCalledTimes(1);
 
+    const { control: start } = await findDialogWithControl(
+      'What went wrong?',
+      'button',
+      'Start troubleshooting',
+    );
     expect(
-      await screen.findByRole('heading', { name: 'What went wrong?' }),
+      screen.getByRole('heading', { name: 'What went wrong?' }),
     ).toBeTruthy();
     expect(screen.getByTestId('troubleshoot-station').textContent).toBe(
       'studio-mac',
@@ -130,9 +136,7 @@ describe('TroubleshootHost', () => {
     fireEvent.change(screen.getByTestId('troubleshoot-description'), {
       target: { value: 'Pairing my phone fails after the update.' },
     });
-    fireEvent.click(
-      screen.getByRole('button', { name: 'Start troubleshooting' }),
-    );
+    fireEvent.click(start);
 
     await waitFor(() => expect(mocks.launchChat).toHaveBeenCalledTimes(1));
     const [apiBase, agentSlug, agentName, message, projectSlug, , , ambient] =

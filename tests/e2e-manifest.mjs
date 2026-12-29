@@ -396,6 +396,44 @@ export const PR_BROWSER_SMOKE_CONTRACT = {
       ],
     },
     {
+      path: 'tests/home-placeholder.spec.ts',
+      journey:
+        'Start of Home: nothing moves when it replaces its placeholder, and a file that is late is waited for',
+      inputs: [
+        'tests/e2e-manifest.mjs',
+        'tests/home-placeholder.spec.ts',
+        'tests/helpers/fixture-audit.ts',
+        'tests/helpers/orchestration.ts',
+        'tests/helpers/task-first-home.ts',
+        // The placeholder and what takes its place.
+        'src-ui/src/app-shell/HomeRoutePendingSkeleton.tsx',
+        'src-ui/src/components/chat-start/',
+        'src-ui/src/components/header/CommandPaletteEntry.tsx',
+        'src-ui/src/components/home/HomeStartComposer.tsx',
+        'src-ui/src/components/project-sidebar/',
+        'src-ui/src/index.css',
+        'src-ui/src/views/HomeView.css',
+        'src-ui/src/views/HomeView.tsx',
+        // How the start waits for its files.
+        'scripts/vite-import-retry.ts',
+        'scripts/vite-start-packs.ts',
+        'scripts/vite-station-parts.mjs',
+        'src-ui/index.html',
+        'src-ui/src/app-shell/ShellBootBoundary.tsx',
+        'src-ui/src/boot.ts',
+        'src-ui/src/components/LazyBoundary.tsx',
+        'src-ui/src/components/CommandPaletteHost.tsx',
+        'src-ui/src/components/StationPreparingSurface.tsx',
+        'src-ui/src/components/recoverLazyBoundaries.ts',
+        'src-ui/src/components/startup-screen.css',
+        'src-ui/src/lib/reload-station.ts',
+        'src-ui/src/lib/startup-presentation.ts',
+        'src-ui/src/lib/startup-styles.ts',
+        'src-ui/src/lib/startup-wait.ts',
+        'src-ui/src/main.tsx',
+      ],
+    },
+    {
       path: 'tests/engine-sign-in-expired.spec.ts',
       journey:
         'an engine login that expired: signed in again from the chat, then the refused message and the waiting ones go on',
@@ -508,6 +546,10 @@ export const PRODUCT_E2E_EXECUTION_PROFILE = {
       'browser-local orchestration SSE and API fixtures installed before navigation; the only write is this browser context’s device-local Answer delivery preference',
     'tests/lane-q-provider-refusal.spec.ts':
       'Builds the fixture in memory. Browser actions and screenshots use only the page and the test-owned output directory.',
+    'tests/home-placeholder.spec.ts':
+      'browser-local API fixtures installed before navigation; the spec writes nothing',
+    'tests/start-files.spec.ts':
+      'browser-local API and file fixtures installed before navigation; the spec writes nothing',
     'tests/task-first-home.spec.ts':
       'browser-local API fixtures installed before navigation; filesystem writes retain diagnostic JSON only at unique testInfo.outputPath locations owned by each test invocation',
   },
@@ -516,6 +558,7 @@ export const PRODUCT_E2E_EXECUTION_PROFILE = {
     'tests/first-run-boot-presentation.spec.ts',
     'tests/branding-theme-boot.spec.ts',
     'tests/boot-stability.spec.ts',
+    'tests/start-files.spec.ts',
     'tests/buffered-answer-delivery.spec.ts',
     'tests/agents-pane.spec.ts',
     'tests/subagent-transcript-cards.spec.ts',
@@ -603,6 +646,7 @@ export const PRODUCT_E2E_EXECUTION_PROFILE = {
     'tests/first-run-zero-provider.spec.ts',
     'tests/knowledge-onboarding.spec.ts',
     'tests/root-route-restore.spec.ts',
+    'tests/home-placeholder.spec.ts',
     'tests/task-first-home.spec.ts',
     'tests/child-transcript-chat.spec.ts',
     'tests/device-pane.spec.ts',
@@ -1039,6 +1083,16 @@ export const e2eManifest = [
     primary: true,
     rationale:
       'An established person reopening Station: a first visit fills the persisted query cache, then a new document loads the same address with reads, and named app chunks, answering late. Layout Instability then bounds what moved: the collapsed dock at its bar while Chat loads, a phone Project page as its lists answer, and an open chat while its side panels load. STATION_BOOT_SURVEY=1 adds a 16-capture measurement set for comparing builds.',
+    exceptions: [],
+  },
+  {
+    path: 'tests/start-files.spec.ts',
+    bucket: 'product',
+    surface: 'Shell',
+    tierTarget: 'full',
+    primary: true,
+    rationale:
+      'The files Station cannot start without, held back or answered by somebody else in the built app: a page whose own stylesheet an update took reloads once, a start that offers its way out goes on by itself, and the sign-in page asks for no file of the workspace.',
     exceptions: [],
   },
   {
@@ -2749,6 +2803,16 @@ export const e2eManifest = [
     primary: false,
     rationale:
       'Delayed-font Home geometry, draft focus, mobile touch targets and model-picker access at 360/390/1440 in both themes. Requires actual local Arial; unavailable Arial explicitly skips these six platform-dependent cases and establishes no font qualification. Windows evidence must execute all six without skips.',
+    exceptions: [],
+  },
+  {
+    path: 'tests/home-placeholder.spec.ts',
+    bucket: 'product',
+    surface: 'Shell',
+    tierTarget: 'partial',
+    primary: false,
+    rationale:
+      'The start of Home: the placeholder holds the place of the start box, the sidebar rows and the search pill at 1440, 390 and 320px, the sidebar snaps, and a first file that does not arrive is waited for with one sentence. Short, so a pull request runs it when one of its parts changes.',
     exceptions: [],
   },
   {

@@ -398,6 +398,7 @@ export function ToolCallRow({
         <LazyBoundary
           key={id}
           load={loadTranscriptMCPApp}
+          surface={{ id: 'tool-app', label: 'the app in this answer' }}
           pending={null}
           componentProps={{
             toolRef: appToolRef,

@@ -30,6 +30,7 @@ export function engineSignInLine(
         messageKept,
       }}
       pending={null}
+      surface={{ id: 'engine-sign-in', label: 'the sign-in' }}
     />
   ) : undefined;
 }

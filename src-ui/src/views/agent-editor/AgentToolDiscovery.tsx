@@ -1,13 +1,19 @@
-import { lazy, Suspense, useState } from 'react';
+import { useState } from 'react';
 import { Button } from '../../components/Button';
+import { inItsPlace, latePart } from '../../components/LazyBoundary';
 import { PageHeaderScope } from '../../components/page-frame';
 import { SkeletonList } from '../../components/state';
 import { useUnsavedGuard } from '../../hooks/useUnsavedGuard';
 
-const Connections = lazy(() =>
-  import('../IntegrationsView').then((module) => ({
-    default: module.IntegrationsView,
-  })),
+const Connections = latePart(
+  () =>
+    import('../IntegrationsView').then((module) => ({
+      default: module.IntegrationsView,
+    })),
+  inItsPlace(
+    'the connection',
+    <SkeletonList count={3} label="Loading connection" />,
+  ),
 );
 
 export function AgentToolConnection({
@@ -28,26 +34,22 @@ export function AgentToolConnection({
         <Button variant="ghost" onClick={() => guard(onBack)}>
           Back to tools
         </Button>
-        <Suspense
-          fallback={<SkeletonList count={3} label="Loading connection" />}
-        >
-          <Connections
-            selection={{
-              selectedId,
-              saved: (next) => {
-                setDirty(false);
-                onDirtyChange(false);
-                setSelectedId(next);
-              },
-              select: (next) => guard(() => setSelectedId(next)),
-              deselect: () => guard(onBack),
-            }}
-            onDirtyChange={(next) => {
-              setDirty(next);
-              onDirtyChange(next);
-            }}
-          />
-        </Suspense>
+        <Connections
+          selection={{
+            selectedId,
+            saved: (next) => {
+              setDirty(false);
+              onDirtyChange(false);
+              setSelectedId(next);
+            },
+            select: (next) => guard(() => setSelectedId(next)),
+            deselect: () => guard(onBack),
+          }}
+          onDirtyChange={(next) => {
+            setDirty(next);
+            onDirtyChange(next);
+          }}
+        />
         <DiscardModal />
       </div>
     </PageHeaderScope>
