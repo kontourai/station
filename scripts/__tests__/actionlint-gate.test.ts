@@ -371,6 +371,24 @@ describe('persistent runner policy', () => {
       'base-controlled PR workflows must not add unreviewed custom actions or reusable execution',
   };
 
+  test.each(['replace-arm64', 'replace-x64'])(
+    'rejects an unguarded or detached archive alias %s',
+    (id) => {
+      for (const field of ['if', 'strategy', 'steps']) {
+        const workflows = portableArchiveWorkflowFixture();
+        const job = workflows[0].document.jobs[id] as unknown as Record<
+          string,
+          unknown
+        >;
+        job[field] = field === 'if' ? 'always()' : structuredClone(job[field]);
+        expect(persistentRunnerPolicyFindings(workflows)).toContainEqual({
+          ...UNREVIEWED_ACTION,
+          jobId: id,
+        });
+      }
+    },
+  );
+
   test('admits the exact portable archive upload', () => {
     expect(
       persistentRunnerPolicyFindings(portableArchiveWorkflowFixture()),

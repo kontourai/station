@@ -406,18 +406,20 @@ single diagnostic inventory of configured repositories; its output explicitly
 reports observed headroom, not admission. An API error fails the observation,
 with no retry loop or work allocation. Native staging starts Android, Linux, macOS
 and Windows from the same cohort plan. iOS waits for the macOS job to finish,
-so one Nightly requests only one hosted macOS runner at a time. This adds the
+so native staging requests only one hosted Mac at a time. This adds the
 iOS build to the macOS critical path. Other workflows still compete for the
 shared pool. An admitted iOS build can run after a failed macOS job if the
 workflow is still active. GitHub has cancelled macOS jobs it could not place
-on busy weekdays. A failed or cancelled build blocks native cohort
+on busy weekdays. A failed or unresolved build blocks native cohort
 publication. The npm Nightly CLI can still publish after source admission and
 its security decision.
 Portable publication requires source admission and the version the native
 staging plan reserved, read from that run's plan artifact. It does not wait on
-a successful macOS or iOS build, so the server still publishes when GitHub had
-no Mac. The desktop build can request a Mac up to three times before any
-signing starts. Other native jobs that never got a runner can qualify for
+a successful desktop or iOS build. The desktop build can request a Mac
+up to three times before signing starts. The iOS package and each portable
+Mac archive can request one replacement if GitHub never assigned a
+runner. These requests reuse the original reservation. Other native jobs
+that never got a runner can qualify for
 [one run-wide retry](nightly.md#retry-after-github-never-started-a-job).
 
 `STATION_NIGHTLY_INTERVAL_HOURS` defaults to 6 and accepts integers 1–168.
