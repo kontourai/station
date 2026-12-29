@@ -388,3 +388,30 @@ describe('deriveConnectionHealth', () => {
     ).toMatchObject({ verdict: 'setup', needsAttention: false });
   });
 });
+
+describe('not answered yet', () => {
+  test.each([
+    ['checking', 'Checking…', 'Details'],
+    ['no-answer', 'No answer yet', 'Connect again'],
+  ] as const)('%s is neither ready nor a fault', (readiness, label, action) => {
+    for (const input of [
+      engineHealthInput(engine({ status: 'degraded', readiness })),
+      // What an earlier answer left behind says nothing any more.
+      engineHealthInput(
+        engine({ status: 'degraded', readiness, prerequisites: [signIn] }),
+      ),
+      modelHealthInput({
+        ...model({ status: 'not-checked' }),
+        status: 'degraded',
+        readiness,
+      }),
+    ])
+      expect(deriveConnectionHealth(input)).toMatchObject({
+        verdict: 'waiting',
+        label,
+        tone: 'neutral',
+        needsAttention: false,
+        action: { label: action },
+      });
+  });
+});

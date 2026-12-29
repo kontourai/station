@@ -46,7 +46,6 @@ afterEach(async () => {
   vi.restoreAllMocks();
 });
 
-const agentId = 'relay-agent';
 const threadId = 'relay-session';
 // The Station's owner in person: Station's own engine runs a chat that may
 // reach the computer only for them, so a made-up id would be refused first.
@@ -67,6 +66,8 @@ const marked = {
 async function relay(
   input: {
     active?: boolean;
+    assistantEngineState?: RuntimeContext['assistantEngineState'];
+    settleBuiltinEngine?: RuntimeContext['settleBuiltinEngine'];
     reloading?: boolean;
     agentConfigurationReload?: () => Promise<void> | undefined;
     modelOverride?: boolean;
@@ -78,6 +79,7 @@ async function relay(
     script?: () => Response | undefined;
   } = {},
 ) {
+  const agentId = input.assistantEngineState ? 'station' : 'relay-agent';
   const root = makeTempDir('station-relay-refusal-');
   const database = join(root, 'events.sqlite');
   let store = new EventStore(database);
@@ -116,8 +118,10 @@ async function relay(
   const app = new Hono();
   let outer = new Hono();
   app.all('/api/orchestration/*', (c) => outer.fetch(c.req.raw));
+  const metricsLog: RuntimeContext['metricsLog'] = [];
   const ctx = {
     monitoringEvents: [],
+    metricsLog,
     get orchestrationEventStore() {
       return store;
     },
@@ -125,6 +129,8 @@ async function relay(
     providerService,
     logger,
     agentConfigurationReload: input.agentConfigurationReload,
+    assistantEngineState: input.assistantEngineState,
+    settleBuiltinEngine: input.settleBuiltinEngine,
     getAgentConfigurationRevision: () => (input.reloading ? null : 0),
     configLoader: {
       loadAgent: async () => spec,
@@ -136,7 +142,9 @@ async function relay(
       createTempAgent: async () => agent,
     },
     storageAdapter: storage,
-    agentSpecs: new Map([[agentId, spec]]),
+    agentSpecs: input.assistantEngineState
+      ? new Map()
+      : new Map([[agentId, spec]]),
     agentStatus: new Map(),
     agentStats: new Map(),
     agentHooksMap: new Map(),
@@ -349,6 +357,12 @@ async function relay(
 
   return {
     responses,
+    expectFinalizedOnce: () =>
+      vi.waitFor(() =>
+        expect(metricsLog).toEqual([
+          expect.objectContaining({ event: 'completion', agentSlug: agentId }),
+        ]),
+      ),
     createModel,
     getMemory,
     streamText,
@@ -449,6 +463,63 @@ test('Stop cancels only the waiting message before the local relay prepares it',
     code: 'client_turn_settled',
   });
   expect(f.relayCalls()).toBe(1);
+});
+
+test('an Assistant assigned its first engine never switches a reserved relay to it', async () => {
+  const adoption = { connectionId: 'codex' };
+  let looking = true;
+  const settleBuiltinEngine = vi.fn(async () => {
+    looking = false;
+  });
+  const f = await relay({
+    assistantEngineState: () => ({
+      undecided: looking,
+      choice: looking ? undefined : adoption.connectionId,
+      bound: looking ? undefined : adoption.connectionId,
+      adoption: looking ? undefined : adoption,
+      settings: { defaultModel: '' },
+    }),
+    settleBuiltinEngine,
+  });
+  await expect(f.sdk.continue('waiting-for-engine')).rejects.toMatchObject({
+    code: 'agent_configuration_changed',
+    failurePhase: 'refused',
+    retryable: false,
+  });
+  expect(settleBuiltinEngine).toHaveBeenCalledOnce();
+  expect(f.claim).not.toHaveBeenCalled();
+  expect(f.createModel).not.toHaveBeenCalled();
+  expect(f.streamText).not.toHaveBeenCalled();
+  expect(f.store.listEventPayloads(threadId, ['turn.started'])).toEqual([]);
+  await expect(f.sdk.continue('waiting-for-engine')).rejects.toMatchObject({
+    code: 'client_turn_settled',
+  });
+  expect(f.relayCalls()).toBe(1);
+});
+
+test('a reload in the local relay gets only the time left by the outer start', async () => {
+  let elapsed = 0;
+  const now = Date.now;
+  const f = await relay({
+    active: true,
+    agentConfigurationReload: () => new Promise<never>(() => {}),
+  });
+  const clock = vi.spyOn(Date, 'now').mockImplementation(() => now() + elapsed);
+  f.beforeRelay(() => {
+    elapsed = 25_001;
+  });
+  try {
+    await expect(f.sdk.continue('spent-at-relay')).rejects.toMatchObject({
+      code: 'agent_configuration_changed',
+      failurePhase: 'refused',
+      retryable: false,
+    });
+    expect(f.claim).not.toHaveBeenCalled();
+    expect(f.streamText).not.toHaveBeenCalled();
+    expect(f.relayCalls()).toBe(1);
+  } finally {
+    clock.mockRestore();
+  }
 });
 
 test('the local relay proves a configuration refusal before preparing a message and keeps the settled key closed', async () => {
@@ -764,6 +835,7 @@ test('the real relay keeps a setup failure after SSE opens unconfirmed across re
   expect(f.claim).toHaveBeenCalledOnce();
   expect(f.streamText).not.toHaveBeenCalled();
   expect(f.store.listEventPayloads(threadId, ['turn.started'])).toEqual([]);
+  await f.expectFinalizedOnce();
   await f.restart();
   await expect(f.sdk.continue('relay-key')).rejects.toMatchObject({
     status: 409,
@@ -796,6 +868,7 @@ test('the real relay preserves acceptance when the invoked model stream subseque
   expect(f.store.listEventPayloads(threadId, ['turn.started'])).toEqual([
     expect.objectContaining({ turnId: accepted.providerTurnId }),
   ]);
+  await f.expectFinalizedOnce();
   expect(await f.sdk.continue('relay-key')).toMatchObject({
     providerTurnId: accepted.providerTurnId,
   });
@@ -902,6 +975,7 @@ test.each(['applied', 'unavailable'] as const)(
       await expect(f.send()).resolves.toMatchObject({
         receipt: { status: 'accepted' },
       });
+      await f.expectFinalizedOnce();
       expect(f.streamText).toHaveBeenCalledOnce();
       expect(f.relayCalls()).toBe(2);
     } else {
@@ -940,7 +1014,8 @@ test('fixing saved provider configuration admits a new key without replaying the
   await expect(f.sdk.continue('new-key')).resolves.toMatchObject({
     conversationId,
   });
-  await vi.waitFor(() => expect(f.streamText).toHaveBeenCalledOnce());
+  await f.expectFinalizedOnce();
+  expect(f.streamText).toHaveBeenCalledOnce();
   expect(f.createModel).toHaveBeenCalledWith(
     expect.objectContaining({
       execution: expect.objectContaining({ modelConnectionId: 'first' }),

@@ -750,6 +750,33 @@ describe('before every read has answered', () => {
     expect(within(banner).getAllByRole('button')).toHaveLength(1);
   });
 
+  test('judges no engine before it has answered, and says so once on its card', () => {
+    const asked = (readiness: string) =>
+      engine('claude', 'Claude Code', { status: 'degraded', readiness });
+    const banners = () =>
+      ['Ready to go. Nothing needs you.', 'Nothing can start a chat yet.'].map(
+        (words) => screen.queryByText(words) !== null,
+      );
+    state.agents = [
+      { ...engineAgent('claude', 'Claude Code'), readiness: 'checking' },
+    ];
+    state.engines = [asked('checking'), engine('codex', 'Codex')];
+    const { rerender } = render(<CustomizeLanding />);
+    expect(banners()).toEqual([false, false]);
+    expect(screen.getByText('Checking…')).toBeTruthy();
+    expect(markedCards()).toEqual([]);
+
+    // It stayed silent: that is nothing to repair, and no "Ready" either.
+    state.agents = [
+      { ...engineAgent('claude', 'Claude Code'), readiness: 'no-answer' },
+    ];
+    state.engines = [asked('no-answer')];
+    rerender(<CustomizeLanding />);
+    expect(banners()).toEqual([false, false]);
+    expect(screen.getByText('No answer yet from Claude Code')).toBeTruthy();
+    expect(markedCards()).toEqual([]);
+  });
+
   test('says nothing about starting a chat while the reads are still settling', () => {
     state.engines = undefined;
     render(<CustomizeLanding />);

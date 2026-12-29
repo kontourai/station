@@ -486,6 +486,28 @@ describe('EnginesPage', () => {
     ).toBe('/customize/engines/codex');
   });
 
+  test('an engine that stayed silent offers Connect again, which only asks it anew', () => {
+    state.engines = [
+      { ...CLAUDE, status: 'degraded', readiness: 'checking' },
+      engine('codex', 'Codex', { status: 'degraded', readiness: 'no-answer' }),
+    ];
+    render(<EnginesPage />);
+    expect(
+      within(group('What can run now')).getByText('Checking…'),
+    ).toBeTruthy();
+    const attention = group('Needs attention');
+    expect(
+      within(attention).getByText(
+        "Codex hasn't answered. Station asks again by itself.",
+      ),
+    ).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /Retry check/ })).toBeNull();
+    fireEvent.click(
+      within(attention).getByRole('button', { name: 'Connect again, Codex' }),
+    );
+    expect(recheck).toHaveBeenCalledWith('codex');
+  });
+
   test('Retry check on a saved engine that never connected reconnects it', () => {
     state.unregistered = [{ id: 'lab', name: 'Lab Engine', status: 'error' }];
     render(<EnginesPage />);

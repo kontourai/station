@@ -600,6 +600,13 @@ export function resolveNewChatDefaultSelection({
           (keepPreferred || agentRunnability(preferredAgent).runnable)
         ? preferredAgent
         : onlyOne;
+  // Several could be it, and Station still asks some of them: it neither takes
+  // one nor asks the person before it knows which are really there.
+  const stillChecking =
+    !agent &&
+    !defaultUpdating &&
+    !settledGone &&
+    runnable.some(({ readiness }) => readiness === 'checking');
   const runtimeConnection = agentConnections.find(
     (connection) => connection.id === agent?.execution?.agentConnectionId,
   );
@@ -631,9 +638,14 @@ export function resolveNewChatDefaultSelection({
     preferredAgent,
     /** The saved default is back in a moment; nothing starts before it. */
     defaultUpdating,
+    stillChecking,
     /** Several could start and nothing says which: the person chooses. */
     needsChoice:
-      !agent && !defaultUpdating && !settledGone && runnable.length > 1,
+      !agent &&
+      !defaultUpdating &&
+      !settledGone &&
+      !stillChecking &&
+      runnable.length > 1,
     /** The Agent the person counts on isn't on this Station: nothing starts. */
     settledGone,
     /** Several could start, whether or not something says which. */
@@ -853,6 +865,7 @@ export function buildNewChatModalViewModel({
       connection.type !== 'acp' &&
       connection.enabled &&
       connection.capabilities.includes('agent-runtime') &&
+      !connection.readiness &&
       (connection.status === 'degraded' || connection.status === 'error'),
   );
   const compatibilityMessage = degradedRuntime

@@ -57,6 +57,7 @@ type ListStatus = {
   label: string;
   tone: ComponentProps<typeof StatusChip>['tone'];
   reason?: string;
+  className?: string;
 };
 
 function RunsOnLabel({
@@ -144,7 +145,11 @@ function AgentListRow({
         </>
       }
       status={
-        status && <StatusChip tone={status.tone}>{status.label}</StatusChip>
+        status && (
+          <StatusChip tone={status.tone} className={status.className}>
+            {status.label}
+          </StatusChip>
+        )
       }
       control={controls}
     >

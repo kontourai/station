@@ -1,11 +1,14 @@
 import { userInfo } from 'node:os';
 import type { UserIdentity } from '@kontourai/station-contracts/auth';
 import { Hono } from 'hono';
+import type { IUserIdentityProvider } from '../../providers/provider-interfaces.js';
 import {
+  authProviderSource,
   getAuthProvider,
   getUserDirectoryProvider,
   getUserIdentityProvider,
 } from '../../providers/registries/registry.js';
+import { isOperatorInPersonNotAgent } from '../../security/coding-authority.js';
 import {
   getRuntimeAuthenticatedRequestPrincipal,
   isBoundLocalGrantMintedOperator,
@@ -16,6 +19,8 @@ import { authOps } from '../../telemetry/metrics.js';
 import { createLogger } from '../../utils/logger.js';
 import { RouteError } from '../../utils/route-error.js';
 import { errorMessage, param } from '../schemas/schemas.js';
+import { AppQuestion } from './app-question.js';
+import { AppSignInStatus } from './app-sign-in-status.js';
 
 const logger = createLogger({ name: 'auth' });
 
@@ -28,26 +33,33 @@ export function getCachedUser(): UserIdentity {
   if (!cachedUser) {
     // Synchronous fallback — kick off async resolution
     cachedUser = { alias: userInfo().username };
-    resolveUser().catch((e) =>
-      logger.error('resolveUser failed', { error: e }),
-    );
+    void person.ask(getUserIdentityProvider());
   }
   return cachedUser;
 }
 
-async function resolveUser(): Promise<UserIdentity> {
-  if (cachedUser?.name) return cachedUser; // already enriched
-  const provider = getUserIdentityProvider();
-  cachedUser = await provider.getIdentity();
-  if (provider.enrichIdentity) {
-    provider
-      .enrichIdentity(cachedUser)
-      .then((enriched) => {
-        cachedUser = enriched;
-      })
+const person = new AppQuestion(
+  async (provider: IUserIdentityProvider): Promise<UserIdentity> => {
+    // Kept whenever it comes, also after nobody waits for it any more, but not
+    // from an App that was removed or replaced while it was asked.
+    const keep = (answer: UserIdentity) => {
+      if (getUserIdentityProvider() === provider) cachedUser = answer;
+    };
+    const user = await provider.getIdentity();
+    keep(user);
+    void provider
+      .enrichIdentity?.(user)
+      .then(keep)
       .catch(() => {});
-  }
-  return cachedUser;
+    return user;
+  },
+  (error) => logger.error('Reading the person failed', { error }),
+);
+
+/** Null until it is known who it is; the fallback above is never shown for it. */
+async function knownUser(): Promise<UserIdentity | null> {
+  if (cachedUser?.name) return cachedUser; // already enriched
+  return (await person.read(getUserIdentityProvider())) ?? null;
 }
 
 // ── Routes ─────────────────────────────────────────────
@@ -70,18 +82,32 @@ export interface AuthRoutesAuthorityObservationDeps {
   deploymentAuthentication?: import('../../services/identity/authority-observation.js').AuthorityObservationDeploymentAuthentication;
 }
 
+const appSignIn = new AppSignInStatus();
+
 export function createAuthRoutes(
   authorityObservation?: AuthRoutesAuthorityObservationDeps,
+  /** What an installed App is called, by its id. */
+  appName: (id: string) => string | undefined = () => undefined,
 ) {
   const app = new Hono();
 
   app.get('/status', async (c) => {
     authOps.add(1, { operation: 'status' });
     const [authStatus, user] = await Promise.all([
-      getAuthProvider().getStatus(),
-      resolveUser(),
+      appSignIn.read(getAuthProvider(), () => {
+        const id = authProviderSource() ?? 'the app';
+        return appName(id) ?? id;
+      }),
+      knownUser(),
     ]);
-    return c.json({ ...authStatus, user });
+    const waiting =
+      authStatus.status === 'checking' || authStatus.status === 'no-answer';
+    if (!waiting) return c.json({ ...authStatus, user });
+    return c.json({
+      ...authStatus,
+      ...(isOperatorInPersonNotAgent(c.req.raw) ? { mayAskAgain: true } : {}),
+      user: null,
+    });
   });
 
   /**

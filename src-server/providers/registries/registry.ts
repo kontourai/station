@@ -850,13 +850,19 @@ export function getAuthProvider(): IAuthProvider {
   return getProvider<IAuthProvider>('auth') ?? new DefaultAuthProvider();
 }
 
+/** The App that answers in place of Station's own default, by its id. */
+export function authProviderSource(): string | undefined {
+  return (pluginStore.get('auth')?.get('*') ?? store.get('auth')?.get('*'))
+    ?.source;
+}
+
 // ── User Identity ──────────────────────────────────────
 
+/** One for good, so that a caller can tell whether it is still the same. */
+const ownUserIdentity = new DefaultUserIdentityProvider();
+
 export function getUserIdentityProvider(): IUserIdentityProvider {
-  return (
-    getProvider<IUserIdentityProvider>('userIdentity') ??
-    new DefaultUserIdentityProvider()
-  );
+  return getProvider<IUserIdentityProvider>('userIdentity') ?? ownUserIdentity;
 }
 
 // ── User Directory ─────────────────────────────────────

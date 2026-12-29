@@ -1013,23 +1013,43 @@ accepted, so it cannot carry an endpoint or credential.
 
 ### While the agents are being read again
 
-After a sign-in or a changed setting Station reads its agents again, which takes a
-moment. A message or a continuation that arrives meanwhile waits for them and then
-goes out once; nothing is reserved or sent before that, so a caller that goes away
-during the wait has sent nothing. After about 25 seconds the request is refused with
-`code: "agents_refreshing"`. It can be sent again with the same `clientTurnId`.
+After a sign-in or a settings change, Station reads its Agents again. A message
+or continuation waits for that read before reserving a key or sending anything.
+If the caller leaves during this wait, nothing has been sent. The Agent read,
+engine checks and local relay share 25 seconds. If the Agent list is still
+refreshing when time runs out, Station returns `code: "agents_refreshing"`.
+The caller can retry with the same `clientTurnId`.
 A follow-up the conversation holds keeps its place instead, and Station tries it again
 by itself.
 
+A direct request to `POST /api/agents/station/chat` also waits while Station
+first looks for the Assistant's engine, even before a reload begins. Stop ends
+that request's wait. If Station selects an external engine automatically, the
+direct route returns 409 and points to `POST /api/orchestration/chat` with
+Agent `station`. It does not send the message on either engine.
+
 A reload can also begin after Station reserves the message and before its own
-engine receives it. Station waits up to 20 seconds for that reload. If the
-Agent changed, disappeared or did not finish loading, the local relay can
+engine receives it. Station gives that reload up to 20 seconds of the time left.
+A reserved message never switches engines during this wait. If the Agent
+changed, disappeared or did not finish loading, the local relay can
 confirm a refusal with `code: "agent_configuration_changed"` and
 `failurePhase: "refused"`. Nothing was sent to the engine. Keep the text for
 the person to send again with a new `clientTurnId`. The earlier key is settled.
 Stop with the waiting message's `clientTurnId` cancels that start before
 preparation. Its refusal carries `agent_start_cancelled` and the same
 `failurePhase`. A 409 alone does not prove that nothing was sent.
+
+### While the Agent's engine is being asked
+
+Station checks the Agent's own engine at start, even if a list showed it as ready.
+It waits only for the time left. Either refusal below means nothing was sent.
+
+- `engine_no_answer` means the engine has not answered. Station keeps checking,
+  so the same request can succeed later. A held follow-up keeps its place.
+- `engine_not_ready` means the engine reported it cannot run or is turned off.
+  The error explains what is missing.
+
+Handing work to an Agent is refused with the same two codes.
 
 ### State the account you signed in to
 

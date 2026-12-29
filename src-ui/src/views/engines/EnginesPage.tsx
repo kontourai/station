@@ -265,6 +265,7 @@ function EngineRow({
         ? row.reason
         : engineFacts(row);
   const retry = row.attention?.retry;
+  const retryLabel = row.attention?.silent ? 'Connect again' : 'Retry check';
   const signIn = row.connection
     ? asksForSignIn(row.connection)
     : row.signInNeeded === true;
@@ -339,14 +340,14 @@ function EngineRow({
               <Button
                 size="sm"
                 disabled={pending || !scope}
-                aria-label={`Retry check, ${row.name}`}
+                aria-label={`${retryLabel}, ${row.name}`}
                 onClick={() => {
                   if (!scope?.isCurrent()) return;
                   if (retry === 'acp') reconnect.mutate(row.id);
                   else if (row.connection) recheck.mutate(row.connection.id);
                 }}
               >
-                {pending ? 'Checking…' : 'Retry check'}
+                {pending ? 'Checking…' : retryLabel}
               </Button>
             )}
             {row.group === 'attention' && (

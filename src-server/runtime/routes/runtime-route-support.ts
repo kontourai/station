@@ -2,7 +2,10 @@ import { existsSync } from 'node:fs';
 import { networkInterfaces } from 'node:os';
 import { join } from 'node:path';
 import { ACPStatus } from '@kontourai/station-contracts/acp';
-import { parseEngineId } from '@kontourai/station-contracts/agent-identity';
+import {
+  isStationAgentIdentity,
+  parseEngineId,
+} from '@kontourai/station-contracts/agent-identity';
 import type { IPullRequestProvider } from '@kontourai/station-contracts/pull-request-provider';
 import type { CanonicalRuntimeEvent } from '@kontourai/station-contracts/runtime-events';
 import { SCHEDULER_TOOL_NOT_ALLOWED_CODE } from '@kontourai/station-contracts/scheduler';
@@ -43,6 +46,10 @@ import { composeGitHubAutomationObservation } from '../../services/automation/gi
 import { IsolatedRepairController } from '../../services/automation/repair-controller.js';
 import { lanDiscoveryFor } from '../../services/connections/lan-discovery.js';
 import { createStationRoutesResolver } from '../../services/connections/station-routes.js';
+import {
+  remainingStartMs,
+  startDeadline,
+} from '../../services/execution-target/start-deadline.js';
 import type { FeaturePreviewSelector } from '../../services/feature-previews/feature-preview-registry.js';
 import type { FlowRunService } from '../../services/flow/flow-run-service.js';
 import {
@@ -116,6 +123,7 @@ import {
 } from '../../services/work-item-providers/task-follow-up-wake.js';
 import { stationSetupRequirementProbeOutcomes } from '../../telemetry/metrics.js';
 import { resolveTaskDispatchAgentStart } from '../../tools/station-control-delegation.js';
+import { withinDeadline } from '../../utils/bounded-async.js';
 import { errorMessage } from '../../utils/error-message.js';
 import { expandTilde } from '../../utils/paths.js';
 import { isExternalEngineBoundAgent } from '../agents/agent-engine-classification.js';
@@ -206,6 +214,7 @@ export function createScheduledTurnAdapter(
             runtime.buildRuntimeContext(),
             resolvedSlug,
             signal,
+            startDeadline(),
           );
           signal.throwIfAborted();
           if (runtime.getAgentConfigurationRevision() === null)
@@ -612,12 +621,16 @@ export async function checkStarterAgentReadiness(
     if (!spec.execution?.agentConnectionId)
       return { state: 'ready' as const, agentId };
     const connections = new Map(
-      (await context.connectionService.listRuntimeConnections()).map(
-        (connection) => [
-          connection.id,
-          runtimeConnectionSummary({ ...connection, parseEngineId }),
-        ],
-      ),
+      (
+        await context.connectionService.listRuntimeConnections({
+          only: spec.execution.agentConnectionId,
+          includeModelCatalog: false,
+          includeCommands: false,
+        })
+      ).map((connection) => [
+        connection.id,
+        runtimeConnectionSummary({ ...connection, parseEngineId }),
+      ]),
     );
     return isHonestlyAvailableConnectedAgent(spec, connections)
       ? { state: 'ready' as const, agentId }
@@ -643,7 +656,23 @@ export async function readExecutionTargetAgent(
   context: ConfigureRuntimeRoutesContext,
   id: string,
 ) {
+  const assistant = isStationAgentIdentity(id);
+  if (
+    assistant &&
+    context.builtinEngineUndecided?.() &&
+    context.settleBuiltinEngine
+  ) {
+    const left = remainingStartMs();
+    if (left)
+      await withinDeadline(
+        context.settleBuiltinEngine(),
+        left,
+        () => undefined,
+      );
+  }
   const spec = await context.agentService.getAgent(id);
+  if (assistant && context.builtinEngineUndecided?.())
+    return { ...spec, readiness: 'checking' as const };
   const unavailable = spec.execution?.agentConnectionId
     ? null
     : createStationEngineAvailabilityReader(context)(spec);

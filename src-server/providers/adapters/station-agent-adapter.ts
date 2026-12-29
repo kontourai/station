@@ -86,6 +86,7 @@ import {
   stationServerScopeHeaders,
 } from '../../security/station-server-scope.js';
 import type { ApprovalRegistry } from '../../services/approvals/approval-registry.js';
+import { startDeadline } from '../../services/execution-target/start-deadline.js';
 import { derivedConversationTitle } from '../../services/orchestration/conversation-title.js';
 import type {
   EventBus,
@@ -1512,12 +1513,20 @@ export class StationAgentAdapter implements ProviderAdapterShape {
       ),
     );
     const startController = new AbortController();
+    const gate =
+      this.#runtimeLocalRelay && turnCorrelation
+        ? {
+            signal: startController.signal,
+            closed: false,
+            deadline: startDeadline(),
+          }
+        : undefined;
     const admission =
-      this.#runtimeLocalRelay && turnCorrelation && input.clientTurnId
+      gate && input.clientTurnId
         ? {
             clientTurnId: input.clientTurnId,
             controller: startController,
-            gate: { signal: startController.signal, closed: false },
+            gate,
           }
         : undefined;
     record.pendingAdmission = admission;
@@ -1534,7 +1543,7 @@ export class StationAgentAdapter implements ProviderAdapterShape {
             nativeForeground,
             currentSkillExperienceContext(),
             currentMcpPromptOrigin(),
-            admission?.gate,
+            gate,
           )
         : undefined;
       // #2377 slice A: the relay is Station's own server code (the built-in

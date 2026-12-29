@@ -8,6 +8,7 @@ import type {
   ModelProviderOption,
   SelectableModel,
 } from '../../utils/modelCapabilities';
+import { connectionMayStart } from '../../utils/readiness-wait';
 import {
   AGENT_NOT_SET_UP_LABEL,
   agentUnavailableReason,
@@ -123,7 +124,7 @@ export function modelPickerProviders(
             (candidate) => candidate.id === model.providerId,
           );
           const available = connection
-            ? connection.enabled && connection.status === 'ready'
+            ? connectionMayStart(connection)
             : model.available !== false;
           return [
             model.providerId!,

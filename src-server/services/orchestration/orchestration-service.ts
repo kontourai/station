@@ -64,6 +64,7 @@ import {
   type ConfinementNetworkPlan,
   STATION_CONFINEMENT_RECORD_METADATA_KEY,
 } from '@kontourai/station-contracts/execution-confinement';
+import { ENGINE_NO_ANSWER_CODE } from '@kontourai/station-contracts/execution-target';
 import {
   HTML_REPLY_PUBLICATION_ID_PREFIX,
   type HtmlReplyReference,
@@ -415,6 +416,11 @@ import {
   ContinuationWorkspaceError,
   legacyWorktreeContinuationRefusal,
 } from '../execution-target/continuation-workspace-error.js';
+import {
+  EngineCannotStartError,
+  notAnsweredYet,
+} from '../execution-target/engine-cannot-start.js';
+import { remainingStartMs } from '../execution-target/start-deadline.js';
 import type {
   AttachFlowEvidenceOptions,
   FlowRunService,
@@ -1601,6 +1607,8 @@ interface OrchestrationServiceOptions {
     provider: string,
     connectionId: string | undefined,
   ) => Promise<string | undefined>;
+  /** What the person called an added engine; one adapter serves all of them. */
+  readAddedEngineName?: (connectionId: string) => Promise<string | undefined>;
   readProjectParallelWriterPolicy?: (
     slug: string,
   ) => Promise<ParallelWriterPolicy | undefined>;
@@ -20151,8 +20159,11 @@ export class OrchestrationService {
     threadId?: string,
   ): Promise<Prerequisite[]> {
     if (!adapter.getPrerequisites) return [];
+    const left = remainingStartMs();
+    const limit = left ? AbortSignal.timeout(left) : AbortSignal.abort();
     try {
-      return await adapter.getPrerequisites({
+      limit.throwIfAborted();
+      const read = adapter.getPrerequisites({
         connectionId,
         // #5869: only an adapter that can answer from a saved model
         // provider is told which Session is starting; every other adapter
@@ -20161,7 +20172,19 @@ export class OrchestrationService {
           ? { threadId }
           : {}),
       });
+      return await raceWithSignal(read, limit);
     } catch (error) {
+      if (limit.aborted)
+        return [
+          {
+            id: 'engine-check',
+            name: adapter.metadata.displayName,
+            description: 'It did not answer in time.',
+            status: 'error',
+            reason: 'timed_out',
+            category: 'required',
+          },
+        ];
       this.options.logger.warn('Failed to read adapter prerequisites', {
         provider: adapter.provider,
         error: errorMessage(error),
@@ -20191,6 +20214,19 @@ export class OrchestrationService {
       prerequisites,
     });
     const missing = requiredMissingPrerequisites(prerequisites);
+    // Silent for its whole time is not the same as missing or broken.
+    const silent = missing.find(({ reason }) => reason === 'timed_out');
+    if (silent)
+      throw new EngineCannotStartError(
+        ENGINE_NO_ANSWER_CODE,
+        notAnsweredYet(
+          (connectionId && isAcpFamilyEngine(adapter.provider)
+            ? await this.options
+                .readAddedEngineName?.(connectionId)
+                .catch(() => undefined)
+            : undefined) ?? adapter.metadata.displayName,
+        ),
+      );
 
     if (missing.length === 0) {
       if (readiness.state === 'configured') {

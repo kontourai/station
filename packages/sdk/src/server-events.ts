@@ -1,4 +1,5 @@
 import type { QueryClient } from '@tanstack/react-query';
+import type { AgentCatalogProjection } from './client/agents';
 
 const appliedAcpStatuses = new WeakMap<QueryClient, Map<string, string>>();
 
@@ -59,6 +60,35 @@ export function invalidateEngineReadiness(queryClient: QueryClient): void {
         queryKey[1] === 'engines' &&
         queryKey[2] === 'catalog'),
   });
+}
+
+/**
+ * The account of an engine changed here: somebody signed out, or saved or
+ * removed a key. What the page still has of its Agents was true for the old
+ * account, so it reads "checking" until Station has answered anew. A read that
+ * started before is given up, too.
+ */
+export function forgetEngineReadiness(
+  queryClient: QueryClient,
+  connectionId: string,
+): void {
+  queryClient.setQueriesData<AgentCatalogProjection>(
+    { queryKey: ['agents'] },
+    (catalog) =>
+      catalog?.agents && {
+        ...catalog,
+        agents: catalog.agents.map((agent) => {
+          if (
+            agent.execution?.agentConnectionId !== connectionId ||
+            agent.available === false
+          )
+            return agent;
+          const { available: _, ...rest } = agent;
+          return { ...rest, readiness: 'checking' };
+        }),
+      },
+  );
+  invalidateEngineReadiness(queryClient);
 }
 
 /** Compare with the last applied status for this authority, including across reconnects. */

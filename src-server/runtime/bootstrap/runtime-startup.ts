@@ -282,7 +282,10 @@ export async function prepareRuntimeStartup(
   );
   await context.repositoryAcquisitions?.reconcileInterrupted();
   await context.finishProjectCreations?.();
-  await reportRuntimeDefaultProvider(context);
+  // Only a report: the start waits for no other program to answer.
+  void reportRuntimeDefaultProvider(context).catch((error: unknown) =>
+    context.logger.debug('Could not report the default provider', { error }),
+  );
 
   return usageAggregator;
 }

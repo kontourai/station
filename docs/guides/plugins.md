@@ -1369,7 +1369,9 @@ import { useAuth, useUserLookup } from '@kontourai/station-sdk';
 
 const { status, provider, user } = useAuth();
 // status: 'valid' | 'expiring' | 'expired' | 'missing' | 'not-configured'
+//   | 'loading' | 'checking' | 'no-answer'
 // user: { alias, name, email, ... }
+// For showing only: Station's own access decides who may see what.
 
 const { data: profile, loading, error } = useUserLookup('jdoe');
 ```
@@ -1677,6 +1679,14 @@ Providers are server-side modules loaded from `providers/` in your plugin. Each 
 
 ### auth
 
+Shows who is signed in to your app's service: a name, a state and when it ends.
+It protects nothing. Station's own access decides who may see and do what,
+whatever this provider answers.
+
+Station waits one second for `getStatus()`, then shows **Checking your
+sign-in…** and goes on asking. After ten seconds it shows **No answer from** your
+app's name, with **Try again** for the person who runs this Station.
+
 ```js
 // providers/auth.js
 module.exports = () => ({
@@ -1704,6 +1714,9 @@ module.exports = () => ({
 ```
 
 ### userIdentity
+
+The name Station shows. It waits one second for `getIdentity()` and shows no name
+until it has answered.
 
 ```js
 module.exports = () => ({

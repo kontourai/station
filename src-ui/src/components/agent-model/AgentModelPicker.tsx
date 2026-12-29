@@ -67,6 +67,7 @@ import {
   agentModelSections,
   orderAgentModelEntries,
 } from './agentModelSections';
+import { StillAnswering } from './StillAnswering';
 
 const COLLECTIONS = Symbol();
 const PROVIDER_BADGES: Readonly<Record<string, string>> = {
@@ -350,6 +351,9 @@ export function AgentModelPicker({
       recents.has(modelChoiceKey(model)),
   );
   const browsingCollections = rail === COLLECTIONS && !query.trim();
+  // Whether a model is missing is only known once everybody has answered.
+  const waiting =
+    browsingCollections || loading ? [] : (profile?.stillAnswering ?? []);
   const sections = viewed ? agentModelSections(viewed) : [];
   const groupAcrossAgents = (models: SelectableModel[]) =>
     groupModelsByCanonicalIdentity(models, curatedModelIdentityByCanonicalId);
@@ -821,7 +825,9 @@ export function AgentModelPicker({
                 />
               )}
             </>
-          ) : visible.length === 0 ? (
+          ) : visible.length === 0 &&
+            waiting.length > 0 &&
+            !elsewhere ? null : visible.length === 0 ? (
             <Empty
               variant="compact"
               label={
@@ -875,6 +881,7 @@ export function AgentModelPicker({
           ) : (
             renderAcrossAgents(searchGroups)
           )}
+          {waiting.length > 0 && <StillAnswering sources={waiting} />}
           {hiddenCount > 0 && (
             <Button
               variant="ghost"

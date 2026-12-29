@@ -15,6 +15,7 @@ import { createRuntimeModelSelection } from '../../runtime/plugins/runtime-provi
 import { guardRuntimeGenerationTools } from '../../runtime/tools/runtime-generation-tools.js';
 import type { ITool, RuntimeContext } from '../../runtime/types.js';
 import { getAgentPolicyService } from '../../services/agents/agent-policy-service.js';
+import { startDeadline } from '../../services/execution-target/start-deadline.js';
 import { INVOKE_GLOBAL_SERVICE_PRINCIPAL } from '../../services/identity/service-principals.js';
 import {
   executeNativeInvocation,
@@ -40,6 +41,7 @@ export async function invokeGlobalPrompt(
     ctx,
     undefined,
     payload.signal ?? payload.visual?.signal,
+    startDeadline(),
   );
   const configurationLease = captureRuntimeConfigurationLease(ctx);
   requireCurrentRuntimeConfiguration(ctx, configurationLease);

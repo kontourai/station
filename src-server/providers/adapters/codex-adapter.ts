@@ -121,8 +121,8 @@ import {
   buildCliRuntimePrerequisites,
   type CliAuthState,
   type CliCommandResult,
+  cliAuthAnswer,
   findCliBinary,
-  parseCliAuthState,
   runCliCommand,
   runReadinessProbe,
 } from '../auth/cli-auth.js';
@@ -1369,7 +1369,7 @@ export class CodexAdapter implements ProviderAdapterShape {
           options?.signal,
           launch.env,
         );
-        return result ? parseCliAuthState(result, 'codex') : 'unknown';
+        return result ? cliAuthAnswer(result, 'codex') : 'unknown';
       },
       ...(this.options.findBinary
         ? { findBinary: this.options.findBinary }

@@ -1057,10 +1057,14 @@ describe('device-session chat principal resolution over the REAL auth path (stat
       ...(orchestrationExtras.providers
         ? {
             connectionService: deepStub({
-              listModelConnectionInventory: async () => ({
-                connections: orchestrationExtras.providers,
-                failures: [],
-              }),
+              savedModelProviders: () =>
+                orchestrationExtras.providers!.map(({ id }) => ({
+                  id,
+                  settings: 'saved',
+                })),
+              askModelProvider: async () => ({}),
+              describeModelProvider: (id: string) =>
+                orchestrationExtras.providers!.find((row) => row.id === id),
             }),
           }
         : {}),

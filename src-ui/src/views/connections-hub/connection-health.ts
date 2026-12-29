@@ -53,6 +53,8 @@ export interface ConnectionHealth extends ResourceStatus {
  */
 const READINESS_VERDICT: Record<ProviderReadiness, ConnectionVerdict> = {
   Ready: 'ready',
+  'Checking…': 'waiting',
+  'No answer yet': 'waiting',
   [ACP_SLOW_LABEL]: 'degraded',
   Unavailable: 'failing',
   'Sign in required': 'setup',
@@ -92,6 +94,7 @@ export function engineHealthInput(
     name: connection.name,
     enabled: connection.enabled,
     status: connection.status,
+    ...(connection.readiness ? { readiness: connection.readiness } : {}),
     prerequisites: connection.prerequisites,
     addedBy: connection.addedBy,
     ...(acpProbeStatus === 'slow' || acpProbeStatus === 'unavailable'
@@ -206,7 +209,8 @@ function statusPresentation(input: ProviderCatalogInput): Presentation {
 }
 
 /**
- * The verdict, in this order: not allowed by policy, or turned off (off); a
+ * The verdict, in this order: not allowed by policy, or turned off (off); not
+ * answered yet (waiting); a
  * blocking prerequisite (setup, with its fix); a failed check or an
  * unreachable endpoint (failing); otherwise the resolver's label — except
  * that an engine the server would not dispatch is never ready.
@@ -226,8 +230,11 @@ export function deriveConnectionHealth(
       reason: 'Your organization does not allow this engine.',
     };
   const presentation = resolveProviderPresentation(input);
-  if (READINESS_VERDICT[presentation.readiness] === 'off')
-    return health(input, 'off', presentation, false);
+  const resting = READINESS_VERDICT[presentation.readiness];
+  // Turned off, or not answered yet: what else is known of it was said by an
+  // earlier answer, or by none.
+  if (resting === 'off' || resting === 'waiting')
+    return health(input, resting, presentation, false);
   const brokenOverride = programOverrideMissing(input);
   if (brokenOverride)
     return {

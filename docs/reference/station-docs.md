@@ -602,7 +602,7 @@ SDK HOOKS A PANE CAN USE (all imported from "@kontourai/station-sdk"):
 - useLaunchChat() → an async function that opens a chat and optionally sends an initial message; accepts Agent identity and optional Project/execution context. Use the SDK signature for the complete argument list.
 - useNavigation() → `setDockState(open)` to open or close the chat dock, plus the current navigation state. useDockState() wraps just the dock.
 - useToast() → `{ showToast }`; call `showToast({ type: "info" | "success" | "warning" | "error", message })`.
-- useAuth() → the signed-in person and auth status.
+- useAuth() → the sign-in an installed app shows (person and status), for showing only; Station's own access decides who may see what.
 - useServerFetch() → a function that fetches a URL through Station's server; it needs the "network.fetch" permission.
 - useHost() → `clipboard.writeText(text)`, `openExternal(url)` (http and https only), and Station's `prompt({ title, label, initial })` and `confirm({ title, message })` dialogs. Each returns a promise that resolves with the outcome and never rejects.
 - useHostFacts() → `{ device: { isMobile } }`, re-rendering when it changes.

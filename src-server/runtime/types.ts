@@ -1106,6 +1106,24 @@ export interface RuntimeContext {
   getAgentConfigurationRevision(): number | null;
   /** Only an active Agent writer. A failed or closed runtime remains unavailable. */
   agentConfigurationReload?(): Promise<void> | undefined;
+  /** The built-in Assistant's effective binding lives outside the saved Agent spec. */
+  assistantEngineState?(): {
+    undecided: boolean;
+    choice: string | null | undefined;
+    bound?: string;
+    adoption?: { readonly connectionId: string };
+    settings: Pick<
+      AppConfig,
+      | 'systemPrompt'
+      | 'templateVariables'
+      | 'defaultModel'
+      | 'defaultLLMProvider'
+      | 'defaultApprovalMode'
+      | 'approvalGuardian'
+      | 'runtime'
+    >;
+  };
+  settleBuiltinEngine?(): Promise<void>;
   /** Wait briefly for tool servers of this Agent that are still connecting. */
   waitForAgentTools?(slug: string): Promise<void>;
   /**

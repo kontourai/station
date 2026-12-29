@@ -8,6 +8,7 @@ import {
   parseEngineId,
 } from '@kontourai/station-contracts/agent-identity';
 import type { EnrichedAgentProjection } from '@kontourai/station-contracts/enriched-agent';
+import { READ_FOR_START_HEADER } from '@kontourai/station-contracts/execution-target';
 import type { AgentConnectionView } from '@kontourai/station-contracts/tool';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { readJson as json } from '../../../__test-utils__/read-json.js';
@@ -26,6 +27,7 @@ import { AgentService } from '../../../services/agents/agent-service.js';
 import { createConnectionServiceForTest } from '../../../services/connections/__tests__/connection-service-test-helper.js';
 import { deriveConnectionReadinessEvidence } from '../../../services/connections/connection-readiness-evidence.js';
 import type { StoredConnectionSmokeResult } from '../../../services/connections/connection-smoke-evidence-store.js';
+import { START_REMAINING_HEADER } from '../../../services/execution-target/start-deadline.js';
 import {
   CATALOG_REFRESHING_REASON,
   createEnrichedAgentRoutes,
@@ -85,6 +87,103 @@ function setup(overrides: Record<string, unknown> = {}) {
   };
   return { app: createEnrichedAgentRoutes(deps as any), deps };
 }
+
+describe('an engine that has not answered yet', () => {
+  const codexAgent = async (
+    connection: Record<string, unknown>,
+    overrides: Record<string, unknown> = {},
+  ) => {
+    const { app } = setup({
+      loadAgent: vi.fn(async (slug: string) => ({
+        name: slug,
+        prompt: 'Work.',
+        ...(slug === 'codex'
+          ? { execution: { agentConnectionId: engineConnectionId('codex') } }
+          : {}),
+      })),
+      getRuntimeConnections: vi.fn().mockResolvedValue([
+        {
+          id: 'codex',
+          type: 'codex',
+          name: 'Codex',
+          status: 'degraded',
+          enabled: true,
+          engineId: 'codex',
+          ...connection,
+        },
+      ]),
+      ...overrides,
+    });
+    const { data } = await json(await app.request('/'));
+    return Object.fromEntries(
+      (data as EnrichedAgentProjection[]).map((agent) => [agent.slug, agent]),
+    );
+  };
+
+  test.each(['checking', 'no-answer'] as const)(
+    'its Agent says %s, never that it is unavailable',
+    async (readiness) => {
+      const { codex, station } = await codexAgent({ readiness });
+      expect(codex).toMatchObject({ readiness, engineDisplayName: 'Codex' });
+      for (const field of ['available', 'unavailableReason', 'unavailableFix'])
+        expect(codex).not.toHaveProperty(field);
+      // The others stay as they are.
+      expect(station).not.toHaveProperty('readiness');
+    },
+  );
+
+  test('one that is turned off is unavailable at once', async () => {
+    const { codex } = await codexAgent({
+      enabled: false,
+      readiness: 'checking',
+    });
+    expect(codex).toMatchObject({
+      available: false,
+      unavailableFix: { kind: 'engine-disabled' },
+    });
+    expect(codex).not.toHaveProperty('readiness');
+  });
+
+  test('the Assistant is being checked while no engine is chosen for it', async () => {
+    let undecided = true;
+    const read = () =>
+      codexAgent(
+        { status: 'ready' },
+        { assistantEngineUndecided: () => undecided },
+      );
+    expect((await read()).station).toMatchObject({ readiness: 'checking' });
+    undecided = false;
+    expect((await read()).station).not.toHaveProperty('readiness');
+  });
+
+  test('only a start on the Assistant waits until its engine is found', async () => {
+    let undecided = true;
+    const settleAssistantEngine = vi.fn(async () => {
+      undecided = false;
+    });
+    const { app } = setup({
+      loadAgent: vi.fn(async (slug: string) => ({ name: slug, prompt: 'Go.' })),
+      assistantEngineUndecided: () => undecided,
+      settleAssistantEngine,
+    });
+    const read = async (path: string, headers?: Record<string, string>) =>
+      (await json(await app.request(path, { headers }))).data;
+    const forStart = { [READ_FOR_START_HEADER]: '1' };
+
+    expect(await read('/station')).toMatchObject({ readiness: 'checking' });
+    await read('/writer', forStart);
+    expect(
+      await read('/station', { ...forStart, [START_REMAINING_HEADER]: '0' }),
+    ).toMatchObject({ readiness: 'checking' });
+    expect(settleAssistantEngine).not.toHaveBeenCalled();
+
+    expect(await read('/station', forStart)).not.toHaveProperty('readiness');
+    expect(settleAssistantEngine).toHaveBeenCalledOnce();
+    // Found: nothing to wait for any more.
+    await read('/station', forStart);
+    expect(settleAssistantEngine).toHaveBeenCalledOnce();
+  });
+});
 
 const OPENCODE_NOT_READY =
   'OpenCode isn\u2019t ready. Customize \u203a Engines says why, and can check it again.';

@@ -1,3 +1,4 @@
+import { withStartDeadline } from '../../execution-target/start-deadline.js';
 import { execFileSync } from 'node:child_process';
 import { createEngineOAuthProxyRoutes } from '../../../routes/mcp/engine-oauth-proxy-route.js';
 import { createOrchestrationRoutes } from '../../../routes/orchestration/orchestration.js';
@@ -28918,6 +28919,97 @@ describe('OrchestrationService', () => {
         }),
       ]),
     );
+  });
+
+  test('an engine that stayed silent is not called missing or broken when it starts', async () => {
+    const silent = new FakeAdapter('claude', [
+      {
+        name: 'Claude CLI',
+        status: 'error',
+        reason: 'timed_out',
+        description: 'Claude CLI did not answer in time.',
+        id: 'claude-cli',
+        category: 'required',
+      },
+    ]);
+    const service = new OrchestrationService({
+      adapterRegistry: createRegistry([bedrock, silent]),
+      eventBus,
+      eventStore,
+      logger: { debug: vi.fn(), warn: vi.fn() },
+    });
+    const refused = service.dispatch({
+      type: 'startSession',
+      input: { threadId: 'silent-thread', provider: 'claude' },
+    });
+    await expect(refused).rejects.toMatchObject({ code: 'engine_no_answer' });
+    await expect(refused).rejects.toThrow(/has not answered yet/);
+    expect(silent.startSession).not.toHaveBeenCalled();
+  });
+
+  test('the last check before a start ends by itself and names the engine as the person did', async () => {
+    const limit = new AbortController();
+    const timeout = vi
+      .spyOn(AbortSignal, 'timeout')
+      .mockReturnValue(limit.signal);
+    try {
+      const silent = new FakeAdapter('acp');
+      const check = vi
+        .spyOn(silent, 'getPrerequisites')
+        .mockImplementation(() => {
+          // Fire only after the public start has reached the selected engine.
+          queueMicrotask(() => limit.abort());
+          return new Promise<never>(() => undefined);
+        });
+      const service = new OrchestrationService({
+        adapterRegistry: createRegistry([silent]),
+        eventBus,
+        eventStore,
+        logger: { debug: vi.fn(), warn: vi.fn() },
+        readAddedEngineName: async (id) => (id === 'kiro' ? 'My Kiro' : id),
+      });
+      const refused = service.dispatch({
+        type: 'startSession',
+        input: {
+          threadId: 'silent-kiro-thread',
+          provider: 'acp',
+          metadata: { connectionId: 'kiro' },
+        },
+      });
+      await expect(refused).rejects.toMatchObject({
+        code: 'engine_no_answer',
+        message: expect.stringMatching(/^My Kiro has not answered yet/),
+      });
+      expect(check).toHaveBeenCalledWith({ connectionId: 'kiro' });
+      expect(timeout).toHaveBeenCalledWith(25_000);
+      expect(silent.startSession).not.toHaveBeenCalled();
+    } finally {
+      timeout.mockRestore();
+    }
+  });
+
+  test('the last readiness check cannot start a second wait after the shared deadline', async () => {
+    const getPrerequisites = vi.fn(async () => []);
+    const adapter = Object.assign(new FakeAdapter('claude', []), {
+      getPrerequisites,
+    });
+    const service = new OrchestrationService({
+      adapterRegistry: createRegistry([adapter]),
+      eventBus,
+      eventStore,
+      logger: { debug: vi.fn(), warn: vi.fn() },
+    });
+    const refused = withStartDeadline(
+      () =>
+        service.dispatch({
+          type: 'startSession',
+          input: { threadId: 'spent-time', provider: 'claude' },
+        }),
+      '0',
+    );
+    await expect(refused).rejects.toMatchObject({ code: 'engine_no_answer' });
+    expect(getPrerequisites).not.toHaveBeenCalled();
+    expect(adapter.startSession).not.toHaveBeenCalled();
   });
 
   test('rejects startSession when required prerequisites are missing', async () => {

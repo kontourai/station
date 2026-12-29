@@ -18,6 +18,7 @@ import { executeRuntimeGenerationToolWithinLease } from '../../runtime/tools/run
 import { isTrustedNativeStationControlTool } from '../../runtime/tools/tool-provenance.js';
 import type { RuntimeContext } from '../../runtime/types.js';
 import { runtimeAgentKey } from '../../services/agents/runtime-agent-identity.js';
+import { startDeadline } from '../../services/execution-target/start-deadline.js';
 import { requireToolServerResult } from '../../services/plugins/tool-server-oauth.js';
 import { controlActions } from '../../telemetry/metrics.js';
 import { isAuthError } from '../../utils/auth-errors.js';
@@ -63,8 +64,10 @@ export async function invokeAgent(
   signal?: AbortSignal,
 ) {
   const runtimeSlug = runtimeAgentKey(slug);
-  await ctx.waitForAgentTools?.(runtimeSlug);
-  await waitForAgentConfiguration(ctx, runtimeSlug, signal);
+  const deadline = startDeadline();
+  await waitForAgentConfiguration(ctx, runtimeSlug, signal, deadline, {
+    waitForTools: true,
+  });
   const configurationLease = captureRuntimeConfigurationLease(ctx);
   requireCurrentRuntimeConfiguration(ctx, configurationLease);
   const agent = ctx.activeAgents.get(runtimeSlug);

@@ -19,9 +19,17 @@ import { shareCliProbe } from './shared-cli-probe.js';
 import { cliInvocation } from './windows-cli-invocation.js';
 
 const CLI_PROBE_TIMEOUT_MS = 10_000;
+/**
+ * How long an engine's program may take to say that it is there. Each reader
+ * has its own, shorter patience; the program goes on meanwhile, so a slow one
+ * counts once it answers instead of being stopped and asked anew for ever.
+ */
+const READINESS_PROBE_TIMEOUT_MS = 30_000;
 const LOGIN_PATH_RESOLVE_TIMEOUT_MS = 5_000;
 
 export type CliAuthState = 'authenticated' | 'unauthenticated' | 'unknown';
+/** `silent`: the program said nothing in its time, so it may be asked again. */
+type CliAuthAnswer = CliAuthState | 'silent';
 
 export interface CliCommandResult {
   stdout: string;
@@ -750,7 +758,16 @@ export function runReadinessProbe(
   signal?: AbortSignal,
   envOverlay?: Record<string, string>,
 ): Promise<CliCommandResult | null> {
-  return shareCliProbe(runCliCommand, command, args, signal, envOverlay);
+  return shareCliProbe(
+    (program, given, stop, env) =>
+      runCliCommand(program, given, stop, env, {
+        timeoutMs: READINESS_PROBE_TIMEOUT_MS,
+      }),
+    command,
+    args,
+    signal,
+    envOverlay,
+  );
 }
 
 function extractAuthBoolean(value: unknown): boolean | undefined {
@@ -810,6 +827,13 @@ export function parseCliAuthState(
   return 'unknown';
 }
 
+export function cliAuthAnswer(
+  result: CliCommandResult,
+  command: string,
+): CliAuthAnswer {
+  return result.timedOut ? 'silent' : parseCliAuthState(result, command);
+}
+
 export async function buildCliRuntimePrerequisites(input: {
   command: string;
   /** Effective absolute path when the engine has an explicit program choice. */
@@ -834,7 +858,7 @@ export async function buildCliRuntimePrerequisites(input: {
    * which makes a passing "unauthenticated" assertion prove nothing.
    */
   findBinary?: (command: string) => string | null;
-  detectAuthState?: () => Promise<CliAuthState>;
+  detectAuthState?: () => Promise<CliAuthAnswer>;
   /**
    * Set when the runtime has no sign-in check at all, so `unknown` is the
    * expected answer rather than a failed check. The login row then says
@@ -954,6 +978,16 @@ export async function buildCliRuntimePrerequisites(input: {
     versionProbe,
     authProbe,
   ]);
+  if (versionResult?.timedOut) {
+    // Silence is not a program that fails, whoever chose it: ask again.
+    prerequisites[0] = {
+      ...prerequisites[0],
+      description: `${program} did not answer in time.`,
+      status: 'error',
+      reason: 'timed_out',
+    };
+    return prerequisites;
+  }
   if (configuredProgram && versionResult?.code !== 0) {
     prerequisites[0] = {
       ...prerequisites[0],
@@ -994,9 +1028,9 @@ export async function buildCliRuntimePrerequisites(input: {
   }
 
   const authState = authDetector
-    ? (authResult as CliAuthState)
+    ? (authResult as CliAuthAnswer)
     : authResult
-      ? parseCliAuthState(authResult as CliCommandResult, input.command)
+      ? cliAuthAnswer(authResult as CliCommandResult, input.command)
       : 'unknown';
 
   // Detect only and no sign-in answer from files: Station has not asked, which
@@ -1036,13 +1070,16 @@ export async function buildCliRuntimePrerequisites(input: {
         ? signedInDescription
         : authState === 'unauthenticated'
           ? signedOutDescription
-          : `${program} authentication could not be verified safely.`,
+          : authState === 'silent'
+            ? `${program} did not say in time whether it is signed in.`
+            : `${program} authentication could not be verified safely.`,
     status:
       authState === 'authenticated'
         ? 'installed'
         : authState === 'unauthenticated'
           ? 'missing'
           : 'error',
+    ...(authState === 'silent' ? { reason: 'timed_out' as const } : {}),
     category: 'required',
     installGuide: {
       steps: [input.authStep],

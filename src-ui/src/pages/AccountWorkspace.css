@@ -88,6 +88,22 @@
   font-size: var(--k-text-xl);
   line-height: 1.3;
 }
+.account-person {
+  display: grid;
+  min-width: 0;
+}
+.account-person > * {
+  grid-area: 1 / 1;
+  min-width: 0;
+}
+.account-person__room {
+  visibility: hidden;
+}
+.account-sign-in {
+  display: flex;
+  align-items: center;
+  min-block-size: 44px;
+}
 .account-banner .account-avatar,
 .account-scope-icon {
   display: grid;

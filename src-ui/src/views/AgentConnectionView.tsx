@@ -37,6 +37,7 @@ import {
   useSetCredentialRecoveryAutomaticPolicyMutation,
   useSkillsQuery,
   useSmokeAgentConnectionMutation,
+  useTestAgentConnectionMutation,
   useUpdateACPConnectionMutation,
   useUpsertCredentialProfileMutation,
 } from '@kontourai/station-sdk';
@@ -347,6 +348,9 @@ function EngineConnectionPage({
     (agent) => form !== null && agent.execution?.agentConnectionId === form.id,
   );
 
+  const connectAgain = useTestAgentConnectionMutation({
+    requestScope: hostScope,
+  });
   const testMutation = useSmokeAgentConnectionMutation({
     requestScope: hostScope,
   });
@@ -632,14 +636,19 @@ function EngineConnectionPage({
   const offersRetryCheck =
     health !== null &&
     health.verdict !== 'ready' &&
+    health.verdict !== 'waiting' &&
     health.verdict !== 'off' &&
     !selectedManagedState?.disallowed;
-  // New chat opens on a ready engine only: an off, failing or policy-refused
-  // engine (policy reads as off) has nothing to chat with yet. It selects the
+  // It only stayed silent: ask it again, without sending it a message.
+  const silent = engineRow?.attention?.silent === true;
+  // New chat opens on a ready engine, or one that has not answered yet, which
+  // is asked at the start: an off, failing or policy-refused engine (policy
+  // reads as off) has nothing to chat with yet. It selects the
   // engine's Agent in New chat through the same path as Add engine's
   // "Start a chat"; nothing is sent.
   const startChat = useStartChatWithEngine();
-  const offersNewChat = engineOn && health?.verdict === 'ready';
+  const offersNewChat =
+    engineOn && (health?.verdict === 'ready' || health?.verdict === 'waiting');
   const devicePresentation = useDevicePresentation();
 
   const [checkOpen, setCheckOpen] = useState(false);
@@ -806,6 +815,20 @@ function EngineConnectionPage({
                     }
                   >
                     <RefreshGlyph /> Retry check
+                  </Button>
+                ) : silent ? (
+                  <Button
+                    onClick={() => {
+                      if (!hostScope?.isCurrent()) return;
+                      if (selectedAcpConnectionId)
+                        reconnectMutation.mutate(selectedAcpConnectionId);
+                      else connectAgain.mutate(form.id);
+                    }}
+                    pending={
+                      reconnectMutation.isPending || connectAgain.isPending
+                    }
+                  >
+                    <RefreshGlyph /> Connect again
                   </Button>
                 ) : engineOn && health?.verdict !== 'off' ? (
                   <Button

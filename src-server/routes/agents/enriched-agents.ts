@@ -1,4 +1,9 @@
 import type { ManagedAvailabilityDiagnosis } from '../../runtime/plugins/runtime-provider-resolution.js';
+import {
+  remainingStartMs,
+  START_REMAINING_HEADER,
+  startDeadline,
+} from '../../services/execution-target/start-deadline.js';
 /** Registry-backed enriched Agent catalog routes. */
 
 import {
@@ -14,6 +19,7 @@ import {
 } from '@kontourai/station-contracts/agent-identity';
 import { engineDisplayLabel } from '@kontourai/station-contracts/engine-display';
 import type { EnrichedAgentProjection } from '@kontourai/station-contracts/enriched-agent';
+import { READ_FOR_START_HEADER } from '@kontourai/station-contracts/execution-target';
 import {
   MODEL_PROVIDER_AMBIGUOUS_CODE,
   MODEL_PROVIDER_AMBIGUOUS_SENTENCE,
@@ -53,6 +59,8 @@ export interface RuntimeConnectionSummary {
   name: string;
   description?: string;
   status: string;
+  /** Set: `status` says nothing, the engine has not answered yet. */
+  readiness?: EnrichedAgentProjection['readiness'];
   enabled: boolean;
   defaultModel?: string;
   engineId?: EngineId;
@@ -134,6 +142,7 @@ export function runtimeConnectionSummary(connection: {
   enabled: boolean;
   status: string;
   config: Record<string, unknown>;
+  readiness?: EnrichedAgentProjection['readiness'];
   readinessEvidence?: {
     summary?: string;
     level?: ConnectionEvidenceLevel;
@@ -152,6 +161,7 @@ export function runtimeConnectionSummary(connection: {
     name: connection.name,
     enabled: connection.enabled,
     status: connection.status,
+    ...(connection.readiness ? { readiness: connection.readiness } : {}),
     // Connection config is an untyped bag, so narrow the engine id before
     // projecting it onto registry-backed Agent rows.
     engineId: connection.parseEngineId(connection.config.engineId),
@@ -192,6 +202,10 @@ export interface EnrichedAgentDeps {
   defaultModel: string;
   defaultTools: { mcpServers: string[]; autoApprove: string[] };
   getRuntimeConnections: () => Promise<RuntimeConnectionSummary[]>;
+  /** No engine is chosen for the Assistant yet, and one still may be. */
+  assistantEngineUndecided?: () => boolean;
+  /** Looks for that engine now, or joins the look; it may end undecided. */
+  settleAssistantEngine?: () => Promise<void>;
   /**
    * #3355: each configured connection's engine, from its record and Adapter
    * alone (`ConnectionService.listEngineConnectionIdentities`). Engine
@@ -443,6 +457,9 @@ export function agentCatalogReadSeam(agentService: {
     listAgents: () => agentService.listAgents(),
   };
 }
+
+/** Below the 25 seconds a start waits for an engine; the look has 12. */
+const ASSISTANT_ENGINE_WAIT_MS = 20_000;
 
 export function createEnrichedAgentRoutes(deps: EnrichedAgentDeps) {
   const app = new Hono();
@@ -765,6 +782,15 @@ export function createEnrichedAgentRoutes(deps: EnrichedAgentDeps) {
         unavailableReason: held,
         unavailableFix: { kind: 'agent-configuration' },
       };
+    // Neither usable nor unavailable: nobody has answered for it yet. A row
+    // that is loaded and running needs no answer.
+    const unconfirmed =
+      isStationAgentIdentity(metadata.slug) && deps.assistantEngineUndecided?.()
+        ? 'checking'
+        : connection?.enabled && !isActive(metadata.slug)
+          ? connection.readiness
+          : undefined;
+    if (unconfirmed) return { ...payload, readiness: unconfirmed };
     if (sessionAgentUnavailableReason) {
       // The missing-authored-Agent refusal is independent of connection
       // health, but its repair is not: a ready engine can be materialized,
@@ -1142,6 +1168,31 @@ export function createEnrichedAgentRoutes(deps: EnrichedAgentDeps) {
   app.get('/:slug', async (c) => {
     const slug = param(c, 'slug');
     try {
+      // Until its engine is found the Assistant only stands on a stopgap, so a
+      // start on it waits for the look.
+      if (
+        c.req.header(READ_FOR_START_HEADER) !== undefined &&
+        isStationAgentIdentity(slug) &&
+        deps.assistantEngineUndecided?.()
+      ) {
+        const left = remainingStartMs(
+          startDeadline(c.req.header(START_REMAINING_HEADER)),
+        );
+        if (left) {
+          const waited = new AbortController();
+          try {
+            await Promise.race([
+              deps.settleAssistantEngine?.(),
+              sleep(
+                Math.min(ASSISTANT_ENGINE_WAIT_MS, left),
+                AbortSignal.any([waited.signal, c.req.raw.signal]),
+              ),
+            ]);
+          } finally {
+            waited.abort();
+          }
+        }
+      }
       const { agents, stable, catalogAsOf } = await readCatalogWithRetry({
         attributionTimeoutMs: deps.detailAttributionTimeoutMs ?? 1_000,
         slugFilter: slug,

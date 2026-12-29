@@ -251,10 +251,14 @@ function CustomizeSummary() {
   const { data: agents, catalogState } = useAgentsQuery();
   const { data: providers } = useModelConnectionsQuery();
   const { data: tools } = useIntegrationsQuery();
+  const ready = agents?.filter((agent) => agentRunnability(agent).runnable);
   const counts = [
-    agents &&
+    ready &&
       catalogState !== 'reconciling' &&
-      `${plural(agents.filter((agent) => agentRunnability(agent).runnable).length, 'agent')} ready`,
+      // Ready is only counted once every engine has answered.
+      (ready.some((agent) => agent.readiness)
+        ? plural(agents?.length ?? 0, 'agent')
+        : `${plural(ready.length, 'agent')} ready`),
     providers && plural(providers.length, 'provider'),
     tools && plural(tools.length, 'tool server'),
   ];

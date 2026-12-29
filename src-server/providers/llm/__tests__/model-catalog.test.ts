@@ -92,7 +92,7 @@ describe('safeListModelCatalog — failure classification', () => {
         undefined,
         controller.signal,
       ),
-    ).resolves.toEqual({ source: 'unavailable', models: [] });
+    ).resolves.toEqual({ source: 'unavailable', models: [], gaveUp: true });
   });
 });
 
@@ -143,6 +143,7 @@ describe('safeListModelCatalog', () => {
 
       await expect(pending).resolves.toEqual({
         source: 'configured',
+        gaveUp: true,
         models: [{ id: 'configured/model', name: 'configured/model' }],
         silent: true,
       });
@@ -191,6 +192,7 @@ describe('safeListModelCatalog', () => {
 
       await expect(pending).resolves.toEqual({
         source: 'unavailable',
+        gaveUp: true,
         models: [],
         silent: true,
       });
@@ -232,6 +234,7 @@ describe('safeListModelCatalog', () => {
       source: 'unavailable',
       models: [],
       silent: true,
+      gaveUp: true,
     });
     expect(cleanupComplete).toBe(true);
   });
@@ -261,6 +264,7 @@ describe('safeListModelCatalog', () => {
 
       await expect(pending).resolves.toEqual({
         source: 'unavailable',
+        gaveUp: true,
         models: [],
         silent: true,
       });
