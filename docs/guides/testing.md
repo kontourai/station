@@ -1606,8 +1606,9 @@ and accepts only regular test files in that tree. Never name a branch whose
 contents must stay private. Each group lists the commit and a result per
 file in the run summary. A failure leaves the group red, prints up to 200
 lines of diagnostic output in the job log and lets the other files run.
-No artifacts are uploaded. The two manual tools share one queue and
-at most three hosted Ubuntu runners. Both give priority to required checks.
+No artifacts are uploaded. Focused tests share the ordinary Browser specs
+queue and its three Ubuntu runners. Short browser runs can use one more
+Ubuntu runner. Both tools give priority to required checks.
 A passing manual run does not replace the required merge checks.
 
 **Main: Browser journeys** checks public browser specs nightly on one main
@@ -1646,15 +1647,24 @@ GitHub and its specs may run there:
 gh workflow run browser-specs.yml -f branch=<branch> -f specs="task-first-home settings"
 ```
 
-- **How many files:** name the ones your change touches, up to about ten. That
-  takes about ten minutes. One run goes at a time, so a longer list keeps the next
-  person waiting. Without `specs` it runs every spec that may run there, which
-  takes hours: leave that to the nights.
-- **Machines:** at most three Linux ones, and never a Mac or Windows. It waits while
-  pull requests or the merge queue wait for a Linux machine, or for any once all 20
-  places are taken. If they still do after 20 minutes, the result begins with
-  **Not run, others needed the machines**, and is red so that it never looks like a
-  pass: use **Re-run failed jobs** later.
+Add `-f short=true` for a small selection that should run alongside a long
+run. This queue runs one request at a time on one Ubuntu runner. Name the
+specs explicitly. After exclusions, deduplication and splitting by suite and
+size, the planner must have one or two parts. A larger plan stops before
+any tests start. Use the ordinary queue for that selection.
+
+- **Ordinary queue** runs up to three Linux parts at once. Omitting `specs`
+  selects every eligible file and can take hours.
+- **Priority** is checked after runner allocation, before planning and again
+  before each part. A queued or running merge group takes priority immediately.
+  Pull requests get priority after a minute waiting for Linux or, when all 20
+  places are taken, any runner. An ordinary run waits up to 20 minutes before
+  planning and five minutes before a part.
+- **Short queue** gives way without waiting if those checks block it or if
+  counting its runner would leave fewer than five of the 20 places free.
+  This check sees only this repository's current jobs. Coordinate starts
+  with the CI owner. A running part cannot give its runner back early.
+  A run that gives way is red and marked **Not run**.
 - **Result:** one line for each file: passed, failed with the first failure, skipped,
   or did not finish. A part with a red file is red too, and the run's page names the
   red files. Pictures and traces of the failures are its artifacts for seven days.

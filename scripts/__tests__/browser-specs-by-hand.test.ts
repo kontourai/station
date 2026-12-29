@@ -135,6 +135,56 @@ describe('the plan', () => {
     expect(plan.left).toBe(2);
   });
 
+  it('limits the short queue after public filtering and splitting, before emitting a matrix', () => {
+    const root = makeTempDir('browser-short-');
+    mkdirSync(join(root, 'tests'));
+    writeFileSync(
+      join(root, 'tests/e2e-manifest.mjs'),
+      manifest
+        .map(
+          ({ path, bucket, surface }) =>
+            `{path: '${path}', bucket: '${bucket}', surface: '${surface}'}`,
+        )
+        .join(',\n'),
+    );
+    for (const entry of manifest)
+      writeFileSync(join(root, entry.path), read(entry.path));
+    function plan(specs: string, short = true) {
+      const output = join(root, 'output');
+      writeFileSync(output, '');
+      const result = spawnSync(
+        process.execPath,
+        [SCRIPT, 'plan', `--root=${root}`, `--specs=${specs}`],
+        {
+          encoding: 'utf8',
+          windowsHide: true,
+          env: {
+            ...process.env,
+            GITHUB_OUTPUT: output,
+            BROWSER_QUEUE: short ? 'short' : 'ordinary',
+          },
+        },
+      );
+      return {
+        status: result.status,
+        error: result.stderr,
+        output: readFileSync(output, 'utf8'),
+      };
+    }
+    const two = plan('alpha beta alpha login-page two-computers');
+    expect(two.status, two.error).toBe(0);
+    expect(two.output).toContain('"part":2');
+    expect(two.output).toContain('left=2');
+    expect(two.output).not.toMatch(/login-page|two-computers/);
+    const large = plan('alpha beta gamma');
+    expect(large.status).toBe(1);
+    expect(large.error).toContain('at most two parts');
+    expect(large.output).toBe('');
+    expect(plan('')).toMatchObject({ status: 1, output: '' });
+    expect(plan('login-page')).toMatchObject({ status: 1, output: '' });
+    expect(plan('alpha beta gamma', false).output).toContain('"part":3');
+  });
+
   it('refuses an unknown name by its place, without repeating it', () => {
     const attempt = () => planParts(['alpha', 'secret-area'], manifest, read);
     expect(attempt).toThrow('Name 2 is no browser spec');
@@ -374,6 +424,76 @@ describe('giving way', () => {
     expect(waitingJobs(first, first, now)).toBe(2);
   });
 
+  it('gives way immediately to a new merge group and keeps five places free on the short queue', () => {
+    const root = makeTempDir('browser-turn-');
+    const stub = join(root, 'actions.cjs');
+    writeFileSync(
+      stub,
+      `
+      const {event, taken} = JSON.parse(process.env.FIXTURE);
+      global.fetch = async (url) => {
+        const {pathname, searchParams} = new URL(url);
+        const page = Number(searchParams.get('page') ?? 1);
+        const reply = (field, entries) => ({
+          ok: true,
+          json: async () => ({
+            [field]: entries.slice((page - 1) * 100, page * 100),
+            total_count: entries.length,
+          }),
+        });
+        if (searchParams.has('status')) {
+          return reply('workflow_runs', searchParams.get('status') === 'queued'
+            ? [{id:1, event}]
+            : [{id:2, event:'push'}, {id:3, event:'workflow_dispatch'}]);
+        }
+        if (pathname.endsWith('/1/jobs'))
+          return reply('jobs', [{status:'queued', created_at:new Date().toISOString(), labels:['ubuntu-24.04']}]);
+        // The last occupied place is on the second page of another run.
+        const jobs = pathname.endsWith('/2/jobs')
+          ? [...Array(86).fill({status:'completed'}), ...Array(taken).fill({status:'in_progress'})]
+          : [{status:'in_progress'}];
+        return reply('jobs', jobs);
+      };
+    `,
+    );
+    function turn(event: string, taken: number, short = true) {
+      const output = join(root, 'turn');
+      writeFileSync(output, '');
+      const result = spawnSync(
+        process.execPath,
+        [
+          '--require',
+          stub,
+          SCRIPT,
+          'wait',
+          short ? '--minutes=5' : '--minutes=0',
+        ],
+        {
+          timeout: 5000,
+          windowsHide: true,
+          encoding: 'utf8',
+          env: {
+            ...process.env,
+            GITHUB_TOKEN: '',
+            GITHUB_API_URL: 'https://example.invalid',
+            GITHUB_REPOSITORY: 'example/example',
+            GITHUB_RUN_ID: '3',
+            GITHUB_OUTPUT: output,
+            BROWSER_QUEUE: short ? 'short' : 'ordinary',
+            FIXTURE: JSON.stringify({ event, taken }),
+          },
+        },
+      );
+      expect(result.stderr).toBe('');
+      return [result.status, readFileSync(output, 'utf8').trim()];
+    }
+    expect(turn('pull_request', 14)).toEqual([0, '']);
+    expect(turn('merge_group', 0)).toEqual([1, 'gave-way=true']);
+    expect(turn('merge_group', 0, false)).toEqual([1, 'gave-way=true']);
+    expect(turn('push', 15)).toEqual([1, 'gave-way=true']);
+    expect(turn('push', 15, false)).toEqual([0, '']);
+  });
+
   it('goes ahead while a job waits for a Mac and places are free', () => {
     const first = [job('queued', 'macos-26'), job('queued', 'windows-2025')];
     expect(waitingJobs(first, [...first, ...running(19)], now)).toBe(0);
@@ -421,7 +541,6 @@ it('gives the branch no secret, no write access and no cache', () => {
   expect(workflow).toMatch(/^on:\n {2}workflow_dispatch:\n/m);
   expect(workflow).not.toMatch(/secrets\.|: write|actions\/cache|[^-]cache: /);
   expect(workflow).toContain("if: github.ref == 'refs/heads/main'");
-  expect(workflow).toContain('max-parallel: 3');
   // The title is public before the plan has left out the private names.
   const title = /^run-name: .*$/m.exec(workflow)?.[0];
   expect(title).toContain("inputs.specs && 'selected' || 'all'");

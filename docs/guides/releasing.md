@@ -163,8 +163,10 @@ capacity loop is removed.
 Pinned actionlint does not yet parse GitHub's queue field. The workflow gate
 checks queue settings for delivery validation, full regression, Main Guardian,
 the two manual tools and the PR source jobs. Browser specs and Focused tests
-share one queue. The gate removes the field only from private lint copies. All other actionlint checks and the original-document
-security checks still run; unknown queue shapes fail rather than being ignored.
+share the ordinary queue. [Short browser runs](testing.md) have a separate
+queue with one Ubuntu runner. The gate rejects unknown queue settings and
+removes the queue field only from private lint copies. All other actionlint
+checks and the security checks on the original workflows still run.
 
 ### Delivery validation after core checks
 
