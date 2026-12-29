@@ -971,7 +971,13 @@ The Windows Nightly builder runs `scripts/verify-windows-installer-space.ps1`
 after NSIS is available. Its isolated native installers compile the actual
 hook, refuse a payload larger than the volume's available space while keeping
 the previous runtime sentinel byte-identical, and accept a small payload that
-replaces that runtime. The proof directory retains scripts, installers, and a
+replaces that runtime. They also update while a program runs from the
+installation, silently and with stand-ins for the bundler's app check and for
+opening the app again. In one case the program ends after 5 seconds and the
+update goes on; in the other it stays, and the installer exits with code 5
+before the hook deletes the previous server file. They do not cover a reopened
+app, Retry or Cancel in a window, really opening the app again, the length of
+the 40-second wait, or a comparison of the whole folder. The proof directory retains scripts, installers, and a
 receipt bound to the hook hash. This proves the hook's refusal and success
 branches, not the signed release artifact or in-app update/relaunch journey.
 Those still require an installed old-to-new update with retained connection
