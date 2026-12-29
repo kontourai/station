@@ -2018,7 +2018,7 @@ describe('server build package portability', () => {
     const limit = readFileSync(
       new URL('../../src-desktop/build.rs', import.meta.url),
       'utf8',
-    ).match(/LONGEST_WINDOWS_TAURI_VARIABLE: usize = ([\d_]+);/)?.[1];
+    ).match(/LONGEST_WINDOWS_TAURI_CONFIG: usize = ([\d_]+);/)?.[1];
     expect(JSON.stringify(handedOn).length).toBeLessThan(
       Number(limit?.replaceAll('_', '')) / 2,
     );

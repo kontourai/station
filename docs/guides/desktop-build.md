@@ -312,7 +312,7 @@ WiX/NSIS source aliases alone do not protect installed paths. There is one alias
 per `node_modules` directory: the Tauri CLI passes the whole list to WiX in the
 `TAURI_CONFIG` environment variable, and Windows Installer crashed while checking
 an MSI with a variable of 32,766 characters. The Windows build therefore stops
-when any `TAURI_*` variable is longer than 16,000. The NSIS preinstall
+when `TAURI_CONFIG` is longer than 16,000. The NSIS preinstall
 hook enforces the maximum installation-root length computed from all staged
 resource destinations before its runtime cleanup. Longer custom roots
 must be shortened. This does not require changing the machine's long-path policy.
