@@ -8,7 +8,7 @@ import {
   getUserDirectoryProvider,
   getUserIdentityProvider,
 } from '../../providers/registries/registry.js';
-import { isOperatorInPersonNotAgent } from '../../security/coding-authority.js';
+import { isOperatorActingInPerson } from '../../security/narrowed-operator-device.js';
 import {
   getRuntimeAuthenticatedRequestPrincipal,
   isBoundLocalGrantMintedOperator,
@@ -105,7 +105,7 @@ export function createAuthRoutes(
     if (!waiting) return c.json({ ...authStatus, user });
     return c.json({
       ...authStatus,
-      ...(isOperatorInPersonNotAgent(c.req.raw) ? { mayAskAgain: true } : {}),
+      ...(isOperatorActingInPerson(c.req.raw) ? { mayAskAgain: true } : {}),
       user: null,
     });
   });

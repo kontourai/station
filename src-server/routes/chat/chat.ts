@@ -415,17 +415,18 @@ export function createChatRoutes(ctx: ChatRuntimeContext) {
           );
         }
         if (!(error instanceof RuntimeConfigurationConflictError)) throw error;
+        const refreshing =
+          !matchedRelay && error instanceof AgentReloadTimeoutError;
         nativeForeground?.refuse();
         return c.json(
           {
             success: false,
-            error: matchedRelay
-              ? "Your agents changed just now, so this wasn't sent. Send it again."
-              : error.message,
-            code:
-              !matchedRelay && error instanceof AgentReloadTimeoutError
-                ? AGENTS_REFRESHING_CODE
-                : AGENT_CONFIGURATION_CHANGED_CODE,
+            error: refreshing
+              ? "Your agents aren't ready yet. This message wasn't sent. Try again shortly."
+              : "Your agents changed just now, so this wasn't sent. Send it again.",
+            code: refreshing
+              ? AGENTS_REFRESHING_CODE
+              : AGENT_CONFIGURATION_CHANGED_CODE,
             ...(matchedRelay ? { failurePhase: 'refused' as const } : {}),
           },
           409,

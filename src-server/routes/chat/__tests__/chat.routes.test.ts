@@ -1992,6 +1992,8 @@ describe('a message arriving during an Agent reload', () => {
             expect(refused.status).toBe(409);
             expect(await json(refused)).toMatchObject({
               code: 'agents_refreshing',
+              error:
+                "Your agents aren't ready yet. This message wasn't sent. Try again shortly.",
             });
           }
         }
@@ -2038,6 +2040,8 @@ describe('a message arriving during an Agent reload', () => {
             expect(result.status).toBe(409);
             expect(await json(result)).toMatchObject({
               code: 'agents_refreshing',
+              error:
+                "Your agents aren't ready yet. This message wasn't sent. Try again shortly.",
             });
           }
           if (
@@ -2052,6 +2056,8 @@ describe('a message arriving during an Agent reload', () => {
             expect(result.status).toBe(409);
             expect(await json(result)).toMatchObject({
               code: 'agent_configuration_changed',
+              error:
+                "Your agents changed just now, so this wasn't sent. Send it again.",
             });
           }
           expect(prepareChatRequest).not.toHaveBeenCalled();
