@@ -1,0 +1,21 @@
+{
+  "revision": "d538239d2be86f0a8410037e80b59a8a38b6238c",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"The MCP 2.6.0 patch now uses the previous minimal hunks so git diff --check accepts the upstream tab indents. Applied ESM, CJS, and declaration files still match the installed spawn callback. Module ownership is unchanged.","inputs":["docs/architecture/module-map.md","patches/modelcontextprotocol-client-2.6.0.patch"]},
+
+    {"path":"docs/conformance/tool-policy-delivery.md","note":"The lockfile change after the dependency review only replaced the MCP client patch hash. Claude Agent SDK remains 0.3.358, and this page's current SDK citation is unchanged.","inputs":["docs/conformance/tool-policy-delivery.md","pnpm-lock.yaml#/packages/@anthropic-ai~1claude-agent-sdk@0.3.346"]},
+
+    {"path":"docs/guides/dependency-security.md","note":"The lockfile change after the dependency review only replaced the MCP client patch hash. node-forge remains 1.5.0, koffi remains 3.5.1, and the stream-finish pin remains AI SDK 6.0.354.","inputs":["docs/guides/dependency-security.md","pnpm-lock.yaml#/snapshots"]},
+
+    {"path":"docs/guides/desktop-build.md","note":"The lockfile change after the dependency review only replaced the MCP client patch hash. Koffi remains 3.5.1 with the same prebuild loader. Windows installation remains untested here.","inputs":["docs/guides/desktop-build.md","pnpm-lock.yaml#/packages/koffi@3.5.0"]},
+
+    {"path":"docs/guides/development.md","note":"The MCP 2.6.0 patch now uses the previous minimal hunks. Installed ESM and CJS still contain the spawnProcess callback on lines 84/94 and 87/97. The documented 2.6.0 pin sentence is unchanged.","inputs":["docs/guides/development.md","patches/modelcontextprotocol-client-2.6.0.patch"]},
+
+    {"path":"docs/privacy-policy.md","note":"The lockfile change after the dependency review only replaced the MCP client patch hash. This policy's data-flow claims do not name the bumped package versions.","inputs":["docs/privacy-policy.md","pnpm-lock.yaml#/snapshots"]},
+
+    {"path":"docs/reference/play-data-safety.md","note":"The lockfile change after the dependency review only replaced the MCP client patch hash. This Play data-safety page does not name the bumped package versions.","inputs":["docs/reference/play-data-safety.md","pnpm-lock.yaml#/snapshots"]},
+
+    {"path":"examples/mcp-ui-demo/README.md","note":"The lockfile change after the dependency review only replaced the MCP client patch hash. MCP ext-apps remains 2.2.0, and the README still does not pin 2.1.0.","inputs":["examples/mcp-ui-demo/README.md","pnpm-lock.yaml#/packages/@modelcontextprotocol~1ext-apps@2.1.0"]}
+  ]
+}
