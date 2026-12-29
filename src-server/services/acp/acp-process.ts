@@ -24,6 +24,7 @@ import {
   type SetProviderRequest,
   type SetProviderResponse,
 } from '@agentclientprotocol/sdk/unstable';
+import { closeChildWorkload } from '@kontourai/station-shared/child-workload';
 import type { ExactProcessIdentityProbe } from '@kontourai/station-shared/process-identity';
 import {
   lookupProcessBirthFingerprintAsync,
@@ -40,7 +41,13 @@ import {
   managedEngineLaunch,
 } from '../../security/managed-engine-limits.js';
 import { errorMessage } from '../../utils/error-message.js';
-import { forceKillProcess, spawnOwnedChild } from '../infra/process-utils.js';
+import {
+  forceKillProcess,
+  killWindowsProcesses,
+  listWindowsProcesses,
+  spawnOwnedChild,
+  verifiedWindowsProcessTree,
+} from '../infra/process-utils.js';
 import { withWorkloadSession } from '../infra/workload-resources.js';
 import { createACPClientApp } from './acp-bridge-client.js';
 import type { ACPClientCallbacks } from './acp-bridge-types.js';
@@ -494,15 +501,6 @@ export class ACPProcess extends EventEmitter {
    *     is no longer unbounded: `ACPProbe`'s retry cap (archive#3441) is
    *     what stops this case from being retained forever.
    *
-   * POSIX semantics throughout (the alive check, and `lookupProcessBirth
-   * Fingerprint`'s `ps`/procfs read). On Windows a `true` here is unproven,
-   * not evidence: `kill(pid, 0)` does not carry the same meaning, and the
-   * destroy path itself (`sendTreeSignal`) can report success for a SIGKILL
-   * without verifying the process actually exited, so a destroy can resolve
-   * without reaping. The retention path is therefore untested on Windows,
-   * the same disclosed limit `forceGroupKill` carries -- this is disclosure,
-   * not an implementation Station cannot verify.
-   *
    * archive#3441 MEDIUM-2: async, not a bare boolean return. `probeIdentity`
    * defaults to `probeExactProcessIdentityAsync`, whose birth-fingerprint half
    * runs through the callback-`execFile` probe instead of `execFileSync`, so
@@ -621,7 +619,7 @@ export class ACPProcess extends EventEmitter {
     const args = [...pinned.args, ...(this.outcomeProfile?.args ?? [])];
     // On Windows npm installs an engine as a `.cmd`, which Node.js cannot start.
     const invocation = cliInvocation(bin, args);
-    const { proc, release } = spawnOwnedChild(
+    const { proc, release, birth } = spawnOwnedChild(
       invocation.command,
       invocation.args,
       {
@@ -642,6 +640,9 @@ export class ACPProcess extends EventEmitter {
     // Kept independently of `proc`, which destroy() nulls: this is the only
     // thing left to ask the kernel about afterwards (archive#3422).
     this.spawnedPid = proc.pid ?? null;
+    // A Windows stop can race startup. Keep the registry's birth immediately,
+    // even if destroy() later clears the ChildProcess handle.
+    this.spawnedBirth = birth ?? null;
     this.releaseOwnedChild = release;
 
     proc.on('exit', (code) => this.handleProcessExit(proc, code));
@@ -673,23 +674,15 @@ export class ACPProcess extends EventEmitter {
     proc.stdin?.on('error', () => undefined);
     proc.stdout?.on('error', () => undefined);
 
-    // archive#3441: resolved from the SAME pid recorded above -- `spawnedPid`
-    // is never reassigned after this point (see its own comment), so a
-    // concurrent caller observing `spawnedBirth` still null just sees the
-    // safe fallback (survivesCleanup()'s "no birth to compare against ->
-    // retain"), never a wrong pid's birth. archive#3441 MEDIUM-2: the async
-    // twin, not `execFileSync`'s `ps` shellout blocking the caller's event
-    // loop for it -- `start()` is already awaited by every caller.
-    //
-    // archive#3441 LOW-4: deliberately AFTER every safety listener above, not
-    // before. This is an `await`, and every listener above it used to sit on
-    // the far side of that await -- a child that spawned with a pid (so
-    // `spawnedPid` is set) and then exited or errored during this lookup's
-    // ~6ms window would have missed `handleProcessExit` entirely, or become
-    // an `uncaughtException` for a window archive#1089 exists to close.
-    this.spawnedBirth = this.spawnedPid
-      ? await lookupProcessBirthFingerprintAsync(this.spawnedPid)
-      : null;
+    // Registration can fail on an unwritable disk. Retry the lookup only
+    // after attaching every safety listener, since the child may already be exiting.
+    if (!this.spawnedBirth && this.spawnedPid) {
+      const fallback = await lookupProcessBirthFingerprintAsync(
+        this.spawnedPid,
+      );
+      if (proc.exitCode === null && proc.signalCode === null)
+        this.spawnedBirth = fallback;
+    }
 
     const input = Writable.toWeb(this.proc.stdin!);
     const output = Readable.toWeb(
@@ -995,25 +988,40 @@ export class ACPProcess extends EventEmitter {
     return this.connection.notify(method, params);
   }
 
-  /** Destroy the process: SIGTERM → 1s → SIGKILL. */
+  /**
+   * Ask the engine to close, then force termination. POSIX signals the
+   * group. Windows checks each process handle before closing its window
+   * (when present) or terminating it.
+   */
   async destroy(): Promise<void> {
     if (this.destroyed) return;
     if (this.destroyPromise) return this.destroyPromise;
 
     const proc = this.proc;
     const operation = (async () => {
-      if (proc) {
+      if (proc && process.platform === 'win32' && !this.opts.terminateProcess) {
+        try {
+          if (proc.pid && !(await this.stopWindowsEngine(proc.pid, true))) {
+            throw new Error('Windows engine did not confirm exit');
+          }
+        } finally {
+          await closeChildWorkload(proc.pid);
+        }
+      } else if (proc) {
         await (this.opts.terminateProcess ?? forceKillProcess)(proc);
       }
       this.destroyed = true;
       if (this.proc === proc) this.proc = null;
       this.connection = null;
       this._sessionId = null;
-      // A successful graceful destroy removes the registry record so a later
-      // startup sweep does not need to consider this child. Best-effort: a
-      // sweep would also find the child already dead and drop the record.
-      this.releaseOwnedChild?.();
-      this.releaseOwnedChild = null;
+      // A custom terminator can resolve while the engine is still alive.
+      if (
+        !this.opts.terminateProcess ||
+        !this.spawnedPid ||
+        (await this.confirmProcessDead(this.spawnedPid))
+      ) {
+        this.releaseIfConfirmedGone();
+      }
     })();
     this.destroyPromise = operation;
     try {
@@ -1087,16 +1095,8 @@ export class ACPProcess extends EventEmitter {
    * never report `'dead'` therefore still prevents confirmation forever, it
    * just no longer pays for a fingerprint lookup to prove it.
    *
-   * POSIX-only (archive#1863 M1 disclosure): the negative-pid group signal is
-   * a POSIX mechanism. On Windows `process.kill(-pid, …)` does not target a
-   * process group, so this escalation is silently inert there — a Windows
-   * engine whose graceful destroy hung will NOT be reaped by this path. The
-   * sweep in `process-utils.ts` has the same POSIX limit. Routing the
-   * escalation through `terminateProcessTree`'s `taskkill /t` branch would
-   * close the Windows gap but changes what confirmation means there too
-   * (`sendTreeSignal`'s taskkill branch reports success on the helper's exit
-   * code, not on independently observed process death); filed as a follow-up
-   * rather than silently half-fixed.
+   * Windows has no negative-pid signal. Like the startup sweep, verify
+   * the recorded birth and descendant ages before stopping anything.
    */
   async forceGroupKill(): Promise<void> {
     const pid = this.spawnedPid;
@@ -1109,6 +1109,11 @@ export class ACPProcess extends EventEmitter {
         '[ACPProcess] group kill skipped: no pid recorded for this child',
         { command: this.opts.command },
       );
+      return;
+    }
+    if (process.platform === 'win32') {
+      if (await this.stopWindowsEngine(pid, false))
+        this.releaseIfConfirmedGone();
       return;
     }
     let confirmedGone = false;
@@ -1144,9 +1149,44 @@ export class ACPProcess extends EventEmitter {
         FORCE_GROUP_KILL_CONFIRM_MS,
       );
     }
-    if (!confirmedGone) return;
-    this.releaseOwnedChild?.();
-    this.releaseOwnedChild = null;
+    if (confirmedGone) this.releaseIfConfirmedGone();
+  }
+
+  private async stopWindowsEngine(
+    pid: number,
+    graceful: boolean,
+  ): Promise<boolean> {
+    if (quickLivenessGone(pid) && (await this.confirmProcessDead(pid)))
+      return true;
+    try {
+      const table = this.spawnedBirth ? await listWindowsProcesses() : null;
+      const tree =
+        table && this.spawnedBirth
+          ? verifiedWindowsProcessTree(pid, this.spawnedBirth, table)
+          : null;
+      if (tree && table) {
+        await killWindowsProcesses(tree, table, graceful);
+        if (await this.waitUntilProcessGone(pid, FORCE_GROUP_KILL_CONFIRM_MS))
+          return true;
+      }
+    } catch (error) {
+      // A descendant may have resisted termination even if the engine exited.
+      this.opts.logger?.warn?.(
+        '[ACPProcess] Windows process tree stop failed',
+        {
+          pid,
+          error: errorMessage(error),
+        },
+      );
+    }
+    // The engine can exit during the census or while opening a handle.
+    // A different birth also proves that this engine is gone.
+    if (!(await this.survivesCleanup())) return true;
+    this.opts.logger?.warn?.(
+      '[ACPProcess] Windows engine exit unconfirmed, keeping registry record',
+      { pid },
+    );
+    return false;
   }
 
   /**
