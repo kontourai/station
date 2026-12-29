@@ -34,3 +34,11 @@
 .chat-agents-sheet__body .agents-pane {
   padding-inline: 0;
 }
+
+/* Leave room for the engine and model to wrap on narrow phones. */
+@media (max-width: 374px) {
+  .chat-agents-sheet__body .agent-line__open {
+    min-height: 48px;
+    padding-block: calc(var(--k-space-1) / 2);
+  }
+}
