@@ -1,0 +1,73 @@
+{
+  "revision": "04e931252031119af01020771bcc0b9e452706e6",
+
+  "notes": [
+    {"path":"README.md","note":"Checked the README links and installation guidance. The live publication hold changes when a build is offered without changing download channels or the install command.","inputs":["docs/guides/nightly.md"]},
+
+    {"path":"docs/guides/nightly.md","note":"Checked the desktop download guide against the added authorization calls. The same aliases, checksums and updater manifest remain available in the same order.","inputs":["scripts/lib/publish-nightly-desktop.mjs"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked the desktop download guide against the added authorization calls. The same aliases, checksums and updater manifest remain available in the same order.","inputs":["scripts/lib/publish-nightly-desktop.mjs"]},
+
+    {"path":"docs/guides/nightly.md","note":"Compared the publication checks with the packaging manifest table. Authorization before each release mutation preserves signed archive formats and the rolling channel pointer.","inputs":[".github/workflows/portable-nightly-publish.yml"]},
+
+    {"path":"packaging/manifest/README.md","note":"Compared the publication checks with the packaging manifest table. Authorization before each release mutation preserves signed archive formats and the rolling channel pointer.","inputs":[".github/workflows/portable-nightly-publish.yml"]},
+
+    {"path":"docs/guides/android-build.md","note":"Checked the Nightly version-code condition and caller permissions against delivery, channel, signing, icon and store guidance. Only Nightly promotion rechecks landing evidence. The signed IPA build, internal tag route, provider groups and Stable setup stay unchanged.","inputs":[".github/workflows/testflight-delivery.yml"]},
+
+    {"path":"docs/guides/desktop-build.md","note":"Checked the Nightly version-code condition and caller permissions against delivery, channel, signing, icon and store guidance. Only Nightly promotion rechecks landing evidence. The signed IPA build, internal tag route, provider groups and Stable setup stay unchanged.","inputs":[".github/workflows/testflight-delivery.yml"]},
+
+    {"path":"docs/guides/desktop-tray.md","note":"Checked the Nightly version-code condition and caller permissions against delivery, channel, signing, icon and store guidance. Only Nightly promotion rechecks landing evidence. The signed IPA build, internal tag route, provider groups and Stable setup stay unchanged.","inputs":[".github/workflows/testflight-delivery.yml"]},
+
+    {"path":"docs/guides/mobile-release.md","note":"Checked the Nightly version-code condition and caller permissions against delivery, channel, signing, icon and store guidance. Only Nightly promotion rechecks landing evidence. The signed IPA build, internal tag route, provider groups and Stable setup stay unchanged.","inputs":[".github/workflows/testflight-delivery.yml"]},
+
+    {"path":"docs/guides/native-releases.md","note":"Checked the Nightly version-code condition and caller permissions against delivery, channel, signing, icon and store guidance. Only Nightly promotion rechecks landing evidence. The signed IPA build, internal tag route, provider groups and Stable setup stay unchanged.","inputs":[".github/workflows/testflight-delivery.yml"]},
+
+    {"path":"docs/guides/nightly.md","note":"Checked the Nightly version-code condition and caller permissions against delivery, channel, signing, icon and store guidance. Only Nightly promotion rechecks landing evidence. The signed IPA build, internal tag route, provider groups and Stable setup stay unchanged.","inputs":[".github/workflows/testflight-delivery.yml"]},
+
+    {"path":"docs/guides/release-channel-ports.md","note":"Checked the Nightly version-code condition and caller permissions against delivery, channel, signing, icon and store guidance. Only Nightly promotion rechecks landing evidence. The signed IPA build, internal tag route, provider groups and Stable setup stay unchanged.","inputs":[".github/workflows/testflight-delivery.yml"]},
+
+    {"path":"docs/guides/release-rings.md","note":"Checked the Nightly version-code condition and caller permissions against delivery, channel, signing, icon and store guidance. Only Nightly promotion rechecks landing evidence. The signed IPA build, internal tag route, provider groups and Stable setup stay unchanged.","inputs":[".github/workflows/testflight-delivery.yml"]},
+
+    {"path":"docs/guides/releasing.md","note":"Checked the Nightly version-code condition and caller permissions against delivery, channel, signing, icon and store guidance. Only Nightly promotion rechecks landing evidence. The signed IPA build, internal tag route, provider groups and Stable setup stay unchanged.","inputs":[".github/workflows/testflight-delivery.yml"]},
+
+    {"path":"docs/guides/store-entry.md","note":"Checked the Nightly version-code condition and caller permissions against delivery, channel, signing, icon and store guidance. Only Nightly promotion rechecks landing evidence. The signed IPA build, internal tag route, provider groups and Stable setup stay unchanged.","inputs":[".github/workflows/testflight-delivery.yml"]},
+
+    {"path":"docs/guides/store-listing.md","note":"Checked the Nightly version-code condition and caller permissions against delivery, channel, signing, icon and store guidance. Only Nightly promotion rechecks landing evidence. The signed IPA build, internal tag route, provider groups and Stable setup stay unchanged.","inputs":[".github/workflows/testflight-delivery.yml"]},
+
+    {"path":"src-desktop/icons/README.md","note":"Checked the Nightly version-code condition and caller permissions against delivery, channel, signing, icon and store guidance. Only Nightly promotion rechecks landing evidence. The signed IPA build, internal tag route, provider groups and Stable setup stay unchanged.","inputs":[".github/workflows/testflight-delivery.yml"]},
+
+    {"path":"docs/guides/mobile-release.md","note":"Reviewed promotion and source admission against native release, ring, mobile and store guidance. The new checks guard the fence and provider writes while retaining the separate staged cohort, release identities and advisory decision.","inputs":[".github/workflows/nightly-native-cohort.yml"]},
+
+    {"path":"docs/guides/native-releases.md","note":"Reviewed promotion and source admission against native release, ring, mobile and store guidance. The new checks guard the fence and provider writes while retaining the separate staged cohort, release identities and advisory decision.","inputs":[".github/workflows/nightly-native-cohort.yml"]},
+
+    {"path":"docs/guides/nightly.md","note":"Reviewed promotion and source admission against native release, ring, mobile and store guidance. The new checks guard the fence and provider writes while retaining the separate staged cohort, release identities and advisory decision.","inputs":[".github/workflows/nightly-native-cohort.yml"]},
+
+    {"path":"docs/guides/release-rings.md","note":"Reviewed promotion and source admission against native release, ring, mobile and store guidance. The new checks guard the fence and provider writes while retaining the separate staged cohort, release identities and advisory decision.","inputs":[".github/workflows/nightly-native-cohort.yml"]},
+
+    {"path":"docs/guides/releasing.md","note":"Reviewed promotion and source admission against native release, ring, mobile and store guidance. The new checks guard the fence and provider writes while retaining the separate staged cohort, release identities and advisory decision.","inputs":[".github/workflows/nightly-native-cohort.yml"]},
+
+    {"path":"docs/guides/store-entry.md","note":"Reviewed promotion and source admission against native release, ring, mobile and store guidance. The new checks guard the fence and provider writes while retaining the separate staged cohort, release identities and advisory decision.","inputs":[".github/workflows/nightly-native-cohort.yml"]},
+
+    {"path":"docs/guides/store-listing.md","note":"Reviewed promotion and source admission against native release, ring, mobile and store guidance. The new checks guard the fence and provider writes while retaining the separate staged cohort, release identities and advisory decision.","inputs":[".github/workflows/nightly-native-cohort.yml"]},
+
+    {"path":"docs/guides/dependency-security.md","note":"Reviewed event SHA selection, advisory and weight reporting, native staging and publication. The additional hold precedes optional source receipt reuse and guards CLI publication. The security decision, separate full qualification and channel-specific builds still apply.","inputs":[".github/workflows/nightly.yml"]},
+
+    {"path":"docs/guides/mobile-release.md","note":"Reviewed event SHA selection, advisory and weight reporting, native staging and publication. The additional hold precedes optional source receipt reuse and guards CLI publication. The security decision, separate full qualification and channel-specific builds still apply.","inputs":[".github/workflows/nightly.yml"]},
+
+    {"path":"docs/guides/native-releases.md","note":"Reviewed event SHA selection, advisory and weight reporting, native staging and publication. The additional hold precedes optional source receipt reuse and guards CLI publication. The security decision, separate full qualification and channel-specific builds still apply.","inputs":[".github/workflows/nightly.yml"]},
+
+    {"path":"docs/guides/nightly.md","note":"Reviewed event SHA selection, advisory and weight reporting, native staging and publication. The additional hold precedes optional source receipt reuse and guards CLI publication. The security decision, separate full qualification and channel-specific builds still apply.","inputs":[".github/workflows/nightly.yml"]},
+
+    {"path":"docs/guides/release-rings.md","note":"Reviewed event SHA selection, advisory and weight reporting, native staging and publication. The additional hold precedes optional source receipt reuse and guards CLI publication. The security decision, separate full qualification and channel-specific builds still apply.","inputs":[".github/workflows/nightly.yml"]},
+
+    {"path":"docs/guides/releasing.md","note":"Reviewed event SHA selection, advisory and weight reporting, native staging and publication. The additional hold precedes optional source receipt reuse and guards CLI publication. The security decision, separate full qualification and channel-specific builds still apply.","inputs":[".github/workflows/nightly.yml"]},
+
+    {"path":"docs/guides/store-entry.md","note":"Reviewed event SHA selection, advisory and weight reporting, native staging and publication. The additional hold precedes optional source receipt reuse and guards CLI publication. The security decision, separate full qualification and channel-specific builds still apply.","inputs":[".github/workflows/nightly.yml"]},
+
+    {"path":"docs/guides/store-listing.md","note":"Reviewed event SHA selection, advisory and weight reporting, native staging and publication. The additional hold precedes optional source receipt reuse and guards CLI publication. The security decision, separate full qualification and channel-specific builds still apply.","inputs":[".github/workflows/nightly.yml"]},
+
+    {"path":"docs/reference/station-weight.md","note":"Reviewed event SHA selection, advisory and weight reporting, native staging and publication. The additional hold precedes optional source receipt reuse and guards CLI publication. The security decision, separate full qualification and channel-specific builds still apply.","inputs":[".github/workflows/nightly.yml"]},
+
+    {"path":"scripts/README.md","note":"Reviewed event SHA selection, advisory and weight reporting, native staging and publication. The additional hold precedes optional source receipt reuse and guards CLI publication. The security decision, separate full qualification and channel-specific builds still apply.","inputs":[".github/workflows/nightly.yml"]}
+  ]
+}
