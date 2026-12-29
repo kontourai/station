@@ -313,9 +313,12 @@ describe('BuiltinEngineRow', () => {
 
     const user = userEvent.setup();
     const change = screen.getByRole('button', { name: 'Change…' });
-    const file = Promise.withResolvers<void>();
+    let releasePicker!: () => void;
+    const pickerReady = new Promise<void>((resolve) => {
+      releasePicker = resolve;
+    });
     vi.doMock(import('../components/EnginePicker'), async (original) => {
-      await file.promise;
+      await pickerReady;
       return original();
     });
     try {
@@ -326,7 +329,7 @@ describe('BuiltinEngineRow', () => {
       expect(document.activeElement).toBe(waiting);
       expect(within(waiting).getByLabelText('Loading')).toBeTruthy();
     } finally {
-      file.resolve();
+      releasePicker();
       vi.doUnmock('../components/EnginePicker');
     }
 
