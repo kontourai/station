@@ -35,12 +35,13 @@ const rootId='atlas';
 window.focusedChats=[];
 openChatsStore.registerNavigation({focus:target=>window.focusedChats.push(target)});
 const startedAt=new Date(Date.now()-92000).toISOString();
+const start=index=>new Date(Date.parse(startedAt)-index*73000).toISOString();
 const titles=['Set download limit','Save map tiles','Test interrupted saves','Check tile retries','Add elevation profiles','Verify contour intervals','Audit offline search','Sync saved routes','Test airplane mode','Design trail markers','Measure battery use','Fix map rotation','Check route imports'];
 const delegates=[0,1,4,7,9,11];
 const parent=index=>index===2?'worker-1':index===5?'worker-4':rootId;
 const native=(index, name)=>({
   childId:'worker-'+index, title:name, status:'running', producer:'engine-subagent',
-  reporterThreadId:parent(index), startedAt, ...(index===6 ? {} : {controls:{stop:'provider-task-stop'}}),
+  reporterThreadId:parent(index), startedAt:start(index), ...(index===6 ? {} : {controls:{stop:'provider-task-stop'}}),
   ...(index===2 ? {
     kindLabel:'general-purpose', model:{id:'claude-sonnet-5-5',source:'subagent-reply'},
     transcript:{kind:'claude-subagent',sessionId:'atlas-tiles',agentId:'worker-2'}
@@ -51,7 +52,7 @@ const children=threadId=>({
   running:titles.flatMap((name,index)=>!delegates.includes(index)&&parent(index)===threadId?[native(index,name)]:[]),
   settled:threadId===rootId ? [1,2,3,4,5].map(i=>({
     ...native(20+i,i===1 ? undefined : 'Storage check '+i),
-    endedAt:new Date(Date.now()-i*1000).toISOString(),
+    endedAt:new Date(Date.now()-(i-1)*180000-1000).toISOString(),
     ...(i===2 ? {model:{id:'Custom model with a long name for offline map analysis',source:'child-thread'}} : {}),
     ...(i===1 ? {status:'failed',kindLabel:'general-purpose',result:{summary:'No space left for tiles.',source:'tool-return'}} :
       {status:'completed',result:{summary:'Saved the requested tiles.',source:'tool-return'}}),
@@ -65,7 +66,7 @@ window.sessions=[{threadId:rootId,provider:'codex',model:'parent-only',displayTi
         index===1 ? {reportedModel:' ',model:'gpt-5.4'} : {}),controlMode:'station-owned',
       lifecycleState:index===0?'review_pending':'running',pendingReview:index===0,hasActiveTurn:true,status:'running',answerability:{answerable:true},
       childWork:{asChild:{producer:'station-delegate',childId:id,reporterThreadId:id,
-        title:titles[index],status:'running',parent:{taskId:rootId},startedAt,controls:{stop:'delegate-interrupt'}},children:children(id)}};
+        title:titles[index],status:'running',parent:{taskId:rootId},startedAt:start(index),controls:{stop:'delegate-interrupt'}},children:children(id)}};
   }),
 ];
 activeChatsStore.initChat(rootId,{agentSlug:'codex',agentName:'Codex',title,conversationId:rootId});
@@ -206,6 +207,60 @@ test.each([320, 390, 1440])(
       });
       await retry.waitFor({ timeout: 5000 });
       expect(await panel.getByRole('tab').count()).toBe(0);
+      const active = panel.getByRole('button', {
+        name: /Active · 13.*1 needs you/,
+      });
+      const finished = panel.getByRole('button', {
+        name: /Finished · 5.*1 failed/,
+      });
+      await active.waitFor();
+      expect(await finished.count()).toBe(1);
+      if (mobile) {
+        expect((await active.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+        await active.tap();
+      } else await active.press('Enter');
+      expect(await retry.isVisible()).toBe(false);
+      expect(await finished.isVisible()).toBe(true);
+      const ended = panel.getByRole('button', { name: /Open general-purpose/ });
+      expect(await ended.locator('.agent-line__elapsed').textContent()).toMatch(
+        /^Ended (just now|1m ago)$/,
+      );
+      expect(await ended.getAttribute('title')).toMatch(
+        /Started .+ · Ended .+ · Ran for/,
+      );
+      const details = ended.locator('.agent-line__details');
+      if (mobile) {
+        const box = (await ended.boundingBox())!;
+        const client = await page.context().newCDPSession(page);
+        await client.send('Input.dispatchTouchEvent', {
+          type: 'touchStart',
+          touchPoints: [
+            { x: box.x + box.width / 2, y: box.y + box.height / 2 },
+          ],
+        });
+        await details.waitFor({ timeout: 3000 });
+        await client.send('Input.dispatchTouchEvent', {
+          type: 'touchEnd',
+          touchPoints: [],
+        });
+        await client.detach();
+      } else await ended.click({ button: 'right' });
+      expect(await details.textContent()).toBe(
+        await ended.getAttribute('aria-description'),
+      );
+      expect(
+        await page.evaluate(() => Reflect.get(window, 'opened')),
+      ).toBeUndefined();
+      expect(await ended.locator('[data-kind="failed"]').isVisible()).toBe(
+        true,
+      );
+      await active.focus();
+      expect(await details.count()).toBe(0);
+      if (mobile) await active.tap();
+      else await active.press('Enter');
+      await retry.waitFor();
+      expect(await retry.getAttribute('title')).toContain('Started ');
+
       expect(
         await panel
           .getByRole('button', { name: /Stop Check tile retries/ })

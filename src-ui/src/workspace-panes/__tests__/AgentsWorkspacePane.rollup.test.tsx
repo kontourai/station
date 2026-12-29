@@ -303,10 +303,6 @@ const reply = (threadId: string, itemId: string, delta: string) => ({
   delta,
 });
 
-const summary = (container: HTMLElement) =>
-  [...container.querySelectorAll('.agents-pane__summary > span')].map(
-    (node) => node.textContent,
-  );
 function row(title: string) {
   const item = screen.getByText(title).closest('li');
   if (!item) throw new Error(`Missing agent row for ${title}`);
@@ -341,13 +337,25 @@ test('the rollup counts children by state and puts the one waiting on the reader
 
   expect(row('Port the parser').textContent).toContain('Release reviewer');
   expect(screen.queryByText('Run the focused tests')).toBeNull();
-  expect(summary(container)).toEqual([
-    '1 needs you',
-    '1 running',
-    '1 failed',
-    '1 finished',
-    '1 stopped',
-  ]);
+  const active = screen.getByRole('button', {
+    name: /Active · 2.*1 needs you/,
+  });
+  const finished = screen.getByRole('button', {
+    name: /Finished · 3.*1 failed/,
+  });
+  expect(
+    within(
+      screen.getByRole('list', { name: 'Finished agents in this chat' }),
+    ).getByText('Migrate the schema'),
+  ).toBeTruthy();
+  expect(within(row('Rename the module')).getByText('Canceled')).toBeTruthy();
+  fireEvent.click(finished);
+  expect(finished.getAttribute('aria-expanded')).toBe('false');
+  expect(finished.textContent).toContain('1 failed');
+  expect(screen.queryByText('Migrate the schema')).toBeNull();
+  expect(active.getAttribute('aria-expanded')).toBe('true');
+  fireEvent.click(finished);
+  expect(screen.getByText('Migrate the schema')).toBeTruthy();
   const ask = row('Publish the package');
   expect(within(ask).getByText('Needs approval')).toBeTruthy();
   expect(within(ask).queryByText('Working')).toBeNull();
@@ -458,7 +466,7 @@ test('one child stays calm: no count line, and facts nobody holds are left out',
   delegate('del-1', 'Audit the dependencies', 'turn.completed');
   const { container } = render(<AgentsWorkspacePane />);
   expect(screen.getByText('Run finished')).toBeTruthy();
-  expect(summary(container)).toEqual([]);
+  expect(screen.queryByRole('button', { name: /Finished ·/ })).toBeNull();
   expect(container.querySelector('.agents-pane__result')).toBeNull();
   expect(container.querySelector('.agents-pane__pull-request')).toBeNull();
 });
@@ -505,7 +513,10 @@ test('fifty children keep the ones to act on ahead of the finished ones', () => 
     }),
   ];
   const { container } = render(<AgentsWorkspacePane />);
-  expect(summary(container)).toEqual(['2 need you', '48 finished']);
+  expect(
+    screen.getByRole('button', { name: /Active · 2.*2 need you/ }),
+  ).toBeTruthy();
+  expect(screen.getByRole('button', { name: /Finished · 48/ })).toBeTruthy();
   const rows = [...container.querySelectorAll('li')];
   expect(rows).toHaveLength(5);
   fireEvent.click(screen.getByRole('button', { name: '45 older results' }));
@@ -671,6 +682,29 @@ test('the pane keeps an active descendant beside its finished parent and promote
   );
   expect(rows.indexOf(row('Review wording'))).toBe(2);
   expect(screen.getAllByText('Download maps')).toHaveLength(1);
+});
+
+test('a failure older than the preview stays counted and appears below the newest results', () => {
+  delegate('error', 'Read tiles', 'runtime.error');
+  for (let index = 1; index <= 3; index++) {
+    const threadId = `recent-${index}`;
+    delegate(threadId, `Recent ${index}`);
+    ingest({
+      threadId,
+      method: 'turn.completed',
+      createdAt: at(40 + index),
+      turnId: `${threadId}-turn`,
+    });
+  }
+  render(<AgentsWorkspacePane />);
+  expect(
+    screen.getByRole('button', { name: /Finished · 4.*1 failed/ }),
+  ).toBeTruthy();
+  expect(screen.queryByText('Read tiles')).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: '1 older result' }));
+  expect(screen.getAllByRole('listitem').at(-1)?.textContent).toContain(
+    'Read tiles',
+  );
 });
 
 test('three newest results are visible and older results expand without changing the active chat', () => {

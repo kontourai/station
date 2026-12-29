@@ -280,7 +280,7 @@ test('the chat combines live delegates and its own earlier results', () => {
     'Audit the dependencies',
   ]);
   expect(
-    screen.getByRole('list', { name: 'Agents in this chat' }),
+    screen.getByRole('list', { name: 'Active agents in this chat' }),
   ).toBeTruthy();
   expect(screen.getByText('Audit the dependencies')).toBeTruthy();
   // A tap opens the delegate in its own chat.
@@ -337,7 +337,7 @@ test('the chat combines live delegates and its own earlier results', () => {
     ).finished.map((entry) => [entry.title, entry.state]),
   ).toEqual([['Audit the dependencies', 'completed']]);
   expect(
-    screen.getByRole('list', { name: 'Agents in this chat' }),
+    screen.getByRole('list', { name: 'Finished agents in this chat' }),
   ).toBeTruthy();
   expect(screen.getAllByText('Run finished')).toHaveLength(2);
   // Delegate rows do not need the bounded subagent-history qualifier.
@@ -386,7 +386,7 @@ test('#2457: a live Claude child with its cell wired shows exactly ONE Stop — 
   const { container } = render(<AgentsWorkspacePane />);
   // Per chat: ONE row, the contract's, with ONE Stop.
   expect(
-    screen.getByRole('list', { name: 'Agents in this chat' }),
+    screen.getByRole('list', { name: 'Active agents in this chat' }),
   ).toBeTruthy();
   expect(screen.getAllByText('Investigate flaky test')).toHaveLength(1);
   expect(stopButtons()).toHaveLength(1);
@@ -480,7 +480,7 @@ test('a Codex child with no stop seam gets no Stop per chat', () => {
   });
   render(<AgentsWorkspacePane />);
   expect(
-    screen.getByRole('list', { name: 'Agents in this chat' }),
+    screen.getByRole('list', { name: 'Active agents in this chat' }),
   ).toBeTruthy();
   expect(screen.getAllByText('Survey the repo')).toHaveLength(1);
   expect(stopButtons()).toHaveLength(0);
@@ -514,7 +514,7 @@ test('a settle the chat registry has not caught up with shows the child once, fi
   render(<AgentsWorkspacePane />);
   expect(screen.queryByRole('heading', { name: /^Running/ })).toBeNull();
   expect(
-    screen.getByRole('list', { name: 'Agents in this chat' }),
+    screen.getByRole('list', { name: 'Finished agents in this chat' }),
   ).toBeTruthy();
   expect(screen.getAllByText('Investigate flaky test')).toHaveLength(1);
   expect(stopButtons()).toHaveLength(0);
@@ -795,7 +795,7 @@ test('a subagent only the session read model reports is listed under This chat',
   expect(screen.queryByRole('tab')).toBeNull();
   expect(screen.queryByText('No agents yet')).toBeNull();
   expect(
-    screen.getByRole('list', { name: 'Agents in this chat' }),
+    screen.getByRole('list', { name: 'Active agents in this chat' }),
   ).toBeTruthy();
   expect(rowTitles(container)).toEqual(
     expect.arrayContaining([

@@ -39,6 +39,7 @@ import {
 import { LiveStatusGlyph } from '../../components/status/LiveStatusGlyph';
 import type { StationConnection } from '../../connections/station-connection';
 import { useModelName } from '../../contexts/ModelNameContext';
+import { useLongPress } from '../../hooks/useLongPress';
 import {
   CHILD_WORK_MODEL_SOURCE_TEXT,
   childWorkKindLabel,
@@ -49,6 +50,7 @@ import {
   formatChildWorkElapsed,
   latestChildTool,
 } from '../../utils/child-work-display';
+import { absoluteTime, relativeTime } from '../../utils/relativeTime';
 import type { SessionIconAgent } from '../../utils/sessionDisplay';
 import type {
   ChildWorkProvenance,
@@ -164,6 +166,14 @@ export function ChildWorkRow({
   const stopRequested =
     (stopMutation.isPending || stopMutation.isSuccess) && !noActiveTask;
 
+  const start = useMemo(
+    () => compact && absoluteTime(row.startedAtMs ?? 0),
+    [compact, row.startedAtMs],
+  );
+  const end = useMemo(
+    () => compact && !running && absoluteTime(row.endedAtMs ?? 0),
+    [compact, running, row.endedAtMs],
+  );
   const elapsedMs =
     row.startedAtMs === undefined
       ? undefined
@@ -219,6 +229,13 @@ export function ChildWorkRow({
     if (onOpenChild) onOpenChild(item, row.title);
     else onOpenSession(sessionHandle?.threadId ?? item.childId);
   };
+  const timingGesture = useLongPress({
+    onLongPress: (button) => {
+      button.focus({ preventScroll: true });
+      setExpanded(true);
+    },
+    onClick: open,
+  });
   const stopControl = row.stop && (
     <ConversationStopControl
       intent={isDelegate ? { kind: 'task', name: row.title } : { kind: 'turn' }}
@@ -289,6 +306,23 @@ export function ChildWorkRow({
       : label;
     const delegateName = agent?.name !== engine && agent?.name;
     const noStop = running && !row.stop && !unavailable;
+    const timing = [
+      start && `Started ${start}`,
+      end && `Ended ${end}`,
+      end &&
+        start &&
+        elapsedMs !== undefined &&
+        elapsedMs >= 0 &&
+        `Ran for ${formatChildWorkElapsed(elapsedMs)}`,
+    ]
+      .filter(Boolean)
+      .join(' · ');
+    const time =
+      end && row.endedAtMs !== undefined
+        ? `Ended ${relativeTime(row.endedAtMs, now, 'explicit')}`
+        : running && start && elapsedMs !== undefined && elapsedMs >= 0
+          ? formatChildWorkElapsed(elapsedMs)
+          : undefined;
     const detail = [delegateName, engine, agentName, modelLabel, branch]
       .filter(Boolean)
       .join(' · ');
@@ -306,13 +340,15 @@ export function ChildWorkRow({
       >
         <button
           className="agent-line__open"
+          aria-description={timing || undefined}
           type="button"
           disabled={!openable}
           title={
             unavailableHint('view this work') ??
-            [row.title, kind, state, detail].filter(Boolean).join(' · ')
+            [row.title, kind, state, detail, timing].filter(Boolean).join(' · ')
           }
-          onClick={open}
+          {...(timing ? timingGesture : { onClick: open })}
+          onBlur={() => setExpanded(false)}
         >
           {openable && (
             <>
@@ -333,15 +369,16 @@ export function ChildWorkRow({
                 {status === 'running' && !row.attention && (
                   <LiveStatusGlyph kind="working" animate={false} />
                 )}
-                {elapsedMs !== undefined && (
-                  <span className="agent-line__elapsed">
-                    {formatChildWorkElapsed(elapsedMs)}
-                  </span>
-                )}
+                {time && <span className="agent-line__elapsed">{time}</span>}
               </span>
             </span>{' '}
             <span className="agent-line__meta">
-              <span className="agent-line__state">{state}</span>
+              <span className="agent-line__state">
+                {status === 'failed' && (
+                  <LiveStatusGlyph kind="failed" animate={false} />
+                )}
+                {state}
+              </span>
               <span className="agent-line__kind">{kind}</span>
               {noStop &&
                 (row.stopEndsParentTurn ? (
@@ -389,6 +426,9 @@ export function ChildWorkRow({
                 </span>
               )}
             </span>{' '}
+            {expanded && timing && (
+              <span className="agent-line__details">{timing}</span>
+            )}
             {outcome}
             {!isDelegate && summary && (
               <span className="agents-pane__result">{summary}</span>
