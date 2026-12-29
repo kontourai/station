@@ -1429,7 +1429,9 @@ which of them GitHub requires.
 
 An empty test selection, no UI build input and no native input are results: the
 plan or classifier says so. A skipped, missing, deferred, cancelled or
-unmeasured part is not. The status stays pending for a fork, for a run from
+unmeasured part is not. When the plan defers tests to the full regression, the
+status says "provisional". That is the same bound as in the merge queue, and
+not the same as an empty plan. The status stays pending for a fork, for a run from
 before these checks, and while another open pull request on the same commit
 lacks its own proof. Landing does not chase main: a proof stays valid while
 its base is an ancestor of main.

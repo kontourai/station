@@ -930,7 +930,10 @@ export async function reconcileSourceVerification({
       );
       // A merge-group head never lands by this proof, so it gets none.
       const landing = landings.length
-        ? combinedVerdict(landings, 'Every landing check passed on this head')
+        ? combinedVerdict(
+            landings,
+            `Every landing check passed on this head${landings.some((value) => value.description.endsWith(PROVISIONAL_NOTE)) ? PROVISIONAL_NOTE : ''}`,
+          )
         : undefined;
       return {
         verdict,

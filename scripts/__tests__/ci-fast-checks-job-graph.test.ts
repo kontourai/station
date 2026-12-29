@@ -407,6 +407,7 @@ function runStep(
   state: State,
   id: string,
   name: string,
+  event = 'push',
 ) {
   const step = (
     jobs[id] as Job & { steps: Array<{ name?: string; run?: string }> }
@@ -421,6 +422,7 @@ function runStep(
       env: {
         PATH: process.env.PATH ?? '',
         GITHUB_OUTPUT: output,
+        EVENT: event,
         NEEDS: JSON.stringify(
           Object.fromEntries(
             needsOf(jobs[id]).map((need) => [
@@ -441,12 +443,17 @@ function runStep(
 }
 
 /** 'complete', or the notice that names what the run lacks. */
-function judgeLanding(jobs: Record<string, Job>, state: State) {
+function judgeLanding(
+  jobs: Record<string, Job>,
+  state: State,
+  event = 'pull_request_target',
+) {
   const { status, stdout, output } = runStep(
     jobs,
     state,
     'fast-checks',
     'Judge the complete landing proof',
+    event,
   );
   expect(status).toBe(0);
   return output === 'complete=true\n' ? 'complete' : stdout;
@@ -461,7 +468,21 @@ describe('the landing proof of one run', () => {
       const state = simulate(jobs, context, {
         outputs: { ...outputs, ...COMPLETE },
       });
-      expect(judgeLanding(jobs, state)).toBe('complete');
+      expect(judgeLanding(jobs, state, context.event)).toBe('complete');
+    },
+  );
+
+  test.each(['skipped', 'cancelled', 'failure', 'success'] as const)(
+    'a pull request without a measured start is incomplete when its admission is %s',
+    (admission) => {
+      const state = simulate(jobs, sameRepositoryPr, {
+        outputs: { 'fast-checks-plan': COMPLETE['fast-checks-plan'] },
+      });
+      state.results.set('pr-admission', admission);
+      state.results.set('ui-bundle-delta', 'skipped');
+      expect(judgeLanding(jobs, state)).toContain('cold Home');
+      // An event nobody listed is not exempt either.
+      expect(judgeLanding(jobs, state, '')).toContain('cold Home');
     },
   );
 
@@ -558,15 +579,19 @@ describe('the verdict about a commit on main', () => {
     classify: Record<string, string>,
     outcomes: Record<string, Result> = {},
     landing = 'true',
+    coverage = 'planned',
   ) =>
     simulate(jobs, push, {
-      outputs: { ...COMPLETE, classify, 'fast-checks': { landing } },
+      outputs: { ...COMPLETE, classify, 'fast-checks': { landing, coverage } },
       outcomes,
     });
 
   test('needs the complete lane, or the answer that nothing needs it', () => {
     expect(verdict(landed({ heavy: 'true', base }))).toBe(0);
     expect(verdict(landed({ heavy: 'false', base }))).toBe(0);
+    expect(
+      verdict(landed({ heavy: 'true', base }, {}, 'true', 'provisional')),
+    ).toBe(0);
   });
 
   test.each<[string, State]>([
@@ -575,6 +600,10 @@ describe('the verdict about a commit on main', () => {
       landed({ heavy: 'true', base }, { 'fast-checks': 'failure' }),
     ],
     ['an incomplete lane', landed({ heavy: 'true', base }, {}, '')],
+    [
+      'a lane that did not say what it covered',
+      landed({ heavy: 'true', base }, {}, 'true', ''),
+    ],
     ['an unknown range', landed({ heavy: 'true' })],
     ['a range that could not be found', landed({}, { classify: 'failure' })],
     ['no answer about the lane', landed({ base })],

@@ -582,6 +582,19 @@ describe('source verification reconciler API boundary', () => {
       expect(state.posts.at(-1)?.state).toBe(source);
     });
 
+    test('says so when the plan deferred tests', async () => {
+      const { state, landing } = landingFixture();
+      steps(state).push({
+        name: FAST_CHECKS_PROVISIONAL_STEP,
+        conclusion: 'success',
+      });
+      const { state: verdict, description } = await landing();
+      expect(verdict).toBe('success');
+      expect(description).toContain('provisional');
+      // GitHub refuses a longer status description.
+      expect(description.length).toBeLessThanOrEqual(140);
+    });
+
     test('accepts an iPhone build that the trusted classifier excluded', async () => {
       const { state, landing } = landingFixture();
       const [ios] = state.jobs.get(125)!;

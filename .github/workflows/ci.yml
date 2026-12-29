@@ -936,6 +936,9 @@ jobs:
     timeout-minutes: 10
     outputs:
       landing: ${{ steps.landing.outputs.complete }}
+      # Tests the plan deferred, unlike an empty plan, were needed and did not
+      # run here. The queue accepts that bound too, but it has to stay visible.
+      coverage: ${{ steps.verify.outputs.provisional == 'true' && 'provisional' || steps.verify.outcome == 'success' && 'planned' || '' }}
     steps:
       # Base-controlled under pull_request_target: this shell comes from the
       # base branch's workflow, so the job-result half of the verdict cannot
@@ -1049,20 +1052,22 @@ jobs:
         id: landing
         if: ${{ needs.pr-admission.outputs.heavy != 'false' }}
         env:
+          EVENT: ${{ github.event_name }}
           NEEDS: ${{ toJSON(needs) }}
         run: |
+          # Only the event exempts the start size, never a skipped admission.
           missing=$(echo "$NEEDS" | jq -r '
             [
               (if .["fast-checks-plan"].outputs.legacy != "false" then "the sharded test plan" else empty end),
               (if .["fast-checks-plan"].outputs["integration-ready"] != "true" then "a valid integration plan" else empty end),
               (if .["repo-scans"].result != "success" then "the repository source scans" else empty end),
-              (if .["pr-admission"].result == "skipped" or
+              (if ($event == "merge_group" or $event == "push" or $event == "workflow_dispatch") or
                   (.["ui-bundle-delta"].result == "success" and
                     (.["ui-bundle-delta"].outputs["first-paint"] |
                       . == "pass" or . == "not-applicable" or
                       (. == "regression" and $paint == "true")))
                then empty else "the cold Home start size" end)
-            ] | join(", ")' --arg paint "$(echo "$NEEDS" | jq -r '.["pr-admission"].outputs["paint-approved"] // ""')")
+            ] | join(", ")' --arg event "$EVENT" --arg paint "$(echo "$NEEDS" | jq -r '.["pr-admission"].outputs["paint-approved"] // ""')")
           if [ -n "$missing" ]; then
             echo "::warning title=No landing proof::This run lacks $missing. Merge main if the branch is older than these checks; otherwise read that job and re-run it."
             exit 0
@@ -1588,10 +1593,14 @@ jobs:
             .classify.result == "success" and
             (.classify.outputs.base | test("^[0-9a-f]{40}$")) and
             (
-              (.classify.outputs.heavy == "true" and .["fast-checks"].result == "success" and .["fast-checks"].outputs.landing == "true") or
+              (.classify.outputs.heavy == "true" and .["fast-checks"].result == "success" and .["fast-checks"].outputs.landing == "true" and
+                (.["fast-checks"].outputs.coverage | . == "planned" or . == "provisional")) or
               (.classify.outputs.heavy == "false" and .["fast-checks"].result == "skipped")
             )
           ' > /dev/null
+      - name: Mark the landing verdict provisional
+        if: ${{ needs.fast-checks.outputs.coverage == 'provisional' }}
+        run: echo "tests that the plan deferred still belong to the full regression"
 
   diff:
     if: github.event_name == 'merge_group'

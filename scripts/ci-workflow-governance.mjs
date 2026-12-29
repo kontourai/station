@@ -634,20 +634,25 @@ export const LANDING_JUDGE_STEP = Object.freeze({
   name: 'Judge the complete landing proof',
   id: 'landing',
   if: HEAVY_CHECKS_RUN_IF,
-  // biome-ignore lint/suspicious/noTemplateCurlyInString: literal GitHub expression.
-  env: { NEEDS: '${{ toJSON(needs) }}' },
-  run: `missing=$(echo "$NEEDS" | jq -r '
+  env: {
+    // biome-ignore lint/suspicious/noTemplateCurlyInString: literal GitHub expression.
+    EVENT: '${{ github.event_name }}',
+    // biome-ignore lint/suspicious/noTemplateCurlyInString: literal GitHub expression.
+    NEEDS: '${{ toJSON(needs) }}',
+  },
+  run: `# Only the event exempts the start size, never a skipped admission.
+missing=$(echo "$NEEDS" | jq -r '
   [
     (if .["fast-checks-plan"].outputs.legacy != "false" then "the sharded test plan" else empty end),
     (if .["fast-checks-plan"].outputs["integration-ready"] != "true" then "a valid integration plan" else empty end),
     (if .["repo-scans"].result != "success" then "the repository source scans" else empty end),
-    (if .["pr-admission"].result == "skipped" or
+    (if ($event == "merge_group" or $event == "push" or $event == "workflow_dispatch") or
         (.["ui-bundle-delta"].result == "success" and
           (.["ui-bundle-delta"].outputs["first-paint"] |
             . == "pass" or . == "not-applicable" or
             (. == "regression" and $paint == "true")))
      then empty else "the cold Home start size" end)
-  ] | join(", ")' --arg paint "$(echo "$NEEDS" | jq -r '.["pr-admission"].outputs["paint-approved"] // ""')")
+  ] | join(", ")' --arg event "$EVENT" --arg paint "$(echo "$NEEDS" | jq -r '.["pr-admission"].outputs["paint-approved"] // ""')")
 if [ -n "$missing" ]; then
   echo "::warning title=No landing proof::This run lacks $missing. Merge main if the branch is older than these checks; otherwise read that job and re-run it."
   exit 0
@@ -655,6 +660,10 @@ fi
 echo "complete=true" >> "$GITHUB_OUTPUT"
 `,
 });
+/** An empty plan is `planned`; tests the plan deferred make it `provisional`. */
+const LANDING_COVERAGE_OUTPUT =
+  // biome-ignore lint/suspicious/noTemplateCurlyInString: literal GitHub expression.
+  "${{ steps.verify.outputs.provisional == 'true' && 'provisional' || steps.verify.outcome == 'success' && 'planned' || '' }}";
 export const LANDING_RECORD_STEP = Object.freeze({
   name: LANDING_PROOF_STEP,
   // biome-ignore lint/suspicious/noTemplateCurlyInString: literal GitHub expression.
@@ -806,7 +815,8 @@ export function collectRequiredBrowserSmokeFindings(workflowText) {
     judged <= steps(job).indexOf(aggregate[0]) ||
     !pinned(steps(job)[judged], LANDING_JUDGE_STEP) ||
     !pinned(steps(job)[judged + 1], LANDING_RECORD_STEP) ||
-    !sameList(Object.keys(job.outputs ?? {}), ['landing']) ||
+    !sameList(Object.keys(job.outputs ?? {}), ['landing', 'coverage']) ||
+    job.outputs.coverage !== LANDING_COVERAGE_OUTPUT ||
     job.outputs.landing !== `\${{ steps.landing.outputs.complete }}` ||
     jobs['ui-bundle-delta']?.outputs?.['first-paint'] !==
       `\${{ steps.delta.outputs.first-paint }}`
