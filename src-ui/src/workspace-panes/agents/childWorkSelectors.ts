@@ -486,17 +486,17 @@ export function selectChatChildWork(
             endedAtMs ?? input.settledObservedAt?.[key] ?? startedAtMs ?? 0,
             ...nested.map((f) => f.time),
           )
-        : (startedAtMs ?? Infinity);
+        : Math.max(
+            startedAtMs ?? 0,
+            ...nested.filter((f) => f.rank < 2).map((f) => f.time),
+          );
     return { rank, time, rows: [row, ...nested.flatMap((f) => f.rows)] };
   }
   function ordered(items: ChildWorkItem[], level: number): AgentFamily[] {
     return items
       .map((item) => family(item, level))
       .filter((f): f is AgentFamily => !!f)
-      .sort(
-        (a, b) =>
-          a.rank - b.rank || (a.rank === 2 ? b.time - a.time : a.time - b.time),
-      );
+      .sort((a, b) => a.rank - b.rank || b.time - a.time);
   }
   const families = ordered(roots, 0);
   return {

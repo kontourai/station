@@ -176,6 +176,7 @@
   flex: none;
 }
 .agent-line__elapsed,
+.agent-line__details,
 .agent-line__meta {
   font-size: var(--k-text-sm);
   color: var(--k-text-muted);
@@ -227,7 +228,7 @@
   overflow-wrap: anywhere;
 }
 /* In the sheet the leading glyph identifies the kind of work. The
-   activity ring beside the clock uses the same key as the summary. */
+   activity ring beside the clock matches the Active heading. */
 .agent-line__timing {
   display: inline-flex;
   align-items: center;
@@ -268,9 +269,6 @@
   .agent-line__route {
     column-gap: var(--k-space-3);
   }
-  .agents-pane__summary {
-    justify-content: space-between;
-  }
   .agent-line__linked {
     color: var(--st-info-ink);
     font-weight: var(--st-w-medium);
@@ -290,16 +288,15 @@
   .agent-line__body strong {
     font-size: var(--st-heading);
   }
-  .agents-pane__summary > span {
-    flex-direction: column;
-    flex: 1 0 auto;
-  }
 }
 
 .agent-line[data-status="running"] .agent-line__state {
   color: var(--st-info-ink);
 }
 .agent-line[data-status="failed"] .agent-line__state {
+  display: inline-flex;
+  gap: var(--k-space-1);
+  align-items: center;
   color: var(--st-danger-ink);
 }
 .agent-line[data-waiting="true"] .agent-line__state {
@@ -317,33 +314,33 @@
   font-size: var(--k-text-sm);
 }
 
-.agents-pane__summary {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--k-space-1) var(--k-space-2);
+.agents-pane__section h3 {
   margin: 0;
-  padding: var(--k-space-2) var(--k-space-1);
-  font-variant-numeric: tabular-nums;
+  background: var(--k-panel-raised);
   border-bottom: var(--k-border-thin) solid var(--k-line);
-  color: var(--k-text-muted);
+}
+.agents-pane__section .disclosure-toggle {
+  inline-size: 100%;
+  min-block-size: var(--touch-target-min, 32px);
+  padding: var(--k-space-1) var(--k-space-2);
   font-size: var(--k-text-sm);
 }
-
-.agents-pane__summary > span {
-  display: inline-flex;
+.agents-pane__section .disclosure-toggle__label {
+  display: flex;
+  flex: 1;
+  gap: var(--k-space-2);
   align-items: center;
-  gap: var(--k-space-1);
+  flex-wrap: wrap;
+  --work-group-label-size: var(--k-text-sm);
 }
-
-/* The two counts that ask for a look; the words carry the meaning. */
-.agents-pane__summary [data-count="needs-you"] {
+.agents-pane__section .work-group-label {
+  margin-inline-end: auto;
+}
+.agents-pane__section [data-count="needs-you"] {
   color: var(--st-warning-ink);
-  font-weight: 600;
 }
-
-.agents-pane__summary [data-count="failed"] {
+.agents-pane__section [data-count="failed"] {
   color: var(--st-danger-ink);
-  font-weight: 600;
 }
 
 /* What a delegate brought back: its last words, then its pull request. */

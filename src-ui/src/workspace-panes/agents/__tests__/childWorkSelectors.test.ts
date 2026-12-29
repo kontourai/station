@@ -300,6 +300,31 @@ describe('nesting and time', () => {
     ]);
   });
 
+  test('attention comes first, then the most recently started work with its family, then undated work', () => {
+    const start = (minute: number) =>
+      new Date(Date.UTC(2026, 9, 1, 0, minute)).toISOString();
+    const view = selectChatChildWork(
+      input(
+        [
+          delegate('old', { parent: { taskId: 'here' }, startedAt: start(2) }),
+          delegate('missing', { parent: { taskId: 'here' } }),
+          delegate('new', { parent: { taskId: 'here' }, startedAt: start(4) }),
+          delegate('ask', { parent: { taskId: 'here' }, startedAt: start(1) }),
+        ],
+        [engineItem('old', 'child', { startedAt: start(5) })],
+        { attentionOf: (id) => (id === 'ask' ? 'Needs approval' : undefined) },
+      ),
+      'here',
+    );
+    expect(view.running.map((row) => row.item.childId)).toEqual([
+      'ask',
+      'old',
+      'child',
+      'new',
+      'missing',
+    ]);
+  });
+
   test('elapsed has a start only when one was reported or the spawning tool card carries one', () => {
     const view = selectChatChildWork(
       input(
