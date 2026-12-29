@@ -535,9 +535,17 @@ function ResponsiveDialogFrame({
     const panel = panelRef.current;
     const targets = returnFocusRef.current ?? [];
     return () => {
+      // The replacement has run its layout effects. If it took focus,
+      // only its own return should run, even if it closes in this frame.
+      if (
+        waitingForDialog &&
+        document.activeElement !== document.body &&
+        !panel?.contains(document.activeElement)
+      )
+        return;
       restoreFrame.current = restoreReturnFocus(targets, panel);
     };
-  }, [open, restoreFocusOnClose]);
+  }, [open, restoreFocusOnClose, waitingForDialog]);
 
   // A control that is disabled or removed while it holds focus (a primary
   // button that goes off while its write is pending) strands focus on `body`,

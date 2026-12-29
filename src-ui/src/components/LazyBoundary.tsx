@@ -10,6 +10,7 @@ import {
   Suspense,
   useContext,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -452,6 +453,22 @@ class LazyImportErrorBoundary extends Component<
   }
 }
 
+/**
+ * Mount first inside Suspense. Menus and SDK dialogs capture the active
+ * control in their own effects and cannot read the dialog's opener chain.
+ * Only hand it back when the loading panel's removal left focus on body.
+ */
+function RestoreWindowOpener() {
+  const opener = useContext(DialogOpener);
+  useLayoutEffect(() => {
+    const trigger = opener?.current?.[0];
+    if (trigger?.isConnected && document.activeElement === document.body) {
+      trigger.focus({ preventScroll: true });
+    }
+  }, [opener]);
+  return null;
+}
+
 /** Only `onClose` is asked for when the part's own props don't have one. */
 type OpenedWindow<Props> = Props extends { onClose: () => void }
   ? Omit<WaitingWindow, 'onClose'> & Partial<Pick<WaitingWindow, 'onClose'>>
@@ -551,6 +568,7 @@ export function LazyBoundary<Props extends object>({
           opened ? <LatePartWindow {...(opened as WaitingWindow)} /> : pending
         }
       >
+        {opened || pending ? <RestoreWindowOpener /> : null}
         {createElement(component as ComponentType<Props>, componentProps)}
       </Suspense>
     </LazyImportErrorBoundary>

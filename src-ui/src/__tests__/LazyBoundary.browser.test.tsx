@@ -52,6 +52,54 @@ test('remounts a real lazy surface twice with the same settled loader promise', 
   }
 });
 
+// Open chat uses the SDK's own dialog inside the dock's two lazy boundaries.
+test('the chat picker returns focus after replacing its loading dialog', async () => {
+  const { browser, page, errors } = await scrollBrowserFixture(`
+    import { useState } from 'react';
+    import { createRoot } from 'react-dom/client';
+    import { AutoSelectModal } from './src-ui/src/components/modals/AutoSelectModal';
+    import { LazyBoundary } from './src-ui/src/components/LazyBoundary';
+
+    const load = () => new Promise(resolve => {
+      window.addEventListener('deliver', () => resolve({
+        default: ({ onClose }) => <AutoSelectModal isOpen title="Open chat" placeholder="Search chats" items={[]} onClose={onClose} onSelect={() => {}} />,
+      }), { once: true });
+    });
+    function Harness() {
+      const [open, setOpen] = useState(false);
+      return <>
+        <button onClick={() => setOpen(true)}>Open chat</button>
+        {open && <LazyBoundary load={load} opens={{ title: 'Open chat' }} componentProps={{ onClose: () => setOpen(false) }} />}
+      </>;
+    }
+    createRoot(document.getElementById('root')).render(<Harness />);
+  `);
+  try {
+    const opener = page.getByRole('button', { name: 'Open chat' });
+    await opener.press('Enter');
+    const waiting = page.getByRole('dialog', { name: 'Open chat' });
+    await waiting.getByLabel('Loading').waitFor();
+    expect(
+      await waiting.evaluate((el) => el.contains(document.activeElement)),
+    ).toBe(true);
+    await page.evaluate(() => window.dispatchEvent(new Event('deliver')));
+    const search = page.getByRole('textbox', { name: 'Search chats' });
+    await search.waitFor();
+    expect(await search.evaluate((el) => el === document.activeElement)).toBe(
+      true,
+    );
+    await page.keyboard.press('Escape');
+    await search.waitFor({ state: 'detached' });
+    await page.evaluate(() => new Promise(requestAnimationFrame));
+    expect(await opener.evaluate((el) => el === document.activeElement)).toBe(
+      true,
+    );
+    expect(errors).toEqual([]);
+  } finally {
+    await browser.close();
+  }
+});
+
 const windowFixture = `
 import { useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -60,8 +108,9 @@ import { inItsWindow, latePart } from './src-ui/src/components/LazyBoundary';
 
 const Options = latePart(
   () => new Promise(resolve => {
-    window.addEventListener('deliver', () => resolve({
-      default: ({ open, onClose }) => open && <Dialog title="Options" onClose={onClose}>Ready</Dialog>,
+    window.addEventListener('deliver', event => resolve({
+      default: ({ open, onClose }) => open && <Dialog title="Options" onClose={onClose}
+        returnFocusTarget={event.detail === 'explicit' ? document.getElementById('other') : undefined}>Ready</Dialog>,
     }), { once: true });
   }),
   inItsWindow(({ open, onClose }) => open ? { title: 'Options', closeLabel: 'Cancel', onClose } : null),
@@ -80,11 +129,57 @@ function Harness() {
   }, []);
   return <>
     <button id="opener" onClick={() => setOpen(true)}>Open options</button>
+    <button id="other">Other control</button>
     <Options open={open} onClose={() => setOpen(false)} />
   </>;
 }
 createRoot(document.getElementById('root')).render(<Harness />);
 `;
+
+test.each(['explicit', 'focused'])(
+  'a slow dialog respects a different %s return target',
+  async (source) => {
+    const { browser, page, errors } = await scrollBrowserFixture(windowFixture);
+    try {
+      await page.locator('#opener').press('Enter');
+      const dialog = page.getByRole('dialog', { name: 'Options' });
+      await dialog.getByLabel('Loading').waitFor();
+      const other = page.locator('#other');
+      if (source === 'focused') {
+        await other.focus();
+        expect(
+          await other.evaluate((el) => el === document.activeElement),
+        ).toBe(true);
+      }
+      // Dismiss in the same frame as delivery, before the loading window's
+      // scheduled focus return could run.
+      await page.evaluate((detail) => {
+        const observer = new MutationObserver(() => {
+          const panel = document.querySelector('[role="dialog"]');
+          if (
+            !panel?.textContent?.includes('Ready') ||
+            panel !== document.activeElement
+          )
+            return;
+          observer.disconnect();
+          panel.dispatchEvent(
+            new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }),
+          );
+        });
+        observer.observe(document.body, { childList: true, subtree: true });
+        window.dispatchEvent(new CustomEvent('deliver', { detail }));
+      }, source);
+      await dialog.waitFor({ state: 'detached' });
+      await page.evaluate(() => new Promise(requestAnimationFrame));
+      expect(await page.evaluate(() => document.activeElement?.id)).toBe(
+        'other',
+      );
+      expect(errors).toEqual([]);
+    } finally {
+      await browser.close();
+    }
+  },
+);
 
 test.each(['cancel', 'deliver'])(
   'a slow window keeps its opener through %s',
