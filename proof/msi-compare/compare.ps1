@@ -157,7 +157,8 @@ for ($folder = 0; $folder -lt $folders; $folder++) {
   [void]$text.Append('</Directory>')
   if ($folder % $perGroup -eq $perGroup - 1 -or $folder -eq $folders - 1) { [void]$text.Append('</Directory>') }
 }
-function Inventory { $all = @(Get-ChildItem $inputs -Recurse -File); "$($all.Count) files, $(($all | Measure-Object Length -Sum).Sum) bytes, last written $(($all | Measure-Object LastWriteTimeUtc -Maximum).Maximum.Ticks)" }
+# Every file by its own bytes. Says how many differ, are missing or are new, without names.
+function Inventory { $all = @{}; foreach ($file in Get-ChildItem $inputs -Recurse -File) { $all[$file.FullName] = (Get-FileHash -LiteralPath $file.FullName).Hash }; $all }
 $inventory = Inventory
 $facts.bigPackage = [ordered]@{ files = $ids.Count + 1; MiB = [int]((@(Get-ChildItem $inputs -Recurse -File) | Where-Object { $_.FullName -ne $oneFile } | Measure-Object Length -Sum).Sum / 1MB) }
 # A machine-wide package with a file in a person's own folder: Windows' rules ICE38 and ICE64 have to refuse it.
@@ -194,7 +195,7 @@ function Tool([string]$Tool, [string]$Package, [string]$Around, [string[]]$With,
   $run.peakMemoryMiB = [int]($memory / 1MB); $run.peakAddressesMiB = [int]($addresses / 1MB)
   if (-not [Threading.Tasks.Task]::WaitAll(@($out, $err), 30000)) { $run.kind = 'text not readable'; $wrong.Add("run $($run.number): its text could not be read"); return $run }
   $said = $out.Result + "`n" + $err.Result; $run.exit = $process.ExitCode
-  $made = if ($Output) { Test-Path $Output } else { $null }; if ($Output) { $run.output = $made; if ($made) { $run.outputMiB = [Math]::Round((Get-Item $Output).Length / 1MB, 1) } }
+  $made = if ($Output) { (Test-Path -LiteralPath $Output -PathType Leaf) -and (Get-Item -LiteralPath $Output).Length -gt 0 } else { $null }; if ($Output) { $run.output = $made; if ($made) { $run.outputMiB = [Math]::Round((Get-Item $Output).Length / 1MB, 1) } }
   $run.errors = @([regex]::Matches($said, 'error ((?:LGHT|SMOK|CNDL)\d{4})') | ForEach-Object { $_.Groups[1].Value } | Group-Object | ForEach-Object { "$($_.Name) x$($_.Count)" })
   $run.rulesBroken = @([regex]::Matches($said, 'error (?:LGHT|SMOK)0204\s*:\s*(ICE\d{2,3})') | ForEach-Object { $_.Groups[1].Value } | Sort-Object -Unique)
   $run.rulesNotRun = @([regex]::Matches($said, "error (?:LGHT|SMOK)021[67].*?'(ICE\d{2,3})'") | ForEach-Object { $_.Groups[1].Value } | Sort-Object -Unique)
@@ -209,11 +210,14 @@ function Tool([string]$Tool, [string]$Package, [string]$Around, [string[]]$With,
     elseif ($run.exit -eq 0) { 'errors, although it ended with 0' }
     elseif ($run.rulesBroken.Count -and @($run.errors | Where-Object { $_ -notmatch '^(LGHT|SMOK)0204 ' }).Count -eq 0) { 'rules broken' }
     else { 'failed in another way' }
+  # An empty file counts as none. Ending with 0 without a package is a gap in the evidence, not a finding about the check.
+  if ($run.exit -eq 0 -and $made -eq $false) { $wrong.Add("run $($run.number) ended with 0 without a package") }
   $run
 }
 
 # candle once per package; every light of a package gets exactly these objects. Not part of the comparison.
 $objects = @{}
+function Prepared([string]$Folder) { @('main.wixobj', 'locale.wxl' | ForEach-Object { $file = Join-Path $Folder $_; if (Test-Path -LiteralPath $file -PathType Leaf) { (Get-FileHash -LiteralPath $file).Hash } else { 'missing' } }) -join ' ' }
 foreach ($size in 'big', 'small', 'invalid') {
   $folder = Join-Path $work "objects-$size"; New-Item -ItemType Directory $folder | Out-Null
   [IO.File]::WriteAllText((Join-Path $folder 'main.wxs'), $description[$size]); [IO.File]::WriteAllText((Join-Path $folder 'locale.wxl'), $words)
@@ -226,14 +230,17 @@ foreach ($size in 'big', 'small', 'invalid') {
   $folder = Join-Path $work "objects-$size"; $object = Join-Path $folder 'main.wixobj'
   $run = Tool 'candle' $size 'emptied' (@($extensions) + '-arch', 'x64', (Join-Path $folder 'main.wxs'), "-dSourceDir=$main") $folder $object
   if ($run.kind -ne 'clean') { $wrong.Add("candle did not make the objects of $size"); Done }
-  $objects[$size] = (Get-FileHash $object).Hash
+  $objects[$size] = Prepared $folder
 }
 function Light([string]$Size, [string]$Around, [switch]$Unchecked) {
   $folder = Join-Path $work "objects-$Size"; $output = Join-Path $work "$(if ($Unchecked) { 'unchecked' } else { 'output' })-$Size.msi"
-  if ((Get-FileHash (Join-Path $folder 'main.wixobj')).Hash -ne $objects[$Size]) { $wrong.Add("the objects of $Size changed"); Done }
+  $before = Prepared $folder
   $with = @($extensions) + '-o', $output, '-cultures:en-us', '-loc', (Join-Path $folder 'locale.wxl'), '*.wixobj'
   if ($Unchecked) { $with += '-sval' }
-  Tool 'light' $Size $Around $with $folder $output $(if ($Unchecked) { 'light without check' } else { 'light' })
+  $run = Tool 'light' $Size $Around $with $folder $output $(if ($Unchecked) { 'light without check' } else { 'light' })
+  $run.sameObjects = $before -eq $objects[$Size] -and (Prepared $folder) -eq $objects[$Size]
+  if (-not $run.sameObjects) { $wrong.Add("the objects or words of $Size were not the same before and after run $($run.number)") }
+  $run
 }
 # The comparison. Each call twice, the second half mirrored, so that a service that is awake by then shows. The first is Station's case.
 foreach ($call in @('big', 'emptied'), @('big', 'full'), @('small', 'emptied'), @('small', 'full'), @('small', 'full'), @('small', 'emptied'), @('big', 'full'), @('big', 'emptied')) { $null = Light $call[0] $call[1] }
@@ -241,19 +248,29 @@ foreach ($call in @('big', 'emptied'), @('big', 'full'), @('small', 'emptied'), 
 # The control: refused for exactly these two rules, by both programs in both environments. Anything else says that a clean check proves nothing.
 function Control($Run) { if ($Run.kind -ne 'rules broken' -or $Run.exit -eq 0 -or ($Run.rulesBroken -join '+') -ne 'ICE38+ICE64') { $wrong.Add("control $($Run.number) ($($Run.tool), $($Run.environment)) did not fail for ICE38 and ICE64: $($Run.kind)") } }
 foreach ($around in 'emptied', 'full') { Control (Light 'invalid' $around) }
-# The other way: the package first, without a check, then all rules on the finished file in a process of its own.
+# The other way: the package first, without a check, then Smoke's default validation of the finished file in a process of its own.
 foreach ($size in 'invalid', 'small', 'big') {
   $built = Light $size 'emptied' -Unchecked; $package = Join-Path $work "unchecked-$size.msi"
   if ($built.kind -ne 'clean') { $wrong.Add("no finished $size package for the separate check: $($built.kind)"); continue }
-  $before = (Get-FileHash $package).Hash
+  $first = (Get-FileHash $package).Hash
   foreach ($around in 'emptied', 'full') {
+    $before = (Get-FileHash $package).Hash
     $run = Tool 'smoke' $size $around @($package) $work ''
+    $run.samePackage = $before -eq $first -and (Get-FileHash $package).Hash -eq $first
+    if (-not $run.samePackage) { $wrong.Add("the $size package was not the same before and after run $($run.number)") }
     if ($size -eq 'invalid') { Control $run }
   }
-  if ((Get-FileHash $package).Hash -ne $before) { $wrong.Add("the check changed the $size package") }
 }
-# Where both checked the same small package cleanly, they also have to give the same hints.
-$hints = @($runs | Where-Object { $_.tool -in 'light', 'smoke' -and $_.package -eq 'small' -and $_.kind -eq 'clean' } | ForEach-Object { $_.rulesWarned -join '+' } | Select-Object -Unique)
-$facts.sameHintsOnSmall = $hints.Count -le 1; if ($hints.Count -gt 1) { $wrong.Add('light and smoke give different hints on the small package') }
-if ((Inventory) -ne $inventory) { $wrong.Add('the contents changed during the runs') }
+# Where both checked the small package cleanly, they also have to give the same hints. light leaves out ICE08, 33, 47 and 66 by default, smoke only
+# ICE33 and 66, so ICE08 and 47 are not compared. Without a clean run of both there is nothing to compare, and the answer stays empty.
+$hints = @{}
+foreach ($tool in 'light', 'smoke') { $hints[$tool] = @($runs | Where-Object { $_.tool -eq $tool -and $_.package -eq 'small' -and $_.kind -eq 'clean' } | ForEach-Object { @($_.rulesWarned | Where-Object { $_ -notin 'ICE08', 'ICE47' }) -join '+' } | Select-Object -Unique) }
+$facts.sameHintsOnSmall = $null
+if ($hints.light.Count -and $hints.smoke.Count) {
+  $facts.sameHintsOnSmall = @(@($hints.light) + @($hints.smoke) | Select-Object -Unique).Count -eq 1
+  if (-not $facts.sameHintsOnSmall) { $wrong.Add('light and smoke give different hints on the small package') }
+}
+$after = Inventory
+$facts.contentsChanged = @($inventory.Keys | Where-Object { $after[$_] -ne $inventory[$_] }).Count + @($after.Keys | Where-Object { -not $inventory.ContainsKey($_) }).Count
+if ($facts.contentsChanged) { $wrong.Add("$($facts.contentsChanged) of the packed files changed during the runs") }
 Done

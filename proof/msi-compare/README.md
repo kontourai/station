@@ -16,14 +16,19 @@ This job separates them with neutral packages.
 
 The numbers count the comparison only; in the output `candle` comes first, so they start at 4. `candle` runs once per package. Contents, objects, paths and options are the same for each `light` of a size. The service's state is read
 about every two seconds and before and after each run; nothing here starts, stops or changes it directly. Only the first run can meet a
-service that has slept since the machine started, so that effect is visible but not fully separated.
+service that has slept since the machine started, so a slept service and being first cannot be told apart.
 
-Then the other way: `light -sval` makes the package without a check, and a fresh `smoke` process applies all rules to that finished file.
+Then the other way: `light -sval` makes the package without a check, and a fresh `smoke` process runs Smoke's
+default validation on that finished file. That is not the same check as in `light`: both use `darice.cub`, but `light` leaves out ICE08, 33, 47
+and 66 by default and `smoke` only ICE33 and 66. The hash of the
+package is taken before and after each `smoke`, that of the objects before and after each `light`, and that of every packed file at the start and the end.
 
 **Control:** a machine-wide package with a file in a person's own folder. `light` and `smoke` must both refuse it for ICE38 and ICE64, in both environments.
 
 **Result:** 0 = everything ran and was clean ("not reproduced"), 1 = something is missing or a control did not behave, 2 = everything ran and
-there are findings. A missing package and a failed check are different results. Printed are numbers, names of rules, times, memory and, of
+there are findings. A missing or empty package counts as
+missing (1), a failed check as a finding (2). If the environment keeps even the control from being checked, the result is 1 and the pattern of
+the eight runs is evidence only. Findings are printed in every case, also beside a 1. Printed are numbers, names of rules, times, memory and, of
 crashes, only program, module and code from a fixed list.
 
 **What this does not show:** the packages are neutral, not Station's (no shortcuts, icon, registry values or WebView part; WiX lies in the job's
