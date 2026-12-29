@@ -1556,7 +1556,13 @@ button:hover:where(:not(:disabled, .is-unavailable)) {
 
 /* Keep Home's extra line for a first suggestion until the start box arrives. */
 .home-route-skeleton__start[data-new]::before {
-  margin-block-end: clamp(0px, (44rem - 100cqi) * 1000, 36px);
+  margin-block-end: clamp(
+    0px,
+    (64rem - 100cqi) *
+    1000,
+    44px +
+    var(--k-space-1)
+  );
 }
 
 .home-route-skeleton__composer {
