@@ -4072,7 +4072,12 @@ export class AcpAdapter implements ProviderAdapterShape {
   }
 
   async listSessions(): Promise<ProviderSession[]> {
-    return [...this.sessions.values()].map((record) => record.session);
+    // Discovery binds listed sessions in orchestration. Until session.started,
+    // only the adapter owns the launch. Keep failed cleanup visible once the
+    // start settles with the process still in our care.
+    return [...this.sessions.values()]
+      .filter((record) => record.startedPublished || !record.startSettled)
+      .map((record) => record.session);
   }
 
   isSessionWorkspaceReadOnly(threadId: string): boolean {
