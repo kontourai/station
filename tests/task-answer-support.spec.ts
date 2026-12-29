@@ -839,7 +839,9 @@ test('renders an exact answer-support projection in the real Task workspace DOM'
             turnId: 'turn-ui',
             answer: {
               role: 'assistant',
-              content: 'Exact answer with explicit support.',
+              parts: [
+                { type: 'text', text: 'Exact answer with explicit support.' },
+              ],
               turnId: 'turn-ui',
             },
             support: {
@@ -1047,6 +1049,14 @@ test('renders an exact answer-support projection in the real Task workspace DOM'
   await expect(
     page.getByRole('button', { name: STATION_CHIP_NAME }),
   ).toBeVisible();
+  await page.getByRole('tab', { name: 'Overview', exact: true }).click();
+  const results = page.getByRole('region', { name: 'Task results' });
+  await expect(
+    results.getByRole('button', {
+      name: 'Exact answer with explicit support.',
+    }),
+  ).toBeVisible();
+  await expect(results.getByText('Linked claim · verified')).toBeVisible();
   await openAnswerDetails(page);
   const answerReference = page.locator('.task-workspace__answer-reference');
   await expect(answerReference).toHaveCount(1);

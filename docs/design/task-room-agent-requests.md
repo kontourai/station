@@ -334,7 +334,12 @@ and direct Task-room history, signed members see only what people wrote.
 Agent activity, status, thread replies, files and chat, turn and run IDs stay
 out of that history. Members read [published answers](../reference/api.md#shared-task-agent-requests)
 separately. Opening a private Session still needs its own authority.
-Answers are clamped with Show more, and Keep remains disabled after confirmation.
+Long answers fold under **Show more**. A closing question mark opens a long
+answer by default until the reader chooses otherwise. This affects layout only.
+**Keep** stays disabled after confirmation. Overview previews the end of the
+saved turn because it can start with progress notes. **Inspect evidence** on
+Overview and in Answer details opens Basis with the same Task and answer
+reference. The claim status comes from the authorized answer card.
 The Chat tab groups replies to an agent answer by its Session. The thread replaces
 the desktop rail and fills the room on narrow screens. A reply uses
 `POST /api/orchestration/delegations/:sessionId/continue` with `taskRoomReply`
