@@ -46,7 +46,7 @@ const sessions = rows.map(({id},i)=>({
     children: i===1 ? {observability:'reported',running:[{
       producer:'engine-subagent',reporterThreadId:id,childId:'resume',title:'Check partial tiles',
       parent:{taskId:'retry'},depth:2,status:'running'},{
-      producer:'engine-subagent',reporterThreadId:id,childId:'retry',title:'Test interrupted saves',
+      producer:'engine-subagent',reporterThreadId:id,childId:'retry',title:'Test interrupted saves',kindLabel:'general-purpose',
       transcript:{kind:'codex-thread',threadId:'retry'},status:'running'}]} : undefined
   },
 }));
@@ -212,6 +212,13 @@ test.each([320, 390, 1440])(
           await page
             .locator('.chat-map')
             .evaluate((el) => el.scrollWidth <= el.clientWidth),
+        ).toBe(true);
+        const role = child.getByText('general-purpose', { exact: true });
+        expect(await role.count()).toBe(1);
+        expect(
+          await role.evaluate(
+            (el) => el.clientWidth > 0 && el.scrollWidth <= el.clientWidth,
+          ),
         ).toBe(true);
         const out = process.env.STATION_AGENTS_PICTURES;
         if (out) {

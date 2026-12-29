@@ -64,6 +64,7 @@
   gap: var(--k-space-1);
 }
 .agent-line__body strong,
+.agent-line__name,
 .agent-line__engine {
   white-space: nowrap;
   overflow: hidden;
