@@ -4143,6 +4143,10 @@ describe('every pinned Playwright image matches the lockfile', () => {
     expect(older?.if).toBe('inputs.older_ref');
     expect(older?.run).toContain('^[0-9a-f]{40}$');
     expect(older?.run).not.toContain('inputs.');
+    expect(
+      start.steps.find((step) => step.run?.includes('--lane=packaged-start'))
+        ?.env?.STATION_TAURI_E2E_OLDER_SHA,
+    ).toMatch(/^\$\{\{ inputs\.older_ref \}\}$/u);
     // The app's own log stays on the runner: artifacts here are public.
     expect(
       start.steps.find((step) =>

@@ -302,6 +302,7 @@ jobs:
           echo "STATION_TAURI_E2E_OLDER_BINARY=$RUNNER_TEMP/older/src-desktop/target/debug/bundle/macos/Station Tauri Shell E2E.app/Contents/MacOS/station" >> "$GITHUB_ENV"
       - name: Open Home and the late pages in the packaged app
         env:
+          STATION_TAURI_E2E_OLDER_SHA: ${{ inputs.older_ref }}
           CARGO_PROFILE_DEV_DEBUG: '0'
           CARGO_INCREMENTAL: '0'
         run: npm run test:tauri-shell -- --build --lane=packaged-start

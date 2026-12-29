@@ -1,11 +1,17 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { runInNewContext } from 'node:vm';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import {
   DirectWebDriver,
   SCRIPT_TIMEOUT_MS,
 } from '../../tests/tauri-shell/direct-webdriver';
 import {
+  captureSidecarExit,
+  publicSidecarExit,
+} from '../../tests/tauri-shell/packaged-start-diagnostic.js';
+import {
+  packagedComparisonEnv,
   SHELL_E2E_LANES,
   tauriShellBinaryCandidates,
 } from '../run-tauri-shell-e2e.mjs';
@@ -14,6 +20,92 @@ const root = new URL('../../', import.meta.url);
 const read = (path: string) => readFileSync(new URL(path, root), 'utf8');
 
 describe('Tauri embedded WebDriver boundary', () => {
+  test('requires the requested older build only for packaged start', () => {
+    const request = { STATION_TAURI_E2E_OLDER_SHA: 'a'.repeat(40) };
+    const comparison = {
+      ...request,
+      STATION_TAURI_E2E_OLDER_BINARY: '/older app/station',
+    };
+    expect(() => packagedComparisonEnv('packaged-start', request)).toThrow(
+      /older binary/,
+    );
+    expect(
+      packagedComparisonEnv('packaged-start', {
+        ...comparison,
+        UNRELATED: 'private',
+      }),
+    ).toEqual(comparison);
+    expect(packagedComparisonEnv('packaged-start', {})).toEqual({});
+    expect(packagedComparisonEnv('device-pane', comparison)).toEqual({});
+  });
+
+  test('publishes only bounded exit facts through the WebDriver response envelope', async () => {
+    const status = {
+      phase: 'failed',
+      attempt: 5,
+      failClosed: false,
+      lastExitCode: 1,
+      detail: [
+        'const sample = "STATION_HOME_UPDATE_UNFINISHED: private";',
+        'Error: Station requires Node.js 24.x (found v22.24.0). /private',
+      ].join('\n'),
+      message: 'private',
+      bootId: 'private',
+      errorLogPath: '/private',
+    };
+    const driver = new DirectWebDriver(4444);
+    driver.sessionId = 'session-under-test';
+    const invoke = vi.fn(async () => status);
+    vi.stubGlobal('fetch', async (_url: string, init: RequestInit) => {
+      const { script, args } = JSON.parse(String(init.body));
+      expect(args).toEqual([]);
+      const value = await new Promise((done) => {
+        runInNewContext(`(function(){${script}})(done)`, {
+          window: { __TAURI_INTERNALS__: { invoke } },
+          setTimeout,
+          clearTimeout,
+          done,
+        });
+      });
+      expect(JSON.stringify(value)).not.toContain('private');
+      return Response.json({ value });
+    });
+    try {
+      expect(await captureSidecarExit(driver)).toEqual({
+        phase: 'failed',
+        attempt: 5,
+        failClosed: false,
+        exit: 1,
+        refusal: null,
+        mentionsUpdate: true,
+        errorKind: 'unsupported-node',
+        nodeMajor: 22,
+      });
+      expect(invoke).toHaveBeenCalledWith('bundled_server_status');
+      invoke.mockRejectedValueOnce(new Error('private'));
+      expect(await captureSidecarExit(driver)).toBeNull();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  test('rejects unknown exit values and recognizes a real refusal', () => {
+    const refusal = publicSidecarExit({
+      phase: '/private',
+      attempt: 98765,
+      lastExitCode: 'private',
+      detail: 'STATION_HOME_UPDATE_UNFINISHED: private\nTypeError: private',
+    });
+    expect(refusal).toMatchObject({
+      phase: 'unknown',
+      attempt: null,
+      exit: null,
+      refusal: 'STATION_HOME_UPDATE_UNFINISHED',
+      errorKind: 'TypeError',
+    });
+    expect(JSON.stringify(refusal)).not.toContain('private');
+  });
+
   test('keeps the real-keyring relay lane explicit', () => {
     for (const name of [
       'native-relay-key-prepare',

@@ -1,14 +1,16 @@
 import assert from 'node:assert/strict';
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import {
+  copyFileSync,
   createWriteStream,
   existsSync,
   mkdirSync,
   readFileSync,
+  symlinkSync,
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { basename, join } from 'node:path';
+import { basename, dirname, join, resolve } from 'node:path';
 import {
   createStationTempDirSync,
   removeStationTempDirSync,
@@ -19,6 +21,7 @@ import {
   type TauriShellFixtureCleanupReceipt,
 } from '../../tests/tauri-shell/direct-webdriver.js';
 import { executeOwnedCommand } from '../lib/owned-process.mjs';
+import { tauriShellBinaryCandidates } from '../run-tauri-shell-e2e.mjs';
 
 const roots: string[] = [];
 let previousStationTempRoot: string | undefined;
@@ -34,6 +37,61 @@ afterEach(() => {
     delete process.env.STATION_TEMP_ROOT;
   else process.env.STATION_TEMP_ROOT = previousStationTempRoot;
 });
+
+// Exercise main() and its filtered environment without launching an app.
+// Stay under this checkout so git and the real tsx loader resolve as usual.
+test.runIf(process.platform === 'darwin')(
+  'the packaged child receives both requested paths and excludes an unrelated variable',
+  () => {
+    const root = createStationTempDirSync(
+      'packaged-runner',
+      resolve('.kontourai'),
+    );
+    roots.push(root);
+    const runner = join(root, 'scripts/run-tauri-shell-e2e.mjs');
+    const spec = join(root, 'tests/tauri-shell/packaged-start.e2e.ts');
+    const current = tauriShellBinaryCandidates(root, 'darwin', true)[0];
+    const older = join(root, 'older app');
+    for (const file of [runner, spec, current])
+      mkdirSync(dirname(file), { recursive: true });
+    copyFileSync(resolve('scripts/run-tauri-shell-e2e.mjs'), runner);
+    symlinkSync(resolve('scripts/lib'), join(root, 'scripts/lib'), 'dir');
+    for (const file of [current, older])
+      writeFileSync(file, '', { mode: 0o600 });
+    writeFileSync(
+      spec,
+      `
+    const env = process.env;
+    console.log(JSON.stringify([
+      env.STATION_TAURI_E2E_BINARY, env.STATION_TAURI_E2E_OLDER_BINARY,
+      env.STATION_TAURI_E2E_OLDER_SHA, Boolean(env.UNRELATED_FIXTURE_VALUE),
+    ]));
+  `,
+    );
+    const sha = 'a'.repeat(40);
+    const run = (binary?: string) =>
+      spawnSync(process.execPath, [runner, '--lane=packaged-start'], {
+        cwd: root,
+        encoding: 'utf8',
+        timeout: 10000,
+        windowsHide: true,
+        env: {
+          HOME: root,
+          TMPDIR: root,
+          PATH: process.env.PATH,
+          STATION_TAURI_E2E_OLDER_BINARY: binary,
+          STATION_TAURI_E2E_OLDER_SHA: sha,
+          UNRELATED_FIXTURE_VALUE: 'private',
+        },
+      });
+    const child = run(older);
+    assert.equal(child.status, 0);
+    assert.deepEqual(JSON.parse(child.stdout), [current, older, sha, false]);
+    const omitted = run();
+    assert.equal(omitted.status, 1);
+    assert.match(omitted.stderr, /older binary/);
+  },
+);
 
 test.skipIf(process.platform === 'win32').each([
   {
