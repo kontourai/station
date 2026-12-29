@@ -4,6 +4,20 @@ Nightly publications record what changed since the previous ship on that channel
 
 ## 2026-12-29
 
+Nightly npm package `0.13.0-nightly.20261229.52618679060`
+
+[`2207ab9`](https://github.com/kontourai/station/commit/2207ab99460c89d890f8cf8a7a1b650a9b91b79d)
+
+Command line only. Native staging did not finish.
+
+### Fixes
+
+- [#7126](https://github.com/kontourai/station/pull/7126) fix(push-gateway): pin signing libraries to the versions main installs
+- [#7125](https://github.com/kontourai/station/pull/7125) fix(desktop): build a Windows MSI that passes its own check again
+- [#7129](https://github.com/kontourai/station/pull/7129) fix(ci): run the push-gateway pin check when either manifest changes
+
+## 2026-12-29
+
 Nightly npm package `0.13.0-nightly.20261229.52535999069`
 
 [`4d76e11`](https://github.com/kontourai/station/commit/4d76e11d88caad0448b9b19cec50cb9f39fb31b4)
@@ -94,11 +108,3 @@ Nightly desktop `0.2.0-nightly.20261227.3` · Nightly for Android `0.2.0-nightly
 
 - [#7107](https://github.com/kontourai/station/pull/7107) feat: a Station that starts by itself again, keeps your messages, and shows the Browser sharp
 - [#7105](https://github.com/kontourai/station/pull/7105) feat(plugins): open private companion apps in paired iOS panes
-
-## 2026-12-27
-
-Nightly npm package `0.13.0-nightly.20261227.52119258840`
-
-[`18f8ae3`](https://github.com/kontourai/station/commit/18f8ae3ca0eac90d01ee57566e4ea8c30f3a11f3)
-
-This slice records workflow and maintenance changes. The [deploy ledger](https://github.com/kontourai/station/blob/main/docs/reference/deploy-ledger.md) keeps the full row.

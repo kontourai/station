@@ -28,6 +28,7 @@ The public raw JSON URL can be read without authentication. Publishing workflows
 
 | Date (UTC) | Channel | Version | Ship SHA | Gate | Run |
 | --- | --- | --- | --- | --- | --- |
+| 2026-12-29T21:46:56Z | nightly-npm | 0.13.0-nightly.20261229.52618679060 | `2207ab9` | Nightly exact gates success; npm registry gitHead equals source SHA | [run](https://github.com/kontourai/station/actions/runs/52618679060) |
 | 2026-12-29T14:15:59Z | nightly-npm | 0.13.0-nightly.20261229.52535999069 | `4d76e11` | Nightly exact gates success; npm registry gitHead equals source SHA | [run](https://github.com/kontourai/station/actions/runs/52535999069) |
 | 2026-12-29T05:12:52Z | nightly-npm | 0.13.0-nightly.20261229.52452717582 | `1cd2ba3` | Nightly exact gates success; npm registry gitHead equals source SHA | [run](https://github.com/kontourai/station/actions/runs/52452717582) |
 | 2026-12-28T23:13:33Z | nightly-npm | 0.13.0-nightly.20261228.52404037016 | `f59afbc` | Nightly exact gates success; npm registry gitHead equals source SHA | [run](https://github.com/kontourai/station/actions/runs/52404037016) |
@@ -737,6 +738,28 @@ The public raw JSON URL can be read without authentication. Publishing workflows
 | 2026-08-28T16:30:48Z | stable-npm | 0.7.0 | `b4fe42e` | npm trusted-publisher OIDC preflight success; changeset publish from refs/heads/main (b4fe42e5cc089fc95f8f513d549d78b82f198d96) | [run](https://github.com/kontourai/station/actions/runs/33188020921) |
 | 2026-08-28T16:25:30Z | stable-npm | 0.7.0 | `b4fe42e` | npm trusted-publisher OIDC preflight success; changeset publish from refs/heads/main (b4fe42e5cc089fc95f8f513d549d78b82f198d96) | [run](https://github.com/kontourai/station/actions/runs/33188020921) |
 | 2026-08-27T10:54:02Z | nightly-android | 0.1.2-nightly.2430 | `c4229f4` | no test gate existed for this ship: the nightly test gate landed after it (station#4565 merged 2026-08-27T16:04:07Z, this nightly job completed 2026-08-27T10:54:02Z) | [run](https://github.com/kontourai/station-archive/actions/runs/33064078473) |
+
+## 2026-12-29T21:46:56Z · nightly-npm · 0.13.0-nightly.20261229.52618679060
+
+- Ship SHA: `2207ab99460c89d890f8cf8a7a1b650a9b91b79d`
+- Artifact built at: `unknown` (no immutable artifact manifest binding)
+- Artifact: npm:@kontourai/station-cli@0.13.0-nightly.20261229.52618679060 (dist-tag nightly; artifactBuiltAt unknown)
+- Note: artifactBuiltAt is null: npm package has no native artifact manifest
+- Note: Command line only. Native staging did not finish.
+
+### Changelog
+
+Commits since `4d76e11` ([full sha](https://github.com/kontourai/station/commit/4d76e11d88caad0448b9b19cec50cb9f39fb31b4)):
+
+**Fixes**
+
+- [#7126](https://github.com/kontourai/station/pull/7126) fix(push-gateway): pin signing libraries to the versions main installs
+- [#7125](https://github.com/kontourai/station/pull/7125) fix(desktop): build a Windows MSI that passes its own check again
+- [#7129](https://github.com/kontourai/station/pull/7129) fix(ci): run the push-gateway pin check when either manifest changes
+
+**CI / workflow**
+
+- [#7127](https://github.com/kontourai/station/pull/7127) ci: verify PR heads and check every landing on main
 
 ## 2026-12-29T14:15:59Z · nightly-npm · 0.13.0-nightly.20261229.52535999069
 
