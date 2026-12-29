@@ -2071,11 +2071,10 @@ When something needs your attention instead, the bubble opens one short line:
 - **Waits for the unsent message above**: messages in a chat go in order, so a
   message waits until an earlier one that was not sent is sent or discarded
 - **Waits for its own Station**, for a message written for another Station
-- **Not sent**, with **Send now** (the same message again, never a second copy)
-  and **Discard**; **Edit** (the text goes back to the composer) is in the
-  message's **⋯** menu (on a phone, listed in its sheet). Where sending again
-  can't help yet, the reason stands there instead of **Send now**; if a question
-  to you comes first, **See the question** leads to it
+- **Not sent**. When available, **Send now** retries the same message.
+  **Discard** removes it. To edit a queued message in place, choose **Edit**
+  from its **⋯** menu when offered. If you need to answer a question first,
+  choose **See the question**
 - When a queued message offers **Send again**, pressing it sends the same
   text and files as a new message. To change the text first, choose **Edit**
   in the message’s **⋯** menu, then **Send now** when ready. If Station can’t
