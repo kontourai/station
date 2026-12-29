@@ -1,5 +1,38 @@
 [
   {
+    "timestampUtc": "2026-12-29T05:12:52Z",
+    "channel": "nightly-npm",
+    "version": "0.13.0-nightly.20261229.52452717582",
+    "sha": "1cd2ba3e079b4e04a74a8ebf05215d03d614f594",
+    "artifactBuiltAt": null,
+    "workflowRunUrl": "https://github.com/kontourai/station/actions/runs/52452717582",
+    "artifacts": [
+      "npm:@kontourai/station-cli@0.13.0-nightly.20261229.52452717582 (dist-tag nightly; artifactBuiltAt unknown)"
+    ],
+    "gateResult": "Nightly exact gates success; npm registry gitHead equals source SHA",
+    "notes": [
+      "artifactBuiltAt is null: npm package has no native artifact manifest",
+      "Command line only; no app this time: GitHub had no Mac"
+    ],
+    "changelog": {
+      "previousSha": "f59afbc6fc446f1c47627594dde829d34b292b1c",
+      "groups": {
+        "feat": [
+          "[#7117](https://github.com/kontourai/station/pull/7117) feat: a quicker opening, questions that stay in view and tools beside every chat"
+        ],
+        "fix": [
+          "[#7096](https://github.com/kontourai/station/pull/7096) fix(ui): keep the start and the page when the connection breaks, and bring lost files back",
+          "[#7119](https://github.com/kontourai/station/pull/7119) fix(tasks): keep closing questions visible and connect saved answers to evidence"
+        ],
+        "ci": [],
+        "docs": [],
+        "other": []
+      },
+      "note": null,
+      "commitCount": 3
+    }
+  },
+  {
     "timestampUtc": "2026-12-28T23:13:33Z",
     "channel": "nightly-npm",
     "version": "0.13.0-nightly.20261228.52404037016",
