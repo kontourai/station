@@ -1,7 +1,7 @@
 import {
+  applyReturnFocus,
   captureReturnFocus,
   enterDismissLayer,
-  restoreReturnFocus,
 } from '@kontourai/station-shared/return-focus';
 import {
   type ButtonHTMLAttributes,
@@ -37,6 +37,9 @@ import {
 } from './overlay-layer';
 import { useResponsiveSheetGesture } from './useResponsiveSheetGesture';
 import './ResponsiveDialogSurface.css';
+
+// Closing and reopening may mount a new instance before the next frame.
+let dialogFocus: { opener?: HTMLElement[] } = {};
 
 type InitialFocusPolicy = 'always' | 'desktop' | 'panel';
 /**
@@ -329,7 +332,6 @@ function ResponsiveDialogFrame({
   const returnFocusRef = useRef<HTMLElement[] | null>(null);
   const opener = useContext(DialogOpener);
   const appliedFocusPolicy = useRef(initialFocusPolicy);
-  const restoreFrame = useRef<number | null>(null);
   const dialogHistoryId = useId();
   const dialogHistoryHost = useDialogHistoryHost();
   const visualViewport = useMobileVisualViewport();
@@ -525,15 +527,13 @@ function ResponsiveDialogFrame({
   // React nulls refs as it tears the tree down.
   useEffect(() => {
     if (!open) return;
-    // The cleanup also runs while the dialog stays open: StrictMode replays it,
-    // and a caller can turn the return off. Cancel that provisional restore
-    // before it can pull focus out of the live dialog. A real unmount still
-    // schedules the normal return path.
-    if (restoreFrame.current !== null)
-      cancelAnimationFrame(restoreFrame.current);
+    // A replacement can mount after its predecessor leaves focus on body.
+    // Keep that opener only if the new dialog didn't capture one of its own.
+    const captured = returnFocusRef.current;
+    const targets = captured?.length ? captured : (dialogFocus.opener ?? []);
+    dialogFocus = {};
     if (!restoreFocusOnClose) return;
     const panel = panelRef.current;
-    const targets = returnFocusRef.current ?? [];
     return () => {
       // The replacement has run its layout effects. If it took focus,
       // only its own return should run, even if it closes in this frame.
@@ -543,7 +543,15 @@ function ResponsiveDialogFrame({
         !panel?.contains(document.activeElement)
       )
         return;
-      restoreFrame.current = restoreReturnFocus(targets, panel);
+      // Only an opening supersedes pending returns. Nested dialogs closing
+      // together still get to restore the control that started the flow.
+      const pending = dialogFocus;
+      pending.opener = targets;
+      window.requestAnimationFrame?.(() => {
+        if (pending !== dialogFocus) return;
+        pending.opener = undefined;
+        applyReturnFocus(targets, panel);
+      });
     };
   }, [open, restoreFocusOnClose, waitingForDialog]);
 
