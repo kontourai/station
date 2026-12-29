@@ -7,6 +7,7 @@ import {
   fireEvent,
   render,
   screen,
+  waitFor,
   within,
 } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
@@ -213,6 +214,42 @@ describe('RemoteSessionReaderHost', () => {
     expect(remoteSessionReaderStore.getSnapshot()).toBeNull();
     expect(registry.release).toHaveBeenCalledTimes(1);
   });
+
+  test.each(['close', 'replace'])(
+    '%s while connecting releases the late lease without reading the old session',
+    async (action) => {
+      let finish!: () => void;
+      const pending = new Promise<void>((resolve) => {
+        finish = resolve;
+      });
+      const release = vi.fn();
+      registry.resolve.mockImplementationOnce(async () => {
+        await pending;
+        return { connection: STATION, release };
+      });
+      renderHost();
+      openReader();
+      await waitFor(() => expect(registry.resolve).toHaveBeenCalledTimes(1));
+      if (action === 'close') {
+        fireEvent.click(
+          screen.getByRole('button', { name: 'Close remote session' }),
+        );
+        expect(remoteSessionReaderStore.getSnapshot()).toBeNull();
+      } else {
+        registry.resolve.mockRejectedValueOnce(new Error('no Station'));
+        openReader();
+        await screen.findByText('Station unavailable');
+        expect(registry.resolve).toHaveBeenCalledTimes(2);
+      }
+      await act(async () => {
+        finish();
+        await pending;
+      });
+      expect(release).toHaveBeenCalledTimes(1);
+      expect(sdk.capability).not.toHaveBeenCalled();
+      expect(sdk.fetchRemoteSessionHistory).not.toHaveBeenCalled();
+    },
+  );
 
   test('a Station switch during the capability check prevents the history read', async () => {
     let current = true;
