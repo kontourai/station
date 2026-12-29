@@ -644,6 +644,10 @@ export async function initializeRuntime(
       }) === true,
   });
   let stationAgentsReady = false;
+  let releaseResumes!: () => void;
+  const usageLimitResumeReady = new Promise<void>((resolve) => {
+    releaseResumes = resolve;
+  });
   const durableOwner = stationAgentRuntimeOwner(
     configLoader.getProjectHomeDir(),
   );
@@ -1033,6 +1037,7 @@ export async function initializeRuntime(
       configLoader.getProjectHomeDir(),
       storageAdapter,
     ),
+    usageLimitResumeReady,
     // #3157: read when a usage-limit resume is armed and when it is due.
     resolveUsageLimitAutoResume: async () =>
       (await configLoader.loadAppConfig()).usageLimitAutoResume,
@@ -1582,6 +1587,9 @@ export async function initializeRuntime(
   // Keep external history scans off the initial readiness path (archive#1997).
   attachedSessionFollowService.start(5_000);
   logger.debug('Station Runtime initialized', { port });
+  // An overdue turn can start an engine. Only release it once startup has
+  // finished loading Agents and every awaited initialization step succeeded.
+  releaseResumes();
 
   return {
     registryPolicyApplication,

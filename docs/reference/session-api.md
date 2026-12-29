@@ -2725,7 +2725,10 @@ in [contracts](contracts.md)). These routes serve the chat banner:
 - `POST /sessions/:threadId/usage-limit/resume` ("Resume now") starts sending
   the stopped turn again at once, whatever the setting and before the reset. It
   runs the same pre-dispatch checks as the timer: a newer turn, an open request
-  or a closed Session retires the stop with that `outcomeReason` instead. If
+  or an ended Session retires the stop with that `outcomeReason` instead.
+  Station's own shutdown keeps a known reset pending. If the reset passed
+  while Station was off, Station checks the choice and setting after startup
+  and sends the stopped turn once if it still qualifies. If
   the provider refuses the replay with the same limit, the replay arms its own
   wait for the reset, so an early click does not end the wait. That re-arm
   needs a reset at least a minute away; a past or sooner reset ends the stop as
