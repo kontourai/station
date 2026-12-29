@@ -84,6 +84,7 @@ export type NativeCommandName =
   | 'review-consent-natively'
   | 'agent-activity-status'
   | 'agent-activity-push-token'
+  | 'agent-activity-alert-token'
   | 'configure-agent-activity'
   | 'clear-agent-activity'
   | 'open-live-update-settings'

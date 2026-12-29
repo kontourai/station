@@ -660,7 +660,8 @@ type ChannelToDelete = Omit<NativePushChannelDelete, 'deleteAt'>;
 
 interface DeviceState {
   registrationId: string;
-  token: string;
+  /** Absent while an alerts-only iPhone can still have channel cleanup due. */
+  token: string | undefined;
   /** Content key of the last card this device accepted. */
   cardKey?: string;
   deliveredActive?: boolean;
@@ -880,7 +881,9 @@ export function wireAgentActivityPublisher(
       current.token === registration.token
     )
       return current;
-    // A new token or registration has seen nothing yet.
+    // Losing the card token also clears card retries and rollover wakes.
+    // The absent token stays stable across alert rotations, so a pending
+    // channel deletion keeps its backoff.
     const fresh: DeviceState = {
       registrationId: registration.registrationId,
       token: registration.token,
@@ -1803,7 +1806,11 @@ export function wireAgentActivityPublisher(
     // read, so one bad device record never stalls every other phone.
     const failedDevices = new Set<string>();
     for (const { deviceId, registration } of targets) {
-      if (registration.stationKey !== key.thumbprint) continue;
+      if (
+        registration.stationKey !== key.thumbprint ||
+        registration.token === undefined
+      )
+        continue;
       let reader: AgentActivitySessionReader | null;
       try {
         reader = options.sessionReaderFor(deviceId);
@@ -1897,6 +1904,8 @@ export function wireAgentActivityPublisher(
         } catch {}
         continue;
       }
+      // drainAllChannelDeletes still handles this phone without reading sessions.
+      if (registration.token === undefined) continue;
       const principalId = principalOf.get(deviceId);
       if (
         failedDevices.has(deviceId) ||
@@ -1961,28 +1970,22 @@ export function wireAgentActivityPublisher(
         if (registration.activity)
           state.activityStartedAt = registration.activity.startedAt;
         else delete state.activityStartedAt;
-        // A phone without Live Activities has alerts only: nothing to plan.
-        steps =
-          registration.token === undefined
-            ? []
-            : planLiveActivity({
-                now: at,
-                ...(registration.activity
-                  ? { activity: registration.activity }
-                  : {}),
-                card,
-                readable,
-                ...(state.cardKey !== undefined &&
-                state.deliveredExpiresAt !== undefined
-                  ? {
-                      lastSent: {
-                        contentKey: state.cardKey,
-                        expiresAt: state.deliveredExpiresAt,
-                      },
-                    }
-                  : {}),
-                pendingAlert: pendingAlerts.length > 0,
-              });
+        steps = planLiveActivity({
+          now: at,
+          ...(registration.activity ? { activity: registration.activity } : {}),
+          card,
+          readable,
+          ...(state.cardKey !== undefined &&
+          state.deliveredExpiresAt !== undefined
+            ? {
+                lastSent: {
+                  contentKey: state.cardKey,
+                  expiresAt: state.deliveredExpiresAt,
+                },
+              }
+            : {}),
+          pendingAlert: pendingAlerts.length > 0,
+        });
         pending = steps.length > 0;
         if (!pending) {
           // Nothing to show (no activity for a finished card): its alerts
