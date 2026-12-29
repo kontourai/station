@@ -1,4 +1,5 @@
 .agents-pane {
+  container: activity / inline-size;
   min-width: 0;
   min-height: 0;
   flex: 1;
@@ -12,38 +13,70 @@
   margin: 0;
 }
 .agent-line {
+  --agent-inset: var(--k-space-2);
+  --agent-action: var(--touch-target-min, 40px);
+  --agent-pad: var(--k-space-1);
+  --agent-time: calc(var(--k-text-sm) * var(--st-leading-tight));
+  --agent-glyph: var(--k-space-5);
+  --agent-indent: var(--k-space-5);
   position: relative;
   display: flex;
   gap: var(--k-space-1);
   align-items: center;
   flex-wrap: wrap;
-  margin-inline-start: calc(var(--agent-depth, 0) * var(--k-space-4));
+  margin-inline-start: calc(var(--agent-depth, 0) * var(--agent-indent));
   border-bottom: 1px solid var(--k-line);
 }
-.agent-line[data-nested="true"]::before {
+.agent-line:has(+ .agent-line[data-nested="true"]) {
+  border-color: transparent;
+}
+/* Anchor the elbow to the nested icon even when a result spans two lines. */
+.agent-line[data-nested="true"] .agent-line__glyph::before {
   content: "";
   position: absolute;
-  inset-inline-start: calc(-1 * var(--k-space-2));
-  inset-block: 0 50%;
-  width: var(--k-space-2);
-  border-inline-start: 1px solid var(--k-line-strong);
-  border-bottom: 1px solid var(--k-line-strong);
+  inset-inline-end: calc(100% + var(--k-space-1));
+  inset-block-end: 50%;
+  width: calc(var(--agent-indent) - var(--agent-glyph) / 2 - var(--k-space-1));
+  height: var(--agent-glyph);
+  border-inline-start: var(--k-border-thin) solid var(--k-line-strong);
+  border-bottom: var(--k-border-thin) solid var(--k-line-strong);
   border-end-start-radius: var(--k-radius-sm);
 }
 .agent-line__open {
   display: flex;
-  align-items: center;
   gap: var(--k-space-2);
   min-width: 0;
   flex: 1;
+  align-self: stretch;
+  align-items: flex-start;
   min-height: 52px;
   background: transparent;
   border: none;
   text-align: start;
   font: inherit;
   color: var(--k-text);
-  padding: var(--k-space-1) var(--k-space-2);
+  padding: var(--agent-pad) var(--agent-inset);
   border-radius: var(--k-radius-sm);
+}
+/* Give the arrow the same column as Stop without shrinking the open target. */
+.agent-line__open:has(.agent-line__action) {
+  padding-inline-end: 0;
+}
+.agent-line__action {
+  display: grid;
+  place-items: center;
+  align-self: stretch;
+  flex: none;
+  width: var(--agent-action);
+  margin-inline-start: var(--k-space-1);
+  color: var(--k-text-muted);
+}
+@container activity (min-width: 26rem) {
+  .agent-line {
+    --agent-glyph: var(--st-control-h);
+    --agent-indent: var(--k-space-6);
+    --agent-pad: var(--k-space-2);
+  }
 }
 .agent-line__open:enabled:hover {
   background: var(--k-panel-raised);
@@ -51,54 +84,181 @@
 .agent-line__open:disabled {
   opacity: 1;
 }
-.agent-line__open > svg {
-  color: var(--k-text-muted);
+.agent-line__glyph {
+  position: relative;
+  display: grid;
+  place-items: center;
   flex: none;
+  align-self: start;
+  margin-block-start: var(--k-space-1);
+  width: var(--agent-glyph);
+  height: var(--agent-glyph);
+  border-radius: var(--st-radius-control);
+  background: var(--st-selected);
+  color: var(--k-action);
+}
+.agent-line__glyph[data-delegated="true"] {
+  background: var(--st-info-soft);
+  color: var(--st-info-ink);
+}
+.agent-line__glyph svg {
+  width: var(--k-space-4);
+  height: var(--k-space-4);
+}
+.agents-pane .agent-line .chat-input__stop-btn:not(:hover, :focus-visible) {
+  /* Leave the touch area intact while keeping the ring off the divider. */
+  outline: var(--k-border-thin) solid var(--k-line);
+  outline-offset: calc(-1 * (var(--k-space-1) + var(--k-border-thin)));
+  background: transparent;
+  color: var(--st-danger-ink);
 }
 .agent-line__body {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   flex: 1;
   min-width: 0;
-  line-height: 1.4;
+  line-height: var(--st-leading-tight);
   gap: var(--k-space-1);
 }
-.agent-line__body strong,
 .agent-line__name,
-.agent-line__engine {
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+.agent-line__body strong {
+  overflow-wrap: anywhere;
 }
 .agent-line__body strong {
-  font-size: var(--st-body);
-  font-weight: 600;
+  font:
+    var(--st-w-strong) var(--st-heading) / var(--st-leading-tight)
+    var(--k-font-ui);
 }
 .agent-line__heading {
   display: flex;
-  align-items: baseline;
+  align-items: start;
   justify-content: space-between;
   gap: var(--k-space-2);
 }
+/* Only the title line extends over the action. Stop remains a sibling
+   with its own hit target. A disclosure is part of the open button. */
+.agent-line__body:has(.agent-line__elapsed) {
+  --action-space: calc(var(--agent-action) + var(--k-space-1));
+  margin-inline-end: calc(-1 * var(--action-space));
+  grid-template-columns: minmax(0, 1fr) var(--action-space);
+  column-gap: 0;
+}
+.agent-line__body > * {
+  grid-column: 1;
+}
+.agent-line__body > .agent-line__heading {
+  grid-column: 1 / -1;
+}
+.agent-line:has(.agent-line__elapsed) > .chat-input__stop-btn {
+  align-self: flex-start;
+  margin-block-start: calc(
+    var(--agent-pad) +
+    var(--agent-time) +
+    var(--k-space-1)
+  );
+}
+.agent-line__open:has(.agent-line__elapsed) .agent-line__action {
+  margin-block-start: calc(var(--agent-time) + var(--k-space-1));
+}
+.agent-line__linked,
+.agents-pane__linked {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--k-space-1);
+}
+.agents-pane__linked {
+  align-items: flex-start;
+}
+.agent-line__linked svg,
+.agents-pane__linked svg {
+  width: var(--k-space-4);
+  height: var(--k-space-4);
+  flex: none;
+}
 .agent-line__elapsed,
 .agent-line__meta {
-  font-size: var(--st-meta);
+  font-size: var(--k-text-sm);
   color: var(--k-text-muted);
 }
 .agent-line__elapsed {
+  line-height: var(--agent-time);
+  min-inline-size: var(--agent-action);
+  text-align: end;
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }
-.agent-line__meta {
+.agent-line__meta,
+.agent-line__route {
   display: flex;
   flex-wrap: wrap;
-  column-gap: var(--k-space-1);
+  align-items: center;
+  gap: var(--k-space-1) var(--k-space-2);
 }
-.agent-line__engine {
-  /* Wrap before clipping the engine beside a long approval state. */
-  flex: 1 1 auto;
+.agent-line__state {
+  font-weight: var(--st-w-strong);
+}
+.agent-line__kind {
+  border-inline-start: var(--k-border-thin) solid var(--k-line-strong);
+  padding-inline-start: var(--k-space-2);
+}
+.agent-line__route {
   min-width: 0;
 }
+.agent-line__route:has(.agent-line__model) {
+  flex-basis: 100%;
+}
+.agent-line__meta .brand-icon {
+  border: 0;
+  background: transparent;
+}
+.agent-line__meta .brand-icon :is(svg, .brand-icon__mask) {
+  width: 100%;
+  height: 100%;
+}
+.agent-line__meta .brand-icon svg[fill="none"] {
+  fill: none;
+}
+.agent-line__engine,
+.agent-line__model {
+  display: inline-flex;
+  gap: var(--k-space-1);
+  align-items: center;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 374px) {
+  .agent-line {
+    --agent-inset: var(--k-space-1);
+    --agent-pad: calc(var(--k-space-1) / 2);
+  }
+
+  .agent-line__open {
+    gap: var(--k-space-1);
+  }
+
+  .agent-line__body,
+  .agent-line__meta,
+  .agent-line__route {
+    gap: calc(var(--k-space-1) / 2) var(--k-space-1);
+  }
+
+  .agent-line__meta {
+    row-gap: var(--k-space-1);
+  }
+  .agent-line__kind {
+    padding-inline-start: var(--k-space-1);
+  }
+  .agents-pane__note.agents-pane__linked {
+    margin-block-end: var(--k-space-1);
+  }
+  .agent-line__body strong {
+    font-size: var(--k-text-md);
+  }
+  .agents-pane__summary .live-status-glyph {
+    display: none;
+  }
+}
+
 .agent-line[data-status="running"] .agent-line__state {
   color: var(--st-info-ink);
 }
@@ -123,11 +283,19 @@
 .agents-pane__summary {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--k-space-1) var(--k-space-3);
+  gap: var(--k-space-1) var(--k-space-2);
   margin: 0;
-  padding: var(--k-space-2) var(--k-space-1) 0;
+  padding: var(--k-space-2) var(--k-space-1);
+  font-variant-numeric: tabular-nums;
+  border-bottom: var(--k-border-thin) solid var(--k-line);
   color: var(--k-text-muted);
   font-size: var(--k-text-sm);
+}
+
+.agents-pane__summary > span {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--k-space-1);
 }
 
 /* The two counts that ask for a look; the words carry the meaning. */

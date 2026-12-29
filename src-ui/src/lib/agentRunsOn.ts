@@ -98,6 +98,7 @@ export function agentRunsOn(
     providerId: providerConnection?.id,
     account,
     model,
+    modelId,
     text: [engine, provider, account, model].filter(Boolean).join(' · '),
   };
 }

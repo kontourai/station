@@ -1,4 +1,7 @@
-import type { ChildWorkItem } from '@kontourai/station-contracts/child-work';
+import {
+  type ChildWorkItem,
+  isReportableChildWorkModelId,
+} from '@kontourai/station-contracts/child-work';
 import type { OrchestrationSessionSummary } from '@kontourai/station-contracts/orchestration';
 import {
   useConversationInventoryQuery,
@@ -18,7 +21,9 @@ import {
   backgroundTaskElapsedMs,
   TaskRow,
 } from '../components/chat-dock/backgroundTaskRows';
+import { LinkGlyph } from '../components/icons/Glyph';
 import { AttachedNotice, Empty, SkeletonBlock } from '../components/state';
+import { LiveStatusGlyph } from '../components/status/LiveStatusGlyph';
 import type { StationConnection } from '../connections/station-connection';
 import { useAgents } from '../contexts/AgentsContext';
 import { useApiBase } from '../contexts/ApiBaseContext';
@@ -43,6 +48,24 @@ import { DelegateBranches } from './agents/DelegateKeptWork';
 import { DelegateOutcome } from './agents/DelegateOutcome';
 import { useOpenChildWork } from './agents/useOpenChildWork';
 import './agents/AgentsWorkspacePane.css';
+
+// A request is useful when there is no observation, but it must remain
+// distinguishable from the model the engine actually reported.
+function delegateModel(session: OrchestrationSessionSummary | undefined) {
+  const reported = session?.reportedModel?.trim();
+  if (reported && isReportableChildWorkModelId(reported))
+    return { id: reported, configured: false };
+  const configured = session?.effectiveModel?.trim() || session?.model?.trim();
+  if (configured && isReportableChildWorkModelId(configured))
+    return { id: configured, configured: true };
+}
+
+const countGlyph = {
+  'needs-you': 'needs-you',
+  running: 'working',
+  failed: 'failed',
+  finished: 'done',
+} as const;
 
 const EMPTY_SESSIONS: OrchestrationSessionSummary[] = [];
 
@@ -171,10 +194,6 @@ function AgentsPane({
     () => new Map(sessions.map((session) => [session.threadId, session])),
     [sessions],
   );
-  const delegateIcon = (threadId: string | undefined) => {
-    const session = threadId ? sessionByThread.get(threadId) : undefined;
-    return session ? sessionIconAgent(session, agents) : undefined;
-  };
   // The conversation list the chat inbox keeps: read when it is already
   // here, never requested for this pane.
   const { data: conversations } = useConversationInventoryQuery({
@@ -189,18 +208,22 @@ function AgentsPane({
     [conversations],
   );
 
+  const readsHost =
+    !station || (station.routeKind === 'host' && station.isCurrent());
   function renderRow(row: ChildWorkRowModel) {
     const delegated = row.item.producer === 'station-delegate';
-    const session = delegated
-      ? sessionByThread.get(row.item.childId)
-      : undefined;
-    const agent = delegated ? delegateIcon(row.item.childId) : undefined;
-    const conversation = delegated
-      ? inventoryByConversation.get(session?.conversationId ?? row.item.childId)
-      : undefined;
-    const readsHost =
-      !station || (station.routeKind === 'host' && station.isCurrent());
-    const result = delegated && !runningFor && (
+    const session =
+      delegated && !row.peerReceipt
+        ? sessionByThread.get(row.item.childId)
+        : undefined;
+    const agent = session ? sessionIconAgent(session, agents) : undefined;
+    const conversation =
+      delegated && !row.peerReceipt
+        ? inventoryByConversation.get(
+            session?.conversationId ?? row.item.childId,
+          )
+        : undefined;
+    const result = delegated && !row.peerReceipt && !runningFor && (
       <DelegateOutcome
         entry={
           row.card ??
@@ -221,6 +244,7 @@ function AgentsPane({
         row={row}
         station={station}
         agent={agent}
+        delegateModel={delegateModel(session)}
         branch={conversation?.observedWorkspace?.branch}
         compact={!runningFor}
         outcome={result}
@@ -293,9 +317,21 @@ function AgentsPane({
             <p className="agents-pane__summary">
               {counts.parts.map((part) => (
                 <span key={part.text} data-count={part.key}>
+                  {part.key !== 'other' && (
+                    <LiveStatusGlyph
+                      kind={countGlyph[part.key]}
+                      animate={false}
+                    />
+                  )}
                   {part.text}
                 </span>
               ))}
+            </p>
+          )}
+          {readsHost && view.running.some((row) => row.stopEndsParentTurn) && (
+            <p className="agents-pane__note agents-pane__linked">
+              <LinkGlyph />
+              Stopping a linked sub-agent would also stop its parent’s turn.
             </p>
           )}
           <ul className="agents-pane__list" aria-label="Agents in this chat">

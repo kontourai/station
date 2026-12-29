@@ -167,8 +167,8 @@ describe('provenance', () => {
 describe('controls', () => {
   test('a running delegate offers its Station interrupt; a settled one offers nothing', () => {
     const item = delegate('d-1').childWork!.asChild!;
-    expect(controlsFor(item, 'claude')).toBe('delegate-interrupt');
-    expect(controlsFor({ ...item, status: 'completed' }, 'claude')).toBe(
+    expect(controlsFor(item, 'claude').stop).toBe('delegate-interrupt');
+    expect(controlsFor({ ...item, status: 'completed' }, 'claude').stop).toBe(
       undefined,
     );
   });
@@ -177,24 +177,53 @@ describe('controls', () => {
     const withSeam = engineItem('r', 'c', {
       controls: { stop: 'provider-task-stop' },
     });
-    expect(controlsFor(withSeam, 'wired-engine')).toBe('provider-task-stop');
+    expect(controlsFor(withSeam, 'wired-engine').stop).toBe(
+      'provider-task-stop',
+    );
     // #2457: Claude's cell is wired (stop-task capture), so its seam renders.
-    expect(controlsFor(withSeam, 'claude')).toBe('provider-task-stop');
+    expect(controlsFor(withSeam, 'claude').stop).toBe('provider-task-stop');
     // A model-tool stop is never a direct button.
-    expect(controlsFor(withSeam, 'model-tool-engine')).toBe(undefined);
+    expect(controlsFor(withSeam, 'model-tool-engine').stop).toBe(undefined);
     // An unknown engine wires nothing.
-    expect(controlsFor(withSeam, undefined)).toBe(undefined);
-    expect(controlsFor(withSeam, 'nonesuch')).toBe(undefined);
+    expect(controlsFor(withSeam, undefined).stop).toBe(undefined);
+    expect(controlsFor(withSeam, 'nonesuch').stop).toBe(undefined);
     // A wired engine but a child with no stop seam of its own.
-    expect(controlsFor(engineItem('r', 'c'), 'wired-engine')).toBe(undefined);
+    expect(controlsFor(engineItem('r', 'c'), 'wired-engine').stop).toBe(
+      undefined,
+    );
   });
+
+  test.each([
+    ['claude', 'running', true, 'provider-task-stop', false],
+    ['codex', 'running', true, undefined, true],
+    ['codex', 'running', false, undefined, false],
+    ['codex', 'completed', true, undefined, false],
+    ['model-tool-engine', 'running', true, undefined, false],
+    ['unrecognized', 'running', true, undefined, false],
+  ] as const)(
+    'distinguishes a linked stop on %s when %s with a stop capability of %s',
+    (provider, status, canStop, stop, linked) => {
+      const item = engineItem('here', 'child', {
+        status,
+        controls: canStop ? { stop: 'provider-task-stop' } : undefined,
+      });
+      const view = selectChatChildWork(
+        input([{ threadId: 'here', provider }], [item]),
+        'here',
+      );
+      const rows = [...view.running, ...view.finished];
+      expect(rows).toHaveLength(1);
+      expect(rows[0]!.stop).toBe(stop);
+      expect(Boolean(rows[0]!.stopEndsParentTurn)).toBe(linked);
+    },
+  );
 
   test('a per-task stop that ends the parent turn is withheld', () => {
     expect(
       controlsFor(
         engineItem('r', 'c', { controls: { stop: 'provider-task-stop' } }),
         'codex',
-      ),
+      ).stop,
     ).toBeUndefined();
   });
 });
@@ -438,6 +467,102 @@ describe('agent families in the open chat', () => {
         (row) => row.item.childId,
       ),
     ).toEqual(['second', 'grandchild']);
+  });
+  test.each([
+    '',
+    '  ',
+    'environment-peer',
+    'https://station.invalid/api',
+    'ssh://someone@host',
+    'Studio',
+  ])(
+    'a peer dispatch ignores a stale stop and filters the name %j',
+    (environmentName) => {
+      const id = 'peer-delegation:abc';
+      const view = selectChatChildWork(
+        input(
+          [
+            delegate(
+              id,
+              { parent: { taskId: 'chat' }, controls: undefined },
+              {
+                provider: 'station-agent',
+                delegation: {
+                  environmentKind: 'peer',
+                  environmentName,
+                  environmentId: 'environment-peer',
+                },
+              },
+            ),
+          ],
+          [],
+          {
+            entries: [
+              {
+                id,
+                delegateThreadId: id,
+                chatThreadId: 'chat',
+                title: 'Peer review',
+                kind: 'agent',
+                source: 'delegate-session',
+                state: 'running',
+                stop: { kind: 'delegate-interrupt' },
+              },
+            ],
+          },
+        ),
+        'chat',
+      );
+      expect(view.running).toHaveLength(1);
+      const receipt = view.running[0]!;
+      expect(receipt.peerReceipt).toBe(true);
+      expect(receipt.stop).toBeUndefined();
+      expect(receipt.provider).toBeUndefined();
+      expect(receipt.remote).toEqual(
+        environmentName === 'Studio'
+          ? { kind: 'peer', name: 'Studio' }
+          : { kind: 'peer' },
+      );
+    },
+  );
+  test('a native child uses its own reporter rather than the root chat’s destination', () => {
+    const view = selectChatChildWork(
+      input(
+        [
+          {
+            threadId: 'chat',
+            delegation: { environmentKind: 'ssh', environmentName: 'Root' },
+          },
+          delegate(
+            'worker',
+            { parent: { taskId: 'chat' } },
+            {
+              delegation: {
+                environmentKind: 'ssh',
+                environmentName: '  Builder  ',
+              },
+            },
+          ),
+          delegate(
+            'local',
+            { parent: { taskId: 'chat' } },
+            {
+              delegation: {
+                environmentKind: 'current',
+                environmentName: 'Wrong',
+              },
+            },
+          ),
+        ],
+        [engineItem('worker', 'inspect'), engineItem('local', 'test')],
+      ),
+      'chat',
+    );
+    const byId = (id: string) =>
+      view.running.find((row) => row.item.childId === id)!;
+    expect(byId('worker').stop).toBe('delegate-interrupt');
+    expect(byId('inspect').remote).toEqual({ kind: 'ssh', name: 'Builder' });
+    expect(byId('test').remote).toBeUndefined();
   });
   test('one reported native child can share its id across chats', () => {
     const inputRows = input(

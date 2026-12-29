@@ -23,8 +23,22 @@ import { Button } from '../../components/Button';
 import { type ContextMenuAction } from '../../components/ContextMenu';
 import { InlineLink } from '../../components/InlineLink';
 import { useItemContextMenu } from '../../components/ItemContextMenu';
-import { AgentIcon } from '../../components/icons/AgentIcon';
-import { BrandIcon } from '../../components/icons/BrandIcon';
+import { AgentIcon, agentIconEngineId } from '../../components/icons/AgentIcon';
+import {
+  BrandIcon,
+  resolveBrandKey,
+  sameEngineMark,
+} from '../../components/icons/BrandIcon';
+import {
+  BrainGlyph,
+  DocumentGlyph,
+  EngineGlyph,
+  PeopleGlyph,
+  PlugGlyph,
+  PlusGlyph,
+  WarningGlyph,
+} from '../../components/icons/Glyph';
+import { ModelIcon } from '../../components/icons/ModelIcon';
 import { ConfirmModal } from '../../components/modals/ConfirmModal';
 import { useWarningVisibility } from '../../components/notifications/hidden-warnings';
 import { PageGroup, PageGroupList } from '../../components/PageGroup';
@@ -60,20 +74,23 @@ type ListStatus = {
   className?: string;
 };
 
+// Keep the agent's artwork or initials distinct from its engine below.
+function agentArtwork({ slug, name, icon }: AgentData) {
+  return { slug, name, icon };
+}
+
 function RunsOnLabel({
   agent,
   engines,
   providers,
-  fallback,
 }: {
-  agent: AgentData | undefined;
+  agent: AgentData;
   engines: readonly ConnectionConfig[];
   providers: readonly ConnectionConfig[];
-  fallback?: string;
 }) {
   const scope = useHostRequestAuthorityScope();
   const config = useConfig();
-  const connectionId = agent?.execution?.agentConnectionId ?? '';
+  const connectionId = agent.execution?.agentConnectionId ?? '';
   const engine = engines.find((item) => item.id === connectionId);
   const accounts = useEngineAccountsQuery(
     connectionId,
@@ -83,14 +100,76 @@ function RunsOnLabel({
       !engine.config.proxyConnectionId &&
       ['claude', 'codex', 'muse'].includes(engine.type),
   );
-  const route = agent
-    ? agentRunsOn(agent, engines, providers, {
-        providerId: config?.defaultLLMProvider,
-        model: config?.defaultModel,
-        accounts: accounts.data,
-      }).text
-    : fallback;
-  return route ? <span className="agents-list__runs-on">{route}</span> : null;
+  const route = agentRunsOn(agent, engines, providers, {
+    providerId: config?.defaultLLMProvider,
+    model: config?.defaultModel,
+    accounts: accounts.data,
+  });
+  const { engineId, modelId, model } = route;
+  const brand = engineId && resolveBrandKey(engineId);
+  const engineIcon = brand ? undefined : agent.engineIcon;
+  const repeatsAvatar = agent.icon
+    ? agent.icon === (brand ? `brand:${brand}` : engineIcon)
+    : !!brand &&
+      sameEngineMark(agentIconEngineId(agentArtwork(agent)), engineId);
+  const option =
+    modelId &&
+    agent.modelOptions?.find(
+      (entry) => entry.id === modelId || entry.originalId === modelId,
+    );
+  return (
+    <span className="agents-list__runs-on">
+      <span className="agents-list__engine">
+        <BrandIcon
+          name={route.engine}
+          engineId={repeatsAvatar ? undefined : engineId}
+          icon={repeatsAvatar ? undefined : engineIcon}
+          allowSafeImageIcon
+          size={20}
+          fallback={<EngineGlyph />}
+        />
+        {route.engine}
+      </span>
+      {modelId && model && (
+        <span className="agents-list__model">
+          <ModelIcon
+            adjacentEngineId={engineId}
+            adjacentIcons={[agent.icon, engineIcon]}
+            model={option || { id: modelId, name: model }}
+            size={20}
+            fallback={<BrainGlyph />}
+          />
+          {model}
+        </span>
+      )}
+      {(route.provider || route.account) && (
+        <span className="agents-list__access">
+          {route.provider && (
+            <span>
+              <PlugGlyph />
+              {route.provider}
+            </span>
+          )}
+          {route.account && (
+            <span>
+              <PeopleGlyph />
+              {route.account}
+            </span>
+          )}
+        </span>
+      )}
+    </span>
+  );
+}
+
+function RosterHead({ readyMade = false }: { readyMade?: boolean }) {
+  return (
+    <div className="agents-list__columns" aria-hidden="true">
+      <span>{readyMade ? 'Name' : 'Agent'}</span>
+      <span>Engine</span>
+      <span>Model</span>
+    </div>
+  );
 }
 
 function AgentListRow({
@@ -116,6 +195,7 @@ function AgentListRow({
   actions?: readonly ContextMenuAction[];
 }) {
   const { navigate } = useNavigation();
+  const description = agent ? agent.description?.trim() : 'Engine';
   const { gesture, menu } = useItemContextMenu({
     label: `Actions for ${name}`,
     // Open alone is the row itself: no menu for it.
@@ -132,17 +212,45 @@ function AgentListRow({
   });
   return (
     <PageRow
-      className="agents-list__row"
+      className={
+        controls
+          ? 'agents-list__row'
+          : 'agents-list__row page-row--control-inline'
+      }
+      statusPlacement="label"
       gesture={gesture}
       title={name}
       to={to}
-      icon={agent ? <AgentIcon agent={agent} size="small" /> : engineIcon}
+      icon={
+        agent ? <AgentIcon agent={agentArtwork(agent)} size={36} /> : engineIcon
+      }
       description={
-        <>
-          {runsOn}
-          {status?.reason && <span>{status.reason}</span>}
-          {tool && <span className="agents-list__problem">{tool}</span>}
-        </>
+        (runsOn || status?.reason || tool || description) && (
+          <>
+            {status?.reason || tool ? (
+              <span className="agents-list__issues">
+                {status?.reason && (
+                  <span>
+                    <WarningGlyph />
+                    {status.reason}
+                  </span>
+                )}
+                {tool && (
+                  <span>
+                    <WarningGlyph />
+                    {tool}
+                  </span>
+                )}
+              </span>
+            ) : description ? (
+              <span className="agents-list__description">
+                {agent ? <DocumentGlyph /> : <EngineGlyph />}
+                <span>{description}</span>
+              </span>
+            ) : null}
+            {runsOn}
+          </>
+        )
       }
       status={
         status && (
@@ -316,6 +424,7 @@ export function AgentsListPage({
       />
       <PageFrameActions>
         <Button variant="primary" aria-label="New agent" onClick={onNew}>
+          <PlusGlyph />
           {mobile ? 'New' : 'New agent'}
         </Button>
       </PageFrameActions>
@@ -345,6 +454,7 @@ export function AgentsListPage({
             />
           ) : (
             <PageGroupList>
+              <RosterHead />
               {authored.map(({ agent, status }) => (
                 <AgentListRow
                   key={agent.slug}
@@ -383,6 +493,9 @@ export function AgentsListPage({
       {(station || readyMade.length > 0) && (
         <PageGroup label={ENGINE_BAND_LABEL}>
           <PageGroupList>
+            {(station || readyMade.some(({ agent }) => agent)) && (
+              <RosterHead readyMade />
+            )}
             {station && (
               <AgentListRow
                 agent={station.agent}
@@ -448,18 +561,19 @@ export function AgentsListPage({
                         : undefined
                     }
                     identiconSeed={`engine:${engine.id}`}
-                    size={24}
+                    size={36}
                   />
                 }
                 status={{ ...engine.status, reason: engine.reason }}
                 tool={agent && agentToolProblem(agent, integrations)}
                 runsOn={
-                  <RunsOnLabel
-                    agent={agent}
-                    engines={engines}
-                    providers={providers}
-                    fallback={engine.name}
-                  />
+                  agent && (
+                    <RunsOnLabel
+                      agent={agent}
+                      engines={engines}
+                      providers={providers}
+                    />
+                  )
                 }
                 actions={agent && [copyRow(agent)]}
                 controls={agent && copyAction(agent)}
