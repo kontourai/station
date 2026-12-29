@@ -76,6 +76,12 @@ export default defineConfig({
     ],
   },
   test: {
+    experimental: process.env.STATION_SHARD_TRANSFORMS
+      ? {
+          fsModuleCache: true,
+          fsModuleCachePath: process.env.STATION_SHARD_TRANSFORMS,
+        }
+      : {},
     // 30s, not vitest's 5s default.
     //
     // The 5s was inherited, not chosen, and it acts as a uniform latency

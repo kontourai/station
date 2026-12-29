@@ -2803,6 +2803,14 @@ describe('CI verification workflow contracts', () => {
     // The plan is uploaded once and read, by exact name, by the shards and
     // the aggregator; the receipts' upload name matches the aggregator's
     // download pattern.
+    const aggregateCheckout = jobs['fast-checks'].steps?.find((step) =>
+      step.uses?.includes('/checkout@'),
+    );
+    expect(aggregateCheckout?.with).toMatchObject({
+      'sparse-checkout': 'scripts',
+      'fetch-depth': 1,
+      'persist-credentials': false,
+    });
     const uploads = (job: Job, name: string) =>
       (job.steps ?? []).find((step) => step.name === name)?.with ?? {};
     const planName = uploads(

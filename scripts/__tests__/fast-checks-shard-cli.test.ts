@@ -1068,26 +1068,35 @@ describe('fast-checks shard execution verdicts', () => {
         }),
       );
       const started: string[] = [];
-      const run = vi.fn(async (_command: string, args: string[]) => {
-        const file = Object.keys(children).find((candidate) =>
-          args.includes(`./${candidate}`),
-        )!;
-        started.push(file);
-        const progress = args.filter((arg) =>
-          arg.endsWith('vitest-process-progress.mjs'),
-        );
-        expect(progress).toHaveLength(
-          file === heavy && process.platform !== 'win32' ? 1 : 0,
-        );
-        const { failed, signal } = children[file];
-        if (signal) return { status: null, signal, launch: { started: true } };
-        const output = args.find((arg) => arg.startsWith('--outputFile='))!;
-        writeFileSync(
-          output.slice('--outputFile='.length),
-          reportFor(file, failed),
-        );
-        return { status: failed ? 1 : 0, launch: { started: true } };
-      });
+      const caches = new Set<string>();
+      const run = vi.fn(
+        async (
+          _command: string,
+          args: string[],
+          options: { env: Record<string, string> },
+        ) => {
+          caches.add(options.env.STATION_SHARD_TRANSFORMS);
+          const file = Object.keys(children).find((candidate) =>
+            args.includes(`./${candidate}`),
+          )!;
+          started.push(file);
+          const progress = args.filter((arg) =>
+            arg.endsWith('vitest-process-progress.mjs'),
+          );
+          expect(progress).toHaveLength(
+            file === heavy && process.platform !== 'win32' ? 1 : 0,
+          );
+          const { failed, signal } = children[file];
+          if (signal)
+            return { status: null, signal, launch: { started: true } };
+          const output = args.find((arg) => arg.startsWith('--outputFile='))!;
+          writeFileSync(
+            output.slice('--outputFile='.length),
+            reportFor(file, failed),
+          );
+          return { status: failed ? 1 : 0, launch: { started: true } };
+        },
+      );
       const lines: string[] = [];
       const status = await runFastChecksShardCli(
         ['run', '--plan=plan.json', '--shard=1/1', '--receipt=receipt.json'],
@@ -1109,6 +1118,10 @@ describe('fast-checks shard execution verdicts', () => {
             }),
         },
       );
+      expect(caches.size).toBe(1);
+      const [cache] = caches;
+      expect(basename(cache)).toBe('transforms');
+      expect(() => readdirSync(resolve(cache, '..'))).toThrow();
       return {
         status,
         started,
@@ -2084,6 +2097,33 @@ describe('the plan records its related-discovery cost (#2803)', () => {
 });
 
 describe('hosted mapped tests beside broad deferred obligations', () => {
+  test('hosted discovery agrees with Vitest for shared, cyclic, dynamic and direct dependencies', async () => {
+    const directory = realpathSync(makeTempDir('station-shared-graph-'));
+    symlinkSync(join(root, 'node_modules'), join(directory, 'node_modules'));
+    for (const [name, source] of Object.entries({
+      'leaf.ts': 'export const leaf = 1;',
+      'hub.ts': 'import "./cycle"; export * from "./leaf";',
+      'cycle.ts': 'import "./hub";',
+      'first.test.ts': 'import "./hub";',
+      'second.test.ts': 'export const load = () => import("./cycle");',
+      'direct.test.ts': 'export {};',
+      'unrelated.test.ts': 'export {};',
+    }))
+      writeFileSync(join(directory, name), source);
+    const paths = ['leaf.ts', 'direct.test.ts'];
+    const native = await discoverRelatedTestFiles(directory, paths);
+    expect(native).toEqual([
+      'direct.test.ts',
+      'first.test.ts',
+      'second.test.ts',
+    ]);
+    expect(
+      await discoverRelatedTestFiles(directory, paths, {
+        deferGlobalTriggers: true,
+      }),
+    ).toEqual(native);
+  });
+
   test.each([false, true])(
     'keeps mapped caller feedback and defers resolved global triggers, custom=%s',
     async (custom) => {
