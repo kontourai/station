@@ -1,0 +1,13 @@
+{
+  "revision": "8a66a4ba30ac264b2030e688693f52700b5e3f76",
+
+  "notes": [
+    {"path":"docs/guides/native-shell-verification.md","note":"Checked the manual packaged-start instructions against the runner and spec. The older binary now reaches the isolated child first. A requested comparison requires that path and checks the older and current page revisions. The Node 24 login shell and bounded server summary apply to this unsigned debug lane only. Inert child and WebDriver transport checks do not establish an executed app update.","inputs":["docs/guides/native-shell-verification.md","scripts/run-tauri-shell-e2e.mjs"]},
+
+    {"path":"docs/guides/testing.md","note":"Checked the daily-driver schedule, packaged-only dispatch and shell selector against the workflow contract and runner. The independent older revision reaches only the manual packaged-start lane. Weekly browser jobs, default lanes and selection of fixture checks are unchanged. The focused contracts passed on macOS. A live hosted comparison remains outstanding.","inputs":["docs/guides/testing.md","scripts/__tests__/ci-workflow-contract.test.ts","scripts/run-tauri-shell-e2e.mjs"]},
+
+    {"path":"docs/strategy/daily-driver-qualification.md","note":"Compared the weekly Tuesday 05:17 UTC trigger, qualification report retention and manual dispatch with daily-driver.yml. Only the optional packaged-only job passes the requested older revision to its child. Its separate 14-day output does not alter weekly reports or qualify a release.","inputs":["docs/strategy/daily-driver-qualification.md",".github/workflows/daily-driver.yml"]},
+
+    {"path":"docs/user/native-recovery.md","note":"Checked the shell runner's packaged-start path against the recovery evidence limits. This manual unsigned fixture now carries the older app path and revision through the filtered environment. No recovery command, signed launcher or on-device claim changes. The pre-Home failure on the hosted Mac remains unexplained.","inputs":["docs/user/native-recovery.md","scripts/run-tauri-shell-e2e.mjs"]}
+  ]
+}

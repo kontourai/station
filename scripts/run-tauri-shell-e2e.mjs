@@ -201,6 +201,21 @@ function resolveShellBinary(requested, build) {
   return binary;
 }
 
+// The comparison request arrives independently of the older build's output.
+// A missing output must fail the comparison, never turn it into a single launch.
+export function packagedComparisonEnv(lane, env = process.env) {
+  if (lane !== 'packaged-start') return {};
+  const older = env.STATION_TAURI_E2E_OLDER_BINARY;
+  const sha = env.STATION_TAURI_E2E_OLDER_SHA;
+  if (sha && !/^[0-9a-f]{40}$/u.test(sha))
+    throw new Error('Invalid older commit for packaged start.');
+  if (sha && !older) throw new Error('Missing requested older binary.');
+  return {
+    ...(older && { STATION_TAURI_E2E_OLDER_BINARY: older }),
+    ...(sha && { STATION_TAURI_E2E_OLDER_SHA: sha }),
+  };
+}
+
 function main() {
   const requested = process.argv
     .slice(2)
@@ -251,6 +266,7 @@ function main() {
         MISE_DATA_DIR:
           process.env.MISE_DATA_DIR ?? join(homedir(), '.local/share/mise'),
         ...lane.env,
+        ...packagedComparisonEnv(lane.name),
         STATION_TAURI_E2E_BINARY: binary,
         STATION_TAURI_E2E_SOURCE_SHA: revision.stdout.trim(),
       },
