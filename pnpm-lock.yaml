@@ -79,7 +79,7 @@ overrides:
 patchedDependencies:
   '@gitlab/gitlab-ai-provider@3.6.1': 8ba9becd1c6602e2fc9c47ecfb30078d46ea16b3b2a84ef0952b6dbcb231c4b1
   '@homebridge/ciao@1.3.12': e64290ee64e181207ab90e416cad6921794c9ececaf663aa5f777842e1278ab0
-  '@modelcontextprotocol/client@2.6.0': 4191190e8c0be9ecc6f64c587292756b56040b3ea04e422eb85296f1e67fe976
+  '@modelcontextprotocol/client@2.6.0': eb1628594618378ab1fd80a1e5c32cc99096399d90a5c50a6d356042bc550d86
   '@vitest/runner@4.1.12': 9b6cf6c4e3aaefd7dc627ae0896ea8ad7c958d3752915f84b9963e898ce0c00a
   '@voltagent/core@2.10.0': 8eda67a9681b85cf7adbeb5669184db3412ccc9f1954e068ac32ee5dd409170a
   '@voltagent/core@2.11.0': 2bbc39a3b803fb2c2d967f195859e109a3cad1f58a49ba5bae1469b60dca7c38
@@ -238,10 +238,10 @@ importers:
         version: 1.12.4(@kontourai/survey@9.2.1(supports-color@7.2.0)(typescript@7.0.2))(supports-color@7.2.0)(zod@4.6.7)
       '@modelcontextprotocol/client':
         specifier: 2.6.0
-        version: 2.6.0(patch_hash=4191190e8c0be9ecc6f64c587292756b56040b3ea04e422eb85296f1e67fe976)
+        version: 2.6.0(patch_hash=eb1628594618378ab1fd80a1e5c32cc99096399d90a5c50a6d356042bc550d86)
       '@modelcontextprotocol/ext-apps':
         specifier: ^2.2.0
-        version: 2.2.0(@modelcontextprotocol/client@2.6.0(patch_hash=4191190e8c0be9ecc6f64c587292756b56040b3ea04e422eb85296f1e67fe976))(@modelcontextprotocol/core@2.6.0)(@modelcontextprotocol/server@2.6.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(zod@4.6.7)
+        version: 2.2.0(@modelcontextprotocol/client@2.6.0(patch_hash=eb1628594618378ab1fd80a1e5c32cc99096399d90a5c50a6d356042bc550d86))(@modelcontextprotocol/core@2.6.0)(@modelcontextprotocol/server@2.6.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(zod@4.6.7)
       '@modelcontextprotocol/sdk':
         specifier: 1.32.3
         version: 1.32.3(supports-color@7.2.0)(zod@4.6.7)
@@ -307,7 +307,7 @@ importers:
         version: 4.14.2
       '@strands-agents/sdk':
         specifier: ^1.29.0
-        version: 1.30.0(@ai-sdk/provider@3.0.19)(@anthropic-ai/sdk@0.122.0(zod@4.6.7))(@aws-sdk/client-s3@3.1197.0)(@cedar-policy/cedar-wasm@4.16.0)(@modelcontextprotocol/client@2.6.0(patch_hash=4191190e8c0be9ecc6f64c587292756b56040b3ea04e422eb85296f1e67fe976))(@opentelemetry/api@1.9.1)(@opentelemetry/exporter-metrics-otlp-http@0.221.0(@opentelemetry/api@1.9.1))(@opentelemetry/exporter-trace-otlp-http@0.221.0(@opentelemetry/api@1.9.1))(@opentelemetry/resources@2.12.2(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-metrics@2.12.2(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-trace-base@2.12.0(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-trace-node@2.12.0(@opentelemetry/api@1.9.1))(@smithy/types@4.21.0)(express@5.2.1(supports-color@7.2.0))(openai@6.49.0(@aws-sdk/credential-provider-node@3.973.2)(@smithy/signature-v4@5.7.6)(ws@8.23.4)(zod@4.6.7))(turndown@7.2.4)(zod@4.6.7)
+        version: 1.30.0(@ai-sdk/provider@3.0.19)(@anthropic-ai/sdk@0.122.0(zod@4.6.7))(@aws-sdk/client-s3@3.1197.0)(@cedar-policy/cedar-wasm@4.16.0)(@modelcontextprotocol/client@2.6.0(patch_hash=eb1628594618378ab1fd80a1e5c32cc99096399d90a5c50a6d356042bc550d86))(@opentelemetry/api@1.9.1)(@opentelemetry/exporter-metrics-otlp-http@0.221.0(@opentelemetry/api@1.9.1))(@opentelemetry/exporter-trace-otlp-http@0.221.0(@opentelemetry/api@1.9.1))(@opentelemetry/resources@2.12.2(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-metrics@2.12.2(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-trace-base@2.12.0(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-trace-node@2.12.0(@opentelemetry/api@1.9.1))(@smithy/types@4.21.0)(express@5.2.1(supports-color@7.2.0))(openai@6.49.0(@aws-sdk/credential-provider-node@3.973.2)(@smithy/signature-v4@5.7.6)(ws@8.23.4)(zod@4.6.7))(turndown@7.2.4)(zod@4.6.7)
       '@tanstack/query-async-storage-persister':
         specifier: ^5.108.9
         version: 5.109.0
@@ -724,7 +724,7 @@ importers:
         version: 1.21.1(react@19.3.1)
       '@modelcontextprotocol/ext-apps':
         specifier: ^2.2.0
-        version: 2.2.0(@modelcontextprotocol/client@2.6.0(patch_hash=4191190e8c0be9ecc6f64c587292756b56040b3ea04e422eb85296f1e67fe976))(@modelcontextprotocol/core@2.6.0)(@modelcontextprotocol/server@2.6.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(zod@4.6.7)
+        version: 2.2.0(@modelcontextprotocol/client@2.6.0(patch_hash=eb1628594618378ab1fd80a1e5c32cc99096399d90a5c50a6d356042bc550d86))(@modelcontextprotocol/core@2.6.0)(@modelcontextprotocol/server@2.6.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(zod@4.6.7)
       react:
         specifier: ^18.0.0 || ^19.0.0
         version: 19.3.1
@@ -941,7 +941,7 @@ importers:
         version: 0.7.0
       '@modelcontextprotocol/client':
         specifier: 2.6.0
-        version: 2.6.0(patch_hash=4191190e8c0be9ecc6f64c587292756b56040b3ea04e422eb85296f1e67fe976)
+        version: 2.6.0(patch_hash=eb1628594618378ab1fd80a1e5c32cc99096399d90a5c50a6d356042bc550d86)
       agent-skills-ts-sdk:
         specifier: ^2.5.0
         version: 2.5.0
@@ -10353,7 +10353,7 @@ snapshots:
 
   '@mixmark-io/domino@2.2.0': {}
 
-  '@modelcontextprotocol/client@2.6.0(patch_hash=4191190e8c0be9ecc6f64c587292756b56040b3ea04e422eb85296f1e67fe976)':
+  '@modelcontextprotocol/client@2.6.0(patch_hash=eb1628594618378ab1fd80a1e5c32cc99096399d90a5c50a6d356042bc550d86)':
     dependencies:
       '@modelcontextprotocol/core': 2.6.0
       '@opentelemetry/api': 1.9.1
@@ -10368,9 +10368,9 @@ snapshots:
     dependencies:
       zod: 4.6.7
 
-  '@modelcontextprotocol/ext-apps@2.2.0(@modelcontextprotocol/client@2.6.0(patch_hash=4191190e8c0be9ecc6f64c587292756b56040b3ea04e422eb85296f1e67fe976))(@modelcontextprotocol/core@2.6.0)(@modelcontextprotocol/server@2.6.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(zod@4.6.7)':
+  '@modelcontextprotocol/ext-apps@2.2.0(@modelcontextprotocol/client@2.6.0(patch_hash=eb1628594618378ab1fd80a1e5c32cc99096399d90a5c50a6d356042bc550d86))(@modelcontextprotocol/core@2.6.0)(@modelcontextprotocol/server@2.6.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(zod@4.6.7)':
     dependencies:
-      '@modelcontextprotocol/client': 2.6.0(patch_hash=4191190e8c0be9ecc6f64c587292756b56040b3ea04e422eb85296f1e67fe976)
+      '@modelcontextprotocol/client': 2.6.0(patch_hash=eb1628594618378ab1fd80a1e5c32cc99096399d90a5c50a6d356042bc550d86)
       '@modelcontextprotocol/core': 2.6.0
       '@standard-schema/spec': 1.1.0
       zod: 4.6.7
@@ -10379,11 +10379,11 @@ snapshots:
       react: 19.3.1
       react-dom: 19.3.1(react@19.3.1)
 
-  '@modelcontextprotocol/ext-tasks@0.2.2(@modelcontextprotocol/client@2.6.0(patch_hash=4191190e8c0be9ecc6f64c587292756b56040b3ea04e422eb85296f1e67fe976))':
+  '@modelcontextprotocol/ext-tasks@0.2.2(@modelcontextprotocol/client@2.6.0(patch_hash=eb1628594618378ab1fd80a1e5c32cc99096399d90a5c50a6d356042bc550d86))':
     dependencies:
       zod: 4.6.7
     optionalDependencies:
-      '@modelcontextprotocol/client': 2.6.0(patch_hash=4191190e8c0be9ecc6f64c587292756b56040b3ea04e422eb85296f1e67fe976)
+      '@modelcontextprotocol/client': 2.6.0(patch_hash=eb1628594618378ab1fd80a1e5c32cc99096399d90a5c50a6d356042bc550d86)
 
   '@modelcontextprotocol/sdk@1.32.3(supports-color@7.2.0)(zod@4.6.7)':
     dependencies:
@@ -11717,12 +11717,12 @@ snapshots:
       openai: 6.49.0(@aws-sdk/credential-provider-node@3.973.2)(@smithy/signature-v4@5.7.6)(ws@8.23.4)(zod@4.6.7)
       turndown: 7.2.4
 
-  '@strands-agents/sdk@1.30.0(@ai-sdk/provider@3.0.19)(@anthropic-ai/sdk@0.122.0(zod@4.6.7))(@aws-sdk/client-s3@3.1197.0)(@cedar-policy/cedar-wasm@4.16.0)(@modelcontextprotocol/client@2.6.0(patch_hash=4191190e8c0be9ecc6f64c587292756b56040b3ea04e422eb85296f1e67fe976))(@opentelemetry/api@1.9.1)(@opentelemetry/exporter-metrics-otlp-http@0.221.0(@opentelemetry/api@1.9.1))(@opentelemetry/exporter-trace-otlp-http@0.221.0(@opentelemetry/api@1.9.1))(@opentelemetry/resources@2.12.2(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-metrics@2.12.2(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-trace-base@2.12.0(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-trace-node@2.12.0(@opentelemetry/api@1.9.1))(@smithy/types@4.21.0)(express@5.2.1(supports-color@7.2.0))(openai@6.49.0(@aws-sdk/credential-provider-node@3.973.2)(@smithy/signature-v4@5.7.6)(ws@8.23.4)(zod@4.6.7))(turndown@7.2.4)(zod@4.6.7)':
+  '@strands-agents/sdk@1.30.0(@ai-sdk/provider@3.0.19)(@anthropic-ai/sdk@0.122.0(zod@4.6.7))(@aws-sdk/client-s3@3.1197.0)(@cedar-policy/cedar-wasm@4.16.0)(@modelcontextprotocol/client@2.6.0(patch_hash=eb1628594618378ab1fd80a1e5c32cc99096399d90a5c50a6d356042bc550d86))(@opentelemetry/api@1.9.1)(@opentelemetry/exporter-metrics-otlp-http@0.221.0(@opentelemetry/api@1.9.1))(@opentelemetry/exporter-trace-otlp-http@0.221.0(@opentelemetry/api@1.9.1))(@opentelemetry/resources@2.12.2(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-metrics@2.12.2(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-trace-base@2.12.0(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-trace-node@2.12.0(@opentelemetry/api@1.9.1))(@smithy/types@4.21.0)(express@5.2.1(supports-color@7.2.0))(openai@6.49.0(@aws-sdk/credential-provider-node@3.973.2)(@smithy/signature-v4@5.7.6)(ws@8.23.4)(zod@4.6.7))(turndown@7.2.4)(zod@4.6.7)':
     dependencies:
       '@aws-sdk/client-bedrock-runtime': 3.1189.0
       '@aws-sdk/credential-provider-node': 3.972.102
-      '@modelcontextprotocol/client': 2.6.0(patch_hash=4191190e8c0be9ecc6f64c587292756b56040b3ea04e422eb85296f1e67fe976)
-      '@modelcontextprotocol/ext-tasks': 0.2.2(@modelcontextprotocol/client@2.6.0(patch_hash=4191190e8c0be9ecc6f64c587292756b56040b3ea04e422eb85296f1e67fe976))
+      '@modelcontextprotocol/client': 2.6.0(patch_hash=eb1628594618378ab1fd80a1e5c32cc99096399d90a5c50a6d356042bc550d86)
+      '@modelcontextprotocol/ext-tasks': 0.2.2(@modelcontextprotocol/client@2.6.0(patch_hash=eb1628594618378ab1fd80a1e5c32cc99096399d90a5c50a6d356042bc550d86))
       '@opentelemetry/api': 1.9.1
       '@smithy/core': 3.42.0
       '@smithy/fetch-http-handler': 5.8.1
