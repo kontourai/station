@@ -19,7 +19,8 @@ With **Private memory** enabled, choose **Private memory** from **More start
 options** or an existing chat’s **More** menu to decide
 what a chat can use or remember. All modes keep chat history. If Station
 confirms a first message with a restricted setting was never delivered,
-choose **Retry** to resend it with the same setting.
+choose **Send now** when available. If Station refused the message and
+offers **Send again**, that also keeps your memory setting.
 
 ## Choose a Project, Task, or direct chat
 
@@ -309,10 +310,14 @@ keeps those checks running; a started answer confirms delivery and removes the
 retry notice. After three consecutive failed delivery reads, automatic checks
 pause. The message stays saved and reads **May have reached the agent**. Its
 inbox row keeps the status its conversation gives it and adds **Last message
-may not have arrived** with **Check**. **Check** asks once and shows the result; it
-does not resend. If Station confirms it never received the message, **Retry**
-sends it using the same key. **More delivery actions → Copy message** preserves its text for recovery.
-Uncertain delivery remains fenced to prevent duplicate work.
+may not have arrived** with **Check**. In the chat, choose **Check if it
+arrived**. Both actions check once without resending. To keep a copy of the
+text, choose **More delivery actions → Copy message**.
+
+If Station confirms it never received the message, **Send now** retries it
+with the same key. When a refused message offers **Send again**, that action
+sends the saved text and files with a new key. To change the text first,
+choose **Edit** in the message menu, then **Send now** when ready.
 
 Native steering has engine-defined placement. Station-owned steering waits for
 an observed tool boundary in that turn. The outlined steer bubble reports a
