@@ -309,9 +309,13 @@ process.stdout.write(String(response.status));
     ]);
     expect(caller?.if).toContain("needs['test-gate'].result == 'success'");
     expect(caller?.if).toContain("needs['native-stage'].result == 'success'");
+    // The extra reads let each publisher recheck landing proof and incidents.
     expect(caller?.permissions).toEqual({
       contents: 'write',
       actions: 'read',
+      issues: 'read',
+      'pull-requests': 'read',
+      statuses: 'read',
       'id-token': 'write',
       attestations: 'write',
     });
@@ -760,7 +764,13 @@ process.stdout.write(String(response.status));
     expect(pendingFence.run).toContain('assert-promotion-fence-tag-object');
     const fence = cohort.jobs?.['create-promotion-fence'] ?? {};
     expect(fence.needs).toEqual(['admit-cohort']);
-    expect(fence.permissions).toEqual({ contents: 'write' });
+    expect(fence.permissions).toEqual({
+      contents: 'write',
+      actions: 'read',
+      issues: 'read',
+      'pull-requests': 'read',
+      statuses: 'read',
+    });
     const create = namedStep(
       fence,
       'Construct, create, and exactly read back the promotion fence',
