@@ -469,7 +469,7 @@ describe('ACPProcess escalation (#1863)', () => {
     const gcFile = join(registryDir, 'grandchild.pid');
     const { proc, birth, release } = spawnOwnedChild(
       process.execPath,
-      [fixtureScript, gcFile],
+      [fixtureScript, gcFile, ...(partial ? ['--detach-grandchild'] : [])],
       {
         stdio: ['ignore', 'pipe', 'inherit'],
         registryDir,
@@ -547,13 +547,16 @@ describe('ACPProcess escalation (#1863)', () => {
         false,
       );
     } finally {
-      reapGroup(proc);
-      // End the intentionally surviving fixture through its directory lease.
-      if (existsSync(gcFile)) {
-        const holder = Number(readFileSync(gcFile, 'utf8'));
+      let holder: number | undefined;
+      try {
+        reapGroup(proc);
+        if (existsSync(gcFile)) holder = Number(readFileSync(gcFile, 'utf8'));
+      } finally {
+        // Release the directory lease even if setup failed before the PID arrived.
         rmSync(registryDir, { recursive: true, force: true });
-        await vi.waitFor(() => expect(isAlive(holder)).toBe(false));
       }
+      if (holder !== undefined)
+        await vi.waitFor(() => expect(isAlive(holder)).toBe(false));
     }
   });
 

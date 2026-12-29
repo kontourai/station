@@ -13,7 +13,7 @@
  * `recordOwnedProcess`) once this fixture reports the engine pid, so the
  * registry format is never duplicated here.
  *
- * Args: <grandchildFilePath>
+ * Args: <grandchildFilePath> [--detach-grandchild]
  * Env: none required.
  */
 import { spawn } from 'node:child_process';
@@ -36,10 +36,14 @@ const idle =
   process.platform === 'win32'
     ? `setInterval(() => { if (!require('node:fs').existsSync(${JSON.stringify(dirname(gcFile))})) process.exit(); }, 100); setTimeout(() => process.exit(1), 120000);`
     : 'setInterval(() => {}, 86400000);';
+// A failed direct stop must leave the grandchild observable. Otherwise
+// libuv's Windows job ends it as soon as the engine exits.
+const detachGrandchild =
+  process.platform === 'win32' && process.argv[3] === '--detach-grandchild';
 const engineScript = `
 const { spawn } = require('node:child_process');
 process.on('SIGTERM', () => {});
-const gc = spawn(process.execPath, ['-e', ${JSON.stringify(idle)}], { stdio: 'ignore', windowsHide: true });
+const gc = spawn(process.execPath, ['-e', ${JSON.stringify(idle)}], { stdio: 'ignore', windowsHide: true, detached: ${detachGrandchild} });
 process.stdout.write(String(gc.pid));
 ${idle}
 `;
