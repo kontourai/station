@@ -1,0 +1,13 @@
+{
+  "revision": "6f9983e90aaa011b554cf6a9bf6b02fd66410dda",
+
+  "notes": [
+    {"path":"docs/guides/native-shell-verification.md","note":"Traced the packaged Home command through the child environment, the Node 24 shell and the older, current and reopened revision checks. A failure during Home records the driver step and a bounded category without page text or a raw error. The visibility and selector controls ran with a simulated WebView. The last hosted attempt reached the older Home check only.","inputs":["docs/guides/native-shell-verification.md","scripts/run-tauri-shell-e2e.mjs"]},
+
+    {"path":"docs/guides/testing.md","note":"Checked the manual packaged selection and weekly schedule against the runner, workflow and contract tests. Only the packaged child gets the requested older binary and revision. The manual lane keeps its existing timeouts. The focused driver tests passed and do not qualify a native build.","inputs":["docs/guides/testing.md","scripts/__tests__/ci-workflow-contract.test.ts","scripts/run-tauri-shell-e2e.mjs"]},
+
+    {"path":"docs/strategy/daily-driver-qualification.md","note":"Checked the Tuesday schedule and the separate manual packaged job. Supplying the older revision does not change weekly reports, engine fixtures or the manual job’s 14-day retention. No signed release runs here.","inputs":["docs/strategy/daily-driver-qualification.md",".github/workflows/daily-driver.yml"]},
+
+    {"path":"docs/user/native-recovery.md","note":"Checked the recovery instructions against the unsigned packaged runner. Recording a WebDriver refusal and the bounded server state changes the test report only. It does not change access to saved data or the recovery choices. A real upgrade and recovery remain unverified.","inputs":["docs/user/native-recovery.md","scripts/run-tauri-shell-e2e.mjs"]}
+  ]
+}
