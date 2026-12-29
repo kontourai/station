@@ -22,8 +22,8 @@ import { invokedDirectly } from './lib/module-entry.mjs';
  * `success` as a whole and holds exactly one verdict job, bound to that run,
  * attempt and commit, that concluded `success`.
  *
- * The bootstrap: a commit whose own workflow file does not have the verdict
- * job predates it and landed through the merge queue. Only for such a commit
+ * The bootstrap: a commit whose workflow file never had the verdict job, in
+ * its whole history, predates it and landed through the merge queue. Only for such a commit
  * the queue's proof of exactly that commit on exactly its parent counts. A
  * commit without one, such as Nightly's own record commit, which is pushed
  * past the queue, stays in the range. Once the job exists, a queue proof alone never does: it covers one entry, not an
@@ -112,6 +112,7 @@ export const jobIsIn = (workflowText, job) =>
  *   request: (path: string) => Promise<any>,
  *   parentOf: (sha: string) => string,
  *   fileAt: (sha: string, path: string) => string,
+ *   everHad: (sha: string, path: string, text: string) => boolean,
  *   inclusive?: boolean,
  *   onUnproven?: (sha: string, run: { state: string, name?: string }) => void,
  * }} options
@@ -125,6 +126,7 @@ export async function findLandingBase({
   request,
   parentOf,
   fileAt,
+  everHad,
   inclusive = false,
   onUnproven,
 }) {
@@ -147,6 +149,10 @@ export async function findLandingBase({
         return { base: commit, reason: `landing ${run.name}`, verdict };
       onUnproven?.(commit, run);
     } else {
+      // Absence proves nothing by itself: a later commit may have lost the
+      // job. Only a history that never contained it is older than the job.
+      if (everHad(commit, `.github/workflows/${workflow}`, `name: ${job}`))
+        throw new Error(`${commit.slice(0, 12)} lost the job "${job}"`);
       const queue = await findMergeGroupVerdict({
         sha: commit,
         before: parent,
@@ -188,6 +194,13 @@ export function parentOf(sha) {
   return git(['rev-parse', '--verify', `${sha}^1^{commit}`]).trim();
 }
 
+/** Whether this file ever contained the text up to this commit. */
+export function everHad(sha, path, text) {
+  if (git(['rev-parse', '--is-shallow-repository']).trim() !== 'false')
+    throw new Error('the checkout has no complete history');
+  return git(['log', '-1', '--format=%H', `-S${text}`, sha, '--', path]) !== '';
+}
+
 export const fileAt = (sha, path) => git(['show', `${sha}:${path}`]);
 
 function parseLandingArgs(args) {
@@ -225,6 +238,7 @@ export async function main(
       }),
       parentOf,
       fileAt,
+      everHad,
     });
     console.log(
       `Landing range starts at ${result.base.slice(0, 12)} (${result.reason})`,

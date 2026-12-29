@@ -100,6 +100,7 @@ describe('findLandedHeadProof', () => {
       {
         context: 'Landing proof',
         state: 'success',
+        description: 'Every landing check passed on this head',
         creator: { login: 'github-actions[bot]' },
       },
     ],
@@ -128,8 +129,17 @@ describe('findLandedHeadProof', () => {
   it('reuses the proof of a head with exactly the landed tree and base', async () => {
     expect(await prove(() => {})).toEqual({
       verified: true,
+      coverage: 'planned',
       reason: `landing-proof:pull-request-7/head:${head}`,
     });
+  });
+
+  it('keeps the mark of a proof whose plan deferred tests', async () => {
+    expect(
+      await prove((state) => {
+        state.statuses[0].description += ' (provisional: ci-fast deferred)';
+      }),
+    ).toMatchObject({ verified: true, coverage: 'provisional' });
   });
 
   it.each<[string, (state: ReturnType<typeof landed>) => void]>([
@@ -199,6 +209,38 @@ describe('findMergeGroupVerdict', () => {
     });
     expect(result.seen).toEqual([RUNS_PATH, JOBS_PATH]);
   });
+
+  it.each([
+    [
+      [{ name: 'Mark fast-checks provisional', conclusion: 'skipped' }],
+      'planned',
+    ],
+    [
+      [{ name: 'Mark fast-checks provisional', conclusion: 'success' }],
+      'provisional',
+    ],
+    [[], 'provisional'],
+    [undefined, 'provisional'],
+    [
+      [
+        { name: 'Mark fast-checks provisional', conclusion: 'skipped' },
+        { name: 'Mark fast-checks provisional', conclusion: 'skipped' },
+      ],
+      'provisional',
+    ],
+  ])(
+    'says what the queue covered from its steps %j',
+    async (steps, coverage) => {
+      const jobs = jobsWith((rows) => {
+        Object.assign(rows.find((row) => row.name === 'fast-checks') as Json, {
+          steps,
+        });
+      });
+      expect(
+        await decide({ [RUNS_PATH]: realRuns(), [JOBS_PATH]: jobs }),
+      ).toMatchObject({ verified: true, coverage });
+    },
+  );
 
   // The bypass path: a direct or admin push to main has no merge-group run.
   it('runs the full lane when the exact SHA has no merge-group verdict', async () => {
@@ -453,7 +495,7 @@ describe('runVerdictStep (fail open)', () => {
     expect(result.verified).toBe(true);
     expect(auth).toEqual(['Bearer token', 'Bearer token']);
     expect(readFileSync(output, 'utf8')).toBe(
-      'verified=true\nreason=merge-group-run:43514715024/attempt:1\n',
+      'verified=true\nreason=merge-group-run:43514715024/attempt:1\ncoverage=provisional\n',
     );
   });
 
@@ -680,7 +722,7 @@ describe('the workflow step as a child process', () => {
       async (url) => {
         const { output } = await step(url);
         expect(output).toBe(
-          'verified=true\nreason=merge-group-run:43514715024/attempt:1\n',
+          'verified=true\nreason=merge-group-run:43514715024/attempt:1\ncoverage=provisional\n',
         );
       },
     );

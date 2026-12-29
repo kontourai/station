@@ -1,6 +1,7 @@
 import { execFileSync, spawnSync } from 'node:child_process';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { trackTempDirs } from '../../src-server/__test-utils__/temp-dirs.js';
 import {
@@ -117,6 +118,11 @@ function main(landings: Landing[]) {
         landingOf(commit)?.verdictJob === false
           ? WITHOUT_VERDICT
           : WITH_VERDICT,
+      // As in git: whether the commit or anything below it had the job.
+      everHad: (commit: string) =>
+        landings
+          .slice(landings.length - Number.parseInt(commit, 16))
+          .some(({ verdictJob }) => verdictJob !== false),
     },
   };
 }
@@ -193,6 +199,15 @@ describe('where the unchecked part of main starts', () => {
       { verdictJob: false, queue: true },
     ]);
     expect((await findLandingBase(options)).base).toBe(sha(2));
+  });
+
+  it('blocks on a commit that lost the job, even with a queue proof', async () => {
+    const { options } = main([
+      { run: { conclusion: 'failure' } },
+      { verdictJob: false, queue: true },
+      {},
+    ]);
+    await expect(findLandingBase(options)).rejects.toThrow('lost the job');
   });
 
   it('blocks when the queue proof of an older commit cannot be read', async () => {
@@ -300,6 +315,51 @@ describe('the workflow step', () => {
     );
     return { result, output: readFileSync(output, 'utf8') };
   }
+
+  it('reads from the history whether a workflow ever had the job', () => {
+    const root = makeTempDir('station-landing-history-');
+    const git = (...args: string[]) =>
+      execFileSync('git', args, {
+        cwd: root,
+        encoding: 'utf8',
+        env: {
+          ...process.env,
+          GIT_AUTHOR_NAME: 'Fixture',
+          GIT_AUTHOR_EMAIL: 'fixture@example.invalid',
+          GIT_COMMITTER_NAME: 'Fixture',
+          GIT_COMMITTER_EMAIL: 'fixture@example.invalid',
+        },
+      }).trim();
+    git('init', '-q', '-b', 'main');
+    const commits = ['old', `name: ${JOB}`, 'lost again'].map((text) => {
+      writeFileSync(join(root, WORKFLOW), `${text}\n`);
+      git('add', '.');
+      git('commit', '-q', '-m', text);
+      return git('rev-parse', 'HEAD');
+    });
+    const ask = (cwd: string, commit: string) =>
+      spawnSync(
+        process.execPath,
+        [
+          '--input-type=module',
+          '-e',
+          `import { everHad } from ${JSON.stringify(pathToFileURL(script).href)}; console.log(everHad(...process.argv.slice(1)))`,
+          commit,
+          WORKFLOW,
+          `name: ${JOB}`,
+        ],
+        { cwd, encoding: 'utf8' },
+      );
+    expect(commits.map((commit) => ask(root, commit).stdout.trim())).toEqual([
+      'false',
+      'true',
+      'true',
+    ]);
+    // A cut history could hide the commit that had it.
+    const shallow = join(root, 'shallow');
+    git('clone', '-q', '--depth=1', pathToFileURL(root).href, shallow);
+    expect(ask(shallow, commits[2]).stderr).toContain('no complete history');
+  });
 
   it.each([
     ['GitHub cannot be read', {}],

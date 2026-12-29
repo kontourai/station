@@ -16,7 +16,8 @@ type Row = {
   state?: string | null;
   /** Conclusion of the job that answers. */
   job?: string | null;
-  steps?: string[];
+  /** Conclusions of the provisional marker; one skipped by default. */
+  marker?: string[];
 };
 type Commit = {
   ci?: Row;
@@ -25,7 +26,7 @@ type Commit = {
   queue?: boolean;
   /** Only generated documentation changed. */
   record?: boolean;
-  verdictJobs?: 'both' | 'one' | 'none';
+  lost?: 'ci.yml' | 'windows-pr-verification.yml';
 };
 const WORKFLOWS = {
   'ci.yml': { key: 'ci', job: 'Main landing verdict', id: 1000 },
@@ -123,9 +124,9 @@ function evidence(commits: Commit[]) {
           ...own,
           name: workflow.job,
           conclusion: excluded ? 'skipped' : (row.job ?? 'success'),
-          steps: (row.steps ?? []).map((name) => ({
-            name,
-            conclusion: 'success',
+          steps: (row.marker ?? ['skipped']).map((conclusion) => ({
+            name: 'Mark the landing verdict provisional',
+            conclusion,
           })),
         },
         {
@@ -155,12 +156,12 @@ function evidence(commits: Commit[]) {
     },
     fileAt: (commit: string, path: string) => {
       const name = path.slice(path.lastIndexOf('/') + 1);
-      const { verdictJobs = 'both' } = at(numberOf(commit));
-      const has =
-        verdictJobs === 'both' || (verdictJobs === 'one' && name === 'ci.yml');
       const { job } = WORKFLOWS[name as keyof typeof WORKFLOWS];
+      const has = at(numberOf(commit)).lost !== name;
       return has ? `jobs:\n  verdict:\n    name: ${job}\n` : 'jobs:\n';
     },
+    // Every fixture commit comes after the verdicts were added.
+    everHad: () => true,
     needsChecks: (before: string, after: string) => {
       for (let n = numberOf(before) + 1; n <= numberOf(after); n += 1)
         if (!at(n).record) return true;
@@ -173,7 +174,6 @@ describe('is exactly this commit of main proven', () => {
   it('needs both verdicts and the iOS build', async () => {
     expect(await evidence([{}])).toMatchObject({
       sha: sha(1),
-      mode: 'required',
       ready: true,
       provisional: false,
     });
@@ -194,8 +194,7 @@ describe('is exactly this commit of main proven', () => {
     ['iOS has no run', { ios: { state: null } }],
     ['the iOS run neither built nor excluded', { ios: { job: 'skipped' } }],
   ])('is not ready when %s, whatever is green below it', async (_n, top) => {
-    const { ready, mode } = await evidence([top, {}, {}]);
-    expect({ ready, mode }).toEqual({ ready: false, mode: 'required' });
+    expect((await evidence([top, {}, {}])).ready).toBe(false);
   });
 
   it('looks past a record commit without a run, but not past a red one', async () => {
@@ -219,25 +218,36 @@ describe('is exactly this commit of main proven', () => {
   });
 
   it('says when the plan deferred tests', async () => {
-    expect(
-      await evidence([
-        { ci: { steps: ['Mark the landing verdict provisional'] } },
-      ]),
-    ).toMatchObject({ ready: true, provisional: true });
-  });
-
-  it('leaves a commit from before the verdicts to the former gate', async () => {
-    expect(await evidence([{ verdictJobs: 'none' }])).toMatchObject({
-      mode: 'pre-switch',
-      ready: false,
+    expect(await evidence([{ ci: { marker: ['success'] } }])).toMatchObject({
+      ready: true,
+      provisional: true,
     });
   });
 
-  it('does not take a workflow that lost one verdict for an old commit', async () => {
-    await expect(evidence([{ verdictJobs: 'one' }])).rejects.toThrow(
-      'windows-pr-verification.yml lost',
-    );
+  it.each<[string, string[]]>([
+    ['is missing', []],
+    ['is there twice', ['skipped', 'skipped']],
+    ['is there twice and disagrees', ['success', 'skipped']],
+    ['was cancelled', ['cancelled']],
+    ['failed', ['failure']],
+  ])('is not ready when the mark for deferred tests %s', async (_n, marker) => {
+    const result = await evidence([{ ci: { marker } }]);
+    expect(result).toMatchObject({ ready: false, provisional: false });
+    expect(result.reasons[0]).toContain('does not say');
   });
+
+  it.each(['ci.yml', 'windows-pr-verification.yml'] as const)(
+    'never takes a commit that lost the verdict in %s for an old one',
+    async (lost) => {
+      await expect(evidence([{ lost, queue: true }, {}])).rejects.toThrow(
+        `in ${lost}`,
+      );
+      // Not at the top either: the walk below a record commit stops there.
+      await expect(
+        evidence([record, { lost, queue: true }, {}]),
+      ).rejects.toThrow('lost the job');
+    },
+  );
 });
 
 describe('the command', () => {
@@ -257,7 +267,7 @@ describe('the command', () => {
     );
     expect(result.status).toBe(1);
     expect(readFileSync(output, 'utf8')).toMatch(
-      /^mode=required\nready=false\nprovisional=false\nreason=unreadable: [^\n]+\n$/,
+      /^ready=false\nprovisional=false\nreason=unreadable: [^\n]+\n$/,
     );
   });
 

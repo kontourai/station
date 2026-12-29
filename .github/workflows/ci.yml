@@ -67,6 +67,8 @@ jobs:
       # needs checks is still unproven, the range starts before it and the
       # lane runs. A direct landing of an unchanged, proven tree counts too.
       heavy: ${{ steps.merge-group-verdict.outputs.verified == 'true' && steps.landing-base.outputs.settled == 'true' && 'false' || steps.classify.outputs.heavy }}
+      # What the reused proof covered; empty when nothing was reused.
+      reused-coverage: ${{ steps.merge-group-verdict.outputs.verified == 'true' && steps.landing-base.outputs.settled == 'true' && steps.merge-group-verdict.outputs.coverage || '' }}
       # Where the unchecked part of main starts; empty on dispatch.
       base: ${{ steps.landing-base.outputs.base }}
       container: ${{ steps.classify.outputs.container }}
@@ -1675,7 +1677,7 @@ jobs:
             )
           ' > /dev/null
       - name: Mark the landing verdict provisional
-        if: ${{ needs.fast-checks.outputs.coverage == 'provisional' }}
+        if: ${{ needs.fast-checks.outputs.coverage == 'provisional' || needs.classify.outputs.reused-coverage == 'provisional' }}
         run: echo "tests that the plan deferred still belong to the full regression"
 
   diff:

@@ -4,6 +4,7 @@ import { findReusableProof, githubRequest } from './ci-merge-group-verdict.mjs';
 import { classifyGitRange } from './classify-ci-change.mjs';
 import { invokedDirectly } from './lib/module-entry.mjs';
 import {
+  everHad,
   fileAt,
   findLandingBase,
   jobIsIn,
@@ -27,26 +28,29 @@ import {
  * run that is red, cancelled or unfinished. Nothing falls back to a part of a
  * run: missing, stale, replaced, red and unreadable evidence is not ready.
  *
- * `mode=pre-switch` means the commit's own workflows do not have the verdicts
- * yet. Then this reader says nothing about it and the caller keeps its former
- * gate. The commit decides that, so no setting can turn the requirement off.
+ * There is no exception for commits from before the verdicts: whoever asks
+ * runs from a commit that has them, and a commit that lost them must not pass
+ * for an old one.
  *
  *   node scripts/main-landing-evidence.mjs --sha=<40 hex>
  *
- * Exit 0: answered, read `mode` and `ready`. Exit 1: could not be read, and
+ * Exit 0: answered, read `ready`. Exit 1: could not be read, and
  * `ready=false` was written. `provisional=true` means that tests deferred by
  * a plan still belong to the full regression: enough to land, never enough to
  * end a pause or to qualify a release.
  */
 
 const VERDICTS = Object.freeze([
-  { workflow: 'ci.yml', job: 'Main landing verdict' },
+  {
+    workflow: 'ci.yml',
+    job: 'Main landing verdict',
+    marker: 'Mark the landing verdict provisional',
+  },
   {
     workflow: 'windows-pr-verification.yml',
     job: 'Windows landing verdict',
   },
 ]);
-const PROVISIONAL_STEP = 'Mark the landing verdict provisional';
 const IOS_WORKFLOW = 'build-ios.yml';
 const IOS_EXCLUDED_STEP = 'Confirm no native iOS inputs';
 const SHA = /^[0-9a-f]{40}$/;
@@ -56,7 +60,7 @@ const stepSucceeded = (job, name) =>
   job?.steps?.filter((step) => step?.name === name).length === 1 &&
   job.steps.some((step) => step.name === name && step.conclusion === 'success');
 
-async function verdictEvidence({ workflow, job }, options) {
+async function verdictEvidence({ workflow, job, marker }, options) {
   const { sha, needsChecks } = options;
   const blocked = [];
   const { base, reason, verdict } = await findLandingBase({
@@ -76,9 +80,24 @@ async function verdictEvidence({ workflow, job }, options) {
       ready: false,
       reason: `${job}: nothing newer than ${short(base)} is proven`,
     };
+  if (!marker)
+    return { ready: true, provisional: false, reason: `${job}: ${reason}` };
+  // The step is always listed once and either ran or was skipped. Anything
+  // else leaves open what the verdict covered.
+  const markers = (verdict?.steps ?? []).filter(
+    (step) => step?.name === marker,
+  );
+  if (
+    markers.length !== 1 ||
+    !['success', 'skipped'].includes(markers[0].conclusion)
+  )
+    return {
+      ready: false,
+      reason: `${job}: does not say whether tests were deferred`,
+    };
   return {
     ready: true,
-    provisional: stepSucceeded(verdict, PROVISIONAL_STEP),
+    provisional: markers[0].conclusion === 'success',
     reason: `${job}: ${reason}`,
   };
 }
@@ -134,28 +153,15 @@ async function iosEvidence({
 export async function readMainEvidence(options) {
   const { sha } = options;
   if (!SHA.test(sha ?? '')) throw new Error('invalid commit');
-  const missing = VERDICTS.filter(
-    ({ workflow, job }) =>
-      !jobIsIn(options.fileAt(sha, `.github/workflows/${workflow}`), job),
-  );
-  if (missing.length === VERDICTS.length)
-    return {
-      sha,
-      mode: 'pre-switch',
-      ready: false,
-      provisional: false,
-      reasons: ['this commit predates the landing verdicts'],
-    };
-  // One of the two gone is a broken workflow, not an older commit.
-  if (missing.length)
-    throw new Error(`${missing[0].workflow} lost "${missing[0].job}"`);
+  for (const { workflow, job } of VERDICTS)
+    if (!jobIsIn(options.fileAt(sha, `.github/workflows/${workflow}`), job))
+      throw new Error(`${short(sha)} has no job "${job}" in ${workflow}`);
   const results = [];
   for (const verdict of VERDICTS)
     results.push(await verdictEvidence(verdict, options));
   results.push(await iosEvidence(options));
   return {
     sha,
-    mode: 'required',
     ready: results.every((result) => result.ready),
     provisional: results.some((result) => result.provisional === true),
     reasons: results.map((result) => result.reason),
@@ -173,7 +179,6 @@ export async function main(
       appendFileSync(
         env.GITHUB_OUTPUT,
         [
-          `mode=${evidence.mode}`,
           `ready=${evidence.ready}`,
           `provisional=${evidence.provisional}`,
           `reason=${evidence.reasons.join('; ').replace(/[\r\n]+/g, ' ')}`,
@@ -198,6 +203,7 @@ export async function main(
         }),
         parentOf,
         fileAt,
+        everHad,
         needsChecks: (before, after) =>
           classifyGitRange({ before, after }).heavy !== false,
       }),
@@ -206,7 +212,6 @@ export async function main(
   } catch (error) {
     answer({
       sha,
-      mode: 'required',
       ready: false,
       provisional: false,
       reasons: [`unreadable: ${error.message}`],

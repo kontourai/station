@@ -44,6 +44,23 @@ export const VERDICT_JOBS = Object.freeze([
   'Merge-queue regression',
 ]);
 
+/** fast-checks runs it when the plan deferred tests to the full regression. */
+const PROVISIONAL_STEP = 'Mark fast-checks provisional';
+
+/**
+ * `planned` only when the job lists that step exactly once and skipped it.
+ * Anything else, an unlisted step included, is `provisional`: enough to land,
+ * never enough to end a pause.
+ */
+function coverageOf(job) {
+  const markers = (job?.steps ?? []).filter(
+    (step) => step?.name === PROVISIONAL_STEP,
+  );
+  return markers.length === 1 && markers[0].conclusion === 'skipped'
+    ? 'planned'
+    : 'provisional';
+}
+
 const unverified = (reason) => ({ verified: false, reason });
 
 /** A bounded, authenticated GitHub REST GET; any non-2xx response throws. */
@@ -144,6 +161,7 @@ export async function findMergeGroupVerdict({
   return {
     verified: true,
     runId: run.id,
+    coverage: coverageOf(jobs.find((job) => job?.name === 'fast-checks')),
     reason: `merge-group-run:${run.id}/attempt:${run.run_attempt}`,
   };
 }
@@ -207,6 +225,9 @@ export async function findLandedHeadProof({
     return unverified('landed-head-has-no-proof');
   return {
     verified: true,
+    coverage: /\(provisional: /.test(proof.description ?? '(provisional: ')
+      ? 'provisional'
+      : 'planned',
     reason: `landing-proof:pull-request-${number}/head:${head.sha}`,
   };
 }
@@ -274,7 +295,7 @@ export async function runVerdictStep({
   if (env.GITHUB_OUTPUT)
     appendFileSync(
       env.GITHUB_OUTPUT,
-      `verified=${result.verified}\nreason=${reason}\n`,
+      `verified=${result.verified}\nreason=${reason}\n${result.verified ? `coverage=${result.coverage}\n` : ''}`,
     );
   return { verified: result.verified, reason };
 }
