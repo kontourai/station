@@ -10,7 +10,8 @@
  *   item is 30px and a destructive item is in danger ink;
  * - every panel class a component hands to a dialog surface
  *   (`panelClassName="…"`, found by reading the sources) computes the same
- *   background, line, radius and shadow as the menu.
+ *   background, line, radius and shadow as the menu. Destructive confirmations
+ *   use the danger line and a filled confirmation button.
  */
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -86,10 +87,6 @@ const PARTIAL: Readonly<Record<string, { skip: string[]; why: string }>> = {
     skip: ['line', 'radius', 'shadow'],
     why: 'a full-screen phone page: no edge, radius or shadow, because it has no edge to float from. Its fill is asserted.',
   },
-  'station-dialog--danger delete-automation': {
-    skip: ['line'],
-    why: 'a destructive confirmation: its danger border is the one intended departure. Its fill, radius and shadow are asserted.',
-  },
 };
 
 // Surfaces that are not handed over as a `panelClassName` but are overlays: the
@@ -107,6 +104,7 @@ const MARKUP = `
   <span id="text" style="color: var(--st-text)">text</span>
   <span id="shadow" style="box-shadow: var(--st-elev-2)">shadow</span>
   <span id="overlay" style="background-color: var(--st-overlay)">overlay</span>
+  <span id="destructive" style="border: 1px solid var(--error-text); background-color: var(--st-danger-fill); color: var(--st-on-danger-fill)"></span>
   <span id="line" style="border: 1px solid var(--st-line)">line</span>
 </div>`;
 
@@ -195,7 +193,12 @@ describe.skipIf(!chromiumAvailable)(
           const html = [
             ...classesOf.map(
               ({ classes, key }, index) =>
-                `<div class="responsive-surface-overlay"><div class="responsive-surface-panel ${classes}" data-skin="${key}" data-index="${index}"><div class="new-project-modal__actions"></div></div></div>`,
+                `<div class="responsive-surface-overlay">
+                  <div class="responsive-surface-panel ${classes}" data-skin="${key}" data-index="${index}">
+                    <div class="new-project-modal__actions"></div>
+                    <div class="station-dialog__footer"><button class="button button--danger">Delete</button></div>
+                  </div>
+                </div>`,
             ),
             ...EXTRA_SKINS.map(
               (name) =>
@@ -214,6 +217,9 @@ describe.skipIf(!chromiumAvailable)(
               const line = style(
                 document.querySelector('#line') as Element,
               ).borderTopColor;
+              const destructive = style(
+                document.querySelector('#destructive') as Element,
+              );
               const shadow = style(
                 document.querySelector('#shadow') as Element,
               ).boxShadow;
@@ -223,12 +229,27 @@ describe.skipIf(!chromiumAvailable)(
                   const skip =
                     partial[panel.getAttribute('data-skin') ?? ''] ?? [];
                   const wrong: string[] = [];
-                  if (s.backgroundColor !== overlay) wrong.push('background');
-                  if (
+                  const danger = panel.classList.contains(
+                    'station-dialog--danger',
+                  );
+                  if (danger) {
+                    if (s.borderTop !== destructive.borderTop)
+                      wrong.push('danger line');
+                    const action = style(
+                      panel.querySelector('.button--danger') as Element,
+                    );
+                    if (
+                      action.backgroundColor !== destructive.backgroundColor ||
+                      action.color !== destructive.color
+                    )
+                      wrong.push('danger action');
+                  } else if (
                     !skip.includes('line') &&
                     (s.borderTopColor !== line || s.borderTopWidth !== '1px')
-                  )
+                  ) {
                     wrong.push('line');
+                  }
+                  if (s.backgroundColor !== overlay) wrong.push('background');
                   if (
                     !skip.includes('radius') &&
                     s.borderTopLeftRadius !== '10px'
