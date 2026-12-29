@@ -192,6 +192,7 @@ export function webDriverFailureKind(error: unknown) {
 export class DirectWebDriver {
   readonly origin: string;
   sessionId: string | undefined;
+  onScriptTimeout?: (started: number, durationMs: number) => void;
   capabilities: SessionValue['capabilities'] = {};
 
   constructor(port: number) {
@@ -202,16 +203,23 @@ export class DirectWebDriver {
     method: string,
     path: string,
     body?: unknown,
+    deadline?: AbortSignal,
   ): Promise<T> {
+    const started = performance.now();
+    const requestTimeout = AbortSignal.timeout(REQUEST_TIMEOUT_MS);
     const response = await fetch(`${this.origin}${path}`, {
       method,
       headers:
         body === undefined ? undefined : { 'Content-Type': 'application/json' },
       body: body === undefined ? undefined : JSON.stringify(body),
-      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+      signal: deadline
+        ? AbortSignal.any([deadline, requestTimeout])
+        : requestTimeout,
     });
     const payload = (await response.json()) as WebDriverEnvelope<T>;
     if (!response.ok || payload.value?.error) {
+      if (payload.value?.error === 'script timeout')
+        this.onScriptTimeout?.(started, performance.now() - started);
       throw new WebDriverErrorResponse(
         `WebDriver ${method} ${path} failed: ${JSON.stringify(payload.value)}`,
         payload.value?.error,
@@ -296,10 +304,23 @@ export class DirectWebDriver {
   }
 
   async execute<T, A extends unknown[]>(fn: (...args: A) => T, ...args: A) {
-    return await this.request<T>('POST', this.sessionPath('/execute/sync'), {
-      script: `return (${fn.toString()}).apply(null, arguments);`,
-      args,
-    });
+    return this.executeWithin(undefined, fn, ...args);
+  }
+
+  async executeWithin<T, A extends unknown[]>(
+    deadline: AbortSignal | undefined,
+    fn: (...args: A) => T,
+    ...args: A
+  ) {
+    return this.request<T>(
+      'POST',
+      this.sessionPath('/execute/sync'),
+      {
+        script: `return (${fn.toString()}).apply(null, arguments);`,
+        args,
+      },
+      deadline,
+    );
   }
 
   async executeAsync<T, A extends unknown[]>(

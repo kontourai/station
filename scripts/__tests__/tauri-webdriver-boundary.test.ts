@@ -16,6 +16,10 @@ import {
   waitForHome,
 } from '../../tests/tauri-shell/packaged-start-page.js';
 import {
+  reportVisible,
+  VisibilityDeadline,
+} from '../../tests/tauri-shell/report-visible.js';
+import {
   packagedComparisonEnv,
   SHELL_E2E_LANES,
   tauriShellBinaryCandidates,
@@ -80,7 +84,8 @@ describe('Tauri embedded WebDriver boundary', () => {
 
     test.each([
       [1, 'invalid session id', 'ready-state', 'invalid session id'],
-      [2, 'script timeout', 'visibility', 'script timeout'],
+      [2, 'javascript error', 'visibility', 'javascript error'],
+      [2, 'no such window', 'visibility', 'no such window'],
       [2, 'private code', 'visibility', 'other webdriver error'],
       [3, 'no such window', 'on-screen', 'no such window'],
       [4, 'no such frame', 'find-element', 'no such frame'],
@@ -99,6 +104,94 @@ describe('Tauri embedded WebDriver boundary', () => {
         expect(failure).toEqual({ homeStep: step, errorKind: kind });
       },
     );
+
+    test('a lost visibility reply preserves the initial state and dispatches only once', async () => {
+      const driver = new DirectWebDriver(23783);
+      driver.sessionId = 'fixture';
+      const events = vi.fn();
+      const document = {
+        readyState: 'complete',
+        visibilityState: 'hidden',
+        hidden: true,
+        dispatchEvent: events,
+      };
+      let calls = 0;
+      const timeouts = vi.fn();
+      driver.onScriptTimeout = timeouts;
+      vi.stubGlobal('fetch', async (_url: string, init: RequestInit) => {
+        const { script } = JSON.parse(String(init.body));
+        const value = runInNewContext(`(function(){${script}})()`, {
+          document,
+          Event,
+        });
+        if (++calls === 2) {
+          // WebKit ran the script before the driver lost its reply.
+          return Response.json(
+            { value: { error: 'script timeout' } },
+            { status: 500 },
+          );
+        }
+        return Response.json({ value });
+      });
+      await expect(reportVisible(driver)).resolves.toBe('hidden');
+      expect(calls).toBe(3);
+      expect(document.visibilityState).toBe('visible');
+      expect(document.hidden).toBe(false);
+      expect(events).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({ type: 'visibilitychange' }),
+      );
+      expect(timeouts).toHaveBeenCalledExactlyOnceWith(
+        expect.any(Number),
+        expect.any(Number),
+      );
+    });
+
+    test('a timeout before execution is recorded even when Home subsequently opens', async () => {
+      const driver = homeDriver(2, 'script timeout');
+      const timeouts = vi.fn();
+      driver.onScriptTimeout = timeouts;
+      const steps: HomeStep[] = [];
+      await waitForHome(driver, (step) => steps.push(step));
+      expect(steps).toEqual([
+        'ready-state',
+        'visibility',
+        'on-screen',
+        'find-element',
+      ]);
+      expect(timeouts).toHaveBeenCalledTimes(1);
+    });
+
+    test('page readiness and visibility share a deadline with a distinct failure', async () => {
+      const driver = new DirectWebDriver(23783);
+      driver.sessionId = 'fixture';
+      const budget = new AbortController();
+      const timeout = vi
+        .spyOn(AbortSignal, 'timeout')
+        .mockReturnValueOnce(budget.signal);
+      const timeouts = vi.fn();
+      driver.onScriptTimeout = timeouts;
+      const signals: AbortSignal[] = [];
+      vi.stubGlobal('fetch', async (_url: string, init: RequestInit) => {
+        signals.push(init.signal!);
+        if (signals.length === 1) return Response.json({ value: true });
+        if (signals.length === 3) budget.abort();
+        return Response.json(
+          { value: { error: 'script timeout' } },
+          { status: 500 },
+        );
+      });
+      try {
+        await expect(reportVisible(driver)).rejects.toBeInstanceOf(
+          VisibilityDeadline,
+        );
+        expect(timeout).toHaveBeenNthCalledWith(1, 60000);
+        expect(timeouts).toHaveBeenCalledTimes(2);
+        expect(signals).toHaveLength(3);
+        expect(signals.every((signal) => signal.aborted)).toBe(true);
+      } finally {
+        timeout.mockRestore();
+      }
+    });
 
     test('looks at the page again after a missing composer and accepts a later match', async () => {
       const steps: HomeStep[] = [];

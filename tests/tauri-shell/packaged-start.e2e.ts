@@ -39,6 +39,7 @@ import {
   waitFor,
   waitForHome,
 } from './packaged-start-page.js';
+import { VisibilityDeadline } from './report-visible.js';
 
 const OUTPUT = resolve(
   import.meta.dirname,
@@ -64,6 +65,12 @@ const result: {
   requestedOlder: boolean;
   launches: Array<{
     role: Role;
+    scriptTimeoutCount: number;
+    scriptTimeouts: Array<{
+      step: HomeStep | 'revision' | 'verified';
+      afterMs: number;
+      durationMs: number;
+    }>;
     stage: 'launch' | 'webdriver' | 'home' | 'revision' | 'verified';
   }>;
   failure?: {
@@ -151,11 +158,16 @@ async function start(
   fixture: TauriShellFixture;
   version: string;
 }> {
-  const launch: (typeof result.launches)[number] = { role, stage: 'launch' };
+  const launch: (typeof result.launches)[number] = {
+    role,
+    stage: 'launch',
+    scriptTimeoutCount: 0,
+    scriptTimeouts: [],
+  };
   result.launches.push(launch);
   const chosen = process.env.STATION_TAURI_E2E_BINARY;
   process.env.STATION_TAURI_E2E_BINARY = binary;
-  const began = Date.now();
+  const began = performance.now();
   let fixture: TauriShellFixture;
   try {
     fixture = await startTauriShellFixture({
@@ -172,11 +184,20 @@ async function start(
   let homeStep: HomeStep | undefined;
   try {
     const { driver } = fixture;
+    driver.onScriptTimeout = (started, durationMs) => {
+      const step = launch.stage === 'home' ? homeStep : launch.stage;
+      if (!step || step === 'launch' || step === 'webdriver') return;
+      launch.scriptTimeoutCount = launch.scriptTimeouts.push({
+        step,
+        afterMs: Math.round(started - began),
+        durationMs: Math.round(durationMs),
+      });
+    };
     launch.stage = 'home';
     await waitForHome(driver, (step) => {
       homeStep = step;
     });
-    const homeAfterMs = Date.now() - began;
+    const homeAfterMs = Math.round(performance.now() - began);
     launch.stage = 'revision';
     const version = await driver.execute(
       () =>
@@ -196,10 +217,14 @@ async function start(
     await photograph(driver, `home-${version}`);
     return { fixture, version };
   } catch (error) {
+    fixture.driver.onScriptTimeout = undefined;
     try {
       result.failure = {
         homeStep: launch.stage === 'home' ? homeStep : undefined,
-        errorKind: webDriverFailureKind(error),
+        errorKind:
+          error instanceof VisibilityDeadline
+            ? 'visibility deadline'
+            : webDriverFailureKind(error),
         server: await captureSidecarExit(fixture.driver),
         logDirectory: existsSync(join(fixture.stationHome, 'logs', 'server')),
         serviceDirectory: existsSync(join(fixture.stationHome, 'service')),
