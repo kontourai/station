@@ -1189,6 +1189,20 @@ describe('server build package portability', () => {
     );
     expect(runningCheck).toBeGreaterThanOrEqual(0);
     expect(runningCheck).toBeLessThan(firstDestructive);
+    // Station's server outlives the app, and Windows refuses to replace the
+    // program it runs in. The wait for it must also come first.
+    const serverWait = hooks.search(/^ {2}!insertmacro StationWaitForServer$/m);
+    expect(serverWait).toBeGreaterThan(runningCheck);
+    expect(serverWait).toBeLessThan(firstDestructive);
+    // Both programs stay held until the last old directory is gone, so that
+    // nobody can open Station in between.
+    const preinstall = hooks.slice(
+      hooks.search(/^!macro NSIS_HOOK_PREINSTALL$/m),
+      hooks.search(/^!macro NSIS_HOOK_POSTINSTALL$/m),
+    );
+    expect(
+      preinstall.search(/^ {2}!insertmacro StationReleasePrograms$/m),
+    ).toBeGreaterThan(preinstall.lastIndexOf('RMDir /r'));
     for (const target of Object.values(windowsConfig.bundle.resources)) {
       expect(hooks).toMatch(
         new RegExp(`^ {2}RMDir \\/r "\\$INSTDIR\\\\${target}"$`, 'm'),

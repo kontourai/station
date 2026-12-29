@@ -1,0 +1,95 @@
+name: "Proof: real updates on Windows"
+# Throwaway branch, never merged. TEST ONLY: its installers go from one job to the next for a day and are never a release. No secrets; the updater key is made in the run and deleted there.
+on:
+  push:
+    branches: [proof/windows-real-update]
+permissions:
+  contents: read
+env:
+  # Turns Station's usage sharing off in the installed app and its server.
+  DO_NOT_TRACK: '1'
+jobs:
+  build:
+    name: Three versions as .exe and .msi
+    runs-on: windows-latest
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { fetch-depth: 0, persist-credentials: false }
+      - name: Controls of the trial itself, before anything is built
+        shell: pwsh
+        run: ./proof/real-update/update.ps1 -Kind exe -Case controls -Built . -Result "$env:RUNNER_TEMP/controls.json"
+      - uses: pnpm/setup@731dfb6463bbd11c11fd0ee11fe00ed0e36d48a1 # v3.2.0
+        with: { install: false }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version-file: .nvmrc, cache: pnpm, cache-dependency-path: pnpm-lock.yaml }
+      - uses: dtolnay/rust-toolchain@631a55b12751854ce901bb631d5902ceb48146f7 # stable
+        with: { targets: x86_64-pc-windows-msvc }
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with: { workspaces: src-desktop, key: windows-nightly-x64, save-if: false }
+      - run: npm run dependencies:ci
+      - name: Build, and run the installer cases
+        shell: pwsh
+        run: ./proof/real-update/build.ps1 -Out dist-trial
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: TEST-ONLY-installers-not-a-release
+          path: |
+            dist-trial/*.exe
+            dist-trial/*.msi
+            dist-trial/*.sig
+          compression-level: 0
+          retention-days: 1
+  first:
+    name: One update that works (.exe, twice in a row)
+    needs: build
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version-file: .nvmrc }
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: { name: TEST-ONLY-installers-not-a-release, path: built }
+      - name: Update from inside the app
+        shell: pwsh
+        run: ./proof/real-update/update.ps1 -Kind exe -Case twice -Built (Resolve-Path built).Path -Result "$env:RUNNER_TEMP/result.json"
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: result-exe-twice
+          # Fixed words and numbers only; update.ps1 says what.
+          path: ${{ runner.temp }}/result.json
+          retention-days: 14
+  rest:
+    name: ${{ matrix.kind }}, ${{ matrix.case }}
+    # Only after one update has worked, so that a fault of the trial itself is not repeated.
+    needs: first
+    runs-on: windows-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      max-parallel: 3
+      matrix:
+        include:
+          - { kind: msi, case: twice }
+          - { kind: msi, case: broken }
+          - { kind: exe, case: broken }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version-file: .nvmrc }
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: { name: TEST-ONLY-installers-not-a-release, path: built }
+      - name: Update from inside the app
+        shell: pwsh
+        run: ./proof/real-update/update.ps1 -Kind ${{ matrix.kind }} -Case ${{ matrix.case }} -Built (Resolve-Path built).Path -Result "$env:RUNNER_TEMP/result.json"
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: result-${{ matrix.kind }}-${{ matrix.case }}
+          # Fixed words and numbers only; update.ps1 says what.
+          path: ${{ runner.temp }}/result.json
+          retention-days: 14

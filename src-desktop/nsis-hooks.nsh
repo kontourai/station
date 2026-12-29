@@ -22,6 +22,141 @@
 
 !include "${__FILEDIR__}\..\dist-desktop-wix-resources\installer-path-budget.nsh"
 
+; Opens the app the way the bundler's template does after a successful update.
+!ifmacrondef StationRunApp
+!macro StationRunApp arguments
+  nsis_tauri_utils::RunAsUser "$INSTDIR\${MAINBINARYNAME}.exe" "${arguments}"
+!macroend
+!endif
+
+; Opens the app again when this installer was started by its updater, which ends
+; the app first and passes /R to have it back, and its arguments in /ARGS. It
+; only tries: nothing here can tell whether the app opened.
+!macro StationStartAgain
+  ClearErrors
+  ${GetOptions} $InstallerArgs "/R" $0
+  ${IfNot} ${Errors}
+    ${GetOptions} $InstallerArgs "/ARGS" $0
+    !insertmacro StationRunApp "$0"
+  ${EndIf}
+!macroend
+
+; The open files of the two programs. While one is open for writing, Windows
+; starts no program from it. Beside each, the attributes to give back.
+Var StationHeldApp
+Var StationAppAttributes
+Var StationHeldServer
+Var StationServerAttributes
+; " Nothing was changed." for the messages, or empty when an attribute could not
+; be given back.
+Var StationUnchanged
+
+; Opens this program for writing and keeps it open. Jumps to `runs` when Windows
+; refuses because the program runs, and to `denied` for any other reason. A
+; read-only file can't be opened so, but it can be replaced; it is read-only
+; again as soon as the installer lets go of it (StationRelease).
+!macro StationHold program held attributes runs denied
+  StrCpy ${held} ""
+  StrCpy ${attributes} ""
+  ${If} ${FileExists} "$INSTDIR\${program}"
+    System::Call 'kernel32::GetFileAttributesW(w "$INSTDIR\${program}") i .r0'
+    ${If} $0 != -1
+      StrCpy ${attributes} $0
+      IntOp $0 $0 & 1
+      ${If} $0 = 1
+        IntOp $0 ${attributes} ^ 1
+        System::Call 'kernel32::SetFileAttributesW(w "$INSTDIR\${program}", i r0) i .r0'
+        ${If} $0 = 0
+          StrCpy ${attributes} ""
+        ${EndIf}
+      ${Else}
+        StrCpy ${attributes} ""
+      ${EndIf}
+    ${EndIf}
+    ; GENERIC_READ|GENERIC_WRITE, others may only read, OPEN_EXISTING.
+    System::Call 'kernel32::CreateFileW(w "$INSTDIR\${program}", i 0xC0000000, i 1, p 0, i 3, i 0x80, p 0) p .r0 ?e'
+    StrCpy ${held} $0
+    Pop $0
+    ${If} ${held} = -1
+      StrCpy ${held} ""
+      !insertmacro StationRelease "${program}" ${held} ${attributes}
+      ; ERROR_SHARING_VIOLATION
+      IntCmp $0 32 ${runs} ${denied} ${denied}
+    ${EndIf}
+  ${EndIf}
+!macroend
+
+!macro StationRelease program held attributes
+  ${If} ${held} != ""
+    FileClose ${held}
+    StrCpy ${held} ""
+  ${EndIf}
+  ${If} ${attributes} != ""
+    System::Call 'kernel32::SetFileAttributesW(w "$INSTDIR\${program}", i ${attributes}) i .s'
+    Pop ${held}
+    ${If} ${held} = 0
+      StrCpy $StationUnchanged ""
+    ${EndIf}
+    StrCpy ${held} ""
+    StrCpy ${attributes} ""
+  ${EndIf}
+!macroend
+
+!macro StationReleasePrograms
+  !insertmacro StationRelease "${MAINBINARYNAME}.exe" $StationHeldApp $StationAppAttributes
+  !insertmacro StationRelease "station-node.exe" $StationHeldServer $StationServerAttributes
+!macroend
+
+; Station's own server runs from station-node.exe and can outlive the app by up
+; to 35 seconds. Windows does not let a running program be replaced, so wait
+; for it here, while the installation is still whole. The app is looked at as
+; well: somebody may open it again while the message below stands. Neither is
+; ended here, because it may be finishing work.
+; When this is through, both programs are held, so that neither starts while the
+; old folders go. StationReleasePrograms must follow.
+!macro StationWaitForServer
+  Push $0
+  Push $1
+  StrCpy $StationUnchanged " Nothing was changed."
+  station_server_wait:
+  StrCpy $1 0
+  station_server_look:
+  ; The app first: its server runs along with it.
+  !insertmacro StationHold "${MAINBINARYNAME}.exe" $StationHeldApp $StationAppAttributes station_app_runs station_files_denied
+  !insertmacro StationHold "station-node.exe" $StationHeldServer $StationServerAttributes station_server_runs station_files_denied
+  Goto station_server_gone
+  station_app_runs:
+  ; It may just be closing, so give it 5 seconds. An open app never goes away
+  ; by waiting.
+  IntCmp $1 10 station_app_open 0 station_app_open
+  station_server_runs:
+  !insertmacro StationReleasePrograms
+  StrCmp $1 0 0 +2
+  DetailPrint "Waiting for Station to close..."
+  IntCmp $1 80 station_server_stays
+  Sleep 500
+  IntOp $1 $1 + 1
+  Goto station_server_look
+  station_server_stays:
+  MessageBox MB_ICONEXCLAMATION|MB_RETRYCANCEL "Station is still finishing its work. Wait a moment, then press Retry.$StationUnchanged" /SD IDCANCEL IDRETRY station_server_wait
+  Goto station_start_again
+  station_files_denied:
+  !insertmacro StationReleasePrograms
+  MessageBox MB_ICONEXCLAMATION|MB_RETRYCANCEL "Windows couldn't replace Station's files. Check that you can write to $INSTDIR, then choose Retry." /SD IDCANCEL IDRETRY station_server_wait
+  station_start_again:
+  !insertmacro StationStartAgain
+  Goto station_server_cancelled
+  station_app_open:
+  ; It is open already, so there is nothing to start again.
+  MessageBox MB_ICONEXCLAMATION|MB_RETRYCANCEL "Station is open again. Close it, then press Retry.$StationUnchanged" /SD IDCANCEL IDRETRY station_server_wait
+  station_server_cancelled:
+  SetErrorLevel 5
+  Quit
+  station_server_gone:
+  Pop $1
+  Pop $0
+!macroend
+
 !macro NSIS_HOOK_PREINSTALL
   !ifdef STATION_RUNTIME_KIB
     !define /redef /math ESTIMATEDSIZE ${ESTIMATEDSIZE} + ${STATION_RUNTIME_KIB}
@@ -67,6 +202,7 @@
   ; sidecar (node-pty, esbuild) also fail to delete, so the copy that follows
   ; would overwrite an inconsistent tree.
   !insertmacro CheckIfAppIsRunning "${MAINBINARYNAME}.exe" "${PRODUCTNAME}"
+  !insertmacro StationWaitForServer
 
   ; Clear the directory resources so this install replaces the previous build
   ; instead of merging with it. Each is fully re-created by the copy that
@@ -79,6 +215,9 @@
   RMDir /r "$INSTDIR\dist-server"
   RMDir /r "$INSTDIR\schemas"
   RMDir /r "$INSTDIR\examples"
+  ; The template checks for a running app and replaces both programs next, so
+  ; they can't stay held. An app opened in this moment is left to that check.
+  !insertmacro StationReleasePrograms
 !macroend
 
 !ifdef STATION_RUNTIME_SHA256
