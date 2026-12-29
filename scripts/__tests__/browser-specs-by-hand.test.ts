@@ -102,6 +102,27 @@ describe('the plan', () => {
     });
   });
 
+  it('gives delivery recovery its own Station in either request order', () => {
+    const recovery = 'tests/message-delivery-recovery.spec.ts';
+    const model = 'tests/agents-new-model-turn.spec.ts';
+    const chat = 'tests/chat-multi-turn-context.spec.ts';
+    const entries = readManifest(
+      readFileSync('tests/e2e-manifest.mjs', 'utf8'),
+    );
+    for (const names of [
+      [model, recovery, chat],
+      [recovery, model, chat],
+    ]) {
+      const plan = planParts(names, entries, (path) =>
+        readFileSync(path, 'utf8'),
+      );
+      expect(plan.left).toBe(0);
+      expect(plan.parts.map(({ specs }) => specs).sort()).toEqual(
+        [recovery, [model, chat].join(' ')].sort(),
+      );
+    }
+  });
+
   it('takes a name in any form, once, and only counts what it leaves out', () => {
     const plan = planParts(
       ['gamma', 'tests/gamma.spec.ts', './tests/two-computers', 'login-page'],

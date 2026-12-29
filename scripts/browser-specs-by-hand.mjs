@@ -86,6 +86,12 @@ export function planParts(names, manifest, read) {
     for (const path of runs) {
       if (entries.get(path).bucket !== suite) continue;
       const tests = read(path).match(/\btest\(/g)?.length ?? 1;
+      // A part shares one Station. Other model fixtures can exhaust its
+      // connection write limit before delivery recovery reaches its first send.
+      if (path === 'tests/message-delivery-recovery.spec.ts') {
+        parts.push({ suite, tests, specs: [path] });
+        continue;
+      }
       if (!part || part.tests + tests > TESTS_PER_PART) {
         part = { suite, tests: 0, specs: [] };
         parts.push(part);
