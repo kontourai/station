@@ -1036,7 +1036,7 @@ for (const layout of ['desktop', 'mobile'] as const) {
 for (const layout of ['desktop', 'mobile'] as const) {
   test(
     layout +
-      ' keeps the last list visible while Retry recovers a failed refresh',
+      ' keeps the last list visible while Refresh recovers a failed refresh',
     async () => {
       mount(layout, async () => true, 'principal-a', true);
       expect(
@@ -1044,12 +1044,9 @@ for (const layout of ['desktop', 'mobile'] as const) {
           name: /^First selection\b/,
         }),
       ).toBeTruthy();
-      // The phone dock keeps its rows under the shared held note, whose
-      // action is Refresh; the desktop dock keeps its pinned Retry row.
-      const action = layout === 'mobile' ? 'Refresh' : 'Retry';
-      fireEvent.click(screen.getByRole('button', { name: action }));
+      fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
       await waitFor(() =>
-        expect(screen.queryByRole('button', { name: action })).toBeNull(),
+        expect(screen.queryByRole('button', { name: 'Refresh' })).toBeNull(),
       );
       expect(
         screen.getByRole('button', {

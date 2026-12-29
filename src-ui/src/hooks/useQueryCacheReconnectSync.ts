@@ -28,6 +28,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useAuthorityPersistence } from '../contexts/AuthorityPersistenceContext';
 import { invalidatePersistedQueries } from '../lib/queryPersistence';
 import { checkServerHealth, probeServerConnection } from '../lib/serverHealth';
+import { publishStationAnswers } from '../lib/stationOnline';
 import { publishStationReachability } from './useOwnFailure';
 
 function wakeLiveStreams(): void {
@@ -70,6 +71,7 @@ export function useQueryCacheReconnectSync(): void {
     () => publishStationReachability(connected, recheck, offline),
     [connected, recheck, offline],
   );
+  useEffect(() => publishStationAnswers(!offline), [offline]);
   const id = activeConnection?.id;
   const bootId = activeConnection?.lastBootId;
   // #2319: even an already connected mount must refresh restored data.

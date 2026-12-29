@@ -8,6 +8,7 @@
  */
 import type { FetchSseConnection } from '@kontourai/station-sdk';
 import {
+  onlineManager,
   QueryClient,
   QueryClientProvider,
   useQueries,
@@ -17,6 +18,7 @@ import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ensureOrchestrationEventStream as openOrchestrationEventStream } from '../hooks/orchestration/ensureOrchestrationEventStream';
 import { PERSISTED_QUERY_KEY_PREFIXES } from '../lib/queryPersistence';
+import { followStationOnline } from '../lib/stationOnline';
 
 import { observeSseFixture, ownSseFixture } from './helpers/ownedSseFixture';
 
@@ -102,6 +104,10 @@ beforeEach(() => {
 
 describe('useQueryCacheReconnectSync', () => {
   it('tells an outage as the top bar does: not a short gap, and until the Station answers', () => {
+    followStationOnline();
+    const stop = onlineManager.subscribe(() => {});
+    const network = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    window.dispatchEvent(new Event('offline'));
     connectionStatus.status = 'connected';
     const { rerender } = renderHook(() => useQueryCacheReconnectSync(), {
       wrapper: wrapper(new QueryClient()),
@@ -118,16 +124,22 @@ describe('useQueryCacheReconnectSync', () => {
     failed(1);
     failed(2);
     expect(result.current.offline).toBe(false);
+    expect(onlineManager.isOnline()).toBe(true);
     failed(3);
     expect(result.current.offline).toBe(true);
+    expect(onlineManager.isOnline()).toBe(false);
     // The next check runs; nobody has answered yet.
     connectionStatus.status = 'connecting';
     rerender();
     expect(result.current.offline).toBe(true);
+    expect(onlineManager.isOnline()).toBe(false);
     connectionStatus.status = 'connected';
     rerender();
     expect(result.current.offline).toBe(false);
+    expect(onlineManager.isOnline()).toBe(true);
     expect(result.current.endedAt).toBeGreaterThan(0);
+    network.mockRestore();
+    stop();
   });
 
   it('recovers failed parts once per reconnect or new boot, and not on mount', async () => {

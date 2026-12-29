@@ -204,6 +204,7 @@ export function FeaturePreviewsSection() {
         ) : (
           <>
             <HeldReadNote
+              alone
               since={previews.dataUpdatedAt}
               failed={Boolean(previews.error)}
               retrying={previews.isFetching}

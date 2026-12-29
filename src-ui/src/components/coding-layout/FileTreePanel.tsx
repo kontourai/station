@@ -995,6 +995,7 @@ export function FileTreePanel({
         )}
         {loadError?.held && (
           <HeldReadNote
+            alone
             since={files.dataUpdatedAt}
             failed
             retrying={loadError.retrying}

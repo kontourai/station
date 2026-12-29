@@ -130,7 +130,6 @@
 
 .chat-dock-inbox__section-toggle {
   display: flex;
-  width: 100%;
   align-items: center;
   gap: var(--space-2);
   border: 0;
@@ -196,9 +195,23 @@
   display: flex;
   align-items: center;
 }
-.chat-dock-inbox__section-header .chat-dock-inbox__section-toggle {
-  flex: 1;
-  min-width: 0;
+.chat-dock-inbox__section-header
+  > :is(.chat-dock-inbox__section-toggle, .chat-dock-inbox__group-label) {
+  flex: 1 0 auto;
+  max-width: 100%;
+}
+/* At the narrowest width, Show and Refresh can need separate lines. Keep
+   both targets whole. A time alone still gives way without moving a row. */
+.chat-dock-inbox__section-header:has(
+  > .chat-list-hidden-note + .held-read-note > .button
+) {
+  flex-wrap: wrap;
+}
+.chat-dock-inbox__section-header
+  > .chat-list-hidden-note
+  + .held-read-note:has(> .button) {
+  min-width: min-content;
+  margin-block: 0;
 }
 .chat-dock-inbox__section-header .action-overflow__trigger {
   min-width: 44px;

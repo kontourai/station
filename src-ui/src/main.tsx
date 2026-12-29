@@ -136,6 +136,7 @@ import {
   stationMutationDefaults,
   stationQueryDefaults,
 } from './lib/queryDefaults';
+import { followStationOnline } from './lib/stationOnline';
 import {
   PlatformBootstrap,
   usePlatformProfile,
@@ -378,6 +379,7 @@ function renderApp(): void {
   // their Station. A
   // navigation before then supersedes it.
   if (!isAccountPath && !isSharedAnswerPath) {
+    followStationOnline();
     installNavigationPosition(() => navigationStore.getHistoryIndex());
     holdColdNotificationLink(window.location, (params) =>
       navigationStore.updateParams(params),

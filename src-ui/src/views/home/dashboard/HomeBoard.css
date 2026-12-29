@@ -72,12 +72,20 @@
 .home-board__link:hover {
   text-decoration: underline;
 }
-.home-board .held-read-note > span:last-child {
+.home-board .home-board__notice > span:last-child {
   overflow: hidden;
   text-overflow: ellipsis;
 }
 /* What is wrong takes the line beside a name, which is always there. */
-.home-board .held-read-note {
+.home-board__notice-glyph {
+  display: inline-flex;
+  flex: none;
+  font-size: var(--st-icon-sm);
+}
+.home-board__notice {
+  display: flex;
+  align-items: center;
+  gap: var(--st-space-label);
   flex: 0 1 auto;
   min-inline-size: 0;
   min-block-size: 0;
@@ -439,7 +447,7 @@ span.home-projects__days {
     display: none;
   }
   /* Read out, not shown: the words would run under the heading's link. */
-  .home-board__heading > .held-read-note[data-in-rows] {
+  .home-board__heading > .home-board__notice[data-in-rows] {
     position: absolute;
     inline-size: 1px;
     overflow: hidden;

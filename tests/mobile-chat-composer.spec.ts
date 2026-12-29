@@ -2669,9 +2669,9 @@ test('a Task inventory outage does not block the mobile inbox or New chat', asyn
   await expect.poll(() => taskFailures).toBeGreaterThanOrEqual(2);
   await page.getByRole('button', { name: 'Chats', exact: true }).click();
   const menu = page.getByRole('region', { name: 'Chats', exact: true });
-  const status = menu.getByRole('status').filter({ hasText: /^From / });
+  const status = menu.getByRole('status').filter({ hasText: /^As of / });
   await expect(
-    status.getByText(/^From \d{1,2}:\d{2}(?:\s[AP]M)?$/),
+    status.getByText(/^As of \d{1,2}:\d{2}(?:\s[AP]M)? ·$/),
   ).toBeVisible();
   const failedReads = taskFailures;
   await status.getByRole('button', { name: 'Refresh', exact: true }).click();

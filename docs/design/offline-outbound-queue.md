@@ -105,9 +105,11 @@ If that lookup fails while released rows remain unresolved, each mounted flush
 hook checks again after 2 seconds, then 4 seconds. After three consecutive
 failed lookups, automatic checks pause and the message remains saved as delivery
 unconfirmed, with Check available for an explicit lookup. A valid answer resets that failure
-count. Each renderer keeps its own local retry schedule. Hiding the document, a browser offline
-event, lost connection health or `pagehide` cancels the retry and resets its
-backoff. A lookup that was out when that happened is not one of the three
+count. Each renderer keeps its own local retry schedule. Hiding the document,
+losing connection health or receiving `pagehide` cancels the retry and resets
+its backoff. A browser offline event triggers a check. A Station that still
+answers can keep processing messages. A lookup that was out when the retry
+was cancelled is not one of the three
 failures, whatever became of its request: an answer that arrives after it is
 not used, so nothing about the message was learned. Unmount or an authority change also cancels the old schedule. Returning
 to visible, online and connected starts a check immediately with fresh backoff.
@@ -350,10 +352,14 @@ Other lazy chunks are cached when first opened online. New build workers
 activate immediately and remove older shell caches; registration bypasses the
 HTTP worker cache and checks for updates at launch and on returning to the tab.
 When the controller changes, the open page offers **Reload to update** in a row
-above the workspace. You choose when to reload. While you are offline,
-**Read saved copies** gets its own row. Workspace controls and an open phone
-Chat dock start below both rows. On a short phone screen, the dock can cover
-the notices while the keyboard is open to keep the composer visible.
+above the workspace. You choose when to reload. Workspace controls and an open
+phone Chat dock start below that row. On a short phone screen, the dock can
+cover it while the keyboard is open to keep the composer visible.
+
+Losing the connection adds no row. The Station button says **Offline**, and its
+menu gives the reason and offers **Read saved copies** when this browser keeps
+some. "Offline" needs a Station that doesn't answer: one on the same computer
+stays connected without the internet, and its lists keep loading.
 
 A page loaded from the anonymous fallback reloads on reconnect to obtain the
 current runtime bootstrap. Ordinary navigations always request fresh HTML.

@@ -3665,7 +3665,9 @@ for (const { viewport, historyAge } of (['recent', 'mixed'] as const).flatMap(
     );
     await pull();
     await failedRead;
-    const heldRead = projects.getByRole('status').filter({ hasText: /^From / });
+    const heldRead = projects
+      .getByRole('status')
+      .filter({ hasText: /^As of / });
     await expect(heldRead).toBeVisible();
     await expect(projects.getByText(freshTitle, { exact: true })).toBeVisible();
     await expect(

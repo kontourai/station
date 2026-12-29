@@ -1848,6 +1848,7 @@
   font-weight: var(--st-w-strong);
 }
 .station-switcher__state {
+  text-wrap: balance;
   font-size: var(--k-text-sm);
   color: var(--k-text-muted);
 }
@@ -1859,6 +1860,12 @@
   padding: var(--k-space-1) var(--k-space-3);
   font-size: var(--k-text-sm);
   color: var(--k-text-muted);
+}
+/* What helps with the Station in use ends before the others begin. */
+.menu-row + .station-switcher__scope {
+  padding-top: var(--k-space-2);
+  border-top: var(--k-border-thin) solid var(--k-line);
+  margin-top: var(--k-space-2);
 }
 .station-switcher__row {
   min-height: 44px;

@@ -1,10 +1,14 @@
-import { useReorderProjectsMutation } from '@kontourai/station-sdk';
+import {
+  personalLayoutsKey,
+  useReorderProjectsMutation,
+} from '@kontourai/station-sdk';
 import { formatArtifactBuildTimestamp } from '@kontourai/station-shared/build-provenance';
 import {
   applyReturnFocus,
   captureReturnFocus,
   restoreReturnFocus,
 } from '@kontourai/station-shared/return-focus';
+import { useQueryClient } from '@tanstack/react-query';
 import {
   Component,
   type CSSProperties,
@@ -58,7 +62,6 @@ import {
   LazyBoundaryPlacementProvider,
 } from '../LazyBoundary';
 import { NavRow } from '../NavRow';
-import { HideableHeldReadNote } from '../notifications/HideableHeldReadNote';
 import { needsYouOnThisDevice } from '../notifications/needs-you-here';
 import { useUnsentHere } from '../notifications/unsent-here';
 import { ResizeEdge } from '../ResizeEdge';
@@ -120,6 +123,7 @@ class NavigationFocusSnapshot extends Component<{
 }
 
 function ProjectSidebarImpl() {
+  const queryClient = useQueryClient();
   const { projects, isLoading } = useProjects();
   // A list that failed to load is not an empty list: `projects` is `[]` for
   // both, so the read's own outcome decides what the Projects section says.
@@ -424,6 +428,28 @@ function ProjectSidebarImpl() {
     />
   ) : null;
   const fixedPlaces = <SidebarFixedPlaces {...quietProps} />;
+  const projectsAge = {
+    since: projects.length > 0 ? projectsRead.dataUpdatedAt : 0,
+    failed: ownProjectsFailure && Boolean(projectsFailure?.held),
+  };
+  const projectsNote = (
+    <HeldReadNote
+      {...projectsAge}
+      retrying={projectsFailure?.retrying}
+      onRefresh={
+        projectsFailure?.retryable
+          ? () => {
+              void projectsRead.refetch();
+              // Where Apps failed at the same time, only this line says so.
+              void queryClient.refetchQueries({
+                queryKey: personalLayoutsKey(),
+                predicate: (query) => query.state.status === 'error',
+              });
+            }
+          : undefined
+      }
+    />
+  );
   const projectRows = awaitingOwner ? (
     !effectiveCollapsed && (
       <div className="sidebar__waiting-device">
@@ -436,11 +462,6 @@ function ProjectSidebarImpl() {
     )
   ) : (
     <>
-      {offlineNothingHeld &&
-      projectsRead.data === undefined &&
-      !effectiveCollapsed ? (
-        <HeldReadNote since={0} />
-      ) : null}
       {online &&
       projects.length === 0 &&
       (projectsFailure
@@ -501,26 +522,6 @@ function ProjectSidebarImpl() {
           />
         );
       })}
-      {projectsRead.data !== undefined && !effectiveCollapsed && (
-        <HideableHeldReadNote
-          since={projectsRead.dataUpdatedAt}
-          failed={
-            ownProjectsFailure &&
-            Boolean(projectsFailure?.held && projects.length)
-          }
-          warning={{
-            id: 'sidebar-projects',
-            label: 'Projects could not be refreshed',
-            facts: [projectsFailure?.detail],
-          }}
-          retrying={projectsFailure?.retrying}
-          onRefresh={
-            projectsFailure?.retryable
-              ? () => void projectsRead.refetch()
-              : undefined
-          }
-        />
-      )}
       {archivedCount > 0 && !effectiveCollapsed && (
         <DisclosureToggle
           className="sidebar__archived-toggle"
@@ -541,6 +542,7 @@ function ProjectSidebarImpl() {
       componentProps={{
         part: 'apps' as const,
         hideHeading,
+        projectsAge,
         ...quietProps,
       }}
     />
@@ -552,6 +554,7 @@ function ProjectSidebarImpl() {
       {emptyProjectAction ?? (
         <div className="sidebar__section-label sidebar__section-label--projects">
           <span className="sidebar__section-label-text">Projects</span>
+          {!effectiveCollapsed && projectsNote}
           {addProject}
         </div>
       )}
@@ -685,6 +688,8 @@ function ProjectSidebarImpl() {
                       apps: apps(true),
                     },
                     addProject,
+                    projectsNote,
+                    projectsAge,
                     emptyProjectAction,
                   }}
                 />

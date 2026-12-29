@@ -75,9 +75,12 @@ of telling the user what happened.
 A failed read says **Couldn't load {thing}**, with an apostrophe that is
 straight, and offers **Retry**: the shared `ReadFailure` (or `ErrorState` with
 `onRetry`) draws it, and `useRetainedReadFailure` decides whether Retry is
-offered at all. A refresh that fails over rows already held says **Couldn't
-refresh**, and the held rows say how old they are (**From 4:52 PM** · Refresh, or
-**Offline · from 4:52 PM**) in `HeldReadNote`. Do not write "Could not load",
+offered at all. Rows already held stay, and the line of their heading says how
+old they are. `HeldReadNote` shows **As of 4:52 PM** while the Station button says
+**Offline**. After a failed refresh, add **Refresh** only when another attempt can help. Where the
+line is short the time goes first. Two lists in one column with the same time
+say it once. A list never says "Offline" itself; the Station button does. Do not
+write "Could not load",
 "Unable to load", "Failed to load" or a sentence telling the reader to try again
 in a moment: the Retry control already says it. "could not be loaded" and
 "couldn't be loaded" count as the same slip.

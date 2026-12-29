@@ -198,10 +198,8 @@ export function Header({
 
       <div className="app-toolbar__spacer" />
 
-      {!isMobile && <CommandPaletteEntry />}
-
       <HeaderActions
-        search={isMobile ? <CommandPaletteEntry /> : undefined}
+        search={<CommandPaletteEntry />}
         currentView={currentView}
         showHelp={showHelp}
         helpOpener={helpOpener}

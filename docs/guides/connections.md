@@ -582,15 +582,20 @@ name, any state, then **needs a look** if there are notices, then **Station menu
 
 The menu's header names the Station in use, with its state, how it is reached
 and when it was last checked ("Connected · over Tailscale · checked just now").
-When the Station cannot be reached the menu leads with **Retry** (focus starts
-there) and, under it, **Copy diagnostics**, which copies the status, the
-reason and the check time. When the Station has notices, **Review N Station
+When Station stops answering, choose **Read saved copies** if this browser
+has kept any. With a network connection, focus starts on **Retry**. When
+there’s a reason for the failure, **Copy diagnostics** copies the status,
+reason and check time. Without a network connection, focus starts on the
+menu itself and those two actions are unavailable. A local Station that
+still answers stays connected even if this device loses internet access.
+When the Station has notices, **Review N Station
 notices** opens the Station details dialog, where each notice and its
 recovery actions are; the Station page has a **Review Station** action for the
 same dialog. **Switch to**
 lists the other Stations this browser saved (**on this device · n**), most
-recently used first, each ending in one state word; focus starts on the
-previous one, so the shortcut and Enter flip back. With five or more saved
+recently used first. Without a network connection, the menu leaves out the
+status of remote Stations it cannot check. When connected, focus normally
+starts on the previous Station, so the shortcut and Enter flip back. With five or more saved
 Stations a filter (**Find a Station**) appears: type to filter, and Enter
 switches to the first match. Stations that do not match fold into one line,
 "n more don't match", with a link to the Station page. **Connect a device**
@@ -598,7 +603,9 @@ opens the [Connect a device](#the-connect-a-device-screen) dialog. **Manage Stat
 Station page. On a phone that is itself a paired device the header reads **This
 phone’s access: Standard** (its own level, as the Devices page words it) in
 place of how it is reached, or **Offline · This phone’s access:
-Standard** while it cannot connect, and there is no **Connect a device**. The
+Standard** while it cannot connect. A paired phone has no **Connect a device**
+action. Without a network connection to a remote
+Station, the header reads **Offline · this device has no network**. The
 menu offers **Connect a device** only once the Station has confirmed, since the
 menu opened, that this browser may invite another device (the operator, or the
 browser signed in on the Station's own computer), never while that answer is

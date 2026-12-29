@@ -78,6 +78,7 @@ export function SessionPickerModal({
         failure &&
         (conversations.length ? (
           <HeldReadNote
+            alone
             since={inventoryQuery.dataUpdatedAt}
             failed
             retrying={failure.retrying}

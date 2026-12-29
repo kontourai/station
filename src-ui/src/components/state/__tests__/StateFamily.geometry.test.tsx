@@ -428,36 +428,57 @@ describe.skipIf(!chromiumAvailable)('state family geometry', () => {
       await page.close();
     }
   });
-  test('the held note leads with a 14px mark, in the note ink', async () => {
-    const page = await browser.newPage({
-      viewport: { width: 400, height: 300 },
-    });
-    try {
-      await page.setContent(
-        `<!doctype html><style>${css}</style><div style="width:216px"><div class="held-read-note" data-offline="true"><span class="held-read-note__glyph"><svg width="1em" height="1em" viewBox="0 0 16 16" stroke="currentColor"></svg></span><span class="held-read-note__time">Offline · from 4:52 PM</span></div></div>`,
-      );
-      const measured = await page.evaluate(() => {
-        const svg = document.querySelector('svg') as SVGElement;
-        const note = document.querySelector('.held-read-note') as HTMLElement;
-        const box = svg.getBoundingClientRect();
-        return {
-          width: Math.round(box.width),
-          height: Math.round(box.height),
-          ink: getComputedStyle(svg).color,
-          noteInk: getComputedStyle(note).color,
-          small: parseFloat(
-            getComputedStyle(document.documentElement).getPropertyValue(
-              '--st-icon-sm',
-            ),
-          ),
-        };
+  test.each([
+    { width: 320, shows: ['time', 'refresh'] },
+    { width: 180, shows: ['refresh'] },
+    { width: 110, shows: [] },
+  ])(
+    'in a heading of $width px the age gives way first, whole, and no line grows',
+    async ({ width, shows }) => {
+      const page = await browser.newPage({
+        viewport: { width: 400, height: 300 },
       });
-      expect(measured.small).toBe(14);
-      expect(measured.width).toBe(14);
-      expect(measured.height).toBe(14);
-      expect(measured.ink).toBe(measured.noteInk);
-    } finally {
-      await page.close();
-    }
-  });
+      try {
+        const heading = (note: string) =>
+          `<div class="heading" style="display:flex;align-items:center;width:${width}px"><span class="title" style="flex:none;width:100px">Projects</span>${note}</div>`;
+        await page.setContent(
+          `<!doctype html><style>${css}</style>${heading('')}${heading(
+            '<div class="held-read-note"><span class="held-read-note__time">As of 4:52 PM<span> ·</span></span><button type="button" class="button button--ghost button--sm">Refresh</button></div>',
+          )}`,
+        );
+        const seen = await page.evaluate(() => {
+          const note = document.querySelector('.held-read-note') as HTMLElement;
+          const box = note.getBoundingClientRect();
+          // What of a part lies inside the note's one line, 0 to 1.
+          const part = (selector: string) => {
+            const own = note.querySelector(selector)?.getBoundingClientRect();
+            if (!own) return -1;
+            const height =
+              Math.min(own.bottom, box.bottom) - Math.max(own.top, box.top);
+            return Math.max(0, Math.round((height / own.height) * 100) / 100);
+          };
+          const [plain, held] = [...document.querySelectorAll('.heading')].map(
+            (row) => row.getBoundingClientRect().height,
+          );
+          const title = note.previousElementSibling as HTMLElement;
+          return {
+            time: part('.held-read-note__time'),
+            refresh: part('button'),
+            titleWidth: title.getBoundingClientRect().width,
+            grows: held - plain,
+            readOut: note.textContent,
+          };
+        });
+        expect(seen).toEqual({
+          time: shows.includes('time') ? 1 : 0,
+          refresh: shows.includes('refresh') ? 1 : 0,
+          titleWidth: 100,
+          grows: 0,
+          readOut: 'As of 4:52 PM ·Refresh',
+        });
+      } finally {
+        await page.close();
+      }
+    },
+  );
 });

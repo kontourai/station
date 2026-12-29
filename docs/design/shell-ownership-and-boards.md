@@ -176,16 +176,18 @@ listed channel. Opening one navigates to the room's address.
 Clicking a collapsed project opens a popup with its Layouts followed by
 **Open project**. Layout and Board-availability reads are enabled only for visible
 expanded views or an explicitly opened rail popup. Failed Layout reads show
-Retry rather than treating cached data as current. The Projects list itself
-follows the same rule: a failed first read is one compact row with Retry (none
-after a refusal retrying cannot change), a failed refresh keeps the held rows
-under a quiet note with Refresh, an offline device says **Offline** instead of
-a failure, and a confirmed empty answer says **Nothing here yet**. The rail
-shows a single mark for the failure, a Retry button only when Retry can help.
-While Station can't be reached, Projects and Apps stay quiet: the connection
-state speaks for them, and they load again when Station returns.
-Escape, focus leaving,
-outside pointer input, navigation and changing sidebar presentation dismiss
+Retry when another attempt can help. If the first Projects read fails, the
+sidebar shows one compact row and the rail shows a single mark. A failed
+refresh keeps the rows and shows their age in the heading. **Retry** and
+**Refresh** appear only when another attempt can help. The expanded list
+says **No projects yet** after a confirmed empty answer. A device awaiting
+owner confirmation shows setup instructions instead.
+
+While Station can't be reached, the Station button says **Offline**. Projects
+and Apps show the age of any saved rows, such as **As of 4:52 PM**. They show
+a shared time once and load again when Station returns.
+
+Escape, focus leaving, outside pointer input, navigation and changing sidebar presentation dismiss
 the popup. The header's sidebar control toggles the desktop rail or the
 mobile drawer. The header retains breadcrumbs, its Layout picker,
 notifications and Station controls, and ends with its region controls. The

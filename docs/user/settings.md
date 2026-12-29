@@ -1024,9 +1024,7 @@ With **Hide warnings until they change** enabled, choose **Hide until it
 changes** on a supported warning. For example, you can hide a stale checkout
 warning while you work. The warning returns when Station observes a change
 in the checkout. When you hide an allowance warning, the last reading stays
-labeled if Station has one. A hidden Chats refresh warning returns when a
-different list fails or the failed list's last answer changes; refreshing the
-other lists leaves it hidden. A hidden remote work or model list warning
+labeled if Station has one. A hidden remote work or model list warning
 returns when its failure, environments or models change. If this
 sign-in can't show work on your other Stations, that notice can't be hidden.
 It appears only when another computer is set up. On the Station's own

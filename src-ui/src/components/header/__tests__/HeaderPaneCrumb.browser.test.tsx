@@ -130,7 +130,10 @@ afterAll(async () => {
   await browser?.close();
 });
 
-afterEach(cleanup);
+afterEach(() => {
+  mobile.value = false;
+  cleanup();
+});
 
 async function headerMarkup(view: NavigationView): Promise<string> {
   const { container, findByRole, findByText } = render(
@@ -189,6 +192,7 @@ async function crumb(
 for (const theme of ['dark', 'light'] as const) {
   for (const width of [1440, 390]) {
     test(`a pane route's top bar names its project and pane (${width}px, ${theme})`, async () => {
+      mobile.value = width <= 768;
       const facts = await crumb(
         await headerMarkup(PANE),
         width,
@@ -536,32 +540,37 @@ test('with room for both, the search box keeps its words beside a long page name
 });
 
 test('a Project route names the project in the phone toolbar', async () => {
-  const markup = await headerMarkup({ type: 'project', slug: 'demo' });
+  const project = { type: 'project', slug: 'demo' } as const;
+  mobile.value = true;
+  const markup = await headerMarkup(project);
   expect((await crumb(markup, 390, 'dark', 'project-crumb')).text).toBe(
     'Demo Project',
   );
-  expect((await crumb(markup, 1440, 'dark', 'project-crumb')).crumbShown).toBe(
-    false,
-  );
+  cleanup();
+  mobile.value = false;
+  expect(
+    (await crumb(await headerMarkup(project), 1440, 'dark', 'project-crumb'))
+      .crumbShown,
+  ).toBe(false);
 });
 
 test('reserves the Windows caption area in the header that sits at the top right', async () => {
-  const { container, findByText } = render(
-    <div className="app">
-      <div className="app__main">
-        <Header currentView={PANE} onNavigate={() => undefined} />
-        <section
-          className="chat-dock chat-dock--right is-collapsed"
-          data-region="right"
-        >
-          <div className="chat-dock__header">
-            <button type="button">Dock action</button>
-          </div>
-        </section>
-      </div>
-    </div>,
-  );
-  await findByText('Browser');
+  const shell = () =>
+    render(
+      <div className="app">
+        <div className="app__main">
+          <Header currentView={PANE} onNavigate={() => undefined} />
+          <section
+            className="chat-dock chat-dock--right is-collapsed"
+            data-region="right"
+          >
+            <div className="chat-dock__header">
+              <button type="button">Dock action</button>
+            </div>
+          </section>
+        </div>
+      </div>,
+    );
   const caption = renderToStaticMarkup(<WindowsCaption />);
   for (const [width, ratio, theme] of [
     [1440, 1, 'light'],
@@ -570,6 +579,9 @@ test('reserves the Windows caption area in the header that sits at the top right
     [390, 1, 'light'],
     [390, 1.5, 'dark'],
   ] as const) {
+    mobile.value = width <= 768;
+    const { container, findByText, unmount } = shell();
+    await findByText('Browser');
     const page = await browser.newPage({
       viewport: { width, height: 480 },
       deviceScaleFactor: ratio,
@@ -647,6 +659,7 @@ test('reserves the Windows caption area in the header that sits at the top right
         });
       }
     } finally {
+      unmount();
       await page.close();
     }
   }
@@ -724,8 +737,14 @@ test.each(['light', 'dark'])(
       });
       expect(await entry.locator('kbd').isVisible()).toBe(true);
       expect(await entry.locator('kbd').textContent()).toBe('Ctrl+K');
+      const label = entry.locator('.app-toolbar__palette-entry-label');
+      expect(await label.isVisible()).toBe(true);
       expect(
-        await entry.locator('.app-toolbar__palette-entry-label').isVisible(),
+        await label.evaluate(
+          (el) =>
+            el.scrollWidth <= el.clientWidth &&
+            el.scrollHeight <= el.clientHeight,
+        ),
       ).toBe(true);
       const evidence = process.env.STATION_UI_EVIDENCE_DIR;
       if (evidence)

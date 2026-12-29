@@ -88,7 +88,6 @@ function Page() {
   window.taps = {sent, dock: dockTaps};
   return <div className="app__main" style={{height: '100%', display: 'flex', flexDirection: 'column'}}>
     {rows.update && <aside className="offline-reading-launcher" role="status"><button className="button">Reload to update</button></aside>}
-    {rows.offline && <aside className="offline-reading-launcher offline-reading-launcher--strip"><span>Offline</span><button className="button">Read saved copies</button></aside>}
     <main className="main-content" style={{flex: '1 1 0', minHeight: 0}}>
       <div className="content-view">
         {rows.station && <div className="workspace-station-state" role="status"><span>{rows.station}</span><button className="button">Review Station</button></div>}

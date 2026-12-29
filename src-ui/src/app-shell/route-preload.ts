@@ -2,6 +2,7 @@ import {
   isDocumentVisible,
   subscribeDocumentVisibility,
 } from '../lib/documentVisibility';
+import { mayReachStation } from '../lib/stationOnline';
 import { ROUTE_PRELOADS } from './AppViewContent';
 import { onIdle } from './after-home-paint';
 import { resolveViewFromPath } from './routing';
@@ -47,7 +48,7 @@ export function warmDestinations(): void {
   const connection = (
     navigator as Navigator & { connection?: { saveData?: boolean } }
   ).connection;
-  if (warming || !navigator.onLine || connection?.saveData) return;
+  if (warming || !mayReachStation() || connection?.saveData) return;
   warming = true;
   // In the sidebar's order.
   const destinations = Object.values(ROUTE_PRELOADS);

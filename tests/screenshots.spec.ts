@@ -1404,9 +1404,8 @@ async function openMobileChatsFromHeader(page: Page): Promise<void> {
 
 function desktopChatsRecovery(page: Page) {
   const inbox = page.getByRole('complementary', { name: 'Chats' });
-  const refreshError = inbox.getByText("Couldn't refresh your chats", {
-    exact: true,
-  });
+  // In the line of the first heading: how old the rows are, and Refresh.
+  const refreshError = inbox.locator('.held-read-note');
   return { inbox, refreshError };
 }
 
@@ -1678,13 +1677,13 @@ async function verifyConversationRecovery(page: Page): Promise<void> {
       try {
         const { inbox, refreshError } = desktopChatsRecovery(page);
         await expect(refreshError).toBeVisible();
-        // The failed read's Retry is the inbox's refresh (#5029).
-        await inbox.getByRole('button', { name: 'Retry', exact: true }).click();
+        // The failed read's Refresh is the inbox's refresh (#5029).
         const refreshing = inbox.getByRole('button', {
-          name: 'Retrying…',
+          name: 'Refresh',
           exact: true,
         });
-        await expect(refreshing).toBeVisible();
+        await refreshing.click();
+        await expect(refreshing).toHaveAttribute('aria-busy', 'true');
         await expect(refreshing).toBeDisabled();
         await expect.poll(() => inventoryReads).toBe(1);
         // A locator click waits for enablement. Send pointer presses to the
@@ -1699,9 +1698,9 @@ async function verifyConversationRecovery(page: Page): Promise<void> {
         releaseInventory();
         await expect(refreshError).toBeHidden();
         // A healthy list offers no refresh control at all.
-        await expect(inbox.getByRole('button', { name: /^Retry/ })).toHaveCount(
-          0,
-        );
+        await expect(
+          inbox.getByRole('button', { name: /^(Retry|Refresh)/ }),
+        ).toHaveCount(0);
         const row = page
           .locator('.chat-dock-inbox [data-testid="inbox-row"]')
           .filter({ hasText: 'Mismatch demo chat' });
@@ -1954,7 +1953,7 @@ function overlayDockProjectMismatchHooks(
           ).toBeVisible();
           await expect(refreshError).toBeVisible({ timeout: 15_000 });
           await expect(
-            inbox.getByRole('button', { name: 'Retry', exact: true }),
+            inbox.getByRole('button', { name: 'Refresh', exact: true }),
           ).toBeVisible();
         }
         return;

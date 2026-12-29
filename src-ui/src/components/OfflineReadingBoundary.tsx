@@ -1,5 +1,6 @@
 import { useConnections } from '@kontourai/station-connect';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
+import { onOpenOfflineReader } from '../lib/offlineReader';
 import {
   clearOfflineReading,
   offlineReadingBinding,
@@ -27,6 +28,17 @@ export function OfflineReadingBoundary({ children }: { children: ReactNode }) {
   const [reloadShell] = useState(isReloadShell);
   const [offline, setOffline] = useState(initiallyOffline);
   const [readerOpen, setReaderOpen] = useState(initiallyOffline);
+  // Opened from the Station menu, also where the network is there and only the
+  // Station can't be reached.
+  const [requested, setRequested] = useState(false);
+  useEffect(
+    () =>
+      onOpenOfflineReader(() => {
+        setRequested(true);
+        setReaderOpen(true);
+      }),
+    [],
+  );
   const previousBinding = useRef(binding);
   useEffect(() => {
     if (previousBinding.current !== null && previousBinding.current !== binding)
@@ -36,6 +48,7 @@ export function OfflineReadingBoundary({ children }: { children: ReactNode }) {
   useEffect(() => {
     const changed = () => {
       setOffline(navigator.onLine === false);
+      if (navigator.onLine) setRequested(false);
       // The anonymous fallback intentionally omits runtime endpoint bootstraps.
       if (
         navigator.onLine &&
@@ -50,7 +63,7 @@ export function OfflineReadingBoundary({ children }: { children: ReactNode }) {
       window.removeEventListener('offline', changed);
     };
   }, []);
-  const showReader = offline && readerOpen && !profile.isTauri;
+  const showReader = (offline || requested) && readerOpen && !profile.isTauri;
   const reconnectAction = (
     <Button
       variant={reloadShell ? 'primary' : 'secondary'}
@@ -62,31 +75,16 @@ export function OfflineReadingBoundary({ children }: { children: ReactNode }) {
   const backAction = (
     <Button
       variant={reloadShell ? 'secondary' : 'primary'}
-      onClick={() => setReaderOpen(false)}
+      onClick={() => {
+        setReaderOpen(false);
+        setRequested(false);
+      }}
     >
       Back to workspace
     </Button>
   );
   return (
     <>
-      {/* A strip above the app, in the page's flow: the page gives it its own
-          row, so it never floats over a card's text or a row's time. */}
-      {offline && !readerOpen && !profile.isTauri && (
-        <aside
-          className="offline-reading-launcher offline-reading-launcher--strip"
-          aria-label="Offline"
-        >
-          <span>Offline</span>
-          <Button
-            variant="ghost"
-            tone="link"
-            size="sm"
-            onClick={() => setReaderOpen(true)}
-          >
-            Read saved copies
-          </Button>
-        </aside>
-      )}
       <div
         hidden={showReader}
         style={showReader ? undefined : { display: 'contents' }}
