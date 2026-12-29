@@ -10,6 +10,7 @@ import {
   firstPaintHeadApproved,
   firstPaintLabelApproved,
 } from './lib/ui-first-paint-approval.mjs';
+import { LANDING_PROOF_STEP } from './source-verification-policy.mjs';
 
 /**
  * May the cold Home start on main have grown as much as it did?
@@ -18,7 +19,8 @@ import {
  * can hold several landings, so it may grow by the sum of what they were
  * allowed: the normal allowance each, or, for a head whose growth the owner
  * approved, what was measured on exactly that head. Growth beyond that sum
- * comes from the combination, and nobody approved it.
+ * comes from the combination, and nobody approved it. The total limit moves
+ * only up to the total that was measured on an approved head.
  *
  * Runs only after the probe measured growth. Exit 0: accounted for. Exit 1:
  * not accounted for. Exit 2: could not be judged, which is no finding about
@@ -55,11 +57,10 @@ function growthOf(report) {
  */
 export function judgeMainFirstPaint({ report, landings, reportOf }) {
   const measured = growthOf(report);
-  const allowed = { requests: 0, bytes: 0 };
-  let approved = false;
+  const allowed = { requests: 0, bytes: 0, total: TOTAL_LIMIT_BYTES };
   for (const landing of landings) {
     const own = landing.approved ? growthOf(reportOf(landing.head)) : null;
-    if (own) approved = true;
+    allowed.total = Math.max(allowed.total, own?.total ?? 0);
     allowed.requests += Math.max(0, own?.requests ?? 0);
     allowed.bytes += Math.max(LANDING_ALLOWANCE_BYTES, own?.bytes ?? 0);
   }
@@ -67,8 +68,7 @@ export function judgeMainFirstPaint({ report, landings, reportOf }) {
     ok:
       measured.requests <= allowed.requests &&
       (measured.bytes <= 0 ||
-        (measured.bytes <= allowed.bytes &&
-          (measured.total <= TOTAL_LIMIT_BYTES || approved))),
+        (measured.bytes <= allowed.bytes && measured.total <= allowed.total)),
     measured,
     allowed,
   };
@@ -125,30 +125,97 @@ function command(file, args) {
   return stdout;
 }
 
-/** What the pull request's own run measured on exactly this head. */
-async function downloadReport({ head, repository, request }) {
-  const name = `${FIRST_PAINT_REPORT_ARTIFACT}-${head}`;
+async function listed(request, path, field) {
   const answer = await request(
-    `repos/${repository}/actions/artifacts?name=${name}&per_page=100`,
+    `${path}${path.includes('?') ? '&' : '?'}per_page=100`,
   );
-  const [artifact] = (answer?.artifacts ?? [])
-    .filter(
-      (entry) =>
-        entry.name === name &&
-        !entry.expired &&
-        entry.workflow_run?.head_sha === head,
+  const rows = answer?.[field];
+  if (!Array.isArray(rows) || answer.total_count !== rows.length)
+    throw new Error(`malformed or truncated answer: ${path}`);
+  return rows;
+}
+
+/**
+ * The measurement behind the landing proof of exactly this head. The artifact
+ * has to come from this repository's `PR: CI`, from the newest attempt that
+ * recorded a complete landing proof, and from that attempt or, when only
+ * failed jobs were repeated, the last attempt before it that measured.
+ */
+export async function findReportArtifact({ head, repository, request }) {
+  const api = `repos/${repository}/actions`;
+  const runs = (
+    await listed(
+      request,
+      `${api}/workflows/ci.yml/runs?event=pull_request_target&head_sha=${head}`,
+      'workflow_runs',
     )
-    .sort((left, right) => right.id - left.id);
-  if (!artifact)
-    throw new Error(`no start size report for approved head ${head}`);
+  )
+    .filter(
+      (run) =>
+        run.event === 'pull_request_target' &&
+        run.path === '.github/workflows/ci.yml' &&
+        run.head_sha === head &&
+        run.repository?.full_name === repository &&
+        run.head_repository?.full_name === repository &&
+        Number.isSafeInteger(run.id) &&
+        Number.isSafeInteger(run.run_attempt),
+    )
+    .sort(
+      (left, right) =>
+        Date.parse(right.run_started_at) - Date.parse(left.run_started_at) ||
+        right.id - left.id,
+    );
+  for (const run of runs) {
+    const jobs = await listed(
+      request,
+      `${api}/runs/${run.id}/attempts/${run.run_attempt}/jobs`,
+      'jobs',
+    );
+    const proven = jobs.filter(
+      (job) =>
+        job.name === 'fast-checks' &&
+        job.head_sha === head &&
+        job.conclusion === 'success' &&
+        job.steps?.some(
+          (step) =>
+            step.name === LANDING_PROOF_STEP && step.conclusion === 'success',
+        ),
+    );
+    if (proven.length !== 1) continue;
+    const prefix = `${FIRST_PAINT_REPORT_ARTIFACT}-${head}-${run.id}-`;
+    const [artifact] = (
+      await listed(request, `${api}/runs/${run.id}/artifacts`, 'artifacts')
+    )
+      .filter(
+        (entry) =>
+          entry.name.startsWith(prefix) &&
+          /^[1-9][0-9]*$/.test(entry.name.slice(prefix.length)) &&
+          Number(entry.name.slice(prefix.length)) <= run.run_attempt &&
+          !entry.expired &&
+          entry.workflow_run?.id === run.id &&
+          entry.workflow_run.head_sha === head,
+      )
+      .sort(
+        (left, right) =>
+          Number(right.name.slice(prefix.length)) -
+          Number(left.name.slice(prefix.length)),
+      );
+    if (artifact) return { run: run.id, name: artifact.name };
+    break;
+  }
+  throw new Error(`no start size report behind the proof of ${head}`);
+}
+
+async function downloadReport(options) {
+  const { run, name } = await findReportArtifact(options);
   const directory = mkdtempSync(join(tmpdir(), 'station-first-paint-'));
   try {
     command('gh', [
       'run',
       'download',
-      String(artifact.workflow_run.id),
+      String(run),
       '--repo',
-      repository,
+      options.repository,
       '--name',
       name,
       '--dir',
@@ -209,7 +276,7 @@ async function main(env = process.env) {
       landings,
       reportOf: (head) => reports.get(head),
     });
-    const line = `Cold Home start on main: ${measured.bytes} B and ${measured.requests} requests more than ${base.slice(0, 12)}; its ${landings.length} landings account for ${allowed.bytes} B and ${allowed.requests}`;
+    const line = `Cold Home start on main: ${measured.bytes} B and ${measured.requests} requests more than ${base.slice(0, 12)}; its ${landings.length} landings account for ${allowed.bytes} B and ${allowed.requests}, up to ${allowed.total} B in total (now ${measured.total})`;
     console.log(ok ? line : `::error::${line}`);
     if (ok && env.GITHUB_OUTPUT)
       appendFileSync(env.GITHUB_OUTPUT, 'accounted=true\n');

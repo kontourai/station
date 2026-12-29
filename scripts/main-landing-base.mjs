@@ -51,7 +51,8 @@ async function listed(request, path, field) {
   return rows;
 }
 
-async function landingProven({ sha, repository, workflow, job, request }) {
+/** The jobs of the newest push run of a main commit, and that run's state. */
+export async function mainPushRun({ sha, repository, workflow, request }) {
   const path = `.github/workflows/${workflow}`;
   const runs = await listed(
     request,
@@ -71,22 +72,36 @@ async function landingProven({ sha, repository, workflow, job, request }) {
     )
       throw new Error(`unexpected run in the listing for ${sha}`);
   const [run] = [...runs].sort((left, right) => right.id - left.id);
-  if (run?.status !== 'completed' || run.conclusion !== 'success') return null;
+  if (!run) return { state: 'none' };
+  const name = `run ${run.id}, attempt ${run.run_attempt}`;
+  if (run.status !== 'completed') return { state: 'running', name };
+  if (run.conclusion !== 'success')
+    return { state: String(run.conclusion), name };
   const jobs = await listed(
     request,
     `repos/${repository}/actions/runs/${run.id}/attempts/${run.run_attempt}/jobs?per_page=${PAGE_SIZE}`,
     'jobs',
   );
-  const named = jobs.filter((entry) => entry?.name === job);
-  return named.length === 1 &&
-    named[0].run_id === run.id &&
-    named[0].run_attempt === run.run_attempt &&
-    named[0].head_sha === sha &&
-    named[0].status === 'completed' &&
-    named[0].conclusion === 'success'
-    ? `landing run ${run.id}, attempt ${run.run_attempt}`
-    : null;
+  return {
+    state: 'success',
+    name,
+    /** The one job of this name, if it succeeded on this commit and attempt. */
+    succeeded: (job) => {
+      const named = jobs.filter((entry) => entry?.name === job);
+      return named.length === 1 &&
+        named[0].run_id === run.id &&
+        named[0].run_attempt === run.run_attempt &&
+        named[0].head_sha === sha &&
+        named[0].status === 'completed' &&
+        named[0].conclusion === 'success'
+        ? named[0]
+        : null;
+    },
+  };
 }
+
+export const jobIsIn = (workflowText, job) =>
+  workflowText.includes(`\n    name: ${job}\n`);
 
 /**
  * @param {{
@@ -97,8 +112,10 @@ async function landingProven({ sha, repository, workflow, job, request }) {
  *   request: (path: string) => Promise<any>,
  *   parentOf: (sha: string) => string,
  *   fileAt: (sha: string, path: string) => string,
+ *   inclusive?: boolean,
+ *   onUnproven?: (sha: string, run: { state: string, name?: string }) => void,
  * }} options
- * @returns {Promise<{ base: string, reason: string }>}
+ * @returns {Promise<{ base: string, reason: string, verdict?: any }>}
  */
 export async function findLandingBase({
   sha,
@@ -108,27 +125,27 @@ export async function findLandingBase({
   request,
   parentOf,
   fileAt,
+  inclusive = false,
+  onUnproven,
 }) {
   if (!SHA.test(sha ?? '')) throw new Error('invalid pushed commit');
   if (!REPOSITORY.test(repository ?? '')) throw new Error('invalid repository');
   if (!WORKFLOW.test(workflow ?? '') || !job)
     throw new Error('invalid workflow or job');
-  let commit = parentOf(sha);
+  let commit = inclusive ? sha : parentOf(sha);
   for (let count = 0; count < MAX_UNPROVEN_LANDINGS; count += 1) {
     const parent = parentOf(commit);
-    if (
-      fileAt(commit, `.github/workflows/${workflow}`).includes(
-        `\n    name: ${job}\n`,
-      )
-    ) {
-      const reason = await landingProven({
+    if (jobIsIn(fileAt(commit, `.github/workflows/${workflow}`), job)) {
+      const run = await mainPushRun({
         sha: commit,
         repository,
         workflow,
-        job,
         request,
       });
-      if (reason) return { base: commit, reason };
+      const verdict = run.succeeded?.(job);
+      if (verdict)
+        return { base: commit, reason: `landing ${run.name}`, verdict };
+      onUnproven?.(commit, run);
     } else {
       const queue = await findMergeGroupVerdict({
         sha: commit,
@@ -167,11 +184,11 @@ function git(args) {
   return stdout;
 }
 
-function parentOf(sha) {
+export function parentOf(sha) {
   return git(['rev-parse', '--verify', `${sha}^1^{commit}`]).trim();
 }
 
-const fileAt = (sha, path) => git(['show', `${sha}:${path}`]);
+export const fileAt = (sha, path) => git(['show', `${sha}:${path}`]);
 
 function parseLandingArgs(args) {
   const options = {};

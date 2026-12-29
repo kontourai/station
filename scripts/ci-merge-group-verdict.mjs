@@ -211,6 +211,14 @@ export async function findLandedHeadProof({
   };
 }
 
+/** The merge queue's proof of a commit, or else its pull request's own. */
+export async function findReusableProof(landing) {
+  const queue = await findMergeGroupVerdict(landing);
+  return queue.reason === 'no-merge-group-run'
+    ? findLandedHeadProof(landing)
+    : queue;
+}
+
 /**
  * The workflow step: never throws and never exits nonzero. It writes
  * `verified` and `reason` to GITHUB_OUTPUT; only `verified=true` skips work.
@@ -238,9 +246,7 @@ export async function runVerdictStep({
           apiUrl: env.GITHUB_API_URL,
         }),
       };
-      result = await findMergeGroupVerdict(landing);
-      if (result.reason === 'no-merge-group-run')
-        result = await findLandedHeadProof(landing);
+      result = await findReusableProof(landing);
     }
   } catch (error) {
     result = unverified(`lookup-failed: ${error?.message ?? String(error)}`);
