@@ -1,0 +1,65 @@
+{
+  "revision": "76d74c839c9c0e47c455974edfa9fb6025f85c5b",
+
+  "notes": [
+    {"path":"docs/guides/connections.md","note":"The new prominent label applies only to Customize Agents. The three-row size reservation is the same hidden Knowledge measurement as before. Neither selector changes task or approval flows, catalog evidence, the Knowledge Library example or the saved walkthrough images and recordings. Those remain dated examples.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/guides/knowledge.md","note":"The new prominent label applies only to Customize Agents. The three-row size reservation is the same hidden Knowledge measurement as before. Neither selector changes task or approval flows, catalog evidence, the Knowledge Library example or the saved walkthrough images and recordings. Those remain dated examples.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/guides/starter-work.md","note":"The new prominent label applies only to Customize Agents. The three-row size reservation is the same hidden Knowledge measurement as before. Neither selector changes task or approval flows, catalog evidence, the Knowledge Library example or the saved walkthrough images and recordings. Those remain dated examples.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/learn/media/connections-models.png","note":"The new prominent label applies only to Customize Agents. The three-row size reservation is the same hidden Knowledge measurement as before. Neither selector changes task or approval flows, catalog evidence, the Knowledge Library example or the saved walkthrough images and recordings. Those remain dated examples.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/learn/media/connections-tour.webm","note":"The new prominent label applies only to Customize Agents. The three-row size reservation is the same hidden Knowledge measurement as before. Neither selector changes task or approval flows, catalog evidence, the Knowledge Library example or the saved walkthrough images and recordings. Those remain dated examples.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/learn/media/inspect-request.png","note":"The new prominent label applies only to Customize Agents. The three-row size reservation is the same hidden Knowledge measurement as before. Neither selector changes task or approval flows, catalog evidence, the Knowledge Library example or the saved walkthrough images and recordings. Those remain dated examples.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/learn/media/inspect-request.webm","note":"The new prominent label applies only to Customize Agents. The three-row size reservation is the same hidden Knowledge measurement as before. Neither selector changes task or approval flows, catalog evidence, the Knowledge Library example or the saved walkthrough images and recordings. Those remain dated examples.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/learn/media/project-with-task.png","note":"The new prominent label applies only to Customize Agents. The three-row size reservation is the same hidden Knowledge measurement as before. Neither selector changes task or approval flows, catalog evidence, the Knowledge Library example or the saved walkthrough images and recordings. Those remain dated examples.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/learn/media/repository-knowledge-narrow.png","note":"The new prominent label applies only to Customize Agents. The three-row size reservation is the same hidden Knowledge measurement as before. Neither selector changes task or approval flows, catalog evidence, the Knowledge Library example or the saved walkthrough images and recordings. Those remain dated examples.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/learn/media/repository-knowledge.png","note":"The new prominent label applies only to Customize Agents. The three-row size reservation is the same hidden Knowledge measurement as before. Neither selector changes task or approval flows, catalog evidence, the Knowledge Library example or the saved walkthrough images and recordings. Those remain dated examples.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/learn/media/shared-task-document.png","note":"The new prominent label applies only to Customize Agents. The three-row size reservation is the same hidden Knowledge measurement as before. Neither selector changes task or approval flows, catalog evidence, the Knowledge Library example or the saved walkthrough images and recordings. Those remain dated examples.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"The new prominent label applies only to Customize Agents. The three-row size reservation is the same hidden Knowledge measurement as before. Neither selector changes task or approval flows, catalog evidence, the Knowledge Library example or the saved walkthrough images and recordings. Those remain dated examples.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"The new prominent label applies only to Customize Agents. The three-row size reservation is the same hidden Knowledge measurement as before. Neither selector changes task or approval flows, catalog evidence, the Knowledge Library example or the saved walkthrough images and recordings. Those remain dated examples.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"The new prominent label applies only to Customize Agents. The three-row size reservation is the same hidden Knowledge measurement as before. Neither selector changes task or approval flows, catalog evidence, the Knowledge Library example or the saved walkthrough images and recordings. Those remain dated examples.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/user/getting-started.md","note":"The new prominent label applies only to Customize Agents. The three-row size reservation is the same hidden Knowledge measurement as before. Neither selector changes task or approval flows, catalog evidence, the Knowledge Library example or the saved walkthrough images and recordings. Those remain dated examples.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"examples/knowledge-library/README.md","note":"The new prominent label applies only to Customize Agents. The three-row size reservation is the same hidden Knowledge measurement as before. Neither selector changes task or approval flows, catalog evidence, the Knowledge Library example or the saved walkthrough images and recordings. Those remain dated examples.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/design/shell-skeletons.md","note":"Checked the hidden measurement element and the visible status details. Only the sizing class on the inert copy changed. Knowledge remains one status page with the same model and search controls.","inputs":["src-ui/src/views/KnowledgeConnectionView.tsx"]},
+
+    {"path":"docs/guides/knowledge.md","note":"Checked the hidden measurement element and the visible status details. Only the sizing class on the inert copy changed. Knowledge remains one status page with the same model and search controls.","inputs":["src-ui/src/views/KnowledgeConnectionView.tsx"]},
+
+    {"path":"docs/design/shell-ownership-and-boards.md","note":"The toolbar gives up extra search width only for the expanded search control. The launch action, breadcrumb and phone icon remain available as described. The workspace review captures still document their original revision.","inputs":["src-ui/src/components/header/Header.css"]},
+
+    {"path":"docs/reviews/workspace-map-20261015/README.md","note":"The toolbar gives up extra search width only for the expanded search control. The launch action, breadcrumb and phone icon remain available as described. The workspace review captures still document their original revision.","inputs":["src-ui/src/components/header/Header.css"]},
+
+    {"path":"docs/design/placement.md","note":"Checked the placement amendment against the running and finished lists. The pane now shares its width measurement with the roster. The section order, family grouping, authority and link targets remain the same.","inputs":["src-ui/src/workspace-panes/AgentsWorkspacePane.tsx"]},
+
+    {"path":"docs/design/placement.md","note":"Checked both themes on a narrow sheet and a desktop dock. The small layout keeps the kind glyph, elapsed time and independent Stop target, with the work type and state still in the accessibility tree. Finished work and paired destinations retain their labels.","inputs":["src-ui/src/workspace-panes/agents/AgentsWorkspacePane.css"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Checked the composer popover against the responsive and frontend guides. It uses the shared dialog surface and header with the composer button as the focus return target. The inventory adds no new owner, theme rule or server interface.","inputs":["docs/ui/responsive-surfaces.json"]},
+
+    {"path":"docs/guides/theming.md","note":"Checked the composer popover against the responsive and frontend guides. It uses the shared dialog surface and header with the composer button as the focus return target. The inventory adds no new owner, theme rule or server interface.","inputs":["docs/ui/responsive-surfaces.json"]},
+
+    {"path":"docs/patterns/backend.md","note":"Checked the composer popover against the responsive and frontend guides. It uses the shared dialog surface and header with the composer button as the focus return target. The inventory adds no new owner, theme rule or server interface.","inputs":["docs/ui/responsive-surfaces.json"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Checked the composer popover against the responsive and frontend guides. It uses the shared dialog surface and header with the composer button as the focus return target. The inventory adds no new owner, theme rule or server interface.","inputs":["docs/ui/responsive-surfaces.json"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Checked the trigger, grouped menu items and new chat attachment row against the action inventory guidance. The entries point to the existing behavior and touch target tests. These are client controls and change neither the theme API nor backend boundaries.","inputs":["docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/guides/theming.md","note":"Checked the trigger, grouped menu items and new chat attachment row against the action inventory guidance. The entries point to the existing behavior and touch target tests. These are client controls and change neither the theme API nor backend boundaries.","inputs":["docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/patterns/backend.md","note":"Checked the trigger, grouped menu items and new chat attachment row against the action inventory guidance. The entries point to the existing behavior and touch target tests. These are client controls and change neither the theme API nor backend boundaries.","inputs":["docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Checked the trigger, grouped menu items and new chat attachment row against the action inventory guidance. The entries point to the existing behavior and touch target tests. These are client controls and change neither the theme API nor backend boundaries.","inputs":["docs/ui/responsive-action-surfaces.txt"]}
+  ]
+}
