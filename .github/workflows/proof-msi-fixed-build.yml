@@ -1,0 +1,29 @@
+name: "Proof: one Station .msi with the short list"
+# Throwaway branch, never merged. TEST ONLY: no real keys, nothing installed, uploaded or published. See proof/msi-build/README.md.
+on:
+  push:
+    branches: [proof/windows-msi-fixed-build]
+permissions:
+  contents: read
+env:
+  DO_NOT_TRACK: '1'
+jobs:
+  build:
+    name: Build, check and unpack
+    runs-on: windows-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - name: Setup pinned pnpm
+        uses: pnpm/setup@731dfb6463bbd11c11fd0ee11fe00ed0e36d48a1 # v3.2.0
+        with: { install: false }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version-file: .nvmrc, cache: pnpm, cache-dependency-path: pnpm-lock.yaml }
+      - uses: dtolnay/rust-toolchain@631a55b12751854ce901bb631d5902ceb48146f7 # stable
+        with: { targets: x86_64-pc-windows-msvc }
+      - run: npm run dependencies:ci
+      - name: One Station .msi
+        # pwsh's own step shell turns every failing exit code into 1. bash hands on what the script ended with.
+        shell: bash
+        run: pwsh -NoProfile -NonInteractive -File ./proof/msi-build/build.ps1
