@@ -20,7 +20,7 @@
 > - Conduit's `src/ai-sdk.ts`, `docs/framework-bindings.md` and
 >   `docs/reference.md` at tag `v0.9.0` (`6d3d0fe`);
 > - the type definitions of `ai@6.0.350` and `ai@7.1.14`, unpacked with
->   `npm pack` on 2026-12-18. Station installs `ai@6.0.346`.
+>   `npm pack` on 2026-12-18. Station installs `ai@6.0.354`.
 >
 > No tests were run and no provider was called. Line numbers are from these
 > revisions, and they will drift.
@@ -616,7 +616,7 @@ Risks that span the slice:
   safe, but slice 5's migration must drain or report in-flight turns.
 - `packages/agent-runtime` pins `ai` 6.0.300 and `@ai-sdk/provider` 3.0.18 as
   exact optional peers ([package.json](../../packages/agent-runtime/package.json)),
-  while Station installs `ai` 6.0.346. Slice 4 adds no new peer, but slice 6
+  while Station installs `ai` 6.0.354. Slice 4 adds no new peer, but slice 6
   must update these.
 - VoltAgent's HTTP host stays in place until slice 1, whatever engine runs
   turns (runtime-initialize.ts, lines 1411–1420).
