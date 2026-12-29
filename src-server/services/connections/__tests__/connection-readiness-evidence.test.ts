@@ -1,18 +1,12 @@
-import {
-  existsSync,
-  mkdtempSync,
-  readFileSync,
-  rmSync,
-  writeFileSync,
-} from 'node:fs';
-import { tmpdir } from 'node:os';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { engineConnectionId } from '@kontourai/station-contracts/agent-identity';
 import type {
   AgentConnectionView,
   ConnectionConfig,
 } from '@kontourai/station-contracts/tool';
-import { afterEach, describe, expect, test } from 'vitest';
+import { describe, expect, test } from 'vitest';
+import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { deriveConnectionReadinessEvidence } from '../connection-readiness-evidence.js';
 import {
   ConnectionSmokeEvidenceStoreValidationError,
@@ -367,11 +361,7 @@ describe('connection readiness evidence', () => {
 });
 
 describe('file connection smoke evidence store', () => {
-  const dirs: string[] = [];
-  afterEach(() => {
-    for (const dir of dirs.splice(0))
-      rmSync(dir, { recursive: true, force: true });
-  });
+  const makeTempDir = trackTempDirs();
 
   function receipt(overrides: Record<string, unknown> = {}) {
     return {
@@ -407,8 +397,7 @@ describe('file connection smoke evidence store', () => {
   });
 
   test('persists only redacted receipt metadata across instances', async () => {
-    const dir = mkdtempSync(join(tmpdir(), 'connection-smoke-'));
-    dirs.push(dir);
+    const dir = makeTempDir('connection-smoke-');
     const storedReceipt = receipt();
 
     await new FileConnectionSmokeEvidenceStore(dir).record(storedReceipt);
@@ -419,8 +408,7 @@ describe('file connection smoke evidence store', () => {
   });
 
   test('treats ENOENT as the only empty state and writes a durable receipt', async () => {
-    const dir = mkdtempSync(join(tmpdir(), 'connection-smoke-'));
-    dirs.push(dir);
+    const dir = makeTempDir('connection-smoke-');
     const store = new FileConnectionSmokeEvidenceStore(dir);
 
     expect(store.get('claude')).toBeNull();
@@ -435,8 +423,7 @@ describe('file connection smoke evidence store', () => {
   });
 
   test('rejects corrupt or ill-shaped persisted evidence without changing its bytes', async () => {
-    const dir = mkdtempSync(join(tmpdir(), 'connection-smoke-'));
-    dirs.push(dir);
+    const dir = makeTempDir('connection-smoke-');
     const invalid = JSON.stringify(
       document([{ ...receipt(), unexpected: true }]),
     );
@@ -516,8 +503,7 @@ describe('file connection smoke evidence store', () => {
   ])(
     'rejects %s without defaulting or writing it back',
     async (_label, mutate) => {
-      const dir = mkdtempSync(join(tmpdir(), 'connection-smoke-'));
-      dirs.push(dir);
+      const dir = makeTempDir('connection-smoke-');
       const persisted = JSON.stringify(mutate(document()));
       writeFileSync(storePath(dir), persisted);
       const store = new FileConnectionSmokeEvidenceStore(dir);
@@ -533,8 +519,7 @@ describe('file connection smoke evidence store', () => {
   );
 
   test('rejects an ambiguous raw document with duplicate connection receipt identities', () => {
-    const dir = mkdtempSync(join(tmpdir(), 'connection-smoke-'));
-    dirs.push(dir);
+    const dir = makeTempDir('connection-smoke-');
     const persisted = JSON.stringify(
       document([receipt(), receipt({ durationMs: 901 })]),
     );
@@ -547,8 +532,7 @@ describe('file connection smoke evidence store', () => {
   });
 
   test('rejects the superseded keyed document instead of migrating or rewriting it', async () => {
-    const dir = mkdtempSync(join(tmpdir(), 'connection-smoke-'));
-    dirs.push(dir);
+    const dir = makeTempDir('connection-smoke-');
     const persisted = JSON.stringify({
       evidenceVersion: 2,
       results: { claude: receipt() },
@@ -566,8 +550,7 @@ describe('file connection smoke evidence store', () => {
   });
 
   test('rejects coercible or non-JSON runtime inputs before they can publish an unreadable receipt', async () => {
-    const dir = mkdtempSync(join(tmpdir(), 'connection-smoke-'));
-    dirs.push(dir);
+    const dir = makeTempDir('connection-smoke-');
     const store = new FileConnectionSmokeEvidenceStore(dir);
 
     await expect(
@@ -602,8 +585,7 @@ describe('file connection smoke evidence store', () => {
   });
 
   test('re-reads under the mutation lock so distinct records survive a stale writer', async () => {
-    const dir = mkdtempSync(join(tmpdir(), 'connection-smoke-'));
-    dirs.push(dir);
+    const dir = makeTempDir('connection-smoke-');
     const second = new FileConnectionSmokeEvidenceStore(dir);
     let lockCalls = 0;
     const first = new FileConnectionSmokeEvidenceStore(dir, {
@@ -636,8 +618,7 @@ describe('file connection smoke evidence store', () => {
   });
 
   test('persists a complete failed outcome with its exact reason contract', async () => {
-    const dir = mkdtempSync(join(tmpdir(), 'connection-smoke-'));
-    dirs.push(dir);
+    const dir = makeTempDir('connection-smoke-');
     const failed = receipt({
       status: 'failed',
       reasonCode: 'timeout',
@@ -653,8 +634,7 @@ describe('file connection smoke evidence store', () => {
   });
 
   test('replaces exactly the same connection key after a concurrent record', async () => {
-    const dir = mkdtempSync(join(tmpdir(), 'connection-smoke-'));
-    dirs.push(dir);
+    const dir = makeTempDir('connection-smoke-');
     const second = new FileConnectionSmokeEvidenceStore(dir);
     let started = false;
     const first = new FileConnectionSmokeEvidenceStore(dir, {
@@ -675,8 +655,7 @@ describe('file connection smoke evidence store', () => {
   });
 
   test('forgets one connection and keeps the others', async () => {
-    const dir = mkdtempSync(join(tmpdir(), 'connection-smoke-'));
-    dirs.push(dir);
+    const dir = makeTempDir('connection-smoke-');
     const store = new FileConnectionSmokeEvidenceStore(dir);
     await store.forget('claude');
     expect(existsSync(storePath(dir))).toBe(false);
@@ -690,8 +669,7 @@ describe('file connection smoke evidence store', () => {
   });
 
   test('fails before publication when the mutation lock or durable write fails', async () => {
-    const dir = mkdtempSync(join(tmpdir(), 'connection-smoke-'));
-    dirs.push(dir);
+    const dir = makeTempDir('connection-smoke-');
     const unavailable = new FileConnectionSmokeEvidenceStore(dir, {
       acquireMutationLock: () => {
         throw new Error('connection smoke lock unavailable');
