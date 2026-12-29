@@ -464,8 +464,7 @@ function ResponsiveDialogFrame({
       returnFocusRef.current = targets.length
         ? targets
         : (opener?.current ?? []);
-      if (opener)
-        opener.current = waitingForDialog ? returnFocusRef.current : null;
+      if (opener) opener.current = null;
     }
     if (draft) {
       setPreservedTextarea(draft);
@@ -487,8 +486,20 @@ function ResponsiveDialogFrame({
     open,
     preserveComposerFocus,
     textareaRef,
-    waitingForDialog,
   ]);
+
+  // Only the replacement mounting in the same commit may inherit the chain.
+  // A cancelled window can leave its boundary mounted for a later opening.
+  useLayoutEffect(() => {
+    if (!open || !waitingForDialog || !opener) return;
+    const targets = returnFocusRef.current;
+    return () => {
+      opener.current = targets;
+      queueMicrotask(() => {
+        if (opener.current === targets) opener.current = null;
+      });
+    };
+  }, [open, waitingForDialog, opener]);
 
   useEffect(() => {
     if (!open || !preservedTextarea || !dismissible) return;

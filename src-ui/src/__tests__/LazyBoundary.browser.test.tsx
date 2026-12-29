@@ -53,7 +53,7 @@ test('remounts a real lazy surface twice with the same settled loader promise', 
 });
 
 const windowFixture = `
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { Dialog } from './src-ui/src/components/Dialog';
 import { inItsWindow, latePart } from './src-ui/src/components/LazyBoundary';
@@ -61,16 +61,26 @@ import { inItsWindow, latePart } from './src-ui/src/components/LazyBoundary';
 const Options = latePart(
   () => new Promise(resolve => {
     window.addEventListener('deliver', () => resolve({
-      default: ({ onClose }) => <Dialog title="Options" onClose={onClose}>Ready</Dialog>,
+      default: ({ open, onClose }) => open && <Dialog title="Options" onClose={onClose}>Ready</Dialog>,
     }), { once: true });
   }),
-  inItsWindow(({ onClose }) => ({ title: 'Options', closeLabel: 'Cancel', onClose })),
+  inItsWindow(({ open, onClose }) => open ? { title: 'Options', closeLabel: 'Cancel', onClose } : null),
 );
 function Harness() {
   const [open, setOpen] = useState(false);
+  useEffect(() => {
+    const shortcut = (event) => {
+      if (event.ctrlKey && event.key === 'o') {
+        event.preventDefault();
+        setOpen(true);
+      }
+    };
+    document.addEventListener('keydown', shortcut);
+    return () => document.removeEventListener('keydown', shortcut);
+  }, []);
   return <>
     <button id="opener" onClick={() => setOpen(true)}>Open options</button>
-    {open && <Options onClose={() => setOpen(false)} />}
+    <Options open={open} onClose={() => setOpen(false)} />
   </>;
 }
 createRoot(document.getElementById('root')).render(<Harness />);
@@ -108,6 +118,19 @@ test.each(['cancel', 'deliver'])(
       expect(await opener.evaluate((el) => el === document.activeElement)).toBe(
         true,
       );
+      if (cancel) {
+        // The same component may stay mounted while closed. A later shortcut
+        // from the page must not return to the first opening's button.
+        await opener.blur();
+        await page.keyboard.press('Control+o');
+        await dialog.getByText('Ready').waitFor();
+        await page.keyboard.press('Escape');
+        await dialog.waitFor({ state: 'detached' });
+        await page.evaluate(() => new Promise(requestAnimationFrame));
+        expect(
+          await page.evaluate(() => document.activeElement === document.body),
+        ).toBe(true);
+      }
       expect(errors).toEqual([]);
     } finally {
       await browser.close();
