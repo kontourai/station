@@ -207,7 +207,7 @@
 .agent-line__route:has(.agent-line__model) {
   flex-basis: 100%;
 }
-.agent-line__meta .brand-icon {
+.agent-line__meta .brand-icon:not(.brand-icon--identicon) {
   border: 0;
   background: transparent;
 }
