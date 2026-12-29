@@ -4,6 +4,16 @@ Nightly publications record what changed since the previous ship on that channel
 
 ## 2026-12-29
 
+Nightly npm package `0.13.0-nightly.20261229.52535999069`
+
+[`4d76e11`](https://github.com/kontourai/station/commit/4d76e11d88caad0448b9b19cec50cb9f39fb31b4)
+
+Command line only. Native staging did not finish.
+
+This slice records workflow and maintenance changes. The [deploy ledger](https://github.com/kontourai/station/blob/main/docs/reference/deploy-ledger.md) keeps the full row.
+
+## 2026-12-29
+
 Nightly npm package `0.13.0-nightly.20261229.52452717582`
 
 [`1cd2ba3`](https://github.com/kontourai/station/commit/1cd2ba3e079b4e04a74a8ebf05215d03d614f594)
@@ -92,21 +102,3 @@ Nightly npm package `0.13.0-nightly.20261227.52119258840`
 [`18f8ae3`](https://github.com/kontourai/station/commit/18f8ae3ca0eac90d01ee57566e4ea8c30f3a11f3)
 
 This slice records workflow and maintenance changes. The [deploy ledger](https://github.com/kontourai/station/blob/main/docs/reference/deploy-ledger.md) keeps the full row.
-
-## 2026-12-27
-
-Nightly desktop `0.2.0-nightly.20261227.1` · Nightly for Android `0.2.0-nightly.20261227.1`
-
-[`dcc0da7`](https://github.com/kontourai/station/commit/dcc0da7708729b441e5e19bf2d3483d22c8ce93b)
-
-### Features
-
-- [#7101](https://github.com/kontourai/station/pull/7101) feat: from the first message to the first answer, a Task card in the chat, and even spacing everywhere
-- [#7079](https://github.com/kontourai/station/pull/7079) feat: a left panel of places and Projects, tools in the chat's own folder, and Projects that are always complete
-
-### Fixes
-
-- [#6926](https://github.com/kontourai/station/pull/6926) fix(ci): photograph the full Gallery in two parallel parts
-- [#7098](https://github.com/kontourai/station/pull/7098) fix(ci): select plugin route and Discover tests for bundled catalog changes
-- [#7099](https://github.com/kontourai/station/pull/7099) fix(ci): space heavy check starts across Mac queues
-- [#7097](https://github.com/kontourai/station/pull/7097) fix(ci): keep heavy checks queued under Mac load or memory pressure

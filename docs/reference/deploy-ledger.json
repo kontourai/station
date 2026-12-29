@@ -1,5 +1,35 @@
 [
   {
+    "timestampUtc": "2026-12-29T14:15:59Z",
+    "channel": "nightly-npm",
+    "version": "0.13.0-nightly.20261229.52535999069",
+    "sha": "4d76e11d88caad0448b9b19cec50cb9f39fb31b4",
+    "artifactBuiltAt": null,
+    "workflowRunUrl": "https://github.com/kontourai/station/actions/runs/52535999069",
+    "artifacts": [
+      "npm:@kontourai/station-cli@0.13.0-nightly.20261229.52535999069 (dist-tag nightly; artifactBuiltAt unknown)"
+    ],
+    "gateResult": "Nightly exact gates success; npm registry gitHead equals source SHA",
+    "notes": [
+      "artifactBuiltAt is null: npm package has no native artifact manifest",
+      "Command line only. Native staging did not finish."
+    ],
+    "changelog": {
+      "previousSha": "1cd2ba3e079b4e04a74a8ebf05215d03d614f594",
+      "groups": {
+        "feat": [],
+        "fix": [],
+        "ci": [],
+        "docs": [],
+        "other": [
+          "[#7121](https://github.com/kontourai/station/pull/7121) build(deps): refresh the eligible packages and pin node-forge 1.5.0"
+        ]
+      },
+      "note": null,
+      "commitCount": 1
+    }
+  },
+  {
     "timestampUtc": "2026-12-29T05:12:52Z",
     "channel": "nightly-npm",
     "version": "0.13.0-nightly.20261229.52452717582",
