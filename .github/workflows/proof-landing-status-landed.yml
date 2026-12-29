@@ -1,0 +1,22 @@
+name: "Proof: landing status, after the landing"
+# Throwaway test branch, never merged to main. It only says that a push to the
+# test base started a workflow, and who caused it. No checkout, no secrets.
+on:
+  push:
+    branches: [proof/landing-status-base]
+permissions: {}
+jobs:
+  landed:
+    name: Test base was pushed
+    if: github.repository == 'kontourai/station' && github.ref == 'refs/heads/proof/landing-status-base'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - name: Say what started this
+        env:
+          CREATED: ${{ github.event.created }}
+          BEFORE: ${{ github.event.before }}
+          AFTER: ${{ github.sha }}
+          ACTOR: ${{ github.actor }}
+          SENDER: ${{ github.event.sender.type }}
+        run: echo "created=$CREATED before=$BEFORE after=$AFTER actor=$ACTOR sender=$SENDER"
