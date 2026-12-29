@@ -119,10 +119,10 @@ no forecast while the hold lasts. You can still pause or delete it.
   when a run started, how it ended, how long it took and any recorded failure
   reason. A run that Station tried again is one row, with its latest try. A
   run that asks you something reads **Waiting for you**, and **Answer in
-  chat** beside it and at the top of the page opens the question. A skipped run says
-  why under "Skipped": "It was more than 6 hours late.", "Its chat was still
-  waiting for an answer." or "Its chat was still busy." Of a late run Station
-  records the lateness, not the cause, so the page does not say Station was off. **Open in chat** opens the
+  chat** beside it and at the top of the page opens the question. A skipped run
+  says whether it was more than 6 hours late, its chat was waiting for an
+  answer or its chat was still busy. For a waiting or busy chat, **Open chat**
+  takes you to that run's chat if you have access. **Open in chat** opens the
   chat the run was sent to (for a Project schedule, **Open task** opens the
   Task a run that worked started). It opens the chat, not that run's message.
   A run that saved a file has **Output** in the same place, also after the
@@ -371,10 +371,13 @@ again. **Hasn’t run yet** means the read succeeded but found no runs.
   too.
   An interrupted run is not a failure and doesn't count toward the 5 runs. A
   **Continue** that fails does. A run that has no chat sends you one notice.
+- For an ordinary schedule that writes a file, Station stops waiting after
+  **10 minutes**. If the run says **Outcome unknown**, check what happened
+  before you run it again.
 - Station never repeats a run that may already have reached the engine. If a
   run's outcome is unknown (Station could not record how the turn
   ended, or the turn worked longer than 30 minutes), the run says so; open the
-  chat to see what happened. The time a run waits for your answer doesn't count
+  chat to check or stop the turn. The time a run waits for your answer doesn't count
   toward the 30 minutes. If a question stays open for more than 12 hours, the run
   ends as unknown, and the question still waits in the chat.
 
