@@ -1,0 +1,20 @@
+name: "Proof: a long variable and the check of an .msi"
+# Throwaway branch, never merged. TEST ONLY: neutral packages, no keys, nothing installed, uploaded or published. See proof/msi-variable/README.md.
+on:
+  push:
+    branches: [proof/windows-msi-variable]
+permissions:
+  contents: read
+jobs:
+  variable:
+    name: Long variable
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - name: Try the lengths
+        shell: pwsh
+        env:
+          POWERSHELL_TELEMETRY_OPTOUT: '1'
+        run: ./proof/msi-variable/variable.ps1
