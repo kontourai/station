@@ -514,9 +514,14 @@ const BROWSER_GUIDE_URL =
 /** A guide section that fixes this failure, when one exists. */
 export function browserFailureHelpUrl(error: unknown): string | undefined {
   if (!(error instanceof BrowserApiError)) return undefined;
-  return error.code === 'browser-sandbox-unavailable'
-    ? `${BROWSER_GUIDE_URL}#no-usable-sandbox-on-linux`
-    : undefined;
+  switch (error.code) {
+    case 'browser-sandbox-unavailable':
+      return `${BROWSER_GUIDE_URL}#no-usable-sandbox-on-linux`;
+    case 'browser-mac-sandbox-blocked':
+      return `${BROWSER_GUIDE_URL}#mac-blocked-the-browser`;
+    case 'browser-host-failed':
+      return `${BROWSER_GUIDE_URL}#troubleshooting`;
+  }
 }
 
 /** Why a browser request failed, for a notice line. */
@@ -538,6 +543,8 @@ export function describeBrowserFailure(error: unknown, typed = ''): string {
       return 'You do not have access to this browser session.';
     case 'browser-unavailable':
       return 'The browser is not set up on this Station yet.';
+    case 'browser-mac-sandbox-blocked':
+      return 'macOS blocked the browser from starting.';
     case 'browser-host-failed':
       return 'The browser could not start, or stopped unexpectedly.';
     case 'browser-sandbox-unavailable':
