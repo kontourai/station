@@ -538,11 +538,15 @@
   border: 0;
 }
 
-.session-output-inspector__text {
-  max-inline-size: 100%;
-  overflow: auto;
-  overflow-wrap: anywhere;
-  white-space: pre-wrap;
+/* What became of the file since: the first thing to know about what follows. */
+.session-output-inspector__folder {
+  margin: 0 0 var(--k-space-3);
+  color: var(--k-text);
+}
+
+/* In line with the sentence above it; the preview dialog has no such line. */
+.session-output-inspector__folder ~ .file-preview__markdown {
+  padding-inline: 0;
 }
 
 .session-output-inspector__image {

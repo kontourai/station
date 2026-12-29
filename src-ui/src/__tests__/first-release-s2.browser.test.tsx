@@ -574,7 +574,10 @@ test.each([1440, 390])(
           await button('Turn on').waitFor();
           await capture('tool-list-off');
           await button('Turn on').click();
-          await submitScreenshot('tool-list-write-outcome', 'Could not apply');
+          await submitScreenshot(
+            'tool-list-write-outcome',
+            'Could not apply: Fixture refused enable.',
+          );
           await scene('list-restart', toolList);
           await button('Turn on').click();
           await submitScreenshot(
@@ -660,10 +663,7 @@ test.each([1440, 390])(
             ['picker-disabled', 'No edit access'],
             ['picker-empty', /Create an agent in Customize/],
             ['picker-success', /Added · Asks first/],
-            [
-              'picker-failure',
-              'Couldn’t confirm which agents got it. Check the server’s Used by list, then try again.',
-            ],
+            ['picker-failure', 'Still adding…'],
           ] as const) {
             await scene(name, detail);
             await button('Add to agent').click();

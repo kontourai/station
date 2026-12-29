@@ -834,6 +834,16 @@ describe('native push routes', () => {
         'stationKey',
       ]);
       // Re-registering without one keeps the registration and drops it.
+      // Live Activities switched off: alerts alone are a registration too.
+      const { token: _card, ...alertsOnly } = iosBody();
+      const alone = await harness.register(paired.credential, {
+        ...alertsOnly,
+        alertToken: alertToken.toUpperCase(),
+      });
+      expect(alone.status).toBe(200);
+      expect(stored()).toMatchObject({ alertToken });
+      expect(stored()).not.toHaveProperty('token');
+
       const again = await harness.register(paired.credential, iosBody());
       expect(again.status).toBe(200);
       const second = (await again.json()) as Record<string, string>;

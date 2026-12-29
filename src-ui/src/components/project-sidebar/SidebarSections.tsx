@@ -2,7 +2,7 @@ import {
   SIDEBAR_SECTION_IDS,
   type SidebarSectionId,
 } from '@kontourai/station-contracts/device-settings';
-import { type ReactNode, useId, useState } from 'react';
+import { type ComponentProps, type ReactNode, useId, useState } from 'react';
 import {
   useDeviceSettings,
   useDeviceSettingsActions,
@@ -10,6 +10,7 @@ import {
 import { AnchoredMenuActions } from '../AnchoredMenuActions';
 import { DisclosureToggle } from '../DisclosureToggle';
 import { ArrowDownGlyph, ArrowUpGlyph } from '../icons/Glyph';
+import { AppsAge } from './AppsAge';
 import './ProjectSidebarBoards.css';
 import './SidebarSections.css';
 
@@ -25,6 +26,8 @@ interface SidebarSectionsProps {
   isMobile: boolean;
   sections: Record<SidebarSectionId, ReactNode>;
   addProject: ReactNode;
+  projectsNote: ReactNode;
+  projectsAge: ComponentProps<typeof AppsAge>['above'];
   emptyProjectAction: ReactNode;
 }
 
@@ -33,6 +36,8 @@ export default function SidebarSections({
   isMobile,
   sections,
   addProject,
+  projectsNote,
+  projectsAge,
   emptyProjectAction,
 }: SidebarSectionsProps) {
   const { sidebarSections: saved } = useDeviceSettings();
@@ -109,7 +114,9 @@ export default function SidebarSections({
                     {label}
                   </DisclosureToggle>
                 </h2>
+                {id === 'projects' && projectsNote}
                 {id === 'projects' && addProject}
+                {id === 'apps' && <AppsAge above={projectsAge} />}
                 {visible.length > 1 && (
                   <AnchoredMenuActions
                     label={`${label} section actions`}

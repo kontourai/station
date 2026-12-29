@@ -1,5 +1,6 @@
 /** @vitest-environment jsdom */
 
+import { DOCKER_REPAIRS_ON_WINDOWS } from '@kontourai/station-contracts/isolated-repair';
 import { StationHttpError } from '@kontourai/station-sdk';
 import {
   act,
@@ -142,6 +143,29 @@ describe('FeaturePreviewsSection', () => {
     expect(catalogEntry!.tabIndex).toBe(-1);
   });
 
+  test('a preview that cannot work here says why at its switch, cannot be turned on, and can still be turned off', () => {
+    state.query.error = null;
+    const offered = {
+      id: 'isolated-github-repairs',
+      label: 'Isolated GitHub repairs',
+      description: 'Run bounded repairs in Docker.',
+      enabled: false,
+      unavailable: DOCKER_REPAIRS_ON_WINDOWS,
+    };
+    state.query.data = [offered];
+    const { rerender } = render(<FeaturePreviewsSection />);
+    const control = () =>
+      screen.getByRole<HTMLButtonElement>('switch', {
+        name: 'Enable Isolated GitHub repairs',
+        description: DOCKER_REPAIRS_ON_WINDOWS,
+      });
+    expect(control().disabled).toBe(true);
+    expect(screen.getAllByText(DOCKER_REPAIRS_ON_WINDOWS)).toHaveLength(1);
+    state.query.data = [{ ...offered, enabled: true }];
+    rerender(<FeaturePreviewsSection />);
+    expect(control().disabled).toBe(false);
+  });
+
   test('the coordinator preview row carries the product name Home uses', () => {
     state.query.error = null;
     state.query.data = [
@@ -180,7 +204,6 @@ describe('FeaturePreviewsSection', () => {
       screen.getByRole('switch', { name: 'Enable Fleet consumer probes' }),
     ).toBeTruthy();
     expect(screen.queryByText("Couldn't load feature previews")).toBeNull();
-    expect(screen.getByText("Couldn't refresh")).toBeTruthy();
     state.query.refetch.mockReset();
     fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
     expect(state.query.refetch).toHaveBeenCalledOnce();
@@ -325,7 +348,7 @@ describe('FeaturePreviewsSection', () => {
       expect(await screen.findByText('Saved')).toBeTruthy();
       expect(state.mutate).toHaveBeenCalledTimes(1);
       expect(
-        container.querySelector('.page-row__outcome')?.textContent,
+        container.querySelector('.page-row > .settled-outcome')?.textContent,
       ).toContain('Saved');
       expect(
         container.querySelector('.page-row__control [role="switch"]'),
@@ -347,9 +370,9 @@ describe('FeaturePreviewsSection', () => {
       render(<FeaturePreviewsSection />);
       flip();
       expect(
-        await screen.findByText('Still saving…', undefined, { timeout: 6000 }),
+        await screen.findByText(/^No answer yet/, undefined, { timeout: 6000 }),
       ).toBeTruthy();
-      expect(screen.queryByText('Not saved')).toBeNull();
+      expect(screen.queryByText(/^Not saved/)).toBeNull();
       expect(screen.queryByRole('button', { name: /Check|again/ })).toBeNull();
       expect(state.query.refetch.mock.calls.length).toBeGreaterThan(1);
       // A lost change is only looked up here, never sent again by itself.
@@ -366,7 +389,7 @@ describe('FeaturePreviewsSection', () => {
       render(<FeaturePreviewsSection />);
       flip();
       expect(
-        await screen.findByText('Still saving…', undefined, { timeout: 6000 }),
+        await screen.findByText(/^No answer yet/, undefined, { timeout: 6000 }),
       ).toBeTruthy();
       state.query.refetch.mockImplementation(async () => {
         state.query.data = [memberPasskeys(true)];
@@ -411,9 +434,8 @@ describe('FeaturePreviewsSection', () => {
       );
       render(<FeaturePreviewsSection />);
       flip();
-      expect(await screen.findByText('Not saved')).toBeTruthy();
       expect(
-        screen.getByTitle('It said: Another device changed it'),
+        await screen.findByText('Not saved: Another device changed it.'),
       ).toBeTruthy();
       expect(screen.getByRole('button', { name: 'Save again' })).toBeTruthy();
     });

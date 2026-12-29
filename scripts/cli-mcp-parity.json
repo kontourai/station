@@ -1492,6 +1492,10 @@
     "create_ssh_environment": {
       "cli": ["environment add"]
     },
+    "declare_file": {
+      "exempt": "agent-self",
+      "reason": "Needs the caller's active engine turn, like declare_pull_request."
+    },
     "declare_pull_request": {
       "exempt": "agent-self",
       "reason": "Needs the caller's active engine turn (issue #3427 out of scope)."

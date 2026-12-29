@@ -155,6 +155,8 @@ export const COORDINATOR_EXCLUSIVE_VITEST_FILES = Object.freeze([
 // has measured — and the branch that reds is then whichever one happened to
 // add the next spawn, not the design that made the deadline fragile.
 export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
+  // One short `mkfifo`; no timing assertion.
+  'src-server/runtime/__tests__/native-output-declaration.process.test.ts',
   // The benchmark route fixture creates a real repository with distinct base and final commits.
   'src-server/routes/orchestration/__tests__/task-benchmark-routes.test.ts',
   'src-server/services/benchmarks/__tests__/task-benchmark-source.test.ts',
@@ -643,6 +645,11 @@ export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
   'src-server/services/plugins/__tests__/plugin-installation-restart.test.ts',
   // Real child-process installation transport, MCP custody, and Git fixtures.
   'src-server/services/plugins/__tests__/plugin-installation.integration.test.ts',
+  // Real installer processes, killed partway through a removal or an update.
+  'src-server/services/plugins/__tests__/plugin-interrupted-change.test.ts',
+  'src-server/services/plugins/__tests__/plugin-interrupted-change.routes.test.ts',
+  // Real Git repositories, for the update of an app that is a checkout.
+  'src-server/services/plugins/__tests__/plugin-folder-change.test.ts',
   // Admission fixtures execute real Git worktree operations and native cleanup.
   'src-server/services/plugins/__tests__/workspace-pane-host-admission.test.ts',
   // Two real SQLite EventStores share durable selected-generation fixtures.
@@ -1976,6 +1983,7 @@ export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
   // Owns Chromium to render Project brief, memory, models and usage (#5062).
   'src-ui/src/__tests__/project-coordination-settings.browser.test.tsx',
   'src-ui/src/__tests__/TaskProjectLayouts.browser.test.tsx',
+  'src-ui/src/__tests__/TaskOutputDialog.browser.test.tsx',
   // Owns Chromium and a local HTTP fixture for SW offline reload and real IndexedDB.
   'src-ui/src/__tests__/offline-reading.browser.test.ts',
   // Owns Chromium and a local HTTP fixture for strict-durability IndexedDB custody.

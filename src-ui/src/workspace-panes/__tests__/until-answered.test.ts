@@ -1,10 +1,18 @@
 // @vitest-environment jsdom
-import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import {
+  afterEach,
+  beforeEach,
+  expect,
+  onTestFinished,
+  test,
+  vi,
+} from 'vitest';
 import {
   askWhoIsHere,
   raiseAccessDoubt,
   settleAccessDoubt,
 } from '../../lib/accessDoubt';
+import { publishStationAnswers } from '../../lib/stationOnline';
 import { untilAnswered } from '../until-answered';
 
 const MINUTE = 60_000;
@@ -92,7 +100,18 @@ test('tries again at once when the connection is back', async () => {
   expect(ended).toHaveBeenCalledOnce();
 });
 
+test('without internet it still sends to a Station that answers', async () => {
+  const online = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+  const send = vi.fn().mockResolvedValue('there');
+  start(send);
+  await pass(0);
+  expect(send).toHaveBeenCalledOnce();
+  online.mockRestore();
+});
+
 test('sends nothing while offline', async () => {
+  publishStationAnswers(false);
+  onTestFinished(() => publishStationAnswers(true));
   const online = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
   const send = vi.fn().mockResolvedValue('there');
   start(send);

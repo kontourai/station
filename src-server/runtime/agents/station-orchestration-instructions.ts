@@ -219,7 +219,7 @@ function sessionsSection(
   const lines: string[] = [];
   if (has('send_to_session')) {
     lines.push(
-      "`send_to_session` uses the target Agent's settings. New `requestKey` per message. Retry with the same key. `session_busy` means unsent. `indeterminate` may have arrived. Never retry with a new key.",
+      '`send_to_session` uses target settings. New `requestKey` per message. Retry only with that key. `session_busy` means unsent. `indeterminate` may have arrived.',
       'Across turns set `notifyOnSettle` and `notifyOnAttention`. Resume on wake.',
     );
   }
@@ -227,7 +227,7 @@ function sessionsSection(
     lines.push(
       delegated
         ? 'Report the PR URL, head, checks and reviews to the parent. The parent owns the wait.'
-        : 'To monitor a linked Project PR or await checks/review, finish pushes then call `watch_pull_request_status` with until=checks|review|ready|merged. Read the baseline. Act now if settled. If armed and waiting, end your turn. Do not poll or sleep. Station wakes you across pushes. Recheck the head. A wake grants no merge authority.',
+        : 'To monitor a linked Project PR, finish pushes then call `watch_pull_request_status` until=checks|review|ready|merged. Read the baseline. Act if settled. If armed and waiting, end your turn. Do not poll or sleep. Watches span pushes. Recheck head. Wakes never authorize merging.',
     );
   }
   if (has('cancel_coordination_subscription')) {
@@ -245,11 +245,11 @@ function sessionsSection(
   }
   const activity: string[] = [];
   if (has('list_project_activity')) {
-    activity.push('`list_project_activity` shows which Sessions are active.');
+    activity.push('`list_project_activity` lists active Sessions.');
   }
   if (has('claim_work', 'release_claim')) {
     activity.push(
-      '`claim_work` only for issues you take on (workItemRef owner/repo#number). `release_claim` when done.',
+      '`claim_work` only for issues you take (workItemRef owner/repo#number). `release_claim` when done.',
     );
   }
   if (activity.length > 0) lines.push(activity.join(' '));
@@ -269,12 +269,17 @@ function repliesSection(has: (...n: string[]) => boolean): Section | undefined {
   }
   if (has('schedule_wake_up')) {
     lines.push(
-      'Prefer subscriptions for child work. Use `schedule_wake_up` for timed work or a long fallback.',
+      'Prefer child subscriptions. `schedule_wake_up` for timers or long fallbacks.',
     );
   }
   if (has('declare_pull_request')) {
     lines.push(
-      '`declare_pull_request` for each PR you open or own in a stack. Skip reviews and references. Link before watching.',
+      '`declare_pull_request` for every PR you own or open, including stacks. Skip reviews/references. Link before watching.',
+    );
+  }
+  if (has('declare_file')) {
+    lines.push(
+      '`declare_file` for finished deliverables only. Skip code and mere edits.',
     );
   }
   if (has('notify_user')) {

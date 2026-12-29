@@ -7,6 +7,7 @@ import {
   type SessionInventoryViewItem,
 } from '@kontourai/station-basis-pane/session-inventory-view';
 import { BasisStandingAssessmentSummary } from '@kontourai/station-basis-pane/station-basis-pane';
+import { pullRequestWording } from '@kontourai/station-contracts/conversation-pull-request-links';
 import {
   type AnySessionInventoryGroupPage,
   type AnySessionInventoryProjection,
@@ -23,7 +24,7 @@ import {
 import { useKeepSessionOutputMutation } from '@kontourai/station-sdk/session-output-actions';
 import { randomCorrelationId } from '@kontourai/station-shared/random-id';
 import { buildBasisPanelViewModel } from '@kontourai/surface/basis/view';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   sessionInventoryLiveItems,
   useSessionInventoryLive,
@@ -33,6 +34,7 @@ import { SkeletonBlock } from '../components/state';
 import { useHostRequestAuthorityScope } from '../contexts/ApiBaseContext';
 import { KeepAnswerInTask } from './KeepAnswerInTask';
 import { LazySessionOutputInspector } from './LazySessionOutputInspector';
+import { outputName } from './outputName';
 import { SessionInventoryItemDetails } from './SessionInventoryItemDetails';
 import {
   clearSessionInventorySelectionsForAuthority,
@@ -42,6 +44,7 @@ import {
   sessionInventoryScopeKey,
   useSessionInventorySelection,
 } from './sessionInventorySelection';
+import { useOutputFileOpener } from './useOutputFileOpener';
 import './SessionInventory.css';
 
 const LazySessionInventoryTaskPicker = latePart(
@@ -297,6 +300,7 @@ function ConnectedSessionInventorySurface({
             scope={model.scope}
             currentProjectId={currentProjectId}
             requestScope={requestScope}
+            onDismiss={onDismiss}
             onUnavailable={() => {
               commitSessionInventorySelection(selectionKey, {
                 scope: model.scope,
@@ -373,6 +377,8 @@ function InventoryAction(props: {
   scope: SessionInventoryScope;
   currentProjectId?: string;
   requestScope: { apiBase: string; authorityKey: string };
+  /** Closes the surface this list is in, where that one covers the chat. */
+  onDismiss?(): void;
   onUnavailable(): void;
 }) {
   if (props.action === 'open-work-item')
@@ -394,6 +400,7 @@ function OutputAction({
   scope,
   currentProjectId,
   requestScope,
+  onDismiss,
   onUnavailable,
 }: {
   action: SessionInventoryAction;
@@ -401,31 +408,63 @@ function OutputAction({
   scope: SessionInventoryScope;
   currentProjectId?: string;
   requestScope: { apiBase: string; authorityKey: string };
+  onDismiss?(): void;
   onUnavailable(): void;
 }) {
   const row = item.row?.kind === 'station-session-output' ? item.row : null;
   const trigger = useRef<HTMLButtonElement>(null);
   const [inspectOpen, setInspectOpen] = useState(false);
+  // While Station looks where the file opens there is no window yet, so the
+  // pressed button itself says that something happens.
+  const [looking, setLooking] = useState(false);
+  const closeInspect = useCallback(() => {
+    setInspectOpen(false);
+    setLooking(false);
+  }, []);
+  const openFile = useOutputFileOpener(row?.output, onDismiss);
   if (!row) return null;
+  const { descriptor } = row.output;
+  const isFile = descriptor.kind === 'workspace-file';
   if (action === 'inspect-output')
     return (
       <>
         <button
           ref={trigger}
           type="button"
-          onClick={() => setInspectOpen(true)}
-          aria-label="Inspect output"
+          onClick={() => {
+            setInspectOpen(true);
+            setLooking(Boolean(openFile));
+          }}
+          aria-busy={looking || undefined}
+          aria-label={
+            isFile
+              ? `${looking ? 'Opening' : 'Open'} ${outputName(row.output)}`
+              : 'Inspect output'
+          }
         >
-          Inspect
+          {looking ? 'Opening…' : isFile ? 'Open' : 'Inspect'}
         </button>
         {inspectOpen ? (
           <LazySessionOutputInspector
             row={row}
             requestScope={requestScope}
             returnFocusTarget={trigger.current}
-            onClose={() => setInspectOpen(false)}
+            pending={
+              looking ? null : (
+                <SkeletonBlock count={2} label="Loading output" />
+              )
+            }
+            openInFolder={
+              openFile
+                ? () => {
+                    if (trigger.current) openFile(trigger.current);
+                  }
+                : undefined
+            }
+            onShown={() => setLooking(false)}
+            onClose={closeInspect}
             onUnavailable={() => {
-              setInspectOpen(false);
+              closeInspect();
               onUnavailable();
             }}
           />
@@ -438,7 +477,11 @@ function OutputAction({
       scope={scope}
       currentProjectId={currentProjectId}
       requestScope={requestScope}
-      label={action === 'keep-file' ? 'Keep file' : 'Keep PR'}
+      label={
+        isFile
+          ? 'Keep file'
+          : `Keep ${pullRequestWording(descriptor).abbreviation}`
+      }
     />
   );
 }
@@ -569,7 +612,10 @@ function KeepOutputInTask({
       {row.output.descriptor.kind === 'workspace-file' ? (
         <small>Kept files are immutable snapshots.</small>
       ) : (
-        <small>Kept pull requests are live external references.</small>
+        <small>
+          Keeping this {pullRequestWording(row.output.descriptor).noun} saves a
+          live reference.
+        </small>
       )}
       {outcome ? <span role="status">{outcome}</span> : null}
     </>

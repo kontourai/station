@@ -180,6 +180,17 @@
   text-transform: uppercase;
 }
 
+/* The title and, at the line's end, how old the rows are. */
+.page-section__title-line {
+  display: flex;
+  align-items: center;
+  gap: var(--k-space-2);
+}
+.page-section__title-line > .page-section__title {
+  flex: none;
+  max-width: 100%;
+}
+
 /* The section title's type is set here only: a page that frames a section
    (Settings, a Project's settings, the account pages) does not restate it. */
 .page-section__title {
@@ -373,11 +384,6 @@
   max-width: 100%;
 }
 
-.page-row__outcome {
-  display: flex;
-  align-items: center;
-}
-
 .page-row__opened {
   flex: none;
   inline-size: 100%;
@@ -558,9 +564,6 @@
      description keeps the row's full width. */
   .page-row__aside {
     flex-wrap: wrap;
-  }
-  .page-row__outcome {
-    flex-basis: 100%;
   }
   /* A compact switch or icon group stays beside the label at phone widths. */
   .page-row--control-inline {

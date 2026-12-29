@@ -144,6 +144,10 @@ const SCAN_EXCLUSIONS = {
     'A mutation: it creates a grant request for a pane the caller named, and returns the transaction, not a catalog. The candidate LIST it is paired with is the enumerator, and that one is projected.',
   'GET /api/plugins/host-approvals/:id':
     'Re-reads the command effect withdrawal an approval already recorded, by the withdrawal id stored on that approval, and returns only its `withdrawalId`, `status` and `outstanding` count (`projectApprovalCommandEffects`). The ledger read adds no plugin name to what the approval itself returns.',
+  'POST /api/plugins/:name/confirm-interrupted-change':
+    'Operator-only: every other caller is refused before the plugin is looked up, so hidden and absent answer alike. For the operator it says whether the change they named was confirmed, and names no plugin.',
+  'DELETE /api/plugins/:name/files-put-aside':
+    'Operator-only, refused before anything is looked up. A mutation naming its own target: it answers the same whether or not such files were there. The `plugins/` signal is the place it deletes from, not a listing.',
   'POST /api/plugins/host-approvals':
     'Operator-only (authority model E-5): every other caller is refused before the plugin is read, so hidden and absent answer alike. For the operator it returns the approval transaction for the plugin they named.',
   'POST /api/projects/:slug/plugin-scaffold':

@@ -15,6 +15,7 @@ import {
 } from 'react';
 import type { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { toastStore } from '../../contexts/ToastContext';
+import { mayReachStation } from '../../lib/stationOnline';
 import { clearSnooze, readSnoozes } from '../../utils/activity-snooze-store';
 import {
   dropInboxDismissals,
@@ -249,7 +250,7 @@ function useSyncedSnoozes(
         finish(false);
         continue;
       }
-      if (navigator.onLine === false) continue;
+      if (!mayReachStation()) continue;
       writing.current.add(id);
       void setConversationWorkState(scope.apiBase, id, change, {
         requestScope: scope,

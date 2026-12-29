@@ -48,7 +48,7 @@ import { STREAM_ABORTED_BY_CLIENT } from './chat-error-marker.js';
  * How long a tool server's form waits for a person (#3284). A server's own
  * request timeout can end the wait sooner; then the request is cancelled.
  */
-export const MCP_ELICITATION_TIMEOUT_MS = 10 * MS_PER_MINUTE;
+export const MCP_ELICITATION_TIMEOUT_MS = 60 * MS_PER_MINUTE;
 
 /** A tool server's form elicitation, raised by the MCP tool wrapper. */
 export interface McpElicitationCallbackRequest {

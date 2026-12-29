@@ -4,6 +4,7 @@ import type {
   AccountSharingOriginOption,
   AccountSharingSettingView,
 } from '@kontourai/station-contracts/local-accounts';
+import { isLoopbackOrUnspecifiedUrl } from '@kontourai/station-contracts/station-routes';
 import { type Context, Hono } from 'hono';
 import { setCookie } from 'hono/cookie';
 import { z } from 'zod/v3';
@@ -215,19 +216,19 @@ export function createAccountSharingRoutes(
             c,
             409,
             'pending_recovery',
-            'A previous change is still pending and needs reconciliation.',
+            'Station is still applying a previous change. Wait for it to finish.',
           );
         try {
           withdrawStagedAccountSharingChange(
             deps.homeDirectory,
-            'A new change replaced an unarmed request.',
+            'A new change replaced the previous one before it started.',
           );
         } catch {
           return refuse(
             c,
             503,
             'pending_recovery',
-            'The previous pending change could not be withdrawn.',
+            'Station could not cancel the previous change. Try again later.',
           );
         }
       }
@@ -265,7 +266,7 @@ export function createAccountSharingRoutes(
             'setting_unavailable',
             withdrawn
               ? 'Station could not save the setting.'
-              : 'Station could not save the setting; its pending state needs reconciliation.',
+              : 'Station could not save the setting. Review the change again.',
           );
         }
         const outcome = await deps
@@ -281,7 +282,7 @@ export function createAccountSharingRoutes(
               try {
                 withdrawStagedAccountSharingChange(
                   deps.homeDirectory,
-                  'The change could not be armed.',
+                  'Station could not prepare the change for restart.',
                 );
               } catch {}
               return refuse(
@@ -330,7 +331,7 @@ export function createAccountSharingRoutes(
           'restart_failed',
           withdrawn
             ? `Nothing changed: ${detail}.`
-            : `The restart did not start and the pending change needs reconciliation: ${detail}.`,
+            : 'Station could not restart. Review the change again.',
         );
       } finally {
         // This generation is draining after a handoff; it accepts no second apply.
@@ -380,16 +381,17 @@ export function createAccountSharingRoutes(
         title: choice.enabled
           ? 'Turn on Project sharing?'
           : 'Turn off Project sharing?',
-        summary: 'Station will restart to apply this setting.',
-        items: [
-          {
-            label: 'Sign-in address',
-            detail: choice.enabled ? choice.publicOrigin : 'Off',
-          },
-        ],
-        warning: choice.enabled
-          ? 'People can sign in and be invited to Projects.'
-          : 'People will no longer be able to sign in.',
+        // The outgoing generation aborts running agent turns as it shuts down.
+        summary:
+          'Station will restart to apply this setting. Chats and automations running now will stop.',
+        items: choice.enabled
+          ? [{ label: 'Sign-in address', detail: choice.publicOrigin }]
+          : [],
+        warning: !choice.enabled
+          ? 'People will no longer be able to sign in.'
+          : isLoopbackOrUnspecifiedUrl(choice.publicOrigin)
+            ? 'People can sign in and be invited to Projects, but only on the computer Station runs on.'
+            : 'People can sign in and be invited to Projects.',
         approveLabel: 'Confirm and restart',
         denyLabel: 'Cancel',
       },

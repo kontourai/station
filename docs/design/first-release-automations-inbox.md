@@ -174,7 +174,7 @@ On a phone: The same sheet.
 2. **"Mark done" replaces Settle, Dismiss from inbox, Hide from inbox and notification Dismiss. Reopen undoes it.** Today there are seven verbs for "I'm done with this". The word does not change what is recorded: Mark done settles where the person's settlement reaches the row (synced across their devices), hides a third-party Session on the host, and otherwise dismisses on this device, which is what happens while the Open and Settled preview is off and for work still running or waiting on the person, since settlement refuses those. _(copy; slice 4.13)_
 3. **One snooze list for every surface: In 1 hour, This evening, Tomorrow morning, Next week, each showing its real time.** Today there are two different snooze preset lists. _(copy; slice 4.13)_
 4. **Discard draft stays a danger item. "Discard unsent draft" and "Discard draft" become one label.** _(copy; slice 4.13)_
-5. **Mark done leads the menu for eligible Inbox updates, followed by snooze choices when enabled.** The row leaves Updates while Undo is available. Pending decisions keep their own answer controls and Open chat where available. Mark done leaves the Needs you count and bell badge unchanged. _(layout, copy; slice 4.13)_
+5. **For eligible Inbox updates, Mark done comes before the optional Snooze until choices.** When pull request feedback is paused, Open chat, Open pull request and Turn off agent feedback appear before Mark done when available. The row disappears while Undo is available. Pending decisions keep their own answer controls and Open chat where available. _(layout, copy; slice 4.13)_
 
 ## Feature calls
 

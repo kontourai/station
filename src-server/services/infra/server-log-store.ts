@@ -118,6 +118,8 @@ export interface ServerLogStore {
   isOpen(): boolean;
   /** Nothing is written, because others could read the files. */
   readonly unprotected: boolean;
+  /** The start record was refused. Keep the path out of log queries. */
+  readonly journalOwnerMismatch?: boolean;
 }
 
 export interface CreateServerLogStoreOptions {
@@ -126,6 +128,7 @@ export interface CreateServerLogStoreOptions {
   now?: () => Date;
   /** For a system without file modes; Windows by default. */
   privateFiles?: PrivateLogFiles;
+  journalOwnerMismatch?: boolean;
 }
 
 interface LogFileInfo {
@@ -138,6 +141,7 @@ interface LogFileInfo {
 class FsServerLogStore implements ServerLogStore {
   readonly directory: string;
   unprotected = false;
+  readonly journalOwnerMismatch: boolean;
   private readonly privateFiles: PrivateLogFiles | undefined;
   private retryAt = 0;
   private closeFile: (() => void) | undefined;
@@ -152,6 +156,7 @@ class FsServerLogStore implements ServerLogStore {
 
   constructor(options: CreateServerLogStoreOptions) {
     this.directory = options.directory;
+    this.journalOwnerMismatch = options.journalOwnerMismatch ?? false;
     this.privateFiles =
       options.privateFiles ??
       (process.platform === 'win32' ? windowsLogFiles : undefined);

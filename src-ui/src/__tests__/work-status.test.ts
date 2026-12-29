@@ -959,6 +959,26 @@ describe('status facts for chat, task and merged rows', () => {
     });
 
     it.each([
+      [false, "Task · Repair didn't start"],
+      [true, 'Task · Repair stopped'],
+    ] as const)('a repair with ran=%s reads %s as blocked', (ran, line) => {
+      const task = taskWith('blocked');
+      const row = build(
+        null,
+        [],
+        [
+          {
+            ...task,
+            repairStop: { ran, reason: 'other', at: task.updatedAt },
+          },
+        ],
+      );
+      const expected = { line, lane: 'needsYou', rung: 'blocked' };
+      expect(workStatus(row.item, NOW, row.facts)).toMatchObject(expected);
+      expect(workStatus(row.item, NOW)).toMatchObject(expected);
+    });
+
+    it.each([
       // A stored "in progress" whose run failed: the board says Failed.
       [
         'in_progress',

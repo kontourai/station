@@ -25,6 +25,8 @@ import { visibleRuntimeCatalogModels } from './connection-service-helpers.js';
 
 export interface ModelConnectionInventorySource {
   connection: ConnectionConfig & { kind: 'model' };
+  /** Absent when the provider said nothing in the time it had. */
+  answered?: true;
   execution: LLMExecutionIdentity | null;
   catalog: {
     source: ModelInventoryFreshness | 'unavailable';

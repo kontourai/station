@@ -6,10 +6,11 @@ import {
   applyBrandingTheme,
   BRANDING_FOCUS_ATTRIBUTE,
   BRANDING_THEME_STORAGE_KEY,
+  rememberedBrandingName,
 } from '../../lib/branding-theme';
 import { BrandingThemeBridge } from '../BrandingThemeBridge';
 
-let branding: { theme: unknown; loaded: boolean };
+let branding: { appName?: string; theme: unknown; loaded: boolean };
 
 vi.mock('../../hooks/useBranding', () => ({
   useBranding: () => branding,
@@ -105,6 +106,18 @@ describe('BrandingThemeBridge', () => {
     branding = { loaded: false, theme: null };
     render(<BrandingThemeBridge />);
     expect(root.style.getPropertyValue('--k-focus')).toBe('#1d4ed8');
+  });
+
+  test("remembers an App's own name until the server gives another", () => {
+    branding = { appName: 'Acme', theme: null, loaded: true };
+    const view = render(<BrandingThemeBridge />);
+    expect(rememberedBrandingName()).toBe('Acme');
+    branding = { appName: 'Acme', theme: null, loaded: false };
+    view.rerender(<BrandingThemeBridge />);
+    expect(rememberedBrandingName()).toBe('Acme');
+    branding = { appName: 'Station', theme: null, loaded: true };
+    view.rerender(<BrandingThemeBridge />);
+    expect(rememberedBrandingName()).toBeNull();
   });
 
   test('clears a cached theme when the server answers with none', () => {

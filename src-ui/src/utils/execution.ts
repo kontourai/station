@@ -26,6 +26,7 @@ import {
 } from './conversation-activity';
 import { modelDisplayLabel } from './modelCapabilities';
 import { modelProviderDisplayLabel } from './modelProviderDisplay';
+import { connectionMayStart } from './readiness-wait';
 
 /**
  * A connection named the way its owner named it: the server's own provider
@@ -165,6 +166,8 @@ type AgentWithExecution = {
   name?: string;
   description?: string;
   execution?: AgentExecutionConfig;
+  /** Set while its engine has not answered yet; see `EnrichedAgentProjection`. */
+  readiness?: 'checking' | 'no-answer';
   model?: string;
   toolsConfig?: {
     mcpServers?: string[];
@@ -614,7 +617,7 @@ function bindingReadinessForConnection(
   ) {
     return 'needs_configuration';
   }
-  if (runtimeConnection.status === 'degraded') {
+  if (runtimeConnection.status === 'degraded' && !runtimeConnection.readiness) {
     return 'degraded';
   }
   return 'ready';
@@ -904,7 +907,7 @@ export function isAgentConnectionSelectable(
     connection.kind === 'agent' &&
     connection.enabled &&
     connection.capabilities.includes('agent-runtime') &&
-    (connection.status === 'ready' || connectionMayTryAgain(connection))
+    (connectionMayStart(connection) || connectionMayTryAgain(connection))
   );
 }
 
@@ -930,6 +933,9 @@ export function canAgentStartChat(
 ): boolean {
   const agentConnectionId = agent.execution?.agentConnectionId;
   if (!agentConnectionId) return true;
+  // Its engine has not answered yet: the server finishes that check when the
+  // chat starts, so its connection says nothing here either.
+  if (agent.readiness) return true;
   const connection = agentConnections.find(
     (candidate) => candidate.id === agentConnectionId,
   );
@@ -992,9 +998,7 @@ function resolveProviderManagedExecution(
   // and enablement are the only facts this resolver still has to check.
   const enabledLlmConnections = modelConnections.filter(
     (connection) =>
-      connection.kind === 'model' &&
-      connection.enabled &&
-      connection.status === 'ready',
+      connection.kind === 'model' && connectionMayStart(connection),
   );
   const explicitProviderConnection = target.defaultProviderId
     ? enabledLlmConnections.find(

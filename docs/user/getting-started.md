@@ -253,11 +253,15 @@ Open **Details** from the chat header (or press ⌘I) and expand **Work**. A cha
 that runs on another Station keeps its work there, and Work says so. Pick a group,
 then **View details** on an item to read the authored message, attachment
 metadata, or recorded tool result. **Recorded origin** identifies the Session,
-turn and event; **Open session** opens the surrounding work. Output rows keep
-their **Inspect output** action. If a delivered file was changed, moved or
-deleted since, or its folder is gone, the window says so. Items that cannot be
-read show an unavailable state rather than an empty result. For a single answer,
-an assessed answer's **Basis** chip opens Work scoped to that answer.
+turn and event. **Open session** opens the surrounding work.
+
+Under **Produced**, open the file’s actions and choose **Open**. If the folder
+still has the delivered version, Station can open it beside the chat. If the
+file changed, moved or disappeared, the window offers the copy kept with the
+chat and **Download**. Download web pages to view them. If no copy is
+available, the window explains what happened. For a declared pull or merge
+request, choose **Inspect output**. An assessed answer’s **Basis** chip opens
+Work scoped to that answer.
 
 To see how much of the model's context window a chat has used, read the meter
 beside Send under the message box, or choose **⋯** then **Usage** in the
@@ -518,8 +522,8 @@ reconnecting or clearing them.
 
 A browser reload while the Station route is unavailable shows a separate, read-only reader with a **Read-only
 copy saved** timestamp. If you lose connectivity in an already open workspace,
-choose **Read saved copies**; **Back to workspace** keeps drafts and the existing
-outbox available. Reconnecting leaves the reader, verifies live access and uses
+open the Station menu at the **Offline** button and choose **Read saved copies**.
+**Back to workspace** keeps drafts and the existing outbox available. Reconnecting leaves the reader, verifies live access and uses
 server data. Local copies never enter the live transcript or authorize actions.
 
 ### When a browser loses access
@@ -772,6 +776,9 @@ until the check passes, so a key the provider refuses leaves no half-made
 provider behind. If the provider lists no models, the check may send one small,
 potentially billable test message using the default model. When the check
 passes, the page says what was proved and which engines can use the provider.
+A hub or proxy that answers for many models, such as CLIProxyAPI or LiteLLM, is
+the first choice there: see [how to run an engine through
+one](https://github.com/kontourai/station/blob/main/docs/guides/connections.md#route-an-engine-through-a-model-proxy).
 Only the Station operator can run the check. A saved provider that stops working
 shows what is wrong on its own page, with a place to paste a new key that is
 checked the same way before it replaces the old one.
@@ -838,10 +845,10 @@ show what **Start** will use:
   effort you chose, such as **Opus · High**. A model reached through a
   provider shows its own name (**GLM-5.4** for `zai-coding-plan/GLM-5.4`).
   When a model has no name of its own, Station makes one from its ID, such
-  as **Claude Opus 5.5** for `claude-opus-5-5`. On
-  a narrow screen the control shows the icon alone and the line under the
-  box says **Uses** and the model. Choose an Agent first, then select
-  the displayed model to open **Agent & model**. The picker shows that Agent’s
+  as **Claude Opus 5.5** for `claude-opus-5-5`. If the names don’t fit,
+  tap the Agent icon to see the full selection. If no Agent is selected,
+  tap the person icon, then **Agent** in **Run settings**. Select the model
+  to open **Agent & model**. The picker shows that Agent’s
   models in **Favorites**, **Recent**,
   and **All**. Search covers the whole engine. Favorites from other engines
   stay saved and the picker counts them below the list.
@@ -868,8 +875,10 @@ show what **Start** will use:
   without a project** to **Home folder** (a sandboxed Codex chat still gets
   a private folder). The setting applies to new chats; a chat that already
   ran keeps its folder.
-- **⋯** holds **Use a visual skill** (in New Chat, once a visual skill is
-  installed), and **Copy link to this draft** while
+- On a phone, tap **+** then **Attach files**. The microphone stays beside
+  **+**. On a computer, use the paperclip. You can also paste or drop a file.
+- Open **+** on a phone or **⋯** on a computer for **Use a visual skill**
+  (in New Chat, once a visual skill is installed) and **Copy link to this draft** while
   [**Prompt links**](settings.md#feature-previews) is on.
 
 With [**Start on several models**](settings.md#feature-previews) enabled, open
@@ -1207,10 +1216,10 @@ Settled and **Reopen** brings it back. **Mark done** is not offered while the
 chat is working or waiting on you.
 
 In **Work**, choose **Whole chat** or **Latest answer**. Under **Produced**,
-choose **Inspect output** to read a file or **View details** to see its metadata.
+choose **Open** to read a file or **View details** to see its metadata.
 In a Project chat, **Keep in Task** saves the answer that produced the item
 when that answer is available. It leaves the file in its original location.
-Under **Before handoff**, you can inspect earlier files. **Keep in Task**
+Under **Before handoff**, you can open files from earlier sessions. **Keep in Task**
 is unavailable there. Open a file under **Changed files**
 to see its turns. Select a tool outcome or a message count to find the related
 turn. With only part of the history open, **4+** means at least four
@@ -1534,9 +1543,10 @@ keeps itself up to date.
 
 The header shows when a refresh starts and when it succeeds. On a phone and
 in the dock, an icon shows that status. If a refresh fails, saved rows stay
-visible with their age (**From 4:52 PM**). Chats adds a **Refresh** button;
-Home tries again by itself.
-While the device is offline the note reads **Offline · from 4:52 PM**.
+visible, and the first heading says how old they are (**As of 4:52 PM**).
+Chats offers **Refresh** when you can try again. Home retries automatically.
+While the Station button says **Offline**,
+you’ll see just the time. The lists refresh when Station answers again.
 
 Each chat appears once in Chats, under the group its status puts it in. When
 this device sent a message whose delivery Station can't confirm, the row keeps that status and adds **Last message may not have arrived** with **Check**,
@@ -1836,10 +1846,10 @@ Open **Inbox** with the bell and **Open inbox**, or search for it. It has three
 parts:
 
 - **Needs you:** approvals and questions first, then what failed or stopped.
-  You answer a request right there. A failed chat, an automation that keeps
-  failing or a message that was not sent is one row with one button. Several
-  chats stopped by one restart are one row, and **Show** lists them; the number
-  counts each of them. A question an agent left on a Task stands here too, and
+  You answer a request right there. Each failed chat, repeatedly failing
+  automation or unsent message has its own row. If a restart stopped several
+  chats, they share a row. **Show** lists them, and the number counts each
+  chat. A question an agent left on a Task stands here too, and
   so do your automations while Station can't run them.
 - **Working now:** what is running, with **Stop**. On a phone it is one line
   that you can open.
@@ -1876,10 +1886,10 @@ of them, and every request keeps its own text and buttons. Choose the chat's nam
 to open it. While Station can't be reached, you can go on writing an answer; you
 can send it, or allow and deny requests, once it is back.
 
-If a message could not be sent, its text is kept on this device, and the line
-under it says why. **Send now** sends it; it cannot arrive twice. **Discard**
-throws it away, and **Open chat** shows it in its chat. While Station is still
-finding out whether a message arrived, you do not have to do anything.
+If a message could not be sent, this device keeps the text and shows why.
+Choose **Open chat** to see the message in context. When available, **Send now**
+retries the message without sending a second copy. **Discard** removes it from
+this device. While Station checks whether a message arrived, you can wait.
 
 ### Finish setup and return
 
@@ -2699,8 +2709,12 @@ wrote that Git ignores does, such as `.env`, and Station names it. A folder call
 `build`, `dist`, `out`, `obj`, `target`, `coverage` or `vendor` is build output only when a
 file such as `package.json` shows that a tool made it. Even then, a document, picture or
 video in the first five counts, unless it's a copy of a committed file. So does any
-file that the agent named in its answer or handed over, wherever it is. A file that a
-Git filter converts, such as an encrypted one, always keeps the folder. So does a
+file that the agent named in its answer, wherever it is. For a file the agent
+handed over, Station counts the chat’s copy as saved only if it matches the
+file exactly and has no expiry date. If attachments never expire and the chat
+has no copy, Station tries to save the unchanged file before removing the folder.
+A file that a Git filter converts, such as an encrypted one, always keeps the
+folder. So does a
 Git repository that somebody made inside it, also among installed packages. A program
 that still writes into the copy at the very moment its folder goes can lose what
 it wrote. Open the agent's chat to continue with the work, or choose **Discard** when

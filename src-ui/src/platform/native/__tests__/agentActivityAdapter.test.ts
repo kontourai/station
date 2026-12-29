@@ -104,6 +104,26 @@ describe('Tauri agent-activity adapter', () => {
     ]);
   });
 
+  it.each([
+    [{ state: 'denied' }, { state: 'denied' }],
+    [{ state: 'unconfigured' }, { state: 'unconfigured' }],
+    [
+      { state: 'available', token: 'ab', apnsEnvironment: 'sandbox' },
+      { state: 'available', token: 'ab', apnsEnvironment: 'sandbox' },
+    ],
+    [{ state: 'available', token: 'ab' }, null],
+    [{ state: 'available', token: '', apnsEnvironment: 'sandbox' }, null],
+  ])('reads the alert token reply %o', async (reply, value) => {
+    const { instance, calls } = adapter('enabled', () => reply);
+    await instance.getCapabilityReport();
+    const result = await instance.agentActivityAlertToken();
+    expect(calls).toEqual([
+      { command: 'plugin:station-agent-activity|alert_token', args: undefined },
+    ]);
+    if (value) expect(result).toEqual({ status: 'ok', value });
+    else expect(result.status).not.toBe('ok');
+  });
+
   it('reads an unconfigured push token as a state, not an error', async () => {
     const { instance } = adapter('enabled', () => ({ state: 'unconfigured' }));
     await instance.getCapabilityReport();

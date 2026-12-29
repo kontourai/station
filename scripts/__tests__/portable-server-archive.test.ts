@@ -474,6 +474,11 @@ describe('portable server archive workflow', () => {
         ref: expect.objectContaining({ required: true, type: 'string' }),
         version: expect.objectContaining({ required: true, type: 'string' }),
         ring: expect.objectContaining({ required: true, type: 'string' }),
+        replace: expect.objectContaining({
+          required: false,
+          default: '',
+          type: 'string',
+        }),
         non_blocking: expect.objectContaining({
           required: false,
           default: false,

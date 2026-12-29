@@ -45,6 +45,7 @@ import {
   AUTOMATION_CHAT_REFUSAL_WORDS,
   automationApprovalWords,
   deliveryReasonWords,
+  REPAIR_DELIVERY_REASONS,
 } from './automationReasons';
 import { SettingsSection } from './SettingsSection';
 import { settingsRow } from './settings-catalog';
@@ -426,12 +427,18 @@ export function AutomationsSection() {
                             : 'neutral'
                     }
                   >
-                    {delivery.reason
-                      ? `${delivery.outcome} · ${newItems ? deliveryReasonWords(delivery.reason) : delivery.reason}`
+                    {delivery.reason &&
+                    delivery.reason !== 'docker_repairs_on_windows'
+                      ? `${delivery.outcome} · ${newItems || REPAIR_DELIVERY_REASONS.has(delivery.reason) ? deliveryReasonWords(delivery.reason) : delivery.reason}`
                       : delivery.outcome === 'stopped'
                         ? 'stopped by a person'
                         : delivery.outcome}
                   </StatusChip>
+                  {delivery.reason === 'docker_repairs_on_windows' ? (
+                    <p className="automations__reason">
+                      {deliveryReasonWords(delivery.reason)}
+                    </p>
+                  ) : null}
                 </li>
               )}
             />

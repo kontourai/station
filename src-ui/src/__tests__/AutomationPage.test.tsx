@@ -794,18 +794,21 @@ describe('Runs', () => {
   });
 
   test.each([
-    ['chat-waiting', 'Its chat was still waiting for an answer.'],
+    ['chat-waiting', 'Its chat was waiting for an answer.'],
     ['chat-busy', 'Its chat was still busy.'],
   ])(
     'a run taken out of the queue (%s) says so and is no failure',
-    (skipped, words) => {
+    async (skipped, words) => {
       sixteenAndFailures();
       state.runs = [
         logRun(
           'r1',
           '2026-11-20T15:00:00.000Z',
           { status: 'failed', failureMessage: 'Skipped: a longer record.' },
-          { skipped },
+          {
+            skipped,
+            runTarget: { kind: 'conversation', conversationId: 'earlier-chat' },
+          },
         ),
       ];
       render(<AutomationPage name="digest" />);
@@ -815,7 +818,14 @@ describe('Runs', () => {
       expect(
         row!.querySelector('.automation-page__run-what')!.textContent,
       ).toBe(`Skipped${words}`);
-      expect(row!.querySelector('svg')).toBeNull();
+      fireEvent.click(within(row!).getByRole('button', { name: /open chat/i }));
+      await waitFor(() =>
+        expect(openConversation).toHaveBeenCalledWith(
+          'earlier-chat',
+          undefined,
+          { revealDock: true },
+        ),
+      );
     },
   );
 
@@ -894,7 +904,21 @@ describe('Runs', () => {
     ).toBeTruthy();
   });
 
-  test('a skipped run has nowhere to open, and the others open their chat', async () => {
+  test('a busy run without its own chat never borrows the current target', () => {
+    state.runs = [
+      logRun(
+        'old',
+        '2026-11-20T15:00:00.000Z',
+        { status: 'failed' },
+        { skipped: 'chat-busy', runTarget: undefined },
+      ),
+    ];
+    render(<AutomationPage name="digest" />);
+    const row = screen.getByText('Its chat was still busy.').closest('li')!;
+    expect(within(row).queryByRole('button')).toBeNull();
+  });
+
+  test('a late skip has nowhere to open, and the others open their chat', async () => {
     sixteenAndFailures();
     render(<AutomationPage name="digest" />);
     const items = within(

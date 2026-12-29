@@ -71,13 +71,32 @@ const TOOL_SERVER_OPERATION_MESSAGES: Record<ToolServerOperation, string> = {
 export const TOOL_OUTCOME_UNKNOWN =
   "Station can't tell whether this ran. Check before you try again.";
 
+/**
+ * How the network names a connection that broke off, or fell silent, after the
+ * request may have gone out. One that was never made (`ECONNREFUSED`, an unknown
+ * host) isn't among them: nothing can have run there.
+ */
+const BROKEN_OFF: ReadonlySet<unknown> = new Set([
+  'ECONNRESET',
+  'EPIPE',
+  'UND_ERR_SOCKET',
+  'UND_ERR_HEADERS_TIMEOUT',
+  'UND_ERR_BODY_TIMEOUT',
+]);
+
 export function lostToolReply(error: unknown): boolean {
-  return (
+  if (
     error instanceof SdkError &&
     (error.code === SdkErrorCode.ConnectionClosed ||
       error.code === SdkErrorCode.RequestTimeout ||
       error.code === SdkErrorCode.SendFailed)
-  );
+  )
+    return true;
+  for (let at = error, depth = 0; at instanceof Error && depth < 5; depth++) {
+    if (BROKEN_OFF.has((at as { code?: unknown }).code)) return true;
+    at = at.cause;
+  }
+  return false;
 }
 
 export class ToolServerOperationError extends Error {

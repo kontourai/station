@@ -63,8 +63,8 @@ import {
   stationOwnsEngineSignIn,
 } from '../../services/acp/acp-engine-descriptors.js';
 import {
+  engineAccountChanged,
   engineSignInStatus,
-  invalidateEngineStatus,
 } from '../../services/acp/engine-auth-status.js';
 import {
   EngineCredentialRefusedError,
@@ -315,6 +315,7 @@ function failure(c: Context, error: unknown) {
         success: false,
         code: ENGINE_SIGN_IN_REFUSED_CODE,
         error: error.message,
+        ...(error.runningAt ? { data: { runningAt: error.runningAt } } : {}),
       },
       error.status,
     );
@@ -519,7 +520,7 @@ export function createACPSignInRoutes(input: SignInInput) {
     } catch (error) {
       return failure(c, error);
     }
-    invalidateEngineStatus(config.id);
+    engineAccountChanged(config.id);
     return c.json({
       success: true,
       data: await viewFor(c, input, config, true, true),
@@ -532,7 +533,7 @@ export function createACPSignInRoutes(input: SignInInput) {
     if (!config) return notFound(c);
     try {
       await engineCredentials()?.remove(config.id, c.req.param('name'));
-      invalidateEngineStatus(config.id);
+      engineAccountChanged(config.id);
     } catch (error) {
       return failure(c, error);
     }
@@ -631,7 +632,7 @@ export function createACPSignInRoutes(input: SignInInput) {
     } catch (error) {
       return failure(c, error);
     }
-    invalidateEngineStatus(target.config.id);
+    engineAccountChanged(target.config.id);
     return c.json({
       success: true,
       data: await viewFor(c, input, target.config, false, true),

@@ -58,6 +58,7 @@ import {
 } from './helpers/connection-fixtures';
 import { routeCoreUpdateCheck } from './helpers/core-update-route';
 import { resolveE2EApiBase } from './helpers/e2e-target';
+import { engineCheckScreens } from './helpers/engine-check-gallery';
 import { assertFirstRunEngineChoice } from './helpers/first-run-engine-choice';
 import { rejectUnexpectedFixtureRequest, test } from './helpers/fixture-audit';
 import {
@@ -110,6 +111,7 @@ import {
   auditGalleryScreen,
   type GalleryUiAudit,
 } from './helpers/gallery-ui-audit';
+import { hubSetupScreens } from './helpers/hub-setup-gallery';
 import {
   emulateKeyboard,
   installKeyboardEmulation,
@@ -118,6 +120,10 @@ import { pressAndHold } from './helpers/long-press';
 import { memberProjectChannelScreens } from './helpers/member-project-channel-gallery';
 import { modelPicker } from './helpers/model-picker';
 import { openChooserFromToggle } from './helpers/region-placement';
+import {
+  repairOfTaskStopped,
+  repairsCannotWorkHere,
+} from './helpers/repair-stops';
 import {
   GALLERY_DESIGN_ROOM_ID,
   installProjectConversationsFixture,
@@ -1404,9 +1410,8 @@ async function openMobileChatsFromHeader(page: Page): Promise<void> {
 
 function desktopChatsRecovery(page: Page) {
   const inbox = page.getByRole('complementary', { name: 'Chats' });
-  const refreshError = inbox.getByText("Couldn't refresh your chats", {
-    exact: true,
-  });
+  // In the line of the first heading: how old the rows are, and Refresh.
+  const refreshError = inbox.locator('.held-read-note');
   return { inbox, refreshError };
 }
 
@@ -1678,13 +1683,13 @@ async function verifyConversationRecovery(page: Page): Promise<void> {
       try {
         const { inbox, refreshError } = desktopChatsRecovery(page);
         await expect(refreshError).toBeVisible();
-        // The failed read's Retry is the inbox's refresh (#5029).
-        await inbox.getByRole('button', { name: 'Retry', exact: true }).click();
+        // The failed read's Refresh is the inbox's refresh (#5029).
         const refreshing = inbox.getByRole('button', {
-          name: 'Retrying…',
+          name: 'Refresh',
           exact: true,
         });
-        await expect(refreshing).toBeVisible();
+        await refreshing.click();
+        await expect(refreshing).toHaveAttribute('aria-busy', 'true');
         await expect(refreshing).toBeDisabled();
         await expect.poll(() => inventoryReads).toBe(1);
         // A locator click waits for enablement. Send pointer presses to the
@@ -1699,9 +1704,9 @@ async function verifyConversationRecovery(page: Page): Promise<void> {
         releaseInventory();
         await expect(refreshError).toBeHidden();
         // A healthy list offers no refresh control at all.
-        await expect(inbox.getByRole('button', { name: /^Retry/ })).toHaveCount(
-          0,
-        );
+        await expect(
+          inbox.getByRole('button', { name: /^(Retry|Refresh)/ }),
+        ).toHaveCount(0);
         const row = page
           .locator('.chat-dock-inbox [data-testid="inbox-row"]')
           .filter({ hasText: 'Mismatch demo chat' });
@@ -1954,7 +1959,7 @@ function overlayDockProjectMismatchHooks(
           ).toBeVisible();
           await expect(refreshError).toBeVisible({ timeout: 15_000 });
           await expect(
-            inbox.getByRole('button', { name: 'Retry', exact: true }),
+            inbox.getByRole('button', { name: 'Refresh', exact: true }),
           ).toBeVisible();
         }
         return;
@@ -2100,6 +2105,166 @@ async function chooseGalleryNewChatProject(
       exact: true,
     }),
   ).toBeVisible();
+}
+
+async function checkPhoneComposerActions(page: Page, composer: Locator) {
+  const actions = composer.getByRole('button', {
+    name: 'Composer actions',
+    exact: true,
+  });
+  await expect(actions).toBeInViewport({ ratio: 1 });
+  await actions.click();
+  const menu = page.getByRole('menu', {
+    name: 'Composer actions',
+    exact: true,
+  });
+  const first = menu.getByRole('menuitem').first();
+  await expect(first).toHaveAccessibleName('Attach files');
+  await expect(first).toBeEnabled();
+  await expect(first).toBeFocused();
+  await expect(first).toBeInViewport({ ratio: 1 });
+  await page
+    .getByRole('button', { name: 'Close actions menu', exact: true })
+    .click();
+  await expect(menu).toBeHidden();
+  await expect(actions).toHaveAttribute('aria-expanded', 'false');
+  await expect(actions).toBeFocused();
+  return actions;
+}
+
+async function typeOnHomeWithoutAgent(page: Page) {
+  const form = page
+    .locator('#station-main .home-view')
+    .getByRole('form', { name: 'Start work' });
+  const field = form.getByRole('textbox', {
+    name: 'What would you like done?',
+  });
+  await expect(field).toBeEditable();
+  await page.evaluate(() =>
+    document.documentElement.style.setProperty('--st-font-scale', '1.25'),
+  );
+  const setup = form.getByTestId('run-setup-trigger');
+  await expect(setup).toHaveAccessibleName('Choose agent');
+  await expect(field).not.toBeFocused();
+  await expect(page.locator('html')).toHaveCSS('--st-font-scale', '1.25');
+  const heading = page
+    .locator('#station-main .home-board')
+    .getByRole('heading', { name: /^Needs you\b/ });
+  await expect(heading).toBeVisible();
+  const headingY = async () => {
+    await settleLayout(page);
+    return heading.evaluate((el) => el.getBoundingClientRect().y);
+  };
+  const positions: Record<string, number> = { rest: await headingY() };
+  // The modal makes the board inaccessible to role queries while it is open.
+  const motion = await heading.evaluateHandle((el) => {
+    let min = el.getBoundingClientRect().y;
+    let max = min;
+    let loadingFrames = 0;
+    let frame: number;
+    const sample = () => {
+      const y = el.getBoundingClientRect().y;
+      min = Math.min(min, y);
+      max = Math.max(max, y);
+      // The delayed dialog uses a generic loading label. Ignore other panels.
+      if (
+        document.querySelector(
+          '[aria-label="Loading actions"], .late-part-window.composer-actions-menu__panel [aria-label="Loading"]',
+        )
+      )
+        loadingFrames++;
+      frame = requestAnimationFrame(sample);
+    };
+    frame = requestAnimationFrame(sample);
+    return () => {
+      cancelAnimationFrame(frame);
+      return { min, max, loadingFrames };
+    };
+  });
+  const prompt = 'Plan a weekend trip';
+  try {
+    await field.click();
+    await expect(field).toBeFocused();
+    positions.focused = await headingY();
+    await field.fill(prompt);
+    await expect(field).toHaveValue(prompt);
+    positions.typed = await headingY();
+    await expectTypedHomeRow(form);
+    const actions = await checkPhoneComposerActions(page, form);
+    positions.returned = await headingY();
+    await expect(actions).toBeFocused();
+    await expect(field).toHaveValue(prompt);
+    await expect(page.locator('html')).toHaveCSS('--st-font-scale', '1.25');
+  } finally {
+    const { min, max, loadingFrames } = await motion.evaluate((stop) => stop());
+    await motion.dispose();
+    Object.assign(positions, { min, max });
+    const receipt = JSON.stringify({
+      width: page.viewportSize()?.width,
+      ...positions,
+      loadingFrames,
+    });
+    console.log('HOME_HEADING_Y', receipt);
+  }
+  const values = Object.values(positions);
+  expect(
+    Math.max(...values) - Math.min(...values),
+    JSON.stringify(positions),
+  ).toBeLessThanOrEqual(1);
+}
+
+async function expectTypedHomeRow(form: Locator) {
+  const setup = form.getByTestId('run-setup-trigger');
+  await expect(setup).toHaveAccessibleName('Choose agent');
+  await expect(setup).toHaveAttribute('title', 'Choose agent');
+
+  // When the picker shrinks to an icon, the prompt moves outside the button.
+  const cue = form.locator(
+    '[data-testid="run-setup-trigger"] .composer-run-control__agent:visible, .start-composer__start-reason[data-choice]:visible',
+  );
+  await expect(cue).toHaveCount(1);
+  await expect(cue).toHaveText('Choose agent');
+  await expect(cue).toBeInViewport({ ratio: 1 });
+  const row = form.locator('.start-composer__actions');
+  const controls = [
+    'Composer actions',
+    /^(Dictate message|Set up dictation|Microphone unavailable)$/,
+    'Project: No project',
+    'Choose agent',
+    'Start',
+  ];
+  await expect(row.getByRole('button')).toHaveCount(controls.length);
+  const boxes = await Promise.all(
+    controls.map(async (name) => {
+      const button = row.getByRole('button', { name, exact: true });
+      await expect(button).toBeInViewport({ ratio: 1 });
+      const box = (await button.boundingBox())!;
+      expect(box.width, String(name)).toBeGreaterThanOrEqual(44);
+      expect(box.height, String(name)).toBeGreaterThanOrEqual(44);
+      return box;
+    }),
+  );
+  const middle = boxes[0]!.y + boxes[0]!.height / 2;
+  for (const [index, box] of boxes.entries()) {
+    expect(Math.abs(box.y + box.height / 2 - middle)).toBeLessThanOrEqual(1);
+    const previous = boxes[index - 1];
+    if (previous)
+      expect(box.x).toBeGreaterThanOrEqual(previous.x + previous.width - 0.5);
+  }
+  expect(
+    await cue.evaluate(
+      (el) =>
+        el.scrollWidth <= el.clientWidth && el.scrollHeight <= el.clientHeight,
+    ),
+  ).toBe(true);
+  expect(
+    await row
+      .locator('.start-composer__project-name')
+      .evaluate((el) => !el.clientWidth || el.scrollWidth <= el.clientWidth),
+  ).toBe(true);
+  expect(await row.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(
+    true,
+  );
 }
 
 /** Keep selected Project list/detail/layouts fixtures alive until the capture finishes. */
@@ -5192,6 +5357,15 @@ function projectOverviewScreens(): Screen[] {
               surface === 'long-name-hover'
             ) {
               if (phone) await openDrawer();
+              const views = page.getByRole('toolbar', {
+                name: `${project.name} views in sidebar`,
+              });
+              await expect(
+                views.getByRole('button', { name: 'Overview' }),
+              ).toBeVisible();
+              await expect(
+                views.getByRole('button', { name: 'Tasks' }),
+              ).toBeVisible();
               const row = page.getByTitle(`Open ${project.name}`, {
                 exact: true,
               });
@@ -8295,12 +8469,81 @@ function projectFactoryScreens(): Screen[] {
   );
 }
 
+/** A repair that cannot work on this computer, and one that didn't start. */
+function repairStopScreens(): Screen[] {
+  return (['switch', 'task'] as const).flatMap((state) =>
+    (['dark', 'light'] as const).flatMap((theme) =>
+      [DESKTOP, MOBILE].map((viewport): Screen => {
+        const name = `repair-stop-${state}-${theme}-${viewport === MOBILE ? 'mobile' : 'desktop'}`;
+        const slug = `gallery-${name}`;
+        const api = resolveE2EApiBase();
+        let request: ReturnType<typeof createAuthenticatedE2ERequest>;
+        let created = false;
+        let restore: (() => Promise<void>) | undefined;
+        const screen: Screen = {
+          name,
+          title: `${state === 'switch' ? 'Repairs cannot work on this computer' : 'A repair did not start'} — ${theme}, ${viewport.width}px`,
+          path: '/settings?view=feature-previews',
+          viewport,
+          captureTheme: theme,
+          async beforeGoto(page) {
+            if (state === 'switch') {
+              restore = await repairsCannotWorkHere(page);
+              return;
+            }
+            request = createAuthenticatedE2ERequest(page.request);
+            const project = await request.post(`${api}/api/projects`, {
+              data: { name: 'Website', slug },
+            });
+            expect(project.ok()).toBe(true);
+            created = true;
+            const task = await request.post(`${api}/api/tasks`, {
+              data: {
+                projectId: slug,
+                title: 'Review isolated GitHub repair',
+              },
+            });
+            expect(task.ok()).toBe(true);
+            const { id } = (await task.json()).data;
+            restore = await repairOfTaskStopped(page, id);
+            screen.path = `/tasks/${id}`;
+          },
+          async afterGoto(page) {
+            if (state === 'task') {
+              await expect(
+                page.getByRole('region', { name: "Repair didn't start" }),
+              ).toBeVisible();
+              return;
+            }
+            const control = page.getByRole('switch', {
+              name: 'Enable Isolated GitHub repairs',
+            });
+            await control.scrollIntoViewIfNeeded();
+            await expect(control).toBeDisabled();
+          },
+          async cleanup() {
+            await restore?.();
+            restore = undefined;
+            if (!created) return;
+            expect(
+              (await request.delete(`${api}/api/projects/${slug}`)).ok(),
+            ).toBe(true);
+            created = false;
+          },
+        };
+        return screen;
+      }),
+    ),
+  );
+}
+
 function factoryRehearsalScreens(): Screen[] {
   return (['off', 'project', 'task'] as const).flatMap((mode) =>
     (['dark', 'light'] as const).flatMap((theme) =>
       [DESKTOP, MOBILE].map((viewport): Screen => {
         const name = `factory-rehearsal-${mode}-${theme}-${viewport === MOBILE ? 'mobile' : 'desktop'}`;
-        const slug = `gallery-${name}`;
+        const baseSlug = `gallery-${name}`;
+        let slug = baseSlug;
         const api = resolveE2EApiBase();
         const setting = `${api}/api/feature-previews/open-factory-runs`;
         let request: ReturnType<typeof createAuthenticatedE2ERequest>;
@@ -8322,7 +8565,9 @@ function factoryRehearsalScreens(): Screen[] {
         return {
           name,
           title: `Factory rehearsal — ${mode}, ${theme}, ${viewport.width}px`,
-          path: `/projects/${slug}/edit?section=open-factory-runs`,
+          get path() {
+            return `/projects/${slug}/edit?section=open-factory-runs`;
+          },
           viewport,
           captureTheme: theme,
           async beforeGoto(page) {
@@ -8347,12 +8592,11 @@ function factoryRehearsalScreens(): Screen[] {
                 })
               ).ok(),
             ).toBe(true);
-            // Deleting the Project leaves its checkout intact. A second
-            // capture needs its own initial commit in a fresh repository.
+            // Deletion leaves the checkout and any rehearsal Task behind.
+            // The Task still reserves the Project's short name.
             attempt++;
-            const workingDirectory = test
-              .info()
-              .outputPath(attempt === 1 ? slug : `${slug}-attempt-${attempt}`);
+            slug = attempt === 1 ? baseSlug : `${baseSlug}-attempt-${attempt}`;
+            const workingDirectory = test.info().outputPath(slug);
             mkdirSync(workingDirectory);
             repository = workingDirectory;
             mkdirSync(join(workingDirectory, 'workers/foreman'), {
@@ -10643,6 +10887,7 @@ const SCREENS: Screen[] = [
   ...shareAnswerPairingScreens(),
   ...externalHistoryScreens(),
   ...projectFactoryScreens(),
+  ...repairStopScreens(),
   ...projectCoordinationScreens(),
   ...roomConversationScreens(),
   ...roomCoordinatorScreens(),
@@ -10655,6 +10900,8 @@ const SCREENS: Screen[] = [
   ...projectRepositorySourceScreens(),
   ...projectOverviewScreens(),
   ...privacyScreens(),
+  ...hubSetupScreens(),
+  ...engineCheckScreens(),
   ...[DESKTOP, MOBILE].map((viewport): Screen => {
     const slug = 'gallery-project-retry-board';
     const layout = {
@@ -11198,6 +11445,93 @@ const SCREENS: Screen[] = [
       }
     },
   },
+  // A Project takes Home past the first-run engine choice. Keep the dock
+  // closed so the photograph shows Home's own start box.
+  ...(['dark', 'light'] as const).map(
+    (theme): Screen => ({
+      name: `home-start-${theme}-mobile`,
+      title: `Home — start work, ${theme}, ${MOBILE.width}px`,
+      path: '/',
+      viewport: MOBILE,
+      captureTheme: theme,
+      ...withGalleryProjectsList(
+        [{ slug: 'demo-project', name: 'Demo Project' }],
+        async (page) => {
+          const form = page
+            .locator('#station-main .home-view')
+            .getByRole('form', { name: 'Start work' });
+          await expect(
+            form.getByRole('textbox', { name: 'What would you like done?' }),
+          ).toBeEditable();
+          const setup = form.getByTestId('run-setup-trigger');
+          await expect(setup).toHaveAccessibleName('Station · Opus 4.1');
+          await expect(setup).toBeInViewport({ ratio: 1 });
+          await expect(
+            setup.locator('[data-brand-key="station"]'),
+          ).toBeVisible();
+          const start = form.getByRole('button', {
+            name: 'Start',
+            exact: true,
+          });
+          await expect(start).toBeInViewport({ ratio: 1 });
+          const picker = (await setup.boundingBox())!;
+          const button = (await start.boundingBox())!;
+          expect(picker.x + picker.width).toBeLessThanOrEqual(button.x);
+          const middle = button.y + button.height / 2;
+          expect(
+            Math.abs(picker.y + picker.height / 2 - middle),
+          ).toBeLessThanOrEqual(1);
+          // Only complete words fit beside the mark. The accessible name
+          // keeps the full selection even when the model gives way.
+          const labels = setup.locator(
+            '.composer-run-control__label > :visible',
+          );
+          expect(['', 'Station', 'Station · Opus 4.1']).toContain(
+            (await labels.allTextContents()).join(''),
+          );
+          for (const part of await labels.all()) {
+            await expect(part).toBeInViewport({ ratio: 1 });
+            const box = (await part.boundingBox())!;
+            expect(
+              Math.abs(box.y + box.height / 2 - middle),
+            ).toBeLessThanOrEqual(1);
+            expect(
+              await part.evaluate((el) => el.scrollWidth <= el.clientWidth),
+            ).toBe(true);
+          }
+        },
+        true,
+        false,
+        'Opus 4.1',
+      ),
+    }),
+  ),
+  ...[320, 360, 390].map((width): Screen => {
+    const hooks = withGalleryProjectsList(
+      [{ slug: 'demo-project', name: 'Demo Project' }],
+      typeOnHomeWithoutAgent,
+    );
+    const cleanups: (() => Promise<void>)[] = [];
+    return {
+      name: `home-start-typed-125-${width}`,
+      title: `Home — typing without an Agent, 125% text, ${width}px`,
+      path: '/',
+      viewport: { width, height: width === 320 ? 568 : MOBILE.height },
+      ...hooks,
+      beforeGoto: async (page) => {
+        cleanups.push(async () => hooks.cleanup?.());
+        await hooks.beforeGoto?.(page);
+        cleanups.push(
+          await withRoute(page, '**/api/agents', (route) =>
+            route.fulfill({ json: { success: true, data: [] } }),
+          ),
+        );
+      },
+      cleanup: async () => {
+        await runCleanups(cleanups.splice(0).reverse());
+      },
+    };
+  }),
   {
     name: 'mobile-agents',
     title: 'Mobile — Agents',
@@ -12223,9 +12557,7 @@ const SCREENS: Screen[] = [
           expect(
             await model.evaluate((el) => el.scrollWidth <= el.clientWidth),
           ).toBe(true);
-          await expect(
-            draft.getByRole('button', { name: /Attach/ }).first(),
-          ).toBeInViewport();
+          await checkPhoneComposerActions(page, draft);
           await expect(
             draft.getByRole('button', { name: 'Start', exact: true }),
           ).toBeInViewport();
@@ -13942,14 +14274,21 @@ test('Factory rehearsal can start a fresh capture after stopping before navigati
   if (!screen?.beforeGoto || !screen.cleanup)
     throw new Error(`Missing rehearsal fixture for ${name}`);
   const request = createAuthenticatedE2ERequest(page.request);
-  const url = `${resolveE2EApiBase()}/api/projects/gallery-${name}`;
+  const slugs = new Set<string>();
   const directories = new Set<string>();
   for (let attempt = 1; attempt <= 2; attempt++) {
     try {
       await screen.beforeGoto(page);
-      const response = await request.get(url);
+      const [projectPath] = screen.path.split('/edit?');
+      const response = await request.get(
+        `${resolveE2EApiBase()}/api${projectPath}`,
+      );
       expect(response.ok()).toBe(true);
-      const { workingDirectory } = (await response.json()).data;
+      const { slug, workingDirectory } = (await response.json()).data;
+      expect(screen.path).toBe(
+        `/projects/${slug}/edit?section=open-factory-runs`,
+      );
+      slugs.add(slug);
       expect(workingDirectory).toBeTruthy();
       directories.add(workingDirectory);
       const committed = execFileSyncBounded(
@@ -13965,6 +14304,7 @@ test('Factory rehearsal can start a fresh capture after stopping before navigati
       await screen.cleanup();
     }
   }
+  expect(slugs.size).toBe(2);
   expect(directories.size).toBe(2);
   for (const directory of directories)
     expect(existsSync(directory)).toBe(false);

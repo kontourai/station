@@ -1,0 +1,7 @@
+{
+  "revision": "e2bc35d8756bd6ddfb6f127fdec986a1f5acf2d5",
+
+  "notes": [
+    {"path":"packages/sdk/AGENTS.md","note":"The file routes to the SDK reference and sets plugin import and cancellation rules. The reference changed only one example in Context Registry, so the routing and rules still hold.","inputs":["packages/sdk/AGENTS.md","docs/reference/sdk.md"]}
+  ]
+}

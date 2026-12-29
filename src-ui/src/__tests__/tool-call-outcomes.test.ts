@@ -2,6 +2,7 @@ import { describe, expect, test } from 'vitest';
 import {
   TOOL_CALL_OUTCOME_WORDS,
   toolCallOutcomes,
+  toolCallOutcomeText,
 } from '../components/chat/tool-call-labels';
 
 /**
@@ -60,6 +61,36 @@ describe('toolCallOutcomes', () => {
         outputTruncated: true,
       }),
     ).toEqual([{ word: 'Output truncated', tone: 'caution' }]);
+  });
+
+  test('says what became of a request, and by whom where that is known', () => {
+    const read = (part: Parameters<typeof toolCallOutcomes>[0]) =>
+      toolCallOutcomes(part).map(toolCallOutcomeText);
+    const ran = { state: 'completed', result: 'ok' };
+    expect(read({ ...ran, approvalStatus: 'user-approved' })).toEqual([
+      'Allowed',
+    ]);
+    expect(
+      read({
+        ...ran,
+        approvalStatus: 'user-approved',
+        approvalDecidedBy: 'Ada',
+      }),
+    ).toEqual(['Allowed by Ada']);
+    expect(
+      read({ approvalStatus: 'user-denied', approvalDecidedBy: 'Ada' }),
+    ).toEqual(['Denied by Ada']);
+    // Allowed, and the call then failed: both are true.
+    expect(read({ error: 'boom', approvalStatus: 'user-approved' })).toEqual([
+      'Failed',
+      'Allowed',
+    ]);
+    // Nobody stopped it: it ran out.
+    expect(read({ cancelled: true, approvalStatus: 'expired' })).toEqual([
+      'Expired',
+    ]);
+    // What was allowed by a standing rule was nobody's decision here.
+    expect(read({ ...ran, approvalStatus: 'auto-approved' })).toEqual([]);
   });
 
   test('no outcome is worded two ways', () => {

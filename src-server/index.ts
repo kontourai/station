@@ -305,6 +305,7 @@ async function main() {
   // does any real work, so boot itself is captured in the store.
   const serverLogSink = installServerLogSink({
     directory: join(projectHomeDir, 'logs', 'server'),
+    journalOwnerMismatch: processLifecycle.journalOwnerMismatch,
   });
   writeBootRecord(
     serverLogSink.writeLine.bind(serverLogSink),

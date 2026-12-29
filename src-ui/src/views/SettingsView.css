@@ -583,18 +583,6 @@
   margin-top: 0.25rem;
 }
 
-/* ── Context Provider Toggles ── */
-.context-provider-section {
-  margin-bottom: 1rem;
-}
-/* Group label over the toggle list — subordinate to the toggles' own names,
-   which keep --text-primary below. */
-.context-provider-section__label {
-  font-size: var(--k-text-md);
-  font-weight: 500;
-  margin-bottom: 0.5rem;
-  color: var(--text-secondary);
-}
 /* ── Template Variables ── */
 .settings__vars {
   display: flex;
@@ -871,10 +859,28 @@
 .settings__notif-subscribe {
   margin-top: 0.5rem;
 }
+.settings__notif-subscribe .button--small {
+  min-height: var(--touch-target-min, var(--st-control-h-sm));
+}
 .settings__notif-subscribed {
   display: flex;
   align-items: center;
   gap: 0.5rem;
+}
+/* What a switch's own line says stands under its words, clear of its frame. */
+.settings__toggle-row ~ .settings__notif-subscribed {
+  margin-block-start: var(--k-space-2);
+  padding-inline: 0.75rem;
+}
+.settings__notif-subscribed > .settings__toggle-desc {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  text-wrap: balance;
+}
+.settings__notif-subscribed > .button {
+  flex: none;
+  white-space: nowrap;
 }
 .settings__notif-status {
   font-size: var(--k-text-sm);
@@ -997,6 +1003,16 @@
     .page-row__control {
     display: flex;
     align-self: center;
+  }
+  .settings__section .account-sharing .page-row:has([role="switch"]) {
+    .page-row__description,
+    .page-row__aside {
+      grid-column: 1 / -1;
+    }
+    .page-row__aside {
+      grid-row: 3;
+      justify-content: space-between;
+    }
   }
   /* A write's outcome chip goes on its own line under the description: the
      switch stays where it was and the description keeps its width. */
@@ -1445,6 +1461,20 @@
 }
 
 /* #4305: Project sharing with local accounts. */
+/* Keep the live region mounted. A long notice can grow below the actions. */
+.account-sharing__notice:not(:has([data-tone])) {
+  position: absolute;
+}
+.account-sharing__notice.attached-notice--line > .attached-notice__strip {
+  position: relative;
+  flex-wrap: wrap;
+}
+.account-sharing__notice .attached-notice__text {
+  flex: 1 1 12.5em;
+}
+.account-sharing__notice .button {
+  margin-inline-start: auto;
+}
 .account-sharing__origins {
   display: grid;
   gap: var(--k-space-1);
@@ -1484,6 +1514,7 @@
 }
 .account-sharing__origin-value {
   display: block;
+  text-wrap: balance;
   overflow-wrap: anywhere;
   font-family: var(--k-font-mono);
 }

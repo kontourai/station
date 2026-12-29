@@ -118,8 +118,9 @@ const WAYS: Record<string, readonly [number, keyof typeof WAITS]> = {
 };
 
 /** Sends as Station, starts an engine, or takes stopped work up again. */
+// Count both plain and boundStart-wrapped execution target entry points.
 const STARTS =
-  /actor: (?:Object\.freeze\()?\{\s*kind: '(?:internal|unknown)'|clientOrigin: \{?\s*(?:\.\.\.)?[A-Z_]+_CLIENT_ORIGIN|origin: [A-Z_]+_CLIENT_ORIGIN|(?:adapter|deps)\.(?:startSession|sendTurn)\(|\.recoverDurableTurn\(|\b(?:dispatchWithReceipt|startSessionInternal|(?:execute|continue)ExecutionTargetMessage)\(|recoveryDispatch\w*\.dispatch\(/g;
+  /actor: (?:Object\.freeze\()?\{\s*kind: '(?:internal|unknown)'|clientOrigin: \{?\s*(?:\.\.\.)?[A-Z_]+_CLIENT_ORIGIN|origin: [A-Z_]+_CLIENT_ORIGIN|(?:adapter|deps)\.(?:startSession|sendTurn)\(|\.recoverDurableTurn\(|\b(?:dispatchWithReceipt|startSessionInternal|(?:execute|continue)ExecutionTargetMessage(?:\s*=\s*boundStart)?)\(|recoveryDispatch\w*\.dispatch\(/g;
 
 const withoutComments = (source: string) =>
   source.replace(/\/\*[\s\S]*?\*\/|^\s*\/\/.*$/gm, '');

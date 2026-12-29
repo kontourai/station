@@ -71,6 +71,7 @@ import {
   managedEngineRefusalBody,
   managedEngineRefusalFor,
 } from '../../security/managed-engine-limits.js';
+import { engineAccountChanged } from '../../services/acp/engine-auth-status.js';
 import {
   type BrowserCodeLoginManager,
   browserCodeLoginManager,
@@ -1444,6 +1445,7 @@ export function createAppHomeRoutes(deps?: {
           onSignedIn: async () => {
             // Kept while it ran, such as a Keychain that wasn't opened.
             forgetCliProbes();
+            engineAccountChanged(pin.connectionId);
             if (refused)
               target.service.noteSignedInAgain?.(pin.engine, pin.accountRef);
             // Whoever waits for this sign-in can start a chat when it is done.
@@ -1866,20 +1868,35 @@ export function createAppHomeRoutes(deps?: {
     validate(credentialProfileApplyRequestSchema),
     async (c) => {
       const ref = profileRefFromParam(param(c, 'ref'));
+      // Up to the switch itself nothing is changed, and the answer says so.
       if (!ref)
-        return c.json({ success: false, error: 'Validation failed' }, 400);
+        return c.json(
+          { success: false, error: 'Validation failed', persisted: false },
+          400,
+        );
       try {
         const context = await credentialRecoveryContext(param(c, 'id'));
-        if (!context) return c.json(credentialRecoveryUnavailable(), 404);
+        if (!context)
+          return c.json(
+            { ...credentialRecoveryUnavailable(), persisted: false },
+            404,
+          );
         if (context.recovery.application.capability === 'unsupported') {
           return c.json(
-            credentialRecoveryConflict(context.recovery.application),
+            {
+              ...credentialRecoveryConflict(context.recovery.application),
+              persisted: false,
+            },
             409,
           );
         }
         if (!context.recovery.profiles.some((profile) => profile.ref === ref)) {
           return c.json(
-            { success: false, error: 'Credential profile not found.' },
+            {
+              success: false,
+              error: 'Credential profile not found.',
+              persisted: false,
+            },
             404,
           );
         }

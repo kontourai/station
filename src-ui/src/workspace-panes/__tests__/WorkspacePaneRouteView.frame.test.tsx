@@ -220,10 +220,19 @@ vi.mock('../TurnOnLayout', () => ({
   TurnedOffReason: ({ reasonLabel }: { reasonLabel: string }) => (
     <>{reasonLabel}</>
   ),
-  TurnOnLayout: ({ layout }: { layout: { name: string } }) => (
-    <button type="button" data-testid="turn-on-layout">
-      Turn on {layout.name}
-    </button>
+  TurnOnLayout: ({
+    layout,
+    children,
+  }: {
+    layout: { name: string };
+    children: React.ReactNode;
+  }) => (
+    <>
+      {children}
+      <button type="button" data-testid="turn-on-layout">
+        Turn on {layout.name}
+      </button>
+    </>
   ),
 }));
 

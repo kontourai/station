@@ -19,6 +19,43 @@ function postQuery(body: unknown = QUERY_BODY) {
 
 describe('project contribution routes', () => {
   const body = QUERY_BODY;
+  test('a stale runner revision is refused before the update, but a lost receipt is uncertain', async () => {
+    const store = new EventStore(':memory:');
+    try {
+      const capacity = store.runnerCapacity;
+      const app = createProjectContributionRoutes({} as never, {
+        canManage: () => true,
+        canQuery: () => false,
+        capacity: () => capacity,
+      });
+      const put = (expectedRevision: number) =>
+        app.request('/capacity', {
+          method: 'PUT',
+          body: JSON.stringify({
+            expectedRevision,
+            maxConcurrent: 2,
+            draining: false,
+          }),
+        });
+      const before = capacity.read();
+      const stale = await put(before.revision + 1);
+      expect(stale.status).toBe(409);
+      expect(await stale.json()).toMatchObject({ persisted: false });
+      expect(capacity.read().revision).toBe(before.revision);
+      const update = capacity.update.bind(capacity);
+      vi.spyOn(capacity, 'update').mockImplementationOnce((input, current) => {
+        update(input, current);
+        throw new Error('lost receipt');
+      });
+      const lost = await put(before.revision);
+      expect(lost.status).toBe(503);
+      expect(await lost.json()).not.toHaveProperty('persisted');
+      expect(capacity.read().revision).toBe(before.revision + 1);
+    } finally {
+      store.close();
+    }
+  });
+
   test('owner offer discovery checks preview and live authority without mutating a Project', async () => {
     const key = { localProjectId: 'local', portableProjectId: 'prj_demo' };
     const endpoint = `/offer?${new URLSearchParams(key)}`;

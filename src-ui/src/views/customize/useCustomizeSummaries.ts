@@ -56,6 +56,10 @@ function useEngineStates(): {
   signedIn: string[];
   ready: string[];
   notChecked: string[];
+  /** Added engines that stayed silent for now. */
+  silent: string[];
+  /** Whether Station still asks an added engine. */
+  checking: boolean;
   /** Added engines the person turned off. */
   off: string[];
   /** How many engines are added (not merely supported). */
@@ -71,6 +75,8 @@ function useEngineStates(): {
     signedIn: [] as string[],
     ready: [] as string[],
     notChecked: [] as string[],
+    silent: [] as string[],
+    checking: false,
     off: [] as string[],
     added: 0,
     stationReady: stationEngineCanRun({
@@ -92,6 +98,11 @@ function useEngineStates(): {
       policyDisallowed: managedStateFor(engine)?.disallowed === true,
     });
     if (health.needsAttention || health.verdict === 'off') continue;
+    if (health.verdict === 'waiting') {
+      if (engine.readiness === 'checking') states.checking = true;
+      else states.silent.push(engine.name);
+      continue;
+    }
     const ready = health.verdict === 'ready';
     if (ready && signInVerified(engine)) states.signedIn.push(engine.name);
     else if (loginNotChecked(engine)) states.notChecked.push(engine.name);
@@ -107,6 +118,8 @@ type EngineStates = NonNullable<ReturnType<typeof useEngineStates>>;
  * what can run, then what was not checked. Nothing to say reads as such.
  */
 function engineSummary(states: EngineStates | null, count: number): string {
+  // One line that changes once, when every engine has answered.
+  if (states?.checking) return 'Checking…';
   // The verdict comes first, then what can still run: Station's own engine
   // can be ready while every engine the person added is off.
   const allOff = Boolean(
@@ -123,6 +136,9 @@ function engineSummary(states: EngineStates | null, count: number): string {
     states?.ready.length ? `${joinNames(states.ready)} ready` : null,
     states?.notChecked.length
       ? `${joinNames(states.notChecked)} not checked`
+      : null,
+    states?.silent.length
+      ? `No answer yet from ${joinNames(states.silent)}`
       : null,
   ].filter(Boolean);
   if (parts.length > 0) return parts.join(' · ');

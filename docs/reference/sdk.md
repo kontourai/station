@@ -736,7 +736,7 @@ This source addition requires a published version that exports `/agent`.
 | Durable delegation | `discoverDelegationOptions`, `delegateTask`, `observeDelegatedTask`, `observeDelegatedTaskEvents`, `continueDelegatedTask`, `listDelegatedTasks`, `lookupDelegationAttempt` |
 | Decisions and interruption | `respondToDelegatedTaskRequest`, `interruptDelegatedTask`, `respondToRequest`, `interruptTurn` |
 | Session observation | `getOrchestrationSession`, `getOrchestrationSessionDetailWindow`, `getOrchestrationSessionEventPage`, `getOrchestrationSessionEventWindow`, `getOrchestrationConversationEventWindow`, `getConversationUsageTree` |
-| Outputs | `listSessionOutputs`, `inspectSessionOutput` and their contract types. A `SessionOutputsRequestError` with status 503 means that Station could not read the file; its `code` is `session-output-changed` when the file was changed, moved or deleted since the agent delivered it, and `session-output-folder-gone` when the chat's folder is gone |
+| Outputs | `listSessionOutputs`, `inspectSessionOutput` and their contract types. An inspection has the content the agent delivered; `folderFile` says whether the chat's folder still has that file, and `keptRef` names the chat's copy. A `SessionOutputsRequestError` with status 503 means that Station has no copy and could not read the file; its `code` is `session-output-changed` when the file was changed, moved or deleted since the agent delivered it, and `session-output-folder-gone` when the chat's folder is gone |
 | Failure handling | Canonical HTTP/authority errors, `ChatHttpError`, `ForegroundMessageIndeterminateError`, `DelegationApiError`, `SessionOutputsRequestError` |
 
 When the receiver reports the initial provider turn, `delegateTask` exposes
@@ -1988,16 +1988,20 @@ const { isOpen, toggle } = useDockState();
 
 #### `useAuth(): SDKAuthState`
 
-Returns the current auth state.
+Returns the sign-in an installed app shows. It is for showing only: Station's own
+access decides who may see what, whatever this says. While the app has not
+answered, `status` is `checking` or `no-answer`, `provider` is the app's name and
+`user` is `null`; `checkAgain`, when present, asks it again.
 
 ```ts
 type AuthStateExcerpt = {
-  status: 'valid' | 'expiring' | 'expired' | 'missing' | 'not-configured' | 'loading';
+  status: 'valid' | 'expiring' | 'expired' | 'missing' | 'not-configured' | 'loading' | 'checking' | 'no-answer';
   user: { alias: string; name?: string; title?: string; email?: string; profileUrl?: string } | null;
   expiresAt: Date | null;
   provider: string;
   renew: () => Promise<void>;
   isRenewing: boolean;
+  checkAgain?: () => void;
 }
 ```
 
@@ -2122,7 +2126,12 @@ Returns engine connection rows from `GET /api/connections/agents`, under
 `['connections', 'engines']`. The previously documented `useRuntimeConnectionsQuery` name is
 not a current export.
 
-Rows can expose model-catalog metadata on `runtimeCatalog`, including:
+A row has `readiness` (`checking` or `no-answer`) until its engine has answered.
+Its `status` says nothing before that. The rows of `useModelConnectionsQuery()`
+have it too.
+
+Rows can expose model-catalog metadata on `runtimeCatalog`. It is absent while
+Station is still asking the engine for its models. It includes:
 
 - `source` — `live`, `cached`, `built-in`, or `none`
 - `models` — live or cached catalog entries
@@ -5024,6 +5033,8 @@ Updates an installed plugin. Invalidates plugins cache on success.
 ### `usePluginRemoveMutation()`
 
 Removes an installed plugin. Invalidates plugins and layouts caches on success.
+Pass `{ name, revision }` with the row's `removalRevision` to bind the removal to
+what the person saw; Station refuses it once the plugin has changed.
 
 ### `usePluginSettingsMutation()`
 
@@ -5294,7 +5305,8 @@ an Agent turn without that host callback.
 Reads `useAuth()` and displays that provider's status. Activating the badge
 loads the confirmation dialog. Cancel and Escape close the dialog and return
 focus to the badge. **Open terminal** invokes the provider's `renew` callback.
-If the dialog fails to load, the badge shows a reload instruction. It renders
+If the dialog fails to load, the badge shows a reload instruction. While the app
+has not answered it says so, with **Try again** once it stayed silent. It renders
 nothing while provider status is loading or when the provider is missing or
 `none`. This is the configured provider's auth status, not a Device
 grant, account session or Project-membership verdict.
@@ -6015,7 +6027,7 @@ not microphone permission, audio quality, provider health or safe data handling.
 ## Context Registry
 
 For providers that contribute ambient message context, such as timezone or
-location. Station's `MessageContextContext` subscribes to registry membership
+attached files. Station's `MessageContextContext` subscribes to registry membership
 and toggle changes; the chat send/drain callers explicitly request composed
 context. Importing the SDK does not attach context to every API call.
 
@@ -6791,6 +6803,10 @@ Developer runtime queries are available from
 config)` scopes its cache to the supplied host and supports an opt-in numeric
 `config.refetchInterval`; it does not poll by default. Parameters include level,
 text, time bounds and limit. Its result exposes bounded-scan coverage.
+The optional `journalOwnerMismatch: true` means Windows refused to record
+this start because the journal belongs to another account or group. The
+response omits the path. This warning is independent of `notKept`, which
+concerns the daily server log. Older hosts can omit both fields.
 
 `@kontourai/station-sdk/resource-posture` queries retain the CPU response and
 accept optional `resources` on `ResourcePostureVM`. The resource snapshot uses
@@ -7594,7 +7610,17 @@ browser code was disabled in [Safe mode](../guides/plugins.md#safe-mode).
 A row also carries `activationInFlight: true` while this server is still
 activating the plugin: it settles on its own, so offer no recovery and read the
 list again until the flag is gone, for no longer than the activation deadline
-plus a margin (Apps › Library stops at 15 seconds). Absence preserves compatibility
+plus a margin (Apps › Library stops at 15 seconds). A row carries
+`changeInterrupted: true` when Station ended partway through removing or updating
+the plugin: offer a removal to finish it, or a recovery to reinstall it. It carries
+`changeUnconfirmed` instead when Station cannot prove that the earlier Station ended.
+Ask the operator whether another Station uses this home, and only on their answer call
+`confirmInterruptedPluginChange(apiBase, name, change)`. Every row, a rejected one
+too, can carry `removalRevision`: the installation it shows. A rejected row can carry
+`installBlocked`: do not offer to install it again; its reason says why. For the operator a
+row can carry `filesPutAside`, earlier files Station put aside when it changed the plugin: show
+its `folder` and size, and call `deletePluginFilesPutAside(apiBase, name)` when the person wants
+them gone. Absence preserves compatibility
 with older servers; it is not a new readiness proof. Keep pending rows visible,
 but do not load their bundles or enable their actions. The server sets
 `hasBundle: false` until readiness is established. Project Pane availability

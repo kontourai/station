@@ -346,7 +346,6 @@ import { APPEARANCE_HOOKS } from '@kontourai/station-contracts/custom-appearance
 import { subscribeChatListRequests } from '../app-shell/chat-placement';
 import { ChatDockInboxPanel } from '../components/chat-dock/ChatDockInboxPanel';
 import { HeaderActions } from '../components/header/HeaderActions';
-import { HiddenWarningsPreviewContext } from '../components/notifications/hidden-warnings';
 import { ProjectSidebar } from '../components/project-sidebar/ProjectSidebar';
 import { AuthorityPersistenceContext } from '../contexts/AuthorityPersistenceContext';
 import { chatDraftsStore } from '../contexts/chat-drafts-store';
@@ -360,7 +359,6 @@ import { useGitLocationByThreadId } from '../hooks/useGitLocationByThreadId';
 import { useProjectAccents } from '../hooks/useProjectAccents';
 import { deviceSettingsStore } from '../lib/device-settings-store';
 import type { HomeWorkItem } from '../views/home/home-view-model';
-import { HiddenWarnings } from '../views/settings/HiddenWarnings';
 
 /** A custom-appearance hook selector, from the contract (APPEARANCE_HOOKS). */
 const appearanceHook = (id: string) =>
@@ -702,50 +700,17 @@ describe('ProjectSidebar Projects read failure (SH-09)', () => {
 
     expect(screen.getByText('Acme web')).toBeTruthy();
     expect(screen.queryByText("Couldn't load projects")).toBeNull();
-    const note = screen
-      .getByText(/^From 4:52/)
+    // In the line of the heading, so the rows below it never move.
+    const heading = document.querySelector('.sidebar__section-label--projects');
+    const note = within(heading as HTMLElement)
+      .getByText(/^As of 4:52/)
       .closest('[role="status"]') as HTMLElement;
-    expect(note.textContent).toContain('From 4:52');
+    expect(note.textContent).toContain('As of 4:52');
     fireEvent.click(within(note).getByRole('button', { name: 'Refresh' }));
     expect(projectsRead.refetch).toHaveBeenCalledOnce();
   });
 
-  test('clears a hidden Projects warning when the retained list recovers', () => {
-    resetState();
-    projects.push({ id: 'p1', slug: 'acme', name: 'Acme web' });
-    projectsRead.held = true;
-    projectsRead.error = outage;
-    projectsRead.errorUpdatedAt = 2;
-    projectsRead.dataUpdatedAt = new Date(2026, 11, 5, 16, 52).getTime();
-    const ui = () => (
-      <HiddenWarningsPreviewContext.Provider value>
-        <AuthorityPersistenceContext.Provider
-          value={{
-            status: 'verified',
-            namespace: 'sidebar-warning-test',
-            observation: null,
-          }}
-        >
-          <ProjectSidebar />
-          <HiddenWarnings />
-        </AuthorityPersistenceContext.Provider>
-      </HiddenWarningsPreviewContext.Provider>
-    );
-    const { rerender } = renderSidebar(ui());
-    const hide = { name: 'Hide until it changes' };
-    const listed = { name: 'Show again: Projects could not be refreshed' };
-    fireEvent.click(screen.getByRole('button', hide));
-    expect(screen.queryByRole('button', hide)).toBeNull();
-    expect(screen.getByRole('button', listed)).toBeTruthy();
-    expect(screen.getByText('Acme web')).toBeTruthy();
-
-    projectsRead.error = null;
-    projectsRead.dataUpdatedAt += 1;
-    rerender(ui());
-    expect(screen.queryByRole('button', listed)).toBeNull();
-  });
-
-  test('held rows from an earlier day name the day: "From Dec 5, 4:52 PM"', () => {
+  test('held rows from an earlier day name the day: "As of Dec 5, 4:52 PM"', () => {
     resetState();
     vi.setSystemTime(new Date(2026, 11, 6, 9, 0));
     projects.push({ id: 'p1', slug: 'acme', name: 'Acme web' });
@@ -754,7 +719,7 @@ describe('ProjectSidebar Projects read failure (SH-09)', () => {
     projectsRead.errorUpdatedAt = 2;
     projectsRead.dataUpdatedAt = new Date(2026, 11, 5, 16, 52).getTime();
     renderSidebar(<ProjectSidebar />);
-    expect(screen.getByText('From Dec 5, 4:52 PM')).toBeTruthy();
+    expect(screen.getByText(/^As of Dec 5, 4:52 PM/)).toBeTruthy();
   });
 
   // Retry is offered only when describeStationFailure says it can help: a
@@ -803,7 +768,7 @@ describe('ProjectSidebar Projects read failure (SH-09)', () => {
     projectsRead.errorUpdatedAt = 2;
     projectsRead.dataUpdatedAt = new Date(2026, 11, 5, 16, 52).getTime();
     renderSidebar(<ProjectSidebar />);
-    expect(screen.getByText(/^From 4:52/)).toBeTruthy();
+    expect(screen.getByText('As of 4:52 PM')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Refresh' })).toBeNull();
   });
 
@@ -909,26 +874,32 @@ describe('ProjectSidebar Projects read failure (SH-09)', () => {
     expect(document.querySelector('.sidebar__body .empty')).toBeNull();
   });
 
-  describe('offline with nothing held', () => {
-    afterEach(() => vi.restoreAllMocks());
+  test('without internet, a Station that still answers has its Projects and says nothing of Offline', () => {
+    resetState();
+    vi.spyOn(window.navigator, 'onLine', 'get').mockReturnValue(false);
+    projects.push({ id: 'p1', slug: 'acme', name: 'Acme web' });
+    renderSidebar(<ProjectSidebar />);
+    expect(screen.getByText('Acme web')).toBeTruthy();
+    expect(screen.queryByText(/Offline/)).toBeNull();
+    vi.restoreAllMocks();
+  });
 
-    test('Projects shows one Offline note: no blank section, no skeleton, no action', () => {
+  describe('offline with nothing held', () => {
+    afterEach(() => act(() => onlineManager.setOnline(true)));
+
+    test('Projects says nothing of its own: no skeleton, no time, no action', () => {
       resetState();
-      vi.spyOn(window.navigator, 'onLine', 'get').mockReturnValue(false);
+      onlineManager.setOnline(false);
       renderSidebar(<ProjectSidebar />);
-      const note = screen.getByText('Offline').closest('[role="status"]');
-      expect(note).not.toBeNull();
-      expect(within(note as HTMLElement).queryByRole('button')).toBeNull();
+      expect(screen.queryByText(/Offline|As of/)).toBeNull();
       expect(document.querySelector('.skeleton-list')).toBeNull();
+      expect(screen.queryByText(/No projects yet|Couldn't load/)).toBeNull();
     });
 
     test('and asks again when the connection returns', async () => {
       resetState();
-      const online = vi.spyOn(window.navigator, 'onLine', 'get');
-      online.mockReturnValue(false);
       renderSidebar(<ProjectSidebar />);
       expect(projectsRead.refetch).not.toHaveBeenCalled();
-      online.mockReturnValue(true);
       act(() => onlineManager.setOnline(false));
       act(() => onlineManager.setOnline(true));
       expect(projectsRead.refetch).toHaveBeenCalled();

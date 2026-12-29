@@ -860,7 +860,7 @@ export function registerOperationsTools(
 
   server.tool(
     'list_delegation_targets',
-    'List Agent readiness, models, and controls. Selecting a saved SSH Station may reconnect it.',
+    'List Agent readiness, models, and controls. An Agent with `readiness` is still being checked and may be chosen. Selecting a saved SSH Station may reconnect it.',
     {
       environmentId: z
         .string()

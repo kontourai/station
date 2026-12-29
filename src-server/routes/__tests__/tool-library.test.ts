@@ -25,10 +25,11 @@ import {
 import {
   createToolLibraryRoutes,
   type ToolLibraryActor,
+  type ToolLibraryRouteDeps,
 } from '../tool-library.js';
 
 const temp = trackTempDirs();
-function setup() {
+function setup(attachSource?: ToolLibraryRouteDeps['attachSource']) {
   const home = temp('shared-tools-');
   const service = new ToolLibraryService(home);
   let role: 'operator' | 'admin' | 'viewer' = 'admin';
@@ -88,6 +89,7 @@ function setup() {
   const app = createToolLibraryRoutes({
     service,
     actor,
+    attachSource,
     withinProject: async (_c, _actor, fn) => fn(),
     sources: async () => [structuredClone(source)],
     install,
@@ -182,6 +184,28 @@ describe('what people read of the tool library', () => {
 });
 
 describe('Project tool acquisition and authoring', () => {
+  test('rejects a stale caller before attaching any tools', async () => {
+    const attachSource = vi.fn();
+    const { app } = setup(attachSource);
+    const result = await app.request('/attachments', {
+      method: 'POST',
+      body: JSON.stringify({
+        expectedActor: 'former',
+        source: {
+          id: 'reports',
+          instanceId: 'd13fec3c-ab04-467f-b558-2c3adb0bc299',
+        },
+        agents: [{ slug: 'helper' }],
+      }),
+    });
+    expect(result.status).toBe(409);
+    expect(await readJson(result)).toMatchObject({
+      code: 'tool_library_conflict',
+      persisted: false,
+    });
+    expect(attachSource).not.toHaveBeenCalled();
+  });
+
   test('admin requests are durable, scoped and deduplicated; they never install code', async () => {
     const h = setup();
     const first = await data(await h.propose());

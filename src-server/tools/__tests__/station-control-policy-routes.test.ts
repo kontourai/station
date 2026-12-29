@@ -331,6 +331,7 @@ const ARGS: Record<string, Record<string, unknown>> = {
     repository: { owner: 'o', name: 'r' },
     ref: '1',
   },
+  declare_file: { path: 'out/report.html' },
   task_summary_update: { text: 'Now: tests pass.', baseRevision: 0 },
   task_record: { kind: 'decision', key: 'storage', text: 'Use SQLite.' },
   read_project_note: { id: 'note-1' },

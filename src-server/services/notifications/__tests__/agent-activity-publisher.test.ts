@@ -439,6 +439,8 @@ async function harness(
       { token, packageName, platform: 'android' },
       key.thumbprint,
     );
+    if (registration.platform !== 'android')
+      throw new Error('Expected an Android registration');
     registered.set(registration.registrationId, registration);
     return { deviceId: paired.device.id, registration };
   }
@@ -1657,6 +1659,7 @@ describe('agent-activity publisher', () => {
           throw new Error('registry unreadable');
         },
         clearNativePush: () => {},
+        clearNativePushIosToken: () => {},
         recordNativePushAlerts: () => {},
         updateNativePushLiveActivity: () => {},
         recordNativePushCardShown: () => {},
@@ -1712,6 +1715,7 @@ describe('agent-activity publisher', () => {
       devicePairing: {
         listNativePushRegistrations: () => [],
         clearNativePush: () => {},
+        clearNativePushIosToken: () => {},
         recordNativePushAlerts: () => {},
         updateNativePushLiveActivity: () => {},
         recordNativePushCardShown: () => {},

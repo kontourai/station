@@ -15,6 +15,7 @@ import type {
   ScheduledTurnOutcome,
 } from './builtin-scheduler.js';
 import {
+  automationWaitLength,
   type ScheduledConversationRunner,
   TARGETED_RUN_MAX_MS,
 } from './scheduled-conversation-runs.js';
@@ -240,7 +241,7 @@ export async function executeSchedulerJobAttempt({
         void invocation.catch(() => undefined);
         if (raced.kind === 'stopping') throw new SchedulerRunInterruptedError();
         throw new SchedulerIndeterminateInvocationError(
-          `Scheduler invocation timed out after ${timeoutMs}ms`,
+          `Station stopped waiting after ${automationWaitLength(timeoutMs)}. Check the result before you run it again.`,
         );
       }
       turn = raced.outcome;

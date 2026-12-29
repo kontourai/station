@@ -54,7 +54,7 @@ test.describe('boot placeholders', () => {
     }
   });
 
-  for (const width of [1440, 390, 320]) {
+  for (const width of [1440, 768, 390, 320]) {
     test(`boot placeholders hold the sidebar and Home column at ${width}px`, async ({
       page,
     }) => {

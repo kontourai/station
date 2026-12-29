@@ -528,7 +528,7 @@ describe('OrbitPullRequests', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
 
-    await waitFor(() => expect(held()?.textContent).toMatch(/^From \S/));
+    await waitFor(() => expect(held()?.textContent).toMatch(/^As of \S/));
     expect(screen.getByText('Change 42')).toBeTruthy();
     // One way to ask again, in the note that says the rows are held.
     const again = screen.getAllByRole('button', { name: 'Refresh' });

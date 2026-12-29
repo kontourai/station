@@ -3141,12 +3141,21 @@ are `410`, unavailable storage is `503`, and lost current authority is opaque
 attribution, accepted quality or feedback. Exact-version review is described below; it remains a human statement rather than Task acceptance.
 
 `POST /api/orchestration/sessions/:threadId/outputs/:eventId/inspect` reads a
-declared file for a person who may read the Session. The file must be the one the
-agent delivered: no link, inside the workspace, with the declared length and
-digest. Otherwise it answers `503` with code `session-output-changed`, or
-`session-output-folder-gone` when the chat's folder isn't there any more; a file
-Station cannot read now is `503` without a code. None names the path or the
-cause, which goes to Station's log. Lost authority is an opaque `404`.
+declared file for a person who may read the Session. It always shows the content
+the agent delivered. `folderFile` says what became of the file in the chat's
+folder: `same`, `changed`, `gone`, or `unreadable` when Station can't read the
+folder now. Station keeps a delivered file with its chat
+([Chat attachments](config.md#chat-attachments)), so the content also comes when
+the file or its folder is gone; `keptRef` then names the copy for
+`GET /api/attachments/:ref`. A pull request has neither field.
+
+Without a copy, because the file is from before Station kept them or there was no
+room, the file in the folder must be the delivered one: no link, inside the
+workspace, with the declared length and digest. Otherwise it answers `503` with
+code `session-output-changed`, or `session-output-folder-gone` when the chat's
+folder isn't there any more; a file Station cannot read now is `503` without a
+code. None names the path or the cause, which goes to Station's log. Lost
+authority is an opaque `404`.
 
 An agent on any engine declares a pull request with the Station Control
 `declare_pull_request` tool, which writes the same declared-output record as
@@ -3164,6 +3173,14 @@ is dropped if the turn is aborted, interrupted, ends in an error or is replaced
 (a retried transient error keeps the turn alive), or if Station
 restarts before the turn completes (declarations wait in memory until the
 terminal event is stored). The keep above applies to it unchanged.
+
+`declare_file` does the same for a file, by
+`POST /api/orchestration/station-control/declare-file` with a body of exactly
+`{path, mediaType?, label?}`. The caller, the scope and the turn follow the rules
+above. `path` is relative to the Session's folder or absolute inside it, and the
+file follows the rules of `declare_output`: a regular file of at most 5 MB, inside
+the folder, with no link on the way. Anything else is `409` with the reason in
+words. `already-declared` means the same content at the same path in this turn.
 
 `POST /api/tasks/:taskId/overview-reopen` accepts `{}` and sets the Task's
 `overviewReopenedAt` to now, restarting the Project Overview's auto-resolve
@@ -5753,8 +5770,13 @@ authority-scoped clients and older-host behavior.
 that fails discovery is represented in `failures`; an empty `data` array alone
 does not establish that no providers exist. Provider-reported
 `config.modelOptions` is a discovery projection, not editable connection config.
-A provider that does not answer its check within 3.5 seconds is still in `data`,
-as `degraded` with an `unreachable` check, so it can be edited or turned off.
+
+The list waits for no provider. Until one has answered, its row is `degraded` and
+has `readiness`: `checking` while Station asks it, `no-answer` after 12 seconds
+without an answer. Station then goes on asking by itself. Its models and check
+evidence are left out until they are known. `readiness` is absent once it has
+answered, and on a provider that is turned off. `agents:changed` says when to
+read the list again. `POST /api/connections/:id/test` asks that one again.
 
 <a id="list-runtime-connections"></a>
 
@@ -5762,9 +5784,12 @@ as `degraded` with an `unreachable` check, so it can be edited or turned off.
 
 `GET /api/connections/agents` returns `{success: true, data, failures}`. The old
 `/api/connections/runtimes` spelling is not registered here.
+Its rows have the same `readiness` as the providers, and it waits for no engine
+either. An engine can be ready before it has listed its models: until then
+`runtimeCatalog` is absent, which is not an empty list.
 `GET /api/connections/agents/catalog` returns the Agent App catalog separately.
 
-The ordinary combined and Agent App listings have a five-second deadline and
+`GET /api/connections` and the Agent App catalog do wait. They have a five-second deadline and
 propagate caller cancellation. On deadline they return HTTP 504 with
 `connection_inventory_timed_out` and no inventory payload. Readiness checks end
 after 3.5 seconds: a connection that has not answered by then is listed as
@@ -7570,6 +7595,26 @@ receipts as requiring observation, and a failed health result as different
 from a failed HTTP request. Never retry a mutation solely because its response
 was lost.
 
+### A refusal that stored nothing
+
+A write that refuses before it stores or starts anything can say so with
+`persisted: false`, whatever its status. A client may then tell the person that
+nothing changed, and may offer to try again. Without the field nothing is
+promised: the write may have happened, so read the record instead. Besides the
+routes that name it in their own section, these answer this way:
+
+- `POST /api/registry/plugins/install` and `DELETE /api/registry/plugins/:id`
+- `POST /api/media-tools/download`
+- `POST /api/tool-library/attachments`
+- `PUT /api/project-contributions/capacity`
+- `POST /integrations/:id/reconnect` and `POST /integrations/:id/enabled`
+- `POST /api/projects/:slug/layouts/apply`
+- `POST /api/connections/agent/:id/credential-recovery/profiles/:ref/apply`
+
+A failure after the first write, a failed cleanup or activation, and a partial
+result never carry it. If the same request is sent twice, a refusal of the
+second says nothing about the first.
+
 ## Frontend Usage Summary
 
 The current public entry point is the [SDK reference](sdk.md). Its source routes
@@ -7600,6 +7645,13 @@ principal and route authority.
 `user` from the user-identity provider. The identity is process-cached and may
 be enriched asynchronously; this is not the request-authority observation API.
 For that distinction see [the SDK authority reader](sdk.md).
+
+It grants nothing. An app that has not answered within a second is reported as
+`status: "checking"`, and after ten seconds as `"no-answer"`, with its name in
+`provider` and `user: null`. The next read asks it again. `mayAskAgain` is there
+for the person who runs this Station. Who the person is has the same limit: `user`
+is `null` until that provider has answered, also when it failed, and the sign-in's own
+answer stands.
 
 ### Renew Credentials
 
@@ -8415,7 +8467,24 @@ returns 202 with `success: false` and `configurationActivation` (status
 The activation is not continuing: the plugin is not active, and its
 `installationReadiness` reads `pending` with `recovery: "review"` until a
 person recovers it (a list read made while the install request is still open
-also carries `activationInFlight: true` on the row, and the readiness still reads `pending`, so a client that predates the flag reads it as before). A receipt stopped at the deadline also carries
+also carries `activationInFlight: true` on the row, and the readiness still reads `pending`, so a client that predates the flag reads it as before).
+A row carries `changeInterrupted: true`, with `installationReadiness` reading
+`unavailable`, when Station ended partway through removing or updating the plugin.
+It stays off until a person removes it or recovers it, which reinstalls its
+retained code. When Station cannot prove that the earlier Station ended, the row
+carries an opaque `changeUnconfirmed` instead. The operator confirms that no other
+Station uses this home with `POST /api/plugins/:name/confirm-interrupted-change` and
+`{ "change": <that value> }`; agent tools are refused. It answers 409 while a process
+that may own the change is running, or when the value is out of date.
+Beside `plugins`, the answer carries `decisionFacts`, keyed by plugin name:
+`removal`, the revision of the installation the row shows; `changeUnconfirmed`, also for
+a rejected row, with Station's `dataFolder` for the operator; and `installBlocked` while an
+install over it would be refused. For the operator it also carries `filesPutAside`, the `folder` and the
+size in `bytes` of the earlier files Station put aside when it changed a plugin with a legacy
+manifest. `DELETE /api/plugins/:name/files-put-aside` deletes them; agent tools are refused.
+`DELETE /api/plugins/:name?revision=<removal>` answers 409
+and removes nothing when the plugin has changed since; without `revision` a removal
+is not bound to what the client showed. A receipt stopped at the deadline also carries
 `deadlineMs`. Changes that finish on the reconciliation rail (a removal, a
 legacy git update) carry `recovery: "none"`. It is
 not complete solely because the HTTP request was accepted. Clients read these
@@ -10167,7 +10236,7 @@ The server's own update routes (#3851):
 ### Get Server Capabilities
 
 `GET /api/system/capabilities` returns the runtime label, WebSpeech STT/TTS
-hints, geolocation/timezone context hints, `scheduler: true`, and deployment
+hints, a timezone context hint, `scheduler: true`, and deployment
 capabilities. The voice/context entries here are fixed declarations in the
 status handler, not live browser permission/API probes or discovery of every
 registered voice provider. Their `configured: true` does not prove a particular
@@ -13064,7 +13133,8 @@ Disabling, revoking, canceling, resolving and archiving remain maintenance;
 creation, enabling, review, grants and publication require the preview again
 inside their mutation authority. A grant given before the preview was last
 turned off is refused, and the next scheduler tick revokes it. Responses are
-private/no-store.
+private/no-store. On Windows, enabling an execution profile or setting a repair
+rule to `live` answers 409 with the reason in words.
 
 | Method | Suffix under `/api/isolated-repairs` | Behavior |
 | --- | --- | --- |

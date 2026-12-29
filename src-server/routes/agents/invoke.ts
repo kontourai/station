@@ -4,6 +4,7 @@ import { jsonSchema } from 'ai';
 import { Hono, type MiddlewareHandler } from 'hono';
 import { resolveMaxSteps } from '../../constants.js';
 import { createAgentHooks } from '../../runtime/agents/agent-hooks.js';
+import { waitForAgentConfiguration } from '../../runtime/plugins/agent-configuration-ready.js';
 import {
   captureRuntimeConfigurationLease,
   requireCurrentRuntimeConfiguration,
@@ -20,6 +21,7 @@ import {
 import { resolveClientOriginForRequest } from '../../security/runtime-request-security.js';
 import { getAgentPolicyService } from '../../services/agents/agent-policy-service.js';
 import { runtimeAgentKey } from '../../services/agents/runtime-agent-identity.js';
+import { startDeadline } from '../../services/execution-target/start-deadline.js';
 import {
   FeaturePreviewDisabledError,
   requireFeaturePreview,
@@ -140,6 +142,7 @@ export function createInvokeRoutes(
           model,
           toolNames,
           schema,
+          c.req.raw.signal,
         );
         return response;
       } catch (error: unknown) {
@@ -158,7 +161,14 @@ export function createInvokeRoutes(
     try {
       const slug = param(c, 'slug');
       const toolName = param(c, 'toolName');
+      const deadline = startDeadline();
       const toolArgs = await c.req.json();
+      await waitForAgentConfiguration(
+        ctx,
+        runtimeAgentKey(slug),
+        c.req.raw.signal,
+        deadline,
+      );
       return await invokeAgentTool(ctx, slug, toolName, toolArgs, startTime, {
         userId: getCachedUser().alias,
       });
@@ -184,7 +194,14 @@ export function createInvokeRoutes(
           schema: schemaJson,
         } = getBody(c);
         chatRequests.add(1, { op: 'invoke_stream' });
-        await ctx.waitForAgentTools?.(runtimeSlug);
+        const deadline = startDeadline();
+        await waitForAgentConfiguration(
+          ctx,
+          runtimeSlug,
+          c.req.raw.signal,
+          deadline,
+          { waitForTools: true },
+        );
         const configurationLease = captureRuntimeConfigurationLease(ctx);
         requireCurrentRuntimeConfiguration(ctx, configurationLease);
         const appConfig = ctx.appConfig;
@@ -470,6 +487,7 @@ export function createInvokeRoutes(
             );
           chatRequests.add(1, { op: 'invoke_visual' });
           const response = await invokeGlobalPrompt(ctx, {
+            signal: c.req.raw.signal,
             prompt,
             schema: undefined,
             maxSteps: 1,
@@ -484,6 +502,7 @@ export function createInvokeRoutes(
         }
         chatRequests.add(1, { op: 'invoke_global' });
         const response = await invokeGlobalPrompt(ctx, {
+          signal: c.req.raw.signal,
           prompt,
           schema,
           tools: toolIds,

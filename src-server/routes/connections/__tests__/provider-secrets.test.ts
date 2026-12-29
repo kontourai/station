@@ -1,6 +1,7 @@
 import type { ConnectionConfig } from '@kontourai/station-contracts/tool';
 import { describe, expect, test } from 'vitest';
 import { readJson } from '../../../__test-utils__/read-json.js';
+import { settledRows } from '../../../__test-utils__/settled-rows.js';
 import { createConnectionRoutes } from '../connections.js';
 import {
   ProviderKeyDestinationError,
@@ -306,10 +307,9 @@ describe('what another Station is shown', () => {
   const routes = (isStation: boolean) =>
     createConnectionRoutes(
       {
-        listModelConnectionInventory: async () => ({
-          connections: [provider],
-          failures: [],
-        }),
+        savedModelProviders: () => [{ id: provider.id, settings: 'saved' }],
+        askModelProvider: async () => ({}),
+        describeModelProvider: () => provider,
         readConnection: async () => ({
           status: 'found',
           connection: provider,
@@ -319,7 +319,7 @@ describe('what another Station is shown', () => {
     );
 
   test('a provider’s models, and nothing about where it is or how it signs in', async () => {
-    const answer = await readJson(await routes(true).request('/models'));
+    const answer = await settledRows(routes(true), '/models');
     expect(answer.data[0].config).toEqual({
       defaultModel: 'glm-5.3',
       modelOptions: [{ id: 'glm-5.3', name: 'GLM 5.3' }],

@@ -70,13 +70,15 @@ export function isStationPluginOperator(request: Request): boolean {
 export function refuseUnlessStationPluginOperator(
   c: Context,
   what: string,
+  refusal?: { persisted: false },
 ): Response | null {
-  const nonPerson = refuseInternalControlCaller(c, what);
+  const nonPerson = refuseInternalControlCaller(c, what, refusal);
   if (nonPerson) return nonPerson;
   if (requestMayBeAnAgent(c.req.raw)) {
     return c.json(
       {
         success: false as const,
+        ...refusal,
         code: PLUGIN_PERSON_APPROVAL_REQUIRED,
         error: `A person must approve this in Station: Station's agent tools cannot ${what}. They can propose it instead (propose_plugin_install, update_plugin or remove_plugin).`,
       },
@@ -87,6 +89,7 @@ export function refuseUnlessStationPluginOperator(
   return c.json(
     {
       success: false as const,
+      ...refusal,
       code: PLUGIN_OPERATOR_REQUIRED,
       error: `Only this Station's operator can ${what}. Ask them to add or change it from Apps.`,
     },
@@ -98,9 +101,12 @@ export function refuseUnlessStationPluginOperator(
  * Route middleware form. Register it before body validation and before any
  * handler that reads the plugin inventory.
  */
-export function stationPluginOperatorOnly(what: string): MiddlewareHandler {
+export function stationPluginOperatorOnly(
+  what: string,
+  refusal?: { persisted: false },
+): MiddlewareHandler {
   return async (c, next) => {
-    const refused = refuseUnlessStationPluginOperator(c, what);
+    const refused = refuseUnlessStationPluginOperator(c, what, refusal);
     if (refused) return refused;
     await next();
   };

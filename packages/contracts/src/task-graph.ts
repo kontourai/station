@@ -2,6 +2,7 @@ import type { AutomationTaskProjection } from './automation';
 import type { ClientOrigin } from './client-origin.js';
 import type { VerifiedWorkspaceRevision } from './execution-preparation.js';
 import type { HtmlReplyReference } from './html-reply.js';
+import type { IsolatedRepairStop } from './isolated-repair.js';
 import type { EngineId, ProviderSession } from './provider.js';
 import type { TaskPullRequestWatchMode } from './pull-request-watch.js';
 import { isObjectRecord } from './record-guard.js';
@@ -750,6 +751,12 @@ export interface TaskRecord {
    * store that carries it.
    */
   pullRequestWatchHold?: TaskPullRequestWatchHold;
+  /**
+   * Why Station moved this Task to `blocked`: its isolated repair stopped.
+   * Cleared when the Task's status changes. Older Station builds refuse a
+   * Task store that carries it.
+   */
+  repairStop?: IsolatedRepairStop;
   /** Deliverable hierarchy, independent of execution Sessions and status. */
   parent?: TaskIdentity;
   relationshipRevision?: number;

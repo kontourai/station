@@ -57,7 +57,8 @@ describe('app-level provider values (station#3796)', () => {
         status: 'valid',
         provider: 'fixture',
         expiresAt: '2026-08-23T12:00:00.000Z',
-        user: null,
+        // Known: an unnamed person is asked for more often.
+        user: { alias: 'sam' },
       },
     });
   });

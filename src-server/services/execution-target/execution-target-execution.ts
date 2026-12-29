@@ -59,6 +59,7 @@ import {
   FullAccessNotGrantedError,
   isFullAccessGrant,
 } from '../../security/coding-authority.js';
+import { raceWithSignal } from '../../utils/bounded-async.js';
 import { errorMessage } from '../../utils/error-message.js';
 import { createLogger } from '../../utils/logger.js';
 import { canonicalPath } from '../../utils/path-containment.js';
@@ -98,6 +99,11 @@ import {
   type ExecutionTargetResolverDependencies,
   resolveExecutionTarget,
 } from './execution-target-resolver.js';
+import {
+  boundStart,
+  remainingStartMs,
+  startDeadline,
+} from './start-deadline.js';
 
 export { ContinuationWorkspaceError };
 
@@ -846,8 +852,6 @@ async function refuseUngrantedCarriedPick(
   if (fullAccess) throw new FullAccessNotGrantedError();
 }
 
-/** Below the 30 seconds after which the web app's proxy gives a request up. */
-const AGENTS_WAIT_MS = 25_000;
 const AGENTS_LOOK_MS = 200;
 
 /**
@@ -860,19 +864,22 @@ async function resolveOnceAgentsAreRead<T>(
   resolve: () => Promise<T>,
   signal: AbortSignal | undefined,
 ): Promise<T> {
-  const giveUpAt = performance.now() + AGENTS_WAIT_MS;
+  const giveUpAt = startDeadline();
   for (;;) {
     signal?.throwIfAborted();
     try {
-      return await resolve();
+      // The very first read can itself be waiting on shared discovery.
+      // Abandon this start without cancelling discovery for other callers.
+      const resolved = await raceWithSignal(resolve(), signal);
+      signal?.throwIfAborted();
+      return resolved;
     } catch (error) {
-      if (
-        !(error instanceof AgentCatalogRefreshingError) ||
-        performance.now() >= giveUpAt
-      )
-        throw error;
+      if (!(error instanceof AgentCatalogRefreshingError)) throw error;
+      const left = remainingStartMs(giveUpAt);
+      if (!left) throw error;
+      await sleep(Math.min(AGENTS_LOOK_MS, left), undefined, { signal });
+      if (!remainingStartMs(giveUpAt)) throw error;
     }
-    await sleep(AGENTS_LOOK_MS, undefined, { signal });
   }
 }
 
@@ -883,7 +890,9 @@ async function resolveOnceAgentsAreRead<T>(
  * provider-specific response. Streaming/history continue through the normal
  * orchestration session APIs using `sessionId`.
  */
-export async function executeForegroundMessage(
+export const executeForegroundMessage = boundStart(startForegroundMessage);
+
+async function startForegroundMessage(
   input: ForegroundMessageInput,
   deps: ExecutionTargetExecutionDependencies,
   context?: ForegroundMessageContext,

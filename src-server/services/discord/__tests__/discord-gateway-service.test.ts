@@ -10,7 +10,11 @@ import { createStandingAgentRoutes } from '../../../routes/orchestration/standin
 import { ChatAppCore } from '../../chat-apps/chat-app-core.js';
 import { FeaturePreviewRegistry } from '../../feature-previews/feature-preview-registry.js';
 import { EngineOwnerOnlyError } from '../../orchestration/coding-engine-for-others.js';
+import { EventBus } from '../../orchestration/event-bus.js';
+import { EventStore } from '../../orchestration/event-store.js';
+import { OrchestrationService } from '../../orchestration/orchestration-service.js';
 import { StandingAgentsService } from '../../orchestration/standing-agents-service.js';
+import { discordAnswers } from '../discord-answers.js';
 import {
   type DiscordAuthorizationRequest,
   DiscordAuthorizationService,
@@ -46,6 +50,18 @@ class FakeSocket {
 }
 
 class FakeEventBus {
+  private readonly completed = new Set<string>();
+  /** What Station's record says, for a chat with one session. */
+  readonly turnEnd = ({
+    sessionId,
+    turnId,
+  }: {
+    sessionId: string;
+    turnId: string;
+  }) =>
+    this.completed.has(`${sessionId} ${turnId}`)
+      ? ({ kind: 'completed', sessionId } as const)
+      : ({ kind: 'open' } as const);
   private listener:
     | ((event: { event: string; data?: Record<string, unknown> }) => void)
     | undefined;
@@ -67,6 +83,7 @@ class FakeEventBus {
     threadId: string,
     outputText: string,
   ): void {
+    this.completed.add(`${threadId} ${turnId}`);
     this.listener?.({
       event: SERVER_EVENTS.ORCHESTRATION_EVENT,
       data: {
@@ -839,6 +856,7 @@ describe('DiscordGatewayService', () => {
       },
       executeForegroundMessage,
       eventBus,
+      turnEnd: eventBus.turnEnd,
       deliverMessage: async () => {},
     });
 
@@ -907,6 +925,7 @@ describe('DiscordGatewayService', () => {
       homeDir: directory,
       logger: silentLogger,
       eventBus,
+      turnEnd: eventBus.turnEnd,
       socketFactory: () => {
         const socket = new FakeSocket();
         sockets.push(socket);
@@ -968,6 +987,7 @@ describe('DiscordGatewayService', () => {
       homeDir: directory,
       logger: silentLogger,
       eventBus,
+      turnEnd: eventBus.turnEnd,
       socketFactory: () => {
         const socket = new FakeSocket();
         sockets.push(socket);
@@ -1052,6 +1072,7 @@ test('Reach from requires a bound, enabled channel and linked owner for Discord 
     logger: silentLogger,
     socketFactory: () => socket,
     eventBus: bus,
+    turnEnd: bus.turnEnd,
     executeForegroundMessage,
     deliverMessage,
     readTranscript: () => 'The requested summary.',
@@ -1227,4 +1248,253 @@ test('Reach from requires a bound, enabled channel and linked owner for Discord 
   } finally {
     await gateway.stop();
   }
+});
+
+// Registered after the folders' clean-up, so it runs before they go.
+const toClose: (() => Promise<void>)[] = [];
+afterEach(async () => {
+  for (const close of toClose.splice(0)) await close();
+});
+
+/**
+ * A channel's chat with Station's own records and readers: `chat` went on in
+ * `chat-next`, as after an engine that ended. Only the socket is a stand-in.
+ */
+function recordedChat() {
+  const directory = home();
+  new DiscordGatewayConfigurationStore(directory).write(
+    configuration({
+      enabled: true,
+      token: 'test-token',
+      sessionBindings: [
+        {
+          guildId: '1'.repeat(18),
+          channelId: '2'.repeat(18),
+          sessionId: 'chat',
+        },
+      ],
+      identities: [
+        {
+          discordUserId: '3'.repeat(18),
+          stationIdentity: 'human:local:operator',
+          capabilities: ['turn:start', 'transcript:read'],
+        },
+      ],
+    }),
+  );
+  const store = new EventStore(join(directory, 'events.sqlite'));
+  const chats = new OrchestrationService({
+    adapterRegistry: { register() {}, get: () => undefined, list: () => [] },
+    eventBus: new EventBus(),
+    eventStore: store,
+    logger: { debug: vi.fn(), warn: vi.fn() },
+  } as never);
+  let second = 0;
+  const append = (threadId: string, event: Record<string, unknown>) =>
+    store.appendEvent({
+      eventId: `event-${++second}`,
+      threadId,
+      provider: 'claude',
+      createdAt: new Date(1_800_000_000_000 + second * 1000).toISOString(),
+      ...event,
+    } as never);
+  const begin = (threadId: string) => {
+    const at = new Date(1_800_000_000_000).toISOString();
+    store.upsertSession({
+      provider: 'claude',
+      threadId,
+      status: 'ready',
+      createdAt: at,
+      updatedAt: at,
+    });
+    append(threadId, {
+      method: 'session.started',
+      sessionId: threadId,
+      metadata: { userId: 'human:local:operator' },
+    });
+  };
+  begin('chat');
+  store.reserveNextConversationSession({
+    conversationId: 'chat',
+    predecessorSessionId: 'chat',
+    proposedSessionId: 'chat-next',
+    createdAt: new Date(1_800_000_000_000).toISOString(),
+  });
+  begin('chat-next');
+  begin('another-chat');
+  const turn = (
+    threadId: string,
+    turnId: string,
+    end: 'turn.completed' | 'turn.aborted' | undefined,
+    words = '',
+  ) => {
+    append(threadId, { method: 'turn.started', turnId, prompt: 'hello' });
+    if (words)
+      append(threadId, {
+        method: 'content.text-delta',
+        turnId,
+        itemId: `${turnId}-text`,
+        delta: words,
+      });
+    if (end)
+      append(threadId, {
+        method: end,
+        turnId,
+        ...(end === 'turn.completed'
+          ? { outputText: words, finishReason: 'stop' }
+          : { reason: 'stopped' }),
+      });
+  };
+  toClose.push(async () => {
+    await chats.shutdown();
+    store.close();
+  });
+  const eventBus = new FakeEventBus();
+  const delivered: string[] = [];
+  let sends = 0;
+  /** What the engine has done by the time the send returns. */
+  let meanwhile: (turnId: string) => void = () => {};
+  const open = () => {
+    const sockets: FakeSocket[] = [];
+    const service = new DiscordGatewayService({
+      homeDir: directory,
+      logger: silentLogger,
+      eventBus,
+      socketFactory: () => {
+        const socket = new FakeSocket();
+        sockets.push(socket);
+        return socket;
+      },
+      executeForegroundMessage: async () => {
+        const providerTurnId = `turn-${++sends}`;
+        meanwhile(providerTurnId);
+        return { providerTurnId };
+      },
+      ...discordAnswers(store, chats),
+      deliverMessage: async ({ content }) => {
+        delivered.push(content);
+        return { externalMessageId: '8'.repeat(18) };
+      },
+    });
+    service.start();
+    toClose.unshift(() => service.stop());
+    return {
+      service,
+      say: (id: string) => emitMessage(sockets[0], { id }),
+    };
+  };
+  return {
+    ...{ append, turn, eventBus, delivered, open },
+    during: (act: (turnId: string) => void) => {
+      meanwhile = act;
+    },
+    sends: () => sends,
+  };
+}
+
+describe('the answer a channel waits for', () => {
+  test('is the one of the session that wrote it, when the chat went on in another', async () => {
+    const chat = recordedChat();
+    const { say } = chat.open();
+    say('message-1');
+    await vi.waitFor(() => expect(chat.sends()).toBe(1));
+    chat.turn(
+      'chat-next',
+      'turn-1',
+      'turn.completed',
+      'The ferry leaves at 8.',
+    );
+    chat.eventBus.emitTurnCompleted('turn-1', 'chat-next', '');
+    await vi.waitFor(() =>
+      expect(chat.delivered).toEqual(['The ferry leaves at 8.']),
+    );
+  });
+
+  test('is never the one of another chat whose turn has the same number', async () => {
+    const chat = recordedChat();
+    const { say } = chat.open();
+    say('message-1');
+    await vi.waitFor(() => expect(chat.sends()).toBe(1));
+    chat.turn('another-chat', 'turn-1', 'turn.completed', 'Not for here.');
+    chat.eventBus.emitTurnCompleted('turn-1', 'another-chat', 'Not for here.');
+    await settle();
+    expect(chat.delivered).toEqual([]);
+    chat.turn('chat-next', 'turn-1', 'turn.completed', 'The ferry is late.');
+    chat.eventBus.emitTurnCompleted('turn-1', 'chat-next', '');
+    await vi.waitFor(() =>
+      expect(chat.delivered).toEqual(['The ferry is late.']),
+    );
+  });
+
+  test.each(['before', 'after'] as const)(
+    'arrives when it ended %s Station knew that the channel waits, and the next message runs',
+    async (when) => {
+      const chat = recordedChat();
+      const { say } = chat.open();
+      const answer = (turnId: string) =>
+        chat.turn('chat-next', turnId, 'turn.completed', `Answer ${turnId}`);
+      // Nobody tells the gateway: its record is all it has.
+      if (when === 'before') chat.during(answer);
+      say('message-1');
+      await vi.waitFor(() => expect(chat.sends()).toBe(1));
+      if (when === 'after') answer('turn-1');
+      else
+        await vi.waitFor(() =>
+          expect(chat.delivered).toEqual(['Answer turn-1']),
+        );
+      say('message-2');
+      await vi.waitFor(() => expect(chat.sends()).toBe(2));
+      expect(chat.delivered[0]).toBe('Answer turn-1');
+      expect(chat.delivered.join()).not.toContain('already running');
+    },
+  );
+
+  test('one that Station missed while it was off arrives when it starts, and only once', async () => {
+    const chat = recordedChat();
+    const before = chat.open();
+    before.say('message-1');
+    await vi.waitFor(() => expect(chat.sends()).toBe(1));
+    await before.service.stop();
+    chat.turn(
+      'chat-next',
+      'turn-1',
+      'turn.completed',
+      'The ferry leaves at 8.',
+    );
+    chat.open();
+    await vi.waitFor(() =>
+      expect(chat.delivered).toEqual(['The ferry leaves at 8.']),
+    );
+    chat.eventBus.emitTurnCompleted('turn-1', 'chat-next', '');
+    await settle();
+    expect(chat.delivered).toHaveLength(1);
+  });
+
+  test('one that never comes is said so, and the channel is free again; an open one keeps it busy', async () => {
+    const chat = recordedChat();
+    const { say } = chat.open();
+    say('message-1');
+    await vi.waitFor(() => expect(chat.sends()).toBe(1));
+    chat.turn('chat-next', 'turn-1', undefined);
+    // Codex goes on by itself after this one.
+    chat.append('chat-next', {
+      provider: 'codex',
+      method: 'runtime.error',
+      turnId: 'turn-1',
+      message: 'Reconnecting',
+      retriable: true,
+    });
+    say('message-2');
+    await vi.waitFor(() =>
+      expect(chat.delivered).toEqual([
+        'A Station turn is already running for this channel. Please wait for it to finish.',
+      ]),
+    );
+    chat.turn('chat-next', 'turn-1', 'turn.aborted');
+    say('message-3');
+    await vi.waitFor(() => expect(chat.sends()).toBe(2));
+    expect(chat.delivered.slice(1)).toEqual([
+      "This answer didn't finish. Ask again.",
+    ]);
+  });
 });

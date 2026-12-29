@@ -1988,7 +1988,7 @@ test('the phone menu starts a chat by keyboard and waits for a tap to focus the 
   fixture.mobile = true;
   const keyboard = userEvent.setup();
   await openDraft({ runSetup: false });
-  const trigger = screen.getByRole('button', { name: 'More start options' });
+  const trigger = screen.getByRole('button', { name: 'Composer actions' });
   trigger.focus();
   await keyboard.keyboard('{Enter}');
   const action = await screen.findByRole('menuitem', {
@@ -1998,7 +1998,9 @@ test('the phone menu starts a chat by keyboard and waits for a tap to focus the 
   expect(action.getAttribute('aria-keyshortcuts')).toBe(
     mac ? 'Meta+Shift+Enter' : 'Control+Shift+Enter',
   );
-  if (document.activeElement !== action) await keyboard.keyboard('{ArrowDown}');
+  const attach = screen.getByRole('menuitem', { name: 'Attach files' });
+  expect(document.activeElement).toBe(attach);
+  await keyboard.keyboard('{ArrowDown}');
   expect(document.activeElement).toBe(action);
   await keyboard.keyboard('{Enter}');
   await waitFor(() => expect(starts).toHaveLength(1));

@@ -194,8 +194,9 @@ const TURN_INGRESS: Record<string, [Classification, string]> = {
   ],
 };
 
+// Include the exported entry points wrapped by boundStart as well as calls.
 const TURN_DISPATCH =
-  /type: 'sendTurn'|type: 'steerTurn'|'steerTurn' as const|'sendTurn' as const|continueAsRecordedActor\(|continueExecutionTargetMessage\(|executeExecutionTargetMessage\(|executeForegroundMessage\(|submitSteer\(|dispatchWithReceipt\(|orchestrationService\.dispatch\(|orchestration\.dispatch\(|sessions\.dispatch\(|deps\.dispatch\(\{|\.submit\(\{/;
+  /type: 'sendTurn'|type: 'steerTurn'|'steerTurn' as const|'sendTurn' as const|continueAsRecordedActor\(|(?:(?:continue|execute)ExecutionTargetMessage|executeForegroundMessage)(?:\s*=\s*boundStart)?\(|submitSteer\(|dispatchWithReceipt\(|orchestrationService\.dispatch\(|orchestration\.dispatch\(|sessions\.dispatch\(|deps\.dispatch\(\{|\.submit\(\{/;
 
 describe('who may mark a turn as the person (#4827)', () => {
   test('the mark is decided only at the three composer seams', () => {

@@ -1,6 +1,10 @@
 import { isNarrowedDeviceRequest } from '../../security/narrowed-operator-device.js';
 import { personStreamCarries } from '../../security/person-stream-audience.js';
 import { UnavailableAgentProviderAmbiguousError } from '../../services/execution-target/execution-target-resolver.js';
+import {
+  START_REMAINING_HEADER,
+  withStartDeadline,
+} from '../../services/execution-target/start-deadline.js';
 
 export { isCreateRequestHandle as isForegroundDispatchHandle } from '../../services/orchestration/create-request-claims.js';
 
@@ -55,6 +59,8 @@ import {
 } from '@kontourai/station-contracts/environment-security';
 import {
   CONTINUATION_WORKSPACE_REFUSAL_CODES,
+  ENGINE_NO_ANSWER_CODE,
+  ENGINE_NOT_READY_CODE,
   type EnvironmentRef,
   EXECUTION_CREDENTIAL_CHANGED_CODE,
   EXECUTION_ENGINE_CHANGED_CODE,
@@ -2975,6 +2981,13 @@ export function createOrchestrationRoutes(
   },
 ): Hono {
   const app = new Hono();
+  for (const path of ['/chat/*', '/delegations']) {
+    app.use(path, (c, next) =>
+      c.req.method === 'POST'
+        ? withStartDeadline(next, c.req.header(START_REMAINING_HEADER))
+        : next(),
+    );
+  }
   /**
    * Readers held to Project roles: they get a chat without its folder. Asked
    * once per request; one that can't be told is held (fail closed).
@@ -6972,13 +6985,15 @@ export function createOrchestrationRoutes(
           },
           403,
         );
-      // The caller's stated engine no longer holds: a conflict with the
-      // current binding, carrying its code so a delegating caller can tell it
+      // The caller's stated engine no longer holds or can't take work now: a
+      // conflict with the current binding, carrying its code so a delegating caller can tell it
       // from malformed input. Nothing was started.
       if (
         wrappedCode === PARALLEL_WRITER_REFUSED_CODE ||
         wrappedCode === EXECUTION_ENGINE_CHANGED_CODE ||
         wrappedCode === EXECUTION_CREDENTIAL_CHANGED_CODE ||
+        wrappedCode === ENGINE_NO_ANSWER_CODE ||
+        wrappedCode === ENGINE_NOT_READY_CODE ||
         wrappedCode === WORKTREE_UNAVAILABLE_CODE ||
         (wrappedCode !== undefined &&
           continuationWorkspaceCodes.has(wrappedCode))

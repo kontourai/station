@@ -4150,10 +4150,13 @@ describe('TaskWorkspaceView', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Delete unsafe.html' }));
     const [, options] = deleteOutputMutation.mutate.mock.calls[0];
     act(() => options.onError(new Error('Still in use')));
-    expect(screen.getByRole('alert').textContent).toMatch(
-      /Couldn’t delete.*Try again in a moment\./i,
+    const refusal = within(
+      screen.getByRole('alertdialog', { name: 'Delete “unsafe.html”?' }),
+    ).getByRole('status');
+    expect(refusal.textContent).toMatch(
+      /Couldn’t delete “unsafe\.html”.*Try again in a moment\./i,
     );
-    expect(screen.getByRole('alert').textContent).not.toContain('Still in use');
+    expect(refusal.textContent).not.toContain('Still in use');
   });
 
   test('renders PNG only from the exact safe server receipt and revokes its URL', async () => {

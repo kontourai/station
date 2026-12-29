@@ -20,8 +20,8 @@ interface PageRowProps {
   statusPlacement?: 'aside' | 'label';
   control?: ReactNode;
   /**
-   * How the last change to this row's control ended (a `WriteOutcome` chip):
-   * before the control, and on its own line on a phone.
+   * How the last change to this row's control ended (`SettledOutcome`): over
+   * the gap below the row, so that no row moves.
    */
   outcome?: ReactNode;
   /**
@@ -30,6 +30,8 @@ interface PageRowProps {
    * and without a description it lies over the gap below the control.
    */
   notice?: AttachedNoticeMessage | null;
+  /** Of the notice's text, for the control it is about. */
+  noticeId?: string;
   /**
    * What the row's own button opens: under the row at its full width, so the
    * button that was pressed stays where it is.
@@ -72,6 +74,7 @@ export function PageRow({
   control,
   outcome,
   notice,
+  noticeId,
   opened,
   children,
   className,
@@ -89,6 +92,7 @@ export function PageRow({
     'page-row',
     linked && 'page-row--linked',
     notice !== undefined && 'page-row--notice',
+    outcome && 'page-row--outcome',
     onSelect && control && 'page-row--separate-action',
     className,
   ]
@@ -157,16 +161,15 @@ export function PageRow({
           (notice === undefined ? (
             <div className="page-row__description">{description}</div>
           ) : (
-            <AttachedNotice notice={notice}>
+            <AttachedNotice notice={notice} id={noticeId}>
               <div className="page-row__description">{description}</div>
             </AttachedNotice>
           ))}
         {children}
       </div>
-      {(asideStatus || control || outcome || chevron) && (
+      {(asideStatus || control || chevron) && (
         <div className="page-row__aside">
           {asideStatus}
-          {outcome && <div className="page-row__outcome">{outcome}</div>}
           {control && <div className="page-row__control">{control}</div>}
           {chevron && (
             <span className="page-row__chevron" aria-hidden="true">
@@ -176,8 +179,9 @@ export function PageRow({
         </div>
       )}
       {!description && notice !== undefined && (
-        <AttachedNotice place="over" notice={notice} />
+        <AttachedNotice place="over" notice={notice} id={noticeId} />
       )}
+      {outcome}
       {opened && <div className="page-row__opened">{opened}</div>}
     </Row>
   );

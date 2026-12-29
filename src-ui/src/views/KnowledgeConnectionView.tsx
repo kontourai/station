@@ -4,7 +4,7 @@ import {
   useSaveModelConnectionMutation,
   useTestVectorDbConnectionMutation,
 } from '@kontourai/station-sdk';
-import { useId, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import { getPathForView } from '../app-shell/routing';
 import { Button } from '../components/Button';
 import { DisclosureToggle } from '../components/DisclosureToggle';
@@ -24,6 +24,7 @@ import { Empty, ErrorState, Skeleton } from '../components/state';
 import { useNavigation } from '../contexts/NavigationContext';
 import { useScopedProjectsQuery } from '../contexts/ProjectsContext';
 import { useCloseShortcut } from '../hooks/useCloseShortcut';
+import { useOverflows } from '../hooks/useOverflows';
 import { useUnsavedGuard } from '../hooks/useUnsavedGuard';
 import { modelProviderDisplayLabel } from '../utils/modelProviderDisplay';
 import { plural } from '../utils/plural';
@@ -44,6 +45,10 @@ import {
 import { LeftoverLibraries } from './LeftoverLibraries';
 import './KnowledgeConnectionView.css';
 import './editor-layout.css';
+
+const searchExplanation =
+  'Station turns project files and your saved notes into a search index agents can look things up in.';
+const chooseModel = 'Choose a search model';
 
 /** Project links shown until the person asks for all of them. */
 const MAX_PROJECT_LINKS = 12;
@@ -89,6 +94,12 @@ export function KnowledgeConnectionView() {
     findModelConnectionById(connections, status?.embedding?.id) ??
     fallbackEmbedding;
 
+  const details = useRef<HTMLDivElement>(null);
+  const detailsId = useId();
+  const needsMore = useOverflows(details);
+  const [showAll, setShowAll] = useState(false);
+  // Keep the same button through the render before overflow is measured again.
+  const [moreFocused, setMoreFocused] = useState(false);
   const [advancedOpen, setAdvancedOpen] = useState(false);
   const advancedId = useId();
   const [dataDir, setDataDir] = useState<string | null>(null);
@@ -173,6 +184,7 @@ export function KnowledgeConnectionView() {
     statusQuery.isLoading ||
     (!status && !statusQuery.isError);
   const failed = connectionsQuery.isError || statusQuery.isError;
+  const heading = authority ? 'Agent index' : 'Agents can search your files';
 
   return (
     <>
@@ -192,116 +204,169 @@ export function KnowledgeConnectionView() {
               indexReady={!failed && searchOn}
             />
           )}
-          {loading ? (
-            <Skeleton variant="block" />
-          ) : failed || !status ? (
-            <ErrorState
-              variant="compact"
-              title="Couldn't load Knowledge."
-              description="Station could not read whether search is on."
-              action={
-                <Button
-                  size="sm"
-                  onClick={() => {
-                    void connectionsQuery.refetch();
-                    void statusQuery.refetch();
-                  }}
+          <div className="knowledge-status__slot">
+            {/* The same wrapping header, action and three fact rows size every
+                result. The measuring copy never exposes a second control. */}
+            <div className="knowledge-status__measure" inert aria-hidden="true">
+              <PageSection
+                title={
+                  <span className="knowledge-status__title">
+                    <span data-label={heading} />
+                    <StatusChip tone="neutral">
+                      <span data-label="Off" />
+                    </StatusChip>
+                  </span>
+                }
+                description={
+                  authority ? undefined : (
+                    <span data-label={searchExplanation} />
+                  )
+                }
+                actions={
+                  <Button disabled>
+                    <span data-label={chooseModel} />
+                  </Button>
+                }
+              >
+                <div className="page-facts" />
+              </PageSection>
+            </div>
+            {loading ? (
+              <Skeleton variant="block" height="100%" />
+            ) : failed || !status ? (
+              <ErrorState
+                variant={authority ? 'compact' : 'prominent'}
+                title="Couldn't load Knowledge."
+                description="Station could not read whether search is on."
+                action={
+                  <Button
+                    size="sm"
+                    onClick={() => {
+                      void connectionsQuery.refetch();
+                      void statusQuery.refetch();
+                    }}
+                  >
+                    Retry
+                  </Button>
+                }
+              />
+            ) : (
+              <div
+                className="knowledge-status__result"
+                ref={details}
+                data-expanded={showAll || undefined}
+              >
+                <PageSection
+                  id={detailsId}
+                  className="knowledge-status__status"
+                  headingAs="h2"
+                  title={
+                    <span className="knowledge-status__title">
+                      {heading}
+                      <StatusChip tone={searchOn ? 'positive' : 'neutral'}>
+                        {searchOn ? 'On' : 'Off'}
+                      </StatusChip>
+                    </span>
+                  }
+                  description={
+                    authority
+                      ? blocked
+                        ? `Check the connection for ${blocked.name}.`
+                        : undefined
+                      : searchOn
+                        ? searchExplanation
+                        : blocked
+                          ? `No search model is ready, so search is off. ${blocked.name} can't be used until it's fixed.`
+                          : 'Search is off until Station has a model that can make search embeddings.'
+                  }
+                  actions={
+                    <Button onClick={() => navigate(changeSearchModelPath)}>
+                      {searchOn
+                        ? 'Change search model'
+                        : blocked
+                          ? 'Fix search model'
+                          : chooseModel}
+                    </Button>
+                  }
                 >
-                  Retry
-                </Button>
-              }
-            />
-          ) : (
-            <PageSection
-              className="knowledge-status__status"
-              headingAs="h2"
-              title={
-                <span className="knowledge-status__title">
-                  {authority ? 'Agent index' : 'Agents can search your files'}
-                  <StatusChip tone={searchOn ? 'positive' : 'neutral'}>
-                    {searchOn ? 'On' : 'Off'}
-                  </StatusChip>
-                </span>
-              }
-              description={
-                authority
-                  ? blocked
-                    ? `Check the connection for ${blocked.name}.`
-                    : undefined
-                  : searchOn
-                    ? 'Station turns project files and your saved notes into a search index agents can look things up in.'
-                    : blocked
-                      ? `No search model is ready, so search is off. ${blocked.name} can't be used until it's fixed.`
-                      : 'Search is off until Station has a model that can make search embeddings.'
-              }
-              actions={
-                <Button onClick={() => navigate(changeSearchModelPath)}>
-                  {searchOn
-                    ? 'Change search model'
-                    : blocked
-                      ? 'Fix search model'
-                      : 'Choose a search model'}
-                </Button>
-              }
-            >
-              <dl className="page-facts">
-                <dt>Search model</dt>
-                <dd>
-                  {blocked ? (
-                    <>
-                      {blocked.name}
-                      <span className="knowledge-status__quiet">
-                        {' · Not ready'}
-                      </span>
-                    </>
-                  ) : searchModel ? (
-                    <>
-                      {searchModel}
-                      {embeddingProvider && (
-                        <span className="knowledge-status__quiet">
-                          {' · '}
-                          {modelProviderDisplayLabel(embeddingProvider.type)}
-                        </span>
-                      )}
-                    </>
-                  ) : (
-                    'None chosen'
-                  )}
-                </dd>
-                <dt>Indexed</dt>
-                <dd>
-                  {stats?.totalChunks ? (
-                    <>
-                      {`${stats.totalChunks.toLocaleString()} ${stats.totalChunks === 1 ? 'piece' : 'pieces'}`}
-                      {stats.indexedProjectCount !== undefined &&
-                        stats.indexedProjectCount > 0 && (
-                          <span className="knowledge-status__quiet">
-                            {' · from '}
-                            {plural(stats.indexedProjectCount, 'project')}
-                          </span>
-                        )}
-                    </>
-                  ) : (
-                    'Nothing yet'
-                  )}
-                </dd>
-                {stats?.lastIndexedAt && (
-                  <>
-                    <dt>Last updated</dt>
+                  <dl className="page-facts">
+                    <dt>Search model</dt>
                     <dd>
-                      {relativeTimeAgoFromIso(stats.lastIndexedAt)}
-                      {stats.lastIndexedProjectName && (
-                        <span className="knowledge-status__quiet">
-                          {' · '}
-                          {stats.lastIndexedProjectName}
-                        </span>
+                      {blocked ? (
+                        <>
+                          {blocked.name}
+                          <span className="knowledge-status__quiet">
+                            {' · Not ready'}
+                          </span>
+                        </>
+                      ) : searchModel ? (
+                        <>
+                          {searchModel}
+                          {embeddingProvider && (
+                            <span className="knowledge-status__quiet">
+                              {' · '}
+                              {modelProviderDisplayLabel(
+                                embeddingProvider.type,
+                              )}
+                            </span>
+                          )}
+                        </>
+                      ) : (
+                        'None chosen'
                       )}
                     </dd>
-                  </>
-                )}
-              </dl>
-            </PageSection>
-          )}
+                    <dt>Indexed</dt>
+                    <dd>
+                      {stats?.totalChunks ? (
+                        <>
+                          {`${stats.totalChunks.toLocaleString()} ${stats.totalChunks === 1 ? 'piece' : 'pieces'}`}
+                          {stats.indexedProjectCount !== undefined &&
+                            stats.indexedProjectCount > 0 && (
+                              <span className="knowledge-status__quiet">
+                                {' · from '}
+                                {plural(stats.indexedProjectCount, 'project')}
+                              </span>
+                            )}
+                        </>
+                      ) : (
+                        'Nothing yet'
+                      )}
+                    </dd>
+                    {stats?.lastIndexedAt && (
+                      <>
+                        <dt>Last updated</dt>
+                        <dd>
+                          {relativeTimeAgoFromIso(stats.lastIndexedAt)}
+                          {stats.lastIndexedProjectName && (
+                            <span className="knowledge-status__quiet">
+                              {' · '}
+                              {stats.lastIndexedProjectName}
+                            </span>
+                          )}
+                        </dd>
+                      </>
+                    )}
+                  </dl>
+                  {(needsMore || showAll || moreFocused) && (
+                    <div className="knowledge-status__more">
+                      <Button
+                        variant="ghost"
+                        tone="link"
+                        size="sm"
+                        aria-controls={detailsId}
+                        aria-expanded={showAll}
+                        onFocus={() => setMoreFocused(true)}
+                        onBlur={() => setMoreFocused(false)}
+                        onClick={() => setShowAll(!showAll)}
+                      >
+                        {showAll ? 'Show less' : 'Show all'}
+                      </Button>
+                    </div>
+                  )}
+                </PageSection>
+              </div>
+            )}
+          </div>
 
           <PageGroup label="What gets searched">
             <PageGroupList>

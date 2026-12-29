@@ -102,6 +102,8 @@ function conjuncts(expression: string): string[] {
 }
 
 type Context = {
+  cancelled?: boolean;
+  plan?: string;
   vars: Record<string, string>;
   ref: string;
   workflowRef: string;
@@ -128,6 +130,7 @@ function gateAllows(expression: string, context: Context): boolean {
     const known: Record<string, string> = {
       'github.ref': context.ref,
       'github.workflow_ref': context.workflowRef,
+      'needs.plan.result': context.plan ?? 'success',
       'needs.plan.outputs.reserved': context.reserved,
       'needs.assemble.result': context.assemble,
       'needs.assemble.outputs.verified': context.verified,
@@ -150,6 +153,7 @@ function gateAllows(expression: string, context: Context): boolean {
     return list.includes(context.workflowRef);
   };
   return conjuncts(expression).every((part) => {
+    if (part === '!cancelled()') return !context.cancelled;
     const member = membership(part);
     if (member !== null) return member;
     const comparison = part.match(/^(.+?) (==|!=) (.+)$/);
@@ -297,6 +301,12 @@ describe('portable Nightly publication workflow: the owner gate', () => {
     // one disjunct bypass the variable.
     expect(gate).not.toMatch(/always\(\)|\|\||success\(\)|failure\(\)/);
     expect(publish.needs).toEqual(['plan', 'assemble']);
+    expect(gateAllows(gate, { ...enabledNightly, cancelled: true })).toBe(
+      false,
+    );
+    expect(gateAllows(gate, { ...enabledNightly, plan: 'failure' })).toBe(
+      false,
+    );
     // The plan reports `reserved` only after re-reading the reservation tag.
     const plan = publication.jobs.plan.steps?.find(
       (step) =>
@@ -331,7 +341,11 @@ describe('portable Nightly publication workflow: token, secret and effect scope'
     expect(publication.permissions).toEqual({ contents: 'read' });
     for (const [id, job] of Object.entries(publication.jobs))
       expect(job.permissions, id).toEqual(
-        id === 'publish' ? { contents: 'write' } : { contents: 'read' },
+        id === 'publish'
+          ? { contents: 'write' }
+          : ['check-archives', 'verify-archives'].includes(id)
+            ? { contents: 'read', actions: 'read' }
+            : { contents: 'read' },
       );
     expect(JSON.stringify(publication)).not.toContain('id-token');
   });
@@ -342,6 +356,13 @@ describe('portable Nightly publication workflow: token, secret and effect scope'
     for (const [id, job] of Object.entries(publication.jobs)) {
       if (id === 'publish') continue;
       const inspected = structuredClone(job);
+      if (['check-archives', 'verify-archives'].includes(id)) {
+        const read = inspected.steps?.find((step) =>
+          step.run?.includes('gh api --paginate --slurp'),
+        );
+        expect(read?.env?.GH_TOKEN).toBe(expr('github.token'));
+        delete read?.env?.GH_TOKEN;
+      }
       if (id === 'plan') {
         expect(inspected.permissions).toEqual({ contents: 'read' });
         const historySteps = (inspected.steps ?? []).filter(
@@ -805,8 +826,8 @@ describe('Nightly caller', () => {
     expect(readFileSync(outputPath, 'utf8')).toBe(output);
   });
 
-  it('hands the callee contents: write and nothing else', () => {
-    expect(caller.permissions).toEqual({ contents: 'write' });
+  it('passes Actions read for allocation checks alongside the publisher permission', () => {
+    expect(caller.permissions).toEqual({ contents: 'write', actions: 'read' });
   });
 });
 

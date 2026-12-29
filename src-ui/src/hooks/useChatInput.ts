@@ -808,7 +808,7 @@ export function useChatInput({
       overrideAttachments?: FileAttachment[],
       options?: {
         /**
-         * Ambient, model-facing context (timezone, geolocation, …) delivered
+         * Ambient, model-facing context (timezone, attached files, …) delivered
          * out-of-band (archive#685) — never spliced into the sent/persisted text.
          */
         ambientContext?: string;

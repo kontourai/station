@@ -196,6 +196,24 @@ export default function LogsTab() {
           }
         />
       ) : null}
+      {data?.journalOwnerMismatch ? (
+        <LastingState>
+          <ErrorState
+            variant="compact"
+            title="Station couldn't record this start."
+            description="A different Windows account or the Administrators group owns the file."
+            action={
+              <details>
+                <summary>Details</summary>
+                <p>
+                  On the computer running Station, rename the file named in the
+                  startup message, then restart Station.
+                </p>
+              </details>
+            }
+          />
+        </LastingState>
+      ) : null}
       {data?.notKept ? (
         <LastingState>
           <ErrorState

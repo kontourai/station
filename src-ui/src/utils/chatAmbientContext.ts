@@ -1,7 +1,7 @@
 /**
  * Decide whether a send should carry ambient, model-facing context (#685).
  *
- * The composed context (timezone, geolocation, …) is delivered OUT-OF-BAND
+ * The composed context (timezone, attached files, …) is delivered OUT-OF-BAND
  * via the send path's `ambientContext` field — never spliced into the typed
  * message — so the rendered and persisted user turn stays exactly what the
  * user typed.

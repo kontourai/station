@@ -1565,6 +1565,8 @@ non-retryable.
 | `acp_resume_configuration_changed` | `conflict` | `false` |
 | `acp-transport-closed` | `unavailable` | `true` |
 | `adoption_continuation_in_progress` | `busy` | `true` |
+| `agent_configuration_changed` | `conflict` | `false` |
+| `agent_start_cancelled` | `cancelled` | `false` |
 | `agents_refreshing` | `busy` | `true` |
 | `approval-escalation-requires-restart` | `warning` | `false` |
 | `approval-full-access-not-granted` | `permission_denied` | `false` |
@@ -1619,6 +1621,8 @@ non-retryable.
 | `engine-decision-not-sent` | `warning` | `false` |
 | `engine-decision-unacknowledged` | `warning` | `false` |
 | `engine-memory-exhausted` | `engine_crashed` | `true` |
+| `engine_no_answer` | `unavailable` | `true` |
+| `engine_not_ready` | `unavailable` | `true` |
 | `engine_proxy_unavailable` | `provider_error` | `false` |
 | `engine_owner_only` | `permission_denied` | `false` |
 | `access_ended` | `permission_denied` | `false` |
@@ -2672,6 +2676,15 @@ them. `PullRequestFeedbackStatus` gains the `fix-budget` pause reason and
 `TaskLaneRung` the `fixAttemptsUsed` rung. See
 [Task-owned pull requests](../decisions/task-owned-pull-requests.md).
 
+`TaskRecord.repairStop` (`IsolatedRepairStop`) says why Station blocked an
+isolated repair's Task and whether a model request may have been sent. It is
+optional, any status change clears it, and `isolatedRepairStopWords` puts it into
+words. A Task store carrying it is refused by Station builds that predate it.
+`TaskLaneRung` gains `repairStopped`; a delivery's reason gains
+`repair-not-started`, `repair-result-unknown` and `docker_repairs_on_windows`. A
+Feature Preview may carry `unavailable`: why it cannot be turned on on this
+Station's computer.
+
 `project-room-coordinator` defines the `#general` coordinator (#5063): the
 Project's limits (`ProjectRoomCoordinatorSettings`, parsed by
 `parseProjectRoomCoordinatorSettings`, defaulted by
@@ -3092,6 +3105,13 @@ incoming pushes; none of those three is a credential. The response also includes
 `payloadKey`, a secret 32-byte AES-GCM key the phone uses to open sealed content.
 Do not log or expose the full registration response. Android package and iOS
 bundle allowlists are separate constants.
+
+`NativePushIosRegistrationRequest` requires at least one of `token`
+(the Live Activity push-to-start token) and `alertToken` (the APNs device
+token for ordinary alerts). Both must belong to the same app and APNs
+environment. Each registration replaces the previous token set, so send
+both to keep both features. Hosts that require the Live Activity token
+return 400 for an alerts-only request.
 
 The [registration route](../../src-server/routes/operations/native-push-routes.ts)
 requires the caller's paired-device identity and agent-activity eligibility;

@@ -1003,7 +1003,10 @@ function LayoutStackHost({
           label={`${paneEntry.descriptor.name} ${presentation.turnedOff ? 'is turned off' : 'unavailable'}`}
           description={
             presentation.turnedOff ? (
-              <TurnedOffReason {...presentation} />
+              // With a layout to turn on, the reason stands over its button.
+              presentation.turnedOff.layout ? undefined : (
+                <TurnedOffReason {...presentation} />
+              )
             ) : (
               `${presentation.reasonLabel}${presentation.actionLabel ? ` Next: ${presentation.actionLabel}.` : ''}`
             )
@@ -1012,7 +1015,11 @@ function LayoutStackHost({
             presentation.reviewExtensions ? (
               <StationExtensionsAccess onlyWhenOff />
             ) : presentation.turnedOff?.layout ? (
-              <TurnOnLayout layout={presentation.turnedOff.layout} />
+              <TurnOnLayout layout={presentation.turnedOff.layout}>
+                <p className="empty__description">
+                  <TurnedOffReason {...presentation} />
+                </p>
+              </TurnOnLayout>
             ) : presentation.state === 'temporarily-unavailable' &&
               !presentation.pending ? (
               <TroubleshootAction

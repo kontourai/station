@@ -16,7 +16,10 @@ import { z } from 'zod';
 import { envelopeError } from './client/api-error-message';
 import { type ApiRequestScope, getJson, mutateJson } from './client/http';
 import { unlessDeadline } from './client/request-deadline';
-import { invalidateEngineReadiness } from './server-events';
+import {
+  forgetEngineReadiness,
+  invalidateEngineReadiness,
+} from './server-events';
 
 export type {
   EngineHostAuthStatus,
@@ -385,8 +388,11 @@ export function useEngineSignInAttemptQuery(
       // A sign-in that finished here emits no engine status event, so this
       // client re-reads readiness itself; the default for new chats waits on
       // it (#5401).
-      if (attempt?.state === 'succeeded' && before?.state !== 'succeeded')
-        invalidateEngineReadiness(client);
+      if (attempt?.state === 'succeeded' && before?.state !== 'succeeded') {
+        if (attempt.operation === 'sign-out')
+          forgetEngineReadiness(client, connectionId);
+        else invalidateEngineReadiness(client);
+      }
       return attempt;
     },
     enabled,
@@ -431,6 +437,11 @@ export function useEngineSignInMutation(
         publishCompletion(client, scope, connectionId, attempt);
       client.setQueryData(attemptKey(scope, connectionId), attempt);
     },
+    // Another window may have one running: then its link and "Cancel" are here.
+    onError: () =>
+      client.invalidateQueries({
+        queryKey: attemptKey(scope, connectionId),
+      }),
     retry: false,
     gcTime: 0,
   });
@@ -454,8 +465,10 @@ export function useEngineCredentialMutation(
           ),
         ),
       ) as EngineSignInView,
-    onSuccess: (view) =>
-      client.setQueryData(viewKey(scope, connectionId), view),
+    onSuccess: (view) => {
+      client.setQueryData(viewKey(scope, connectionId), view);
+      forgetEngineReadiness(client, connectionId);
+    },
     retry: false,
     gcTime: 0,
   });
@@ -563,8 +576,10 @@ export function useEngineHostAuthSignOutMutation(
           ),
         ),
       ) as EngineSignInView,
-    onSuccess: (view) =>
-      client.setQueryData(viewKey(scope, connectionId), view),
+    onSuccess: (view) => {
+      client.setQueryData(viewKey(scope, connectionId), view);
+      forgetEngineReadiness(client, connectionId);
+    },
     retry: false,
     gcTime: 0,
   });

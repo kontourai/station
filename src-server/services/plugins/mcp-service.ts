@@ -280,6 +280,9 @@ export class ToolServerChangedError extends Error {
   }
 }
 
+/** Rejected while checking the saved definition, before saving or connecting. */
+export class ToolServerWriteRefused extends Error {}
+
 export class MCPService {
   /**
    * Pending consent flows keyed by `oauthFlowKey`. An instance-owned
@@ -620,7 +623,7 @@ export class MCPService {
 
   private assertMutableIntegration(id: string): void {
     if (this.isLiveContributedIntegration(id)) {
-      throw new Error(
+      throw new ToolServerWriteRefused(
         'Package-supplied integration definitions are read-only; uninstall or update the owning package instead',
       );
     }
@@ -674,7 +677,7 @@ export class MCPService {
       if (options?.createOnly)
         throw new Error('A tool server with this name already exists.');
       if (!options?.personChange && !options?.changedBy)
-        throw new Error(
+        throw new ToolServerWriteRefused(
           'Package-supplied integration definitions are read-only',
         );
       const { expectedRevision, ...writeOptions } = options ?? {};
@@ -711,14 +714,14 @@ export class MCPService {
         options?.expectedReview &&
         (!existing || this.executionReview(existing) !== options.expectedReview)
       )
-        throw new Error(
+        throw new ToolServerWriteRefused(
           'The tool server changed. Review its saved settings again.',
         );
       if (
         Object.hasOwn(def, 'secretEnvRefs') &&
         !sameSecretEnvRefs(def.secretEnvRefs, existing?.secretEnvRefs)
       ) {
-        throw new Error(
+        throw new ToolServerWriteRefused(
           'Secret bindings can be changed only through the operator binding API.',
         );
       }
@@ -727,7 +730,7 @@ export class MCPService {
         Object.keys(existing.secretEnvRefs).length > 0 &&
         changesBoundChildExecutionIdentity(existing, def)
       ) {
-        throw new Error(
+        throw new ToolServerWriteRefused(
           'Unbind secret bindings before changing an integration execution configuration.',
         );
       }
@@ -737,7 +740,7 @@ export class MCPService {
         Object.hasOwn(def.oauthClient, 'clientSecretRef') &&
         def.oauthClient.clientSecretRef !== existingSecretRef
       ) {
-        throw new Error(
+        throw new ToolServerWriteRefused(
           'Secret bindings can be changed only through the operator binding API.',
         );
       }
@@ -841,13 +844,13 @@ export class MCPService {
     this.assertMutableIntegration(id);
     const loaded = await this.loadIntegrationWithOwnership(id);
     if (loaded.contributed) {
-      throw new Error(
+      throw new ToolServerWriteRefused(
         'Package-supplied integration definitions are read-only; uninstall or update the owning package instead',
       );
     }
     const existing = loaded.definition;
     if (enabled && existing.executionReviewRequired && !expectedReview)
-      throw new Error('Review the saved tool server again.');
+      throw new ToolServerWriteRefused('Review the saved tool server again.');
     const updated =
       !enabled && toolServerOAuthResourceIdentity(existing)
         ? withAuthorizationRequired(
@@ -1488,9 +1491,9 @@ export class MCPService {
       const loaded = await this.loadIntegrationWithOwnership(id);
       const existing = loaded.definition;
       if (existing.executionReviewRequired && !expectedReview)
-        throw new Error('Review the saved tool server again.');
+        throw new ToolServerWriteRefused('Review the saved tool server again.');
       if (expectedReview && this.executionReview(existing) !== expectedReview)
-        throw new Error(
+        throw new ToolServerWriteRefused(
           'The tool server changed. Review its saved settings again.',
         );
       if (existing.credentialOwnership) {

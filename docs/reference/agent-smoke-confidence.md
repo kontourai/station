@@ -9,25 +9,28 @@ Opening New Chat or Customize never sends a prompt.
 - **Prerequisites ready** — required binaries/auth checks currently pass.
 - **Live catalog** — the runtime returned a live model or capability catalog.
 - **Smoke passed** — one explicitly requested chat turn completed within the
-  bounded timeout and its assistant response, after outer whitespace is
-  trimmed, was exactly `STATION_SMOKE_OK`.
+  bounded timeout and the engine answered with `STATION_SMOKE_OK`: alone,
+  whatever is wrapped around it, or in one short sentence. A sentence that
+  repeats the request, or speaks of an error, a limit or a sign-in, doesn't count.
 
 The latest smoke result is reported separately as `not-tested`, `passed`, or
 `failed`. A failed smoke keeps independently proven catalog evidence visible,
 while its failure reason and next action remain explicit. Smoke proof is fresh
 for 24 hours; stale proof no longer promotes a connection to `smoke-passed`.
-The receipt must also match the current connection configuration. A newer
+The receipt must also match the current connection configuration, and goes when
+somebody signs the engine in or out, or saves or removes its key. A newer
 connection check can outrank an older smoke receipt; a passing smoke does not
 hide a later authentication refusal.
 
 Receipts are stored in `connection-smoke.json` under `STATION_HOME`. They contain
 connection/provider/model identifiers, a configuration fingerprint, timing,
 status, a one-turn limit and redacted failure metadata. The receipt does not
-store the prompt, assistant response or session events. Runtime errors undergo
-bounded pattern redaction; this is not a guarantee that every provider's
+store the prompt, assistant response or session events. After a failed check the
+engine's words, redacted and cut to 500 characters, go to whoever ran it and
+nowhere else. Runtime errors undergo bounded pattern redaction; this is not a guarantee that every provider's
 arbitrary error text is free of sensitive content.
 
-An exact smoke confirmation proves only this bounded connectivity exchange. It
+A passed smoke proves only this bounded connectivity exchange. It
 does not prove the UI or CLI send paths, project working-directory behavior or
 project switching, history or inbox agreement, attachments, self-change, or
 phone/native behavior.
@@ -43,7 +46,10 @@ authentication failures; missing binaries and other prerequisites still block it
 When the catalog is temporarily empty, a previously selected model can be checked
 against the engine instead of being refused solely by a stale catalog. A non-empty
 catalog that excludes that model still refuses it. A failed check is presented as
-**Check failed**, and only a proven successful turn restores runtime auth health.
+**Check failed** with **Check again**, which runs it once more without asking first.
+An answer that isn't the expected one is presented as **Unclear answer**: the engine
+took a message and answered, so it can be used. Only a proven successful turn
+restores runtime auth health.
 After a sign-in that followed a refusal, screens stop saying that it has expired,
 but Station keeps the refusal until a message has been answered; another refusal
 shows at once.

@@ -259,7 +259,9 @@ interface PopupAttempt {
 }
 
 /** A launch failure recognised from the browser's own stderr. */
-export type ChromiumLaunchFailure = 'sandbox-unavailable';
+export type ChromiumLaunchFailure =
+  | 'sandbox-unavailable'
+  | 'mac-sandbox-blocked';
 
 /**
  * Pure: the known fatal cause in a Chromium stderr excerpt, if any.
@@ -274,6 +276,10 @@ function classifyChromiumStderr(
 ): ChromiumLaunchFailure | undefined {
   if (/FATAL:[^\]\n]*\] No usable sandbox!/.test(stderr))
     return 'sandbox-unavailable';
+  // The Mac helper reports this before the GPU process dies. SIGTRAP and
+  // the GPU failure alone have other causes.
+  if (/^aperitif: Failed to initialize sandbox\r?$/m.test(stderr))
+    return 'mac-sandbox-blocked';
   return undefined;
 }
 
@@ -887,6 +893,19 @@ function settleWithin<T>(
   ]).finally(() => clearTimeout(timer));
 }
 
+// The pipe can close before stderr drains, even after the version check
+// succeeds if the first renderer dies while attaching.
+async function browserExitAfterPipeClose(
+  launch: ChromiumLaunch,
+  error: CdpTransportClosedError,
+) {
+  const reason = await settleWithin(launch.exited, LAUNCH_EXIT_GRACE_MS);
+  return new BrowserHostExitedError(
+    reason ?? error.message,
+    launch.failure?.(),
+  );
+}
+
 /** A bounded host step that did not finish in time. */
 class HostStepTimeoutError extends Error {
   constructor(what: string, ms: number) {
@@ -1105,6 +1124,8 @@ export class ChromiumServerHost implements BrowserHost {
     } catch (error) {
       if (targetId)
         await this.closeTarget(targetId, 'open-failure').catch(() => {});
+      if (error instanceof CdpTransportClosedError)
+        throw await browserExitAfterPipeClose(running.launch, error);
       throw error;
     } finally {
       running.creating -= 1;
@@ -1403,6 +1424,7 @@ export class ChromiumServerHost implements BrowserHost {
           throw error;
         },
       );
+      this.exitFailure = launch.failure?.();
       this.markExited(reason);
     });
     try {
@@ -1421,17 +1443,9 @@ export class ChromiumServerHost implements BrowserHost {
         await this.verifyWebRtcPolicy(running);
       return running;
     } catch (error) {
-      // A browser that dies at launch closes its pipe first, so the pending
-      // command fails as "transport closed" before the exit, and the stderr
-      // explaining it, is known. Wait briefly for the exit so the error says
-      // why the browser could not start.
       const failure =
         error instanceof CdpTransportClosedError
-          ? new BrowserHostExitedError(
-              (await settleWithin(launch.exited, LAUNCH_EXIT_GRACE_MS)) ??
-                error.message,
-              launch.failure?.(),
-            )
+          ? await browserExitAfterPipeClose(launch, error)
           : error instanceof BrowserHostExitedError
             ? new BrowserHostExitedError(error.reason, launch.failure?.())
             : // A browser that hangs instead of exiting could not start
@@ -2551,11 +2565,18 @@ export class ChromiumServerHost implements BrowserHost {
           if (!entry || !isAllowedBrowserUrl(entry.url))
             return refuse(method, 'url-not-allowed');
         }
-        const result = await running.launch.transport.send<R>(
-          method,
-          params,
-          sessionId,
-        );
+        let result: R;
+        try {
+          result = await running.launch.transport.send<R>(
+            method,
+            params,
+            sessionId,
+          );
+        } catch (error) {
+          if (error instanceof CdpTransportClosedError)
+            throw await browserExitAfterPipeClose(running.launch, error);
+          throw error;
+        }
         if (method === 'Emulation.setDeviceMetricsOverride') {
           const viewport = params as BrowserViewport;
           for (const target of running.targets.values())

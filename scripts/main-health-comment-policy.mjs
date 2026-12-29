@@ -769,6 +769,40 @@ export function unsuccessfulJobs(jobs = []) {
 }
 
 /**
+ * Require positive evidence for every missing job, including those beyond
+ * the annotation lookup limit. A failed step or a lost runner stays red.
+ *
+ * @param {{id: number, conclusion: string, runner_id?: number, runner_name?: string, steps?: unknown[]}[]} jobs
+ * @param {{jobId: number, annotation_level: string, message: string}[]} annotations
+ */
+export function onlyUnassignedJobs(jobs, annotations) {
+  const missing = jobs.filter(
+    (job) => job.conclusion !== 'success' && job.conclusion !== 'skipped',
+  );
+  return (
+    missing.length > 0 &&
+    missing.every((job) => {
+      const failures = annotations.filter(
+        (item) => item.jobId === job.id && item.annotation_level === 'failure',
+      );
+      return (
+        job.conclusion === 'cancelled' &&
+        job.runner_id === 0 &&
+        job.runner_name === '' &&
+        Array.isArray(job.steps) &&
+        job.steps.length === 0 &&
+        failures.length > 0 &&
+        failures.every(
+          (item) =>
+            item.message ===
+            'The job was not acquired by Runner of type hosted even after multiple attempts',
+        )
+      );
+    })
+  );
+}
+
+/**
  * Who cancelled a run, from its jobs' check-run annotations. GitHub records
  * the cause only there; the run and job objects say `cancelled` either way.
  * Every pattern below is a verbatim annotation from a real run (fixtures in
@@ -777,6 +811,7 @@ export function unsuccessfulJobs(jobs = []) {
  * - `person`: "The run was canceled by @login." Writes nothing: someone chose it.
  * - `superseded`: "Canceling since a higher priority waiting request for
  *   <group> exists". Writes nothing: the newer run carries the verdict.
+ * - `timeout`: a job exceeded its maximum execution time. Reported.
  * - `infrastructure`: GitHub gave up on the job ("not acquired by Runner",
  *   "lost communication with the server"). Reported.
  * - `unknown`: anything else, including a cancel with no annotation at all
@@ -788,7 +823,7 @@ export function unsuccessfulJobs(jobs = []) {
  * run that was stuck waiting for a runner is still a person's decision.
  *
  * @param {{message?: unknown}[]} annotations
- * @returns {'person' | 'superseded' | 'infrastructure' | 'unknown'}
+ * @returns {'person' | 'superseded' | 'timeout' | 'infrastructure' | 'unknown'}
  */
 export function classifyCancellation(annotations = []) {
   const messages = (annotations ?? []).map((annotation) =>
@@ -804,6 +839,14 @@ export function classifyCancellation(annotations = []) {
     )
   )
     return 'superseded';
+  if (
+    messages.some((message) =>
+      /^The job has exceeded the maximum execution time of (?:\d+h)?\d+m\d+s$/.test(
+        message,
+      ),
+    )
+  )
+    return 'timeout';
   if (
     messages.some((message) =>
       /not acquired by Runner of type|lost communication with the server/.test(
@@ -905,12 +948,18 @@ export function renderTrackerBody({
   notes = [],
   cancelCause = null,
 }) {
-  const lead =
-    conclusion !== 'cancelled'
-      ? 'A watched workflow failed on main.'
-      : cancelCause === 'infrastructure'
-        ? 'A watched workflow never completed on main: GitHub cancelled it (no runner took the job, or the runner was lost).'
-        : 'A watched workflow was cancelled on main and the cause was not recognised: not a person, not a newer run in its concurrency group, not a lost runner. Check who or what cancelled it.';
+  let lead = 'A watched workflow failed on main.';
+  if (conclusion === 'cancelled') {
+    if (cancelCause === 'timeout')
+      lead =
+        'GitHub cancelled a watched workflow on main because a job exceeded its time limit.';
+    else if (cancelCause === 'infrastructure')
+      lead =
+        'A watched workflow never completed on main: GitHub cancelled it (no runner took the job, or the runner was lost).';
+    else
+      lead =
+        'A watched workflow was cancelled on main and the cause was not recognised. Check who or what cancelled it.';
+  }
   const shown = normalizeFailures(failures);
   const sections = [
     TRACKER_MARKER,

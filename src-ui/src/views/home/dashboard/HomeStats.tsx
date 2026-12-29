@@ -499,11 +499,11 @@ export function CardNotice({
 }) {
   return (
     <div
-      className="held-read-note"
+      className="home-board__notice"
       role="status"
       data-in-rows={inRows || undefined}
     >
-      <span className="held-read-note__glyph" aria-hidden="true">
+      <span className="home-board__notice-glyph" aria-hidden="true">
         <WarningGlyph />
       </span>
       <span>

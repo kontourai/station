@@ -12,9 +12,9 @@ class TimezoneContextProvider
   implements MessageContextProvider
 {
   readonly id = 'timezone';
-  readonly name = 'Timezone';
+  readonly name = 'Time zone';
   readonly description =
-    'Tells the model your time zone, so it knows what time it is for you.';
+    'Tells the agent your time zone, for example America/Denver.';
 
   private _enabled = true;
 

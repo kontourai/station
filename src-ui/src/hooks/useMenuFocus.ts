@@ -363,6 +363,14 @@ export function useMenuFocusHandlers<T extends HTMLElement>(
     askClose,
   ]);
 
+  useMenuArrowKeys(isOpen, containerRef);
+  return { containerRef, dismissOnEscape: dismissMenuOnEscape };
+}
+
+export function useMenuArrowKeys(
+  isOpen: boolean,
+  containerRef: RefObject<HTMLElement | null>,
+) {
   /**
    * Roving focus, for a `role="menu"` container ONLY.
    *
@@ -371,10 +379,8 @@ export function useMenuFocusHandlers<T extends HTMLElement>(
    * wearing the role. Home/End because a seven-row menu is exactly where "back
    * to the top" is worth a key.
    *
-   * The role gate is DERIVED from the container, not an opt-in flag a caller
-   * could forget or claim wrongly, and it is the load-bearing part: this hook's
-   * other three effects serve every portalled popover, and two of its consumers
-   * are not menus. `NotificationHistory` is a SCROLLING list of headings and
+   * Check the role on the container because `useMenuFocus` also serves
+   * popovers without a menu. `NotificationHistory` is a list of headings and
    * per-card Allow/Deny buttons, so swallowing Arrow keys killed keyboard
    * scrolling outright and made focus wrap between two destructive actions;
    * `OverflowMenu` deliberately never claimed the role (see its own comment on
@@ -430,6 +436,4 @@ export function useMenuFocusHandlers<T extends HTMLElement>(
     container.addEventListener('keydown', onKeyDown);
     return () => container.removeEventListener('keydown', onKeyDown);
   }, [isOpen, containerRef]);
-
-  return { containerRef, dismissOnEscape: dismissMenuOnEscape };
 }

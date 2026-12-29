@@ -698,7 +698,7 @@
       "raw-select:select": 2
     },
     "src-ui/src/components/chat-dock/JobProposalCard.tsx": {
-      "inserted-notice:ErrorState": 2
+      "inserted-notice:ErrorState": 1
     },
     "src-ui/src/components/chat-dock/SessionContextCard.css": {
       "legacy-token:--border-primary": 2,
@@ -1021,7 +1021,7 @@
       "raw-select:select": 1,
       "literal-alert:p": 1,
       "raw-checkbox:input": 1,
-      "inserted-notice:ErrorState": 3,
+      "inserted-notice:ErrorState": 1,
       "loose-message:p": 1,
       "loose-message:span": 1
     },

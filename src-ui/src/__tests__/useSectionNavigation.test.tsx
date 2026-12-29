@@ -4,6 +4,27 @@
 
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
+
+// The shell's container, as a number.
+const shell = vi.hoisted(() => {
+  const kept = new Map<string, number>();
+  const pageScroll = {
+    at: 0,
+    traversed: false,
+    openAt: vi.fn((top: number) => {
+      pageScroll.at = top;
+    }),
+    keep: (page: string) => void kept.set(page, pageScroll.at),
+    kept: (page: string) => kept.get(page) ?? 0,
+  };
+  return pageScroll;
+});
+vi.mock('../app-shell/useScrollRestoration', () => ({ pageScroll: shell }));
+vi.mock('../lib/page-presses', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../lib/page-presses')>()),
+  arrivedByTraversal: () => shell.traversed,
+}));
+
 import { useSectionNavigation } from '../hooks/useSectionNavigation';
 
 const sections = ['models', 'agents', 'knowledge'] as const;
@@ -59,50 +80,118 @@ describe('useSectionNavigation', () => {
       '',
       '/customize/knowledge?section=knowledge',
     );
-    const scrollIntoView = vi.fn();
+    shell.openAt.mockClear();
 
     renderHook(() => useSectionNavigation(sections, 'models'));
     const target = document.createElement('section');
     target.id = 'section-knowledge';
-    target.scrollIntoView = scrollIntoView;
+    target.tabIndex = -1;
     document.body.append(target);
 
-    await waitFor(() => expect(scrollIntoView).toHaveBeenCalledOnce());
+    await waitFor(() => expect(document.activeElement).toBe(target));
+    expect(shell.openAt.mock.calls).toEqual([[0]]);
     target.remove();
   });
 
-  test.each([
-    ['its heading is in view', 768, 116, 0],
-    ['it starts under the picker of a small phone', 640, 322, 0],
-    ['it starts further down', 768, 900, 1],
-    ['little of it would show', 640, 480, 1],
-    ['it has been scrolled past', 768, -300, 1],
-  ])(
-    'a section opened by its address when %s',
-    async (_, height, top, scrolls) => {
-      vi.stubGlobal('innerHeight', height);
-      window.history.replaceState(
-        {},
-        '',
-        '/customize/knowledge?section=agents',
-      );
+  test('a page opens at its top, by its address and from the menu', async () => {
+    window.history.replaceState({}, '', '/customize/knowledge?section=agents');
+    const pages = ['agents', 'knowledge'].map((id) => {
       const target = document.createElement('section');
-      target.id = 'section-agents';
+      target.id = `section-${id}`;
       target.tabIndex = -1;
-      target.style.scrollMarginTop = '88px';
-      target.scrollIntoView = vi.fn();
-      target.getBoundingClientRect = () => new DOMRect(0, top, 600, 400);
       document.body.append(target);
-      try {
-        renderHook(() => useSectionNavigation(sections, 'models'));
-        await waitFor(() => expect(document.activeElement).toBe(target));
-        expect(target.scrollIntoView).toHaveBeenCalledTimes(scrolls);
-      } finally {
-        target.remove();
-        vi.unstubAllGlobals();
-      }
-    },
-  );
+      return target;
+    });
+    shell.openAt.mockClear();
+    try {
+      const { result } = renderHook(() =>
+        useSectionNavigation(sections, 'models'),
+      );
+      await waitFor(() => expect(document.activeElement).toBe(pages[0]));
+      expect(shell.openAt.mock.calls).toEqual([[0]]);
+      act(() => result.current.navigateToSection('knowledge'));
+      await waitFor(() => expect(document.activeElement).toBe(pages[1]));
+      expect(shell.openAt.mock.calls).toEqual([[0], [0]]);
+    } finally {
+      for (const page of pages) page.remove();
+    }
+  });
+
+  test('Back brings a person to where they were on the page before', async () => {
+    window.history.replaceState({}, '', '/customize/knowledge?section=agents');
+    const pages = ['agents', 'knowledge'].map((id) => {
+      const target = document.createElement('section');
+      target.id = `section-${id}`;
+      target.tabIndex = -1;
+      document.body.append(target);
+      return target;
+    });
+    try {
+      const { result, unmount } = renderHook(() =>
+        useSectionNavigation(sections, 'models'),
+      );
+      shell.at = 700;
+      act(() => result.current.navigateToSection('knowledge'));
+      expect(shell.at).toBe(0);
+      shell.at = 90;
+      act(() => window.history.back());
+      await waitFor(() => expect(document.activeElement).toBe(pages[0]));
+      expect(shell.at).toBe(700);
+      act(() => window.history.forward());
+      await waitFor(() => expect(document.activeElement).toBe(pages[1]));
+      expect(shell.at).toBe(90);
+      unmount();
+
+      // Coming back from another route, the shell restores the place itself.
+      shell.openAt.mockClear();
+      shell.traversed = true;
+      renderHook(() => useSectionNavigation(sections, 'models'));
+      expect(shell.openAt).not.toHaveBeenCalled();
+    } finally {
+      shell.traversed = false;
+      shell.at = 0;
+      for (const page of pages) page.remove();
+    }
+  });
+
+  test('the page list opens at its top, and Back returns to its place', async () => {
+    window.history.replaceState({}, '', '/customize/knowledge');
+    shell.openAt.mockClear();
+    const { result, unmount } = renderHook(() =>
+      useSectionNavigation(sections, 'models'),
+    );
+    expect(shell.openAt.mock.calls).toEqual([[0]]);
+    shell.at = 240;
+    act(() => result.current.navigateToSection('knowledge'));
+    act(() => window.history.back());
+    await waitFor(() => expect(shell.at).toBe(240));
+    expect(result.current.hasSection).toBe(false);
+    unmount();
+    shell.at = 0;
+  });
+
+  test('a link to one field leaves the scrolling to that field', async () => {
+    window.history.replaceState(
+      {},
+      '',
+      '/customize/knowledge?section=agents&highlight=one-field',
+    );
+    const target = document.createElement('section');
+    target.id = 'section-agents';
+    target.tabIndex = -1;
+    document.body.append(target);
+    shell.openAt.mockClear();
+    try {
+      renderHook(() => useSectionNavigation(sections, 'models'));
+      // At once, so an old place cannot arrive after the field is in view.
+      expect(shell.openAt.mock.calls).toEqual([[0]]);
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      expect(shell.openAt.mock.calls).toEqual([[0]]);
+      expect(document.activeElement).not.toBe(target);
+    } finally {
+      target.remove();
+    }
+  });
 
   test('removes an invalid section without dropping unrelated query state', async () => {
     window.history.replaceState(
@@ -154,25 +243,6 @@ describe('useSectionNavigation', () => {
     expect(secondFocus).toHaveBeenCalled();
     first.remove();
     second.remove();
-  });
-
-  test('a selected-panel page can focus its section without scrolling the page', () => {
-    const target = document.createElement('section');
-    target.id = 'section-agents';
-    target.tabIndex = -1;
-    target.scrollIntoView = vi.fn();
-    document.body.append(target);
-    try {
-      const { result } = renderHook(() =>
-        useSectionNavigation(sections, 'models', { scrollOnNavigate: false }),
-      );
-      act(() => result.current.navigateToSection('agents'));
-      expect(document.activeElement).toBe(target);
-      expect(target.scrollIntoView).not.toHaveBeenCalled();
-      expect(window.location.search).toBe('?keep=1&section=agents');
-    } finally {
-      target.remove();
-    }
   });
 
   test('leaves the destination section intact when navigating away from Settings', () => {
@@ -237,7 +307,7 @@ describe('useSectionNavigation', () => {
       const section = document.createElement('section');
       section.id = 'section-knowledge';
       section.tabIndex = -1;
-      section.scrollIntoView = vi.fn();
+      shell.openAt.mockClear();
       const modal = document.createElement(
         kind === 'native-startup' ? 'dialog' : 'div',
       );
@@ -258,7 +328,7 @@ describe('useSectionNavigation', () => {
         );
         expect(result.current.activeSection).toBe('knowledge');
         expect(document.activeElement).toBe(choice);
-        expect(section.scrollIntoView).not.toHaveBeenCalled();
+        expect(shell.openAt).not.toHaveBeenCalled();
       } finally {
         section.remove();
         modal.remove();

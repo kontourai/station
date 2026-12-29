@@ -99,6 +99,7 @@ import {
 } from './task-experiences';
 import { automationItemRows } from './task-workspace/AutomationItemDetails';
 import { AutomationStepChoices } from './task-workspace/AutomationStepChoices';
+import { RepairStop } from './task-workspace/RepairStop';
 import { TaskCapabilityPath } from './task-workspace/TaskCapabilityPath';
 import { TaskLearningPanel } from './task-workspace/TaskLearningPanel';
 import { TaskMemoryPanel } from './task-workspace/TaskMemoryPanel';
@@ -1053,6 +1054,9 @@ function TaskWorkspaceContent({
           <SkeletonBlock count={2} label="Loading the Task" />
         )}
         <div className="page-columns__main" hidden={resultFirst}>
+          {graph.task.status === 'blocked' && graph.task.repairStop ? (
+            <RepairStop stop={graph.task.repairStop} />
+          ) : null}
           {/* #5869: a Needs you row opens here, so a stepped automation's
               open question is answerable first. */}
           {graph.task.automation?.steps?.question ? (

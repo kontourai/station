@@ -563,6 +563,7 @@ describe('CI verification workflow contracts', () => {
       '.github/workflows/ios-rust-cache-warm.yml',
       // Push-only, path-filtered; its main push run is the only Seatbelt run.
       '.github/workflows/seatbelt-kernel.yml',
+      '.github/workflows/room-copy-platforms.yml',
     ];
     const intendedTargetNames = intendedTargetFiles.map((targetFile) => {
       const target = workflowDocuments.find(({ file }) => file === targetFile)

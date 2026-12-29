@@ -1,6 +1,7 @@
 /**
- * #3161: a pull request an EXTERNAL engine (Claude Code, Codex, an ACP agent)
- * declares through the `declare_pull_request` Station Control tool.
+ * #3161: a pull request or a file an EXTERNAL engine (Claude Code, Codex, an
+ * ACP agent) declares through the `declare_pull_request` and `declare_file`
+ * Station Control tools.
  *
  * Station's own engine declares an output with a native tool call whose
  * authority is a grant bound to its turn (`native-output-turn-grant.ts`). An
@@ -22,12 +23,17 @@
  * anything by itself.
  */
 import { randomUUID } from 'node:crypto';
+import { realpath } from 'node:fs/promises';
+import { isAbsolute, relative, resolve } from 'node:path';
 import { servicePrincipal } from '@kontourai/station-contracts/principal';
 import type { DeclaredOutputDescriptor } from '@kontourai/station-contracts/session-output-declaration';
 import {
   createNativeOutputDeclarationOperation,
+  type DeclaredFileRefusal,
+  DeclaredFileRefusedError,
   type NativeOutputDeclarationOperation,
   type NativeOutputTerminalAdmission,
+  readWorkspaceFile,
 } from '../../runtime/native-output-declaration.js';
 import {
   createNativeOutputGrantAuthority,
@@ -35,26 +41,28 @@ import {
   type NativeOutputGrantAuthority,
 } from '../../runtime/native-output-turn-grant.js';
 import { createKeyedSerialQueue } from '../../utils/keyed-serial-queue.js';
+import { isCanonicalPathStrictlyWithin } from '../../utils/path-containment.js';
 
-export type StationControlPullRequestDeclarationOutcome =
+export type StationControlDeclarationOutcome =
   | 'declared'
   | 'already-declared'
   | 'no-active-turn';
 
 /** Why a declaration was refused; the route answers each with fixed copy. */
-export type StationControlPullRequestUnavailableReason =
+export type StationControlDeclarationUnavailableReason =
   | 'unconfigured'
   | 'too-many-declarations'
   | 'no-workspace'
   | 'unreadable-identity'
   | 'turn-closed'
-  | 'not-admitted';
+  | 'not-admitted'
+  | DeclaredFileRefusal;
 
-/** The pull request could not be read, or could not be admitted, as asked. */
-export class StationControlPullRequestUnavailableError extends Error {
-  constructor(readonly reason: StationControlPullRequestUnavailableReason) {
-    super(`Station Control pull request declaration refused: ${reason}`);
-    this.name = 'StationControlPullRequestUnavailableError';
+/** The output could not be read, or could not be admitted, as asked. */
+export class StationControlDeclarationUnavailableError extends Error {
+  constructor(readonly reason: StationControlDeclarationUnavailableReason) {
+    super(`Station Control declaration refused: ${reason}`);
+    this.name = 'StationControlDeclarationUnavailableError';
   }
 }
 
@@ -80,7 +88,7 @@ export interface StationControlActiveTurn {
   isCurrent(): boolean;
 }
 
-interface StationControlPullRequestDeclarationDeps {
+interface StationControlDeclarationDeps {
   /** The session's running turn; `undefined` when it has none. */
   activeTurn(sessionId: string): StationControlActiveTurn | undefined;
   workspaceRoot(sessionId: string): string | undefined;
@@ -90,7 +98,8 @@ interface StationControlPullRequestDeclarationDeps {
    * than guess).
    */
   declaredPullRequests(sessionId: string): PullRequestDescriptor[] | null;
-  resolver: {
+  /** Absent when this Station reads no pull requests; files need none. */
+  resolver?: {
     read(
       input: StationControlPullRequestIdentity & {
         nativeId: string;
@@ -101,14 +110,23 @@ interface StationControlPullRequestDeclarationDeps {
       input: StationControlPullRequestIdentity & { workingDirectory: string },
     ): Promise<PullRequestDescriptor | null>;
   };
+  /** Stores a declared file's content with the chat; see the operation. */
+  keepFile?: (bytes: Buffer) => boolean;
 }
 
-export interface StationControlPullRequestDeclarations {
+export interface StationControlDeclarations {
   declare(input: {
     sessionId: string;
     pullRequest: StationControlPullRequestIdentity;
     label?: string;
-  }): Promise<StationControlPullRequestDeclarationOutcome>;
+  }): Promise<StationControlDeclarationOutcome>;
+  /** `path` is relative to the session's folder, or absolute inside it. */
+  declareFile(input: {
+    sessionId: string;
+    path: string;
+    mediaType?: string;
+    label?: string;
+  }): Promise<StationControlDeclarationOutcome>;
   takeTerminalAdmissions(
     sessionId: string,
     turnId: string,
@@ -150,16 +168,19 @@ const identityOf = (descriptor: PullRequestDescriptor) => ({
   ref: descriptor.ref,
 });
 
-export function createStationControlPullRequestDeclarations(
-  deps: StationControlPullRequestDeclarationDeps,
-): StationControlPullRequestDeclarations {
+export function createStationControlDeclarations(
+  deps: StationControlDeclarationDeps,
+): StationControlDeclarations {
   const authority: NativeOutputGrantAuthority =
     createNativeOutputGrantAuthority();
   const operation: NativeOutputDeclarationOperation =
     createNativeOutputDeclarationOperation({
       authority,
       workspaceForCall: (facts) => facts.workspaceRoot,
-      readPullRequest: (input) => deps.resolver.read(input),
+      ...(deps.resolver
+        ? { readPullRequest: (input) => deps.resolver!.read(input) }
+        : {}),
+      ...(deps.keepFile ? { keepFile: deps.keepFile } : {}),
       // The engine keeps working long after it declares (waiting on CI, on
       // review): a declaration waits for its turn, not for 60 seconds.
       retention: 'turn-lease',
@@ -229,7 +250,7 @@ export function createStationControlPullRequestDeclarations(
   ) => {
     const durable = deps.declaredPullRequests(sessionId);
     if (!durable)
-      throw new StationControlPullRequestUnavailableError(
+      throw new StationControlDeclarationUnavailableError(
         'too-many-declarations',
       );
     return () =>
@@ -254,15 +275,17 @@ export function createStationControlPullRequestDeclarations(
     sessionId: string,
     pullRequest: StationControlPullRequestIdentity,
   ) => {
+    if (!deps.resolver)
+      throw new StationControlDeclarationUnavailableError('unconfigured');
     const workspaceRoot = deps.workspaceRoot(sessionId);
     if (!workspaceRoot)
-      throw new StationControlPullRequestUnavailableError('no-workspace');
+      throw new StationControlDeclarationUnavailableError('no-workspace');
     const exact = await deps.resolver.readIdentity({
       ...pullRequest,
       workingDirectory: workspaceRoot,
     });
     if (!exact)
-      throw new StationControlPullRequestUnavailableError(
+      throw new StationControlDeclarationUnavailableError(
         'unreadable-identity',
       );
     return exact;
@@ -272,37 +295,26 @@ export function createStationControlPullRequestDeclarations(
   const admit = async (
     sessionId: string,
     turn: StationControlActiveTurn,
-    exact: PullRequestDescriptor,
-    label: string | undefined,
+    output: Parameters<NativeOutputDeclarationOperation['declare']>[1],
   ): Promise<'declared' | 'no-active-turn'> => {
     const grant = grantFor(sessionId, turn);
     // A server-minted call id: the model names no call, session or turn.
     const scope = grant ? authority.bindNativeCall(grant, randomUUID()) : null;
     if (!scope)
-      throw new StationControlPullRequestUnavailableError('turn-closed');
+      throw new StationControlDeclarationUnavailableError('turn-closed');
     try {
-      await operation.declare(scope, {
-        ...(label === undefined ? {} : { label }),
-        pullRequest: {
-          provider: exact.provider,
-          host: exact.host,
-          owner: exact.repository.owner,
-          repository: exact.repository.name,
-          ref: exact.ref,
-          nativeId: exact.nativeId,
-        },
-      });
+      await operation.declare(scope, output);
     } catch {
       // The operation's text names its own seams; the caller gets one answer.
       if (!deps.activeTurn(sessionId)) return 'no-active-turn';
-      throw new StationControlPullRequestUnavailableError('not-admitted');
+      throw new StationControlDeclarationUnavailableError('not-admitted');
     }
     return 'declared';
   };
 
   const run = async (
-    input: Parameters<StationControlPullRequestDeclarations['declare']>[0],
-  ): Promise<StationControlPullRequestDeclarationOutcome> => {
+    input: Parameters<StationControlDeclarations['declare']>[0],
+  ): Promise<StationControlDeclarationOutcome> => {
     const { sessionId, pullRequest } = input;
     const turn = deps.activeTurn(sessionId);
     if (!turn) return 'no-active-turn';
@@ -314,12 +326,78 @@ export function createStationControlPullRequestDeclarations(
     const still = deps.activeTurn(sessionId);
     if (!still || still.turnId !== turn.turnId) return 'no-active-turn';
     if (alreadyDeclared()) return 'already-declared';
-    return admit(sessionId, turn, exact, input.label);
+    return admit(sessionId, turn, {
+      ...(input.label === undefined ? {} : { label: input.label }),
+      pullRequest: {
+        provider: exact.provider,
+        host: exact.host,
+        owner: exact.repository.owner,
+        repository: exact.repository.name,
+        ref: exact.ref,
+        nativeId: exact.nativeId,
+      },
+    });
+  };
+
+  /** The file as it is now, by the same rules as Station's own engine. */
+  const readFile = async (
+    root: string,
+    { path, mediaType }: { path: string; mediaType?: string },
+  ) => {
+    try {
+      // These engines mostly name files by their full path.
+      const folder = isAbsolute(path)
+        ? [root, await realpath(root)].find((own) =>
+            isCanonicalPathStrictlyWithin(own, resolve(path)),
+          )
+        : undefined;
+      const requestedPath = folder ? relative(folder, resolve(path)) : path;
+      return (await readWorkspaceFile({ root, requestedPath, mediaType }))
+        .descriptor;
+    } catch (error) {
+      throw new StationControlDeclarationUnavailableError(
+        error instanceof DeclaredFileRefusedError ? error.reason : 'not-a-file',
+      );
+    }
+  };
+
+  const runFile = async (
+    input: Parameters<StationControlDeclarations['declareFile']>[0],
+  ): Promise<StationControlDeclarationOutcome> => {
+    const { sessionId, label } = input;
+    const turn = deps.activeTurn(sessionId);
+    if (!turn) return 'no-active-turn';
+    const root = deps.workspaceRoot(sessionId);
+    if (!root)
+      throw new StationControlDeclarationUnavailableError('no-workspace');
+    const { relativePath, digest, mediaType } = await readFile(root, input);
+    const still = deps.activeTurn(sessionId);
+    if (!still || still.turnId !== turn.turnId) return 'no-active-turn';
+    // The same version again in one turn is one hand-over. A changed file is
+    // a new one, and so is the same file in a later turn.
+    if (
+      operation
+        .pendingDescriptors(sessionId, turn.turnId)
+        .some(
+          (pending) =>
+            pending.kind === 'workspace-file' &&
+            pending.relativePath === relativePath &&
+            pending.digest === digest,
+        )
+    )
+      return 'already-declared';
+    return admit(sessionId, turn, {
+      ...(label === undefined ? {} : { label }),
+      file: { path: relativePath, ...(mediaType ? { mediaType } : {}) },
+    });
   };
 
   return {
     declare(input) {
       return queues.run(input.sessionId, () => run(input));
+    },
+    declareFile(input) {
+      return queues.run(input.sessionId, () => runFile(input));
     },
     takeTerminalAdmissions: (sessionId, turnId, eventId) =>
       operation.takeTerminalAdmissions(sessionId, turnId, eventId),

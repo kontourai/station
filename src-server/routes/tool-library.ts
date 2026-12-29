@@ -103,7 +103,8 @@ export function createToolLibraryRoutes(deps: ToolLibraryRouteDeps) {
     c.header('Cache-Control', 'no-store');
     await next();
   });
-  app.onError((error, c) => {
+  app.onError((error, c) => failure(error, c));
+  function failure(error: Error, c: Context, refusal?: { persisted: false }) {
     if (
       error instanceof ToolLibraryRefusal ||
       error instanceof AgentStewardshipRefusal ||
@@ -112,6 +113,7 @@ export function createToolLibraryRoutes(deps: ToolLibraryRouteDeps) {
       return c.json(
         {
           success: false,
+          ...refusal,
           error: errorMessage(error),
           code: `tool_library_${error.code}`,
         },
@@ -122,16 +124,19 @@ export function createToolLibraryRoutes(deps: ToolLibraryRouteDeps) {
             : 503,
       );
     if (error instanceof z.ZodError || error instanceof SyntaxError)
-      return c.json({ success: false, error: 'Invalid tool request.' }, 400);
+      return c.json(
+        { success: false, ...refusal, error: 'Invalid tool request.' },
+        400,
+      );
     createLogger({ name: 'tool-library' }).error('Tool request failed', {
       error,
       cause: error.cause,
     });
     return c.json(
-      { success: false, error: 'Tool access is unavailable.' },
+      { success: false, ...refusal, error: 'Tool access is unavailable.' },
       503,
     );
-  });
+  }
   async function body(c: Context) {
     const value = await c.req.text();
     if (value.length > 100000)
@@ -610,10 +615,14 @@ export function createToolLibraryRoutes(deps: ToolLibraryRouteDeps) {
     const attach = deps.attachSource;
     if (!attach)
       return c.json(
-        { success: false, error: 'Attachments are unavailable.' },
+        {
+          success: false,
+          persisted: false,
+          error: 'Attachments are unavailable.',
+        },
         404,
       );
-    const data = z
+    const schema = z
       .object({
         expectedActor: id,
         source: z.object({ id, instanceId: z.string().uuid() }).strict(),
@@ -629,14 +638,22 @@ export function createToolLibraryRoutes(deps: ToolLibraryRouteDeps) {
           .min(1)
           .max(100),
       })
-      .strict()
-      .parse(await body(c));
-    const caller = await deps.actor(c);
-    if (caller.access.principalId !== data.expectedActor)
-      throw new ToolLibraryRefusal(
-        'conflict',
-        'Your access changed. Reopen this view.',
-      );
+      .strict();
+    let data: z.infer<typeof schema>;
+    let caller: ToolLibraryActor;
+    try {
+      data = schema.parse(await body(c));
+      caller = await deps.actor(c);
+      if (caller.access.principalId !== data.expectedActor)
+        throw new ToolLibraryRefusal(
+          'conflict',
+          'Your access changed. Reopen this view.',
+        );
+    } catch (error) {
+      if (!(error instanceof Error)) throw error;
+      return failure(error, c, { persisted: false });
+    }
+    // From here on a previous target may already have been updated.
     const results: ToolAttachmentResult[] = [];
     for (const target of data.agents) {
       try {

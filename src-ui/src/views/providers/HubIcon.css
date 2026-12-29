@@ -1,0 +1,4 @@
+/* The plug is drawn with lines; the brand tile fills what it is given. */
+.brand-icon.hub-icon svg {
+  fill: none;
+}

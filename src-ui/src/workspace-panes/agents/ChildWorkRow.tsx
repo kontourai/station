@@ -163,11 +163,8 @@ export function ChildWorkRow({
   const isDelegate = item.producer === 'station-delegate';
   const workKind = childWorkKindOf(item);
   const isAgent = workKind === 'agent';
-  const kind = isAgent
-    ? (childWorkKindLabel(item) ?? (isDelegate ? 'Delegate' : 'Subagent'))
-    : workKind === 'monitor'
-      ? 'Background monitor'
-      : 'Background command';
+  const agentName =
+    isAgent && !isDelegate ? childWorkKindLabel(item, row.title) : undefined;
   // #3163: an engine subagent's OWN model, or the plain fact that its engine
   // did not report one. Never the parent's. A delegate is a session of its
   // own, whose model that session shows.
@@ -261,11 +258,12 @@ export function ChildWorkRow({
     const engine = engineId ? engineDisplayLabel(engineId) : undefined;
     const kind = isDelegate ? 'Delegated chat' : 'Sub-agent';
     const state = row.attention ?? childWorkStatusLabel(item);
+    const modelLabel = model && modelName(model.id);
     const detail = [
+      agent?.name !== engine && agent?.name,
       engine,
       branch,
-      model && modelName(model.id),
-      agent?.name !== engine && agent?.name,
+      !agentName && modelLabel,
     ]
       .filter(Boolean)
       .join(' · ');
@@ -287,7 +285,9 @@ export function ChildWorkRow({
           disabled={!openable}
           title={
             unavailableHint('view this work') ??
-            [row.title, kind, state, detail].filter(Boolean).join(' · ')
+            [row.title, kind, state, detail, agentName, agentName && modelLabel]
+              .filter(Boolean)
+              .join(' · ')
           }
           onClick={open}
         >
@@ -313,6 +313,14 @@ export function ChildWorkRow({
                 <span className="agent-line__engine"> · {detail}</span>
               )}
             </span>{' '}
+            {agentName && (
+              <span className="agent-line__meta">
+                <span className="agent-line__name">{agentName}</span>
+                {modelLabel && (
+                  <span className="agent-line__engine"> · {modelLabel}</span>
+                )}
+              </span>
+            )}
             {outcome}
             {!isDelegate && summary && (
               <span className="agents-pane__result">{summary}</span>
@@ -328,18 +336,19 @@ export function ChildWorkRow({
       </li>
     );
   }
-  // What ran it, in the words the composer uses: the model, then the kind.
-  // A command or monitor has no model; its kind says it is not an agent.
-  const identity = [
-    model === null
-      ? 'Model not reported'
-      : model
-        ? modelName(model.id)
-        : undefined,
-    isDelegate ? undefined : kind,
-  ]
-    .filter(Boolean)
-    .join(' · ');
+  const kind = isAgent
+    ? (agentName ?? 'Subagent')
+    : workKind === 'monitor'
+      ? 'Background monitor'
+      : 'Background command';
+  const identity = isDelegate
+    ? undefined
+    : [
+        kind,
+        model === null ? 'Model not reported' : model && modelName(model.id),
+      ]
+        .filter(Boolean)
+        .join(' · ');
 
   return (
     <li

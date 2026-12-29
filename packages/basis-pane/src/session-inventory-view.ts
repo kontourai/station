@@ -1,3 +1,4 @@
+import { pullRequestWording } from '@kontourai/station-contracts/conversation-pull-request-links';
 import {
   type AnySessionInventoryGroupPage,
   type AnySessionInventoryProjection,
@@ -11,6 +12,7 @@ import {
   type SessionInventoryV2GroupPage,
   type SessionInventoryV2Projection,
   type SessionInventoryV2Row,
+  type StationSessionOutputRow,
 } from '@kontourai/station-contracts/session-inventory';
 
 export function mergeSessionInventoryGroupPages(
@@ -181,6 +183,17 @@ function stateCopy(
     return `No ${label.toLocaleLowerCase()} were recorded for this scope.`;
   return gapCopies[group.state];
 }
+
+export function sessionOutputLabel({
+  label,
+  descriptor,
+}: StationSessionOutputRow['output']): string {
+  if (label) return label;
+  if (descriptor.kind === 'workspace-file') return descriptor.relativePath;
+  const { owner, name } = descriptor.repository;
+  return `${owner}/${name} ${pullRequestWording(descriptor).reference}`;
+}
+
 function itemLabel(row: SessionInventoryV2Row): string {
   switch (row.kind) {
     case 'thread-authored-input':
@@ -204,12 +217,7 @@ function itemLabel(row: SessionInventoryV2Row): string {
     case 'station-delegation':
       return 'Delegation';
     case 'station-session-output':
-      return (
-        row.output.label ??
-        (row.output.descriptor.kind === 'workspace-file'
-          ? row.output.descriptor.relativePath
-          : 'Pull request')
-      );
+      return sessionOutputLabel(row.output);
     case 'flow-gate-verdict':
       return `Gate ${row.verdict}`;
     case 'flow-policy-verdict':

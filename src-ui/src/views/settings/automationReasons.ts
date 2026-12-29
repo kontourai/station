@@ -6,7 +6,9 @@ import type {
   AutomationRuleChatRefusal,
   AutomationStartFailure,
   AutomationSuppressionReason,
+  AutomationUnknownResult,
 } from '@kontourai/station-contracts/automation';
+import { DOCKER_REPAIRS_ON_WINDOWS } from '@kontourai/station-contracts/isolated-repair';
 import type { SemanticTone } from '@kontourai/ui/react';
 
 /**
@@ -55,7 +57,8 @@ const AUTOMATION_DELIVERY_REASON_WORDS: Readonly<
   Record<
     | AutomationRefusalReason
     | AutomationSuppressionReason
-    | AutomationStartFailure,
+    | AutomationStartFailure
+    | AutomationUnknownResult,
     string
   >
 > = {
@@ -73,6 +76,7 @@ const AUTOMATION_DELIVERY_REASON_WORDS: Readonly<
   admission_refused: 'Station couldn’t place the Task',
   clock_behind: 'Dated far after this Station’s clock',
   no_turn: 'Didn’t get a turn in the chat',
+  docker_repairs_on_windows: DOCKER_REPAIRS_ON_WINDOWS,
   'episode-active': 'Episode already running',
   'episode-exhausted': 'Episode used every attempt',
   'episode-indeterminate': 'An earlier attempt’s result is unknown',
@@ -84,7 +88,15 @@ const AUTOMATION_DELIVERY_REASON_WORDS: Readonly<
   'agent-own-approval-required': 'Agent uses its own approval settings',
   'task-not-canceled': 'Task could not be canceled',
   'untrusted-marks-unavailable': 'Chat could not be marked untrusted',
+  'repair-not-started': 'Repair stopped before anything ran',
+  'repair-result-unknown': 'Repair stopped while running, result unknown',
 };
+
+/** Reasons that are always told in words: a person set the repair up here. */
+export const REPAIR_DELIVERY_REASONS: ReadonlySet<string> = new Set([
+  'repair-not-started',
+  'repair-result-unknown',
+]);
 
 /** Why a rule that writes in a chat writes nothing there now. */
 export const AUTOMATION_CHAT_REFUSAL_WORDS: Readonly<

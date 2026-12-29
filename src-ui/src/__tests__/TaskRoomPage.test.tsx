@@ -399,18 +399,14 @@ test.each([
     fireEvent.click(screen.getByRole('menuitem', { name: 'Blocked' }));
     expect(await screen.findByText('Not saved')).toBeTruthy();
     expect(
-      screen.getByText(
-        `It said: This Task can't move from ${from} to Blocked.`,
-      ),
+      screen.getByText(`It said: ${from} can't change to Blocked.`),
     ).toBeTruthy();
     expect(
       screen.getByRole('button', {
         name: 'Status: In progress. Change status',
       }),
     ).toBeTruthy();
-    expect(
-      screen.queryByText(/This Task can't move from Done to Blocked\./),
-    ).toBeNull();
+    expect(screen.queryByText(/Done can't change to Blocked\./)).toBeNull();
   },
 );
 

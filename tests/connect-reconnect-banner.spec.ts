@@ -26,6 +26,19 @@ const STATUS_READY = JSON.stringify({
   },
 });
 
+// Cold navigation can outlast the normal action timeout. Keep the outage
+// and recovery assertions on their own deadlines.
+const INITIAL_VIEW_TIMEOUT_MS = 15_000;
+const BACKGROUND_FAILURE =
+  /Couldn't load this part of Station|This part comes back with Station/;
+
+async function openHome(page: Page): Promise<Locator> {
+  await page.goto('/');
+  const home = page.getByRole('form', { name: 'Start work' });
+  await expect(home).toBeVisible({ timeout: INITIAL_VIEW_TIMEOUT_MS });
+  return home;
+}
+
 async function seedConnection(
   page: Page,
   recovered: boolean | string = false,
@@ -235,8 +248,7 @@ test.describe('compatibility-aware reconnect', () => {
       maxInFlight: 0,
     };
     await installTransport(page, state);
-    await page.goto('/');
-    await expect(page.getByRole('form', { name: 'Start work' })).toBeVisible();
+    await openHome(page);
 
     await page.evaluate(() => {
       (
@@ -321,9 +333,7 @@ test.describe('compatibility-aware reconnect', () => {
           ).toBeVisible();
         else await expect(connection).toHaveAttribute('aria-label', /Offline/);
       };
-      await page.goto('/');
-      const start = page.getByRole('form', { name: 'Start work' });
-      await expect(start).toBeVisible();
+      const start = await openHome(page);
 
       await setStation(false);
       const inbox = page.getByRole('button', { name: /^Inbox/ });
@@ -409,9 +419,7 @@ test.describe('compatibility-aware reconnect', () => {
         requests += 1;
         return route.abort('failed');
       });
-      await page.goto('/');
-      const start = page.getByRole('form', { name: 'Start work' });
-      await expect(start).toBeVisible();
+      const start = await openHome(page);
       const inbox = page.getByRole('button', { name: /^Inbox/ });
       const failure = page.getByRole('alert').filter({
         hasText: "Couldn't load the inbox.",
@@ -473,7 +481,7 @@ test.describe('compatibility-aware reconnect', () => {
         name: 'Automations',
         level: 1,
       });
-      await expect(heading).toBeVisible();
+      await expect(heading).toBeVisible({ timeout: INITIAL_VIEW_TIMEOUT_MS });
       const place = () => heading.boundingBox();
       const before = await place();
 
@@ -533,8 +541,7 @@ test.describe('compatibility-aware reconnect', () => {
             .filter((one) => one.type === 'sendExecutionMessage')
             .map((one) => (one.input as { message?: string }).message);
         const message = 'Summarise the release notes';
-        await page.goto('/');
-        const home = page.getByRole('form', { name: 'Start work' });
+        const home = await openHome(page);
         const field = home.getByRole('textbox', {
           name: 'What would you like done?',
         });
@@ -556,9 +563,7 @@ test.describe('compatibility-aware reconnect', () => {
           message: kept,
         });
         await expect(field).toHaveValue(message);
-        await expect(
-          page.getByText("Couldn't load this part of Station"),
-        ).toHaveCount(0);
+        await expect(page.getByText(BACKGROUND_FAILURE)).toHaveCount(0);
         await page.screenshot({
           path: testInfo.outputPath(`start-in-outage-${width}.png`),
         });
@@ -600,13 +605,20 @@ test.describe('compatibility-aware reconnect', () => {
       };
       await installTransport(page, state);
       let missing = true;
+      // Launch checks share the last startup file. Only the requested page
+      // should report a failure while both files are missing.
+      const background = /\/assets\/start-rest-[^/?]+\.js(?:\?|$)/;
+      let missedBackground = false;
+      await page.route(background, (route) => {
+        if (!missing) return route.continue();
+        missedBackground = true;
+        return route.abort('failed');
+      });
       await page.route('**/assets/DeveloperView-*', (route) =>
         missing ? route.abort('failed') : route.continue(),
       );
-      await page.goto('/');
-      await expect(
-        page.getByRole('form', { name: 'Start work' }),
-      ).toBeVisible();
+      await openHome(page);
+      await expect.poll(() => missedBackground).toBe(true);
       await page.evaluate(() => {
         Object.assign(window, { __sameDocument: true });
       });
@@ -634,15 +646,20 @@ test.describe('compatibility-aware reconnect', () => {
       await expect(
         failure.getByRole('button', { name: 'Retry', exact: true }),
       ).toBeVisible();
+      await expect(page.getByText(BACKGROUND_FAILURE)).toHaveCount(0);
       await page.screenshot({ path: testInfo.outputPath('page-failed.png') });
 
       missing = false;
       state.healthy = true;
-      await probe();
-      await expect(failure).toHaveCount(0);
+      const [restored] = await Promise.all([
+        page.waitForResponse(background, { timeout: 5_000 }),
+        probe().then(() => expect(failure).toHaveCount(0)),
+      ]);
+      expect(restored.ok()).toBe(true);
       await expect(
         page.getByRole('heading', { name: 'Logs', level: 1 }),
       ).toBeVisible();
+      await expect(page.getByText(BACKGROUND_FAILURE)).toHaveCount(0);
       await page.screenshot({ path: testInfo.outputPath('page-back.png') });
       expect(await page.evaluate(() => '__sameDocument' in window)).toBe(true);
     });
@@ -664,8 +681,7 @@ test.describe('compatibility-aware reconnect', () => {
     // before the page loads so it can be paused once the menu shows, as the
     // standalone Retry spec does.
     await page.clock.install();
-    await page.goto('/');
-    await expect(page.getByRole('form', { name: 'Start work' })).toBeVisible();
+    await openHome(page);
     state.healthy = false;
     await page.evaluate(() => window.dispatchEvent(new Event('online')));
     const connection = page.getByTestId('app-toolbar-connection');
@@ -818,8 +834,7 @@ test.describe('compatibility-aware reconnect', () => {
       });
     });
 
-    await page.goto('/');
-    await expect(page.getByRole('form', { name: 'Start work' })).toBeVisible();
+    await openHome(page);
     primaryHealthy = false;
     await page.evaluate(() => window.dispatchEvent(new Event('online')));
     await expect(page.getByTestId('app-toolbar-connection')).toHaveAttribute(

@@ -8,7 +8,7 @@ import {
   symlinkSync,
   writeFileSync,
 } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { build } from 'esbuild';
 import { upsertInstance } from '../../../packages/shared/src/instance-registry.js';
 import { ensureStationHomeSchemaSync } from '../../../packages/shared/src/station-home-schema.js';
@@ -77,7 +77,7 @@ export function releaseProvenance(version: string): string {
   })}\n`;
 }
 
-/** A completed version in install.sh's layout, running the fixture CLI. */
+/** A completed version in the host installer's layout, running the fixture CLI. */
 export function addVersion(
   install: LauncherInstall,
   cli: string,
@@ -88,13 +88,19 @@ export function addVersion(
   const dir = join(install.installRoot, 'versions', version);
   mkdirSync(join(dir, 'bin'), { recursive: true });
   mkdirSync(join(dir, 'lib'), { recursive: true });
-  mkdirSync(join(dir, 'runtime', 'bin'), { recursive: true });
+  const node = join(
+    dir,
+    'runtime',
+    process.platform === 'win32' ? 'node.exe' : 'bin/node',
+  );
+  mkdirSync(dirname(node), { recursive: true });
   copyFileSync(STATION_MJS, join(dir, 'bin', 'station.mjs'));
   copyFileSync(LAUNCHER_SOURCE, join(dir, 'bin', 'station-launcher.mjs'));
   writeFileSync(join(dir, 'lib', 'station-cli.mjs'), cli);
   writeFileSync(join(dir, '.station-release.json'), releaseProvenance(version));
   writeFileSync(join(dir, 'fixture.json'), JSON.stringify(behavior));
-  symlinkSync(process.execPath, join(dir, 'runtime', 'bin', 'node'));
+  if (process.platform === 'win32') copyFileSync(process.execPath, node);
+  else symlinkSync(process.execPath, node);
   if (options.complete !== false)
     writeFileSync(join(dir, '.station-install-complete'), 'f'.repeat(64));
   return dir;
@@ -108,6 +114,16 @@ export function makeLauncherInstall(root: string): LauncherInstall {
   const installRoot = join(root, 'installs', 'stable');
   const home = join(root, 'instances', 'stable');
   mkdirSync(join(installRoot, 'versions'), { recursive: true });
+  if (process.platform === 'win32') {
+    // The bundled CLI loads the native Windows file APIs at runtime.
+    const modules = join(root, 'node_modules');
+    mkdirSync(modules, { recursive: true });
+    symlinkSync(
+      join(repoRoot, 'node_modules', 'koffi'),
+      join(modules, 'koffi'),
+      'junction',
+    );
+  }
   ensureStationHomeSchemaSync(home);
   mkdirSync(join(home, 'config'), { recursive: true });
   writeFileSync(join(home, 'config', 'app.json'), '{"model":"before"}\n');
@@ -123,6 +139,7 @@ export function pointCurrent(install: LauncherInstall, version: string): void {
   symlinkSync(
     join(install.installRoot, 'versions', version),
     join(install.installRoot, 'current'),
+    process.platform === 'win32' ? 'junction' : 'dir',
   );
 }
 

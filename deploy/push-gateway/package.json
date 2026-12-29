@@ -9,6 +9,6 @@
   },
   "scripts": {
     "test": "cd ../.. && npm run test:focused -- deploy/push-gateway/test/*.test.ts",
-    "deploy": "npx --yes wrangler@4 deploy"
+    "check:bundle": "npx --yes wrangler@4 deploy --dry-run"
   }
 }

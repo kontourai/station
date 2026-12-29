@@ -29,6 +29,8 @@ import {
 } from '../client/orchestration';
 import {
   checkPluginUpdates,
+  confirmInterruptedPluginChange,
+  deletePluginFilesPutAside,
   listPlugins,
   PluginCollectionHttpError,
   previewPluginRecovery,
@@ -1153,6 +1155,11 @@ describe('client/** fetcher failure paths (#167 iteration-2)', () => {
 
   it.each([
     ['previewPluginRecovery', () => previewPluginRecovery(API, 'demo')],
+    [
+      'confirmInterruptedPluginChange',
+      () => confirmInterruptedPluginChange(API, 'demo', 'change-1'),
+    ],
+    ['deletePluginFilesPutAside', () => deletePluginFilesPutAside(API, 'demo')],
     [
       'recoverPlugin',
       () =>

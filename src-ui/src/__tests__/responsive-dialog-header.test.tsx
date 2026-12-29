@@ -66,7 +66,7 @@ function readSource(relativePath: string): string {
 // family for the same pattern before inventing a one-off fix").
 const HEADER_CONSUMERS = [
   'components/chat-dock/ChatDockMobileOverflowSheet.tsx',
-  'components/chat-dock/ComposerActionsMenu.tsx',
+  'components/ComposerActionsPopover.tsx',
   // #2059: `ProjectSidebarStatus` was this family's sidebar member through its
   // open-chats popover. That popover restated the panel's own Open chats
   // section and was retired with the status line; its replacement

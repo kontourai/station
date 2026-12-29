@@ -9,6 +9,7 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { newHomeAppConfig } from '@kontourai/station-contracts/config';
 import { STATION_HOME_SCHEMA_VERSION } from '@kontourai/station-shared/station-home-schema';
 import {
   afterEach,
@@ -413,6 +414,27 @@ Nothing was sent at another approval mode.`);
     expect(written.logLevel).toBe('debug');
   });
 
+  test('--offline before the first start leaves the settings a new Station starts with', async () => {
+    const { configSet } = await import('../commands/config.js');
+    await configSet('stationName', 'Studio', OFFLINE);
+    const { loadAppConfigFile } = await import(
+      '../../../../src-server/domain/config-loader-app.js'
+    );
+    await expect(loadAppConfigFile(tempHome)).resolves.toMatchObject({
+      stationName: 'Studio',
+      defaultModel: '',
+      firstRun: { status: 'pending' },
+    });
+    await configSet('logLevel', 'debug', OFFLINE);
+    expect(
+      JSON.parse(readFileSync(join(tempHome, 'config', 'app.json'), 'utf-8')),
+    ).toEqual({
+      ...newHomeAppConfig(),
+      stationName: 'Studio',
+      logLevel: 'debug',
+    });
+  });
+
   test('--offline rejects a typed violation locally, without writing the file', async () => {
     const { configSet } = await import('../commands/config.js');
     await expect(configSet('logLevel', 'bogus', OFFLINE)).rejects.toThrow(
@@ -594,9 +616,9 @@ Nothing was sent at another approval mode.`);
     await configSet('logLevel', 'debug', OFFLINE);
 
     const appJson = join(tempHome, 'config', 'app.json');
-    expect(readFileSync(appJson, 'utf-8')).toBe(
-      JSON.stringify({ logLevel: 'debug' }, null, 2),
-    );
+    const written = readFileSync(appJson, 'utf-8');
+    expect(JSON.parse(written)).toMatchObject({ logLevel: 'debug' });
+    expect(written).toBe(JSON.stringify(JSON.parse(written), null, 2));
     if (process.platform !== 'win32') {
       expect(statSync(appJson).mode & 0o777).toBe(0o600);
     }

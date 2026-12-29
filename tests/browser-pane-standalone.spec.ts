@@ -221,7 +221,7 @@ test.describe('Live view conversation', () => {
             browserInstance,
           ),
         );
-        const record = {
+        const record: BrowserSessionView & { surfaceId: string } = {
           ...closedSession,
           state: 'live',
           url: 'https://example.com/trips/weekend/routes/forest-trail',
@@ -232,6 +232,33 @@ test.describe('Live view conversation', () => {
         await page.route('**/api/browser/sessions**', (route) => {
           const request = route.request();
           const path = new URL(request.url()).pathname;
+          if (request.method() === 'PUT' && path === `${base}/pane`) {
+            const body = request.postDataJSON();
+            // The restored session starts under human control. Keep the
+            // reported size on later reads, including after history changes.
+            expect(body).toEqual({
+              pane:
+                record.followedPane ??
+                expect.stringMatching(/^[A-Za-z0-9_-]{8,64}$/),
+              viewport: {
+                width: expect.any(Number),
+                height: expect.any(Number),
+                deviceScaleFactor: expect.any(Number),
+                ...(body.viewport?.mobile === true ? { mobile: true } : {}),
+              },
+              ...(body.intent === 'using' ? { intent: 'using' } : {}),
+            });
+            for (const side of [body.viewport.width, body.viewport.height]) {
+              expect(Number.isInteger(side)).toBe(true);
+              expect(side).toBeGreaterThanOrEqual(100);
+              expect(side).toBeLessThanOrEqual(4096);
+            }
+            expect(body.viewport.deviceScaleFactor).toBeGreaterThanOrEqual(0.5);
+            expect(body.viewport.deviceScaleFactor).toBeLessThanOrEqual(4);
+            record.viewport = body.viewport;
+            record.followedPane = body.pane;
+            return route.fulfill({ json: { success: true, data: record } });
+          }
           if (request.method() === 'POST' && path === `${base}/history`) {
             actions.push(request.postDataJSON().action);
             return route.fulfill({ json: { success: true, data: record } });
@@ -279,6 +306,24 @@ test.describe('Live view conversation', () => {
           record.surfaceId,
           async () => {
             await page.goto(panePath(browserInstance));
+            const stage = page.locator('.browser-pane__stage');
+            await expect(stage).toBeVisible();
+            await settleEntrance(page);
+            const expected = await stage.evaluate((element) => {
+              const box = element.getBoundingClientRect();
+              const phone =
+                Math.min(screen.width, screen.height) < 600 &&
+                matchMedia('(pointer: coarse)').matches;
+              return {
+                width: Math.round(box.width),
+                height: Math.round(box.height),
+                deviceScaleFactor: phone && devicePixelRatio >= 2 ? 2 : 1,
+                ...(phone ? { mobile: true } : {}),
+              };
+            });
+            await expect
+              .poll(() => record.followedPane && record.viewport)
+              .toEqual(expected);
             if (width === 390)
               await checkPhoneToolbar(page, record.url, actions);
           },

@@ -1884,6 +1884,37 @@ describe('BrowserPane Chromium acquisition (D3)', () => {
     ).toEqual({ consent: true });
   });
 
+  test('Open offers setup if Chromium disappeared and keeps the address through setup', async () => {
+    const { calls } = renderPane(
+      {
+        'GET /api/browser/projects/alpha/access': OPERATOR_ACCESS,
+        'GET /api/browser/sessions?projectSlug=alpha': ok([]),
+        'GET /api/browser/projects/alpha/local-targets': ok([]),
+        'GET /api/browser/acquisition': needsConsent,
+        'POST /api/browser/sessions': refuse(409, 'browser-unavailable'),
+        'POST /api/browser/acquisition/download': ok({
+          state: 'downloaded',
+          version: '140.0.1',
+        }),
+      },
+      { kind: 'new' },
+    );
+    const address = await screen.findByLabelText('Address');
+    fireEvent.change(address, { target: { value: 'example.com' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Open address' }));
+    const download = await screen.findByRole('button', {
+      name: /Download Chromium/,
+    });
+    expect(calls.filter((c) => c.method === 'POST')).toHaveLength(1);
+    fireEvent.click(download);
+    await waitFor(() =>
+      expect(
+        screen.queryByRole('button', { name: /Download Chromium/ }),
+      ).toBeNull(),
+    );
+    expect(screen.getByDisplayValue('example.com')).toBe(address);
+  });
+
   test('a Project admin is told to ask the operator, and the operator-only status is never read', async () => {
     const { calls } = renderPane({
       'GET /api/browser/projects/alpha/access': ok({
@@ -1908,7 +1939,8 @@ describe('BrowserPane Chromium acquisition (D3)', () => {
 });
 
 describe('Browser empty state', () => {
-  test('says what to do and opens a shared local server, IPv6 included, in one click', async () => {
+  test('Open keeps a shared IPv6 server in the address field for retry', async () => {
+    let available = false;
     const { calls, onAttach } = renderPane(
       {
         'GET /api/browser/projects/alpha/access': OPERATOR_ACCESS,
@@ -1923,7 +1955,10 @@ describe('Browser empty state', () => {
             addedAt: '2026-09-22T12:00:00.000Z',
           },
         ]),
-        'POST /api/browser/sessions': ok(sessionView(), 201),
+        'POST /api/browser/sessions': () =>
+          available
+            ? ok(sessionView(), 201)()
+            : refuse(503, 'browser-host-failed')(),
       },
       { kind: 'new' },
     );
@@ -1936,16 +1971,14 @@ describe('Browser empty state', () => {
     expect(screen.queryByRole('heading', { name: 'Sessions' })).toBeNull();
     const servers = await screen.findByRole('list', { name: 'Local servers' });
     fireEvent.click(within(servers).getByRole('button', { name: /vite/ }));
-    await waitFor(() =>
-      expect(
-        (
-          calls.find(
-            (c) => c.method === 'POST' && c.path === '/api/browser/sessions',
-          )?.body as { url?: string } | undefined
-        )?.url,
-      ).toBe('http://[::1]:5173/'),
-    );
+    const retry = await screen.findByRole('button', { name: 'Try again' });
+    expect(screen.getByDisplayValue('http://[::1]:5173/')).toBeTruthy();
+    available = true;
+    fireEvent.click(retry);
     await waitFor(() => expect(onAttach).toHaveBeenCalledWith(SESSION));
+    expect(calls.filter((c) => c.method === 'POST').map((c) => c.body)).toEqual(
+      Array(2).fill({ projectSlug: 'alpha', url: 'http://[::1]:5173/' }),
+    );
   });
 });
 
@@ -2488,36 +2521,59 @@ describe('BrowserPane wave 2 fix round', () => {
   test.each([
     [
       'browser-sandbox-unavailable',
-      'This Station’s Linux host blocks the browser sandbox. Its operator must allow it. How to fix',
-      'https://github.com/kontourai/station/blob/main/docs/guides/browser-workspace.md#no-usable-sandbox-on-linux',
+      'This Station’s Linux host blocks the browser sandbox. Its operator must allow it.',
+      'How to fix',
+      'no-usable-sandbox-on-linux',
+    ],
+    [
+      'browser-mac-sandbox-blocked',
+      'macOS blocked the browser from starting.',
+      'How to fix',
+      'mac-blocked-the-browser',
     ],
     [
       'browser-host-failed',
-      'The browser could not start, or stopped unexpectedly.',
-      undefined,
+      'The browser stopped before the page opened.',
+      'Troubleshooting',
+      'troubleshooting',
     ],
   ])(
-    'a browser that cannot start on Open says why (%s)',
-    async (code, text, href) => {
-      renderPane(
+    'Open explains the failure and retries the same address (%s)',
+    async (code, text, help, section) => {
+      let attempts = 0;
+      const { calls, onAttach } = renderPane(
         {
           'GET /api/browser/projects/alpha/access': OPERATOR_ACCESS,
           'GET /api/browser/sessions?projectSlug=alpha': ok([]),
           'GET /api/browser/projects/alpha/local-targets': ok([]),
-          'POST /api/browser/sessions': refuse(503, code),
+          'POST /api/browser/sessions': () =>
+            ++attempts < 3 ? refuse(503, code)() : ok(sessionView(), 201)(),
         },
         { kind: 'new' },
       );
       const address = await screen.findByLabelText('Address');
-      fireEvent.change(address, { target: { value: 'https://google.com' } });
+      const url = 'https://example.com/';
+      fireEvent.change(address, { target: { value: url } });
       fireEvent.click(screen.getByRole('button', { name: 'Open address' }));
-      const alert = await screen.findByRole('alert');
-      expect(alert.textContent).toBe(text);
+      const reason = await screen.findByText(text);
+      const status = reason.closest('[role="status"]');
+      expect(status).toBeTruthy();
+      expect(screen.queryByRole('alert')).toBeNull();
+      expect(screen.getByDisplayValue(url)).toBe(address);
       expect(
-        within(alert)
-          .queryByRole('link', { name: 'How to fix' })
-          ?.getAttribute('href'),
-      ).toBe(href);
+        screen.getByRole('link', { name: help }).getAttribute('href'),
+      ).toBe(
+        `https://github.com/kontourai/station/blob/main/docs/guides/browser-workspace.md#${section}`,
+      );
+      fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+      await waitFor(() =>
+        expect(status?.textContent).toContain('Tried 2 times.'),
+      );
+      fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+      await waitFor(() => expect(onAttach).toHaveBeenCalledWith(SESSION));
+      expect(
+        calls.filter((c) => c.method === 'POST').map((c) => c.body),
+      ).toEqual(Array(3).fill({ projectSlug: 'alpha', url }));
     },
   );
 });

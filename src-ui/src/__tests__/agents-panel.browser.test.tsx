@@ -35,19 +35,25 @@ const parent=index=>index===2?'worker-1':index===5?'worker-4':rootId;
 const native=(index, name)=>({
   childId:'worker-'+index, title:name, status:'running', producer:'engine-subagent',
   reporterThreadId:parent(index), startedAt, controls:{stop:'provider-task-stop'},
-  transcript:{kind:'codex-thread', threadId:'child-'+index},
+  ...(index===2 ? {
+    kindLabel:'general-purpose', model:{id:'claude-sonnet-5-5',source:'subagent-reply'},
+    transcript:{kind:'claude-subagent',sessionId:'atlas-tiles',agentId:'worker-2'}
+  } : {transcript:{kind:'codex-thread', threadId:'child-'+index}}),
 });
 const children=threadId=>({
   observability:'reported',observedAt:startedAt,
   running:titles.flatMap((name,index)=>!delegates.includes(index)&&parent(index)===threadId?[native(index,name)]:[]),
   settled:threadId===rootId ? [1,2,3,4,5].map(i=>({
-    ...native(20+i,'Storage check '+i),status:'completed',endedAt:new Date(Date.now()-i*1000).toISOString(),result:{summary:'Saved the requested tiles.',source:'tool-return'},
+    ...native(20+i,i===1 ? undefined : 'Storage check '+i),
+    endedAt:new Date(Date.now()-i*1000).toISOString(),
+    ...(i===1 ? {status:'failed',kindLabel:'general-purpose',result:{summary:'No space left for tiles.',source:'tool-return'}} :
+      {status:'completed',result:{summary:'Saved the requested tiles.',source:'tool-return'}}),
   })):[],
 });
 window.sessions=[{threadId:rootId,provider:'codex',displayTitle:title,childWork:{children:children(rootId)}},
   ...delegates.map(index=>{
     const id='worker-'+index;
-    return {threadId:id,displayTitle:titles[index],provider:'codex',controlMode:'station-owned',
+    return {threadId:id,displayTitle:titles[index],provider:index===1?'claude':'codex',controlMode:'station-owned',
       lifecycleState:index===0?'review_pending':'running',pendingReview:index===0,hasActiveTurn:true,status:'running',answerability:{answerable:true},
       childWork:{asChild:{producer:'station-delegate',childId:id,reporterThreadId:id,
         title:titles[index],status:'running',parent:{taskId:rootId},startedAt,controls:{stop:'delegate-interrupt'}},children:children(id)}};
@@ -67,15 +73,15 @@ function Shell(){
 }
 createRoot(document.getElementById('root')).render(<QueryClientProvider client={client}>
  <ConnectionsProvider defaultUrl={location.origin}><NavigationProvider><ToastProvider>
-  <DialogHistoryHostBoundary><ModelNameContext.Provider value={id=>id}><Shell/></ModelNameContext.Provider></DialogHistoryHostBoundary>
+  <DialogHistoryHostBoundary><ModelNameContext.Provider value={id=>id==='claude-sonnet-5-5'?'Claude Sonnet 5.5':id}><Shell/></ModelNameContext.Provider></DialogHistoryHostBoundary>
  </ToastProvider></NavigationProvider></ConnectionsProvider>
 </QueryClientProvider>);
 `;
 
-test.each([390, 1440])(
+test.each([320, 390, 1440])(
   'Agents fits at %i px with the full family and operable controls',
   async (width) => {
-    const mobile = width === 390;
+    const mobile = width < 600;
     const { browser, page, errors } = await scrollBrowserFixture(
       fixture,
       [
@@ -162,14 +168,35 @@ test.each([390, 1440])(
         expect(
           await panel.evaluate((el) => el.scrollWidth <= el.clientWidth),
         ).toBe(true);
-        for (const name of [/Open Set download limit/, /Open Save map tiles/]) {
+        const named = panel.getByRole('button', {
+          name: /Open Test interrupted saves/,
+        });
+        expect(await named.textContent()).toMatch(
+          /general-purpose.*Claude Sonnet 5\.5/,
+        );
+        const label = named.getByText('general-purpose', { exact: true });
+        expect(
+          await label.evaluate(
+            (el) => el.clientWidth > 0 && el.scrollWidth <= el.clientWidth,
+          ),
+        ).toBe(true);
+        expect(
+          await panel
+            .getByRole('button', { name: 'Stop Test interrupted saves' })
+            .isVisible(),
+        ).toBe(true);
+        for (const [name, expected] of [
+          [/Open Set download limit/, '· Codex'],
+          [/Open Save map tiles/, '· Claude Code'],
+        ] as const) {
           const row = panel.getByRole('button', { name });
           const engine = row.locator('.agent-line__engine');
-          expect((await engine.textContent())?.trim()).toBe('· Codex');
+          expect((await engine.textContent())?.trim()).toBe(expected);
           expect(await engine.isVisible()).toBe(true);
-          expect(
-            await engine.evaluate((el) => el.scrollWidth <= el.clientWidth),
-          ).toBe(true);
+          if (width >= 390)
+            expect(
+              await engine.evaluate((el) => el.scrollWidth <= el.clientWidth),
+            ).toBe(true);
           expect(await row.locator('.agent-line__elapsed').isVisible()).toBe(
             true,
           );
@@ -188,13 +215,27 @@ test.each([390, 1440])(
           expect(bounds!.width).toBeGreaterThanOrEqual(44);
           expect(bounds!.height).toBeGreaterThanOrEqual(44);
         }
+        const failed = panel.getByRole('button', {
+          name: /Open general-purpose/,
+        });
+        const result = await failed.textContent();
+        expect(result?.match(/general-purpose/g)).toHaveLength(1);
+        expect(result).toContain('Failed');
         const out = process.env.STATION_AGENTS_PICTURES;
         if (out) {
           mkdirSync(out, { recursive: true });
           await captureSettledScreenshot(
             page,
-            resolve(out, 'panel-' + width + '-' + theme + '.png'),
+            resolve(out, `panel-${width}-${theme}.png`),
           );
+          await panel
+            .getByText('Storage check 3', { exact: true })
+            .scrollIntoViewIfNeeded();
+          await captureSettledScreenshot(
+            page,
+            resolve(out, `results-${width}-${theme}.png`),
+          );
+          await target.scrollIntoViewIfNeeded();
         }
       }
       const more = panel.getByRole('button', { name: /2 older results/i });
