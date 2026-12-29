@@ -74,7 +74,8 @@ function RoomAnswer({
   const [overflowing, setOverflowing] = useState(choice === true);
   // Punctuation only affects the fold. It never creates a request for input.
   const expanded =
-    choice ?? (overflowing && /[?？؟][*_~"’”')\]]*$/.test(text.trimEnd()));
+    choice ??
+    (overflowing && /[?\uFF1F\u061F][*_~"’”')\]]*$/.test(text.trimEnd()));
   useLayoutEffect(() => {
     void text;
     const element = body.current;
