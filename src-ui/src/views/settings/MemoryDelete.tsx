@@ -1,10 +1,14 @@
-import type { MemoryClaimView } from '@kontourai/station-contracts/knowledge-memory';
+import type {
+  MemoryClaimView,
+  MemoryDeletionPreview,
+} from '@kontourai/station-contracts/knowledge-memory';
 import {
   type PrivateMemoryClient,
   PrivateMemoryRequestError,
   useApiMutation,
   useApiQuery,
 } from '@kontourai/station-sdk';
+import { useState } from 'react';
 import { ConfirmModal } from '../../components/modals/ConfirmModal';
 
 const memoryChanged = (error: unknown) =>
@@ -28,6 +32,9 @@ export function MemoryDelete({
     (signal) => client.deletion(claim.proposalId, signal),
     { retry: false, gcTime: 0, staleTime: 0, cancelWhenInactive: true },
   );
+  // A reconnect may refresh the query while a deletion is unconfirmed.
+  // Keep both the revision and the list the person agreed to together.
+  const [submitted, setSubmitted] = useState<MemoryDeletionPreview>();
   const remove = useApiMutation(
     (revision: string) => client.remove(claim.proposalId, revision),
     {
@@ -35,7 +42,10 @@ export function MemoryDelete({
       onSuccess: onClose,
       onError: (error) => {
         // Something was written meanwhile: ask again about what is there now.
-        if (memoryChanged(error)) void preview.refetch();
+        if (memoryChanged(error)) {
+          setSubmitted(undefined);
+          void preview.refetch();
+        }
       },
       invalidateKeys: [
         ['memory', 'queue'],
@@ -47,7 +57,7 @@ export function MemoryDelete({
     preview.error instanceof PrivateMemoryRequestError &&
     preview.error.status === 404;
   const changed = memoryChanged(remove.error);
-  const { data } = preview;
+  const data = submitted ?? preview.data;
   return (
     <ConfirmModal
       isOpen
@@ -89,7 +99,13 @@ export function MemoryDelete({
               : null
       }
       onConfirm={
-        unavailable ? undefined : () => data && remove.mutate(data.revision)
+        unavailable
+          ? undefined
+          : () => {
+              if (!data) return;
+              setSubmitted(data);
+              remove.mutate(data.revision);
+            }
       }
       onCancel={onClose}
     />

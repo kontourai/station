@@ -1,7 +1,11 @@
 /** @vitest-environment jsdom */
 import type { MemoryQueue } from '@kontourai/station-contracts/knowledge-memory';
 import { setClientCredentialResolver } from '@kontourai/station-sdk/client';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import {
+  onlineManager,
+  QueryClient,
+  QueryClientProvider,
+} from '@tanstack/react-query';
 import {
   act,
   cleanup,
@@ -793,6 +797,79 @@ test.each([
         .filter(({ method }) => method === 'DELETE')
         .map(({ url }) => url.split('revision=')[1]),
     ).toEqual(['rev-1', 'rev-1']);
+  },
+);
+
+test.each(['changed', 'unavailable'] as const)(
+  'reconnecting after a lost reply keeps the confirmed revision when the preview is %s',
+  async (outcome) => {
+    let previews = 0;
+    let attempts = 0;
+    const calls = host({
+      queue: () => reply({ success: true, data: DECIDED }),
+      deletion: () => {
+        if (++previews === 1)
+          return deletion('rev-1', { alsoDeleted: ['Reviewed title'] });
+        return outcome === 'changed'
+          ? deletion('rev-2', { alsoDeleted: ['New dependent title'] })
+          : reply({ success: false }, 404);
+      },
+      remove: () => {
+        if (++attempts === 1) return reply({ success: false }, 504);
+        if (attempts === 2)
+          return reply({ success: false, code: 'memory_changed' }, 409);
+        return reply({ success: true, data: { cleaned: true } });
+      },
+    });
+    mount();
+    fireEvent.click(await screen.findByText('Decided (1)'));
+    fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
+    const question = within(await screen.findByRole('alertdialog'));
+    const confirm = question.getByRole<HTMLButtonElement>('button', {
+      name: 'Delete',
+    });
+    await question.findByText('Reviewed title');
+    fireEvent.click(confirm);
+    await question.findByText(/Couldn’t confirm/);
+    await act(async () => {
+      onlineManager.setOnline(false);
+      onlineManager.setOnline(true);
+    });
+    if (outcome === 'unavailable') {
+      await question.findByText('This memory is unavailable');
+      expect(question.queryByRole('button', { name: 'Delete' })).toBeNull();
+      expect(question.queryByText('Reviewed title')).toBeNull();
+      expect(attempts).toBe(1);
+      return;
+    }
+    // The live query really did move ahead while the dialog was open.
+    await waitFor(() =>
+      expect(
+        clients[0]!.getQueryData([
+          'memory',
+          'deletion',
+          state.apiBase,
+          state.authorityKey,
+          'p-new',
+        ]),
+      ).toMatchObject({ revision: 'rev-2' }),
+    );
+    await waitFor(() => expect(confirm.disabled).toBe(false));
+    expect(question.getByText('Reviewed title')).toBeTruthy();
+    expect(question.queryByText('New dependent title')).toBeNull();
+    fireEvent.click(confirm);
+    await question.findByText(/nothing was deleted/);
+    await question.findByText('New dependent title');
+    await waitFor(() => expect(confirm.disabled).toBe(false));
+    expect(previews).toBe(3);
+    expect(attempts).toBe(2);
+    fireEvent.click(confirm);
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+    expect(
+      calls
+        .filter(({ method }) => method === 'DELETE')
+        .map(({ url }) => url.split('revision=')[1]),
+    ).toEqual(['rev-1', 'rev-1', 'rev-2']);
   },
 );
 
