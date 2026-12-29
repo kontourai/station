@@ -439,8 +439,27 @@ describe('terminals as supervisor workloads (real PTYs)', () => {
       scope,
       terminalId as string,
     );
+    // Force the old observer to take a census just after detach. The
+    // supervisor still owns the process even though this core lost sight of it.
+    const census = before.sessions.listInternal.bind(before.sessions);
+    let release = () => {};
+    const detached = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const pending = vi
+      .spyOn(before.sessions, 'listInternal')
+      .mockImplementationOnce(async (projectId) => {
+        await detached;
+        return census(projectId);
+      });
+    await vi.waitFor(() => expect(pending).toHaveBeenCalled(), WAIT);
     await before.sessions.dispose();
     before.channel.close();
+
+    release();
+    await new Promise<void>((resolve) => setImmediate(resolve));
+    expect(pidAlive(pid as number)).toBe(true);
+    expect((await before.installations.read()).state).toBe('running');
 
     const after = start('after');
     expect(await after.installations.read()).toMatchObject({

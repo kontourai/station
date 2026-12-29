@@ -1501,6 +1501,11 @@ export class TerminalSessions<Principal> {
     for (const listener of this.listeners) listener(terminalId);
   }
 
+  /** A detached core no longer knows which supervisor workloads are alive. */
+  get isDisposed(): boolean {
+    return this.disposed;
+  }
+
   async dispose(): Promise<void> {
     this.disposed = true;
     for (const deadline of this.runtimeDeadlines.values())
