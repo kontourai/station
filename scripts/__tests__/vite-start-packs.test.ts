@@ -3,7 +3,7 @@ import path from 'node:path';
 import { build, normalizePath, type Rollup } from 'vite';
 import { describe, expect, it } from 'vitest';
 import { trackTempDirs } from '../../src-server/__test-utils__/temp-dirs';
-import { packFault, startPacks } from '../vite-start-packs';
+import { packFault, startPacks, stationStartPacks } from '../vite-start-packs';
 
 const makeTempDir = trackTempDirs({
   base: path.resolve('node_modules/.cache'),
@@ -102,6 +102,28 @@ async function cut(
 }
 
 describe('what every page loads', () => {
+  it('packs only builds that include the Station page, even in the same root', async () => {
+    mkdirSync(path.resolve('node_modules/.cache'), { recursive: true });
+    const root = makeTempDir('station-entry-');
+    writeFileSync(path.join(root, 'index.html'), APP['index.html']);
+    mkdirSync(path.join(root, 'src'));
+    const entry = path.join(root, 'src/boot.js');
+    writeFileSync(entry, 'console.log("standalone");');
+    const bundle = (input: string) =>
+      build({
+        root,
+        configFile: false,
+        plugins: [stationStartPacks(root)],
+        logLevel: 'silent',
+        build: { write: false, rollupOptions: { input } },
+      });
+
+    await expect(bundle(entry)).resolves.toBeDefined();
+    await expect(bundle(path.join(root, 'index.html'))).rejects.toThrow(
+      'main.tsx is no longer loaded with import()',
+    );
+  });
+
   it('goes into the packs, each module into the first that needs it', async () => {
     const { holding } = await cut(APP);
     const shell = holding('src/home.js');

@@ -23,11 +23,12 @@ type Pack =
 type Packs = Readonly<Record<string, Pack>>;
 
 const OUTSIDE = ['views/account/', 'views/share/'];
+const ENTRY = '../index.html';
 
 const START_PACKS: Packs = {
   // The page's own small script, which shows the start screen, and the app it
   // then asks for. They stay as they are.
-  index: ['../index.html'],
+  index: [ENTRY],
   // What brings back a part that did not arrive has to be here by then.
   main: ['main.tsx', 'components/recoverLazyBoundaries.ts'],
   // Finds out whether Home and Chat work, and opens Safe mode if they don't:
@@ -106,21 +107,23 @@ export function startPacks(sourceRoot: string, parts: Packs = START_PACKS) {
  * with the same configuration has none of these parts.
  */
 export function stationStartPacks(appRoot: string): Plugin {
+  const source = path.join(appRoot, 'src');
   return {
     name: 'station-start-packs',
     config: ({ root = '' }) =>
       path.resolve(root) === path.resolve(appRoot)
         ? {
             build: {
-              rollupOptions: { output: startPacks(path.join(appRoot, 'src')) },
+              rollupOptions: { output: startPacks(source) },
             },
           }
         : undefined,
     generateBundle(_options, bundle) {
+      if (!this.getModuleInfo(idOf(source, ENTRY))) return;
       const chunks = Object.values(bundle).filter(
         (file) => file.type === 'chunk',
       );
-      const fault = packFault(chunks, path.join(appRoot, 'src'));
+      const fault = packFault(chunks, source);
       if (fault) this.error(fault);
     },
   };
@@ -195,6 +198,8 @@ const idOf = (sourceRoot: string, part: string) =>
 
 function assign(sourceRoot: string, start: Packs, graph: ModuleGraph) {
   const packs = new Map<string, string>();
+  // Browser fixtures also build from the app root, with their own entry.
+  if (!graph.getModuleInfo(idOf(sourceRoot, ENTRY))) return packs;
   const needs = neededModules(graph);
   /** Late parts asked for by what is placed so far. */
   const late = new Set<string>();
