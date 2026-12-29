@@ -17,16 +17,14 @@ import { randomCorrelationId } from '@kontourai/station-shared/random-id';
 import {
   type ReactNode,
   useEffect,
+  useId,
   useLayoutEffect,
   useRef,
   useState,
 } from 'react';
 import { ActionRow } from '../../components/ActionRow';
 import { Button } from '../../components/Button';
-import {
-  ResponsiveDialogSurface,
-  ResponsiveSurfaceActions,
-} from '../../components/ResponsiveDialogSurface';
+import { Dialog } from '../../components/Dialog';
 import { Empty, SkeletonBlock } from '../../components/state';
 import {
   useApiBase,
@@ -74,15 +72,12 @@ export function TaskOutputsSection({
   >();
   const [confirming, setConfirming] = useState<TaskOutputRecord | null>(null);
   const [confirmation, setConfirmation] = useState('');
+  const [deleteError, setDeleteError] = useState('');
+  const confirmationHint = useId();
   const attempted = useRef<string | null>(null);
   const deleteTrigger = useRef<HTMLElement | null>(null);
   const heading = useRef<HTMLHeadingElement | null>(null);
   const confirmationInput = useRef<HTMLInputElement | null>(null);
-
-  useEffect(() => {
-    if (confirming)
-      requestAnimationFrame(() => confirmationInput.current?.focus());
-  }, [confirming]);
 
   useEffect(() => {
     if (!promotion || attempted.current === promotion.operationId) return;
@@ -117,22 +112,22 @@ export function TaskOutputsSection({
     );
   }, [create, outputs, promotion, task.id, onPromotionSettled]);
 
-  function closeConfirmation(returnFocus: boolean) {
+  function closeConfirmation() {
     setConfirming(null);
     setConfirmation('');
-    if (returnFocus)
-      requestAnimationFrame(() => deleteTrigger.current?.focus());
+    setDeleteError('');
   }
 
   function deleteOutput() {
     if (!confirming || remove.isPending || confirmation !== confirming.title)
       return;
     const output = confirming;
+    setDeleteError('');
     remove.mutate(
       { taskId: task.id, outputId: output.id },
       {
         onSuccess: async () => {
-          closeConfirmation(false);
+          closeConfirmation();
           setFeedback({
             kind: 'success',
             message: `Deleted output “${output.title}”.`,
@@ -141,10 +136,9 @@ export function TaskOutputsSection({
           requestAnimationFrame(() => heading.current?.focus());
         },
         onError: (error) =>
-          setFeedback({
-            kind: 'error',
-            message: `Couldn’t delete “${output.title}”: ${message(error, 'Try again.')}`,
-          }),
+          setDeleteError(
+            `Couldn’t delete “${output.title}”: ${message(error, 'Try again.')}`,
+          ),
       },
     );
   }
@@ -207,7 +201,6 @@ export function TaskOutputsSection({
               onDelete={(trigger) => {
                 deleteTrigger.current = trigger;
                 setFeedback(undefined);
-                setConfirmation('');
                 setConfirming(output);
               }}
             />
@@ -221,23 +214,48 @@ export function TaskOutputsSection({
         />
       )}
       {confirming ? (
-        <ResponsiveDialogSurface
-          layer="dialog"
+        <Dialog
           role="alertdialog"
-          ariaLabelledBy="delete-output-title"
-          panelClassName="task-outputs__confirmation"
-          onClose={() => !remove.isPending && closeConfirmation(true)}
+          ariaDescribedBy={confirmationHint}
+          title={`Delete “${confirming.title}”?`}
+          size="sm"
+          panelClassName="station-dialog--danger"
+          onClose={closeConfirmation}
+          dismissible={!remove.isPending}
           initialFocusRef={confirmationInput}
+          initialFocusPolicy="always"
           returnFocusTarget={deleteTrigger.current}
+          footer={
+            <>
+              <Button
+                variant="secondary"
+                onClick={closeConfirmation}
+                disabled={remove.isPending}
+                aria-label={`Cancel deleting ${confirming.title}`}
+              >
+                Cancel
+              </Button>
+              <Button
+                variant="danger"
+                onClick={deleteOutput}
+                pending={remove.isPending}
+                pendingLabel="Deleting…"
+                disabled={confirmation !== confirming.title}
+                aria-label={`Delete ${confirming.title}`}
+              >
+                Delete output
+              </Button>
+            </>
+          }
         >
-          <h4 id="delete-output-title">Delete “{confirming.title}”?</h4>
-          <p>
+          <p id={confirmationHint} className="station-dialog__message">
             This removes this immutable output from the Task. Type its exact
             title to confirm.
           </p>
-          <label>
-            Output title
+          <label className="task-outputs__confirmation">
+            <span className="editor-label">Output title</span>
             <input
+              className="editor-input"
               ref={confirmationInput}
               value={confirmation}
               onChange={(event) => setConfirmation(event.target.value)}
@@ -245,26 +263,12 @@ export function TaskOutputsSection({
               disabled={remove.isPending}
             />
           </label>
-          <ResponsiveSurfaceActions className="task-outputs__confirmation-actions">
-            <Button
-              onClick={() => closeConfirmation(true)}
-              disabled={remove.isPending}
-              aria-label={`Cancel deleting ${confirming.title}`}
-            >
-              Cancel
-            </Button>
-            <Button
-              variant="danger"
-              onClick={deleteOutput}
-              pending={remove.isPending}
-              pendingLabel="Deleting…"
-              disabled={confirmation !== confirming.title}
-              aria-label={`Delete ${confirming.title}`}
-            >
-              Delete output
-            </Button>
-          </ResponsiveSurfaceActions>
-        </ResponsiveDialogSurface>
+          {deleteError && (
+            <p className="editor-error task-outputs__delete-error" role="alert">
+              {deleteError}
+            </p>
+          )}
+        </Dialog>
       ) : null}
     </section>
   );

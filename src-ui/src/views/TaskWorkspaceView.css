@@ -738,19 +738,6 @@
   background: var(--bg-primary);
 }
 
-/* The delete confirmation is a portaled alert dialog, so it is an overlay: the
-   shared overlay surface, line, radius and shadow. Its geometry stays the
-   card's. It has no danger border of its own any more: the destructive
-   action is the confirming button. */
-.task-outputs__confirmation {
-  margin: 0.85rem 0 0;
-  padding: 0.8rem;
-  border: 1px solid var(--st-line);
-  border-radius: var(--st-radius-card);
-  background: var(--st-overlay);
-  box-shadow: var(--st-elev-2);
-}
-
 .task-outputs__feedback--success {
   border-color: var(--success-border);
 }
@@ -765,9 +752,7 @@
 
 .task-outputs__query-error p,
 .task-outputs__download-only p,
-.task-outputs__preview p,
-.task-outputs__confirmation p,
-.task-outputs__confirmation h4 {
+.task-outputs__preview p {
   margin: 0 0 0.65rem;
 }
 
@@ -857,13 +842,6 @@
   background: none;
 }
 
-.task-outputs__confirmation-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-  margin-top: 0.7rem;
-}
-
 .task-outputs__preview pre {
   max-height: 20rem;
   margin: 0 0 0.65rem;
@@ -876,15 +854,13 @@
   line-height: 1.5;
 }
 
-.task-outputs__confirmation label {
-  display: grid;
-  gap: 0.35rem;
-  color: var(--text-muted);
-  font-size: var(--st-meta);
+.task-outputs__confirmation {
+  display: block;
+  margin-top: var(--k-space-4);
 }
 
-.task-outputs__confirmation input {
-  width: min(100%, 28rem);
+.task-outputs__delete-error {
+  overflow-wrap: anywhere;
 }
 
 /* The Task room and its workspace on a phone: the one mobile breakpoint
@@ -992,10 +968,6 @@
 
   .task-workspace__content-actions .button {
     width: 100%;
-  }
-
-  .task-outputs__confirmation-actions .button {
-    flex: 1 1 8rem;
   }
 }
 
