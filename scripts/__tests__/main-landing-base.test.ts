@@ -180,15 +180,30 @@ describe('where the unchecked part of main starts', () => {
   });
 
   it.each<[string, Landing]>([
+    // Nightly pushes its record commits past the queue.
     ['no queue run', { verdictJob: false }],
     [
       'a queue run on another base',
       { verdictJob: false, queue: true, queueBase: sha(77) },
     ],
-  ])('blocks when the bootstrap commit has %s', async (_name, landing) => {
-    const { options } = main([landing, { verdictJob: false, queue: true }]);
-    await expect(findLandingBase(options)).rejects.toThrow(
-      'has no merge queue proof',
+  ])('keeps an older commit in the range that has %s', async (_n, landing) => {
+    const { options } = main([
+      landing,
+      { verdictJob: false, queue: true },
+      { verdictJob: false, queue: true },
+    ]);
+    expect((await findLandingBase(options)).base).toBe(sha(2));
+  });
+
+  it('blocks when the queue proof of an older commit cannot be read', async () => {
+    const { options } = main([
+      { verdictJob: false },
+      { verdictJob: false, queue: true },
+    ]);
+    const request = async (path: string) =>
+      path.includes(sha(2)) ? { message: 'nope' } : options.request(path);
+    await expect(findLandingBase({ ...options, request })).rejects.toThrow(
+      'malformed-run-listing',
     );
   });
 

@@ -23,8 +23,9 @@ import { invokedDirectly } from './lib/module-entry.mjs';
  *
  * The bootstrap: a commit whose own workflow file does not have the verdict
  * job predates it and landed through the merge queue. Only for such a commit
- * the queue's proof of exactly that commit on exactly its parent counts. Once
- * the job exists, a queue proof alone never does: it covers one entry, not an
+ * the queue's proof of exactly that commit on exactly its parent counts. A
+ * commit without one, such as Nightly's own record commit, which is pushed
+ * past the queue, stays in the range. Once the job exists, a queue proof alone never does: it covers one entry, not an
  * unproven landing below it.
  *
  * Everything else blocks: no proven commit within the bound, an unreadable,
@@ -135,11 +136,15 @@ export async function findLandingBase({
         request,
       });
       if (queue.verified) return { base: commit, reason: queue.reason };
-      // Without the verdict job there is no other way to prove it, and older
-      // queue proofs would leave this landing out.
-      throw new Error(
-        `${commit.slice(0, 12)} predates the landing verdict and has no merge queue proof (${queue.reason})`,
-      );
+      // An unreadable answer must not pass for "never queued".
+      if (
+        !/^(?:no-merge-group-run$|queue-base-|merge-group-run-|required-job-not-success:)/.test(
+          queue.reason,
+        )
+      )
+        throw new Error(
+          `queue proof of ${commit.slice(0, 12)}: ${queue.reason}`,
+        );
     }
     commit = parent;
   }
