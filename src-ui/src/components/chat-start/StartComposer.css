@@ -1017,6 +1017,14 @@
 }
 /* By its own width, not the window's: beside a chat it is as narrow as on a
    phone. */
+@container start-line (20rem < inline-size < 44rem) {
+  /* When the Project name shares the row, leave more room for the model. */
+  .start-composer[data-rest] .start-composer__start {
+    min-inline-size: 44px;
+    padding-inline: var(--k-space-2);
+  }
+}
+
 @container start-line (inline-size < 44rem) {
   /* The question, then what it starts with. */
   .start-line::before {

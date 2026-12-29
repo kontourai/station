@@ -1,8 +1,14 @@
 import { agentId } from '@kontourai/station-contracts/agent-identity';
+import type {
+  ApprovalAttentionItem,
+  AttentionRequestInspection,
+} from '@kontourai/station-contracts/attention';
+import { eventRequestInstance } from '@kontourai/station-contracts/attention-request-instance';
 import {
   STATION_ENVELOPE_HEADER,
   STATION_ENVELOPE_HEADER_VALUE,
 } from '@kontourai/station-contracts/http';
+import { actionsFromApprovalDecisions } from '@kontourai/station-contracts/notification';
 import type { ConversationOpenResolution } from '@kontourai/station-contracts/orchestration';
 import { ORCHESTRATION_STREAM_CAUGHT_UP_EVENT } from '@kontourai/station-contracts/runtime-events';
 import { WORKSPACE_CODING_FILE_BROWSER_PANE_DESCRIPTOR_ID } from '@kontourai/station-contracts/workspace-coding-panels';
@@ -87,6 +93,141 @@ async function serveDevConversation(page: Page) {
     };
     return route.fulfill({ json: { success: true, data } });
   });
+}
+
+/** A permission announced to the chat before its card reaches the transcript. */
+async function serveDevApproval(page: Page) {
+  const reference = {
+    threadId: 'session-1',
+    requestId: 'req-1',
+    requestEventId: 'open-req-1',
+  };
+  const openedAt = '2026-04-05T12:00:05.000Z';
+  const allowedDecisions = approvalDecisions({ singleCallApproval: true });
+  const item: ApprovalAttentionItem = {
+    id: 'approval:dev-permission',
+    kind: 'approval',
+    requestInstanceId: eventRequestInstance(reference.requestEventId),
+    title: 'Approve permissions',
+    sessionId: reference.threadId,
+    conversationId: 'conv-1',
+    projectSlug: 'dev',
+    openHref: '/chats/conv-1?project=dev',
+    createdAt: openedAt,
+    updatedAt: openedAt,
+    requestReference: reference,
+    source: {
+      notificationId: 'dev-permission',
+      notificationSource: 'approval-inbox',
+    },
+    allowedDecisions,
+    actions: actionsFromApprovalDecisions(allowedDecisions),
+  };
+  let phase: 'before' | 'open' | 'accepted' = 'before';
+  const commands: unknown[] = [];
+  // Let the receipt arrive before the refreshed list, as on a slow connection.
+  let release!: () => void;
+  const refreshAllowed = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route(
+    (url) => url.pathname === '/api/attention',
+    async (route) => {
+      if (route.request().method() !== 'GET')
+        return rejectUnexpectedFixtureRequest(route);
+      if (phase === 'accepted') await refreshAllowed;
+      const items = phase === 'open' ? [item] : [];
+      const count = items.length;
+      return route.fulfill({
+        json: {
+          success: true,
+          data: { items, pendingCount: count, needsYouCount: count },
+        },
+      });
+    },
+  );
+  await page.route(
+    (url) =>
+      url.pathname === '/api/orchestration/sessions/session-1/requests/req-1',
+    (route) => {
+      const request = route.request();
+      if (
+        phase === 'before' ||
+        request.method() !== 'GET' ||
+        new URL(request.url()).searchParams.get('eventId') !==
+          reference.requestEventId
+      )
+        return rejectUnexpectedFixtureRequest(route);
+      const data: AttentionRequestInspection =
+        phase === 'accepted'
+          ? { state: 'resolved', reference, message: 'Already answered.' }
+          : {
+              state: 'open',
+              reference,
+              requestType: 'permission',
+              provider: 'codex',
+              title: item.title,
+              openedAt,
+              toolName: 'shell_exec',
+              decisionBody: 'ls',
+              allowedDecisions,
+              canRespond: true,
+              answerability: { answerable: true },
+            };
+      return route.fulfill({ json: { success: true, data } });
+    },
+  );
+  await page.route('**/api/orchestration/commands', (route) => {
+    const request = route.request();
+    if (request.method() !== 'POST')
+      return rejectUnexpectedFixtureRequest(route);
+    const body = request.postDataJSON();
+    commands.push(body);
+    if (
+      phase !== 'open' ||
+      body?.type !== 'respondToRequest' ||
+      body.threadId !== reference.threadId ||
+      body.requestId !== reference.requestId ||
+      body.expectedRequestEventId !== reference.requestEventId ||
+      body.decision !== 'accept'
+    )
+      return rejectUnexpectedFixtureRequest(route);
+    phase = 'accepted';
+    return route.fulfill({
+      json: {
+        success: true,
+        receipt: {
+          commandId: 'accept-req-1',
+          commandType: 'respondToRequest',
+          status: 'accepted',
+          threadId: reference.threadId,
+          createdAt: '2026-04-05T12:00:06.000Z',
+        },
+      },
+    });
+  });
+  return {
+    commands,
+    release,
+    open: () => {
+      phase = 'open';
+      return emitMockOrchestrationEvent(page, 'orchestration:event', {
+        event: {
+          eventId: reference.requestEventId,
+          provider: 'codex',
+          threadId: reference.threadId,
+          createdAt: openedAt,
+          method: 'request.opened',
+          requestId: reference.requestId,
+          requestType: 'permission',
+          allowedDecisions,
+          title: item.title,
+          description: 'Needs network access',
+          payload: { toolName: 'shell_exec', toolCallId: 'tool-1' },
+        },
+      });
+    },
+  };
 }
 
 /** The dev conversation open and caught up, with a sender of live events. */
@@ -360,7 +501,7 @@ test.describe('Orchestration Chat Flow', () => {
     page,
   }, testInfo) => {
     const browserHealth = await monitorBrowserHealth(page);
-    const commandBodies: any[] = [];
+    const approval = await serveDevApproval(page);
     await page.route('**/api/system/status', async (route) => {
       await route.fulfill({
         status: 200,
@@ -388,15 +529,6 @@ test.describe('Orchestration Chat Flow', () => {
             },
           },
         }),
-      });
-    });
-    await page.route('**/api/orchestration/commands', async (route) => {
-      const payload = route.request().postDataJSON();
-      commandBodies.push(payload);
-      await route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({ success: true, data: null }),
       });
     });
 
@@ -490,27 +622,9 @@ test.describe('Orchestration Chat Flow', () => {
       ORCHESTRATION_STREAM_CAUGHT_UP_EVENT,
       {},
     );
-    await emitMockOrchestrationEvent(page, 'orchestration:event', {
-      event: {
-        provider: 'codex',
-        threadId: 'session-1',
-        createdAt: '2026-04-05T12:00:05.000Z',
-        method: 'request.opened',
-        requestId: 'req-1',
-        requestType: 'permission',
-        allowedDecisions: approvalDecisions({ singleCallApproval: true }),
-        title: 'Approve permissions',
-        description: 'Needs network access',
-        payload: {
-          toolName: 'shell_exec',
-          toolCallId: 'tool-1',
-        },
-      },
-    });
-
-    // The chat pane presents its own pending approval in its floating status
-    // pill, and nothing floats a second copy over the page. The pill leads to
-    // the request's own card.
+    // The unsequenced announcement reaches the pill before the projected
+    // transcript has a card. Review must find this opening in the Inbox.
+    await approval.open();
     const review = page.getByRole('button', {
       name: 'Needs approval · Review',
       exact: true,
@@ -528,12 +642,20 @@ test.describe('Orchestration Chat Flow', () => {
     expect(reviewBox!.x + reviewBox!.width).toBeLessThanOrEqual(390);
 
     await review.click();
-    await expect(
-      page.getByRole('button', { name: 'Allow once' }),
-    ).toBeVisible();
-    const allowBox = await page
-      .getByRole('button', { name: 'Allow once' })
-      .boundingBox();
+    await expect(page).toHaveURL(
+      (url) =>
+        url.pathname === '/inbox' &&
+        url.searchParams.get('thread') === 'session-1' &&
+        url.searchParams.get('request') === 'req-1',
+    );
+    const needs = page.getByRole('region', { name: /^Needs you/ });
+    await expect(needs).toHaveAccessibleName('Needs you 1');
+    const row = needs.getByTestId('attention-item');
+    await expect(row).toBeFocused();
+    await expect(row.getByText('ls', { exact: true })).toBeVisible();
+    const allow = row.getByRole('button', { name: 'Allow once', exact: true });
+    await expect(allow).toBeVisible();
+    const allowBox = await allow.boundingBox();
     expect(allowBox).not.toBeNull();
     expect(allowBox!.height).toBeGreaterThanOrEqual(MIN_TOUCH_TARGET_PX);
     expect(
@@ -541,13 +663,27 @@ test.describe('Orchestration Chat Flow', () => {
         () => document.documentElement.scrollWidth <= window.innerWidth,
       ),
     ).toBe(true);
-    await page.getByRole('button', { name: 'Allow once' }).click();
-    await expect(review).toBeHidden();
-    await expect
-      .poll(() =>
-        commandBodies.some((body) => body.type === 'respondToRequest'),
-      )
-      .toBe(true);
+    expect(approval.commands).toHaveLength(0);
+    try {
+      await allow.click();
+      await expect(row.getByText('Allowed once.')).toBeVisible();
+      await expect(allow).toHaveCount(0);
+      expect(approval.commands).toEqual([
+        expect.objectContaining({
+          type: 'respondToRequest',
+          threadId: 'session-1',
+          requestId: 'req-1',
+          expectedRequestEventId: 'open-req-1',
+          decision: 'accept',
+        }),
+      ]);
+    } finally {
+      approval.release();
+    }
+    await expect(needs).toHaveAccessibleName('Needs you');
+    await expect(
+      needs.getByRole('button', { name: /^(Allow once|Deny)$/ }),
+    ).toHaveCount(0);
     await emitMockOrchestrationEvent(page, 'orchestration:event', {
       event: {
         provider: 'codex',
@@ -562,9 +698,12 @@ test.describe('Orchestration Chat Flow', () => {
       page.getByRole('dialog', { name: 'Needs approval' }),
     ).toBeHidden();
 
-    // Answering preserves the standalone Chats destination and focus.
+    // The Inbox answers in place. Back returns to the same standalone chat.
+    await page.goBack();
     await expect(page).toHaveURL(isDevConversationRoute);
     await expect(page.locator('#chat-workspace-pane')).toBeVisible();
+    await expect(page.getByText('Ready.', { exact: true })).toBeVisible();
+    await expect(review).toHaveCount(0);
     await expect(page.locator('#chat-dock')).toHaveCount(0);
     await expect
       .poll(() => page.evaluate(() => document.activeElement !== document.body))
@@ -657,6 +796,8 @@ test.describe('Orchestration Chat Flow', () => {
     await expect(
       page.getByText('Awaiting tool approval (1)'),
     ).not.toBeVisible();
+    await expect(review).toHaveCount(0);
+    expect(approval.commands).toHaveLength(1);
     browserHealth.assertHealthy();
   });
 
@@ -708,9 +849,13 @@ test.describe('Orchestration Chat Flow', () => {
       await expect(
         page.getByRole('button', { name: 'Stop the current turn' }),
       ).toBeVisible();
-      await expect(
-        page.getByRole('button', { name: 'Dev Working Dev Agent Chat' }),
-      ).toBeVisible();
+      const workingChat = page
+        .getByRole('complementary', { name: 'Chats' })
+        .getByRole('region', { name: /^Working\b/ })
+        .getByRole('button', { name: /\bDev Agent Chat\b/ })
+        .and(page.locator('[aria-current="true"]'));
+      await expect(workingChat).toBeVisible();
+      await expect(workingChat).toHaveAccessibleName(/\bDev Working\b/);
       await expect(failure).toHaveCount(failures);
       // No card that could be read as this answer's own failure.
       await expect(
@@ -735,6 +880,7 @@ test.describe('Orchestration Chat Flow', () => {
       await capture('ended');
 
       await page.reload();
+      await expect(page).toHaveURL(isDevConversationRoute);
       await waitForMockOrchestrationSse(page);
       await expect(answer).toHaveCount(1);
       await expect(answer).toBeVisible();

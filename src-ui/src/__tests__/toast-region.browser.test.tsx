@@ -127,6 +127,11 @@ for (const [label, width, height] of [
       const firstCard = await box('.fixture-card');
       const centre = (part: Box) => (part.top + part.bottom) / 2;
 
+      // The card can fit while its scrolling stack extends past the screen.
+      const stack = await box('[data-testid="toast-stack"]');
+      expect(stack.left).toBeGreaterThanOrEqual(0);
+      expect(stack.right).toBeLessThanOrEqual(width);
+
       // One row: the text, then Open, then ×, on one centre line.
       expect(toast.height).toBeLessThanOrEqual(56);
       for (const part of [text, open, close])

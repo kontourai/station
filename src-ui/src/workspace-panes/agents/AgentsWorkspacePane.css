@@ -94,7 +94,8 @@
   column-gap: var(--k-space-1);
 }
 .agent-line__engine {
-  flex: 1;
+  /* Wrap before clipping the engine beside a long approval state. */
+  flex: 1 1 auto;
   min-width: 0;
 }
 .agent-line[data-status="running"] .agent-line__state {

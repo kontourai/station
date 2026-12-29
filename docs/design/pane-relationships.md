@@ -11,9 +11,9 @@ Station has one workspace sidebar and three default content areas: Main,
 Related on the right, and Tools below. Left remains an advanced placement in
 Layout and pane controls. Saved arrangements and explicit plugin placements
 remain readable. Chat's inbox belongs inside its surface. The
-[Chat workspace preview](chat-composer.md#chat-workspace-preview) adds chats
-to the workspace sidebar and lets the dock show the inbox beside the
-conversation or in place of it, depending on available width.
+[Chat workspace preview](chat-composer.md#chat-workspace-preview) opens
+the **Chats** page from the sidebar shortcut. On desktop, the page shows
+the list beside the conversation. On phones, use Back to return to the list.
 Related and Tools are shell siblings of Main.
 
 With the Orbit preview enabled, an agent’s dashboard occupies Main.

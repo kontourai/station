@@ -188,12 +188,17 @@ test('record interrupt is immediate and a read-only record cannot interrupt', as
   expect(fetcher).toHaveBeenCalledOnce();
 });
 
-test('an uncertain record send keeps its key and requires Check before same-key Retry', async () => {
+test('an uncertain record send requires Check before Send now reuses the key', async () => {
   const keys: string[] = [];
+  const checks: string[] = [];
+  let answerCheck!: () => void;
+  const checked = new Promise<void>((resolve) => {
+    answerCheck = resolve;
+  });
   let loseResponse = true;
   vi.stubGlobal(
     'fetch',
-    vi.fn<typeof fetch>(async (_input, init) => {
+    vi.fn<typeof fetch>(async (input, init) => {
       if (init?.method === 'POST') {
         const body: { clientTurnId: string } = JSON.parse(String(init.body));
         keys.push(body.clientTurnId);
@@ -207,6 +212,8 @@ test('an uncertain record send keeps its key and requires Check before same-key 
           },
         });
       }
+      checks.push(`${init?.method} ${String(input)}`);
+      await checked;
       return Response.json({
         success: true,
         data: {
@@ -222,16 +229,42 @@ test('an uncertain record send keeps its key and requires Check before same-key 
   const editor = await screen.findByRole('textbox');
   await user.type(editor, 'Retain this draft.');
   await user.click(screen.getByRole('button', { name: 'Send' }));
-  await user.click(
-    await screen.findByRole('button', { name: 'Check if it arrived' }),
-  );
-  await screen.findByRole('button', { name: 'Retry' });
+  const check = await screen.findByRole('button', {
+    name: 'Check if it arrived',
+  });
+  expect(keys).toHaveLength(1);
+  expect(keys[0]).toMatch(/\S/);
+  expect(checks).toHaveLength(0);
+  expect(screen.queryByRole('button', { name: 'Send now' })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
+  await user.click(check);
+  const base = conversationConnection('relay').targetApiBase;
+  try {
+    await waitFor(() =>
+      expect(checks).toEqual([
+        `GET ${base}/api/orchestration/conversations/conversation/turn-deliveries/${keys[0]}`,
+      ]),
+    );
+    expect(keys).toHaveLength(1);
+    expect(screen.queryByRole('button', { name: 'Send now' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
+  } finally {
+    answerCheck();
+  }
+  const sendNow = await screen.findByRole('button', { name: 'Send now' });
+  expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
+  expect(
+    screen.queryByRole('button', { name: 'Check if it arrived' }),
+  ).toBeNull();
   expect(keys).toHaveLength(1);
   expect((editor as HTMLTextAreaElement).value).toBe('Retain this draft.');
   loseResponse = false;
-  await user.click(screen.getByRole('button', { name: 'Retry' }));
-  await waitFor(() => expect(keys).toHaveLength(2));
+  await user.click(sendNow);
+  await waitFor(() => expect((editor as HTMLTextAreaElement).value).toBe(''));
+  expect(keys).toHaveLength(2);
   expect(keys[1]).toBe(keys[0]);
+  expect(checks).toHaveLength(1);
+  expect(await outboundDispatch.snapshot()).toEqual([]);
 });
 
 test('record editors honor the return-key preference and IME', async () => {
@@ -277,6 +310,7 @@ test('a saved-delivery read failure retains the draft and offers a working Retry
     target: { value: 'Keep this draft while delivery storage recovers.' },
   });
   const retry = await screen.findByRole('button', { name: 'Retry' });
+  expect(screen.queryByRole('button', { name: 'Send now' })).toBeNull();
   expect((editor as HTMLTextAreaElement).value).toBe(
     'Keep this draft while delivery storage recovers.',
   );

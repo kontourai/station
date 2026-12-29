@@ -183,6 +183,7 @@ test('Home keeps the full selection accessible and setup actions reachable above
       for (const font of ['400 13px "DM Sans"', '500 13px "Hanken Grotesk"']) {
         if (!(await document.fonts.load(font)).length) throw Error(font);
       }
+      await document.fonts.ready;
       Reflect.get(window, 'setNewcomer')(false);
       Reflect.get(window, 'setMore')('card');
     });
@@ -206,6 +207,10 @@ test('Home keeps the full selection accessible and setup actions reachable above
         expect(await trigger.getAttribute('aria-label'), at).toContain(
           'Codex · GPT 5.3 Codex',
         );
+        const start = page.getByRole('button', { name: 'Start', exact: true });
+        const target = await start.boundingBox();
+        expect(target?.width, at).toBeGreaterThanOrEqual(44);
+        expect(target?.height, at).toBeGreaterThanOrEqual(44);
         const visible = await trigger
           .locator('.composer-run-control__label > :visible')
           .allTextContents();

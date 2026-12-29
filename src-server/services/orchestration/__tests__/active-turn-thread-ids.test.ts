@@ -191,14 +191,15 @@ test('a command that goes on after the turn is work in its folder', async () => 
     logger: { debug: vi.fn(), warn: vi.fn() },
   });
   try {
-    await service.startSessionInternal(
+    const started = await service.startSessionInternal(
       {
         type: 'start-session',
         input: { threadId: 'worker', provider: 'claude', cwd },
       },
-      { userId: 'owner' },
+      { userId: LOCAL_OPERATOR_PRINCIPAL_ID },
       { resourceAdmissionIntent: 'delegated_background' },
     );
+    expect(started.status).toBe('accepted');
     expect(service.listActiveTurnThreadIds()).toEqual([]);
     expect(await service.workInFolder(cwd)).toBe('somebody');
     adapter.hasOpenEngineWork.mockReturnValue(false);

@@ -18,16 +18,18 @@ const NO_OTHER_LINK = {
 export function openRequestInInbox({
   requestId,
   threadId,
+  focusOnBack,
 }: {
   requestId: string;
   threadId?: string;
+  focusOnBack?: string;
 }): void {
   const alreadyThere = window.location.pathname === INBOX_PATH;
-  navigationStore.navigate(INBOX_PATH, {
-    ...NO_OTHER_LINK,
-    request: requestId,
-    thread: threadId ?? null,
-  });
+  navigationStore.navigate(
+    INBOX_PATH,
+    { ...NO_OTHER_LINK, request: requestId, thread: threadId ?? null },
+    { focusOnBack },
+  );
   // Another page closes a phone's chat, or makes a full one smaller, itself.
   if (!alreadyThere) return;
   if (window.matchMedia?.(MOBILE_MEDIA_QUERY).matches)

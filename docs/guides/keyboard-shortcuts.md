@@ -60,7 +60,7 @@ Settings and Actions appear in labeled groups. If nothing matches, select
 **Ask Station** or press **⌘Enter** (**Ctrl+Enter**) to open a new chat draft.
 When a chat is open,
 **Change this chat’s permission mode** opens its permission picker if the
-engine supports it. **Review pending approvals** opens Notifications when
+engine supports it. **Review pending approvals** opens the Inbox when
 approvals are waiting. It counts distinct chats when every waiting approval
 can be linked to a known chat. **Copy link**, or **⌘C** (**Ctrl+C**) with no text
 selected, copies a link to the current chat or page.

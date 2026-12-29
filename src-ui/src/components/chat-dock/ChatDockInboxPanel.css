@@ -209,7 +209,6 @@
 .chat-dock-inbox:not([data-coarse-pointer])
   .chat-dock-inbox__section-header
   .action-overflow__trigger {
-  min-width: var(--k-space-6);
   min-height: 0;
   height: var(--k-space-6);
   border-color: transparent;

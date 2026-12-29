@@ -468,10 +468,13 @@ test('the saved Path of Windows is read with its own reg, by its fixed place and
     done(null, { stdout: '    Path    REG_SZ    C:\\Saved\r\n', stderr: '' });
   });
   try {
+    vi.stubEnv('PATH', 'C:\\Process');
+    vi.stubEnv('STATION_DISABLE_LOGIN_PATH_RESOLVE', '0');
     const { recaptureLoginShellPath, resolveAugmentedPath } = await import(
       '../cli-auth.js'
     );
-    await recaptureLoginShellPath(undefined, { fresh: true });
+    const refreshed = await recaptureLoginShellPath(undefined, { fresh: true });
+    expect(refreshed).toBe(true);
     expect(await resolveAugmentedPath()).toContain('C:\\Saved');
     const asked = execFileMock.mock.calls.filter(([, args]) =>
       args.includes('query'),
@@ -484,6 +487,7 @@ test('the saved Path of Windows is read with its own reg, by its fixed place and
       expect(env).not.toHaveProperty('PATH');
     }
   } finally {
+    execFileMock.mockReset();
     platformMock.mockReturnValue('darwin');
     vi.unstubAllEnvs();
   }

@@ -39,6 +39,8 @@ const state = vi.hoisted(() => ({
   /** The engine connections read in full, prerequisites included. */
   engines: [] as unknown[],
   catalogFetching: false,
+  catalogAgents: [] as AgentData[],
+  agentUpdatedAt: 0,
   catalogState: undefined as 'reconciling' | undefined,
   record: vi.fn(),
   projects: [] as unknown[],
@@ -56,11 +58,13 @@ vi.mock('@kontourai/station-sdk', () => ({
   useRecordNewChatDefaultMutation: () => ({ mutate: state.record }),
   useEngineConnectionsQuery: () => ({ data: state.engines, isFetching: false }),
   useAgentsQuery: () => ({
-    data: [],
+    data: state.catalogAgents,
+    isSuccess: true,
+    isPlaceholderData: false,
     isFetching: false,
     error: null,
     catalogState: state.catalogState,
-    dataUpdatedAt: 0,
+    dataUpdatedAt: state.agentUpdatedAt,
     refetch: async () => ({}),
   }),
   useProjectsQuery: () => ({
@@ -261,6 +265,8 @@ beforeEach(() => {
   state.config = { defaultModel: '' };
   state.capability = true;
   state.catalogFetching = false;
+  state.catalogAgents = [];
+  state.agentUpdatedAt = Date.now();
   state.catalogState = undefined;
   state.connections = [];
   state.engines = [];
@@ -429,8 +435,9 @@ describe('the default for new chats', () => {
   describe('a chosen default is judged by all this Station has, not by the list of one place', () => {
     const muse = engineAgent('muse', 'Muse Code', true);
     const claude = engineAgent('claude', 'Claude Code', true);
-    const box = (agents: AgentData[], context: string = GLOBAL_CONTEXT) => {
-      const { settled, waiting, problem, agent } = renderHook(
+    const renderBox = (agents: AgentData[], context = GLOBAL_CONTEXT) => {
+      state.catalogAgents = agents;
+      return renderHook(
         () =>
           useStartSelection(
             useNewChatSelectionModel({
@@ -447,7 +454,11 @@ describe('the default for new chats', () => {
             </AuthorityPersistenceContext.Provider>
           ),
         },
-      ).result.current;
+      );
+    };
+    const box = (agents: AgentData[], context = GLOBAL_CONTEXT) => {
+      const { settled, waiting, problem, agent } = renderBox(agents, context)
+        .result.current;
       return {
         counts: settled?.slug,
         waiting,
@@ -510,9 +521,23 @@ describe('the default for new chats', () => {
     });
 
     test('only one this Station has no more is gone', () => {
-      expect(box([claude])).toMatchObject({
+      // The restored list and the fresh answer both omit Muse.
+      state.agentUpdatedAt = performance.timeOrigin - 1;
+      const view = renderBox([claude]);
+      expect(view.result.current).toMatchObject({
+        settled: { slug: 'muse', by: 'default' },
+        waiting: true,
+        problem: undefined,
+        agent: undefined,
+      });
+
+      state.agentUpdatedAt = Date.now();
+      view.rerender();
+      expect(view.result.current).toMatchObject({
+        settled: { slug: 'muse', by: 'default' },
+        waiting: false,
         problem: "Muse Code isn't available any more.",
-        starts: undefined,
+        agent: undefined,
       });
     });
 

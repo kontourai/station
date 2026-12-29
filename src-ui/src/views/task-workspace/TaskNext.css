@@ -108,6 +108,8 @@
   border-bottom: 0;
 }
 .task-next .task-room-results .button--link {
+  justify-content: flex-start;
+  min-inline-size: var(--touch-target-min, auto);
   padding-inline: 0;
   text-align: start;
   white-space: normal;

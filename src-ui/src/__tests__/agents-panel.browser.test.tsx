@@ -166,12 +166,27 @@ test.each([390, 1440])(
           const row = panel.getByRole('button', { name });
           const engine = row.locator('.agent-line__engine');
           expect((await engine.textContent())?.trim()).toBe('· Codex');
+          expect(await engine.isVisible()).toBe(true);
           expect(
             await engine.evaluate((el) => el.scrollWidth <= el.clientWidth),
           ).toBe(true);
           expect(await row.locator('.agent-line__elapsed').isVisible()).toBe(
             true,
           );
+        }
+        if (mobile) {
+          // The approval row must still leave room for its own Stop button.
+          await panel
+            .getByRole('button', { name: /Open Set download limit/ })
+            .tap({ trial: true });
+          const stop = panel.getByRole('button', {
+            name: 'Stop Set download limit',
+            exact: true,
+          });
+          await stop.tap({ trial: true });
+          const bounds = await stop.boundingBox();
+          expect(bounds!.width).toBeGreaterThanOrEqual(44);
+          expect(bounds!.height).toBeGreaterThanOrEqual(44);
         }
         const out = process.env.STATION_AGENTS_PICTURES;
         if (out) {

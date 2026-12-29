@@ -504,7 +504,7 @@ for (const width of [390, 834, 1440, 2200]) {
             .locator('.home-board')
             // The "i" has its target around it (`InfoTip.css`).
             .locator(
-              'button:not(.info-tip__trigger), [role="slider"], .home-board__link',
+              'button:not(.info-tip__trigger), [role="slider"], .home-board__link, .home-projects__row a',
             )
             .all())
             expect(
@@ -513,8 +513,7 @@ for (const width of [390, 834, 1440, 2200]) {
             ).toBeGreaterThanOrEqual(MIN_TOUCH_TARGET_PX);
         if (width === 390)
           for (const target of await page
-            // A Project's link reaches down over its line of Tasks.
-            .locator('.home-board .info-tip__trigger, .home-projects__name > a')
+            .locator('.home-board .info-tip__trigger')
             .all())
             expect(
               await target.evaluate((node) => {
@@ -1012,7 +1011,7 @@ for (const width of [390, 1440]) {
   });
 }
 
-test("a Project's three lines start at one edge on a phone, half a row each to touch", async ({
+test("a Project's three lines start at one edge on a phone, each with its own touch target", async ({
   page,
 }) => {
   await openHome(page, { width: 390 });
@@ -1020,7 +1019,7 @@ test("a Project's three lines start at one edge on a phone, half a row each to t
     .getByRole('listitem')
     .first();
   await expect(row.locator('.home-projects__last')).toBeVisible();
-  const [edges, height, last] = await row.evaluate((node) => {
+  const [edges, height, targets] = await row.evaluate((node) => {
     const words = (selector: string) => {
       const range = document.createRange();
       const text = document.createTreeWalker(
@@ -1043,14 +1042,21 @@ test("a Project's three lines start at one edge on a phone, half a row each to t
         words('.home-projects__last'),
       ],
       node.getBoundingClientRect().height,
-      (
-        node.querySelector('.home-projects__last') as Element
-      ).getBoundingClientRect().height,
+      [...node.querySelectorAll('a, button')].map((target) => {
+        const { top, bottom, width, height } = target.getBoundingClientRect();
+        return { top, bottom, width, height };
+      }),
     ] as const;
   });
   expect(new Set(edges).size, edges.join(' ')).toBe(1);
-  expect(last).toBeGreaterThanOrEqual(MIN_TOUCH_TARGET_PX);
-  expect(height).toBeLessThan(96);
+  expect(targets).toHaveLength(3);
+  for (const [index, target] of targets.entries()) {
+    expect(target.width).toBeGreaterThanOrEqual(MIN_TOUCH_TARGET_PX);
+    expect(target.height).toBeGreaterThanOrEqual(MIN_TOUCH_TARGET_PX);
+    if (index)
+      expect(target.top).toBeGreaterThanOrEqual(targets[index - 1].bottom);
+  }
+  expect(height).toBeLessThanOrEqual(3 * 44 + 1);
 });
 
 for (const [width, scale] of [
@@ -1299,13 +1305,8 @@ for (const [width, scale] of [
     await expect.poll(faults).toEqual([]);
   });
 
-for (const [width, path] of [
-  [390, /^\/projects\/station(\/overview)?$/],
-  [1440, /^\/projects\/station\/layouts\/tasks$/],
-] as const)
-  test(`the line of Tasks opens its ${width === 390 ? 'Project' : 'Tasks'} at ${width}px`, async ({
-    page,
-  }) => {
+for (const width of [390, 1440])
+  test(`the line of Tasks opens its Tasks at ${width}px`, async ({ page }) => {
     await openHome(page, { width });
     await page.route('**/api/projects/station/layouts/tasks', (route) =>
       route.fulfill(
@@ -1326,7 +1327,9 @@ for (const [width, path] of [
     await line.scrollIntoViewIfNeeded();
     const { x, y, width: wide, height } = await box(line);
     await page.mouse.click(x + wide / 2, y + height / 2);
-    await expect.poll(() => new URL(page.url()).pathname).toMatch(path);
+    await expect
+      .poll(() => new URL(page.url()).pathname)
+      .toBe('/projects/station/layouts/tasks');
   });
 
 test("a question's row says it once: on its button", async ({ page }) => {

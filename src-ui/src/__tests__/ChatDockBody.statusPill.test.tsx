@@ -459,9 +459,17 @@ describe('ChatDockBody composer status pill', () => {
     await waitFor(() => expect(pill()?.textContent).toContain('Working'));
 
     const stop = screen.getByRole('button', { name: 'Stop the current turn' });
+    stop.focus();
+    const expectStopping = () => {
+      expect(pill()?.textContent).toContain('Stopping…');
+      expect(stop.isConnected).toBe(true);
+      expect(document.activeElement).toBe(stop);
+      expect(stop.hasAttribute('disabled')).toBe(false);
+      expect(stop.getAttribute('aria-disabled')).toBe('true');
+      expect(stop.getAttribute('aria-busy')).toBe('true');
+    };
     view.update(reply({ stopPending: true, stoppingTurnId: 'turn-1' }));
-    expect(stop.hasAttribute('disabled')).toBe(true);
-    expect(pill()?.textContent).toContain('Stopping…');
+    expectStopping();
     // Station has answered, the turn's end isn't on the record yet.
     view.update(
       reply({
@@ -470,9 +478,7 @@ describe('ChatDockBody composer status pill', () => {
         stoppingTurnId: 'turn-1',
       }),
     );
-    expect(pill()?.textContent).toContain('Stopping…');
-    expect(stop.isConnected).toBe(true);
-    expect(stop.hasAttribute('disabled')).toBe(true);
+    expectStopping();
 
     view.update(
       reply({

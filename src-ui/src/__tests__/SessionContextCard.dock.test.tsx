@@ -790,11 +790,9 @@ describe('Details opens from the dock', () => {
       expect(document.querySelector('aside.session-context-card')).toBeNull();
       expect(screen.queryByRole('dialog', { name: 'Details' })).toBeNull();
       fireEvent.click(await screen.findByRole('button', { name: /^Details/ }));
-      const dialog = await screen.findByRole('dialog', { name: 'Details' });
-      // The top block loads with Details; the rows beside it are its own.
-      await waitFor(() =>
-        expect(dialog.textContent).toContain('feature/parser'),
-      );
+      // The loading dialog has the same name. Wait for the checkout controls.
+      const { dialog } = await sheetWithBranch();
+      expect(dialog.textContent).toContain('feature/parser');
       expect(dialog.textContent).toContain('Demo project');
       expect(dialog.textContent).toContain('Agents');
       expect(screen.getAllByRole('dialog', { name: 'Details' })).toHaveLength(

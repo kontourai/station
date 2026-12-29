@@ -2027,11 +2027,13 @@ haven’t sent may be lost.
 
 If Station cannot confirm delivery after three automatic checks, the row shows
 **May have reached the agent** and pauses those checks. **Check if it arrived**
-asks what
-happened and shows the result without resending. If Station confirms it never
-received the message, **Retry** sends it with the same identity. **Copy message**
-and **Discard…** are in **More delivery actions**; Discard removes the saved row
-after confirmation.
+shows what Station knows without resending the message. While delivery is
+uncertain, **More delivery actions** can offer **Copy message** and **Discard…**.
+Discard removes the saved row after you confirm.
+
+If Station confirms it never received the message, the chat shows **Not sent**.
+If **Send now** is available on that message, select it to send the same message
+again without creating a second copy.
 
 Once Station confirms a turn started, a late network error does not queue that
 message again.

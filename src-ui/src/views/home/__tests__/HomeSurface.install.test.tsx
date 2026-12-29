@@ -1,9 +1,9 @@
 /** @vitest-environment jsdom */
 /**
  * Home with nothing installed: what the page does with the engine choice. The
- * cards, the composer that waits and the install dialog are the real
- * components; only the host's answers are fixtures (a fake install route, a
- * status with the reviewed recipes). Nothing is installed and no turn is sent.
+ * cards and install dialog are real. The mock signals when the form mounts,
+ * and a fake host answers with the reviewed recipes and installer state.
+ * Nothing is installed and no turn is sent.
  */
 import { setClientCredentialResolver } from '@kontourai/station-sdk/client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -16,8 +16,10 @@ import {
   waitFor,
   within,
 } from '@testing-library/react';
+import { useEffect } from 'react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { installationHost } from '../../../__tests__/installation-host-fixture';
+import { markHomeStartPainted } from '../../../app-shell/after-home-paint';
 import { readCardSizes, writeCardSizes } from '../home-card-sizes';
 
 const page = vi.hoisted(() => ({
@@ -115,7 +117,11 @@ vi.mock('../../../platform/openExternalLink', () => ({
   openExternalLink: vi.fn(),
 }));
 vi.mock('../../../components/home/HomeStartComposer', () => ({
-  HomeStartComposer: (props: { chooseEngineFirst?: boolean }) => {
+  HomeStartComposer: function HomeStartComposer(props: {
+    chooseEngineFirst?: boolean;
+  }) {
+    // The installer loads after the real composer signals its first paint.
+    useEffect(markHomeStartPainted, []);
     page.composer = props;
     return (
       <form
@@ -647,11 +653,14 @@ describe('Home with nothing installed', () => {
         screen
           .getByRole('heading', { name: 'Claude Code' })
           .closest('li') as HTMLElement;
-      expect(
-        await within(claude()).findByText(
-          paragraph('Station couldn’t check this install on Studio Mac.'),
-        ),
-      ).toBeTruthy();
+      // The installer replaces the initial card when its code arrives.
+      await waitFor(() =>
+        expect(
+          within(claude()).getByText(
+            paragraph('Station couldn’t check this install on Studio Mac.'),
+          ),
+        ).toBeTruthy(),
+      );
       expect(within(claude()).queryByText(/doesn’t see/)).toBeNull();
       expect(
         within(claude()).queryByRole('button', { name: 'Install Claude Code' }),
@@ -681,11 +690,13 @@ describe('Home with nothing installed', () => {
       screen
         .getByRole('heading', { name: 'Claude Code' })
         .closest('li') as HTMLElement;
-    expect(
-      await within(claude()).findByText(
-        'Station couldn’t read its engine settings. Restart Station if this keeps happening.',
-      ),
-    ).toBeTruthy();
+    await waitFor(() =>
+      expect(
+        within(claude()).getByText(
+          'Station couldn’t read its engine settings. Restart Station if this keeps happening.',
+        ),
+      ).toBeTruthy(),
+    );
     expect(
       within(claude()).queryByText(/couldn’t check this install/),
     ).toBeNull();
@@ -878,7 +889,7 @@ describe('Home with nothing installed', () => {
       ).toBeNull(),
     );
     expect(
-      screen.getByText('irm https://claude.ai/install.ps1 | iex'),
+      await screen.findByText('irm https://claude.ai/install.ps1 | iex'),
     ).toBeTruthy();
     expect(page.calls.every((call) => call.method === 'GET')).toBe(true);
   });
@@ -893,7 +904,11 @@ describe('Home with nothing installed', () => {
     );
     // The command and Copy come with the instruction; the card does not say
     // the computer and the Node.js need a second time.
-    expect(screen.getAllByText('Install it on this computer:')).toHaveLength(2);
+    await waitFor(() =>
+      expect(screen.getAllByText('Install it on this computer:')).toHaveLength(
+        2,
+      ),
+    );
     expect(screen.queryByText(/with one command/)).toBeNull();
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(page.calls.every((call) => call.method === 'GET')).toBe(true);

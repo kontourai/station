@@ -157,7 +157,7 @@ import { setStreamConnectionState } from '../hooks/orchestration/streamConnectio
 import { useActiveChatTranscript } from '../hooks/orchestration/useActiveChatTranscript';
 import type { ChatSession } from '../types';
 
-function buildChatInput() {
+function buildChatInput(handleCancel: () => void) {
   return {
     quotes: [],
     quotedDraftText: '',
@@ -173,7 +173,7 @@ function buildChatInput() {
     slashCommands: [],
     handleInputChange: vi.fn(),
     handleSend: vi.fn(async () => {}),
-    handleCancel: vi.fn(),
+    handleCancel,
     handleClearInput: vi.fn(),
     handleAddAttachments: vi.fn(),
     handleRemoveAttachment: vi.fn(),
@@ -230,6 +230,7 @@ function renderDock(
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
+  const handleCancel = vi.fn();
   const ui = (activeSession: ChatSession) => (
     <QueryClientProvider client={queryClient}>
       <ChatDockBody
@@ -242,13 +243,14 @@ function renderDock(
         modelSupportsAttachments={false}
         fileAttachmentsSupported={false}
         availableModels={[]}
-        chatInput={buildChatInput() as any}
+        chatInput={buildChatInput(handleCancel) as any}
       />
     </QueryClientProvider>
   );
   const view = render(ui(session), { wrapper: NavigationProvider });
   return {
     ...view,
+    handleCancel,
     rerenderSession: (next: ChatSession) => view.rerender(ui(next)),
   };
 }
@@ -326,11 +328,14 @@ describe('ChatDockBody history-failure notice (station#3427)', () => {
     });
     const dock = renderDock(session);
     await act(async () => vi.advanceTimersByTimeAsync(9999));
-    expect(
-      screen
-        .getByRole('button', { name: /Stop requested/ })
-        .hasAttribute('disabled'),
-    ).toBe(true);
+    const stop = screen.getByRole('button', {
+      name: 'Stop requested — waiting for the engine',
+    });
+    expect(stop.hasAttribute('disabled')).toBe(false);
+    expect(stop.getAttribute('aria-disabled')).toBe('true');
+    expect(stop.getAttribute('aria-busy')).toBe('true');
+    fireEvent.click(stop);
+    expect(dock.handleCancel).not.toHaveBeenCalled();
     await act(async () => vi.advanceTimersByTimeAsync(1));
     expect(screen.queryByRole('button', { name: /Stop requested/ })).toBeNull();
     const retry = () =>
@@ -345,6 +350,7 @@ describe('ChatDockBody history-failure notice (station#3427)', () => {
       fireEvent.click(retry());
     });
     expect(history.reload).toHaveBeenCalledTimes(2);
+    expect(dock.handleCancel).not.toHaveBeenCalled();
     history.messages = [{ ...partial, turnEnded: 'aborted' }];
     dock.rerenderSession({ ...session });
     await act(async () => vi.advanceTimersByTimeAsync(1000));
@@ -404,6 +410,8 @@ describe('ChatDockBody history-failure notice (station#3427)', () => {
           name: 'Stop the current turn',
         });
         expect(stop.hasAttribute('disabled')).toBe(false);
+        expect(stop.getAttribute('aria-disabled')).not.toBe('true');
+        expect(stop.getAttribute('aria-busy')).not.toBe('true');
       } else {
         expect(
           screen.queryByRole('button', {

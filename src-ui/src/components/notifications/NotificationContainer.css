@@ -23,7 +23,8 @@
     8px
   );
   top: var(--notification-top);
-  right: var(--toast-right-offset, 20px);
+  --notification-right: var(--toast-right-offset, 20px);
+  right: var(--notification-right);
   display: flex;
   width: min(400px, calc(100vw - 40px));
   /* Above a bottom dock's bar, too (`--notice-dock-cap`, ChatDockHeader.css).
@@ -482,9 +483,16 @@
      back by the margin, or a pale square shows behind their round corners.
      The room itself takes no press. */
   --toast-shadow-room: var(--k-space-5);
-  width: calc(100% + 2 * var(--toast-shadow-room));
+  /* Only the right side runs up against the viewport edge on desktop. */
+  --toast-shadow-right: min(
+    var(--toast-shadow-room),
+    var(--notification-right)
+  );
+  width: calc(100% + var(--toast-shadow-room) + var(--toast-shadow-right));
   margin: calc(-1 * var(--toast-shadow-room));
+  margin-right: calc(-1 * var(--toast-shadow-right));
   padding: var(--toast-shadow-room);
+  padding-right: var(--toast-shadow-right);
   min-height: 0;
   flex-direction: column;
   gap: var(--k-space-2);
@@ -624,7 +632,7 @@
   .notification-container {
     /* The stack's own 8px on every side: its top offset, the gap between
        cards and the gutter of the chat bar it stands under. */
-    right: max(var(--k-space-2), var(--safe-right, 0px));
+    --notification-right: max(var(--k-space-2), var(--safe-right, 0px));
     left: max(var(--k-space-2), var(--safe-left, 0px));
     width: auto;
     max-height: min(

@@ -9,12 +9,16 @@ import {
   fireEvent,
   render,
   screen,
+  within,
 } from '@testing-library/react';
-import { useSyncExternalStore } from 'react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { QueuedMessages } from '../components/chat/QueuedMessages';
 import { UnsentMessages } from '../components/chat/UnsentMessages';
-import { activeChatsStore } from '../contexts/active-chats-store';
+import {
+  ActiveChatsProvider,
+  activeChatsStore,
+  useActiveChatState,
+} from '../contexts/ActiveChatsContext';
 import { projectOutboundQueueEntries } from '../hooks/outboundQueueProjection';
 
 const KEY = 'soup';
@@ -22,10 +26,7 @@ const TEXT = 'And a second soup';
 
 /** What a chat shows of the person's messages: bubbles, records and queue. */
 function Chat() {
-  const chat = useSyncExternalStore(
-    activeChatsStore.subscribe,
-    () => activeChatsStore.getSnapshot().menu,
-  );
+  const chat = useActiveChatState('menu');
   return (
     <>
       {chat?.messages?.map((message) => (
@@ -43,9 +44,12 @@ function Chat() {
               conversationId: 'menu',
               clientTurnId: KEY,
               message: TEXT,
+              kind: 'follow-up',
+              ownedByCaller: true,
               state: 'refused',
               createdAt: '2026-12-28T00:00:00.000Z',
-            } as never,
+              updatedAt: '2026-12-28T00:00:01.000Z',
+            },
           ],
           unavailable: false,
           removing: false,
@@ -77,8 +81,14 @@ test.each([
     {
       localSendKeys: [KEY],
       messages: [
-        { id: 'm', role: 'user', content: TEXT, clientId: KEY, timestamp: 1 },
-      ] as never,
+        {
+          id: 'm',
+          role: 'user' as const,
+          content: TEXT,
+          clientId: KEY,
+          timestamp: 1,
+        },
+      ],
     },
   ],
   [
@@ -91,7 +101,7 @@ test.each([
   '%s goes once Station has it: one message, and it says "Not sent"',
   (_, before) => {
     activeChatsStore.updateChat('menu', before);
-    render(<Chat />);
+    render(<Chat />, { wrapper: ActiveChatsProvider });
     const queue = screen.getByRole('button', { name: /pending message/ });
     fireEvent.click(queue);
     expect(screen.getAllByText(TEXT)).toHaveLength(2);
@@ -100,6 +110,8 @@ test.each([
       projectOutboundQueueEntries([], { discarded: [KEY], accepted: [] }),
     );
     expect(screen.getAllByText(TEXT)).toHaveLength(1);
+    const unsent = screen.getByRole('region', { name: 'Not sent' });
+    expect(within(unsent).getByText(TEXT)).toBeTruthy();
     expect(queue.textContent).toContain('Not sent');
     expect(
       activeChatsStore.getSnapshot().menu?.deliveryChecks?.[KEY],

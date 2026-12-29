@@ -299,10 +299,11 @@ Project Settings controls where work starts.
 
 Home, Project Overview and the chat dock share one start composer (`StartComposer`, driven in
 the dock by `NewChatModal`). The composer has a compact Agent & model
-control beside Start inside the message box, and a Station/location line as the
-box's last. Attach, voice and More lead that control's row, which is one row at every
-width from 320px: the tools, then Agent & model, then Start at the trailing
-edge with its whole label. Agent & model takes the room the others leave and
+control beside Start inside the message box. On compact Home, opening the box
+reveals the tools and the location line. When shown, the location line comes
+last. From 320px, the available tools (Attach, voice and More), Agent & model
+and Start normally fit in one row. Start keeps its whole label at the trailing
+edge. Agent & model takes the room the others leave and
 gives it up in order instead of wrapping. The model shows its short name
 first: a label of the form `provider-or-route/model` reads as its model
 ("zai-coding-plan/GLM-5.4" is **GLM-5.4**), and the route stays in the
@@ -521,9 +522,10 @@ Home and the dock wait for a matching Agent and model there. **Use this Station*
 returns to local setup. The dock still asks for a Project on the receiver or
 an explicit choice to start without one.
 
-Other drafts put the selected Project in **What would you like to do?**
-and keep **No project** available. The message box starts compact while recent
-work loads, then stays that size on established Home. While Home cannot yet
+In New chat, the heading includes the selected Project. **No project**
+remains available. On Home, the message box starts compact while recent
+work loads, then stays compact on established Home. Its Project picker
+stays in the bar even when the box opens. While Home cannot yet
 tell whether this is a first run (no Project or work is known), it shows one
 placeholder for up to three seconds rather than a composer it may replace. If
 the answer takes longer, the compact composer appears, and if someone starts
@@ -794,14 +796,15 @@ The existing task launcher and portable Project consent remain the path for
 SSH and when that preview is off. Neither route relocates an existing conversation. Runtime and native-device execution
 of these routes require separate evidence from the source and controlled tests.
 
-Home keeps a screen-reader page title while the shared composer owns the
-visible start heading. A confirmed empty Station shows a first-conversation
-heading and, beside the composer, a list of the coding engines Station found on
-the computer, each with the one step it needs (sign in, add, or none), plus links
-to change the default for new chats (once one is recorded), add a Project and connect
-something else. The same compact inline composer
-starts the conversation. Home's board of work is left out only for this
-confirmed first session; loading and failed reads keep their place on it.
+Established Home has a screen-reader page title and no visible composer
+heading. The first-run welcome normally says **Start your first conversation**.
+It lists the coding engines Station found and the step each needs (sign in,
+add, or none), with links to change a saved default for new chats, add a
+Project and connect something else. When an engine choice must come first,
+**Pick what will do the work** heads the page and the links let you check
+again or see all supported engines. The inline composer starts the conversation.
+Home leaves out the board of work during the welcome. Loading and failed
+reads otherwise keep their place on the board.
 
 The **Runs on <Station>** control names where this start runs: the explicit
 Station choice, else the Project's saved default environment, else the
@@ -1015,11 +1018,12 @@ before import and receiver lookup before any possibly dispatched resend.
 Preview off stops non-host operations and streams while keeping local content and
 drafts readable. See [Station connections](station-connection.md) for the full contract.
 
-Home and New Chat share the heading with its inline Project picker, optional
-No project action, compact Agent/Model row, and Station/location line at the
-bottom of the message box (the first-run Home puts the Project picker in the message box's bar and
-drops the line while no other Station can be chosen). They reuse the same menus and selection memory. Responsive browser
-captures establish layout only; two-machine provider execution, reconnect,
+Home and New chat share the Agent & model menu. They remember Agents by
+context and models by binding, but keep separate Project choices. New chat offers
+**or start without a project** beside the selected Project. Home keeps
+the Project picker in the bar. First-run Home omits the location line
+when no other Station can be chosen. Responsive browser captures establish
+layout only. Two-machine provider execution, reconnect,
 Windows lifecycle, and approval journeys require separate qualification before
 promoting this preview.
 

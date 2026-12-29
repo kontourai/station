@@ -1,13 +1,17 @@
 import type { OrchestrationSessionSummary } from '@kontourai/station-contracts/orchestration';
+import { applyReturnFocus } from '@kontourai/station-shared/return-focus';
 import {
   type ReactNode,
   useCallback,
+  useContext,
   useEffect,
   useLayoutEffect,
   useMemo,
   useRef,
   useState,
 } from 'react';
+import { stationPartitionKey } from '../../connections/station-state';
+import { navigationStore } from '../../contexts/NavigationContext';
 import {
   isSettledRequest,
   useHeldDuringCatchUp,
@@ -22,6 +26,8 @@ import {
   namedBackgroundWork,
   useChatBackgroundWork,
 } from '../chat/BackgroundTaskActivity';
+import { StandaloneChatPane } from '../chat/ChatInteractionContexts';
+import { useOptionalConversationConnection } from '../conversation/ConversationConnectionContext';
 import { LazyBoundary } from '../LazyBoundary';
 import { openRequestInInbox } from '../notifications/request-link';
 import {
@@ -211,6 +217,46 @@ export function useChatStatusPill({
     activeSession.currentSessionId ?? activeSession.id,
   );
   latestThreadId.current = activeSession.currentSessionId ?? activeSession.id;
+  const pane = useContext(StandaloneChatPane);
+  const connection = useOptionalConversationConnection();
+  const focusOnBack =
+    enabled &&
+    pane &&
+    connection?.requestScope?.isCurrent() &&
+    (pane.id === activeSession.conversationId || pane.id === activeSession.id)
+      ? JSON.stringify([
+          'chat-request',
+          stationPartitionKey(connection.station ?? connection.apiBase),
+          connection.requestScope.authorityKey,
+          pane.id,
+        ])
+      : undefined;
+  // Review is gone after an answer. Start Tab at this chat's named
+  // section without opening the soft keyboard or scrolling the transcript.
+  useEffect(() => {
+    const root = pane?.root.current;
+    if (!root || !focusOnBack || !navigationStore.takeBackFocus(focusOnBack))
+      return;
+    if (
+      document.querySelector(
+        '[aria-modal="true"], [role="alertdialog"], dialog[open]',
+      ) ||
+      root.closest('[inert], [hidden], [aria-hidden="true"]') ||
+      root.checkVisibility?.() === false
+    )
+      return;
+    const active = document.activeElement;
+    if (active === document.body) root.focus({ preventScroll: true });
+    // When the unanswered Inbox row disappears, its fallback may still
+    // hold focus. Only the shared helper can recognize its own substitute.
+    else if (
+      active &&
+      active !== document.documentElement &&
+      active.contains(root)
+    )
+      applyReturnFocus([root]);
+  }, [focusOnBack, pane]);
+
   const revealing = useRef<AbortController>(undefined);
   const threadId = latestThreadId.current;
   useLayoutEffect(() => {
@@ -244,8 +290,8 @@ export function useChatStatusPill({
       if (revealing.current === controller) revealing.current = undefined;
     }
     if (shown === false && !controller.signal.aborted)
-      openRequestInInbox(request);
-  }, []);
+      openRequestInInbox(focusOnBack ? { ...request, focusOnBack } : request);
+  }, [focusOnBack]);
   // biome-ignore lint/correctness/useExhaustiveDependencies: a new request set restarts the cycle.
   useEffect(() => {
     next.current = 0;

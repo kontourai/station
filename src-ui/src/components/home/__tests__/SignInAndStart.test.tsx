@@ -38,6 +38,7 @@ import {
   resetRecordNewChatDefaultForTests,
 } from '../../../hooks/useRecordNewChatDefault';
 import { resetStartChoicesForTests } from '../../../hooks/useStartSelection';
+import { resetWaitingStartsForTests } from '../../../lib/waiting-start';
 import { resetEngineState } from './fakeSignInEngine';
 
 /** The fake engine, and what Station has read of it (shared with the dock's integration test). */
@@ -675,6 +676,8 @@ beforeEach(() => {
   resetStartChoicesForTests();
   resetRecordNewChatDefaultForTests();
   resetHeldHomeDraftsForTests();
+  // A previous Home can leave an unsent message in this tab on unmount.
+  resetWaitingStartsForTests();
   localStorage.clear();
   sessionStorage.clear();
 });
@@ -799,7 +802,13 @@ describe('Sign in and start', () => {
     const button = await screen.findByRole('button', {
       name: 'Sign in and start',
     });
+    expect((message() as HTMLTextAreaElement).value).toBe('');
     expect((button as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.submit(screen.getByRole('form', { name: 'Start work' }));
+    expect(screen.queryByRole('dialog', { name: /Sign in to/ })).toBeNull();
+    expect(newChatDefaultReservedForTests()).toBe(false);
+    expect(engine.state.starts).toBe(0);
+    expect(intents).toHaveLength(0);
   });
 
   test('signs in from the held message and sends it on the engine just signed in, now the default', async () => {

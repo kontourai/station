@@ -7599,6 +7599,15 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
             />
             <ChatPaneFileDropBoundary
               id={isFullscreenPlacement ? 'chat-workspace-pane' : undefined}
+              standaloneChatId={
+                fullscreenOnScreen &&
+                !usageRoute &&
+                !readerCovered &&
+                !coveringStaleChat &&
+                !importedSessionId
+                  ? chatsRouteId
+                  : null
+              }
               className={
                 isFullscreenPlacement
                   ? 'chat-dock chat-workspace-pane chat-workspace-pane--fullscreen'
