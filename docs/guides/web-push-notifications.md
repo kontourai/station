@@ -124,9 +124,10 @@ requires separate evidence.
 
 `WebPushChannel.accepts` uses
 [the category classifier](../../packages/shared/src/notification-priority.ts).
-Current categories include approval requests, job failures/misses, unhealthy
-scheduler notices, turn completion/stop/failure, pairing requests, pull request
-agent feedback that paused or waits on a stopped agent, and the Agent
+Current categories include approval requests, job failures, missed or
+interrupted jobs, unhealthy scheduler notices, turn completion/stop/failure,
+pairing requests, pull request agent feedback that paused or waits on a
+stopped agent, and the Agent
 attention/failed/done/info categories. Lifecycle `needs_input` and
 `review_pending` projections are not themselves notification delivery events;
 a separate approval notification can represent related work.
@@ -208,24 +209,29 @@ answers 400, and the client then reports without it
 one in-memory recheck of the current record, audience, registrations, focus and
 preferences—not a delivery guarantee or general retry queue. Quiet hours, mute,
 minimum urgency, silent interrupt, current focus, read/dismiss state or expiry
-can still suppress it. Snoozing a chat also delays its alerts for the person
-who snoozed it. A new request or failure after the snooze can still alert them.
+can still suppress it. For the person who snoozed a chat, the router skips
+pushes for routine updates and completed turns. It also skips a pending
+escalation if they snoozed the chat after the request or failure arrived.
+A new request or failure during the snooze can still alert them.
 Restart loses timers, and eviction beyond the router's
 500 tracked records cancels the oldest pending escalation. Channel `retry`
 outcomes currently have no general retry scheduler consuming them.
 
 Turn-completion records carry an envelope (system source, the session's
-readers, a session target). A client marks one read only when the person
-attends to its chat: on screen in a focused window with input in the last two
-minutes, or the record opened (from the inbox, or by opening its Web Push or
-desktop alert, whose link names the record). A focused window nobody is
-touching does not read it, so an unread failure still escalates. Accepted
-gap: input made just before walking away still counts for two minutes, so a
-failure landing in that window is read. A native Android or iOS alert tap
-opens the session but does not name the record, so it does not read it. Reading cancels a pending
-escalation and retracts alerts already sent for it. Read state is per record,
-not per person: when several people can read a session, the first to read a
-record cancels its escalation for all of them.
+readers, a session target). A client marks a record read when its chat is
+visible in a focused window and the person has interacted with that window
+in the last two minutes. Input just before walking away still counts for
+those two minutes.
+
+Opening the record from the Inbox, Web Push or a desktop alert also marks
+it read. On Android and iOS, opening a session alert with a valid
+`notificationId` passes the ID to the same reader as `openedNotification`.
+Without a valid ID, the chat can still open, but the tap alone cannot mark
+the record read. If the read fails, escalation can continue.
+
+Reading cancels pending escalation and retracts alerts already sent for
+that record. When several people can read a session, the first person to
+read the record cancels its escalation for all of them.
 
 The focus check also has a transport limit: successful writes do not prove a
 half-open socket is being read. A closed tab stops reporting focus, bounding its
