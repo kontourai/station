@@ -7,6 +7,7 @@ import {
   useCallback,
   useEffect,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
 } from 'react';
@@ -25,24 +26,18 @@ import { Button } from '../Button';
 import { CloseGlyph } from '../icons/Glyph';
 import { ReadStatusNote } from '../inbox-row/ReadStatusNote';
 import { NewChatAction } from '../NewChatAction';
-import { HideableHeldReadNote } from '../notifications/HideableHeldReadNote';
 import {
   type ListRefresh,
   ListRefreshPull,
   ListRefreshStatus,
 } from '../refresh/ListRefresh';
 import type { UpdatingSource } from '../refresh/updatingSource';
-import { ErrorState, SkeletonList } from '../state';
+import { ErrorState, HeldReadNote, SkeletonList } from '../state';
 import { ChatRowDialogHost } from './ChatRowDialogHost';
 import type { ChatMapSource } from './chatMapModel';
 import { dockMayClaimPageFocus } from './dockFocus';
 import { InboxEmpty, InboxSearchEmpty } from './InboxEmpty';
 import { InboxGroupList, type InboxGroupListProps } from './InboxGroupList';
-import {
-  INBOX_REFRESH_WARNING,
-  type InboxFailedRead,
-  inboxRefreshFingerprint,
-} from './inboxRetry';
 import { useSelectionHoldsStill } from './inboxSelectionStill';
 import { MobileInboxSelection } from './MobileInboxSelection';
 import { MobileInboxTools } from './MobileInboxTools';
@@ -88,7 +83,6 @@ function MobileInboxPanelImpl({
   projectIconBySlug,
   pending = false,
   loadError = false,
-  failedReads,
   heldSince,
   retryable = true,
   updating,
@@ -142,9 +136,7 @@ function MobileInboxPanelImpl({
   /** True until every read contributing rows has settled. */
   pending?: boolean;
   loadError?: boolean;
-  /** The reads that failed, which key the hidden warning (`inboxFailedReads`). */
-  failedReads?: readonly InboxFailedRead[];
-  /** When the held list last answered, for "From 4:52 PM". */
+  /** When the held list last answered, for "As of 4:52 PM". */
   heldSince?: number;
   /** Whether Retry is an honest offer for the failure. */
   retryable?: boolean;
@@ -157,6 +149,12 @@ function MobileInboxPanelImpl({
   const showLoadError = loadError || refresh?.recovering;
   // Offline, an empty list is the last one this browser saw, not "No chats yet".
   const online = useOnline();
+  const refreshing =
+    refresh?.phase === 'refreshing' || Boolean(refresh?.recovering);
+  const refreshNow = useMemo(
+    () => (refresh && retryable ? () => void refresh.run(true) : undefined),
+    [refresh, retryable],
+  );
   const [selected, writeSelected] = useState<Set<string> | null>(null);
   const [requestedDetails, setRequestedDetails] = useState<string | null>(null);
   const selecting = selected !== null;
@@ -222,6 +220,26 @@ function MobileInboxPanelImpl({
   } = controller;
 
   const showMap = open && map.showing;
+  const noHeading = showMap || groups[0]?.id === 'unsorted';
+  const note = useMemo(
+    () => (
+      <HeldReadNote
+        alone={noHeading}
+        since={heldSince ?? 0}
+        failed={showLoadError}
+        retrying={refreshing}
+        onRefresh={refreshNow}
+      />
+    ),
+    [noHeading, heldSince, showLoadError, refreshing, refreshNow],
+  );
+  const empty =
+    tasks.length === 0 &&
+    !hasVisibleItems &&
+    !(
+      showMap &&
+      mapSource?.inventory?.data?.unavailable.some((item) => item.offline)
+    );
   const sources = useChatListSources({ open, onOpenSession });
 
   const selectionKey = JSON.stringify([
@@ -435,19 +453,14 @@ function MobileInboxPanelImpl({
           refresh={retryable ? refresh : undefined}
           enabled={open}
         >
-          {online && showLoadError && !hasVisibleItems ? (
+          {online && showLoadError && empty ? (
             <ErrorState
               variant="compact"
               title="Couldn't load your chats"
-              onRetry={
-                refresh && retryable ? () => void refresh.run(true) : undefined
-              }
-              retrying={
-                refresh?.phase === 'refreshing' || Boolean(refresh?.recovering)
-              }
+              onRetry={refreshNow}
+              retrying={refreshing}
             />
-          ) : !online && !hasVisibleItems ? null : pending &&
-            !hasVisibleItems ? (
+          ) : !online && empty ? null : pending && !hasVisibleItems ? (
             <div
               role="status"
               aria-busy="true"
@@ -472,26 +485,6 @@ function MobileInboxPanelImpl({
               }}
             />
           ) : null}
-          {(hasVisibleItems || !showLoadError || !online) && (
-            // The rows stay; this says how old they are, and "Offline" while
-            // the connection is down. With no rows, a failure is the error
-            // row above, so only the offline form shows here.
-            <HideableHeldReadNote
-              // A time is for rows on screen; an empty answer has none to date.
-              since={hasVisibleItems ? (heldSince ?? 0) : 0}
-              failed={hasVisibleItems && Boolean(showLoadError)}
-              warning={{
-                ...INBOX_REFRESH_WARNING,
-                facts: failedReads ?? [],
-                fingerprint: inboxRefreshFingerprint(failedReads ?? []),
-              }}
-              settling={pending || (!loadError && Boolean(refresh?.recovering))}
-              retrying={refresh?.phase === 'refreshing'}
-              onRefresh={
-                refresh && retryable ? () => void refresh.run(true) : undefined
-              }
-            />
-          )}
           <ReadStatusNote items={tasks} />
           <InboxGroupList
             key={controller.stateKey}
@@ -540,6 +533,7 @@ function MobileInboxPanelImpl({
             gitLocationByThreadId={gitLocationByThreadId}
             projectAccentBySlug={projectAccentBySlug}
             projectNames={scope.projectNames}
+            headNote={!empty && note}
             projectIconBySlug={projectIconBySlug}
             collapsible={{
               sections: inboxSections,

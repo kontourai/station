@@ -259,10 +259,12 @@ A flick up opens Full, a moderate flick down moves down one level and never
 closes an open dock, and a fast flick down collapses it. The resize grip's
 arrow keys move one level for keyboards and assistive technology.
 
-The web update and offline reading actions take their own rows above the
-workspace. A full phone dock leaves those rows visible. On a short touch
-screen, the open dock covers the toolbar and can use the rows' space while
-the keyboard is open. See [offline reading](../design/offline-outbound-queue.md).
+The web update notice has its own row above the workspace. A full phone dock
+leaves it visible. On a short touch screen, the open dock covers the toolbar
+and can use the notice's space while the keyboard is open. Losing the
+connection adds no row. The **Offline** button opens the Station menu, where
+**Read saved copies** appears if copies are available. See
+[offline reading](../design/offline-outbound-queue.md).
 
 An open Project room gives up the height of any row that appears above it and
 takes it back when the row leaves, so its message box stays whole above the

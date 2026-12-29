@@ -1,17 +1,15 @@
 /** @vitest-environment jsdom */
 
 /**
- * #6245, end to end through the REAL `ChatWorkspacePane`: the dock passes
- * the reads that failed to the Inbox, so a "couldn't refresh" warning hidden
- * over held rows comes back when a different read fails with the same held
- * time. The panel-level tests cannot see a dock that forgets to pass them.
+ * End to end through the REAL `ChatWorkspacePane`: whichever of its reads
+ * failed, the dock tells the list. The panel-level tests cannot see a dock that
+ * forgets to pass one of them.
  */
 
 import { _setApiBase } from '@kontourai/station-sdk';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
   cleanup,
-  fireEvent,
   render,
   screen,
   waitFor,
@@ -20,7 +18,6 @@ import {
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { ChatWorkspacePane } from '../components/chat-dock/ChatDock';
 import { DockShell } from '../components/chat-dock/DockShell';
-import { HiddenWarningsPreviewContext } from '../components/notifications/hidden-warnings';
 import { AuthorityPersistenceContext } from '../contexts/AuthorityPersistenceContext';
 import { KeyboardShortcutsProvider } from '../contexts/KeyboardShortcutsContext';
 import { NavigationProvider } from '../contexts/NavigationContext';
@@ -299,28 +296,23 @@ async function mountDock() {
         new QueryClient({ defaultOptions: { queries: { retry: false } } })
       }
     >
-      <HiddenWarningsPreviewContext.Provider value={true}>
-        <AuthorityPersistenceContext.Provider
-          value={{
-            status: 'verified',
-            namespace: 'dock-warning-test',
-            observation: null,
-          }}
-        >
-          <KeyboardShortcutsProvider>
-            <NavigationProvider>
-              <DockShell>
-                {(shellChrome) => (
-                  <ChatWorkspacePane
-                    placement="dock"
-                    shellChrome={shellChrome}
-                  />
-                )}
-              </DockShell>
-            </NavigationProvider>
-          </KeyboardShortcutsProvider>
-        </AuthorityPersistenceContext.Provider>
-      </HiddenWarningsPreviewContext.Provider>
+      <AuthorityPersistenceContext.Provider
+        value={{
+          status: 'verified',
+          namespace: 'dock-warning-test',
+          observation: null,
+        }}
+      >
+        <KeyboardShortcutsProvider>
+          <NavigationProvider>
+            <DockShell>
+              {(shellChrome) => (
+                <ChatWorkspacePane placement="dock" shellChrome={shellChrome} />
+              )}
+            </DockShell>
+          </NavigationProvider>
+        </KeyboardShortcutsProvider>
+      </AuthorityPersistenceContext.Provider>
     </QueryClientProvider>,
   );
   await screen.findByTestId('content-area');
@@ -363,31 +355,17 @@ afterEach(() => {
   navigationStore.navigate('/', { dock: null, maximize: null });
 });
 
-test('a hidden Inbox warning returns when a different read fails over the same held rows', async () => {
-  const hide = { name: 'Hide until it changes' };
-  reads.tasks = true;
-  const first = await mountDock();
-  fireEvent.click(await within(first.inbox).findByRole('button', hide));
-  expect(
-    within(first.inbox).queryByText("Couldn't refresh your chats"),
-  ).toBeNull();
-  first.unmount();
-
-  // The same failure, remounted after conversations answered again (a newer
-  // held time): still hidden.
-  reads.inventoryAt = HELD + 60_000;
-  const again = await mountDock();
-  expect(
-    within(again.inbox).queryByText("Couldn't refresh your chats"),
-  ).toBeNull();
-  again.unmount();
-
-  // Tasks recover and the remote read fails, with the same held time.
-  reads.tasks = false;
-  reads.remote = true;
-  const different = await mountDock();
-  expect(
-    await within(different.inbox).findByText("Couldn't refresh your chats"),
-  ).toBeTruthy();
-  expect(within(different.inbox).getByRole('button', hide)).toBeTruthy();
-});
+test.each(['tasks', 'remote'] as const)(
+  'a failed %s read is said in the list, with one way to ask again',
+  async (read) => {
+    reads[read] = true;
+    const { inbox } = await mountDock();
+    // The other reads answered with nothing, so there are no rows to date.
+    expect(
+      await within(inbox).findByText("Couldn't load your chats"),
+    ).toBeTruthy();
+    expect(
+      within(inbox).getAllByRole('button', { name: /^(Retry|Refresh)$/ }),
+    ).toHaveLength(1);
+  },
+);

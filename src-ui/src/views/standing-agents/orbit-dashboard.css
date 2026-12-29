@@ -103,6 +103,11 @@
   justify-content: space-between;
 }
 
+/* This line wraps: the age takes only what is free on it. */
+.orbit-panel-line > .held-read-note {
+  flex: 1 1 0;
+}
+
 .orbit-panel-item {
   border-block-start: 1px solid var(--k-line);
   padding-block-start: var(--k-space-3);

@@ -281,9 +281,10 @@ showing a row preserves its last-known status. Observations are released when
 the conversation is absent from the loaded inventory and no row or reader
 references it, or its authority query cache is cleared. A released reader cannot
 recreate an observation when its pending read settles. Other conversations and
-Stations retain their own observations. Use **Resync** on the
-conversation, or **Retry** when the inbox says it could not refresh, to request
-fresh observations.
+Stations retain their own observations. Use **Resync** on the conversation
+to request fresh observations. In the Inbox, choose **Refresh** beside the
+age of the saved rows or **Retry** if the first read failed. These actions
+appear only when another attempt can help.
 
 Work you handed to another Station also says **Last known:** when that Station
 stops answering. Its next answer brings the current status back.

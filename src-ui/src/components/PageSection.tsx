@@ -8,6 +8,8 @@ interface PageSectionProps {
   id?: string;
   eyebrow?: ReactNode;
   title?: ReactNode;
+  /** At the end of the title's line: how old the rows are (`HeldReadNote`). */
+  note?: ReactNode;
   description?: ReactNode;
   actions?: ReactNode;
   children: ReactNode;
@@ -51,6 +53,7 @@ export function PageSection({
   id,
   eyebrow,
   title,
+  note,
   description,
   actions,
   children,
@@ -61,6 +64,11 @@ export function PageSection({
   region = false,
 }: PageSectionProps) {
   const titleId = useId();
+  const heading = title && (
+    <Heading id={titleId} className="page-section__title">
+      {title}
+    </Heading>
+  );
   const hasHeader = eyebrow || title || description || actions;
 
   return (
@@ -79,10 +87,13 @@ export function PageSection({
         <div className="page-section__header">
           <div className="page-section__heading">
             {eyebrow && <div className="page-section__eyebrow">{eyebrow}</div>}
-            {title && (
-              <Heading id={titleId} className="page-section__title">
-                {title}
-              </Heading>
+            {title && note ? (
+              <div className="page-section__title-line">
+                {heading}
+                {note}
+              </div>
+            ) : (
+              heading
             )}
             {description && (
               <p className="page-section__description">{description}</p>

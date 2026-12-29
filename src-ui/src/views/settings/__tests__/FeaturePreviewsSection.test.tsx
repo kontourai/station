@@ -204,7 +204,6 @@ describe('FeaturePreviewsSection', () => {
       screen.getByRole('switch', { name: 'Enable Fleet consumer probes' }),
     ).toBeTruthy();
     expect(screen.queryByText("Couldn't load feature previews")).toBeNull();
-    expect(screen.getByText("Couldn't refresh")).toBeTruthy();
     state.query.refetch.mockReset();
     fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
     expect(state.query.refetch).toHaveBeenCalledOnce();

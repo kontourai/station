@@ -61,6 +61,8 @@ vi.mock('@kontourai/station-connect', async (importOriginal) => ({
   usePendingPairingApproval: () => pendingApprovalRecord,
 }));
 
+vi.mock('../hooks/useSavedCopies', () => ({ useSavedCopies: () => false }));
+
 vi.mock('@kontourai/station-sdk', async (original) => ({
   ...(await original<typeof import('@kontourai/station-sdk')>()),
   // #4519: the connected Station has no managed policy.
@@ -994,7 +996,7 @@ describe('HeaderActions — connection state precedence', () => {
   });
 });
 
-test('a phone’s search button stands between the Station button and the bell', () => {
+test('the search stands between the Station button and the bell', () => {
   render(
     <HeaderActions
       search={<button type="button">Search</button>}

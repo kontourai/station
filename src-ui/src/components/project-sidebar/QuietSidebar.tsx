@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { type ComponentProps, useEffect, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { AfterFirstView } from '../../app-shell/AfterFirstView';
 import { idleAfterHomeStartPaint } from '../../app-shell/after-home-paint';
@@ -41,6 +41,8 @@ const withRoutePreload =
  */
 interface QuietSidebarPartProps {
   hideHeading?: boolean;
+  /** What the Projects heading says about its rows' age. */
+  projectsAge?: ComponentProps<typeof ProjectSidebarApps>['projectsAge'];
   shortcutsFolded?: boolean;
   part: 'new-chat' | 'apps' | 'footer';
   collapsed: boolean;

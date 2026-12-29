@@ -18,9 +18,7 @@ import { useSheetGesturesPreview } from '../../hooks/useSheetGesturesPreview';
 import type { HomeWorkItem } from '../../views/home/home-view-model';
 import { StationAway } from '../attention/station-away';
 import { useStillBeforeAllow } from '../attention/still-before-allow';
-import { Button } from '../Button';
 import { ReadStatusNote } from '../inbox-row/ReadStatusNote';
-import { useWarningVisibility } from '../notifications/hidden-warnings';
 import { ResizeEdge } from '../ResizeEdge';
 import type { ListRefresh } from '../refresh/ListRefresh';
 import type { UpdatingSource } from '../refresh/updatingSource';
@@ -43,11 +41,6 @@ import { ChatRowDialogHost } from './ChatRowDialogHost';
 import type { ChatMapSource } from './chatMapModel';
 import { InboxEmpty, InboxSearchEmpty } from './InboxEmpty';
 import { InboxGroupList, type InboxGroupListProps } from './InboxGroupList';
-import {
-  INBOX_REFRESH_WARNING,
-  type InboxFailedRead,
-  inboxRefreshFingerprint,
-} from './inboxRetry';
 import { useChatListSources } from './useChatListSources';
 import { useChatMap } from './useChatMap';
 import {
@@ -89,12 +82,10 @@ export interface ChatDockInboxPanelProps {
     /** A source keeps background-read churn inside the status leaf. */
     updating: boolean | UpdatingSource;
     refresh?: ListRefresh;
-    /** When the held list last answered (`dataUpdatedAt`), for "From 4:52 PM". */
+    /** When the held list last answered (`dataUpdatedAt`), for "As of 4:52 PM". */
     heldSince?: number;
     /** Whether Retry is an honest offer for the failure (`readFailureRetryable`). */
     retryable?: boolean;
-    /** The reads that failed, which key the hidden warning (`inboxFailedReads`). */
-    failedReads?: readonly InboxFailedRead[];
   };
   /**
    * station#3309: mounted only to play its exit. The panel is still on screen,
@@ -233,7 +224,7 @@ function ChatDockInboxPanelImpl({
   const width = chatDockInboxWidth(maxWidth, dragWidth ?? chatInboxWidth);
   const { setDeviceSetting } = useDeviceSettingsActions();
   // Offline, an empty list is not "Nothing here yet": it is the last one this
-  // browser saw, and the held-read note above already says so.
+  // browser saw. The Station button reports the outage.
   const online = useOnline();
   const listRef = useRef<HTMLDivElement>(null);
   const map = useChatMap(mapSource);
@@ -319,6 +310,43 @@ function ChatDockInboxPanelImpl({
     controller.hasVisibleItems ||
     (showMap &&
       mapSource?.inventory?.data?.unavailable.some((item) => item.offline));
+  const noHeading = showMap || groups[0]?.id === 'unsorted';
+  const empty = items.length === 0 && !hasAnyItems;
+  const { refresh, failed, retryable, heldSince } = sync ?? {};
+  const recovering = Boolean(refresh?.recovering);
+  const refreshing = refresh?.phase === 'refreshing' || recovering;
+  const refreshNow = useMemo(
+    () =>
+      refresh && retryable !== false ? () => void refresh.run(true) : undefined,
+    [refresh, retryable],
+  );
+  // Memoized, so that a search key leaves the list alone.
+  const headNote = useMemo(
+    () => (
+      <>
+        {hiddenNote}
+        {!empty && (
+          <HeldReadNote
+            alone={noHeading}
+            since={heldSince ?? 0}
+            failed={failed || recovering}
+            retrying={refreshing}
+            onRefresh={refreshNow}
+          />
+        )}
+      </>
+    ),
+    [
+      hiddenNote,
+      empty,
+      noHeading,
+      heldSince,
+      failed,
+      recovering,
+      refreshing,
+      refreshNow,
+    ],
+  );
 
   return (
     <aside
@@ -352,31 +380,25 @@ function ChatDockInboxPanelImpl({
             : onNewChat
         }
         sources={sources.actions}
-        refresh={sync?.refresh}
+        refresh={retryable !== false && online ? refresh : undefined}
         updating={
           sync && (hasAnyItems || !sync.pending) ? sync.updating : false
         }
       />
       <StationAway />
       <div className="chat-dock-inbox__scroll" ref={listRef}>
-        {sync &&
-          (online ? (
-            <InboxReadFailure
-              sync={sync}
-              held={Boolean(items.length || sync.heldSince)}
-            />
-          ) : (
-            // Offline takes precedence over an earlier failure: the list is the
-            // one this browser last saw, and the note says so ("Offline · from
-            // 4:52 PM"), or just "Offline" when no rows are held. Back online,
-            // a failure that is still there shows again.
-            <HeldReadNote since={hasAnyItems ? (sync.heldSince ?? 0) : 0} />
-          ))}
         <ReadStatusNote items={items} />
-        {!hasAnyItems && sync?.pending && !sync.failed && online ? (
+        {online && (failed || recovering) && empty ? (
+          <ErrorState
+            variant="compact"
+            title="Couldn't load your chats"
+            onRetry={refreshNow}
+            retryingLabel="Retrying…"
+            retrying={refreshing}
+          />
+        ) : !hasAnyItems && sync?.pending && !sync.failed && online ? (
           <SkeletonList count={3} label="Loading chats and tasks" />
-        ) : !hasAnyItems && (sync?.failed || !online) ? null : !hasAnyItems &&
-          query.trim() ? (
+        ) : empty && !online ? null : !hasAnyItems && query.trim() ? (
           // Words inside a chat matched, or may still: never "nothing" then.
           more.messages.length === 0 &&
           !more.searching && (
@@ -438,7 +460,7 @@ function ChatDockInboxPanelImpl({
             actionsInDetails={coarsePointer}
             collapsible={collapsible}
             searching={controller.searching}
-            headNote={hiddenNote}
+            headNote={headNote}
             more={controller.more}
             {...controller.rowActions}
           />
@@ -500,60 +522,4 @@ function ChatDockInboxPanelImpl({
  * (including a persistent error), `useAgents()` supplies a shared empty
  * array, so it does not defeat the wrap.
  */
-/**
- * The list's failed read. Over held rows it can be hidden until a different
- * read fails or the held rows change; a first load that failed has nothing
- * else to show, so it keeps its Retry and no Hide.
- */
-function InboxReadFailure({
-  sync,
-  held,
-}: {
-  sync: NonNullable<ChatDockInboxPanelProps['sync']>;
-  held: boolean;
-}) {
-  const recovering = Boolean(sync.refresh?.recovering);
-  // A read that has not answered yet (a retry in flight, or a refetch that
-  // reset it to pending) is neither the same failure nor a recovery: the
-  // choice is neither forgotten nor shown again until the answer arrives.
-  const settling = sync.pending || (recovering && !sync.failed);
-  const { hidden, stored, onHide } = useWarningVisibility(
-    INBOX_REFRESH_WARNING.id,
-    !held || settling
-      ? undefined
-      : sync.failed
-        ? {
-            label: INBOX_REFRESH_WARNING.label,
-            fingerprint: inboxRefreshFingerprint(sync.failedReads ?? []),
-          }
-        : null,
-  );
-  if (!sync.failed && !recovering) return null;
-  if (held && (hidden || (settling && stored))) return null;
-  const retrying = sync.refresh?.phase === 'refreshing' || recovering;
-  const retry =
-    sync.refresh && sync.retryable !== false
-      ? () => sync.refresh?.run(true)
-      : undefined;
-  const hide = held ? onHide : undefined;
-  return (
-    <ErrorState
-      variant="compact"
-      title={held ? "Couldn't refresh your chats" : "Couldn't load your chats"}
-      // Under the title, so the one Retry keeps its place beside it and a
-      // narrow list does not wrap the title around two actions.
-      description={
-        hide && (
-          <Button variant="ghost" tone="link" size="sm" onClick={hide}>
-            Hide until it changes
-          </Button>
-        )
-      }
-      onRetry={retry}
-      retryingLabel="Retrying…"
-      retrying={retrying}
-    />
-  );
-}
-
 export const ChatDockInboxPanel = memo(ChatDockInboxPanelImpl);

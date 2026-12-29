@@ -149,7 +149,7 @@ export interface InboxGroupListProps {
   /** Search results: a row is met without its section's heading. */
   searching?: boolean;
   /**
-   * Said once, in the first section's heading: what a filter hides.
+   * Once in the first heading: what a filter hides and the age of saved rows.
    * Referentially stable, like the other shared props.
    */
   headNote?: ReactNode;
@@ -712,16 +712,19 @@ export const InboxGroupList = memo(function InboxGroupList({
                     )}
                 </div>
               ) : (
-                <h3
-                  id={labelId}
-                  className={
-                    group.id === 'unsorted'
-                      ? 'sr-only'
-                      : 'chat-dock-inbox__group-label'
-                  }
-                >
-                  {label}
-                </h3>
+                <div className="chat-dock-inbox__section-header">
+                  <h3
+                    id={labelId}
+                    className={
+                      group.id === 'unsorted'
+                        ? 'sr-only'
+                        : 'chat-dock-inbox__group-label'
+                    }
+                  >
+                    {label}
+                  </h3>
+                  {group === visibleGroups[0] && headNote}
+                </div>
               )}
 
               {renderedItems(group).map((item) => renderRow(group, item))}

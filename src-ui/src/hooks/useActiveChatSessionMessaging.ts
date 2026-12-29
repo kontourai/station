@@ -88,6 +88,7 @@ import type {
 import { reloadStation } from '../lib/reload-station';
 import { loadSendPart, SendPartMissingError } from '../lib/send-parts';
 import type { SkillExperienceDraft } from '../lib/skill-experience-draft';
+import { mayReachStation } from '../lib/stationOnline';
 import { TASK_SHAPING_INSTRUCTION } from '../lib/task-shaping';
 import type { ComposerAttachmentStageSnapshot, FileAttachment } from '../types';
 import {
@@ -716,7 +717,7 @@ export function useSendMessage(
                   !options.experienceRequestScope?.isCurrent() ||
                   options.experienceRequestScope.apiBase !== apiBase
                 ? 'This visual skill draft belongs to an unverified or different Station. Return to its Station or choose it again.'
-                : navigator.onLine === false
+                : !mayReachStation()
                   ? 'Reconnect before starting this visual skill. It will not replay automatically.'
                   : isTurnInFlight(currentState)
                     ? 'Wait for the current turn before starting another visual skill.'

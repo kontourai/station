@@ -923,7 +923,7 @@ for (const width of [390, 1440]) {
       options.usageWaits = usageWaits;
       await page.reload();
       const tokens = part(page, 'Tokens');
-      const notice = tokens.getByRole('status').filter({ hasText: /^From / });
+      const notice = tokens.getByRole('status').filter({ hasText: /^As of / });
       await expect(tokens).toHaveAttribute('aria-busy', 'true');
       await expect(
         part(page, 'Automations').getByText(/^Latest runs of each/),

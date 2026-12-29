@@ -1,5 +1,6 @@
 import { sendingHeld, subscribeAccessDoubt } from '../lib/accessDoubt';
 import { LONGEST_WAIT_MS } from '../lib/queryDefaults';
+import { mayReachStation } from '../lib/stationOnline';
 
 /** After this long without an answer, nothing goes out by itself any more. */
 export const GIVE_UP_AFTER_MS = LONGEST_WAIT_MS;
@@ -64,7 +65,7 @@ export async function untilAnswered<T>({
     // Offline, a try would wait in the background and go out whenever the
     // connection returns, however late. While it is open who is here, it would
     // go out under somebody else's name.
-    if (navigator.onLine !== false && !sendingHeld()) {
+    if (mayReachStation() && !sendingHeld()) {
       const patience = new AbortController();
       stop.addEventListener('abort', () => patience.abort(), {
         signal: patience.signal,

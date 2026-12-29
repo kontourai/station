@@ -57,10 +57,7 @@ function openOperations() {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  Object.defineProperty(navigator, 'onLine', {
-    configurable: true,
-    value: true,
-  });
+  onlineManager.setOnline(true);
   useCancelActionOperationMutation.mockReturnValue({
     mutate,
     isPending: false,
@@ -340,10 +337,7 @@ describe('ActionOperationsSection', () => {
   });
 
   test('distinguishes offline and reconnecting and renders cancellation errors', () => {
-    Object.defineProperty(navigator, 'onLine', {
-      configurable: true,
-      value: false,
-    });
+    onlineManager.setOnline(false);
     useActionOperationsQuery.mockReturnValue({
       data: undefined,
       isLoading: false,
@@ -359,10 +353,7 @@ describe('ActionOperationsSection', () => {
     expect(screen.getByRole('status').textContent).toContain('Offline');
     unmount();
 
-    Object.defineProperty(navigator, 'onLine', {
-      configurable: true,
-      value: true,
-    });
+    onlineManager.setOnline(true);
     useActionOperationsQuery.mockReturnValue({
       data: {
         schemaVersion: base.schemaVersion,
@@ -393,6 +384,7 @@ vi.mock('../../../views/developer/TelemetryCompanion', () => ({
   TelemetryCompanion: () => null,
 }));
 
+import { onlineManager } from '@tanstack/react-query';
 import TelemetryTab from '../../../views/developer/TelemetryTab';
 
 test('Developer Monitoring retains the platform actions UI after Activity retirement', () => {

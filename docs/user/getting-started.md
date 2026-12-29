@@ -518,8 +518,8 @@ reconnecting or clearing them.
 
 A browser reload while the Station route is unavailable shows a separate, read-only reader with a **Read-only
 copy saved** timestamp. If you lose connectivity in an already open workspace,
-choose **Read saved copies**; **Back to workspace** keeps drafts and the existing
-outbox available. Reconnecting leaves the reader, verifies live access and uses
+open the Station menu at the **Offline** button and choose **Read saved copies**.
+**Back to workspace** keeps drafts and the existing outbox available. Reconnecting leaves the reader, verifies live access and uses
 server data. Local copies never enter the live transcript or authorize actions.
 
 ### When a browser loses access
@@ -1539,9 +1539,10 @@ keeps itself up to date.
 
 The header shows when a refresh starts and when it succeeds. On a phone and
 in the dock, an icon shows that status. If a refresh fails, saved rows stay
-visible with their age (**From 4:52 PM**). Chats adds a **Refresh** button;
-Home tries again by itself.
-While the device is offline the note reads **Offline · from 4:52 PM**.
+visible, and the first heading says how old they are (**As of 4:52 PM**).
+Chats offers **Refresh** when you can try again. Home retries automatically.
+While the Station button says **Offline**,
+you’ll see just the time. The lists refresh when Station answers again.
 
 Each chat appears once in Chats, under the group its status puts it in. When
 this device sent a message whose delivery Station can't confirm, the row keeps that status and adds **Last message may not have arrived** with **Check**,

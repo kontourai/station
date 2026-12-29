@@ -48,9 +48,9 @@ runs here. In **Orbit**, select the agent and open **Setup** to manage,
 pause or run its routines. Routines
 with a signed webhook trigger have no next scheduled time.
 
-If a refresh fails, the rows stay, and one note below **All automations** says
-how old they are: **From 4:52 PM · Refresh**, or **Offline · from 4:52 PM**
-with no action while the device is offline. If the first read fails with
+While Station can't be reached, the rows stay, and the line of **All
+automations** says how old they are, for example **As of 4:52 PM**. After a
+failed refresh, choose **Refresh** if available. If the first read fails with
 nothing to show, **All automations** holds one **Couldn't load automations**
 row with **Retry**.
 
@@ -333,10 +333,9 @@ An automation's name in the list is a link to its page, where the **Runs**
 card holds its history. With the keyboard, focus the name and press Enter. While
 Station reads the history, the card shows a loading indicator. If the read
 fails with no runs to show, it says **Couldn't load run history**; choose
-**Retry**. Runs it already has stay in place under a note, **From 4:52 PM ·
-Refresh**, or **Offline · from 4:52 PM** with no action while the device is
-offline. This retries the history read in place; it does not run the automation
-again. **Hasn’t run yet** means the read succeeded but found no runs.
+**Retry**. Saved runs stay in place, and the **Runs** heading shows their age.
+When available, **Refresh** reads the history again without running the
+automation. **Hasn’t run yet** means the read succeeded but found no runs.
 
 ## Failures, missed runs and turning off
 

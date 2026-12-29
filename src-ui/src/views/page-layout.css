@@ -180,6 +180,17 @@
   text-transform: uppercase;
 }
 
+/* The title and, at the line's end, how old the rows are. */
+.page-section__title-line {
+  display: flex;
+  align-items: center;
+  gap: var(--k-space-2);
+}
+.page-section__title-line > .page-section__title {
+  flex: none;
+  max-width: 100%;
+}
+
 /* The section title's type is set here only: a page that frames a section
    (Settings, a Project's settings, the account pages) does not restate it. */
 .page-section__title {

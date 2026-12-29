@@ -1,7 +1,6 @@
 // The two one-line notices about something that stays on screen. They share a
 // file so that both are in the shell's first download: the bundler places whole
-// files, the shell draws `HeldReadNote`, and the start box must be able to say
-// that the Station is offline when nothing more can be downloaded.
+// files, and the shell draws `HeldReadNote`.
 import {
   type ReactNode,
   type RefObject,
@@ -10,17 +9,16 @@ import {
   useRef,
   useState,
 } from 'react';
-import { useOnline } from '../../hooks/useOnline';
+import { useStationAnswers } from '../../hooks/useOnline';
 import { messageTime } from '../../utils/relativeTime';
 import { Button } from '../Button';
 import {
   CheckGlyph,
   CloseGlyph,
   InfoGlyph,
-  OfflineGlyph,
-  TimeGlyph,
   WarningGlyph,
 } from '../icons/Glyph';
+import { type UpdatingSource, useUpdating } from '../refresh/updatingSource';
 import './AttachedNotice.css';
 
 export interface AttachedNoticeMessage {
@@ -378,69 +376,72 @@ export function AttachedNotice({
   );
 }
 
-/**
- * Rows that are held from an earlier answer, one line under their list:
- * "From 4:52 PM · Refresh", or "Offline · from 4:52 PM" while the connection
- * is down ("Offline" alone when nothing was ever held, with no action: it asks
- * again by itself when the connection returns). The rows stay; this says how old they are and is the one place to
- * ask again. `failed` is a refresh that was refused or errored, not one that is
- * merely pending. A 14px mark leads the line (a clock, or a broken signal while
- * offline), so the state reads by shape as well as by ink.
- */
-interface HeldReadNoteProps {
-  /** When the held answer arrived (`dataUpdatedAt`). */
+interface HeldAge {
+  /** When the rows on screen arrived (`dataUpdatedAt`); 0 without rows. */
   since: number;
+  /** A refresh that was refused or errored, not one that is merely pending. */
   failed?: boolean;
-  retrying?: boolean;
-  onRefresh?: () => void;
-  className?: string;
 }
 
+/**
+ * How old rows from an earlier answer are, in the line of their heading:
+ * "As of 4:52 PM". It shows while the Station button says "Offline", and after
+ * a failed refresh, then with "Refresh". Fresh rows say nothing, and neither
+ * does a list that never loaded: "Offline" is the Station button's word alone.
+ *
+ * Where the line is too short the time goes first, whole; a screen reader still
+ * reads it. It takes no height, so the rows never move.
+ */
 export function HeldReadNote({
   since,
   failed = false,
-  retrying = false,
+  retrying,
   onRefresh,
-  className,
-  onHide,
-}: HeldReadNoteProps & { onHide?: () => void }) {
-  const online = useOnline();
-  const time = since > 0 ? messageTime(since, Date.now()) : '';
-  if (online && !failed) return null;
-  const text = !online
-    ? time
-      ? `Offline · from ${time}`
-      : 'Offline'
-    : time
-      ? `From ${time}`
-      : "Couldn't refresh";
+  above,
+  alone = false,
+}: HeldAge & {
+  /** A source keeps background-read churn inside this note. */
+  retrying?: boolean | UpdatingSource;
+  onRefresh?: () => void;
+  /** The note over this one in the same column: the same time is said once. */
+  above?: HeldAge;
+  /** A line of its own, for rows without a heading. */
+  alone?: boolean;
+}) {
+  const answers = useStationAnswers();
+  const pending = useUpdating(retrying);
+  if (answers && !failed) return null;
+  const now = Date.now();
+  const time = messageTime(since, now);
+  const refresh = answers ? onRefresh : undefined;
+  if (!time && !refresh) return null;
+  if (
+    above &&
+    (!answers || above.failed) &&
+    time &&
+    messageTime(above.since, now) === time
+  )
+    return null;
   return (
     <div
-      className={`held-read-note${className ? ` ${className}` : ''}`}
-      data-offline={online ? undefined : 'true'}
+      className={`held-read-note${alone ? ' held-read-note--alone' : ''}`}
       role="status"
     >
-      {/* Shape as well as colour: a clock for rows held from an earlier answer,
-          a broken signal while the connection is down. */}
-      <span className="held-read-note__glyph" aria-hidden="true">
-        {online ? <TimeGlyph /> : <OfflineGlyph />}
-      </span>
-      <span className="held-read-note__time">{text}</span>
-      {online && onRefresh && <span aria-hidden="true">·</span>}
-      {online && onRefresh && (
+      {time && (
+        <span className="held-read-note__time">
+          {`As of ${time}`}
+          {refresh && <span aria-hidden="true">{' ·'}</span>}
+        </span>
+      )}
+      {refresh && (
         <Button
           variant="ghost"
           tone="link"
           size="sm"
-          pending={retrying}
-          onClick={onRefresh}
+          pending={pending}
+          onClick={refresh}
         >
           Refresh
-        </Button>
-      )}
-      {onHide && (
-        <Button variant="ghost" size="sm" onClick={onHide}>
-          Hide until it changes
         </Button>
       )}
     </div>
