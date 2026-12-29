@@ -4,6 +4,7 @@ import {
   type LifecycleShutdownReason,
   type LifecycleSupervisor,
 } from '@kontourai/station-shared/lifecycle-events';
+import { WindowsJournalOwnerError } from '@kontourai/station-shared/windows-file-security';
 import { SUPERVISOR_ENV } from '@kontourai/station-supervisor/protocol';
 
 /**
@@ -24,6 +25,7 @@ function supervisorOf(env: NodeJS.ProcessEnv): LifecycleSupervisor | null {
 
 type RuntimeProcessLifecycle = {
   identity: LifecycleIdentity | null;
+  readonly journalOwnerMismatch: boolean;
   /**
    * A supervised generation records that it started, so a later generation
    * that dies unobserved is not read as the earlier one's clean handoff
@@ -53,14 +55,18 @@ export function createRuntimeProcessLifecycle(
           ...(supervisor ? { supervisor } : {}),
         }
       : null;
+  let journalOwnerMismatch = false;
   const append = (event: Parameters<typeof appendLifecycleEvent>[1]) => {
     if (!journal || !identity) return;
     try {
       appendLifecycleEvent(journal, event);
     } catch (error) {
+      const wrongOwner = error instanceof WindowsJournalOwnerError;
+      if (wrongOwner && journalOwnerMismatch) return;
+      if (wrongOwner) journalOwnerMismatch = true;
       console.error(
         '[Station lifecycle] could not persist lifecycle evidence:',
-        error,
+        wrongOwner ? error.message : error,
       );
     }
   };
@@ -68,6 +74,9 @@ export function createRuntimeProcessLifecycle(
   let observerInstalled = false;
   return {
     identity,
+    get journalOwnerMismatch() {
+      return journalOwnerMismatch;
+    },
     observeGenerationStart() {
       if (!identity || !supervisor) return;
       append({

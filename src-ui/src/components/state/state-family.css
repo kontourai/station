@@ -68,6 +68,14 @@
   align-self: center;
 }
 
+/* Expanded instructions need the text column. In the trailing button slot
+   they can squeeze the warning down to one letter per line. */
+.empty--compact > .empty__action:has(> details) {
+  grid-area: 3 / 2 / auto / -1;
+  justify-self: start;
+  margin: var(--k-space-2) 0 0;
+}
+
 /* A pane with nothing in it: the only centred form. */
 .empty.empty--prominent {
   gap: var(--st-space-label);
