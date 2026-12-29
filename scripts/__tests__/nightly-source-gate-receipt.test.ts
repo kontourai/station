@@ -593,7 +593,13 @@ describe('the Nightly source gate workflow', () => {
     expect(gate.outputs).toEqual({
       source_sha: '$' + '{{ steps.source.outputs.sha }}',
     });
-    expect(gate.permissions).toEqual({ contents: 'read', actions: 'read' });
+    expect(gate.permissions).toEqual({
+      contents: 'read',
+      actions: 'read',
+      issues: 'read',
+      'pull-requests': 'read',
+      statuses: 'read',
+    });
   });
 
   it('looks up the receipt after binding the source and before any check', () => {

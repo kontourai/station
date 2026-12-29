@@ -80,6 +80,7 @@ export function publishNightlyDesktop({
   output,
   plan,
   receipts,
+  authorize,
   run = github,
 }) {
   if (
@@ -262,6 +263,9 @@ export function publishNightlyDesktop({
     sha256: hash(sums),
   };
   writeFileSync(checksums.path, sums);
+  // Uploads can take half an hour. Check again before replacing any
+  // rolling name and once more before switching the updater feed.
+  authorize(plan.sourceSha);
   for (const asset of [...aliases, checksums]) {
     for (let attempt = 1; ; attempt++) {
       try {
@@ -284,6 +288,7 @@ export function publishNightlyDesktop({
       break;
     }
   }
+  authorize(plan.sourceSha);
   run([
     'release',
     'upload',

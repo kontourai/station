@@ -70,13 +70,11 @@ on:
       nightly_security_decision: { required: false, type: string, default: '' }
       nightly_security_policy: { required: false, type: string, default: '' }
 
-permissions:
-  contents: read
-  id-token: write
-  attestations: write
-
+# The upload inherits its caller's bounded token. Only the Nightly cohort
+# passes the additional reads needed to recheck landing evidence.
 jobs:
   advisory:
+    permissions: { contents: read }
     needs: deliver
     if: ${{ always() && !cancelled() && (inputs.channel != 'nightly' || !inputs.nightly_decision_from_caller) && inputs.delivery != 'build' && (needs.deliver.result == 'success' || (inputs.delivery == 'upload' && needs.deliver.result == 'skipped')) }}
     uses: ./.github/workflows/release-advisory.yml
@@ -86,6 +84,7 @@ jobs:
       decision_only: ${{ inputs.channel == 'nightly' }}
 
   deliver:
+    permissions: { contents: read, id-token: write, attestations: write }
     name: Build, sign and audit IPA
     if: ${{ inputs.delivery != 'upload' }}
     runs-on: xcode-27
@@ -710,7 +709,7 @@ jobs:
           GIT_HTTP_LOW_SPEED_TIME: '60'
         with:
           ref: ${{ inputs.source_sha }}
-          fetch-depth: 1
+          fetch-depth: 0
           persist-credentials: false
       - name: Reconfirm exact frozen source and authority
         run: |
@@ -778,6 +777,14 @@ jobs:
           --authority-sha '${{ inputs.source_sha }}'
           --output provider-receipts/testflight-build-reconciliation.json
           --github-output "$GITHUB_OUTPUT"
+      - name: Recheck Nightly before upload
+        if: startsWith(inputs.source_ref, 'refs/tags/nightly-version-code/')
+        timeout-minutes: 5
+        env:
+          GH_TOKEN: ${{ github.token }}
+          STATION_INTEGRATION_PAUSED: ${{ vars.STATION_INTEGRATION_PAUSED }}
+          SOURCE_SHA: ${{ inputs.source_sha }}
+        run: node scripts/nightly-publication-gate.mjs
       - name: Upload a previously unobserved IPA to TestFlight
         id: testflight
         if: steps.reconcile.outputs.upload == 'true'
@@ -800,6 +807,14 @@ jobs:
           --app-id '${{ steps.app_store.outputs.app_id }}'
           --bundle-version '${{ inputs.bundle_version }}'
           --deadline-seconds 1800
+      - name: Recheck Nightly before internal distribution
+        if: startsWith(inputs.source_ref, 'refs/tags/nightly-version-code/')
+        timeout-minutes: 5
+        env:
+          GH_TOKEN: ${{ github.token }}
+          STATION_INTEGRATION_PAUSED: ${{ vars.STATION_INTEGRATION_PAUSED }}
+          SOURCE_SHA: ${{ inputs.source_sha }}
+        run: node scripts/nightly-publication-gate.mjs
       - name: Record processed provider receipt and channel group membership
         env:
           WORKFLOW_RUN_URL: https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }}
@@ -818,6 +833,14 @@ jobs:
           fi
           internal_group=$(node --input-type=module -e 'import { iosTestFlightChannel } from "./scripts/ios-testflight-channel.mjs"; process.stdout.write(iosTestFlightChannel(process.argv[1]).internalGroup);' '${{ inputs.channel }}')
           node scripts/app-store-connect-receipt.mjs attach-internal-group --app-id '${{ steps.app_store.outputs.app_id }}' --build-id "$build_id" --group-id "$TESTFLIGHT_INTERNAL_GROUP_ID" --group-name "$internal_group" --output provider-receipts/testflight-internal-group-assignment.json
+      - name: Recheck Nightly before external distribution
+        if: startsWith(inputs.source_ref, 'refs/tags/nightly-version-code/')
+        timeout-minutes: 5
+        env:
+          GH_TOKEN: ${{ github.token }}
+          STATION_INTEGRATION_PAUSED: ${{ vars.STATION_INTEGRATION_PAUSED }}
+          SOURCE_SHA: ${{ inputs.source_sha }}
+        run: node scripts/nightly-publication-gate.mjs
       - name: Distribute Nightly to external testers and submit beta review
         id: external
         if: inputs.distribute_external && inputs.channel == 'nightly' && !startsWith(inputs.source_ref, 'refs/tags/ios-testflight/')

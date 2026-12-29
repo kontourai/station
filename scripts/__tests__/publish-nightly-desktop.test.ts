@@ -109,6 +109,7 @@ function fixture() {
     plan,
     receipts,
     run,
+    authorize: (sha: string) => expect(sha).toBe(plan.sourceSha),
     writes,
     release,
     corrupt: () => {
@@ -213,6 +214,26 @@ it('replaces the previous build under the fixed names', () => {
     f.release.assets.some((asset) => asset.digest === 'sha256:previous-build'),
   ).toBe(false);
 });
+it.each([1, 2])(
+  'keeps the updater feed on hold at publication boundary %i',
+  (stop) => {
+    const f = fixture();
+    let calls = 0;
+    expect(() =>
+      publishNightlyDesktop({
+        ...f,
+        authorize: (sha: string) => {
+          expect(sha).toBe(f.plan.sourceSha);
+          if (++calls === stop) throw new Error('paused');
+        },
+      }),
+    ).toThrow('paused');
+    expect(f.writes.length).toBeGreaterThan(0);
+    expect(f.writes.includes(MACOS_ALIAS)).toBe(stop === 2);
+    expect(f.writes).not.toContain('latest.json');
+  },
+);
+
 it('keeps the existing feed and fixed names untouched when upload readback differs', () => {
   const f = fixture();
   f.corrupt();

@@ -107,6 +107,23 @@ CI attempt on the exact source SHA. Without that evidence it runs its own
 checks. The notice and job summary name the accepted run (see
 [testing](testing.md#default-implementation-loop)).
 
+**Publication holds.** Before looking for a reusable source receipt, Nightly
+checks the effective rules on main, the manual `STATION_INTEGRATION_PAUSED`
+setting and open Guardian incidents. With the merge queue in place, the
+existing source checks still apply. Without it, Nightly also requires the
+main and Windows landing verdicts and applicable iOS evidence for the
+workflow event commit. A missing verdict, an unreadable policy or a failed
+check stops publication even if the static checks passed. An explicitly
+deferred test plan stays visible as provisional. It can qualify for Nightly
+only while the required checks pass and no hold is active. It cannot clear
+an incident or qualify a release candidate or Stable.
+
+Publishers check again after staging, including when resuming from retained
+artifacts. A hold stops the next guarded write. It cannot undo a provider
+upload that already started. GitHub supplies repository variables when a
+run queues. To stop an in-flight run, use the live main update restriction
+or Guardian incident as well. Keep the hold until recovery is verified.
+
 **Signing and upload.** `nightly-native-stage.yml` authenticates through Google
 OIDC, fetches the upload key from Secret Manager, and checks the APK/AAB package,
 provenance, upload-certificate fingerprint and ABI inventory. It retains required

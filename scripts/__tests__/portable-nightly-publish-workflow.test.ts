@@ -331,7 +331,15 @@ describe('portable Nightly publication workflow: token, secret and effect scope'
     expect(publication.permissions).toEqual({ contents: 'read' });
     for (const [id, job] of Object.entries(publication.jobs))
       expect(job.permissions, id).toEqual(
-        id === 'publish' ? { contents: 'write' } : { contents: 'read' },
+        id === 'publish'
+          ? {
+              contents: 'write',
+              actions: 'read',
+              issues: 'read',
+              'pull-requests': 'read',
+              statuses: 'read',
+            }
+          : { contents: 'read' },
       );
     expect(JSON.stringify(publication)).not.toContain('id-token');
   });
@@ -805,8 +813,14 @@ describe('Nightly caller', () => {
     expect(readFileSync(outputPath, 'utf8')).toBe(output);
   });
 
-  it('hands the callee contents: write and nothing else', () => {
-    expect(caller.permissions).toEqual({ contents: 'write' });
+  it('passes the publisher only contents write and evidence reads', () => {
+    expect(caller.permissions).toEqual({
+      contents: 'write',
+      actions: 'read',
+      issues: 'read',
+      'pull-requests': 'read',
+      statuses: 'read',
+    });
   });
 });
 

@@ -132,7 +132,7 @@ jobs:
     if: ${{ github.ref == 'refs/heads/main' && inputs.source_sha == github.sha && needs.admit-cohort.result == 'success' }}
     runs-on: ${{ (vars.STATION_CI_RUNNERS == 'depot' || vars.STATION_CI_RUNNERS == 'depot-queue' && github.event_name == 'merge_group') && 'depot-ubuntu-22.04-4' || (vars.STATION_CI_RUNNERS == 'blacksmith' || vars.STATION_CI_RUNNERS == 'blacksmith-queue' && github.event_name == 'merge_group') && 'blacksmith-4vcpu-ubuntu-2404' || 'ubuntu-22.04' }}
     timeout-minutes: 15
-    permissions: { contents: write }
+    permissions: { contents: write, actions: read, issues: read, pull-requests: read, statuses: read }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         timeout-minutes: 5
@@ -141,6 +141,7 @@ jobs:
           GIT_HTTP_LOW_SPEED_TIME: '60'
         with:
           ref: ${{ inputs.source_sha }}
+          fetch-depth: 0
           persist-credentials: false
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with: { pattern: nightly-cohort-*, path: cohort, merge-multiple: true }
@@ -150,6 +151,13 @@ jobs:
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with: { node-version-file: .nvmrc, cache: pnpm, cache-dependency-path: pnpm-lock.yaml }
+      - name: Check Nightly publication authority
+        timeout-minutes: 5
+        env:
+          GH_TOKEN: ${{ github.token }}
+          STATION_INTEGRATION_PAUSED: ${{ vars.STATION_INTEGRATION_PAUSED }}
+          SOURCE_SHA: ${{ inputs.source_sha }}
+        run: node scripts/nightly-publication-gate.mjs
       - name: Construct, create, and exactly read back the promotion fence
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -194,7 +202,7 @@ jobs:
     runs-on: ${{ (vars.STATION_CI_RUNNERS == 'depot' || vars.STATION_CI_RUNNERS == 'depot-queue' && github.event_name == 'merge_group') && 'depot-ubuntu-22.04-4' || (vars.STATION_CI_RUNNERS == 'blacksmith' || vars.STATION_CI_RUNNERS == 'blacksmith-queue' && github.event_name == 'merge_group') && 'blacksmith-4vcpu-ubuntu-2404' || 'ubuntu-22.04' }}
     timeout-minutes: 90
     environment: native-release
-    permissions: { contents: read, actions: read, id-token: write }
+    permissions: { contents: read, id-token: write, actions: read, issues: read, pull-requests: read, statuses: read }
     env:
       GCP_PLAY_WORKLOAD_IDENTITY_PROVIDER: ${{ vars.GCP_PLAY_WORKLOAD_IDENTITY_PROVIDER }}
       GCP_PLAY_SERVICE_ACCOUNT: ${{ vars.GCP_PLAY_SERVICE_ACCOUNT }}
@@ -260,6 +268,13 @@ jobs:
           FORCE_REBUILD: ${{ inputs.force_rebuild }}
           STATION_NIGHTLY_INTERVAL_HOURS: ${{ vars.STATION_NIGHTLY_INTERVAL_HOURS }}
         run: node scripts/release-pipeline.mjs publisher
+      - name: Check Nightly publication authority
+        timeout-minutes: 5
+        env:
+          GH_TOKEN: ${{ github.token }}
+          STATION_INTEGRATION_PAUSED: ${{ vars.STATION_INTEGRATION_PAUSED }}
+          SOURCE_SHA: ${{ inputs.source_sha }}
+        run: node scripts/nightly-publication-gate.mjs
       - name: Upload the admitted AAB with its exact release name
         if: steps.publisher.outputs.android_needed == 'true'
         id: play_upload
@@ -313,7 +328,7 @@ jobs:
     runs-on: ${{ (vars.STATION_CI_RUNNERS == 'depot' || vars.STATION_CI_RUNNERS == 'depot-queue' && github.event_name == 'merge_group') && 'depot-ubuntu-22.04-4' || (vars.STATION_CI_RUNNERS == 'blacksmith' || vars.STATION_CI_RUNNERS == 'blacksmith-queue' && github.event_name == 'merge_group') && 'blacksmith-4vcpu-ubuntu-2404' || 'ubuntu-22.04' }}
     timeout-minutes: 60
     environment: native-release
-    permissions: { contents: write, actions: read }
+    permissions: { contents: write, actions: read, issues: read, pull-requests: read, statuses: read }
     steps:
       - *security-decision
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -349,10 +364,19 @@ jobs:
           FORCE_REBUILD: ${{ inputs.force_rebuild }}
           STATION_NIGHTLY_INTERVAL_HOURS: ${{ vars.STATION_NIGHTLY_INTERVAL_HOURS }}
         run: node scripts/release-pipeline.mjs publisher
+      - name: Check Nightly publication authority
+        timeout-minutes: 5
+        env:
+          GH_TOKEN: ${{ github.token }}
+          STATION_INTEGRATION_PAUSED: ${{ vars.STATION_INTEGRATION_PAUSED }}
+          SOURCE_SHA: ${{ inputs.source_sha }}
+        run: node scripts/nightly-publication-gate.mjs
       - name: Upload all desktop packages, then publish latest.json last
         if: steps.publisher.outputs.desktop_needed == 'true'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          SOURCE_SHA: ${{ inputs.source_sha }}
+          STATION_INTEGRATION_PAUSED: ${{ vars.STATION_INTEGRATION_PAUSED }}
         run: |
           set -euo pipefail
           tag=$(node -e 'console.log(require("./cohort/cohort-plan.json").versionIdentities.desktop.releaseTag)')
@@ -430,6 +454,10 @@ jobs:
     needs: [admit-cohort, create-promotion-fence]
     if: ${{ github.ref == 'refs/heads/main' && inputs.source_sha == github.sha && needs.admit-cohort.result == 'success' && needs.create-promotion-fence.result == 'success' }}
     permissions:
+      actions: read
+      issues: read
+      pull-requests: read
+      statuses: read
       contents: read
       id-token: write
       attestations: write
