@@ -2301,8 +2301,13 @@ If the answer is lost, it retains the original key for delivery inspection.
 This browser's durable outbox for
 the chat (a send that failed or got no answer, and copies queued in another
 window or one that closed) leads the same list, not a second list, and its rows
-keep their own Send now, Retry, Check and Discard actions. Order numbers follow the
-order Station sends its eligible held entries, 1 at the bottom. Legacy
+offer actions based on delivery state. **Check if it arrived** asks about an
+uncertain send. **Send now** retries a message Station never received. After
+a definitive refusal, **Send again** can send the same text and files with
+a fresh key. Editing that refusal saves a new draft for **Send now**.
+An ambiguous provider requires [provider recovery](offline-outbound-queue.md).
+Order numbers follow the order Station sends its eligible held entries, 1 at
+the bottom. Legacy
 review records do not authorize a send. Outbox rows carry no
 number: reconnect may hand one to Station while the turn is busy, and the
 relative delivery order is not known ahead. Needs review marks a row only the person can settle: a send that failed
