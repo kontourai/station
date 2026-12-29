@@ -344,7 +344,7 @@ describe('hidden tab streams (#6937)', () => {
     expect(getSseRelease()).toBe('secondary');
   });
 
-  test.each(['visible', 'left', 'closed'])(
+  test.each(['visible', 'left', 'closed', 'restored'])(
     'a delayed shared grant announces only a still visible tab (%s)',
     async (state) => {
       const locks = fakeLocks();
@@ -368,10 +368,34 @@ describe('hidden tab streams (#6937)', () => {
       expect(announcements).toHaveLength(1);
       if (state === 'left') show(false);
       if (state === 'closed') window.dispatchEvent(new Event('pagehide'));
+      if (state === 'restored') {
+        // A back/forward cache restore need not send a visibility change.
+        window.dispatchEvent(
+          new PageTransitionEvent('pagehide', { persisted: true }),
+        );
+        window.dispatchEvent(
+          new PageTransitionEvent('pageshow', { persisted: true }),
+        );
+      }
       grant();
       await blocking;
       await wait(0);
-      expect(announcements).toHaveLength(state === 'visible' ? 2 : 1);
+      const visible = state === 'visible' || state === 'restored';
+      expect(announcements).toHaveLength(visible ? 2 : 1);
+      if (state === 'restored') {
+        let acquired = false;
+        const next = locks.request('station-visible-tab', {}, () => {
+          acquired = true;
+        });
+        await wait(0);
+        expect(acquired).toBe(false);
+        window.dispatchEvent(
+          new PageTransitionEvent('pagehide', { persisted: false }),
+        );
+        await wait(0);
+        expect(acquired).toBe(true);
+        await next;
+      }
       channel.close();
     },
   );
