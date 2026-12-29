@@ -280,34 +280,39 @@
 
 /* Each action row needs a touch target and the gap above it. */
 .attention-item__buttons {
+  /* Enlarged text can wrap the controls even above the phone layout. */
+  --tool-request-rows: calc(
+    1 +
+    max(0, sign(24rem * var(--st-font-scale) - 100cqi))
+  );
   min-block-size: calc(
     var(--tool-request-lines, 2) *
     1.5 *
     var(--k-text-sm) +
-    clamp(0px, (20rem - 100cqi) * 999, 1.5 * var(--k-text-sm)) +
-    var(--tool-request-rows, 1) *
+    var(--tool-request-rows) *
     (44px + var(--k-space-2))
   );
 }
 /* On phones, put the answers below Details. */
 @container (inline-size < 24rem) {
   .attention-item__buttons {
-    --tool-request-rows: 2;
+    /* Below 20rem the answers stack. Keep their space before they load. */
+    --stack-answers: max(0, sign(20rem - 100cqi));
+    --tool-request-rows: calc(2 + var(--stack-answers));
+    /* The sentence can still span three lines when the answers fit beside
+       each other, and four with larger text on the narrowest cards. */
+    --tool-request-lines: calc(
+      3 +
+      var(--stack-answers) *
+      max(0, sign(var(--st-font-scale) - 1))
+    );
   }
   .attention-item__buttons .tool-requests-panel__answer {
     flex-basis: 100%;
   }
   .attention-item__buttons .tool-requests-panel__answer .button {
+    min-inline-size: calc(100% * var(--stack-answers));
     padding-inline: var(--k-space-2);
-  }
-}
-/* On the narrowest cards, reserve both answers before their labels arrive. */
-@container (inline-size < 20rem) {
-  .attention-item__buttons {
-    --tool-request-rows: 3;
-  }
-  .attention-item__buttons .tool-requests-panel__answer .button {
-    flex-basis: 100%;
   }
 }
 

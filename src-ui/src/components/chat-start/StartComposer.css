@@ -1017,14 +1017,6 @@
 }
 /* By its own width, not the window's: beside a chat it is as narrow as on a
    phone. */
-@container start-line (20rem < inline-size < 44rem) {
-  /* When the Project name shares the row, leave more room for the model. */
-  .start-composer[data-rest] .start-composer__start {
-    min-inline-size: 44px;
-    padding-inline: var(--k-space-2);
-  }
-}
-
 @container start-line (inline-size < 44rem) {
   /* The question, then what it starts with. */
   .start-line::before {
@@ -1058,14 +1050,26 @@
       flex: 1 1 0;
     }
   }
+  /* Both controls measure the inside of the composer, excluding its border.
+     When the Project name appears, give the model more of Start's padding. */
+  .start-composer[data-rest] {
+    --project-name-room: max(0px, calc((100cqi - 20rem) * 1000));
+  }
+  .start-composer[data-rest] .start-composer__start {
+    min-inline-size: 44px;
+    padding-inline: max(
+      var(--k-space-2),
+      var(--k-space-3) -
+      var(--project-name-room)
+    );
+  }
   /* Leave room for the model and Start before flex wraps the row. */
   .start-composer[data-rest] .start-composer__project {
     min-inline-size: 44px;
-    max-inline-size: max(44px, 100% - 13rem);
+    max-inline-size: max(44px, 100% - 12rem);
     padding-inline: var(--k-space-1);
     gap: var(--k-space-1);
-    /* Below 20rem keep the Project icon and caret in place of a cut name. */
-    --project-name-room: max(0px, calc((100cqi - 20rem) * 1000));
+    /* At 20rem and below keep the Project icon and caret in place of a cut name. */
     & .start-composer__project-name {
       max-inline-size: min(100%, var(--project-name-room));
     }

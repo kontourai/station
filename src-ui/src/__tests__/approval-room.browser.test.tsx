@@ -287,10 +287,22 @@ for (const [label, width] of [...WIDTHS, ['tablet', 834]] as const) {
           ['one line', 'npm run lint:check'],
           ['forty lines', LONG],
         ]
-      : [['', LONG]])
+      : kind === 'tool request' && width < 600
+        ? [
+            ['', LONG],
+            ['Compact 125%', LONG],
+          ]
+        : [['', LONG]])
       test(`${label}: what stands below stays put for ${kind} ${size}`.trim(), async () => {
         const { browser, page, errors, answer } = await start(width, body);
         try {
+          if (size === 'Compact 125%') {
+            await page.evaluate(() => {
+              const root = document.documentElement;
+              root.dataset.density = 'compact';
+              root.style.setProperty('--st-font-scale', '1.25');
+            });
+          }
           await mount(page, kind);
           await page.getByTestId('next').waitFor();
           await page.evaluate(() => document.fonts.ready.then(() => {}));
