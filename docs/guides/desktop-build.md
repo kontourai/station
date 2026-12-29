@@ -313,11 +313,20 @@ anything, it waits up to 40 seconds for Station's own server to end, because
 Windows cannot replace a running program. If the server is still there, it says
 "Station is still finishing its work. Wait a moment, then press Retry. Nothing
 was changed." If somebody opened the app again, it says "Station is open again.
-Close it, then press Retry. Nothing was changed." Cancel leaves the
-installed version as it was; a silent update does the same and exits with code
-5. If the app's updater started the installer, that version starts again. Only
-the two programs are checked: another program that holds a file in
-`node_modules` open is still noticed only while files are being replaced. After installing the
+Close it, then press Retry. Nothing was changed." Cancel stops before anything
+is deleted; a silent update does the same and exits with code 5. If the app's
+updater started the installer, it then tries to open the installed version,
+without the arguments the app had and without checking that it opened.
+
+This is a check before the files are replaced, not a lock during it. Somebody
+who opens the app after the check can still make the update stop half-way: the
+bundler's own check for a running app comes after the hook has removed the old
+server files. The check also can't tell a running program from one that Windows
+doesn't let the installer write to. It covers only these two programs: another
+program that holds a file in `node_modules` open is still noticed only while
+files are being replaced.
+
+After installing the
 new private Node, it checks the previous build's dependency digest. A changed
 or missing digest triggers replacement without a scan. For a matching digest,
 the new Node verifies paths and contents against the installer's SHA-256 digest. A match leaves `node_modules`

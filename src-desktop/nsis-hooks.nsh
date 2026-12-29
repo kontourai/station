@@ -23,7 +23,8 @@
 !include "${__FILEDIR__}\..\dist-desktop-wix-resources\installer-path-budget.nsh"
 
 ; Opens the app again when this installer was started by its updater, which ends
-; the app first and passes /R to have it back.
+; the app first and passes /R to have it back. It only tries: the arguments the
+; app had (/ARGS) are not passed on, and nothing checks that it opened.
 !ifmacrondef StationStartAgain
 !macro StationStartAgain
   ClearErrors
@@ -34,8 +35,9 @@
 !macroend
 !endif
 
-; Jumps to `busy` while Windows would refuse to replace this program because it
-; is running. Append mode asks for write access and changes nothing.
+; Jumps to `busy` while Windows would refuse to replace this program, as it does
+; while the program runs. Missing write access looks the same here. Append mode
+; asks for write access and changes nothing.
 !macro StationJumpIfRunning program busy
   ${If} ${FileExists} "$INSTDIR\${program}"
     ClearErrors
@@ -50,6 +52,8 @@
 ; for it here, while the installation is still whole. The app is looked at as
 ; well: somebody may open it again while the message below stands. Neither is
 ; ended here, because it may be finishing work.
+; This is a check, not a lock: an app opened after it is noticed only by the
+; bundler's own check, which runs after this hook has removed directories.
 !macro StationWaitForServer
   Push $0
   Push $1
