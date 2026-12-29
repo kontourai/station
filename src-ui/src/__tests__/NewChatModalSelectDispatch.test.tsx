@@ -1585,6 +1585,7 @@ describe('the start composer in the dock', () => {
   ])(
     'a remote start hands its task and Station on, keeping the latest draft (%s)',
     async (latest, expected) => {
+      expect(launcher.props).toBeNull();
       const fingerprint = 'b'.repeat(64);
       const profile: AgentData = {
         slug: agentId('reviewer'),
@@ -1616,7 +1617,10 @@ describe('the start composer in the dock', () => {
           },
         },
       });
-      await screen.findByRole('dialog', { name: 'Run on a Station' });
+      await waitFor(() => {
+        screen.getByRole('dialog', { name: 'Run on a Station' });
+        expect(launcher.props).not.toBeNull();
+      });
       expect(onSelect).not.toHaveBeenCalled();
       const props = launcher.props!;
       expect(props.initialEnvironmentId).toBe('env-attic-media');
