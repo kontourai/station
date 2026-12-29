@@ -1175,6 +1175,13 @@ The journey uses an owned same-interface multicast advertisement separately
 from the remote host's supported Tailscale HTTPS ingress; a tailnet peer is not
 evidence of multicast reachability. Its [remote fixture](../../tests/tauri-shell/nearby-remote-host.ts)
 preserves existing Serve mappings and requires explicit operator approval.
+For `--lane=native-nearby-discovery`, set `STATION_NEARBY_INTERFACE` to the
+local IPv4 address and supply `STATION_NEARBY_REMOTE_ORIGIN`,
+`STATION_NEARBY_REMOTE_PROJECT`, `STATION_NEARBY_REMOTE_TRAFFIC` and
+`STATION_NEARBY_REMOTE_SSH` for the remote fixture. The last setting is the
+SSH destination (`user@host`) used to read the traffic file. Batch SSH must
+already work from the isolated Windows runner. It does not forward
+`SSH_AUTH_SOCK` or copy a user's SSH files.
 Send `{"action":"observe"}` first. Read the number in the requester's
 `nearby-pending-access.png` capture. Omit the grouping space when approving
 the observed request with
