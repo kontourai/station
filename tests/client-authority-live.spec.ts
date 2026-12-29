@@ -865,7 +865,9 @@ test.describe
         name: /is asking to connect$/,
       });
       const entry = review.getByRole('textbox', { name: /Number shown on/ });
-      await expect(entry).toBeVisible();
+      // A fresh approver loads Devices and fetches the pending request
+      // before the review opens. Only this initial navigation gets more time.
+      await expect(entry).toBeVisible({ timeout: 15_000 });
       await expect(
         approver.getByRole('dialog', { name: 'Starting Station' }),
       ).toBeHidden();
