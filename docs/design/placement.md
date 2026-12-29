@@ -1394,19 +1394,37 @@ after its row's last poll has that activity read once more, so its reply is not
 left out. A phone sheet mounts the pane outside the conversation, so the chat is
 resolved on the Station the sheet names. A missing fact is omitted.
 
-**Chat-scoped Agents amendment (2026-12-28).** This supersedes the scope,
+**Chat-scoped Agents amendment (2026-12-29).** This supersedes the scope,
 grouping and opening rules above. The saved occurrence remains valid and
 ignores old scope preferences. The panel follows the chat beside it. A
 sheet receives that chat’s identity and Station directly. Without a chat it
 offers no activity from elsewhere. The Work inspector retains tools, commands
-and monitors. Agents follows reported relationships, keeps waiting families
-first and exposes three recent results before the disclosure. The summary and
-the dock use the same agent selection. Delegated chats use the standard
-session-opening policy. An engine sub-agent opens in the child reader, with
-Stop available only for independent control. Elapsed times line up at the
-right edge, above the row actions. **Linked** means stopping that sub-agent
-would also end the parent turn. If active work has no independent Stop here,
-say so. Finished rows need no Stop explanation.
+and monitors. The panel and the dock use the same agent selection.
+
+A single row has no heading. With more than one row, each nonempty section
+has a heading you can fold. The heading keeps its total and any counts of
+requests for attention or failures visible even when folded. Children stay
+nested under their parents. If any member is active, the whole family stays
+in **Active**.
+
+- **Active** puts families waiting for you first. Within each priority,
+  the most recently started work comes first. A new child can move its
+  family up the list.
+- **Finished** includes failures. Families with the latest end times come
+  first. If the end time is missing, the list uses when Station noticed
+  the work had ended, then the start time if needed, for sorting only.
+  The first three rows appear immediately. Expand the older results to see
+  the rest.
+
+Running rows show elapsed time. Once work ends, the row shows how long ago
+it ended if an end time is available. Hold, right-click or hover over a row
+you can open to see the available start and end times. When both are known,
+the details also show the duration.
+
+Delegated chats use the standard session-opening policy. An engine sub-agent
+opens in the child reader. **Linked** means stopping that sub-agent would
+also end the parent turn. Offer Stop only for independent control. Explain
+why Stop is unavailable on active rows. Finished rows need no explanation.
 
 In the narrow Agents panel, a speech bubble marks delegated work and a
 person icon marks an engine sub-agent. An activity ring beside the elapsed

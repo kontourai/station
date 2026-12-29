@@ -1761,10 +1761,14 @@ These controls are owned by [ChatInputArea](../../src-ui/src/components/chat/Cha
 While a turn or its background work is running, its status leads the composer.
 Expand the activity pill to see armed check-backs and their Cancel controls.
 Reported running subagents show their engine's mark in the pill, one per
-engine, beside the count. In the dock the pill opens the chat's Agents list
-(the Agents pane or its phone sheet, described in the chat-scoped
-Agents amendment in placement.md). Each subagent opens in the same dock.
-The list shows each child’s own model and elapsed time when reported. For a
+engine, beside the count. In the dock the pill opens the chat’s [Agents list](placement.md)
+in the pane or phone sheet. Each subagent opens in the same dock.
+With multiple rows, you can fold **Active** and **Finished** separately.
+Running agents show elapsed time and finished agents show how long ago
+they ended when those times are available. Hold, right-click or hover
+over a row to see the reported times.
+
+The list shows each child’s own model when available. For a
 delegated chat, the reported model takes precedence. If only the requested
 model is known, the list labels it **Configured**. A child never inherits
 the parent’s model label. A host with no Agents list keeps the pill's own activity
