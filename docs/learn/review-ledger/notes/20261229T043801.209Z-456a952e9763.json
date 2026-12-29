@@ -1,0 +1,7 @@
+{
+  "revision": "b38980861025e3eae57e6f49825235f5ca10c129",
+
+  "notes": [
+    {"path":"docs/guides/nightly.md","note":"Verified the exact merge group and first parent check, the landing verdict path for record-only and rollback sources, and the live hold before each publication boundary. The guide now specifies the operator order for a manual pause and recovery.","inputs":["docs/guides/nightly.md","scripts/__tests__/nightly-publication-gate.test.ts","scripts/nightly-publication-gate.mjs"]}
+  ]
+}
