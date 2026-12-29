@@ -7,6 +7,7 @@ import {
   createNativePlatformAdapter,
   createNativePlatformPromise,
 } from '../platform/native';
+import commands from '../platform/native/nativeCommandContract.json';
 import { primeNativeNotifications } from '../platform/native/notify';
 import { MAX_NATIVE_SHARE_TEXT_BYTES } from '../platform/native/share';
 import {
@@ -161,6 +162,43 @@ describe('native platform boundary', () => {
     ready?.();
     await expect(adapter).resolves.toMatchObject({ platform: 'tauri' });
     expect(create).toHaveBeenCalledOnce();
+  });
+
+  // Nothing of Station's own is replaced here: `haptics` takes the host from
+  // `host`, and a circle between them would leave the phone still.
+  test('a pulse reaches the phone through the real host', async () => {
+    const report = validCapabilityReport();
+    const invoke = vi.fn(async (command: string) =>
+      command === commands.capabilities.name
+        ? {
+            platform: 'ios',
+            capabilities: report.capabilities.map((capability) =>
+              capability.id === 'haptics'
+                ? { ...capability, state: 'enabled' }
+                : capability,
+            ),
+          }
+        : undefined,
+    );
+    vi.stubGlobal('__TAURI_INTERNALS__', { invoke });
+    vi.resetModules();
+    try {
+      const { nativePlatformPromise, triggerHaptic } = await import(
+        '../platform/native'
+      );
+      const host = await nativePlatformPromise;
+      expect(host.platform).toBe('tauri');
+      expect(await host.getCapabilityReport()).toMatchObject({ status: 'ok' });
+      triggerHaptic('selection');
+      await vi.waitFor(() =>
+        expect(invoke.mock.calls.map(([command]) => command)).toContain(
+          'plugin:haptics|selection_feedback',
+        ),
+      );
+    } finally {
+      vi.unstubAllGlobals();
+      vi.resetModules();
+    }
   });
 
   test('reports web-native commands as typed unsupported results', async () => {

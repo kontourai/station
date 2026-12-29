@@ -31,7 +31,7 @@ export function AskToAddDiscover() {
         <LazyBoundary
           load={loadAskToAddPluginModal}
           componentProps={{ onClose: () => setOpen(false), onSent: setSent }}
-          pending={null}
+          opens={{ title: 'Ask to add an app', closeLabel: 'Close ask to add' }}
         />
       )}
     </>

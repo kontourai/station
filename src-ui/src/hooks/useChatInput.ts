@@ -35,6 +35,7 @@ import {
 } from '../contexts/chat-drafts-store';
 import { conversationOpenPhase } from '../contexts/conversation-open-policy';
 import { useToast } from '../contexts/ToastContext';
+import { reloadStation } from '../lib/reload-station';
 import {
   loadSendPart,
   preloadSendParts,
@@ -870,7 +871,7 @@ export function useChatInput({
               ? {
                   action: {
                     label: 'Reload',
-                    handler: () => window.location.reload(),
+                    handler: reloadStation,
                   },
                 }
               : {}),

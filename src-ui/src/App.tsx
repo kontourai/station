@@ -782,6 +782,7 @@ function App({
       <LazyBoundary
         load={loadHomeWaitingDeviceNotice}
         pending={null}
+        surface={{ id: 'waiting-device', label: 'what this device waits for' }}
         componentProps={{}}
       />
     ) : homeSurface.status === 'pending' && !homeSurfaceSettled ? (
@@ -822,20 +823,16 @@ function App({
               <FocusReporter />
               <LazyBoundary
                 load={loadStationLaunchChecks}
-                pending={null}
+                quiet
                 componentProps={{ apiBase: API_BASE }}
               />
             </AfterFirstView>
             <LazyBoundary
               load={loadOutboundQueueFlushMount}
-              pending={null}
+              quiet
               componentProps={{ apiBase: API_BASE }}
             />
-            <LazyBoundary
-              load={loadServerEvents}
-              pending={null}
-              componentProps={{}}
-            />
+            <LazyBoundary load={loadServerEvents} quiet componentProps={{}} />
             <div
               ref={workspaceRoot}
               className={
@@ -903,7 +900,10 @@ function App({
                         isOpen: true,
                         onClose: () => setShowShortcutsCheatsheet(false),
                       }}
-                      pending={null}
+                      opens={{
+                        title: 'Keyboard shortcuts',
+                        closeLabel: 'Close keyboard shortcuts',
+                      }}
                     />
                   )}
 
@@ -974,7 +974,7 @@ function App({
                       <LazyBoundary
                         load={loadDeferredAppOverlays}
                         componentProps={{}}
-                        pending={null}
+                        quiet
                       />
                     </>
                   )}
@@ -990,7 +990,7 @@ function App({
                     <LazyBoundary
                       load={loadVoicePill}
                       componentProps={{}}
-                      pending={null}
+                      quiet
                     />
                   )}
                 </div>
@@ -1000,7 +1000,7 @@ function App({
               <LazyBoundary
                 load={loadChatWorkspaceGeometry}
                 shareAcrossMounts
-                pending={null}
+                quiet
                 componentProps={{
                   root: workspaceRoot,
                   book: mainFold?.axis === 'vertical' ? mainFold : null,
@@ -1048,6 +1048,7 @@ function HomeRouteHostUnavailable({
     <LazyBoundary
       load={loadHomeRouteHostFailure}
       componentProps={{ reason, host, address }}
+      surface={{ id: 'connection-details', label: 'the connection details' }}
       pending={null}
     />
   );

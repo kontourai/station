@@ -1,0 +1,29 @@
+{
+  "revision": "e09903381db9b39711a1fbbd11c6602aee1dd3b8",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Traced the dock to NewChatModal and the shared start composer. Deferring desktop focus until the startup surface releases the page leaves the same owners for drafts, Agent selection and message delivery.","inputs":["docs/architecture/module-map.md","src-ui/src/components/modals/NewChatModal.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Reconciled the historical Project images with ProjectOverviewComposer and the desktop focus effects in NewChatModal. A plain phone draft waits for a tap. ProjectOverviewSection covers Tab, leaving and an explicit phone action. No physical keyboard claim.","inputs":["docs/design/chat-composer.md","src-ui/src/components/modals/NewChatModal.tsx"]},
+
+    {"path":"docs/design/connections-onboarding.md","note":"Checked the New chat setup and repair path. Startup now defers desktop focus, without changing connection readiness, paired Station choice or setup returns. NewChatModalSetupReturn passed.","inputs":["docs/design/connections-onboarding.md","src-ui/src/components/modals/NewChatModal.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Traced Dialog through ResponsiveDialogSurface. The waiting panel passes the original control to its replacement only during handoff. Chromium covered Escape before and after delivery and reopening by shortcut. BuiltinEngineRow covered the real keyboard loop.","inputs":["docs/guides/responsive-ui.md","src-ui/src/components/Dialog.tsx","src-ui/src/components/ResponsiveDialogSurface.tsx"]},
+
+    {"path":"docs/guides/testing.md","note":"Reviewed the named lazy surface guidance against LazyBoundary and its browser fixture. The new cases hold delivery and check focus through Escape or replacement. Shared promise, retry clock and failure classifications are unchanged.","inputs":["docs/guides/testing.md","src-ui/src/__tests__/LazyBoundary.browser.test.tsx","src-ui/src/components/LazyBoundary.tsx"]},
+
+    {"path":"docs/guides/theming.md","note":"The dialog change passes a return target across replacement. No theme token, viewport ownership, backdrop rule or focus-visible selector changed. The initial dialog still makes the page inert until finish.","inputs":["docs/guides/theming.md","src-ui/src/components/Dialog.tsx","src-ui/src/components/ResponsiveDialogSurface.tsx"]},
+
+    {"path":"docs/patterns/backend.md","note":"Checked the shared Dialog and ResponsiveDialogSurface change against the documented service and route boundaries. Opener capture uses a local React ref, with no API, service or persistence change.","inputs":["docs/patterns/backend.md","src-ui/src/components/Dialog.tsx","src-ui/src/components/ResponsiveDialogSurface.tsx"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Reviewed the shared dialog layer and styling rules. Loaded and waiting panels use the existing surface and restore mechanism. Feature callers still own their presentation and explicit return targets.","inputs":["docs/patterns/frontend.md","src-ui/src/components/Dialog.tsx","src-ui/src/components/ResponsiveDialogSurface.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Followed the draft, Project choice and setup flow through NewChatModal. Returning to the draft still requires no extra setup step. The change waits for launch before desktop focus and preserves deliberate Task shaping.","inputs":["docs/user/getting-started.md","src-ui/src/components/modals/NewChatModal.tsx"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Checked the shared control and focus guidance. ResponsiveDialogSurface owns handoff without caller-specific keyboard handling. Dialog chrome, tab containment and mobile sizing remain in their existing owners.","inputs":["src-ui/AGENTS.md","src-ui/src/components/Dialog.tsx","src-ui/src/components/ResponsiveDialogSurface.tsx"]},
+
+    {"path":"docs/learn/media/new-chat-start-before.png","note":"The historical phone comparison predates this change. The NewChatModal launch callback runs only on desktop, leaving the phone controls and their historical interpretation unchanged.","inputs":["docs/learn/media/new-chat-start-before.png","src-ui/src/components/modals/NewChatModal.tsx"]},
+
+    {"path":"docs/learn/media/new-chat-start-after.png","note":"Checked the phone New chat control row and location line. The changed effect exits on mobile before subscribing to startup, so this at-rest image still illustrates those controls. It does not demonstrate keyboard behavior.","inputs":["docs/learn/media/new-chat-start-after.png","src-ui/src/components/modals/NewChatModal.tsx"]}
+  ]
+}

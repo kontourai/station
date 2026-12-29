@@ -11,6 +11,7 @@ import {
   useRef,
   useState,
 } from 'react';
+import { idleAfterFirstView } from '../../app-shell/after-home-paint';
 import type { AgentData } from '../../contexts/AgentsContext';
 import { useDeviceSettings } from '../../contexts/DeviceSettingsContext';
 import { useAgentModelLabel } from '../../hooks/useAgentModelLabel';
@@ -22,6 +23,7 @@ import {
   isComposerSubmitKey,
 } from '../../lib/composerReturnKey';
 import { holdTyping, takeTypingBack } from '../../lib/typing-ahead';
+import { useConstrainedNetwork } from '../../platform/networkCost';
 import type { ApprovalMode } from '../../utils/approvalMode';
 import { filesFromDataTransfer } from '../../utils/attachment-file-transfer';
 import {
@@ -37,7 +39,7 @@ import { InfoTip } from '../InfoTip';
 import { AgentIcon } from '../icons/AgentIcon';
 import { ArrowDownGlyph, CloseGlyph, LockGlyph } from '../icons/Glyph';
 import { displayableProjectIcon, ProjectIcon } from '../icons/ProjectIcon';
-import { LazyBoundary } from '../LazyBoundary';
+import { inItsWindow, LazyBoundary, latePart } from '../LazyBoundary';
 import {
   AttachedNotice,
   type AttachedNoticeMessage,
@@ -49,8 +51,40 @@ import {
   type StartWorkspaceChoice,
   StartWorkspaceMenu,
 } from './StartWorkspaceMenu';
-import { PENDING_START_DRAFT_REASON } from './startChatSelection';
+import {
+  PENDING_START_DRAFT_REASON,
+  START_ASKS_WHO,
+} from './startChatSelection';
 import './StartComposer.css';
+
+const LIST_NAMES = {
+  agents: ['Agent', 'Close agent list'],
+  project: ['Project', 'Close project list'],
+  'create-project': ['New Project', 'Close new Project'],
+  model: ['Model', 'Close model list'],
+  'add-model': ['Model', 'Close model list'],
+  station: ['Runs on', 'Close Station list'],
+} as const;
+
+const loadStartPickerMenus = () =>
+  import('./StartPickerMenus').then((module) => ({
+    default: module.StartPickerMenus,
+  }));
+
+/** The start box's lists, on Home and in New chat. */
+export const StartPickerMenus = latePart(
+  loadStartPickerMenus,
+  inItsWindow(({ menu, setMenu }) => {
+    const [title, closeLabel] = LIST_NAMES[menu.kind];
+    return {
+      ...(menu.asking ? START_ASKS_WHO : { title }),
+      closeLabel,
+      anchor: menu.trigger,
+      frame: 'start-menu',
+      onClose: () => setMenu(null),
+    };
+  }),
+);
 
 const loadVoiceOrb = () =>
   import('../voice/VoiceOrb').then(({ VoiceOrb }) => ({ default: VoiceOrb }));
@@ -60,6 +94,8 @@ const loadRemoteStartModel = () => import('./RemoteStartModel');
 const JUST_LEFT_MS = 700;
 /** A press on Start that begins something shows as pending well before. */
 const NOTHING_BEGAN_MS = 400;
+/** Nobody asked for it: while its code is missing, only it is missing. */
+const nothing = () => null;
 const pendingMic = <Skeleton variant="circle" width="44px" height="44px" />;
 
 /**
@@ -456,6 +492,14 @@ export function StartComposer({
     return () => clearTimeout(timer);
   }, [starts, pending]);
   // Gone without a chat: nothing may keep the focus.
+  // Before the first press: once Station is updated or away, they can't come.
+  const constrained = useConstrainedNetwork();
+  useEffect(() => {
+    if (!constrained)
+      return idleAfterFirstView(() => {
+        loadStartPickerMenus().catch(() => undefined);
+      });
+  }, [constrained]);
   useEffect(() => () => void takeTypingBack(), []);
   const nativeContentSizing =
     globalThis.CSS?.supports?.('field-sizing', 'content') ?? false;
@@ -745,6 +789,7 @@ export function StartComposer({
                     load={loadStartFileThumbnail}
                     shareAcrossMounts
                     pending={null}
+                    unavailable={nothing}
                     componentProps={{ file }}
                   />
                 )}
@@ -814,6 +859,7 @@ export function StartComposer({
                   load={loadVoiceOrb}
                   shareAcrossMounts
                   pending={pendingMic}
+                  unavailable={nothing}
                   componentProps={ownVoice}
                 />
               )}
@@ -822,6 +868,7 @@ export function StartComposer({
                   load={loadStartDictation}
                   shareAcrossMounts
                   pending={pendingMic}
+                  unavailable={nothing}
                   componentProps={{
                     ...voice,
                     starts,

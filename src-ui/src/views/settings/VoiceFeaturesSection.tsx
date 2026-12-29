@@ -192,6 +192,10 @@ export function NotificationsSection() {
         <LazyBoundary
           load={loadNotificationDeliverySettings}
           componentProps={{}}
+          surface={{
+            id: 'notification-settings',
+            label: 'notification settings',
+          }}
           pending={null}
         />
         <NotificationSoundSettings />

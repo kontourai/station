@@ -1,18 +1,34 @@
-import { lazy, Suspense, useMemo } from 'react';
+import { useMemo } from 'react';
+import { inItsPlace, latePart } from '../components/LazyBoundary';
 import { PageEyebrowTrail, usePageHeader } from '../components/page-frame';
 import { SectionNavigation } from '../components/SectionNavigation';
 import { useNavigation } from '../contexts/NavigationContext';
 import type { DeveloperTab } from '../types';
 import './DeveloperView.css';
 
-const LogsTab = lazy(() => import('./developer/LogsTab'));
-const SystemTab = lazy(() => import('./developer/SystemTab'));
-const MemoryTab = lazy(() => import('./developer/MemoryTab'));
-const ArchiveTab = lazy(() => import('./developer/ArchiveTab'));
+const LogsTab = latePart(
+  () => import('./developer/LogsTab'),
+  inItsPlace('Logs'),
+);
+const SystemTab = latePart(
+  () => import('./developer/SystemTab'),
+  inItsPlace('System'),
+);
+const MemoryTab = latePart(
+  () => import('./developer/MemoryTab'),
+  inItsPlace('Memory'),
+);
+const ArchiveTab = latePart(
+  () => import('./developer/ArchiveTab'),
+  inItsPlace('the archive'),
+);
 
 // These bodies own substantial optional dependency subtrees. Keeping their
 // imports here makes DeveloperView the only route-level owner of monitoring.
-const TelemetryTab = lazy(() => import('./developer/TelemetryTab'));
+const TelemetryTab = latePart(
+  () => import('./developer/TelemetryTab'),
+  inItsPlace('Monitoring'),
+);
 
 const tabs: Array<{ id: DeveloperTab; label: string; description: string }> = [
   {
@@ -98,17 +114,7 @@ export function DeveloperView({
         activeKey={active}
         onNavigate={(key) => navigate(`/developer/${key}`)}
       />
-      <div className="section-nav-rail__body developer-view__body">
-        <Suspense
-          fallback={
-            <div className="developer-view__loading">
-              Loading {tabs.find((item) => item.id === active)?.label}…
-            </div>
-          }
-        >
-          {body}
-        </Suspense>
-      </div>
+      <div className="section-nav-rail__body developer-view__body">{body}</div>
     </div>
   );
 }

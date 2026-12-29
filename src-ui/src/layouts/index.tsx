@@ -21,6 +21,7 @@ import {
   PLUGIN_INVENTORY_UNAVAILABLE_MESSAGE,
   pluginRegistry,
 } from '../core/PluginRegistry';
+import { reloadStation } from '../lib/reload-station';
 import type { AgentSummary, LayoutDefinition, LayoutTab } from '../types';
 import { log } from '../utils/logger';
 import { PersonalBoardDashboard } from '../views/personal-board/PersonalBoardDashboard';
@@ -177,9 +178,7 @@ const UnsupportedLayoutComponent: AgentLayoutComponent = ({
           variant="prominent"
           label={`${turnedOff} is no longer available.`}
           description="Reload to stop it in this window."
-          action={
-            <Button onClick={() => window.location.reload()}>Reload</Button>
-          }
+          action={<Button onClick={reloadStation}>Reload</Button>}
         />
       </div>
     );
@@ -593,7 +592,7 @@ export function LayoutRenderer({
       <FullScreenError
         title="Error loading layout"
         description="Something unexpected happened while rendering this layout."
-        onRetry={() => window.location.reload()}
+        onRetry={reloadStation}
       />
     );
   }

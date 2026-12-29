@@ -20,6 +20,7 @@ import type { ProjectPullRequestWatchSettings } from '@kontourai/station-contrac
 import type { WorkspaceIsolationMode } from '@kontourai/station-contracts/workspace-isolation';
 import type { ConnectionReadTarget } from '@kontourai/station-sdk';
 import {
+  getProjectView,
   type ProjectReadQueryConfig,
   useProjectChatDefaultsQuery,
   useProjectCheckoutFreshnessQuery,
@@ -267,7 +268,6 @@ export function useScopedProjectPageViewQuery(slug: string) {
       const captured = requestScope;
       if (!captured?.isCurrent())
         throw new Error('The selected Station authority is unavailable.');
-      const { getProjectView } = await import('@kontourai/station-sdk');
       const value = (await getProjectView(captured.apiBase, slug, {
         requestScope: captured,
         requireCredential: captured.requiresEnrolledCredential ?? true,

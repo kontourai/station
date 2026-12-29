@@ -107,7 +107,7 @@ test('the start chip and its picker show an inherited Auto lowered to an Ask cei
     expect(await chip.textContent()).toContain('Ask');
     await chip.click();
     const sheet = page.getByRole('dialog', { name: 'Approval mode' });
-    await sheet.waitFor();
+    await sheet.getByRole('radiogroup', { name: 'Approval mode' }).waitFor();
     await eachViewport(page, 'start-chip', async (label) => {
       const radios = await sheet.evaluate((root) =>
         Object.fromEntries(

@@ -9,9 +9,10 @@ import {
   redeemBrokerRouteInvitation,
 } from '@kontourai/station-connect/self-hosted-browser';
 import type { SelfHostedBrokerRouteInvitationV1 } from '@kontourai/station-contracts/self-hosted-broker';
-import { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Button } from '../../components/Button';
 import { Dialog } from '../../components/Dialog';
+import { inItsPlace, latePart } from '../../components/LazyBoundary';
 import { PageRow } from '../../components/PageRow';
 import { SkeletonBlock } from '../../components/state';
 import { retireBrowserRelayRoute } from '../../lib/browserRelayRouteBinding';
@@ -27,10 +28,16 @@ import { RelaySetupHelp } from './RelaySetupHelp';
 import '../page-layout.css';
 import './ComputersSection.css';
 
-const BrowserRelayEnrollmentDialog = lazy(async () => {
-  const module = await import('./BrowserRelayEnrollmentDialog');
-  return { default: module.BrowserRelayEnrollmentDialog };
-});
+const BrowserRelayEnrollmentDialog = latePart(
+  async () => {
+    const module = await import('./BrowserRelayEnrollmentDialog');
+    return { default: module.BrowserRelayEnrollmentDialog };
+  },
+  inItsPlace(
+    'account verification',
+    <SkeletonBlock count={1} label="Opening account verification" />,
+  ),
+);
 
 /** Browser-only route custody. A route grant never enters SavedConnection. */
 export function BrowserRelayRoutes({
@@ -626,16 +633,10 @@ export function BrowserRelayRoutes({
         </p>
       )}
       {enrolling && (
-        <Suspense
-          fallback={
-            <SkeletonBlock count={1} label="Opening account verification" />
-          }
-        >
-          <BrowserRelayEnrollmentDialog
-            connection={enrolling}
-            onClose={() => setEnrolling(null)}
-          />
-        </Suspense>
+        <BrowserRelayEnrollmentDialog
+          connection={enrolling}
+          onClose={() => setEnrolling(null)}
+        />
       )}
     </section>
   );

@@ -1973,7 +1973,10 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
               {customizeReplySignature && (
                 <LazyBoundary
                   load={loadReplySignatureCustomization}
-                  pending={null}
+                  opens={{
+                    title: 'Reply signature',
+                    closeLabel: 'Close reply signature',
+                  }}
                   componentProps={{
                     estimatesOnly: !chatWorkspace,
                     onClose: () => setCustomizeReplySignature(false),

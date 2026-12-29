@@ -455,7 +455,7 @@ function ConnectedRegionToolbarControls() {
             anchor: chooser.anchor,
             onClose: closeChooser,
           }}
-          pending={null}
+          opens={{ title: 'Add a panel', closeLabel: 'Close' }}
         />
       ) : null}
     </fieldset>

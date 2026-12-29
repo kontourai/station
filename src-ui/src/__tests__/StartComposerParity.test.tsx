@@ -110,6 +110,8 @@ const state = vi.hoisted(() => {
     config: undefined as Record<string, unknown> | undefined,
     dockOpen: false,
     dockMaximized: false,
+    /** The setup guidance arrives but cannot draw itself. */
+    setupFails: false,
     /** The chat the dock shows (`?chat=`), or null for an empty dock. */
     activeChat: null as string | null,
     requestAuthority,
@@ -357,6 +359,18 @@ vi.mock('../components/session/SessionModelPicker', () => ({
   ),
 }));
 const firstView = vi.hoisted(() => ({ painted: vi.fn() }));
+vi.mock('../components/chat-start/ChatSetupHelper', async (importOriginal) => {
+  const { ChatSetupHelper } =
+    await importOriginal<
+      typeof import('../components/chat-start/ChatSetupHelper')
+    >();
+  return {
+    ChatSetupHelper: (props: Parameters<typeof ChatSetupHelper>[0]) => {
+      if (state.setupFails) throw new Error('The setup guidance is broken');
+      return <ChatSetupHelper {...props} />;
+    },
+  };
+});
 vi.mock('../app-shell/after-home-paint', async (importOriginal) => {
   const actual =
     await importOriginal<typeof import('../app-shell/after-home-paint')>();
@@ -1607,6 +1621,58 @@ describe('an Agent that is not set up is never selected for you', () => {
       within(card).getByRole('button', { name: 'Set up an engine' }),
     ).toBeTruthy();
   }, 30_000);
+
+  test.each(['home', 'dock'] as const)(
+    'setup guidance that fails in the %s offers Retry, which brings it back',
+    async (surface) => {
+      const report = vi.spyOn(console, 'error').mockImplementation(() => {});
+      state.setupFails = true;
+      try {
+        state.agents = [
+          surface === 'dock'
+            ? MUSE
+            : {
+                ...CLAUDE,
+                available: false,
+                unavailableReason: 'Connect a Model',
+                unavailableFix: { kind: 'model-connection' },
+              },
+        ];
+        renderBoth(undefined, { only: surface });
+        if (surface === 'home') {
+          fireEvent.click(agentChip(document.body));
+          await screen.findAllByRole('button', { name: /Claude/ });
+          fireEvent.click(
+            document.querySelector<HTMLButtonElement>(
+              'button[data-agent-slug="claude"]',
+            )!,
+          );
+        }
+        expect(
+          await screen.findByText(
+            "Couldn't open the setup options.",
+            {},
+            { timeout: 15_000 },
+          ),
+        ).toBeTruthy();
+        expect(screen.queryByText(/Trying again/)).toBeNull();
+        state.setupFails = false;
+        fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+        expect(
+          await screen.findByRole('button', {
+            name: surface === 'dock' ? 'Set up an engine' : /^Connect Claude/,
+          }),
+        ).toBeTruthy();
+        expect(
+          screen.queryByText("Couldn't open the setup options."),
+        ).toBeNull();
+      } finally {
+        state.setupFails = false;
+        report.mockRestore();
+      }
+    },
+    30_000,
+  );
 });
 
 describe('a Project’s new-chat defaults preselect the composer', () => {

@@ -299,6 +299,7 @@ export function ProjectSidebarRow({
   const conversations = (
     <LazyBoundary
       load={loadProjectSidebarConversations}
+      surface={{ id: 'project-chats', label: 'chats' }}
       pending={null}
       componentProps={{
         project,

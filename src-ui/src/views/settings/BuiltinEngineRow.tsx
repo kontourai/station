@@ -123,7 +123,11 @@ export function BuiltinEngineRow({
             onChosen: () => setPickerOpen(false),
             onDismiss: () => setPickerOpen(false),
           }}
-          pending={null}
+          opens={{
+            title: "Choose the built-in assistant's engine",
+            closeLabel: 'Dismiss engine picker',
+            onClose: () => setPickerOpen(false),
+          }}
         />
       )}
     </>

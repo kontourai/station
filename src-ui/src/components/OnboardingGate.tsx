@@ -657,7 +657,7 @@ export function OnboardingGate({ children }: { children: ReactNode }) {
       {profile.isDesktop && (
         <LazyBoundary
           load={loadDesktopConnectionStartup}
-          pending={null}
+          quiet
           componentProps={{
             requested: setupRequested,
             covered:
@@ -671,7 +671,7 @@ export function OnboardingGate({ children }: { children: ReactNode }) {
       {profile.supervisesBundledServer && !setup && (
         <LazyBoundary
           load={loadBundledServiceBanner}
-          pending={null}
+          quiet
           componentProps={{
             status: bundledStatus,
             onRestart: handleRestartBundledServer,
@@ -682,7 +682,7 @@ export function OnboardingGate({ children }: { children: ReactNode }) {
       {effectivePendingExchange && (
         <LazyBoundary
           load={loadPendingPairingReconciler}
-          pending={null}
+          quiet
           componentProps={{
             pending: effectivePendingExchange,
             onCompleted: () => {
@@ -777,7 +777,14 @@ export function OnboardingGate({ children }: { children: ReactNode }) {
               awaitApproval(pending);
             },
           }}
-          pending={null}
+          opens={
+            stationSetupOpen
+              ? {
+                  title: 'Connect a Station',
+                  closeLabel: 'Close Station setup',
+                }
+              : null
+          }
         />
       ) : null}
       {showModal && !focusedPairingChangedStation && (

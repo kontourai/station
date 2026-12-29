@@ -1029,15 +1029,15 @@ export function FileTreePanel({
             onConfirm: confirmPrompt,
             onCancel: cancelPrompt,
           }}
-          unavailable={(retry) => (
+          unavailable={(action) => (
             <ConfirmModal
               isOpen
               title={promptTitle}
               message="Couldn't load the prompt."
               overlayClassName="modal-overlay"
               returnFocusTarget={prompt.origin}
-              confirmLabel="Retry"
-              onConfirm={retry}
+              confirmLabel={action.label}
+              onConfirm={action.onClick}
               onCancel={cancelPrompt}
             />
           )}

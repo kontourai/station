@@ -87,8 +87,8 @@ export function ProjectSidebarViewRows({
    * `LazyBoundary`'s `key` — so each gesture gets a FRESH boundary (#2158).
    *
    * Without it a failed chunk fetch was permanent. `LazyBoundary` clears its
-   * error only when its `onRetry` runs, and the `unavailable` renderer below
-   * discards that callback deliberately (an error card with two buttons is a
+   * error only when its own Retry runs, and the `unavailable` renderer below
+   * discards that deliberately (an error card with two buttons is a
    * worse answer than no menu, and nothing in the rail could dismiss it); its
    * `attempt` therefore never moved, and the boundary is not unmounted by
    * re-opening either — right-clicking the SAME chip writes the value
@@ -305,7 +305,7 @@ export function ProjectSidebarViewRows({
           pending={null}
           // A menu that failed to arrive renders nothing, rather than planting
           // an error card with two buttons permanently in a 240px rail that
-          // nothing here could dismiss. Discarding `onRetry` is why the retry
+          // nothing here could dismiss. Discarding its Retry is why the retry
           // has to come from `key={menuAttempt}` above.
           unavailable={() => null}
         />

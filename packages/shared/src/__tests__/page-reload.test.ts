@@ -1,0 +1,231 @@
+// @vitest-environment jsdom
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { pageReloads } from '../page-reload';
+
+const MINUTE = 60_000;
+const load = vi.fn();
+const answer = vi.fn();
+let storage: Pick<Storage, 'getItem' | 'setItem'>;
+let visit: string | undefined;
+let listeners: [EventTarget, string, EventListener, boolean | undefined][];
+
+/** The next document of the same tab, with its own memory. */
+function nextPage() {
+  const heard = (target: EventTarget) => ({
+    addEventListener(type: string, listener: any, capture?: boolean) {
+      listeners.push([target, type, listener, capture]);
+      target.addEventListener(type, listener, capture);
+    },
+    removeEventListener: target.removeEventListener.bind(target),
+  });
+  return pageReloads({
+    ...heard(window),
+    document: {
+      ...heard(document),
+      get visibilityState() {
+        return document.visibilityState;
+      },
+    },
+    location: { href: 'https://station.test/account', reload: load },
+    performance: {
+      getEntriesByType: () => (visit ? [{ type: visit }] : []),
+    },
+    sessionStorage: storage as Storage,
+  });
+}
+const pass = (ms: number) => vi.advanceTimersByTimeAsync(ms);
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  sessionStorage.clear();
+  storage = sessionStorage;
+  visit = 'navigate';
+  listeners = [];
+  load.mockClear();
+  answer.mockReset().mockResolvedValue(new Response('page'));
+  vi.stubGlobal('fetch', answer);
+});
+afterEach(() => {
+  for (const [target, ...listener] of listeners)
+    target.removeEventListener(...listener);
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+  vi.useRealTimers();
+});
+
+describe('how often a page loads itself anew', () => {
+  test('three times in a run, however far apart, then only at a chance', async () => {
+    // Far enough apart that a two-minute window would forget the first.
+    for (let time = 0; time < 3; time += 1) {
+      expect(await nextPage().reload()).toBe('reloading');
+      await pass(41_000);
+    }
+    const page = nextPage();
+    expect(await page.reload()).toBe('used-up');
+    let due = false;
+    void page.nextChance().then(() => {
+      due = true;
+    });
+    await pass(9 * MINUTE);
+    expect(due).toBe(false);
+    await pass(MINUTE);
+    expect(due).toBe(true);
+    expect(await page.reload()).toBe('reloading');
+    expect(load).toHaveBeenCalledTimes(4);
+  });
+
+  test.each([
+    ['the network is back', () => window.dispatchEvent(new Event('online'))],
+    [
+      'the person is back',
+      () => document.dispatchEvent(new Event('visibilitychange')),
+    ],
+  ])('once more when %s, and only once', async (_who, comesBack) => {
+    for (let time = 0; time < 3; time += 1) await nextPage().reload();
+    const page = nextPage();
+    const chance = page.nextChance();
+    comesBack();
+    await chance;
+    expect(await page.reload()).toBe('reloading');
+    expect(await nextPage().reload()).toBe('used-up');
+  });
+
+  test('a server that keeps sending an old page gets one more for every ten minutes, never three', async () => {
+    for (let time = 0; time < 3; time += 1) await nextPage().reload();
+    for (let round = 0; round < 4; round += 1) {
+      await pass(10 * MINUTE);
+      expect(await nextPage().reload()).toBe('reloading');
+      expect(await nextPage().reload()).toBe('used-up');
+    }
+    expect(load).toHaveBeenCalledTimes(7);
+  });
+
+  test.each([
+    ['far ahead', 365 * 24 * 60 * MINUTE, 'reloading'],
+    ['back', -365 * 24 * 60 * MINUTE, 'used-up'],
+  ])('a clock that jumps %s gives back one at most', async (_way, by, next) => {
+    for (let time = 0; time < 3; time += 1) await nextPage().reload();
+    vi.setSystemTime(Date.now() + by);
+    expect(await nextPage().reload()).toBe(next);
+    expect(await nextPage().reload()).toBe('used-up');
+  });
+
+  test('without storage and without a word on how the page came, it never reloads by itself', async () => {
+    storage = {
+      getItem() {
+        throw new Error('blocked');
+      },
+      setItem() {},
+    };
+    visit = undefined;
+    expect(await nextPage().reload()).toBe('used-up');
+    expect(load).not.toHaveBeenCalled();
+  });
+
+  test('a hidden page rests until it is seen', async () => {
+    const seen = vi
+      .spyOn(document, 'visibilityState', 'get')
+      .mockReturnValue('hidden');
+    let due = false;
+    void nextPage()
+      .nextChance()
+      .then(() => {
+        due = true;
+      });
+    await pass(20 * MINUTE);
+    window.dispatchEvent(new Event('online'));
+    await pass(0);
+    expect(due).toBe(false);
+    seen.mockReturnValue('visible');
+    document.dispatchEvent(new Event('visibilitychange'));
+    await pass(0);
+    expect(due).toBe(true);
+  });
+
+  test('several missing files share one reload', async () => {
+    const page = nextPage();
+    expect(
+      await Promise.all([page.reload(), page.reload(), page.reload()]),
+    ).toEqual(['reloading', 'reloading', 'reloading']);
+    expect(load).toHaveBeenCalledTimes(1);
+  });
+
+  test.each([
+    ['read', 'getItem'],
+    ['written', 'setItem'],
+  ] as const)(
+    'storage that cannot be %s allows one, never a loop',
+    async (_how, broken) => {
+      storage = {
+        getItem: () => null,
+        setItem: () => {},
+        [broken]: () => {
+          throw new Error('blocked');
+        },
+      };
+      expect(await nextPage().reload()).toBe('reloading');
+      visit = 'reload';
+      expect(await nextPage().reload()).toBe('used-up');
+    },
+  );
+});
+
+describe('the page itself', () => {
+  test('is asked for as a browser does, on a deep link too', async () => {
+    await nextPage().reload();
+    const [address, asked] = answer.mock.calls[0]!;
+    expect(address).toBe('https://station.test/account');
+    expect(asked.headers).toEqual({ Accept: 'text/html' });
+  });
+
+  test.each([
+    ['is not there', async () => new Response('', { status: 404 })],
+    ['is not ready', async () => new Response('', { status: 503 })],
+    [
+      'does not come',
+      async () => {
+        throw new TypeError('Failed to fetch');
+      },
+    ],
+  ])('that %s is no reason to lose this one', async (_what, reply) => {
+    answer.mockImplementation(reply);
+    expect(await nextPage().reload()).toBe('no-page');
+    expect(load).not.toHaveBeenCalled();
+    // And it costs none of the three.
+    expect(sessionStorage.length).toBe(0);
+  });
+
+  test('is not waited for without end', async () => {
+    answer.mockImplementation(
+      (_address, { signal }: { signal: AbortSignal }) =>
+        new Promise((_, reject) =>
+          signal.addEventListener('abort', () => reject(new Error('late'))),
+        ),
+    );
+    const asked = nextPage().reload();
+    await pass(10_000);
+    expect(await asked).toBe('no-page');
+  });
+
+  test('that leads to a sign-in elsewhere is an answer', async () => {
+    answer.mockResolvedValue({ ok: false, type: 'opaqueredirect' });
+    expect(await nextPage().reload()).toBe('reloading');
+  });
+});
+
+describe('the caller', () => {
+  test('who says no holds it, and it costs neither a request nor a reload', async () => {
+    expect(await nextPage().reload(() => true)).toBe('held');
+    expect(answer).not.toHaveBeenCalled();
+    expect(sessionStorage.length).toBe(0);
+  });
+
+  test('is asked again once the page has answered', async () => {
+    let begun = false;
+    const asked = nextPage().reload(() => begun);
+    begun = true;
+    expect(await asked).toBe('held');
+    expect(load).not.toHaveBeenCalled();
+    expect(sessionStorage.length).toBe(0);
+  });
+});

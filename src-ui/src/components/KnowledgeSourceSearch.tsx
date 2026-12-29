@@ -28,7 +28,7 @@ import {
   FolderGlyph,
   SearchGlyph,
 } from './icons/Glyph';
-import { LazyBoundary } from './LazyBoundary';
+import { LazyBoundary, MissingPart } from './LazyBoundary';
 import { PersonalRecordEditor } from './PersonalRecordEditor';
 import { ErrorState, FilteredEmpty, SkeletonBlock } from './state';
 import './KnowledgeSourceSearch.css';
@@ -194,13 +194,8 @@ function WorkspaceSearch({
             onClose: close,
           }}
           pending={frame(<SkeletonBlock count={1} label="Opening search" />)}
-          unavailable={(retry) =>
-            frame(
-              <ErrorState
-                title="Search unavailable"
-                action={<Button onClick={retry}>Retry</Button>}
-              />,
-            )
+          unavailable={(action) =>
+            frame(<MissingPart title="Search unavailable" action={action} />)
           }
         />
       )}

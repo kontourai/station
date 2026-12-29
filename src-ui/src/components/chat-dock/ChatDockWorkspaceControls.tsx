@@ -26,7 +26,7 @@ export function ChatDockSessionInventoryHost({
   return createPortal(
     <LazyBoundary
       load={loadSessionInventoryEntryPoint}
-      pending={null}
+      opens={{ title: 'Open chat', closeLabel: 'Close' }}
       componentProps={{
         launch: occurrence,
         isMobile: inventory.isMobile ?? false,

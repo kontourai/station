@@ -283,8 +283,7 @@ current phone screen, with its paperclip, mic, Agent & model picker and
 The three historical frames record #3490's redesign at the revisions in the
 media manifest. Later Project identity marks, server run-location updates, Agent
 grouping and Agent & model overrides are not pictured in them; they are not captures or visual qualification of the current
-composer. The Project page no longer mounts a start composer, so its After
-frame has no current counterpart.
+composer. Project Overview now has its own start box above the work lists.
 The **⋯** they show held only **Use a visual skill**. Home still offers it;
 New Chat offers it once a visual skill is installed. **Copy link to this draft** appears there only while
 `prompt-links` is on.
@@ -296,8 +295,8 @@ starts Agent work there. Files holds source controls, while Workspace in
 Project Settings controls where work starts.
 
 Home, Project Overview and the chat dock share one start composer (`StartComposer`, driven in
-the dock by `NewChatModal`). Both use a centered heading, a compact Agent & model
-control beside Start inside the message box, and a Station/location line as the
+the dock by `NewChatModal`). They use a compact Agent & model
+control beside Start inside the message box and a Station/location line as the
 box's last. Attach, voice and More lead that control's row, which is one row at every
 width from 320px: the tools, then Agent & model, then Start at the trailing
 edge with its whole label. Agent & model takes the room the others leave and
@@ -572,6 +571,11 @@ of the chat on screen, in any dock region or placement (full screen on a phone):
   (the whole draft takes them), and does not count as on screen for turn
   notifications.
 - **Focus.** A plain New chat draft on desktop normally focuses its input.
+  On a cold start, New chat and an empty Project Overview wait for the launch
+  dialog to close. They focus the draft only if focus is still on the page
+  body. Someone who already tabbed to another control keeps their place.
+  On a phone, opening an empty Project leaves the keyboard closed until
+  the person taps the field or chooses a start action.
   If a menu already holds focus, this autofocus leaves it there instead, including
   when revealing the dock mounts its resting draft. Dismissal returns focus to
   the control that opened the draft,

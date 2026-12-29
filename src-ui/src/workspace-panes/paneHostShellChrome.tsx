@@ -299,15 +299,15 @@ export function usePanePromptChrome(
               onConfirm: (value) => settle(promptRequest.id, value),
               onCancel: () => settle(promptRequest.id, null),
             }}
-            unavailable={(retry) => (
+            unavailable={(action) => (
               <ConfirmModal
                 isOpen
                 title={promptRequest.title}
                 message="Couldn't load the prompt."
                 requester={requester}
                 returnFocusTarget={promptRequest.origin}
-                confirmLabel="Retry"
-                onConfirm={retry}
+                confirmLabel={action.label}
+                onConfirm={action.onClick}
                 onCancel={() => settle(promptRequest.id, null)}
               />
             )}
