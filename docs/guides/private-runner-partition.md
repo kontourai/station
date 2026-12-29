@@ -74,6 +74,8 @@ These jobs name a GitHub-hosted image directly and ignore the switch:
 - The full test run behind `Main: Qualification` and releases.
   Some process and network tests depend on the machine: on Depot `lsof` prints a
   warning they read as an unclean result.
+- The cold Home measurement on `main` (`Main cold Home start`). It runs after a
+  landing, so no pull request waits for it.
 - The secret scan, whose shared workflow treats every self-hosted runner as a
   physical host that needs a capacity lease.
 

@@ -1178,6 +1178,19 @@ gh api repos/kontourai/station/rules/branches/main
   cover native inputs only; a change confined to the rest of `src-ui/` or
   the bundled packages gets its iOS build from the main push, and a red one
   opens a `Main pipeline red: PR: iOS build` tracker.
+- **`Landing proof` is the evidence for landing without the merge queue.**
+  The trusted publisher sets this status next to `Source verification policy`.
+  It turns green only when one run on the exact head ran every landing check
+  and Windows and iOS proved the same head. GitHub counts a skipped required
+  check as passed, so the ruleset must require this name before the queue goes.
+  See [landing without the merge queue](testing.md#landing-without-the-merge-queue).
+- **A fork's change lands through a reviewed maintainer branch.** A fork's own
+  run cannot produce the landing proof. After reviewing the exact fork commit,
+  a maintainer fetches `refs/pull/<n>/head`, pushes that same commit to a branch
+  of this repository, and opens a pull request that names the original. The
+  commits and their authors stay as they are; add a `Co-authored-by` line if
+  the maintainer has to change something. All checks run there. Nothing copies
+  fork code automatically, and no secret reaches it before the review.
 - **Check the two common queue failures before arming.** For changes that
   can reach Home, inspect [first-paint feedback](#cold-home-first-paint) on
   the current head. For overlapping work, fetch main and run
@@ -1425,17 +1438,17 @@ locally merely because `main` moved.
 
 For a same-repository UI build change, check the **UI entry bundle delta
 (report only)** summary in `PR: CI`. It also runs the cold Home probe on
-two builds, the fetched tip of `main` and the PR merged into that tip.
-If the fetched tip is unavailable or does not descend from the event's base,
-the comparison uses the event's base. A merge conflict stops measurement
-before either install. Look for the
+two builds, the PR's head and its merge base with `main`. Both are fixed
+commits, so the answer stays true while `main` moves. Growth that only the
+combination with other landings causes shows in the merge queue and on
+[main](testing.md#landing-without-the-merge-queue). Look for the
 request and normalized byte deltas, including growth outside the entry chunk.
 For a failure, inspect the per-asset changes in the log. Defer unnecessary
 startup imports or use the approval path below for intentional growth.
 The entry bundle report stays advisory. A confirmed cold Home regression
 fails the PR's `fast-checks` aggregate unless the exact head has owner approval.
-A missing or failed measurement gives no evidence and leaves the decision to
-the queue. Leave headroom on both budgets where possible. Chunk boundaries
+A missing or failed measurement gives no evidence: the queue decides, and
+`Landing proof` stays pending. Leave headroom on both budgets where possible. Chunk boundaries
 and compressed sizes can shift as other work lands or joins the group.
 
 The `Cold Home first paint` check in `PR: CI` builds the merge group's exact

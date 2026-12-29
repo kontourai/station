@@ -355,13 +355,20 @@ describe('same-run merge integration wiring', () => {
     expect(planners.map(([id]) => id)).toEqual(['fast-checks-plan']);
     const steps = jobs['fast-checks-plan'].steps ?? [];
     const decision = steps.find((step) => step.id === 'merge-decision');
+    // The plan is judged on every heavy run, against that run's own range.
     expect(decision?.env).toEqual({
-      HEAD_SHA: expr('github.sha'),
-      PLAN_BASE: expr('github.event.merge_group.base_sha'),
+      HEAD_SHA: expr(
+        "github.event_name == 'pull_request_target' && github.event.pull_request.head.sha || github.sha",
+      ),
+      PLAN_BASE: expr(
+        "github.event_name == 'pull_request_target' && github.event.pull_request.base.sha || github.event_name == 'merge_group' && github.event.merge_group.base_sha || needs.classify.outputs.base || 'origin/main'",
+      ),
     });
     expect(decision?.run).toContain(`node ${DECISION} --plan=`);
     expect(decision?.if).toBe(
-      expr("always() && !cancelled() && github.event_name == 'merge_group'"),
+      expr(
+        "always() && !cancelled() && steps.mode.outputs.legacy == 'false' && needs.pr-admission.outputs.heavy != 'false'",
+      ),
     );
     expect(jobs['fast-checks-plan'].outputs?.['integration-ready']).toBe(
       expr('steps.merge-decision.outputs.integration-ready'),

@@ -224,8 +224,7 @@ normalized JS reference stays visible in every ordinary build. [#6061](https://g
 The [entry bundle delta report](../../scripts/ui-bundle-delta-report.mjs)
 runs on same-repository PRs alongside `fast-checks`. It scopes itself before
 installing, using UI sources, workspace dependencies and build inputs. It
-compares the fetched `main` tip with the PR merged into that tip, falling
-back to the event base if the tip is missing or unrelated. Each build has
+compares the PR's head with its merge base. Each build has
 its own dependency install. The hosted job reports the normalized gzip
 delta and reuses both builds for the
 [cold Home probe](development.md#cold-home-first-paint). The aggregate blocks
@@ -253,7 +252,9 @@ the Windows portable floor, plus the stable iOS verification context, on that
 exact merge-group SHA (heavy CodeQL runs post-merge on `main` pushes and daily
 schedule). A contributor can therefore push one reviewed branch
 identity while `main` keeps moving; the server-side queue, not repeated local
-merges and test runs, owns composition freshness.
+merges and test runs, owns composition freshness. The checks for
+[landing without the queue](testing.md#landing-without-the-merge-queue) judge
+the combination on `main` instead, after each landing.
 
 
 ## Code-health prevention
@@ -420,8 +421,8 @@ full `docs:truth:gate` as required evidence, including recorded review
 freshness for source-only changes: a stale record blocks when the change's own
 diff touches it ([keep reviews fresh](documentation-review-ledger.md#keep-reviews-fresh)).
 The separate **Repository source scans** job is not a required check on a pull
-request. In the merge queue the required `Merge-queue regression` check fails
-when it fails. It only reports freshness. It installs the pinned Chromium on GitHub Actions because
+request, but `Landing proof` needs it. In the merge queue the required
+`Merge-queue regression` check fails when it fails. It only reports freshness. It installs the pinned Chromium on GitHub Actions because
 the overlay scan measures every discovered dialog panel in a real browser.
 For a local run, use `npm run install:playwright` before `npm run test:repo-scans`
 or point `PLAYWRIGHT_BROWSERS_PATH` at an existing matching installation.
