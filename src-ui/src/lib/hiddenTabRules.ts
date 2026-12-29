@@ -164,8 +164,8 @@ export function startHiddenTabRules(busy: () => boolean): () => void {
   };
 
   channel?.addEventListener('message', hear);
-  const close = () => {
-    if (locks) turn.abort();
+  const close = (event: PageTransitionEvent) => {
+    if (locks && !event.persisted) turn.abort();
     say('closed');
   };
   window.addEventListener('pagehide', close);
