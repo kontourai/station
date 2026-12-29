@@ -151,6 +151,11 @@
 .task-card__footer > .task-move-notice.attached-notice--line {
   flex: 1 1 0;
 }
+/* A two-line refusal can extend above the button. Keep it clear of the
+   preceding control before and after a move. */
+.task-card__footer:has(> .task-card__action) {
+  margin-block-start: var(--k-space-1);
+}
 /* Beside a small button it is as tall as that. A card moved from its menu has
    one notice in another. */
 .task-card__footer:has(> .task-card__action)
@@ -180,20 +185,17 @@
   > .attached-notice__strip[data-tone="warning"] {
   cursor: pointer;
 }
-/* Beside a button in the narrowest column the words need the sign's place. */
-.task-move-notice.attached-notice--line {
-  container-type: inline-size;
-}
-@container (max-width: 183px) {
-  .task-move-notice.attached-notice--line .attached-notice__icon {
-    display: none;
-  }
+/* Give the message the full remaining width beside a card action. */
+.task-card__footer:has(> .task-card__action)
+  .task-move-notice.attached-notice--line
+  .attached-notice__icon {
+  display: none;
 }
 /* Two lines of it have to end under the line above. */
 .task-move-notice.attached-notice--line
   > .attached-notice__strip
   > .attached-notice__text {
-  padding-block: calc(var(--k-space-1) / 2);
+  padding-block: calc(var(--k-space-1) - var(--k-border-thin));
 }
 
 .task-card > .inline-link {

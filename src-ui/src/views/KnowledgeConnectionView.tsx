@@ -228,7 +228,7 @@ export function KnowledgeConnectionView() {
                   </Button>
                 }
               >
-                <div className="page-facts" />
+                <div className="page-facts page-facts--measure" />
               </PageSection>
             </div>
             {loading ? (

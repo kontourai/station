@@ -6,7 +6,7 @@ import {
   useModelConnectionsQuery,
 } from '@kontourai/station-sdk';
 import { useEngineAccountsQuery } from '@kontourai/station-sdk/engine-accounts';
-import { type ComponentProps, type ReactNode, useRef, useState } from 'react';
+import { type ComponentProps, type ReactNode, useState } from 'react';
 import { ActionOverflowMenu } from '../../components/ActionOverflowMenu';
 import {
   type AgentFixRoute,
@@ -54,6 +54,7 @@ import { useNavigation } from '../../contexts/NavigationContext';
 import { useUnregisteredACPConnections } from '../../hooks/useACPConnections';
 import { useDevicePresentation } from '../../hooks/useDevicePresentation';
 import { useIsMobile } from '../../hooks/useIsMobile';
+import { useListLayout } from '../../hooks/useListLayout';
 import { useManagedEngineStateFor } from '../../hooks/useManagedEngines';
 import { agentRunsOn } from '../../lib/agentRunsOn';
 import { userFacingErrorMessage } from '../../utils/errorText';
@@ -165,9 +166,9 @@ function RunsOnLabel({
 function RosterHead({ readyMade = false }: { readyMade?: boolean }) {
   return (
     <div className="agents-list__columns" aria-hidden="true">
-      <span>{readyMade ? 'Name' : 'Agent'}</span>
-      <span>Engine</span>
-      <span>Model</span>
+      {[readyMade ? 'Name' : 'Agent', 'Engine', 'Model'].map((label) => (
+        <span key={label}>{label}</span>
+      ))}
     </div>
   );
 }
@@ -214,8 +215,8 @@ function AgentListRow({
     <PageRow
       className={
         controls
-          ? 'agents-list__row'
-          : 'agents-list__row page-row--control-inline'
+          ? 'agents-list__row page-row--prominent'
+          : 'agents-list__row page-row--prominent page-row--control-inline'
       }
       statusPlacement="label"
       gesture={gesture}
@@ -283,7 +284,7 @@ export function AgentsListPage({
   onDelete?: (agent: AgentData) => Promise<unknown>;
 }) {
   const { navigate } = useNavigation();
-  const page = useRef<HTMLDivElement>(null);
+  const { ref: page, layout } = useListLayout();
   const [deleting, setDeleting] = useState<AgentData | null>(null);
   const [deletePending, setDeletePending] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
@@ -407,7 +408,12 @@ export function AgentsListPage({
   }
 
   return (
-    <div ref={page} tabIndex={-1} className="agents-list content-stack">
+    <div
+      ref={page}
+      data-layout={layout}
+      tabIndex={-1}
+      className="agents-list content-stack"
+    >
       <ConfirmModal
         isOpen={deleting !== null}
         title="Delete agent"

@@ -40,6 +40,7 @@ import { useCatalogModelLabel } from '../hooks/useCatalogModelLabel';
 import { useChatAgents } from '../hooks/useChatAgentCounts';
 import { useCoarseNow } from '../hooks/useCoarseNow';
 import { useElapsedClock } from '../hooks/useElapsedClock';
+import { useListLayout } from '../hooks/useListLayout';
 import { sessionIconAgent } from '../utils/sessionDisplay';
 import { ChildWorkRow } from './agents/ChildWorkRow';
 import { agentCounts } from './agents/chatRollup';
@@ -171,6 +172,7 @@ function AgentsPane({
   runningFor,
   onNavigate,
 }: AgentsPaneProps) {
+  const { ref, layout } = useListLayout();
   const activeChat = useNavigation((state) => state.activeChat);
   const { apiBase } = useApiBase();
   const agents = useAgents();
@@ -348,7 +350,7 @@ function AgentsPane({
   const showHeading = view.running.length + view.finished.length > 1;
   const older = Math.max(0, view.finished.length - 3);
   return (
-    <div className="agents-pane">
+    <div className="agents-pane" ref={ref} data-layout={layout}>
       {nothing && pending && !sessionsQuery.isError && (
         <SkeletonBlock count={3} label="Loading agent work" />
       )}

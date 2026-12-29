@@ -21,6 +21,7 @@ import {
 } from 'react';
 import { AttachedNotice } from '../../components/state/AttachedNotice';
 import type { WriteState } from '../../hooks/useConfirmedWrite';
+import { dismissOnEscape } from '../../hooks/useMenuFocus';
 import { useConfirmTerminalStatus } from './useConfirmTerminalStatus';
 import { useTaskStatusWrite } from './useTaskStatusWrite';
 
@@ -123,11 +124,9 @@ export function TaskMoveNotice({
     };
     const pressKey = (event: KeyboardEvent) => {
       const at = document.activeElement;
-      if (event.key !== 'Escape' || event.defaultPrevented) return;
       // Elsewhere, Escape is for what is open there.
       if (at && at !== document.body && !card?.contains(at)) return;
-      event.preventDefault();
-      reset();
+      dismissOnEscape(event, reset);
     };
     const strip = words.parentElement;
     strip?.addEventListener('click', press);

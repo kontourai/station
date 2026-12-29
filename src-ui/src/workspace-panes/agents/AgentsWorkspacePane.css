@@ -1,5 +1,4 @@
 .agents-pane {
-  container: activity / inline-size;
   min-width: 0;
   min-height: 0;
   flex: 1;
@@ -71,7 +70,7 @@
   margin-inline-start: var(--k-space-1);
   color: var(--k-text-muted);
 }
-@container activity (min-width: 26rem) {
+.agents-pane:is([data-layout="stacked"], [data-layout="columns"]) {
   .agent-line {
     --agent-glyph: var(--st-control-h);
     --agent-indent: var(--k-space-6);
@@ -237,12 +236,9 @@
 .agent-line__timing .live-status-glyph {
   display: none;
 }
-@container activity (width < 26rem) {
+.agents-pane:is([data-layout="compact"], [data-layout="tight"]) {
   .agent-line {
     --agent-pad: calc(var(--k-space-3) / 2);
-  }
-  .agent-line__body strong {
-    font-size: calc(16px * var(--st-font-scale));
   }
   .agent-line__timing {
     padding-block-start: calc(var(--k-space-1) / 2);
@@ -278,15 +274,12 @@
     text-wrap: balance;
   }
 }
-@container activity (width < 23rem) {
+.agents-pane[data-layout="tight"] {
   .agent-line {
     --agent-inset: var(--k-space-1);
   }
   .agent-line__action {
     margin-inline-start: 0;
-  }
-  .agent-line__body strong {
-    font-size: var(--st-heading);
   }
 }
 

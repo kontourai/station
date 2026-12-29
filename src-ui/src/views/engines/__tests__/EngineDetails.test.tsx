@@ -111,6 +111,28 @@ describe('EngineDetails', () => {
     expect(screen.queryByText('Default for')).toBeNull();
   });
 
+  test('only waits for models while an enabled engine can still report them', () => {
+    const show = (fields: Record<string, unknown>) => (
+      <EngineDetails
+        connection={engine({ runtimeCatalog: undefined, ...fields })}
+        engineOn
+        signInOwner="Claude Code"
+      />
+    );
+    const { rerender } = render(show({}));
+    const models = () => screen.getByText('Models').nextElementSibling;
+    expect(
+      screen.getByRole('status', { name: 'Checking available models' })
+        .parentElement,
+    ).toBe(models());
+    rerender(show({ readiness: 'no-answer' }));
+    expect(models()?.textContent).toBe('No answer yet');
+    rerender(show({ type: 'acp' }));
+    expect(models()?.textContent).toBe('Not reported');
+    rerender(show({ runtimeCatalog: engine().runtimeCatalog }));
+    expect(models()?.textContent).toBe('2 · live');
+  });
+
   test('a failed check reads Failed, and no check says so in words that do not read as a sign-in state', () => {
     const { unmount } = render(
       <EngineDetails

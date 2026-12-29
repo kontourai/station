@@ -10,10 +10,10 @@
 
 /* Search now shares the actions row. Let that row give up the pill's
    extra width before shortening the breadcrumb. Phone buttons stay fixed. */
-@media (min-width: 769px) and (not ((max-height: 540px) and (pointer: coarse))) {
-  .app-toolbar .app-toolbar__actions {
-    flex-shrink: 99999;
-  }
+.app-toolbar__actions:has(
+  .app-toolbar__palette-entry:not(.app-toolbar__palette-entry--compact)
+) {
+  flex-shrink: 99999;
 }
 
 /* #4694: the visible command palette entry. A field-shaped pill on wider

@@ -3,13 +3,14 @@ import { Fragment, type ReactNode } from 'react';
 import { asksForSignIn } from '../../components/engine-sign-in/account-sign-in-engine';
 import { InlineLink } from '../../components/InlineLink';
 import { PageSection } from '../../components/PageSection';
+import { Skeleton } from '../../components/state';
 import { useEngineDefaultFor } from '../../hooks/useEngineDefaultFor';
 import type { AgentSummary } from '../../types';
 import {
   runtimeCatalogSourceLabel,
   runtimeCatalogVisibleModels,
 } from '../../utils/execution';
-import { waitLabel } from '../../utils/readiness-wait';
+import { stillAnswering, waitLabel } from '../../utils/readiness-wait';
 import { relativeTimeAgoFromIso } from '../../utils/relativeTime';
 
 /**
@@ -38,6 +39,23 @@ function lastCheck(connection: AgentConnectionView): string {
   return `${failed ? 'Failed' : 'Passed'} ${ago}`;
 }
 
+function modelSummary(connection: AgentConnectionView, engineOn: boolean) {
+  const models = runtimeCatalogVisibleModels(connection).length;
+  const source = connection.runtimeCatalog?.source ?? 'none';
+  if (models)
+    return `${models} · ${runtimeCatalogSourceLabel(source).toLowerCase()}`;
+  if (!engineOn) return 'Listed when on';
+  if (connection.runtimeCatalog) return 'Not reported';
+  const waiting = waitLabel(connection);
+  if (waiting) return waiting;
+  if (!stillAnswering([connection]).length) return 'Not reported';
+  return (
+    <span role="status" aria-label="Checking available models">
+      <Skeleton variant="line" width="6em" />
+    </span>
+  );
+}
+
 /**
  * What is true of the engine, in one list: its version where it reports one,
  * who owns its sign-in, its models, its last check and what starts on it (new
@@ -59,22 +77,10 @@ export function EngineDetails({
   usedBy?: readonly AgentSummary[];
 }) {
   const defaultFor = useEngineDefaultFor(connection.id);
-  const models = runtimeCatalogVisibleModels(connection).length;
-  const source = connection.runtimeCatalog?.source ?? 'none';
   const rows: Array<[string, ReactNode]> = [
     ...(version ? ([['Version', version]] as Array<[string, string]>) : []),
     ['Sign-in', signInOwner],
-    [
-      'Models',
-      models > 0
-        ? `${models} · ${runtimeCatalogSourceLabel(source).toLowerCase()}`
-        : engineOn
-          ? // Without a catalog the engine is still being asked for one.
-            connection.runtimeCatalog
-            ? 'Not reported'
-            : (waitLabel(connection) ?? 'Checking…')
-          : 'Listed when on',
-    ],
+    ['Models', modelSummary(connection, engineOn)],
     // An engine that wants a sign-in says so beside its name.
     ...(asksForSignIn(connection)
       ? []

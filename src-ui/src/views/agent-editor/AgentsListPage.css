@@ -5,7 +5,6 @@
 }
 
 .agents-list {
-  container: roster / inline-size;
   --fact-icon: 20px;
   --identity-inset: calc(36px + var(--k-space-3));
   --agent-columns: minmax(0, 1.65fr) minmax(0, 0.9fr) minmax(0, 1fr) 8.5rem;
@@ -41,9 +40,6 @@
   inset-block-start: var(--k-space-4);
 }
 .agents-list__row .page-row__label {
-  font-family: var(--k-font-ui);
-  font-size: var(--st-heading);
-  font-weight: var(--st-w-strong);
   min-width: 0;
   overflow-wrap: anywhere;
 }
@@ -117,8 +113,8 @@
 }
 
 /* Preserve a whole line for a repair or provider action. */
-@container roster (width < 44rem) {
-  .agents-list .agents-list__row {
+.agents-list:not([data-layout="columns"]) {
+  & .agents-list__row {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
   }
@@ -152,11 +148,9 @@
     align-items: center;
   }
 }
-@container roster (width < 26rem) {
+.agents-list:is([data-layout="compact"], [data-layout="tight"]) {
   .agents-list__row .page-row__description {
     margin-block-start: var(--k-space-2);
-    font-size: var(--k-text-sm);
-    line-height: var(--st-leading);
   }
   .agents-list__engine,
   .agents-list__model {
@@ -176,8 +170,8 @@
   }
 }
 
-@container roster (min-width: 44rem) {
-  .agents-list .agents-list__row,
+.agents-list[data-layout="columns"] {
+  & .agents-list__row,
   .agents-list__columns {
     display: grid;
     grid-template-columns: var(--agent-columns);

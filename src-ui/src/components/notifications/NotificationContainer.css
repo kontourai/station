@@ -81,21 +81,6 @@
       anchor-size(--notification-page-header height, 0px)
     );
   }
-
-  /* A phone keeps draft actions at the bottom. Use the space beside the
-     back link so a short toast also leaves the section title in sight. */
-  @media (max-width: 640px) {
-    :root:has(.project-settings__back):not(:has(.chat-dock.is-maximized))
-      .notification-container:not(:has(> .notification-approval-queue)) {
-      --notification-project-heading: 0px;
-      --notification-header-height: 0px;
-      left: calc(
-        var(--k-space-4) +
-        anchor-size(--notification-page-header width, 5rem) +
-        var(--k-space-3)
-      );
-    }
-  }
 }
 
 @supports not (top: anchor-size(--notification-page-header height, 0px)) {
@@ -655,6 +640,21 @@
 }
 
 @media (max-width: 640px) {
+  /* A phone keeps draft actions at the bottom. Use the space beside the
+     back link so a short toast also leaves the section title in sight. */
+  @supports (top: anchor-size(--notification-page-header height, 0px)) {
+    :root:has(.project-settings__back):not(:has(.chat-dock.is-maximized))
+      .notification-container:not(:has(> .notification-approval-queue)) {
+      --notification-project-heading: 0px;
+      --notification-header-height: 0px;
+      left: calc(
+        var(--k-space-4) +
+        anchor-size(--notification-page-header width, 5rem) +
+        var(--k-space-3)
+      );
+    }
+  }
+
   .notification-container {
     /* The stack's own 8px on every side: its top offset, the gap between
        cards and the gutter of the chat bar it stands under. */

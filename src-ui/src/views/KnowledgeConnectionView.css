@@ -28,17 +28,6 @@
   padding-block-start: var(--k-space-2);
 }
 
-.knowledge-status__measure .page-facts {
-  grid-template-rows: 2lh 1lh 1lh;
-}
-
-@container (max-width: 26em) {
-  .knowledge-status__measure .page-facts {
-    /* Allow a second line for each value beside its label. */
-    grid-template-rows: repeat(3, 2lh);
-  }
-}
-
 .knowledge-status__slot > :not(.knowledge-status__measure, [data-expanded]) {
   contain: size;
   min-block-size: 0;

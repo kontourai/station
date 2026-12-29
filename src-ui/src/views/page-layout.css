@@ -361,6 +361,12 @@
   line-height: var(--k-leading-normal);
 }
 
+.page-row--prominent .page-row__label {
+  font-family: var(--k-font-ui);
+  font-size: var(--st-heading);
+  font-weight: var(--st-w-strong);
+}
+
 .page-row__description {
   /* No single word alone on the last line, where the browser knows how. */
   text-wrap: pretty;
@@ -1361,6 +1367,18 @@
   margin: 0;
   font-size: var(--k-text-sm);
 }
+/* Reserve three facts during loading, with a wrapping first value. */
+.page-facts--measure {
+  grid-template-rows: 2lh 1lh 1lh;
+}
+
+@container (max-width: 26em) {
+  .page-facts--measure {
+    /* Allow a second line for each value beside its label. */
+    grid-template-rows: repeat(3, 2lh);
+  }
+}
+
 .page-facts dt {
   color: var(--k-text-muted);
 }
