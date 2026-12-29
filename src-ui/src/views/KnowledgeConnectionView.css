@@ -2,6 +2,87 @@
 /* The page frame, columns, facts, groups and rows are the shared ones
    (page-layout.css, PageGroup, PageRow); only what none of them draw is here. */
 
+/* Size the slot from the actual section typography and available width.
+   Only an explicit Show all can make long values grow the page. */
+.knowledge-status__slot {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  container-type: inline-size;
+  font-size: var(--st-body);
+}
+
+.knowledge-status__slot > * {
+  grid-area: 1 / 1;
+}
+
+.knowledge-status__measure {
+  visibility: hidden;
+}
+
+.knowledge-status__measure [data-label]::before {
+  content: attr(data-label);
+}
+
+/* The shared header pulls the sentence up against a wrapped action. */
+.knowledge-status__slot .page-section__heading > .page-section__description {
+  padding-block-start: var(--k-space-2);
+}
+
+.knowledge-status__measure .page-facts {
+  grid-template-rows: 2lh 1lh 1lh;
+}
+
+@container (max-width: 26em) {
+  .knowledge-status__measure .page-facts {
+    /* Allow a second line for each value beside its label. */
+    grid-template-rows: repeat(3, 2lh);
+  }
+}
+
+.knowledge-status__slot > :not(.knowledge-status__measure, [data-expanded]) {
+  contain: size;
+  min-block-size: 0;
+  overflow: hidden;
+}
+
+.knowledge-status__result {
+  position: relative;
+  border-radius: var(--st-radius-card);
+  overflow-wrap: anywhere;
+}
+
+.knowledge-status__status {
+  min-block-size: 100%;
+}
+
+.knowledge-status__more {
+  margin-block-start: var(--k-space-2);
+  text-align: center;
+}
+
+/* The folded control is outside the measured flow, so it cannot make
+   short values overflow or keep itself visible after they shrink. */
+.knowledge-status__result:not([data-expanded]) .knowledge-status__more {
+  position: absolute;
+  inset-inline: 0;
+  inset-block-end: 0;
+  padding-block: var(--k-space-4) var(--k-space-1);
+  background: var(--k-panel);
+  mask-image: linear-gradient(transparent, black var(--k-space-2));
+  border: var(--k-border-thin) solid var(--k-line);
+  border-block-start: none;
+  border-radius: 0 0 var(--st-radius-card) var(--st-radius-card);
+}
+
+/* Keep room for the value even when a translated label is long. */
+.knowledge-status__status .page-facts {
+  grid-template-columns: fit-content(45%) minmax(0, 1fr);
+}
+
+.knowledge-status__slot > .error-state {
+  align-content: center;
+}
+
 .knowledge-status__title {
   display: inline-flex;
   flex-wrap: wrap;
