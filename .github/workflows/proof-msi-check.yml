@@ -1,0 +1,22 @@
+name: "Proof: can this machine make an .msi"
+# Throwaway branch, never merged. TEST ONLY: a package of one text file, no Station build, no secrets, nothing uploaded.
+on:
+  push:
+    branches: [proof/windows-msi-check]
+permissions:
+  contents: read
+jobs:
+  check:
+    name: ${{ matrix.machine }}
+    runs-on: ${{ matrix.machine }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        machine: [windows-latest, windows-2022]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - name: Make and install a tiny package
+        shell: pwsh
+        run: ./proof/msi-check/check.ps1
