@@ -56,6 +56,7 @@ function computer() {
     },
   };
   const service = {
+    isDisposed: false,
     listInternal: async () => {
       if (state.silent) throw new Error('no answer');
       return [...terminals.values()];
@@ -316,6 +317,32 @@ test.each([true, false])(
     expect([...pc.terminals.values()][0]?.active).toBe(false);
   },
 );
+
+test('an old exit report cannot overwrite the replacement core’s record', async () => {
+  const home = temp('station-home-');
+  const pc = computer();
+  let finish = () => {};
+  const result = new Promise<{ exitCode: number }>((resolve) => {
+    finish = () => resolve({ exitCode: 4 });
+  });
+  const describe = vi.fn(() => result);
+  const before = station(pc, { home, describe });
+  await before.press();
+  await before.until('running');
+  pc.exit(4);
+  await vi.waitFor(() => expect(describe).toHaveBeenCalledWith('terminal-1'));
+  pc.service.isDisposed = true;
+  const next = computer();
+  const again = station(next, { home, serverStart: 'two' });
+  const rebuilt = await again.read();
+  expect(rebuilt).toMatchObject({ state: 'ended', number: 'two.1' });
+  finish();
+  await new Promise<void>((resolve) => setImmediate(resolve));
+  const saved = JSON.parse(
+    readFileSync(join(home, 'installation.json'), 'utf8'),
+  );
+  expect(saved.record).toEqual(rebuilt);
+});
 
 test('after a restart of Station the installer is found again, under a new number', async () => {
   const pc = computer();

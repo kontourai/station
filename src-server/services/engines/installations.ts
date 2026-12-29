@@ -27,6 +27,7 @@ const SETTLE_MS = 15_000;
 
 /** What the terminal service has to answer and do for one installation. */
 export interface InstallationTerminals {
+  readonly isDisposed?: boolean;
   listInternal: (projectId: string) => Promise<
     readonly {
       projectId: string;
@@ -258,11 +259,12 @@ export class Installations {
   private apply(event: InstallationEvent): boolean {
     const next = move(this.record, event);
     if (!next) return false;
-    this.set(next);
-    return true;
+    return this.set(next);
   }
 
-  private set(record: InstallationRecord): void {
+  private set(record: InstallationRecord): boolean {
+    // A pending exit report can resolve after the next core has taken over.
+    if (this.deps.terminals()?.isDisposed) return false;
     if (record.state === 'preparing') this.operation = record.number;
     this.record = record;
     mkdirSync(this.deps.home, { recursive: true, mode: 0o700 });
@@ -277,6 +279,7 @@ export class Installations {
       { mode: 0o600 },
     );
     renameSync(next, this.file);
+    return true;
   }
 
   private async begin(number: string, launch: Launch): Promise<void> {
@@ -322,9 +325,15 @@ export class Installations {
     let leftSince: number | undefined;
     for (;;) {
       await pause(this.deps.followMs ?? FOLLOW_MS, undefined, { ref: false });
-      if (this.record.number !== number || this.record.state !== 'running')
+      if (
+        this.deps.terminals()?.isDisposed ||
+        this.record.number !== number ||
+        this.record.state !== 'running'
+      )
         return;
       const found = await this.find(terminalId).catch(() => null);
+      // A census that straddled detach is no longer authoritative.
+      if (this.deps.terminals()?.isDisposed) return;
       // The service didn't answer: no news, so nothing is said to be over.
       if (found === null) continue;
       if (found?.live) continue;
