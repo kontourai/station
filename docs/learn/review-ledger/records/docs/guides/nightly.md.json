@@ -170,7 +170,15 @@
 
     "scripts/lib/linux-nightly.mjs",
 
-    "scripts/lib/publish-nightly-desktop.mjs"
+    "scripts/lib/publish-nightly-desktop.mjs",
+
+    "scripts/nightly-publication-gate.mjs",
+
+    "scripts/main-landing-evidence.mjs",
+
+    "scripts/__tests__/nightly-publication-gate.test.ts",
+
+    "scripts/publish-nightly-desktop.mjs"
   ],
 
   "checks": [

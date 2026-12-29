@@ -1,0 +1,7 @@
+{
+  "revision": "11632deec89ebfe3e8ed9aa7a66f2eaf5f199a59",
+
+  "notes": [
+    {"path":"docs/guides/nightly.md","note":"Reviewed source admission and receipt reuse, landing and iOS evidence, incident checks, promotion of recovered staging, npm, Play, TestFlight, desktop aliases and updater feed, portable draft and rolling manifest. Read-only checks rejected an open incident and simulated mid-run hold. No provider uploads or live cutover exercised. Repository variables are sampled when queued.","inputs":["docs/guides/nightly.md",".github/workflows/build-ios.yml",".github/workflows/nightly-native-cohort.yml",".github/workflows/nightly.yml",".github/workflows/portable-nightly-publish.yml",".github/workflows/testflight-delivery.yml","scripts/__tests__/portable-nightly-publish-workflow.test.ts","scripts/lib/publish-nightly-desktop.mjs","scripts/nightly-publication-gate.mjs","scripts/main-landing-evidence.mjs","scripts/__tests__/nightly-publication-gate.test.ts","scripts/publish-nightly-desktop.mjs"]}
+  ]
+}
