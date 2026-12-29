@@ -674,6 +674,18 @@ test('ChatDock sends scoped file and conversation references while preserving a 
   );
   quoteMessageId = (await quoteSource.getAttribute('data-citation-message'))!;
   await page.evaluate(() => document.fonts.ready);
+  // ChatDock starts the incoming reader's slide on the next frame. Measuring
+  // mid-slide can put the mouse past the first letter by the time it presses.
+  await page
+    .locator('.chat-dock__conversation-surface', { has: answer })
+    .evaluate(async (surface) => {
+      await new Promise<void>((resolve) =>
+        requestAnimationFrame(() => resolve()),
+      );
+      await Promise.all(
+        surface.getAnimations().map((animation) => animation.finished),
+      );
+    });
   await answer.scrollIntoViewIfNeeded();
   const answerBox = (await answer.boundingBox())!;
   await page.mouse.move(answerBox.x + 1, answerBox.y + answerBox.height / 2);
