@@ -1403,8 +1403,24 @@ and monitors. Agents follows reported relationships, keeps waiting families
 first and exposes three recent results before the disclosure. The summary and
 the dock use the same agent selection. Delegated chats use the standard
 session-opening policy. An engine sub-agent opens in the child reader, with
-Stop available only for independent control. A writable Codex parent can
-receive a visible, addressed request when direct steering is unavailable.
+Stop available only for independent control. Elapsed times line up at the
+right edge, above the row actions. **Linked** means stopping that sub-agent
+would also end the parent turn. If active work has no independent Stop here,
+say so. Finished rows need no Stop explanation.
+
+In the narrow Agents panel, a speech bubble marks delegated work and a
+person icon marks an engine sub-agent. An activity ring beside the elapsed
+time means the work is running. When a child needs attention, show the
+reason in words instead of the ring. Screen readers still announce the
+kind of work and its status.
+
+When a delegation identifies a paired Station or an SSH destination, show
+that Station’s display name with a monitor icon. An unnamed destination gets
+a generic label. Keep internal IDs out of the label. A local dispatch record
+alone does not tell us which engine or model ran on the other Station.
+
+A writable Codex parent can receive a visible, addressed request when direct
+steering is unavailable.
 
 **Implemented by #1969 (the Device pane), 2026-09-14.** A captured
 simulator or emulator screen as a dock tab (`device`, `exposure: 'catalog'`,

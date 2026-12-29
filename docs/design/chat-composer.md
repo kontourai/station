@@ -1764,7 +1764,10 @@ Reported running subagents show their engine's mark in the pill, one per
 engine, beside the count. In the dock the pill opens the chat's Agents list
 (the Agents pane or its phone sheet, described in the chat-scoped
 Agents amendment in placement.md). Each subagent opens in the same dock.
-The list shows its model and elapsed time when reported. A host with no Agents list keeps the pill's own activity
+The list shows each child’s own model and elapsed time when reported. For a
+delegated chat, the reported model takes precedence. If only the requested
+model is known, the list labels it **Configured**. A child never inherits
+the parent’s model label. A host with no Agents list keeps the pill's own activity
 details, centered above the status pill. A writable child uses the regular message editor, Send arrow,
 Return-key preference and run identity control. Sending addresses the current
 child turn. A child that advertises image steering shows the usual paperclip for images and screenshots. The text-only child composer omits it. The child’s reported model is available in Agent & model.
