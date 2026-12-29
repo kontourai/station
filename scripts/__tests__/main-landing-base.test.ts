@@ -93,6 +93,9 @@ function main(landings: Landing[]) {
         ...bound,
         name,
         head_sha: sha(id - 1000),
+        steps: [
+          { name: 'Mark fast-checks provisional', conclusion: 'skipped' },
+        ],
       }));
       return { total_count: jobs.length, jobs };
     }

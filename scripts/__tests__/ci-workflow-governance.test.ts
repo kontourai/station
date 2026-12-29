@@ -27,6 +27,9 @@ import {
   HEAVY_CHECKS_DEFERRED_RUN,
   HEAVY_CHECKS_RAN_RUN,
   HEAVY_CHECKS_RUN_IF,
+  LANDING_COVERAGE_OUTPUT,
+  LANDING_JUDGE_STEP,
+  LANDING_RECORD_STEP,
   QUEUE_SHARD_FAIL_FAST,
   REQUIRED_FAST_CHECKS_AGGREGATE_CONDITION,
   REQUIRED_FAST_CHECKS_CONDITION,
@@ -91,7 +94,7 @@ jobs:
         if: ${FAST_CHECKS_PLANNED_STEP_IF}
         uses: actions/upload-artifact@v7
   fast-checks-shard:
-    needs: [pr-admission, fast-checks-plan, actionlint-artifact]
+    needs: [classify, pr-admission, fast-checks-plan, actionlint-artifact]
     if: ${FAST_CHECKS_SHARD_IF}
     strategy:
       fail-fast: ${QUEUE_SHARD_FAIL_FAST}
@@ -136,12 +139,16 @@ jobs:
   ui-bundle-delta:
     outputs:
       regression: \${{ steps.delta.outputs.regression }}
+      first-paint: \${{ steps.delta.outputs.first-paint }}
     steps:
       - id: delta
         run: node scripts/ui-bundle-delta-report.mjs
   fast-checks:
-    needs: [classify, pr-admission, fast-checks-plan, fast-checks-shard, fast-checks-statics, ui-bundle-delta]
+    needs: [classify, pr-admission, fast-checks-plan, fast-checks-shard, fast-checks-statics, ui-bundle-delta, repo-scans]
     if: ${REQUIRED_FAST_CHECKS_AGGREGATE_CONDITION}
+    outputs:
+      landing: \${{ steps.landing.outputs.complete }}
+      coverage: ${LANDING_COVERAGE_OUTPUT}
     steps:
       - name: Require every fast-checks part job to succeed
         env:
@@ -160,6 +167,16 @@ jobs:
       - name: Record heavy checks ran
         if: ${HEAVY_CHECKS_RUN_IF}
         run: '${HEAVY_CHECKS_RAN_RUN}'
+      - name: ${LANDING_JUDGE_STEP.name}
+        id: landing
+        if: ${HEAVY_CHECKS_RUN_IF}
+        env:
+          EVENT: \${{ github.event_name }}
+          NEEDS: \${{ toJSON(needs) }}
+        run: ${block(LANDING_JUDGE_STEP.run, 10)}
+      - name: ${LANDING_RECORD_STEP.name}
+        if: ${LANDING_RECORD_STEP.if}
+        run: '${LANDING_RECORD_STEP.run}'
   completion:
     steps:
       - name: Run connected agents
@@ -702,6 +719,8 @@ describe('required browser evidence cannot silently disappear', () => {
   });
   const executesOnce =
     'Required browser smoke must execute once for applicable PRs and every viable merge group, with its real exit status inside fast-checks-statics.';
+  const recordsLanding =
+    'fast-checks must record a landing proof only after judging every landing check present and passed.';
   const admitsPlan =
     'Required fast-checks-plan must admit PR and merge candidates without swallowing failures.';
   test.each([
@@ -758,6 +777,27 @@ describe('required browser evidence cannot silently disappear', () => {
           'name: Record heavy checks ran\n        if: always()',
         ),
       'Required fast-checks must record whether the heavy checks ran for the source policy.',
+    ],
+    [
+      'landing record without the judgement',
+      (text: string) =>
+        text.replace(`if: ${LANDING_RECORD_STEP.if}`, 'if: always()'),
+      recordsLanding,
+    ],
+    [
+      'landing judgement that no longer needs the scans',
+      (text: string) =>
+        text.replace('.["repo-scans"].result != "success"', 'false'),
+      recordsLanding,
+    ],
+    [
+      'landing coverage that always reads planned',
+      (text: string) =>
+        text.replace(
+          `coverage: ${LANDING_COVERAGE_OUTPUT}`,
+          'coverage: planned',
+        ),
+      recordsLanding,
     ],
     [
       'swallowed error',
@@ -820,8 +860,8 @@ describe('the required fast-checks aggregator cannot pass over a missing part (#
     ],
     [
       'an aggregator that does not wait for the shards',
-      'needs: [classify, pr-admission, fast-checks-plan, fast-checks-shard, fast-checks-statics, ui-bundle-delta]',
-      'needs: [classify, pr-admission, fast-checks-plan, fast-checks-statics, ui-bundle-delta]',
+      'needs: [classify, pr-admission, fast-checks-plan, fast-checks-shard, fast-checks-statics, ui-bundle-delta, repo-scans]',
+      'needs: [classify, pr-admission, fast-checks-plan, fast-checks-statics, ui-bundle-delta, repo-scans]',
       'Required fast-checks must not depend on optional or manual completion jobs.',
     ],
     [
@@ -904,8 +944,8 @@ describe('the required fast-checks aggregator cannot pass over a missing part (#
     ],
     [
       'a shard that does not need the actionlint artifact (#4748)',
-      'needs: [pr-admission, fast-checks-plan, actionlint-artifact]',
-      'needs: [pr-admission, fast-checks-plan]',
+      'needs: [classify, pr-admission, fast-checks-plan, actionlint-artifact]',
+      'needs: [classify, pr-admission, fast-checks-plan]',
       'fast-checks-shard must run the planned matrix after the plan without swallowing failures.',
     ],
     [

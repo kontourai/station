@@ -661,7 +661,7 @@ echo "complete=true" >> "$GITHUB_OUTPUT"
 `,
 });
 /** An empty plan is `planned`; tests the plan deferred make it `provisional`. */
-const LANDING_COVERAGE_OUTPUT =
+export const LANDING_COVERAGE_OUTPUT =
   // biome-ignore lint/suspicious/noTemplateCurlyInString: literal GitHub expression.
   "${{ steps.verify.outputs.provisional == 'true' && 'provisional' || steps.verify.outcome == 'success' && 'planned' || '' }}";
 export const LANDING_RECORD_STEP = Object.freeze({

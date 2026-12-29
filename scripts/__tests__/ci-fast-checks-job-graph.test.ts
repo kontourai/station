@@ -1398,7 +1398,11 @@ describe("classify's heavy output under the merge-group verdict", () => {
   )
     .replace(/^\$\{\{\s*/, '')
     .replace(/\s*\}\}$/, '');
-  const evaluateHeavy = (verdict: Record<string, string>, classifier: string) =>
+  const evaluateHeavy = (
+    verdict: Record<string, string>,
+    classifier: string,
+    settled: string | undefined = 'true',
+  ) =>
     evaluate(
       heavy,
       ([head, id, field, name, ...rest]) => {
@@ -1407,6 +1411,7 @@ describe("classify's heavy output under the merge-group verdict", () => {
         if (id === 'classify' && name === 'heavy') return classifier;
         if (id === 'merge-group-verdict' && name === 'verified')
           return verdict.verified;
+        if (id === 'landing-base' && name === 'settled') return settled;
         throw new Error(`unmodelled steps.${id}.outputs.${name}`);
       },
       {},
@@ -1416,6 +1421,11 @@ describe("classify's heavy output under the merge-group verdict", () => {
     'a proven verdict turns heavy off when the classifier says %s',
     (classifier) => {
       expect(evaluateHeavy({ verified: 'true' }, classifier)).toBe('false');
+      // It proves this landing only, not an unproven one below it.
+      for (const settled of ['false', ''])
+        expect(evaluateHeavy({ verified: 'true' }, classifier, settled)).toBe(
+          classifier,
+        );
     },
   );
 

@@ -49,11 +49,14 @@ export const UI_BUILD_INPUT_PREFIXES = Object.freeze([
   'packages/board-pane/src/',
   'packages/contracts/src/',
   'packages/shared/src/',
-  'packages/cli/src/commands/ui-proxy-prefixes',
+]);
+
+/** Files by the start of their name: build plugins, and the probe itself. */
+const UI_BUILD_INPUT_STEMS = Object.freeze([
+  'packages/cli/src/commands/ui-proxy-prefixes.',
   'scripts/vite-',
-  // The probe itself: a change to the measurement is measured too.
-  'scripts/ui-first-paint',
-  'scripts/lib/ui-first-paint',
+  'scripts/ui-first-paint.',
+  'scripts/lib/ui-first-paint-',
 ]);
 
 const UI_BUILD_INPUT_FILES = Object.freeze([
@@ -79,8 +82,8 @@ export function isUiBuildInput(path) {
     return false;
   if (UI_BUILD_INPUT_FILES.includes(normalized)) return true;
   // Trailing slashes are load-bearing: `src-ui/` must not match `src-uix/`.
-  return UI_BUILD_INPUT_PREFIXES.some((prefix) =>
-    normalized.startsWith(prefix),
+  return [...UI_BUILD_INPUT_PREFIXES, ...UI_BUILD_INPUT_STEMS].some((start) =>
+    normalized.startsWith(start),
   );
 }
 

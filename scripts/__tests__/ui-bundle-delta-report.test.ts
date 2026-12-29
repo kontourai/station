@@ -109,6 +109,22 @@ describe('UI build input detection', () => {
       expect(isUiBuildInput(path), path).toBe(false);
   });
 
+  it('covers every file of ours that the Vite config imports', () => {
+    const root = resolve(import.meta.dirname, '../..');
+    const imported = [
+      ...readFileSync(join(root, 'vite.config.ts'), 'utf8').matchAll(
+        /from '\.\/([^']+)'/g,
+      ),
+    ].map(([, path]) => (/\.[a-z]+$/.test(path) ? path : `${path}.ts`));
+    expect(imported.length).toBeGreaterThan(4);
+    for (const path of [
+      ...imported,
+      'scripts/ui-first-paint.mts',
+      'scripts/lib/ui-first-paint-measurement.mts',
+    ])
+      expect(isUiBuildInput(path), path).toBe(true);
+  });
+
   it('normalizes Windows separators, and every prefix ends in a slash', () => {
     expect(isUiBuildInput('src-ui\\src\\App.tsx')).toBe(true);
     for (const prefix of UI_BUILD_INPUT_PREFIXES)

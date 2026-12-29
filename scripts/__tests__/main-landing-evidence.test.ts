@@ -110,6 +110,9 @@ function evidence(commits: Commit[]) {
           ...own,
           name,
           conclusion: 'success',
+          steps: [
+            { name: 'Mark fast-checks provisional', conclusion: 'skipped' },
+          ],
         }));
         return { total_count: rows.length, jobs: rows };
       }
