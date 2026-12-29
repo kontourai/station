@@ -71,6 +71,10 @@ import {
   stationIdentityKey,
 } from '../../lib/newChatIntent';
 import type { SkillExperienceDraft } from '../../lib/skill-experience-draft';
+import {
+  afterInitialStartup,
+  initialStartupIsActive,
+} from '../../lib/startup-presentation';
 import { TASK_SHAPING_INSTRUCTION } from '../../lib/task-shaping';
 import { type ApprovalMode } from '../../utils/approvalMode';
 import { userFacingErrorMessage } from '../../utils/errorText';
@@ -905,15 +909,21 @@ export function NewChatModal({
   useEffect(() => {
     // Opening a picker must never summon the software keyboard before a phone
     // user asks to type. Desktop keeps the fast keyboard-first flow.
-    if (
-      !isMobile &&
-      !contextOpen &&
-      !document.activeElement?.closest('[role="menu"]') &&
-      (canFocusDraft?.() ?? true)
-    ) {
+    if (isMobile || contextOpen) return;
+    const focus = () => {
+      if (
+        document.activeElement?.closest('[role="menu"]') ||
+        canFocusDraft?.() === false
+      )
+        return;
       if (showStart) promptRef.current?.focus();
       else agentInputRef.current?.focus();
-    }
+    };
+    if (initialStartupIsActive())
+      return afterInitialStartup(() => {
+        if (document.activeElement === document.body) focus();
+      });
+    focus();
   }, [canFocusDraft, contextOpen, isMobile, showStart]);
 
   // Keyed on the item ids: the dock builds a new draft object every render,

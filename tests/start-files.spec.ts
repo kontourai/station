@@ -6,7 +6,7 @@ import {
 import { expect, type Page } from '@playwright/test';
 import { rejectUnexpectedFixtureRequest, test } from './helpers/fixture-audit';
 import { installMockOrchestrationSse } from './helpers/orchestration';
-import { mockTaskFirstHome } from './helpers/task-first-home';
+import { json, mockTaskFirstHome } from './helpers/task-first-home';
 
 // The files Station cannot start without (`scripts/vite-start-packs.ts`).
 test.use({ serviceWorkers: 'block' });
@@ -181,6 +181,12 @@ test('a Project link asks for its page while the startup check is still download
   page,
 }) => {
   const state = await station(page);
+  // An empty Project offers a first message as soon as startup releases focus.
+  await page.route('**/api/orchestration/sessions/read-model**', (route) =>
+    route.request().method() === 'GET'
+      ? route.fulfill(json([]))
+      : rejectUnexpectedFixtureRequest(route),
+  );
   let release!: () => void;
   const held = new Promise<void>((resolve) => {
     release = resolve;
@@ -206,6 +212,9 @@ test('a Project link asks for its page while the startup check is still download
   }
   await expect(composer).toBeVisible({ timeout: 40_000 });
   await expect(composer).toBeEditable();
+  await expect(composer).toBeFocused();
+  await page.keyboard.type('My first draft');
+  await expect(composer).toHaveValue('My first draft');
   await expect(page).toHaveURL(/\/projects\/station$/);
   expect(state.visits).toBe(1);
 });
