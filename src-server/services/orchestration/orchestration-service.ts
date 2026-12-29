@@ -7068,6 +7068,15 @@ export class OrchestrationService {
         .slice(-options.newestLimit);
     }
     sample.threadsConsidered = readableThreadIds.length;
+    // A fresh inventory with no stored or live sessions is already complete.
+    // Don't spend the projection budget on an empty request. A filtered list
+    // or a recheck after a projection still needs the usual validation.
+    if (pass && !pass.projection && threadIds.size === 0) {
+      signal?.throwIfAborted();
+      if (this.options.eventStore?.isClosed)
+        throw new Error('Session inventory reader closed');
+      return [];
+    }
     // archive#4466: batched over every readable thread in a fixed number of
     // SQL round trips instead of one `listSessionProjectionEvents` +
     // `countEventsByThread` pair per thread — this route is polled on the

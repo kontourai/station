@@ -35,20 +35,30 @@ async function keepByLocks({ signal, on }: Keeper): Promise<void> {
   const { locks } = navigator;
   await locks.request(KEEPER_LOCK, { signal }, async () => {
     while (!signal.aborted) {
+      // Listen before letting a visible tab acquire its shared lock. Its
+      // first announcement can arrive before the browser queues that request.
+      let shown: Promise<void> | undefined;
       await locks.request(VISIBLE_LOCK, { signal }, async () => {
-        const shown = new Promise<void>((done) => on(done));
-        // A tab may have said it was shown just before this listened. It asks
-        // for the lock first, so then it is waiting for this one.
+        if (signal.aborted) return;
+        let announced = false;
+        const next = new Promise<void>((done) =>
+          on(() => {
+            announced = true;
+            done();
+          }),
+        );
         const { pending = [] } = await locks.query();
         const waiting = pending.some(({ name }) => name === VISIBLE_LOCK);
-        if (!signal.aborted && !waiting) {
+        if (!signal.aborted && !announced && !waiting) {
           setSseRelease('secondary');
-          await Promise.race([aborted(signal), shown]);
+          shown = next;
         }
-        if (!signal.aborted) on();
       });
-      // A shown tab asks for the lock before it says so, and gets it next.
-      if (!signal.aborted) setSseRelease('all');
+      // Keep the keeper lock while waiting, but leave the visible lock free.
+      if (shown) await Promise.race([aborted(signal), shown]);
+      if (signal.aborted) return;
+      on();
+      setSseRelease('all');
     }
   });
 }

@@ -119,9 +119,11 @@ export function startHiddenTabRules(busy: () => boolean): () => void {
       connectVisible();
       const { signal } = turn;
       void locks
-        ?.request(VISIBLE_LOCK, { mode: 'shared', signal }, () =>
-          aborted(signal),
-        )
+        ?.request(VISIBLE_LOCK, { mode: 'shared', signal }, () => {
+          // The keeper is listening by the time we get the shared lock.
+          if (!signal.aborted) say('shown');
+          return aborted(signal);
+        })
         .catch(() => {});
       say('shown');
       return;
@@ -162,7 +164,10 @@ export function startHiddenTabRules(busy: () => boolean): () => void {
   };
 
   channel?.addEventListener('message', hear);
-  const close = () => say('closed');
+  const close = (event: PageTransitionEvent) => {
+    if (locks && !event.persisted) turn.abort();
+    say('closed');
+  };
   window.addEventListener('pagehide', close);
   const refocus = () => {
     if (isDocumentVisible()) connectVisible();

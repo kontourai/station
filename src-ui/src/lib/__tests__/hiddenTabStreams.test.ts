@@ -308,6 +308,136 @@ describe('hidden tab streams (#6937)', () => {
     expect(getSseRelease()).toBe('all');
   });
 
+  test('a visible tab can claim its lock after the keeper missed its announcement', async () => {
+    const locks = fakeLocks();
+    useLocks(locks);
+    install();
+    show(false);
+    const channel = new BroadcastChannel('station-tabs');
+    const announce = () => channel.postMessage({ type: 'shown', id: 'late' });
+    // Broadcast delivery can beat the shared request to the lock manager.
+    announce();
+    await wait();
+    expect(getSseRelease()).toBe('secondary');
+    const visible = new AbortController();
+    const held = locks.request(
+      'station-visible-tab',
+      { mode: 'shared' },
+      () => {
+        if (visible.signal.aborted) return;
+        announce();
+        return new Promise<void>((done) =>
+          visible.signal.addEventListener('abort', () => done()),
+        );
+      },
+    );
+    try {
+      await wait(0);
+      expect(getSseRelease()).toBe('all');
+    } finally {
+      // The visible process disappears without a final message.
+      channel.close();
+      visible.abort();
+    }
+    await held;
+    await wait(0);
+    expect(getSseRelease()).toBe('secondary');
+  });
+
+  test.each(['visible', 'left', 'closed', 'restored'])(
+    'a delayed shared grant announces only a still visible tab (%s)',
+    async (state) => {
+      const locks = fakeLocks();
+      useLocks(locks);
+      const channel = new BroadcastChannel('station-tabs');
+      const announcements: string[] = [];
+      channel.onmessage = ({ data }) => {
+        if (data.type === 'shown') announcements.push(data.id);
+      };
+      let grant!: () => void;
+      const blocking = locks.request(
+        'station-visible-tab',
+        {},
+        () =>
+          new Promise<void>((resolve) => {
+            grant = resolve;
+          }),
+      );
+      install();
+      await wait(0);
+      expect(announcements).toHaveLength(1);
+      if (state === 'left') show(false);
+      if (state === 'closed') window.dispatchEvent(new Event('pagehide'));
+      if (state === 'restored') {
+        // A back/forward cache restore need not send a visibility change.
+        window.dispatchEvent(
+          new PageTransitionEvent('pagehide', { persisted: true }),
+        );
+        window.dispatchEvent(
+          new PageTransitionEvent('pageshow', { persisted: true }),
+        );
+      }
+      grant();
+      await blocking;
+      await wait(0);
+      const visible = state === 'visible' || state === 'restored';
+      expect(announcements).toHaveLength(visible ? 2 : 1);
+      if (state === 'restored') {
+        let acquired = false;
+        const next = locks.request('station-visible-tab', {}, () => {
+          acquired = true;
+        });
+        await wait(0);
+        expect(acquired).toBe(false);
+        window.dispatchEvent(
+          new PageTransitionEvent('pagehide', { persisted: false }),
+        );
+        await wait(0);
+        expect(acquired).toBe(true);
+        await next;
+      }
+      channel.close();
+    },
+  );
+
+  test('a shown message during the snapshot survives a cancelled shared request', async () => {
+    const locks = fakeLocks();
+    const query = locks.query;
+    let resume!: () => void;
+    let snapshots = 0;
+    locks.query = async () => {
+      snapshots++;
+      const snapshot = await query();
+      if (snapshots === 1)
+        await new Promise<void>((done) => {
+          resume = done;
+        });
+      return snapshot;
+    };
+    useLocks(locks);
+    install();
+    show(false);
+    await wait();
+    const channel = new BroadcastChannel('station-tabs');
+    channel.postMessage({ type: 'shown', id: 'brief' });
+    await wait(0);
+    const pending = new AbortController();
+    const request = locks.request(
+      'station-visible-tab',
+      { mode: 'shared', signal: pending.signal },
+      () => {
+        throw new Error('The cancelled tab must not acquire the lock');
+      },
+    );
+    pending.abort();
+    await expect(request).rejects.toMatchObject({ name: 'AbortError' });
+    resume();
+    await wait(0);
+    expect(getSseRelease()).toBe('secondary');
+    expect(snapshots).toBe(2);
+    channel.close();
+  });
+
   test('a tab opened in the background releases without waiting', async () => {
     const locks = fakeLocks();
     useLocks(locks);
