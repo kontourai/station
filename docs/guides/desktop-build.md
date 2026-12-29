@@ -314,7 +314,26 @@ resource destinations before its runtime cleanup. Longer custom roots
 must be shortened. This does not require changing the machine's long-path policy.
 Windows Nightly uses Tauri's per-user NSIS installer. The in-app updater
 passes `/UPDATE` to skip the uninstaller. The installer still downloads in
-full and checks disk space for a complete replacement. After installing the
+full and checks disk space for a complete replacement. Before it deletes
+anything, it waits up to 40 seconds for Station's own server to end, because
+Windows cannot replace a running program. If the server is still there, it says
+"Station is still finishing its work. Wait a moment, then press Retry. Nothing
+was changed." If somebody opened the app again, it says "Station is open again.
+Close it, then press Retry. Nothing was changed." If Windows refuses for
+another reason, such as missing rights, it says "Windows couldn't replace
+Station's files. Check that you can write to" the folder, "then choose Retry." Cancel stops before anything is deleted; a silent update does the
+same and exits with code 5. If the app's updater started the installer and the
+app isn't open, it then tries to open the installed version with the arguments
+the app had. It can't tell whether the app opened.
+
+While the old folders are removed, the installer keeps both programs open for
+writing, so Windows starts neither. It lets go of them just before the bundler
+replaces them; an app opened in that moment is noticed by the bundler's own
+check, which can then still stop the update half-way. Only these two programs
+are covered: another program that holds a file in `node_modules` open is still
+noticed only while files are being replaced.
+
+After installing the
 new private Node, it checks the previous build's dependency digest. A changed
 or missing digest triggers replacement without a scan. For a matching digest,
 the new Node verifies paths and contents against the installer's SHA-256 digest. A match leaves `node_modules`
