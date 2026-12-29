@@ -11,7 +11,7 @@ $offers = Join-Path $env:RUNNER_TEMP 'offers'; New-Item -ItemType Directory -For
 $work = Join-Path $env:RUNNER_TEMP 'work'
 $script:otherMade = $false
 $port = 47811
-$facts = [ordered]@{ kind = $Kind; case = $Case; steps = [ordered]@{}; updates = @() }
+$facts = [ordered]@{ kind = $Kind; case = $Case; steps = [ordered]@{}; data = [ordered]@{}; updates = @() }
 
 # helpers.ps1 keeps pictures, logs and messages as evidence. Not here.
 function Picture([string]$Name) { }
@@ -237,8 +237,16 @@ function Controls {
 
 function HomeFolder { (Get-ChildItem $root -Recurse -Filter local-grant.secret | Select-Object -First 1).Directory.Parent.FullName }
 function Ports { @(Get-NetTCPConnection -State Listen -OwningProcess (Servers | Select-Object -First 1).ProcessId | Select-Object -ExpandProperty LocalPort -Unique) -join ',' }
-# Stays on the machine: only whether it is the same as before goes out.
-function Kept([string]$What) { $said = & node "$PSScriptRoot/data.mjs" $What (HomeFolder) (Ports) $work 2>$null | Out-String; if ($LASTEXITCODE -ne 0) { Fail "the Station did not answer: $What" }; $said.Trim() }
+# data.mjs prints one line of fixed words, numbers and yes or no; the ids it compares stay in its file here.
+function Kept([string]$What, [string]$When, [string]$WithChat = '') {
+  $line = & node "$PSScriptRoot/data.mjs" $What (HomeFolder) (Ports) $work $WithChat 2>$null | Select-Object -Last 1; $code = $LASTEXITCODE
+  # Without a proof that can be read nothing counts, whatever the exit says.
+  $said = try { $line | ConvertFrom-Json -ErrorAction Stop } catch { $null }
+  if ($null -eq $said -or $said.PSObject.Properties.Name -notcontains 'all' -or $said.what -ne $What) { $facts.data[$When] = 'nothing readable'; Fail "no readable answer about the data, exit $code" }
+  $facts.data[$When] = $said
+  if ($code -eq 3) { Fail 'something of the data is missing or different' }
+  if ($code -ne 0 -or $said.all -isnot [bool] -or -not $said.all) { Fail "the question about the data was not answered, exit $code" }
+}
 
 # Presses the app's own way through an update and follows it until the new version is signed in to its Station.
 function Update([string]$To, [switch]$Busy) {
@@ -302,18 +310,18 @@ try {
   Step 'second account' { MakeOther; OtherControls }
   Step 'install the first version' { InstallFirst }
   Step 'first start' { StartAndSignIn 'first' }
-  Step 'make a Project' { Kept 'make' }
+  Step 'make a Project' { Kept 'make' 'made' }
   Step 'offer and download' { Offer '0.2.902'; UntilReady }
   if ($Case -eq 'twice') {
-    Step 'a chat is answering' { & node "$PSScriptRoot/make-busy.mjs" (HomeFolder) (Ports) $work *> $null; if ($LASTEXITCODE -ne 0) { Fail 'no agent at work' }; $script:kept = Kept 'read-chat' }
+    Step 'a chat is answering' { & node "$PSScriptRoot/make-busy.mjs" (HomeFolder) (Ports) $work *> $null; if ($LASTEXITCODE -ne 0) { Fail 'no agent at work' }; Kept 'remember' 'before' 'chat' }
     Step 'first update' { Update '0.2.902' -Busy }
-    Step 'Project, chat and identity are kept' { if ((Kept 'read-chat') -ne $script:kept) { Fail 'not the same as before' } }
+    Step 'Project, chat and identity are kept' { Kept 'compare' 'after the first update' 'chat' }
     Step 'offer the next' { Offer '0.2.903'; UntilReady }
     Step 'second update' { Update '0.2.903' }
-    Step 'still kept' { if ((Kept 'read-chat') -ne $script:kept) { Fail 'not the same as before' } }
+    Step 'still kept' { Kept 'compare' 'after the second update' 'chat' }
   } else {
     # A program keeps Station's files in use, so the installer starts and then gives up.
-    Step 'remember what is there' { $script:kept = Kept 'read' }
+    Step 'remember what is there' { Kept 'remember' 'before' }
     Step 'an update that cannot finish' {
       $script:holder = Start-Process (Join-Path $install 'station-node.exe') -ArgumentList '-e', '"setInterval(()=>{},1000)"' -PassThru -WindowStyle Hidden
       Press 'restart'; Press 'restartNow' 90
@@ -327,9 +335,9 @@ try {
       if (-not $facts.oldVersionStays) { Fail 'the old version is not there any more' }
     }
     Step 'the old version works again' { StopOurs; StartAndSignIn 'again'; if (-not (Is '0.2.901')) { Fail 'wrong version' } }
-    Step 'Project and identity are kept' { if ((Kept 'read') -ne $script:kept) { Fail 'not the same as before' } }
+    Step 'Project and identity are kept' { Kept 'compare' 'after the failed update' }
     Step 'a second try works' { UntilReady; Update '0.2.902' }
-    Step 'still kept' { if ((Kept 'read') -ne $script:kept) { Fail 'not the same as before' } }
+    Step 'still kept' { Kept 'compare' 'after the second try' }
   }
 } finally {
   foreach ($left in @($script:asked) + @($script:holder, $feed)) { if ($left -and -not $left.HasExited) { try { $left.Kill() } catch { } } }
