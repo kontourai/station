@@ -1,8 +1,11 @@
+import { agentId } from '@kontourai/station-contracts/agent-identity';
 import { WORKSPACE_CODING_FILE_BROWSER_PANE_DESCRIPTOR_ID } from '@kontourai/station-contracts/workspace-coding-panels';
-import { expect, test } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 import { seedDeclaredDevStack, selectCodingPane } from './helpers/coding-stack';
+import { rejectUnexpectedFixtureRequest, test } from './helpers/fixture-audit';
 import {
   seedActiveChats,
+  seedListedChats,
   seedOrchestrationRoutes,
 } from './helpers/orchestration';
 
@@ -37,9 +40,11 @@ const CHAT = {
   conversationId: 'conv-1',
   agentSlug: 'dev-agent',
   model: 'claude-sonnet',
-  provider: 'bedrock',
+  title: 'Dev Agent Chat',
+  projectSlug: 'dev',
+  provider: 'codex',
   providerOptions: {},
-  orchestrationSessionStarted: false,
+  orchestrationSessionStarted: true,
   ephemeralMessages: [],
   inputHistory: [],
 };
@@ -49,33 +54,28 @@ const CHAT = {
  * product instance answering, and a command POST arriving mid-sample would be
  * a mutation this spec did not cause.
  */
-async function seedRenderStormRoutes(
-  page: import('@playwright/test').Page,
-): Promise<void> {
+async function seedRenderStormRoutes(page: Page): Promise<void> {
   // Built-in Coding links open Chat; a declared stack still renders the host.
   await seedDeclaredDevStack(page, [
     WORKSPACE_CODING_FILE_BROWSER_PANE_DESCRIPTOR_ID,
   ]);
-  await page.route('**/api/coding/files?**', (route) =>
-    route.fulfill({
+  await page.route('**/api/coding/files?**', (route) => {
+    if (route.request().method() !== 'GET')
+      return rejectUnexpectedFixtureRequest(route);
+    return route.fulfill({
       json: {
         success: true,
         data: [{ name: 'app.ts', path: 'app.ts', type: 'file' }],
       },
-    }),
-  );
-  await page.route('**/api/orchestration/commands', (route) =>
-    route.fulfill({
-      status: 200,
-      contentType: 'application/json',
-      body: JSON.stringify({ success: true, data: null }),
-    }),
+    });
+  });
+  await page.route(
+    '**/api/orchestration/commands',
+    rejectUnexpectedFixtureRequest,
   );
 }
 
-async function sampleSteadyStateMutations(
-  page: import('@playwright/test').Page,
-): Promise<number> {
+async function sampleSteadyStateMutations(page: Page): Promise<number> {
   return page.evaluate(
     async ({ settleMs, sampleMs }) => {
       await new Promise((resolve) => setTimeout(resolve, settleMs));
@@ -100,7 +100,19 @@ async function sampleSteadyStateMutations(
 test.describe('Project layout render storm', () => {
   test.beforeEach(async ({ page }) => {
     await seedActiveChats(page, [CHAT]);
-    await seedOrchestrationRoutes(page);
+    await seedOrchestrationRoutes(page, {
+      executionBySession: {
+        [CHAT.sessionId]: {
+          sessionId: CHAT.sessionId,
+          agentId: agentId(CHAT.agentSlug),
+          provider: CHAT.provider,
+          engineConnectionId: CHAT.provider,
+          model: CHAT.model,
+        },
+      },
+    });
+    // Files resolves its folder from the listed session of the open chat.
+    await seedListedChats(page, [CHAT]);
     await seedRenderStormRoutes(page);
   });
 
@@ -112,9 +124,12 @@ test.describe('Project layout render storm', () => {
     // (hidden) on the Chat page beside it (#928 coding stack).
     await selectCodingPane(page, 'Files');
     await expect(page.locator('#chat-workspace-pane')).toHaveCount(1);
-    await expect(
-      page.getByRole('searchbox', { name: 'Filter files', exact: true }),
-    ).toHaveCount(1);
+    const filter = page.getByRole('searchbox', {
+      name: 'Filter files',
+      exact: true,
+    });
+    await expect(filter).toHaveCount(1);
+    await expect(filter).toBeVisible();
 
     const records = await sampleSteadyStateMutations(page);
     console.log(
@@ -123,17 +138,14 @@ test.describe('Project layout render storm', () => {
     expect(records).toBeLessThanOrEqual(MUTATION_CEILING);
   });
 
-  test('the settled route stops rendering at 390x844', async ({ browser }) => {
-    const context = await browser.newContext({
+  test.describe(() => {
+    test.use({
       hasTouch: true,
       isMobile: true,
       viewport: { width: 390, height: 844 },
     });
-    const page = await context.newPage();
-    try {
-      await seedActiveChats(page, [CHAT]);
-      await seedOrchestrationRoutes(page);
-      await seedRenderStormRoutes(page);
+
+    test('the settled route stops rendering at 390x844', async ({ page }) => {
       await page.goto('/projects/dev/layouts/code?chat=conv-1');
 
       // The phone Coding workspace opens on Chat, then drills into Files.
@@ -152,8 +164,6 @@ test.describe('Project layout render storm', () => {
         `[render-storm][mobile] ${records} DOM mutation records in ${SAMPLE_MS}ms (ceiling ${MUTATION_CEILING})`,
       );
       expect(records).toBeLessThanOrEqual(MUTATION_CEILING);
-    } finally {
-      await context.close();
-    }
+    });
   });
 });
