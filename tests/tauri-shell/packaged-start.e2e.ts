@@ -60,11 +60,10 @@ const LATE_PAGES = [
 ] as const;
 
 type Role = 'older' | 'current' | 'reopen';
-const result: {
-  shell: 'preflight' | 'node24';
-  requestedOlder: boolean;
+type StartupReport = {
   launches: Array<{
     role: Role;
+    cleanupConfirmed: boolean;
     scriptTimeoutCount: number;
     scriptTimeouts: Array<{
       step: HomeStep | 'revision' | 'verified';
@@ -76,11 +75,20 @@ const result: {
   failure?: {
     homeStep?: HomeStep;
     errorKind: string;
-    server: Awaited<ReturnType<typeof captureSidecarExit>>;
-    logDirectory: boolean;
-    serviceDirectory: boolean;
+    server?: Awaited<ReturnType<typeof captureSidecarExit>>;
+    logDirectory?: boolean;
+    serviceDirectory?: boolean;
   };
   starts: Array<{ role: Role; version: string; homeAfterMs: number }>;
+};
+type CurrentStartup = StartupReport & {
+  outcome: 'blocked' | 'running' | 'passed' | 'failed';
+  webViewDataMayPersist: true;
+};
+const result: StartupReport & {
+  shell: 'preflight' | 'node24';
+  requestedOlder: boolean;
+  currentStartup?: CurrentStartup;
   pages: Array<{ version: string; page: string; afterMs: number }>;
   cut?: { seen: string[]; backAfterMs: number };
 } = {
@@ -94,7 +102,12 @@ const result: {
   pages: [],
 };
 
+const usedPorts = new Set<number>();
+const usedHomes = new Set<string>();
+
 function addProject({ stationHome }: { stationHome: string }) {
+  assert.ok(!usedHomes.has(stationHome), 'The Station home was reused.');
+  usedHomes.add(stationHome);
   const folder = join(stationHome, '..', '..', 'trail-notes');
   mkdirSync(folder, { recursive: true });
   writeFileSync(join(folder, 'elevation.ts'), 'export const metres = 160;\n');
@@ -154,17 +167,19 @@ async function start(
   binary: string,
   role: Role,
   env: Record<string, string>,
+  report: StartupReport = result,
 ): Promise<{
   fixture: TauriShellFixture;
   version: string;
 }> {
   const launch: (typeof result.launches)[number] = {
     role,
+    cleanupConfirmed: false,
     stage: 'launch',
     scriptTimeoutCount: 0,
     scriptTimeouts: [],
   };
-  result.launches.push(launch);
+  report.launches.push(launch);
   const chosen = process.env.STATION_TAURI_E2E_BINARY;
   process.env.STATION_TAURI_E2E_BINARY = binary;
   const began = performance.now();
@@ -172,6 +187,11 @@ async function start(
   try {
     fixture = await startTauriShellFixture({
       env,
+      usedPorts,
+      separateStartupLogs: report !== result,
+      onCleanupConfirmed: () => {
+        launch.cleanupConfirmed = true;
+      },
       onProcessStarted: () => {
         launch.stage = 'webdriver';
       },
@@ -213,13 +233,16 @@ async function start(
     if (role !== 'older' || expected)
       assert.ok(expected?.startsWith(version), 'unexpected packaged revision');
     launch.stage = 'verified';
-    result.starts.push({ role, version, homeAfterMs });
-    await photograph(driver, `home-${version}`);
+    report.starts.push({ role, version, homeAfterMs });
+    await photograph(
+      driver,
+      report === result ? `home-${version}` : `current-startup-${version}`,
+    );
     return { fixture, version };
   } catch (error) {
     fixture.driver.onScriptTimeout = undefined;
     try {
-      result.failure = {
+      report.failure = {
         homeStep: launch.stage === 'home' ? homeStep : undefined,
         errorKind:
           error instanceof VisibilityDeadline
@@ -308,6 +331,39 @@ async function openWhileCut(fixture: TauriShellFixture) {
   await photograph(driver, 'after-the-cut');
 }
 
+function saveResult() {
+  writeFileSync(
+    join(OUTPUT, 'result.json'),
+    `${JSON.stringify(result, null, 2)}\n`,
+  );
+}
+
+// The Station home is new. WebKit can retain data under the shared bundle
+// identifier. This answers only whether the current build reaches Home.
+async function observeCurrentStartup(
+  binary: string,
+  env: Record<string, string>,
+) {
+  const report: CurrentStartup = {
+    launches: [],
+    starts: [],
+    webViewDataMayPersist: true,
+    outcome: result.launches[0]?.cleanupConfirmed ? 'running' : 'blocked',
+  };
+  result.currentStartup = report;
+  saveResult();
+  if (report.outcome === 'blocked') return;
+  try {
+    const { fixture } = await start(binary, 'current', env, report);
+    await fixture.stop();
+    assert.ok(report.launches[0]?.cleanupConfirmed, 'Cleanup not confirmed.');
+    report.outcome = 'passed';
+  } catch (error) {
+    report.failure ??= { errorKind: webDriverFailureKind(error) };
+    report.outcome = 'failed';
+  }
+}
+
 async function main() {
   if (process.platform !== 'darwin')
     throw new Error('The packaged start is checked on macOS.');
@@ -323,12 +379,21 @@ async function main() {
     const older = process.env.STATION_TAURI_E2E_OLDER_BINARY;
     if (result.requestedOlder) {
       assert.ok(older, 'Missing requested older binary.');
-      const { fixture, version } = await start(older, 'older', env);
-      before = version;
       try {
-        await openLatePages(fixture.driver, version);
-      } finally {
-        await fixture.stop();
+        const { fixture, version } = await start(older, 'older', env);
+        before = version;
+        try {
+          await openLatePages(fixture.driver, version);
+        } catch (error) {
+          result.failure = { errorKind: webDriverFailureKind(error) };
+          throw error;
+        } finally {
+          await fixture.stop();
+        }
+      } catch (error) {
+        result.failure ??= { errorKind: webDriverFailureKind(error) };
+        await observeCurrentStartup(binary, env);
+        throw error;
       }
     }
 
@@ -348,10 +413,7 @@ async function main() {
     }
   } finally {
     removeStationTempDirSync(shell);
-    writeFileSync(
-      join(OUTPUT, 'result.json'),
-      `${JSON.stringify(result, null, 2)}\n`,
-    );
+    saveResult();
     console.log(JSON.stringify(result));
   }
 }

@@ -93,6 +93,152 @@ test.runIf(process.platform === 'darwin')(
   },
 );
 
+// Run the real packaged spec and its owned process cleanup in a disposable
+// checkout. Only the app and WebDriver replies are stand-ins.
+test
+  .runIf(process.platform === 'darwin')
+  .each(['passed', 'failed', 'blocked'] as const)(
+  'independent current startup is %s and the older failure stays red',
+  (outcome) => {
+    const root = createStationTempDirSync(
+      'packaged-start',
+      resolve('.kontourai'),
+    );
+    roots.push(root);
+    const dir = join(root, 'tests/tauri-shell');
+    const output = join(root, '.kontourai/tauri-shell-e2e');
+    mkdirSync(dir, { recursive: true });
+    mkdirSync(join(root, 'scripts'));
+    symlinkSync(resolve('scripts/lib'), join(root, 'scripts/lib'), 'dir');
+    for (const file of [
+      'packaged-start.e2e.ts',
+      'packaged-start-diagnostic.ts',
+      'packaged-start-page.ts',
+      'report-visible.ts',
+      'direct-webdriver.ts',
+    ]) {
+      copyFileSync(resolve('tests/tauri-shell', file), join(dir, file));
+    }
+    const older = join(root, 'older');
+    const current = join(root, 'current');
+    for (const app of [older, current]) {
+      writeFileSync(app, '#!/bin/sh\nexec /bin/sleep 15\n', { mode: 0o700 });
+    }
+    const entry = join(dir, 'control.ts');
+    writeFileSync(
+      entry,
+      `
+    import { DirectWebDriver } from './direct-webdriver.js';
+    import { existsSync, readFileSync } from 'node:fs';
+    import { runInNewContext } from 'node:vm';
+    DirectWebDriver.prototype.connect = async function () {
+      const older = process.env.STATION_TAURI_E2E_BINARY === process.env.STATION_TAURI_E2E_OLDER_BINARY;
+      if (!older) {
+        const first = JSON.parse(readFileSync('.kontourai/tauri-shell-e2e/context.json', 'utf8'));
+        const saved = JSON.parse(readFileSync('.kontourai/tauri-shell-e2e/packaged-start/result.json', 'utf8'));
+        if (existsSync(first.stationRoot) || !saved.launches[0].cleanupConfirmed ||
+            saved.failure.errorKind !== 'no such window') throw new Error('Unconfirmed first shutdown or missing evidence');
+      }
+      this.sessionId = 'PRIVATE';
+      globalThis.fetch = async (url, init) => {
+        const ok = value => Response.json({ value });
+        if (init.method === 'DELETE') return ok(null);
+        if (url.endsWith('/execute/async')) return ok(null);
+        if (url.endsWith('/element')) return ok({ ELEMENT: 'composer' });
+        if (url.endsWith('/screenshot')) return ok('YWJj');
+        if (!url.endsWith('/execute/sync')) throw new Error('Unexpected WebDriver request');
+        const { script } = JSON.parse(init.body);
+        if (older || process.env.OUTCOME === 'failed') {
+          return Response.json({ value: {
+            error: older ? 'no such window' : 'invalid session id', message: 'PRIVATE',
+          } }, { status: 500 });
+        }
+        const document = {
+          readyState: 'complete', visibilityState: 'visible',
+          querySelector: () => ({ innerText: 'PRIVATE', querySelectorAll: () => [],
+            getAttribute: () => 'bbbbbbb' }),
+        };
+        return ok(runInNewContext('(function(){' + script + '})()', { document }));
+      };
+    };
+    if (process.env.OUTCOME === 'blocked') {
+      DirectWebDriver.prototype.close = async () => { throw new Error('PRIVATE'); };
+    }
+    await import('./packaged-start.e2e.js');
+  `,
+    );
+    const child = spawnSync(process.execPath, ['--import', 'tsx', entry], {
+      cwd: root,
+      timeout: 20000,
+      encoding: 'utf8',
+      env: {
+        HOME: root,
+        TMPDIR: root,
+        PATH: process.env.PATH,
+        OUTCOME: outcome,
+        STATION_TAURI_E2E_OLDER_BINARY: older,
+        STATION_TAURI_E2E_BINARY: current,
+        STATION_TAURI_E2E_OLDER_SHA: 'a'.repeat(40),
+        STATION_TAURI_E2E_SOURCE_SHA: 'b'.repeat(40),
+      },
+    });
+    assert.equal(child.status, 1);
+    const raw = readFileSync(
+      join(output, 'packaged-start/result.json'),
+      'utf8',
+    );
+    assert.ok(
+      ![root, 'PRIVATE'].some((value) =>
+        (child.stdout + child.stderr + raw).includes(value),
+      ),
+    );
+    const report = JSON.parse(raw);
+    assert.deepEqual(report, JSON.parse(child.stdout));
+    assert.equal(report.failure.errorKind, 'no such window');
+    assert.equal(report.failure.homeStep, 'ready-state');
+    assert.deepEqual(
+      report.launches.map((launch: { role: string }) => launch.role),
+      ['older'],
+    );
+    assert.deepEqual(report.starts, []);
+    assert.deepEqual(report.pages, []);
+    assert.equal(report.cut, undefined);
+    const second = report.currentStartup;
+    assert.equal(second.outcome, outcome);
+    assert.equal(second.webViewDataMayPersist, true);
+    const next = join(output, 'current-startup/context.json');
+    if (outcome === 'blocked') {
+      assert.equal(report.launches[0].cleanupConfirmed, false);
+      assert.equal(existsSync(next), false);
+      assert.deepEqual(second.launches, []);
+      return;
+    }
+    assert.equal(second.launches.length, 1);
+    assert.equal(second.launches[0].cleanupConfirmed, true);
+    const a = JSON.parse(readFileSync(join(output, 'context.json'), 'utf8'));
+    const b = JSON.parse(readFileSync(next, 'utf8'));
+    assert.equal(a.binary, older);
+    assert.equal(b.binary, current);
+    assert.notEqual(a.stationHome, b.stationHome);
+    assert.notEqual(a.instance, b.instance);
+    assert.ok(!existsSync(b.stationRoot));
+    const ports = (context: typeof a) => [
+      ...Array.from({ length: 8 }, (_, i) => context.serverPort + i),
+      context.uiPort,
+      context.driverPort,
+    ];
+    assert.equal(new Set([...ports(a), ...ports(b)]).size, 20);
+    if (outcome === 'passed') {
+      assert.equal(second.starts.length, 1);
+      assert.equal(second.starts[0].version, 'bbbbbbb');
+      assert.equal(second.failure, undefined);
+    } else {
+      assert.deepEqual(second.starts, []);
+      assert.equal(second.failure.errorKind, 'invalid session id');
+    }
+  },
+);
+
 test.skipIf(process.platform === 'win32').each([
   {
     name: 'kills a delayed sidecar descendant before removing the shell fixture root',

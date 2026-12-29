@@ -509,6 +509,7 @@ export async function stopTauriShellFixtureResources(input: {
   appLog: ReturnType<typeof createWriteStream>;
   stationRoot: string;
   onReceipt?: (receipt: TauriShellFixtureCleanupReceipt) => void;
+  onCleanupConfirmed?: () => void;
   onProcessGroupSettled?: (stationRoot: string) => Promise<void>;
 }) {
   const errors: unknown[] = [];
@@ -658,6 +659,10 @@ export async function stopTauriShellFixtureResources(input: {
   if (errors.length === 1) throw errors[0];
   if (errors.length)
     throw new AggregateError(errors, 'Tauri shell fixture cleanup failed');
+  // A receipt alone can accompany a failed cleanup. Signal only after all
+  // checks, including launcher exit, log close and the quiet period.
+  if (child.pid && processGroupSettled && fixtureRootRemoved)
+    input.onCleanupConfirmed?.();
 }
 
 export function createMemoizedTauriShellFixtureStop(input: {
@@ -666,6 +671,7 @@ export function createMemoizedTauriShellFixtureStop(input: {
   appLog: ReturnType<typeof createWriteStream>;
   stationRoot: string;
   onReceipt?: (receipt: TauriShellFixtureCleanupReceipt) => void;
+  onCleanupConfirmed?: () => void;
   onProcessGroupSettled?: (stationRoot: string) => Promise<void>;
 }) {
   let stopTask: Promise<void> | undefined;
@@ -677,6 +683,10 @@ export function createMemoizedTauriShellFixtureStop(input: {
 
 export interface TauriShellFixtureOptions {
   onProcessStarted?: () => void;
+  onCleanupConfirmed?: () => void;
+  /** Keep a packaged comparison's launches on disjoint ports. */
+  usedPorts?: Set<number>;
+  separateStartupLogs?: boolean;
   /**
    * Runs once the fixture home and saved Station store exist and before the
    * app starts, for a lane that puts something in the home first, such as
@@ -730,15 +740,32 @@ function protectForCurrentUser(path: string) {
   });
 }
 
+async function fixturePorts(used?: Set<number>) {
+  if (!used) {
+    const serverPort = await findFreePortBlock(8);
+    const uiPort = await findFreePortOutside(serverPort, 8);
+    const driverPort = await findFreePortOutside(uiPort, 1);
+    return { serverPort, uiPort, driverPort };
+  }
+  for (let attempt = 0; attempt < 10; attempt++) {
+    const serverPort = await findFreePortBlock(10);
+    const ports = Array.from({ length: 10 }, (_, i) => serverPort + i);
+    if (ports.some((port) => used.has(port))) continue;
+    for (const port of ports) used.add(port);
+    return { serverPort, uiPort: serverPort + 8, driverPort: serverPort + 9 };
+  }
+  throw new Error('No independent shell fixture ports available.');
+}
+
 export async function startTauriShellFixture(
   options: TauriShellFixtureOptions = {},
 ): Promise<TauriShellFixture> {
   const root = resolve(import.meta.dirname, '../..');
   const binary = process.env.STATION_TAURI_E2E_BINARY;
   if (!binary) throw new Error('STATION_TAURI_E2E_BINARY is required.');
-  const serverPort = await findFreePortBlock(8);
-  const uiPort = await findFreePortOutside(serverPort, 8);
-  const driverPort = await findFreePortOutside(uiPort, 1);
+  const { serverPort, uiPort, driverPort } = await fixturePorts(
+    options.usedPorts,
+  );
   const remotePort = serverPort + 4;
   const framePort = serverPort + 5;
   const blockedPort = serverPort + 6;
@@ -827,7 +854,12 @@ export async function startTauriShellFixture(
   // protected and grants the current user alone, as the app itself writes
   // it; `mode` does not set that on Windows, so the seeded file is given it.
   protectForCurrentUser(join(profileDirectory, 'profiles.json'));
-  const outputDir = join(root, '.kontourai', 'tauri-shell-e2e');
+  const outputDir = join(
+    root,
+    '.kontourai',
+    'tauri-shell-e2e',
+    options.separateStartupLogs ? 'current-startup' : '',
+  );
   mkdirSync(outputDir, { recursive: true });
   writeFileSync(
     join(outputDir, 'context.json'),
@@ -893,6 +925,7 @@ export async function startTauriShellFixture(
       appLog,
       stationRoot,
       onProcessGroupSettled: options.onProcessGroupSettled,
+      onCleanupConfirmed: options.onCleanupConfirmed,
     }).catch((cleanupError) => {
       throw new AggregateError(
         [error, cleanupError],
@@ -920,6 +953,7 @@ export async function startTauriShellFixture(
       appLog,
       stationRoot,
       onProcessGroupSettled: options.onProcessGroupSettled,
+      onCleanupConfirmed: options.onCleanupConfirmed,
       onReceipt: (receipt) => {
         cleanupReceipt = receipt;
       },
