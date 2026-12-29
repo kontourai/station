@@ -625,6 +625,8 @@ main push, `PR: CI` still runs its classifier, then
 `scripts/ci-merge-group-verdict.mjs` skips the heavy lane only when the newest
 merge-group run for that exact SHA succeeded, its queue base equals the push's
 `before`, and its `fast-checks` and `Merge-queue regression` jobs succeeded.
+That proof covers one landing only. If an earlier landing is still unproven, the
+lane runs over both ([main landings](#landing-without-the-merge-queue)).
 Direct or admin pushes, pushes carrying several queue entries, and any API
 error or unexpected response keep the classifier's full lane. Every answer an
 ordinary push cannot produce (a failed, refused or unreadable lookup, a
@@ -821,7 +823,7 @@ also serve release/Nightly callers and the shared delivery-validation workflow.
 | [`browser-journeys.yml`](../../.github/workflows/browser-journeys.yml) | Browser journeys result | **Main: Browser journeys** | daily at 07:37 UTC (`37 7 * * *`) and manual dispatch on main. |
 | [`browser-specs.yml`](../../.github/workflows/browser-specs.yml) | Browser specs result | **Tool: Browser specs** | manual dispatch from `main`. |
 | [`build-android.yml`](../../.github/workflows/build-android.yml) | Build Android verification artifact | **Main: Android build** | main pushes (path filtered); manual dispatch. |
-| [`build-ios.yml`](../../.github/workflows/build-ios.yml) | Build iOS verification artifact | **PR: iOS build** | PR events (build skipped for drafts and the release PR); merge queue; main pushes (classifier-filtered: UI-only landings); manual dispatch. |
+| [`build-ios.yml`](../../.github/workflows/build-ios.yml) | Build iOS verification artifact | **PR: iOS build** | PR events (build skipped for drafts and the unarmed release PR); merge queue; main pushes (classifier-filtered: UI-only landings, and native ones the merge queue did not build); manual dispatch. |
 | [`ci-extended.yml`](../../.github/workflows/ci-extended.yml) | CI Extended | **Tool: CI extended** | manual dispatch. |
 | [`ci.yml`](../../.github/workflows/ci.yml) | CI | **PR: CI** | PR events; merge queue; main pushes (heavy lane skipped when the merge queue already verified that exact SHA and base); manual dispatch. |
 | [`container-smoke.yml`](../../.github/workflows/container-smoke.yml) | Container smoke | **Main: Container smoke** | main pushes; manual dispatch. |
@@ -874,7 +876,7 @@ also serve release/Nightly callers and the shared delivery-validation workflow.
 | [`source-availability.yml`](../../.github/workflows/source-availability.yml) | Source availability | **Main: Source availability** | main pushes. |
 | [`starved-pr-report.yml`](../../.github/workflows/starved-pr-report.yml) | Starved pull request report | **Repo: Starved PR report** | UTC schedule: `17 * * * *`; manual dispatch. |
 | [`testflight-delivery.yml`](../../.github/workflows/testflight-delivery.yml) | Deliver iOS TestFlight channel | **Release: TestFlight delivery** | reused by `Nightly: Native cohort`, `Nightly: Native staging`, `Release: Stage`, `Release: Internal TestFlight cohort`. |
-| [`windows-pr-verification.yml`](../../.github/workflows/windows-pr-verification.yml) | Windows PR Verification | **PR: Windows** | PR events (floor skipped for drafts and the release PR); merge queue. |
+| [`windows-pr-verification.yml`](../../.github/workflows/windows-pr-verification.yml) | Windows PR Verification | **PR: Windows** | PR events (floor skipped for drafts and the unarmed release PR); merge queue; main pushes (floor skipped when the merge queue already verified that exact SHA). |
 | [`windows-vitest-diagnostic.yml`](../../.github/workflows/windows-vitest-diagnostic.yml) | Windows Full Vitest Diagnostic | **Tool: Windows full vitest diagnostic** | manual dispatch. |
 
 ### Retirement candidates for owner review
@@ -1404,9 +1406,48 @@ pull request and confirm its `Decide whether the heavy checks run` step prints
 prints which path it took: `head already verified: cheap`, `not verified:
 heavy` or `status unreadable: heavy`.
 
-The browser step also defers PRs confined to docs, changesets and UI or
-shared test sources. Its base-controlled classifier defaults to running.
-The merge group runs the full smoke before it can pass.
+Every heavy run executes the full browser smoke and the full Windows floor. No
+part of them is left to the merge queue, because the same run has to be enough
+for a landing without it.
+
+### Landing without the merge queue
+
+The checks below work with and without the merge queue. The ruleset decides
+which of them GitHub requires.
+
+**On a pull request** the source publisher sets a second status,
+`Landing proof`. It succeeds only when all of this is true for the exact head:
+
+- One `PR: CI` run holds everything: the sharded affected-test plan valid for
+  that head, all its shards, statics, the browser journeys, the repository
+  source scans, and the cold Home start measured against the merge base. The
+  `fast-checks` job judges that and records it in the step
+  `Record complete landing proof`; the publisher reads only that record.
+- The newest `PR: Windows` run passed its complete floor.
+- The newest `PR: iOS build` run built, or the trusted classifier confirmed that
+  no native input changed.
+
+An empty test selection, no UI build input and no native input are results: the
+plan or classifier says so. A skipped, missing, deferred, cancelled or
+unmeasured part is not. The status stays pending for a fork, for a run from
+before these checks, and while another open pull request on the same commit
+lacks its own proof. Landing does not chase main: a proof stays valid while
+its base is an ancestor of main.
+
+**On main** every push is judged by `Main landing verdict` (`PR: CI`) and
+`Windows landing verdict` (`PR: Windows`). Runs coalesce: one runs, one waits,
+and a newer landing replaces the waiting one. The checked range starts at the
+newest main commit whose verdict was green, so a replaced or red landing stays
+in the range until a later run has passed over it. For commits from before
+these verdicts, the merge queue's proof of that exact commit counts instead.
+[`main-landing-base.mjs`](../../scripts/main-landing-base.mjs) fails the run when
+it cannot prove a starting point. A commit that the merge queue already proved
+is not checked twice, unless an earlier landing is still unproven. The iOS push
+run builds native inputs too, unless the queue already built that commit.
+
+These verdicts have the same bounds as the merge queue: tests that the plan
+defers belong to the full regression, which a release still needs on its exact
+commit. The start size is judged per pull request, not again on main.
 
 On merge groups alone, a failed shard stops its matrix siblings.
 The shards and statics check the public jobs API with

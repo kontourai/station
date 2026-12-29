@@ -63,6 +63,8 @@ import {
   HEAVY_CHECKS_DEFERRED_RUN,
   HEAVY_CHECKS_RAN_RUN,
   isOptionalChromiumCacheRestore,
+  LANDING_JUDGE_STEP,
+  LANDING_RECORD_STEP,
   MERGE_INTEGRATION_DECISION_STEP,
   REQUIRED_FAST_CHECKS_AGGREGATE_CONDITION,
   REQUIRED_FAST_CHECKS_STATICS_CONDITION,
@@ -391,7 +393,7 @@ const SAME_REPOSITORY_FAST_CHECKS_CONDITION = `\${{ always() && !cancelled() && 
 const FORK_SMOKE_CONDITION = `\${{ always() && !cancelled() && needs.${ACTIONLINT_ARTIFACT_JOB}.result == 'success' && github.event_name == 'pull_request_target' && (github.event.action != 'edited' || github.event.changes.base) && github.event.action != 'auto_merge_enabled' && github.event.pull_request.head.repo.full_name != github.repository }}`;
 // #2176: the whole-tree source scans run for same-repository pull requests
 // and merge groups. A fork candidate never reaches it (fork-smoke owns forks).
-const REPO_SCANS_CONDITION = `\${{ github.event_name == 'merge_group' || (github.event_name == 'pull_request_target' && (github.event.action != 'edited' || github.event.changes.base) && github.event.action != 'auto_merge_enabled' && github.event.pull_request.head.repo.full_name == github.repository) }}`;
+const REPO_SCANS_CONDITION = `\${{ always() && !cancelled() && (github.event_name == 'merge_group' || github.event_name == 'workflow_dispatch' || needs.classify.outputs.heavy == 'true' || (github.event_name == 'pull_request_target' && (github.event.action != 'edited' || github.event.changes.base) && (github.event.action != 'auto_merge_enabled' || vars.STATION_PR_HEAVY_CHECKS == 'when-armed' && needs.pr-admission.outputs.heavy != 'false') && github.event.pull_request.head.repo.full_name == github.repository)) }}`;
 const PULL_REQUEST_TARGET = 'pull_request_target';
 const MERGE_GROUP = 'merge_group';
 const MERGE_GROUP_TYPES = ['checks_requested'];
@@ -446,6 +448,7 @@ const PRIMARY_ROUTER_JOBS = new Set([
   'full-regression',
   'manual-completion-diagnostics',
   'repo-scans',
+  'main-landing-verdict',
   'diff',
   'merge-queue-regression',
 ]);
@@ -963,24 +966,38 @@ function isExactDocsGateCall(file, jobId, job) {
   );
 }
 
-// Queue-only observers read this run's metadata with actions: read. The
-// verdict has no token permissions. None may check out or run candidate code.
-const IOS_OBSERVERS = new Map([
+// Jobs beside the candidate that never check out or run candidate code. The
+// queue and landing observers read run data with actions: read, on main only
+// or without a checkout; the verdicts have no token permissions. Each job is
+// pinned whole, so any change needs a reviewed new digest.
+const CANDIDATE_FREE_JOBS = new Map([
   [
-    'confirm-first',
-    'd9be7debe77efe24d481ede020930c58c7737e892442291c896f6d1a4656c352',
+    'build-ios.yml#queue-verdict',
+    '362847d4754fa81d24b8ebc0838b2e02d3cecb25380efba3a146a6d64a047ddf',
   ],
   [
-    'confirm-second',
-    '98fe384f6c60a8207e23aadf91f8cc7bac72c26debc79e732ccb44b47a1e3938',
+    'build-ios.yml#confirm-first',
+    'b480ca3739bcef3465e9f0705cccfcfbe526dede1c6c48da1aa38d4a03e26fd9',
   ],
   [
-    'confirm-third',
-    'f0b1e91edd48727a4c0a801968982cbc90e71f3f5fcb1eef8ee3ba7321098c25',
+    'build-ios.yml#confirm-second',
+    '2696dcc13d53f084e5691e6c1b6e6d1fb72d1408dbaca604af0380e978c057c8',
   ],
   [
-    'ios-verdict',
-    '35f39d8f7243bb85fcc122b4eedecc58f36e22103258c0933ef0b999ac17a374',
+    'build-ios.yml#confirm-third',
+    '813762a404cc51ff08076d777443998a31437f0385fe6f37b2601f41fa95c71b',
+  ],
+  [
+    'build-ios.yml#ios-verdict',
+    'b3839b8917899b1925a73069f5af78c45d20f16918dc688684f8a865c12cc4bb',
+  ],
+  [
+    'windows-pr-verification.yml#landing-range',
+    'ffca42582b29ce2e8b5f5801943e22f910e16fc21ddee17be81dfb5bfb3123c8',
+  ],
+  [
+    'windows-pr-verification.yml#windows-landing-verdict',
+    'b3c9e5e3a8962256043b745827f0252d508f565992990c795a522837bbfd0533',
   ],
 ]);
 
@@ -1823,14 +1840,26 @@ const MERGE_GROUP_VERDICT_STEP = Object.freeze({
   },
   run: 'node scripts/ci-merge-group-verdict.mjs',
 });
+/** Reads the same public run data to find where the unchecked range starts. */
+const LANDING_BASE_STEP = Object.freeze({
+  id: 'landing-base',
+  name: 'Find where the unchecked part of main starts',
+  if: "${{ github.event_name == 'push' }}",
+  'timeout-minutes': 3,
+  env: { GH_TOKEN: `\${{ github.token }}` },
+  run: 'node scripts/main-landing-base.mjs --workflow=ci.yml --job="Main landing verdict"',
+});
 
 function classifyWithoutVerdictToken(job) {
   if (job?.if !== EXACT_TARGET_SKIP_GUARDS.classify) return job;
   const stripped = structuredClone(job);
   for (const step of stripped.steps ?? []) {
     if (
-      JSON.stringify(canonicalValue(step)) ===
-      JSON.stringify(canonicalValue(MERGE_GROUP_VERDICT_STEP))
+      [MERGE_GROUP_VERDICT_STEP, LANDING_BASE_STEP].some(
+        (reviewed) =>
+          JSON.stringify(canonicalValue(step)) ===
+          JSON.stringify(canonicalValue(reviewed)),
+      )
     )
       delete step.env.GH_TOKEN;
   }
@@ -2764,6 +2793,7 @@ function fastChecksShardingFindings(file, jobs) {
     if (
       shard.if !== FAST_CHECKS_SHARD_IF ||
       !needsExactly(shard, [
+        'classify',
         'pr-admission',
         FAST_CHECKS_PLAN_JOB,
         ACTIONLINT_ARTIFACT_JOB,
@@ -2843,6 +2873,8 @@ function fastChecksShardingFindings(file, jobs) {
         },
         { name: HEAVY_DEFERRED_STEP, run: HEAVY_CHECKS_DEFERRED_RUN },
         { name: HEAVY_RAN_STEP, run: HEAVY_CHECKS_RAN_RUN },
+        LANDING_JUDGE_STEP,
+        LANDING_RECORD_STEP,
       ],
     );
   }
@@ -2900,7 +2932,12 @@ function actionlintArtifactFindings(file, jobs) {
   const consumers = [
     [
       FAST_CHECKS_SHARD_JOB,
-      ['pr-admission', FAST_CHECKS_PLAN_JOB, ACTIONLINT_ARTIFACT_JOB],
+      [
+        'classify',
+        'pr-admission',
+        FAST_CHECKS_PLAN_JOB,
+        ACTIONLINT_ARTIFACT_JOB,
+      ],
     ],
     [
       FAST_CHECKS_STATICS_JOB,
@@ -3301,10 +3338,6 @@ function primaryCiRouterFindings(file, document) {
           run: CHANGED_SET_CHROMIUM_STEP.run,
         },
         {
-          name: 'Classify duplicate PR feedback',
-          run: 'classifier="$RUNNER_TEMP/feedback.mjs"\nif git show "$BASE_SHA:scripts/classify-ci-change.mjs" > "$classifier" &&\n   result=$(node "$classifier" --scope browser-pr --mode candidate --before "$BASE_SHA" --after "$HEAD_SHA") &&\n   [[ "$result" == \'relevant=false\' ]]; then\n  echo \'Deferring duplicate feedback to the merge queue\'\n  echo \'relevant=false\' >> "$GITHUB_OUTPUT"\nfi\n',
-        },
-        {
           name: 'Check queue before setup',
           run: 'node scripts/check-queue-failure.mjs',
         },
@@ -3527,12 +3560,13 @@ function baseControlledPrWorkflowFindings(file, document, prCapable = false) {
   if (file === SECURITY_ANALYSIS_WORKFLOW)
     findings.push(...securityAnalysisTopologyFindings(file, jobs));
   for (const [jobId, job] of Object.entries(jobs)) {
-    const exactIosObserver =
-      file === '.github/workflows/build-ios.yml' &&
-      IOS_OBSERVERS.has(jobId) &&
-      matchesPolicyDigest(job, IOS_OBSERVERS.get(jobId));
+    const reviewed = CANDIDATE_FREE_JOBS.get(
+      `${file.slice(file.lastIndexOf('/') + 1)}#${jobId}`,
+    );
+    const candidateFree =
+      reviewed !== undefined && matchesPolicyDigest(job, reviewed);
     if (
-      !exactIosObserver &&
+      !candidateFree &&
       job?.permissions !== undefined &&
       !hasOnlyReadContentsPermission(job.permissions)
     )
@@ -3564,7 +3598,7 @@ function baseControlledPrWorkflowFindings(file, document, prCapable = false) {
             ? false
             : file === AGENT_CONTEXT_BUDGET_WORKFLOW
               ? isExactAgentContextBudgetJob(jobId, job)
-              : exactIosObserver ||
+              : candidateFree ||
                 isExactMergeQueueRegressionAggregate(file, jobId, job) ||
                 exactDocsGateCall ||
                 exactDeliveryCall ||

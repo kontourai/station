@@ -112,6 +112,8 @@ function runIosRelevanceShell(
   before: string,
   after: string,
   shell: string = iosRelevanceShell,
+  // A push the merge queue proved, unless a case says otherwise.
+  queueVerified = 'true',
 ) {
   const runnerTemp = join(root, '.runner-temp');
   const githubOutput = join(root, '.github-output');
@@ -122,6 +124,7 @@ function runIosRelevanceShell(
     GITHUB_EVENT_NAME: eventName,
     GITHUB_OUTPUT: githubOutput,
     HEAD_SHA: after,
+    QUEUE_VERIFIED: queueVerified,
     RUNNER_TEMP: runnerTemp,
   });
   if (result.error || result.status !== 0) {
@@ -137,62 +140,6 @@ function runIosRelevanceShell(
 const makeTempDir = trackTempDirs();
 
 describe('exact CI change classification', () => {
-  test.each([
-    ['ci.yml', 'fast-checks-statics', true],
-    ['windows-pr-verification.yml', 'windows-pr-portable', false],
-  ] as const)(
-    '%s defers only safe PR inputs with the base classifier',
-    (file, job, runtimeUi) => {
-      const shell = parse(
-        readFileSync(
-          resolve(import.meta.dirname, '../../.github/workflows', file),
-          'utf8',
-        ),
-      ).jobs[job].steps.find(
-        (step: { id?: string }) => step.id === 'feedback',
-      ).run;
-      const root = makeTempDir('station-feedback-');
-      git(root, ['init', '--initial-branch=main']);
-      git(root, ['config', 'user.email', 'fixture@example.test']);
-      git(root, ['config', 'user.name', 'Fixture']);
-      const base = commitFile(
-        root,
-        'scripts/classify-ci-change.mjs',
-        readFileSync(
-          resolve(import.meta.dirname, '../classify-ci-change.mjs'),
-          'utf8',
-        ),
-        'base',
-      );
-      const decision = (head: string) =>
-        runIosRelevanceShell(root, 'pull_request_target', base, head, shell);
-      const docs = commitFile(root, 'docs/page.md', 'docs', 'docs');
-      expect(decision(docs)).toBe('relevant=false');
-      const ui = commitFile(
-        root,
-        'src-ui/src/components/Pane.tsx',
-        'export {};',
-        'ui',
-      );
-      expect(decision(ui)).toBe(runtimeUi ? '' : 'relevant=false');
-      const mixed = commitFile(
-        root,
-        'src-ui/src/platform/native.ts',
-        'export {};',
-        'native',
-      );
-      expect(decision(mixed)).toBe('');
-      expect(decision('a'.repeat(40))).toBe('');
-      const rewritten = commitFile(
-        root,
-        'scripts/classify-ci-change.mjs',
-        "console.log('relevant=false')",
-        'untrusted',
-      );
-      expect(decision(rewritten)).toBe('');
-    },
-  );
-
   test('separates candidate-only iOS changes from base-only divergence and direct pushes', () => {
     const root = mkdtempSync(join(tmpdir(), 'station-ios-change-range-'));
     withFixtureCleanup(root, () => {
@@ -393,6 +340,19 @@ describe('exact CI change classification', () => {
       expect(runIosRelevanceShell(root, 'push', pushScript, pushNative)).toBe(
         'relevant=false',
       );
+      // Without the queue's proof nothing built this native input yet. An
+      // unreadable or refused proof reads the same.
+      for (const proof of ['false', ''])
+        expect(
+          runIosRelevanceShell(
+            root,
+            'push',
+            pushUi,
+            pushNative,
+            iosRelevanceShell,
+            proof,
+          ),
+        ).toBe('relevant=true');
       expect(runIosRelevanceShell(root, 'push', pushUi, pushNative)).toBe(
         'relevant=false',
       );

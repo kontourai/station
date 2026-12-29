@@ -78,6 +78,7 @@ type State = {
 
 const root = resolve(import.meta.dirname, '../..');
 const REPOSITORY = 'kontourai/station';
+const makeTempDir = trackTempDirs();
 
 function readJobs(
   text = readFileSync(resolve(root, '.github/workflows/ci.yml'), 'utf8'),
@@ -394,6 +395,218 @@ function aggregatorPartResults(jobs: Record<string, Job>, state: State) {
   );
   return result.status;
 }
+
+const COMPLETE = {
+  'fast-checks-plan': { legacy: 'false', 'integration-ready': 'true' },
+  'ui-bundle-delta': { 'first-paint': 'pass' },
+};
+
+/** Runs one step of a job over the simulated needs, as GitHub would. */
+function runStep(
+  jobs: Record<string, Job>,
+  state: State,
+  id: string,
+  name: string,
+) {
+  const step = (
+    jobs[id] as Job & { steps: Array<{ name?: string; run?: string }> }
+  ).steps.find((candidate) => candidate.name === name);
+  const output = join(makeTempDir('station-landing-step-'), 'output');
+  writeFileSync(output, '');
+  const result = spawnSync(
+    'bash',
+    ['--noprofile', '--norc', '-eo', 'pipefail', '-c', String(step?.run)],
+    {
+      encoding: 'utf8',
+      env: {
+        PATH: process.env.PATH ?? '',
+        GITHUB_OUTPUT: output,
+        NEEDS: JSON.stringify(
+          Object.fromEntries(
+            needsOf(jobs[id]).map((need) => [
+              need,
+              {
+                result: state.results.get(need),
+                outputs: state.outputs.get(need),
+              },
+            ]),
+          ),
+        ),
+      },
+      timeout: 30_000,
+      windowsHide: true,
+    },
+  );
+  return { ...result, output: readFileSync(output, 'utf8') };
+}
+
+/** 'complete', or the notice that names what the run lacks. */
+function judgeLanding(jobs: Record<string, Job>, state: State) {
+  const { status, stdout, output } = runStep(
+    jobs,
+    state,
+    'fast-checks',
+    'Judge the complete landing proof',
+  );
+  expect(status).toBe(0);
+  return output === 'complete=true\n' ? 'complete' : stdout;
+}
+
+describe('the landing proof of one run', () => {
+  const jobs = readJobs();
+
+  test.each(EVENTS)(
+    '%s: a complete run proves its commit',
+    (_n, context, outputs) => {
+      const state = simulate(jobs, context, {
+        outputs: { ...outputs, ...COMPLETE },
+      });
+      expect(judgeLanding(jobs, state)).toBe('complete');
+    },
+  );
+
+  test.each<
+    [
+      string,
+      Record<string, Record<string, string>>,
+      Record<string, Result>,
+      string,
+    ]
+  >([
+    ['an unmeasured start', { 'ui-bundle-delta': {} }, {}, 'cold Home'],
+    ['a failed measurement', {}, { 'ui-bundle-delta': 'failure' }, 'cold Home'],
+    [
+      'growth without approval',
+      { 'ui-bundle-delta': { 'first-paint': 'regression' } },
+      {},
+      'cold Home',
+    ],
+    ['red scans', {}, { 'repo-scans': 'failure' }, 'source scans'],
+    ['cancelled scans', {}, { 'repo-scans': 'cancelled' }, 'source scans'],
+    [
+      'a plan that is not valid for this commit',
+      { 'fast-checks-plan': { legacy: 'false', 'integration-ready': 'false' } },
+      {},
+      'integration plan',
+    ],
+    [
+      'a plan without a decision',
+      { 'fast-checks-plan': { legacy: 'false' } },
+      {},
+      'integration plan',
+    ],
+    [
+      'a candidate without the sharded lane',
+      { 'fast-checks-plan': { legacy: 'true', 'integration-ready': 'true' } },
+      {},
+      'sharded test plan',
+    ],
+  ])('%s proves nothing', (_name, outputs, outcomes, reason) => {
+    const state = simulate(jobs, sameRepositoryPr, {
+      outputs: { ...COMPLETE, ...outputs },
+      outcomes,
+    });
+    expect(judgeLanding(jobs, state)).toContain(reason);
+  });
+
+  test.each([
+    ['nothing to measure', { 'first-paint': 'not-applicable' }, {}],
+    [
+      'growth approved for this head',
+      { 'first-paint': 'regression' },
+      { 'paint-approved': 'true' },
+    ],
+  ])('%s is a result, not a gap', (_name, delta, admission) => {
+    const state = simulate(jobs, sameRepositoryPr, {
+      outputs: {
+        ...COMPLETE,
+        'ui-bundle-delta': delta as Record<string, string>,
+        'pr-admission': admission as Record<string, string>,
+      },
+    });
+    expect(judgeLanding(jobs, state)).toBe('complete');
+  });
+
+  test('an empty test selection is a result, not a gap', () => {
+    const state = simulate(jobs, sameRepositoryPr, {
+      outputs: {
+        ...COMPLETE,
+        'fast-checks-plan': { ...COMPLETE['fast-checks-plan'], empty: 'true' },
+      },
+    });
+    expect(state.results.get('fast-checks-shard')).toBe('skipped');
+    expect(aggregatorPartResults(jobs, state)).toBe(0);
+    expect(judgeLanding(jobs, state)).toBe('complete');
+    // The same skip without that answer fails the aggregate.
+    state.outputs.set('fast-checks-plan', COMPLETE['fast-checks-plan']);
+    expect(aggregatorPartResults(jobs, state)).toBe(1);
+  });
+});
+
+describe('the verdict about a commit on main', () => {
+  const jobs = readJobs();
+  const push = { ...sameRepositoryPr, event: 'push' };
+  const base = 'a'.repeat(40);
+  const verdict = (state: State) =>
+    runStep(
+      jobs,
+      state,
+      'main-landing-verdict',
+      'Require every landing check on this commit',
+    ).status;
+  const landed = (
+    classify: Record<string, string>,
+    outcomes: Record<string, Result> = {},
+    landing = 'true',
+  ) =>
+    simulate(jobs, push, {
+      outputs: { ...COMPLETE, classify, 'fast-checks': { landing } },
+      outcomes,
+    });
+
+  test('needs the complete lane, or the answer that nothing needs it', () => {
+    expect(verdict(landed({ heavy: 'true', base }))).toBe(0);
+    expect(verdict(landed({ heavy: 'false', base }))).toBe(0);
+  });
+
+  test.each<[string, State]>([
+    [
+      'a failed lane',
+      landed({ heavy: 'true', base }, { 'fast-checks': 'failure' }),
+    ],
+    ['an incomplete lane', landed({ heavy: 'true', base }, {}, '')],
+    ['an unknown range', landed({ heavy: 'true' })],
+    ['a range that could not be found', landed({}, { classify: 'failure' })],
+    ['no answer about the lane', landed({ base })],
+  ])('refuses %s', (_name, state) => {
+    expect(state.results.get('main-landing-verdict')).toBe('success');
+    expect(verdict(state)).not.toBe(0);
+  });
+
+  test('a cancelled run still answers, and answers no', () => {
+    const state = simulate(jobs, push, {
+      outputs: { ...COMPLETE, classify: { heavy: 'true', base } },
+      cancel: { before: ['classify'], running: [] },
+    });
+    expect(state.results.get('fast-checks')).toBe('success');
+    expect(state.results.get('fast-checks-plan')).toBe('cancelled');
+    expect(aggregatorPartResults(jobs, state)).toBe(1);
+  });
+
+  test('exists only for main', () => {
+    for (const event of [
+      'pull_request_target',
+      'merge_group',
+      'workflow_dispatch',
+    ])
+      expect(
+        simulate(jobs, { ...sameRepositoryPr, event }).results.get(
+          'main-landing-verdict',
+        ),
+        event,
+      ).toBe('skipped');
+  });
+});
 
 describe('fast-checks under GitHub job-status semantics (#2709 re-land)', () => {
   const jobs = readJobs();
@@ -768,10 +981,10 @@ describe('fast-checks under GitHub job-status semantics (#2709 re-land)', () => 
       expect(state.results.get(id), id).toBe('skipped');
   });
 
-  // The repo-scans comments (ci.yml, REPO_SCAN_SUITES) say a red there is
-  // only feedback on a pull request, and that the merge queue runs it and
-  // requires it. A fork pull request never runs it.
-  test('repo-scans is feedback on a pull request and required in the merge queue', () => {
+  // The repo-scans comments (ci.yml, REPO_SCAN_SUITES) say a red there does
+  // not fail the source policy, and that the merge queue, main and the landing
+  // proof require it. A fork pull request never runs it.
+  test('repo-scans is feedback for the source policy and required for landing', () => {
     const red = simulate(jobs, sameRepositoryPr, {
       outcomes: { 'repo-scans': 'failure' },
       outputs: { 'fast-checks-plan': { legacy: 'false', shards: '[1]' } },
@@ -779,8 +992,8 @@ describe('fast-checks under GitHub job-status semantics (#2709 re-land)', () => 
     expect(red.results.get('repo-scans')).toBe('failure');
     for (const id of ['fast-checks', 'source-policy'])
       expect(red.results.get(id), id).toBe('success');
-    for (const id of ['fast-checks', 'source-policy'])
-      expect(ancestors(jobs, id).has('repo-scans'), id).toBe(false);
+    expect(aggregatorPartResults(jobs, red)).toBe(0);
+    expect(judgeLanding(jobs, red)).toContain('the repository source scans');
     expect(ancestors(jobs, 'merge-queue-regression').has('repo-scans')).toBe(
       true,
     );
@@ -1652,7 +1865,6 @@ describe('the pinned actionlint provisioning text, executed (#4748)', () => {
   const INSTALL_STEP = 'Install pinned actionlint';
   const CONSUMERS = ['fast-checks-shard', 'fast-checks-statics', 'fork-smoke'];
   const ARCHIVE = 'actionlint_1.7.12_linux_amd64.tar.gz';
-  const makeTempDir = trackTempDirs();
 
   type Outcome = { status: number; stdout: string; stderr: string };
   /**
@@ -2486,10 +2698,8 @@ describe('heavy pull-request checks switch under GitHub job-status semantics', (
       expect(state.shards.get('fast-checks-shard')).toEqual([1, 2]);
       expect(aggregatorPartResults(jobs, state)).toBe(0);
       expect(aggregateSteps(state)).toEqual(['Record heavy checks ran']);
-      // The push run of that head already scanned it; arming does not repeat.
-      expect(state.results.get('repo-scans')).toBe(
-        armedAtEvent ? 'success' : 'skipped',
-      );
+      // One run holds the whole landing proof, so arming scans again.
+      expect(state.results.get('repo-scans')).toBe('success');
     },
   );
 
@@ -2547,65 +2757,4 @@ describe('heavy pull-request checks switch under GitHub job-status semantics', (
       expect(ran).toEqual(expected);
     },
   );
-
-  /**
-   * The switch unset must plan exactly what ci.yml planned before it existed,
-   * origin/main at f7f8f28e46. Compares job results only, for jobs present
-   * then; delete this case once ci.yml's admission changes for another
-   * reason, since it pins that revision rather than a lasting rule.
-   */
-  test('switch unset: preserve the pre-switch jobs except the consolidated queue publisher and the queued source scans', () => {
-    const baseline = spawnSync(
-      'git',
-      ['show', 'f7f8f28e46:.github/workflows/ci.yml'],
-      { cwd: root, encoding: 'utf8', windowsHide: true },
-    );
-    expect(
-      baseline.status,
-      `pre-switch ci.yml unavailable: ${baseline.stderr}`,
-    ).toBe(0);
-    const before = readJobs(baseline.stdout);
-    const contexts: Array<[string, Context]> = [
-      ['same-repository synchronize', sameRepositoryPr],
-      ['opened', { ...sameRepositoryPr, action: 'opened' }],
-      ['metadata edit', { ...sameRepositoryPr, action: 'edited' }],
-      [
-        'base retarget',
-        { ...sameRepositoryPr, action: 'edited', retarget: true },
-      ],
-      ['fork', fork],
-      ['merge group', { ...sameRepositoryPr, event: 'merge_group' }],
-      ['dispatch', { ...sameRepositoryPr, event: 'workflow_dispatch' }],
-      ['push', { ...sameRepositoryPr, event: 'push' }],
-    ];
-    for (const [name, context] of contexts) {
-      const outputs = {
-        'pr-admission': decided(context),
-        'fast-checks-plan': { legacy: 'false', shards: '[1,2,3]' },
-        classify: { heavy: 'true' },
-      };
-      const now = simulate(jobs, context, { outputs });
-      const then = simulate(before, context, { outputs });
-      const pick = (state: State) =>
-        Object.fromEntries(
-          Object.keys(before).map((id) => [id, state.results.get(id)]),
-        );
-      const expected = pick(then);
-      if (context.event === 'merge_group') {
-        // The regression job now publishes source status on the same runner.
-        expect(expected['source-policy']).toBe('success');
-        expected['source-policy'] = 'skipped';
-        // The queue now runs the source scans, and its required check needs them.
-        expect(expected['repo-scans']).toBe('skipped');
-        expected['repo-scans'] = 'success';
-      }
-      expect(pick(now), name).toEqual(expected);
-      expect(now.shards.get('fast-checks-shard'), name).toEqual(
-        then.shards.get('fast-checks-shard'),
-      );
-      expect(aggregatorPartResults(jobs, now), name).toBe(
-        aggregatorPartResults(before, then),
-      );
-    }
-  });
 });

@@ -10,6 +10,7 @@ import {
   FAST_CHECKS_PROVISIONAL_STEP,
   HEAVY_DEFERRED_STEP,
   HEAVY_RAN_STEP,
+  LANDING_PROOF_STEP,
 } from './source-verification-policy.mjs';
 
 /**
@@ -558,7 +559,7 @@ export const HEAVY_CHECKS_RUN_IF =
   "${{ needs.pr-admission.outputs.heavy != 'false' }}";
 export const BROWSER_FEEDBACK_IF =
   // biome-ignore lint/suspicious/noTemplateCurlyInString: literal GitHub expression.
-  "${{ matrix.part == 'journeys' && needs.pr-admission.outputs.heavy != 'false' && (github.event_name != 'pull_request_target' || steps.feedback.outputs.relevant != 'false') }}";
+  "${{ matrix.part == 'journeys' && needs.pr-admission.outputs.heavy != 'false' }}";
 export const QUEUE_SHARD_FAIL_FAST =
   // biome-ignore lint/suspicious/noTemplateCurlyInString: literal GitHub expression.
   "${{ github.event_name == 'merge_group' }}";
@@ -588,6 +589,7 @@ const FAST_CHECKS_AGGREGATE_NEEDS = [
   'pr-admission',
   ...FAST_CHECKS_PART_JOBS,
   'ui-bundle-delta',
+  'repo-scans',
 ];
 
 function needsList(job) {
@@ -611,14 +613,53 @@ export const MERGE_INTEGRATION_DECISION_STEP = Object.freeze({
   name: 'Decide merge integration from the authoritative plan',
   id: 'merge-decision',
   // biome-ignore lint/suspicious/noTemplateCurlyInString: literal GitHub expression.
-  if: "${{ always() && !cancelled() && github.event_name == 'merge_group' }}",
+  if: "${{ always() && !cancelled() && steps.mode.outputs.legacy == 'false' && needs.pr-admission.outputs.heavy != 'false' }}",
   env: {
-    // biome-ignore lint/suspicious/noTemplateCurlyInString: literal GitHub expression.
-    HEAD_SHA: '${{ github.sha }}',
-    // biome-ignore lint/suspicious/noTemplateCurlyInString: literal GitHub expression.
-    PLAN_BASE: '${{ github.event.merge_group.base_sha }}',
+    HEAD_SHA:
+      // biome-ignore lint/suspicious/noTemplateCurlyInString: literal GitHub expression.
+      "${{ github.event_name == 'pull_request_target' && github.event.pull_request.head.sha || github.sha }}",
+    PLAN_BASE:
+      // biome-ignore lint/suspicious/noTemplateCurlyInString: literal GitHub expression.
+      "${{ github.event_name == 'pull_request_target' && github.event.pull_request.base.sha || github.event_name == 'merge_group' && github.event.merge_group.base_sha || needs.classify.outputs.base || 'origin/main' }}",
   },
   run: 'node scripts/merge-queue-regression-decision.mjs --plan="$RUNNER_TEMP/fast-checks-plan/fast-checks-plan.json" --head="$HEAD_SHA" --base="$PLAN_BASE"',
+});
+
+/**
+ * The aggregate's record of a complete landing proof. The source policy
+ * publishes `Landing proof` from LANDING_PROOF_STEP alone, so both steps are
+ * pinned: judge first, record only its exact answer.
+ */
+export const LANDING_JUDGE_STEP = Object.freeze({
+  name: 'Judge the complete landing proof',
+  id: 'landing',
+  if: HEAVY_CHECKS_RUN_IF,
+  // biome-ignore lint/suspicious/noTemplateCurlyInString: literal GitHub expression.
+  env: { NEEDS: '${{ toJSON(needs) }}' },
+  run: `missing=$(echo "$NEEDS" | jq -r '
+  [
+    (if .["fast-checks-plan"].outputs.legacy != "false" then "the sharded test plan" else empty end),
+    (if .["fast-checks-plan"].outputs["integration-ready"] != "true" then "a valid integration plan" else empty end),
+    (if .["repo-scans"].result != "success" then "the repository source scans" else empty end),
+    (if .["pr-admission"].result == "skipped" or
+        (.["ui-bundle-delta"].result == "success" and
+          (.["ui-bundle-delta"].outputs["first-paint"] |
+            . == "pass" or . == "not-applicable" or
+            (. == "regression" and $paint == "true")))
+     then empty else "the cold Home start size" end)
+  ] | join(", ")' --arg paint "$(echo "$NEEDS" | jq -r '.["pr-admission"].outputs["paint-approved"] // ""')")
+if [ -n "$missing" ]; then
+  echo "::warning title=No landing proof::This run lacks $missing. Merge main if the branch is older than these checks; otherwise read that job and re-run it."
+  exit 0
+fi
+echo "complete=true" >> "$GITHUB_OUTPUT"
+`,
+});
+export const LANDING_RECORD_STEP = Object.freeze({
+  name: LANDING_PROOF_STEP,
+  // biome-ignore lint/suspicious/noTemplateCurlyInString: literal GitHub expression.
+  if: "${{ steps.landing.outputs.complete == 'true' }}",
+  run: 'echo "every landing check ran on this commit"',
 });
 
 /** This restore is optional; the following Chromium install remains required. */
@@ -752,6 +793,28 @@ export function collectRequiredBrowserSmokeFindings(workflowText) {
       'Required fast-checks must record whether the heavy checks ran for the source policy.',
     );
 
+  const pinned = (step, expected) =>
+    step &&
+    sameList(Object.keys(step).sort(), Object.keys(expected).sort()) &&
+    Object.entries(expected).every(
+      ([key, value]) => JSON.stringify(step[key]) === JSON.stringify(value),
+    );
+  const judged = steps(job).findIndex((step) => step?.id === 'landing');
+  if (
+    marker(LANDING_JUDGE_STEP.name).length !== 1 ||
+    marker(LANDING_RECORD_STEP.name).length !== 1 ||
+    judged <= steps(job).indexOf(aggregate[0]) ||
+    !pinned(steps(job)[judged], LANDING_JUDGE_STEP) ||
+    !pinned(steps(job)[judged + 1], LANDING_RECORD_STEP) ||
+    !sameList(Object.keys(job.outputs ?? {}), ['landing']) ||
+    job.outputs.landing !== `\${{ steps.landing.outputs.complete }}` ||
+    jobs['ui-bundle-delta']?.outputs?.['first-paint'] !==
+      `\${{ steps.delta.outputs.first-paint }}`
+  )
+    findings.push(
+      'fast-checks must record a landing proof only after judging every landing check present and passed.',
+    );
+
   for (const [partId, condition, partNeeds] of [
     [
       'fast-checks-plan',
@@ -844,6 +907,7 @@ export function collectRequiredBrowserSmokeFindings(workflowText) {
     shard.if !== FAST_CHECKS_SHARD_IF ||
     swallowsFailure(shard) ||
     !sameList(needsList(shard), [
+      'classify',
       'pr-admission',
       'fast-checks-plan',
       ACTIONLINT_ARTIFACT_JOB,

@@ -23,6 +23,14 @@ on:
 permissions:
   contents: read
 
+# Landing checks on main coalesce: one runs, one waits, and a newer landing
+# replaces the waiting one. Nothing is lost, because the checked range starts
+# at the newest main commit with a green verdict
+# (scripts/main-landing-base.mjs). Every other run has a group of its own.
+concurrency:
+  group: ${{ github.event_name == 'push' && 'ci-main-landing' || format('ci-run-{0}', github.run_id) }}
+  cancel-in-progress: false
+
 # A minute without one byte per second lets Git return control to the
 # checkout action for a retry. Bound the whole step as well, so short
 # publishers still have time to report a failure.
@@ -52,7 +60,11 @@ jobs:
       # exact SHA and base already passed fast-checks and Merge-queue
       # regression; direct pushes, batches and any lookup failure keep the
       # classifier's answer.
-      heavy: ${{ steps.merge-group-verdict.outputs.verified == 'true' && 'false' || steps.classify.outputs.heavy }}
+      # That proof covers only the push's own range. If an earlier landing is
+      # still unproven, the range starts before it and the lane runs.
+      heavy: ${{ steps.merge-group-verdict.outputs.verified == 'true' && steps.landing-base.outputs.base == github.event.before && 'false' || steps.classify.outputs.heavy }}
+      # Where the unchecked part of main starts; empty on dispatch.
+      base: ${{ steps.landing-base.outputs.base }}
       container: ${{ steps.classify.outputs.container }}
       classification: ${{ steps.classify.outputs.classification }}
     steps:
@@ -70,10 +82,19 @@ jobs:
           node-version-file: .nvmrc
           package-manager-cache: false
 
-      - id: classify
-        name: Classify the complete before..sha diff
+      # Not fail-open: a verdict over the wrong range would be worse than none.
+      - id: landing-base
+        name: Find where the unchecked part of main starts
+        if: ${{ github.event_name == 'push' }}
+        timeout-minutes: 3
         env:
-          BEFORE: ${{ github.event.before || '0000000000000000000000000000000000000000' }}
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/main-landing-base.mjs --workflow=ci.yml --job="Main landing verdict"
+
+      - id: classify
+        name: Classify the complete unchecked diff
+        env:
+          BEFORE: ${{ steps.landing-base.outputs.base || '0000000000000000000000000000000000000000' }}
           AFTER: ${{ github.sha }}
         run: node scripts/classify-ci-change.mjs --before "$BEFORE" --after "$AFTER" >> "$GITHUB_OUTPUT"
 
@@ -354,7 +375,7 @@ jobs:
       - name: Run legacy unsharded ci:fast
         if: ${{ steps.mode.outputs.legacy == 'true' }}
         env:
-          STATION_CI_FAST_BASE: ${{ github.event_name == 'pull_request_target' && github.event.pull_request.base.sha || github.event_name == 'merge_group' && github.event.merge_group.base_sha || github.event.before || 'origin/main' }}
+          STATION_CI_FAST_BASE: ${{ github.event_name == 'pull_request_target' && github.event.pull_request.base.sha || github.event_name == 'merge_group' && github.event.merge_group.base_sha || needs.classify.outputs.base || 'origin/main' }}
           STATION_TYPECHECK_SLOTS: '4'
         run: npm run ci:fast
 
@@ -367,7 +388,7 @@ jobs:
           # retain its fixed four-way split; older planners ignore this opt-in.
           STATION_FAST_CHECKS_ADAPTIVE_SHARDS: 'true'
           STATION_FAST_CHECKS_SKIP_EMPTY_SHARDS: 'true'
-          STATION_CI_FAST_BASE: ${{ github.event_name == 'pull_request_target' && github.event.pull_request.base.sha || github.event_name == 'merge_group' && github.event.merge_group.base_sha || github.event.before || 'origin/main' }}
+          STATION_CI_FAST_BASE: ${{ github.event_name == 'pull_request_target' && github.event.pull_request.base.sha || github.event_name == 'merge_group' && github.event.merge_group.base_sha || needs.classify.outputs.base || 'origin/main' }}
           # Parity with the lane step's env (review F1). #5884: 2, as in
           # fast-checks-statics (see the comment on its "Run fast CI lane" step).
           STATION_TYPECHECK_SLOTS: '2'
@@ -390,15 +411,15 @@ jobs:
       # obligations stay explicit; exhaustive qualification runs on main.
       - name: Decide merge integration from the authoritative plan
         id: merge-decision
-        if: ${{ always() && !cancelled() && github.event_name == 'merge_group' }}
+        if: ${{ always() && !cancelled() && steps.mode.outputs.legacy == 'false' && needs.pr-admission.outputs.heavy != 'false' }}
         env:
-          HEAD_SHA: ${{ github.sha }}
-          PLAN_BASE: ${{ github.event.merge_group.base_sha }}
+          HEAD_SHA: ${{ github.event_name == 'pull_request_target' && github.event.pull_request.head.sha || github.sha }}
+          PLAN_BASE: ${{ github.event_name == 'pull_request_target' && github.event.pull_request.base.sha || github.event_name == 'merge_group' && github.event.merge_group.base_sha || needs.classify.outputs.base || 'origin/main' }}
         run: node scripts/merge-queue-regression-decision.mjs --plan="$RUNNER_TEMP/fast-checks-plan/fast-checks-plan.json" --head="$HEAD_SHA" --base="$PLAN_BASE"
 
   fast-checks-shard:
     name: fast-checks shard ${{ matrix.shard }}
-    needs: [pr-admission, fast-checks-plan, actionlint-artifact]
+    needs: [classify, pr-admission, fast-checks-plan, actionlint-artifact]
     # The status function is load-bearing (#2709 re-land). Without one,
     # GitHub prefixes success(), which is false when ANY ancestor did not
     # succeed -- and `classify` is skipped on every pull_request_target, so
@@ -632,7 +653,7 @@ jobs:
         env:
           SHARD: ${{ matrix.shard }}
           SHARD_COUNT: ${{ needs.fast-checks-plan.outputs.shard-count || '4' }}
-          STATION_CI_FAST_BASE: ${{ github.event_name == 'pull_request_target' && github.event.pull_request.base.sha || github.event_name == 'merge_group' && github.event.merge_group.base_sha || github.event.before || 'origin/main' }}
+          STATION_CI_FAST_BASE: ${{ github.event_name == 'pull_request_target' && github.event.pull_request.base.sha || github.event_name == 'merge_group' && github.event.merge_group.base_sha || needs.classify.outputs.base || 'origin/main' }}
           # #5884: 2 is the slot count the RAM-based default (1 per 8 GiB)
           # picks on this 4 vCPU / ~15.6 GiB runner. This job had been set to 4
           # (station#2621) to use the idle CPUs, but four parallel `tsc` lanes
@@ -770,22 +791,6 @@ jobs:
           tar -xzf "$archive" -C "$RUNNER_TEMP/actionlint"
           echo "$RUNNER_TEMP/actionlint" >> "$GITHUB_PATH"
 
-      - id: feedback
-        name: Classify duplicate PR feedback
-        if: github.event_name == 'pull_request_target'
-        shell: bash
-        env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-        run: |
-          classifier="$RUNNER_TEMP/feedback.mjs"
-          if git show "$BASE_SHA:scripts/classify-ci-change.mjs" > "$classifier" &&
-             result=$(node "$classifier" --scope browser-pr --mode candidate --before "$BASE_SHA" --after "$HEAD_SHA") &&
-             [[ "$result" == 'relevant=false' ]]; then
-            echo 'Deferring duplicate feedback to the merge queue'
-            echo 'relevant=false' >> "$GITHUB_OUTPUT"
-          fi
-
       - run: npm run dependencies:ci
 
 
@@ -826,7 +831,7 @@ jobs:
         if: matrix.part == 'statics'
         id: fast_ci
         env:
-          STATION_CI_FAST_BASE: ${{ github.event_name == 'pull_request_target' && github.event.pull_request.base.sha || github.event_name == 'merge_group' && github.event.merge_group.base_sha || github.event.before || 'origin/main' }}
+          STATION_CI_FAST_BASE: ${{ github.event_name == 'pull_request_target' && github.event.pull_request.base.sha || github.event_name == 'merge_group' && github.event.merge_group.base_sha || needs.classify.outputs.base || 'origin/main' }}
           # #5884: 2 is the slot count the RAM-based default (1 per 8 GiB)
           # picks on this 4 vCPU / ~15.6 GiB runner. This job had been set to 4
           # (station#2621) to use the idle CPUs, but four parallel `tsc` lanes
@@ -842,7 +847,7 @@ jobs:
       - name: Report contract-test changes for review
         if: always() && matrix.part == 'statics'
         env:
-          STATION_REVIEW_BASE: ${{ github.event_name == 'pull_request_target' && github.event.pull_request.base.sha || github.event_name == 'merge_group' && github.event.merge_group.base_sha || github.event.before || 'origin/main' }}
+          STATION_REVIEW_BASE: ${{ github.event_name == 'pull_request_target' && github.event.pull_request.base.sha || github.event_name == 'merge_group' && github.event.merge_group.base_sha || needs.classify.outputs.base || 'origin/main' }}
         run: node scripts/test-contract-review.mjs
 
       # Synthetic fixture only: the reference-hardware lane owns actual
@@ -856,21 +861,21 @@ jobs:
         run: node scripts/check-queue-failure.mjs
 
       # Keep critical browser journeys inside the existing required check.
-      # PRs defer on an explicit cheap run or a non-runtime diff. Every
-      # viable merge group still runs the complete journey set.
+      # Only an explicit cheap run defers them. A run that can verify a head
+      # for landing always runs the complete set, as a merge group does.
       # The separate manual diagnostic below depends on full-regression and
       # cannot supply pre-merge evidence when that manual job is skipped.
       # Its clean instance startup runs build:ui, including the candidate bundle
       # budget, before serving that same fresh build. Do not build it twice.
       - name: Verify critical browser journeys before merge
-        if: ${{ matrix.part == 'journeys' && needs.pr-admission.outputs.heavy != 'false' && (github.event_name != 'pull_request_target' || steps.feedback.outputs.relevant != 'false') }}
+        if: ${{ matrix.part == 'journeys' && needs.pr-admission.outputs.heavy != 'false' }}
         env:
           STATION_UI_BUNDLE_BUDGET: enforce
           VITE_STATION_INTERACTIVE_WORKSPACE_PERFORMANCE: '0'
           STATION_REQUIRED_SOURCE_SHA: ${{ github.event.pull_request.head.sha || github.event.merge_group.head_sha || github.sha }}
           # Journeys that run only when their own files change, here and in
           # the merge queue (`whenChanged` in tests/e2e-manifest.mjs).
-          STATION_PR_SMOKE_BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || github.event.before }}
+          STATION_PR_SMOKE_BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || needs.classify.outputs.base }}
         # With the first-start journeys, the 93 tests took 9m28s on one
         # runner and reached the old 12-minute limit during the last test
         # on a slower runner. Leave room for runner variation.
@@ -906,7 +911,7 @@ jobs:
 
   fast-checks:
     name: ${{ github.event_name == 'pull_request_target' && github.event.action == 'edited' && !github.event.changes.base && 'fast-checks (metadata only)' || 'fast-checks' }}
-    needs: [classify, pr-admission, fast-checks-plan, fast-checks-shard, fast-checks-statics, ui-bundle-delta]
+    needs: [classify, pr-admission, fast-checks-plan, fast-checks-shard, fast-checks-statics, ui-bundle-delta, repo-scans]
     # Source execution aggregate; the trusted source-policy reconciler owns
     # admission independently of metadata-only check-suite replacement.
     # `always()` without `!cancelled()`, deliberately: a
@@ -929,6 +934,8 @@ jobs:
       cancel-in-progress: true
     runs-on: ${{ (vars.STATION_CI_RUNNERS == 'depot' || vars.STATION_CI_RUNNERS == 'depot-queue' && github.event_name == 'merge_group') && 'depot-ubuntu-24.04' || (vars.STATION_CI_RUNNERS == 'blacksmith' || vars.STATION_CI_RUNNERS == 'blacksmith-queue' && github.event_name == 'merge_group') && 'blacksmith-2vcpu-ubuntu-2404' || 'ubuntu-24.04' }}
     timeout-minutes: 10
+    outputs:
+      landing: ${{ steps.landing.outputs.complete }}
     steps:
       # Base-controlled under pull_request_target: this shell comes from the
       # base branch's workflow, so the job-result half of the verdict cannot
@@ -1032,6 +1039,39 @@ jobs:
       - name: Record heavy checks ran
         if: ${{ needs.pr-admission.outputs.heavy != 'false' }}
         run: echo "heavy checks ran on this head"
+
+      # `fast-checks` keeps its meaning while the merge queue adds the rest.
+      # A commit that lands without the queue needs all of it in one run, so
+      # this judges the complete proof and the next step records it. The
+      # source policy publishes `Landing proof` from that record alone. A
+      # missing, skipped, deferred or unmeasured part is never complete.
+      - name: Judge the complete landing proof
+        id: landing
+        if: ${{ needs.pr-admission.outputs.heavy != 'false' }}
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: |
+          missing=$(echo "$NEEDS" | jq -r '
+            [
+              (if .["fast-checks-plan"].outputs.legacy != "false" then "the sharded test plan" else empty end),
+              (if .["fast-checks-plan"].outputs["integration-ready"] != "true" then "a valid integration plan" else empty end),
+              (if .["repo-scans"].result != "success" then "the repository source scans" else empty end),
+              (if .["pr-admission"].result == "skipped" or
+                  (.["ui-bundle-delta"].result == "success" and
+                    (.["ui-bundle-delta"].outputs["first-paint"] |
+                      . == "pass" or . == "not-applicable" or
+                      (. == "regression" and $paint == "true")))
+               then empty else "the cold Home start size" end)
+            ] | join(", ")' --arg paint "$(echo "$NEEDS" | jq -r '.["pr-admission"].outputs["paint-approved"] // ""')")
+          if [ -n "$missing" ]; then
+            echo "::warning title=No landing proof::This run lacks $missing. Merge main if the branch is older than these checks; otherwise read that job and re-run it."
+            exit 0
+          fi
+          echo "complete=true" >> "$GITHUB_OUTPUT"
+
+      - name: Record complete landing proof
+        if: ${{ steps.landing.outputs.complete == 'true' }}
+        run: echo "every landing check ran on this commit"
 
   # Queue heads publish in merge-queue-regression, sharing its runner.
   source-policy:
@@ -1176,9 +1216,13 @@ jobs:
     name: UI entry bundle delta (report only)
     outputs:
       regression: ${{ steps.delta.outputs.regression }}
+      # pass, regression or not-applicable. Empty when nothing was measured,
+      # which the aggregate refuses.
+      first-paint: ${{ steps.delta.outputs.first-paint }}
     # #1703: attribute entry-bundle bytes to the pull request that added them.
     # The report scopes itself before installing and runs alongside fast-checks.
-    # The browser gate measures the composed candidate separately in the queue.
+    # It also compares the cold Home start of the head with its merge base.
+    # Without that measurement a head gets no `Landing proof`.
     needs: pr-admission
     if: ${{ always() && !cancelled() && needs.pr-admission.outputs.heavy != 'false' && github.event_name == 'pull_request_target' && (github.event.action != 'edited' || github.event.changes.base) && (github.event.action != 'auto_merge_enabled' || vars.STATION_PR_HEAVY_CHECKS == 'when-armed') && github.event.pull_request.head.repo.full_name == github.repository }}
     permissions:
@@ -1389,20 +1433,20 @@ jobs:
     # changed-test selection in fast-checks never picks them. They run beside
     # fast-checks rather than inside it, so they neither spend its budget nor
     # wait on it.
-    # On a pull request a red here is early feedback: it is not a required
-    # check and not part of the source-verification verdict. In the merge
-    # queue `Merge-queue regression` requires it: nothing else before landing
-    # runs these suites, and two pull requests that each pass can break a scan
-    # together.
-    # Under STATION_PR_HEAVY_CHECKS every push runs it, and an arming run
-    # skips it since the head's push run already scanned.
-    if: ${{ github.event_name == 'merge_group' || (github.event_name == 'pull_request_target' && (github.event.action != 'edited' || github.event.changes.base) && github.event.action != 'auto_merge_enabled' && github.event.pull_request.head.repo.full_name == github.repository) }}
+    # On a pull request a red here is early feedback for the source policy,
+    # but `Landing proof`, `Merge-queue regression` and `Main landing
+    # verdict` require it. Two pull requests that each pass can break a scan
+    # together, so the queue and main run it on the combined tree.
+    # Under STATION_PR_HEAVY_CHECKS every push runs it, and an arming run runs
+    # it with the other heavy checks: one run holds the whole proof.
+    needs: [classify, pr-admission]
+    if: ${{ always() && !cancelled() && (github.event_name == 'merge_group' || github.event_name == 'workflow_dispatch' || needs.classify.outputs.heavy == 'true' || (github.event_name == 'pull_request_target' && (github.event.action != 'edited' || github.event.changes.base) && (github.event.action != 'auto_merge_enabled' || vars.STATION_PR_HEAVY_CHECKS == 'when-armed' && needs.pr-admission.outputs.heavy != 'false') && github.event.pull_request.head.repo.full_name == github.repository)) }}
     permissions:
       contents: read
     concurrency:
       # Same identity rule as fast-checks: the head sha is part of it, so a
       # run for an older commit can never cancel the current head's run.
-      group: ci-repo-scans-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}-${{ github.event.pull_request.head.sha || github.sha }}-${{ github.event.pull_request.base.sha }}
+      group: ci-repo-scans-${{ github.event_name }}${{ github.event.action == 'auto_merge_enabled' && '-armed' || '' }}-${{ github.event.pull_request.number || github.ref }}-${{ github.event.pull_request.head.sha || github.sha }}-${{ github.event.pull_request.base.sha }}
       cancel-in-progress: true
     runs-on: ${{ (vars.STATION_CI_RUNNERS == 'depot' || vars.STATION_CI_RUNNERS == 'depot-queue' && github.event_name == 'merge_group') && 'depot-ubuntu-22.04-4' || (vars.STATION_CI_RUNNERS == 'blacksmith' || vars.STATION_CI_RUNNERS == 'blacksmith-queue' && github.event_name == 'merge_group') && 'blacksmith-4vcpu-ubuntu-2404' || 'ubuntu-22.04' }}
     # 53 suites measured at 73s wall on a dev host at load ~30 (82-125s at
@@ -1520,6 +1564,34 @@ jobs:
           message='Cold Home first paint: infrastructure failure, not a regression'
           echo "::error::$message"
           echo "$message" >> "$GITHUB_STEP_SUMMARY"
+
+  # The one answer about a commit on main: did everything pass that lies
+  # between the newest green landing and this commit? A replaced or cancelled
+  # run has no green verdict, and the next range then includes its landing
+  # (scripts/main-landing-base.mjs). Windows and iOS answer in their own
+  # workflows. Broad coverage that the plan defers stays with the full
+  # regression, as in the merge queue.
+  main-landing-verdict:
+    name: Main landing verdict
+    needs: [classify, fast-checks]
+    if: ${{ always() && github.event_name == 'push' }}
+    permissions: { contents: read }
+    runs-on: ${{ (vars.STATION_CI_RUNNERS == 'depot' || vars.STATION_CI_RUNNERS == 'depot-queue' && github.event_name == 'merge_group') && 'depot-ubuntu-24.04' || (vars.STATION_CI_RUNNERS == 'blacksmith' || vars.STATION_CI_RUNNERS == 'blacksmith-queue' && github.event_name == 'merge_group') && 'blacksmith-2vcpu-ubuntu-2404' || 'ubuntu-24.04' }}
+    timeout-minutes: 3
+    steps:
+      - name: Require every landing check on this commit
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: |
+          echo "$NEEDS" | jq -r 'to_entries[] | "\(.key): \(.value.result)"'
+          echo "$NEEDS" | jq -e '
+            .classify.result == "success" and
+            (.classify.outputs.base | test("^[0-9a-f]{40}$")) and
+            (
+              (.classify.outputs.heavy == "true" and .["fast-checks"].result == "success" and .["fast-checks"].outputs.landing == "true") or
+              (.classify.outputs.heavy == "false" and .["fast-checks"].result == "skipped")
+            )
+          ' > /dev/null
 
   diff:
     if: github.event_name == 'merge_group'

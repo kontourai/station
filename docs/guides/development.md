@@ -1178,6 +1178,19 @@ gh api repos/kontourai/station/rules/branches/main
   cover native inputs only; a change confined to the rest of `src-ui/` or
   the bundled packages gets its iOS build from the main push, and a red one
   opens a `Main pipeline red: PR: iOS build` tracker.
+- **`Landing proof` is the evidence for landing without the merge queue.**
+  The trusted publisher sets this status next to `Source verification policy`.
+  It turns green only when one run on the exact head ran every landing check
+  and Windows and iOS proved the same head. GitHub counts a skipped required
+  check as passed, so the ruleset must require this name before the queue goes.
+  See [landing without the merge queue](testing.md#landing-without-the-merge-queue).
+- **A fork's change lands through a reviewed maintainer branch.** A fork's own
+  run cannot produce the landing proof. After reviewing the exact fork commit,
+  a maintainer fetches `refs/pull/<n>/head`, pushes that same commit to a branch
+  of this repository, and opens a pull request that names the original. The
+  commits and their authors stay as they are; add a `Co-authored-by` line if
+  the maintainer has to change something. All checks run there. Nothing copies
+  fork code automatically, and no secret reaches it before the review.
 - **Check the two common queue failures before arming.** For changes that
   can reach Home, inspect [first-paint feedback](#cold-home-first-paint) on
   the current head. For overlapping work, fetch main and run

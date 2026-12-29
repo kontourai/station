@@ -3,12 +3,22 @@ import { fetchGitHubEvidence } from './lib/github-evidence-fetch.mjs';
 import { invokedDirectly } from './lib/module-entry.mjs';
 
 const SOURCE_VERIFICATION_CONTEXT = 'Source verification policy';
+/**
+ * What a head needs to land without the merge queue. A name of its own, so
+ * no commit from before it can carry a green one, and a ruleset that requires
+ * it refuses a head without it. `Source verification policy` keeps meaning
+ * "may enter the queue", where the queue runs the rest.
+ */
+export const LANDING_PROOF_CONTEXT = 'Landing proof';
 const CI_PATH = '.github/workflows/ci.yml';
 const PLATFORMS = [
   {
     file: 'windows-pr-verification.yml',
     name: 'PR: Windows',
     job: 'Windows PR portable floor',
+    // Runs with this step could shorten the floor and leave the rest to the
+    // queue, so they are no landing proof.
+    shortenedBy: 'Classify duplicate PR feedback',
   },
   {
     file: 'build-ios.yml',
@@ -40,6 +50,16 @@ const PROVISIONAL_NOTE =
  */
 export const HEAVY_DEFERRED_STEP = 'Record heavy checks deferred until armed';
 export const HEAVY_RAN_STEP = 'Record heavy checks ran';
+/**
+ * ci.yml's fast-checks aggregate runs this step only after its job judged
+ * every landing check present and passed in this one run. GitHub reports a
+ * skipped required job as passed; this record is what makes the difference.
+ */
+export const LANDING_PROOF_STEP = 'Record complete landing proof';
+const LANDING_INCOMPLETE =
+  'This head has no run with every landing check; arm it, or merge main if it is older';
+const FORK_LANDING =
+  'A fork head lands through a reviewed maintainer branch (docs/guides/development.md)';
 export const CHEAP_ONLY_DESCRIPTION =
   'Cheap checks passed; heavy checks run once armed (or add the full-checks label and re-run)';
 /** ci.yml's run-name for `auto_merge_enabled`. */
@@ -115,6 +135,7 @@ function proofRows(jobs) {
                         FAST_CHECKS_PROVISIONAL_STEP,
                         HEAVY_RAN_STEP,
                         HEAVY_DEFERRED_STEP,
+                        LANDING_PROOF_STEP,
                       ].includes(step?.name),
                     )
                     .map((step) => [
@@ -226,6 +247,25 @@ function uninformativeArmRun(run, jobs) {
       job?.name === 'PR source admission' &&
       job.status === 'completed' &&
       job.conclusion !== 'skipped',
+  );
+}
+
+/** The aggregate recorded that this one run holds every landing check. */
+function completeLandingRun(jobs) {
+  const steps = proofJob(jobs, ['fast-checks', 'Fast checks execution'])?.steps;
+  if (!Array.isArray(steps)) return false;
+  const records = steps.filter((step) => step?.name === LANDING_PROOF_STEP);
+  return records.length === 1 && records[0].conclusion === 'success';
+}
+
+/** Failure first, then pending, then success over all owners of one head. */
+function combinedVerdict(verdicts, description) {
+  return (
+    verdicts.find((value) => value.state === 'failure') ??
+    verdicts.find((value) => value.state === 'pending') ?? {
+      state: 'success',
+      description,
+    }
   );
 }
 
@@ -402,13 +442,19 @@ export async function reconcileSourceVerification({
     if (!response.ok) throw new Error(`GitHub API ${response.status}: ${path}`);
     return response.json();
   };
-  const publish = async (verdict) => {
-    const status = { context: SOURCE_VERIFICATION_CONTEXT, ...verdict };
+  const post = async (context, verdict) => {
+    const status = { context, ...verdict };
     if (dryRun)
       console.log(
         JSON.stringify({ dryRun: true, sourceSha: sha, wouldPublish: status }),
       );
     else await request(`statuses/${sha}`, status);
+  };
+  // The landing proof first: if the second write fails, the error path
+  // below still replaces both.
+  const publish = async (verdict, landing) => {
+    if (landing) await post(LANDING_PROOF_CONTEXT, landing);
+    await post(SOURCE_VERIFICATION_CONTEXT, verdict);
     wrote = true;
     return verdict;
   };
@@ -612,7 +658,11 @@ export async function reconcileSourceVerification({
       );
     };
 
-    const platformVerdict = async (platform, owner, examined) => {
+    /**
+     * Null when the platform proved this head, else the verdict that holds
+     * it. `landing` also refuses a proof that could have been shortened.
+     */
+    const platformVerdict = async (platform, owner, examined, landing) => {
       const identity = await platformWorkflow(platform);
       const attempts = (await currentAttempts(identity)).filter(
         (run) =>
@@ -653,6 +703,7 @@ export async function reconcileSourceVerification({
           classifier?.id,
           jobState(classifier),
           markers,
+          landing,
         ]);
         if (
           !(await compatible(base, owner.base.sha)) ||
@@ -669,6 +720,13 @@ export async function reconcileSourceVerification({
           return failure(`${platform.job} failed or was cancelled`);
         if (run.status !== 'completed' || run.conclusion !== 'success')
           return wait;
+        if (
+          landing &&
+          platform.shortenedBy &&
+          (!Array.isArray(job.steps) ||
+            job.steps.some((step) => step?.name === platform.shortenedBy))
+        )
+          return pending(`${platform.job} may have run shortened`);
         if (jobState(job) === 'success') continue;
         // Only the trusted iOS classifier can justify a skipped build.
         // An unarmed, draft or otherwise skipped job is never proof.
@@ -712,6 +770,7 @@ export async function reconcileSourceVerification({
       const attempts = await currentAttempts(workflow);
       const examined = [];
       const verdicts = [];
+      const landings = [];
       for (const owner of owners) {
         let verdict = pending('No source proof for an open exact-head owner');
         const proofs = [];
@@ -773,6 +832,7 @@ export async function reconcileSourceVerification({
               proof,
               compatibleBase,
               cheapOnly: cheapOnlyRun(jobs),
+              landing: completeLandingRun(jobs),
             });
         }
         if (proofs.length) verdict = selectVerdict(proofs);
@@ -787,7 +847,12 @@ export async function reconcileSourceVerification({
           !release
         ) {
           for (const platform of PLATFORMS) {
-            const hold = await platformVerdict(platform, owner, examined);
+            const hold = await platformVerdict(
+              platform,
+              owner,
+              examined,
+              false,
+            );
             if (hold) {
               verdict = hold;
               break;
@@ -795,6 +860,29 @@ export async function reconcileSourceVerification({
           }
         }
         verdicts.push(verdict);
+        // Without the queue there is no later complete run, so this verdict
+        // has none of the exceptions above: no fork smoke, no pre-rollout
+        // proof, no release pull request without its platforms, and no
+        // repository setting that turns the platforms off.
+        let landing = pending(LANDING_INCOMPLETE);
+        if (owner.head.repo.id !== repo.id) landing = pending(FORK_LANDING);
+        else if (proofs.length)
+          landing = selectVerdict(
+            proofs.map((entry) =>
+              entry.proof.state === 'success' && !entry.landing
+                ? { ...entry, proof: pending(LANDING_INCOMPLETE) }
+                : entry,
+            ),
+          );
+        if (landing.state === 'success')
+          for (const platform of PLATFORMS) {
+            const hold = await platformVerdict(platform, owner, examined, true);
+            if (hold) {
+              landing = hold;
+              break;
+            }
+          }
+        landings.push(landing);
       }
       // Merge-group heads do not own live PR heads. Only a genuine synthesized
       // main-queue run can certify that separate identity.
@@ -836,13 +924,17 @@ export async function reconcileSourceVerification({
         );
         examined.push([run.id, run.run_attempt, proofRows(jobs)]);
       }
-      const verdict = verdicts.find((value) => value.state === 'failure') ??
-        verdicts.find((value) => value.state === 'pending') ?? {
-          state: 'success',
-          description: `All exact-owner source proofs succeeded${verdicts.some((value) => value.description.endsWith(PROVISIONAL_NOTE)) ? PROVISIONAL_NOTE : ''}`,
-        };
+      const verdict = combinedVerdict(
+        verdicts,
+        `All exact-owner source proofs succeeded${verdicts.some((value) => value.description.endsWith(PROVISIONAL_NOTE)) ? PROVISIONAL_NOTE : ''}`,
+      );
+      // A merge-group head never lands by this proof, so it gets none.
+      const landing = landings.length
+        ? combinedVerdict(landings, 'Every landing check passed on this head')
+        : undefined;
       return {
         verdict,
+        landing,
         fingerprint: JSON.stringify([
           owners.map(ownerIdentity).sort(),
           attempts.map((run) => [run.id, run.run_attempt, run.run_started_at]),
@@ -858,13 +950,16 @@ export async function reconcileSourceVerification({
         sourceSha: sha,
         evidence: JSON.parse(current.fingerprint),
         verdict: current.verdict,
+        landing: current.landing,
       }),
     );
     if (initial.fingerprint !== current.fingerprint)
       return await publish(
         pending('Source owners or evidence changed during reconciliation'),
+        (initial.landing || current.landing) &&
+          pending('Landing evidence changed during reconciliation'),
       );
-    return await publish(current.verdict);
+    return await publish(current.verdict, current.landing);
   } catch (error) {
     // A failed inventory or API read must invalidate an older success. If the
     // status API itself is unavailable, fail the publisher instead of claiming
@@ -872,6 +967,9 @@ export async function reconcileSourceVerification({
     if (!wrote)
       await publish(
         pending('Source evidence unavailable; reconciliation failed'),
+        eventName === 'merge_group'
+          ? undefined
+          : pending('Landing evidence unavailable; reconciliation failed'),
       );
     throw error;
   }

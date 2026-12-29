@@ -105,7 +105,7 @@ function evaluateGithubIf(expression: string, github: Record<string, unknown>) {
  * than read from one workflow so the three cannot drift together.
  */
 const HEAVY_PR_LANE_GUARD =
-  "github.event_name != 'pull_request_target' || (!github.event.pull_request.draft && (github.event.pull_request.head.ref != 'changeset-release/main' || github.event.pull_request.head.repo.full_name != github.repository || github.event.pull_request.user.login != 'station-automation[bot]') && (vars.STATION_PR_HEAVY_CHECKS != 'when-armed' || github.event.pull_request.head.repo.full_name != github.repository || github.event.action == 'auto_merge_enabled' || github.event.pull_request.auto_merge != null || github.run_attempt > 1 || contains(github.event.pull_request.labels.*.name, 'full-checks')))";
+  "github.event_name != 'pull_request_target' || (!github.event.pull_request.draft && (github.event.pull_request.head.ref != 'changeset-release/main' || github.event.pull_request.head.repo.full_name != github.repository || github.event.pull_request.user.login != 'station-automation[bot]' || github.event.action == 'auto_merge_enabled' || github.event.pull_request.auto_merge != null) && (vars.STATION_PR_HEAVY_CHECKS != 'when-armed' || github.event.pull_request.head.repo.full_name != github.repository || github.event.action == 'auto_merge_enabled' || github.event.pull_request.auto_merge != null || github.run_attempt > 1 || contains(github.event.pull_request.labels.*.name, 'full-checks')))";
 
 /**
  * Evaluates a job-level `if:` made of `github.*` and `needs.*` properties,
@@ -1360,7 +1360,7 @@ describe('CI verification workflow contracts', () => {
     expect(Object.keys(ci.on)).toContain('push');
     const classify = ci.jobs.classify;
     expect(classify.outputs?.heavy).toBe(
-      "${{ steps.merge-group-verdict.outputs.verified == 'true' && 'false' || steps.classify.outputs.heavy }}",
+      "${{ steps.merge-group-verdict.outputs.verified == 'true' && steps.landing-base.outputs.base == github.event.before && 'false' || steps.classify.outputs.heavy }}",
     );
     const steps = classify.steps ?? [];
     const classifyIndex = steps.findIndex((step) => step.id === 'classify');
@@ -3005,7 +3005,7 @@ describe('CI verification workflow contracts', () => {
     );
     expect(ci).toContain(
       // biome-ignore lint/suspicious/noTemplateCurlyInString: literal GitHub expression.
-      "STATION_CI_FAST_BASE: ${{ github.event_name == 'pull_request_target' && github.event.pull_request.base.sha || github.event_name == 'merge_group' && github.event.merge_group.base_sha || github.event.before || 'origin/main' }}",
+      "STATION_CI_FAST_BASE: ${{ github.event_name == 'pull_request_target' && github.event.pull_request.base.sha || github.event_name == 'merge_group' && github.event.merge_group.base_sha || needs.classify.outputs.base || 'origin/main' }}",
     );
     expect(security).toContain(
       // biome-ignore lint/suspicious/noTemplateCurlyInString: literal GitHub expression.
@@ -3807,7 +3807,9 @@ describe('CI verification workflow contracts', () => {
       if?: string;
       steps: Array<{ id?: string; name?: string; if?: string; run?: string }>;
     };
-    expect(floorJob.if).toBe(HEAVY_PR_LANE_GUARD);
+    expect(floorJob.if).toBe(
+      `!cancelled() && (github.event_name != 'push' || needs.landing-range.outputs.needed == 'true') && (${HEAVY_PR_LANE_GUARD})`,
+    );
     const resourceStaging = floorJob.steps.find(
       (step) => step.name === 'Verify desktop resource staging',
     );
@@ -4295,10 +4297,10 @@ describe('iOS verification proves packaged runtime readiness', () => {
       'git show "$BASE_SHA:scripts/classify-ci-change.mjs"',
     );
     expect(ios).toContain(
-      '            pull_request_target|merge_group)\n              scope=ios\n              mode=candidate\n',
+      '            pull_request_target|merge_group)\n              scopes=ios\n              mode=candidate\n',
     );
     expect(ios).toContain(
-      '            push)\n              scope=ios-post-merge\n              mode=direct\n',
+      '            push)\n              scopes=ios-post-merge\n              [[ "$QUEUE_VERIFIED" == true ]] || scopes=\'ios-post-merge ios\'\n              mode=direct\n',
     );
     expect(ios).toContain('--scope "$scope" --mode "$mode"');
     expect(ios).toContain('relevant=true|relevant=false)');
