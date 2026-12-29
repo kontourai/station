@@ -357,6 +357,44 @@ test('a provider render that changes no preference state re-renders no reader', 
   view.unmount();
 });
 
+test('a reachable Station can load preferences while the device reports offline', async () => {
+  onlineManager.setOnline(false);
+  const view = render(tree(client()));
+  try {
+    expect((await screen.findByLabelText('Current theme')).textContent).toBe(
+      'dark',
+    );
+    expect(fixture.patch).not.toHaveBeenCalled();
+  } finally {
+    view.unmount();
+  }
+});
+
+test('trying again cancels a stalled first read and opens with the new preferences', async () => {
+  let first: AbortSignal | undefined;
+  fixture.get.mockImplementationOnce((_base, options) => {
+    first = (options as { signal: AbortSignal }).signal;
+    return new Promise(() => {});
+  });
+  vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+  const view = render(tree(client()));
+  try {
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(6500);
+    });
+    vi.useRealTimers();
+    fireEvent.click(await screen.findByRole('button', { name: 'Try again' }));
+    expect(first?.aborted).toBe(true);
+    expect((await screen.findByLabelText('Current theme')).textContent).toBe(
+      'dark',
+    );
+    expect(fixture.patch).not.toHaveBeenCalled();
+  } finally {
+    vi.useRealTimers();
+    view.unmount();
+  }
+});
+
 test('an initial preference read failure explains loading and retries without writing choices', async () => {
   fixture.get.mockRejectedValueOnce(new Error('Preferences unavailable'));
   const deviceRecord = localStorage.getItem('station-device-settings-v1');

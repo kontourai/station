@@ -1010,7 +1010,9 @@ function TaskWorkspaceContent({
           <TaskActivityList graph={graph} sessions={model.sessionsById} />
           {tab === 'Overview' && (
             <div id="task-deliverables">
-              <TaskRoomResults task={task} />
+              <WorkspacePaneHostOpenContext.Provider value={basisHostOpen}>
+                <TaskRoomResults task={task} />
+              </WorkspacePaneHostOpenContext.Provider>
               {flags.has('work-follow-up') && (
                 <LazyWorkMap task={{ taskId, taskCreatedAt: task.createdAt }} />
               )}

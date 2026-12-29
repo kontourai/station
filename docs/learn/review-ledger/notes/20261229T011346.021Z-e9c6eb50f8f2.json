@@ -1,0 +1,7 @@
+{
+  "revision": "20933180452bcdfd2a73fd1e8571572272c0fe9c",
+
+  "notes": [
+    {"path":"docs/design/mcp-subregistry-curation.md","note":"Reviewed catalog reads and connection controls. The guide adds a browser preference retry, with no changes to the MCP registry, delegation, trust or tool permissions.","inputs":["docs/design/mcp-subregistry-curation.md","docs/guides/connections.md"]}
+  ]
+}
