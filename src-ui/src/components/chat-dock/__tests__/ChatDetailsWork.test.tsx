@@ -328,9 +328,13 @@ test('Open dismisses Details before opening the matching file in the chat checko
   });
   const menu = await openProducedMenu();
   fireEvent.click(within(menu).getByRole('menuitem', { name: 'Open' }));
+  const opening = screen.getByRole('status', { name: 'Opening file' });
+  expect(opening.getAttribute('aria-busy')).toBe('true');
+  expect(open).not.toHaveBeenCalled();
   await waitFor(() =>
     expect(open).toHaveBeenCalledWith('report.txt', undefined),
   );
+  expect(screen.queryByRole('status', { name: 'Opening file' })).toBeNull();
   expect(open).toHaveBeenCalledTimes(1);
   expect(dismiss).toHaveBeenCalledBefore(open);
   expect(screen.queryByRole('dialog')).toBeNull();

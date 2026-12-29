@@ -190,12 +190,11 @@ function ProducedRow({
     row?.kind === 'station-session-output' ? row.output : undefined;
   const isFile = output?.descriptor.kind === 'workspace-file';
   const openFile = useOutputFileOpener(output, onCloseDetails);
-  const pending = isFile ? (
-    <StatusChip tone="active" role="status" running>
-      Opening…
-    </StatusChip>
-  ) : (
-    <SkeletonBlock count={2} label="Loading output" />
+  const pending = (
+    <SkeletonBlock
+      count={1}
+      label={isFile ? 'Opening file' : 'Loading output'}
+    />
   );
   const work = row?.kind === 'station-session-work-item' ? row : undefined;
   const sessionId = output?.ref.sessionId ?? work?.sessionId ?? '';
