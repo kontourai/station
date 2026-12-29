@@ -1068,35 +1068,26 @@ describe('fast-checks shard execution verdicts', () => {
         }),
       );
       const started: string[] = [];
-      const caches = new Set<string>();
-      const run = vi.fn(
-        async (
-          _command: string,
-          args: string[],
-          options: { env: Record<string, string> },
-        ) => {
-          caches.add(options.env.STATION_SHARD_TRANSFORMS);
-          const file = Object.keys(children).find((candidate) =>
-            args.includes(`./${candidate}`),
-          )!;
-          started.push(file);
-          const progress = args.filter((arg) =>
-            arg.endsWith('vitest-process-progress.mjs'),
-          );
-          expect(progress).toHaveLength(
-            file === heavy && process.platform !== 'win32' ? 1 : 0,
-          );
-          const { failed, signal } = children[file];
-          if (signal)
-            return { status: null, signal, launch: { started: true } };
-          const output = args.find((arg) => arg.startsWith('--outputFile='))!;
-          writeFileSync(
-            output.slice('--outputFile='.length),
-            reportFor(file, failed),
-          );
-          return { status: failed ? 1 : 0, launch: { started: true } };
-        },
-      );
+      const run = vi.fn(async (_command: string, args: string[]) => {
+        const file = Object.keys(children).find((candidate) =>
+          args.includes(`./${candidate}`),
+        )!;
+        started.push(file);
+        const progress = args.filter((arg) =>
+          arg.endsWith('vitest-process-progress.mjs'),
+        );
+        expect(progress).toHaveLength(
+          file === heavy && process.platform !== 'win32' ? 1 : 0,
+        );
+        const { failed, signal } = children[file];
+        if (signal) return { status: null, signal, launch: { started: true } };
+        const output = args.find((arg) => arg.startsWith('--outputFile='))!;
+        writeFileSync(
+          output.slice('--outputFile='.length),
+          reportFor(file, failed),
+        );
+        return { status: failed ? 1 : 0, launch: { started: true } };
+      });
       const lines: string[] = [];
       const status = await runFastChecksShardCli(
         ['run', '--plan=plan.json', '--shard=1/1', '--receipt=receipt.json'],
@@ -1118,10 +1109,6 @@ describe('fast-checks shard execution verdicts', () => {
             }),
         },
       );
-      expect(caches.size).toBe(1);
-      const [cache] = caches;
-      expect(basename(cache)).toBe('transforms');
-      expect(() => readdirSync(resolve(cache, '..'))).toThrow();
       return {
         status,
         started,

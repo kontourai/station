@@ -4762,9 +4762,6 @@ least loaded slices, keeping each slice's file count. The checked-in
 [time estimates](../../scripts/lib/fast-checks-timings.json) affect only
 the order in the plan. When no file has an estimate, the original order
 stands. The receipt check still derives each slice from the uploaded plan.
-When a shard runs multiple resource groups, Vitest can reuse module
-transforms in its temporary report directory. Every group still runs its
-tests. Other jobs and later runs do not read that directory.
 
 On the Ubuntu shards, each process-heavy file logs a start when a worker
 begins collection and an end with elapsed milliseconds when its tests finish.

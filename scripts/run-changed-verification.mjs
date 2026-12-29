@@ -1640,15 +1640,6 @@ async function runVitest(
   const executions = [];
   let preparation;
   const reportDirectory = mkdtempSync(join(tmpdir(), 'station-test-changed-'));
-  // Resource groups execute serially on one checkout. Reuse transformed
-  // modules only within this invocation, never between jobs or revisions.
-  const testEnv =
-    plannedExecutions.length > 1 && plannedExecutions[0].kind === 'shard'
-      ? {
-          ...env,
-          STATION_SHARD_TRANSFORMS: join(reportDirectory, 'transforms'),
-        }
-      : env;
   let durable = false;
   let reportsDurable = true;
   try {
@@ -1694,7 +1685,7 @@ async function runVitest(
             ...(processFiles ? { processFiles } : {}),
             processLabel: `Changed Vitest ${execution.resourceGroup}`,
             signal: selection.signal,
-            ...(testEnv ? { env: testEnv } : {}),
+            ...(env ? { env } : {}),
           },
         );
       } catch (error) {
