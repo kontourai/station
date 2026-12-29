@@ -4,6 +4,7 @@ import { DEFAULT_MAX_STEPS } from '../../constants.js';
 import { DEFAULT_SYSTEM_PROMPT } from '../../domain/config-loader.js';
 import { createAgentHooks } from '../../runtime/agents/agent-hooks.js';
 import { assistantTemplate } from '../../runtime/agents/runtime-template-variables.js';
+import { waitForAgentConfiguration } from '../../runtime/plugins/agent-configuration-ready.js';
 import {
   captureRuntimeConfigurationLease,
   requireCurrentRuntimeConfiguration,
@@ -24,6 +25,7 @@ import {
 export async function invokeGlobalPrompt(
   ctx: RuntimeContext,
   payload: {
+    signal?: AbortSignal;
     prompt: string;
     schema: unknown;
     tools?: string[];
@@ -34,6 +36,11 @@ export async function invokeGlobalPrompt(
     visual?: { frames: string[]; check: () => void; signal: AbortSignal };
   },
 ) {
+  await waitForAgentConfiguration(
+    ctx,
+    undefined,
+    payload.signal ?? payload.visual?.signal,
+  );
   const configurationLease = captureRuntimeConfigurationLease(ctx);
   requireCurrentRuntimeConfiguration(ctx, configurationLease);
   const appConfig = ctx.appConfig;

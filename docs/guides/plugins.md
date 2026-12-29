@@ -1578,7 +1578,10 @@ have acted. The text is then "Station can't tell whether this ran. Check before
 you try again." instead. A tool call from an Agent on Station's own engine may be
 silent for 65 minutes and may take twelve hours in all
 ([`callAgentTool`](../../src-server/runtime/mcp/tool-call-deadline.ts)); each
-progress message the server sends starts the 65 minutes again.
+progress message the server sends starts the 65 minutes again. While a form
+from that call waits for you, the silence timer pauses. It starts a fresh
+65 minutes when the form closes. Station gives you an hour to answer, though
+the server can cancel sooner. The twelve hours include time spent on forms.
 
 [kontourai/drops](https://github.com/kontourai/drops) is a complete example: a
 plugin with an Agent, a bundled MCP server called from both the Agent and its

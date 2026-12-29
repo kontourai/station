@@ -1,6 +1,7 @@
 import {
   MODEL_PROVIDER_AMBIGUOUS_CODE,
   MODEL_PROVIDER_AMBIGUOUS_SUMMARY,
+  type RelayPreEffectRefusalCode,
 } from '@kontourai/station-contracts/model-provider-ambiguous';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { outboundStationIdentity } from '../../connections/station-state';
@@ -24,7 +25,7 @@ interface OutboundQueuedTurn {
   createdAt?: number;
   status: 'pending' | 'invoking' | 'accepted' | 'failed' | 'may-have-started';
   lastError?: string;
-  refusalCode?: typeof MODEL_PROVIDER_AMBIGUOUS_CODE;
+  refusalCode?: RelayPreEffectRefusalCode;
   mergedTurns?: readonly { content: string }[];
   /** Written for another Station (its address): waits for that Station. */
   waitingForStation?: string;
@@ -476,7 +477,7 @@ function OutboundDeliveryNote({
                   }
                 }
               : undefined,
-          canRetry: !ambiguous && !isWorkspaceRefusedTurn(turn),
+          canRetry: !turn.refusalCode && !isWorkspaceRefusedTurn(turn),
           retry: () => onRetry(turn.clientTurnId),
           // A message that was not sent is edited in its row, from its menu.
           edit: uncertain ? port.edit : undefined,
@@ -494,6 +495,9 @@ function OutboundDeliveryNote({
           canDiscardUnconfirmed: uncertain,
         }}
       />
+      {state === 'not-sent' && turn.refusalCode && !ambiguous && (
+        <p className="queued-message__delivery-note">{turn.lastError}</p>
+      )}
       {ambiguous && (
         <p className="queued-message__delivery-note">
           {MODEL_PROVIDER_AMBIGUOUS_SUMMARY}{' '}

@@ -145,9 +145,8 @@ const peerConnection: StationConnection = {
   ),
 };
 
-function memoryStorage() {
+function memoryStorage(values = new Map<string, unknown>()) {
   noteCurrentStation(hostStation);
-  const values = new Map<string, unknown>();
   _setOutboundQueueStorage({
     getItem: async (key) => values.get(key),
     setItem: async (key, next) => {
@@ -188,6 +187,49 @@ describe('useSendMessage: durable before the request', () => {
     noteCurrentStation(undefined);
     activeChatsStore.removeChat(chat);
     activeChatsStore.removeChat('peer-stop-tab');
+  });
+
+  it('keeps text after a reload refusal and sends it under a new key only when asked', async () => {
+    const error = new ChatHttpError(
+      new StationHttpError(400, 'configuration changed', {
+        code: 'agent_configuration_changed',
+        kind: 'conflict',
+        failurePhase: 'refused',
+      }),
+      true,
+    );
+    sendExecutionMessageMock.mockRejectedValueOnce(error);
+    const { result } = renderHook(() => useSendMessage('http://api.test'));
+    const content = 'Keep my message';
+    await act(async () => {
+      await result.current(chat, 'codex', undefined, content);
+    });
+    const state = activeChatsStore.getSnapshot()[chat]!;
+    expect(state.input).toBe(content);
+    expect(
+      state.messages?.find((entry) => entry.role === 'user'),
+    ).toMatchObject({
+      content,
+      deliveryNotice: {
+        state: 'not-sent',
+        code: 'agent_configuration_changed',
+        canRetry: false,
+        description:
+          "Your agents changed just now, so this wasn't sent. Send it again.",
+      },
+    });
+    expect(await outboundDispatch.snapshot()).toEqual([]);
+    expect(sendExecutionMessageMock).toHaveBeenCalledOnce();
+    sendExecutionMessageMock.mockResolvedValueOnce(receipt());
+    await act(async () => {
+      await result.current(chat, 'codex', undefined, content);
+    });
+    expect(sendExecutionMessageMock).toHaveBeenCalledTimes(2);
+    const keys = sendExecutionMessageMock.mock.calls.map(
+      ([, body]) => body.clientTurnId,
+    );
+    expect(keys).toEqual([expect.any(String), expect.any(String)]);
+    expect(keys[1]).not.toBe(keys[0]);
   });
 
   it.each(['refused', 'failed', 'indeterminate', undefined] as const)(
@@ -2571,55 +2613,88 @@ describe('useSendMessage: a composed message leaves the composer alone', () => {
     ).toEqual(['kept-key', 'kept-key']);
   });
 
-  it('through the outbox flush: a refused replay stays in the outbox and the composer keeps its newer draft and staged files', async () => {
-    await outboundDispatch.enqueue({
-      clientTurnId: 'flushed-key',
-      sessionId: chat,
-      agentSlug: 'codex',
-      content: 'sent while offline',
-    });
-    sendExecutionMessageMock.mockRejectedValueOnce(
-      new ChatHttpError(400, 'Refused'),
-    );
-    const { result } = renderHook(() => useSendMessage('http://api.test'));
-    await act(async () => {
-      // The flush hook's transport (useOutboundQueueFlush), with the queue's
-      // own claim.
-      await outboundDispatch.flush(async (turn, claim) => {
-        const outcome = await result.current(
-          turn.sessionId,
-          turn.agentSlug,
-          turn.conversationId,
-          turn.content,
-          turn.attachments,
-          turn.ambientContext,
-          turn.clientTurnId,
-          { skipInMemoryQueueOnBusy: true, dispatch: claim },
-        );
-        return outcome && typeof outcome === 'object' && 'kind' in outcome
-          ? outcome
-          : { kind: 'not-invoked' as const };
-      });
-    });
-    expect(sendExecutionMessageMock).toHaveBeenCalledTimes(1);
-    const body = sendExecutionMessageMock.mock.calls[0]?.[1];
-    expect(body).toMatchObject({
-      message: 'sent while offline',
-      clientTurnId: 'flushed-key',
-    });
-    expect(body).not.toHaveProperty('attachmentRefs');
-    // The row still holds the message; the composer was never part of it.
-    expect(await outboundDispatch.snapshot()).toEqual([
-      expect.objectContaining({
+  it.each([
+    ['unclassified', undefined],
+    ['agent_configuration_changed', 'conflict'],
+    ['agent_start_cancelled', 'cancelled'],
+    ['provider_model_unavailable', 'model_unavailable'],
+  ] as const)(
+    'outbox flush: %s keeps the queued message separate from the newer draft and files',
+    async (code, kind) => {
+      const stored = new Map<string, unknown>();
+      memoryStorage(stored);
+      await outboundDispatch.enqueue({
         clientTurnId: 'flushed-key',
+        sessionId: chat,
+        agentSlug: 'codex',
         content: 'sent while offline',
-      }),
-    ]);
-    const state = activeChatsStore.getSnapshot()[chat];
-    expect(state?.input).toBe('my unsent draft');
-    expect(state?.attachments).toEqual([draftFile]);
-    expect(state?.attachmentStages).toEqual([draftStage]);
-  });
+      });
+      sendExecutionMessageMock.mockRejectedValueOnce(
+        kind
+          ? new ChatHttpError(
+              new StationHttpError(400, 'Refused', {
+                code,
+                kind,
+                failurePhase: 'refused',
+              }),
+              true,
+            )
+          : new ChatHttpError(400, 'Refused'),
+      );
+      const { result } = renderHook(() => useSendMessage('http://api.test'));
+      await act(async () => {
+        // The flush hook's transport (useOutboundQueueFlush), with the queue's
+        // own claim.
+        await outboundDispatch.flush(async (turn, claim) => {
+          const outcome = await result.current(
+            turn.sessionId,
+            turn.agentSlug,
+            turn.conversationId,
+            turn.content,
+            turn.attachments,
+            turn.ambientContext,
+            turn.clientTurnId,
+            { skipInMemoryQueueOnBusy: true, dispatch: claim },
+          );
+          return outcome && typeof outcome === 'object' && 'kind' in outcome
+            ? outcome
+            : { kind: 'not-invoked' as const };
+        });
+      });
+      expect(sendExecutionMessageMock).toHaveBeenCalledTimes(1);
+      const body = sendExecutionMessageMock.mock.calls[0]?.[1];
+      expect(body).toMatchObject({
+        message: 'sent while offline',
+        clientTurnId: 'flushed-key',
+      });
+      expect(body).not.toHaveProperty('attachmentRefs');
+      // The row still holds the message; the composer was never part of it.
+      expect(await outboundDispatch.snapshot()).toEqual([
+        expect.objectContaining({
+          clientTurnId: 'flushed-key',
+          content: 'sent while offline',
+        }),
+      ]);
+      if (kind) {
+        // Reopen the saved queue without the previous renderer's live claims.
+        memoryStorage(stored);
+        expect((await outboundDispatch.snapshot())[0]).toMatchObject({
+          status: 'failed',
+          refusalCode: code,
+        });
+        await expect(outboundDispatch.retry('flushed-key')).rejects.toThrow(
+          'Send it again as a new message',
+        );
+        const replay = vi.fn(async () => ({ kind: 'not-invoked' as const }));
+        await outboundDispatch.flush(replay);
+        expect(replay).not.toHaveBeenCalled();
+      }
+      const state = activeChatsStore.getSnapshot()[chat];
+      expect(state?.input).toBe('my unsent draft');
+      expect(state?.attachments).toEqual([draftFile]);
+      expect(state?.attachmentStages).toEqual([draftStage]);
+    },
+  );
 
   it('a Retry of a refused Continue keeps the composer out', async () => {
     sendExecutionMessageMock.mockRejectedValueOnce(

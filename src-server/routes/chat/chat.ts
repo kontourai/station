@@ -1,7 +1,16 @@
 import { randomUUID } from 'node:crypto';
+import { AGENTS_REFRESHING_CODE } from '@kontourai/station-contracts/execution-target';
 import { AMBIGUOUS_DEFAULT_MODEL_CONNECTION_MESSAGE } from '@kontourai/station-contracts/managed-model-binding';
-import { MODEL_PROVIDER_AMBIGUOUS_CODE } from '@kontourai/station-contracts/model-provider-ambiguous';
+import {
+  AGENT_CONFIGURATION_CHANGED_CODE,
+  AGENT_START_CANCELLED_CODE,
+  MODEL_PROVIDER_AMBIGUOUS_CODE,
+} from '@kontourai/station-contracts/model-provider-ambiguous';
 import type { MemoryBrief } from '../../knowledge-store/memory-brief-provider.js';
+import {
+  AgentReloadTimeoutError,
+  waitForAgentConfiguration,
+} from '../../runtime/plugins/agent-configuration-ready.js';
 import { ModelNotOfferedError } from '../../services/connections/model-not-offered-error.js';
 import { ModelProviderAmbiguousError } from '../../services/connections/model-provider-ambiguous-error.js';
 import { NativeMemoryContinuityUnavailableError } from '../../services/orchestration/native-memory-continuity.js';
@@ -34,6 +43,7 @@ import {
   readNativeForegroundRelayCompanion,
   readNativeMemoryRelayCompanion,
   readNativeOutputRelayCompanion,
+  readRelayAdmission,
   readSkillExperienceRelayContext,
 } from '../../runtime/conversation/authorized-turn-correlation.js';
 import {
@@ -290,17 +300,18 @@ export function createChatRoutes(ctx: ChatRuntimeContext) {
       // A chat named by the caller is written to only if the caller may
       // change it, decided before anything is stored or started. Station's
       // own verified relay for that very thread is not asked again.
-      const mayWrite =
-        matchedRelay ||
-        !ctx.mayWriteChatConversation ||
-        typeof rawOptions.conversationId !== 'string' ||
-        !rawOptions.conversationId ||
-        (await ctx.mayWriteChatConversation({
-          request: c.req.raw,
-          slug,
-          conversationId: rawOptions.conversationId,
-        }));
-      if (mayWrite !== true) {
+      const checkWriteAccess = async () => {
+        const mayWrite =
+          matchedRelay ||
+          !ctx.mayWriteChatConversation ||
+          typeof rawOptions.conversationId !== 'string' ||
+          !rawOptions.conversationId ||
+          (await ctx.mayWriteChatConversation({
+            request: c.req.raw,
+            slug,
+            conversationId: rawOptions.conversationId,
+          }));
+        if (mayWrite === true) return;
         nativeForeground?.refuse();
         return mayWrite
           ? c.json(
@@ -308,7 +319,9 @@ export function createChatRoutes(ctx: ChatRuntimeContext) {
               409,
             )
           : c.json({ success: false, error: 'Conversation not found' }, 404);
-      }
+      };
+      const refusal = await checkWriteAccess();
+      if (refusal) return refusal;
       const clientTurnId = _key ?? randomUUID();
       c.header('X-Station-Client-Turn-Id', clientTurnId);
       const submissionDigest = chatTurnSubmissionDigest({
@@ -326,19 +339,70 @@ export function createChatRoutes(ctx: ChatRuntimeContext) {
         options: rawOptions,
         ambientContext,
       });
-      // #4515: the engine this turn would run on, refused before any path
-      // (an active Station agent, a model-override agent, the unavailable
-      // reasons) can start it.
-      const managedRefusal = await managedChatEngineRefusal(ctx, slug);
-      if (managedRefusal) {
+      // A local relay can settle a definite refusal only up to this point.
+      // Request preparation below can already call a provider for retrieval.
+      const admission =
+        matchedRelay && turnCorrelation
+          ? readRelayAdmission(relayHandoff)
+          : undefined;
+      const startSignal = admission
+        ? AbortSignal.any([c.req.raw.signal, admission.signal])
+        : c.req.raw.signal;
+      let configurationLease: RuntimeConfigurationLease | null;
+      try {
+        const key = runtimeAgentKey(slug);
+        await ctx.waitForAgentTools?.(key);
+        const waited = await waitForAgentConfiguration(ctx, key, startSignal);
+        if (waited) {
+          const denied = await checkWriteAccess();
+          if (denied) return denied;
+        }
+        startSignal.throwIfAborted();
+        configurationLease = captureRuntimeConfigurationLease(ctx);
+        // #4515: the engine this turn would run on, refused before any path
+        // (an active Station agent, a model-override agent, the unavailable
+        // reasons) can start it.
+        const managedRefusal = await managedChatEngineRefusal(ctx, slug);
+        if (managedRefusal) {
+          nativeForeground?.refuse();
+          return c.json(managedEngineRefusalBody(managedRefusal), 403);
+        }
+        startSignal.throwIfAborted();
+        requireCurrentRuntimeConfiguration(ctx, configurationLease);
+      } catch (error) {
+        if (admission?.signal.aborted) {
+          nativeForeground?.refuse();
+          return c.json(
+            {
+              success: false,
+              error: 'You stopped this message before it was sent.',
+              code: AGENT_START_CANCELLED_CODE,
+              failurePhase: 'refused' as const,
+            },
+            409,
+          );
+        }
+        if (!(error instanceof RuntimeConfigurationConflictError)) throw error;
         nativeForeground?.refuse();
-        return c.json(managedEngineRefusalBody(managedRefusal), 403);
+        return c.json(
+          {
+            success: false,
+            error: matchedRelay
+              ? "Your agents changed just now, so this wasn't sent. Send it again."
+              : error.message,
+            code:
+              !matchedRelay && error instanceof AgentReloadTimeoutError
+                ? AGENTS_REFRESHING_CODE
+                : AGENT_CONFIGURATION_CHANGED_CODE,
+            ...(matchedRelay ? { failurePhase: 'refused' as const } : {}),
+          },
+          409,
+        );
+      } finally {
+        if (admission) admission.closed = true;
       }
       let optionsForPreparation = { ...rawOptions, clientTurnId };
       delete optionsForPreparation[WORKSPACE_PANE_HOST_ACTION_METADATA_KEY];
-      await ctx.waitForAgentTools?.(runtimeAgentKey(slug));
-      const configurationLease = captureRuntimeConfigurationLease(ctx);
-      requireCurrentRuntimeConfiguration(ctx, configurationLease);
       let agentModelConnectionId: string | undefined;
       if (optionsForPreparation.providerManagedFallback) {
         agentModelConnectionId = await agentBoundModelConnectionId(

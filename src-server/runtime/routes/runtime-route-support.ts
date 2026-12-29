@@ -131,6 +131,8 @@ import {
   stationControlCallerRecordSources,
 } from '../mcp/station-control-caller.js';
 import { openNativeStationControlRequestRun } from '../mcp/station-control-native-tools.js';
+import { waitForAgentConfiguration } from '../plugins/agent-configuration-ready.js';
+import { RuntimeConfigurationConflictError } from '../plugins/runtime-configuration-lease.js';
 import {
   createStationEngineAvailabilityReader,
   resolveManagedChatBinding,
@@ -184,6 +186,10 @@ export function createScheduledTurnAdapter(
   >,
   /** Throws while the Agent is held (#6397). */
   assertMayWork: (agentSlug: string) => void,
+  runtime?: Pick<
+    ConfigureRuntimeRoutesContext,
+    'buildRuntimeContext' | 'getAgentConfigurationRevision'
+  >,
 ): ScheduledTurnAdapter {
   return {
     invoke: async ({ agentSlug, prompt, principal, signal, receipt }) => {
@@ -194,6 +200,23 @@ export function createScheduledTurnAdapter(
         };
       }
       const resolvedSlug = runtimeAgentKey(agentSlug);
+      if (runtime) {
+        try {
+          await waitForAgentConfiguration(
+            runtime.buildRuntimeContext(),
+            resolvedSlug,
+            signal,
+          );
+          signal.throwIfAborted();
+          if (runtime.getAgentConfigurationRevision() === null)
+            throw new RuntimeConfigurationConflictError();
+        } catch (error) {
+          return {
+            kind: 'definitely-not-invoked' as const,
+            error: errorMessage(error),
+          };
+        }
+      }
       const agent = activeAgents.get(resolvedSlug);
       if (!agent) {
         return {
@@ -1071,8 +1094,10 @@ export function configureRuntimeSupportServices(
         ? { interruptedRuns: options.interruptedRuns }
         : {}),
       ...(options.jobOwnership ? { jobOwnership: options.jobOwnership } : {}),
-      turnAdapter: createScheduledTurnAdapter(context.activeAgents, (slug) =>
-        context.agentService.assertMayWork(slug),
+      turnAdapter: createScheduledTurnAdapter(
+        context.activeAgents,
+        (slug) => context.agentService.assertMayWork(slug),
+        context,
       ),
       // #2377 slice D: only a personal Station's older ownerless jobs are
       // the operator's; a shared or hosted Station never guesses an owner.

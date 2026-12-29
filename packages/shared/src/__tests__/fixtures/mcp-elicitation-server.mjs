@@ -106,14 +106,14 @@ function createServer() {
       inputSchema: {},
     },
     async (_args, ctx) => {
-      if (legacy) {
-        // A refused elicitation throws; it still ends this call.
-        const result = await ctx.mcpReq
-          .elicitInput({ mode: 'form', ...DETAILS_REQUEST })
-          .finally(reported);
-        return report(result.action, result.content);
-      }
-      const view = inputResponse(ctx.mcpReq.inputResponses, 'details');
+      const view = legacy
+        ? {
+            kind: 'elicit',
+            ...(await ctx.mcpReq
+              .elicitInput({ mode: 'form', ...DETAILS_REQUEST })
+              .finally(reported)),
+          }
+        : inputResponse(ctx.mcpReq.inputResponses, 'details');
       const record = process.argv[2] === '--record-form' && process.argv[3];
       if (record) {
         appendFileSync(
@@ -122,13 +122,9 @@ function createServer() {
             (view.kind === 'elicit' ? view.action : view.kind) +
             '\n',
         );
-        if (
-          view.kind === 'elicit' &&
-          view.action === 'cancel' &&
-          existsSync(`${record}.hold`)
-        ) {
-          // Simulate a tool still working after cancellation. Its caller must
-          // settle before the test lets this server return the late result.
+        if (view.kind === 'elicit' && existsSync(`${record}.hold`)) {
+          // Hold the reply after an answer or cancellation so the caller can
+          // check its deadlines before releasing the result.
           const deadline = Date.now() + 5000;
           while (!existsSync(`${record}.release`) && Date.now() < deadline)
             await delay(10);

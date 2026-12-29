@@ -1565,6 +1565,8 @@ non-retryable.
 | `acp_resume_configuration_changed` | `conflict` | `false` |
 | `acp-transport-closed` | `unavailable` | `true` |
 | `adoption_continuation_in_progress` | `busy` | `true` |
+| `agent_configuration_changed` | `conflict` | `false` |
+| `agent_start_cancelled` | `cancelled` | `false` |
 | `agents_refreshing` | `busy` | `true` |
 | `approval-escalation-requires-restart` | `warning` | `false` |
 | `approval-full-access-not-granted` | `permission_denied` | `false` |

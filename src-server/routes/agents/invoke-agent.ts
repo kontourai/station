@@ -1,5 +1,6 @@
 import type { AgentSpec } from '@kontourai/station-contracts/agent';
 import { ReservedAgentIdentityError } from '../../domain/agent-registry.js';
+import { waitForAgentConfiguration } from '../../runtime/plugins/agent-configuration-ready.js';
 import {
   captureRuntimeConfigurationLease,
   RuntimeConfigurationConflictError,
@@ -59,9 +60,11 @@ export async function invokeAgent(
   model: string | undefined,
   toolNames: string[] | undefined,
   schema: unknown,
+  signal?: AbortSignal,
 ) {
   const runtimeSlug = runtimeAgentKey(slug);
   await ctx.waitForAgentTools?.(runtimeSlug);
+  await waitForAgentConfiguration(ctx, runtimeSlug, signal);
   const configurationLease = captureRuntimeConfigurationLease(ctx);
   requireCurrentRuntimeConfiguration(ctx, configurationLease);
   const agent = ctx.activeAgents.get(runtimeSlug);

@@ -6,6 +6,8 @@ import {
   EXECUTION_ENGINE_CHANGED_CODE,
 } from '@kontourai/station-contracts/execution-target';
 import {
+  AGENT_CONFIGURATION_CHANGED_CODE,
+  AGENT_START_CANCELLED_CODE,
   MODEL_PROVIDER_AMBIGUOUS_CODE,
   MODEL_PROVIDER_AMBIGUOUS_SUMMARY,
 } from '@kontourai/station-contracts/model-provider-ambiguous';
@@ -887,6 +889,20 @@ export function translateChatError(
       body: text,
       // "→" matches the server's own sign-in body this hint sits under.
       hint: 'Open Customize › Tools, sign in to the integration, then try again.',
+      retryable: false,
+    };
+
+  if (code === AGENT_START_CANCELLED_CODE)
+    return {
+      title: 'Not sent',
+      body: 'You stopped this message before it was sent.',
+      retryable: false,
+    };
+
+  if (code === AGENT_CONFIGURATION_CHANGED_CODE)
+    return {
+      title: 'Not sent',
+      body: "Your agents changed just now, so this wasn't sent. Send it again.",
       retryable: false,
     };
 

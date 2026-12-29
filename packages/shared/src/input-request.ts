@@ -13,6 +13,7 @@ import type {
   InputRequestForm,
   InputRequestOption,
   InputRequestOutcome,
+  InputRequestRecord,
   InputRequestResponse,
   InputRequestSource,
   InputRequestStringFormat,
@@ -1283,6 +1284,25 @@ export function decisionOptionResponse(
 }
 
 // --- History -------------------------------------------------------------
+
+export function inputRequestSettlement(
+  kind: InputRequestRecord['kind'],
+  event: {
+    provider?: string;
+    status: ApprovalStatus;
+    response?: Record<string, unknown>;
+  },
+): Pick<InputRequestRecord, 'outcome' | 'formExpiredAfterHour'> {
+  return {
+    outcome: inputRequestOutcome(kind, event.status),
+    ...(kind === 'form' &&
+    event.provider === 'station-agent' &&
+    event.status === 'expired' &&
+    event.response?.reason === 'mcp-form-hour-elapsed'
+      ? { formExpiredAfterHour: true as const }
+      : {}),
+  };
+}
 
 /** The outcome a `request.resolved` status records for a request kind. */
 export function inputRequestOutcome(

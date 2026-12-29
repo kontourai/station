@@ -1021,6 +1021,16 @@ during the wait has sent nothing. After about 25 seconds the request is refused 
 A follow-up the conversation holds keeps its place instead, and Station tries it again
 by itself.
 
+A reload can also begin after Station reserves the message and before its own
+engine receives it. Station waits up to 20 seconds for that reload. If the
+Agent changed, disappeared or did not finish loading, the local relay can
+confirm a refusal with `code: "agent_configuration_changed"` and
+`failurePhase: "refused"`. Nothing was sent to the engine. Keep the text for
+the person to send again with a new `clientTurnId`. The earlier key is settled.
+Stop with the waiting message's `clientTurnId` cancels that start before
+preparation. Its refusal carries `agent_start_cancelled` and the same
+`failurePhase`. A 409 alone does not prove that nothing was sent.
+
 ### State the account you signed in to
 
 A client that has just had a person sign an engine in, and starts their message on
