@@ -7,13 +7,11 @@ import {
 } from '@kontourai/station-sdk';
 import { ConfirmModal } from '../../components/modals/ConfirmModal';
 
-const status = (error: unknown) =>
-  error instanceof PrivateMemoryRequestError ? error.status : undefined;
+const memoryChanged = (error: unknown) =>
+  error instanceof PrivateMemoryRequestError &&
+  error.status === 409 &&
+  error.code === 'memory_changed';
 
-/**
- * The question before a memory is deleted for good. It is gone from the list
- * afterwards, which says enough; what goes wrong is said here.
- */
 export function MemoryDelete({
   client,
   claim,
@@ -37,7 +35,7 @@ export function MemoryDelete({
       onSuccess: onClose,
       onError: (error) => {
         // Something was written meanwhile: ask again about what is there now.
-        if (status(error) === 409) void preview.refetch();
+        if (memoryChanged(error)) void preview.refetch();
       },
       invalidateKeys: [
         ['memory', 'queue'],
@@ -45,16 +43,18 @@ export function MemoryDelete({
       ],
     },
   );
-  const gone = status(preview.error) === 404;
-  const changed = status(remove.error) === 409;
+  const unavailable =
+    preview.error instanceof PrivateMemoryRequestError &&
+    preview.error.status === 404;
+  const changed = memoryChanged(remove.error);
   const { data } = preview;
   return (
     <ConfirmModal
       isOpen
-      title={gone ? 'This memory is already gone' : 'Delete this memory?'}
+      title={unavailable ? 'This memory is unavailable' : 'Delete this memory?'}
       message={`${claim.subject} · ${claim.property}: ${claim.value}`}
       details={
-        gone ? undefined : (
+        unavailable ? undefined : (
           <div className="memory-review__deletion">
             {data && data.alsoDeleted.length > 0 && (
               <Titles
@@ -74,19 +74,23 @@ export function MemoryDelete({
       }
       variant="danger"
       confirmLabel="Delete"
-      cancelLabel={gone ? 'Close' : 'Cancel'}
-      confirmDisabled={!data || preview.isFetching}
+      cancelLabel={unavailable ? 'Close' : 'Cancel'}
+      confirmDisabled={!data || preview.isFetching || preview.isError}
       pending={remove.isPending}
       error={
-        changed
-          ? 'Your memories changed, so nothing was deleted. Look again, then delete.'
-          : remove.isError
-            ? "Couldn't delete it. It's still there."
-            : preview.isError && !gone
-              ? "Couldn't check what goes with it, so it can't be deleted now."
+        preview.isError
+          ? unavailable
+            ? null
+            : "Couldn't check what goes with it, so it can't be deleted now."
+          : changed
+            ? 'Your memories changed, so nothing was deleted. Look again, then delete.'
+            : remove.isError
+              ? 'Couldn’t confirm whether this memory was deleted. Try again.'
               : null
       }
-      onConfirm={gone ? undefined : () => data && remove.mutate(data.revision)}
+      onConfirm={
+        unavailable ? undefined : () => data && remove.mutate(data.revision)
+      }
       onCancel={onClose}
     />
   );

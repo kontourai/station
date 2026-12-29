@@ -2070,10 +2070,13 @@ describe('Conversation Routes', () => {
     expect(target.addMessages).toHaveBeenCalledOnce();
   });
 
-  test.each(['goes', 'is in use'])(
+  test.each(['goes', 'is in use', 'goes though the summary stays'])(
     'DELETE /:slug/conversations/:id clears the Knowledge index, which %s',
     async (index) => {
       const adapter = createMockAdapter();
+      adapter.deleteConversation.mockImplementation(async () => {
+        adapter.getConversation.mockResolvedValue(null);
+      });
       const forgetInKnowledge = vi.fn(async (_ids: readonly string[]) => {
         // The chat is gone by then, so a rebuild can't read it again.
         expect(adapter.deleteConversation).toHaveBeenCalledWith('c1');
@@ -2081,7 +2084,14 @@ describe('Conversation Routes', () => {
       });
       const args = [new Map([['default', adapter]]), mockLogger] as unknown[];
       args[9] = () => 'delete-user';
-      args[17] = { read: vi.fn(), write: vi.fn(), dismiss: vi.fn() };
+      const summaryStays = index === 'goes though the summary stays';
+      args[17] = {
+        read: vi.fn(),
+        write: vi.fn(),
+        dismiss: vi.fn(async () => {
+          if (summaryStays) throw new Error('disk full');
+        }),
+      };
       args[30] = forgetInKnowledge;
       const app = createConversationRoutes(
         ...(Array.from(args) as Parameters<typeof createConversationRoutes>),
@@ -2089,8 +2099,49 @@ describe('Conversation Routes', () => {
       const response = await app.request('/station/conversations/c1', {
         method: 'DELETE',
       });
-      expect(await json(response)).toEqual({ success: true });
+      expect(await json(response)).toMatchObject({ success: !summaryStays });
       expect(forgetInKnowledge).toHaveBeenCalledExactlyOnceWith(['c1']);
+    },
+  );
+
+  test.each([
+    'clear-history',
+    'add-system-message',
+    'nothing stored',
+    'a chat that stays',
+    'a deletion that fails',
+  ])(
+    'the Knowledge index forgets a chat only when its words went: %s',
+    async (what) => {
+      const adapter = createMockAdapter();
+      const chat = await adapter.getConversation('c1');
+      adapter.getConversation.mockResolvedValue(
+        what === 'nothing stored' ? null : { ...chat, userId: 'index-user' },
+      );
+      const fails = what === 'a deletion that fails';
+      if (fails)
+        adapter.deleteConversation.mockRejectedValue(new Error('disk full'));
+      const forgetInKnowledge = vi.fn(async () => {});
+      const args = [new Map([['default', adapter]]), mockLogger] as unknown[];
+      args[9] = () => 'index-user';
+      args[17] = { read: vi.fn(), write: vi.fn(), dismiss: vi.fn() };
+      args[30] = forgetInKnowledge;
+      const app = createConversationRoutes(
+        ...(Array.from(args) as Parameters<typeof createConversationRoutes>),
+      );
+      const response = await (['clear-history', 'add-system-message'].includes(
+        what,
+      )
+        ? app.request('/station/conversations/c1/context', {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ action: what, content: 'x' }),
+          })
+        : app.request('/station/conversations/c1', { method: 'DELETE' }));
+      expect(await json(response)).toMatchObject({ success: !fails });
+      expect(forgetInKnowledge.mock.calls).toEqual(
+        what === 'clear-history' ? [[['c1']]] : [],
+      );
     },
   );
 

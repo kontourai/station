@@ -229,7 +229,10 @@ reports readable stale roots and withheld records beside the results.
 `removeByRecord` overwrites what it removes and answers `false` while the text can still
 be in the file; a record removed during a rebuild does not return with it.
 [`forgetChatsInIndex`](../../../src-server/knowledge-index/forget-chats.ts) does this for
-deleted chats: every place that deletes one for good calls it.
+deleted chats.
+[`ChatsLeftInIndex`](../../../src-server/services/orchestration/chats-left-in-index.ts) keeps
+their ids in the event store until the index has answered, and asks again on a
+timer and at every start.
 Scoped recall excludes retired and expired records. With the preview off, an
 unchanged retired record can still appear in indexed results.
 

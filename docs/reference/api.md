@@ -1526,11 +1526,13 @@ request gets 403.
 - `GET /api/knowledge/memory/proposals/:id/deletion` changes nothing and returns
   `{ title, revision, alsoDeleted, kept }`. The lists hold the titles of memories
   that rest only on this one, and of those that also rest on something else.
-- `DELETE /api/knowledge/memory/proposals/:id?revision=<revision>` deletes it for
-  good and returns `{ cleaned }`. With `false` the memory is gone, and Station is
-  still removing its last copy from its own files. If anything changed since the
-  preview, nothing is deleted and the answer is 409 with `memory_changed`: read
-  the preview again. Repeating a request that succeeded succeeds again.
+- `DELETE /api/knowledge/memory/proposals/:id?revision=<revision>` removes the
+  selected private memory from Station and returns `{ cleaned }`. With `false`,
+  file cleanup is pending. Existing chats, backups and a connected Neo4j graph
+  can still hold copies. A 409 with `memory_changed` means Station refused the
+  request without deleting anything. Read the preview again. If the result is
+  uncertain, repeat the request with the same revision. A previously successful
+  request succeeds again.
 
 Review, recall and briefing use the same authority, root-access check and
 delivery-time recheck, advertised by the `privateMemoryReview` handshake flag

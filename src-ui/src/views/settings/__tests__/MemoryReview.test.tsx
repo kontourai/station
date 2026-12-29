@@ -740,7 +740,81 @@ test('a changed memory is asked about again, and nothing is deleted meanwhile', 
   );
 });
 
-test('a memory that is already gone only offers to close', async () => {
+test.each([
+  [
+    'lost connection',
+    () => {
+      throw new TypeError('Failed to fetch');
+    },
+  ],
+  [
+    'timeout',
+    () => {
+      throw new DOMException('Timed out', 'TimeoutError');
+    },
+  ],
+  ['bad gateway', () => new Response('Bad Gateway', { status: 502 })],
+  ['gateway timeout', () => reply({ success: false }, 504)],
+  ['unknown conflict', () => reply({ success: false }, 409)],
+  ['incomplete confirmation', () => reply({ success: true })],
+] as const)(
+  'Delete leaves the result open after a %s and retries the same revision',
+  async (_, firstReply) => {
+    let answers = 0;
+    const calls = host({
+      queue: () => reply({ success: true, data: DECIDED }),
+      deletion: () => deletion('rev-1'),
+      remove: () =>
+        ++answers === 1
+          ? firstReply()
+          : reply({ success: true, data: { cleaned: false } }),
+    });
+    mount();
+    fireEvent.click(await screen.findByText('Decided (1)'));
+    fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
+    const question = await screen.findByRole('alertdialog');
+    const confirm = within(question).getByRole<HTMLButtonElement>('button', {
+      name: 'Delete',
+    });
+    await waitFor(() => expect(confirm.disabled).toBe(false));
+    fireEvent.click(confirm);
+    await within(question).findByText(
+      'Couldn’t confirm whether this memory was deleted. Try again.',
+    );
+    expect(question.textContent).not.toMatch(/still there|nothing was deleted/);
+    expect(answers).toBe(1);
+    expect(calls.filter(({ url }) => url.endsWith('/deletion'))).toHaveLength(
+      1,
+    );
+    fireEvent.click(confirm);
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+    expect(
+      calls
+        .filter(({ method }) => method === 'DELETE')
+        .map(({ url }) => url.split('revision=')[1]),
+    ).toEqual(['rev-1', 'rev-1']);
+  },
+);
+
+test('an incomplete preview cannot authorize deletion', async () => {
+  const calls = host({
+    queue: () => reply({ success: true, data: DECIDED }),
+    deletion: () => deletion('rev-1', { kept: [null] }),
+  });
+  mount();
+  fireEvent.click(await screen.findByText('Decided (1)'));
+  fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
+  const question = await screen.findByRole('alertdialog');
+  await within(question).findByText(/Couldn't check/);
+  const confirm = within(question).getByRole<HTMLButtonElement>('button', {
+    name: 'Delete',
+  });
+  expect(confirm.disabled).toBe(true);
+  fireEvent.click(confirm);
+  expect(calls.some(({ method }) => method === 'DELETE')).toBe(false);
+});
+
+test('an unavailable preview only offers to close', async () => {
   host({
     queue: () => reply({ success: true, data: DECIDED }),
     deletion: () => reply({ success: false, error: 'gone' }, 404),
@@ -749,7 +823,7 @@ test('a memory that is already gone only offers to close', async () => {
   fireEvent.click(await screen.findByText('Decided (1)'));
   fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
   const question = await screen.findByRole('alertdialog');
-  await within(question).findByText('This memory is already gone');
+  await within(question).findByText('This memory is unavailable');
   expect(within(question).queryByRole('button', { name: 'Delete' })).toBeNull();
   fireEvent.click(within(question).getByRole('button', { name: 'Close' }));
   await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());

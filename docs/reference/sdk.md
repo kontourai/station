@@ -2280,8 +2280,12 @@ Use `propose({requestKey, draft: {topic, value}})` for an owner-written
 memory or `draft: {replaces, value}` to correct a current reviewed claim.
 Both return the proposal ID in `id` and require a separate review decision.
 To delete a memory, show `deletion(proposalId)` to the person, then pass its
-`revision` to `remove(proposalId, revision)`. An error with `status` 409 means
-that something changed and nothing was deleted. Ask `deletion` again.
+`revision` to `remove(proposalId, revision)`. A confirmed removal returns
+`{ cleaned }`. A value of `false` means file cleanup is pending.
+A `PrivateMemoryRequestError` with `status` 409 and `code` equal to
+`memory_changed` means Station refused the request without deleting anything.
+Ask `deletion` again. If confirmation is missing or incomplete, retry
+`remove` with the same revision.
 Call `chatModes()` when opening a new chat’s memory picker. An incomplete
 response refuses the choice. Pass `initialChatMemoryMode` on the first
 `sendExecutionMessage` only. The `InitialChatMemoryMode` contract accepts

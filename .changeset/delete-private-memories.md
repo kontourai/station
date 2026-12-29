@@ -3,10 +3,11 @@
 '@kontourai/station-sdk': minor
 ---
 
-Private memories can be deleted for good. `createPrivateMemoryClient` has
-`deletion(proposalId)`, which says what else goes and what stays, and
-`remove(proposalId, revision)`, which deletes. `MemoryDeletionPreview` is the
-answer to the first.
+You can remove a selected private memory from Station. Existing chats,
+backups and a connected Neo4j graph can still hold copies.
+On the client returned by `createPrivateMemoryClient`, `deletion(proposalId)`
+returns a `MemoryDeletionPreview` showing what else goes and what stays. Call
+`remove(proposalId, revision)` on the same client to confirm.
 
 `GET /api/knowledge/memory/erasure-preview` is gone: use
 `GET /api/knowledge/memory/proposals/:id/deletion`.

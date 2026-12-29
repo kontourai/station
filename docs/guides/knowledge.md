@@ -512,11 +512,15 @@ it, and those that also rest on something else and stay. Those may repeat what
 you delete. If your memories change while the question is open, nothing is
 deleted and Station shows you the new list.
 
-A deleted memory can't be brought back. New chats, search and recall no longer
-use it, and Station overwrites its text, its search entries and your review of
-it in its own files. If a file is in use at that moment, Station finishes the
-clean-up by itself later. The mark that something was deleted stays, without
-the text.
+If Station can’t confirm the result, choose **Delete** again to retry the
+same request. Once Station removes the selected private memory, you can’t
+restore it. New chats, search and recall no longer use that record. Station
+overwrites its text, search entries and review in its own files. If a file is
+in use, Station finishes cleanup later. A marker remains without the text.
+
+Deleting a saved memory leaves your chats in place. Deleting a chat or
+clearing its history removes its words from chat search. To remove a memory
+you saved separately, delete it in **Your saved memories**.
 
 Station can't take back what has already left the memory:
 
@@ -1016,8 +1020,10 @@ Three things make this root different from a personal or project store:
   automatically appear in search results — run `./station knowledge reindex --root=root:conversations`
   (or a plain `./station knowledge reindex`, which covers every root) after conversations you want to
   find have happened.
-- **Deleting is not.** Deleting a chat also overwrites its title and words in the index, whether the
-  setting is on or off. A connected Neo4j graph can still hold a copy.
+- **Deleting is not.** Deleting a chat, or clearing its history, also overwrites its title and words
+  in the index, whether the setting is on or off. If something else is using the index at that
+  moment, search no longer shows them, and Station removes them shortly after, or at its next start.
+  A connected Neo4j graph can still hold a copy.
 
 See [docs/design/knowledge-foundation.md](../design/knowledge-foundation.md)'s "Derived read-only
 roots" note for the implementation detail (canonical source, the `READ_ONLY` error code, and how
