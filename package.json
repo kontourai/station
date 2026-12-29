@@ -211,7 +211,7 @@
     "ui:first-paint": "node --import tsx scripts/ui-first-paint.mts",
     "performance:workspace:smoke": "node scripts/interactive-workspace-performance.mjs --mode=smoke",
     "performance:workspace:reference": "node scripts/interactive-workspace-performance.mjs --mode=reference",
-    "build:native-client": "node scripts/write-native-client-build-manifest.mjs && npm run build:connect && npm run build:sdk && npm run build:ui:native",
+    "build:native-client": "node scripts/write-native-client-build-manifest.mjs && npm run build:connect && npm run build:sdk && npm run build:ui:native && node scripts/ios-client-assets.mjs",
     "build:desktop:resources": "node scripts/build-desktop-resources.mjs",
     "build:portable-server": "node scripts/build-portable-server-archive.mjs",
     "smoke:portable-server": "node scripts/smoke-portable-server-archive.mjs",

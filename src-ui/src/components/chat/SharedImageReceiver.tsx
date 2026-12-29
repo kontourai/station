@@ -96,7 +96,7 @@ export function SharedImageReceiver({
   });
   const reportErrorRef = useRef<(message: string) => void>(() => {});
   reportErrorRef.current = (message: string) => {
-    toast?.showToast(message);
+    toast?.showToast(message, { tone: 'error' });
   };
 
   useEffect(

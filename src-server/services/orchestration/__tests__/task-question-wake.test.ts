@@ -15,6 +15,7 @@
 import { join } from 'node:path';
 import { projectSupervisionWakeKey } from '@kontourai/station-contracts/project-supervision';
 import type { CanonicalRuntimeEvent } from '@kontourai/station-contracts/runtime-events';
+import { SESSION_ENDED_REJECTION_CODE } from '@kontourai/station-contracts/session-lifecycle';
 import type { TaskRecord } from '@kontourai/station-contracts/task-graph';
 import { INTERNAL_SESSION_READ_SCOPE } from '@kontourai/station-contracts/tenancy';
 import { afterEach, describe, expect, test, vi } from 'vitest';
@@ -184,11 +185,11 @@ function boot(
         INTERNAL_SESSION_READ_SCOPE,
       ),
     start: async ({ threadId, payload, clientTurnId }) => {
-      // A lead that cannot take turns, as a Task-dispatched Session cannot
-      // until #4005: the start is refused before anything is sent.
+      // A lead that cannot take turns: the start is refused before anything is
+      // sent, with a known reason. One without a reason is tried again first.
       if (refuseSends)
         throw Object.assign(new Error('This Session cannot receive turns.'), {
-          code: 'session_not_receivable',
+          code: SESSION_ENDED_REJECTION_CODE,
         });
       try {
         const result = (await service.dispatch({

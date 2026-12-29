@@ -167,7 +167,7 @@ You can also find it again in **Chats** by its task description. With
 **Paired Station chats** off, the task shows the receiving Station, status
 and read-only text replies. Long replies can show a partial answer.
 With the preview on, open the task in **Chats** to reply on the receiving
-Station. Open **Details** (or **This chat** in the classic dock) and look
+Station. Open **Details** and look
 under **Task** for the original status, session ID and evidence.
 The receiver must be reachable and allow this connection to read
 and continue the conversation. Read access alone leaves the transcript

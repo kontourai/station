@@ -1,5 +1,6 @@
 import { useId, useLayoutEffect, useState, useSyncExternalStore } from 'react';
 import {
+  insertedAt,
   isTextOnlyPrompt,
   type PortableDraft,
   portableDraftsStore,
@@ -8,6 +9,7 @@ import type { FileAttachment } from '../../types';
 import type { DraftQuote } from '../../utils/answer-quotes';
 import { Button } from '../Button';
 import { Dialog } from '../Dialog';
+import { TrashGlyph } from '../icons/Glyph';
 import { Empty } from '../state';
 import './PortableDraftsMenu.css';
 import { PortableDraftsTrigger } from './ComposerIconAction';
@@ -43,17 +45,49 @@ export function PortableDraftsMenu({
   useLayoutEffect(() => {
     if (open) portableDraftsStore.refresh();
   }, [open]);
-  const drafts = textOnly ? savedDrafts.filter(isTextOnlyPrompt) : savedDrafts;
   const nameId = useId();
   const [name, setName] = useState('');
   const [status, setStatus] = useState<'idle' | 'saving' | 'saved' | 'failed'>(
     'idle',
   );
+  // Its place stays until the next one goes, so nothing moves under the finger.
+  const [deleted, setDeleted] = useState<{
+    draft: PortableDraft;
+    position: number;
+  }>();
+  const [refused, setRefused] = useState(false);
+  const attempt = (change: () => void) => {
+    try {
+      change();
+      setRefused(false);
+      return true;
+    } catch {
+      setRefused(true);
+      return false;
+    }
+  };
+  const remove = (draft: PortableDraft) => {
+    const position = savedDrafts.indexOf(draft);
+    if (attempt(() => portableDraftsStore.remove(draft.id)))
+      setDeleted({ draft, position });
+  };
+  const undo = () => {
+    if (!deleted) return;
+    const { draft, position } = deleted;
+    if (attempt(() => portableDraftsStore.putBack(draft, position)))
+      setDeleted(undefined);
+  };
+  const rows = deleted
+    ? insertedAt(savedDrafts, deleted.position, deleted.draft)
+    : savedDrafts;
+  const drafts = textOnly ? rows.filter(isTextOnlyPrompt) : rows;
   const canSave =
     status !== 'saving' &&
     Boolean(input.trim() || attachments.length || quotes.length);
   const close = () => {
     setStatus('idle');
+    setDeleted(undefined);
+    setRefused(false);
     onOpenChange(false);
   };
 
@@ -125,35 +159,60 @@ export function PortableDraftsMenu({
             />
           )}
           <ul className="portable-drafts-menu__list" aria-label="Saved drafts">
-            {drafts.map((draft) => (
-              <li key={draft.id}>
-                <Button
-                  variant="ghost"
-                  className="portable-drafts-menu__draft"
-                  type="button"
-                  onClick={() => {
-                    onRestore(draft);
-                    close();
-                  }}
-                >
-                  <strong>{draft.name}</strong>
-                  <span>
-                    {composerDisplayValue(draft.text) ||
-                      (draft.quotes?.length
-                        ? 'Quoted context'
-                        : 'Image-only prompt')}
+            {drafts.map((draft) =>
+              draft === deleted?.draft ? (
+                <li key={draft.id} className="portable-drafts-menu__deleted">
+                  <span role="status">
+                    {refused
+                      ? 'Not put back. Storage on this device is full.'
+                      : `Deleted “${draft.name}”`}
                   </span>
-                  {draft.droppedImageNames.length > 0 && (
-                    <small>Dropped: {draft.droppedImageNames.join(', ')}</small>
-                  )}
-                  {draft.unreadableImageNames.length > 0 && (
-                    <small>
-                      Unreadable: {draft.unreadableImageNames.join(', ')}
-                    </small>
-                  )}
-                </Button>
-              </li>
-            ))}
+                  <Button variant="ghost" autoFocus onClick={undo}>
+                    Undo
+                  </Button>
+                </li>
+              ) : (
+                <li key={draft.id}>
+                  <Button
+                    variant="ghost"
+                    className="portable-drafts-menu__draft"
+                    type="button"
+                    onClick={() => {
+                      onRestore(draft);
+                      close();
+                    }}
+                  >
+                    <strong>{draft.name}</strong>
+                    <span>
+                      {composerDisplayValue(draft.text) ||
+                        (draft.quotes?.length
+                          ? 'Quoted context'
+                          : 'Image-only prompt')}
+                    </span>
+                    {draft.fromBefore && <small>From before the update</small>}
+                    {draft.droppedImageNames.length > 0 && (
+                      <small>
+                        Dropped: {draft.droppedImageNames.join(', ')}
+                      </small>
+                    )}
+                    {draft.unreadableImageNames.length > 0 && (
+                      <small>
+                        Unreadable: {draft.unreadableImageNames.join(', ')}
+                      </small>
+                    )}
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    className="portable-drafts-menu__delete"
+                    aria-label={`Delete ${draft.name}`}
+                    title="Delete"
+                    onClick={() => remove(draft)}
+                  >
+                    <TrashGlyph />
+                  </Button>
+                </li>
+              ),
+            )}
           </ul>
         </Dialog>
       )}

@@ -14,6 +14,7 @@ import {
   waitFor,
   within,
 } from '@testing-library/react';
+import { IDBFactory, IDBObjectStore } from 'fake-indexeddb';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 
 // The coordinator (#5063) has its own tests; these rooms run with its
@@ -41,6 +42,7 @@ vi.mock('../../hooks/useSurfaceVisibilityFlags', () => ({
 
 import { setClientCredentialResolver } from '../../../../packages/sdk/src/client/http';
 import { navigationStore } from '../../contexts/navigation-store';
+import { _resetOutboundQueueStorage } from '../../lib/outboundQueue';
 import { ProjectRoom } from './ProjectRoom';
 
 const roomId = '11111111-1111-4111-8111-111111111111';
@@ -341,6 +343,8 @@ function mount(authority = 'one', draftRecoveryKey?: string) {
 }
 beforeEach(() => {
   sessionStorage.clear();
+  vi.stubGlobal('indexedDB', new IDBFactory());
+  _resetOutboundQueueStorage();
   agentWrites = [];
   agentRetentions = [];
   agentOperations = [];
@@ -386,7 +390,7 @@ const roomStorage = () =>
   Object.keys(sessionStorage).filter((key) =>
     key.startsWith('station-project-room:'),
   );
-test('an unsent message waits in the conversation, survives reload for an exact retry, then authority switch retires it', async () => {
+test('an unsent message waits in the conversation, survives reload for an exact retry, and is not shown after an authority switch', async () => {
   failWrite = true;
   const a = mount();
   const composer = await screen.findByRole<HTMLTextAreaElement>('textbox', {
@@ -412,21 +416,20 @@ test('an unsent message waits in the conversation, survives reload for an exact 
   const conversation = screen.getByRole('list', { name: 'Conversation' });
   expect(within(conversation).getByText('Team update')).toBeTruthy();
   expect(composer.value).toBe('');
+  // The next message does not wait for this one.
   expect(
     screen.getByRole<HTMLButtonElement>('button', { name: 'Recap Project' })
       .disabled,
-  ).toBe(true);
+  ).toBe(false);
   a.unmount();
   const b = mount();
-  await screen.findByRole('button', { name: 'Retry same message' });
+  await screen.findByRole('button', { name: 'Send now' });
   expect(writes).toHaveLength(1);
-  fireEvent.click(screen.getByRole('button', { name: 'Retry same message' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Send now' }));
   await waitFor(() => expect(writes).toHaveLength(2));
   expect(writes[1]).toEqual(writes[0]);
   await waitFor(() =>
-    expect(
-      screen.queryByRole('button', { name: 'Retry same message' }),
-    ).toBeNull(),
+    expect(screen.queryByRole('button', { name: 'Send now' })).toBeNull(),
   );
   expect(
     within(screen.getByRole('list', { name: 'Conversation' })).getAllByText(
@@ -478,9 +481,7 @@ test('a send whose acknowledgement was lost settles once the room shows its inte
   await waitFor(() => expect(writes).toHaveLength(1));
   // The server committed the intent; history shows it, so nothing is retried.
   await waitFor(() => expect(roomStorage()).toEqual([]));
-  expect(
-    screen.queryByRole('button', { name: 'Retry same message' }),
-  ).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Send now' })).toBeNull();
   expect(
     within(screen.getByRole('list', { name: 'Conversation' })).getAllByText(
       'Committed but unacknowledged',
@@ -1442,6 +1443,18 @@ test('lost Agent acknowledgement reload retries immutable intent, never automati
     ),
   ).toEqual(['cancel']);
 });
+test('an Agent can be asked while the browser store has not answered', async () => {
+  const never = vi
+    .spyOn(IDBObjectStore.prototype, 'get')
+    .mockImplementation(() => ({}) as IDBRequest);
+  try {
+    mount();
+    await askAgent();
+    await waitFor(() => expect(agentWrites).toHaveLength(1));
+  } finally {
+    never.mockRestore();
+  }
+});
 test('Agent handles retire on authority loss and permission-only readers cannot invoke', async () => {
   const ui = mount();
   await askAgent();
@@ -1644,12 +1657,15 @@ test('every send from an open thread replies to its root, not only the first', a
   };
   await sendReply('First reply');
   await sendReply('Second reply');
-  expect(writes.map((write) => write.replyTo)).toEqual([
-    root.messageId,
-    root.messageId,
-  ]);
+  // The second is shown at once, and goes when the first is answered.
+  await waitFor(() =>
+    expect(writes.map((write) => write.replyTo)).toEqual([
+      root.messageId,
+      root.messageId,
+    ]),
+  );
   // Both stay in the thread, under its count.
-  expect(screen.getByText('2 replies')).toBeTruthy();
+  expect(await screen.findByText('2 replies')).toBeTruthy();
 });
 
 test('a thread link to a root older than the newest window pages back to it', async () => {

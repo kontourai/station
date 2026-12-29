@@ -23,6 +23,8 @@ interface StopProps {
    * this label (a row's stop). A task stop still confirms first.
    */
   iconLabel?: string;
+  /** `secondary` where it stands beside another button of the same weight. */
+  variant?: 'ghost' | 'secondary';
 }
 
 /** Turn interruption uses the controller's keyed cancel; Task stop stays confirmed. */
@@ -37,6 +39,7 @@ export function ConversationStopControl({
   confirmation,
   error,
   iconLabel,
+  variant = 'ghost',
 }: StopProps) {
   const button = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
@@ -105,7 +108,7 @@ export function ConversationStopControl({
             title={title}
             ref={button}
             size="sm"
-            variant="ghost"
+            variant={variant}
             disabled={!allowed || pending}
             onClick={() => {
               if (confirmed) setOpen(true);

@@ -92,10 +92,9 @@ yourself gets it. A delegated task, a chat an agent or a schedule started, and
 a chat on a hosted Station never do, and a conversation that began before the
 set existed keeps what it had.
 
-To see what one chat has, open **This chat** (the chat's details: the card
-beside a wide dock, the header chip on a narrower one, or **This chat** in
-the Chat actions sheet on a phone). With the preview on it has a **Station
-tools** row: the number of tools, with the list and how they reach the engine
+To see what one chat has, open its **Details** (the header's Details control
+or ⌘I, or **Details** in the Chat actions sheet on a phone). With the preview
+on, its **Setup** has a **Station tools** row: the number of tools, with the list and how they reach the engine
 under it, or **Not in this chat** with the one reason, in the words the
 Agent's row uses, plus the chat's own reasons: another agent started it, it
 began before the preview was on (or a schedule started it), its start asked
@@ -902,13 +901,11 @@ inputs: nothing names a Project, an owner, or a host.
   per conversation. A row has `sessionId`, `title`, `engine` and `agent`,
   `status`, `turnRunning`, `lastActivityAt`, and `worktree` (`path` and
   `branch`) when the Session's start recorded one, `workingDirectory`, and
-  `self` for the caller's own Session. `status` is the status ladder's word, the
-  one the Station UI shows for the row. The fold that picks the state and the
-  word table are shared with the UI (both live in the contracts package), and
-  the two `switch`es that map a state to a word, `sessionLadderWord` here and
-  the UI's `rungFor`, are kept equal by a parity test. The list is the Session's summary alone, so the ladder's Running rung
-  does not carry the sub-agent count or the no-progress marker, which need UI
-  facts. A page is at most 50 rows (`limit` above 50 is refused, never cut); pass
+  `self` for the caller's own Session. `status` is the server's word for the
+  Session summary (`sessionLadderWord`). Home can display **Working** for
+  **Running** or **Needs you** for **Waiting on you**. It can also use
+  pending requests, unsent messages and recent activity to show a more
+  specific state, a sub-agent count or **Quiet**. A page is at most 50 rows (`limit` above 50 is refused, never cut); pass
   `nextCursor` back as `cursor`. A branch Station did not record is absent: it is
   not read from the folder. The call narrows to the caller's Project BEFORE it
   folds anything (candidates come from the Sessions' recorded start Project), so
@@ -932,7 +929,8 @@ inputs: nothing names a Project, an owner, or a host.
   or move kind and a path argument, and a path is never guessed from a tool's
   name), `filesReported: false` on a turn that called tools none of which carried
   an engine-reported tool kind (a missing `files` there means unknown, not none;
-  Claude Code and Codex report no tool kinds today; a turn still running may
+  Claude Code and Codex have a kind only for the calls that edit files, so a
+  turn of commands alone is marked; a turn still running may
   show it briefly, before its first tool completes, and a turn where only some
   calls carried a kind shows no marker, so its `files` may be partial), `pullRequests` declared
   in the turn (`declare_pull_request` or `declare_output`), and
@@ -1062,7 +1060,7 @@ that could adopt it. See the
    An engine that exits mid-turn reports `exited` once, even if it never wrote
    a turn terminal. When the turn watchdog detects silence, the task reports
    `stalled` in `get_task` and `list_delegated_tasks`. Chat and Home show
-   **No progress** while the observation is active. Station sends one notice
+   **Quiet** while the observation is active. Station sends one notice
    per observed episode and clears the status when progress resumes. Open
    tool calls and approvals suspend stall detection. The child keeps running.
    A child still queued or connecting past the

@@ -18,6 +18,7 @@ import {
 } from '@testing-library/react';
 import { type ReactNode, useEffect } from 'react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { RegionSurfaceHost } from '../../__tests__/fixtures/RegionSurfaceHost';
 
 const layouts = vi.hoisted(() => ({
   bySlug: {} as Record<string, { slug: string; type: string }[]>,
@@ -118,6 +119,7 @@ function Providers({ children }: { children: ReactNode }) {
       <NavigationProvider>
         <AuthorityHarness initial={{ station: 'station-a' }}>
           <RegionModelProvider>
+            <RegionSurfaceHost />
             <PaneRelationsProvider>{children}</PaneRelationsProvider>
           </RegionModelProvider>
         </AuthorityHarness>

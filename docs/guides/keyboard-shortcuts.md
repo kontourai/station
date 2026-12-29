@@ -11,7 +11,8 @@ plain-language names.
   current registered default binding, which may come from a plugin or command skill.
 - Each row explains the registered condition. **Advanced** shows its exact
   rule and explains how modal and input ownership can take priority. Commands
-  are listed when registered in the current view. A listed command with a
+  are listed when registered in the current view. The four commands of the Chats
+  page are always listed, marked **Chats page**. A listed command with a
   cleared binding shows **Not set**.
 - Some known browser-reserved combinations carry a warning. They may work more reliably
   in the desktop app because a browser can intercept them first.
@@ -59,7 +60,7 @@ Settings and Actions appear in labeled groups. If nothing matches, select
 **Ask Station** or press **⌘Enter** (**Ctrl+Enter**) to open a new chat draft.
 When a chat is open,
 **Change this chat’s permission mode** opens its permission picker if the
-engine supports it. **Review pending approvals** opens Notifications when
+engine supports it. **Review pending approvals** opens the Inbox when
 approvals are waiting. It counts distinct chats when every waiting approval
 can be linked to a known chat. **Copy link**, or **⌘C** (**Ctrl+C**) with no text
 selected, copies a link to the current chat or page.
@@ -93,11 +94,16 @@ from another Station shows where it was found if it cannot open here.
 
 With the [Chat workspace preview](https://github.com/kontourai/station/blob/main/docs/design/chat-composer.md#chat-workspace-preview)
 enabled, **⌘O** on macOS or **Ctrl+O** on Windows and Linux opens the chat
-palette. Use the arrow keys to move and Enter to open the selected chat.
-Ctrl+Enter opens it in the dock. Escape closes the palette.
+palette, also while you write in a message box. Use the arrow keys to move and
+Enter to open the selected chat. Ctrl+Enter opens it in the dock. Escape closes
+the palette.
+
+**⌘D** shows the chat with the cursor in its message box. Pressed there, it hides
+the chat again. In Chats it goes to the message box.
 
 On the desktop Chats page, **⌥↑** and **⌥↓** move through the displayed chats.
 **⌘J** opens the next chat that needs you and **⌘\** shows or hides the list.
+A hidden list stays hidden the next time you open Station here.
 On Windows and Linux, use Alt for Option and Ctrl for Command.
 
 ## Shortcut list
@@ -125,7 +131,7 @@ browser captures the shortcut.
 
 ## Return in chat
 
-Choose **Chat settings → Return in chat** on each device. Automatic uses Return
+Choose **Settings › Chat › Return in chat** on each device. Automatic uses Return
 to send on desktop and to insert a new line on touch devices. You can explicitly
 choose either behavior, including for an attached tablet keyboard. Shift+Return
 always inserts a line; Ctrl/Cmd+Return sends. Return never submits during IME
@@ -149,7 +155,9 @@ Only the latest inbox **Mark done** keeps its notice: marking a second
 conversation done closes the first one's, so a second press does not bring the
 first back. Once its notice has gone, the conversation is brought back by
 searching the inbox for it and choosing **Reopen** under **Marked done**.
-Mark done does not stop work or delete conversation history. Mark done on the
+Mark done does not stop work or delete conversation history. A chat with an
+open request stays visible until you answer. A chat with an unsent message
+stays visible until you send or remove the message. Mark done on the
 inbox page, a phone bulk Mark done and Discard draft use the same one notice.
 The bell popover's per-row Undo is a button in the row and does not answer
 **⌘Z**. Closing or reloading the page finishes a Board or Inbox change that is

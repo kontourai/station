@@ -5,10 +5,15 @@ name: "Weekly: Engine installers"
 # did, or that its server didn't answer: main is not broken, and nothing waits
 # for this. docs/guides/testing.md says who looks and what to change.
 on:
+  schedule:
+    - cron: '41 9 * * 1'
   workflow_dispatch:
 
 permissions:
   contents: read
+
+# The installer jobs have no use for caches, even on the default branch.
+cache-mode: none
 
 concurrency:
   group: engine-installers

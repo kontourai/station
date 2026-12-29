@@ -250,6 +250,14 @@ function App({
     ...DEFAULT_CHAT_WORKSPACE_PREVIEW,
     enabled: chatWorkspaceEnabled,
   };
+  // A page folds its own columns by the room the side panels leave it.
+  const pageWorkspace = useMemo(
+    () => ({
+      ...chatWorkspace,
+      workspaceWidth: chatWorkspace.pageWidth ?? chatWorkspace.workspaceWidth,
+    }),
+    [chatWorkspace],
+  );
   const {
     available: availableDockSlotPlacements,
     effective: effectiveDockSlotPlacement,
@@ -590,13 +598,18 @@ function App({
   // not lost; the answer that mounts a layout's own Chat removes it in the same
   // commit. A phone folds its dock with the page and waits as before.
   const dockHeldChat = useRef(false);
+  // Every page has its panels. Where the page shows Chat itself (Chats, Usage,
+  // a Chat layout) they hold everything but Chat. A device with one panel at a
+  // time shows only a pane the reader asks to open over the page.
+  const pageOwnsChat =
+    displayCurrentView.type === 'chats' || isChatWorkspaceLayout;
   const showAmbientChatDock =
     !isPanePopOut &&
-    displayCurrentView.type !== 'chats' &&
     (displayCurrentView.type !== 'layout' ||
-      (selectedLayoutUnknown
-        ? dockHeldChat.current && !isMobileViewport
-        : !isChatWorkspaceLayout));
+      !selectedLayoutUnknown ||
+      (dockHeldChat.current && !isMobileViewport)) &&
+    (!pageOwnsChat ||
+      (chatWorkspace.enabled && availableDockSlotPlacements.length > 1));
   useEffect(() => {
     dockHeldChat.current =
       showAmbientChatDock && layoutChatPlacement === 'none';
@@ -613,7 +626,9 @@ function App({
       isDockMaximized: renderedDockState
         ? renderedDockState.maximized
         : isDockMaximized,
-      isDockOwnedView: isDockOwnedViewType(displayCurrentView.type),
+      isDockOwnedView:
+        isDockOwnedViewType(displayCurrentView.type) ||
+        Boolean(regionModel?.phoneLayer),
     });
   const isMobileDockFullscreen =
     isAmbientMobileDockFullscreen ||
@@ -628,7 +643,7 @@ function App({
   }, [firstProjectSlug, queryClient]);
 
   const handleSettingsSaved = () => {
-    showToast('Settings saved successfully');
+    showToast('Settings saved successfully', { tone: 'success' });
   };
 
   // Keyboard shortcuts
@@ -953,7 +968,11 @@ function App({
                           renderHome={renderHomeRoute}
                         />
                       ) : (
-                        routedView
+                        <ChatWorkspacePreviewContext.Provider
+                          value={pageWorkspace}
+                        >
+                          {routedView}
+                        </ChatWorkspacePreviewContext.Provider>
                       )}
                     </div>
                   </main>
@@ -962,12 +981,9 @@ function App({
                 the outlet when the full-screen dock hides it. */}
                   <DetailFooterSlot hidden={isAmbientMobileDockFullscreen} />
 
-                  {/* Full-page Chat owns its conversation. Only a file the reader
-                      opened there can bring up a region beside or over it. */}
-                  {!isPanePopOut &&
-                    (showAmbientChatDock || layoutChatPlacement !== 'none') && (
-                      <RegionShells chatFilesOnly={!showAmbientChatDock} />
-                    )}
+                  {!isPanePopOut && (showAmbientChatDock || pageOwnsChat) && (
+                    <RegionShells requestedOnly={!showAmbientChatDock} />
+                  )}
                   {!isPanePopOut && (
                     <>
                       <CommandPaletteHost />

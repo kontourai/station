@@ -9,6 +9,7 @@ import {
 } from '@kontourai/station-contracts/task-graph';
 import { sessionReadAuthorityFromRequest } from '@kontourai/station-contracts/tenancy';
 import { afterEach, describe, expect, test } from 'vitest';
+import { TEST_AUTHOR } from '../../../__test-utils__/task-change-author.js';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import type { SessionOutputsModule } from '../../../services/orchestration/session-outputs-module.js';
 import { TaskGraphService } from '../../../services/projects/task-graph-service.js';
@@ -175,10 +176,11 @@ describe('Task Output routes', () => {
                 }
               : null;
           },
-          keepDeclaredPullRequest: graph.keepDeclaredPullRequest.bind(graph),
+          by: (author) => graph.by(author),
           // The record this stand-in returns carries no Task worktree.
           taskWorkingDirectory: (task) => taskWorkingDirectory(task),
         },
+        authorOf: () => TEST_AUTHOR,
         sessionOutputs: sessions,
         readAuthorityForRequest: () =>
           sessionReadAuthorityFromRequest('owner', undefined, undefined),

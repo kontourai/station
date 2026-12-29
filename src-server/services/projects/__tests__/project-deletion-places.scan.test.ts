@@ -51,6 +51,8 @@ const STAYS: Record<string, string> = {
   'services/work-item-providers/task-follow-up-store.ts': TASKS,
   'services/projects/work-follow-up.ts':
     "a person's own reminders, about Tasks and chats, which stay",
+  'services/orchestration/conversation-work-state-store.ts':
+    "a person's own marks on chats and Tasks, which stay: done, pinned, snoozed",
   'services/orchestration/event-store.ts': CHATS,
   'services/orchestration/delegation-attempt-claim-store.ts': CHATS,
   'services/evidence/answer-assessment-module.ts': CHATS,
@@ -108,6 +110,8 @@ const STORES_NOTHING: Record<string, string> = {
   'services/browser/browser-human-task-clip.ts': 'writes into the Task',
   'services/computer/computer-access-service.ts':
     'saves one switch; who has access is only in memory',
+  'services/engines/installations.ts':
+    "the record of one program's installation; the Project ID only finds its terminal",
   'services/evidence/git-review-workspace-source.ts':
     'closed reviews, by checkout',
   'services/projects/attention-projection.ts': 'only in memory',

@@ -308,3 +308,49 @@ describe('reviewed GitHub FIFO schema compatibility', () => {
     ).toThrow(/Unreviewed PR source FIFO/);
   });
 });
+
+describe('installer cache policy on pinned actionlint', () => {
+  const installers = '.github/workflows/engine-installers.yml';
+  const original = {
+    'cache-mode': 'none',
+    on: { workflow_dispatch: null },
+    jobs: document.jobs,
+  };
+
+  test('adapts only the installer restriction in the lint copy', () => {
+    const [adapted, other] = legacyActionlintSources([
+      { file: installers, document: original },
+      { file: '.github/workflows/other.yml', document: original },
+    ]);
+    expect(load(adapted.source)).toEqual({
+      on: original.on,
+      jobs: original.jobs,
+    });
+    expect(original['cache-mode']).toBe('none');
+    expect(load(other.source)).toEqual(original);
+    expect(() => lint(adapted.source)).not.toThrow();
+  });
+
+  test.each([undefined, 'read', 'write', 'write-only'])(
+    'refuses workflow cache mode %s',
+    (mode) => {
+      expect(() =>
+        legacyActionlintSources([
+          { file: installers, document: { ...original, 'cache-mode': mode } },
+        ]),
+      ).toThrow(/cache-mode/);
+    },
+  );
+
+  test('refuses a job that overrides the workflow setting', () => {
+    const jobs = {
+      ...original.jobs,
+      another: { ...document.jobs.proof, 'cache-mode': 'write' },
+    };
+    expect(() =>
+      legacyActionlintSources([
+        { file: installers, document: { ...original, jobs } },
+      ]),
+    ).toThrow(/cache-mode/);
+  });
+});

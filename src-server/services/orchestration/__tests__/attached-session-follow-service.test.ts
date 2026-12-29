@@ -203,6 +203,69 @@ describe('AttachedSessionFollowService', () => {
     }
   });
 
+  // The engine keeps its own copy of a chat that was deleted in Station. Its
+  // Session is gone, so only the delete's note knows the copy was Station's.
+  test.each([
+    ['found under its own id', 'claude', session.threadId, undefined],
+    ['known by the engine’s id', 'claude', 'claude:1', session.sessionId],
+    ['run over ACP', 'acp', 'grok-build:1', session.sessionId],
+  ])(
+    'never lists a deleted chat as one from outside: %s',
+    async (_how, provider, deleted, nativeSessionId) => {
+      const outside = {
+        ...session,
+        threadId: 'external:claude:outside',
+        sessionId: 'outside-native',
+        sourceHandle: 'outside',
+      };
+      const read = vi.fn(async () => ({
+        outcome: 'ok' as const,
+        events: [],
+        cursor: 1,
+      }));
+      const service = new AttachedSessionFollowService({
+        sources: [
+          {
+            provider: 'claude',
+            kind: 'claude-transcript',
+            discover: async () => ({
+              outcome: 'ok',
+              sessions: [session, outside],
+            }),
+            read,
+          },
+        ],
+        eventStore: store,
+        eventBus,
+        listProjects: () => [],
+        resolveProjectRoots: async () => [],
+      });
+      const notes = store.conversationDeletions;
+      notes.prepare({
+        conversationId: deleted,
+        requestedAt: new Date().toISOString(),
+        engineMayRun: false,
+        sessions: [
+          {
+            sessionId: deleted,
+            conversationId: deleted,
+            provider,
+            ...(nativeSessionId ? { nativeSessionId } : {}),
+          },
+        ],
+      });
+      notes.startRemoving(deleted);
+      await service.pollNow();
+      const archive = await service.listArchive(
+        { offset: 0, search: '' },
+        () => {},
+      );
+      expect(archive.sessions.map((entry) => entry.cwd)).toEqual([outside.cwd]);
+      expect(store.readSessionByThread(session.threadId)).toBeUndefined();
+      expect(read).not.toHaveBeenCalledWith(session, expect.anything());
+    },
+  );
+
   test('stops scanning older external conversations beyond metadata until an explicit browse', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     const read = vi.fn();

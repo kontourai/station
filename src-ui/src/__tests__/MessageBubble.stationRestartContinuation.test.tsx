@@ -155,7 +155,7 @@ describe('the prompt Continue sends, in the transcript', () => {
         startEvent('operator', { prompt: TURN_ENGINE_ENDED_CONTINUE_PROMPT }),
       ),
     );
-    expect(screen.getByText('Continued after the agent exited')).toBeTruthy();
+    expect(screen.getByText('Continued after the agent stopped')).toBeTruthy();
     expect(screen.queryByText('Continued after restart')).toBeNull();
   });
 

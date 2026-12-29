@@ -5365,6 +5365,19 @@ export async function inspectRemoteDelegationAttempt(
   }
 }
 
+/** Whether a delegated task still runs or waits for an answer to go on. */
+export function delegatedWorkGoesOn({
+  status,
+}: Pick<DelegatedTaskSnapshot, 'status'>): boolean {
+  return (
+    status === 'queued' ||
+    status === 'running' ||
+    status === 'stalled' ||
+    status === 'needs_input' ||
+    status === 'blocked'
+  );
+}
+
 /** Poll an already selected saved Station using the same task read and transport bound. */
 export async function observeRemoteDelegatedChild(
   environmentId: string,

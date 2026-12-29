@@ -36,7 +36,7 @@ export async function checkGuestPresence(
   await toggle(true);
   await Promise.all([guest.reload(), viewer.reload()]);
   await expect(opener).toBeVisible({ timeout: 15000 });
-  await expect(viewer.getByRole('tab', { name: 'Brief' })).toBeVisible();
+  await expect(viewer.getByRole('tab', { name: 'Plan' })).toBeVisible();
   await expect(observed).toHaveCount(0);
   await expect(
     viewer.getByRole('button', { name: 'Show me here' }),
@@ -111,7 +111,7 @@ export async function checkGuestPresence(
     expect(expired.url()).toBe(active.url());
     await expect(observed).toHaveCount(0);
     await expect(others).toHaveCount(0);
-    await expect(viewer.getByRole('tab', { name: 'Brief' })).toBeVisible();
+    await expect(viewer.getByRole('tab', { name: 'Plan' })).toBeVisible();
   } finally {
     await commenter.setOffline(false);
   }

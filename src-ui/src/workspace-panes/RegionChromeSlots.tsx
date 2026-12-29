@@ -44,6 +44,12 @@ export interface RegionChromeSlots {
   namesPane?: boolean;
   /** Absent outside a region host (the Coding workbench's bar). */
   regionMenu?: RegionMenu;
+  /**
+   * The panel header owns the row (`PanelHeader`): the pane names itself in its
+   * own tab (`reportPanelChat`) and leaves size, hide and the title out of its
+   * toolbar. Absent, a pane renders its toolbar as it always has.
+   */
+  panel?: true;
 }
 
 export const RegionChromeSlotsContext = createContext<RegionChromeSlots | null>(

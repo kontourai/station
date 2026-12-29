@@ -1623,7 +1623,8 @@ condition holds or `--timeout` (1–86400 seconds, default 3600) runs out.
 | 130 | `cancelled` (Ctrl-C) |
 
 A turn that a Station restart cut off is reported as `restart-interrupted`,
-with its `interruptedTurn`. It is never reported as settled, and never as a
+with its `interruptedTurn`, and says so in the words the chat uses ("Station
+restarted before you answered."). It is never reported as settled, and never as a
 silent idle, because nothing proves its work completed. With no cursor, it is
 reported only while it is still the Session's newest turn end and nothing is
 running.
@@ -3220,7 +3221,7 @@ trial. The backup holds Station's own state: every entry but the service
 manifests (including native-engine effect custody under `service/engine-effects/`),
 `instances.json`, logs, monitoring, quarantine, `tmp` and the update
 restore marker `update-restore.json` (which the service and its updates own),
-versioned re-acquirable `media-tools/` and `engines/` (pinned engine installs),
+downloads in `media-tools/`, `engines/` and `tools/`,
 the project directories an earlier Station made under
 `workspaces/`, its acquired working-copy
 directories at `repository-acquisitions/<request UUID>/checkout-N` with their
@@ -4347,8 +4348,8 @@ started without the supervisor is refused with the `station start --force`
 remedy.
 
 A restart interrupts every agent turn that is running: engines do not survive
-the swap, and each of those chats shows **Interrupted when Station restarted**
-afterwards.
+the swap, and each of those chats shows **Station restarted while this was running**
+or **Station restarted before you answered** afterwards.
 Before the handoff, `restart` prints how many turns are running and will be
 interrupted, with up to ten of the titles this device may read and a count of
 the rest. It reads them from the instance
@@ -4535,8 +4536,8 @@ service state, temporary files, live instance records, provider-owned
 `engine-profiles/`, and the top-level quarantine directory are excluded.
 Native-engine effect custody in
 `service/engine-effects/` stays with the current home across update rollback and is also
-excluded from backups. Re-acquirable `media-tools/` downloads and
-pinned `engines/` installs are also excluded; a restored home requires host
+excluded from backups. Station also excludes downloads in `media-tools/`,
+`engines/` and `tools/`. A restored home requires host
 tools or fresh download consent.
 See [media backup and rollback](../guides/local-speech.md#backup-and-update-rollback).
 Files of Projects whose folder lies outside the home are not in the backup, as in

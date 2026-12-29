@@ -238,6 +238,13 @@
   margin: 0 0 var(--k-space-2);
   overflow-wrap: anywhere;
 }
+.project-repositories__access dd > .inline-link {
+  display: inline-flex;
+  align-items: center;
+  min-inline-size: var(--touch-target-min, auto);
+  min-block-size: var(--touch-target-min, auto);
+  vertical-align: middle;
+}
 
 .project-repositories__identity {
   color: var(--k-text);

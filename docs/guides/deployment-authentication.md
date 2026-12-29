@@ -524,7 +524,8 @@ The address is the direct connection's. For people using Station's own page it
 is the one that page's server saw. Station ignores forwarding headers from any
 other proxy, so everyone behind such a proxy shares one address here.
 
-Opening a shared Task checks the account for Chat, Brief and reply access.
+Opening a shared Task checks whether the account can read **Plan** and
+**Chat** and send replies.
 Checks queued together for the same Station and person share one request.
 Once that request starts, later checks need a fresh response. This lets
 the browser discard protected results if the account changed during a read.
@@ -828,7 +829,7 @@ projections rather than pretending they contain full configuration. Unknown
 versions, extra fields and malformed member views fail validation.
 
 Shared Task list/history/document/publication reads are implemented separately from that
-restricted base Project projection. Collaborative Brief editing, general
+restricted base Project projection. Collaborative editing of the Task plan, general
 host tool and compute-offer access, and two-person browser/native qualification remain
 separate work discussed in [#483](https://github.com/kontourai/station/issues/483),
 [#488](https://github.com/kontourai/station/issues/488) and
@@ -837,14 +838,15 @@ separate work discussed in [#483](https://github.com/kontourai/station/issues/48
 
 ## Invite and manage people from a Project
 
-For feedback on a brief, open **Share** on the Task. If Project sharing
+For feedback on a Task’s **Plan**, open **Share** on the Task. If Project sharing
 is off, an authorized operator can choose **Enable sharing**.
 Complete any passkey review. This makes you the Project owner and leaves
 the Task private.
 
-Check the brief and messages for sensitive text. **Share Task** publishes
-the title, status, brief and past and future messages from people to everyone
-who can view the Project. People who join later can read them too. Private
+Check the plan and messages for sensitive text. The sharing dialog calls
+the contents of **Plan** the “brief”. **Share Task** publishes the title,
+status, plan and all past and future messages from people to everyone who
+can view the Project. People who join later can read them too. Private
 Sessions, tool events and attachment details stay hidden.
 
 With the **Task collaboration** preview on, choose **Review audience** first.
@@ -855,7 +857,7 @@ grant access once accepted. You need access to the Project member list.
 Choose **Share Task** to confirm. Station checks the title, acting account,
 membership revisions and pending invitations again. If it cannot confirm
 sharing, check the current state and reopen the review. An older host may
-need an update. The review does not freeze the brief, history or future
+need an update. The review does not freeze the plan, history or future
 membership.
 
 After publishing, choose **Invite**. Expand the published Tasks
@@ -954,6 +956,16 @@ revocation remain in **Settings → Advanced → System**. A guest Project admin
 invitations. Only the Station operator can approve that browser. Account
 access, Device permissions, Project roles and shared compute stay separate.
 
+When someone accepts an invitation, Station sends one silent Inbox notice
+to each Project owner and to the person who sent the link, provided they
+still have access to the Project. An owner who sent the link gets one notice.
+The new member gets none.
+
+To stop sharing a Project, revoke each person's access and cancel every open
+invitation. The Project still shows as shared, and the messages in its channels
+stay for you to read. Tasks that are still shared would be visible to anybody
+you invite later.
+
 **Revoke access** names the invitation links that are still open and, unless
 you choose otherwise, cancels them too. An invitation made before the removal
 no longer lets that person in. To bring them back, choose **Restore access** or
@@ -1006,7 +1018,7 @@ the browser name and choose **Request access**. Share the six-digit number
 only with the person who runs the Station. Opening the form sends no request.
 You can reload or come back in the same browser while you wait: the page shows
 the same number until the request expires, then offers **Ask again**. Once
-approved, a Project link opens that Project. A Task link opens its Brief.
+approved, a Project link opens that Project. A Task link opens its **Plan**.
 Choose **Chat** to read the discussion. Your own replies are marked **You**.
 When replies are enabled, you can send one from either tab.
 If the [presence preview](#let-a-guest-show-who-is-here) is available, open
@@ -1028,7 +1040,7 @@ The link grants no access and opening it sends no message or Agent request.
 
 Choose **Tasks** to go back to this Project, then **Projects**
 to switch Projects. Select a name to open it. The Task always
-opens on Brief, including when you return from the list. When a Task
+opens on **Plan**, including when you return from the list. When a Task
 becomes unavailable, Station checks access again. Choose **Browse shared
 Tasks** beside the Project name to see what remains available.
 
@@ -1074,7 +1086,7 @@ the same reply without posting a second copy. Reloading the page or losing
 access to the Task clears the draft.
 
 Bookmarking the open Task preserves its destination. Reopening checks the
-current Project and exact publication again. A saved Brief edit appears
+current Project and exact publication again. Saved changes to **Plan** appear
 without a page reload. When the operator revokes sharing, Station closes
 the publication stream and connected guests lose the open view. Publishing
 the same Task again requires choosing its new entry or following a new link.
@@ -1086,11 +1098,11 @@ rechecks the exact signed-in principal around each read, removes stale query
 authority when the Station or account changes, and returns to Device approval
 when that grant is revoked. It never mounts the personal Station provider tree
 or treats a personal Device receipt as guest access. Selecting a Project also
-opens a bounded list of published Tasks, their Brief and Chat, and the
-separately authorized Project access view. Shared content requires current
+opens a bounded list of published Tasks, each with **Plan** and **Chat**,
+and the separately authorized Project access view. Shared content requires current
 publication and membership, revalidated through guarded response delivery;
 base Project metadata alone grants neither. Guest entry does not grant editing
-rights to the published Brief or general access to host tools, files or
+rights to the published plan or general access to host tools, files or
 terminals. Optional native opening, compatible
 platform downloads and installation continuation are required follow-up
 acceptance discussed in [#488](https://github.com/kontourai/station/issues/488) and

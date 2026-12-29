@@ -1563,7 +1563,9 @@ describe('Automations list (first-release automations-inbox-01 and -02)', () => 
     const pauseError = within(screen.getByRole('alert')).getByText(
       /^Couldn't pause 'On job': /,
     );
-    expect(toast.showToast).toHaveBeenLastCalledWith(pauseError.textContent);
+    expect(toast.showToast).toHaveBeenLastCalledWith(pauseError.textContent, {
+      tone: 'error',
+    });
     fireEvent.click(
       screen.getByRole('button', { name: 'Actions for Off job' }),
     );

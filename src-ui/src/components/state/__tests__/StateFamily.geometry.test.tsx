@@ -407,7 +407,7 @@ describe.skipIf(!chromiumAvailable)('state family geometry', () => {
       // The widest status the list shows, in the real markup, beside the 44px
       // actions box, in the 288px a 320px phone leaves a section.
       await page.setContent(
-        `<!doctype html><style>${css}</style><div style="width:288px"><div class="home-view__section-heading"><h2 id="t">Recent work</h2><div class="list-refresh__status"><div class="list-refresh__pill"><svg width="14" height="14"></svg><span id="s">Waiting for connection</span></div></div><span class="list-refresh__actions"><button type="button">Refresh</button></span></div></div>`,
+        `<!doctype html><style>${css}</style><div style="width:288px"><div class="home-view__section-heading"><h2 id="t">Recent work</h2><div class="list-refresh__status"><div class="list-refresh__pill"><svg width="14" height="14"></svg><span id="s">Waiting for connection</span></div></div><span style="display:inline-flex;inline-size:44px;block-size:44px"><button type="button">Refresh</button></span></div></div>`,
       );
       const lines = await page.evaluate(() => {
         const linesOf = (id: string) => {

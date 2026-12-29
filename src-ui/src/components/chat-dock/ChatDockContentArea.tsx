@@ -1,7 +1,6 @@
 import type { OrchestrationSessionSummary } from '@kontourai/station-sdk';
 import { type ComponentProps, type ContextType, memo, useRef } from 'react';
 import { useChatWorkspacePreview } from '../../app-shell/chat-workspace-preview';
-import type { AgentData } from '../../contexts/AgentsContext';
 import { useFoldSplit } from '../../hooks/useFoldSplit';
 import type { NewChatIntent } from '../../lib/newChatIntent';
 import type { ChatSession, FileAttachment } from '../../types';
@@ -11,7 +10,7 @@ import type {
   MessageResendRequest,
 } from '../chat/fork-turn-source';
 import { useAutomationChatHeld } from '../conversation/ConversationConnectionContext';
-import { LazyBoundary, LazyBoundaryError } from '../LazyBoundary';
+import { LazyBoundary } from '../LazyBoundary';
 import { SkillExperienceWorkspace } from '../skill-experiences/SkillExperienceWorkspace';
 import { SkeletonList } from '../state';
 import type { ChatDockBody } from './ChatDockBody';
@@ -43,11 +42,6 @@ const loadLegacyConversationRecovery = () =>
     }),
   );
 
-const loadConversationHistory = () =>
-  import('../chat/ConversationHistory').then(({ ConversationHistory }) => ({
-    default: ConversationHistory,
-  }));
-
 interface ChatDockContentAreaProps {
   activeSession: ChatSession | null;
   onOpenTurnPatch?: ContextType<typeof ChatTurnPatchContext>;
@@ -69,10 +63,6 @@ interface ChatDockContentAreaProps {
   /** UX audit T5: see `useChatDockViewModel`'s `activeOrchestrationSessionRead`. */
   activeOrchestrationSessionRead: 'pending' | 'error' | 'present' | 'absent';
   onRetryOrchestrationSessions: () => void;
-  activeSessionId: string | null;
-  sessions: ChatSession[];
-  agents: AgentData[];
-  projects: Array<{ slug: string; name: string }>;
   projectScope?: { slug: string; name: string } | null;
   chatFontSize: number;
   dockHeight: number;
@@ -108,18 +98,7 @@ interface ChatDockContentAreaProps {
   agentHandoffTriggerRef?: ComponentProps<
     typeof ChatDockBody
   >['agentHandoffTriggerRef'];
-  isHistoryOpen: boolean;
-  /** The Side chats preview is on; History lists side chats under their chat. */
-  sideChatsEnabled?: boolean;
-  onCloseHistory: () => void;
-  onToggleStatsPanel: (show: boolean) => void;
-  onTitleUpdate: (sessionId: string, title: string) => void;
-  onDeleteSession: (sessionId: string) => void;
-  onFocusSession: (sessionId: string) => void;
-  onOpenImportedSession?: (threadId: string) => void;
-  onOpenConversation: ComponentProps<
-    Awaited<ReturnType<typeof loadConversationHistory>>['default']
-  >['onOpenConversation'];
+  onOpenUsage: () => void;
   onForkFromTurn?: (source: ForkTurnSource) => void;
   onResendFromMessage?: (request: MessageResendRequest) => void;
   /** Starts a chat from a conversation or recovery action. */
@@ -144,10 +123,6 @@ function ChatDockContentAreaImpl({
   activeOrchestrationSession,
   activeOrchestrationSessionRead,
   onRetryOrchestrationSessions,
-  activeSessionId,
-  sessions,
-  agents,
-  projects,
   projectScope,
   chatFontSize,
   dockHeight,
@@ -173,15 +148,7 @@ function ChatDockContentAreaImpl({
   onOpenAgentHandoff,
   modelAgentChoices,
   agentHandoffTriggerRef,
-  isHistoryOpen,
-  sideChatsEnabled = false,
-  onCloseHistory,
-  onToggleStatsPanel,
-  onTitleUpdate,
-  onDeleteSession,
-  onFocusSession,
-  onOpenConversation,
-  onOpenImportedSession,
+  onOpenUsage,
   onForkFromTurn,
   onResendFromMessage,
   onNewChat,
@@ -207,74 +174,6 @@ function ChatDockContentAreaImpl({
     );
   const content = (
     <div className="chat-dock__content-area">
-      {isHistoryOpen && (
-        <>
-          <button
-            type="button"
-            className="conversation-history__backdrop"
-            aria-label="Close history"
-            tabIndex={-1}
-            onClick={onCloseHistory}
-          />
-          <LazyBoundary
-            load={loadConversationHistory}
-            pending={
-              <div className="conversation-history">
-                <div className="conversation-history__header">
-                  <span className="conversation-history__title">History</span>
-                </div>
-                <div className="conversation-history__list">
-                  <SkeletonList label="Loading history" />
-                </div>
-              </div>
-            }
-            unavailable={(action) => (
-              <div className="conversation-history">
-                <div className="conversation-history__header">
-                  <span className="conversation-history__title">History</span>
-                  <div className="conversation-history__actions">
-                    <button
-                      type="button"
-                      className="conversation-history__close-btn"
-                      onClick={onCloseHistory}
-                    >
-                      ×
-                    </button>
-                  </div>
-                </div>
-                <div className="conversation-history__list">
-                  <LazyBoundaryError
-                    action={action}
-                    surface={{ id: 'conversation-history', label: 'History' }}
-                  />
-                </div>
-              </div>
-            )}
-            componentProps={{
-              sessions: sessions
-                .filter((s) => s.conversationId)
-                .map((s) => ({
-                  id: s.id,
-                  conversationId: s.conversationId as string,
-                  agentSlug: s.agentSlug,
-                  agentName: s.agentName,
-                  title: s.title,
-                })),
-              activeSessionId,
-              agents,
-              projects,
-              projectScope,
-              sideChats: sideChatsEnabled,
-              onTitleUpdate,
-              onDelete: onDeleteSession,
-              onSelect: onFocusSession,
-              onOpenImportedSession,
-              onOpenConversation,
-              onClose: onCloseHistory,
-            }}
-          />
-        </>
-      )}
       <SkillExperienceWorkspace session={activeSession}>
         <div
           ref={bodyRef}
@@ -316,7 +215,7 @@ function ChatDockContentAreaImpl({
               onOpenAgentHandoff={onOpenAgentHandoff}
               modelAgentChoices={modelAgentChoices}
               agentHandoffTriggerRef={agentHandoffTriggerRef}
-              setShowStatsPanel={onToggleStatsPanel}
+              onOpenUsage={onOpenUsage}
               onOpenBackgroundTasks={onOpenBackgroundTasks}
               // #5869: a new chat from a held chat's message would carry its
               // content out of the one conversation the rule's approval

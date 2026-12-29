@@ -21,11 +21,13 @@ const AgentsWorkspacePane = latePart(
 );
 
 export function ChatAgentsSheet({
+  chatId,
   station,
   returnFocusTarget,
   onClose,
 }: {
   /** The chat's Station: a peer chat lists, and controls, the peer's work. */
+  chatId?: string;
   station?: StationConnection;
   returnFocusTarget?: HTMLElement | null;
   onClose(): void;
@@ -52,7 +54,11 @@ export function ChatAgentsSheet({
         onClose={onClose}
       />
       <div className="chat-agents-sheet__body">
-        <AgentsWorkspacePane station={station} />
+        <AgentsWorkspacePane
+          chatId={chatId}
+          station={station}
+          onNavigate={onClose}
+        />
       </div>
     </ResponsiveDialogSurface>
   );

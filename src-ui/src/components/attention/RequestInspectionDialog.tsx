@@ -33,6 +33,7 @@ import {
   useRetainedReadFailure,
 } from '../state';
 import '../InlineLink.css';
+import { StationAway, useAwayFor } from './station-away';
 import './RequestInspectionDialog.css';
 import { useDecisionSurface } from '../../lib/custom-appearance/decision-surfaces';
 
@@ -104,18 +105,24 @@ export function useExactRequestDecision(
       gcTime: 30_000,
     },
   );
+  const away = useAwayFor(inspection);
+  // What was read stays on screen while the Station is away.
+  const held = away && inspection.isFetchedAfterMount && !!inspection.data;
   const query = {
     ...inspection,
     data:
-      inspection.isFetchedAfterMount &&
-      inspection.status === 'success' &&
-      !inspection.isFetching
+      held ||
+      (inspection.isFetchedAfterMount &&
+        inspection.status === 'success' &&
+        !inspection.isFetching)
         ? inspection.data
         : undefined,
+    isError: inspection.isError && !held,
     isLoading:
-      !inspection.isFetchedAfterMount ||
-      inspection.isLoading ||
-      inspection.isFetching,
+      !held &&
+      (!inspection.isFetchedAfterMount ||
+        inspection.isLoading ||
+        inspection.isFetching),
   };
   const queryClient = useQueryClient();
   const inFlight = useRef(false);
@@ -144,13 +151,16 @@ export function useExactRequestDecision(
   );
   const loadedContent =
     digest &&
-    content.isSuccess &&
-    !content.isFetching &&
+    content.data &&
+    (away || (content.isSuccess && !content.isFetching)) &&
     content.data.binding.requestEventId === reference.requestEventId &&
     content.data.viewedContentDigest === digest
       ? content.data
       : undefined;
   const canApprove = digest === undefined || loadedContent !== undefined;
+  /** All of it is on its way, and may be longer than what is here now. */
+  const contentLoading =
+    !!digest && open?.canRespond === true && content.isFetching;
   const currentContentMatches = () => {
     const latest =
       queryClient.getQueryData<AttentionRequestInspection>(inspectionKey);
@@ -335,6 +345,7 @@ export function useExactRequestDecision(
           )
         : undefined;
     if (
+      away ||
       inFlight.current ||
       attempted ||
       queryClient
@@ -406,6 +417,7 @@ export function useExactRequestDecision(
   };
   /** Whether `decide` would send right now; the buttons' enabled state. */
   const canDecide =
+    !away &&
     !attempted &&
     !capacityReached &&
     !response.isPending &&
@@ -420,8 +432,10 @@ export function useExactRequestDecision(
     !query.data.requiresAnswers;
   return {
     attempted,
+    away,
     canDecide,
     canApprove: canApprove && !elses,
+    contentLoading,
     contentPreview,
     contentUnavailable: !!digest && !canApprove && !content.isFetching,
     capacityReached,
@@ -575,6 +589,7 @@ export function RequestInspectionDialog({
       }
     >
       <div className="request-inspection-body">
+        <StationAway />
         <AutomationRequestMarker
           threadId={reference.threadId}
           authority={authority}

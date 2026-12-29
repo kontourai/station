@@ -346,7 +346,6 @@ import { APPEARANCE_HOOKS } from '@kontourai/station-contracts/custom-appearance
 import { subscribeChatListRequests } from '../app-shell/chat-placement';
 import { ChatDockInboxPanel } from '../components/chat-dock/ChatDockInboxPanel';
 import { HeaderActions } from '../components/header/HeaderActions';
-import { HomeRecentWorkSection } from '../components/home/HomeRecentWorkSection';
 import { HiddenWarningsPreviewContext } from '../components/notifications/hidden-warnings';
 import { ProjectSidebar } from '../components/project-sidebar/ProjectSidebar';
 import { AuthorityPersistenceContext } from '../contexts/AuthorityPersistenceContext';
@@ -361,7 +360,6 @@ import { useGitLocationByThreadId } from '../hooks/useGitLocationByThreadId';
 import { useProjectAccents } from '../hooks/useProjectAccents';
 import { deviceSettingsStore } from '../lib/device-settings-store';
 import type { HomeWorkItem } from '../views/home/home-view-model';
-import { useHomeWorkLanes } from '../views/home/useHomeWorkLanes';
 import { HiddenWarnings } from '../views/settings/HiddenWarnings';
 
 /** A custom-appearance hook selector, from the contract (APPEARANCE_HOOKS). */
@@ -1211,8 +1209,8 @@ test('the bell and sidebar clear the previous viewer at the same Station URL bef
         {
           id: 'operator-update',
           title: 'First viewer’s update',
-          source: 'scheduler',
-          category: 'scheduler-unhealthy',
+          source: 'turn-completion',
+          category: 'turn-completed',
           status: 'delivered',
           priority: 'normal',
           createdAt: stamp,
@@ -1304,24 +1302,6 @@ describe('ProjectSidebar New Project affordance (station#1300)', () => {
 });
 
 describe('a project wears the same colour everywhere', () => {
-  function Home({ items }: { items: HomeWorkItem[] }) {
-    const lanes = useHomeWorkLanes(items);
-    return (
-      <HomeRecentWorkSection
-        lanes={lanes}
-        workItems={items}
-        workLoading={false}
-        workDegraded={false}
-        workError={false}
-        agents={[]}
-        remoteUnavailable={[]}
-        remoteAuthenticationRequired={[]}
-        onOpen={vi.fn()}
-        onRetry={vi.fn()}
-      />
-    );
-  }
-
   /** The dock's inbox, fed the way `ChatDock` feeds it. */
   function DockInbox({ items }: { items: HomeWorkItem[] }) {
     return (
@@ -1333,14 +1313,13 @@ describe('a project wears the same colour everywhere', () => {
         onOpenConversation={vi.fn()}
         onOpenSession={vi.fn()}
         onCloseChat={vi.fn()}
-        onOpenHistory={vi.fn()}
         gitLocationByThreadId={useGitLocationByThreadId()}
         projectAccentBySlug={useProjectAccents()}
       />
     );
   }
 
-  test('the sidebar, the dock inbox and Home agree on beta', async () => {
+  test('the sidebar and the dock inbox agree on beta', async () => {
     resetState();
     projects.push(
       { id: 'p-gamma', slug: 'gamma', name: 'Gamma' },
@@ -1379,23 +1358,7 @@ describe('a project wears the same colour everywhere', () => {
       ?.style.getPropertyValue('--inbox-project-accent');
     dock.unmount();
 
-    const home = renderSidebar(<Home items={[betaWork]} />);
-    expect(
-      home.getByRole('button', {
-        name: /^Tidy the beta release notes.*Beta.*Codex/,
-      }),
-    ).toBeTruthy();
-    const homeColour = home.container.querySelector<HTMLElement>(
-      '.inbox-row__project-accent',
-    )?.style.backgroundColor;
-
-    expect({
-      dock: dockColour,
-      home: homeColour,
-    }).toEqual({
-      dock: sidebarColour,
-      home: sidebarColour,
-    });
+    expect(dockColour).toBe(sidebarColour);
   });
 });
 

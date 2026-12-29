@@ -20,6 +20,8 @@ import {
   usePluginsQuery,
   useQueryClient,
   useTaskGraphQuery,
+  useTaskRoomAgentRequestsQuery,
+  useTasksQuery,
   useTaskWorkItemQuery,
 } from '@kontourai/station-sdk';
 import { useProjectTaskRoomDiscoveryQuery } from '@kontourai/station-sdk/project-task-rooms';
@@ -65,6 +67,7 @@ import {
 } from '../contexts/NavigationContext';
 import { openChatsStore } from '../contexts/open-chats-store';
 import { useScopedProjectsQuery } from '../contexts/ProjectsContext';
+import { useIsMobile } from '../hooks/useIsMobile';
 import { useSurfaceVisibilityFlags } from '../hooks/useSurfaceVisibilityFlags';
 import { clientOriginDetail } from '../utils/clientOrigin';
 import { errorText } from '../utils/errorText';
@@ -85,11 +88,8 @@ import { WorkspacePaneHostRuntime } from '../workspace-panes/workspacePaneHostRu
 import { PublishedLessons } from './learning-review/PublishedLessons';
 import { IssueTrackerButton } from './project-page/IssueTrackerButton';
 import { TaskPullRequestRollup } from './project-page/TaskPullRequestRollup';
-import { currentExecution } from './project-page/task-run-session';
 import { useTaskBoardModel } from './project-page/useTaskBoardModel';
 import { automationApprovalWords } from './settings/automationReasons';
-import { TaskActivityList } from './task-workspace/TaskActivityList';
-import { TaskPendingApproval } from './task-workspace/TaskPendingApproval';
 import './project-page/ProjectFrame.css';
 import {
   observeTaskExperienceAvailability,
@@ -102,6 +102,7 @@ import { AutomationStepChoices } from './task-workspace/AutomationStepChoices';
 import { TaskCapabilityPath } from './task-workspace/TaskCapabilityPath';
 import { TaskLearningPanel } from './task-workspace/TaskLearningPanel';
 import { TaskMemoryPanel } from './task-workspace/TaskMemoryPanel';
+import { TaskNext, taskNextIsActive } from './task-workspace/TaskNext';
 import {
   type TaskOutputPromotion,
   TaskOutputsSection,
@@ -116,15 +117,14 @@ import { TaskResumeSection } from './task-workspace/TaskResumeSection';
 import {
   TaskRoomHeader,
   TaskRoomRail,
-  TaskRoomResults,
   unconfirmedPlanChat,
+  useTaskRoomResults,
 } from './task-workspace/TaskRoomPage';
 import { TaskRoomVerification } from './task-workspace/TaskRoomVerification';
 import { TaskSupervisionPanel } from './task-workspace/TaskSupervisionPanel';
 import { TaskTurnReferenceView } from './task-workspace/TaskTurnReferenceView';
 import { TaskUserInputReferences } from './task-workspace/TaskUserInputReferences';
 import { TaskWriteBackSection } from './task-workspace/TaskWriteBackSection';
-import { LazyWorkMap } from './work-follow-up/LazyWorkMap';
 import './page-layout.css';
 import './TaskWorkspaceView.css';
 import { useIsStationMember } from '../hooks/useStationPolicyReadOnly';
@@ -139,6 +139,10 @@ const TASK_VIEWS = {
 
 type ReferenceKind = 'artifact' | 'receipt' | 'file' | 'external';
 
+const loadTaskHistory = () =>
+  import('./task-workspace/TaskHistorySection').then(
+    ({ TaskHistorySection }) => ({ default: TaskHistorySection }),
+  );
 const LazyTaskBenchmarkPanel = latePart(
   () =>
     import('./task-workspace/TaskBenchmarkPanel').then(
@@ -393,11 +397,7 @@ export function TaskWorkspaceView({ taskId }: { taskId: string }) {
             graph={graph}
             projectSlug={taskProject.slug}
             projectId={taskProject.id}
-            question={
-              tab === 'Plan' && previews.has('task-inbox-actions')
-                ? question
-                : null
-            }
+            question={tab === 'Plan' ? question : null}
             reviewEnabled={reviewEnabled}
             collaborationEnabled={previews.has('task-collaboration')}
             tab={tab}
@@ -760,7 +760,37 @@ function TaskWorkspaceContent({
         : { ...task, sessionId: dispatchSessionId },
     [task, dispatchSessionId],
   );
-  const tasks = useMemo(() => [effectiveTask], [effectiveTask]);
+  // The Project's Task list names the chats this reader may see, and with
+  // them who is at work. The Task's own graph leaves them out.
+  const projectTasks = useTasksQuery(projectSlug).data;
+  const listed = projectTasks?.find(
+    (row) => row.id === taskId && row.createdAt === task.createdAt,
+  );
+  const workChats = listed?.workChatConversationIds;
+  const allWorkChatsReadable = listed?.allWorkChatsReadable;
+  const tasks = useMemo(
+    () => [
+      {
+        ...effectiveTask,
+        ...(workChats ? { workChatConversationIds: workChats } : {}),
+        ...(allWorkChatsReadable ? { allWorkChatsReadable } : {}),
+      },
+    ],
+    [effectiveTask, workChats, allWorkChatsReadable],
+  );
+  const requests = useTaskRoomAgentRequestsQuery(
+    taskId,
+    task.createdAt,
+    requestScope,
+    collaborationEnabled && task.status !== 'done',
+  ).data;
+  const asked = useMemo(
+    () =>
+      requests?.kind === 'available'
+        ? requests.records.filter((record) => record.state === 'starting')
+        : undefined,
+    [requests],
+  );
   const model = useTaskBoardModel({
     projectSlug,
     tasks,
@@ -768,12 +798,55 @@ function TaskWorkspaceContent({
     agents,
     readPullRequests: true,
     taskId,
+    among: projectTasks,
+    asked,
+    live: true,
   });
   const derivation = model.derivations.get(taskId);
-  const execution = effectiveTask.sessionId
-    ? currentExecution(model.sessionsById, effectiveTask.sessionId)
-    : undefined;
-  const engine = agents.find((agent) => agent.slug === task.agentId)?.name;
+  const phone = useIsMobile();
+  const { results, read: resultsRead } = useTaskRoomResults(
+    task,
+    projectId,
+    derivation?.evidence.pullRequests,
+    model.status === 'ready',
+  );
+  const nextIsActive = taskNextIsActive(task, derivation);
+  // On a phone the result of a Task that is finished or in review stands first,
+  // and how tall it is shows only once it is read: what follows it waits, so
+  // that nothing moves. Once shown it stays, whatever is read again.
+  const opened = `${task.id}:${task.createdAt}`;
+  const [restShown, setRestShown] = useState<string>();
+  const settled = model.status === 'ready';
+  const resultFirst =
+    restShown !== opened &&
+    phone &&
+    (task.status === 'done'
+      ? !resultsRead
+      : task.status === 'review' &&
+        // Without a result, who is on it stands there instead.
+        (!resultsRead || (results === null && !settled))) &&
+    !linkedChatAddress;
+  if (!resultFirst && restShown !== opened) setRestShown(opened);
+  const next = tab === 'Overview' && (
+    <TaskNext
+      task={task}
+      derivation={derivation}
+      detail={model.presentations.get(taskId)?.detail}
+      sessions={model.sessionsById}
+      agents={agents}
+      scope={requestScope ?? undefined}
+      results={
+        results && (
+          <WorkspacePaneHostOpenContext.Provider value={basisHostOpen}>
+            {results}
+          </WorkspacePaneHostOpenContext.Provider>
+        )
+      }
+      everyChatRead={allWorkChatsReadable === true}
+      settled={model.status === 'ready'}
+      onAsk={() => setTab('Chat')}
+    />
+  );
   const linkedChats = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (linkedChatAddress && tab === 'Overview')
@@ -815,9 +888,8 @@ function TaskWorkspaceContent({
         collaborationEnabled={collaborationEnabled}
         projectSlug={projectSlug}
         projectId={projectId}
-        derivation={derivation}
         presentation={model.presentations.get(taskId)}
-        engine={engine}
+        saysWhatHappens={tab !== 'Overview'}
         onDetails={() => setTab('Details')}
       />
       <div
@@ -888,6 +960,7 @@ function TaskWorkspaceContent({
           taskCreatedAt={graph.task.createdAt}
           threadAddress={threadAddress}
           active={tab === 'Chat'}
+          done={graph.task.status === 'done'}
         />
       </div>
       <div
@@ -935,6 +1008,7 @@ function TaskWorkspaceContent({
         <TaskRoomEditorPane
           taskId={taskId}
           startInPreview
+          description={graph.task.description}
           BriefMarkdown={graph.task.workItemRef ? LazyTaskMarkdown : undefined}
         />
         <TaskMemoryPanel
@@ -943,6 +1017,8 @@ function TaskWorkspaceContent({
             question ? { createdAt: graph.task.createdAt, question } : undefined
           }
           automationSteps={graph.task.automation?.steps}
+          sessions={model.sessionsById}
+          agents={agents}
         />
         {tab === 'Plan' && supervisionAuthority && (
           <PublishedLessons
@@ -972,13 +1048,11 @@ function TaskWorkspaceContent({
         id="task-panel-Overview"
         aria-labelledby="task-tab-Overview"
       >
-        <div className="page-columns__main">
-          {tab === 'Overview' && execution && execution !== 'unreadable' && (
-            <TaskPendingApproval
-              session={execution}
-              scope={requestScope ?? undefined}
-            />
-          )}
+        {phone && nextIsActive && next}
+        {resultFirst && results === undefined && (
+          <SkeletonBlock count={2} label="Loading the Task" />
+        )}
+        <div className="page-columns__main" hidden={resultFirst}>
           {/* #5869: a Needs you row opens here, so a stepped automation's
               open question is answerable first. */}
           {graph.task.automation?.steps?.question ? (
@@ -1019,25 +1093,7 @@ function TaskWorkspaceContent({
               }}
             />
           )}
-          <TaskActivityList graph={graph} sessions={model.sessionsById} />
-          {tab === 'Overview' && (
-            <div id="task-deliverables">
-              <WorkspacePaneHostOpenContext.Provider value={basisHostOpen}>
-                <TaskRoomResults task={task} />
-              </WorkspacePaneHostOpenContext.Provider>
-              {flags.has('work-follow-up') && (
-                <LazyWorkMap task={{ taskId, taskCreatedAt: task.createdAt }} />
-              )}
-            </div>
-          )}
           {tab === 'Overview' && <TaskRemoteDelegationSection task={task} />}
-          <div ref={linkedChats}>
-            <TaskRelationships
-              kind="work-chats"
-              sessions={model.sessionsById}
-              agents={agents}
-            />
-          </div>
           {tab === 'Overview' && (
             <TaskRelationships kind="children" existingOnly />
           )}
@@ -1061,6 +1117,17 @@ function TaskWorkspaceContent({
             />
           )}
         </div>
+        <div className="page-columns__aside" hidden={resultFirst}>
+          {!(phone && nextIsActive) && next}
+          <div ref={linkedChats}>
+            <TaskRelationships
+              kind="work-chats"
+              askedChats={workChats}
+              sessions={model.sessionsById}
+              agents={agents}
+            />
+          </div>
+        </div>
       </div>
       <div
         className="task-workspace__body"
@@ -1069,6 +1136,19 @@ function TaskWorkspaceContent({
         id="task-panel-Details"
         aria-labelledby="task-tab-Details"
       >
+        {requestScope && tab === 'Details' && (
+          <LazyBoundary
+            load={loadTaskHistory}
+            surface={{ id: 'task-history', label: 'the history' }}
+            componentProps={{
+              task: graph.task,
+              projectId,
+              scope: requestScope,
+              agents,
+            }}
+            pending={<SkeletonList count={3} label="Loading the history" />}
+          />
+        )}
         {tab === 'Details' && (
           <TaskCapabilityPath
             taskId={graph.task.id}

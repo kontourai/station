@@ -9,6 +9,8 @@ import {
   inputRequestFieldLabel,
   inputRequestFromRequestEvent,
   inputRequestQuestionContext,
+  inputRequestUrlFromRequestEvent,
+  isInputRequestEvent,
 } from '@kontourai/station-shared/input-request';
 import { redactSecrets } from '@kontourai/station-shared/redaction';
 import {
@@ -30,6 +32,36 @@ export type PresentableOpenRequest = Pick<
   RequestOpenedEvent,
   'requestType' | 'title' | 'description' | 'payload'
 >;
+
+/**
+ * An engine's question as an entry of its own shows it: the question, and how
+ * many more came with it. `isInputRequestEvent` decides what is one, as it
+ * does for the chat and its row, so a link to open is one too and a plan to
+ * review is not. Undefined for anything that is allowed or denied.
+ */
+export function presentQuestion(
+  request: PresentableOpenRequest,
+): { title: string; body?: string; asksQuestion: true } | undefined {
+  if (!isInputRequestEvent(request)) return undefined;
+  const form = inputRequestFromRequestEvent(request);
+  const asked = form ?? inputRequestUrlFromRequestEvent(request);
+  if (!asked?.source.startsWith('harness:'))
+    return { ...presentOpenRequest(request), asksQuestion: true };
+  const more = (form?.body.fields.length ?? 1) - 1;
+  return {
+    asksQuestion: true,
+    title: displayRequestText(
+      request.title?.trim() || form?.body.fields[0]?.title || asked.message,
+      MAX_RAW_TITLE_LENGTH,
+    ),
+    ...(more > 0
+      ? {
+          body:
+            more === 1 ? 'And one more question' : `And ${more} more questions`,
+        }
+      : {}),
+  };
+}
 
 export function presentOpenRequest(request: PresentableOpenRequest): {
   title: string;

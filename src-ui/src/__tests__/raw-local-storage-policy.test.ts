@@ -25,8 +25,6 @@ const ALLOWED_RAW_LOCAL_STORAGE_KEYS = [
   'station.staged-handoff-recovery.v1', // Authority-partitioned pointers to exact staged Send attempts. Payloads remain in IndexedDB.
   'station-browser-relay-account-scope-event-v1', // Transient cross-tab relay account-scope signal; written and removed, never a setting or credential.
   'station-outbound-unlocked-renderers', // Cross-window runtime signal: boot ids of renderers whose outbox liveness lock could not be taken, so other windows read them as unknown rather than gone (lib/outboundQueueLease.ts). Bounded to 32 ids; never a setting or credential.
-  'station.agents-pane.scope', // Ephemeral Agents pane scope (this chat / all chats), view state not a setting.
-  'station.agents-pane.collapsed-chats', // Agents pane chat groups this viewer collapsed; disclosure view state, not a setting.
   'station.chatDock.snap', // Ephemeral dock geometry/snap state.
   'station.dockFirstRunSeen', // One-time affordance marker.
   // archive#3122's `station.home.variant` used to sit here. It was written by
@@ -41,8 +39,10 @@ const ALLOWED_RAW_LOCAL_STORAGE_KEYS = [
   'station-starter-work-operations-v1', // Exact Starter Work retry-operation evidence.
   'station-layout-tabs', // Per-layout navigation memory.
   'station:chat-drafts:v1', // Draft message content, not a setting.
+  'station:chats-list-hidden:v1', // ChatsSplit remembers only whether the wide list is hidden. Showing it removes the marker. No chat IDs or content.
   'station:unfinished-clean-up:v1', // What a page that was left too early leaves for the next one to finish (lib/clearAfterRefusal.ts): addresses and Station ids only, dropped once that is done. Not a setting, never sent.
   'station:pane-relations:v1', // Pane relationships side record (docs/design/pane-relationships.md): which pane opened which related pane, its target and Keep. Navigation/display state beside the arrangement, written only under an exclusive Web Lock; never a setting, a grant or a credential.
+  'station:played-notification-sounds', // The last 20 notification ids whose sound this browser already played, so several open tabs do not play one twice (lib/notification-sounds.ts). Ids only, never sent, not a setting; the person's sound choices are saved elsewhere.
   'theme', // Read-only first-paint compatibility path; migrated and deleted by the envelope.
   'station-accent-color', // Read-only first-paint compatibility path; migrated and deleted by the envelope.
   'station-branding-theme-v1', // Validated branding cache for first paint; re-validated on read. Server data, not a device setting.
@@ -62,17 +62,23 @@ const ALLOWED_RAW_LOCAL_STORAGE_KEYS = [
 // a re-exported raw-key writer.
 const ALLOWED_COMPUTED_KEY_FILES = new Set([
   'utils/retired-activity-storage.ts', // Module-private prefix; removes only legacy Activity keys, with no caller-supplied keys.
+  'lib/kept-text.ts', // What is typed on Home, a Project page or in New chat, until its chat has started: one record per window and place, named by the signed-in person's namespace. Content of the person's own, never a setting or credential; the module derives the key itself.
+  'lib/text-is-kept.ts', // Reads the records of lib/kept-text.ts under their own prefix, to tell whether a text is kept; no caller-supplied keys, writes nothing.
   'lib/project-onboarding-recovery.ts', // Exact Project creation/import recovery pointers derive keys from Station authority and Project/request identities; no public raw-key writer.
   'components/chat-dock/conversationContextBoundaryUiState.ts', // Boundary UI state is scoped by conversation id; `key` is module-private and every export takes the semantic id, never a raw key.
   'components/SplitPaneLayout.tsx', // Pane geometry is scoped by the caller-provided pane id.
   'components/split-pane-metrics.ts', // Shared pane restoration reads the same pane-id-scoped geometry key.
-  'contexts/ToastContext.tsx', // Recent messages use a module-private prefix plus Station scope; only bounded caller-approved recall text persists, never actions or raw diagnostics.
+  'components/notifications/for-you-seen.ts', // Up to when this device has shown "For you", for the bell's dot: one time under a module-private prefix for each Station address and person, no content. Every write replaces the last, so it grows only with the Stations and people used here. Exports take notifications, never a raw key. Not a setting and never sent.
   'components/updates/usePostUpdateChangelog.ts', // Last observed installed app version (module-private `station.release-notes.last-version`), optionally suffixed by the connected server identity; presentation bookkeeping only, and the hook accepts a server identity, never a raw key.
   'core/remotePluginBundleConsent.ts', // Consent is scoped by the normalized remote plugin origin.
   'platform/native/deliveryFeed.ts', // The alert cursor is scoped by the feed's scope key; the prefix is module-private and only the default deps read or write it.
   'utils/activity-snooze-store.ts', // Authority-partitioned snooze map; storageKey is private and exported operations accept work-item identity and namespace, never a raw key.
+  'utils/pending-chat-pins.ts', // Pins not yet confirmed by the Station, partitioned by verified authority. No caller-supplied storage keys.
   'utils/pending-chat-snoozes.ts', // Pending chat actions partitioned by verified authority. No caller-supplied storage keys.
+  'pages/inbox/remembered-project.ts', // The Inbox's last Project filter; one slug under a module-private, authority-scoped key.
   'utils/inbox-pin-store.ts', // Bounded, authority-partitioned pins with private storage keys.
+  'views/home/home-card-sizes.ts', // How many rows and which charts each part of Home had last time, so the first paint keeps their room; seven counts under 1000, two known chart names and when it last looked, no content. One entry per Station address opened here, never removed. The prefix is module-private and every export takes the Station's address, never a raw key. Not a setting and never sent.
+  'views/home/home-viewer.ts', // Whose Home this device showed last, `Owner` or `Member`, so an invited person does not get the owner's page while the Station can't say who is looking. It only picks the page and grants nothing; any other value is ignored. The prefix is module-private and the export takes the Station's address, never a raw key. One word per Station address opened here, never removed, so it grows only with those addresses. Not a setting and never sent.
   'utils/home-card-dismissals.ts', // Which Home cards this device closed, kept per verified Station: the key is `[module-private prefix, authority namespace]` and never leaves the module, every export takes a semantic card id and namespace, and with no verified authority nothing is read or written. Bounded to five known card ids, not a setting and never sent to the server.
   'utils/inbox-dismissal-store.ts', // Authority-partitioned bounded dismissal map; storageKey is private and exported operations accept work-item identity and namespace, never a raw key.
 ]);

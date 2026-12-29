@@ -71,6 +71,7 @@ export function InboxLinkedPullRequest({
     if (!result?.ok) {
       toastStore.show(
         `This ${pullRequestWording(link).noun} can’t be opened here.`,
+        { tone: 'warning' },
       );
       return;
     }

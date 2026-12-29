@@ -454,6 +454,12 @@ class LazyImportErrorBoundary extends Component<
 }
 
 /**
+ * For a part that shows nothing of its own: whoever uses the page cannot miss
+ * it, so its failure is no news. It loads again with the others.
+ */
+export const noCard = () => null;
+
+/**
  * Mount first inside Suspense. Menus and SDK dialogs capture the active
  * control in their own effects and cannot read the dialog's opener chain.
  * Only hand it back when the loading panel's removal left focus on body.
@@ -598,8 +604,8 @@ export function LazyBoundary<Props extends object>({
 export function latePart<T extends ComponentType<any>>(
   load: () => Promise<{ default: T }>,
   {
-    pending = nothing,
-    missing = nothing,
+    pending = noCard,
+    missing = noCard,
   }: {
     pending?: (props: ComponentProps<T>) => ReactNode;
     missing?: (
@@ -619,8 +625,6 @@ export function latePart<T extends ComponentType<any>>(
     />
   );
 }
-
-const nothing = () => null;
 
 /**
  * How a `latePart` somebody needs says that it is missing:

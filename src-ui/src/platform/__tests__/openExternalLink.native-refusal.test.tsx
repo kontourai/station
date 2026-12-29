@@ -61,6 +61,10 @@ import { displayedExternalLink, openExternalLink } from '../openExternalLink';
 const PR_URL = 'https://github.com/kontourai/station/pull/2049';
 const writeText = vi.fn(async (_text: string) => {});
 
+/** The whole notice: its first sentence stands on a line of its own. */
+const cardOf = (sentence: HTMLElement | undefined) =>
+  sentence?.closest('.toast-card')?.textContent;
+
 function renderNotices(children?: React.ReactNode) {
   return render(
     <ToastProvider>
@@ -100,7 +104,7 @@ describe('a refused native open is shown, with the link and a Copy action', () =
     const notice = await screen.findByText(
       /The Station app cannot open this link\./,
     );
-    expect(notice.textContent).toContain(PR_URL);
+    expect(cardOf(notice)).toContain(PR_URL);
     fireEvent.click(screen.getByRole('button', { name: 'Copy link' }));
     await waitFor(() => expect(writeText).toHaveBeenCalledWith(PR_URL));
     // A copy that worked says so (delta review LOW: it was silent).
@@ -123,8 +127,8 @@ describe('a refused native open is shown, with the link and a Copy action', () =
       /The Station app cannot open this link\./,
     );
     expect(notices).toHaveLength(1);
-    expect(notices[0]?.textContent).not.toContain(long);
-    expect(notices[0]?.textContent).toContain('…');
+    expect(cardOf(notices[0])).not.toContain(long);
+    expect(cardOf(notices[0])).toContain('…');
     fireEvent.click(screen.getByRole('button', { name: 'Copy link' }));
     await waitFor(() => expect(writeText).toHaveBeenCalledWith(long));
     // Round-4 L4: the notice is gone (its action dismissed it), and the
@@ -175,7 +179,7 @@ describe('a refused native open is shown, with the link and a Copy action', () =
     const notice = await screen.findByText(
       /The Station app cannot open this link\./,
     );
-    expect(notice.textContent).toContain('https://example.test/docs');
+    expect(cardOf(notice)).toContain('https://example.test/docs');
   });
 
   test('a non-web scheme is refused before any host is asked, and says so', async () => {

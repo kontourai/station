@@ -3,6 +3,7 @@
  * active turn, ephemeral ones included, which the session read model leaves
  * out. Real EventStore and OrchestrationService.
  */
+import { mkdirSync, realpathSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { INTERNAL_SESSION_READ_SCOPE } from '@kontourai/station-contracts/tenancy';
 import { afterEach, expect, test, vi } from 'vitest';
@@ -25,7 +26,13 @@ afterEach(() => {
 function seed(
   store: EventStore,
   threadId: string,
-  options: { ephemeral?: boolean; finished?: boolean },
+  options: {
+    ephemeral?: boolean;
+    finished?: boolean;
+    cwd?: string;
+    /** A chat of another program that Station only watches. */
+    watched?: boolean;
+  },
 ) {
   const at = Date.now() - 60_000;
   const iso = (offset: number) => new Date(at + offset).toISOString();
@@ -36,6 +43,8 @@ function seed(
     createdAt: iso(0),
     updatedAt: iso(1000),
     ...(options.ephemeral ? { ephemeral: true } : {}),
+    ...(options.cwd ? { cwd: options.cwd } : {}),
+    ...(options.watched ? { controlMode: 'read-only-attached' } : {}),
   } as never);
   store.appendEvent({
     eventId: `${threadId}:start`,
@@ -106,6 +115,98 @@ test('lists every session with an active turn, ephemeral ones included', async (
   expect(readModel).not.toContain('webhook');
   expect(service.listActiveTurnThreadIds().sort()).toEqual(['chat', 'webhook']);
   expect(service.reserveIdleRestart()).toEqual({ turns: 2 });
+});
+
+test('work in a folder is work inside it and around it too', async () => {
+  const project = realpathSync(makeTempDir('station-work-in-'));
+  const [app, other, gone] = ['app', 'other', 'gone'].map((name) =>
+    join(project, name),
+  ) as [string, string, string];
+  for (const folder of [app, other, gone]) mkdirSync(folder);
+  const beside = `${app}-two`;
+  mkdirSync(beside);
+  const running = (sessions: Record<string, Parameters<typeof seed>[2]>) => {
+    const store = new EventStore(
+      join(makeTempDir('station-work-in-home-'), 'orchestration.sqlite'),
+    );
+    stores.push(store);
+    for (const [threadId, options] of Object.entries(sessions))
+      seed(store, threadId, options);
+    const service = new OrchestrationService({
+      eventStore: store,
+      adoptionLedger: store.createAdoptionLedger(),
+      eventBus: new EventBus(),
+      adapterRegistry: { register() {}, get: () => undefined, list: () => [] },
+      logger: { debug() {}, warn() {} },
+    } as never);
+    service.initialize();
+    const coordinator = Reflect.get(service, 'sessionExecutionCoordinator') as {
+      observe(event: unknown): void;
+    };
+    for (const [threadId, { finished }] of Object.entries(sessions))
+      if (!finished)
+        coordinator.observe({
+          method: 'turn.started',
+          threadId,
+          turnId: `${threadId}:t1`,
+        });
+    return service;
+  };
+  const one = running({ chat: { cwd: app } });
+  expect(await one.workInFolder(app)).toBe('somebody');
+  expect(await one.workInFolder(project)).toBe('somebody');
+  expect(await one.workInFolder(join(app, 'src'))).toBe('somebody');
+  expect(await one.workInFolder(other)).toBe('nobody');
+  // Its name only begins the same.
+  expect(await one.workInFolder(beside)).toBe('nobody');
+  const none = running({
+    finished: { cwd: app, finished: true },
+    watched: { cwd: app, watched: true },
+  });
+  expect(await none.workInFolder(app)).toBe('nobody');
+  const lost = running({ chat: { cwd: gone } });
+  rmSync(gone, { recursive: true });
+  expect(await lost.workInFolder(other)).toBe('unknown');
+});
+
+test('a command that goes on after the turn is work in its folder', async () => {
+  const cwd = realpathSync(makeTempDir('station-open-work-in-'));
+  const engine = new GateTestAdapter();
+  const startSession = engine.startSession.bind(engine);
+  const adapter = Object.assign(engine, {
+    hasOpenEngineWork: vi.fn(() => true),
+    startSession: async (input: Parameters<typeof startSession>[0]) => ({
+      ...(await startSession(input)),
+      cwd: input.cwd,
+    }),
+  });
+  const store = new EventStore(
+    join(makeTempDir('station-open-work-'), 'orchestration.sqlite'),
+  );
+  stores.push(store);
+  const service = new OrchestrationService({
+    adapterRegistry: createGateTestRegistry(adapter),
+    eventBus: new EventBus(),
+    eventStore: store,
+    logger: { debug: vi.fn(), warn: vi.fn() },
+  });
+  try {
+    const started = await service.startSessionInternal(
+      {
+        type: 'start-session',
+        input: { threadId: 'worker', provider: 'claude', cwd },
+      },
+      { userId: LOCAL_OPERATOR_PRINCIPAL_ID },
+      { resourceAdmissionIntent: 'delegated_background' },
+    );
+    expect(started.status).toBe('accepted');
+    expect(service.listActiveTurnThreadIds()).toEqual([]);
+    expect(await service.workInFolder(cwd)).toBe('somebody');
+    adapter.hasOpenEngineWork.mockReturnValue(false);
+    expect(await service.workInFolder(cwd)).toBe('nobody');
+  } finally {
+    await service.shutdown();
+  }
 });
 
 test('an idle restart waits for preparing work and refuses new starts and sends before invocation', async () => {

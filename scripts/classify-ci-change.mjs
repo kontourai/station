@@ -98,6 +98,7 @@ const IOS_NATIVE_FILES = new Set([
   '.npmrc',
   '.nvmrc',
   'vite.config.ts',
+  'scripts/ios-client-assets.mjs',
   'scripts/write-native-client-build-manifest.mjs',
   'scripts/write-ios-build-manifest.mjs',
   'scripts/lib/ios-launch-screen.mjs',

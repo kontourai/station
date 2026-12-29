@@ -1410,6 +1410,7 @@ describe('configureRuntimeRoutes hosted station-control MCP composition', () => 
           bindMandatoryTaskContextVerifier: vi.fn(),
           // #5069: Project Pause registers its turn admission at composition.
           registerTurnAdmission: vi.fn(() => () => {}),
+          bindConversationDeletion: vi.fn(),
           // Composition tells the service which channel runs others may read.
           bindChannelReaders: vi.fn(),
           sessionRecordedOwnerId: () => undefined,
@@ -1578,6 +1579,7 @@ describe('configureRuntimeRoutes hosted station-control MCP composition', () => 
             bindMandatoryTaskContextVerifier: vi.fn(),
             // #5069: Project Pause registers its turn admission at composition.
             registerTurnAdmission: vi.fn(() => () => {}),
+            bindConversationDeletion: vi.fn(),
             // Composition tells the service which channel runs others may read.
             bindChannelReaders: vi.fn(),
             canUserReadSession: (sessionId: string, authority: any) =>

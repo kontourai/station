@@ -1,7 +1,8 @@
 import { sendingHeld, subscribeAccessDoubt } from '../lib/accessDoubt';
+import { LONGEST_WAIT_MS } from '../lib/queryDefaults';
 
 /** After this long without an answer, nothing goes out by itself any more. */
-export const GIVE_UP_AFTER_MS = 10 * 60_000;
+export const GIVE_UP_AFTER_MS = LONGEST_WAIT_MS;
 /** Waits between the tries; the last one repeats. */
 const TRY_AGAIN_AFTER_MS = [1_000, 3_000, 8_000, 20_000, 30_000];
 
@@ -9,7 +10,7 @@ export type Answered<T> =
   /** `first`: to the first try, so a no means that nothing ever arrived. */
   | { kind: 'answered'; value: T; first: boolean }
   | { kind: 'refused'; error: unknown; first: boolean }
-  | { kind: 'unanswered' };
+  | { kind: 'unanswered'; lastError?: unknown };
 
 /** `untilSamePerson`: also ends when it turns out who is here has not changed. */
 export const pause = (ms: number, stop: AbortSignal, untilSamePerson = false) =>
@@ -58,6 +59,7 @@ export async function untilAnswered<T>({
 }): Promise<Answered<T>> {
   const inTime = () => Date.now() - since < GIVE_UP_AFTER_MS;
   let sent = 0;
+  let lastError: unknown;
   for (let round = 0; !stop.aborted && stillMeant() && inTime(); round += 1) {
     // Offline, a try would wait in the background and go out whenever the
     // connection returns, however late. While it is open who is here, it would
@@ -81,6 +83,7 @@ export async function untilAnswered<T>({
       if (outcome.kind === 'answered') return { ...outcome, first: sent === 1 };
       if (outcome.kind === 'failed' && isRefusal(outcome.error, sent === 1))
         return { kind: 'refused', error: outcome.error, first: sent === 1 };
+      if (outcome.kind === 'failed') lastError = outcome.error;
       if (stop.aborted) break;
     }
     await pause(
@@ -89,5 +92,7 @@ export async function untilAnswered<T>({
       true,
     );
   }
-  return { kind: 'unanswered' };
+  return lastError === undefined
+    ? { kind: 'unanswered' }
+    : { kind: 'unanswered', lastError };
 }

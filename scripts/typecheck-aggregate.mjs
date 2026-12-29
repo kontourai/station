@@ -92,6 +92,10 @@ export const TYPECHECK_LANES = [
  *   an undefaulted destructured property is dropped from the inferred type.
  */
 export function typecheckConcurrency({ env = process.env, concurrency } = {}) {
+  // A cold server check alone reached 11.4 GiB on Linux (#7124). Keep
+  // the UI and example compilers out of that peak on the 16 GiB statics
+  // runner. Leave the host slot policy and the full project list intact.
+  if (env.STATION_CI_FAST_SCOPE === 'statics') return 1;
   const slots = resolveSlotCount({ env });
   return Number.isInteger(concurrency) && concurrency > 0
     ? Math.min(concurrency, slots)

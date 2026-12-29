@@ -386,9 +386,9 @@ export function PullRequestChecks({
       {settled.length > 0 && (
         <details className="pull-request-review__settled">
           <DisclosureSummary>
-            {needsAttention.length === 0 ? 'Show' : 'Show the other'}{' '}
-            {settled.length} {listWords(settledStates)}{' '}
-            {plural(settled.length, 'check').replace(/^\d+ /, '')}
+            {settled.length === 1
+              ? `Show the ${listWords(settledStates)} check`
+              : `${needsAttention.length === 0 ? 'Show' : 'Show the other'} ${settled.length} ${listWords(settledStates)} checks`}
           </DisclosureSummary>
           <CheckList
             source={source}

@@ -270,6 +270,13 @@ vi.mock('@kontourai/station-sdk', async (importOriginal) => ({
           },
         }),
       );
+    if (url.endsWith('/repository-providers/github/sign-in'))
+      return new Response(
+        JSON.stringify({
+          success: true,
+          data: { signIn: null, gitKeepsOwnSignIn: false },
+        }),
+      );
     const place = /\/api\/projects\/creation-requests(\?.*)$/.exec(url);
     if (place && placeFixture.answer) {
       const folder = await placeFixture.answer(new URLSearchParams(place[1]));
@@ -1931,7 +1938,7 @@ describe('NewProjectModal: one question, three sources', () => {
   function stationClones(
     ...outcomes: Array<
       | { kind: 'ready'; checkout: string }
-      | { kind: 'failed'; cause?: 'git-missing' }
+      | { kind: 'failed'; cause?: 'git-missing' | 'github-sign-in' }
       | { kind: 'refused'; reason: string }
     >
   ) {
@@ -3068,6 +3075,54 @@ describe('NewProjectModal: one question, three sources', () => {
         .getByLabelText('Address of the repository')
         .getAttribute('aria-invalid'),
     ).not.toBe('true');
+  });
+
+  test('a private GitHub repository Git has no sign-in for is one press away from being cloned', async () => {
+    stationClones(
+      { kind: 'failed', cause: 'github-sign-in' },
+      { kind: 'ready', checkout: '/work/menu-board' },
+    );
+    const clones = repositoryFixture.mutate.getMockImplementation();
+    const signIns: string[] = [];
+    repositoryFixture.mutate.mockImplementation(
+      async (url: string, method: string, ...rest: unknown[]) => {
+        if (!url.endsWith('/repository-providers/github/sign-in'))
+          return clones?.(url, method, ...rest);
+        signIns.push(method);
+        // Signed in already; only Git had never been told.
+        return new Response(
+          JSON.stringify({
+            success: true,
+            data: {
+              signIn: {
+                phase: 'completed',
+                expiresAt: '2026-12-27T20:00:00.000Z',
+              },
+              gitKeepsOwnSignIn: false,
+            },
+          }),
+        );
+      },
+    );
+    render(<NewProjectModal isOpen onClose={onCloseMock} />);
+    chooseClone();
+    typeCloneUrl('https://github.com/harbour/menu-board.git');
+    fireEvent.click(createProjectButton());
+    expect(
+      await screen.findByText('This repository needs a GitHub sign-in'),
+    ).toBeTruthy();
+    expect(screen.queryByText(/Check the address/)).toBeNull();
+    expect(
+      screen
+        .getByLabelText('Address of the repository')
+        .getAttribute('aria-invalid'),
+    ).not.toBe('true');
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in to GitHub' }));
+    await waitFor(() => expect(createProjectMock).toHaveBeenCalledTimes(1));
+    expect(signIns).toEqual(['POST']);
+    expect(createProjectMock.mock.calls[0]?.[0]).toMatchObject({
+      workingDirectory: '/work/menu-board',
+    });
   });
 
   test('Try again after a failed clone clones again and, on success, makes the project', async () => {

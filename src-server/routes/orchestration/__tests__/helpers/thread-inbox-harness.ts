@@ -387,6 +387,10 @@ export function createInboxHarness() {
       placementRefusal?: ThreadInboxDeliveryPorts['placementRefusal'];
       /** Whose chats READER reads besides OWNER's, asked each time. */
       readerReads?: (ownerId: string) => boolean;
+      /** Requests carry the operator's credential, as a person's do. */
+      signedIn?: true;
+      /** What the engine's list says about a model. */
+      modelOffered?: ThreadInboxDeliveryPorts['modelOffered'];
     } = {},
   ) {
     const root = options.root ?? tempDir('station-inbox-');
@@ -621,6 +625,10 @@ export function createInboxHarness() {
     const makeInbox = () =>
       new ThreadInboxDelivery({
         store: store.threadInboxStore(),
+        hasUnconfirmedContinuation: (id, threadId, userId) =>
+          service.hasUnconfirmedContinuation(id, threadId, authority(userId)),
+        hasQueuedFile: (file) =>
+          store.readAttachmentBlob(file.blobRef)?.length === file.size,
         foldEvents: (threadId) =>
           store
             .listEventsByMethods(threadId, ACTIVE_TURN_FOLD_METHODS)
@@ -663,6 +671,7 @@ export function createInboxHarness() {
           clientTurnId,
           inputDigest,
           userId,
+          purpose,
         ) => {
           if (!userId)
             throw new Error('The requested conversation is unavailable.');
@@ -671,6 +680,7 @@ export function createInboxHarness() {
             clientTurnId,
             authority(userId),
             inputDigest,
+            purpose,
           );
         },
         // The continuation a placement makes, through the same foreground
@@ -687,7 +697,11 @@ export function createInboxHarness() {
           try {
             const handle = await executeForegroundMessage(
               {
-                target: { environment: { kind: 'current' }, agent: AGENT },
+                target: {
+                  environment: { kind: 'current' },
+                  agent: AGENT,
+                  ...(payload.model ? { model: payload.model } : {}),
+                },
                 message: payload.message,
                 ...(attachments ? { attachments } : {}),
                 conversationId,
@@ -733,6 +747,7 @@ export function createInboxHarness() {
         ...(options.placementRefusal
           ? { placementRefusal: options.placementRefusal }
           : {}),
+        ...(options.modelOffered ? { modelOffered: options.modelOffered } : {}),
         retryDelaysMs: [20, 50, 100],
         ...(options.placementDeadlineMs
           ? { placementDeadlineMs: options.placementDeadlineMs }
@@ -774,7 +789,7 @@ export function createInboxHarness() {
     /** Set to make the recorder refuse with this code, as a continuation can. */
     const continueRefusal: { code?: string } = {};
     const app = new Hono();
-    if (options.turnPatchComments) {
+    if (options.turnPatchComments || options.signedIn) {
       app.use('*', async (c, next) => {
         setRuntimeAuthenticatedRequestPrincipal(c.req.raw, {
           kind: 'credential',

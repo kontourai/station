@@ -1,6 +1,6 @@
 import './ChatDockMobileOverflowSheet.css';
+import { Button } from '../Button';
 import { requestTurnBrowser } from '../chat/transcript-turn-browser-events';
-import { useContextPercentage } from '../conversation-stats/ContextPercentage';
 import {
   ResponsiveDialogHeader,
   ResponsiveDialogSurface,
@@ -8,37 +8,6 @@ import {
 import { ChatDockMobileConnection } from './ChatDockMobileConnection';
 import type { ChatDockMobileOverflowActions } from './ChatDockMobileHeader';
 import { SideChatBackMenuRow } from './SideChatBackLink';
-
-function ConversationStatsItem({
-  stats,
-  onSelect,
-}: {
-  stats: NonNullable<ChatDockMobileOverflowActions['conversationStats']>;
-  onSelect: () => void;
-}) {
-  const percentage = useContextPercentage(stats);
-  const share =
-    percentage === null ? null : `Context ${Math.round(percentage)}% used`;
-  return (
-    <button
-      type="button"
-      role="menuitem"
-      className="composer-actions-menu__item"
-      aria-haspopup="dialog"
-      // Named explicitly, like Clear project scope: an inline hint's text
-      // joins the label's with no separator in the computed name.
-      aria-label={share ? `Usage — ${share}` : undefined}
-      onClick={onSelect}
-    >
-      Usage
-      {share && (
-        <span className="composer-actions-menu__item-hint" aria-hidden="true">
-          {share}
-        </span>
-      )}
-    </button>
-  );
-}
 
 /**
  * The mobile header's overflow sheet.
@@ -64,7 +33,7 @@ export function ChatDockMobileOverflowSheet({
   returnFocusTarget?: HTMLElement | null;
   onClose: () => void;
 }) {
-  const { onOpenInbox, onBrowseConversations } = overflow;
+  const { onOpenInbox } = overflow;
   const run = (action: () => void) => {
     onClose();
     action();
@@ -116,8 +85,8 @@ export function ChatDockMobileOverflowSheet({
             }
           >
             {overflow.sessionContextStatus
-              ? `This chat — ${overflow.sessionContextStatus}`
-              : 'This chat'}
+              ? `Details — ${overflow.sessionContextStatus}`
+              : 'Details'}
           </button>
         )}
         {overflow.sessionInventory && (
@@ -134,26 +103,6 @@ export function ChatDockMobileOverflowSheet({
           >
             Browse turns
           </button>
-        )}
-        {overflow.onOpenInventory && (
-          <button
-            type="button"
-            role="menuitem"
-            className="composer-actions-menu__item"
-            aria-haspopup="dialog"
-            onClick={(event) => {
-              const trigger = returnFocusTarget ?? event.currentTarget;
-              run(() => overflow.onOpenInventory?.(trigger));
-            }}
-          >
-            Chat inventory
-          </button>
-        )}
-        {overflow.conversationStats && (
-          <ConversationStatsItem
-            stats={overflow.conversationStats}
-            onSelect={() => run(overflow.conversationStats!.onOpen)}
-          />
         )}
         {(overflow.panelActions ?? []).map((action) => (
           <button
@@ -200,16 +149,6 @@ export function ChatDockMobileOverflowSheet({
             Chats
           </button>
         )}
-        {onBrowseConversations && (
-          <button
-            type="button"
-            role="menuitem"
-            className="composer-actions-menu__item"
-            onClick={() => run(onBrowseConversations)}
-          >
-            Browse all conversations
-          </button>
-        )}
         {overflow.onTurnIntoTask && (
           <button
             type="button"
@@ -238,9 +177,11 @@ export function ChatDockMobileOverflowSheet({
             aria-haspopup="dialog"
             onClick={() => run(overflow.onOpenBackgroundTasks!)}
           >
-            {(overflow.backgroundTasksRunningCount ?? 0) > 0
-              ? `Background tasks — ${overflow.backgroundTasksRunningCount} running${overflow.backgroundTasksLimited ? ' shown' : ''}`
-              : 'Background tasks'}
+            {overflow.agentsLabel
+              ? `Agents — ${overflow.agentsLabel}`
+              : (overflow.backgroundTasksRunningCount ?? 0) > 0
+                ? `Agents — ${overflow.backgroundTasksRunningCount} running${overflow.backgroundTasksLimited ? ' shown' : ''}`
+                : 'Agents'}
           </button>
         )}
         {overflow.onOpenProject && (
@@ -348,14 +289,16 @@ export function ChatDockMobileOverflowSheet({
             </span>
           </button>
         )}
-        <button
-          type="button"
-          role="menuitem"
-          className="composer-actions-menu__item"
-          onClick={() => run(overflow.onOpenChatSettings)}
-        >
-          Chat settings
-        </button>
+        {!overflow.onOpenSessionContext && (
+          <Button
+            variant="ghost"
+            role="menuitem"
+            className="composer-actions-menu__item"
+            onClick={() => run(overflow.onOpenChatSettings)}
+          >
+            Details
+          </Button>
+        )}
       </div>
     </ResponsiveDialogSurface>
   );

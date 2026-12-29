@@ -20,6 +20,7 @@ import {
 } from '@testing-library/react';
 import { useEffect } from 'react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { RegionSurfaceHost } from '../../__tests__/fixtures/RegionSurfaceHost';
 
 vi.mock('@kontourai/station-sdk/pull-request-review', () => ({
   getPullRequestReview: async () => ({
@@ -125,6 +126,7 @@ async function mountWithDraft(draft = 'Half-written review') {
       <KeyboardShortcutsProvider>
         <NavigationProvider>
           <RegionModelProvider>
+            <RegionSurfaceHost />
             <Probe />
             {/* As the region host renders it: the pane's guards belong to
                 its surface (`RegionPaneHost`'s `ownedByPane`). */}

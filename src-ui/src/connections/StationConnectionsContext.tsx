@@ -1,4 +1,7 @@
-import { useConnections } from '@kontourai/station-connect';
+import {
+  type SavedConnection,
+  useConnections,
+} from '@kontourai/station-connect';
 import { useFeaturePreviewsQuery } from '@kontourai/station-sdk';
 import { useQueryClient } from '@tanstack/react-query';
 import {
@@ -26,6 +29,13 @@ import {
 interface StationConnections {
   readonly ready: boolean;
   readonly remoteEnabled: boolean;
+  /** The authority of requests to the Station in use; none without one. */
+  readonly scope: ReturnType<typeof useHostRequestAuthorityScope>;
+  /**
+   * The other saved Stations as they are now. The value changes when one is
+   * added, removed or paired again, and not with every health check.
+   */
+  otherStations(): SavedConnection[];
   resolve(
     options?: StationConnectionRequest,
   ): ReturnType<typeof resolveStationConnection>;
@@ -109,6 +119,11 @@ export function StationConnectionsProvider({
           !previews.isPending,
       ),
       remoteEnabled,
+      scope,
+      otherStations: () => {
+        const { activeConnection, connections } = profilesRef.current;
+        return connections.filter(({ id }) => id !== activeConnection?.id);
+      },
       resolve: async (options = {}) => {
         const remoteEpoch = remotePreviewRef.current.epoch;
         const { activeConnection, connections } = profilesRef.current;

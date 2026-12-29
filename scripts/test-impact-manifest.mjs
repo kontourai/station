@@ -1077,6 +1077,9 @@ export const REPO_SCAN_SUITES = Object.freeze([
   'src-server/services/devices/__tests__/device-host-resolver.test.ts',
   'src-server/services/infra/__tests__/resource-posture.test.ts',
   'src-server/services/notifications/__tests__/notification-service.scan.test.ts',
+  // Reads every store of the folder for a table that nobody decided about when a
+  // chat is deleted; a new store has no import edge to this suite.
+  'src-server/services/orchestration/__tests__/conversation-deletion-tables.scan.test.ts',
   // Greps src-server for provider engine starts outside the reviewed list (#6819).
   'src-server/services/orchestration/__tests__/engine-start-seam.test.ts',
   // Walks src-server for every way to an engine and to a turn; a new one has no
@@ -1103,6 +1106,9 @@ export const REPO_SCAN_SUITES = Object.freeze([
   // new stylesheet has no import edge to this suite.
   'src-ui/src/__tests__/has-invalidation-scope.test.ts',
   'src-ui/src/__tests__/home-surface-single-mounter.test.ts',
+  // Walks src-ui/src for a style that clears an identicon's tile and leaves its
+  // initials white; a new stylesheet has no import edge to this suite.
+  'src-ui/src/__tests__/identicon-contrast.test.ts',
   'src-ui/src/__tests__/keepPreviousDataConsumers.test.ts',
   // Walks src-ui/src for every dialog `panelClassName` and checks its computed
   // overlay surface in Chromium; a new skin has no import edge to this suite.

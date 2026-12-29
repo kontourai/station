@@ -541,7 +541,7 @@ UI copies. Shared-task history records are not fabricated chat messages; reuse
 the history renderer where that contract fits and shared action controls elsewhere.
 
 Saved-message Edit, reorder, merge, undo and discard controls use the owning
-Station and conversation, including the durable copy behind Unsent Dismiss.
+Station and conversation, including the durable copy behind Unsent Discard.
 They never borrow the selected host's queue identity. The
 [mounted queue tests](../../src-ui/src/__tests__/OutboundQueuedMessages.station.test.tsx)
 retain colliding host, peer and other-conversation keys while exercising those

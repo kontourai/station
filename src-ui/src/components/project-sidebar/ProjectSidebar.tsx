@@ -1,7 +1,3 @@
-import {
-  attentionProjectCounts,
-  isNeedsYouAttentionItem,
-} from '@kontourai/station-contracts/attention';
 import { useReorderProjectsMutation } from '@kontourai/station-sdk';
 import { formatArtifactBuildTimestamp } from '@kontourai/station-shared/build-provenance';
 import {
@@ -63,6 +59,8 @@ import {
 } from '../LazyBoundary';
 import { NavRow } from '../NavRow';
 import { HideableHeldReadNote } from '../notifications/HideableHeldReadNote';
+import { needsYouOnThisDevice } from '../notifications/needs-you-here';
+import { useUnsentHere } from '../notifications/unsent-here';
 import { ResizeEdge } from '../ResizeEdge';
 import {
   Empty,
@@ -237,21 +235,10 @@ function ProjectSidebarImpl() {
     hostRequestAuthority,
     projects.length > 0,
   );
-  const attentionByProject = useMemo(
-    () =>
-      attention?.needsYouCountByProject
-        ? new Map(Object.entries(attention.needsYouCountByProject))
-        : attentionProjectCounts(attention?.items ?? []),
-    [attention],
-  );
-  const chatsNeedYou = useMemo(
-    () =>
-      new Set(
-        (attention?.items ?? [])
-          .filter(isNeedsYouAttentionItem)
-          .flatMap(({ sessionId }) => sessionId ?? []),
-      ).size,
-    [attention],
+  const unsent = useUnsentHere();
+  const needs = useMemo(
+    () => needsYouOnThisDevice(attention, unsent),
+    [attention, unsent],
   );
   const { namespace: durableAuthorityNamespace } = useAuthorityPersistence();
   const awaitingOwner = useDeviceWaitsForOwner();
@@ -510,7 +497,7 @@ function ProjectSidebarImpl() {
             collapsed={effectiveCollapsed}
             onNavigate={isMobile ? closeMobile : undefined}
             accent={accentBySlug.get(project.slug)}
-            attentionCount={attentionByProject.get(project.slug) ?? 0}
+            attentionCount={needs.requestsByProject.get(project.slug) ?? 0}
             waitingOnYou={waitingOnYouBySlug.get(project.slug) ?? 0}
           />
         );
@@ -669,7 +656,7 @@ function ProjectSidebarImpl() {
                 navigate={navigate}
                 activePath={pathname}
                 onAfterNavigate={closeMobile}
-                chatsNeedYou={chatsNeedYou}
+                chatsNeedYou={needs.chats}
                 dockChats={chatInSideDock ? 'dock' : 'list in the dock'}
                 onOpenDockChats={openDockChats}
               />

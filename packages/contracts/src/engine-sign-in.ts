@@ -179,6 +179,13 @@ export interface EngineHostAuthView {
     installId: string;
     version: string;
     state: ManagedInstallStateView;
+    /**
+     * How the Station's one installation stands; an install sends it back.
+     * Like `other`, only for a caller who may install.
+     */
+    number?: string;
+    /** What else is being installed now. */
+    other?: string;
   };
   /** What this caller may do beyond `allowed.signIn`. */
   allowed: {

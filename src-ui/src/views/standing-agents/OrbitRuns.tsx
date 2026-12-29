@@ -20,6 +20,7 @@ import { useOrbitHistory, useStandingAgentRoutines } from './useStandingAgents';
 const outcomes: Record<AutomationRun['outcome'], string> = {
   worked: 'Completed',
   failed: 'Failed',
+  interrupted: 'Interrupted',
   unknown: 'Outcome unknown',
   skipped: 'Skipped',
   running: 'Running',

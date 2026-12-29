@@ -17,6 +17,7 @@ import {
   readBoundedJson,
 } from '../registries/catalog-http.js';
 import { AiSdkLLMProvider } from './ai-sdk-llm-provider.js';
+import { isNoConnection } from './connection-errors.js';
 import { classifyCatalogFailure } from './model-catalog.js';
 import type {
   LLMModel,
@@ -155,6 +156,7 @@ export class GoogleLLMProvider extends AiSdkLLMProvider {
           ? {
               reason: error.message,
               reasonKind: classifyCatalogFailure(error),
+              ...(isNoConnection(error) ? { noConnection: true as const } : {}),
             }
           : {}),
       };

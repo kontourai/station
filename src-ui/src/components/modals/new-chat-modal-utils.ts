@@ -566,7 +566,7 @@ export function resolveNewChatDefaultSelection({
   /** The selected Project's new-chat defaults, when a Project is selected. */
   projectChatDefaults?: ProjectChatDefaultsView;
   preferredAgentSlug?: string;
-  /** It is a saved default: no other Agent takes its place while it can't start. */
+  /** The person counts on it: no other Agent takes its place while it can't start. */
   keepPreferred?: boolean;
   /** Station is updating its Agents: the list may still lack some. */
   agentsUpdating?: boolean;
@@ -575,8 +575,8 @@ export function resolveNewChatDefaultSelection({
   const preferredAgent = preferredAgentSlug
     ? listedAgents.find((candidate) => candidate.slug === preferredAgentSlug)
     : undefined;
-  // Runnable, except a saved default: a quick start checks that itself, and
-  // the draft shows what the default needs.
+  // Runnable, except one the person counts on: a quick start checks that
+  // itself, and the draft shows what it needs.
   // With nothing preferred, only an engine that is the single one ready. Read
   // from every Agent offered here, so typing a search never moves the default.
   const folded = aliasFoldedAway(listedAgents);
@@ -591,12 +591,15 @@ export function resolveNewChatDefaultSelection({
   const defaultUpdating =
     keepPreferred &&
     (preferredAgent ? agentIsUpdating(preferredAgent) : agentsUpdating);
-  const agent = defaultUpdating
-    ? undefined
-    : preferredAgent &&
-        (keepPreferred || agentRunnability(preferredAgent).runnable)
-      ? preferredAgent
-      : onlyOne;
+  // The whole list was read and doesn't have it.
+  const settledGone = keepPreferred && !defaultUpdating && !preferredAgent;
+  const agent =
+    defaultUpdating || settledGone
+      ? undefined
+      : preferredAgent &&
+          (keepPreferred || agentRunnability(preferredAgent).runnable)
+        ? preferredAgent
+        : onlyOne;
   const runtimeConnection = agentConnections.find(
     (connection) => connection.id === agent?.execution?.agentConnectionId,
   );
@@ -629,13 +632,12 @@ export function resolveNewChatDefaultSelection({
     /** The saved default is back in a moment; nothing starts before it. */
     defaultUpdating,
     /** Several could start and nothing says which: the person chooses. */
-    needsChoice: !agent && !defaultUpdating && runnable.length > 1,
+    needsChoice:
+      !agent && !defaultUpdating && !settledGone && runnable.length > 1,
+    /** The Agent the person counts on isn't on this Station: nothing starts. */
+    settledGone,
     /** Several could start, whether or not something says which. */
     severalReady: !onlyOne && runnable.length > 1,
-    missingPreferredAgentSlug:
-      preferredAgentSlug && !preferredAgent && !defaultUpdating
-        ? preferredAgentSlug
-        : undefined,
     effectiveModel: guaranteeConcreteModel(effectiveModel),
   };
 }

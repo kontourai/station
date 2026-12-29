@@ -127,6 +127,10 @@ test('a turn completion is recorded while its owner holds a live /events stream'
   const context = supportContext(makeTempDir('runtime-support-turn-'), warn, {
     eventBus,
     orchestrationStreamPresence: presence,
+    // Written on the record, so it has to be a real value.
+    orchestrationEventStore: withStubFallback({
+      readTurnFilesChanged: () => undefined,
+    }),
     orchestrationService: withStubFallback({
       isReadOnlyAttachedSession: () => false,
       isEphemeralSession: () => false,

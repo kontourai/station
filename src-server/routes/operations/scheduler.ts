@@ -36,6 +36,7 @@ import {
 import { readableRunOutcomes } from '../../services/scheduling/readable-run-outcomes.js';
 import { SchedulerStorageUnavailableError } from '../../services/scheduling/scheduler-ledger.js';
 import {
+  SchedulerChatDeletedError,
   SchedulerPausedCreateUnsupportedError,
   SchedulerScheduleInvalidError,
   type SchedulerService,
@@ -334,6 +335,15 @@ export function createSchedulerRoutes(
     projectJobsPreview?: {
       select<T>(branches: { enabled: () => T; disabled: () => T }): T;
     };
+    /**
+     * Takes these chats' cut-off work off this caller's list of what needs
+     * them. Whoever pauses or deletes an automation is done with the run of it
+     * that a restart interrupted; the run and its chat stay as they are.
+     */
+    putAwayCutOffChats?: (
+      c: Context,
+      conversationIds: readonly string[],
+    ) => Promise<void>;
     /**
      * Whether this request acts for the Station's owner, whose Agents alone a
      * job may run. Absent (hosted): anybody's jobs run.
@@ -1171,6 +1181,29 @@ export function createSchedulerRoutes(
     }
   });
 
+  const cutOffChats = (jobId: string | undefined): string[] => {
+    if (!options.putAwayCutOffChats || !jobId) return [];
+    try {
+      return schedulerService.chatsCutOffBy(jobId);
+    } catch (error) {
+      logger.warn('Cut-off chats of an automation could not be read', {
+        error: errorMessage(error),
+      });
+      return [];
+    }
+  };
+  /** The pause or the deletion is done by now: this never undoes or fails it. */
+  const putAway = async (c: Context, conversationIds: readonly string[]) => {
+    if (conversationIds.length === 0) return;
+    try {
+      await options.putAwayCutOffChats?.(c, conversationIds);
+    } catch (error) {
+      logger.warn('Cut-off chats of an automation still need somebody', {
+        error: errorMessage(error),
+      });
+    }
+  };
+
   app.put('/jobs/:target/enable', async (c) => {
     try {
       const name = param(c, 'target');
@@ -1258,7 +1291,9 @@ export function createSchedulerRoutes(
       const job = await admitStoredJob(c, name, { ending: true });
       if (job instanceof Response) return job;
       observeSchedulerManagement('disable_job');
+      const cutOff = cutOffChats(job.unattendedPrincipal?.jobId);
       await schedulerService.disableJob(name, job);
+      await putAway(c, cutOff);
       return c.json({ success: true });
     } catch (error: unknown) {
       logger.error('Failed to disable job', { error });
@@ -1275,7 +1310,9 @@ export function createSchedulerRoutes(
       const job = await admitStoredJob(c, name, { ending: true });
       if (job instanceof Response) return job;
       observeSchedulerManagement('delete_job');
+      const cutOff = cutOffChats(job.unattendedPrincipal?.jobId);
       await schedulerService.removeJob(name, job);
+      await putAway(c, cutOff);
       return c.json({ success: true });
     } catch (error: unknown) {
       logger.error('Failed to remove job', { error });
@@ -1302,6 +1339,7 @@ function schedulerErrorStatus(
   )
     return 400;
   if (error instanceof SchedulerJobConflictError) return 409;
+  if (error instanceof SchedulerChatDeletedError) return 409;
   if (error instanceof SchedulerJobRunningError) return 409;
   if (error instanceof SchedulerRequestKeyReusedError) return 409;
   if (error instanceof SchedulerRequestKeyExpiredError) return 409;

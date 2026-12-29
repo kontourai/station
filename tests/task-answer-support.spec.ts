@@ -306,11 +306,7 @@ function json(data: unknown) {
   return { contentType: 'application/json', body: JSON.stringify(data) };
 }
 
-/** Whether no part of any matched element is inside the viewport. */
-/**
- * A Task opens on Chat; Kept answers (Answer details) and the Basis host share
- * the Details tab, as the reveal contract (#3883) requires.
- */
+/** Answer details and the Basis host share the Details tab (#3883). */
 async function openAnswerDetails(page: Page) {
   await page.getByRole('tab', { name: 'Details', exact: true }).click();
   const answerDetails = page
@@ -326,6 +322,7 @@ async function openAnswerDetails(page: Page) {
       .click();
 }
 
+/** Whether no part of any matched element is inside the viewport. */
 function outOfView(target: Locator): Promise<boolean> {
   return target.evaluateAll((nodes) =>
     nodes.every((node) => {
@@ -610,13 +607,24 @@ async function seedStationAccess(page: Page) {
       return;
     }
     const relatedTaskRead = path.match(
-      /^\/api\/tasks\/(answer-support-ui|pinned-input-ui|pinned-input-revoked)\/(children|work-chats)$/,
+      /^\/api\/tasks\/(answer-support-ui|pinned-input-ui|pinned-input-revoked)\/(children|work-chats|history)$/,
     );
     if (route.request().method() === 'GET' && relatedTaskRead) {
       const [, taskId, resource] = relatedTaskRead;
       const task = { taskId, taskCreatedAt: '2026-08-24T00:00:00.000Z' };
       const data =
-        resource === 'children' ? { task, children: [] } : { task, chats: [] };
+        resource === 'children'
+          ? { task, children: [] }
+          : resource === 'work-chats'
+            ? { task, chats: [] }
+            : {
+                task,
+                entries: [],
+                total: 0,
+                states: [],
+                complete: false,
+                canRemoveTexts: false,
+              };
       return route.fulfill(json({ success: true, data }));
     }
     if (
@@ -838,11 +846,12 @@ test('renders an exact answer-support projection in the real Task workspace DOM'
             sessionId,
             turnId: 'turn-ui',
             answer: {
+              id: 'message-ui',
               role: 'assistant',
               parts: [
                 { type: 'text', text: 'Exact answer with explicit support.' },
               ],
-              turnId: 'turn-ui',
+              metadata: { turnId: 'turn-ui' },
             },
             support: {
               state: 'available',
@@ -1457,7 +1466,7 @@ test('renders an exact answer-support projection in the real Task workspace DOM'
   await replace.click();
   const dialog = page.getByRole('dialog', { name: 'Replace answer support' });
   await expect(
-    dialog.getByText(`Session ${sessionId} · turn turn-ui`),
+    dialog.getByText('Exact answer with explicit support.'),
   ).toBeVisible();
   await dialog.getByRole('button', { name: 'opaque-A' }).click();
   await expect(

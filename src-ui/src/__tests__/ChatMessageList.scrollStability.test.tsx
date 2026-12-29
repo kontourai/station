@@ -43,10 +43,7 @@ vi.mock('../components/chat/ToolApprovalControls', async (importOriginal) => {
 
 import { ChatMessageList } from '../components/chat/ChatMessageList';
 import { ToolCallDisplay } from '../components/chat/ToolCallDisplay';
-import {
-  focusRenderedApprovalCard,
-  revealApprovalCard,
-} from '../components/status/approvalReveal';
+import { revealApprovalCard } from '../components/status/approvalReveal';
 
 /*
  * Transcript scroll stability (tests/transcript-load-stability.spec.ts owns
@@ -453,21 +450,17 @@ describe('Scroll to bottom', () => {
   });
 
   test.each(
-    (
-      [
-        ['status pill', revealApprovalCard],
-        ['approval queue', focusRenderedApprovalCard],
-      ] as const
-    ).flatMap(([source, reveal]) =>
-      (
-        [
-          'visible at the bottom',
-          'in a fallback card at the bottom',
-          'offscreen during a glide',
-          'at the edge when the composer expands',
-          'below the viewport',
-        ] as const
-      ).map((position) => [source, position, reveal] as const),
+    ([['status pill', revealApprovalCard]] as const).flatMap(
+      ([source, reveal]) =>
+        (
+          [
+            'visible at the bottom',
+            'in a fallback card at the bottom',
+            'offscreen during a glide',
+            'at the edge when the composer expands',
+            'below the viewport',
+          ] as const
+        ).map((position) => [source, position, reveal] as const),
     ),
   )(
     'a mounted approval reveal from the %s with the request %s',

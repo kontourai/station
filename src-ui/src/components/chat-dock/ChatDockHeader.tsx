@@ -1,17 +1,15 @@
 import type React from 'react';
 import { useEffect, useRef } from 'react';
-import { createPortal } from 'react-dom';
 import { withShortcutHint } from '../../contexts/KeyboardShortcutsContext';
-import { toastStore } from '../../contexts/ToastContext';
 import { useContextMenuGesture } from '../../hooks/useContextMenuGesture';
 import { useFoldSplit } from '../../hooks/useFoldSplit';
 import { useShortcutDisplayLookup } from '../../hooks/useKeyboardShortcut';
-import type { DockMode } from '../../types';
 import { isSessionWorkActive } from '../../utils/execution';
+import { InRegionChrome } from '../../workspace-panes/InRegionChrome';
 import { useRegionChromeSlots } from '../../workspace-panes/RegionChromeSlots';
 import type { OverflowMenuHandle } from '../ActionOverflowMenu';
 import { requestTurnBrowser } from '../chat/transcript-turn-browser-events';
-import { ArrowLeftGlyph, SettingsGlyph, SidebarGlyph } from '../icons/Glyph';
+import { SettingsGlyph, SidebarGlyph } from '../icons/Glyph';
 import { LazyBoundary } from '../LazyBoundary';
 import { NewChatAction } from '../NewChatAction';
 import {
@@ -20,13 +18,9 @@ import {
   groupDockMoreActions,
 } from './ChatDockHeaderMoreMenu';
 import { useIsChildChatCovered } from './ChildChatNavigationContext';
+import { ClosedChatsSummary } from './ClosedChatsSummary';
 import { type DockChromeShowing, dockChromeActions } from './dockChromeActions';
 import { inboxToggleLabel, workingChatsLabel } from './inbox-toggle-label';
-import {
-  toggleSessionInventoryOccurrence,
-  useSessionInventoryHostRegistered,
-  useSessionInventoryOccurrence,
-} from './sessionInventoryOccurrence';
 import './ChatDockHeader.css';
 
 const loadChatDockWorkspaceActions = () =>
@@ -55,7 +49,8 @@ export interface ChatDockHeaderChatControls {
   onNewChat: () => void;
   /** What the pane holds, for `dockChromeActions`. A chat when absent. */
   showing?: Exclude<DockChromeShowing, 'inbox'>;
-  setShowChatSettings: (fn: (prev: boolean) => boolean) => void;
+  /** Opens the chat's Details; absent while there is no chat to describe. */
+  onOpenDetails?: () => void;
 }
 
 /**
@@ -78,10 +73,11 @@ export interface ChatDockWorkspaceControls {
    */
   inboxWorkingCount?: number;
   onToggleInbox: () => void;
-  /** station#1301 slice 1: the Background tasks sheet's desktop anchor. */
+  /** station#1301 slice 1: the Agents sheet's desktop anchor. */
   backgroundTasksTriggerRef: React.RefObject<HTMLButtonElement | null>;
   backgroundTasksRunningCount: number;
   backgroundTasksLimited?: boolean;
+  agentsLabel?: string;
   isBackgroundTasksOpen: boolean;
   /**
    * Whether the row opens the Agents PANE rather than the sheet (#2050).
@@ -91,34 +87,8 @@ export interface ChatDockWorkspaceControls {
    */
   backgroundTasksOpensPane?: boolean;
   onToggleBackgroundTasks: () => void;
-  sessionInventory?: {
-    /**
-     * The occurrence store's key for this dock's inventory, owned by the
-     * caller: since #1536 F the CONTROL is a row of this header's More menu
-     * while the HOST is the lazily mounted `ChatDockSessionInventoryHost`, and
-     * the two halves have to name the same host.
-     */
-    hostId: string;
-    chatStoreId: string;
-    executionId: string;
-    projectId?: string;
-    executionRead: 'present' | string;
-    mountRef: React.RefObject<HTMLDivElement | null>;
-    dockMode: DockMode;
-    fullscreen: boolean;
-    /**
-     * A phone presents the inventory as its full-height sheet. The desktop
-     * header never mounts on a phone, so only the dock's own phone host
-     * sets this.
-     */
-    isMobile?: boolean;
-    /**
-     * Where focus goes when the inventory closes and the element that opened
-     * it is gone (#3882: the session context card folds while the inventory
-     * is open, taking its Chat inventory button with it).
-     */
-    restoreFocusFallback?: () => void;
-  };
+  /** A recorded chat: Browse turns opens its turn browser. */
+  sessionInventory?: { chatStoreId: string };
   onOpenConversation: () => void;
   /** Opens the New Chat picker, where installed Skills appear too (#3170). */
   onNewChat: () => void;
@@ -169,7 +139,7 @@ interface ChatDockHeaderProps {
   sessionContextChip?: React.ReactNode;
   /**
    * The session context card is beside the transcript and carries the
-   * background-task count and Background tasks, so the More menu repeats
+   * background-task count and Agents, so the More menu repeats
    * neither (the count on its trigger nor the row).
    */
   backgroundTasksBadgeHidden?: boolean;
@@ -245,15 +215,6 @@ export function ChatDockHeader({
     ? 'running shown'
     : 'running';
   const inventory = workspaceControls?.sessionInventory;
-  const inventoryOccurrence = useSessionInventoryOccurrence(
-    inventory?.hostId ?? '',
-  );
-  // The host arrives with a lazily loaded chunk, so the row is not pressable
-  // the instant it renders — and the chunk can fail to arrive at all. Derived
-  // from the registration the host writes, never from a timer.
-  const inventoryReady = useSessionInventoryHostRegistered(
-    inventory?.hostId ?? '',
-  );
   /**
    * #1536 F: the bar carried thirteen controls in 40px and the conversation
    * title got about one character of what was left. These are the commands
@@ -288,10 +249,11 @@ export function ChatDockHeader({
       ? [
           {
             key: 'background-tasks',
-            label:
-              backgroundTasksCount > 0
-                ? `Background tasks — ${backgroundTasksCount} ${runningLabel}`
-                : 'Background tasks',
+            label: tasks.agentsLabel
+              ? `Agents — ${tasks.agentsLabel}`
+              : backgroundTasksCount > 0
+                ? `Agents — ${backgroundTasksCount} ${runningLabel}`
+                : 'Agents',
             ...(tasks.backgroundTasksOpensPane
               ? {}
               : {
@@ -299,43 +261,6 @@ export function ChatDockHeader({
                   expanded: tasks.isBackgroundTasksOpen,
                 }),
             onSelect: tasks.onToggleBackgroundTasks,
-          },
-        ]
-      : []),
-    // The full inventory reader: the card's footer link opens the compact
-    // view beside the transcript, so this row stays even while the card shows.
-    ...(inventory
-      ? [
-          {
-            key: 'session-inventory',
-            label: inventoryReady
-              ? 'Chat inventory'
-              : 'Chat inventory — loading',
-            haspopup: 'dialog' as const,
-            expanded: Boolean(inventoryOccurrence),
-            disabled: !inventoryReady,
-            onSelect: (trigger: HTMLElement) => {
-              // The backstop, not the mechanism: the row is disabled until the
-              // registration exists, so this refusal means the host went away
-              // between render and click (or its chunk never resolved). A
-              // refusal nobody can see is the defect being closed here, so it
-              // gets words. `toastStore` rather than `useToast`: this component
-              // renders in surfaces with no ToastProvider above it, and the
-              // store is the same one the provider reads (`OverflowMenu` takes
-              // the same route).
-              if (
-                !toggleSessionInventoryOccurrence({
-                  full: true,
-                  hostId: inventory.hostId,
-                  projectId: inventory.projectId,
-                  executionRead: inventory.executionRead,
-                  trigger,
-                })
-              )
-                toastStore.show(
-                  'Chat inventory is not ready for this chat yet.',
-                );
-            },
           },
         ]
       : []),
@@ -359,12 +284,11 @@ export function ChatDockHeader({
   const workingCount =
     workspaceControls?.inboxWorkingCount ?? workingActions.length;
   const workingLabel = workingChatsLabel(workingCount, unreadCount);
-  const backgroundTasksLabel =
-    backgroundTasksCount > 0
-      ? `${backgroundTasksCount} background task${backgroundTasksCount === 1 ? '' : 's'} ${runningLabel}`
+  const backgroundTasksLabel = tasks?.agentsLabel
+    ? `Agents — ${tasks.agentsLabel}`
+    : backgroundTasksCount > 0
+      ? `${backgroundTasksCount} agent${backgroundTasksCount === 1 ? '' : 's'} ${runningLabel}`
       : undefined;
-  // The inbox toggle shows the working count as a number.
-  const toggleWearsNumber = showInboxToggle && workingCount > 0;
 
   // No "Chat Dock" label: the dock is the only thing this chrome can belong
   // to, and the row's space is worth more to the project context than to
@@ -372,7 +296,7 @@ export function ChatDockHeader({
   // ChatDockMobileHeader instead of this component, so mobile-only branches
   // here are unreachable (#1066).
   //
-  // #1536 F: the chat-settings gear, Background tasks,
+  // #1536 F: the chat-settings gear, Agents,
   // Session inventory and the bare ⌘D keycap that sat here are rows of the
   // More menu in the actions cluster now. #1529 (#928 C2b) took the occupant
   // picker with the legacy docked-Home path. #2046 2b took the placement grab
@@ -391,19 +315,24 @@ export function ChatDockHeader({
     showInboxToggle && workspaceControls ? (
       <button
         type="button"
-        className="chat-dock__icon-btn chat-dock__inbox-toggle"
+        className={`chat-dock__icon-btn chat-dock__inbox-toggle${workspaceControls.isInboxOpen ? ' chat-list-heading' : ' chat-dock__inbox-toggle--closed'}`}
         aria-label={inboxLabel}
         title={inboxLabel}
         aria-pressed={workspaceControls.isInboxOpen}
-        data-unread={unreadCount > 0 ? '' : undefined}
         onClick={workspaceControls.onToggleInbox}
       >
-        {workspaceControls.isInboxOpen ? <ArrowLeftGlyph /> : <SidebarGlyph />}
-        {workingCount > 0 ? (
-          <span className="chat-dock__inbox-working" aria-hidden="true">
-            {workingCount}
-          </span>
-        ) : null}
+        {workspaceControls.isInboxOpen ? (
+          <>
+            <SidebarGlyph />
+            Chats
+          </>
+        ) : (
+          <ClosedChatsSummary
+            needsYou={workspaceControls.inboxNeedsYouCount}
+            working={workingCount}
+            unread={unreadCount}
+          />
+        )}
       </button>
     ) : null;
 
@@ -463,17 +392,17 @@ export function ChatDockHeader({
           }}
         />
       )}
-      {/* Chat settings is a verb about the chat on screen and used often
-          enough to keep its own icon beside the menu (it was a row of it). */}
-      {chatControls ? (
+      {/* Details is a verb about the chat on screen and used often enough to
+          keep its own icon beside the menu (it was a row of it). With no chat
+          (an empty dock, a draft, an imported session, a recovery) there is
+          nothing for it to open, so it is not drawn. */}
+      {chatControls?.onOpenDetails ? (
         <button
           type="button"
           className="chat-dock__icon-btn chat-dock__settings-btn"
-          aria-label="Chat settings"
-          title="Chat settings"
-          onClick={() =>
-            chatControls.setShowChatSettings((previous) => !previous)
-          }
+          aria-label="Open chat details"
+          title="Details"
+          onClick={chatControls.onOpenDetails}
         >
           <SettingsGlyph />
         </button>
@@ -486,25 +415,16 @@ export function ChatDockHeader({
           actions={dockMoreActions}
           // With no inbox toggle on the bar (a side dock, a collapsed bar),
           // the working and unread counts ride this trigger instead, the way
-          // the phone's Chat actions trigger carries them. While the toggle
-          // wears its own number, the background-task count rides here as a
-          // dot (still named in the trigger), so the bar never shows two
-          // number badges side by side.
-          status={
-            showInboxToggle
-              ? toggleWearsNumber
-                ? backgroundTasksLabel
-                : undefined
-              : workingLabel
-          }
-          // Only return focus to More when it offers Background tasks.
+          // the phone's Chat actions trigger carries them.
+          status={showInboxToggle ? undefined : workingLabel}
+          // Only return focus to More when it offers Agents.
           // With the inline card, the sheet captures its Activity button.
           triggerRef={tasks?.backgroundTasksTriggerRef}
-          // Folding Background tasks into the menu took its running-count badge
+          // Folding Agents into the menu took its running-count badge
           // off the bar with it, and a count that only exists inside a closed
           // menu is not a signal. It rides the trigger instead.
-          badgeCount={toggleWearsNumber ? 0 : backgroundTasksCount}
-          badgeLabel={toggleWearsNumber ? undefined : backgroundTasksLabel}
+          badgeCount={backgroundTasksCount}
+          badgeLabel={backgroundTasksLabel}
         />
       </span>
     </>
@@ -525,9 +445,9 @@ export function ChatDockHeader({
   if (slots && (!fullscreen || slots.namesPane)) {
     return (
       <>
-        {slots.start ? createPortal(inboxToggle, slots.start) : null}
-        {slots.leading ? createPortal(leading, slots.leading) : null}
-        {slots.trailing ? createPortal(trailing, slots.trailing) : null}
+        <InRegionChrome slot="start">{inboxToggle}</InRegionChrome>
+        <InRegionChrome slot="leading">{leading}</InRegionChrome>
+        <InRegionChrome slot="trailing">{trailing}</InRegionChrome>
       </>
     );
   }

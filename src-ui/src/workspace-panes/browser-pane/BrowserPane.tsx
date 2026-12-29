@@ -123,6 +123,7 @@ import {
   browserPaneKeys,
   describeBrowserFailure,
 } from './browserPaneApi';
+import { type KeptAddress, useKeptAddress } from './keptAddress';
 import { useNativeProjectBrowser } from './NativeProjectBrowser';
 import { useBrowserArtifactIntake } from './useBrowserArtifactIntake';
 import { useBrowserFit } from './useBrowserFit';
@@ -149,6 +150,8 @@ export type BrowserPaneTarget =
   | { kind: 'new' };
 
 export interface BrowserPaneProps {
+  /** The panel this is shown in: a typed address is kept for it. */
+  paneKey: string;
   projectSlug: string;
   target: BrowserPaneTarget;
   /** Persist that this pane now shows `browserSessionId` (pane state v2). */
@@ -390,6 +393,7 @@ function stoppedReason(session: BrowserSessionView): string {
 }
 
 export default function BrowserPane({
+  paneKey,
   projectSlug,
   target,
   onAttach,
@@ -520,6 +524,8 @@ export default function BrowserPane({
     return (
       <div className="browser-pane">
         <BrowserNewSession
+          paneKey={paneKey}
+          principalKey={access.data.principalKey}
           apiBase={apiBase}
           api={api}
           projectSlug={projectSlug}
@@ -536,6 +542,8 @@ export default function BrowserPane({
       <div className="browser-pane">
         {access.data.canDrive === false ? (
           <BrowserNewSession
+            paneKey={paneKey}
+            principalKey={access.data.principalKey}
             apiBase={apiBase}
             api={api}
             projectSlug={projectSlug}
@@ -587,6 +595,7 @@ export default function BrowserPane({
       ) : null}
       <BrowserSessionPane
         key={target.browserSessionId}
+        paneKey={paneKey}
         onDismiss={() => setDismissed(target.browserSessionId)}
         apiBase={apiBase}
         api={api}
@@ -677,24 +686,30 @@ const sizeToOpeningPane = new Set<string>();
 
 /** A pane with no session yet: open a page, or attach to an existing one. */
 function BrowserNewSession({
+  paneKey,
+  principalKey,
   apiBase,
   api,
   projectSlug,
   onAttach,
   canDrive,
 }: {
+  paneKey: string;
+  principalKey: BrowserPaneAccessView['principalKey'];
   apiBase: string;
   api: BrowserPaneApi;
   projectSlug: string;
   onAttach: (browserSessionId: string) => void;
   canDrive: boolean;
 }) {
-  const [address, setAddress] = useState('');
+  const typed = useKeptAddress(paneKey, [apiBase, principalKey, projectSlug]);
+  const address = typed.kept?.text ?? '';
   const addressRef = useRef<HTMLInputElement>(null);
   const open = useMutation({
     mutationFn: (url: string) =>
       api.create({ projectSlug, url: browserAddressInput(url) }),
     onSuccess: (session) => {
+      typed.drop();
       sizeToOpeningPane.add(session.browserSessionId);
       onAttach(session.browserSessionId);
     },
@@ -727,7 +742,7 @@ function BrowserNewSession({
               aria-label="Address"
               placeholder="Search or enter an address"
               value={address}
-              onChange={(event) => setAddress(event.target.value)}
+              onChange={(event) => typed.keep(event.target.value)}
               autoCapitalize="off"
               autoComplete="off"
               autoCorrect="off"
@@ -808,6 +823,7 @@ function BrowserNewSession({
 }
 
 function BrowserSessionPane({
+  paneKey,
   onDismiss,
   apiBase,
   api,
@@ -821,6 +837,7 @@ function BrowserSessionPane({
   onAttach,
   transport,
 }: {
+  paneKey: string;
   apiBase: string;
   api: BrowserPaneApi;
   projectSlug: string;
@@ -881,8 +898,13 @@ function BrowserSessionPane({
       setFloating(false);
   }, [floating, browserSessionId, floatVersion]);
   const floatAvailable = useFloatHostAvailable();
-  const [draft, setDraft] = useState<string | null>(null);
-  const draftRevision = useRef(0);
+  const typed = useKeptAddress(paneKey, [
+    apiBase,
+    access.principalKey,
+    projectSlug,
+    browserSessionId,
+  ]);
+  const draft = typed.kept?.text ?? null;
   const stageRef = useRef<HTMLDivElement>(null);
   const record = session.data;
   const generation = record?.generation;
@@ -967,11 +989,11 @@ function BrowserSessionPane({
     });
   };
   const navigate = useMutation({
-    mutationFn: ({ url }: { url: string; revision: number }) =>
+    mutationFn: ({ url }: { url: string; opened?: KeptAddress }) =>
       api.navigate(browserSessionId, browserAddressInput(url), generation),
-    onSuccess: (result, { revision }) => {
+    onSuccess: (result, { opened }) => {
       apply(result.session);
-      if (draftRevision.current === revision) setDraft(null);
+      if (opened) typed.drop(opened);
       setNotice(
         result.blocked === 'station-listener'
           ? "Station blocked this address: it's one of Station's own services."
@@ -1534,7 +1556,7 @@ function BrowserSessionPane({
     // Put a phone's keyboard away: it covers the page being opened.
     addressRef.current?.blur();
     const value = (draft ?? record?.url ?? '').trim();
-    navigate.mutate({ url: value, revision: draftRevision.current });
+    navigate.mutate({ url: value, opened: typed.kept });
   };
 
   const onViewport = (id: string) => {
@@ -2043,8 +2065,7 @@ function BrowserSessionPane({
               value={draft ?? (blank ? '' : (record?.url ?? ''))}
               placeholder="Search or enter an address"
               onChange={(event) => {
-                draftRevision.current += 1;
-                setDraft(event.target.value);
+                typed.keep(event.target.value);
               }}
               onFocus={(event) => {
                 setAddressFocused(true);
@@ -2059,8 +2080,7 @@ function BrowserSessionPane({
                 if (event.key === 'Escape') {
                   event.preventDefault();
                   event.stopPropagation();
-                  draftRevision.current += 1;
-                  setDraft(null);
+                  typed.drop();
                   event.currentTarget.blur();
                 }
               }}

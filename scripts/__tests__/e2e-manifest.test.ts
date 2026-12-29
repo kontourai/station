@@ -381,7 +381,7 @@ describe('e2e manifest', () => {
     const standing = PR_BROWSER_SMOKE_CONTRACT.journeys.map(({ path }) => path);
 
     it.each([
-      ['an Inbox file', 'src-ui/src/pages/NotificationsPage.tsx'],
+      ['an Inbox file', 'src-ui/src/pages/inbox/InboxPage.tsx'],
       [
         'a file inside a listed directory',
         'src-ui/src/components/attention/ExactRequestInline.tsx',

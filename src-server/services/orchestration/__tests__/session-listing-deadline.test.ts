@@ -7,6 +7,7 @@ import { EventBus } from '../event-bus.js';
 import { EventStore } from '../event-store.js';
 import { OrchestrationService } from '../orchestration-service.js';
 import { SessionInventoryReader } from '../session-inventory-reader.js';
+import type { SessionReadModelReadOptions } from '../session-read-model-purpose.js';
 
 const makeTempDir = trackTempDirs();
 const workerRead = SessionInventoryReader.prototype.read;
@@ -19,13 +20,13 @@ afterEach(() => {
   activeStore = undefined;
 });
 
-function listing() {
+function listing(owners = ['owner', 'other']) {
   const store = new EventStore(
     join(makeTempDir('station-listing-deadline-'), 'orchestration.sqlite'),
   );
   activeStore = store;
   const createdAt = '2026-01-01T00:00:00.000Z';
-  for (const userId of ['owner', 'other']) {
+  function seed(userId: string) {
     store.upsertSession({
       provider: 'claude',
       threadId: userId,
@@ -43,6 +44,7 @@ function listing() {
       metadata: { userId, agentSlug: 'claude' },
     } as never);
   }
+  for (const owner of owners) seed(owner);
   const service = new OrchestrationService({
     eventStore: store,
     adoptionLedger: store.createAdoptionLedger(),
@@ -56,10 +58,31 @@ function listing() {
     undefined,
     undefined,
   );
-  const list = () =>
-    service.listSessionReadModel(authority, { purpose: 'attention' });
+  const list = (
+    options: Pick<
+      SessionReadModelReadOptions,
+      'signal' | 'selectThreadIds'
+    > = {},
+  ) =>
+    service.listSessionReadModel(authority, {
+      purpose: 'attention',
+      ...options,
+    });
   const clock = vi.spyOn(performance, 'now').mockReturnValue(0);
   const project = vi.spyOn(SessionInventoryReader.prototype, 'project');
+  function lateInventory() {
+    return vi
+      .spyOn(SessionInventoryReader.prototype, 'read')
+      .mockImplementationOnce(async function (
+        this: SessionInventoryReader,
+        signal,
+      ) {
+        const snapshot = await workerRead.call(this, signal);
+        clock.mockReturnValue(10_001);
+        return snapshot;
+      });
+  }
+
   function lateProjection(afterSnapshot?: () => void) {
     project.mockImplementationOnce(async function (
       this: SessionInventoryReader,
@@ -71,7 +94,7 @@ function listing() {
       return snapshot;
     });
   }
-  return { store, list, clock, project, lateProjection };
+  return { store, list, seed, lateInventory, project, lateProjection };
 }
 
 test('a stable projection arriving after the deadline returns the readable sessions', async () => {
@@ -136,14 +159,54 @@ test('a rejected projection request propagates the worker error', async () => {
 });
 
 test('a late initial inventory times out without starting a projection', async () => {
-  const { list, clock, project } = listing();
-  vi.spyOn(SessionInventoryReader.prototype, 'read').mockImplementationOnce(
-    async function (this: SessionInventoryReader, signal) {
-      const snapshot = await workerRead.call(this, signal);
-      clock.mockReturnValue(10_001);
-      return snapshot;
-    },
-  );
+  const { list, lateInventory, project } = listing();
+  lateInventory();
   await expect(list()).rejects.toThrow('Session listing took too long');
   expect(project).not.toHaveBeenCalled();
+});
+
+test('a late empty inventory needs no projection and the next read sees a new session', async () => {
+  const { list, seed, lateInventory, project } = listing([]);
+  const read = lateInventory();
+  await expect(list()).resolves.toEqual([]);
+  expect(read).toHaveBeenCalledTimes(1);
+  expect(project).not.toHaveBeenCalled();
+
+  seed('owner');
+  await expect(list()).resolves.toMatchObject([{ threadId: 'owner' }]);
+  expect(project).toHaveBeenCalledTimes(1);
+});
+
+test('an empty selection from a nonempty inventory still observes the deadline', async () => {
+  const { list, lateInventory, project } = listing(['other']);
+  lateInventory();
+  await expect(list()).rejects.toThrow('Session listing took too long');
+  expect(project).not.toHaveBeenCalled();
+});
+
+test('an empty inventory still observes cancellation during selection', async () => {
+  const { list } = listing([]);
+  const controller = new AbortController();
+  const error = new Error('cancelled during selection');
+  await expect(
+    list({
+      signal: controller.signal,
+      selectThreadIds: () => {
+        controller.abort(error);
+        return [];
+      },
+    }),
+  ).rejects.toBe(error);
+});
+
+test('an empty inventory still observes the store closing during selection', async () => {
+  const { list, store } = listing([]);
+  await expect(
+    list({
+      selectThreadIds: () => {
+        store.close();
+        return [];
+      },
+    }),
+  ).rejects.toThrow('Session inventory reader closed');
 });

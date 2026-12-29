@@ -4227,6 +4227,22 @@ describe('AcpAdapter', () => {
       const { adapter, processes, iterator, started, releaseLoad } =
         await startHeldReattach('thread-resume-race');
 
+      // session.started is already public even though session/load is held.
+      try {
+        const event = await nextEvent(iterator, 'session.started');
+        expect(event).toMatchObject({
+          method: 'session.started',
+          threadId: 'thread-resume-race',
+        });
+        await expect(adapter.listSessions()).resolves.toMatchObject([
+          { threadId: 'thread-resume-race' },
+        ]);
+      } catch (error) {
+        releaseLoad();
+        await Promise.allSettled([started]);
+        await adapter.stopAll();
+        throw error;
+      }
       let ready = false;
       const waiting = adapter
         .whenSessionReady('thread-resume-race')
@@ -6174,6 +6190,232 @@ describe('AcpAdapter', () => {
     ).rejects.toThrow(/unknown acp connection/i);
   });
 
+  test('a hung initialize writes complete diagnostics after ten seconds without replaying them when startup settles', async () => {
+    const stderr = vi.spyOn(process.stderr, 'write').mockReturnValue(true);
+    const warn = vi.fn();
+    const onChatStart = vi.fn();
+    let write!: (chunk: string) => void;
+    let failStart!: (error: Error) => void;
+    let signalStarted!: () => void;
+    const started = new Promise<void>((resolve) => {
+      signalStarted = resolve;
+    });
+    const adapter = new AcpAdapter({
+      logger: { debug: vi.fn(), warn, error: vi.fn() },
+      onChatStart,
+      getConnections: async () => createConnections(),
+      processFactory: (options) => {
+        const proc = new FakeAcpProcess(options);
+        proc.start = async () => {
+          Object.assign(proc, { initResult: null, isAlive: false });
+          write = (chunk) => {
+            options.onStderr?.(chunk);
+            options.onStderrEnd?.();
+          };
+          options.onStderr?.('Waiting for license…\nMissing library. Bearer ');
+          return new Promise<never>((_, reject) => {
+            failStart = reject;
+            signalStarted();
+          });
+        };
+        return proc as unknown as ACPProcess;
+      },
+    });
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    const start = adapter.startSession({
+      provider: 'acp',
+      threadId: 'hung-before-initialize',
+      cwd: '/tmp/project',
+      metadata: { connectionId: 'kiro' },
+    });
+    try {
+      await started;
+      await vi.advanceTimersByTimeAsync(9999);
+      expect(stderr).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(1);
+      expect(stderr.mock.calls.map(([line]) => line)).toEqual([
+        'Waiting for license…\n',
+      ]);
+      write('fake-launch-secret\n');
+      failStart(new Error('ACP connection closed'));
+      await expect(start).rejects.toMatchObject({
+        name: 'SessionStartRefusedError',
+      });
+      expect(onChatStart).toHaveBeenCalledWith(
+        'kiro',
+        expect.objectContaining({
+          detail: 'Missing library. Bearer [REDACTED]',
+        }),
+      );
+      expect(JSON.stringify(warn.mock.calls)).not.toContain('Missing library');
+      expect(stderr.mock.calls.map(([line]) => line)).toEqual([
+        'Waiting for license…\n',
+        'Missing library. Bearer [REDACTED]\n',
+      ]);
+    } finally {
+      failStart(new Error('Stopped by fixture'));
+      vi.useRealTimers();
+      await start.catch(() => {});
+      stderr.mockRestore();
+      await adapter.stopAll();
+    }
+  });
+
+  test('initialization time limit writes each complete diagnostic once with secrets removed', async () => {
+    const stderr = vi.spyOn(process.stderr, 'write').mockReturnValue(true);
+    let expire!: () => void;
+    let signalStarted!: () => void;
+    const started = new Promise<void>((resolve) => {
+      signalStarted = resolve;
+    });
+    const adapter = new AcpAdapter({
+      getConnections: async () => createConnections(),
+      processFactory: (options) => {
+        const proc = new FakeAcpProcess(options);
+        proc.start = async () => {
+          options.onStderr?.('Checking files\nMissing library. Bearer ');
+          options.onStderr?.('fake-launch-secret\n');
+          return new Promise<never>((_, reject) => {
+            expire = () =>
+              reject(
+                Object.assign(new Error('Initialization timed out'), {
+                  budgetMs: 1000,
+                }),
+              );
+            signalStarted();
+          });
+        };
+        return proc as unknown as ACPProcess;
+      },
+    });
+    try {
+      const start = adapter.startSession({
+        provider: 'acp',
+        threadId: 'hung-while-starting',
+        cwd: '/tmp/project',
+        metadata: { connectionId: 'kiro' },
+      });
+      await started;
+      expect(stderr).not.toHaveBeenCalled();
+      expire();
+      await expect(start).rejects.toThrow('Initialization timed out');
+      expect(stderr.mock.calls.map(([line]) => line)).toEqual([
+        'Checking files\n',
+        'Missing library. Bearer [REDACTED]\n',
+      ]);
+    } finally {
+      stderr.mockRestore();
+      await adapter.stopAll();
+    }
+  });
+
+  test('Stop owns an initializing child before discovery can see it', async () => {
+    const threadId = 'stop-before-initialize';
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    let initializing = false;
+    const { adapter, processes } = createAdapter({
+      onProcess(proc) {
+        const start = proc.start.bind(proc);
+        proc.start = async () => {
+          initializing = true;
+          await gate;
+          return start();
+        };
+      },
+    });
+    const started = adapter.startSession({
+      provider: 'acp',
+      threadId,
+      cwd: '/tmp/project',
+      metadata: { connectionId: 'kiro' },
+    });
+    let stopping: Promise<void> | undefined;
+    try {
+      await vi.waitFor(() => expect(initializing).toBe(true));
+      await expect(adapter.hasSession(threadId)).resolves.toBe(true);
+      await expect(adapter.listSessions()).resolves.toEqual([]);
+      stopping = adapter.stopSession(threadId);
+      release();
+      await expect(started).rejects.toMatchObject({
+        name: 'AcpSessionStartCancelledError',
+      });
+      await stopping;
+      expect(processes[0].newSessionCalls).toBe(0);
+      expect(processes[0].destroyCalls).toBe(1);
+      await expect(adapter.hasSession(threadId)).resolves.toBe(false);
+    } finally {
+      release();
+      await Promise.allSettled([started, stopping]);
+      await adapter.stopAll();
+    }
+  });
+
+  test('an exit before initialize logs the redacted diagnosis and keeps it out of chat', async () => {
+    const warn = vi.fn();
+    const stderr = vi.spyOn(process.stderr, 'write').mockReturnValue(true);
+    const adapter = new AcpAdapter({
+      getConnections: async () => createConnections(),
+      logger: { debug: vi.fn(), warn, error: vi.fn() },
+      processFactory: (options) => {
+        const proc = new FakeAcpProcess(options);
+        Object.assign(proc, {
+          initResult: null,
+          isAlive: false,
+          startError: new Error('ACP connection closed'),
+        });
+        options.onStderr?.('Missing library. Bearer ');
+        options.onStderr?.('fake-launch-secret\n');
+        options.onStderrEnd?.();
+        return proc as unknown as ACPProcess;
+      },
+    });
+    try {
+      const start = adapter.startSession({
+        provider: 'acp',
+        threadId: 'exit-while-starting',
+        cwd: '/tmp/project',
+        metadata: { connectionId: 'kiro' },
+      });
+      await expect(start).rejects.toMatchObject({
+        name: 'SessionStartRefusedError',
+        message:
+          'The engine stopped before it could start the chat. Nothing was sent.',
+      });
+      expect(warn).toHaveBeenCalledWith(
+        expect.objectContaining({
+          connectionId: 'kiro',
+          detail: expect.stringContaining('Missing library'),
+        }),
+        'ACP process exited before initialization',
+      );
+      expect(stderr).not.toHaveBeenCalled();
+      expect(warn).toHaveBeenCalledTimes(1);
+      expect(
+        JSON.stringify([warn.mock.calls, stderr.mock.calls]),
+      ).not.toContain('fake-launch-secret');
+    } finally {
+      stderr.mockRestore();
+      await adapter.stopAll();
+    }
+  });
+
+  test('a connection lost while creating the session is not proof that nothing started', async () => {
+    const { adapter } = createAdapter({
+      newSessionError: new Error('ACP connection closed'),
+    });
+    const start = adapter.startSession({
+      provider: 'acp',
+      threadId: 'lost-session-answer',
+      cwd: '/tmp/project',
+      metadata: { connectionId: 'kiro' },
+    });
+    await expect(start).rejects.toThrow('ACP connection closed');
+    await expect(start).rejects.not.toBeInstanceOf(SessionStartRefusedError);
+  });
+
   test('retains a failed startup process until cleanup can be retried', async () => {
     const processes: FakeAcpProcess[] = [];
     const adapter = new AcpAdapter({
@@ -6202,8 +6444,12 @@ describe('AcpAdapter', () => {
       true,
     );
 
+    await expect(adapter.listSessions()).resolves.toMatchObject([
+      { threadId: 'startup-cleanup-failure', status: 'error' },
+    ]);
     processes[0].destroyError = undefined;
     await adapter.stopSession('startup-cleanup-failure');
+    await expect(adapter.listSessions()).resolves.toEqual([]);
     await expect(adapter.hasSession('startup-cleanup-failure')).resolves.toBe(
       false,
     );
@@ -9807,7 +10053,8 @@ describe('AcpAdapter provider-plan quota projection (#2265)', () => {
       kind: 'unavailable',
       failurePhase: 'failed',
       retryable: true,
-      message: expect.stringContaining('provider outcome is unknown'),
+      message:
+        "The engine stopped before it finished, and Station can't tell what it completed. Check its work, then continue.",
     });
     expect(errorEvent).not.toMatchObject({
       code: 'provider-plan-quota-exhausted',

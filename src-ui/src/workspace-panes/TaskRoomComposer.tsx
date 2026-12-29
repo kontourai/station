@@ -311,6 +311,7 @@ export function TaskRoomComposer({
   readable,
   agentIntent,
   onAgentIntentHandled,
+  done,
 }: {
   taskId: string;
   taskCreatedAt: string;
@@ -320,6 +321,7 @@ export function TaskRoomComposer({
   /** An Agent profile asked to invite or address its Agent here. */
   agentIntent?: TaskAgentIntent;
   onAgentIntentHandled?(): void;
+  done?: boolean;
 }) {
   const scope = useHostRequestAuthorityScope();
   const compact = useIsMobile();
@@ -1526,7 +1528,11 @@ export function TaskRoomComposer({
       <RoomComposer
         id={`${id}-message`}
         label="Message the Task"
-        placeholder="Message the Task…"
+        placeholder={
+          done
+            ? 'This Task is done. You can still leave a note.'
+            : 'Message the Task…'
+        }
         value={sending && !connectionChanged ? writing.next : draft}
         textareaRef={textarea}
         disabled={!writable || boxLocked || !scope}

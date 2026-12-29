@@ -1,0 +1,40 @@
+/* The closed dock (`RegionChromeBar`): one solid button, over any scene. */
+.region-chrome--closed {
+  touch-action: none;
+}
+.closed-dock {
+  position: relative;
+  display: inline-flex;
+  max-inline-size: 100%;
+  block-size: var(--k-space-6);
+  align-items: center;
+  padding-inline: var(--k-space-4);
+  border: var(--k-border-thin) solid var(--k-line-strong);
+  border-radius: var(--st-radius-pill);
+  background: var(--k-panel);
+  box-shadow: var(--st-elev-1);
+  color: var(--k-text);
+  cursor: pointer;
+  font: inherit;
+  font-size: var(--k-text-sm);
+  font-weight: 600;
+  white-space: nowrap;
+}
+.closed-dock:hover {
+  background: var(--k-panel-raised);
+}
+/* Before Chat's code is here the button still says what it opens. */
+/* Chat draws its words here through a portal, and React sends a press on them
+   to Chat instead of this button. So the button takes every press itself. */
+.closed-dock__chats {
+  pointer-events: none;
+}
+.closed-dock__chats:empty::before {
+  content: "Chats";
+}
+/* A finger's target, without a larger button. */
+.closed-dock::after {
+  position: absolute;
+  inset: min(0px, calc((100% - var(--touch-target-min, 0px)) / 2)) 0;
+  content: "";
+}

@@ -646,6 +646,7 @@ describe('OnboardingGate', () => {
     await waitFor(() =>
       expect(toastMocks.showToast).toHaveBeenCalledWith(
         'The local credential could not be stored.',
+        { tone: 'error' },
       ),
     );
     platformProfile = { ...platformProfile, isDesktop: false };
@@ -675,6 +676,7 @@ describe('OnboardingGate', () => {
     await waitFor(() => expect(toastMocks.showToast).toHaveBeenCalledTimes(2));
     expect(toastMocks.showToast).toHaveBeenLastCalledWith(
       'The replacement credential could not be stored.',
+      { tone: 'error' },
     );
   });
 
@@ -694,7 +696,10 @@ describe('OnboardingGate', () => {
       </OnboardingGate>,
     );
     await waitFor(() =>
-      expect(toastMocks.showToast).toHaveBeenCalledWith(bootstrapRecoveryError),
+      expect(toastMocks.showToast).toHaveBeenCalledWith(
+        bootstrapRecoveryError,
+        { tone: 'error' },
+      ),
     );
     expect(toastMocks.showToast).toHaveBeenCalledTimes(1);
   });
@@ -1314,7 +1319,9 @@ describe('OnboardingGate', () => {
     act(() => pairingDeepLinkHookMock.options?.onError(rejectedMessage));
 
     expect(screen.queryByTestId('connection-manager')).toBeNull();
-    expect(toastMocks.showToast).toHaveBeenCalledWith(rejectedMessage);
+    expect(toastMocks.showToast).toHaveBeenCalledWith(rejectedMessage, {
+      tone: 'error',
+    });
   });
 
   test('keeps a base-scan modal rejection inside the dialog', async () => {
@@ -1370,7 +1377,9 @@ describe('OnboardingGate', () => {
       reject();
     });
     expect(screen.queryByTestId('connection-manager')).toBeNull();
-    expect(toastMocks.showToast).toHaveBeenCalledWith(PAIRING_LINK_REMEDY);
+    expect(toastMocks.showToast).toHaveBeenCalledWith(PAIRING_LINK_REMEDY, {
+      tone: 'error',
+    });
   });
 
   test('keeps the app usable without a setup overlay when a runtime is available', () => {
@@ -1818,7 +1827,6 @@ describe('OnboardingGate', () => {
       dedupeKey: 'local-station-restart',
       tone: 'error',
       duration: 0,
-      recallText: 'The local Station could not restart.',
     });
     // archive#4512: sticky until dismissed — a 5s default would
     // vanish this toast, "Retry" and all, while the reader was still

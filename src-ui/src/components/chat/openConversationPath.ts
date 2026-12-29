@@ -76,6 +76,7 @@ export function chatFileReturn(
     remember({
       stationId,
       surfaceId,
+      openerLabel: link.openerLabel ?? undefined,
       // A stale or reused surface must never borrow this chat's Project.
       projectFor: (state) =>
         state.projectSlug === projectSlug &&

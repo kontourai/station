@@ -4,6 +4,7 @@ import {
   type TaskBoardDerivation,
   type TaskBoardLane,
   type TaskBoardPartition,
+  type TaskChatWork,
   type TaskLaneInput,
   type TaskPullRequestFactsProjection,
 } from '@kontourai/station-contracts/task-lane';
@@ -21,7 +22,13 @@ import { chatBelongsToStation } from '../../connections/station-state';
 import { useOpenChatStatus } from '../../contexts/open-chat-status';
 import type { AgentSummary } from '../../types';
 import { taskSessionDeliveryTurns, type WorkFacts } from '../home/work-facts';
-import { currentExecution } from './task-run-session';
+import {
+  currentExecution,
+  sessionsByChat,
+  sharedChats,
+  taskChatWork,
+  taskWorkNowAgent,
+} from './task-run-session';
 import {
   type TaskStatusPresentation,
   taskStatusPresentation,
@@ -81,6 +88,8 @@ export function useTaskBoardModel({
   needsYou = false,
   live = false,
   taskId,
+  among = tasks,
+  asked,
 }: {
   projectSlug: string;
   tasks: readonly TaskListRecord[];
@@ -90,6 +99,10 @@ export function useTaskBoardModel({
   needsYou?: boolean;
   live?: boolean;
   taskId?: string;
+  /** The whole list `tasks` is from, to know chats several Tasks share. */
+  among?: readonly TaskListRecord[];
+  /** Agents asked in `taskId`'s chat that have not started, where it is read. */
+  asked?: TaskChatWork['waiting'];
 }): TaskBoardModel {
   const sessionsQuery = useOrchestrationSessionsQuery();
   // #5869: a Task an automation rule started is never started again here.
@@ -120,6 +133,10 @@ export function useTaskBoardModel({
         ]),
       ),
     [sessionsQuery.data],
+  );
+  const chatSessions = useMemo(
+    () => sessionsByChat(sessionsById.values()),
+    [sessionsById],
   );
   const sessionsKnown = sessionsQuery.data !== undefined;
   const facts = factsQuery.data;
@@ -153,7 +170,18 @@ export function useTaskBoardModel({
       } else if (factsFailed) {
         pullRequests = 'unavailable';
       }
-      const derivation = deriveTaskLane({ task, session, pullRequests });
+      const work = sessionsKnown
+        ? taskChatWork(task, sessionsById, chatSessions, sharedChats(among))
+        : undefined;
+      const derivation = deriveTaskLane({
+        task,
+        session,
+        pullRequests,
+        chatWork:
+          task.id === taskId && asked?.length
+            ? { runs: [], ...work, waiting: asked }
+            : work,
+      });
       byId.set(
         task.id,
         automationNewItems &&
@@ -169,7 +197,19 @@ export function useTaskBoardModel({
       );
     }
     return byId;
-  }, [tasks, boundSessions, facts, factsFailed, automationNewItems]);
+  }, [
+    tasks,
+    boundSessions,
+    sessionsById,
+    chatSessions,
+    sessionsKnown,
+    facts,
+    factsFailed,
+    automationNewItems,
+    taskId,
+    among,
+    asked,
+  ]);
 
   const queryClient = useQueryClient();
   const lastSessions = useRef<
@@ -243,13 +283,21 @@ export function useTaskBoardModel({
     for (const task of tasks) {
       const sessionId = task.sessionId?.trim();
       const session = sessionId ? boundSessions.get(sessionId) : undefined;
+      const derivation = derivations.get(task.id)!;
+      const at = derivation.now;
       byId.set(
         task.id,
         taskStatusPresentation(
-          derivations.get(task.id)!,
-          session === 'unreadable' ? undefined : session,
+          derivation,
+          // The run the activity was read from, which may be a chat's.
+          at && 'run' in at && at.run.threadId === derivation.evidence.sessionId
+            ? at.run
+            : session === 'unreadable'
+              ? undefined
+              : session,
           agents,
           now,
+          taskWorkNowAgent(at, agents),
         ),
       );
     }

@@ -351,7 +351,9 @@ function optionalString(value: unknown): string | undefined | null {
 }
 
 /** A malformed selection is refused whole, never partly applied. */
-function readSelection(value: unknown): NewChatStartSelection | undefined {
+export function readStartSelection(
+  value: unknown,
+): NewChatStartSelection | undefined {
   if (!isRecord(value)) return undefined;
   const { context, agentSlug, model, approvalMode, autopilot, workspaceMode } =
     value;
@@ -485,7 +487,7 @@ export function readNewChatIntent(event: Event): NewChatIntent {
   const callback = 'onClosed' in detail ? detail.onClosed : undefined;
   const kept = 'onDraftKept' in detail ? detail.onDraftKept : undefined;
   const selection =
-    'selection' in detail ? readSelection(detail.selection) : undefined;
+    'selection' in detail ? readStartSelection(detail.selection) : undefined;
   // A selection that was sent but does not parse is not "no selection": the
   // start it came with must not quietly run on the dock's defaults.
   const selectionInvalid = 'selection' in detail && !selection;

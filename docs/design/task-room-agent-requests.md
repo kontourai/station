@@ -201,8 +201,8 @@ composer refreshes the journal before a fresh request and after its
 acknowledgement. Room SSE refreshes history and Task status. When the
 request settles, the SDK also refreshes the open Task graph. For an
 In progress Task without a lead Session, a readable confirmed dispatch
-clears **Not started** from the header. The status control shows progress
-once. Reconciliation is coalesced. Completed-answer
+records progress. The status control in the header says who is at work, from
+the chats this reader may see. Reconciliation is coalesced. Completed-answer
 reconciliation is scheduled after request responses and runs from canonical turn
 events. Human message/status recording
 retains its confirmed write boundary, with failures isolated from dispatch
@@ -347,10 +347,21 @@ the desktop rail and fills the room on narrow screens. A reply uses
 journal and execution binding before invoking the continuation. Once others
 can read the Task, a Session started in private cannot continue there. Ask
 again to start a fresh Session without private memory. The human reply is
-appended only after a successful continuation. A refused or failed send remains visibly Not delivered
-in the thread with its draft retained. Existing continuation authority owns
-provider effects. Unknown acknowledgements require full-run inspection instead
-of an automatic resend. The operation ID remains stable for the same send.
+appended only after a successful continuation. Existing continuation authority
+owns provider effects.
+
+The thread's box settles a reply as the room's box does its messages: without an
+answer it sends exactly the same reply again, under the same operation ID, for
+ten minutes. Station recognises it, so one turn starts and one line is posted; the
+same holds for a reply the agent has and the room could not post yet. The route
+names an attempt that is still under way (`client_turn_in_flight`,
+`provider_session_starting`, `turn_start_busy`), and the box keeps trying. It names
+an operation that was taken in with another text (`client_turn_input_conflict`):
+the brief sent along changed meanwhile. That would be a new reply, so the text
+stays in the box and only the person decides. A refused reply returns to the box as
+Not delivered. A thread can be closed once Station has not answered for six
+seconds; closing asks first and ends the tries. What the box knows about the reply stands
+on its last line ([sendDoubt](../../src-ui/src/components/room/sendDoubt.ts)), so nothing moves.
 The latest saved brief is attached by default; the thread checkbox can opt out.
 
 The shared Task document is the canonical brief. The Overview summary parses the saved
@@ -460,7 +471,8 @@ module instances before any provider invocation. A stable execution identity is
 reserved and passed to delegation; it remains in the work record after restart.
 
 `starting` means the request is durable but execution is not confirmed. It does
-not prove a process is alive. `dispatched` records the delegation return against
+not prove a process is alive. After a restart of Station, a request that was
+still starting reads as `indeterminate`, because it may have begun. `dispatched` records the delegation return against
 the reserved identity; it is not Task completion or customer acceptance.
 `indeterminate` means the message may have reached the agent: delegation gave no
 trustworthy acknowledgement and Station's own records cannot rule it out.
@@ -801,8 +813,8 @@ real-provider, native-device, public-sharing or installed-release behavior.
 
 ## Room action hierarchy and draft ownership
 
-Overview is the default Task view. It shows kept work in Activity and separately
-authorized conversations in Linked chats. Chat holds the shared discussion,
+Overview is the default Task view. It shows kept work as what came of the Task
+and separately authorized conversations in Chats. Chat holds the shared discussion,
 Plan holds the shared document, and Details holds identity and execution
 inspection. Opening an
 agent thread replaces its navigation button with answer-local Keep and run

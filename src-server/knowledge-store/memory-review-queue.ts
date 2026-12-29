@@ -44,6 +44,8 @@ export interface LoadedClaim {
   proposedAt: string;
   itemName: string;
   sittingId: string | null;
+  /** Every Session it was proposed from; one memory can come from several. */
+  sessionIds: string[];
   decision: MemoryRoutingDecision | null;
 }
 

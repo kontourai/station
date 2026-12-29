@@ -58,17 +58,15 @@
  *   - once the card, with an update still waiting, has been held back by
  *     these slots `CARD_YIELD_AFTER` times, the queue leaves the next slot
  *     free for it.
- * - No retry: a retryable gateway answer is reported as `retry` and logged,
- *   like Web Push. A 410 clears the registration, as the publisher does.
- * - What the card already announces is not carried, so one event never
- *   raises two alerts on the same phone: `isCardAlerted`
- *   (card-alerted-categories.ts), the rule the iOS alert channel (#2589)
- *   shares. It requires the `onActivityCard` mark, which only the
- *   approval-inbox and turn-completion writers set, and only when the card
- *   carries the event: an orchestration approval or a Done or Failed turn
- *   in a session the card lists, and the registry twin of a Station-agent
- *   approval. An approval in an ephemeral (webhook) session, a stopped turn,
- *   and any other registry approval are unmarked and carried.
+ * - An attention or failed alert the gateway could not take now is tried
+ *   again up to {@link MAX_RETRIES} times over some minutes, unless a retract
+ *   or a newer version of it comes first. Every try carries the first one's
+ *   `created_at`, so a phone that did get it drops the repeat. Anything else
+ *   is reported as `retry` and logged, like Web Push. A 410 clears the
+ *   registration, as the publisher does.
+ * - This is what rings. The agent-activity card shows the same event without
+ *   an alert (`getsNotificationPushes`), because Station cannot know whether
+ *   the card is on, or its channel blocked, on this phone.
  */
 import {
   type NativePushNotificationData,
@@ -98,7 +96,6 @@ import {
   osNotificationTitle,
 } from '../os-notification-text.js';
 import type { PushSigningKey } from '../push-signing-key-store.js';
-import { isCardAlerted } from './card-alerted-categories.js';
 import {
   type ChannelTarget,
   type DeliveryChannel,
@@ -109,6 +106,9 @@ import {
 
 /** Ids remembered per phone as dropped, and as taken for sending. */
 const TRACKED_IDS_PER_PHONE = 256;
+/** Five more tries after 5 s, 15 s, 45 s, 2¼ min and 6¾ min. */
+const MAX_RETRIES = 5;
+const RETRY_BASE_MS = 5_000;
 /** Waiting sends per phone before `info` alerts are dropped. */
 const MAX_PENDING_PER_PHONE = 8;
 /** How long a sent alert may still be shown; the gateway's FCM TTL matches. */
@@ -162,6 +162,9 @@ interface PendingSend {
   content: Content;
   /** Attention and failed alerts go at high priority. */
   urgent: boolean;
+  /** When it was first tried: the phone tells a repeat by it. */
+  firstSentAt?: number;
+  retries?: number;
   resolve(result: SendResult): void;
 }
 
@@ -188,6 +191,8 @@ export class FcmAlertChannel implements DeliveryChannel {
   readonly #dropped = new Map<string, Set<string>>();
   /** Per phone: ids a version of which was taken for sending. */
   readonly #taken = new Map<string, Set<string>>();
+  /** Per phone: alerts waiting to be tried again, by id. */
+  readonly #retrying = new Map<string, Map<string, PendingSend>>();
   /** Per phone: the floor slot its drain holds while it waits for it. */
   readonly #reserved = new Map<string, { slot: number; before?: number }>();
 
@@ -199,7 +204,6 @@ export class FcmAlertChannel implements DeliveryChannel {
   }
 
   accepts(notification: Notification): boolean {
-    if (isCardAlerted(notification)) return false;
     return (
       readNotificationEnvelope(notification) !== undefined ||
       classifyNotificationCategory(notification.category) !== undefined
@@ -268,6 +272,8 @@ export class FcmAlertChannel implements DeliveryChannel {
   }
 
   #enqueue(deviceId: string, send: PendingSend): void {
+    // A newer version or a retract: the older one is not tried again.
+    this.#retrying.get(deviceId)?.delete(send.id);
     const existing = this.#queues.get(deviceId);
     const index =
       existing?.findIndex((pending) => pending.id === send.id) ?? -1;
@@ -370,7 +376,10 @@ export class FcmAlertChannel implements DeliveryChannel {
         // A phone that cannot be sent to takes no slot.
         const refused = this.#sendability(deviceId);
         if (refused) {
-          queue.shift()?.resolve(refused);
+          const waiting = queue.shift();
+          waiting?.resolve(refused);
+          if (waiting && refused === 'retry')
+            this.#retryLater(deviceId, waiting, queue);
           continue;
         }
         if (floor.takeCardYield(deviceId)) {
@@ -408,6 +417,7 @@ export class FcmAlertChannel implements DeliveryChannel {
           result = 'retry';
         }
         next.resolve(result);
+        if (result === 'retry') this.#retryLater(deviceId, next, queue);
       }
     } catch (error) {
       this.#options.logger.warn('fcm-alert: a send queue failed', {
@@ -424,6 +434,25 @@ export class FcmAlertChannel implements DeliveryChannel {
         );
       for (const send of left) send.resolve('suppressed');
     }
+  }
+
+  /** Nobody may miss what needs them because the gateway was busy once. */
+  #retryLater(deviceId: string, send: PendingSend, queue: PendingSend[]) {
+    const retries = (send.retries ?? 0) + 1;
+    if (
+      !send.urgent ||
+      send.content.kind !== 'alert' ||
+      retries > MAX_RETRIES ||
+      queue.some((pending) => pending.id === send.id)
+    )
+      return;
+    const again: PendingSend = { ...send, retries, resolve: () => {} };
+    const waiting = this.#retrying.get(deviceId) ?? new Map();
+    this.#retrying.set(deviceId, waiting);
+    waiting.set(send.id, again);
+    void this.#sleep(RETRY_BASE_MS * 3 ** (retries - 1)).then(() => {
+      if (waiting.get(send.id) === again) this.#enqueue(deviceId, again);
+    });
   }
 
   /** Why a phone cannot be sent to now, or undefined when it can. */
@@ -467,7 +496,8 @@ export class FcmAlertChannel implements DeliveryChannel {
     if (!key || !registration || registration.stationKey !== key.thumbprint)
       return 'suppressed';
     // Stamped at the send, after any wait for the floor.
-    const at = this.#now();
+    const at = send.firstSentAt ?? this.#now();
+    send.firstSentAt = at;
     const plaintext: NativePushNotificationPlaintext = {
       v: '1',
       user_id: stationId,

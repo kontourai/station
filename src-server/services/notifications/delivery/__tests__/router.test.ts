@@ -256,6 +256,85 @@ describe('NotificationDeliveryRouter', () => {
     ]);
   });
 
+  describe('a snoozed chat', () => {
+    const SNOOZED_AT = NOW - 60_000;
+    /** Alice snoozed session-1's chat; Bob, on the laptop, did not. */
+    const snoozedFor = (at: () => number | undefined) => ({
+      isSnoozed: (principal: string, session: string, since?: string) => {
+        const snoozedAt = at();
+        return (
+          principal === ALICE &&
+          session === 'session-1' &&
+          snoozedAt !== undefined &&
+          (since === undefined || Date.parse(since) <= snoozedAt)
+        );
+      },
+      resolver: {
+        resolve: () => ({
+          deviceSurfaces: new Set([PHONE, LAPTOP]),
+          includesOperator: false,
+          principalOf: new Map([
+            [PHONE, ALICE],
+            [LAPTOP, 'principal:bob'],
+          ]),
+        }),
+      } satisfies AudienceResolver,
+    });
+    const sentTo = (channel: RecordingChannel) =>
+      channel.deliveries.map((d) => d.to.map((t) => t.surface));
+
+    test.each(['done', 'info'] as const)(
+      '%s reaches only who did not snooze it',
+      (urgency) => {
+        const { bus, plain, retracting } = setup(snoozedFor(() => SNOOZED_AT));
+        bus.emit(
+          SERVER_EVENTS.NOTIFICATION_DELIVERED,
+          notification({ envelope: agentEnvelope({ urgency }) }),
+        );
+        expect(sentTo(plain)).toEqual([[LAPTOP]]);
+        expect(sentTo(retracting)).toEqual([[LAPTOP]]);
+      },
+    );
+
+    test.each(['attention', 'failed'] as const)(
+      'a new %s goes out to everybody',
+      (urgency) => {
+        const { bus, plain } = setup(snoozedFor(() => SNOOZED_AT));
+        bus.emit(
+          SERVER_EVENTS.NOTIFICATION_DELIVERED,
+          notification({ envelope: agentEnvelope({ urgency }) }),
+        );
+        expect(sentTo(plain)).toEqual([[PHONE, LAPTOP]]);
+      },
+    );
+
+    test('a request snoozed while its alert waited is not sent after all', async () => {
+      let snoozedAt: number | undefined;
+      const { bus, plain, timers, current } = setup({
+        isSnoozed: snoozedFor(() => snoozedAt).isSnoozed,
+        focus: focusOn(LAPTOP),
+      });
+      const asked = notification();
+      current.set(asked.id, asked);
+      bus.emit(SERVER_EVENTS.NOTIFICATION_DELIVERED, asked);
+      expect(timers).toHaveLength(1);
+      snoozedAt = NOW + 1000;
+      await fire(timers[0]!);
+      expect(plain.deliveries).toEqual([]);
+    });
+
+    test('an unreadable snooze never swallows an alert', () => {
+      const { bus, plain, logger } = setup({
+        isSnoozed: () => {
+          throw new Error('unreadable');
+        },
+      });
+      bus.emit(SERVER_EVENTS.NOTIFICATION_DELIVERED, notification());
+      expect(sentTo(plain)).toEqual([[PHONE, LAPTOP]]);
+      expect(logger.warn).toHaveBeenCalled();
+    });
+  });
+
   describe('escalation', () => {
     test('another surface focused: deferred, then sent only because it is still unread', async () => {
       const { bus, timers, plain, current, router } = setup({

@@ -357,7 +357,9 @@ describe('MonitoringView tool-result copy (station#3341)', () => {
       JSON.stringify({ ok: true }, null, 2),
     );
     await waitFor(() =>
-      expect(showToastMock).toHaveBeenCalledWith(COPY_TOAST_SUCCESS),
+      expect(showToastMock).toHaveBeenCalledWith(COPY_TOAST_SUCCESS, {
+        tone: 'success',
+      }),
     );
   });
 
@@ -368,9 +370,13 @@ describe('MonitoringView tool-result copy (station#3341)', () => {
     fireEvent.click(copyResultButton());
 
     await waitFor(() =>
-      expect(showToastMock).toHaveBeenCalledWith(COPY_TOAST_FAILURE),
+      expect(showToastMock).toHaveBeenCalledWith(COPY_TOAST_FAILURE, {
+        tone: 'error',
+      }),
     );
-    expect(showToastMock).not.toHaveBeenCalledWith(COPY_TOAST_SUCCESS);
+    expect(showToastMock).not.toHaveBeenCalledWith(COPY_TOAST_SUCCESS, {
+      tone: 'success',
+    });
   });
 
   test('an insecure origin with no clipboard API toasts the failure', async () => {
@@ -380,9 +386,13 @@ describe('MonitoringView tool-result copy (station#3341)', () => {
     fireEvent.click(copyResultButton());
 
     await waitFor(() =>
-      expect(showToastMock).toHaveBeenCalledWith(COPY_TOAST_FAILURE),
+      expect(showToastMock).toHaveBeenCalledWith(COPY_TOAST_FAILURE, {
+        tone: 'error',
+      }),
     );
-    expect(showToastMock).not.toHaveBeenCalledWith(COPY_TOAST_SUCCESS);
+    expect(showToastMock).not.toHaveBeenCalledWith(COPY_TOAST_SUCCESS, {
+      tone: 'success',
+    });
   });
 });
 

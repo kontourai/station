@@ -181,6 +181,7 @@ function buildChatInput() {
     removeQuote: vi.fn(),
     input: '',
     attachments: [],
+    attachmentStages: [],
     textareaRef: { current: null },
     currentModel: undefined,
     canModelSelect: false,
@@ -263,12 +264,10 @@ function renderDock(
         activeOrchestrationSession={activeOrchestrationSession}
         chatFontSize={14}
         dockHeight={400}
-        showStatsPanel={false}
         modelSupportsAttachments={false}
         fileAttachmentsSupported={false}
         availableModels={[]}
         chatInput={chatInput as any}
-        setShowStatsPanel={vi.fn()}
         onNewChat={vi.fn()}
       />
     </QueryClientProvider>,
@@ -555,7 +554,7 @@ describe('ChatDockBody turn-stall notice (#765)', () => {
     // main's "No response from X … Still waiting." was a second way of
     // saying it.
     expect(
-      screen.getByText('No progress from Claude Code for 4m 0s'),
+      screen.getByText('Claude Code has been quiet for 4m 0s'),
     ).toBeTruthy();
     now.mockRestore();
     expect(screen.queryByText(/retrying/i)).toBeNull();

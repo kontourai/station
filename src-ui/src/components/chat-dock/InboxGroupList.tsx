@@ -1,13 +1,26 @@
+import type { NeedsYou } from '@kontourai/station-contracts/attention';
 import {
   INBOX_SECTION_IDS,
   type InboxSectionId,
 } from '@kontourai/station-contracts/device-settings';
 import type { GitReadLocation } from '@kontourai/station-sdk';
-import { type ComponentProps, memo, useEffect, useState } from 'react';
+import {
+  type ComponentProps,
+  memo,
+  type ReactNode,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react';
+import { chatDraftsStore } from '../../contexts/chat-drafts-store';
 import { isCurrentInboxItem } from '../../views/home/conversation-read-state';
 import { workAttentionCount } from '../../views/home/home-lane-model';
 import type { HomeWorkItem } from '../../views/home/home-view-model';
 import type { WorkFactsById } from '../../views/home/work-facts';
+import { workRequestIds } from '../../views/home/work-needs-you';
+import { openQuestions } from '../../views/home/work-status';
 import type { InboxReviewTarget } from '../../views/task-workspace/review/review-types';
 import { ActionOverflowMenu } from '../ActionOverflowMenu';
 import { Button } from '../Button';
@@ -17,73 +30,40 @@ import { RowArrivalScope } from '../inbox-row/RowArrival';
 import { rowProjectMarks } from '../inbox-row/row-project-marks';
 import { WorkGroupLabel } from '../inbox-row/WorkGroupLabel';
 import { WorkItemFamily } from '../inbox-row/WorkItemFamily';
-import { ErrorState } from '../state';
+import { LazyBoundary } from '../LazyBoundary';
+import { ErrorState, SkeletonList } from '../state';
 import { InboxRow } from './ChatDockInboxRows';
+import type { ChatMapOptions } from './chatMapModel';
 import { InboxTaskRow } from './InboxTaskRow';
-import type { MobileActivityGroup } from './mobile-activity-groups';
-import { inboxResolutionId } from './mobile-inbox-selection';
+import {
+  keepOpenRowInPlace,
+  type MobileActivityGroup,
+} from './mobile-activity-groups';
 import {
   TaskInboxAttention,
   TaskQuestionsUnavailable,
 } from './TaskInboxAttention';
 import { useConversationWorkState } from './useConversationWorkState';
+import { useInboxRowDone } from './useInboxRowDone';
+
+const loadChatMap = () => import('./ChatMap');
 
 type InboxRowProps = ComponentProps<typeof InboxRow>;
 const SETTLED_PAGE_SIZE = 20;
 
-/**
- * What a row's Mark done does, decided once: the person's settlement where
- * it reaches the row (synced across their devices), otherwise this device's
- * dismissal (or, for a third-party Session, hiding it on the host). A row
- * already done offers Reopen, which undoes whichever it was.
- */
-function inboxRowDone(
-  groupId: MobileActivityGroup['id'],
-  item: HomeWorkItem,
-  conversationId: string | undefined,
-  {
-    settled,
-    pending,
-    onSettle,
-    onDismiss,
-    onRestore,
-  }: {
-    settled: Readonly<Record<string, string>>;
-    pending: boolean;
-    onSettle: NonNullable<InboxGroupListProps['onSettle']>;
-    onDismiss?: InboxGroupListProps['onDismiss'];
-    onRestore?: InboxGroupListProps['onRestore'];
-  },
-): InboxRowProps['done'] {
-  if (groupId === 'dismissed')
-    return onRestore
-      ? {
-          done: true,
-          onSelect: (action) => onRestore(item, action),
-        }
-      : undefined;
-  if (conversationId) {
-    const isSettled = Object.hasOwn(settled, conversationId);
-    return {
-      done: isSettled,
-      pending,
-      onSelect: (action) => onSettle(conversationId, !isSettled, action),
-    };
-  }
-  return onDismiss
-    ? {
-        done: false,
-        onSelect: (action) => onDismiss(item, action),
-      }
-    : undefined;
-}
-
 export type CollapsibleInboxSectionId = InboxSectionId;
+
+/** A section of the person's own order, which can be folded and moved. */
+const isSection = (
+  group: MobileActivityGroup,
+): group is MobileActivityGroup & { id: InboxSectionId } =>
+  group.id !== 'dismissed' && group.id !== 'unsorted';
 
 export interface InboxGroupListProps {
   requestedDetails?: string | null;
   onConsumeDetails?: () => void;
   groups: MobileActivityGroup[];
+  map?: ChatMapOptions;
   /** Namespace for the group-label element ids (two hosts, one document). */
   idPrefix: string;
   activeChatSessionId: string | null;
@@ -98,10 +78,6 @@ export interface InboxGroupListProps {
     order?: readonly InboxSectionId[];
     onReorder?: (order: InboxSectionId[]) => void;
   };
-  /** A search is on: every section is open, so that nothing found is hidden. */
-  searching?: boolean;
-  /** Sheet chrome: each group label says how many ("Needs you · 2"). */
-  showGroupCounts?: boolean;
   onCloseChat?: InboxRowProps['onCloseChat'];
   canCloseChat?: (item: HomeWorkItem) => boolean;
   onActivate: (item: HomeWorkItem) => void;
@@ -133,6 +109,10 @@ export interface InboxGroupListProps {
   ) => void;
   swipeActions?: boolean;
   onDraftDiscarded?: InboxRowProps['onDraftDiscarded'];
+  onRename?: InboxRowProps['onRename'];
+  canRename?: (item: HomeWorkItem) => boolean;
+  canDelete?: (item: HomeWorkItem) => boolean;
+  onDelete?: InboxRowProps['onDelete'];
   /** Live agent catalog for the rows' leading icons — see `InboxRowProps`. */
   agents?: InboxRowProps['agents'];
   /**
@@ -160,13 +140,58 @@ export interface InboxGroupListProps {
    * records read once. Referentially stable, like the other shared props.
    */
   workFacts?: WorkFactsById;
+  /** What needs the person, by the bell: the heading's number. */
+  needs?: NeedsYou;
+  /**
+   * The desktop list's rows: one line each in a low dock, two where there is
+   * room. Absent, the phone's rows.
+   */
+  /** Search results: a row is met without its section's heading. */
+  searching?: boolean;
+  /**
+   * Said once, in the first section's heading: what a filter hides.
+   * Referentially stable, like the other shared props.
+   */
+  headNote?: ReactNode;
+  /** The next page of chats from the host, while there is one. */
+  more?: { loaded: number; load: () => void };
 }
 
-/** Snoozed and settled ("Earlier") work renders as the slim one-line row. */
-const SLIM_GROUPS: ReadonlySet<MobileActivityGroup['id']> = new Set([
-  'snoozed',
-  'earlier',
-]);
+/**
+ * The end of a section that has more: reaching it by scrolling (or by moving
+ * the focus down) shows the next rows. Keyed by how many show, so a page that
+ * leaves the end in view asks for the next one.
+ */
+function SectionContinues({ onReached }: { onReached: () => void }) {
+  const end = useRef<HTMLDivElement>(null);
+  const reached = useRef(onReached);
+  reached.current = onReached;
+  useEffect(() => {
+    if (!end.current) return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) reached.current();
+      },
+      {
+        root: end.current.closest(
+          '.chat-dock-inbox__scroll, .mobile-inbox__list',
+        ),
+        rootMargin: '0px 0px 240px',
+      },
+    );
+    observer.observe(end.current);
+    return () => observer.disconnect();
+  }, []);
+  return <div ref={end} className="chat-dock-inbox__continues" />;
+}
+
+/** The chats with unsent composer text here, as one value that is the same until one joins or leaves. */
+const unsentTextKeys = () =>
+  JSON.stringify(
+    Object.keys(chatDraftsStore.getSnapshot())
+      .filter((key) => chatDraftsStore.hasDraft(key))
+      .sort(),
+  );
 
 /**
  * Memoized: its host re-renders for the search field on every key, while the
@@ -174,13 +199,12 @@ const SLIM_GROUPS: ReadonlySet<MobileActivityGroup['id']> = new Set([
  * row actions skips the whole list.
  */
 export const InboxGroupList = memo(function InboxGroupList({
-  groups,
+  groups: currentGroups,
+  map,
   idPrefix,
   activeChatSessionId,
   now,
   collapsible,
-  searching = false,
-  showGroupCounts = false,
   onActivate,
   onOpenTaskQuestions,
   onOpenTaskReview,
@@ -199,6 +223,10 @@ export const InboxGroupList = memo(function InboxGroupList({
   canCloseChat,
   swipeActions,
   onDraftDiscarded,
+  onRename,
+  canRename,
+  canDelete,
+  onDelete,
   agents,
   gitLocationByThreadId,
   projectNames,
@@ -207,12 +235,17 @@ export const InboxGroupList = memo(function InboxGroupList({
   chrome,
   actionsInDetails,
   workFacts,
+  needs,
+  searching = false,
+  headNote,
+  more,
 }: InboxGroupListProps) {
   const rowDetails = useChatRowDetails();
   const [expandedFamilies, setExpandedFamilies] = useState<ReadonlySet<string>>(
     new Set(),
   );
   const resolutionState = useConversationWorkState();
+  const rowDone = useInboxRowDone({ onSettle, onDismiss, onRestore });
   const [settledVisibleCount, setSettledVisibleCount] =
     useState(SETTLED_PAGE_SIZE);
   // Shelves whose rows past the recency window the person asked to see.
@@ -235,10 +268,38 @@ export const InboxGroupList = memo(function InboxGroupList({
   const holdsCurrent = (group: MobileActivityGroup, item: HomeWorkItem) =>
     isCurrent(item) ||
     Boolean(group.childrenById?.get(item.id)?.some(isCurrent));
+  const justFinished = useRef(new Set<string>());
+  const groups = keepOpenRowInPlace(
+    currentGroups,
+    justFinished.current,
+    holdsCurrent,
+  );
+  const withUnsentText = useSyncExternalStore(
+    chatDraftsStore.subscribe,
+    unsentTextKeys,
+    () => '',
+  );
+  const unsent = useMemo(
+    () => new Set<string>(JSON.parse(withUnsentText || '[]')),
+    [withUnsentText],
+  );
+  /** Text waits in this begun chat's composer: the row's "Unsent draft" mark. */
+  const hasUnsentText = (item: HomeWorkItem) =>
+    item.lifecycleLabel !== 'Draft' &&
+    item.chatSessionId !== undefined &&
+    unsent.has(item.chatSessionId);
   /**
-   * The rows a group actually renders, including the current row beyond page
-   * one. A collapsed section still shows the open chat's row under its
-   * header, so the chat on screen is never hidden from the list.
+   * Rows that folding never hides: the open chat, and a begun chat with
+   * unsent text. A snoozed chat was put away on purpose, text and all.
+   */
+  const staysInView = (group: MobileActivityGroup, item: HomeWorkItem) =>
+    holdsCurrent(group, item) ||
+    (group.id !== 'snoozed' &&
+      (hasUnsentText(item) ||
+        Boolean(group.childrenById?.get(item.id)?.some(hasUnsentText))));
+  /**
+   * The rows a group actually renders. Those that stay in view are there
+   * beyond page one too, and under a collapsed section's header.
    */
   const reachableItems = (group: MobileActivityGroup): HomeWorkItem[] =>
     group.older?.length
@@ -246,19 +307,20 @@ export const InboxGroupList = memo(function InboxGroupList({
         ? [...group.items, ...group.older]
         : [
             ...group.items,
-            ...group.older.filter((item) => holdsCurrent(group, item)),
+            ...group.older.filter((item) => staysInView(group, item)),
           ]
       : group.items;
   const folds = searching ? undefined : collapsible;
   const renderedItems = (group: MobileActivityGroup): HomeWorkItem[] => {
+    if (map) return [...group.items, ...(group.older ?? [])];
     const collapsed =
-      folds && group.id !== 'dismissed' && folds.sections[group.id] === false;
+      folds && isSection(group) && folds.sections[group.id] === false;
     const reachable = reachableItems(group);
-    if (collapsed) return reachable.filter((item) => holdsCurrent(group, item));
+    if (collapsed) return reachable.filter((item) => staysInView(group, item));
     if (group.id === 'earlier' || group.id === 'settled')
       return reachable.filter(
         (item, index) =>
-          index < settledVisibleCount || holdsCurrent(group, item),
+          index < settledVisibleCount || staysInView(group, item),
       );
     return reachable;
   };
@@ -282,27 +344,13 @@ export const InboxGroupList = memo(function InboxGroupList({
   useEffect(() => {
     if (swipedFor !== null && !swipedRowRendered) setSwipedFor(null);
   }, [swipedFor, swipedRowRendered]);
-  const renderItem = (group: MobileActivityGroup, item: HomeWorkItem) => {
+  const renderItem = (
+    group: MobileActivityGroup,
+    item: HomeWorkItem,
+    mapNode?: InboxRowProps['mapNode'],
+  ) => {
     const facts = workFacts?.get(item.id);
-    const conversationId = inboxResolutionId(
-      item,
-      facts,
-      resolutionState.supported,
-    );
-    const done = inboxRowDone(group.id, item, conversationId, {
-      settled: resolutionState.settled,
-      pending: resolutionState.change.isPending,
-      // A host without its own (and its Undo) settles directly.
-      onSettle:
-        onSettle ??
-        ((id, settledNow) =>
-          resolutionState.change.mutate({
-            conversationId: id,
-            settled: settledNow,
-          })),
-      onDismiss,
-      onRestore,
-    });
+    const done = rowDone(group.id, item, facts);
     const local =
       !item.environmentId &&
       !facts?.station &&
@@ -323,14 +371,31 @@ export const InboxGroupList = memo(function InboxGroupList({
           open ? item.id : current === item.id ? null : current,
         ),
     };
+    // The section's name, where the person reads it with the row.
+    const heading =
+      searching || group.id === 'pinned' ? undefined : group.label;
+    // A chat and the chats folded into it can each ask something.
+    const questions = [
+      item,
+      ...(group.childrenById?.get(item.id) ?? []),
+    ].reduce((sum, { id }) => sum + openQuestions(workFacts?.get(id)), 0);
+    const snoozedUntil = group.until?.get(item.id);
     if (item.kind === 'task') {
       const pending =
         resolutionState.taskInboxScope &&
         item.lifecycleLabel === 'Needs attention';
       const row = {
         ...project,
+        mapNode,
         chrome,
-        onHoldRow,
+        agents,
+        heading,
+        questions,
+        snoozedUntil,
+        onHoldRow:
+          mapNode && chrome === 'touch'
+            ? () => setDetailsFor(item.id)
+            : onHoldRow,
         onSelectRow,
         selectedIds,
         detailsOpen: detailsFor === item.id,
@@ -345,10 +410,10 @@ export const InboxGroupList = memo(function InboxGroupList({
         done: pending && group.id !== 'dismissed' ? undefined : done,
       };
       if (
+        !mapNode &&
         pending &&
         local &&
         facts?.taskAttention &&
-        !selectedIds &&
         group.id !== 'dismissed'
       ) {
         return (
@@ -373,11 +438,8 @@ export const InboxGroupList = memo(function InboxGroupList({
       return (
         <InboxTaskRow
           {...row}
-          preview={Boolean(resolutionState.taskInboxScope)}
           onOpenTaskQuestions={
-            (group.id === 'needsYou' || group.id === 'pinned') &&
-            local &&
-            !selectedIds
+            (group.id === 'needsYou' || group.id === 'pinned') && local
               ? onOpenTaskQuestions
               : undefined
           }
@@ -387,15 +449,21 @@ export const InboxGroupList = memo(function InboxGroupList({
     return (
       <InboxRow
         key={item.id}
+        mapNode={mapNode}
         {...project}
         rowDetails={rowDetails}
+        heading={heading}
+        questions={questions}
+        snoozedUntil={snoozedUntil}
         compact
         onCloseChat={canCloseChat?.(item) ? onCloseChat : undefined}
         actionsOnHold={actionsOnHold}
         onSelectRow={onSelectRow}
         onHoldRow={onHoldRow}
         selectedIds={selectedIds}
-        inlineApproval={group.id === 'needsYou' || group.id === 'pinned'}
+        inlineApproval={
+          !mapNode && (group.id === 'needsYou' || group.id === 'pinned')
+        }
         item={item}
         isCurrent={isCurrent(item)}
         isSnoozed={group.id === 'snoozed'}
@@ -406,17 +474,14 @@ export const InboxGroupList = memo(function InboxGroupList({
         swipeActions={swipeActions}
         {...swipe}
         onDraftDiscarded={onDraftDiscarded}
+        onRename={canRename?.(item) ? onRename : undefined}
+        onDelete={canDelete?.(item) ? onDelete : undefined}
         agents={agents}
         chrome={chrome}
         actionsInDetails={actionsInDetails}
         facts={facts}
         detailsOpen={detailsFor === item.id}
         onDetailsOpenChange={(open) => setDetailsFor(open ? item.id : null)}
-        size={
-          !rowDetails && !actionsOnHold && SLIM_GROUPS.has(group.id)
-            ? 'slim'
-            : 'card'
-        }
         gitLocation={
           gitLocationByThreadId?.get(
             item.orchestrationThreadId ?? item.chatSessionId ?? '',
@@ -431,7 +496,13 @@ export const InboxGroupList = memo(function InboxGroupList({
       root={item}
       members={group.childrenById?.get(item.id)}
       now={now}
-      forceExpanded={group.childrenById?.get(item.id)?.some(isCurrent)}
+      forceExpanded={group.childrenById
+        ?.get(item.id)
+        ?.some(
+          (member) =>
+            isCurrent(member) ||
+            (group.id !== 'snoozed' && hasUnsentText(member)),
+        )}
       expanded={expandedFamilies.has(item.id)}
       onExpandedChange={(open) =>
         setExpandedFamilies((previous) => {
@@ -453,7 +524,7 @@ export const InboxGroupList = memo(function InboxGroupList({
     />
   );
   const isGroupExpanded = (group: MobileActivityGroup) =>
-    group.id === 'dismissed' || folds?.sections[group.id] !== false;
+    !isSection(group) || folds?.sections[group.id] !== false;
   const savedOrder = collapsible?.order ?? [];
   const orderWithPin: readonly InboxSectionId[] = savedOrder.includes('pinned')
     ? savedOrder
@@ -461,14 +532,12 @@ export const InboxGroupList = memo(function InboxGroupList({
   const sectionOrder = [
     ...new Set([
       ...orderWithPin,
-      ...groups.flatMap((group) =>
-        group.id === 'dismissed' ? [] : [group.id],
-      ),
+      ...groups.flatMap((group) => (isSection(group) ? [group.id] : [])),
       ...INBOX_SECTION_IDS,
     ]),
   ];
   const shelfRank = (group: MobileActivityGroup) =>
-    group.id === 'pinned'
+    group.id === 'pinned' || group.id === 'unsorted'
       ? -1
       : !collapsible?.order?.length &&
           (group.id === 'earlier' ||
@@ -477,30 +546,30 @@ export const InboxGroupList = memo(function InboxGroupList({
         : isGroupExpanded(group)
           ? 0
           : 1;
+  const place = (group: MobileActivityGroup) =>
+    isSection(group)
+      ? sectionOrder.indexOf(group.id)
+      : group.id === 'unsorted'
+        ? -1
+        : sectionOrder.length;
   const visibleGroups = groups
     .filter((group) => group.items.length > 0 || Boolean(group.older?.length))
     .sort(
       (left, right) =>
-        shelfRank(left) - shelfRank(right) ||
-        (left.id === 'dismissed'
-          ? sectionOrder.length
-          : sectionOrder.indexOf(left.id)) -
-          (right.id === 'dismissed'
-            ? sectionOrder.length
-            : sectionOrder.indexOf(right.id)),
+        shelfRank(left) - shelfRank(right) || place(left) - place(right),
     );
   const peersOf = (group: MobileActivityGroup) =>
     visibleGroups.filter(
       (peer) =>
-        peer.id !== 'dismissed' &&
+        isSection(peer) &&
         peer.id !== 'pinned' &&
         isGroupExpanded(peer) === isGroupExpanded(group),
     );
   const moveSection = (group: MobileActivityGroup, offset: -1 | 1) => {
-    if (group.id === 'dismissed') return;
+    if (!isSection(group)) return;
     const peers = peersOf(group);
     const adjacent = peers[peers.indexOf(group) + offset];
-    if (!adjacent || adjacent.id === 'dismissed') return;
+    if (!adjacent || !isSection(adjacent)) return;
     const order = [...sectionOrder];
     const from = order.indexOf(group.id);
     const to = order.indexOf(adjacent.id);
@@ -513,6 +582,28 @@ export const InboxGroupList = memo(function InboxGroupList({
   const firstCollapsed = visibleGroups.some(isGroupExpanded)
     ? visibleGroups.find((group) => !isGroupExpanded(group))
     : undefined;
+  // The list goes on by itself at the end of a section, and says when that is
+  // all. Without an observer (an old engine) the buttons below are the way on.
+  const continues = typeof IntersectionObserver !== 'undefined';
+  const total = (group: MobileActivityGroup) =>
+    group.items.length + (group.older?.length ?? 0);
+  const remaining = (group: MobileActivityGroup) =>
+    total(group) - renderedItems(group).length;
+  const continueSection = (group: MobileActivityGroup) => {
+    if (group.id === 'earlier' || group.id === 'settled')
+      setSettledVisibleCount((count) => count + SETTLED_PAGE_SIZE);
+    if (group.older?.length && settledVisibleCount >= group.items.length)
+      setOlderShown((shown) => new Set(shown).add(group.id));
+  };
+  const hasTasks = visibleGroups.some((group) =>
+    [...group.items, ...(group.older ?? [])].some(
+      (item) => item.kind === 'task',
+    ),
+  );
+  const everything = visibleGroups.reduce(
+    (sum, group) => sum + total(group),
+    0,
+  );
   return (
     <RowArrivalScope>
       {resolutionState.taskInboxScope &&
@@ -534,151 +625,206 @@ export const InboxGroupList = memo(function InboxGroupList({
           }
         />
       )}
-      {visibleGroups.map((group) => {
-        const collapsibleId: CollapsibleInboxSectionId | null =
-          folds && group.id !== 'dismissed' ? group.id : null;
-        const isExpanded = isGroupExpanded(group);
-        // Whether a count shows is this host's choice (`showGroupCounts`, and
-        // a collapsed Snoozed always says how many it hides); how it reads is
-        // the shared label's: "Snoozed · 2", visible text, never a badge.
-        const count =
-          !isExpanded ||
-          group.id === 'dismissed' ||
-          resolutionState.supported ||
-          (collapsible && group.id === 'snoozed') ||
-          showGroupCounts
-            ? group.id === 'needsYou'
-              ? workAttentionCount(
-                  group.items,
-                  now,
-                  group.childrenById,
-                  workFacts,
-                )
-              : group.items.length + (group.older?.length ?? 0)
-            : undefined;
-        const label = <WorkGroupLabel label={group.label} count={count} />;
-        const labelId = `${idPrefix}-${group.id}`;
+      {map && headNote}
+      {map ? (
+        <LazyBoundary
+          load={loadChatMap}
+          shareAcrossMounts
+          surface={{ id: 'chat-map', label: 'Chats map' }}
+          pending={<SkeletonList label="Loading map" count={3} />}
+          componentProps={{
+            options: map,
+            groups,
+            workFacts,
+            projectNames,
+            now,
+            renderItem,
+            onActivate,
+          }}
+        />
+      ) : (
+        visibleGroups.map((group) => {
+          const collapsibleId: CollapsibleInboxSectionId | null =
+            folds && isSection(group) ? group.id : null;
+          const isExpanded = isGroupExpanded(group);
+          // The bell's number for these chats, so that this heading, the bell and
+          // the button that opens the list never disagree.
+          const count =
+            group.id !== 'needsYou'
+              ? group.items.length + (group.older?.length ?? 0)
+              : needs?.known
+                ? needs.chatsOf(
+                    group.items
+                      .flatMap((item) => [
+                        item,
+                        ...(group.childrenById?.get(item.id) ?? []),
+                      ])
+                      .flatMap((item) =>
+                        workRequestIds(item, workFacts?.get(item.id)),
+                      ),
+                  ) || undefined
+                : workAttentionCount(
+                    group.items,
+                    now,
+                    group.childrenById,
+                    workFacts,
+                  );
+          const label = <WorkGroupLabel label={group.label} count={count} />;
+          const labelId = `${idPrefix}-${group.id}`;
 
-        return (
-          <section
-            key={group.id}
-            className={`chat-dock-inbox__group${!isExpanded ? ' chat-dock-inbox__group--collapsed' : ''}${group === firstCollapsed ? ' chat-dock-inbox__group--shelf-start' : ''}`}
-            aria-labelledby={labelId}
-          >
-            {collapsibleId ? (
-              <div className="chat-dock-inbox__section-header">
-                <DisclosureToggle
+          return (
+            <section
+              key={group.id}
+              className={`chat-dock-inbox__group${!isExpanded ? ' chat-dock-inbox__group--collapsed' : ''}${group === firstCollapsed ? ' chat-dock-inbox__group--shelf-start' : ''}`}
+              aria-labelledby={labelId}
+            >
+              {collapsibleId ? (
+                <div className="chat-dock-inbox__section-header">
+                  <DisclosureToggle
+                    id={labelId}
+                    className="chat-dock-inbox__section-toggle"
+                    expanded={isExpanded}
+                    onToggle={() => collapsible!.onToggle(collapsibleId)}
+                  >
+                    {label}
+                  </DisclosureToggle>
+                  {group === visibleGroups[0] && headNote}
+                  {group.id !== 'pinned' &&
+                    collapsible?.onReorder &&
+                    peersOf(group).length > 1 && (
+                      <ActionOverflowMenu
+                        label={`Arrange ${group.label} section`}
+                        actions={[
+                          {
+                            key: 'up',
+                            label: 'Move up',
+                            disabled: peersOf(group).indexOf(group) === 0,
+                            onSelect: () => moveSection(group, -1),
+                          },
+                          {
+                            key: 'down',
+                            label: 'Move down',
+                            disabled: peersOf(group).at(-1) === group,
+                            onSelect: () => moveSection(group, 1),
+                          },
+                        ]}
+                      />
+                    )}
+                </div>
+              ) : (
+                <h3
                   id={labelId}
-                  className="chat-dock-inbox__section-toggle"
-                  expanded={isExpanded}
-                  onToggle={() => collapsible!.onToggle(collapsibleId)}
+                  className={
+                    group.id === 'unsorted'
+                      ? 'sr-only'
+                      : 'chat-dock-inbox__group-label'
+                  }
                 >
                   {label}
-                </DisclosureToggle>
-                {group.id !== 'pinned' &&
-                  collapsible?.onReorder &&
-                  peersOf(group).length > 1 && (
-                    <ActionOverflowMenu
-                      label={`Arrange ${group.label} section`}
-                      actions={[
-                        {
-                          key: 'up',
-                          label: 'Move up',
-                          disabled: peersOf(group).indexOf(group) === 0,
-                          onSelect: () => moveSection(group, -1),
-                        },
-                        {
-                          key: 'down',
-                          label: 'Move down',
-                          disabled: peersOf(group).at(-1) === group,
-                          onSelect: () => moveSection(group, 1),
-                        },
-                      ]}
-                    />
-                  )}
-              </div>
-            ) : (
-              <h3 id={labelId} className="chat-dock-inbox__group-label">
-                {label}
-              </h3>
-            )}
+                </h3>
+              )}
 
-            {renderedItems(group).map((item) => renderRow(group, item))}
-            {isExpanded &&
-              (group.id === 'earlier' || group.id === 'settled') &&
-              settledVisibleCount < reachableItems(group).length && (
-                <Button
-                  variant="ghost"
-                  className="chat-dock-inbox__show-more"
-                  aria-label="Show more earlier chats and tasks"
-                  onClick={(event) => {
-                    const container = event.currentTarget.closest('section');
-                    const previous = new Set(
-                      container?.querySelectorAll('.chat-dock-inbox__item'),
-                    );
-                    const lastPage =
-                      settledVisibleCount + SETTLED_PAGE_SIZE >=
-                      group.items.length;
-                    const restoreFocus =
-                      document.activeElement === event.currentTarget;
-                    setSettledVisibleCount(
-                      (count) => count + SETTLED_PAGE_SIZE,
-                    );
-                    if (lastPage && restoreFocus)
-                      requestAnimationFrame(() => {
-                        Array.from(
-                          container?.querySelectorAll<HTMLButtonElement>(
-                            '.chat-dock-inbox__item',
-                          ) ?? [],
-                        )
-                          .find((row) => !previous.has(row))
-                          ?.focus();
-                      });
-                  }}
-                >
-                  Show more
-                </Button>
+              {renderedItems(group).map((item) => renderRow(group, item))}
+              {continues && isExpanded && remaining(group) > 0 && (
+                <SectionContinues
+                  key={`${settledVisibleCount}:${olderShown.has(group.id)}`}
+                  onReached={() => continueSection(group)}
+                />
               )}
-            {isExpanded &&
-              Boolean(group.older?.length) &&
-              !olderShown.has(group.id) &&
-              (group.id !== 'settled' ||
-                settledVisibleCount >= group.items.length) && (
-                <Button
-                  variant="ghost"
-                  className="chat-dock-inbox__show-more"
-                  aria-label={`Show ${group.older!.length} older ${group.label} ${group.older!.length === 1 ? 'item' : 'items'}`}
-                  onClick={(event) => {
-                    const container = event.currentTarget.closest('section');
-                    const previous = new Set(
-                      container?.querySelectorAll('.chat-dock-inbox__item'),
-                    );
-                    const restoreFocus =
-                      document.activeElement === event.currentTarget;
-                    setOlderShown((shown) => new Set(shown).add(group.id));
-                    // The first page of older rows shows at once.
-                    if (group.id === 'settled')
-                      setSettledVisibleCount((count) =>
-                        Math.max(count, group.items.length + SETTLED_PAGE_SIZE),
+              {!continues &&
+                isExpanded &&
+                (group.id === 'earlier' || group.id === 'settled') &&
+                settledVisibleCount < reachableItems(group).length && (
+                  <Button
+                    variant="ghost"
+                    className="chat-dock-inbox__show-more"
+                    aria-label="Show more earlier chats and tasks"
+                    onClick={(event) => {
+                      const container = event.currentTarget.closest('section');
+                      const previous = new Set(
+                        container?.querySelectorAll('.chat-dock-inbox__item'),
                       );
-                    if (restoreFocus)
-                      requestAnimationFrame(() => {
-                        Array.from(
-                          container?.querySelectorAll<HTMLButtonElement>(
-                            '.chat-dock-inbox__item',
-                          ) ?? [],
-                        )
-                          .find((row) => !previous.has(row))
-                          ?.focus();
-                      });
-                  }}
-                >
-                  Show older
-                </Button>
-              )}
-          </section>
-        );
-      })}
+                      const lastPage =
+                        settledVisibleCount + SETTLED_PAGE_SIZE >=
+                        group.items.length;
+                      const restoreFocus =
+                        document.activeElement === event.currentTarget;
+                      setSettledVisibleCount(
+                        (count) => count + SETTLED_PAGE_SIZE,
+                      );
+                      if (lastPage && restoreFocus)
+                        requestAnimationFrame(() => {
+                          Array.from(
+                            container?.querySelectorAll<HTMLButtonElement>(
+                              '.chat-dock-inbox__item',
+                            ) ?? [],
+                          )
+                            .find((row) => !previous.has(row))
+                            ?.focus();
+                        });
+                    }}
+                  >
+                    Show more
+                  </Button>
+                )}
+              {!continues &&
+                isExpanded &&
+                Boolean(group.older?.length) &&
+                !olderShown.has(group.id) &&
+                (group.id !== 'settled' ||
+                  settledVisibleCount >= group.items.length) && (
+                  <Button
+                    variant="ghost"
+                    className="chat-dock-inbox__show-more"
+                    aria-label={`Show ${group.older!.length} older ${group.label} ${group.older!.length === 1 ? 'item' : 'items'}`}
+                    onClick={(event) => {
+                      const container = event.currentTarget.closest('section');
+                      const previous = new Set(
+                        container?.querySelectorAll('.chat-dock-inbox__item'),
+                      );
+                      const restoreFocus =
+                        document.activeElement === event.currentTarget;
+                      setOlderShown((shown) => new Set(shown).add(group.id));
+                      // The first page of older rows shows at once.
+                      if (group.id === 'settled')
+                        setSettledVisibleCount((count) =>
+                          Math.max(
+                            count,
+                            group.items.length + SETTLED_PAGE_SIZE,
+                          ),
+                        );
+                      if (restoreFocus)
+                        requestAnimationFrame(() => {
+                          Array.from(
+                            container?.querySelectorAll<HTMLButtonElement>(
+                              '.chat-dock-inbox__item',
+                            ) ?? [],
+                          )
+                            .find((row) => !previous.has(row))
+                            ?.focus();
+                        });
+                    }}
+                  >
+                    Show older
+                  </Button>
+                )}
+            </section>
+          );
+        })
+      )}
+      {more && typeof IntersectionObserver !== 'undefined' && (
+        <SectionContinues key={more.loaded} onReached={more.load} />
+      )}
+      {continues &&
+        !more &&
+        everything > SETTLED_PAGE_SIZE &&
+        visibleGroups.every(
+          (group) => isGroupExpanded(group) && remaining(group) === 0,
+        ) && (
+          <p className="chat-list-note" data-end="">
+            That's all {everything} {hasTasks ? 'chats and Tasks' : 'chats'}.
+          </p>
+        )}
     </RowArrivalScope>
   );
 });

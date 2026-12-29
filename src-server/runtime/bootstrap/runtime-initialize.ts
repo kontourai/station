@@ -99,6 +99,7 @@ import { FlowRunService } from '../../services/flow/flow-run-service.js';
 import { mayGoByNumber } from '../../services/identity/chat-of-number.js';
 import {
   isOperatorOwner,
+  ownerIsAsked,
   registerOperatorOwnerSource,
 } from '../../services/identity/operator-owner.js';
 import { LOCAL_OPERATOR_PRINCIPAL_ID } from '../../services/identity/principal-resolver.js';
@@ -558,6 +559,7 @@ export async function initializeRuntime(
   const getAcpConnections = async () =>
     ((await configLoader.loadACPConfig()) as ACPConfig).connections;
   const acpAdapterOptions = {
+    onChatStart: (id, failure) => acpBridge.recordChatStart(id, failure),
     logger,
     resolveToolServer: (id) =>
       configLoader.loadIntegration(id).catch(() => null),
@@ -975,6 +977,8 @@ export async function initializeRuntime(
         deps.environmentSecurityService.personalConversationOwnerIds(
           requesterId,
         ),
+      ownedByOperator: isOperatorOwner,
+      ownerIsAsked,
     },
     flowRunService,
     resourcePosture,

@@ -43,23 +43,6 @@
   border-bottom: var(--k-border-thin) solid var(--k-line);
 }
 
-.mobile-inbox__toolbar .chat-dock-inbox__scope {
-  flex: 1;
-  min-width: 0;
-  padding: 0;
-}
-.mobile-inbox__toolbar .chat-dock-inbox__scope label {
-  font-size: var(--k-text-sm);
-  display: flex;
-  min-width: 0;
-  align-items: center;
-  gap: var(--k-space-2);
-}
-.mobile-inbox__toolbar .chat-dock-inbox__scope select {
-  max-width: 100%;
-  min-width: 0;
-  flex: 1;
-}
 .mobile-inbox__search-toggle {
   flex: none;
   min-width: 44px;
@@ -121,10 +104,6 @@
     var(--safe-bottom, 0px)
   );
 }
-/* Its room stays while choosing, so the end of the list does not drop. */
-.mobile-inbox:has(> .mobile-inbox-selection) .mobile-inbox__browse {
-  visibility: hidden;
-}
 .mobile-inbox__new-chat {
   position: absolute;
   bottom: calc(var(--safe-bottom, 0px) + var(--k-space-3));
@@ -135,10 +114,14 @@
   padding-inline: var(--k-space-4);
   box-shadow: var(--k-shadow);
 }
-/* The list ends above New chat, so no row scrolls under it to be pressed
-   through it. */
+/* The list runs to the bottom and New chat floats over it: only the button
+   covers anything, and a press beside it reaches the row there. The room at
+   the end, and for a row that is scrolled to, is the foot, so the last row
+   always comes clear of the button. While choosing, the bar takes that room
+   from the list itself, and its end stays where it was. */
 .mobile-inbox:has(.mobile-inbox__new-chat) .mobile-inbox__list {
-  margin-bottom: var(--mobile-inbox-foot);
+  padding-block-end: var(--mobile-inbox-foot);
+  scroll-padding-block-end: var(--mobile-inbox-foot);
 }
 .app-toolbar__icon-btn.mobile-inbox__direct-tool[data-filtered] {
   color: var(--k-action);
@@ -165,9 +148,13 @@
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: var(--k-space-1);
 }
+.mobile-inbox-selection__commands[data-pin] {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
 .mobile-inbox-selection__commands .mobile-inbox-selection__action {
   display: grid;
-  place-items: center;
+  /* The icons stand in one line, also beside a name that takes two. */
+  place-items: start center;
   width: 100%;
   min-height: var(--touch-target-min);
   padding: var(--k-space-1);
@@ -224,14 +211,9 @@
   margin: 0;
   min-width: 0;
 }
-.mobile-inbox-filters__body label {
-  display: grid;
-  gap: var(--k-space-1);
-}
 .mobile-inbox-filters__body legend {
   margin-bottom: var(--k-space-2);
 }
-.mobile-inbox-filters__body select,
 .mobile-inbox-filters__body input {
   min-height: var(--touch-target-min);
   width: 100%;
@@ -269,16 +251,4 @@
   max-height: 100%;
   border-radius: var(--k-radius-lg, var(--k-space-3));
   background: var(--k-panel-raised);
-}
-
-.mobile-inbox-selection__identity {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--k-space-1);
-  margin-inline-start: auto;
-}
-
-.mobile-inbox-selection__identity button {
-  min-block-size: var(--touch-target-min, 44px);
-  min-inline-size: var(--touch-target-min, 44px);
 }

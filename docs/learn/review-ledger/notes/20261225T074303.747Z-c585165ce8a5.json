@@ -1,0 +1,9 @@
+{
+  "revision": "137a560b9b8a21a5295590d896e14e647379a1ff",
+
+  "notes": [
+    {"path":"docs/design/placement.md","note":"The toolbar button shows the number of working chats and the mark for a chat that needs the person as two signs, as the page says.","inputs":["docs/design/placement.md","src-ui/src/components/header/RegionToolbarControls.tsx","src-ui/src/components/header/__tests__/RegionToolbarControls.test.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Only the look of the panel button's signs changed; who owns these styles is as described.","inputs":["docs/guides/responsive-ui.md","src-ui/src/components/control-surfaces.css"]}
+  ]
+}

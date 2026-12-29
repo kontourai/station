@@ -30,7 +30,7 @@ restart facts from [Performance](../../src-ui/src/views/developer/SystemPerforma
 and [Services](../../src-ui/src/views/developer/SystemServices.tsx). Performance
 plots up to 60 received host CPU/memory samples while mounted and reports Station
 process RSS/heap separately. It is diagnostic only. Services displays the
-existing engine, capability, developer-service and ACP projections, including
+engine, capability and ACP connection status, including
 unavailable reasons and discovery freshness. Ready means the projection's
 readiness observation, not successful execution of a turn.
 

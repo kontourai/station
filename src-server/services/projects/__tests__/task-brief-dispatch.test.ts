@@ -26,6 +26,7 @@ import type { TaskRecord } from '@kontourai/station-contracts/task-graph';
 import type { TaskRecordWrite } from '@kontourai/station-contracts/task-memory';
 import { sessionReadAuthorityFromRequest } from '@kontourai/station-contracts/tenancy';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { TEST_AUTHOR } from '../../../__test-utils__/task-change-author.js';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import type {
   ProviderAdapterShape,
@@ -374,6 +375,7 @@ describe('Task dispatch delivers the Task brief with the first turn', () => {
       agentId: FIXTURE_TASK_AGENT,
       ownerUserId: options.ownerUserId ?? 'human:local:operator',
       fullAccessGrant: null,
+      author: TEST_AUTHOR,
       runtimeConfig: { provider, cwd: tmp },
     });
     expect(outcome).toMatchObject({ kind: 'dispatched' });
@@ -570,7 +572,7 @@ describe('Task dispatch delivers the Task brief with the first turn', () => {
       expect(first.input).toContain(
         '> How many rows should we test?\nAnswer:\n> Test exactly 10,001 rows.',
       );
-      expect(first.input).toContain('Task document revision: rev-7');
+      expect(first.input).toContain('Plan revision: rev-7');
       // Memory comes from the store; the document is shown as written.
       expect(first.input).toContain(
         `## Task summary (revision 1, by session session-a at `,
@@ -583,7 +585,7 @@ describe('Task dispatch delivers the Task brief with the first turn', () => {
         '- `tracker-reread` (asked by session session-a):\n> Should get_task_brief re-read the tracker?',
       );
       expect(first.input).toContain(
-        '## Task document\nQuoted, written by agents and people on this Task:\n> # Ship the brief\n> Seeded from the issue',
+        '## Plan\nQuoted, written by agents and people on this Task:\n> # Ship the brief\n> Seeded from the issue',
       );
       expect(first.input).toContain('`task_summary_update`');
       expect(first.input).toContain('`task_record`');

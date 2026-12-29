@@ -1,4 +1,4 @@
-import { mkdir, readFile, stat, unlink } from 'node:fs/promises';
+import { mkdir, readdir, readFile, rm, stat, unlink } from 'node:fs/promises';
 import { join } from 'node:path';
 import {
   CONVERSATION_INTENT_SUMMARY_MAX_ITEMS,
@@ -185,6 +185,42 @@ export class FileSessionSummaryStore {
       encodeURIComponent(coordinate.agentSlug),
       `${encodeURIComponent(coordinate.conversationId)}.json`,
     );
+  }
+
+  /**
+   * Drops the summaries of deleted chats, whoever's they are and whichever
+   * agent wrote them. Safe to repeat.
+   */
+  async forget(ids: readonly string[]): Promise<void> {
+    const names = ids.map((id) => `${encodeURIComponent(id)}.json`);
+    const folders = async (path: string) => {
+      try {
+        return (await readdir(path, { withFileTypes: true }))
+          .filter((entry) => entry.isDirectory())
+          .map((entry) => join(path, entry.name));
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code === 'ENOENT') return [];
+        throw error;
+      }
+    };
+    const owners = await folders(
+      join(this.projectHomeDir, 'conversation-intent-summaries', 'v2'),
+    );
+    const earlier = await folders(
+      join(this.projectHomeDir, 'session-summaries'),
+    );
+    const agents = (await Promise.all(earlier.map(folders))).flat();
+    for (const folder of [...owners, ...agents])
+      for (const name of names) {
+        const path = join(folder, name);
+        if (!(await this.#exists(path))) continue;
+        const release = await acquireFileMutationLockAsync(`${path}.mutation`);
+        try {
+          await rm(path, { force: true });
+        } finally {
+          await release();
+        }
+      }
   }
 
   private async readJson(

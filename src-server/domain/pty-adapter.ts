@@ -19,6 +19,11 @@ export interface IPtyProcess {
   terminate?(): Promise<void>;
   /** Which step of an ending is still pending, for a missed cleanup deadline. */
   describeTermination?(): string;
+  /**
+   * After an ending that went wrong: whether nothing of it is left, looked for
+   * anew. False as well where that can't be told.
+   */
+  isGone?(): Promise<boolean>;
   onData(cb: (data: string) => void): () => void;
   onExit(
     cb: (event: {

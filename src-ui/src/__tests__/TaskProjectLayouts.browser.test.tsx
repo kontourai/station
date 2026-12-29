@@ -21,8 +21,10 @@ const app = `
   import { PageFrame } from './src-ui/src/components/page-frame';
   import { NavigationProvider } from './src-ui/src/contexts/NavigationContext';
   import { TaskRoomHeader, TaskRoomRail } from './src-ui/src/views/task-workspace/TaskRoomPage';
+  import { setStreamConnectionState } from './src-ui/src/hooks/orchestration/streamConnectionState';
   import './src-ui/src/views/TaskWorkspaceView.css';
   import './src-ui/src/views/project-page/ProjectTasksSection.css';
+  window.stream = setStreamConnectionState;
   const task = {
     id: 'fixture-task', projectId: 'fixture-project', title: 'Review the release checklist',
     description: '', createdBy: 'operator', priority: 'normal', status: 'review',
@@ -113,7 +115,7 @@ async function taskLayoutPage(width = 390) {
               'export const ProjectTaskRoomPresence = () => null;',
             ProjectTaskRoomContext: `
               import { useSyncExternalStore } from 'react';
-              const room = { presenceError: 'Presence could not join this Task. Try again.', retryPresence: () => { window.retried = true; } };
+              const room = { presenceError: "Others can't see that you're here.", retryPresence: () => { window.retried = true; } };
               const subscribe = (listen) => { addEventListener('presence', listen); return () => removeEventListener('presence', listen); };
               export const useProjectTaskRoomContext = () => useSyncExternalStore(subscribe, () => window.refused ? room : null);
             `,
@@ -141,7 +143,10 @@ async function taskLayoutPage(width = 390) {
                 return;
               if (
                 name === 'ProjectTaskRoomContext' &&
-                basename(args.importer) !== 'ProjectTaskRoomPresenceNotice.tsx'
+                ![
+                  'ProjectTaskRoomPresenceNotice.tsx',
+                  'TaskRoomPage.tsx',
+                ].includes(basename(args.importer))
               )
                 return;
               if (
@@ -201,10 +206,9 @@ async function expectAppLink(page: Page, name: string) {
   expect(style.slice(0, 2)).toEqual(style.slice(2));
 }
 
-test('the worktree branch fits in both the Task header and Board card at phone and desktop widths', async () => {
+test('the worktree branch fits in the Board card at phone and desktop widths', async () => {
   const { browser, page, errors } = await taskLayoutPage();
   try {
-    const header = page.locator('.task-room-attention');
     const lane = page.getByRole('region', { name: 'In review', exact: true });
     await lane.getByText(branch, { exact: true }).waitFor();
     const out = process.env.STATION_TASK_HEADER_SCREENSHOTS;
@@ -254,7 +258,7 @@ test('the worktree branch fits in both the Task header and Board card at phone a
           await captureSettledScreenshot(page, `${out}/${width}-${theme}.png`);
         }
       }
-      for (const [name, surface] of Object.entries({ header, lane })) {
+      for (const [name, surface] of Object.entries({ lane })) {
         const label = surface.getByText(branch, { exact: true });
         const row = await surface.boundingBox();
         if (!row) throw new Error(`Missing ${name} at ${width}px`);
@@ -302,18 +306,23 @@ test('on a phone the status and actions meet the touch floor and the selected la
       page.getByRole('button', { name: 'Task actions' }).boundingBox(),
     ]);
     expect(statusBox?.height).toBeGreaterThanOrEqual(44);
-    expect(statusBox?.width).toBeGreaterThan(160);
+    // As wide as its words, all of them readable. The title needs the rest.
+    expect(statusBox?.width).toBeGreaterThanOrEqual(44);
+    expect(statusBox?.width).toBeLessThan(160);
+    expect(
+      await status.evaluate((node) => node.scrollWidth <= node.clientWidth),
+    ).toBe(true);
     expect(shareBox?.y).toBe(statusBox?.y);
     expect(actionsBox?.y).toBe(statusBox?.y);
     expect(actionsBox?.width).toBeGreaterThanOrEqual(44);
-    const headerPr = page
-      .locator('.task-room-attention')
+    const pullRequest = page
+      .getByRole('region', { name: 'In review', exact: true })
       .getByRole('button', { name: 'PR #12 · Ready to merge' });
-    const headerPrBox = await headerPr.boundingBox();
-    expect(headerPrBox?.height).toBeGreaterThanOrEqual(44);
-    expect(headerPrBox?.width).toBeGreaterThanOrEqual(44);
+    const pullRequestBox = await pullRequest.boundingBox();
+    expect(pullRequestBox?.height).toBeGreaterThanOrEqual(44);
+    expect(pullRequestBox?.width).toBeGreaterThanOrEqual(44);
     expect(
-      await headerPr.evaluate(
+      await pullRequest.evaluate(
         (button) => getComputedStyle(button).borderTopWidth,
       ),
     ).toBe('0px');
@@ -388,20 +397,32 @@ test('a refused presence sits below the Task controls without moving them', asyn
         .waitFor();
       const boxes = () =>
         Promise.all(controls.map((control) => control.boundingBox()));
+      // Where it is. What is still loading there has its own height.
+      const below = async () => {
+        const box = await page
+          .locator('.task-room-header-notices ~ *')
+          .first()
+          .boundingBox();
+        return box && { x: box.x, y: box.y, width: box.width };
+      };
       const before = await boxes();
+      const belowBefore = await below();
       await page.evaluate(
         'window.refused = true; dispatchEvent(new Event("presence"))',
       );
-      const alert = page.getByRole('alert');
-      await alert.getByText('Presence could not join this Task.').waitFor();
+      const alert = page.locator('.task-room-presence-notice [data-tone]');
+      await alert.getByText("Others can't see that you're here.").waitFor();
       expect(await boxes(), `${width}px: controls stay put`).toEqual(before);
+      expect(await below(), `${width}px: the page stays put`).toEqual(
+        belowBefore,
+      );
       const notice = (await alert.boundingBox())!;
       for (const box of before)
         expect(notice.y, `${width}px: below the controls`).toBeGreaterThan(
           box!.y + box!.height - 1,
         );
       expect(notice.x + notice.width).toBeLessThanOrEqual(width);
-      const retry = alert.getByRole('button', { name: 'Retry' });
+      const retry = alert.getByRole('button', { name: 'Try now' });
       expect(
         Math.round((await retry.boundingBox())!.height),
       ).toBeGreaterThanOrEqual(44);
@@ -409,7 +430,7 @@ test('a refused presence sits below the Task controls without moving them', asyn
       await page.keyboard.press('Tab');
       expect(
         await retry.evaluate((node) => node === document.activeElement),
-        `${width}px: Retry follows the controls`,
+        `${width}px: Try now follows the controls`,
       ).toBe(true);
       await page.keyboard.press('Enter');
       expect(await page.evaluate('window.retried')).toBe(true);
@@ -418,6 +439,44 @@ test('a refused presence sits below the Task controls without moving them', asyn
       );
       await alert.waitFor({ state: 'detached' });
       expect(await boxes()).toEqual(before);
+
+      // Live updates fall behind, then are current again.
+      await page.evaluate(
+        "window.stream('', 'caught-up', 1); window.stream('', 'interrupted', 2); window.stream('', 'receiving', 3)",
+      );
+      const behind = page.locator('.task-room-stream-notice [data-tone]');
+      await behind.getByText('Catching up…').waitFor();
+      expect(await below(), `${width}px: the page stays put`).toEqual(
+        belowBefore,
+      );
+      expect(await boxes()).toEqual(before);
+      const box = (await behind.boundingBox())!;
+      expect(box.x).toBeGreaterThanOrEqual(0);
+      expect(box.x + box.width).toBeLessThanOrEqual(width);
+      // One line high, below every control, and a press goes through it.
+      expect(box.height, `${width}px: one line`).toBeLessThan(40);
+      for (const control of before)
+        expect(box.y).toBeGreaterThan(control!.y + control!.height - 1);
+      expect(
+        await behind.evaluate((node) => getComputedStyle(node).pointerEvents),
+      ).toBe('none');
+      const shots = process.env.TASK_NOTICE_SHOTS;
+      if (shots)
+        await captureSettledScreenshot(page, `${shots}/${width}-behind.png`);
+      // Both at once: the one with a next step, and nothing over its button.
+      await page.evaluate(
+        'window.refused = true; dispatchEvent(new Event("presence"))',
+      );
+      await alert.waitFor();
+      expect(await behind.count()).toBe(0);
+      if (shots)
+        await captureSettledScreenshot(page, `${shots}/${width}-presence.png`);
+      await page.evaluate(
+        'window.refused = false; dispatchEvent(new Event("presence"))',
+      );
+      await behind.waitFor();
+      await page.evaluate("window.stream('', 'caught-up')");
+      await behind.waitFor({ state: 'detached', timeout: 15_000 });
     }
     expect(errors).toEqual([]);
   } finally {
@@ -576,35 +635,28 @@ test('phone lane counts stay readable and Done opens by touch and keyboard', asy
   }
 }, 60_000);
 
-test('the Goal card matches the Overview heading and uses the shared body inset', async () => {
+test('the goal stands on the page itself, and its links start where its words do', async () => {
   const { browser, page, errors } = await taskLayoutPage(1440);
   try {
-    const goal = page.getByRole('heading', { name: 'Goal', exact: true });
-    const activity = page.getByRole('heading', {
-      name: 'Activity',
-      exact: true,
-    });
     const text = page.getByText('Prepare the release.', { exact: true });
     await text.waitFor();
-    const headingStyle = (element: Element) =>
-      getComputedStyle(element).fontSize;
-    expect(await goal.evaluate(headingStyle)).toBe(
-      await activity.evaluate(headingStyle),
-    );
-    const gap = await text.evaluate((paragraph) => {
-      const card = paragraph.closest('[data-page-section]');
-      const header = card?.querySelector('.page-section__header');
-      const body = card?.querySelector('.page-section__body');
-      if (!header || !body)
-        throw new Error('Goal card header or body is missing');
-      return {
-        actual:
-          paragraph.getBoundingClientRect().top -
-          header.getBoundingClientRect().bottom,
-        inset: Number.parseFloat(getComputedStyle(body).paddingTop),
-      };
-    });
-    expect(gap.actual).toBeCloseTo(gap.inset, 0);
+    expect(
+      await text.evaluate((goal) => goal.closest('[data-page-section]')),
+    ).toBeNull();
+    // Still a heading for whoever goes from heading to heading.
+    expect(
+      await page.getByRole('heading', { name: 'Goal', exact: true }).count(),
+    ).toBe(1);
+    expect(await page.getByText('0 of 1', { exact: true }).count()).toBe(1);
+    const edit = page.getByRole('button', { name: 'Edit plan' });
+    const start = (element: Element) => {
+      const range = document.createRange();
+      range.selectNodeContents(element);
+      return range.getBoundingClientRect().left;
+    };
+    expect(
+      Math.abs((await edit.evaluate(start)) - (await text.evaluate(start))),
+    ).toBeLessThanOrEqual(1);
     expect(errors).toEqual([]);
   } finally {
     await browser.close();

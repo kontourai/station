@@ -282,8 +282,8 @@ Station (with a link to Feature previews), **Needs update** when the engine
 needs an update, **No tools** when no tool is chosen, and **Unavailable** when
 the engine cannot take them or the Station is hosted. Station Assistant's row
 reads **Already included**: it already has every Station tool. Each chat's
-**This chat** details show what that chat was handed, in the same words, and
-link back to this tab ([Station tools in your own chats](self-configuring-agent.md#station-tools-in-your-own-chats)).
+**Details › Setup** shows what that chat was handed, in the same words, and
+links back to this tab ([Station tools in your own chats](self-configuring-agent.md#station-tools-in-your-own-chats)).
 A chat another agent starts or delegates
 never gets the set, and tools that manage Agents, Connections, Projects and
 plugins are not part of it.
@@ -773,7 +773,22 @@ For a task on a paired Station, the Inbox can forward a permitted
 decision or answer a question bound to the paired
 Station's request and event. When the required access or request details
 are missing, the card directs you to the paired Station. The header
-badge is the same deduplicated active-attention count shown in the Inbox.
+badge counts entries under **Needs you**, including failed chats and
+automations. It also counts each chat with unsent messages on this device
+once if it isn't already counted. Only people who can act on a request see
+it in the count. Someone who may only read a chat sees in the chat list that it is waiting,
+without a number.
+A request that belongs to no chat, such as one from an app's panel, can only be
+denied from the Inbox, because Station can't show everything it asks for.
+
+**For you** lists what others sent: a mention, somebody who joined a Project, or
+an agent you are asked to maintain. The bell shows the newest three. A dot on
+the bell without a number means that one of them is new.
+In a chat, **Needs approval · Review** goes to the request's card. If the chat
+can't show that card, it opens the request's row in the Inbox. If the request
+isn't waiting there, the Inbox says so in one sentence above the list.
+A chat opened from another Station marks its own row in the Chats list; its
+requests aren't in this Station's Inbox or header badge.
 Concrete approval requests suppress a duplicate lifecycle item for the same
 session. Gate exceptions also suppress that session's lifecycle duplicate;
 gate route-back and blocked items remain separate and offer re-evaluation.

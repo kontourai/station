@@ -141,7 +141,7 @@ export async function checkGuestReading(
         await expect(jump(page)).toHaveCount(0);
       }
       await capture(`reading-jump-${width}-${theme}.png`, guest);
-      await guest.getByRole('tab', { name: 'Brief' }).click();
+      await guest.getByRole('tab', { name: 'Plan' }).click();
       await guest.getByRole('tab', { name: 'Chat', exact: true }).click();
       await expect(
         messages(guest).getByText(note, { exact: true }),

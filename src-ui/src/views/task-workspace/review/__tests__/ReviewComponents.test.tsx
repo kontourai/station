@@ -987,6 +987,8 @@ it('shows queued and unconfirmed delivery distinctly and retries failed sends', 
     screen.getAllByText('May have reached the agent').length,
   ).toBeGreaterThan(0);
   expect(screen.queryByText('Queued')).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Send now' })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
   rerender(
     <ReviewThreadCard
       thread={thread('failed', 8, ['comment', 'sent', 'send-failed'])}
@@ -996,10 +998,14 @@ it('shows queued and unconfirmed delivery distinctly and retries failed sends', 
   const failure = screen.getAllByText('Not sent')[0]!;
   expect(failure.closest('header')).toBeTruthy();
   expect(screen.queryByText('Delivery failed')).toBeNull();
-  const retry = screen.getByRole('button', { name: 'Retry' });
-  expect(retry.parentElement?.querySelector('button')).toBe(retry);
-  fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
-  await waitFor(() => expect(send).toHaveBeenCalledWith(['failed'], 'send'));
+  const sendNow = screen.getByRole('button', { name: 'Send now' });
+  expect(sendNow.closest('header')).toBe(failure.closest('header'));
+  expect(sendNow.parentElement?.querySelector('button')).toBe(sendNow);
+  expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
+  fireEvent.click(sendNow);
+  await waitFor(() =>
+    expect(send).toHaveBeenCalledExactlyOnceWith(['failed'], 'send'),
+  );
   rerender(
     <ReviewThreadCard
       thread={{
@@ -1009,6 +1015,7 @@ it('shows queued and unconfirmed delivery distinctly and retries failed sends', 
       {...props}
     />,
   );
+  expect(screen.queryByRole('button', { name: 'Send now' })).toBeNull();
   expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
   expect(
     screen

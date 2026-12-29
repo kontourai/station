@@ -626,10 +626,10 @@ async function mountedBrief(fault: BriefFault = 'none') {
       startInPreview: true,
     }),
   );
-  expect(screen.queryByRole('textbox', { name: 'Task brief' })).toBeNull();
-  fireEvent.click(screen.getByRole('button', { name: 'Edit brief' }));
+  expect(screen.queryByRole('textbox', { name: 'Plan' })).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Edit plan' }));
   const editor = screen.getByRole<HTMLTextAreaElement>('textbox', {
-    name: 'Task brief',
+    name: 'Plan',
   });
   if (fault === 'hidden') editor.parentElement!.hidden = true;
   window.__stationInteractiveWorkspacePerformanceDriver = async (command) => {

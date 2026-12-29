@@ -21,7 +21,7 @@ const composerControls = ({
   setup(builder) {
     const modules: Record<string, string> = {
       UnconfirmedDiscardConfirm:
-        'export const UnconfirmedDiscardConfirm=()=>null; export const useUnconfirmedDiscardDisclosure=()=>({});',
+        'export const UnconfirmedDiscardConfirm=()=>null; export const useUnconfirmedDiscard=()=>({});',
     };
     const names = [
       'ComposerIconAction',

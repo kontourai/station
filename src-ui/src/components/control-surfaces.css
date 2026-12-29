@@ -77,6 +77,7 @@
      widths where that happened, `.app-toolbar__lockup` is the shrinking member
      (index.css `.app-toolbar__lockup`). */
   flex-shrink: 0;
+  position: relative;
   margin: 0;
   padding: 0;
   border: 0;
@@ -158,12 +159,55 @@
    not tell it from, and distinct from pressed: no background, because the
    region is not on screen, and the primary text colour instead of the
    secondary one, because it is not nothing either. The glyph carries the rest
-   (its edge is outlined rather than filled or absent), and both come from the
+   (its edge is faintly filled rather than solid or empty), and both come from the
    one fact — the toggle's `paneTitles`. There is no `aria-*` attribute for
    "hidden and holding": `aria-pressed` reports the visibility a press
    changes, and what the region holds is the tooltip's. */
 .app-toolbar__region-toggle.is-holding {
   color: var(--text-primary);
+}
+
+/* What a closed panel holds: a dot for a chat that needs the person, and the
+   turning mark while chats work. */
+.app-toolbar__region-mark {
+  position: absolute;
+  inset-block-start: 3px;
+  inset-inline-end: 3px;
+  inline-size: 8px;
+  block-size: 8px;
+  border-radius: 50%;
+  background: var(--k-caution);
+  outline: 1px solid var(--k-bg);
+}
+
+.app-toolbar__region-mark:has(+ .app-toolbar__region-working) {
+  inset-inline: 2px auto;
+}
+
+.app-toolbar__region-working {
+  position: absolute;
+  inset-block-start: -3px;
+  inset-inline-end: -3px;
+  display: grid;
+  border-radius: 50%;
+  background: var(--k-panel);
+  color: var(--k-active);
+}
+
+/* In the toolbar's own row, right before the panels' buttons.
+   `PanelBarNotice` gives it its width, over whole controls only. */
+.app-toolbar__region-notice {
+  position: absolute;
+  z-index: 1;
+  inset-block-start: 50%;
+  inset-inline-end: calc(100% + var(--k-space-1));
+  transform: translateY(-50%);
+  text-wrap: balance;
+}
+
+.app-toolbar__region-notice .attached-notice__strip[data-tone] {
+  position: relative;
+  box-shadow: var(--st-elev-2);
 }
 
 /* #1552 D2's per-surface placement picker (`.region-placement*`) was retired
@@ -703,15 +747,14 @@
   gap: var(--k-space-1) var(--k-space-2);
   padding-top: var(--k-space-1);
 }
-/* The states that need the user name themselves in their tone as well as in
-   words (AA on the page background in both themes). */
+/* Only what was not sent is said in red; what may have arrived, or goes by
+   itself, stays quiet. */
 .message-delivery__label:is(
   [data-tone="unconfirmed"],
   [data-tone="unanswered"],
   [data-tone="awaiting-confirmation"]
 ) {
-  color: var(--k-caution);
-  font-weight: 500;
+  color: var(--k-text-muted);
 }
 .message-delivery__label[data-tone="not-sent"] {
   color: var(--st-danger-ink);
@@ -1064,35 +1107,6 @@
   display: block;
 }
 
-/* Keep Discard in the existing touch row when the transcript can't fit it.
-   If the keyboard closes during confirmation, keep its return target visible
-   until focus leaves it. */
-.chat-input__queued-retry-actions {
-  display: none;
-  flex: 0 0 auto;
-  align-items: center;
-}
-
-.chat-dock__body:is([data-composer-priority], [data-composer-retry-action])
-  .chat-input__queued-retry-actions,
-.chat-input__queued-retry-actions:is(
-  :focus-within,
-  :has(> [aria-expanded="true"])
-) {
-  display: inline-flex;
-}
-
-.chat-input__queued-retry-actions > button {
-  padding: 0 var(--space-1);
-  border: 0;
-  background: transparent;
-  color: var(--accent-primary);
-  font: inherit;
-  font-weight: 600;
-  text-decoration: underline;
-  cursor: pointer;
-}
-
 /* With no room for the transcript there is nothing to scroll back to, so the
    transcript's Scroll to bottom control is not shown: under load the
    transcript can report a scroll while it is still collapsing. */
@@ -1220,6 +1234,20 @@
     var(--k-space-1) +
     var(--k-space-1)
   );
+}
+/* Both phone composer modes clip their contents. Let the recovery action
+   above the field take presses while it is present. */
+.chat-input:has(
+  > .chat-input__continuation-recovery .attached-notice__strip[data-tone]
+) {
+  position: relative;
+  overflow: visible;
+}
+.chat-input > .chat-input__continuation-recovery {
+  margin-block-end: var(--k-space-2);
+}
+.chat-input[data-phone-compact] > .chat-input__continuation-recovery {
+  inset-inline: var(--k-space-2);
 }
 .chat-input__next-turn-notice,
 .chat-input__composer-notice {
@@ -2377,6 +2405,7 @@
       .chat-input__whisper-controls,
       .chat-input__autopilot-whisper,
       .agent-schedule-notes,
+      .queued-messages__hold--model,
       .chat-check-backs
     )
   ) {
@@ -2400,9 +2429,6 @@
   }
 }
 
-.composer-popover-panel.chat-input__queued-retry-confirm {
-  padding: var(--k-space-3);
-}
 .message-details__task-row > .task-picker > .task-picker__trigger,
 .message-details__task-row
   > :is(.message-details__task-measure, .turn-footer__unavailable-note) {
@@ -2414,9 +2440,6 @@
   border: var(--k-border-thin) solid transparent;
   font: inherit;
   overflow-wrap: anywhere;
-}
-.message-details__menu > .turn-footer__overflow-item--danger {
-  color: var(--st-danger-ink);
 }
 
 /* Tools lead; setup and Send share the trailing edge without wrapping. */
@@ -2449,6 +2472,7 @@ div.chat-input
     .chat-input__whisper-controls,
     .chat-input__autopilot-whisper,
     .agent-schedule-notes,
+    .queued-messages__hold--model,
     .chat-check-backs
   )
 ) {
@@ -2468,6 +2492,7 @@ div.chat-input
       .chat-input__whisper-controls,
       .chat-input__autopilot-whisper,
       .agent-schedule-notes,
+      .queued-messages__hold--model,
       .chat-check-backs
     )
   ) {
@@ -2502,6 +2527,7 @@ div.chat-input
       .chat-input__whisper-controls,
       .chat-input__autopilot-whisper,
       .agent-schedule-notes,
+      .queued-messages__hold--model,
       .chat-check-backs
     )
   )

@@ -140,7 +140,7 @@ describe('status and flag', () => {
       runId: 'r-1',
     };
     expect(automationStatus(job({ stoppedAtTool }), false, now)).toBe(
-      attentionKindLabel('automation-stopped'),
+      attentionKindLabel({ kind: 'automation-stopped' }),
     );
     expect(
       automationStatus(job({ stoppedAtTool, enabled: false }), false, now),
@@ -212,6 +212,20 @@ describe('status and flag', () => {
   });
 });
 
+test('a one-time automation whose run a restart cut off is not Done', () => {
+  const at = Date.parse('2026-12-27T18:00:00.000Z');
+  const once = (outcome: 'interrupted' | 'worked') =>
+    job({
+      schedule: { kind: 'at', timeMs: at },
+      lastRun: new Date(at + 1_000).toISOString(),
+      recentOutcomes: { outcomes: [outcome], more: false },
+    });
+  const now = at + 60_000;
+  expect(automationStatus(once('interrupted'), false, now)).toBe('Interrupted');
+  expect(automationFlag(once('interrupted'))).toBeNull();
+  expect(automationStatus(once('worked'), false, now)).toBe('Done');
+});
+
 describe('outcomesSummary', () => {
   test('counts what the strip shows and says whether older runs exist', () => {
     expect(
@@ -236,6 +250,13 @@ describe('outcomesSummary', () => {
         job({ recentOutcomes: { outcomes: ['skipped'], more: false } }),
       ),
     ).toBe('One run: 1 skipped');
+    expect(
+      outcomesSummary(
+        job({
+          recentOutcomes: { outcomes: ['interrupted', 'worked'], more: false },
+        }),
+      ),
+    ).toBe('All 2 runs: 1 worked, 1 interrupted');
   });
   test('absent outcomes are unknown and an empty list is no runs', () => {
     expect(outcomesSummary(job({}))).toBe('Recent runs unknown');

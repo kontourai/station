@@ -141,6 +141,8 @@ function failingRuntime() {
       stop() {},
       retireAfterFailedInitialization: async () => ({ state: 'closed' }),
     },
+    assignmentClaimUpdates: new Set(),
+    taskGraphService: { settleRecordedChanges: async () => {} },
     environmentSecurityService: new EnvironmentSecurityService({
       homeDir: home,
     }),

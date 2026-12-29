@@ -133,3 +133,14 @@ export async function scrollBrowserFixture(
   if (css) await page.addStyleTag({ content: css });
   return { browser, page, errors };
 }
+
+export async function serveStationFonts(page: Page) {
+  for (const path of [
+    'src-ui/public/fonts/dm-sans-latin.woff2',
+    'node_modules/@kontourai/ui/tokens/fonts/hanken-grotesk-latin.woff2',
+  ]) {
+    await page.route(`**/fonts/${path.split('/').pop()}`, (route) =>
+      route.fulfill({ path: resolve(path), contentType: 'font/woff2' }),
+    );
+  }
+}

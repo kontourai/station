@@ -208,7 +208,9 @@ answers 400, and the client then reports without it
 one in-memory recheck of the current record, audience, registrations, focus and
 preferences—not a delivery guarantee or general retry queue. Quiet hours, mute,
 minimum urgency, silent interrupt, current focus, read/dismiss state or expiry
-can still suppress it. Restart loses timers, and eviction beyond the router's
+can still suppress it. Snoozing a chat also delays its alerts for the person
+who snoozed it. A new request or failure after the snooze can still alert them.
+Restart loses timers, and eviction beyond the router's
 500 tracked records cancels the oldest pending escalation. Channel `retry`
 outcomes currently have no general retry scheduler consuming them.
 

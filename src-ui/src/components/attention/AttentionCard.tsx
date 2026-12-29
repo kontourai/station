@@ -13,9 +13,8 @@ import type {
   AttentionPeerRequestReference,
   AttentionRequestReference,
 } from '@kontourai/station-contracts/attention';
-import { isNeedsYouAttentionItem } from '@kontourai/station-contracts/attention';
+import { canMarkAttentionItemDone } from '@kontourai/station-contracts/attention';
 import { requestInstanceKey } from '@kontourai/station-contracts/attention-request-instance';
-import { engineDisplayLabel } from '@kontourai/station-contracts/engine-display';
 import type { PairingScope } from '@kontourai/station-contracts/environment-security';
 import { actionsFromApprovalDecisions } from '@kontourai/station-contracts/notification';
 import type {
@@ -23,11 +22,10 @@ import type {
   AttentionItem,
   DevicePairingAttentionItem,
   GateBlockedAttentionItem,
-  GateExceptionAttentionItem,
-  GateReviewAttentionItem,
   GateRouteBackAttentionItem,
   LoginOwnerAttentionItem,
   NeedsInputAttentionItem,
+  PluginLifecycleProposalAttentionItem,
   ProposedChangeAttentionItem,
   PullRequestFeedbackAttentionItem,
   ReviewPendingAttentionItem,
@@ -44,13 +42,20 @@ import {
 } from '@kontourai/station-sdk';
 import { operatorCliCommand } from '@kontourai/station-shared/ports';
 import { useMutation } from '@tanstack/react-query';
-import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import {
+  type ComponentType,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react';
 import {
   useApiBase,
   useHostRequestAuthorityScope,
 } from '../../contexts/ApiBaseContext';
 import { useThisStationName } from '../../hooks/useActiveStationName';
-import { useDeveloperFeatures } from '../../hooks/useDeveloperFeatures';
+import { useIsMobile } from '../../hooks/useIsMobile';
 import {
   ANSWER_ON_OWNER_DEVICE,
   useOperatorNarrowedByDevice,
@@ -60,6 +65,8 @@ import {
   useRecordInboxDecision,
 } from '../../hooks/useRecordInboxDecision';
 import { openConnectionsModal } from '../../lib/connectionModalEvents';
+import { keepFocusAfterRemoval } from '../../lib/focusAfterRemoval';
+import { showUnsent } from '../../lib/showUnsent';
 import {
   afterInitialStartup,
   initialStartupIsActive,
@@ -68,6 +75,7 @@ import {
   explainSessionFailure,
   isAcknowledgeableAttentionItem,
   isApprovalLivePending,
+  signInNeededName,
 } from '../../utils/attention';
 import {
   isPlainLeftClick,
@@ -97,12 +105,20 @@ import { useApprovalAnswering } from '../conversation/useApprovalAnswering';
 import { EngineSignInButton } from '../engine-sign-in/EngineSignInButton';
 import { FlowGateDiagnostics } from '../flow/FlowGateDiagnostics';
 import { contextMenuActions, useItemContextMenu } from '../ItemContextMenu';
+import {
+  CheckGlyph,
+  MessageGlyph,
+  PullRequestGlyph,
+  SendGlyph,
+  ToggleOffGlyph,
+} from '../icons/Glyph';
 import { LazyBoundary } from '../LazyBoundary';
 import { ConfirmModal } from '../modals/ConfirmModal';
 import { DecisionError } from '../notifications/DecisionError';
 import {
   InboxContextLine,
   type InboxContextPart,
+  requestHeading,
 } from '../notifications/inboxContext';
 import {
   attentionKindMark,
@@ -111,12 +127,13 @@ import {
 } from '../notifications/inboxPresentation';
 import { NoticeAction } from '../notifications/NoticeAction';
 import { ProviderAmbiguityRecovery } from '../ProviderAmbiguityRecovery';
-import { SkeletonList } from '../state';
+import { SkeletonBlock, SkeletonList } from '../state';
 import { AccessRequestReview } from './AccessRequestReview';
 import { GuardianApprovalReason } from './GuardianApprovalReason';
 import { InboxApprovalDecision } from './InboxApprovalDecision';
 import { InboxOpenChat } from './InboxOpenChat';
 import type { ExactRequestDecision } from './RequestInspectionDialog';
+import { useAway, WhileAway } from './station-away';
 import { useAttentionDraft } from './useAttentionDraft';
 import {
   PULL_REQUEST_FEEDBACK_READER_REMEDY,
@@ -156,17 +173,27 @@ const loadNeedsInputReply = () =>
 
 export type InboxCardConfirmation = ExactRequestDecision | 'answered';
 
+type ProposalActions = ComponentType<{
+  item: PluginLifecycleProposalAttentionItem;
+  /** Told when the card leads away, so a panel can close behind it. */
+  onOpen?: () => void;
+}>;
+
 export function AttentionCard({
   item,
   focused = false,
   pendingPairingCount = 1,
   context = [],
   menuItems,
-  onMarkDone,
   onOpen,
   confirmedDecision,
   onDecisionConfirmed,
+  compactContext,
+  proposalActions,
   markDoneAvailable = true,
+  within,
+  chatLinked = false,
+  gone = false,
 }: {
   item: AttentionItem;
   focused?: boolean;
@@ -180,12 +207,6 @@ export function AttentionCard({
    * visible dismiss exactly as it was.
    */
   menuItems?: readonly AnchoredMenuAction[];
-  /**
-   * The inbox page's Mark done, which holds the write behind an Undo and
-   * also marks done the notifications this row stands for. Absent, the menu
-   * writes at once.
-   */
-  onMarkDone?: (item: AttentionItem) => void;
   onOpen?: () => void;
   confirmedDecision?: string;
   onDecisionConfirmed?: (
@@ -193,7 +214,31 @@ export function AttentionCard({
     hadFocus: boolean,
   ) => void;
   markDoneAvailable?: boolean;
+  /** The name of the chat whose card it stands in, which says it already. */
+  within?: string;
+  /** That name leads to the chat, so the card needs no link of its own. */
+  chatLinked?: boolean;
+  /** It no longer waits, and only keeps its place. */
+  gone?: boolean;
+  /** The bell's narrow panel: only the facts that tell work apart. */
+  compactContext?: boolean | 'with-station';
+  /**
+   * How an agent's request to change an app is drawn. A list brings it along,
+   * so the card has its height from the start; without it the card loads it.
+   */
+  proposalActions?: ProposalActions;
 }) {
+  const heading = requestHeading(item, context);
+  const named = within !== undefined && heading.title === within;
+  // Under the chat's name the first line is what is asked.
+  const line = named ? (heading.ask ?? item.body) : heading.title;
+  // A receipt is shorter than what it replaces. The card keeps the height it
+  // had, so nothing below moves under the next press.
+  const footer = useRef<HTMLDivElement>(null);
+  const [room, setRoom] = useState<string>();
+  if (confirmedDecision && room === undefined && footer.current)
+    // To the fraction: rounded, it moves what stands below by half a pixel.
+    setRoom(getComputedStyle(footer.current).height);
   const cardRef = useRef<HTMLElement>(null);
   // While its review dialog is open, the row says nothing the dialog doesn't,
   // so it steps aside instead of showing the same request twice behind it.
@@ -216,16 +261,14 @@ export function AttentionCard({
   const dismissItems: AnchoredMenuAction[] =
     menuMode &&
     markDoneAvailable &&
-    (!isNeedsYouAttentionItem(item) || Boolean(signInNeeded)) &&
-    item.kind !== 'approval' &&
-    isAcknowledgeableAttentionItem(item)
+    canMarkAttentionItemDone(item) &&
+    item.kind !== 'approval'
       ? [
           {
             id: 'dismiss',
             label: ACKNOWLEDGE_ATTENTION_ACTION.label,
             disabled: acknowledge.isPending,
-            onSelect: () =>
-              onMarkDone ? onMarkDone(item) : acknowledge.mutate(item.id),
+            onSelect: () => acknowledge.mutate(item.id),
           },
         ]
       : [];
@@ -244,6 +287,10 @@ export function AttentionCard({
     if (initialStartupIsActive()) return afterInitialStartup(focusRow);
     focusRow();
   }, [focused]);
+  useLayoutEffect(() => {
+    const card = cardRef.current;
+    return () => keepFocusAfterRemoval(card);
+  }, []);
   return (
     <article
       ref={cardRef}
@@ -255,16 +302,20 @@ export function AttentionCard({
       <InboxMarkTile
         mark={
           signInNeeded
-            ? withEngineMark(attentionKindMark(item.kind), signInNeeded.engine)
-            : attentionKindMark(item.kind)
+            ? withEngineMark(attentionKindMark(item), signInNeeded.engine)
+            : attentionKindMark(item)
         }
       />
       <header className="attention-item__header">
         <div className="attention-item__content">
           <div className="attention-item__meta">
             <span className="attention-item__type">
-              {!confirmedDecision &&
-                (signInNeeded ? 'Sign-in' : attentionKindLabel(item.kind))}
+              {/* An empty line would be lower than one with the word. */}
+              {confirmedDecision
+                ? '\u00a0'
+                : signInNeeded
+                  ? 'Sign-in'
+                  : attentionKindLabel(item)}
             </span>
             <span className="attention-item__corner">
               <time className="attention-item__time" dateTime={item.updatedAt}>
@@ -273,11 +324,16 @@ export function AttentionCard({
               {menuMode ? <AnchoredMenuActions items={rowMenuItems} /> : null}
             </span>
           </div>
-          <div className="attention-item__message">
-            {signInNeeded
-              ? `${signInNeededName(signInNeeded)} needs a sign-in`
-              : item.title}
-          </div>
+          {(signInNeeded || line) && (
+            <div className="attention-item__message">
+              {signInNeeded
+                ? `${signInNeededName(signInNeeded)} needs a sign-in`
+                : line}
+            </div>
+          )}
+          {!signInNeeded && !named && heading.ask && (
+            <div className="attention-item__detail">{heading.ask}</div>
+          )}
           {signInNeeded ? (
             <div className="attention-item__detail">
               {signInNeeded.earlierFailureCount
@@ -290,7 +346,8 @@ export function AttentionCard({
               showIdentity={context.length === 0}
             />
           ) : (
-            item.body && (
+            item.body &&
+            item.body !== line && (
               <div className="attention-item__detail">{item.body}</div>
             )
           )}
@@ -309,15 +366,29 @@ export function AttentionCard({
           {item.kind === 'gate-route-back' && (
             <GateRouteBackDetail item={item} />
           )}
-          {!signInNeeded && <InboxContextLine parts={context} />}
+          {!signInNeeded && within === undefined && (
+            <InboxContextLine
+              parts={heading.context}
+              compact={compactContext}
+            />
+          )}
         </div>
       </header>
-      <div className="attention-item__footer">
+      <div
+        className="attention-item__footer"
+        data-kind={item.kind}
+        ref={footer}
+        data-answered={confirmedDecision ? '' : undefined}
+        style={confirmedDecision && room ? { minHeight: room } : undefined}
+      >
         <AttentionAction
           item={item}
           dismissInMenu={menuMode}
           onOpen={onOpen}
+          chatLinked={chatLinked}
+          gone={gone}
           confirmedDecision={confirmedDecision}
+          proposalActions={proposalActions}
           onDecisionConfirmed={
             onDecisionConfirmed
               ? (decision) =>
@@ -347,12 +418,6 @@ export function AttentionCard({
     </article>
   );
 }
-
-const signInNeededName = (item: SessionFailedAttentionItem): string =>
-  item.engineName ??
-  engineDisplayLabel(item.engine ?? '') ??
-  item.engine ??
-  'An engine';
 
 /**
  * archive#3203: the cause and the identity of a failed session. The cause is
@@ -406,8 +471,10 @@ const loadToolRequestPanel = () =>
 export function AttentionDecisionReceipt({
   item,
   label,
+  chatLinked = false,
   onOpen,
 }: {
+  chatLinked?: boolean;
   item: AttentionItem;
   label: string;
   onOpen?: () => void;
@@ -419,7 +486,7 @@ export function AttentionDecisionReceipt({
         <LoginOwnerDestination onOpen={onOpen} />
       ) : isPeerHostedAttentionItem(item) ? (
         <OpenSessionLink href={item.openHref} label="Open in activity" />
-      ) : item.kind === 'approval' ||
+      ) : chatLinked ? null : item.kind === 'approval' ||
         item.kind === 'review_pending' ||
         item.kind === 'needs_input' ? (
         <InboxOpenChat href={item.openHref} onOpen={onOpen} />
@@ -430,14 +497,20 @@ export function AttentionDecisionReceipt({
 
 function AttentionAction({
   item,
+  proposalActions: ProposalActionsNow,
   onOpen,
+  chatLinked,
+  gone,
   dismissInMenu,
   confirmedDecision,
   onDecisionConfirmed,
   pendingPairingCount,
   onReviewOpenChange,
 }: {
+  chatLinked: boolean;
+  gone: boolean;
   item: AttentionItem;
+  proposalActions?: ProposalActions;
   onOpen?: () => void;
   pendingPairingCount: number;
   /** Whether a device's review dialog, opened from this row, is open. */
@@ -452,6 +525,7 @@ function AttentionAction({
       <div className="exact-request">
         <AttentionDecisionReceipt
           item={item}
+          chatLinked={chatLinked}
           label={confirmedDecision}
           onOpen={onOpen}
         />
@@ -465,11 +539,23 @@ function AttentionAction({
     case 'tool-request':
       return (
         <StationToolLibraryProvider>
-          <LazyBoundary
-            load={loadToolRequestPanel}
-            componentProps={{ requestId: item.source.requestId }}
-            pending={<SkeletonList count={1} />}
-          />
+          {/* A sentence and its buttons, in room that is there before them. */}
+          <div className="attention-item__buttons">
+            <LazyBoundary
+              load={loadToolRequestPanel}
+              componentProps={{
+                requestId: item.source.requestId,
+                onLeave: onOpen,
+              }}
+              pending={
+                <SkeletonBlock
+                  count={1}
+                  label="Loading tool request"
+                  className="attention-item__waiting"
+                />
+              }
+            />
+          </div>
         </StationToolLibraryProvider>
       );
     case 'approval':
@@ -480,9 +566,16 @@ function AttentionAction({
       ) {
         return <InboxOpenChat href={item.openHref} onOpen={onOpen} />;
       }
+      // No chat shows it whole, and nothing is allowed unseen.
+      if (!item.requestReference && !item.openHref)
+        return (
+          <ApprovalActions item={item} dismissInMenu={dismissInMenu} denyOnly />
+        );
       return dismissInMenu ? (
         <InboxApprovalDecision
           item={item}
+          chatLinked={chatLinked}
+          gone={gone}
           onOpen={onOpen}
           onDecisionConfirmed={onDecisionConfirmed}
         />
@@ -498,6 +591,8 @@ function AttentionAction({
       return (
         <NeedsInputAction
           item={item}
+          chatLinked={chatLinked}
+          gone={gone}
           onOpen={onOpen}
           onAnswered={
             onDecisionConfirmed && (() => onDecisionConfirmed('answered'))
@@ -508,6 +603,8 @@ function AttentionAction({
       return dismissInMenu ? (
         <InboxApprovalDecision
           item={item}
+          chatLinked={chatLinked}
+          gone={gone}
           onOpen={onOpen}
           onDecisionConfirmed={onDecisionConfirmed}
         />
@@ -525,7 +622,28 @@ function AttentionAction({
     case 'gate-blocked':
       return <GateReEvaluateAction item={item} />;
     case 'gate-exception':
-      return <OpenStoppedRun item={item} />;
+      return (
+        <OneStepThere
+          href={item.openHref}
+          label="Open the run"
+          onOpen={onOpen}
+        />
+      );
+    case 'task-question':
+      return (
+        <OneStepThere href={item.openHref} label="Answer" onOpen={onOpen} />
+      );
+    case 'message-delivery':
+      return (
+        <OneStepThere
+          href={item.openHref}
+          label="Open chat"
+          onOpen={() => {
+            showUnsent(item.conversationId);
+            onOpen?.();
+          }}
+        />
+      );
     case 'device-pairing':
       return (
         <DevicePairingActions
@@ -536,16 +654,25 @@ function AttentionAction({
       );
     // #2064 D4: the two kinds that moved in from Review.
     case 'proposed-change':
-      return <ProposedChangeActions item={item} />;
+      return <ProposedChangeActions item={item} onOpen={onOpen} />;
     case 'gate-review':
-      return <GateReviewAction item={item} />;
+      // There is nothing to decide from a row: the review is read there.
+      return (
+        <OneStepThere
+          href={item.openHref}
+          label="Open review"
+          onOpen={onOpen}
+        />
+      );
     // #2323 S5: an agent asked for a plugin change it cannot make itself.
     // Loaded on demand: the summary stays off the first paint.
     case 'plugin-lifecycle-proposal':
-      return (
+      return ProposalActionsNow ? (
+        <ProposalActionsNow item={item} onOpen={onOpen} />
+      ) : (
         <LazyBoundary
           load={loadPluginProposalActions}
-          componentProps={{ item }}
+          componentProps={{ item, onOpen }}
           pending={<SkeletonList count={1} label="Loading plugin proposal" />}
         />
       );
@@ -556,11 +683,15 @@ function AttentionAction({
     // Taken over, paused or deleted on its own page, where what it does stands.
     case 'automations-held':
       return (
-        <a className="attention-open-link" href={item.openHref}>
-          {item.source.jobIds.length === 1
-            ? 'Open automation'
-            : 'Open automations'}
-        </a>
+        <OneStepThere
+          href={item.openHref}
+          label={
+            item.source.jobIds.length === 1
+              ? 'Open automation'
+              : 'Open automations'
+          }
+          onOpen={onOpen}
+        />
       );
     case 'access-tokens-waiting':
       // One at a time, where Station takes the answer from here.
@@ -572,7 +703,7 @@ function AttentionAction({
           surface={{ id: 'attention-token', label: 'the answers' }}
         />
       ) : (
-        <OpenPeople href={item.openHref} />
+        <OpenPeople href={item.openHref} onOpen={onOpen} />
       );
     case 'device-owner':
       return (
@@ -587,21 +718,20 @@ function AttentionAction({
       return <LoginOwnerActions item={item} onOpen={onOpen} />;
     case 'automation-stopped':
       return (
-        <a
-          className="notification-history__action"
+        <OneStepThere
           href={item.openHref}
-          onClick={(event) => {
-            if (!isPlainLeftClick(event)) return;
-            event.preventDefault();
-            navigateToAttentionTarget(item.openHref);
-            onOpen?.();
-          }}
-        >
-          View automation
-        </a>
+          label="View automation"
+          onOpen={onOpen}
+        />
       );
     case 'pull-request-feedback':
       return <PullRequestFeedbackActions item={item} />;
+    case 'follow-up-due':
+      return <OpenSessionLink href={item.openHref} label="Open" />;
+    case 'notice':
+      return item.openHref ? (
+        <OpenSessionLink href={item.openHref} label="Open" />
+      ) : null;
   }
 }
 
@@ -631,6 +761,7 @@ function PullRequestFeedbackActions({
             disabled={change.isPending}
             onClick={() => change.mutate('send-again')}
           >
+            <SendGlyph />
             Send again
           </NoticeAction>
         ) : (
@@ -638,6 +769,7 @@ function PullRequestFeedbackActions({
             className="button notice-action notice-action--primary"
             href={item.openHref}
           >
+            <MessageGlyph />
             Open chat
           </a>
         )}
@@ -648,6 +780,7 @@ function PullRequestFeedbackActions({
             target="_blank"
             rel="noopener noreferrer"
           >
+            <PullRequestGlyph />
             Open pull request
           </a>
         )}
@@ -657,6 +790,7 @@ function PullRequestFeedbackActions({
             disabled={change.isPending}
             onClick={() => change.mutate('turn-off')}
           >
+            <ToggleOffGlyph />
             Turn off agent feedback
           </NoticeAction>
         )}
@@ -850,19 +984,23 @@ function pairingApprovalRemedy(
  */
 function ProposedChangeActions({
   item,
+  onOpen,
 }: {
   item: ProposedChangeAttentionItem;
+  onOpen?: () => void;
 }) {
   useDecisionSurface('proposed-change');
   const decision = useProposedChangeDecision(INBOX_DECISION_SURFACE);
+  const away = useAway();
   useAttentionDraft(false, decision.pending);
   return (
     <>
-      <div className="notice-actions">
+      <WhileAway away={away} className="notice-actions">
         <NoticeAction
           type="button"
           className="notice-action--primary"
-          disabled={decision.pending}
+          data-allows=""
+          disabled={away || decision.pending}
           onClick={() =>
             decision.decide(item.source.proposedChangeId, 'approve')
           }
@@ -872,35 +1010,31 @@ function ProposedChangeActions({
         <NoticeAction
           type="button"
           className="notice-action--danger"
-          disabled={decision.pending}
+          disabled={away || decision.pending}
           onClick={() =>
             decision.decide(item.source.proposedChangeId, 'reject')
           }
         >
           Reject
         </NoticeAction>
-      </div>
+      </WhileAway>
       {/* The diff itself is not in the inbox; deciding blind is not the only
           option offered. */}
-      <a
+      <OneStepThere
         className="button notice-action notice-action--secondary"
         href={item.openHref}
-      >
-        Open in review
-      </a>
+        label="Open in review"
+        onOpen={onOpen}
+      />
       <MutationError error={decision.error} />
     </>
   );
 }
 
-function OpenPeople({ href }: { href: string }) {
+function OpenPeople({ href, onOpen }: { href: string; onOpen?: () => void }) {
   const people = useStationPeopleQuery(undefined, { refetchOnMount: 'always' });
   if (!people.isSuccess) return null;
-  return (
-    <a className="attention-open-link" href={href}>
-      Open People
-    </a>
-  );
+  return <OneStepThere href={href} label="Open People" onOpen={onOpen} />;
 }
 
 /** "Is <login> you?": one answer for everything under that login. */
@@ -986,34 +1120,18 @@ function LoginOwnerActions({
   );
 }
 
-/**
- * #2064 (D4): a paused gate review's only affordance is to go read it.
- *
- * There is nothing to decide from a row: the Review page makes no mutation
- * for these sessions either, and the continuation endpoint is driven from the
- * review workbench with the reviewer's own resolutions attached. An
- * Approve-shaped button here would claim an authority this surface does not
- * have.
- */
-function GateReviewAction({ item }: { item: GateReviewAttentionItem }) {
-  return (
-    <a
-      className="button notice-action notice-action--secondary"
-      href={item.openHref}
-    >
-      Open review
-    </a>
-  );
-}
-
 function ApprovalActions({
   item,
   dismissInMenu = false,
+  denyOnly = false,
 }: {
   item: ApprovalAttentionItem;
   dismissInMenu?: boolean;
+  /** Station can't show the whole request, so nobody can allow it from here. */
+  denyOnly?: boolean;
 }) {
   const recordDecision = useRecordInboxDecision();
+  const away = useAway();
   const mutation = useNotificationActionMutation();
   const dismissMutation = useDismissNotificationMutation();
   useAttentionDraft(false, mutation.isPending);
@@ -1049,6 +1167,11 @@ function ApprovalActions({
       record,
     );
   };
+  const actions = (
+    item.source.notificationSource === 'approval-inbox'
+      ? actionsFromApprovalDecisions(item.allowedDecisions)
+      : item.actions
+  ).filter(({ id }) => !denyOnly || id === 'decline');
   if (narrowed && livePending)
     return (
       <p
@@ -1060,16 +1183,20 @@ function ApprovalActions({
     );
   return (
     <>
-      <div className="notice-actions">
-        {(item.source.notificationSource === 'approval-inbox'
-          ? actionsFromApprovalDecisions(item.allowedDecisions)
-          : item.actions
-        ).map((action) => (
+      {denyOnly && (
+        <p className="attention-item__detail">
+          Station can't show everything it asks for, so it can only be denied
+          here.
+        </p>
+      )}
+      <WhileAway away={away} className="notice-actions">
+        {actions.map((action) => (
           <NoticeAction
             key={action.id}
             type="button"
             className={`notice-action--${action.variant ?? 'secondary'}`}
-            disabled={mutation.isPending}
+            data-allows={action.id === 'decline' ? undefined : ''}
+            disabled={away || mutation.isPending}
             onClick={() => decide(action.id)}
           >
             {action.label}
@@ -1091,7 +1218,7 @@ function ApprovalActions({
             {DISMISS_NOTIFICATION_ACTION.label}
           </NoticeAction>
         )}
-      </div>
+      </WhileAway>
       {item.openHref && <OpenSessionLink href={item.openHref} />}
       {/*
        * Genuinely-pending (live actions AND a resolvable session): dismiss
@@ -1175,6 +1302,7 @@ function PeerRequestDecisionActions({
   useDecisionSurface('peer-request-decision');
   const scope = useHostRequestAuthorityScope();
   const answer = useApprovalAnswering(scope?.apiBase ?? '');
+  const away = useAway();
   const queryClient = useQueryClient();
   const mutation = useMutation({
     mutationFn: (decision: 'accept' | 'decline') => {
@@ -1192,7 +1320,7 @@ function PeerRequestDecisionActions({
   useAttentionDraft(false, mutation.isPending);
   return (
     <>
-      <div className="notice-actions">
+      <WhileAway away={away} className="notice-actions">
         {(reference.allowedDecisions ?? []).map((choice) => {
           const decision = choice.decision;
           if (decision !== 'accept' && decision !== 'decline') return null;
@@ -1200,13 +1328,17 @@ function PeerRequestDecisionActions({
             <NoticeAction
               key={decision}
               type="button"
+              data-allows={decision === 'accept' ? '' : undefined}
               className={
                 decision === 'accept'
                   ? 'notice-action--primary'
                   : 'notice-action--danger'
               }
               disabled={
-                !scope?.isCurrent() || mutation.isPending || mutation.isSuccess
+                away ||
+                !scope?.isCurrent() ||
+                mutation.isPending ||
+                mutation.isSuccess
               }
               onClick={() => mutation.mutate(decision)}
             >
@@ -1214,7 +1346,7 @@ function PeerRequestDecisionActions({
             </NoticeAction>
           );
         })}
-      </div>
+      </WhileAway>
       <MutationError error={mutation.error} />
     </>
   );
@@ -1243,6 +1375,7 @@ function PeerInputAnswer({
   const answering = useApprovalAnswering(scope?.apiBase ?? '');
   const queryClient = useQueryClient();
   const [answer, setAnswer] = useState('');
+  const away = useAway();
   const mutation = useMutation({
     mutationFn: (message: string) => {
       if (!scope?.isCurrent())
@@ -1264,7 +1397,7 @@ function PeerInputAnswer({
         className="attention-answer"
         onSubmit={(event) => {
           event.preventDefault();
-          if (answer.trim()) mutation.mutate(answer);
+          if (answer.trim() && !away) mutation.mutate(answer);
         }}
       >
         {/* Same scale as the item's own detail line, and the same compact
@@ -1280,17 +1413,17 @@ function PeerInputAnswer({
           value={answer}
           onChange={(event) => setAnswer(event.target.value)}
         />
-        <div className="notice-actions">
+        <WhileAway away={away} className="notice-actions">
           <NoticeAction
             type="submit"
             className="notice-action--primary"
             disabled={
-              !answer.trim() || mutation.isPending || mutation.isSuccess
+              away || !answer.trim() || mutation.isPending || mutation.isSuccess
             }
           >
             Send answer
           </NoticeAction>
-        </div>
+        </WhileAway>
       </form>
       <MutationError error={mutation.error} />
     </>
@@ -1299,16 +1432,22 @@ function PeerInputAnswer({
 
 function NeedsInputAction({
   item,
+  chatLinked,
+  gone,
   onOpen,
   onAnswered,
 }: {
   item: NeedsInputAttentionItem;
+  chatLinked: boolean;
+  gone: boolean;
   onOpen?: () => void;
   onAnswered?: () => void;
 }) {
   return item.requestType === 'input' && item.inputReference ? (
     <ScopedInputReply
       item={{ ...item, inputReference: item.inputReference }}
+      chatLinked={chatLinked}
+      gone={gone}
       onOpen={onOpen}
       onAnswered={onAnswered}
     />
@@ -1318,47 +1457,59 @@ function NeedsInputAction({
 }
 function ScopedInputReply({
   item,
+  chatLinked,
+  gone,
   onOpen,
   onAnswered,
 }: {
+  chatLinked: boolean;
+  gone: boolean;
   onOpen?: () => void;
   onAnswered?: () => void;
   item: NeedsInputAttentionItem & { inputReference: AttentionRequestReference };
 }) {
   const scope = useHostRequestAuthorityScope();
+  const mobile = useIsMobile();
   return (
     <>
       {scope?.isCurrent() ? (
         <LazyBoundary
           key={`${scope.apiBase}:${scope.authorityKey}:${item.source.threadId}`}
           load={loadNeedsInputReply}
-          componentProps={{ item, scope, onAnswered }}
+          componentProps={{ item, scope, onAnswered, gone }}
           pending={
-            <div className="attention-answer">
-              <SkeletonList count={1} label="Loading answer controls" />
+            <div
+              className="attention-answer attention-answer--room"
+              data-phone={mobile || undefined}
+            >
+              <SkeletonBlock
+                count={1}
+                label="Loading answer controls"
+                className="attention-item__waiting"
+              />
             </div>
           }
         />
       ) : (
         <p role="status">Connect to this Station to answer.</p>
       )}
-      <InboxOpenChat href={item.openHref} onOpen={onOpen} />
+      {!chatLinked && <InboxOpenChat href={item.openHref} onOpen={onOpen} />}
     </>
   );
 }
 function LegacyNeedsInputAction({ item }: { item: NeedsInputAttentionItem }) {
   return (
-    <>
-      <p>Open the session to answer this request.</p>
-      <OpenSessionLink href={item.openHref} />
-    </>
+    <OpenSessionLink
+      href={item.openHref}
+      label={item.interrupted ? 'Continue in chat' : 'Answer'}
+    />
   );
 }
 
 function OpenSessionAction({ item }: { item: ReviewPendingAttentionItem }) {
   return (
     <a className="attention-open-link" href={item.openHref}>
-      Open session
+      Open chat
     </a>
   );
 }
@@ -1435,6 +1586,7 @@ function DismissAttentionItem({ item }: { item: AttentionItem }) {
         disabled={mutation.isPending}
         onClick={() => mutation.mutate(item.id)}
       >
+        {item.kind === 'pull-request-feedback' && <CheckGlyph />}
         {ACKNOWLEDGE_ATTENTION_ACTION.label}
       </NoticeAction>
       <MutationError error={mutation.error} />
@@ -1468,11 +1620,11 @@ function GateRouteBackDetail({ item }: { item: GateRouteBackAttentionItem }) {
  */
 export function GateReEvaluateAction({
   item,
-  showConsoleLink = true,
+  showRunLink = true,
   authority,
 }: {
   item: GateRouteBackAttentionItem | GateBlockedAttentionItem;
-  showConsoleLink?: boolean;
+  showRunLink?: boolean;
   authority?: NonNullable<ReturnType<typeof useHostRequestAuthorityScope>>;
 }) {
   const queryClient = useQueryClient();
@@ -1502,7 +1654,9 @@ export function GateReEvaluateAction({
           Re-evaluate
         </NoticeAction>
       </div>
-      {showConsoleLink && <OpenFlowConsoleLink href={item.openHref} />}
+      {showRunLink && (
+        <OneStepThere href={item.openHref} label="Open the run" />
+      )}
       <MutationError error={mutation.error} />
       {mutation.data?.reopened && (
         <div className="attention-item__detail" role="status">
@@ -1524,26 +1678,34 @@ export function GateReEvaluateAction({
 }
 
 /**
- * `gate-exception`: the run has used up its attempts and waits for a person.
- * Accepting lets work past a failed check, so the entry only leads to the run:
- * its page shows everything that is missing and offers the decision there. It
- * opens a linked run whatever this device's Flow preview says.
+ * An entry that is settled somewhere else: a stopped run on its page, which
+ * shows everything that is missing, and an agent's question in its Task. The
+ * entry says what it is about and has the one step there.
  */
-function OpenStoppedRun({ item }: { item: GateExceptionAttentionItem }) {
+function OneStepThere({
+  href,
+  label,
+  onOpen,
+  className = 'attention-open-link',
+}: {
+  href: string;
+  label: string;
+  onOpen?: () => void;
+  className?: string;
+}) {
   return (
-    <div className="notice-actions">
-      <a
-        className="button notice-action notice-action--primary"
-        href={item.openHref}
-        onClick={(event) => {
-          if (!isPlainLeftClick(event)) return;
-          event.preventDefault();
-          navigateToAttentionTarget(item.openHref);
-        }}
-      >
-        Open the run
-      </a>
-    </div>
+    <a
+      className={className}
+      href={href}
+      onClick={(event) => {
+        if (!isPlainLeftClick(event)) return;
+        event.preventDefault();
+        navigateToAttentionTarget(href);
+        onOpen?.();
+      }}
+    >
+      {label}
+    </a>
   );
 }
 
@@ -1571,7 +1733,7 @@ function invalidateGateQueries(
 function OpenSessionLink({
   href,
   onOpen,
-  label = 'Open session',
+  label = 'Open chat',
 }: {
   href: string;
   onOpen?: () => Promise<unknown>;
@@ -1591,17 +1753,6 @@ function OpenSessionLink({
       }}
     >
       {label}
-    </a>
-  );
-}
-
-/** No link while the Flow preview is off: the console would only say so. */
-function OpenFlowConsoleLink({ href }: { href: string }) {
-  const { flow } = useDeveloperFeatures();
-  if (!flow) return null;
-  return (
-    <a className="attention-open-link" href={href}>
-      Open flow console
     </a>
   );
 }

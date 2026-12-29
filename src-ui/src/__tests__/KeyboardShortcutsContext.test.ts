@@ -205,6 +205,48 @@ describe('dock shortcut guard', () => {
     }
   });
 
+  test("allows Open chat from a page's own message box, and no other chat shortcut there", () => {
+    const start = document.createElement('div');
+    start.className = 'start-composer';
+    const draft = document.createElement('textarea');
+    start.append(draft);
+    document.body.append(start);
+    const ignored = (id: string, key: string) => {
+      const event = new KeyboardEvent('keydown', { key });
+      Object.defineProperty(event, 'target', { value: draft });
+      return shouldIgnoreShortcut({ ...shortcut(id), key }, event);
+    };
+    try {
+      expect(ignored('dock.openConversation', 'o')).toBe(false);
+      expect(ignored('dock.session1', '1')).toBe(true);
+    } finally {
+      start.remove();
+    }
+  });
+
+  test('the chat’s own shortcut works from its message box, and not from the page’s', () => {
+    const chat = document.createElement('section');
+    chat.id = 'chat-dock';
+    const box = document.createElement('textarea');
+    document.body.append(chat, box);
+    const ignored = () => {
+      const event = new KeyboardEvent('keydown', { key: 'd' });
+      Object.defineProperty(event, 'target', { value: box });
+      return shouldIgnoreShortcut(
+        { ...shortcut('dock.toggle'), key: 'd' },
+        event,
+      );
+    };
+    try {
+      expect(ignored()).toBe(true);
+      chat.append(box);
+      expect(ignored()).toBe(false);
+    } finally {
+      chat.remove();
+      box.remove();
+    }
+  });
+
   test('blocks the launcher while a modal is open, then allows it from editable active chat', () => {
     const modal = document.createElement('div');
     modal.setAttribute('aria-modal', 'true');

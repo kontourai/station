@@ -19,7 +19,7 @@ import { mockShellRecoveryStatus } from './helpers/station-shell-fixtures';
  * during the pending window is caught, not just at sampled instants.
  *
  * The settled destination remains `/`; the derived project/layout is exposed
- * only as an explicit Last project action.
+ * only in its own list of Projects.
  */
 
 const STATUS_READY = JSON.stringify({
@@ -266,6 +266,13 @@ function homeRouteSkeleton(page: Page) {
   return page.locator('.home-route-skeleton');
 }
 
+/** The way into a Project that Home offers. */
+function homeProject(page: Page, name: string) {
+  return page
+    .getByRole('region', { name: 'Your projects' })
+    .getByRole('link', { name, exact: true });
+}
+
 function newProjectModalOverlay(page: Page) {
   return page.locator('.new-project-modal__overlay');
 }
@@ -302,9 +309,7 @@ test.describe('Root route restore (#223, product, mocked)', () => {
       page.getByRole('heading', { name: 'Mission Control', exact: true }),
     ).toBeVisible({ timeout: 5000 });
     await expect(page).toHaveURL(/\/$/);
-    await expect(
-      page.getByRole('button', { name: /^Last project/ }),
-    ).toBeVisible();
+    await expect(homeProject(page, 'Dev')).toBeVisible();
 
     expect(await wasModalEverMounted(page)).toBe(false);
     expect(await getPushedPaths(page)).not.toContain('/projects/new');
@@ -338,11 +343,8 @@ test.describe('Root route restore (#223, product, mocked)', () => {
       page.getByRole('heading', { name: 'Mission Control', exact: true }),
     ).toBeVisible({ timeout: 5000 });
     await expect(page).toHaveURL(/\/$/);
-    // Priority 2: with nothing persisted, the continuation is the first
-    // project, named by its record rather than its slug.
-    await expect(
-      page.getByRole('button', { name: /^Last project/ }),
-    ).toContainText('Dev');
+    // Named by its record rather than its slug.
+    await expect(homeProject(page, 'Dev')).toBeVisible();
 
     expect(await wasModalEverMounted(page)).toBe(false);
     expect(await getPushedPaths(page)).not.toContain('/projects/new');
@@ -350,8 +352,8 @@ test.describe('Root route restore (#223, product, mocked)', () => {
     // Positive control for the negatives above: the same watcher, on the same
     // page, reports the modal once the user actually asks for it.
     await page
-      .getByRole('region', { name: 'Work actions' })
-      .getByRole('button', { name: /^Project New Project/ })
+      .getByRole('region', { name: 'Your projects' })
+      .getByRole('button', { name: 'New project' })
       .click();
     await expect(newProjectModalOverlay(page)).toHaveCount(1);
     expect(await wasModalEverMounted(page)).toBe(true);

@@ -30,6 +30,7 @@ export function TasksLayout({
   return (
     <section className="tasks-layout" aria-label="Tasks">
       <LazyBoundary
+        key={projectSlug}
         load={loadTasks}
         surface={{ id: 'project-tasks', label: 'Tasks' }}
         pending={<SkeletonBlock count={3} label="Loading Tasks" />}

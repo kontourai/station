@@ -5,10 +5,9 @@ import { mockTaskFirstHome } from './helpers/task-first-home';
 
 // Boot paints the shell before its data and later chunks arrive. What it
 // paints first holds the place of what replaces it: Home's column while the
-// projects read is out, the Projects list, and the quiet sidebar rows, whose
-// chunk loads after that read. Holding the read and the chunk lets each swap
-// be measured on its own. The service worker would serve the chunk past
-// the route that holds it.
+// projects read is out, the Projects list and the sidebar rows. Hold the
+// read to measure the swap. Block the worker so the palette request can
+// also be held while measuring its shortcut.
 test.describe('boot placeholders', () => {
   test.use({ serviceWorkers: 'block' });
   // The shell itself names the pill's shortcut. The palette's code loads only
@@ -86,6 +85,7 @@ test.describe('boot placeholders', () => {
         await expect(skeleton).toBeVisible();
         // What the placeholder draws first stands where the composer will.
         const skeletonStart = await box(skeleton.locator(':scope > *').first());
+        const skeletonWork = await box(skeleton.locator(':scope > *').nth(1));
         const loadingRow = desktop
           ? await box(
               nav
@@ -97,7 +97,7 @@ test.describe('boot placeholders', () => {
         // The quiet rows come with the page and hold their places from here on.
         const rows = [
           nav.getByRole('button', { name: 'Home', exact: true }),
-          nav.getByRole('button', { name: /^New chat/ }),
+          nav.getByRole('button', { name: /^Chats/ }),
           nav.getByRole('button', { name: 'Automations', exact: true }),
           nav.getByText('Projects', { exact: true }),
         ];
@@ -116,6 +116,8 @@ test.describe('boot placeholders', () => {
         expect(
           Math.abs(composer.height - skeletonStart.height),
         ).toBeLessThanOrEqual(8);
+        const work = await box(page.locator('.home-view__dash'));
+        expect(Math.abs(work.y - skeletonWork.y)).toBeLessThanOrEqual(8);
         if (!loadingRow) return;
         // A loading project row is a project row's height.
         const projectRow = nav.getByRole('button', {

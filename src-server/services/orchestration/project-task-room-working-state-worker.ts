@@ -33,6 +33,7 @@ import {
   initializeProjectTaskRoomSourceSeals,
   readProjectTaskRoomSourceSeal,
 } from './project-task-room-source-seal.js';
+import { createSqliteRecordedChangesStore } from './recorded-changes-store.js';
 import { readRevisionEvidenceLedgerUsage } from './sqlite-revision-evidence-persistence.js';
 
 const require = createRequire(import.meta.url);
@@ -1014,6 +1015,7 @@ async function handle(message: any) {
           return send(id, { kind: 'rejected' });
         }
         const baseWorkingRevision = state.snapshot().revision;
+        const textBefore = state.text();
         const revisions: Array<{ prior: string; revision: string }> = [];
         for (const operation of value.operations as TextDocumentOperation[]) {
           const prior = state.snapshot().revision;
@@ -1134,6 +1136,15 @@ async function handle(message: any) {
           JSON.stringify(projection),
           new Date().toISOString(),
         );
+        if (value.recorded) {
+          const { stationId, ...where } = value.recorded;
+          createSqliteRecordedChangesStore(db).planChanged(stationId, {
+            ...where,
+            before: textBefore,
+            after: projection.text,
+            seeded: value.onlyIfEmpty === true,
+          });
+        }
         if (value.suppressRevisionPublicationForDiagnostic === true) {
           if (!(await requestBeforeCommit(id))) {
             db.exec('ROLLBACK');

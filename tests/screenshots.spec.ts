@@ -47,8 +47,9 @@ import { OPEN_CONNECTIONS_MODAL_EVENT } from '../src-ui/src/lib/connectionModalE
 import { buildLongSessionTurns } from './fixtures/long-session';
 import { assertGalleryScreenSourcesCover } from './gallery-screen-sources.mjs';
 import {
-  openDesktopChatInventory,
-  phoneChatInventoryControls,
+  desktopChatDetailsTrigger,
+  openChatDetailsInputs,
+  phoneChatDetailsControls,
 } from './helpers/chat-inventory';
 import { contrastRatio } from './helpers/color-contrast';
 import {
@@ -358,6 +359,14 @@ function fulfillGalleryEngineInstallSetup(route: Route): Promise<void> {
         terminal: null,
       },
     },
+  });
+}
+
+/** `GET /acp/installation` for the same host: nothing is being installed. */
+function fulfillGalleryInstallation(route: Route): Promise<void> {
+  if (route.request().method() !== 'GET') return route.fallback();
+  return route.fulfill({
+    json: { success: true, data: { state: 'none', number: 'gallery.1' } },
   });
 }
 
@@ -1350,6 +1359,8 @@ async function withRoute(
 function orchestrationSessionFixture(session: {
   threadId: string;
   cwd?: string;
+  /** Where a delegated chat came from (its Details' From line). */
+  inputOrigin?: { kind: 'delegation'; taskId: string };
 }): (route: Route) => Promise<void> {
   return (route) =>
     route.fulfill({
@@ -1367,6 +1378,9 @@ function orchestrationSessionFixture(session: {
             isPersisted: true,
             eventCount: 1,
             cwd: session.cwd,
+            ...(session.inputOrigin
+              ? { inputOrigin: session.inputOrigin }
+              : {}),
             createdAt: new Date(0).toISOString(),
             updatedAt: new Date(0).toISOString(),
           },
@@ -1818,22 +1832,21 @@ function projectLayoutsFixture(
 }
 
 /**
- * Home offers "Last project" only once it has resolved the first project from
- * that project's layouts, so the card proves the workspace loaded: a loading,
- * failed or empty Home has none. A phone's full-screen dock hides Home but
- * keeps it mounted, so only a wider screen can show the card.
+ * Home lists its Projects once they have been read, so the row proves the
+ * workspace loaded: a loading, failed or empty Home has none. A phone's
+ * full-screen dock hides Home but keeps it mounted, so only a wider screen can
+ * show the row.
  */
 async function expectGalleryHomeResolved(
   page: Page,
   project: GalleryProjectFixture,
 ): Promise<void> {
-  const lastProject = page
-    .locator('#station-main .home-view__action')
-    .filter({ hasText: 'Last project' })
-    .filter({ hasText: project.name });
-  if ((page.viewportSize()?.width ?? 0) > 600)
-    await expect(lastProject).toBeVisible();
-  else await expect(lastProject).toBeAttached();
+  const row = page
+    .locator('#station-main .home-projects__name')
+    .filter({ hasText: project.name })
+    .first();
+  if ((page.viewportSize()?.width ?? 0) > 600) await expect(row).toBeVisible();
+  else await expect(row).toBeAttached();
   // Absent from the document, not only covered by a dialog or the dock.
   await expect(page.getByText("Couldn't load your workspace")).toHaveCount(0);
 }
@@ -1937,10 +1950,7 @@ function overlayDockProjectMismatchHooks(
         if ((page.viewportSize()?.width ?? 0) > 600) {
           const { inbox, refreshError } = desktopChatsRecovery(page);
           await expect(
-            inbox.getByRole('button', {
-              name: 'Browse all conversations',
-              exact: true,
-            }),
+            inbox.getByRole('button', { name: /^Filter chats/ }),
           ).toBeVisible();
           await expect(refreshError).toBeVisible({ timeout: 15_000 });
           await expect(
@@ -1960,22 +1970,38 @@ function overlayDockProjectMismatchHooks(
         page.locator('.chat-dock-inbox__item').first(),
       ).toContainText('Mismatch demo chat', { timeout: 10_000 });
       // Choosing the next chat's Project must not reassign the open chat.
-      const context = page.locator(
-        '.session-context-card:not(.session-context-card--sheet)',
-      );
+      const details = page.getByRole('button', { name: /^Details(?:$| —)/ });
+      const context = page.getByRole('dialog', {
+        name: 'Details',
+        exact: true,
+      });
+      const closeDetails = context.getByRole('button', {
+        name: 'Close details',
+      });
+      await details.click();
       await expect(
         context.getByText('Project B', { exact: true }),
       ).toBeVisible();
+      await closeDetails.click();
+      await expect(context).toBeHidden();
       const draft = await openGalleryNewChatDraft(page);
       await chooseGalleryNewChatProject(page, draft, 'Project A');
-      await draft.press('Escape');
+      // The picker hands focus back into the draft a frame after it closes;
+      // Escape reaches the draft only from there (the region takes no focus).
+      await expect
+        .poll(() => draft.evaluate((el) => el.contains(document.activeElement)))
+        .toBe(true);
+      await page.keyboard.press('Escape');
       await expect(draft).toBeHidden();
+      await details.click();
       await expect(
         context.getByText('Project B', { exact: true }),
       ).toBeVisible();
       await expect(context.getByText('Project A', { exact: true })).toHaveCount(
         0,
       );
+      await closeDetails.click();
+      await expect(context).toBeHidden();
       await expect(page.locator('.chat-dock__project-badge')).toHaveCount(0);
       await expect(
         page.getByRole('button', {
@@ -2486,7 +2512,50 @@ const galleryInventory = JSON.parse(
     join(process.cwd(), 'tests/fixtures/gallery-session-inventory.json'),
     'utf8',
   ),
-) as { inventory: unknown; input: { input: { prompt: string } } };
+) as {
+  inventory: { scope: unknown; groups: { id: string }[] };
+  input: { input: { prompt: string } };
+};
+
+const inventoryRead = (data: unknown) => async (route: Route) => {
+  if (route.request().method() !== 'GET')
+    return rejectUnexpectedFixtureRequest(route);
+  await route.fulfill({ json: { success: true, data } });
+};
+
+// The folded Work summary and the open inventory both read this chat's checks.
+async function serveChatDetails(page: Page) {
+  return [
+    await withRoute(
+      page,
+      `**/api/orchestration/sessions/${INVENTORY_CONVERSATION}/inventory?**`,
+      inventoryRead(galleryInventory.inventory),
+    ),
+    await withRoute(
+      page,
+      `**/api/conversation-pull-requests/${INVENTORY_CONVERSATION}`,
+      inventoryRead({
+        conversationId: INVENTORY_CONVERSATION,
+        observedAt: '2026-07-19T10:05:00Z',
+        links: [],
+      }),
+    ),
+  ];
+}
+
+async function expectChatDetailsReady(details: Locator) {
+  // The section toggles mount before the lazy content above them and
+  // Customize below them. The popover moves when that content arrives.
+  await expect(
+    details.getByRole('button', { name: 'Customize', exact: true }),
+  ).toBeVisible();
+  await expect(
+    details.locator(
+      '[aria-busy="true"], .session-context-card__summary-pending',
+    ),
+  ).toHaveCount(0);
+  await expect(details.getByText('Couldn’t read checks')).toHaveCount(0);
+}
 
 /**
  * Chat inventory's item drill-down (#4169) at 390 and 1440, dark and light,
@@ -2505,11 +2574,6 @@ function inventoryDrilldownScreens(): Screen[] {
       (['read', 'older-host'] as const).map((state): Screen => {
         let cleanups: (() => Promise<void>)[] = [];
         const device = viewport === MOBILE ? 'mobile' : 'desktop';
-        const json = (data: unknown) => async (route: Route) => {
-          if (route.request().method() !== 'GET')
-            return rejectUnexpectedFixtureRequest(route);
-          await route.fulfill({ json: { success: true, data } });
-        };
         return {
           name: `inventory-drilldown-${state}-${theme}-${device}`,
           title: `Chat inventory drill-down — ${state}, ${theme} (${device})`,
@@ -2518,6 +2582,7 @@ function inventoryDrilldownScreens(): Screen[] {
           expectedTheme: theme,
           beforeGoto: async (page) => {
             await clearDockGalleryStorage(page);
+            await page.emulateMedia({ colorScheme: theme });
             // The live server's event stream does not know this fixture
             // chat; left open, its snapshot raced the fixture transcript and
             // sometimes emptied the chat behind the reader. Hold the stream
@@ -2580,15 +2645,40 @@ function inventoryDrilldownScreens(): Screen[] {
                   threadId: INVENTORY_CONVERSATION,
                 }),
               ),
+              ...(await serveChatDetails(page)),
+              // Details' Usage reads the execution group page beside Work. The
+              // live server does not know this fixture chat and would answer
+              // 404, which the client treats as lost authority over the whole
+              // inventory; serve the fixture's own group, as the server would.
               await withRoute(
                 page,
-                `**/api/orchestration/sessions/${INVENTORY_CONVERSATION}/inventory?**`,
-                json(galleryInventory.inventory),
+                `**/api/orchestration/sessions/${INVENTORY_CONVERSATION}/inventory/groups/**`,
+                async (route) => {
+                  if (route.request().method() !== 'GET')
+                    return rejectUnexpectedFixtureRequest(route);
+                  const id = new URL(route.request().url()).pathname
+                    .split('/')
+                    .at(-1);
+                  const group = galleryInventory.inventory.groups.find(
+                    (candidate) => candidate.id === id,
+                  );
+                  if (!group) return rejectUnexpectedFixtureRequest(route);
+                  await route.fulfill({
+                    json: {
+                      success: true,
+                      data: {
+                        version: 'station.session-inventory/v1',
+                        scope: galleryInventory.inventory.scope,
+                        group,
+                      },
+                    },
+                  });
+                },
               ),
               await withRoute(
                 page,
                 `**/api/orchestration/sessions/${INVENTORY_CONVERSATION}/inputs/**`,
-                json(galleryInventory.input),
+                inventoryRead(galleryInventory.input),
               ),
             ];
             // Both hosts serve the bounded transcript window the fixture
@@ -2604,27 +2694,25 @@ function inventoryDrilldownScreens(): Screen[] {
             );
           },
           afterGoto: async (page) => {
-            await applyScreenTheme(page, theme);
+            await expect(page.locator('html')).toHaveAttribute(
+              'data-theme',
+              theme,
+            );
             // The chat behind the reader has read its transcript from the
             // fixture window, so its status is settled and the same every run.
             await expect(
               page.getByText('Inventory fixture answered.', { exact: true }),
             ).toBeVisible({ timeout: 20_000 });
-            // Both layouts open the full reader through conversation overflow;
-            // the context card's button opens compact answer inspection.
             if (viewport === MOBILE) {
-              const { chatActions, inventoryRow } =
-                phoneChatInventoryControls(page);
+              const { chatActions, detailsRow } =
+                phoneChatDetailsControls(page);
               await chatActions.click();
-              await inventoryRow.click();
+              await detailsRow.click();
             } else {
-              await openDesktopChatInventory(page);
+              await desktopChatDetailsTrigger(page).click();
             }
-            const reader = page.getByRole('dialog', {
-              name: 'Chat inventory',
-              exact: true,
-            });
-            await expect(reader).toBeVisible();
+            const reader = await openChatDetailsInputs(page);
+            await expectChatDetailsReady(reader);
             const toggle = reader.getByRole('button', {
               name: /^Authored message (View|Hide) details$/,
             });
@@ -2661,6 +2749,296 @@ function inventoryDrilldownScreens(): Screen[] {
             await expect
               .poll(async () => (await reader.boundingBox())?.x ?? -1)
               .toBeGreaterThanOrEqual(0);
+          },
+          cleanup: async () => {
+            await runCleanups(cleanups.splice(0));
+          },
+        };
+      }),
+    ),
+  );
+}
+
+/**
+ * #6791: chat Details on its first screen for three kinds of chat: a normal
+ * chat, a delegated chat (its From line says where it came from) and
+ * somebody else's chat, which this person can read but not continue. At 390
+ * and 1440 in both themes, opened the way a person opens it: the header's
+ * Details control on a computer, Chat actions › Details on a phone.
+ */
+function chatDetailsCasesScreens(): Screen[] {
+  return [DESKTOP, MOBILE].flatMap((viewport) =>
+    (['dark', 'light'] as const).flatMap((theme) =>
+      (['normal', 'delegated', 'someone-else'] as const).map((kind): Screen => {
+        let cleanups: (() => Promise<void>)[] = [];
+        const device = viewport === MOBILE ? 'mobile' : 'desktop';
+        return {
+          name: `chat-details-${kind}-${theme}-${device}`,
+          title: `Chat Details — ${kind}, ${theme} (${device})`,
+          path: `/?dock=open&chat=${INVENTORY_CONVERSATION}`,
+          viewport,
+          expectedTheme: theme,
+          beforeGoto: async (page) => {
+            await clearDockGalleryStorage(page);
+            await page.emulateMedia({ colorScheme: theme });
+            await seedActiveChatSession(page, {
+              conversationId: INVENTORY_CONVERSATION,
+              agentSlug: 'demo-agent',
+              title: 'Details demo chat',
+            });
+            await mockRuntimeConversation(page, {
+              id: INVENTORY_CONVERSATION,
+              agentSlug: 'demo-agent',
+              title: 'Details demo chat',
+              provider: 'claude',
+              model: 'test-model',
+              // Somebody else's chat: readable here, not continued here.
+              canContinue: kind !== 'someone-else',
+              turns: () =>
+                buildLongSessionTurns({
+                  threadId: INVENTORY_CONVERSATION,
+                  provider: 'claude',
+                  turnCount: 1,
+                  replyText: () => 'Details fixture answered.',
+                }),
+            });
+            cleanups = [
+              await withRoute(
+                page,
+                '**/api/orchestration/sessions/read-model',
+                orchestrationSessionFixture({
+                  threadId: INVENTORY_CONVERSATION,
+                  ...(kind === 'delegated'
+                    ? {
+                        inputOrigin: {
+                          kind: 'delegation',
+                          taskId: INVENTORY_CONVERSATION,
+                        },
+                      }
+                    : {}),
+                }),
+              ),
+              ...(await serveChatDetails(page)),
+              await withRoute(page, '**/.well-known/station/v1', (route) =>
+                fulfillGalleryStationHandshake(route, true, {}),
+              ),
+            ];
+          },
+          afterGoto: async (page) => {
+            await expect(page.locator('html')).toHaveAttribute(
+              'data-theme',
+              theme,
+            );
+            await expect(
+              page.getByText('Details fixture answered.', { exact: true }),
+            ).toBeVisible({ timeout: 20_000 });
+            if (viewport === MOBILE) {
+              const { chatActions, detailsRow } =
+                phoneChatDetailsControls(page);
+              await chatActions.click();
+              await detailsRow.click();
+            } else {
+              // Keep the similarly named chat row present when opening Details.
+              await expect(
+                page.getByTestId('inbox-row').getByRole('button', {
+                  name: /^Details demo chat\b/,
+                }),
+              ).toBeVisible();
+              await desktopChatDetailsTrigger(page).click();
+            }
+            const details = page.getByRole('dialog', {
+              name: 'Details',
+              exact: true,
+            });
+            await expectChatDetailsReady(details);
+            for (const name of ['Setup', 'Usage', 'Work']) {
+              await expect(
+                details.getByRole('button', { name, exact: true }),
+              ).toHaveAttribute('aria-expanded', 'false');
+            }
+            if (kind === 'delegated')
+              await expect(
+                details.getByText('Driven from a delegated task'),
+              ).toBeVisible();
+            // The sheet must have finished opening before the shot.
+            await expect
+              .poll(async () => (await details.boundingBox())?.y ?? -1)
+              .toBeGreaterThanOrEqual(0);
+          },
+          cleanup: async () => {
+            await runCleanups(cleanups.splice(0));
+          },
+        };
+      }),
+    ),
+  );
+}
+
+/**
+ * The list of waiting messages: one that was not sent, with what its person can
+ * do, above two that go by themselves; and only waiting ones. At 390 and 1440
+ * in both themes, opened from the message box.
+ */
+function waitingMessagesScreens(): Screen[] {
+  const at = '2026-12-27T10:00:00.000Z';
+  const entry = (
+    clientTurnId: string,
+    message: string,
+    more: Record<string, unknown>,
+  ) => ({
+    conversationId: INVENTORY_CONVERSATION,
+    clientTurnId,
+    kind: 'follow-up',
+    state: 'queued',
+    message,
+    ownedByCaller: true,
+    createdAt: at,
+    updatedAt: at,
+    ...more,
+  });
+  const waiting = [
+    entry('waits-1', 'Mark the days with a spring tide.', { position: 1 }),
+    entry('waits-2', 'Write a short note for the Friday crew.', {
+      position: 2,
+    }),
+  ];
+  const unsent = entry(
+    'unsent',
+    'If high water moves past seven, keep the first sailing as it is and move the second one back by half an hour.',
+    {
+      state: 'refused',
+      canResend: true,
+      reasonCode: 'start_retry_limit',
+      reason: 'Station couldn’t start the reply.',
+    },
+  );
+  return [DESKTOP, MOBILE].flatMap((viewport) =>
+    (['dark', 'light'] as const).flatMap((theme) =>
+      (['unsent', 'waiting'] as const).map((kind): Screen => {
+        let cleanups: (() => Promise<void>)[] = [];
+        const device = viewport === MOBILE ? 'mobile' : 'desktop';
+        return {
+          name: `chat-waiting-messages-${kind}-${theme}-${device}`,
+          title: `Waiting messages — ${kind}, ${theme} (${device})`,
+          path: `/?dock=open&chat=${INVENTORY_CONVERSATION}`,
+          viewport,
+          expectedTheme: theme,
+          beforeGoto: async (page) => {
+            await clearDockGalleryStorage(page);
+            await page.emulateMedia({ colorScheme: theme });
+            await seedActiveChatSession(page, {
+              conversationId: INVENTORY_CONVERSATION,
+              agentSlug: 'demo-agent',
+              title: 'Ferry times',
+            });
+            await mockRuntimeConversation(page, {
+              id: INVENTORY_CONVERSATION,
+              agentSlug: 'demo-agent',
+              title: 'Ferry times',
+              provider: 'claude',
+              model: 'test-model',
+              canContinue: true,
+              turns: () =>
+                buildLongSessionTurns({
+                  threadId: INVENTORY_CONVERSATION,
+                  provider: 'claude',
+                  turnCount: 1,
+                  replyText: () => 'High water is at 18:40.',
+                }),
+            });
+            cleanups = [
+              await withRoute(
+                page,
+                '**/api/orchestration/sessions/read-model',
+                orchestrationSessionFixture({
+                  threadId: INVENTORY_CONVERSATION,
+                }),
+              ),
+              await withRoute(
+                page,
+                `**/api/orchestration/conversations/${INVENTORY_CONVERSATION}/inbox`,
+                (route) =>
+                  route.request().method() === 'GET'
+                    ? route.fulfill({
+                        json: {
+                          success: true,
+                          data: {
+                            queueControls: true,
+                            entries:
+                              kind === 'unsent'
+                                ? [unsent, ...waiting]
+                                : waiting,
+                          },
+                        },
+                      })
+                    : rejectUnexpectedFixtureRequest(route),
+              ),
+            ];
+          },
+          afterGoto: async (page) => {
+            await expect(page.locator('html')).toHaveAttribute(
+              'data-theme',
+              theme,
+            );
+            await expect(
+              page.getByText('High water is at 18:40.', { exact: true }),
+            ).toBeVisible({ timeout: 20_000 });
+            await page
+              .getByRole('button', {
+                name:
+                  kind === 'unsent'
+                    ? '3 messages · 1 not sent, 2 waiting'
+                    : 'Waiting · 2',
+              })
+              .click();
+            const list = page.getByRole('dialog', { name: 'Waiting messages' });
+            await expect(
+              list.getByText('Mark the days with a spring tide.'),
+            ).toBeVisible();
+            if (kind === 'waiting') {
+              for (const name of ['Send now', 'Discard']) {
+                await expect(
+                  list.getByRole('button', { name, exact: true }),
+                ).toHaveCount(0);
+              }
+              return;
+            }
+            const actions = list
+              .getByRole('group', {
+                name: 'Message actions',
+                exact: true,
+              })
+              .filter({
+                has: page.getByRole('button', {
+                  name: 'Send now',
+                  exact: true,
+                }),
+              });
+            for (const name of [
+              'Send now',
+              'Continue in a new chat',
+              'More message actions',
+            ]) {
+              const action = actions.getByRole('button', { name, exact: true });
+              await expect(action).toBeVisible();
+              if (viewport === MOBILE) await expectTouchTarget(action, name);
+            }
+            await actions
+              .getByRole('button', {
+                name: 'More message actions',
+                exact: true,
+              })
+              .click();
+            const discard = page.getByRole('menuitem', {
+              name: 'Discard',
+              exact: true,
+            });
+            await expect(discard).toBeVisible();
+            if (viewport === MOBILE)
+              await expectTouchTarget(discard, 'Discard');
+            await discard.press('Escape');
+            await expect(discard).toBeHidden();
+            await expect(actions).toBeVisible();
           },
           cleanup: async () => {
             await runCleanups(cleanups.splice(0));
@@ -3139,7 +3517,7 @@ function pullRequestWatchScreens(): Screen[] {
           });
           await expect(panel).toBeVisible();
           await expect(panel.getByText('Ready for you')).toBeVisible();
-          await expect(panel.getByText('Review needs you')).toBeVisible();
+          await expect(panel.getByText('Waiting for review')).toBeVisible();
           await expect(
             panel.getByText('Still failing: ci / unit-tests, ci / lint'),
           ).toBeVisible();
@@ -5230,9 +5608,16 @@ function projectRepositorySourceScreens(): Screen[] {
             ).toBeGreaterThanOrEqual(
               pinnedHeader!.y + pinnedHeader!.height - 1,
             );
+            // The page runs on under the closed dock's button and keeps room
+            // at its end, so its last line still comes clear of it.
+            const room = await page
+              .locator('.content-view')
+              .evaluate((view) =>
+                Number.parseFloat(getComputedStyle(view).paddingBottom),
+              );
             expect(
-              scroller!.y + scroller!.height,
-              'Sources scroll above the collapsed dock',
+              scroller!.y + scroller!.height - room,
+              'Sources scroll clear of the closed dock',
             ).toBeLessThanOrEqual(dock!.y + 1);
             if (accessDetails) {
               await expect(
@@ -5506,14 +5891,14 @@ function roomConversationScreens(): Screen[] {
               await composer.fill('Can we move the review to 4pm?');
               await roomRegion.getByRole('button', { name: /^Send/ }).click();
               await expect(
-                roomRegion.getByRole('button', { name: /Retry/ }),
+                roomRegion.getByRole('button', { name: 'Send now' }),
               ).toBeVisible();
               if (viewport.width === MOBILE.width) {
                 await expectTouchTarget(
                   roomRegion.getByRole('button', {
-                    name: 'Retry same message',
+                    name: 'Send now',
                   }),
-                  'Retry',
+                  'Send now',
                 );
                 await expectTouchTarget(
                   roomRegion.getByRole('button', { name: 'Discard' }),
@@ -6299,7 +6684,7 @@ function channelNavigationScreens(): Screen[] {
               cleanups.push(conversations.cleanup);
             }
             if (scene === 'rail' || scene === 'attention') {
-              const pattern = '**/api/attention';
+              const pattern = '**/api/attention*';
               const handler = (route: Route) =>
                 route.request().method() !== 'GET'
                   ? rejectUnexpectedFixtureRequest(route)
@@ -7494,7 +7879,7 @@ function agentsSheetScreens(): Screen[] {
               );
               envelope.values = { ...envelope.values, theme };
               localStorage.setItem(key, JSON.stringify(envelope));
-              // Opens on This chat whatever an earlier screen chose.
+              // Ignore a previous release’s stored scope.
               localStorage.removeItem('station.agents-pane.scope');
               // The fixture execution exists in the HTTP reads below.
               // Hold its stream open so the live Station's empty snapshot
@@ -7601,10 +7986,12 @@ function agentsSheetScreens(): Screen[] {
               ? page.getByRole('dialog', { name: 'Agents' })
               : page.locator('.agents-pane');
           await expect(list).toBeVisible();
+          await expect(list.getByRole('tab')).toHaveCount(0);
           await expect(
-            list.getByRole('tab', { name: 'This chat' }),
-          ).toHaveAttribute('aria-selected', 'true');
-          await expect(list.locator('.child-work-row')).toHaveCount(4);
+            list
+              .getByRole('list', { name: 'Agents in this chat' })
+              .getByRole('listitem'),
+          ).toHaveCount(4);
           const stop = list.getByRole('button', {
             name: 'Stop Slice 1.7 Found on Home (implement)',
           });
@@ -7719,20 +8106,18 @@ function personMentionScreens(): Screen[] {
           );
         },
         async afterGoto(page) {
-          const section = page.getByRole('region', { name: 'For you' });
+          const section = page.getByRole('region', { name: /^For you/ });
           await expect(section).toBeVisible();
           await expect(
             section.getByRole('button', {
-              // The visually hidden ", unread" is its own box, so the
-              // accessible name may carry a space before its comma.
-              name: /Priya Natarajan mentioned you in #general\s*, unread/,
+              name: /^New:\s*Priya Natarajan mentioned you in #general/,
             }),
           ).toBeVisible();
-          const read = section.getByRole('button', {
-            name: /^Jonas Berg mentioned you in #design/,
-          });
-          await expect(read).toBeVisible();
-          await expect(read).not.toHaveAccessibleName(/unread/);
+          await expect(
+            section.getByRole('button', {
+              name: /^Jonas Berg mentioned you in #design/,
+            }),
+          ).toBeVisible();
           if (viewport.width === MOBILE.width)
             await expectTouchTarget(
               section.getByRole('button').first(),
@@ -8954,7 +9339,7 @@ function externalHistoryScreens(): Screen[] {
                 },
               ]),
             ),
-            // A host that serves the setting: History offers only the
+            // A host that serves the setting: the import offers only the
             // engines turned on there.
             await withRoute(
               page,
@@ -9020,10 +9405,11 @@ function externalHistoryScreens(): Screen[] {
             viewport === MOBILE ? 'region' : 'complementary',
             { name: 'Chats', exact: true },
           );
-          const browse = inbox.getByRole('button', {
-            name: 'Browse all conversations',
-            exact: true,
-          });
+          // The desktop list's filter is in the list; the phone's is in the bar.
+          const filter = (viewport === MOBILE ? dock : inbox).getByRole(
+            'button',
+            { name: /^Filter chats/ },
+          );
           await expect(dock).toBeVisible();
           const toggle = dock.getByRole('button', {
             name: /^(Show )?Chats(?: [—·].*)?$/i,
@@ -9031,16 +9417,19 @@ function externalHistoryScreens(): Screen[] {
           await expect
             .poll(
               async () =>
-                (await browse.isVisible()) || (await toggle.isVisible()),
+                (await filter.isVisible()) || (await toggle.isVisible()),
             )
             .toBe(true);
-          if (!(await browse.isVisible())) await toggle.click();
-          await browse.click();
+          if (!(await filter.isVisible())) await toggle.click();
+          await filter.click();
           await page
-            .getByRole('button', { name: 'Third-party history', exact: true })
+            .getByRole(viewport === MOBILE ? 'button' : 'menuitem', {
+              name: 'Import from other tools…',
+              exact: true,
+            })
             .click();
           const dialog = page.getByRole('dialog', {
-            name: 'Third-party history',
+            name: 'Import from other tools',
           });
           await dialog.getByRole('button', { name: /^Claude Code/ }).click();
           await expect(
@@ -9061,7 +9450,7 @@ function externalHistoryScreens(): Screen[] {
 
 function pairingReviewScreens(): Screen[] {
   const requestId = 'gallery-access-request';
-  const attentionPath = '**/api/attention';
+  const attentionPath = '**/api/attention*';
   const decisionPath = `**/api/pairing/requests/${requestId}/confirm`;
   const deviceName = 'Phone · Safari';
   const states = [
@@ -9659,7 +10048,7 @@ function pairingRequesterScreens(): Screen[] {
 function pairingManagerScreens(): Screen[] {
   const targetId = 'gallery-account-review';
   const requestsPath = '**/api/pairing/requests';
-  const attentionPath = '**/api/attention';
+  const attentionPath = '**/api/attention*';
   const decisionPath = `**/api/pairing/requests/${targetId}/confirm`;
   return [DESKTOP, MOBILE].flatMap((viewport) =>
     (['dark', 'light'] as const).flatMap((theme) =>
@@ -11690,16 +12079,35 @@ const SCREENS: Screen[] = [
                 .getByRole('textbox', { name: 'Message', exact: true })
                 .fill('Follow up on this');
             }
-            // The Inbox row learns about the draft after the fill settles; the
-            // audit reads its name, so capture only once the row says so.
+            // On a phone the Chats list is hidden while composing. Check the
+            // draft in the list, then return to the same reply for the photo.
+            const phone = width !== 1440;
+            if (phone) await openMobileChatsFromHeader(page);
+            const chats = page.getByRole(phone ? 'region' : 'complementary', {
+              name: 'Chats',
+              exact: true,
+            });
+            const row = chats.getByTestId('inbox-row').filter({
+              has: page.getByText('Toolbar layout', { exact: true }),
+            });
+            await expect(row).toHaveAttribute('data-no-place', 'true');
+            await expect(row.getByTestId('inbox-row-status')).toHaveText(
+              'Waiting',
+            );
             await expect(
-              page
-                .getByTestId('inbox-row')
-                .getByRole('button', {
-                  name: /^Toolbar layout.*Needs you.*No project.*unsent draft$/,
-                })
-                .first(),
-            ).toBeAttached();
+              row.getByTestId('inbox-row-draft-marker'),
+            ).toBeVisible();
+            const draft = row.getByRole('button', {
+              name: /^Toolbar layout.*Waiting.*unsent draft$/,
+            });
+            await expect(draft).toBeVisible();
+            if (phone) {
+              await draft.press('Escape');
+              await expect(chats).toBeHidden();
+              await expect(
+                composer.getByRole('textbox', { name: 'Message', exact: true }),
+              ).toHaveValue('Follow up on this');
+            }
           },
           true,
           false,
@@ -11804,7 +12212,7 @@ const SCREENS: Screen[] = [
           await expect(trigger).toHaveAccessibleName(/Full access/);
           await expect(trigger).toBeInViewport();
           const model = trigger.locator('.composer-run-control__model');
-          await expect(model).toHaveText('Mini');
+          await expect(model).toHaveText(/Mini$/);
           const modelBox = await model.boundingBox();
           const triggerBox = await trigger.boundingBox();
           expect(modelBox).not.toBeNull();
@@ -11850,9 +12258,24 @@ const SCREENS: Screen[] = [
                 document.documentElement.setAttribute('data-theme', 'light'),
               );
             const trigger = draft.getByTestId('run-setup-trigger');
-            await expect(trigger).toContainText('Mini');
-            await expect(trigger).not.toContainText('Station');
             await expect(trigger).toHaveAccessibleName(/^Station · Mini/);
+            // Station and Mini fit side by side in all six scenes.
+            const agent = trigger.locator('.composer-run-control__agent');
+            const model = trigger.locator('.composer-run-control__model');
+            await expect(agent).toHaveText('Station');
+            await expect(model).toHaveText(/Mini$/);
+            for (const label of [agent, model]) {
+              await expect(label).toBeInViewport({ ratio: 1 });
+              expect(
+                await label.evaluate((el) => el.scrollWidth <= el.clientWidth),
+              ).toBe(true);
+            }
+            const agentBox = (await agent.boundingBox())!;
+            const modelBox = (await model.boundingBox())!;
+            expect(Math.abs(agentBox.y - modelBox.y)).toBeLessThanOrEqual(1);
+            expect(agentBox.x + agentBox.width).toBeLessThanOrEqual(
+              modelBox.x + 1,
+            );
             const setupBox = (await trigger.boundingBox())!;
             const startBox = (await draft
               .getByRole('button', { name: 'Start', exact: true })
@@ -11874,7 +12297,7 @@ const SCREENS: Screen[] = [
 
             await expect(
               trigger.locator('[data-brand-key="station"]'),
-            ).toHaveCount(1);
+            ).toBeVisible();
             await expect(trigger).toBeInViewport();
             await expect(
               page.getByRole('dialog', {
@@ -12305,6 +12728,8 @@ const SCREENS: Screen[] = [
     } satisfies Screen;
   })(),
   ...inventoryDrilldownScreens(),
+  ...chatDetailsCasesScreens(),
+  ...waitingMessagesScreens(),
   ...childChatScreens(),
   ...agentsSheetScreens(),
   ...stationSwitcherScreens(),
@@ -12813,6 +13238,7 @@ test('build gallery — capture key screens', async ({ page }) => {
     '**/api/environments/ssh/sessions',
     fulfillGalleryRemoteSessions,
   );
+  await page.route('**/acp/installation', fulfillGalleryInstallation);
   await page.route(
     /\/acp\/registry\/(claude|codex)\/install-terminal(\?|$)/,
     fulfillGalleryEngineInstallSetup,

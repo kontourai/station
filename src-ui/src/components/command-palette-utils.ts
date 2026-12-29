@@ -246,6 +246,8 @@ export interface PaletteGroup {
 }
 
 /** The groups the palette is drawn in, in the order it draws them. */
+export const THIS_CHAT_GROUP = 'This chat';
+
 export const GO_TO_GROUP = 'Go to';
 export const ACTIONS_GROUP = 'Actions';
 export const CHATS_GROUP = 'Chats';
@@ -317,6 +319,9 @@ export function emptyQueryGroups(
     // project, every app) keep the order they were listed in.
     .sort((a, b) => (a.goToOrder ?? 0) - (b.goToOrder ?? 0))
     .flatMap(take);
+  const thisChat = ['fresh-context', 'fork', 'details'].flatMap((key) =>
+    take(byId.get(`this-chat:${key}`)),
+  );
   const actions = EMPTY_QUERY_ACTION_IDS.flatMap((id) => take(byId.get(id)));
   const chats = commands
     .filter((command) => command.group === CHATS_GROUP)
@@ -324,6 +329,7 @@ export function emptyQueryGroups(
     .flatMap(take);
 
   return [
+    { label: THIS_CHAT_GROUP, commands: thisChat },
     { label: GO_TO_GROUP, commands: goTo },
     { label: ACTIONS_GROUP, commands: actions },
     { label: CHATS_GROUP, commands: chats },

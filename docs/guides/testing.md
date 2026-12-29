@@ -255,7 +255,7 @@ remain unchanged; this cohort does not qualify clock progression or expiry.
 The path attachments `home-initial-authority-corpus.json` and
 `home-refreshed-authority-corpus.json` retain the four selected successful
 response payloads. `home-refresh-request-timing.json` separately retains their
-request start times, the real click time, and native document time origins and
+request start times, the time the pull ended, and native document time origins and
 URLs before and after refresh. Its `completedAt` is observed after corpus
 attachment, not the profiler endpoint or refresh latency. These are selected
 responses, not a complete request census. Timing metadata adds runner-side work;
@@ -291,9 +291,9 @@ qualify native display latency or live provider performance.
 
 The long-transcript and conversation-switch profiles opt into a quiet, open legacy `/events` feed. An empty-data `ping` on the orchestration stream must show Catching up before `orchestration:caughtUp` clears recovery through the production event parser. Both measured phases start after reconnecting, catching-up, unavailable and restored status pills disappear; switching checks settlement at each destination. Streaming also requires the rendered Working status before the first content delta. Receipts record `caughtUpMarkers: 1` and `keepaliveFrames: 1`; establish a fresh baseline rather than comparing these workloads with historical reconnect/catch-up captures. These are settled checkpoints, not proof of uninterrupted health between them. The fixture does not qualify real-server replay, multiplexed transport or reconnect behavior. Explicit outage scenarios keep their own recovery fixtures.
 
-Home also records a separate explicit-refresh phase at each width (`home-refresh` and `home-refresh-mobile`). It starts after the initial session, task, conversation-inventory and supported remote-session reads. The fixture keeps session identity, ordering and timestamps stable while changing a Recent work title and adding one Task. The measured action uses **Refresh recent work**, requires successful responses to requests issued after the actual click from all four sources, the new rendered title and Task, success feedback, and retained draft and refresh-control focus. A held Task-read failure checks that both rows and the draft remain usable while pending and after failure; recovery is checked afterward. Failure and recovery are outside the successful profile. This covers fixture-backed read/render behavior, not backend refresh latency, scroll retention or Inbox refresh.
+Home also records a separate refresh phase at each width (`home-refresh` and `home-refresh-mobile`). It starts after the initial session, task, conversation-inventory and supported remote-session reads. The fixture keeps session identity, ordering and timestamps stable while changing the title of the work its Project offers and adding one Task. The measured action pulls Home down (both widths send synthetic touch input), requires successful responses to requests issued after the pull ended from all four sources, the new rendered title and open-Task count, and the retained draft with its focus. A failed Task read then checks that the rows and the draft stay, marked with their age, and that the read comes back without a press. Failure and recovery are outside the successful profile. This covers fixture-backed read/render behavior, not backend refresh latency, scroll retention or Inbox refresh.
 
-The separate `home-history-mixed-age` group runs the same Home journey with four minute-spaced recent sessions and 996 sessions aged eight to ninety days. Each generated session starts before its last update. The journey checks a visible aged row's date label; its six phase IDs append `-mixed-age`, and receipts record the aged-session count and maximum age. The original recent-history group remains unchanged. Use the same committed fixture on both sides of a comparison; do not compare these timings with recent-only history or interpret a date-heavy workload gain as an application-wide improvement.
+The separate `home-history-mixed-age` group runs the same Home journey with four minute-spaced recent sessions and 996 sessions aged eight to ninety days. Each generated session starts before its last update. Home does not list the aged rows; the group measures reading and sorting them. Its six phase IDs append `-mixed-age`, and receipts record the aged-session count and maximum age. The original recent-history group remains unchanged. Use the same committed fixture on both sides of a comparison; do not compare these timings with recent-only history or interpret a date-heavy workload gain as an application-wide improvement.
 
 For fixture-backed UI diagnosis on a host without the POSIX Station E2E lifecycle, use `npm run test:journeys:profile -- --ui-only --samples=3`. This opt-in lane builds the production UI with source maps, enforces its bundle budget, and owns its preview and Playwright process trees through the platform ownership primitive. It uses a free loopback port, fresh browser fixture credentials, one browser worker, and no retries. It does not start a Station server or use a real account. Unknown fixture requests still fail, and cleanup must settle before a summary is written. Receipts label this lane `fixture-backed-ui-only`, retain the source diff digest, viewport and browser device characteristics, and cannot qualify real-server latency, authentication, physical mobile, or native shells. The existing mobile journeys use mobile-width desktop Chromium, not phone hardware or mobile CPU/network emulation. Three repeats support a diagnostic median, not a p95/p99 claim.
 
@@ -500,6 +500,44 @@ Main Health tracks it separately from PR admission. Check the version and
 stage in the job summary. A failure confined to the newer release warrants
 investigation before upgrading. A setup failure gives no compatibility
 verdict. Only the version and outcome report is uploaded.
+
+### Weekly engine installers
+
+[Engine installers](../../.github/workflows/engine-installers.yml) asks every
+Monday, and on manual dispatch, whether
+[Station's own install commands](../../scripts/engine-install-check.ts) still
+work. On a fresh macOS, Linux and Windows machine it runs each engine's
+installer as Station does, then checks that Station finds the program and can
+start it; an engine Station has no other start for has to give its version. An
+engine that fails gets one second try in a new home, so a short outage does not
+count. The table also names the engines without an install command there.
+
+**Red does not mean that `main` is broken.** A vendor changed its installer, or
+its server didn't answer. Nothing waits for this workflow: no merge, no queue,
+no Nightly. Main: Health keeps its one ticket, which names the engine, the
+system and the step that failed, and the next green run closes it.
+
+Whoever maintains the engines' installers (`builtin-acp-engines.ts`,
+`native-engine-installs.ts`) looks at that ticket:
+
+1. Start the workflow again by hand, once.
+2. Red again: compare the vendor's instructions with our command and correct
+   ours, with a changed recipe or, for a new launcher on Windows,
+   `windows-cli-invocation.ts`.
+3. The vendor's own command is broken too: say so in the ticket and leave the
+   recipe. The next green run closes it.
+
+The same jobs fetch GitHub's own tool the way Station does and start it
+([`github-tool-check.ts`](../../scripts/github-tool-check.ts)). Red there means a
+new pin in `github-tool.ts`.
+
+The jobs start no sign-in and receive no repository secrets. GitHub enforces
+[`cache-mode: none`](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax#cache-mode)
+for every job, so a manual or scheduled run can neither restore nor save
+Actions caches. The scripts also remove runner settings from the environment
+they pass to installers and engines. **Never run this check on a computer
+somebody uses.** It runs vendors' installers and requires a disposable
+GitHub-hosted runner.
 
 ### Idle weight and request overhead
 
@@ -2421,7 +2459,7 @@ Station's reported `stationName` with the seeded connection's name, `Station E2E
 The Station chip, the Station page and the Connect dialog show the reported name
 ahead of the label the browser saved, so leaving it alone would show the
 container's hostname. This keeps a Docker container's random name out of
-exact-pixel references without changing readiness or device locality. The runner's synthetic status leaves out `externalEngines`, so while the page is Home (`/`) the handler adds the rows a fresh Linux host publishes for Claude Code and Codex, with the product's own install recipes from `native-engine-installs.ts`, unless the status already carries engine rows. The Gallery also answers Home's remote-work read (`GET /api/environments/ssh/sessions`) with the authorized empty inventory and the two engine cards' setup reads (`GET /acp/registry/{claude,codex}/install-terminal`) as an operator with nothing running. Both fixtures are GET-only, so the host's own refusal of those reads would otherwise be photographed as Home. The Home scenes assert that both Install buttons are enabled and that the remote-work read finished unrefused. The child chat scenes advertise `childWorkSteering` on their handshake and return one empty instruction page for their parent and child, because the SDK checks the capability before it asks for history. Screen-specific status fixtures retain their declared scenarios. The conversation
+exact-pixel references without changing readiness or device locality. The runner's synthetic status leaves out `externalEngines`, so while the page is Home (`/`) the handler adds the rows a fresh Linux host publishes for Claude Code and Codex, with the product's own install recipes from `native-engine-installs.ts`, unless the status already carries engine rows. The Gallery also answers Home's remote-work read (`GET /api/environments/ssh/sessions`) with the authorized empty inventory and the two engine cards' setup reads (`GET /acp/registry/{claude,codex}/install-terminal` and `GET /acp/installation`) as an operator with nothing running. Both fixtures are GET-only, so the host's own refusal of those reads would otherwise be photographed as Home. The Home scenes assert that both Install buttons are enabled and that the remote-work read finished unrefused. The child chat scenes advertise `childWorkSteering` on their handshake and return one empty instruction page for their parent and child, because the SDK checks the capability before it asks for history. Screen-specific status fixtures retain their declared scenarios. The conversation
 resync scenarios retain their route fixtures through the screenshot and recovery
 checks, then release them in per-screen cleanup. Unregistering those routes in
 `afterGoto` lets live polling replace the asserted state before it is photographed.
@@ -2766,9 +2804,11 @@ photographed, recorded per screen as `uiAudit` in `gallery/capture.json`
   this check accepts. A control under an open list (`role="listbox"`) is
   cleared too, when only one of the two is in a list and the list takes the
   press across the whole visible overlap; one that shows through at an edge is
-  reported. Scroll position is not credited, so content a user
-  could scroll clear of a bar is still reported (conservative by design);
-  controls the UA does not render, inside a closed `<details>`, are
+  reported. For the mobile New chat button over the Inbox list and the
+  closed dock over the content view, the floating action must take the
+  centre hit and the remaining scroll must let every control the list
+  scrolls clear that action. Other bar overlaps still count.
+  Controls the UA does not render, inside a closed `<details>`, are
   skipped; accepted limitation: the sheet test trusts markup, so a bar that
   carries `aria-modal="true"` or the `chat-dock` class is treated as a
   sheet), and, at the touch layout (600px wide or less), targets under 44px. Desktop is exempt from

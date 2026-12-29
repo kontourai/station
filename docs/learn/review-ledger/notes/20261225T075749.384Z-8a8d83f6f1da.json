@@ -1,0 +1,13 @@
+{
+  "revision": "228ad851a71bbb85e4bfca85c91a251668119893",
+
+  "notes": [
+    {"path":"docs/guides/responsive-ui.md","note":"One line for the notice under the bottom panel button. The citing pages explain what the list is for, which is unchanged.","inputs":["docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/guides/theming.md","note":"One line for the notice under the bottom panel button. The citing pages explain what the list is for, which is unchanged.","inputs":["docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/patterns/backend.md","note":"One line for the notice under the bottom panel button. The citing pages explain what the list is for, which is unchanged.","inputs":["docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/patterns/frontend.md","note":"One line for the notice under the bottom panel button. The citing pages explain what the list is for, which is unchanged.","inputs":["docs/ui/responsive-action-surfaces.txt"]}
+  ]
+}

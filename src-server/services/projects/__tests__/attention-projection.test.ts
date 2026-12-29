@@ -1,7 +1,10 @@
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { isAcknowledgeableAttentionKind } from '@kontourai/station-contracts/attention';
+import {
+  isAcknowledgeableAttentionKind,
+  needsYou,
+} from '@kontourai/station-contracts/attention';
 import type { Notification } from '@kontourai/station-contracts/notification';
 import { pluginProposalHref } from '@kontourai/station-contracts/plugin';
 import type { ProviderSession } from '@kontourai/station-contracts/provider';
@@ -31,7 +34,11 @@ import {
   SETTLEMENT_SESSION,
   SETTLEMENT_THREAD_ID,
 } from '../../orchestration/__tests__/helpers/request-settlement-fixtures.js';
-import { FileConversationAcknowledgementStore } from '../../orchestration/conversation-acknowledgement-store.js';
+import {
+  FileConversationAcknowledgementStore,
+  PERSONAL_OWNER_ACKNOWLEDGEMENT_KEY,
+} from '../../orchestration/conversation-acknowledgement-store.js';
+import { ConversationWorkStateStore } from '../../orchestration/conversation-work-state-store.js';
 import { projectRequestAnswerability } from '../../orchestration/open-requests.js';
 import { buildOrchestrationSessionSummary } from '../../orchestration/orchestration-session-state.js';
 import { PluginLifecycleProposalService } from '../../plugins/plugin-lifecycle-proposals.js';
@@ -41,6 +48,7 @@ import {
   type PausedGateReviewSource,
 } from '../attention-projection.js';
 import { FileAttentionSnoozeStore } from '../attention-snooze-store.js';
+import { PersonalSnoozes } from '../personal-snoozes.js';
 
 const now = '2026-07-23T12:00:00.000Z';
 const makeOwnerAttentionTempDir = trackTempDirs();
@@ -114,6 +122,7 @@ function makeService(opts: {
   sessionEvents?: Record<string, unknown[]>;
   /** threadIds the read-time projection reports as unanswerable (archive#1745). */
   unanswerable?: string[];
+  failuresSince?: () => string;
   /** archive#1914: the acknowledgement store, and the identity that scopes it. */
   acknowledgementStore?: {
     isOwnerDevice?: (deviceId: string) => boolean;
@@ -289,6 +298,7 @@ function makeService(opts: {
       signInWorkingSince: opts.signInWorkingSince,
       connectedEngine: opts.connectedEngine,
       errorCutOffWork: (threadId) => threadId === 'worked',
+      failuresSince: opts.failuresSince,
     },
   );
 }
@@ -502,6 +512,36 @@ describe('AttentionProjectionService', () => {
         }),
       ]),
     });
+  });
+
+  test('two Sessions of one conversation count once, as one chat', async () => {
+    const { items } = await makeService({
+      sessions: [
+        baseSession({ threadId: 'first', lifecycleState: 'needs_input' }),
+        baseSession({
+          threadId: 'later',
+          conversationId: 'first',
+          lifecycleState: 'needs_input',
+        }),
+        baseSession({
+          threadId: 'paired',
+          conversationId: 'first',
+          lifecycleState: 'needs_input',
+          delegation: { taskId: 'task', environmentKind: 'peer' },
+        }),
+      ],
+    }).list();
+
+    expect(needsYou({ items })).toMatchObject({ requests: 2, chats: 2 });
+    expect(
+      items.map(({ sessionId, conversationId }) => [sessionId, conversationId]),
+    ).toEqual(
+      expect.arrayContaining([
+        ['first', undefined],
+        ['later', 'first'],
+        ['paired', undefined],
+      ]),
+    );
   });
 
   test('filters closed approval notifications and routes project sessions to chat', async () => {
@@ -1399,6 +1439,389 @@ describe('AttentionProjectionService', () => {
       expect(item.title).not.toContain(secretKey);
     });
 
+    describe('work that a restart cut off', () => {
+      const cutOffAt = '2026-12-23T12:00:00.000Z';
+      const cutOff = (overrides: Record<string, unknown> = {}) =>
+        baseSession({
+          threadId: 'thread-cut-off',
+          status: 'closed',
+          lifecycleState: 'needs_input',
+          transitionReason: 'runtime_exit',
+          transitionSource: 'system_recovery',
+          lifecycleChangedAt: cutOffAt,
+          updatedAt: cutOffAt,
+          displayTitle: 'Check the contact pages',
+          ...overrides,
+        });
+      const store = () => {
+        const views = new Map<string, string>();
+        return {
+          views,
+          getMany: (_user: string, ids: readonly string[]) =>
+            new Map(
+              ids.flatMap((id) => {
+                const version = views.get(id);
+                return version ? [[id, version] as const] : [];
+              }),
+            ),
+          acknowledge: (input: { conversationId: string; updatedAt: string }) =>
+            void views.set(input.conversationId, input.updatedAt),
+        };
+      };
+
+      test('chats of one restart carry one mark, and each of them counts', async () => {
+        const chat = (name: string, at: string) =>
+          cutOff({
+            threadId: name,
+            conversationId: `chat-${name}`,
+            lifecycleChangedAt: at,
+            updatedAt: at,
+          });
+        const { items, needsYouCount } = await makeService({
+          sessions: [
+            chat('first', cutOffAt),
+            chat('second', '2026-12-23T12:01:30.000Z'),
+            chat('third', '2026-12-23T12:03:00.000Z'),
+            chat('later', '2026-12-23T12:06:00.000Z'),
+          ],
+        }).list();
+        expect(needsYouCount).toBe(4);
+        const mark = (name: string) =>
+          items.find(({ id }) => id.endsWith(`:${name}`))?.restart;
+        expect(mark('first')).toBeTruthy();
+        expect(mark('second')).toBe(mark('first'));
+        expect(mark('third')).toBe(mark('first'));
+        expect(mark('later')).toBeUndefined();
+      });
+
+      describe('a follow-up that is due', () => {
+        const due = {
+          id: 'f1',
+          next: 'Send the invoice',
+          owner: 'Sam',
+          due: '2026-12-23T09:00:00.000Z',
+          createdAt: '2026-12-20T09:00:00.000Z',
+          project: 'billing-api',
+          about: 'Approve the invoice migration',
+          taskId: 'task-1',
+        };
+
+        test('is listed and counted once', async () => {
+          const viewer = {
+            dueFollowUps: () => [due],
+          };
+          const service = makeService({
+            // Its own alert is an update, never a second entry in the number.
+            notifications: [
+              {
+                id: 'alert',
+                source: 'work-follow-up',
+                category: 'work-follow-up',
+                title: 'Work needs attention',
+                status: 'delivered',
+                priority: 'normal',
+                createdAt: due.due,
+                updatedAt: due.due,
+              },
+            ],
+          });
+          const { items, needsYouCount, needsYouCountByProject } =
+            await service.list(undefined, viewer);
+          expect(items).toEqual([
+            expect.objectContaining({
+              kind: 'follow-up-due',
+              title: 'Send the invoice',
+              body: 'Approve the invoice migration',
+              owner: 'Sam',
+              openHref: '/tasks/task-1',
+            }),
+          ]);
+          expect(needsYouCount).toBe(1);
+          expect(needsYouCountByProject).toEqual({ 'billing-api': 1 });
+        });
+
+        test('that cannot be read leaves the other entries listed', async () => {
+          const { needsYouCount } = await makeService({
+            sessions: [cutOff()],
+          }).list(undefined, {
+            dueFollowUps: () => {
+              throw new Error('unreadable');
+            },
+          });
+          expect(needsYouCount).toBe(1);
+        });
+      });
+
+      describe('a failed chat in the number', () => {
+        const failed = (overrides: Record<string, unknown> = {}) =>
+          cutOff({
+            status: 'idle',
+            lifecycleState: 'failed',
+            transitionReason: undefined,
+            transitionSource: undefined,
+            conversationId: 'chat-1',
+            // The chat can change after it failed, a rename for one.
+            updatedAt: '2026-12-23T15:00:00.000Z',
+            ...overrides,
+          });
+
+        test('leaves once the person opens the chat after it failed', async () => {
+          const acknowledgementStore = store();
+          const service = makeService({
+            sessions: [failed()],
+            acknowledgementStore,
+          });
+          acknowledgementStore.views.set('chat-1', '2026-12-23T11:59:59.000Z');
+          expect((await service.list()).needsYouCount).toBe(1);
+          acknowledgementStore.views.set('chat-1', cutOffAt);
+          expect((await service.list()).needsYouCount).toBe(0);
+        });
+
+        test('for want of a sign-in stays when the chat is opened, until it is marked done', async () => {
+          const acknowledgementStore = store();
+          const service = makeService({
+            sessions: [failed({ failureCode: 'engine-sign-in-required' })],
+            acknowledgementStore,
+          });
+          acknowledgementStore.views.set('chat-1', cutOffAt);
+          const { items, needsYouCount } = await service.list();
+          expect(needsYouCount).toBe(1);
+          await service.acknowledge(items[0]!.id);
+          expect((await service.list()).needsYouCount).toBe(0);
+        });
+
+        test('counts again when the same chat fails after that', async () => {
+          const acknowledgementStore = store();
+          acknowledgementStore.views.set('chat-1', cutOffAt);
+          const { needsYouCount } = await makeService({
+            sessions: [
+              failed({ lifecycleChangedAt: '2026-12-23T16:00:00.000Z' }),
+            ],
+            acknowledgementStore,
+          }).list();
+          expect(needsYouCount).toBe(1);
+        });
+
+        test('from before the counting began is listed and not counted', async () => {
+          const old = Array.from({ length: 40 }, (_, index) =>
+            failed({
+              threadId: `old-${index}`,
+              conversationId: `old-chat-${index}`,
+            }),
+          );
+          const { items, needsYouCount, needsYouCountByProject } =
+            await makeService({
+              sessions: [
+                ...old,
+                cutOff({ threadId: 'old-cut-off' }),
+                failed({
+                  threadId: 'new',
+                  conversationId: 'new-chat',
+                  lifecycleChangedAt: '2026-12-23T14:00:00.000Z',
+                }),
+              ],
+              failuresSince: () => '2026-12-23T13:00:00.000Z',
+            }).list();
+          expect(needsYouCount).toBe(1);
+          expect(needsYouCountByProject).toEqual({});
+          expect(items.filter((item) => item.earlier)).toHaveLength(41);
+          expect(items.find((item) => !item.earlier)?.id).toBe(
+            'session-failed:new',
+          );
+        });
+
+        test('an unreadable counting record does not take the list down', async () => {
+          const { needsYouCount } = await makeService({
+            sessions: [failed()],
+            failuresSince: () => {
+              throw new Error('unreadable');
+            },
+          }).list();
+          expect(needsYouCount).toBe(1);
+        });
+      });
+
+      test('is listed by name as interrupted, though the connection is closed', async () => {
+        const { items, needsYouCount } = await makeService({
+          sessions: [cutOff({ interruptedWork: 'working' })],
+        }).list();
+        expect(needsYouCount).toBe(1);
+        expect(items[0]).toEqual(
+          expect.objectContaining({
+            kind: 'needs_input',
+            title: 'Check the contact pages',
+            body: 'Station restarted while this was running.',
+            interrupted: { conversationId: 'thread-cut-off' },
+          }),
+        );
+      });
+
+      test('is listed too while its engine is out of reach: continuing does not need it', async () => {
+        const { items, needsYouCount } = await makeService({
+          sessions: [cutOff()],
+          unanswerable: ['thread-cut-off'],
+        }).list();
+        expect(needsYouCount).toBe(1);
+        expect(items[0]).toMatchObject({
+          title: 'Check the contact pages',
+          interrupted: { conversationId: 'thread-cut-off' },
+        });
+      });
+
+      test.each([
+        ['waiting', 'Station restarted before you answered.'],
+        ['working', 'Station restarted while this was running.'],
+        ['agentStopped', 'The agent stopped while this was running.'],
+        ['agentStoppedWaiting', 'The agent stopped before you answered.'],
+        [undefined, undefined],
+      ] as const)(
+        'says what cut it off (%s), without repeating what it asked for',
+        async (interruptedWork, sentence) => {
+          const { items, needsYouCount } = await makeService({
+            sessions: [cutOff({ interruptedWork })],
+            sessionEvents: {
+              'thread-cut-off': [
+                requestOpened({ title: 'npm run publish-site' }),
+                requestResolved({
+                  status: 'expired',
+                  createdAt: cutOffAt,
+                  response: { reason: 'turn-interrupted' },
+                }),
+              ],
+            },
+          }).list();
+          expect(needsYouCount).toBe(1);
+          expect(items[0]).toMatchObject({
+            title: 'Check the contact pages',
+            interrupted: { conversationId: 'thread-cut-off' },
+          });
+          expect(items[0]?.body).toBe(sentence);
+          expect(JSON.stringify(items[0])).not.toContain('publish-site');
+          expect(items[0]).not.toHaveProperty('requestReference');
+        },
+      );
+
+      test('stays when the person only opens the chat', async () => {
+        const acknowledgementStore = store();
+        const service = makeService({
+          sessions: [cutOff({ conversationId: 'chat-1' })],
+          acknowledgementStore,
+        });
+        acknowledgementStore.views.set('chat-1', '2026-12-23T13:00:00.000Z');
+        const { items, needsYouCount } = await service.list();
+        expect(needsYouCount).toBe(1);
+        expect(items[0]).not.toHaveProperty('acknowledgedAt');
+      });
+
+      test('an automation that is paused or deleted takes its own cut-off chats along, and nothing else', async () => {
+        const acknowledgementStore = store();
+        const sessions = (later?: string) => [
+          cutOff({
+            conversationId: 'chat-automation',
+            ...(later ? { lifecycleChangedAt: later, updatedAt: later } : {}),
+          }),
+          cutOff({ threadId: 'thread-mine', conversationId: 'chat-mine' }),
+          baseSession({
+            threadId: 'thread-asks',
+            conversationId: 'chat-asks',
+            status: 'ready',
+            lifecycleState: 'review_pending',
+          }),
+        ];
+        const asks = {
+          'thread-asks': [
+            requestOpened({
+              requestId: 'open-question',
+              requestType: 'input',
+              title: 'Which gate?',
+            }),
+          ],
+        };
+        const now = (later?: string) =>
+          makeService({
+            sessions: sessions(later),
+            sessionEvents: asks,
+            acknowledgementStore,
+          });
+        const waiting = async (service = now()) =>
+          (await service.list()).items
+            .filter((item) => !item.acknowledgedAt)
+            .map((item) => item.sessionId)
+            .sort();
+        const everything = ['thread-asks', 'thread-cut-off', 'thread-mine'];
+        expect(await waiting()).toEqual(everything);
+        await now().acknowledgeCutOffChats([]);
+        expect(await waiting()).toEqual(everything);
+        // The open question is still one, also in a chat that is named.
+        await now().acknowledgeCutOffChats(['chat-automation', 'chat-asks']);
+        expect(await waiting()).toEqual(['thread-asks', 'thread-mine']);
+        expect(await waiting(now('2026-12-24T08:00:00.000Z'))).toEqual(
+          everything,
+        );
+      });
+
+      test('leaves once it is marked done, until another restart cuts it off', async () => {
+        const acknowledgementStore = store();
+        const sessions = (overrides: Record<string, unknown> = {}) => [
+          cutOff({ conversationId: 'chat-1', ...overrides }),
+        ];
+        const now = (overrides?: Record<string, unknown>) =>
+          makeService({ sessions: sessions(overrides), acknowledgementStore });
+        expect(await now().acknowledge('needs_input:thread-cut-off')).toBe(
+          true,
+        );
+        expect((await now().list()).needsYouCount).toBe(0);
+        // The chat's row changes for other reasons too; that is no new restart.
+        const touched = { updatedAt: '2026-12-23T12:30:00.000Z' };
+        expect((await now(touched).list()).needsYouCount).toBe(0);
+        const again = '2026-12-23T14:00:00.000Z';
+        expect(
+          (await now({ lifecycleChangedAt: again, updatedAt: again }).list())
+            .needsYouCount,
+        ).toBe(1);
+      });
+
+      test('leaves once the person continues or writes in the chat', async () => {
+        const { needsYouCount } = await makeService({
+          sessions: [
+            cutOff({
+              status: 'running',
+              lifecycleState: 'running',
+              transitionReason: 'turn_started',
+              transitionSource: 'user_action',
+            }),
+          ],
+        }).list();
+        expect(needsYouCount).toBe(0);
+      });
+
+      test('a second restart during Continue leaves one entry, the newer one', async () => {
+        const again = '2026-12-23T12:20:00.000Z';
+        const { items, needsYouCount } = await makeService({
+          sessions: [
+            cutOff({ conversationId: 'chat-1' }),
+            cutOff({
+              threadId: 'thread-continued',
+              conversationId: 'chat-1',
+              lifecycleChangedAt: again,
+              updatedAt: again,
+            }),
+          ],
+        }).list();
+        expect(needsYouCount).toBe(1);
+        expect(items.map(({ id }) => id)).toEqual([
+          'needs_input:thread-continued',
+        ]);
+      });
+
+      test('is not listed once a newer session carries the chat on', async () => {
+        const { items } = await makeService({
+          sessions: [cutOff({ currentSessionId: 'thread-next' })],
+        }).list();
+        expect(items).toEqual([]);
+      });
+    });
+
     test('the no-open-request fallback yields an honest minimal needs_input item (no implied detail)', async () => {
       const projection = makeService({
         sessions: [
@@ -1537,6 +1960,78 @@ describe('AttentionProjectionService', () => {
         kind: 'review_pending',
         requestInstanceId: 'event:new-opening',
       });
+    });
+
+    test('a question that arrives as an approval is listed as a question, with the name of its engine', async () => {
+      const threadId = 'briefing';
+      const where = 'Which meeting point should I include?';
+      const { items } = await makeService({
+        connectedEngine: () => ({
+          id: 'opencode',
+          name: 'OpenCode',
+          signInRefused: false,
+        }),
+        notifications: [
+          registryApproval({
+            metadata: {
+              requestKind: 'orchestration',
+              threadId,
+              sessionId: threadId,
+              requestId: 'req-1',
+              requestEventId: 'asked',
+            },
+          }),
+        ],
+        sessions: [
+          baseSession({
+            threadId,
+            provider: 'acp' as never,
+            lifecycleState: 'review_pending',
+          }),
+        ],
+        sessionEvents: {
+          [threadId]: [
+            requestOpened({
+              threadId,
+              eventId: 'asked',
+              title: where,
+              payload: {
+                toolName: 'question',
+                inputRequest: {
+                  schema: 'station.input-request/v1',
+                  source: 'harness:opencode',
+                  requester: 'OpenCode',
+                  message: 'The agent has questions for you',
+                  body: {
+                    kind: 'form',
+                    fields: [
+                      {
+                        name: 'q',
+                        header: 'Meeting point',
+                        title: where,
+                        kind: 'choice',
+                        required: true,
+                        options: [
+                          { value: 'a', label: 'North gate' },
+                          { value: 'b', label: 'South gate' },
+                        ],
+                      },
+                    ],
+                  },
+                },
+              },
+            }),
+          ],
+        },
+      }).list();
+      expect(items).toHaveLength(1);
+      expect(items[0]).toMatchObject({
+        kind: 'approval',
+        asksQuestion: true,
+        title: where,
+        engineName: 'OpenCode',
+      });
+      expect(items[0]).not.toHaveProperty('body');
     });
 
     test('a live orchestration-kind approval notification converges onto the same evidenced presentation as the lifecycle path', async () => {
@@ -1865,11 +2360,12 @@ describe('AttentionProjectionService', () => {
         earlierFailureThreadIds: ['chat', 'first-run'],
       });
 
-      // It needs the person who runs the Station, once for each engine.
+      // It needs the person who runs the Station, once for each engine; the chat
+      // that failed for another cause needs whoever it belongs to.
       const needing = async (isOperator: boolean) =>
         (await service.list(undefined, { isOperator })).needsYouCount;
-      expect(await needing(true)).toBe(2);
-      expect(await needing(false)).toBe(0);
+      expect(await needing(true)).toBe(3);
+      expect(await needing(false)).toBe(3);
       // Anybody else still has the row that says why their chat stopped: its
       // failed-turn notice is not shown beside it.
       const theirs = await service.list(undefined, { isOperator: false });
@@ -1904,7 +2400,11 @@ describe('AttentionProjectionService', () => {
         isOperator: true,
       });
       expect(items).toHaveLength(3);
-      expect(needsYouCount).toBe(1);
+      // Each chat that failed counts; only one of them for a sign-in.
+      expect(needsYouCount).toBe(3);
+      expect(
+        items.filter((item) => 'signInNeeded' in item && item.signInNeeded),
+      ).toHaveLength(1);
       expect(
         items.find(({ id }) => id === 'session-failed:on-cursor'),
       ).toMatchObject({
@@ -2076,7 +2576,7 @@ describe('AttentionProjectionService', () => {
           // the UI already renders as the row's eyebrow. This fixture has no
           // `displayTitle`, so it reads the honest absence — never the
           // thread id (archive#3139).
-          title: 'Untitled session',
+          title: 'New chat',
           body: 'Engine exited with code 1',
           sessionId: 'thread-boom',
           openHref: '/?chat=thread-boom&dock=open',
@@ -2261,7 +2761,7 @@ describe('AttentionProjectionService', () => {
         expect(bare).toEqual(
           expect.objectContaining({
             sessionId: 'thread-bare',
-            title: 'Untitled session',
+            title: 'New chat',
             engine: 'codex',
           }),
         );
@@ -2294,8 +2794,8 @@ describe('AttentionProjectionService', () => {
             item.title,
           ]),
         ).toEqual([
-          ['external:claude:5dfa0c9e', 'Untitled session'],
-          ['external:claude:77aa01bb', 'Untitled session'],
+          ['external:claude:5dfa0c9e', 'New chat'],
+          ['external:claude:77aa01bb', 'New chat'],
         ]);
       });
 
@@ -2422,8 +2922,8 @@ describe('AttentionProjectionService', () => {
   });
 
   describe('station#1914: session-failed items are clearable', () => {
-    describe('terminality suppression — a dead engine binding is hopeless', () => {
-      test('a session whose engine binding is dead contributes nothing actionable', async () => {
+    describe('a lost engine session is a failure like any other', () => {
+      test('a session whose engine binding is dead is listed and counted, as the chat list does', async () => {
         const service = makeService({
           sessions: [
             baseSession({
@@ -2437,8 +2937,13 @@ describe('AttentionProjectionService', () => {
 
         const result = await service.list();
 
-        expect(result.pendingCount).toBe(0);
-        expect(result.items).toEqual([]);
+        expect(result.needsYouCount).toBe(1);
+        expect(result.items).toEqual([
+          expect.objectContaining({
+            kind: 'session-failed',
+            body: 'No conversation found with session ID: abc',
+          }),
+        ]);
       });
 
       // archive#1827/#1904: `error` stays retryable and must keep surfacing —
@@ -2503,8 +3008,9 @@ describe('AttentionProjectionService', () => {
         const result = await service.list();
         expect(result.items).toHaveLength(3);
         expect(getMany).toHaveBeenCalledTimes(1);
+        // The entries, and the chats whose opening settles a failure.
         expect(new Set(getMany.mock.calls[0][1])).toEqual(
-          new Set(result.items.map((item) => item.id)),
+          new Set([...result.items.map((item) => item.id), 'a', 'b', 'c']),
         );
       });
 
@@ -2926,6 +3432,38 @@ describe('AttentionProjectionService', () => {
  * the whole agreement, shape by shape.
  */
 describe('the bell agrees with the client fold (station#3227 B1)', () => {
+  test('a queue held for a model is one item however many wait, gone once it moves', async () => {
+    const held = {
+      threadId: 'thread-held',
+      lifecycleState: 'idle' as const,
+      status: 'ready' as const,
+      hasActiveTurn: false,
+    };
+    const waiting = await makeService({
+      sessions: [baseSession({ ...held, heldQueue: { model: 'opus' } })],
+    }).list();
+    expect(waiting.items).toMatchObject([
+      {
+        id: 'needs_input:thread-held',
+        kind: 'needs_input',
+        openHref: '/?chat=thread-held&dock=open',
+      },
+    ]);
+    // Settled, or not asking yet because a turn still runs.
+    for (const sessions of [
+      [baseSession(held)],
+      [
+        baseSession({
+          ...held,
+          lifecycleState: 'running',
+          hasActiveTurn: true,
+          heldQueue: { model: 'opus' },
+        }),
+      ],
+    ])
+      expect((await makeService({ sessions }).list()).items).toEqual([]);
+  });
+
   describe('a blocked session projects the waiting-on-you item', () => {
     test('a bare blocked session projects needs_input, saying it is blocked and why', async () => {
       const service = makeService({
@@ -3061,9 +3599,9 @@ describe('the bell agrees with the client fold (station#3227 B1)', () => {
   /*
    * THE AGREEMENT MATRIX. For every lifecycleState × status × pendingReview ×
    * answerability shape, what this projection emits must be the shared
-   * disposition's rendering plus exactly the three documented local rules:
-   * the `answerable` suppression on awaiting items (archive#1745), the `dead`-binding
-   * suppression on failures (archive#1914), and request-outranks-failure (archive#1548).
+   * disposition's rendering plus exactly the two documented local rules:
+   * the `answerable` suppression on awaiting items (archive#1745) and
+   * request-outranks-failure (archive#1548).
    * The client fold's own matrix test asserts its labels against the SAME
    * shared fold, so the two surfaces agreeing is transitive through these two
    * pins — a predicate that stops consulting the fold reds here with the
@@ -3143,9 +3681,7 @@ describe('the bell agrees with the client fold (station#3227 B1)', () => {
           expected =
             answerable && shape.pendingReview
               ? ['review_pending'] // archive#1548: the open request outranks the bare failure
-              : shape.status !== 'dead'
-                ? ['session-failed']
-                : []; // archive#1914: a dead binding is hopeless
+              : ['session-failed'];
         } else if (disposition.state === 'awaiting') {
           expected = answerable
             ? [disposition.via === 'blocked' ? 'needs_input' : disposition.via]
@@ -4185,7 +4721,10 @@ describe('#3071: a request its interrupted turn left behind is not an approval',
       ]);
       // The interruption itself still needs the user (to continue); what is
       // gone is the approval: no review_pending item, no request to answer.
-      expect(withRequest.items).toEqual(withoutRequest.items);
+      // Its text may say that the request ended; nothing else differs.
+      const withoutText = ({ items }: typeof withRequest) =>
+        items.map(({ body: _body, ...item }) => item);
+      expect(withoutText(withRequest)).toEqual(withoutText(withoutRequest));
       expect(withRequest.pendingCount).toBe(withoutRequest.pendingCount);
       expect(withRequest.items).toHaveLength(1);
       expect(withRequest.items[0]).toMatchObject({ kind: 'needs_input' });
@@ -4198,6 +4737,11 @@ describe('#3071: a request its interrupted turn left behind is not an approval',
 
 describe('versioned attention snooze', () => {
   const tempDir = trackTempDirs();
+  const personalSnoozes = (home: string) =>
+    new PersonalSnoozes(
+      new ConversationWorkStateStore(home),
+      new FileAttentionSnoozeStore(home),
+    );
   async function fixture() {
     const home = tempDir('attention-snooze-');
     const registry = new FeaturePreviewRegistry(
@@ -4212,7 +4756,7 @@ describe('versioned attention snooze', () => {
     await registry.setEnabled('attention-snooze', true);
     let clock = Date.parse(now);
     const snoozing = {
-      store: new FileAttentionSnoozeStore(home),
+      store: personalSnoozes(home),
       preview,
       now: () => clock,
     };
@@ -4313,23 +4857,23 @@ describe('versioned attention snooze', () => {
     await makeService(f).snooze(id, until);
     const restarted = makeService({
       ...f,
-      snoozing: { ...f.snoozing, store: new FileAttentionSnoozeStore(f.home) },
+      snoozing: { ...f.snoozing, store: personalSnoozes(f.home) },
     });
     expect((await restarted.list()).pendingCount).toBe(0);
-    restarted.unsnooze(id);
-    restarted.unsnooze(id);
+    await restarted.unsnooze(id);
+    await restarted.unsnooze(id);
     expect((await restarted.list()).pendingCount).toBe(1);
   });
 
   test('per-request users share no snooze or unsnooze state', async () => {
     const f = await fixture();
     const service = makeService(f);
-    const a = sessionReadAuthorityFromRequest('a', undefined, undefined);
-    const b = sessionReadAuthorityFromRequest('b', undefined, undefined);
+    const a = sessionReadAuthorityFromRequest('human:a', undefined, undefined);
+    const b = sessionReadAuthorityFromRequest('human:b', undefined, undefined);
     await service.snooze(id, until, a);
     expect((await service.list(a)).pendingCount).toBe(0);
     expect((await service.list(b)).pendingCount).toBe(1);
-    service.unsnooze(id, b);
+    await service.unsnooze(id, b);
     expect((await service.list(a)).pendingCount).toBe(0);
   });
 
@@ -4348,10 +4892,13 @@ describe('versioned attention snooze', () => {
     const item = (await service.list()).items[0]!;
     expect(item.kind).toBe('setup-incomplete');
     expect(await service.acknowledge(item.id)).toBe(false);
-    await service.snooze(item.id, until);
+    // It is dated when the Station noticed it, which is really now.
+    f.advance(Date.now() - Date.parse(now));
+    const later = new Date(Date.now() + 3_600_000).toISOString();
+    await service.snooze(item.id, later);
     expect(await service.list()).toMatchObject({
       pendingCount: 0,
-      items: [{ snoozedUntil: until }],
+      items: [{ snoozedUntil: later }],
     });
   });
 
@@ -4404,25 +4951,132 @@ describe('versioned attention snooze', () => {
     ).toBe(true);
   });
 
-  test('writes prune expired entries across users without disturbing active snoozes', async () => {
+  test('one snooze quiets every open request of a chat, and a new one brings all back', async () => {
     const f = await fixture();
-    const service = makeService(f);
-    await service.snooze(
-      id,
-      until,
-      sessionReadAuthorityFromRequest('expired', undefined, undefined),
-    );
-    f.advance(3_600_000);
-    await service.snooze(id, '2026-07-23T14:00:00.000Z');
-    const data = JSON.parse(
-      readFileSync(join(f.home, 'attention-snoozes.json'), 'utf8'),
-    );
-    expect(data.snoozes).not.toHaveProperty('expired');
-    // The fixture's reader is the Station owner unless a test names another.
-    expect(data.snoozes[LOCAL_OPERATOR_PRINCIPAL_ID][id]).toEqual({
-      version: now,
-      until: '2026-07-23T14:00:00.000Z',
+    Object.assign(f.sessions[0], { lifecycleState: 'running' });
+    const request = (name: string, at = now) =>
+      registryApproval({
+        id: name,
+        createdAt: at,
+        updatedAt: at,
+        metadata: {
+          requestKind: 'registry',
+          approvalId: name,
+          sessionId: 'snooze',
+        },
+      });
+    const notifications = [request('first'), request('second')];
+    const service = makeService({
+      ...f,
+      notifications,
+      approvalRegistry: { has: () => true },
     });
+    const { items, needsYouCount } = await service.list();
+    // Both are listed; their chat counts once.
+    expect(items).toHaveLength(2);
+    expect(needsYouCount).toBe(1);
+    await service.snooze(items[0].id, until);
+    expect((await service.list()).needsYouCount).toBe(0);
+
+    notifications.push(request('third', '2026-07-23T12:01:00.000Z'));
+    const again = await service.list();
+    expect(again.items.filter((item) => !item.snoozedUntil)).toHaveLength(3);
+    expect(again.needsYouCount).toBe(1);
+  });
+
+  test("an engine's missing sign-in and the chat it was found in are put off apart", async () => {
+    const f = await fixture();
+    Object.assign(f.sessions[0], {
+      provider: 'claude',
+      lifecycleState: 'failed',
+      lifecycleChangedAt: now,
+      failureCode: 'engine-sign-in-required',
+    });
+    // A later session of the same chat asks something.
+    f.sessions.push(
+      baseSession({ threadId: 'asks', conversationId: 'snooze' }),
+    );
+    const service = makeService({
+      ...f,
+      notifications: [
+        registryApproval({
+          id: 'approval',
+          createdAt: now,
+          updatedAt: now,
+          metadata: {
+            requestKind: 'registry',
+            approvalId: 'approval',
+            sessionId: 'asks',
+          },
+        }),
+      ],
+      approvalRegistry: { has: () => true },
+    });
+    const operator = { isOperator: true };
+    const waiting = async () =>
+      (await service.list(undefined, operator)).items
+        .filter((item) => !item.snoozedUntil)
+        .map(({ kind }) => kind)
+        .sort();
+    expect(await waiting()).toEqual(['approval', 'session-failed']);
+    const { items } = await service.list(undefined, operator);
+    const id = (kind: string) =>
+      items.find((item) => item.kind === kind)?.id ?? '';
+
+    await service.snooze(id('approval'), until, undefined, operator);
+    expect(await waiting()).toEqual(['session-failed']);
+    await service.unsnooze(id('approval'), undefined, operator);
+    await service.snooze(id('session-failed'), until, undefined, operator);
+    expect(await waiting()).toEqual(['approval']);
+  });
+
+  test('a finished answer leaves the chat snoozed, a new failure wakes it', async () => {
+    const f = await fixture();
+    Object.assign(f.sessions[0], {
+      lifecycleState: 'running',
+      conversationId: 'chat',
+      lifecycleChangedAt: now,
+    });
+    const notifications = [
+      registryApproval({
+        metadata: {
+          requestKind: 'registry',
+          approvalId: 'asked-before',
+          sessionId: 'snooze',
+        },
+      }),
+    ];
+    const service = makeService({
+      ...f,
+      notifications,
+      approvalRegistry: { has: () => true },
+    });
+    const [approval] = (await service.list()).items;
+    expect(approval).toMatchObject({ kind: 'approval', sessionId: 'snooze' });
+    expect(await service.snooze(approval.id, until)).toBe(until);
+
+    // The answer beside the open request is done: nothing new to decide.
+    Object.assign(f.sessions[0], {
+      lifecycleState: 'completed',
+      lifecycleChangedAt: '2026-07-23T12:01:00.000Z',
+      updatedAt: '2026-07-23T12:01:00.000Z',
+    });
+    expect((await service.list()).needsYouCount).toBe(0);
+
+    notifications.length = 0;
+    Object.assign(f.sessions[0], {
+      lifecycleState: 'failed',
+      lifecycleChangedAt: '2026-07-23T12:02:00.000Z',
+      updatedAt: '2026-07-23T12:02:00.000Z',
+    });
+    const awake = (await service.list()).items;
+    expect(awake.map(({ kind }) => kind)).toEqual(['session-failed']);
+    expect(awake[0]).not.toHaveProperty('snoozedUntil');
+    expect(
+      new ConversationWorkStateStore(f.home).readSnoozes(
+        PERSONAL_OWNER_ACKNOWLEDGEMENT_KEY,
+      ).chat.until,
+    ).toBeNull();
   });
 
   test('changing the preview choice gates direct mutations and read decoration', async () => {
@@ -4434,7 +5088,9 @@ describe('versioned attention snooze', () => {
     await expect(service.snooze(id, until)).rejects.toThrow(
       'Enable Attention snooze',
     );
-    expect(() => service.unsnooze(id)).toThrow('Enable Attention snooze');
+    await expect(service.unsnooze(id)).rejects.toThrow(
+      'Enable Attention snooze',
+    );
     await f.registry.setEnabled('attention-snooze', true);
     expect((await service.list()).pendingCount).toBe(0);
   });

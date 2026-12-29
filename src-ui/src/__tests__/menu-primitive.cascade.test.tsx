@@ -264,12 +264,14 @@ vi.mock('../contexts/NavigationContext', () => {
 
 import { ChatDockHeaderMoreMenu } from '../components/chat-dock/ChatDockHeaderMoreMenu';
 import { DockPlacementControl } from '../components/chat-dock/DockPlacementControl';
+import { warmFoldedRegionMenu } from '../components/header/__tests__/warmFoldedRegionMenu';
 import { HelpMenu } from '../components/header/HelpMenu';
 import OverflowMenu from '../components/header/OverflowMenu';
 import { ProfileMenu } from '../components/header/ProfileMenu';
 import { RegionToolbarControls } from '../components/header/RegionToolbarControls';
 import { ProjectSidebarApps } from '../components/project-sidebar/ProjectSidebarApps';
 import type { DockShellChrome } from '../hooks/useDockShellChrome';
+import { warmRegionTabs } from '../workspace-panes/__tests__/warmRegionTabs';
 import { RegionChromeBar } from '../workspace-panes/RegionChromeBar';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -514,6 +516,7 @@ function moveMenuChrome(): DockShellChrome {
     liveDragHeight: null,
     setLiveDragHeight: noop,
     isCollapsedDragPreview: false,
+    isClosedWithoutBar: false,
     toolbarHeight: 46,
     collapsedHeight: 38,
     isMobile: false,
@@ -804,6 +807,8 @@ async function measure(
 
 const chromiumAvailable = chromiumIsInstalled(REPO_ROOT);
 
+beforeAll(warmRegionTabs, 90_000);
+beforeAll(warmFoldedRegionMenu, 90_000);
 describe.skipIf(!chromiumAvailable)(
   'every menu in the shell resolves to one spec (#1552 D4)',
   () => {

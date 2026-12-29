@@ -506,6 +506,11 @@ Starter Work uses `prepareStarterManualIntent` to bind one operation to an exact
 run before activation. Its durable index admits 100 identities without eviction,
 checks replay before capacity, and exposes activate/release only to the owner.
 Pre-invocation restart reclaims that run; possible invocation stays indeterminate.
+A run that a stop or a crash cut off is recorded as `interrupted` and is never
+started again. Once interrupted-turn recovery has finished, the scheduler reads
+the run's chat ([reader](../../../src-server/services/scheduling/interrupted-scheduled-runs.ts))
+at start, when a turn starts or ends and on its tick. While the turn that Continue
+started goes on, the run is running again; then it takes that turn's result. It reads only, and only while such a run exists.
 Recovery reads the stored Starter operation identity rather than reconstructing
 one from a newer UI definition.
 

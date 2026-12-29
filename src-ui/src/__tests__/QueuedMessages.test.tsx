@@ -2,7 +2,11 @@
  * @vitest-environment jsdom
  */
 
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import type {
+  ChatAttachmentKind,
+  QueuedChatAttachmentDescriptor,
+} from '@kontourai/station-contracts/chat-attachment';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const moveUpMock = vi.fn();
@@ -25,6 +29,7 @@ vi.mock('../hooks/useQueuedMessages', () => ({
 }));
 
 import { QueuedMessages } from '../components/chat/QueuedMessages';
+import { QueueMessageActions } from '../components/chat/QueueMessageActions';
 
 function renderQueue(ui: Parameters<typeof render>[0]) {
   const result = render(ui);
@@ -57,7 +62,7 @@ it('retains legacy input for destination review without exposing send or steer',
 });
 
 it.each([undefined, 'indeterminate'] as const)(
-  'missing steering support hides Send-as-steer and Retry-steering (%s), while follow-up Retry works',
+  'missing steering support hides Send-as-steer and Retry-steering (%s), while sending the follow-up now works',
   (delivery) => {
     const onRetry = vi.fn();
     const onSteer = vi.fn(async () => true);
@@ -80,9 +85,7 @@ it.each([undefined, 'indeterminate'] as const)(
     ).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Send as steer' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Retry steering' })).toBeNull();
-    fireEvent.click(
-      screen.getByRole('button', { name: 'Retry the queued message' }),
-    );
+    fireEvent.click(screen.getByRole('button', { name: 'Send now' }));
     expect(onRetry).toHaveBeenCalledTimes(1);
     expect(onSteer).not.toHaveBeenCalled();
   },
@@ -124,7 +127,7 @@ describe('one queue surface: the outbox joins the pending list', () => {
         outbox={{
           count: 3,
           needsReview: true,
-          notSent: false,
+          notSent: 0,
           node: <div className="queued-message">held in a closed window</div>,
         }}
       />,
@@ -154,7 +157,7 @@ describe('one queue surface: the outbox joins the pending list', () => {
         outbox={{
           count: 1,
           needsReview: false,
-          notSent: false,
+          notSent: 0,
           node: <div className="queued-message">offline send</div>,
         }}
       />,
@@ -172,7 +175,7 @@ describe('one queue surface: the outbox joins the pending list', () => {
         outbox={{
           count: 1,
           needsReview: false,
-          notSent: false,
+          notSent: 0,
           node: <div className="queued-message">offline send</div>,
         }}
       />,
@@ -249,10 +252,13 @@ describe('one send order and one count across the list', () => {
         screen.getAllByText('A message waits for your answer: who sent it?'),
       ).toHaveLength(1);
       // Open, it stands in the list once, not twice.
-      fireEvent.click(screen.getByRole('button', { name: /Queue · / }));
+      fireEvent.click(screen.getByRole('button', { name: 'Waiting · 1' }));
+      const dialog = screen.getByRole('dialog', { name: 'Waiting messages' });
       expect(
-        screen.getAllByText('A message waits for your answer: who sent it?'),
-      ).toHaveLength(1);
+        dialog.contains(
+          screen.getByText('A message waits for your answer: who sent it?'),
+        ),
+      ).toBe(true);
     } finally {
       toolbar.remove();
     }
@@ -267,9 +273,49 @@ describe('one send order and one count across the list', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Continue queue…' }));
     expect(inbox.onRemove).not.toHaveBeenCalled();
     fireEvent.click(
-      screen.getByRole('button', { name: 'Dismiss and continue' }),
+      screen.getByRole('button', { name: 'Discard and continue' }),
     );
     expect(inbox.onRemove).toHaveBeenCalledExactlyOnceWith('uncertain');
+  });
+
+  it('keeps an engine wait on the message, with no retry or failure prompt', () => {
+    const entry = {
+      conversationId: 'c1',
+      clientTurnId: 'cold',
+      message: 'Check the delivery date',
+      kind: 'follow-up' as const,
+      state: 'queued' as const,
+      position: 1,
+      ownedByCaller: true,
+      createdAt: '2026-10-21T00:00:00Z',
+      updatedAt: '2026-10-21T00:00:00Z',
+    };
+    const inbox = { ...held([]), entries: [entry] };
+    const { rerender } = renderQueue(
+      <QueuedMessages sessionId="s1" messages={[]} held={inbox} />,
+    );
+    const original = screen.getByText(entry.message).closest('.queued-message');
+    expect(original).not.toBeNull();
+    const waiting = {
+      ...entry,
+      reasonCode: 'engine_starting',
+      reason: 'Waiting for OpenCode to start',
+    };
+    rerender(
+      <QueuedMessages
+        sessionId="s1"
+        messages={[]}
+        held={{ ...inbox, entries: [waiting] }}
+      />,
+    );
+    const note = screen.getByText(waiting.reason);
+    expect(note.closest('.queued-message')).toBe(original);
+    expect(note.getAttribute('role')).toBe('status');
+    expect(screen.queryByText(/not sent|needs review|retry/i)).toBeNull();
+    fireEvent.click(
+      screen.getByRole('button', { name: /Remove held message:/ }),
+    );
+    expect(inbox.onRemove).toHaveBeenCalledWith('cold');
   });
 
   it('keeps the pending row mounted when Station takes over delivery', () => {
@@ -320,7 +366,7 @@ describe('one send order and one count across the list', () => {
         outbox={{
           count: 1,
           needsReview: false,
-          notSent: false,
+          notSent: 0,
           node: (
             <div className="queued-message">
               <span className="queued-message__order" />
@@ -356,7 +402,7 @@ describe('one send order and one count across the list', () => {
     const outbox = (notSent: boolean) => ({
       count: 1,
       needsReview: notSent,
-      notSent,
+      notSent: notSent ? 1 : 0,
       node: <div className="queued-message">offline send</div>,
     });
     const { container, rerender } = render(
@@ -381,7 +427,7 @@ describe('one send order and one count across the list', () => {
     const outbox = {
       count: 1,
       needsReview: true,
-      notSent: true,
+      notSent: 1,
       node: <div className="queued-message">offline send</div>,
     };
     // A screen reader announces a change inside a live region already in
@@ -648,17 +694,13 @@ describe('QueuedMessages — reorder buttons (#613)', () => {
         onRetry={onRetry}
       />,
     );
-    fireEvent.click(
-      screen.getByRole('button', { name: 'Retry the queued message' }),
-    );
+    fireEvent.click(screen.getByRole('button', { name: 'Send now' }));
     expect(onRetry).toHaveBeenCalledTimes(1);
   });
 
   it('shows no refusal row when the queue is simply waiting its turn', () => {
     renderQueue(<QueuedMessages sessionId="s1" messages={['waiting']} />);
-    expect(
-      screen.queryByRole('button', { name: 'Retry the queued message' }),
-    ).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Send now' })).toBeNull();
   });
 
   it('leaves receipt retirement to the caller after concurrent queue changes', async () => {
@@ -695,5 +737,516 @@ describe('QueuedMessages — reorder buttons (#613)', () => {
 
     expect(removeMock).not.toHaveBeenCalled();
     expect(onPendingSettled).toHaveBeenCalledTimes(1);
+  });
+});
+
+it('keeps a third recovery action reachable in More', () => {
+  const continueChat = vi.fn();
+  const sendAgain = vi.fn();
+  render(
+    <QueueMessageActions
+      signIn={vi.fn()}
+      sendAgain={sendAgain}
+      continueChat={continueChat}
+      draftBusy={false}
+    />,
+  );
+  expect(screen.getByRole('button', { name: 'Sign in' })).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Send now' })).toBeTruthy();
+  expect(
+    screen.queryByRole('button', { name: 'Continue in a new chat' }),
+  ).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'More message actions' }));
+  fireEvent.click(
+    screen.getByRole('menuitem', { name: 'Continue in a new chat' }),
+  );
+  expect(continueChat).toHaveBeenCalledTimes(1);
+  expect(sendAgain).not.toHaveBeenCalled();
+});
+
+describe('a refused follow-up', () => {
+  const entry = {
+    conversationId: 'c',
+    clientTurnId: 'old',
+    kind: 'follow-up' as const,
+    state: 'refused' as const,
+    ownedByCaller: true,
+    canResend: true,
+    message: 'Check the map',
+    reasonCode: 'engine_disabled',
+    reason: 'This engine is off.',
+    createdAt: '2026-12-27T01:00:00Z',
+    updatedAt: '2026-12-27T01:00:00Z',
+  };
+  const held = () => ({
+    entries: [entry],
+    unavailable: false,
+    removing: false,
+    removalError: false,
+    onRetry: vi.fn(),
+    onRemove: vi.fn(),
+    onSendAgain: vi.fn(async () => {}),
+  });
+  it('closes only More on Escape and keeps the draft while opening Engines from the queue', async () => {
+    const inbox = held();
+    const open = vi.fn();
+    const toolbar = document.createElement('div');
+    document.body.append(toolbar);
+    try {
+      render(
+        <>
+          <textarea defaultValue="My separate draft" />
+          <QueuedMessages
+            sessionId="chat"
+            messages={[]}
+            nextFirst
+            queueToolbar={toolbar}
+            engine={{ name: 'OpenCode', open }}
+            held={inbox}
+            onContinueInNewChat={vi.fn()}
+          />
+        </>,
+      );
+      fireEvent.click(screen.getByRole('button', { name: 'Not sent · 1' }));
+      expect(screen.getByText('OpenCode is off.')).toBeTruthy();
+      expect(screen.getByText('Not sent')).toBeTruthy();
+      expect(screen.queryByRole('button', { name: 'Send now' })).toBeNull();
+      const more = screen.getByRole('button', { name: 'More message actions' });
+      more.focus();
+      fireEvent.click(more);
+      const engines = await screen.findByRole('menuitem', { name: 'Engines' });
+      fireEvent.keyDown(engines, { key: 'Escape' });
+      expect(screen.queryByRole('menu')).toBeNull();
+      expect(
+        screen.getByRole('dialog', { name: 'Waiting messages' }),
+      ).toBeTruthy();
+      expect(document.activeElement).toBe(more);
+      expect(open).not.toHaveBeenCalled();
+      expect(inbox.onRemove).not.toHaveBeenCalled();
+      fireEvent.click(more);
+      fireEvent.click(await screen.findByRole('menuitem', { name: 'Engines' }));
+      expect(open).toHaveBeenCalledTimes(1);
+      expect(screen.getByDisplayValue('My separate draft')).toBeTruthy();
+    } finally {
+      toolbar.remove();
+    }
+  });
+  it('puts what was not sent first, then why the others wait, then those in their order', () => {
+    const inbox = held();
+    const waiting = (position: number) => ({
+      ...entry,
+      clientTurnId: `waiting-${position}`,
+      state: 'queued' as const,
+      reasonCode: undefined,
+      reason: undefined,
+      message: `Waiting message ${position}`,
+      position,
+      ...(position === 1 ? { heldConnection: 'Ollama' } : {}),
+    });
+    const toolbar = document.createElement('div');
+    document.body.append(toolbar);
+    const onModelHold = vi.fn();
+    try {
+      render(
+        <QueuedMessages
+          sessionId="chat"
+          messages={[]}
+          nextFirst
+          queueToolbar={toolbar}
+          engine={{ name: 'OpenCode', available: true }}
+          onModelHold={onModelHold}
+          held={{
+            ...inbox,
+            entries: [waiting(1), waiting(2), entry, waiting(3)],
+          }}
+        />,
+      );
+      expect(onModelHold).toHaveBeenLastCalledWith({
+        notSent: 1,
+        waiting: 3,
+        connection: 'Ollama',
+        canChoose: false,
+      });
+      fireEvent.click(
+        screen.getByRole('button', {
+          name: '4 messages · 1 not sent, 3 waiting',
+        }),
+      );
+      const text = screen.getByRole('dialog', {
+        name: 'Waiting messages',
+      }).textContent!;
+      const at = (part: string) => {
+        expect(text).toContain(part);
+        return text.indexOf(part);
+      };
+      const order = [
+        '1 not sent · 3 waiting',
+        entry.message,
+        'Send now',
+        'Ollama can’t be reached. These 3 go by themselves when it answers again.',
+        'Waiting message 1',
+        'Waiting message 2',
+        'Waiting message 3',
+      ].map(at);
+      expect(order).toEqual([...order].sort((a, b) => a - b));
+    } finally {
+      toolbar.remove();
+    }
+  });
+  it('sends only once when a ready engine is pressed twice', async () => {
+    const inbox = held();
+    renderQueue(
+      <QueuedMessages
+        sessionId="chat"
+        messages={[]}
+        nextFirst
+        engine={{ name: 'OpenCode', available: true }}
+        held={inbox}
+      />,
+    );
+    const send = screen.getByRole('button', { name: 'Send now' });
+    await act(async () => {
+      fireEvent.click(send);
+      fireEvent.click(send);
+    });
+    expect(inbox.onSendAgain).toHaveBeenCalledExactlyOnceWith(
+      'old',
+      entry.message,
+      entry.message,
+    );
+    expect(inbox.onRemove).not.toHaveBeenCalled();
+  });
+  it('offers the blocked message in a new chat and leaves its files on the original entry', () => {
+    const inbox = held();
+    const open = vi.fn();
+    renderQueue(
+      <QueuedMessages
+        sessionId="chat"
+        messages={[]}
+        nextFirst
+        onContinueInNewChat={open}
+        held={{
+          ...inbox,
+          entries: [
+            {
+              ...entry,
+              reasonCode: 'conversation_start_unconfirmed',
+              reason:
+                "Station can't tell if this chat is still starting. Your new message wasn't sent.",
+              attachments: [
+                {
+                  kind: 'file',
+                  name: 'routes.txt',
+                  size: 2,
+                  mimeType: 'text/plain',
+                },
+              ],
+            },
+          ],
+        }}
+      />,
+    );
+    expect(
+      screen.getByText(
+        'routes.txt stays in this chat. Attach it again in the new one.',
+      ),
+    ).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Send now' })).toBeNull();
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Continue in a new chat' }),
+    );
+    expect(open).toHaveBeenCalledWith(entry.message);
+    expect(inbox.onRemove).not.toHaveBeenCalled();
+    expect(inbox.onSendAgain).not.toHaveBeenCalled();
+  });
+  const photo = {
+    kind: 'image',
+    name: 'board.png',
+    size: 12,
+    mimeType: 'image/png',
+  } as const;
+  const note = {
+    kind: 'file',
+    name: 'schedule.txt',
+    size: 12,
+    mimeType: 'text/plain',
+  } as const;
+  const mixed = [note, photo, { ...photo, name: 'map.png' }];
+  it.each<
+    [
+      QueuedChatAttachmentDescriptor[],
+      ChatAttachmentKind[] | undefined,
+      string,
+      string | undefined,
+    ]
+  >([
+    [[photo], undefined, 'pictures', 'board.png'],
+    [[note], undefined, 'files', 'schedule.txt'],
+    [mixed, [photo.kind], 'pictures', 'board.png, map.png'],
+    [mixed, [note.kind], 'files', 'schedule.txt'],
+    [
+      mixed,
+      [photo.kind, note.kind],
+      'files',
+      'schedule.txt, board.png, map.png',
+    ],
+    [mixed, undefined, 'this kind of file', undefined],
+  ])(
+    'names only the files known to be refused and keeps the original (case %#)',
+    (attachments, unsupportedAttachmentKinds, kind, names) => {
+      const inbox = held();
+      const copyToDraft = vi.fn(() => true);
+      renderQueue(
+        <QueuedMessages
+          sessionId="chat"
+          messages={[]}
+          nextFirst
+          engine={{ name: 'Photos' }}
+          composerEdit={{
+            target: null,
+            start: vi.fn(),
+            finish: vi.fn(),
+            setSaving: vi.fn(),
+            copyToDraft,
+          }}
+          held={{
+            ...inbox,
+            entries: [
+              {
+                ...entry,
+                reasonCode: 'attachment_input_unsupported',
+                attachments,
+                unsupportedAttachmentKinds,
+              },
+            ],
+          }}
+        />,
+      );
+      expect(screen.getByText(`This agent can't take ${kind}.`)).toBeTruthy();
+      expect(
+        screen.getByText(
+          names
+            ? `Edit copies the text to your draft, without ${names}.`
+            : 'Edit copies only the text to your draft.',
+        ),
+      ).toBeTruthy();
+      expect(screen.queryByRole('button', { name: 'Send now' })).toBeNull();
+      const edit = screen.getByRole('button', { name: 'Edit' });
+      expect(edit.classList.contains('button--primary')).toBe(true);
+      fireEvent.click(edit);
+      expect(copyToDraft).toHaveBeenCalledExactlyOnceWith(entry.message);
+      expect(inbox.onSendAgain).not.toHaveBeenCalled();
+      expect(inbox.onRemove).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each(['attachment_unavailable', 'engine_disabled'])(
+    'lets the sender reattach a missing file after %s without replacing a draft or resending',
+    (reasonCode) => {
+      const inbox = held();
+      const copyToDraft = vi.fn(() => true);
+      const start = vi.fn();
+      const view = (empty: boolean) => (
+        <QueuedMessages
+          sessionId="chat"
+          messages={[]}
+          nextFirst
+          composerEdit={{
+            target: null,
+            start,
+            finish: vi.fn(),
+            setSaving: vi.fn(),
+            copyToDraft: empty ? copyToDraft : undefined,
+          }}
+          engine={{ name: 'OpenCode', open: vi.fn() }}
+          held={{
+            ...inbox,
+            entries: [
+              {
+                ...entry,
+                reasonCode,
+                attachments: [
+                  {
+                    kind: 'file',
+                    name: 'map.pdf',
+                    size: 4,
+                    mimeType: 'application/pdf',
+                  },
+                ],
+              },
+            ],
+            resendError:
+              reasonCode === 'engine_disabled'
+                ? {
+                    key: 'old',
+                    message: 'The file is missing.',
+                    missingFile: true,
+                  }
+                : undefined,
+          }}
+        />
+      );
+      const { rerender } = renderQueue(view(false));
+      const edit = () =>
+        screen.getByRole<HTMLButtonElement>('button', { name: 'Edit' });
+      expect(edit().disabled).toBe(false);
+      expect(screen.queryByText(/Your message box already/)).toBeNull();
+      fireEvent.click(edit());
+      expect(
+        screen.getByText(
+          'Your message box already has text. Send or clear it, then edit this one.',
+        ),
+      ).toBeTruthy();
+      expect(copyToDraft).not.toHaveBeenCalled();
+      expect(start).not.toHaveBeenCalled();
+      rerender(view(true));
+      expect(screen.queryByText(/Your message box already/)).toBeNull();
+      expect(edit().classList.contains('button--primary')).toBe(true);
+      expect(screen.getByText(/Attach the files again/)).toBeTruthy();
+      expect(screen.queryByRole('button', { name: 'Send now' })).toBeNull();
+      fireEvent.click(edit());
+      expect(copyToDraft).toHaveBeenCalledExactlyOnceWith(entry.message);
+      expect(start).not.toHaveBeenCalled();
+      expect(inbox.onRemove).not.toHaveBeenCalled();
+      expect(inbox.onSendAgain).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each([
+    'engine_removed',
+    'engine_disabled',
+    'engine_start_failed',
+    'start_retry_limit',
+  ])(
+    'opens a new draft for %s and keeps the original until Discard is chosen',
+    (reasonCode) => {
+      const inbox = held();
+      const fork = vi.fn();
+      renderQueue(
+        <QueuedMessages
+          sessionId="chat"
+          messages={[]}
+          nextFirst
+          engine={{ name: 'OpenCode', open: vi.fn() }}
+          onContinueInNewChat={fork}
+          composerEdit={{
+            target: null,
+            start: vi.fn(),
+            finish: vi.fn(),
+            setSaving: vi.fn(),
+          }}
+          held={{ ...inbox, entries: [{ ...entry, reasonCode }] }}
+        />,
+      );
+      const stopped =
+        reasonCode === 'engine_start_failed' ||
+        reasonCode === 'start_retry_limit';
+      const actions = within(
+        screen.getByRole('group', { name: 'Message actions' }),
+      );
+      const buttons = actions.getAllByRole('button');
+      expect(buttons).toHaveLength(3);
+      expect(Boolean(actions.queryByRole('button', { name: 'Send now' }))).toBe(
+        stopped,
+      );
+      expect(buttons[0]?.classList.contains('button--primary')).toBe(true);
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Continue in a new chat' }),
+      );
+      expect(fork).toHaveBeenCalledExactlyOnceWith(entry.message);
+      expect(inbox.onSendAgain).not.toHaveBeenCalled();
+      expect(inbox.onRemove).not.toHaveBeenCalled();
+      fireEvent.click(screen.getByRole('button', { name: /pending message/ }));
+      fireEvent.click(
+        screen.getByRole('button', { name: 'More message actions' }),
+      );
+      expect(screen.getByRole('menuitem', { name: 'Edit' })).toBeTruthy();
+      // A third button would crowd the row, so Discard moves into the menu.
+      fireEvent.click(
+        screen.getByRole(stopped ? 'menuitem' : 'button', { name: 'Discard' }),
+      );
+      expect(inbox.onRemove).toHaveBeenCalledExactlyOnceWith('old');
+    },
+  );
+
+  it('offers Send now once the disabled engine returns', () => {
+    const inbox = held();
+    const view = (available: boolean) => (
+      <QueuedMessages
+        sessionId="chat"
+        messages={[]}
+        nextFirst
+        engine={{ name: 'OpenCode', open: vi.fn(), available }}
+        onContinueInNewChat={vi.fn()}
+        held={inbox}
+      />
+    );
+    const { rerender } = renderQueue(view(false));
+    expect(screen.queryByRole('button', { name: 'Send now' })).toBeNull();
+    rerender(view(true));
+    expect(
+      screen
+        .getByRole('button', { name: 'Send now' })
+        .classList.contains('button--primary'),
+    ).toBe(true);
+    expect(inbox.onSendAgain).not.toHaveBeenCalled();
+  });
+
+  it('offers sign-in first and waits for explicit sending after sign-in returns', () => {
+    const signIn = vi.fn();
+    const inbox = {
+      ...held(),
+      entries: [{ ...entry, reasonCode: 'engine-sign-in-required' }],
+    };
+    const view = (signedInAt = 0) => (
+      <QueuedMessages
+        sessionId="chat"
+        messages={[]}
+        nextFirst
+        engine={{ name: 'OpenCode', signIn, signedInAt }}
+        held={inbox}
+      />
+    );
+    const { rerender } = renderQueue(view());
+    expect(
+      screen.getByText('Sign in to OpenCode, then send this again.'),
+    ).toBeTruthy();
+    expect(
+      screen
+        .getByRole('button', { name: 'Sign in' })
+        .classList.contains('button--primary'),
+    ).toBe(true);
+    expect(
+      screen.getByRole<HTMLButtonElement>('button', { name: 'Send now' })
+        .disabled,
+    ).toBe(false);
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
+    expect(signIn).toHaveBeenCalledTimes(1);
+    rerender(view(Date.parse(entry.updatedAt) + 1000));
+    fireEvent.click(screen.getByRole('button', { name: /pending message/ }));
+    expect(screen.queryByRole('button', { name: 'Sign in' })).toBeNull();
+    expect(
+      screen
+        .getByRole('button', { name: 'Send now' })
+        .classList.contains('button--primary'),
+    ).toBe(true);
+    expect(inbox.onSendAgain).not.toHaveBeenCalled();
+  });
+  it('leaves the owner instruction and no settings link for a guest, with no resend of another sender’s message', () => {
+    renderQueue(
+      <QueuedMessages
+        sessionId="chat"
+        messages={[]}
+        nextFirst
+        engine={{ name: 'OpenCode' }}
+        held={{ ...held(), entries: [{ ...entry, ownedByCaller: false }] }}
+      />,
+    );
+    expect(
+      screen.getByText('OpenCode is off. Ask the owner of this Station.'),
+    ).toBeTruthy();
+    expect(
+      screen.queryByRole('button', { name: /Engines|Send now|Edit/ }),
+    ).toBeNull();
   });
 });

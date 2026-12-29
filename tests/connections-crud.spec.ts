@@ -1,6 +1,7 @@
 import type { ConnectionReadinessEvidence } from '@kontourai/station-contracts/tool';
 import { devices, expect, type Page } from '@playwright/test';
 import { contrastRatio } from './helpers/color-contrast';
+import { stationToolReads } from './helpers/connection-fixtures';
 import { E2E_STATION_COMPATIBILITY } from './helpers/current-station-contract';
 import { rejectUnexpectedFixtureRequest, test } from './helpers/fixture-audit';
 import { fulfillStationShellRead } from './helpers/station-shell-fixtures';
@@ -216,6 +217,10 @@ async function seedConnectionsRoutes(page: Page) {
     const url = new URL(route.request().url());
     const path = url.pathname;
     const method = route.request().method();
+    if (method === 'GET' && Object.hasOwn(stationToolReads, path)) {
+      await route.fulfill(json(stationToolReads[path]));
+      return;
+    }
     const auxiliaryToolsRead =
       method === 'GET' &&
       (path === '/api/registry/integrations' ||
@@ -648,6 +653,16 @@ async function seedConnectionsRoutes(page: Page) {
     async (route) => {
       const url = new URL(route.request().url());
       const path = url.pathname;
+
+      if (path === '/acp/installation' && route.request().method() === 'GET') {
+        await route.fulfill(
+          json({
+            success: true,
+            data: { state: 'none', number: 'fixture.1' },
+          }),
+        );
+        return;
+      }
 
       if (path === '/acp/connections' && route.request().method() === 'GET') {
         await route.fulfill(

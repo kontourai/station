@@ -168,11 +168,9 @@ test('the pane lists the work the badge counts, for a conversation whose store k
   );
 
   expect(screen.getByTestId('badge').textContent).toBe('1');
-  expect(
-    screen.getByRole('heading', { name: 'Working · 1 agent' }),
-  ).toBeTruthy();
+  expect(screen.getByText('Working')).toBeTruthy();
   expect(screen.getByText('Investigate flaky test')).toBeTruthy();
-  expect(screen.queryByText('No subagents running')).toBeNull();
+  expect(screen.queryByText('No agents yet')).toBeNull();
 });
 
 /**
@@ -182,18 +180,15 @@ test('the pane lists the work the badge counts, for a conversation whose store k
  */
 test('no chat is still no list, and an unknown id borrows nobody else’s work', () => {
   activeChat = null;
-  // All lists every conversation's subagents; this case is about the chat
-  // key, so the window-wide registry is empty here.
   childWorkGlobalStore.reset();
   const { unmount } = render(<AgentsWorkspacePane />);
-  // #2459: no chat reads the All scope, which borrows no chat's tool calls.
-  expect(screen.getByText('No agent work yet')).toBeTruthy();
+  expect(screen.getByText('Nothing here yet')).toBeTruthy();
   expect(screen.queryByText('Investigate flaky test')).toBeNull();
   unmount();
 
   activeChat = 'conv-nobody-has';
   render(<AgentsWorkspacePane />);
-  expect(screen.getByText('No subagents running')).toBeTruthy();
+  expect(screen.getByText('No agents yet')).toBeTruthy();
   expect(screen.queryByText('Investigate flaky test')).toBeNull();
 });
 

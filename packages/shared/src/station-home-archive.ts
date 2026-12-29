@@ -715,7 +715,9 @@ function collectEntries(
       // New snapshots omit downloads; validation still inspects archived bytes.
       if (
         (options.excludeDownloads &&
-          (segments[0] === 'media-tools' || segments[0] === 'engines')) ||
+          (segments[0] === 'media-tools' ||
+            segments[0] === 'engines' ||
+            segments[0] === 'tools')) ||
         (update && isExternalStationHomePath(segments, stats.isDirectory()))
       )
         continue;

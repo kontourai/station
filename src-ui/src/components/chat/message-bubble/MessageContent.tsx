@@ -742,6 +742,7 @@ export function DecisionActionRow({
   chosen,
   onChoose,
   allowOnceDisabled = false,
+  allowLockedReason,
   allowDisabled = false,
 }: {
   body: InputRequestDecisionBody;
@@ -749,6 +750,8 @@ export function DecisionActionRow({
   inFlight: boolean;
   chosen?: ApprovalAction;
   allowOnceDisabled?: boolean;
+  /** Why no allow can be chosen yet; every grant in the menu says it. */
+  allowLockedReason?: string;
   /** Nobody can approve here, once or for the session; Deny stays. */
   allowDisabled?: boolean;
   onChoose: (action: ApprovalAction) => void;
@@ -776,6 +779,7 @@ export function DecisionActionRow({
         once ? (
           <Button
             variant="primary"
+            data-allows=""
             disabled={busy || allowOnceDisabled || allowDisabled}
             // A session grant is an allow too; its overflow item cannot show
             // progress, so the primary allow carries it.
@@ -790,7 +794,9 @@ export function DecisionActionRow({
       overflow={sessionGrants.map((option) => ({
         key: option.id,
         label: option.label,
-        disabled: busy || allowDisabled,
+        disabled: busy || allowOnceDisabled || allowDisabled,
+        disabledReason:
+          allowOnceDisabled && !allowDisabled ? allowLockedReason : undefined,
         onSelect: () => onChoose(approvalActionForOption(option)),
       }))}
     />

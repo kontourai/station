@@ -1,5 +1,5 @@
 import { approvalDecisions } from '@kontourai/station-shared/input-request';
-import { expect, test } from '@playwright/test';
+import { expect, type Page, test } from '@playwright/test';
 import { agentConnectionFixture } from './helpers/connection-fixtures';
 import { foregroundMessageReceiptEnvelope } from './helpers/execution-receipt';
 import {
@@ -58,6 +58,100 @@ function json(body: unknown, status = 200) {
     contentType: 'application/json',
     body: JSON.stringify(body),
   };
+}
+
+/** The bell and the request itself, as Station answers them once it is open. */
+async function listApproval(
+  page: Page,
+  threadId: string,
+  requestId: string,
+): Promise<{ settle(): void }> {
+  let open = true;
+  const reference = {
+    threadId,
+    requestId,
+    requestEventId: `${requestId}-opened`,
+  };
+  const at = '2026-04-12T00:00:02.000Z';
+  await page.route(/\/api\/attention(?:\?.*)?$/, (route) =>
+    route.fulfill(
+      json({
+        success: true,
+        data: {
+          items: (open ? [requestId] : []).map((id) => ({
+            id: `approval:${id}`,
+            kind: 'approval',
+            title: 'Approve tool use',
+            createdAt: at,
+            updatedAt: at,
+            sessionId: threadId,
+            openHref: `/?chat=${encodeURIComponent(threadId)}`,
+            source: { threadId },
+            requestReference: reference,
+            allowedDecisions: approvalDecisions(),
+          })),
+          pendingCount: open ? 1 : 0,
+        },
+      }),
+    ),
+  );
+  await page.route(
+    (url) => url.pathname.endsWith(`/requests/${requestId}`),
+    (route) =>
+      route.fulfill(
+        json({
+          success: true,
+          data: {
+            state: open ? 'open' : 'resolved',
+            message: 'This request was answered.',
+            reference,
+            requestType: 'permission',
+            provider: 'claude',
+            title: 'Approve tool use',
+            toolName: 'delete_file',
+            body: 'secret.txt',
+            openedAt: at,
+            answerability: { answerable: true },
+            canRespond: true,
+            allowedDecisions: approvalDecisions(),
+          },
+        }),
+      ),
+  );
+  return {
+    settle: () => {
+      open = false;
+    },
+  };
+}
+
+/** The running Session behind the chat, as Station lists it. */
+async function seedRunningSession(page: Page, threadId: string, title: string) {
+  await page.route('**/api/orchestration/sessions/read-model', (route) =>
+    route.fulfill(
+      json({
+        success: true,
+        data: [
+          {
+            threadId,
+            conversationId: threadId,
+            displayTitle: title,
+            provider: 'claude',
+            assignedAgentSlug: 'claude',
+            projectSlug: 'default',
+            status: 'running',
+            controlMode: 'station-owned',
+            answerability: { answerable: true },
+            createdAt: '2026-04-12T00:00:00Z',
+            updatedAt: '2026-04-12T00:00:02Z',
+            isLoaded: true,
+            isPersisted: true,
+            eventCount: 3,
+          },
+        ],
+      }),
+    ),
+  );
 }
 
 async function seedRuntimeRoutes(
@@ -465,7 +559,7 @@ async function openRuntimeSession(
   await expect(dialog).toHaveCount(0);
   const selectedChat = page
     .getByRole('complementary', { name: 'Chats' })
-    .getByRole('region', { name: 'Working', exact: true })
+    .getByRole('region', { name: /^Working/ })
     .locator('button[aria-current="true"]');
   await expect(selectedChat).toBeVisible();
   // A hover row draws the runtime as its mark, named in the mark's tooltip;
@@ -496,35 +590,69 @@ async function waitForExecutionThread(
     .conversationId!;
 }
 
+/** The Session behind a chat that ran in Station, which its row comes from. */
+async function seedFinishedSession(
+  page: import('@playwright/test').Page,
+  session: { threadId: string; displayTitle: string; provider: string },
+) {
+  await page.route('**/api/orchestration/sessions/read-model', (route) =>
+    route.fulfill(
+      json({
+        success: true,
+        data: [
+          {
+            ...session,
+            assignedAgentSlug: session.provider,
+            projectSlug: 'default',
+            status: 'ready',
+            controlMode: 'station-owned',
+            createdAt: '2026-04-12T00:00:00Z',
+            updatedAt: '2026-04-12T00:01:00Z',
+            isLoaded: false,
+            isPersisted: true,
+            eventCount: 2,
+          },
+        ],
+      }),
+    ),
+  );
+}
+
+/** One chat's row, found by its name whichever section holds it. */
+async function openChatFromList(
+  page: import('@playwright/test').Page,
+  title: string,
+) {
+  const chats = page.getByRole('complementary', { name: 'Chats', exact: true });
+  const search = chats.getByRole('searchbox', { name: 'Search chats' });
+  await search.fill(title);
+  await chats
+    .getByRole('button', { name: new RegExp(`^${title}`) })
+    .click({ timeout: 15_000 });
+  await search.fill('');
+}
+
 test.describe('Built-in runtime chat workflows', () => {
-  test('reopens Claude runtime history from the history panel', async ({
+  test('reopens Claude runtime history from the Chats list', async ({
     page,
   }) => {
     await seedRuntimeRoutes(page);
+    await seedFinishedSession(page, {
+      threadId: 'conv-claude-1',
+      displayTitle: 'Claude history',
+      provider: 'claude',
+    });
     await page.addInitScript(() => {
       localStorage.setItem('lastProject', 'default');
       localStorage.removeItem('recentAgents');
     });
     await page.goto('/?dock=open');
-    const browse = page
-      .getByRole('complementary', { name: 'Chats', exact: true })
-      .getByRole('button', { name: 'Browse all conversations', exact: true });
-    await expect(browse).toBeVisible({ timeout: 15_000 });
-    await browse.click();
-    await expect(page.locator('.conversation-history')).toContainText(
-      'Claude history',
-    );
-    await page
-      .getByRole('button', {
-        name: 'Open conversation Claude history',
-        exact: true,
-      })
-      .click();
+    await openChatFromList(page, 'Claude history');
     const reopened = page
       .getByRole('complementary', { name: 'Chats', exact: true })
-      .getByRole('region', { name: 'Idle', exact: true })
+      .getByRole('region', { name: /^Earlier/ })
       .getByRole('button', {
-        name: /^Claude history default Claude Runtime Idle .+$/,
+        name: /^Claude history (?=.*Claude Runtime).*default Idle .+$/,
       });
     await expect(reopened).toBeVisible();
     await expect(reopened).toHaveAttribute('aria-current', 'true');
@@ -533,38 +661,30 @@ test.describe('Built-in runtime chat workflows', () => {
       page
         .getByRole('complementary', { name: 'Chats' })
         .locator('button[aria-current="true"]'),
-    ).toContainText('Claude Runtime');
+    ).toHaveAccessibleName(/Claude Runtime/);
     await expect(page.locator('body')).toContainText('Claude says hi');
   });
 
-  test('reopens Codex runtime history from the history panel', async ({
+  test('reopens Codex runtime history from the Chats list', async ({
     page,
   }) => {
     await seedRuntimeRoutes(page);
+    await seedFinishedSession(page, {
+      threadId: 'conv-codex-1',
+      displayTitle: 'Codex history',
+      provider: 'codex',
+    });
     await page.addInitScript(() => {
       localStorage.setItem('lastProject', 'default');
       localStorage.removeItem('recentAgents');
     });
     await page.goto('/?dock=open');
-    const browse = page
-      .getByRole('complementary', { name: 'Chats', exact: true })
-      .getByRole('button', { name: 'Browse all conversations', exact: true });
-    await expect(browse).toBeVisible({ timeout: 15_000 });
-    await browse.click();
-    await expect(page.locator('.conversation-history')).toContainText(
-      'Codex history',
-    );
-    await page
-      .getByRole('button', {
-        name: 'Open conversation Codex history',
-        exact: true,
-      })
-      .click();
+    await openChatFromList(page, 'Codex history');
     const reopened = page
       .getByRole('complementary', { name: 'Chats', exact: true })
-      .getByRole('region', { name: 'Idle', exact: true })
+      .getByRole('region', { name: /^Earlier/ })
       .getByRole('button', {
-        name: /^Codex history default Codex Runtime Idle .+$/,
+        name: /^Codex history (?=.*Codex Runtime).*default Idle .+$/,
       });
     await expect(reopened).toBeVisible();
     await expect(reopened).toHaveAttribute('aria-current', 'true');
@@ -573,7 +693,7 @@ test.describe('Built-in runtime chat workflows', () => {
       page
         .getByRole('complementary', { name: 'Chats' })
         .locator('button[aria-current="true"]'),
-    ).toContainText('Codex Runtime');
+    ).toHaveAccessibleName(/Codex Runtime/);
     await expect(page.locator('body')).toContainText('Codex says hi');
   });
 
@@ -893,7 +1013,7 @@ test.describe('Built-in runtime chat workflows', () => {
     await expect(page.locator('body')).toContainText('model timeout');
   });
 
-  test('on a phone, the app-wide approval queue shows while the Chats list covers the chat, and its card opens that chat', async ({
+  test('on a phone, nothing floats over the page while a chat waits for approval, and its row in Chats opens it', async ({
     page,
   }, testInfo) => {
     const commandBodies: any[] = [];
@@ -906,9 +1026,23 @@ test.describe('Built-in runtime chat workflows', () => {
       'delete a file',
     );
     await page.setViewportSize({ width: 390, height: 844 });
+    await listApproval(page, threadId, 'req-phone');
+    await seedRunningSession(page, threadId, 'delete a file');
+    // Station names every event it sends; a card answers by that name.
     for (const event of [
-      { method: 'session.started', sessionId: threadId },
       {
+        eventId: 'phone-started',
+        method: 'session.started',
+        sessionId: threadId,
+      },
+      {
+        eventId: 'phone-turn',
+        method: 'turn.started',
+        turnId: 'turn-1',
+        prompt: 'delete a file',
+      },
+      {
+        eventId: 'phone-tool',
         method: 'tool.started',
         turnId: 'turn-1',
         itemId: 'item-1',
@@ -917,6 +1051,7 @@ test.describe('Built-in runtime chat workflows', () => {
         arguments: { path: 'secret.txt' },
       },
       {
+        eventId: 'req-phone-opened',
         method: 'request.opened',
         requestId: 'req-phone',
         requestType: 'permission',
@@ -934,12 +1069,16 @@ test.describe('Built-in runtime chat workflows', () => {
         },
       });
 
-    // In the chat, the composer pill presents the approval, so the app-wide
-    // queue does not float a second copy over it.
+    // The stream says that it is up to date, or the pill goes on saying that
+    // it catches up.
+    await emitMockOrchestrationEvent(page, 'orchestration:caughtUp', {});
+
+    // In the chat, the composer pill presents the approval, and nothing floats
+    // a second copy over the page.
     const pill = page.getByRole('button', { name: 'Needs approval · Review' });
     await expect(pill).toBeVisible({ timeout: 10_000 });
-    const queue = page.locator('.notification-approval-queue__trigger');
-    await expect(queue).toHaveCount(0);
+    const floating = page.locator('.notification-container');
+    await expect(floating).toHaveCount(0);
     const pillBox = await pill.boundingBox();
     expect(pillBox?.height).toBeGreaterThanOrEqual(44);
     await page.screenshot({
@@ -947,25 +1086,17 @@ test.describe('Built-in runtime chat workflows', () => {
       animations: 'disabled',
     });
 
-    // The Chats list covers the chat: the request is no longer on screen, so
-    // the queue shows it.
+    // Nor over the Chats list, which covers the chat: the bell counts it.
     await page.getByRole('button', { name: 'Chats', exact: true }).click();
-    await expect(queue).toBeVisible();
+    await expect(pill).toBeHidden();
+    await expect(floating).toHaveCount(0);
     await page.screenshot({
-      path: testInfo.outputPath('phone-approval-queue-over-chats.png'),
+      path: testInfo.outputPath('phone-approval-over-chats.png'),
       animations: 'disabled',
     });
-    await queue.click();
-    const panel = page.getByTestId('approval-queue-panel');
-    await expect(
-      panel.getByRole('button', { name: 'Allow once' }),
-    ).toBeVisible();
-    await page.screenshot({
-      path: testInfo.outputPath('phone-approval-queue-card.png'),
-      animations: 'disabled',
-    });
-    // The card's body opens the chat that asked; nothing is answered.
-    await panel.getByRole('button', { name: /^Open chat/ }).click();
+    await page
+      .getByRole('button', { name: /^delete a file .*Needs approval/ })
+      .click();
     await expect(pill).toBeVisible();
     expect(commandBodies.some((body) => body.type === 'respondToRequest')).toBe(
       false,
@@ -991,8 +1122,20 @@ test.describe('Built-in runtime chat workflows', () => {
         provider: 'claude',
         threadId,
         createdAt: '2026-04-12T00:00:00.000Z',
+        eventId: 'approval-started',
         method: 'session.started',
         sessionId: threadId,
+      },
+    });
+    await emitMockOrchestrationEvent(page, 'orchestration:event', {
+      event: {
+        provider: 'claude',
+        threadId,
+        createdAt: '2026-04-12T00:00:00.500Z',
+        eventId: 'approval-turn',
+        method: 'turn.started',
+        turnId: 'turn-1',
+        prompt: 'delete a file',
       },
     });
     // A tool starts running...
@@ -1001,7 +1144,9 @@ test.describe('Built-in runtime chat workflows', () => {
         provider: 'claude',
         threadId,
         createdAt: '2026-04-12T00:00:01.000Z',
+        eventId: 'approval-tool',
         method: 'tool.started',
+        turnId: 'turn-1',
         itemId: 'item-1',
         toolCallId: 'call-1',
         toolName: 'delete_file',
@@ -1009,42 +1154,43 @@ test.describe('Built-in runtime chat workflows', () => {
       },
     });
     // ...and the runtime opens an approval request for it.
+    const approval = await listApproval(page, threadId, 'req-1');
+    await seedRunningSession(page, threadId, 'delete a file');
     await emitMockOrchestrationEvent(page, 'orchestration:event', {
       event: {
         provider: 'claude',
         threadId,
         createdAt: '2026-04-12T00:00:02.000Z',
+        // Station names every event it sends; a card answers by that name.
+        eventId: 'req-1-opened',
         method: 'request.opened',
+        turnId: 'turn-1',
         requestId: 'req-1',
-        requestType: 'tool-approval',
+        requestType: 'approval',
         title: 'Approve tool use',
-        payload: { toolName: 'delete_file' },
+        payload: { toolName: 'delete_file', toolCallId: 'call-1' },
         // Station stamps the published choices on every approval it
-        // publishes; the queue offers only those (#6104).
+        // publishes; the card offers only those (#6104).
         allowedDecisions: approvalDecisions(),
       },
     });
 
-    // Pending approval stays compact until the user opens the queue, then its
-    // approve/deny actions must render. The running tool names its target;
-    // its verb is not asserted (the product currently words delete_file as a
-    // read, filed separately). The queue control says the chat needs
-    // approval (#3362 updated it from the retired wording).
+    await emitMockOrchestrationEvent(page, 'orchestration:caughtUp', {});
+
+    // The status pill leads to the request's card, whose approve/deny actions
+    // must render. The running tool names its target; its verb is not asserted
+    // (the product currently words delete_file as a read, filed separately).
     await expect(
       page.getByRole('log', { name: 'Conversation transcript' }),
     ).toContainText('secret.txt');
-    const approvalQueue = page.getByRole('button', {
+    const review = page.getByRole('button', {
       name: 'Needs approval · Review',
     });
-    await expect(approvalQueue).toBeVisible({ timeout: 10_000 });
-    const approvalPanel = page.getByTestId('approval-queue-panel');
-    const allowOnce = approvalPanel.getByRole('button', { name: 'Allow once' });
-    await expect(allowOnce).toBeHidden();
-    await approvalQueue.click();
+    await expect(review).toBeVisible({ timeout: 10_000 });
+    await review.click();
+    const allowOnce = page.getByRole('button', { name: 'Allow once' });
     await expect(allowOnce).toBeVisible();
-    await expect(
-      approvalPanel.getByRole('button', { name: 'Deny' }),
-    ).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Deny' })).toBeVisible();
 
     // Approving must dispatch a respondToRequest command with the accept
     // decision and the originating requestId, mirroring how the other tests
@@ -1065,6 +1211,7 @@ test.describe('Built-in runtime chat workflows', () => {
     expect(respond.threadId).toBe(threadId);
 
     // Resolving the request clears the approval prompt.
+    approval.settle();
     await emitMockOrchestrationEvent(page, 'orchestration:event', {
       event: {
         provider: 'claude',

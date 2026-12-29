@@ -32,8 +32,7 @@ composer keeps its saved draft), and the composer's saved draft is let go only
 once that row is written, so closing the app mid-send loses nothing and leaves
 no second copy to send under a new key. A saved draft is put back only into an
 empty composer (on opening a chat or switching to it): text the composer already
-holds is newer, and can be longer than the saved copy, which is capped at
-20,000 characters. Station's own answer settles the row:
+holds is newer. Station's own answer settles the row:
 a refusal removes it and hands the text back to the composer, before anything
 typed since; Station's
 "may have started" answer keeps it as unconfirmed (never resent, and it no
@@ -75,12 +74,12 @@ creates a fresh pending draft. This includes network changes, fetch/proxy
 failures, native resets and response timeouts; Edit and ordinary Discard are
 refused until delivery is settled.
 While it waits, the message reads "No answer yet · sends once Station confirms
-it never arrived" on its bubble and in the outbox list, and its chat notice's and
-the list's Discard… withdraw it only after the shared confirmation, which says
-that a message which already arrived cannot be taken back. Once the lookup has
-answered that Station never received the message, the chat notice's Discard…
-removes the row as the ordinary unsent message it now is (not gone yet, or Not
-sent), still retiring its key. Every open window
+it never arrived" on its bubble and in the outbox list, and offers no Check: it
+is looked up by itself. Discard…, in either one's menu, withdraws it only after
+the shared confirmation, which says that a message which already arrived cannot
+be taken back. Once the lookup has answered that Station never received the
+message, Discard removes the row as the ordinary unsent message it now is (not
+gone yet, or Not sent), still retiring its key. Every open window
 re-reads the queue's finished keys on the cross-window change channel and when it
 comes back into view, so a discard in one window removes the bubble in all.
 That channel refreshes what a window shows. It starts a send there only when a
@@ -97,7 +96,7 @@ without spending an attempt. Other temporary deferrals wait a moment and a half
 before retry, whatever asks. A send another window has claimed reads "Sending", with no Check,
 only while that window is proven running (it holds its renderer lock); a claim
 left by a window that closed or crashed reads "No answer yet" like its bubble,
-with Check and Discard…, and the discard checks again that the window is gone.
+with Discard… in its menu, and the discard checks again that the window is gone.
 A window's own claim reads "Sending" only while its own send is in progress.
 While any send reads "Sending" this way, or a copy is held by another window
 that may still be open, the list looks again every few seconds, since a window
@@ -128,7 +127,7 @@ chat with nothing in the outbox, one on another Station, and one with a turn
 running keep their own status, and the notice clears at the next successful
 read of the queue.
 A first send with a private memory choice of `read-only` or `temporary`
-always needs an explicit **Retry** after confirmed non-delivery. The outbox
+always needs an explicit **Send now** after confirmed non-delivery. The outbox
 keeps its message key and choice together and uses the restricted chat
 route again. It never falls back to a Normal chat.
 
@@ -136,9 +135,9 @@ For ordinary sends the lookup examines released rows, and rows whose app was clo
 launch or reconnect: never received → sent again with the same key; started →
 done; received → asked again later; queued in Station’s inbox → retained for
 inspection (the outbox does not yet settle that answer); possibly started, or the conversation runs
-on another Station → kept as unconfirmed, with Check that asks Station once, reports the result,
-and never resends. A not-received answer enables an explicit Retry. More delivery actions → Copy message
-keeps the text available for recovery. The row also offers Discard… that removes it only after the user confirms
+on another Station → kept as unconfirmed, with Check if it arrived, which asks Station once, reports the result,
+and never resends. A not-received answer enables an explicit Send now. More delivery actions → Copy message
+keeps the text available for recovery. The same menu offers Discard… that removes it only after the user confirms
 "I checked, discard it" with the risk stated (its key is retired, so it is never
 sent again).
 A replayed message Station accepted keeps its row, with nothing to do on it,

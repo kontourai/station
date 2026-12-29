@@ -7,7 +7,7 @@ export function isUsageCommand(command: string): boolean {
   return /^\/usage$/i.test(command.trim());
 }
 
-export function usagePathForChat(conversationId?: string): string {
+function usagePathForChat(conversationId?: string): string {
   return conversationId
     ? `/usage/${encodeURIComponent(conversationId)}`
     : '/usage';

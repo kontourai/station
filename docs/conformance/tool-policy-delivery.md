@@ -931,9 +931,12 @@ controls.
 
 Approval toasts send the selected decision and answer in place: the layout
 stays as it is whether or not the originating conversation is visible. The
-card's body opens that conversation. Approval actions in notification history
-and Attention answer in place too. These actions preserve the request's thread and opened
-event; a session grant retains the engine's existing scope.
+card's body opens that conversation. Where notification history or the Inbox
+offers a decision, you can answer in place. On a conversation row, **Review**
+expands the request. Expand a clipped command before allowing it. If a request
+requires an answer in the chat, open the chat to respond. These actions
+preserve the request's thread and opened event. A session grant retains the
+engine's existing scope.
 
 While a decision is being sent, the shared answer path coalesces concurrent
 answers to the same prompt only when the decision and session grant scope both

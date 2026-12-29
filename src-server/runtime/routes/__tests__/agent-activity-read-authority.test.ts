@@ -255,6 +255,8 @@ async function fixture() {
     );
     registrations.set(registration.registrationId, registration);
   }
+  /** `<principal> <session>` pairs. */
+  const snoozed = new Set<string>();
   const reader = createAgentActivitySessionReader({
     listDevices: () => pairing.listDevices(),
     deviceLocality: (deviceId) => pairing.deviceLocality(deviceId),
@@ -270,6 +272,7 @@ async function fixture() {
         ),
       ),
     projectNames: () => new Map(),
+    isSnoozed: ({ userId }, sessionId) => snoozed.has(`${userId} ${sessionId}`),
   });
   /** Cards delivered, by device id. */
   const cards = new Map<string, Array<Record<string, string>>>();
@@ -314,6 +317,7 @@ async function fixture() {
     ownList,
     whoami,
     reader,
+    snoozed,
     flush,
     cards,
     advance: (ms: number) => {
@@ -366,6 +370,18 @@ test("each phone's card lists exactly the sessions that phone's own session list
     expect(cardTitles(delivered[0])).toEqual(listed);
     expect(JSON.stringify(delivered[0])).not.toContain('Someone else');
   }
+});
+
+test('a chat one person snoozed is off their card only', async () => {
+  const f = await fixture();
+  f.snoozed.add(`${LOCAL_OPERATOR_PRINCIPAL_ID} alice`);
+  await f.flush();
+  const titles = (device: string) => cardTitles(f.cards.get(device)?.at(-1));
+  expect(titles(f.phone.device.id)).toEqual([
+    'Operator CLI task',
+    'Task started on the phone',
+  ]);
+  expect(titles(f.alicePhone.device.id)).toEqual(['Task Alice started']);
 });
 
 test('a phone narrowed below orchestration:read gets one final empty card, then nothing', async () => {

@@ -334,7 +334,7 @@ export const PR_BROWSER_SMOKE_CONTRACT = {
     {
       path: 'tests/chat-inventory-drilldown-mobile.spec.ts',
       journey:
-        'Chat inventory item drill-down at 390x844: a real authored input read back and measured on a phone',
+        'Chat Details at 390x844: a real authored input read back and measured on a phone',
     },
     {
       path: 'tests/terminal-mobile-keyboard.spec.ts',
@@ -361,12 +361,7 @@ export const PR_BROWSER_SMOKE_CONTRACT = {
         'tests/helpers/station-shell-fixtures.ts',
         'src-ui/src/components/attention/',
         'src-ui/src/components/notifications/',
-        'src-ui/src/pages/NotificationInbox.css',
-        'src-ui/src/pages/NotificationInbox.tsx',
-        'src-ui/src/pages/NotificationsPage.css',
-        'src-ui/src/pages/NotificationsPage.tsx',
-        'src-ui/src/pages/notificationHistoryFilters.ts',
-        'src-ui/src/pages/notificationRows.ts',
+        'src-ui/src/pages/inbox/',
         // Shared approval and alert parts these surfaces draw.
         'src-ui/src/components/ActionOverflowMenu.css',
         'src-ui/src/components/ActionOverflowMenu.tsx',
@@ -857,7 +852,7 @@ export const e2eManifest = [
     tierTarget: 'full',
     primary: true,
     rationale:
-      'The inventory item drill-down shipped broken on phones with its only browser coverage in the dispatch-only extended bucket. A real chat (one turn through a local model fixture) in a real isolated Station; at 390x844 the Chat inventory reader opens from the dock header, the authored input is drilled into, its text must return from the exact input read, and the layout is measured: no horizontal overflow, a label-wide classification chip, the title and its View details cue on one 44px row, and 44px actions below the body. Listed in PR_BROWSER_SMOKE_CONTRACT.journeys so it runs on every PR.',
+      'The inventory item drill-down shipped broken on phones with its only browser coverage in the dispatch-only extended bucket. A real chat (one turn through a local model fixture) in a real isolated Station; at 390x844 Details opens from the dock header, the authored input is drilled into, its text must return from the exact input read, and the layout is measured: no horizontal overflow, a label-wide classification chip, the title and its View details cue on one 44px row, and 44px actions below the body. Listed in PR_BROWSER_SMOKE_CONTRACT.journeys so it runs on every PR.',
     exceptions: [],
   },
   {
@@ -868,6 +863,36 @@ export const e2eManifest = [
     primary: true,
     rationale:
       "#3994: \"sending a terminal message didn't work\" on a phone. Android keyboards send each letter as a keydown 229 then beforeinput insertText, and Send/Enter and Backspace as keydowns with key set and code empty (recorded from Gboard on Android Chrome). Pixel 7 emulation drives that exact event shape through the browser's input pipeline (CDP Input.insertText, key events with code '') into a real shell on a real isolated Station, and the shell's own output is read back from the server's journal: the command must run with the deleted characters gone, and the field the keyboard edits must hold what it typed. Then a second shell's tab hides the first (a hidden view gives its WebGL context back, as it does when the phone switches apps); shown again, the first must draw the same screen rather than a blank one, and closing the second leaves it drawn. Listed in PR_BROWSER_SMOKE_CONTRACT.journeys so it runs on every PR.",
+    exceptions: [],
+  },
+  {
+    path: 'tests/chat-deleted-for-good.spec.ts',
+    bucket: 'extended',
+    surface: 'Chat / Orchestration',
+    tierTarget: 'full',
+    primary: true,
+    rationale:
+      'A chat with a name, a message, a file and a result did a Task’s work, and the Task was renamed and moved meanwhile. After its deletion every file and every table of the Station’s folder is searched for its words, also after a new start. Live because only the real Station has all its stores. The engine is a stand-in program.',
+    exceptions: [],
+  },
+  {
+    path: 'tests/restart-while-asked.spec.ts',
+    bucket: 'extended',
+    surface: 'Chat / Orchestration',
+    tierTarget: 'full',
+    primary: true,
+    rationale:
+      'Work a restart cut off while its agent waited for an answer: with the chat on screen, one entry in the Inbox, the bell, Home and the list of chats until the person continues it or marks it done. Live because recovery and the list of what needs the person are the real server’s, over a real same-home restart. The engine is a stand-in program.',
+    exceptions: [],
+  },
+  {
+    path: 'tests/automation-restart.spec.ts',
+    bucket: 'extended',
+    surface: 'Automations',
+    tierTarget: 'full',
+    primary: true,
+    rationale:
+      'An automation run that a restart cut off: its page says what happened, its chat stands once under Needs you, also after a second restart during Continue and again after Mark done, and Continue gives the run its result. Live because the scheduler, recovery and the list of what needs the person are the real server’s, over real same-home restarts. The engine is a stand-in program.',
     exceptions: [],
   },
   {
@@ -2373,7 +2398,7 @@ export const e2eManifest = [
     tierTarget: 'full',
     primary: false,
     rationale:
-      "#3882: a real chat (one turn through a local model fixture) in a wide bottom dock opens Chat inventory from the session context card at 1600px and 1440px and measures the dock: the inventory aside sits flush against the transcript (no dead gutter), the transcript keeps its 640px floor, the card gives way to the inventory (its chip remains) and returns when the inventory closes. Opened with Enter and closed with Close or Escape, focus moves into the panel and returns to the card's Chat inventory button, never the page.",
+      "#3882: a fixture chat opens Details from the dock header at 1600px and 1440px and measures the transcript width. Opening Details preserves the transcript's 640px floor and closing it returns keyboard focus to the header. The narrow dock and phone can still read the authored input.",
     exceptions: [],
   },
   {
@@ -2499,11 +2524,11 @@ export const e2eManifest = [
   {
     path: 'tests/work-follow-up.spec.ts',
     bucket: 'product',
-    surface: 'Personal Work map and Task room navigation',
+    surface: 'Personal follow-ups and Task room navigation',
     tierTarget: 'full',
     primary: true,
     rationale:
-      'Production Work map with HTTP fixtures covers reminder persistence, desktop and phone navigation, and explicit Task creation from a GitHub board. The host captures chat and room targets. No live tracker writes.',
+      'Production follow-ups with HTTP fixtures covers reminder persistence, desktop and phone navigation, and explicit Task creation from a GitHub board. The host captures chat and room targets. No live tracker writes.',
     exceptions: [],
   },
   {
@@ -2712,7 +2737,7 @@ export const e2eManifest = [
     tierTarget: 'partial',
     primary: false,
     rationale:
-      'The first launch of an unconfigured Station, recorded frame by frame against a production build with fixture reads (one case with every read held 400ms): the launch splash hands over to the app once with no second startup surface, Home shows the engine choice with no ordinary Home before it, the page keeps one colour, and layout shift after reveal stays under 0.05. Chromium only; the native shells and their splash are not covered.',
+      'The first launch of an unconfigured Station, recorded frame by frame against a production build with fixture reads (one case with every read held 400ms): the launch splash hands over to the app once with no second startup surface, Home shows the engine choice with no ordinary Home before it, the page keeps one colour, and layout shift after reveal stays under 0.05. Another case holds back the code that knows the installer: the engine cards stand at the same place before, while and after it loads. Chromium only; the native shells and their splash are not covered.',
     exceptions: [],
   },
   {
@@ -2793,6 +2818,36 @@ export const e2eManifest = [
     primary: false,
     rationale:
       'Expressive motion page transitions in Chromium: none under System, Reduced or device reduced motion; under Expressive only the route outlet animates while the sidebar and dock hold still, the captured frame is the departing page (including a hop to Home), Back is mirrored, a press mid-transition starts the next hop, a cold chunk cross-fades to its skeleton, and the 390px drawer swaps directly. WebKit and the native shells are not covered.',
+    exceptions: [],
+  },
+  {
+    path: 'tests/home-invited.spec.ts',
+    bucket: 'extended',
+    surface: 'Shell',
+    tierTarget: 'partial',
+    primary: false,
+    rationale:
+      "Home of a person who isn't the owner at 390 and 1440: their mentions, shared Projects with their open Tasks, nothing they cannot do and no request for it, the sentence while nothing is shared and its Projects appearing by themselves, late Tasks that move nothing, and a Project that is no longer shared. Every API answer is a fixture.",
+    exceptions: [],
+  },
+  {
+    path: 'tests/home-dashboard.spec.ts',
+    bucket: 'extended',
+    surface: 'Shell',
+    tierTarget: 'partial',
+    primary: false,
+    rationale:
+      'Home with work at 390, 768 and 1440 in both themes: figures and charts above the fold, whole names, touch targets, keyboard and table equivalents, partial and failed usage, and no figures or reads on a first-run or empty Home. A chat marked done in the list leaves Finished, whose long titles end in an ellipsis. Every API answer is a fixture; WebKit and native shells are not covered.',
+    exceptions: [],
+  },
+  {
+    path: 'tests/all-work.spec.ts',
+    bucket: 'extended',
+    surface: 'Shell',
+    tierTarget: 'partial',
+    primary: false,
+    rationale:
+      'All Tasks at 390 and 1440: opened from Home and by search, the same open and waiting numbers as Home for each Project, a finished Task that counts as done, touch targets, and a Task that opens and comes back to the same filters and place. Every API answer is a fixture; WebKit and native shells are not covered.',
     exceptions: [],
   },
   {

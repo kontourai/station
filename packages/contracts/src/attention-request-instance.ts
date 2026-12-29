@@ -117,6 +117,10 @@ export function requestInstanceKey(item: AttentionItem): string {
     case 'gate-blocked':
     case 'pull-request-feedback':
     case 'automation-stopped':
+    case 'task-question':
+    case 'follow-up-due':
+    case 'notice':
+    case 'message-delivery':
       return item.id;
   }
 }

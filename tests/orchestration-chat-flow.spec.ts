@@ -1,8 +1,14 @@
 import { agentId } from '@kontourai/station-contracts/agent-identity';
+import type {
+  ApprovalAttentionItem,
+  AttentionRequestInspection,
+} from '@kontourai/station-contracts/attention';
+import { eventRequestInstance } from '@kontourai/station-contracts/attention-request-instance';
 import {
   STATION_ENVELOPE_HEADER,
   STATION_ENVELOPE_HEADER_VALUE,
 } from '@kontourai/station-contracts/http';
+import { actionsFromApprovalDecisions } from '@kontourai/station-contracts/notification';
 import type { ConversationOpenResolution } from '@kontourai/station-contracts/orchestration';
 import { ORCHESTRATION_STREAM_CAUGHT_UP_EVENT } from '@kontourai/station-contracts/runtime-events';
 import { WORKSPACE_CODING_FILE_BROWSER_PANE_DESCRIPTOR_ID } from '@kontourai/station-contracts/workspace-coding-panels';
@@ -87,6 +93,141 @@ async function serveDevConversation(page: Page) {
     };
     return route.fulfill({ json: { success: true, data } });
   });
+}
+
+/** A permission announced to the chat before its card reaches the transcript. */
+async function serveDevApproval(page: Page) {
+  const reference = {
+    threadId: 'session-1',
+    requestId: 'req-1',
+    requestEventId: 'open-req-1',
+  };
+  const openedAt = '2026-04-05T12:00:05.000Z';
+  const allowedDecisions = approvalDecisions({ singleCallApproval: true });
+  const item: ApprovalAttentionItem = {
+    id: 'approval:dev-permission',
+    kind: 'approval',
+    requestInstanceId: eventRequestInstance(reference.requestEventId),
+    title: 'Approve permissions',
+    sessionId: reference.threadId,
+    conversationId: 'conv-1',
+    projectSlug: 'dev',
+    openHref: '/chats/conv-1?project=dev',
+    createdAt: openedAt,
+    updatedAt: openedAt,
+    requestReference: reference,
+    source: {
+      notificationId: 'dev-permission',
+      notificationSource: 'approval-inbox',
+    },
+    allowedDecisions,
+    actions: actionsFromApprovalDecisions(allowedDecisions),
+  };
+  let phase: 'before' | 'open' | 'accepted' = 'before';
+  const commands: unknown[] = [];
+  // Let the receipt arrive before the refreshed list, as on a slow connection.
+  let release!: () => void;
+  const refreshAllowed = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route(
+    (url) => url.pathname === '/api/attention',
+    async (route) => {
+      if (route.request().method() !== 'GET')
+        return rejectUnexpectedFixtureRequest(route);
+      if (phase === 'accepted') await refreshAllowed;
+      const items = phase === 'open' ? [item] : [];
+      const count = items.length;
+      return route.fulfill({
+        json: {
+          success: true,
+          data: { items, pendingCount: count, needsYouCount: count },
+        },
+      });
+    },
+  );
+  await page.route(
+    (url) =>
+      url.pathname === '/api/orchestration/sessions/session-1/requests/req-1',
+    (route) => {
+      const request = route.request();
+      if (
+        phase === 'before' ||
+        request.method() !== 'GET' ||
+        new URL(request.url()).searchParams.get('eventId') !==
+          reference.requestEventId
+      )
+        return rejectUnexpectedFixtureRequest(route);
+      const data: AttentionRequestInspection =
+        phase === 'accepted'
+          ? { state: 'resolved', reference, message: 'Already answered.' }
+          : {
+              state: 'open',
+              reference,
+              requestType: 'permission',
+              provider: 'codex',
+              title: item.title,
+              openedAt,
+              toolName: 'shell_exec',
+              decisionBody: 'ls',
+              allowedDecisions,
+              canRespond: true,
+              answerability: { answerable: true },
+            };
+      return route.fulfill({ json: { success: true, data } });
+    },
+  );
+  await page.route('**/api/orchestration/commands', (route) => {
+    const request = route.request();
+    if (request.method() !== 'POST')
+      return rejectUnexpectedFixtureRequest(route);
+    const body = request.postDataJSON();
+    commands.push(body);
+    if (
+      phase !== 'open' ||
+      body?.type !== 'respondToRequest' ||
+      body.threadId !== reference.threadId ||
+      body.requestId !== reference.requestId ||
+      body.expectedRequestEventId !== reference.requestEventId ||
+      body.decision !== 'accept'
+    )
+      return rejectUnexpectedFixtureRequest(route);
+    phase = 'accepted';
+    return route.fulfill({
+      json: {
+        success: true,
+        receipt: {
+          commandId: 'accept-req-1',
+          commandType: 'respondToRequest',
+          status: 'accepted',
+          threadId: reference.threadId,
+          createdAt: '2026-04-05T12:00:06.000Z',
+        },
+      },
+    });
+  });
+  return {
+    commands,
+    release,
+    open: () => {
+      phase = 'open';
+      return emitMockOrchestrationEvent(page, 'orchestration:event', {
+        event: {
+          eventId: reference.requestEventId,
+          provider: 'codex',
+          threadId: reference.threadId,
+          createdAt: openedAt,
+          method: 'request.opened',
+          requestId: reference.requestId,
+          requestType: 'permission',
+          allowedDecisions,
+          title: item.title,
+          description: 'Needs network access',
+          payload: { toolName: 'shell_exec', toolCallId: 'tool-1' },
+        },
+      });
+    },
+  };
 }
 
 /** The dev conversation open and caught up, with a sender of live events. */
@@ -360,7 +501,7 @@ test.describe('Orchestration Chat Flow', () => {
     page,
   }, testInfo) => {
     const browserHealth = await monitorBrowserHealth(page);
-    const commandBodies: any[] = [];
+    const approval = await serveDevApproval(page);
     await page.route('**/api/system/status', async (route) => {
       await route.fulfill({
         status: 200,
@@ -388,15 +529,6 @@ test.describe('Orchestration Chat Flow', () => {
             },
           },
         }),
-      });
-    });
-    await page.route('**/api/orchestration/commands', async (route) => {
-      const payload = route.request().postDataJSON();
-      commandBodies.push(payload);
-      await route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({ success: true, data: null }),
       });
     });
 
@@ -490,58 +622,40 @@ test.describe('Orchestration Chat Flow', () => {
       ORCHESTRATION_STREAM_CAUGHT_UP_EVENT,
       {},
     );
-    await emitMockOrchestrationEvent(page, 'orchestration:event', {
-      event: {
-        provider: 'codex',
-        threadId: 'session-1',
-        createdAt: '2026-04-05T12:00:05.000Z',
-        method: 'request.opened',
-        requestId: 'req-1',
-        requestType: 'permission',
-        allowedDecisions: approvalDecisions({ singleCallApproval: true }),
-        title: 'Approve permissions',
-        description: 'Needs network access',
-        payload: {
-          toolName: 'shell_exec',
-        },
-      },
-    });
-
-    // The chat pane presents its own pending approval in its floating status
-    // pill, so the app-wide queue does not float a second "1 pending
-    // approval" trigger over the pane. This request is bound to no transcript
-    // row, so the pill has no card to reveal and opens the queue instead.
-    const approvalQueue = page.getByRole('button', {
+    // The unsequenced announcement reaches the pill before the projected
+    // transcript has a card. Review must find this opening in the Inbox.
+    await approval.open();
+    const review = page.getByRole('button', {
       name: 'Needs approval · Review',
       exact: true,
     });
-    await expect(approvalQueue).toBeVisible();
-    await expect(
-      page.getByRole('button', { name: '1 pending approval' }),
-    ).toHaveCount(0);
-    await expect(
-      page.getByText('Approval request', { exact: true }),
-    ).toBeHidden();
+    await expect(review).toBeVisible();
+    await expect(page.locator('.notification-container')).toHaveCount(0);
     // The pill floats in with a scale transform; measure the settled box.
-    await approvalQueue.evaluate((pill) =>
+    await review.evaluate((pill) =>
       Promise.all(pill.getAnimations().map((animation) => animation.finished)),
     );
-    const queueBox = await approvalQueue.boundingBox();
-    expect(queueBox).not.toBeNull();
-    expect(queueBox!.height).toBeGreaterThanOrEqual(MIN_TOUCH_TARGET_PX);
-    expect(queueBox!.x).toBeGreaterThanOrEqual(0);
-    expect(queueBox!.x + queueBox!.width).toBeLessThanOrEqual(390);
+    const reviewBox = await review.boundingBox();
+    expect(reviewBox).not.toBeNull();
+    expect(reviewBox!.height).toBeGreaterThanOrEqual(MIN_TOUCH_TARGET_PX);
+    expect(reviewBox!.x).toBeGreaterThanOrEqual(0);
+    expect(reviewBox!.x + reviewBox!.width).toBeLessThanOrEqual(390);
 
-    await approvalQueue.click();
-    await expect(
-      page.getByText('Approval request', { exact: true }),
-    ).toBeVisible();
-    await expect(
-      page.getByRole('button', { name: 'Allow once' }),
-    ).toBeVisible();
-    const allowBox = await page
-      .getByRole('button', { name: 'Allow once' })
-      .boundingBox();
+    await review.click();
+    await expect(page).toHaveURL(
+      (url) =>
+        url.pathname === '/inbox' &&
+        url.searchParams.get('thread') === 'session-1' &&
+        url.searchParams.get('request') === 'req-1',
+    );
+    const needs = page.getByRole('region', { name: /^Needs you/ });
+    await expect(needs).toHaveAccessibleName('Needs you 1');
+    const row = needs.getByTestId('attention-item');
+    await expect(row).toBeFocused();
+    await expect(row.getByText('ls', { exact: true })).toBeVisible();
+    const allow = row.getByRole('button', { name: 'Allow once', exact: true });
+    await expect(allow).toBeVisible();
+    const allowBox = await allow.boundingBox();
     expect(allowBox).not.toBeNull();
     expect(allowBox!.height).toBeGreaterThanOrEqual(MIN_TOUCH_TARGET_PX);
     expect(
@@ -549,13 +663,27 @@ test.describe('Orchestration Chat Flow', () => {
         () => document.documentElement.scrollWidth <= window.innerWidth,
       ),
     ).toBe(true);
-    await page.getByRole('button', { name: 'Allow once' }).click();
-    await expect(approvalQueue).toBeHidden();
-    await expect
-      .poll(() =>
-        commandBodies.some((body) => body.type === 'respondToRequest'),
-      )
-      .toBe(true);
+    expect(approval.commands).toHaveLength(0);
+    try {
+      await allow.click();
+      await expect(row.getByText('Allowed once.')).toBeVisible();
+      await expect(allow).toHaveCount(0);
+      expect(approval.commands).toEqual([
+        expect.objectContaining({
+          type: 'respondToRequest',
+          threadId: 'session-1',
+          requestId: 'req-1',
+          expectedRequestEventId: 'open-req-1',
+          decision: 'accept',
+        }),
+      ]);
+    } finally {
+      approval.release();
+    }
+    await expect(needs).toHaveAccessibleName('Needs you');
+    await expect(
+      needs.getByRole('button', { name: /^(Allow once|Deny)$/ }),
+    ).toHaveCount(0);
     await emitMockOrchestrationEvent(page, 'orchestration:event', {
       event: {
         provider: 'codex',
@@ -570,9 +698,12 @@ test.describe('Orchestration Chat Flow', () => {
       page.getByRole('dialog', { name: 'Needs approval' }),
     ).toBeHidden();
 
-    // Answering preserves the standalone Chats destination and focus.
+    // The Inbox answers in place. Back returns to the same standalone chat.
+    await page.goBack();
     await expect(page).toHaveURL(isDevConversationRoute);
     await expect(page.locator('#chat-workspace-pane')).toBeVisible();
+    await expect(page.getByText('Ready.', { exact: true })).toBeVisible();
+    await expect(review).toHaveCount(0);
     await expect(page.locator('#chat-dock')).toHaveCount(0);
     await expect
       .poll(() => page.evaluate(() => document.activeElement !== document.body))
@@ -665,6 +796,8 @@ test.describe('Orchestration Chat Flow', () => {
     await expect(
       page.getByText('Awaiting tool approval (1)'),
     ).not.toBeVisible();
+    await expect(review).toHaveCount(0);
+    expect(approval.commands).toHaveLength(1);
     browserHealth.assertHealthy();
   });
 
@@ -716,9 +849,13 @@ test.describe('Orchestration Chat Flow', () => {
       await expect(
         page.getByRole('button', { name: 'Stop the current turn' }),
       ).toBeVisible();
-      await expect(
-        page.getByRole('button', { name: 'Dev Working Dev Agent Chat' }),
-      ).toBeVisible();
+      const workingChat = page
+        .getByRole('complementary', { name: 'Chats' })
+        .getByRole('region', { name: /^Working\b/ })
+        .getByRole('button', { name: /\bDev Agent Chat\b/ })
+        .and(page.locator('[aria-current="true"]'));
+      await expect(workingChat).toBeVisible();
+      await expect(workingChat).toHaveAccessibleName(/\bDev Working\b/);
       await expect(failure).toHaveCount(failures);
       // No card that could be read as this answer's own failure.
       await expect(
@@ -743,6 +880,7 @@ test.describe('Orchestration Chat Flow', () => {
       await capture('ended');
 
       await page.reload();
+      await expect(page).toHaveURL(isDevConversationRoute);
       await waitForMockOrchestrationSse(page);
       await expect(answer).toHaveCount(1);
       await expect(answer).toBeVisible();
@@ -1603,5 +1741,258 @@ test.describe('Orchestration Chat Flow', () => {
     expect(typography.ligatures).toBe('none');
     expect(typography.features).toContain('"calt" 0');
     expect(typography.features).toContain('"liga" 0');
+  });
+
+  test('the chat shortcut shows the chat ready to type, and hides it again', async ({
+    page,
+  }) => {
+    await serveDevConversation(page);
+    await enableChatWorkspacePreview(page);
+    await page.goto('/?dock=open&chat=conv-1');
+    const box = page.locator('#chat-dock .chat-input textarea');
+    await expect(box).toBeVisible({ timeout: FIRST_RENDER_TIMEOUT_MS });
+    const toggle = page.getByRole('button', {
+      name: 'Bottom region',
+      exact: true,
+    });
+    await toggle.click();
+    await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+    await page.keyboard.press('ControlOrMeta+d');
+    await expect(box).toBeFocused();
+    await page.keyboard.press('ControlOrMeta+d');
+    await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+  });
+
+  test('a hidden chat list stays hidden after a reload', async ({ page }) => {
+    await serveDevConversation(page);
+    await enableChatWorkspacePreview(page);
+    await page.goto('/chats/conv-1');
+    const list = page.locator('.chats-split__list');
+    await expect(list).toBeVisible({ timeout: FIRST_RENDER_TIMEOUT_MS });
+    await page.getByRole('button', { name: /Hide chats/ }).click();
+    await expect(list).toBeHidden();
+    await page.reload();
+    await expect(page.getByRole('button', { name: /Show chats/ })).toBeVisible({
+      timeout: FIRST_RENDER_TIMEOUT_MS,
+    });
+    await expect(list).toBeHidden();
+  });
+
+  test('the draft and the open tool survive a window as narrow as a phone', async ({
+    page,
+  }) => {
+    await serveDevConversation(page);
+    await enableChatWorkspacePreview(page);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto('/projects/dev?dock=open&chat=conv-1');
+    const box = page.locator('#chat-dock .chat-input textarea');
+    await expect(box).toBeVisible({ timeout: FIRST_RENDER_TIMEOUT_MS });
+    const right = page.locator('.app__main > [data-region="right"]');
+    await page
+      .getByRole('button', { name: 'Right region', exact: true })
+      .click();
+    await right.getByRole('button', { name: /^Changes/ }).click();
+    const tab = right.getByRole('tab', { name: 'Changes', exact: true });
+    await expect(tab).toBeVisible();
+    await box.fill('Refund order 1042');
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect(tab).toBeHidden();
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await expect(tab).toBeVisible();
+    await expect(box).toHaveValue('Refund order 1042');
+  });
+
+  for (const [device, viewport] of [
+    ['a desktop, with a tool beside it', { width: 1440, height: 900 }],
+    ['a phone', { width: 390, height: 844 }],
+  ] as const)
+    test(`a page with an open chat comes to rest on ${device}`, async ({
+      page,
+    }) => {
+      await serveDevConversation(page);
+      await enableChatWorkspacePreview(page);
+      await page.setViewportSize(viewport);
+      await page.goto('/projects/dev?dock=open&chat=conv-1');
+      await expect(page.getByText('Ready.', { exact: true })).toBeVisible({
+        timeout: FIRST_RENDER_TIMEOUT_MS,
+      });
+      if (viewport.width > 768) {
+        const right = page.locator('.app__main > [data-region="right"]');
+        await page
+          .getByRole('button', { name: 'Right region', exact: true })
+          .click();
+        await right.getByRole('button', { name: /^Changes/ }).click();
+      }
+      // The old fault redrew 7,000 times in two seconds and never stopped.
+      const redrawn = () =>
+        page.evaluate(async () => {
+          let count = 0;
+          const observer = new MutationObserver((records) => {
+            count += records.length;
+          });
+          observer.observe(document.body, {
+            subtree: true,
+            childList: true,
+            attributes: true,
+            characterData: true,
+          });
+          await new Promise((done) => setTimeout(done, 2_000));
+          observer.disconnect();
+          return count;
+        });
+      await expect.poll(redrawn, { timeout: 20_000 }).toBeLessThanOrEqual(60);
+    });
+
+  /** The closed bar's room on screen, and what the shell says it takes. */
+  const closedBar = (page: Page) =>
+    page.locator('.app__main > [data-region="bottom"]').evaluate((dock) => ({
+      real: window.innerHeight - dock.getBoundingClientRect().top,
+      said: Number.parseFloat(
+        getComputedStyle(document.documentElement).getPropertyValue(
+          '--dock-slot-size',
+        ),
+      ),
+    }));
+  const announcesItsHeight = async (page: Page, state: string) => {
+    await expect
+      .poll(async () => {
+        const { real, said } = await closedBar(page);
+        return `${Math.round(real * 10) / 10} of ${said}`;
+      }, state)
+      .toMatch(/^([\d.]+) of \1$/);
+  };
+
+  test('a closed bottom panel is as high as everything above it is told', async ({
+    page,
+  }) => {
+    await serveDevConversation(page);
+    await enableChatWorkspacePreview(page);
+    await page.goto('/projects/dev?dock=open&chat=conv-1');
+    await expect(page.getByText('Ready.', { exact: true })).toBeVisible({
+      timeout: FIRST_RENDER_TIMEOUT_MS,
+    });
+    const toggle = page.getByRole('button', {
+      name: 'Bottom region',
+      exact: true,
+    });
+    await toggle.click();
+    // 1152 is a 1440 window at 125 %; 700 has the phone's bar.
+    for (const width of [1440, 1152, 800, 700]) {
+      await page.setViewportSize({ width, height: 720 });
+      await announcesItsHeight(page, `a chat at ${width}`);
+    }
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.addStyleTag({ content: ':root { font-size: 150% }' });
+    await announcesItsHeight(page, 'a chat with larger text');
+
+    await toggle.click({ button: 'right' });
+    await page
+      .getByRole('menuitem', { name: /^Terminal/ })
+      .first()
+      .click();
+    await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+    await toggle.click();
+    await announcesItsHeight(page, 'two tabs');
+
+    await page.goto('/projects/dev');
+    await expect(toggle).toHaveAttribute('aria-pressed', 'false', {
+      timeout: FIRST_RENDER_TIMEOUT_MS,
+    });
+    await announcesItsHeight(page, 'nothing open');
+  });
+
+  test('a closed bar keeps its height while its chat is still loading', async ({
+    page,
+  }) => {
+    await serveDevConversation(page);
+    await enableChatWorkspacePreview(page);
+    let release: () => void = () => undefined;
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    let asked = false;
+    await page.route(
+      /\/ChatWorkspaceHeader(?:-[\w-]+\.js|\.tsx)(?:\?.*)?$/,
+      async (route) => {
+        asked = true;
+        await held;
+        await route.continue();
+      },
+    );
+    await page.goto('/projects/dev?chat=conv-1');
+    await expect
+      .poll(() => asked, { timeout: FIRST_RENDER_TIMEOUT_MS })
+      .toBe(true);
+    await expect(
+      page.locator('.chat-dock.is-collapsed .panel-header'),
+    ).toBeVisible({ timeout: FIRST_RENDER_TIMEOUT_MS });
+    await announcesItsHeight(page, 'before the header has loaded');
+    release();
+    await expect(
+      page.locator('.panel-header .chat-workspace-header'),
+    ).toBeAttached();
+    await announcesItsHeight(page, 'after it');
+  });
+
+  test.describe('on a wide touch tablet', () => {
+    test.use({
+      viewport: { width: 1440, height: 1000 },
+      hasTouch: true,
+      isMobile: true,
+    });
+
+    test('a closed bar with controls for a finger announces its height too', async ({
+      page,
+    }) => {
+      await serveDevConversation(page);
+      await enableChatWorkspacePreview(page);
+      await page.goto('/projects/dev?chat=conv-1');
+      await expect(page.locator('.chat-dock.is-collapsed')).toBeVisible({
+        timeout: FIRST_RENDER_TIMEOUT_MS,
+      });
+      for (const size of [
+        { width: 1440, height: 1000 },
+        { width: 1024, height: 768 },
+      ]) {
+        await page.setViewportSize(size);
+        await announcesItsHeight(page, `a tablet at ${size.width}`);
+        const { real } = await closedBar(page);
+        expect(real).toBeGreaterThanOrEqual(44);
+      }
+    });
+
+    test('a tool opens beside the chat, and another takes its place', async ({
+      page,
+    }) => {
+      await serveDevConversation(page);
+      await enableChatWorkspacePreview(page);
+      await page.goto('/projects/dev/layouts/code?chat=conv-1');
+      await expect(page).toHaveURL(isDevConversationRoute, {
+        timeout: FIRST_RENDER_TIMEOUT_MS,
+      });
+      const answer = page.getByText('Ready.', { exact: true });
+      await expect(answer).toBeVisible();
+      // This device draws no dock here, so it offers no menu for one.
+      await expect(
+        page.getByRole('button', { name: 'Regions', exact: true }),
+      ).toHaveCount(0);
+      await page
+        .locator('#chat-workspace-pane')
+        .getByRole('button', { name: 'More', exact: true })
+        .tap();
+      await page.getByRole('menuitem', { name: /^Details/ }).tap();
+      const picker = page.getByRole('button', { name: /^Chat inspector/ });
+      for (const tool of ['Files', 'Changes']) {
+        await picker.tap();
+        await page.getByRole('menuitemradio', { name: tool }).tap();
+        await expect(picker).toHaveAccessibleName(new RegExp(tool));
+        // Beside the chat, which stays in view, not over it.
+        await expect(answer).toBeInViewport();
+        const chat = (await answer.boundingBox())!;
+        expect((await picker.boundingBox())!.x).toBeGreaterThan(
+          chat.x + chat.width,
+        );
+      }
+    });
   });
 });

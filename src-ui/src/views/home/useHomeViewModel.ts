@@ -16,10 +16,6 @@ import {
 } from '@kontourai/station-sdk/client';
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useMemo, useReducer, useRef, useState } from 'react';
-import type {
-  HomeRemoteReadError,
-  HomeRemoteReadState,
-} from '../../components/home/HomeRecentWorkSection';
 import {
   type ListRefresh,
   refreshListQueries,
@@ -48,6 +44,7 @@ import {
 } from '../../hooks/useIsMobile';
 import { useOwnFailure } from '../../hooks/useOwnFailure';
 import { useIsStationMember } from '../../hooks/useStationPolicyReadOnly';
+import { listRead } from '../../lib/list-read';
 import { pagePresses } from '../../lib/page-presses';
 import {
   isRemoteInventoryUnavailable,
@@ -57,6 +54,7 @@ import {
 } from '../../lib/queryDefaults';
 import type { NavigationView } from '../../types';
 import { describeStationFailure } from '../../utils/stationFailure';
+import { canContinue } from './can-continue';
 import { withConversationInventory } from './conversation-inventory-facts';
 import { useHomeTaskStatus } from './home-task-status-loader';
 import {
@@ -71,12 +69,25 @@ import {
   openRemoteSessionReader,
   resolveWorkItemOpenAction,
 } from './work-item-open-policy';
-import { hasUnseenDelegationResult } from './work-status';
 
-export type HomeViewNavigation = Extract<
-  NavigationView,
-  { type: 'layout' } | { type: 'project' }
->;
+export interface HomeRemoteReadError {
+  /** This sign-in may not read it: nobody is signed in, or it lacks the access. */
+  refused?: 'signed-out' | 'scope';
+  retry?: () => void;
+  /**
+   * What the failure is, for hiding it until it changes: the retained
+   * answer's time and the classified failure. Absent for a refusal, whose
+   * notice is the way to get access and cannot be hidden.
+   */
+  facts?: readonly unknown[];
+}
+
+export interface HomeRemoteReadState {
+  /** A successful answer is held (its unavailable environments are current). */
+  answered: boolean;
+  /** The latest answer succeeded. */
+  succeeded: boolean;
+}
 
 interface HomeWorkData {
   projects: NonNullable<ReturnType<typeof useScopedProjectsQuery>['data']>;
@@ -97,6 +108,17 @@ interface HomeWorkData {
    */
   workFacts?: WorkFactsById;
   workLoading: boolean;
+  /**
+   * Reads without an answer, still out or failed: how many there are is not
+   * known, so the page keeps the rows' room it had last time.
+   */
+  projectsPending: boolean;
+  /** They could not be read, which is not that there are none. */
+  projectsFailed: boolean;
+  retryProjects: () => void;
+  sessionsPending: boolean;
+  /** The inventory, which knows the chats the person has opened, as well. */
+  unreadPending: boolean;
   workDegraded: boolean;
   workError: boolean;
   /** Rows are on screen from an earlier answer: when it came, and whether a refresh failed over it. */
@@ -109,6 +131,8 @@ interface HomeWorkData {
   refreshWork: ListRefresh;
   /** Fed by `WorkListsUpdatingProbe`; read it in the status leaf. */
   workUpdating: ReturnType<typeof createUpdatingSource>;
+  /** The Station whose event stream feeds this work. */
+  apiBase: string;
   remoteReadError?: HomeRemoteReadError;
   remoteRead: HomeRemoteReadState;
   remoteUnavailable: NonNullable<
@@ -122,7 +146,7 @@ interface HomeWorkData {
 function useHomeWorkData(): HomeWorkData {
   const { apiBase } = useApiBase();
   const { namespace } = useAuthorityPersistence();
-  const projectsQuery = useScopedProjectsQuery();
+  const projectsQuery = listRead(useScopedProjectsQuery());
   const projects = projectsQuery.data ?? [];
   const projectNames = useMemo(
     () =>
@@ -134,12 +158,14 @@ function useHomeWorkData(): HomeWorkData {
       ),
     [projectsQuery.data],
   );
-  const sessions = useOrchestrationSessionsQuery();
+  const sessions = listRead(useOrchestrationSessionsQuery());
   // RD-7: the host's conversations and remote work are the owner's; a member's
   // Home lists their own Sessions and their Projects' work only.
   const member = useIsStationMember();
-  const inventory = useConversationInventoryQuery({ enabled: !member });
-  const tasks = useTasksQuery();
+  const inventory = listRead(
+    useConversationInventoryQuery({ enabled: !member }),
+  );
+  const tasks = listRead(useTasksQuery());
   const taskStatus = useHomeTaskStatus(tasks.data);
   const remoteSessions = useRemoteSessionsQuery({
     ...stationViewReadQueryOptions,
@@ -251,6 +277,9 @@ function useHomeWorkData(): HomeWorkData {
       taskStatus.failed ||
       inventory.isError);
   const ownWorkError = useOwnFailure(workError);
+  const ownProjectsFailure = useOwnFailure(
+    !projectsQuery.data && projectsQuery.isError,
+  );
   // Rows held from an earlier answer say how old they are. A read that failed
   // over held rows dates the rows by its own last answer; offline, by the
   // oldest of the three.
@@ -322,8 +351,14 @@ function useHomeWorkData(): HomeWorkData {
       !workError,
     actionsLoading:
       !agentsLoaded || projectsQuery.isLoading || pickerCatalogLoading,
+    apiBase,
     workItems,
     workFacts,
+    projectsPending: !projectsQuery.data,
+    projectsFailed: ownProjectsFailure,
+    retryProjects: () => void projectsQuery.refetch(),
+    sessionsPending: !sessions.data,
+    unreadPending: !sessions.data || !inventory.data,
     // Quiet, not empty: until the failure is its own, the list still loads.
     workLoading: workLoading || (workError && !ownWorkError),
     workDegraded: workQueryState === 'degraded',
@@ -484,14 +519,8 @@ export function useHomeViewModel(onNavigate: (view: NavigationView) => void) {
   };
   return {
     ...data,
-    // #2310 review M3: the "Continue" card must name work. A Draft
-    // has none — nothing was ever sent — and stays reachable in its lane.
-    primaryWorkItem: data.workItems.find(
-      (task) =>
-        task.kind !== 'remote-session' &&
-        task.lifecycleLabel !== 'Draft' &&
-        !hasUnseenDelegationResult(task, data.workFacts?.get(task.id)) &&
-        !data.workFacts?.get(task.id)?.runRootId,
+    primaryWorkItem: data.workItems.find((task) =>
+      canContinue(task, data.workFacts?.get(task.id)),
     ),
     continueWork: useContinueWork(
       onNavigate,

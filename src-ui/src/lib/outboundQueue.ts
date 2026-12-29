@@ -31,7 +31,7 @@ import {
 } from '@kontourai/station-contracts/orchestration';
 import { CLIENT_TURN_IN_FLIGHT_CODE } from '@kontourai/station-contracts/provider';
 import { randomCorrelationId } from '@kontourai/station-shared/random-id';
-import { createStore, get, promisifyRequest, set, update } from 'idb-keyval';
+import { createStore, get, promisifyRequest, set } from 'idb-keyval';
 import type { ChatStationBindingV1 } from '../connections/station-connection';
 import type { FileAttachment } from '../types';
 import { registerAcceptedTurnSettler } from './outboundAcceptedTurnObservations';
@@ -348,6 +348,16 @@ export interface OutboundDispatchModule {
     clientTurnId: string,
     station?: OutboundStationIdentity,
     conversationId?: string,
+  ): Promise<void>;
+  /**
+   * Station lists these messages itself, as ones it could not deliver, so
+   * their copies here that nothing sends any more go, and their bubbles with
+   * them: Station's own entry has the text and says what became of it. The keys
+   * are retired as discarded, not as accepted, which would read as started.
+   */
+  handOver(
+    clientTurnIds: readonly string[],
+    station?: OutboundStationIdentity,
   ): Promise<void>;
   /** The status of this key's row, if the outbox holds one. */
   rowStatus(
@@ -666,6 +676,27 @@ export interface OutboundQueueStorage {
       retired: unknown,
     ) => { record: unknown; retired: unknown },
   ): Promise<void>;
+}
+
+/** One key, read and written in one transaction; unchanged, it isn't written. */
+function updateRecord(
+  objectStore: Pick<IDBObjectStore, 'get' | 'put' | 'transaction'>,
+  key: string,
+  updater: (value: unknown) => unknown,
+): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const read = objectStore.get(key);
+    read.onsuccess = () => {
+      try {
+        const next = updater(read.result);
+        if (next !== read.result) objectStore.put(next, key);
+        resolve(promisifyRequest(objectStore.transaction));
+      } catch (error) {
+        reject(error);
+      }
+    };
+    read.onerror = () => reject(read.error);
+  });
 }
 
 /**
@@ -1025,7 +1056,10 @@ function createIdbOutboundQueueStorage(): OutboundQueueStorage {
   return {
     getItem: (key) => get<OutboundQueuePersisted>(key, store),
     setItem: (key, value) => set(key, value, store),
-    updateItem: (key, updater) => update(key, updater, store),
+    updateItem: (key, updater) =>
+      store('readwrite', (objectStore) =>
+        updateRecord(objectStore, key, updater),
+      ),
     updateWithRetired: (updater) =>
       store('readwrite', (objectStore) =>
         updateRecordAndRetired(objectStore, updater),
@@ -2215,6 +2249,34 @@ function dismissal(
     result: undefined,
     changed: true,
   };
+}
+
+async function handOver(
+  clientTurnIds: readonly string[],
+  station = currentStation,
+): Promise<void> {
+  await mutateState((state) => {
+    const taken = state.turns.filter(
+      (entry) =>
+        clientTurnIds.includes(entry.clientTurnId) &&
+        rowBelongsToStation(entry, station) &&
+        // Any other one is being sent, or may be: its answer settles it.
+        (entry.status === 'failed' ||
+          (entry.status === 'pending' && entry.heldBy !== undefined)),
+    );
+    if (!taken.length) return { state, result: undefined, changed: false };
+    return {
+      state: taken.reduce(
+        (next, entry) => withRetired(next, entry, 'discarded'),
+        {
+          ...state,
+          turns: state.turns.filter((entry) => !taken.includes(entry)),
+        },
+      ),
+      result: undefined,
+      changed: true,
+    };
+  });
 }
 
 async function edit(
@@ -3471,12 +3533,48 @@ export const outboundDispatch: OutboundDispatchModule = {
   reconcile,
   syncHeld,
   sendHeld,
+  handOver,
   check,
   edit,
   reorder,
   merge,
   unmerge,
   retry,
+};
+
+/**
+ * Unsent messages that are no chat turns (a channel's) live in the same store,
+ * under a key of their own: a build that knows only turns must be able to read
+ * its record. They share the queue's lock and its signal to other windows.
+ */
+export const outboundRecords = {
+  read: (key: string): Promise<unknown> => storage.getItem(key),
+  async update(
+    key: string,
+    updater: (value: unknown) => unknown,
+  ): Promise<void> {
+    let changed = false;
+    const change = (value: unknown) => {
+      const next = updater(value);
+      changed = next !== value;
+      return next;
+    };
+    await withQueueLock(async () => {
+      if (storage.updateItem) await storage.updateItem(key, change);
+      else await storage.setItem(key, change(await storage.getItem(key)));
+    });
+    // Nobody reads again for a change that was none.
+    if (changed) notify();
+  },
+  /** Told of a change in this window and in any other. */
+  subscribe(listener: () => void): () => void {
+    listeners.add(listener);
+    const stopRemote = subscribeRemoteChange(listener);
+    return () => {
+      listeners.delete(listener);
+      stopRemote();
+    };
+  },
 };
 
 /** Test-only private-Adapter composition seam. */

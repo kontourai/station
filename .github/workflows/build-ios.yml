@@ -265,7 +265,9 @@ jobs:
           xcodebuild -version
           xcrun simctl list runtimes | grep -F 'iOS 26.5'
       - run: brew install xcodegen libimobiledevice cocoapods
-      - run: npm run dependencies:ci && npm run build:native-client
+      # Stage provenance before init. Tauri's beforeBuildCommand builds the
+      # client once, with the final environment and the normal bundle budget.
+      - run: npm run dependencies:ci && test ! -e dist-ui && node scripts/write-native-client-build-manifest.mjs
       # First boot of a fresh hosted simulator took ~3.5 of the smoke's ~9
       # minutes (run 35781390232: receipt start 20:47:48, first XCUITest
       # attempt 20:51:45). `simctl boot` returns before the device is usable,
@@ -293,12 +295,15 @@ jobs:
           cp "$push_info_plist" src-desktop/gen/apple/station_iOS/Info.plist
       - working-directory: src-desktop
         if: github.event_name != 'workflow_dispatch' || !inputs.push_extensions
+        env:
+          STATION_IOS_VERIFY_CLIENT: '1'
         run: rm -rf gen/apple/build && STATION_CLIENT_BUILD_REUSE=1 npx tauri ios build --target aarch64-sim --no-sign --ci --config tauri.conf.json
       - name: Compile unsigned Stable push package
         if: github.event_name == 'workflow_dispatch' && inputs.push_extensions
         working-directory: src-desktop
         env:
           PUSH_EXTENSIONS: ${{ github.event_name == 'workflow_dispatch' && inputs.push_extensions }}
+          STATION_IOS_VERIFY_CLIENT: '1'
         run: |
           node --input-type=module -e 'import { writeFileSync } from "node:fs"; import { mobileCargoConfig } from "../scripts/ios-store-signing-config.mjs"; writeFileSync(process.argv[1], mobileCargoConfig({ liveActivity: process.env.PUSH_EXTENSIONS === "true" }), { mode: 0o600 });' "$RUNNER_TEMP/station-ios-mobile-env.toml"
           rm -rf gen/apple/build
@@ -309,6 +314,8 @@ jobs:
           simulator_app=$(find src-desktop/gen/apple -type d -name '*.app' -print -quit)
           test -n "$simulator_app"
           simulator_app=$(cd "$simulator_app" && pwd -P)
+          app_executable=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$simulator_app/Info.plist")
+          node scripts/ios-client-assets.mjs --verify "$simulator_app/$app_executable"
           if [ '${{ github.event_name == 'workflow_dispatch' && inputs.push_extensions }}' = true ]; then
             for extension in StationAgentActivity StationNotificationService; do
               appex="$simulator_app/PlugIns/$extension.appex"
@@ -317,7 +324,6 @@ jobs:
               test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$appex/Info.plist")" = "io.kontourai.station.$suffix"
             done
             test "$(/usr/libexec/PlistBuddy -c 'Print :NSSupportsLiveActivities' "$simulator_app/Info.plist")" = true
-            app_executable=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$simulator_app/Info.plist")
             xcrun otool -oV "$simulator_app/$app_executable" > "$RUNNER_TEMP/ios-push-plugin-classes.txt"
             grep -Fq '19AgentActivityPlugin' "$RUNNER_TEMP/ios-push-plugin-classes.txt"
           fi

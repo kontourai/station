@@ -13,6 +13,7 @@ import { expect, type Page } from '@playwright/test';
 import {
   agentConnectionFixture,
   modelConnectionFixture,
+  stationToolReads,
 } from './helpers/connection-fixtures';
 import { E2E_STATION_COMPATIBILITY } from './helpers/current-station-contract';
 import { rejectUnexpectedFixtureRequest, test } from './helpers/fixture-audit';
@@ -151,6 +152,7 @@ const THIS_DEVICE = {
 
 /** Reads whose answer never changes in these journeys, each in its route's envelope. */
 const STATIC_READS: Readonly<Record<string, unknown>> = {
+  ...stationToolReads,
   '/api/knowledge/status': {
     success: true,
     data: {
@@ -496,6 +498,15 @@ async function seedRoutes(
       const path = new URL(request.url()).pathname;
       if (request.method() === 'GET' && Object.hasOwn(ACP_READS, path)) {
         await route.fulfill(json(ACP_READS[path]));
+        return;
+      }
+      if (request.method() === 'GET' && path === '/acp/installation') {
+        await route.fulfill(
+          json({
+            success: true,
+            data: { state: 'none', number: 'fixture.1' },
+          }),
+        );
         return;
       }
       // Home's engine cards ask whether this person may start an installer.

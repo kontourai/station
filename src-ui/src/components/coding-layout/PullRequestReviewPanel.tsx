@@ -47,6 +47,7 @@ import {
   ExternalLinkGlyph,
   MessageGlyph,
   RefreshGlyph,
+  WarningGlyph,
 } from '../icons/Glyph';
 import { LazyBoundary } from '../LazyBoundary';
 import { ConfirmModal } from '../modals/ConfirmModal';
@@ -149,7 +150,13 @@ function readiness(data: PullRequestReviewSnapshot) {
       (c) =>
         c.state === 'failure' && !c.approvalRequired && !c.blockedBy?.length,
     );
-  if (failure) return `Failed · ${failure.name}`;
+  if (failure)
+    return (
+      <span className="pull-request-review__readiness-alert">
+        <WarningGlyph />
+        {`Failed · ${failure.name}`}
+      </span>
+    );
   if (jobs.some((c) => c.approvalRequired)) return 'Checks need approval';
   if (landing?.state === 'queued')
     return (
@@ -837,7 +844,7 @@ function ReviewOwner({
     const existing = exact.input ?? getDraft(key);
     const next = existing ? `${existing}\n\n${text}` : text;
     setDraft(key, next);
-    updateChat(key, { input: getDraft(key) });
+    updateChat(key, { input: next });
     announce('Added to draft', added);
   };
   const addReviewContextToChat = () =>

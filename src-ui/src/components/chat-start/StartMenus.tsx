@@ -87,8 +87,8 @@ type AgentGroups = React.ComponentProps<typeof AgentPickerGroups>['groups'];
 export function StartAgentMenu({
   anchor,
   layer,
-  groups,
-  flatList,
+  groups: listedGroups,
+  flatList: listed,
   selectedSlug,
   loading,
   error,
@@ -138,7 +138,29 @@ export function StartAgentMenu({
 }) {
   const anchorRef = useRef<HTMLElement | null>(anchor);
   const searchRef = useRef<HTMLInputElement>(null);
-  const selected = flatList.findIndex((agent) => agent.slug === selectedSlug);
+  // Start asks, and only one can do it: that one stands first.
+  const ready =
+    asking && !search
+      ? listed.filter((agent) => agentRunnability(agent).runnable)
+      : [];
+  const only = ready.length === 1 ? ready[0] : undefined;
+  const groups = only
+    ? [
+        { label: 'Ready to start', agents: [only] },
+        ...listedGroups
+          .map((group) => ({
+            ...group,
+            agents: group.agents.filter((agent) => agent !== only),
+          }))
+          .filter((group) => group.agents.length > 0),
+      ]
+    : listedGroups;
+  const flatList = only
+    ? [only, ...listed.filter((agent) => agent !== only)]
+    : listed;
+  const selected = only
+    ? 0
+    : flatList.findIndex((agent) => agent.slug === selectedSlug);
   const [activeIndex, setActiveIndex] = useState(Math.max(0, selected));
   const [refusal, setRefusal] = useState<string>();
   const selectedRef = useCallback((element: HTMLButtonElement | null) => {

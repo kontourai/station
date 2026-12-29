@@ -168,7 +168,7 @@ export function NotificationStationOpener() {
     if (notice?.kind !== 'not-found' || getNotificationOpenNotice() !== notice)
       return;
     setNotificationOpenNotice(null);
-    toastStore.show('Conversation not found');
+    toastStore.show('Conversation not found', { tone: 'error' });
   }, [notice]);
 
   if (!notice || notice.kind === 'not-found') return null;

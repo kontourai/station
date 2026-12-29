@@ -76,6 +76,9 @@
  *      meant to sign). The explicit operator commit opts back into the
  *      operator's own signing (`operatorSigning`), and that route refuses a
  *      repository whose own config sets any `gpg.*` key.
+ *    - `diff.noprefix`, `diff.mnemonicPrefix`, `diff.srcPrefix` and
+ *      `diff.dstPrefix` back to git's own `a/` and `b/`: a patch is read by
+ *      programs here, which would take `w/src/a.txt` for the file's name.
  *    - `submodule.recurse=false`, `push.recurseSubmodules=no`,
  *      `fetch.recurseSubmodules=false`: git never walks into a submodule,
  *      whose config and hooks nothing here has looked at.
@@ -280,6 +283,13 @@ export interface GitHardeningOptions {
    * decision on #2363).
    */
   operatorHooks?: boolean;
+  /**
+   * The program file of Station's own copy of GitHub's tool, to answer for
+   * github.com in this one command. For a clone or a push the operator asked
+   * for: that copy is never named in the operator's own Git settings. An entry of
+   * theirs for exactly that address wins.
+   */
+  githubTool?: string;
 }
 
 /**
@@ -343,6 +353,12 @@ function hardeningSettings(
   return [
     ...(options.operatorHooks ? [] : [`core.hooksPath=${HOOKS_DISABLED}`]),
     'diff.ignoreSubmodules=all',
+    // Whoever reads a patch takes the names behind `a/` and `b/`. A person may
+    // have git write others for their own eyes.
+    'diff.noprefix=false',
+    'diff.mnemonicPrefix=false',
+    'diff.srcPrefix=a/',
+    'diff.dstPrefix=b/',
     'status.submoduleSummary=false',
     'core.fsmonitor=false',
     'core.pager=cat',
@@ -460,25 +476,62 @@ function startedGit(env?: NodeJS.ProcessEnv): string {
   return gitCommand(env ? { ...process.env, ...env } : process.env);
 }
 
+async function queryOperatorSettings(
+  args: readonly string[],
+  cwd: string | URL | undefined,
+  env?: NodeJS.ProcessEnv,
+): Promise<OperatorNetworkSettings> {
+  const { stdout } = await runInProcessGroup(
+    startedGit(env),
+    operatorReadArgs(args),
+    {
+      cwd,
+      // The caller's own environment, so a command run with no global
+      // configuration (`NO_GLOBAL_GIT_CONFIG_ENV`) does not read the account's
+      // files here either.
+      env: hardenedGitEnv(env),
+      timeout: 5000,
+    },
+  );
+  return parseOperatorSettings(stdout);
+}
+
+/**
+ * The helpers the operator's own Git settings name for exactly each of these
+ * addresses, in git's order; an empty one cancels those before it. A general
+ * `credential.helper`, such as the Mac's keychain, is not among them.
+ * `undefined`: the settings could not be read, which is not "none".
+ */
+export async function readAddressCredentialHelpers(
+  addresses: readonly string[],
+): Promise<string[][] | undefined> {
+  try {
+    const { credentials } = await queryOperatorSettings([], tmpdir());
+    return addresses.map((address) =>
+      credentials.flatMap((setting) => {
+        const [prefix] = /^credential\.(.*?)\/?\.helper=/i.exec(setting) ?? [];
+        return prefix &&
+          prefix.slice('credential.'.length).replace(/\/?\.helper=$/i, '') ===
+            address
+          ? [setting.slice(prefix.length)]
+          : [];
+      }),
+    );
+  } catch (error) {
+    // Git's own answer for "no such setting".
+    return (error as { code?: unknown } | undefined)?.code === 1
+      ? addresses.map(() => [])
+      : undefined;
+  }
+}
+
 async function readOperatorSettings(
   args: readonly string[],
   cwd: string | URL | undefined,
   env?: NodeJS.ProcessEnv,
 ): Promise<OperatorNetworkSettings> {
   try {
-    const { stdout } = await runInProcessGroup(
-      startedGit(env),
-      operatorReadArgs(args),
-      {
-        cwd,
-        // The caller's own environment, so a command run with no global
-        // configuration (`NO_GLOBAL_GIT_CONFIG_ENV`) does not read the account's
-        // files here either.
-        env: hardenedGitEnv(env),
-        timeout: 5000,
-      },
-    );
-    return parseOperatorSettings(stdout);
+    return await queryOperatorSettings(args, cwd, env);
   } catch {
     // Exit 1: none set. Anything else: the command then runs with no
     // helper and fails to authenticate, which is safe.
@@ -619,8 +672,24 @@ function appendConfigPairs(
  */
 function credentialSettings(
   settings: OperatorNetworkSettings | null,
+  { githubTool }: GitHardeningOptions = {},
 ): string[] {
-  return ['credential.helper=', ...(settings?.credentials ?? [])];
+  const operators = settings?.credentials ?? [];
+  const github = 'credential.https://github.com.helper=';
+  const lendTool =
+    settings !== null &&
+    githubTool !== undefined &&
+    !operators.some((setting) =>
+      /^credential\.https:\/\/github\.com\/?\.helper=/i.test(setting),
+    );
+  return [
+    'credential.helper=',
+    ...operators,
+    // The empty one first, as the tool itself sets it up: only it answers.
+    ...(lendTool
+      ? [github, `${github}!${shellQuote(githubTool)} auth git-credential`]
+      : []),
+  ];
 }
 
 function needsOperatorSettings(args: readonly string[]): boolean {
@@ -654,7 +723,8 @@ export interface GitRunOptions {
   timeout?: number;
   maxBuffer?: number;
   input?: Buffer | string;
-  encoding?: 'utf8' | 'utf-8';
+  /** `latin1` keeps every byte, for names that may be no text. */
+  encoding?: 'utf8' | 'utf-8' | 'latin1';
   windowsHide?: boolean;
 }
 
@@ -683,13 +753,14 @@ export async function execGit(
       cwd: execOptions.cwd,
       timeout: execOptions.timeout,
       maxBuffer: execOptions.maxBuffer,
+      ...(execOptions.encoding === 'latin1' ? { encoding: 'latin1' } : {}),
       input: execOptions.input,
       env: appendConfigPairs(
         mergeEnv(
           hardenedGitEnv(execOptions.env, hardening),
           networkEnv(operator),
         ),
-        credentialSettings(operator),
+        credentialSettings(operator, hardening),
       ),
     },
   );
@@ -775,7 +846,7 @@ export function execGitSync(
           hardenedGitEnv(execOptions.env, hardening),
           networkEnv(operator),
         ),
-        credentialSettings(operator),
+        credentialSettings(operator, hardening),
       ),
       windowsHide: true,
     },
@@ -805,11 +876,38 @@ export function spawnGit(
           hardenedGitEnv(spawnOptions.env, hardening),
           networkEnv(operator),
         ),
-        credentialSettings(operator),
+        credentialSettings(operator, hardening),
       ),
       windowsHide: true,
     }),
   );
+}
+
+/** A clone that ended without success. */
+export class GitCloneIncomplete extends Error {
+  constructor(
+    /**
+     * The host git had no sign-in at all for. The only thing taken from its
+     * output: the rest can hold an address with a password in it.
+     */
+    readonly noSignInFor?: string,
+  ) {
+    super('Git clone did not complete.');
+  }
+}
+
+const CLONE_OUTPUT_KEPT = 8 * 1024;
+
+function hostWithoutSignIn(output: string): string | undefined {
+  const address =
+    /could not read (?:Username|Password) for '(https:\/\/[^'\s]+)'/.exec(
+      output,
+    )?.[1];
+  try {
+    return address && new URL(address).hostname;
+  } catch {
+    return undefined;
+  }
 }
 
 /** A clone whose caller owns the child and can cancel it explicitly. */
@@ -822,13 +920,22 @@ export function spawnCancellableGit(
   signal: AbortSignal,
 ) {
   signal.throwIfAborted();
-  const child = spawnGit(args, { ...options, stdio: 'ignore' });
+  const child = spawnGit(args, {
+    ...options,
+    stdio: ['ignore', 'ignore', 'pipe'],
+  });
+  let output = '';
+  child.stderr?.on('data', (chunk: Buffer) => {
+    output = (output + chunk.toString()).slice(-CLONE_OUTPUT_KEPT);
+  });
   const completed = new Promise<void>((resolve, reject) => {
     let stopped = false;
     const stop = () => {
       if (stopped) return;
       stopped = true;
       stopProcessTree(child, { onlyWhileRunning: true });
+      // Nothing a stopped clone still holds open may delay its end.
+      child.stderr?.destroy();
     };
     const deadline = timeout ? setTimeout(stop, timeout) : undefined;
     const release = () => {
@@ -842,7 +949,12 @@ export function spawnCancellableGit(
     child.once('close', (code) => {
       release();
       if (code === 0 && !stopped) resolve();
-      else reject(new Error('Git clone did not complete.'));
+      else
+        reject(
+          new GitCloneIncomplete(
+            stopped ? undefined : hostWithoutSignIn(output),
+          ),
+        );
     });
     signal.addEventListener('abort', stop, { once: true });
     if (signal.aborted) stop();

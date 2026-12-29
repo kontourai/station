@@ -109,6 +109,9 @@ const OPEN_INBOX_STATES: ReadonlySet<InboxEntryRecord['state']> = new Set([
   'placing',
   'unconfirmed',
 ]);
+const REFUSED_INBOX_STATES: ReadonlySet<InboxEntryRecord['state']> = new Set([
+  'refused',
+]);
 const SETTLED_INBOX_STATES: ReadonlySet<InboxEntryRecord['state']> = new Set([
   'placed',
   'refused',
@@ -116,6 +119,19 @@ const SETTLED_INBOX_STATES: ReadonlySet<InboxEntryRecord['state']> = new Set([
 ]);
 
 const copy = <T>(value: T): T => structuredClone(value);
+
+/** Every inbox's entries in one of `states`: by inbox, then in order. */
+const inboxEntriesIn = (
+  image: MemoryImage,
+  states: ReadonlySet<InboxEntryRecord['state']>,
+): InboxEntryRecord[] =>
+  [...image.inbox.values()]
+    .filter((record) => states.has(record.state))
+    .sort(
+      (a, b) =>
+        compareCodePoints(a.inboxId, b.inboxId) || a.sequence - b.sequence,
+    )
+    .map(copy);
 
 function transactionOver(image: MemoryImage): KernelTransaction {
   const threadRows = (threadId: string) =>
@@ -351,15 +367,8 @@ function transactionOver(image: MemoryImage): KernelTransaction {
           .filter((record) => record.inboxId === inboxId)
           .sort((a, b) => a.sequence - b.sequence)
           .map(copy),
-      listOpen: () =>
-        [...image.inbox.values()]
-          .filter((record) => OPEN_INBOX_STATES.has(record.state))
-          .sort(
-            (a, b) =>
-              compareCodePoints(a.inboxId, b.inboxId) ||
-              a.sequence - b.sequence,
-          )
-          .map(copy),
+      listOpen: () => inboxEntriesIn(image, OPEN_INBOX_STATES),
+      listRefused: () => inboxEntriesIn(image, REFUSED_INBOX_STATES),
       put: (record) => {
         image.inbox.set(inboxEntryId(record.inboxId, record.key), copy(record));
       },

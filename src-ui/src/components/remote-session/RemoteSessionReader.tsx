@@ -8,7 +8,8 @@ import {
 } from '@kontourai/station-sdk';
 import { StationHttpError } from '@kontourai/station-sdk/client';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
-import { useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { useStationConnectionsOptional } from '../../connections/StationConnectionsContext';
 import type { StationConnection } from '../../connections/station-connection';
 import type { RemoteSessionReaderRequest } from '../../contexts/remote-session-reader-store';
 import { notePartialTurnStarts } from '../../hooks/orchestration/useSessionEventWindow';
@@ -104,12 +105,67 @@ export function remoteHistoryFailureCopy(
   );
 }
 
-/**
- * The read-only remote session surface. Its owning connection is this
- * Station (the one that relays the read), resolved by the shell
- * (`RemoteSessionReaderHost`); every read and query key here carries it.
- */
+// Resolve this Station only when the reader opens. Each dialog owns its
+// lease, including one that arrives after the dialog has gone away.
 export function RemoteSessionReader({
+  request,
+}: {
+  request: RemoteSessionReaderRequest;
+}) {
+  const connections = useStationConnectionsOptional();
+  const [attempt, setAttempt] = useState(0);
+  const [owner, setOwner] = useState<{
+    attempt: number;
+    station?: StationConnection;
+    error?: unknown;
+  }>();
+  useEffect(() => {
+    if (!connections) return;
+    let active = true;
+    let release = () => {};
+    void connections
+      .resolve({})
+      .then((lease) => {
+        release = lease.release;
+        if (!active) {
+          release();
+          return;
+        }
+        setOwner({ attempt, station: lease.connection });
+      })
+      .catch((error: unknown) => {
+        if (active) setOwner({ attempt, error });
+      });
+    return () => {
+      active = false;
+      release();
+    };
+  }, [connections, attempt]);
+  const resolved = owner?.attempt === attempt ? owner : undefined;
+  const station = resolved?.station;
+  const retry = () => setAttempt((n) => n + 1);
+  return station?.isCurrent() ? (
+    <RemoteSessionHistory request={request} station={station} retry={retry} />
+  ) : (
+    <div data-testid="remote-session-reader-connecting">
+      {!connections || resolved ? (
+        <ErrorState
+          title="Station unavailable"
+          description={
+            resolved?.error
+              ? describeStationFailure(resolved.error).body
+              : undefined
+          }
+          action={<Button onClick={retry}>Retry</Button>}
+        />
+      ) : (
+        <SkeletonBlock label="Connecting to this Station" />
+      )}
+    </div>
+  );
+}
+
+function RemoteSessionHistory({
   request,
   station,
   retry,
@@ -118,7 +174,7 @@ export function RemoteSessionReader({
   station: StationConnection;
   retry(): void;
 }) {
-  // The owning Station may change during the download or capability check.
+  // The owning Station may change during the capability or history check.
   const current = station.isCurrent();
   const connection = useMemo(
     () => ({

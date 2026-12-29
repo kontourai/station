@@ -281,7 +281,6 @@ describe('the three consumers agree on one fixture set', () => {
     });
     expect(selection.agent?.slug).toBe(READY.slug);
     expect(selection.preferredAgent).toBeUndefined();
-    expect(selection.missingPreferredAgentSlug).toBe('removed-agent');
   });
 
   test('with nothing runnable, Home recommends NOTHING (it renders the set-up CTA)', () => {

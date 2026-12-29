@@ -574,6 +574,43 @@ export function readSqliteAgentApprovals({
   );
 }
 
+/**
+ * One bounded slice of dropping everything these conversations said, which
+ * otherwise waits for its age. Call it until it is not `more`. `busy`: a turn
+ * is running, or one of theirs has not settled; nothing was changed. What
+ * stays is the identity of each turn, so none can be admitted twice.
+ */
+export function forgetSqliteAgentConversations({
+  database,
+  conversations,
+  now = Date.now(),
+}: {
+  readonly database: DatabaseSync;
+  readonly conversations: readonly string[];
+  readonly now?: number;
+}): 'more' | 'done' | 'busy' {
+  validateAgentJournalSchema(database);
+  database.exec('BEGIN IMMEDIATE');
+  try {
+    const unsettled = agentStatement(
+      database,
+      'SELECT 1 FROM agent_steps_turns t WHERE t.active=1 OR (t.conversation IN (SELECT value FROM json_each(?)) AND NOT EXISTS(SELECT 1 FROM agent_steps_terminal s WHERE s.turn_id=t.id)) LIMIT 1',
+    ).get(JSON.stringify(conversations));
+    const changed =
+      !unsettled &&
+      withAgentReferences(database, () =>
+        retainAgentTurns(database, now, performance.now() + 10, conversations),
+      );
+    if (changed) invalidateAgentValidation(database);
+    database.exec('COMMIT');
+    return unsettled ? 'busy' : changed ? 'more' : 'done';
+  } catch (error) {
+    if (database.isTransaction) database.exec('ROLLBACK');
+    invalidateAgentValidation(database);
+    throw error;
+  }
+}
+
 /** Snapshot unresolved keys and inputs without consulting settled history. */
 export function listSqliteAgentTurns({
   database,

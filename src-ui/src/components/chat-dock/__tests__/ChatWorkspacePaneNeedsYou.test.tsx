@@ -2,9 +2,8 @@
 
 /**
  * #3046 round: the full-screen Chat publishes how many conversations need
- * the reader — the inbox's own "Needs you" lane, from the same partition the
- * inbox panel renders — so a host that folds the inbox can still say that
- * something is waiting. The REAL `ChatWorkspacePane` and its derivation,
+ * the reader — the bell's own number (`needsYou`) — so a host that folds the
+ * inbox can still say that something is waiting. The REAL `ChatWorkspacePane` and its derivation,
  * with the dock's providers; only transport and the session list are mocked.
  */
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -19,7 +18,6 @@ import { navigationStore } from '../../../contexts/navigation-store';
 import { RegionModelProvider } from '../../../contexts/RegionModelContext';
 import { ToastProvider } from '../../../contexts/ToastContext';
 import { deviceSettingsStore } from '../../../lib/device-settings-store';
-import { clearSnooze, writeSnooze } from '../../../utils/activity-snooze-store';
 
 const { createChatSession, sendMessage, updateChat, pickerProps, dockProbe } =
   vi.hoisted(() => ({
@@ -33,6 +31,42 @@ const { createChatSession, sendMessage, updateChat, pickerProps, dockProbe } =
       agents: [{ slug: 'assistant', name: 'Assistant' }],
     },
   }));
+
+// What the bell has read, with its real count over it (`needsYou`).
+const bell = vi.hoisted(() => ({
+  read: undefined as { items: unknown[] } | undefined,
+  listeners: new Set<() => void>(),
+}));
+function bellAsks(...sessionIds: string[]) {
+  const at = '2026-12-26T00:00:00Z';
+  bell.read = {
+    items: sessionIds.map((sessionId) => ({
+      id: `approval:${sessionId}`,
+      kind: 'approval',
+      title: 'Run the tests?',
+      createdAt: at,
+      updatedAt: at,
+      sessionId,
+      openHref: '/',
+      source: { threadId: sessionId },
+    })),
+  };
+  for (const listener of bell.listeners) listener();
+}
+vi.mock('../../../hooks/useScopedAttention', async () => {
+  const { useSyncExternalStore } = await import('react');
+  return {
+    useScopedAttention: () => ({
+      attention: useSyncExternalStore(
+        (listener) => {
+          bell.listeners.add(listener);
+          return () => bell.listeners.delete(listener);
+        },
+        () => bell.read,
+      ),
+    }),
+  };
+});
 
 const projects = [
   { slug: 'pulse', name: 'Pulse', workingDirectory: '/work/pulse' },
@@ -170,6 +204,7 @@ afterEach(() => {
   updateChat.mockClear();
   dockProbe.mobile = false;
   dockProbe.sessions = [];
+  bell.read = undefined;
   dockProbe.agents = [{ slug: 'assistant', name: 'Assistant' }];
   deviceSettingsStore.reset('chatDockProjectSlug');
   navigationStore.navigate('/', { chat: null, dock: null });
@@ -215,9 +250,8 @@ function session(overrides: Record<string, unknown>) {
   };
 }
 
-test('publishes the inbox’s Needs-you count from its own lane: an approval owed is one, none owed is none', async () => {
-  // The inbox's items are the open chats (`openChatsStore` over the active
-  // chats store): an approval owed on one of them is the "Needs you" lane.
+test('publishes the bell’s number of chats that need the person: an approval owed is one, none owed is none', async () => {
+  bellAsks('conv-owed');
   for (const [id, title] of [
     ['idle-chat', 'Idle'],
     ['owed', 'Waiting on you'],
@@ -250,8 +284,9 @@ test('publishes the inbox’s Needs-you count from its own lane: an approval owe
   await act(async () => undefined);
   expect(onInboxNeedsYouChange).toHaveBeenLastCalledWith(1);
 
-  // The approval answered: the lane empties and the count follows it.
+  // The approval answered: the count follows the bell.
   act(() => {
+    bellAsks();
     activeChatsStore.updateChat('owed', { orchestrationStatus: 'idle' });
   });
   await act(async () => undefined);
@@ -262,11 +297,11 @@ test('publishes the inbox’s Needs-you count from its own lane: an approval owe
 
 /**
  * The bar's inbox toggle is the one keyboard and screen-reader control for a
- * hidden inbox, so it names what the inbox holds for you — from the same
- * live groups the inbox panel renders (`useInboxGroups`), so a snooze written
- * while the inbox is hidden takes the row out of the count at once.
+ * hidden inbox, so it names what the inbox holds for you — the bell's number,
+ * so a question put off while the inbox is hidden leaves the count at once.
  */
-test('a hidden inbox’s toggle says how many need you, and a snooze takes the row out of that count at once', async () => {
+test('a hidden inbox’s toggle says how many need you, and a question put off leaves that count at once', async () => {
+  bellAsks('conv-owed');
   for (const [id, title] of [
     ['idle-chat', 'Idle'],
     ['owed', 'Waiting on you'],
@@ -303,17 +338,13 @@ test('a hidden inbox’s toggle says how many need you, and a snooze takes the r
     );
     expect(toggle.getAttribute('title')).toBe('Show chats, 1 needs you');
 
-    // The panel's snooze writes this store; the toggle reads the same live
-    // groups, so the count drops without waiting for the item list to move.
-    act(() => {
-      writeSnooze('conv-owed', Date.now() + 60 * 60_000, Date.now());
-    });
+    // Put off, its question is out of the bell's read until its time.
+    act(() => bellAsks());
     expect(
       await screen.findByRole('button', { name: 'Show chats' }),
     ).toBeTruthy();
     expect(screen.queryByRole('button', { name: /^Show chats, / })).toBeNull();
   } finally {
-    clearSnooze('conv-owed', Date.now());
     deviceSettingsStore.reset('inboxOpen');
     activeChatsStore.removeChat('idle-chat');
     activeChatsStore.removeChat('owed');
@@ -367,9 +398,7 @@ test('the toggle’s working count is the inbox’s Running rows', async () => {
       { name: 'Show chats, 2 working' },
       { timeout: 15_000 },
     );
-    expect(toggle.querySelector('.chat-dock__inbox-working')?.textContent).toBe(
-      '2',
-    );
+    expect(toggle.textContent).toBe('Chats');
   } finally {
     deviceSettingsStore.reset('inboxOpen');
     for (const id of ['one', 'two', 'rest']) activeChatsStore.removeChat(id);

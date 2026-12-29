@@ -52,7 +52,7 @@ function Chat() {
         </div>`
         }
       </div></main>
-      <RegionShells chatFilesOnly={!ambient} />
+      <RegionShells requestedOnly={!ambient} />
     </div>
   </div>;
 }
@@ -191,6 +191,9 @@ test.each([390, 1440])(
       if (phone) {
         const back = page.getByRole('button', { name: /^Back/ });
         expect(await back.count()).toBe(1);
+        expect(await back.getAttribute('aria-label')).toBe(
+          'Back to Repair plan',
+        );
         await back.click();
         await review.waitFor({ state: 'hidden' });
         await chip.click({ trial: true });

@@ -128,6 +128,14 @@ const SCAN_EXCLUSIONS = {
     'A mutation of the caller-named Skill selection. Bare-name resolution uses caller-visible sources; plugin-owned sources are checked before reads and publication. It returns that Skill outcome or a closed refusal, not another plugin identity. The installed+name signal is the local Skill premise, not plugin inventory.',
   'POST /acp/registry/:id/install':
     'A mutation naming its own target: it installs the engine connection the caller named and returns that connection, never a listing. The `agent` receipt names the Agent this same mutation created or adopted for THAT connection id — a fact the projected agents list (`GET /api/agents`, the New Chat picker\u2019s own source) already carries — and names no other engine or plugin.',
+  'POST /acp/connections/:id/managed-install':
+    'A mutation naming its own target: it starts the download of the engine the caller named. A caller who may not install engines is refused before anything is read. While something else is being installed, the refusal names that engine or tool to somebody who may start one; it reads no plugin. The `installed` signal is the state of the named engine.',
+  'POST /acp/installation':
+    'A mutation naming its own target: it starts one installer the caller named. A caller who may not start one is refused before anything is read. While something else is being installed, the refusal names that engine or tool; it reads no plugin. The `installed` signal is that wording.',
+  'POST /acp/connections/:id/sign-in/start':
+    'A mutation naming its own target. It is refused only while the installer of that same engine runs, so the name in the refusal is the engine the caller asked for. It reads no plugin.',
+  'POST /api/github-tool':
+    'A mutation with one fixed target: it fetches GitHub\u2019s own tool. Only the operator in person who may run commands on this computer gets past the first check. While something else is being installed, the refusal names that engine or tool; it reads no plugin.',
   'POST /api/plugin-proposals':
     'A mutation naming its own target (#2323 S5). Anyone but the operator, as a person, is answered with the proposal id and status alone, new or deduplicated, so a duplicate never hands back another author\u2019s record; it discloses only that an open ask for that target exists, and its id. For an update or remove proposal, a caller other than the operator or Station\u2019s own agents gets one identical 404 whether or not the plugin is installed (review M6); the operator and Station\u2019s agents can already list what is installed. An install proposal naming a local folder is refused (`plugin-source-host-folder`) before the folder is read for anyone but the operator or Station\u2019s own agents, so it cannot probe the host for a plugin.json. Reading proposals back (`GET /api/plugin-proposals` and `/:id`) is operator-person-only.',
   'DELETE /api/registry/plugins/:id':

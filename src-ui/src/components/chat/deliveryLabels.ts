@@ -44,8 +44,7 @@ export function deliveryCheckResult(
   outcome: TurnDeliveryOutcome | undefined,
 ): string | null {
   if (outcome === undefined) return 'Nothing new to check right now.';
-  if (outcome === 'not-received')
-    return 'Station did not receive it. Retry sends it with the same message key.';
+  if (outcome === 'not-received') return 'The message was not sent.';
   if (outcome === 'received' || outcome === 'queued')
     return 'Station has the message. The agent has not started it yet.';
   if (outcome === 'started') return 'The agent started this message.';

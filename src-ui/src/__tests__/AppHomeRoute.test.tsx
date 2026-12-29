@@ -497,10 +497,6 @@ vi.mock('../components/chat-dock/ChatDock', () => ({
 // stub does not carry. Reduced to its one contract this file relies on:
 // the host renders Chat's pane through the renderer it is handed, with the
 // open dock's chrome that renderer reads.
-let chatFile: { surfaceId: string } | null = null;
-vi.mock('../contexts/ChatFileOrigin', () => ({
-  useChatFileOrigin: () => chatFile,
-}));
 vi.mock('../workspace-panes/RegionPaneHost', async () => {
   const { useRegionModelOptional } = await import(
     '../contexts/RegionModelContext'
@@ -706,7 +702,6 @@ function resetHooks() {
     dockMode: 'bottom',
   };
   hooks.regionModel = null;
-  chatFile = null;
   routeDialog.open = false;
   registerRegionSurfaceHost.mockClear();
   coreUpdateStatus.data = undefined;
@@ -1542,19 +1537,16 @@ describe('App home route resolution', () => {
         },
       },
     };
-    const view = render(<App />);
+    render(<App />);
     expect(
       await screen.findByTestId('fullscreen-chat-controller'),
     ).toBeTruthy();
-    expect(screen.queryByTestId('chat-file-preview')).toBeNull();
-    chatFile = { surfaceId };
-    view.rerender(<App />);
     expect((await screen.findByTestId('chat-file-preview')).textContent).toBe(
       surfaceId,
     );
     expect(screen.getByTestId('fullscreen-chat-controller')).toBeTruthy();
     expect(screen.queryByTestId('ambient-chat-controller')).toBeNull();
-    expect(registerRegionSurfaceHost).not.toHaveBeenCalled();
+    expect(registerRegionSurfaceHost).toHaveBeenCalledWith('panels');
   });
 
   /**
@@ -2003,7 +1995,7 @@ describe('App home route resolution', () => {
 
       expect(screen.getByTestId('fullscreen-chat-controller')).toBeTruthy();
       expect(screen.queryByTestId('ambient-chat-controller')).toBeNull();
-      expect(registerRegionSurfaceHost).not.toHaveBeenCalled();
+      expect(registerRegionSurfaceHost).toHaveBeenCalledWith('panels');
 
       openChatsStore.focus({ sessionId: 'fixture' });
       window.dispatchEvent(new CustomEvent('station:open-new-chat'));
@@ -2263,6 +2255,7 @@ describe('App home route resolution', () => {
 
         expect(screen.getByTestId('fullscreen-chat-controller')).toBeTruthy();
         expect(screen.queryByTestId('ambient-chat-controller')).toBeNull();
+        expect(registerRegionSurfaceHost).toHaveBeenCalledWith('layer');
       } finally {
         Object.defineProperty(window, 'innerWidth', {
           configurable: true,
@@ -2272,7 +2265,7 @@ describe('App home route resolution', () => {
     });
   });
 
-  test('registers no region surface host for a full-screen chat layout', async () => {
+  test('a full-screen chat layout without ambient panels accepts only explicit opens', async () => {
     window.history.replaceState({}, '', '/projects/demo/layouts/chat');
     hooks.layout = { data: { type: 'chat' }, isLoading: false };
     hooks.regionModel = regionModelStub();
@@ -2280,7 +2273,9 @@ describe('App home route resolution', () => {
     render(<App />);
     await act(async () => undefined);
 
-    expect(registerRegionSurfaceHost).not.toHaveBeenCalled();
+    expect(registerRegionSurfaceHost).toHaveBeenCalledWith(
+      expect.any(Function),
+    );
   });
 
   /**

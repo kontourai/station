@@ -49,6 +49,8 @@ vi.mock('../contexts/NavigationContext', () => {
 });
 
 import { ProjectSidebarRow } from '../components/project-sidebar/ProjectSidebarRow';
+import { navigationStore } from '../contexts/navigation-store';
+import { openProjectRoom } from '../views/project-page/project-room-navigation';
 
 const project: ProjectMetadata = {
   id: 'proj-1',
@@ -95,6 +97,25 @@ describe('ProjectSidebarRow', () => {
           current: 'page',
         }),
       ).toBeTruthy();
+    });
+
+    test('Overview is not current any more once the same page shows the channels', async () => {
+      route.pathname = '/projects/demo';
+      window.history.replaceState(null, '', '/projects/demo');
+      renderRow({ isActive: true, activeLayout: null });
+      await screen.findByRole('button', { name: 'Overview', current: 'page' });
+      try {
+        // The path stays; only the section after it changes.
+        act(() => openProjectRoom('demo', undefined));
+        expect(
+          screen
+            .getByRole('button', { name: 'Overview' })
+            .getAttribute('aria-current'),
+        ).toBeNull();
+        expect(workspaceButton().getAttribute('aria-current')).toBe('page');
+      } finally {
+        act(() => navigationStore.navigate('/', { section: null }));
+      }
     });
 
     test('another project is not', () => {

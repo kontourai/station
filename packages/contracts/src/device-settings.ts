@@ -388,9 +388,12 @@ export interface DeviceSettings {
   sttProvider: string;
   ttsProvider: string;
   chatDockAutoHide: boolean;
+  /** A closed bottom panel keeps its tabs in a bar; false leaves none. */
+  closedPanelBar: boolean;
   chatDockHeight: number;
   chatDockWidth: number;
   chatInboxWidth: number;
+  chatMap: boolean;
   diffStyle: 'unified' | 'split';
   diffWrap: boolean;
   /**
@@ -409,6 +412,7 @@ export interface DeviceSettings {
     engine: boolean;
   };
   chatDetailsCollapsed: Partial<Record<'setup' | 'usage' | 'work', boolean>>;
+  chatUsageView: 'chart' | 'table';
   /** archive#3314: sidebar "Open chats"/"Drafts" collapse + removal state. */
   sidebarSections: SidebarSectionsState;
   projectSidebarCollapsed: boolean;
@@ -466,19 +470,6 @@ export interface DeviceSettings {
    * Never had a prior key — the guided first run is new.
    */
   firstRunProgress: FirstRunProgress;
-  /**
-   * Whether deleting a conversation asks first on this device (epic #2144
-   * slice 6 item E). Default true — the delete is not undoable, so the
-   * confirm is the honest default and turning it off is an explicit choice.
-   *
-   * Consumer: `src-ui/src/components/chat/ConversationHistory.tsx` resolves
-   * the pending delete immediately instead of parking it in the confirm
-   * modal. It deliberately covers ONE action: "Clear all conversations" and
-   * every other destructive confirm keep asking, because nothing here says
-   * otherwise and a setting named for one action must not widen to others.
-   * Never had a prior key: the confirm was unconditional.
-   */
-  confirmConversationDelete: boolean;
   /**
    * archive#3313: show the Developer surface (logs, system, telemetry,
    * memory, archive) in this device's sidebar and command palette. Gates
@@ -639,9 +630,10 @@ const DEFAULT_FEATURE_SETTINGS: FeatureSettings = {
   notificationSounds: DEFAULT_NOTIFICATION_SOUND_PREFERENCES,
 };
 
+/** A chat at rest is in Earlier after minutes: folded, the list would be empty. */
 const DEFAULT_INBOX_SECTIONS: InboxSectionsState = {
   snoozed: false,
-  earlier: false,
+  earlier: true,
 };
 
 const DEFAULT_SIDEBAR_SECTIONS: SidebarSectionsState = {
@@ -936,8 +928,8 @@ export const DEVICE_SETTINGS_REGISTRY = [
     key: 'chatDockAutoHide',
     scope: 'account',
     descriptor: { kind: 'boolean' },
-    label: 'Auto-hide chat dock',
-    help: 'An idle, open chat dock collapses to its bar after five seconds in your interface.',
+    label: 'Auto-hide the chat panel',
+    help: 'An idle, open chat panel closes after five seconds in your interface.',
     description: 'Collapse an idle, open chat dock to its bar after 5s.',
     priorStorageKey: 'chatDockAutoHide',
     // Confirmed against useChatDockState.ts: `=== 'true'` (absent → false).
@@ -969,6 +961,15 @@ export const DEVICE_SETTINGS_REGISTRY = [
     help: 'The Chats column reopens at this width on this device.',
     description: 'Last committed Chats column width in pixels.',
     defaultValue: 300,
+  }),
+  defineDeviceSetting({
+    key: 'chatMap',
+    scope: 'device',
+    descriptor: { kind: 'boolean' },
+    label: 'Chats map',
+    help: 'Open Chats as a map on this device.',
+    description: 'Last view chosen on the Chats page.',
+    defaultValue: false,
   }),
   defineDeviceSetting({
     key: 'diffStyle',
@@ -1031,7 +1032,6 @@ export const DEVICE_SETTINGS_REGISTRY = [
     help: 'Chats sections keep their order and expanded state on this device.',
     description: 'Order and expanded state of the sections in Chats.',
     priorStorageKey: 'station.inbox.sections',
-    // Confirmed against ChatDockInboxPanel.tsx's DEFAULT_SECTION_STATE.
     defaultValue: DEFAULT_INBOX_SECTIONS,
   }),
   defineDeviceSetting({
@@ -1057,6 +1057,15 @@ export const DEVICE_SETTINGS_REGISTRY = [
     help: 'Setup, Usage and Work reopen as you left them on this device.',
     description: 'Collapsed sections in chat Details.',
     defaultValue: {},
+  }),
+  defineDeviceSetting({
+    key: 'chatUsageView',
+    scope: 'device',
+    descriptor: { kind: 'enum', values: ['chart', 'table'] },
+    label: 'Chat usage view',
+    help: 'Remember whether chat usage opens as a chart or a table.',
+    description: 'Chart or table display in chat Details.',
+    defaultValue: 'chart',
   }),
   defineDeviceSetting({
     key: 'sidebarSections',
@@ -1223,13 +1232,22 @@ export const DEVICE_SETTINGS_REGISTRY = [
     key: 'dockSlotPlacement',
     scope: 'device',
     descriptor: { kind: 'enum', values: ['left', 'bottom', 'right'] },
-    label: 'Dock position',
-    help: 'The dock reopens on this side of the screen when this device offers a choice.',
+    label: 'Chat panel position',
+    help: 'The chat panel reopens on this side of the window when this device offers a choice.',
     description:
       'Remembered dock-slot placement preference when this device offers a choice.',
     // Matches the prior `navigation-store.ts`'s
     // `getDefaultNavigationState`/`parseUrl` default: 'bottom'.
     defaultValue: 'bottom',
+  }),
+  defineDeviceSetting({
+    key: 'closedPanelBar',
+    scope: 'device',
+    descriptor: { kind: 'boolean' },
+    label: 'Bar for the closed bottom panel',
+    help: 'A closed bottom panel keeps its tabs in a bar on this device.',
+    description: 'Keep a bar with its tabs for a closed bottom panel.',
+    defaultValue: true,
   }),
   defineDeviceSetting({
     key: 'showReleaseNotesAfterUpdate',
@@ -1271,21 +1289,6 @@ export const DEVICE_SETTINGS_REGISTRY = [
     description:
       'Keep a navigable text mirror of each terminal and announce new output, bells and exits. Off by default.',
     defaultValue: false,
-  }),
-  defineDeviceSetting({
-    key: 'confirmConversationDelete',
-    scope: 'account',
-    descriptor: { kind: 'boolean' },
-    label: 'Ask before deleting a conversation',
-    // Renders beside the control in BOTH states, so it cannot describe only
-    // the on state (#2144 slice 6 fix round 1).
-    help: 'When on, deleting a conversation in your interface asks for confirmation first; deleting is not undoable either way.',
-    description:
-      'Show a confirmation before deleting a conversation. Turning this off deletes immediately, which cannot be undone. Clearing all conversations always asks.',
-    // #2144 slice 6: default on. The delete is not undoable and the confirm
-    // was previously unconditional, so `false` here is a choice somebody
-    // made rather than a state a fresh device can fall into.
-    defaultValue: true,
   }),
   defineDeviceSetting({
     key: 'developerToolsEnabled',
@@ -1496,6 +1499,7 @@ export const DIRECT_MANIPULATION_DEVICE_KEYS = [
   'chatDockHeight',
   'chatDockWidth',
   'chatInboxWidth',
+  'chatMap',
   'regionArrangement',
   'layoutPanels',
   'dockSlotPlacement',
@@ -1504,6 +1508,7 @@ export const DIRECT_MANIPULATION_DEVICE_KEYS = [
   'inboxOpen',
   'inboxSections',
   'chatDetailsCollapsed',
+  'chatUsageView',
   'projectSidebarCollapsed',
   'projectSidebarWidth',
   'deviceFoldBentView',
@@ -1539,6 +1544,7 @@ export const PREFERENCE_DEVICE_KEYS = [
   'sttProvider',
   'ttsProvider',
   'chatDockAutoHide',
+  'closedPanelBar',
   'diffStyle',
   'diffWrap',
   'inboxStatus',
@@ -1566,7 +1572,6 @@ export const PREFERENCE_DEVICE_KEYS = [
   'experimentalSheetGesturesEnabled',
   'experimentalInboxRowActionsEnabled',
   'experimentalLinkedPullRequestsEnabled',
-  'confirmConversationDelete',
 ] as const satisfies readonly (keyof DeviceSettings)[];
 
 type RegisteredDeviceKey = (typeof DEVICE_SETTINGS_REGISTRY)[number]['key'];

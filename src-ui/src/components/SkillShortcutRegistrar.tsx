@@ -101,12 +101,14 @@ function SkillShortcut({
     `Run /${target.cmd}`,
     () => {
       if (!hasContext) {
-        showToast('Open a chat before running a shortcut.', 'warning');
+        showToast('Open a chat before running a shortcut.', {
+          tone: 'warning',
+        });
         return;
       }
       const refusal = shortcutRefusal(activeChat, station);
       if (refusal) {
-        showToast(refusal, 'warning');
+        showToast(refusal, { tone: 'warning' });
         return;
       }
       onRun({ cmd: `/${target.cmd}`, name: target.name });

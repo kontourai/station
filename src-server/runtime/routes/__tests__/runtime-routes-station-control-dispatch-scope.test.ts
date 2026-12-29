@@ -435,6 +435,8 @@ describe('configureRuntimeRoutes: station-control dispatch stays in scope (slice
       }),
       // One account member: `contributor` (execute) in project-acct only.
       projectMembership: deepStub({
+        // The shutdown calls what this returns.
+        subscribeJoined: () => () => undefined,
         // RD-7: every person is held to Project roles. `person-*` sessions'
         // owner stands where main put a person who is not an account: a
         // member of every Project, with every action but approve.
@@ -1361,9 +1363,11 @@ describe('configureRuntimeRoutes: station-control dispatch stays in scope (slice
       expect(cut!.length).toBeLessThanOrEqual(100);
       expect(cut).toContain('…');
       // Both ends of the path survive: where it is, and the folder itself.
-      expect(cut!.startsWith('Start work with Writer in the folder /')).toBe(
-        true,
-      );
+      expect(
+        cut!.startsWith(
+          `Start work with Writer in the folder ${deep.slice(0, 3)}`,
+        ),
+      ).toBe(true);
       expect(cut!.endsWith('the-folder?')).toBe(true);
     });
 

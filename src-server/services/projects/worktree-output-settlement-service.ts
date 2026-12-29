@@ -1,4 +1,5 @@
 import { createHash, randomUUID } from 'node:crypto';
+import { existsSync } from 'node:fs';
 import {
   type OwnerIdentity,
   type OwnerLiveness,
@@ -217,6 +218,48 @@ export function sessionWorktreeForSettlement(
   }
   const metadata = sessionExitWorktreeMetadata(events, sessionId, true);
   return metadata ? { kind: 'session', metadata } : { kind: 'none' };
+}
+
+/** How long Git may take to say whether a folder has changes. */
+const CHANGES_WITHIN_MS = 5_000;
+
+/**
+ * The copies of a repository that these Sessions got for themselves and that
+ * are still there, for the question before their chat is deleted. A Task's
+ * copy is the Task's.
+ */
+export async function separateCopiesOf(
+  sessionIds: readonly string[],
+  deps: {
+    startEvents(sessionId: string): Promise<unknown[]>;
+    settlements?: Pick<WorktreeOutputSettlementService, 'inspectForDiscard'>;
+  },
+): Promise<{ path: string; uncommittedChanges?: boolean }[]> {
+  const found = await Promise.all(
+    sessionIds.map(async (sessionId) => {
+      const worktree = sessionWorktreeForSettlement(
+        await deps.startEvents(sessionId),
+        sessionId,
+      );
+      if (worktree.kind !== 'session' || !existsSync(worktree.metadata.path))
+        return [];
+      const { metadata } = worktree;
+      const inspection =
+        deps.settlements &&
+        (await withinDeadline(
+          deps.settlements.inspectForDiscard({ sessionId, metadata }),
+          CHANGES_WITHIN_MS,
+          () => undefined,
+        ).catch(() => undefined));
+      return {
+        path: metadata.path,
+        ...(inspection?.state === 'present'
+          ? { uncommittedChanges: inspection.uncommittedChanges }
+          : {}),
+      };
+    }),
+  );
+  return [...new Map(found.flat().map((copy) => [copy.path, copy])).values()];
 }
 
 /**

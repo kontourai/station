@@ -23,7 +23,7 @@ import {
   within,
 } from '@testing-library/react';
 import { useEffect } from 'react';
-import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, expect, test, vi } from 'vitest';
 import { RegionShells } from '../../app-shell/RegionShells';
 import { KeyboardShortcutsProvider } from '../../contexts/KeyboardShortcutsContext';
 import { NavigationProvider } from '../../contexts/NavigationContext';
@@ -35,6 +35,7 @@ import {
 import { useOpenInRegion } from '../../contexts/useOpenInRegion';
 import { deviceSettingsStore } from '../../lib/device-settings-store';
 import { writeFilePreviewPaneState } from '../filePreviewPaneStateStorage';
+import { warmRegionTabs } from './warmRegionTabs';
 
 vi.mock('../../workspace-panes/AgentsWorkspacePane', () => ({
   AgentsWorkspacePane: () => <div data-testid="sessions-view" />,
@@ -78,6 +79,7 @@ function current() {
   return { model, open };
 }
 
+beforeAll(warmRegionTabs, 90_000);
 beforeEach(() => {
   model = null;
   open = null;

@@ -324,6 +324,10 @@ vi.mock('../hooks/useNewChatSelectionModel', () => ({
     agentConnections: selectionModelState.agentConnections,
     modelConnections: [],
     defaultSelection: { agent: selectionModelState.recommendedAgent },
+    agentsRead: true,
+    selectedContextResolved: true,
+    onStation: (slug: string) =>
+      selectionModelState.agents.some((agent) => agent.slug === slug),
     runtimeLoading: selectionModelState.loading,
     modelsLoading: selectionModelState.loading,
     refreshSetup: selectionModelState.refreshSetup,
@@ -1696,6 +1700,8 @@ describe('the start composer in the dock', () => {
       stationResolver.current = {
         ready: true,
         remoteEnabled: true,
+        scope: undefined,
+        otherStations: () => [],
         resolve: async () => ({
           connection: startConnection,
           release: () => {},
@@ -1884,7 +1890,7 @@ describe('the start composer in the dock', () => {
           message().value,
       ).toBe('From Home');
       expect(
-        screen.getByText(/The Agent you chose is not ready here/),
+        await screen.findByText("Downed isn't available right now."),
       ).toBeTruthy();
       expect(onSelect).not.toHaveBeenCalled();
     });
@@ -2079,7 +2085,9 @@ describe('the start composer in the dock', () => {
       }),
     ).toBeTruthy();
     expect(screen.queryByRole('button', { name: /^Agent:/ })).toBeNull();
-    expect(startButton().disabled).toBe(true);
+    // The press is kept, and starts nothing in a Project nobody has read yet.
+    fireEvent.click(startButton());
+    await new Promise((resolve) => setTimeout(resolve, 20));
     expect(onSelect).not.toHaveBeenCalled();
   });
 

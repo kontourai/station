@@ -105,6 +105,12 @@ const derived = pathReadPinEdges({ root: ROOT });
  * construction. Shrinking this list is the goal; growing it is a decision.
  */
 const UNREPORTED_PATH_READING_SUITES: readonly string[] = Object.freeze([
+  // Reads only the folders it made itself in temporary places, to see what
+  // starting to track changes wrote there; its imports select it.
+  'src-server/services/projects/track-changes/__tests__/track-changes.process.test.ts',
+  // Reads only the index files it made itself in a trackTempDirs folder, to
+  // see that no word of a deleted chat is left; its imports select it.
+  'src-server/knowledge-index/__tests__/forget-chats.test.ts',
   // Reads every tracked test file (a repo scan in REPO_SCAN_SUITES); no single
   // pin could stand for it.
   'scripts/__tests__/no-installed-engines.test.ts',
@@ -941,7 +947,11 @@ describe('whole-tree scans are run or classified (#2176)', () => {
     expect([
       ...stripComments(source).matchAll(/\bf\s*\.\s*git\(\[\s*'ls-files'/g),
     ]).toHaveLength(1);
-    const reviewed = ['ls-files cwd=.'];
+    // The second is no walk: the stand-in looks for the service's own call.
+    expect([
+      ...stripComments(source).matchAll(/\bargs\.includes\('ls-files'\)/g),
+    ]).toHaveLength(1);
+    const reviewed = ['ls-files cwd=.', 'ls-files cwd=.'];
     expect(realTreeWalks(source)).toEqual(reviewed);
     const read = ['read', 'dirSync'].join('');
     for (const target of ["join(ROOT, 'src-server')", "'src-server'"]) {

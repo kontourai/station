@@ -22,6 +22,7 @@ import type { IPtyAdapter, IPtyProcess } from '../../../domain/pty-adapter.js';
 import { createACPBridgeClient } from '../../acp/acp-bridge-client.js';
 import { AcpSessionTerminals } from '../../acp/acp-session-terminals.js';
 import { ApprovalRegistry } from '../../approvals/approval-registry.js';
+import { Installations } from '../../engines/installations.js';
 import { PtyWorkloadHost, WorkloadFailure } from '../pty-workload-host.js';
 import { InProcessShellHost } from '../shell-host.js';
 import {
@@ -392,6 +393,119 @@ describe('terminals as supervisor workloads (real PTYs)', () => {
       count(closed.journal.records.map((r) => r.data).join(''), 'after-mark'),
     ).toBe(1);
     await after.dispose();
+  });
+
+  it('an installation goes on through a core restart: found by its process, under a new number, and really ended by Stop', async () => {
+    const home = makeTempDir('workload-installation-');
+    const root = await realpath(makeTempDir('workload-installation-root-'));
+    const { host, routes } = startHost();
+    const start = (serverStart: string) => {
+      const channel = connect(host, routes);
+      const sessions = core(home, root, channel);
+      const installations = new Installations({
+        home,
+        projectId: scope.projectId,
+        terminals: () => sessions,
+        describe: async () => ({ exitCode: null }),
+        serverStart,
+        followMs: 50,
+      });
+      return { channel, sessions, installations };
+    };
+    const before = start('before');
+    const { number } = await before.installations.read();
+    await before.installations.start(number, {
+      tool: { id: 'fixture', name: 'Fixture' },
+      allowed: () => true,
+      launch: async ({ number: operationId }) =>
+        before.sessions.openInternal(scope, {
+          cwd: root,
+          cols: 80,
+          rows: 24,
+          operationId,
+          maxRuntimeMs: 60_000,
+          launch: {
+            file: process.execPath,
+            args: ['-e', 'setInterval(()=>{},1000)'],
+          },
+        }),
+    });
+    await vi.waitFor(async () => {
+      expect((await before.installations.read()).state).toBe('running');
+    }, WAIT);
+    const { terminalId } = await before.installations.read();
+    const { pid } = await before.sessions.read(
+      'operator',
+      scope,
+      terminalId as string,
+    );
+    // Force the old observer to take a census just after detach. The
+    // supervisor still owns the process even though this core lost sight of it.
+    const census = before.sessions.listInternal.bind(before.sessions);
+    let release = () => {};
+    const detached = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const pending = vi
+      .spyOn(before.sessions, 'listInternal')
+      .mockImplementationOnce(async (projectId) => {
+        await detached;
+        return census(projectId);
+      });
+    await vi.waitFor(() => expect(pending).toHaveBeenCalled(), WAIT);
+    await before.sessions.dispose();
+    before.channel.close();
+
+    release();
+    await new Promise<void>((resolve) => setImmediate(resolve));
+    expect(pidAlive(pid as number)).toBe(true);
+    expect((await before.installations.read()).state).toBe('running');
+
+    const after = start('after');
+    expect(await after.installations.read()).toMatchObject({
+      state: 'running',
+      number: 'after.1',
+      terminalId,
+    });
+    expect(pidAlive(pid as number)).toBe(true);
+    // What was sent before the restart is old.
+    expect(await after.installations.stop('before.2')).toBe(false);
+    expect(await after.installations.stop('after.1')).toBe(true);
+    await vi.waitFor(async () => {
+      expect(await after.installations.read()).toMatchObject({
+        state: 'ended',
+        result: { stopped: true },
+      });
+    }, WAIT);
+    expect(pidAlive(pid as number)).toBe(false);
+    await after.sessions.dispose();
+    after.channel.close();
+  }, 60_000);
+
+  it('says that nothing is left only when the host has ended it', async () => {
+    let answer: () => unknown = () => {
+      throw new Error('census refused');
+    };
+    const hosted = new SupervisorShellHost({
+      requestWorkload: async ({ op }) =>
+        op === 'attach'
+          ? { workloadId: 'left', pid: 1, state: 'running' }
+          : answer(),
+      onWorkloadEvent: () => () => {},
+    });
+    const left = await hosted.attach('left', {
+      directory: makeTempDir('workload-left-'),
+      options: {},
+    });
+    if (!left || left === 'ended') throw new Error('expected a process');
+    expect(await left.isGone?.()).toBe(false);
+    answer = () => ({ state: 'exited' });
+    expect(await left.isGone?.()).toBe(true);
+    // A host that began again since has ended everything of the last one.
+    answer = () => {
+      throw Object.assign(new Error('none'), { code: 'not-found' });
+    };
+    expect(await left.isGone?.()).toBe(true);
   });
 
   it('marks a shell that ended while no core was attached exited, with its output', async () => {

@@ -40,15 +40,15 @@ vi.mock('../platform/PlatformProfileContext', () => ({
 vi.mock('../platform/useBundledServerStatus', () => ({
   useBundledServerStatus: () => null,
 }));
-vi.mock('../utils/attention', async (original) => {
-  const real = await original<typeof import('../utils/attention')>();
+// The bell's own number: the Station's and this device's together.
+vi.mock('../components/notifications/unsent-here', async (original) => {
+  const real =
+    await original<typeof import('../components/notifications/unsent-here')>();
   return {
     ...real,
-    needsYouAttentionTotal: (
-      ...args: Parameters<typeof real.needsYouAttentionTotal>
-    ) => {
+    needsYouHere: (...args: Parameters<typeof real.needsYouHere>) => {
       if (countFails) throw new Error('The count failed');
-      return real.needsYouAttentionTotal(...args);
+      return real.needsYouHere(...args);
     },
   };
 });
@@ -112,7 +112,14 @@ function renderHeader(data: unknown) {
       .map(({ state }) => state.status);
 }
 
-const item = { id: 'approval:1', kind: 'approval' };
+const item = {
+  id: 'approval:1',
+  kind: 'approval',
+  title: 'Run a command',
+  createdAt: '2026-10-28T12:00:00.000Z',
+  updatedAt: '2026-10-28T12:00:00.000Z',
+  source: { notificationId: '1', notificationSource: 'approval-inbox' },
+};
 
 test('the bell shows the number of a readable answer', async () => {
   renderHeader({ items: [item], pendingCount: 1, needsYouCount: 1 });

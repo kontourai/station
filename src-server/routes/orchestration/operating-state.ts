@@ -24,6 +24,7 @@ import {
 } from '../../runtime/bootstrap/runtime-tenant-context.js';
 import type { OperatingStateService } from '../../services/infra/operating-state-service.js';
 import type { SessionOwnerStamp } from '../../services/orchestration/session-owner-attribution.js';
+import type { ChangeAuthor } from '../../services/projects/task-change-author.js';
 import { errorMessage } from '../schemas/schemas.js';
 import { getCachedUser } from '../system/auth.js';
 
@@ -36,7 +37,9 @@ export interface OperatingStateRouteDeps {
   getSessionReadAuthority?: (request: Request) => SessionReadAuthority;
   /** Who a board-dispatched session belongs to; see `sessionOwnerStampFor`. */
   dispatchOwnerForRequest?: (request: Request) => SessionOwnerStamp;
-  intentBindingDeps: StationIntentBindingDeps;
+  /** Who a board intent's change to a Task is recorded for. */
+  changeAuthorForRequest: (request: Request) => ChangeAuthor;
+  intentBindingDeps: Omit<StationIntentBindingDeps, 'getChangeAuthor'>;
 }
 
 interface BoardIntentRequestBody {
@@ -198,6 +201,7 @@ export function createOperatingStateRoutes(
       const bindings = createStationHostIntentBindings({
         ...deps.intentBindingDeps,
         getSessionReadAuthority: () => requestAuthority,
+        getChangeAuthor: () => deps.changeAuthorForRequest(c.req.raw),
         ...(deps.dispatchOwnerForRequest
           ? {
               getDispatchOwner: () => deps.dispatchOwnerForRequest?.(c.req.raw),

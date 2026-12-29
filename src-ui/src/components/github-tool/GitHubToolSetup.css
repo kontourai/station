@@ -1,0 +1,54 @@
+.github-tool {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--k-space-3);
+  max-width: 34rem;
+}
+
+.github-tool__title,
+.github-tool__line {
+  margin: 0;
+}
+
+.github-tool__title {
+  font-size: var(--k-text-md);
+}
+
+.github-tool__line {
+  color: var(--k-text-muted);
+  font-size: var(--k-text-sm);
+  overflow-wrap: anywhere;
+}
+
+.github-tool__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--k-space-2);
+}
+
+/* The size, the bar and what went wrong take turns here, so nothing below
+   moves when one gives way to the other. */
+.github-tool__place {
+  display: grid;
+  align-content: start;
+  gap: var(--k-space-2);
+  width: 100%;
+  min-height: 5rem;
+}
+
+.github-tool__place progress {
+  width: 100%;
+  accent-color: var(--k-action);
+}
+
+.github-tool__place .github-tool__line {
+  font-variant-numeric: tabular-nums;
+}
+
+.github-tool__details {
+  display: grid;
+  gap: var(--k-space-1);
+  margin: 0;
+  padding-left: var(--k-space-4);
+}

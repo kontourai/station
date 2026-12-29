@@ -283,7 +283,7 @@ test('a question arriving while reading earlier messages leaves the visible row 
     await log.getByRole('form').waitFor();
     await frames(page);
     expect(await firstVisible()).toEqual(before);
-    await page.getByRole('button', { name: /Needs you/ }).waitFor();
+    await page.getByRole('button', { name: /^Question/ }).waitFor();
     expect(errors).toEqual([]);
   } finally {
     await browser.close();
@@ -324,7 +324,7 @@ test('two questions keep a counted shortcut and answering the first reveals the 
     await first.waitFor();
     await frames(page);
     await page
-      .getByRole('button', { name: /Needs you \(2\)/ })
+      .getByRole('button', { name: /^Question \(2\)/ })
       .click({ trial: true });
     const commands: unknown[] = [];
     await page.route('**/api/orchestration/commands', async (route) => {

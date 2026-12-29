@@ -101,7 +101,8 @@
   flex: 1;
   min-height: 0;
   overflow-y: auto;
-  padding: var(--space-2);
+  /* The bar's side padding, so a row's card ends where the field does. */
+  padding: var(--k-space-1) var(--k-space-2);
 }
 
 /* A group is a grid item in the mobile sheet's list. Without this its
@@ -156,11 +157,6 @@
   margin-top: 2px;
 }
 
-.chat-dock-inbox__footer svg {
-  width: 14px;
-  height: 14px;
-}
-
 .chat-dock-inbox__snooze-menu [role="menu"] {
   display: grid;
   gap: var(--space-1);
@@ -181,155 +177,10 @@
   background: var(--bg-tertiary);
 }
 
-.chat-dock-inbox__footer {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  align-items: center;
-  gap: var(--k-space-2);
-  flex-shrink: 0;
-  padding: var(--space-2);
-  border-top: 1px solid var(--border-primary);
-}
-
-.chat-dock-inbox__footer > button:not(.new-chat-action) {
-  display: flex;
-  width: 100%;
-  align-items: center;
-  gap: var(--space-2);
-  padding: var(--space-2) var(--space-3);
-  border: 0;
-  border-radius: var(--radius-md);
-  background: transparent;
-  color: var(--text-secondary);
-  font: inherit;
-  cursor: pointer;
-}
-
-.chat-dock-inbox__footer > button:not(.new-chat-action):hover,
-.chat-dock-inbox__footer > button:not(.new-chat-action):focus-visible {
-  background: var(--bg-tertiary);
-  color: var(--text-primary);
-}
-
-/* The explicit resync sits beside New chat rather than taking a full row. */
-.chat-dock-inbox__footer > button.chat-dock-inbox__refresh {
-  width: auto;
-}
-
-.chat-dock-inbox__footer > button.chat-dock-inbox__refresh:disabled {
-  cursor: progress;
-  opacity: 0.7;
-}
-
-/* A failed read leaves the last known rows on screen; say so. */
-.chat-dock-inbox__sync-status {
-  width: 100%;
-  margin: 0;
-  padding: 0 var(--space-3);
-  color: var(--warning-text);
-  font-size: var(--st-meta);
-}
-
 .chat-dock-inbox__show-more {
   min-height: 44px;
   width: 100%;
   margin-top: var(--space-2);
-}
-
-.chat-dock-inbox__scope {
-  padding: var(--k-space-2);
-  border-block-end: 1px solid var(--k-line);
-}
-.chat-dock-inbox__scope label {
-  display: flex;
-  align-items: center;
-  gap: var(--k-space-2);
-  color: var(--k-text-muted);
-}
-.chat-dock-inbox__scope select {
-  flex: 1;
-  min-width: 0;
-  min-height: 44px;
-}
-.chat-dock-inbox__scope > .chat-dock-inbox__hidden-attention {
-  min-height: 44px;
-  color: var(--k-action);
-}
-
-/* Let long project names shrink before the action buttons do. */
-.chat-dock-inbox__scope--inline {
-  position: relative;
-  flex: 0 1 auto;
-  min-width: 0;
-  max-width: 10em;
-  padding: 0;
-  border: 0;
-}
-.chat-dock-inbox__scope--inline select {
-  width: 100%;
-  text-overflow: ellipsis;
-}
-
-/* On the scope picker: work the scope hides that needs the person. */
-.chat-dock-inbox__scope-badge {
-  position: absolute;
-  top: calc(var(--k-space-1) * -1);
-  right: calc(var(--k-space-1) * -1);
-  min-width: 18px;
-  height: 18px;
-  padding: 0 var(--k-space-1);
-  border: 0;
-  border-radius: var(--k-radius-pill, 999px);
-  background: var(--st-accent);
-  color: var(--st-on-accent);
-  font: inherit;
-  font-size: var(--k-text-sm);
-  font-variant-numeric: tabular-nums;
-  line-height: 18px;
-  cursor: pointer;
-}
-/* The badge is small to draw, not to press: its target is 44px. */
-.chat-dock-inbox__scope-badge::after {
-  position: absolute;
-  inset: -13px;
-  content: "";
-}
-
-/* The way to every conversation, at the end of the list. */
-.chat-dock-inbox__browse {
-  display: inline-flex;
-  align-items: center;
-  align-self: flex-start;
-  margin-block-start: var(--k-space-3);
-  gap: var(--k-space-2);
-  color: var(--k-text-muted);
-}
-.chat-dock-inbox__browse svg {
-  inline-size: 14px;
-  block-size: 14px;
-}
-
-.chat-dock-inbox__toolbar {
-  flex-wrap: wrap;
-  padding: var(--k-space-3) var(--k-space-2);
-  border-bottom: 1px solid var(--k-line);
-}
-
-/* Keep room for the placeholder. The tools wrap together below search. */
-.filter-toolbar.chat-dock-inbox__toolbar > .control {
-  flex-basis: 11em;
-}
-.chat-dock-inbox__tools {
-  display: flex;
-  align-items: center;
-  gap: var(--k-space-1);
-  max-inline-size: 100%;
-}
-
-.chat-dock-inbox__toolbar > .chat-dock-inbox__pr-filter {
-  flex: 1 0 100%;
-  min-block-size: var(--touch-target-min, 0px);
 }
 
 .chat-dock-inbox__group.chat-dock-inbox__group--shelf-start {
@@ -341,22 +192,6 @@
 .chat-dock-inbox__group--collapsed + .chat-dock-inbox__group--collapsed {
   margin-block-start: 0;
 }
-/* New chat sits inside a tooltip trigger. Keep both icon targets full size. */
-.chat-dock-inbox__tools :is(.new-chat-action, .action-overflow__trigger) {
-  min-inline-size: 44px;
-  min-block-size: 44px;
-}
-/* The refresh glyph has its own slot, held while idle, so the search field is
-   the same width whether the list is refreshing or not. */
-.chat-dock-inbox__tools > .list-refresh__status {
-  flex: none;
-  justify-content: center;
-  inline-size: var(--st-icon-sm);
-}
-.chat-dock-inbox__tools > .list-refresh__status:empty {
-  display: flex;
-}
-
 .chat-dock-inbox__section-header {
   display: flex;
   align-items: center;
@@ -369,10 +204,21 @@
   min-width: 44px;
   min-height: 44px;
 }
+/* No taller than the heading, so that it moves nothing, and nor is its press
+   area: past the heading it would take the first row's. */
 .chat-dock-inbox:not([data-coarse-pointer])
   .chat-dock-inbox__section-header
   .action-overflow__trigger {
+  min-height: 0;
+  height: var(--k-space-6);
+  border-color: transparent;
+  background: transparent;
   opacity: 0;
+}
+.chat-dock-inbox:not([data-coarse-pointer])
+  .chat-dock-inbox__section-header
+  .action-overflow__trigger::after {
+  height: 100%;
 }
 .chat-dock-inbox:not([data-coarse-pointer])
   .chat-dock-inbox__section-header:hover
@@ -471,10 +317,6 @@
   grid-area: 1 / 3;
   margin-inline-end: var(--k-space-1);
 }
-.chat-dock-inbox[data-coarse-pointer] .chat-dock-inbox__scope--inline {
-  max-width: 7rem;
-}
-
 .chat-dock-inbox[data-coarse-pointer] .chat-row.is-current {
   background: color-mix(in srgb, var(--st-accent) 14%, var(--k-panel));
   border-inline-start: 3px solid var(--k-action);
@@ -483,4 +325,20 @@
   background: transparent;
   border-color: transparent;
   box-shadow: none;
+}
+
+/* One quiet line under the list: its end, or what a search could not reach. */
+.chat-list-note {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: var(--k-space-2);
+  margin: 0;
+  padding: var(--k-space-3) var(--k-space-2);
+  color: var(--k-text-muted);
+  font-size: var(--k-text-sm);
+}
+.chat-list-note:empty {
+  padding: 0;
 }

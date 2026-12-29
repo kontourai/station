@@ -8,7 +8,7 @@ import React, {
   useRef,
   useState,
 } from 'react';
-import { createPortal, flushSync } from 'react-dom';
+import { flushSync } from 'react-dom';
 import { useChatWorkspacePreview } from '../../app-shell/chat-workspace-preview';
 import { conversationAccessFor } from '../../connections/station-connection';
 import { chatBelongsToStation } from '../../connections/station-state';
@@ -17,6 +17,7 @@ import { useApiBase } from '../../contexts/ApiBaseContext';
 import type { ChatContentPart } from '../../contexts/active-chats-state';
 import { activeChatsStore } from '../../contexts/active-chats-store';
 import { chatFormDraftsStore } from '../../contexts/chat-form-drafts-store';
+import { conversationCanMutate } from '../../contexts/conversation-open-policy';
 import { useDeviceSettings } from '../../contexts/DeviceSettingsContext';
 import {
   rememberSettledRequest,
@@ -50,19 +51,18 @@ import { isShallowEqual } from '../../utils/isShallowEqual';
 import type { OwnerAttribution } from '../../utils/ownerAttribution';
 import {
   chatWaitsOnUser,
+  requestAttentionKind,
   requestsWaitingOnUser,
 } from '../../utils/waiting-approvals';
-import { WORK_STATUS_WORDS } from '../../utils/work-status-words';
+import { askingWord } from '../../views/home/work-status';
 import {
   supportsHostAnswerActions,
   useAutomationChatHeld,
   useOptionalConversationConnection,
 } from '../conversation/ConversationConnectionContext';
-import { WorkOutletContext } from '../conversation/SessionReaderBinding';
 import { useApprovalAnswering } from '../conversation/useApprovalAnswering';
 import { AgentIcon } from '../icons/AgentIcon';
 import { LazyBoundary } from '../LazyBoundary';
-import { SkeletonList } from '../state';
 import {
   REVEAL_APPROVAL_EVENT,
   type RevealApprovalEventDetail,
@@ -164,16 +164,6 @@ import { TranscriptToolRecordSource } from './useObservedRunningToolCalls';
 import { useTurnBrowserNavigation } from './useTurnBrowserNavigation';
 import { useTurnVisit } from './useTurnVisit';
 
-// Both surfaces belong to this reader. Place them in the dock's existing
-// controls and inspector slots so they keep its approval and event context.
-function placeReaderContent(
-  content: React.ReactNode,
-  target?: HTMLElement | null,
-) {
-  return target ? createPortal(content, target) : content;
-}
-
-const loadWork = () => import('./ChatWork');
 const loadTurnBrowser = () =>
   import('./TranscriptTurnBrowser').then((module) => ({
     default: module.TranscriptTurnBrowser,
@@ -260,8 +250,8 @@ interface ChatMessageListProps {
   /** Display-only human accountability, shown in completed-turn provenance. */
   accountableHuman?: string | null;
   /**
-   * The host renders its own Summarize entry point (a gear opening
-   * `ChatSettingsPanel`), so `SessionSummaryCard` may demote its inline button
+   * The host renders its own Summarize entry point (the dock's menu rows),
+   * so `SessionSummaryCard` may demote its inline button
    * (archive#3310). Defaults to false: a host that does not claim one keeps the
    * button rather than silently losing the affordance.
    */
@@ -1551,7 +1541,14 @@ function ChatMessageListComponent({
     const encoded = transcriptRevealHash.match(/^#station-message=(.+)$/)?.[1];
     if (!encoded) return undefined;
     try {
-      return `${activeSession.id}:message:${decodeURIComponent(encoded)}`;
+      const id = decodeURIComponent(encoded);
+      if (id.startsWith('turn-input:')) {
+        const turnId = id.slice('turn-input:'.length);
+        return transcriptRows.find(
+          (row) => row.kind === 'message:user' && row.message.turnId === turnId,
+        )?.id;
+      }
+      return `${activeSession.id}:message:${id}`;
     } catch {
       return undefined;
     }
@@ -3291,6 +3288,7 @@ function ChatMessageListComponent({
     activeSession,
     target?.station,
   )?.startChat;
+  const bubbleCanMutate = conversationCanMutate(activeSession);
   const bubbleSession: MessageBubbleSession = useMemo(
     () => ({
       id: activeSession.id,
@@ -3304,6 +3302,7 @@ function ChatMessageListComponent({
         callerContinue === undefined || callerStartChat === undefined
           ? undefined
           : { continue: callerContinue, startChat: callerStartChat },
+      canMutate: bubbleCanMutate,
       messageCount: messages.length,
       isThinking: activeSession.isThinking,
       pendingApprovalCount: waitingApprovalCount,
@@ -3333,6 +3332,7 @@ function ChatMessageListComponent({
       activeSession.conversationId,
       callerContinue,
       callerStartChat,
+      bubbleCanMutate,
       followUpEnabled,
       activeSession.isThinking,
       waitingApprovalCount,
@@ -3349,6 +3349,19 @@ function ChatMessageListComponent({
     () => repeatedFullAccessRefusals(messages),
     [messages],
   );
+  const checkpointTurns = useMemo(
+    () =>
+      new Set(
+        messages.flatMap((message) =>
+          message.sessionId &&
+          message.turnId &&
+          message.changedFiles?.status === 'available'
+            ? [JSON.stringify([message.sessionId, message.turnId])]
+            : [],
+        ),
+      ),
+    [messages],
+  );
   const renderDefaultMessage = (
     msg: ChatMessage,
     idx: number,
@@ -3359,6 +3372,14 @@ function ChatMessageListComponent({
       msg={msg}
       idx={idx}
       activeSession={bubbleSession}
+      followingAnswerCheckpoint={
+        msg.role === 'user' &&
+        msg.sessionId &&
+        msg.turnId &&
+        checkpointTurns.has(JSON.stringify([msg.sessionId, msg.turnId]))
+          ? true
+          : undefined
+      }
       showAgentProfiles={showAgentProfiles}
       agents={agents}
       chatFontSize={fontSize}
@@ -3630,9 +3651,8 @@ function ChatMessageListComponent({
     scheduleSettledCatchUp(chatId);
   };
 
-  const outlet = React.useContext(WorkOutletContext);
   const work =
-    workEnabled && (turnBrowserOpen || outlet)
+    workEnabled && turnBrowserOpen
       ? {
           previousVisit,
           rows: transcriptRows,
@@ -3906,7 +3926,9 @@ function ChatMessageListComponent({
                               (activeSession.orchestrationStatus ===
                                 'awaiting-approval' &&
                                 chatWaitsOnUser(activeSession))
-                                ? WORK_STATUS_WORDS.needsYou
+                                ? askingWord(
+                                    requestAttentionKind(activeSession),
+                                  )
                                 : undefined
                             }
                             attributionAgent={streamingAttributionAgent}
@@ -3964,27 +3986,6 @@ function ChatMessageListComponent({
                   aria-hidden="true"
                 />
               </div>
-              {outlet &&
-                outlet.conversationId === activeSession.conversationId &&
-                placeReaderContent(
-                  <LazyBoundary
-                    key={JSON.stringify([
-                      outlet.requestScope.apiBase,
-                      outlet.requestScope.authorityKey,
-                      outlet.conversationId,
-                      outlet.sessionId,
-                    ])}
-                    load={loadWork}
-                    pending={<SkeletonList count={2} label="Loading work" />}
-                    componentProps={{
-                      target: outlet,
-                      work,
-                      landmarks: turnLandmarks,
-                      jump: jumpToTurn,
-                    }}
-                  />,
-                  outlet.node,
-                )}
               {turnBrowserOpen && (
                 <LazyBoundary
                   load={loadTurnBrowser}

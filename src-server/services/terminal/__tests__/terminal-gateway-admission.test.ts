@@ -103,7 +103,7 @@ describe('terminal gateway admission (#3994)', () => {
         legacyProjectSlug: async () => 'alpha-slug',
         resolveLaunch: async (_principal, _scope, profile) => {
           if (profile.kind === 'repository-sign-in') {
-            return { file: 'gh', args: ['auth', 'login', '--web'] };
+            return { file: 'glab', args: ['auth', 'login', '--web'] };
           }
           if (profile.connectionId !== 'claude' || profile.mode !== 'code')
             throw new Error('unknown profile');
@@ -452,12 +452,12 @@ describe('terminal gateway admission (#3994)', () => {
     const login = store.open(scope, {
       cols: 80,
       rows: 24,
-      launch: { kind: 'repository-sign-in', provider: 'github' },
+      launch: { kind: 'repository-sign-in', provider: 'gitlab' },
     });
     await expect.poll(() => login.state).toBe('ready');
     expect(spawned).toHaveLength(1);
     expect(spawned[0]?.launch).toEqual({
-      file: 'gh',
+      file: 'glab',
       args: ['auth', 'login', '--web'],
     });
     await expect(login.restart()).rejects.toThrow();

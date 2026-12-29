@@ -1,11 +1,7 @@
 import type { TaskBoardDerivation } from '@kontourai/station-contracts/task-lane';
-import { StatusChip } from '../../components/StatusChip';
 import { relativeTimeAgoFromIso } from '../../utils/relativeTime';
-import {
-  showsOnlyRunActivity,
-  TASK_TONE,
-  type TaskStatusPresentation,
-} from './taskStatusPresentation';
+import { TaskStateChip } from './TaskStateChip';
+import type { TaskStatusPresentation } from './taskStatusPresentation';
 import './TaskAgentLine.css';
 
 function TaskUpdated({ at }: { at: string }) {
@@ -20,52 +16,38 @@ function TaskUpdated({ at }: { at: string }) {
 
 export function TaskAgentLine({
   derivation,
-  presentation,
-  surface,
+  presentation = derivation,
 }: {
   derivation: TaskBoardDerivation;
   presentation?: TaskStatusPresentation;
-  surface: 'card' | 'header';
 }) {
-  if (!derivation.evidence.sessionId && !derivation.waitingOnYou) {
-    // The header keeps Not started until the first request, then its
-    // status control already says In progress. Cards have no such control.
-    const { rung } = derivation;
-    if (rung === 'awaitingReview' || rung === 'stationReviewPending') {
-      // The PR chip names the wait.
+  // The lane or the heading above says the status.
+  const line = [
+    presentation.word,
+    presentation.detail ?? presentation.waitingDetail,
+  ]
+    .filter(Boolean)
+    .join(' · ');
+  if (!line) {
+    const { rung, detail, order } = derivation;
+    // The PR chip names the wait.
+    if (rung === 'awaitingReview' || rung === 'stationReviewPending')
       return null;
-    }
-    if (
-      (surface === 'card' && rung === 'notStarted') ||
-      (surface === 'header' && rung === 'roomRequest') ||
-      showsOnlyRunActivity(derivation)
-    ) {
-      if ((rung === 'notStarted' || rung === 'backlog') && derivation.detail) {
-        return <span>{derivation.detail}</span>;
-      }
-      // A PR's factTime can be the last refresh, even for an unchanged Task.
-      return <TaskUpdated at={derivation.order.updatedAt} />;
-    }
+    // An automation rule's explanation stands even before the first run.
+    if (rung === 'backlog' && detail) return <span>{detail}</span>;
+    // A PR's factTime can be the last refresh, even for an unchanged Task.
+    return <TaskUpdated at={order.updatedAt} />;
   }
-  const { word, reason, tone, detail } = presentation ?? derivation;
   return (
-    <span title={derivation.waitingOnYou ? word : reason}>
-      <StatusChip
-        tone={derivation.waitingOnYou ? 'caution' : TASK_TONE[tone].badge}
-        running={derivation.rung === 'running' && tone === 'active'}
+    <span title={presentation.reason}>
+      <TaskStateChip
+        tone={presentation.tone}
+        running={
+          derivation.rung === 'running' && presentation.tone === 'active'
+        }
       >
-        {derivation.waitingOnYou ? (
-          <>
-            Waiting on you
-            {presentation?.waitingDetail && ` · ${presentation.waitingDetail}`}
-            <span className="sr-only"> · {word}</span>
-          </>
-        ) : detail ? (
-          `${word} · ${detail}`
-        ) : (
-          word
-        )}
-      </StatusChip>
+        {line}
+      </TaskStateChip>
     </span>
   );
 }

@@ -966,12 +966,6 @@
   border-top: 1px solid var(--k-line);
 }
 
-.coding-workbench__rail-initials {
-  font-size: var(--k-text-sm);
-  font-weight: var(--k-weight-semibold, 600);
-  line-height: 1;
-}
-
 /* Same corner and size as the count badge, inside the 44px item, so the
    rail's scroll box never clips it; neutral where the count is accent. */
 .coding-workbench__rail-ordinal {

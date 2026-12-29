@@ -105,6 +105,7 @@ import { afterEach, describe, expect, test, vi } from 'vitest';
 import { createChatRuntimeFixture } from '../../../__test-utils__/chat-runtime-fixture.js';
 import { readJson } from '../../../__test-utils__/read-json.js';
 import { awaitSessionAttachmentSettled } from '../../../__test-utils__/session-runtime-barriers.js';
+import { TEST_AUTHOR } from '../../../__test-utils__/task-change-author.js';
 import {
   removeTempDirs,
   trackTempDirs,
@@ -953,9 +954,13 @@ describe('device-session chat principal resolution over the REAL auth path (stat
       taskReferences || withMembership
         ? new TaskGraphService(roomHomeDir, {
             projectService: { getProject: () => project },
+            recordedChanges: {
+              store: store.recordedChangesStore(),
+              stationId: () => 'environment-local',
+            },
           })
         : undefined;
-    const referenceTask = await taskGraph?.createTask({
+    const referenceTask = await taskGraph?.by(TEST_AUTHOR).createTask({
       projectId: project.id,
       title: 'Kept answer',
     });
@@ -1003,7 +1008,10 @@ describe('device-session chat principal resolution over the REAL auth path (stat
       projectSharedTasks: membership?.sharedTasks,
       ...(membershipStorage || orchestrationExtras.knowledge
         ? { storageAdapter: knowledgePersistence }
-        : {}),
+        : taskReferences && !withMembership
+          ? // A Task's own reads look its Project up here.
+            { storageAdapter: deepStub({ getProject: () => project }) }
+          : {}),
       featurePreviews,
       deploymentAuthentication: localAccounts ?? deploymentAuthentication,
       localAccounts,
@@ -1396,6 +1404,251 @@ describe('device-session chat principal resolution over the REAL auth path (stat
     }
   });
 
+  /** From which device each change of a field came. Nothing answers with it. */
+  const devicesOf = (store: EventStore, field: string) =>
+    (Reflect.get(store, 'db') as DatabaseSync)
+      .prepare(
+        `SELECT d.device_id FROM recorded_changes c
+           LEFT JOIN recorded_change_devices d ON d.seq = c.seq
+          WHERE c.what = ? AND c.event = 'begun' ORDER BY c.seq`,
+      )
+      .all(JSON.stringify([field]))
+      .map((row) => (row as { device_id: string | null }).device_id);
+
+  test('a change to a Task is recorded for the sign-in that made it, and read back by the one who may', async () => {
+    const { app, roomRuntime, paired, referenceTask, store } = await setup(
+      'device',
+      true,
+    );
+    searchCleanup.unshift(async () => {
+      await roomRuntime.close();
+    });
+    const rename = (credential: string, title: string, extra = {}) =>
+      app.request(
+        `/api/tasks/${referenceTask!.id}/title`,
+        {
+          method: 'PATCH',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${credential}`,
+            ...extra,
+          },
+          body: JSON.stringify({
+            title,
+            expectedCreatedAt: referenceTask!.createdAt,
+          }),
+        },
+        REMOTE_TAILNET_ENV,
+      );
+    for (const [credential, title] of [
+      [paired.credential, 'From the phone'],
+      [OPERATOR_SECRET, 'From the desk'],
+    ] as const) {
+      const response = await rename(credential, title);
+      expect(response.status, await response.text()).toBe(200);
+    }
+    const record = store.recordedChangesStore();
+    // RD-2: the operator's own phone is the operator, not somebody beside them.
+    const owner = record.person(LOCAL_OPERATOR_PRINCIPAL_ID);
+    expect(owner).toBeDefined();
+    expect(record.person(`human:device:${paired.device.id}`)).toBeUndefined();
+    expect(
+      record
+        .chain({ task: referenceTask! })
+        .filter(({ what }) => what.length === 1 && what[0] === 'title')
+        .map(({ person }) => person),
+    ).toEqual([owner, owner]);
+
+    const history = await app.request(
+      `/api/tasks/${referenceTask!.id}/history?taskCreatedAt=${encodeURIComponent(referenceTask!.createdAt)}`,
+      { headers: { Authorization: `Bearer ${OPERATOR_SECRET}` } },
+      REMOTE_TAILNET_ENV,
+    );
+    const text = await history.text();
+    expect(history.status, text).toBe(200);
+    expect(JSON.parse(text).data.entries[0]).toMatchObject({
+      by: { kind: 'person', you: true },
+      texts: [
+        { field: 'title', before: 'From the phone', after: 'From the desk' },
+      ],
+    });
+    // Whose phone it is is known here, and never told.
+    expect(text).not.toMatch(/owner@github|human:/);
+    // The same person, and yet two devices: the desk is the computer itself.
+    expect(devicesOf(store, 'title')).toEqual([paired.device.id, null]);
+    expect(text).not.toContain(paired.device.id);
+
+    // It goes with the record of the phone, once that is deleted.
+    const device = `/api/pairing/devices/${paired.device.id}`;
+    for (const path of [device, `${device}/record`]) {
+      const removed = await app.request(
+        path,
+        {
+          method: 'DELETE',
+          headers: { Authorization: `Bearer ${OPERATOR_SECRET}` },
+        },
+        REMOTE_TAILNET_ENV,
+      );
+      expect(removed.status, `${path}: ${await removed.text()}`).toBe(200);
+    }
+    expect(devicesOf(store, 'title')).toEqual([null, null]);
+  });
+
+  test("a guest who signs in on the owner's browser changes nothing there, and the browser stays the owner's", async () => {
+    const issuer = 'urn:station:record-test';
+    const account = (subject: string) => ({
+      subject,
+      email: `${subject}@example.test`,
+      principal: deploymentAccountPrincipal(issuer, subject, subject),
+    });
+    const guest = account('guest');
+    const other = account('other');
+    const service = new DeploymentAuthenticationService({
+      version: DEPLOYMENT_AUTHENTICATION_VERSION,
+      issuer,
+      displayName: 'Fixture accounts',
+      sessionCookies: ['test_account'],
+      endpoints: [{ path: '/logout', methods: ['POST'], operation: 'logout' }],
+      authenticate: async (request: Request) => {
+        const who = [guest, other].find(({ subject }) =>
+          request.headers.get('cookie')?.includes(`test_account=${subject}`),
+        )!;
+        return {
+          kind: 'authenticated',
+          session: {
+            subject: who.subject,
+            displayName: who.subject,
+            sessionId: `session-${who.subject}`,
+            authenticatedAt: new Date(Date.now() - 1000).toISOString(),
+            expiresAt: new Date(Date.now() + 60_000).toISOString(),
+            contacts: [
+              {
+                kind: 'email',
+                value: who.email,
+                verifiedAt: new Date().toISOString(),
+              },
+            ],
+          },
+        };
+      },
+      handle: async () => new Response(null, { status: 204 }),
+    });
+    const h = await setup(
+      'device',
+      false,
+      { service, publicOrigin: 'https://station.example.test' },
+      true,
+    );
+    searchCleanup.unshift(async () => {
+      await h.roomRuntime.close();
+    });
+    const owner = {
+      current: async () => ({
+        principal: humanPrincipal('fixture', 'operator', 'Operator'),
+        verifiedEmails: [],
+      }),
+      operator: async () => {},
+    };
+    const membership = h.membership!.service;
+    const shared = h.sharedProject!;
+    const { scope } = await membership.enable(shared.slug, shared.id, owner);
+    for (const { email, principal } of [guest, other]) {
+      const offer = await membership.invite(
+        scope,
+        {
+          email,
+          role: 'contributor',
+          expiresAt: new Date(Date.now() + 3600_000).toISOString(),
+        },
+        owner,
+      );
+      await membership.accept(offer.token, {
+        ...owner,
+        current: async () => ({ principal, verifiedEmails: [email] }),
+      });
+    }
+    // The guest's own device, tied to their account when it was paired.
+    const offer = h.pairing.createOffer({
+      endpoint: 'https://station.example.test',
+      scope: pairingScopePresetString('standard'),
+    });
+    const asked = h.pairing.requestPairing({
+      requesterPosition: 'off-box',
+      offerId: offer.offerId,
+      proof: offer.challenge,
+      deviceName: "The guest's phone",
+      source: 'tailnet',
+      requester: { provider: 'tailscale-serve', login: 'guest@github' },
+      requireAccountBinding: true,
+      accountCandidate: { issuer, subject: 'guest', displayName: 'guest' },
+      accountCandidateSessionId: 'session-guest',
+    });
+    h.pairing.confirmRequest(
+      asked.requestId,
+      operatorApproval,
+      { principalId: guest.principal.id, kind: 'account' },
+      { matchNumber: asked.matchNumber, mayDeny: true },
+    );
+    const guestPhone = h.pairing.exchange({
+      offerId: offer.offerId,
+      proof: offer.challenge,
+      requestId: asked.requestId,
+    });
+
+    const task = await h.taskGraph!.by(TEST_AUTHOR).createTask({
+      projectId: shared.id,
+      title: 'Berths',
+    });
+    const rename = (
+      credential: string,
+      as: string | undefined,
+      title: string,
+    ) =>
+      h.app.request(
+        `/api/tasks/${task.id}/title`,
+        {
+          method: 'PATCH',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${credential}`,
+            ...(as ? { Cookie: `test_account=${as}` } : {}),
+          },
+          body: JSON.stringify({ title, expectedCreatedAt: task.createdAt }),
+        },
+        REMOTE_TAILNET_ENV,
+      );
+    const record = h.store.recordedChangesStore();
+    const people = () =>
+      record
+        .chain({ task })
+        .filter(({ what }) => what.length === 1 && what[0] === 'title')
+        .map(({ person }) => person);
+    const browser = `human:device:${h.paired.device.id}`;
+
+    const first = await rename(h.paired.credential, undefined, 'By the owner');
+    expect(first.status, await first.text()).toBe(200);
+    // RD-2: the browser is the owner's, so the change is the owner's own.
+    const ownersNumber = record.person(LOCAL_OPERATOR_PRINCIPAL_ID)!;
+    expect(ownersNumber).toBeDefined();
+    expect(people()).toEqual([ownersNumber]);
+    // Beside a guest's account the browser is nobody's proof for the owner:
+    // it changes nothing, and the entry from before stays the owner's.
+    const second = await rename(h.paired.credential, 'guest', 'By the guest');
+    expect(second.status).toBe(403);
+    expect(await second.json()).toMatchObject({ code: 'station_owner_only' });
+    expect(people()).toEqual([ownersNumber]);
+    expect(record.person(guest.principal.id)).toBeUndefined();
+    expect(devicesOf(h.store, 'title')).toEqual([h.paired.device.id]);
+    expect(record.person(browser)).toBeUndefined();
+
+    // Somebody else on the guest's own phone is refused, and leaves no trace.
+    // A device that is somebody's: `request-change-author.test.ts`.
+    const stranger = await rename(guestPhone.credential, 'other', 'By nobody');
+    expect(stranger.status).toBe(401);
+    expect(people()).toHaveLength(1);
+    expect(record.person(other.principal.id)).toBeUndefined();
+  });
+
   test.each(['device', 'whois', 'home', 'operator'] as const)(
     'search and exact open use actual %s ingress ownership, not the OS alias',
     async (mode) => {
@@ -1554,7 +1807,7 @@ describe('device-session chat principal resolution over the REAL auth path (stat
         ...owner,
         current: async () => ({ principal, verifiedEmails: [email] }),
       });
-      const sharedTask = await h.taskGraph!.createTask({
+      const sharedTask = await h.taskGraph!.by(TEST_AUTHOR).createTask({
         projectId: shared.id,
         title: 'cobalt release shared',
       });
@@ -1565,12 +1818,12 @@ describe('device-session chat principal resolution over the REAL auth path (stat
         sharedBy: 'operator',
       });
       // In the Project they share, and never shared with anybody.
-      const unsharedTask = await h.taskGraph!.createTask({
+      const unsharedTask = await h.taskGraph!.by(TEST_AUTHOR).createTask({
         projectId: shared.id,
         title: 'cobalt release draft',
         description: 'cobalt release notes',
       });
-      const hiddenTask = await h.taskGraph!.createTask({
+      const hiddenTask = await h.taskGraph!.by(TEST_AUTHOR).createTask({
         projectId: hidden.slug,
         title: 'cobalt release private',
       });
@@ -2489,7 +2742,7 @@ describe('device-session chat principal resolution over the REAL auth path (stat
         task: { id: sharedTaskId },
         shareId: sharedTaskReceipt.data.shareId,
       });
-      const unsharedTask = await h.taskGraph!.createTask({
+      const unsharedTask = await h.taskGraph!.by(TEST_AUTHOR).createTask({
         projectId: h.sharedProject!.id,
         title: 'Unshared answer',
       });
@@ -7499,7 +7752,7 @@ describe('device-session chat principal resolution over the REAL auth path (stat
         // Records in a Project: the member finds the Task shared there and
         // never the private one; with no Project the person finds neither;
         // the operator's phones find both.
-        const sharedTask = await h.taskGraph!.createTask({
+        const sharedTask = await h.taskGraph!.by(TEST_AUTHOR).createTask({
           projectId: h.sharedProject!.id,
           title: 'cobalt release shared',
         });
@@ -7512,7 +7765,7 @@ describe('device-session chat principal resolution over the REAL auth path (stat
             taskCreatedAt: sharedTask.createdAt,
             sharedBy: 'operator',
           });
-        const hiddenTask = await h.taskGraph!.createTask({
+        const hiddenTask = await h.taskGraph!.by(TEST_AUTHOR).createTask({
           projectId: h.privateProject!.slug,
           title: 'cobalt release private',
         });

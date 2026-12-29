@@ -479,7 +479,7 @@ describe('#2316 inline approval card', () => {
     }
   });
 
-  test('the fallback live row shows Needs you for a known input request before coarse process status', async () => {
+  test('the fallback live row says Question for a known input request before coarse process status', async () => {
     windowEvents.current = [];
     stubFetch(() => Response.json({ success: true, data: [] }));
     renderCard(
@@ -494,7 +494,7 @@ describe('#2316 inline approval card', () => {
     );
     await waitFor(() =>
       expect(screen.getByTestId('streaming-message').dataset.statusLabel).toBe(
-        'Needs you',
+        'Question',
       ),
     );
   });

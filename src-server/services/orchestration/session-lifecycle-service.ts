@@ -1,5 +1,8 @@
 import crypto from 'node:crypto';
-import { MODEL_PROVIDER_AMBIGUOUS_CODE } from '@kontourai/station-contracts/model-provider-ambiguous';
+import {
+  isRelayPreEffectRefusalCode,
+  MODEL_PROVIDER_AMBIGUOUS_CODE,
+} from '@kontourai/station-contracts/model-provider-ambiguous';
 import type { TerminalAttribution } from '@kontourai/station-contracts/orchestration';
 import type { ProviderSession } from '@kontourai/station-contracts/provider';
 import {
@@ -15,6 +18,11 @@ import {
   type SessionState,
   type TurnObservationLoss,
 } from '@kontourai/station-contracts/runtime-events';
+import {
+  ENGINE_ERROR_LEAD,
+  type InterruptedWork,
+  isRecordedInterruption,
+} from '@kontourai/station-contracts/session-attention';
 import type {
   SessionLifecycleState,
   SessionTransitionReason,
@@ -29,6 +37,7 @@ import {
 import { requestIdsSettledByTurnAbort } from '@kontourai/station-shared/request-settlement';
 import {
   currentTurnObservationLoss,
+  interruptedWorkOf,
   withoutCompletedTurnRecovery,
 } from '@kontourai/station-shared/runtime-event-projection';
 import {
@@ -57,6 +66,8 @@ export interface LifecycleProjection {
   lifecycleChangedAt?: string;
   transitionReason?: SessionTransitionReason;
   transitionSource?: SessionTransitionSource;
+  /** See `OrchestrationSessionSummary.interruptedWork`. */
+  interruptedWork?: InterruptedWork;
   pendingReview: boolean;
   blockedReason?: string;
   failureCode?: string;
@@ -216,6 +227,7 @@ export function projectSessionLifecycle<
   // `idle` report does not make an old finish look recent.
   let lifecycleChangedAt: string | undefined;
   let pendingReview = false;
+  let interruptedWork: InterruptedWork | undefined;
   let blockedReason: string | undefined;
   let terminalEvent: CanonicalRuntimeEvent | undefined;
   let projectSlug: string | undefined;
@@ -280,6 +292,7 @@ export function projectSessionLifecycle<
       lifecycleState = event.sessionState;
       transitionReason = event.transitionReason ?? transitionReason;
       transitionSource = event.transitionSource ?? transitionSource;
+      interruptedWork = interruptedWorkOf(event.reason);
       if (event.sessionState === 'blocked' && !event.turnObservationLost) {
         blockedReason = event.reason ?? blockedReason;
       }
@@ -434,6 +447,14 @@ export function projectSessionLifecycle<
     ...(lifecycleChangedAt ? { lifecycleChangedAt } : {}),
     ...(transitionReason ? { transitionReason } : {}),
     ...(transitionSource ? { transitionSource } : {}),
+    ...(interruptedWork &&
+    isRecordedInterruption({
+      lifecycleState,
+      transitionReason,
+      transitionSource,
+    })
+      ? { interruptedWork }
+      : {}),
     pendingReview,
     ...(blockedReason ? { blockedReason } : {}),
     ...(lastBlockingError?.method === 'runtime.error' &&
@@ -540,7 +561,7 @@ function projectTerminalAttribution(options: {
     }
     const detail = compactTerminalDetail(
       options.terminalEvent.message,
-      'The engine reported an error: ',
+      ENGINE_ERROR_LEAD,
     );
     const { code, turnId } = options.terminalEvent;
     if (detail || code === MODEL_PROVIDER_AMBIGUOUS_CODE)
@@ -819,7 +840,7 @@ export function acceptsTurnTerminalEvent(
   if (
     event.method === 'runtime.error' &&
     event.provider === 'station-agent' &&
-    event.code === MODEL_PROVIDER_AMBIGUOUS_CODE &&
+    isRelayPreEffectRefusalCode(event.code) &&
     event.failurePhase === 'refused'
   ) {
     return Boolean(event.turnId);

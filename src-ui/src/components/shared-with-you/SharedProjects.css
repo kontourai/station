@@ -1,0 +1,86 @@
+/* Projects shared with an invited person, on Home and on the account page. */
+.shared-projects,
+.shared-projects ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.shared-projects {
+  overflow: hidden;
+  border: var(--k-border-thin) solid var(--k-line);
+  border-radius: var(--st-radius-card);
+  background: var(--k-panel);
+  color: var(--k-text);
+  font-size: var(--st-prose);
+}
+.shared-projects__project + .shared-projects__project,
+.shared-projects__task {
+  border-block-start: var(--k-border-thin) solid var(--k-line);
+}
+.shared-projects__row {
+  display: flex;
+  box-sizing: border-box;
+  align-items: center;
+  gap: var(--k-space-3);
+  /* The same height with one line or two, so a late line moves nothing. */
+  min-block-size: max(4.125rem, 4.71em);
+  padding-inline: var(--k-space-4);
+}
+.shared-projects__icon {
+  display: flex;
+  flex: none;
+  inline-size: 2rem;
+}
+.shared-projects__words {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: calc(var(--k-space-1) / 2);
+  min-inline-size: 0;
+}
+.shared-projects__new {
+  flex: none;
+  inline-size: var(--k-space-2);
+  block-size: var(--k-space-2);
+  border-radius: 50%;
+  /* The size and colour of the left panel's dot. */
+  background: var(--k-active);
+}
+.shared-projects__row > .button {
+  flex: none;
+  justify-content: center;
+  min-inline-size: 5rem;
+}
+.shared-projects__task {
+  display: flex;
+  box-sizing: border-box;
+  align-items: center;
+  gap: var(--k-space-3);
+  inline-size: 100%;
+  min-block-size: max(2.75rem, 3.14em);
+  border-inline: 0;
+  border-block-end: 0;
+  border-radius: 0;
+  /* Its words start under the Project's name. */
+  padding-inline: calc(var(--k-space-4) + 2rem + var(--k-space-3))
+    var(--k-space-4);
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+.shared-projects__task > .need-row__title {
+  flex: 1;
+  min-inline-size: 0;
+  font-weight: inherit;
+}
+.shared-projects__task:hover > .need-row__title,
+.shared-projects__all:hover {
+  text-decoration: underline;
+}
+.shared-projects__all {
+  color: var(--st-accent);
+  font-size: var(--st-body);
+  font-weight: var(--st-w-medium);
+}

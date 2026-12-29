@@ -1,9 +1,9 @@
 /** @vitest-environment jsdom */
 /**
  * Home with nothing installed: what the page does with the engine choice. The
- * cards, the composer that waits and the install dialog are the real
- * components; only the host's answers are fixtures (a fake install route, a
- * status with the reviewed recipes). Nothing is installed and no turn is sent.
+ * cards and install dialog are real. The mock signals when the form mounts,
+ * and a fake host answers with the reviewed recipes and installer state.
+ * Nothing is installed and no turn is sent.
  */
 import { setClientCredentialResolver } from '@kontourai/station-sdk/client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -16,7 +16,11 @@ import {
   waitFor,
   within,
 } from '@testing-library/react';
+import { useEffect } from 'react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { installationHost } from '../../../__tests__/installation-host-fixture';
+import { markHomeStartPainted } from '../../../app-shell/after-home-paint';
+import { readCardSizes, writeCardSizes } from '../home-card-sizes';
 
 const page = vi.hoisted(() => ({
   nothingInstalled: true,
@@ -113,7 +117,11 @@ vi.mock('../../../platform/openExternalLink', () => ({
   openExternalLink: vi.fn(),
 }));
 vi.mock('../../../components/home/HomeStartComposer', () => ({
-  HomeStartComposer: (props: { chooseEngineFirst?: boolean }) => {
+  HomeStartComposer: function HomeStartComposer(props: {
+    chooseEngineFirst?: boolean;
+  }) {
+    // The installer loads after the real composer signals its first paint.
+    useEffect(markHomeStartPainted, []);
     page.composer = props;
     return (
       <form
@@ -169,6 +177,26 @@ function serve({
 } = {}) {
   let terminal: Record<string, unknown> | null = null;
   let endsWith = exitCode;
+  const installation = installationHost({
+    names: { claude: 'Claude Code', codex: 'Codex' },
+  });
+  installation.terminalId = TERMINAL_ID;
+  installation.changed = ({ state, tool, result }) => {
+    if (state !== 'running' && state !== 'ended') return;
+    terminal = {
+      projectSlug: '.engine-install',
+      projectId: '.engine-install',
+      bindingKey: `install:${tool?.id}`,
+      terminalId: TERMINAL_ID,
+      operationId: 'fixture.2',
+      status: state === 'running' ? 'running' : 'exited',
+      exitCode: result?.exitCode ?? null,
+    };
+  };
+  installation.beforeRead = () => {
+    if (installation.record.state === 'running' && endsWith !== undefined)
+      installation.finish({ exitCode: endsWith });
+  };
   let failing = failReads;
   setClientCredentialResolver(() => ({
     origin: scope.apiBase,
@@ -194,7 +222,7 @@ function serve({
           }),
           { status: 403, headers: { 'content-type': 'application/json' } },
         );
-      if (method === 'GET' && failing > 0) {
+      if (path.endsWith('/install-terminal') && failing > 0) {
         failing -= 1;
         return new Response(
           JSON.stringify({
@@ -204,20 +232,10 @@ function serve({
           { status: 500, headers: { 'content-type': 'application/json' } },
         );
       }
-      if (method === 'POST')
-        terminal = {
-          projectSlug: '.engine-install',
-          projectId: '.engine-install',
-          bindingKey: `install:${engine}`,
-          terminalId: TERMINAL_ID,
-          operationId: JSON.parse(String(init?.body)).operationId,
-          status: 'running',
-          exitCode: null,
-        };
-      if (method === 'GET' && terminal && endsWith !== undefined)
-        terminal = { ...terminal, status: 'exited', exitCode: endsWith };
+      const answered = await installation.answer(path, method, init?.body);
+      if (answered) return answered;
       const shown =
-        terminal ??
+        (terminal?.bindingKey === `install:${engine}` ? terminal : null) ??
         (before && before.engine === engine
           ? {
               projectSlug: '.engine-install',
@@ -229,28 +247,25 @@ function serve({
               exitCode: before.exitCode,
             }
           : null);
-      const data =
-        method === 'GET'
+      const data = {
+        name: engine === 'claude' ? 'Claude Code' : 'Codex',
+        command:
+          engine === 'claude'
+            ? 'irm https://claude.ai/install.ps1 | iex'
+            : 'npm.cmd install -g @openai/codex',
+        allowed: true,
+        canStop: true,
+        terminal: shown,
+        ...(shown === terminal && terminal?.status === 'exited' && endsWith
           ? {
-              name: engine === 'claude' ? 'Claude Code' : 'Codex',
-              command:
-                engine === 'claude'
-                  ? 'irm https://claude.ai/install.ps1 | iex'
-                  : 'npm.cmd install -g @openai/codex',
-              allowed: true,
-              canStop: true,
-              terminal: shown,
-              ...(terminal && endsWith
-                ? {
-                    failure: {
-                      kind: 'missing-tool',
-                      tool: 'npm',
-                      exitCode: endsWith,
-                    },
-                  }
-                : {}),
+              failure: {
+                kind: 'missing-tool',
+                tool: 'npm',
+                exitCode: endsWith,
+              },
             }
-          : { terminal };
+          : {}),
+      };
       return new Response(JSON.stringify({ success: true, data }), {
         status: 200,
         headers: { 'content-type': 'application/json' },
@@ -286,11 +301,12 @@ function model(overrides: Record<string, unknown> = {}) {
 
 /** The card's Install, once the host has said this person may use it. */
 async function installButton(name: string) {
-  const button = (await screen.findByRole('button', {
-    name,
-  })) as HTMLButtonElement;
-  await waitFor(() => expect(button.disabled).toBe(false));
-  return button;
+  // Looked up each time: the card is another one once the host is asked.
+  return waitFor(() => {
+    const button = screen.getByRole<HTMLButtonElement>('button', { name });
+    expect(button.disabled).toBe(false);
+    return button;
+  });
 }
 
 function renderHome(overrides: Record<string, unknown> = {}) {
@@ -301,11 +317,7 @@ function renderHome(overrides: Record<string, unknown> = {}) {
   clients.push(client);
   const view = render(
     <QueryClientProvider client={client}>
-      <HomeSurface
-        model={model(overrides)}
-        continuation={null}
-        onNavigate={onNavigate}
-      />
+      <HomeSurface model={model(overrides)} onNavigate={onNavigate} />
     </QueryClientProvider>,
   );
   return { ...view, onNavigate };
@@ -406,10 +418,11 @@ describe('Home with nothing installed', () => {
     );
     await within(dialog).findByTestId('terminal');
     const started = page.calls.find((call) => call.method === 'POST');
-    expect(started?.path).toBe('/acp/registry/codex/install-terminal');
+    expect(started?.path).toBe('/acp/installation');
     expect(JSON.parse(started?.body ?? '{}')).toEqual({
       command: 'npm.cmd install -g @openai/codex',
-      operationId: expect.any(String),
+      id: 'codex',
+      number: 'fixture.1',
     });
   });
 
@@ -562,7 +575,7 @@ describe('Home with nothing installed', () => {
     view.unmount();
     render(
       <QueryClientProvider client={clients[0] as QueryClient}>
-        <HomeSurface model={model()} continuation={null} onNavigate={vi.fn()} />
+        <HomeSurface model={model()} onNavigate={vi.fn()} />
       </QueryClientProvider>,
     );
     expect(
@@ -598,7 +611,7 @@ describe('Home with nothing installed', () => {
     view.unmount();
     render(
       <QueryClientProvider client={clients[0] as QueryClient}>
-        <HomeSurface model={model()} continuation={null} onNavigate={vi.fn()} />
+        <HomeSurface model={model()} onNavigate={vi.fn()} />
       </QueryClientProvider>,
     );
     expect(
@@ -640,11 +653,14 @@ describe('Home with nothing installed', () => {
         screen
           .getByRole('heading', { name: 'Claude Code' })
           .closest('li') as HTMLElement;
-      expect(
-        await within(claude()).findByText(
-          paragraph('Station couldn’t check this install on Studio Mac.'),
-        ),
-      ).toBeTruthy();
+      // The installer replaces the initial card when its code arrives.
+      await waitFor(() =>
+        expect(
+          within(claude()).getByText(
+            paragraph('Station couldn’t check this install on Studio Mac.'),
+          ),
+        ).toBeTruthy(),
+      );
       expect(within(claude()).queryByText(/doesn’t see/)).toBeNull();
       expect(
         within(claude()).queryByRole('button', { name: 'Install Claude Code' }),
@@ -674,11 +690,13 @@ describe('Home with nothing installed', () => {
       screen
         .getByRole('heading', { name: 'Claude Code' })
         .closest('li') as HTMLElement;
-    expect(
-      await within(claude()).findByText(
-        'Station couldn’t read its engine settings. Restart Station if this keeps happening.',
-      ),
-    ).toBeTruthy();
+    await waitFor(() =>
+      expect(
+        within(claude()).getByText(
+          'Station couldn’t read its engine settings. Restart Station if this keeps happening.',
+        ),
+      ).toBeTruthy(),
+    );
     expect(
       within(claude()).queryByText(/couldn’t check this install/),
     ).toBeNull();
@@ -749,7 +767,8 @@ describe('Home with nothing installed', () => {
       ).toHaveLength(2),
     );
     expect(screen.queryByRole('button', { name: /^Install / })).toBeNull();
-    const reads = () => page.calls.filter((call) => call.method === 'GET');
+    const reads = () =>
+      page.calls.filter((call) => call.path.endsWith('/install-terminal'));
     expect(reads()).toHaveLength(2);
     const claude = screen
       .getByRole('heading', { name: 'Claude Code' })
@@ -819,7 +838,7 @@ describe('Home with nothing installed', () => {
     });
     view.rerender(
       <QueryClientProvider client={clients[0] as QueryClient}>
-        <HomeSurface model={model()} continuation={null} onNavigate={vi.fn()} />
+        <HomeSurface model={model()} onNavigate={vi.fn()} />
       </QueryClientProvider>,
     );
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
@@ -827,7 +846,7 @@ describe('Home with nothing installed', () => {
     expect(screen.queryByText(/The installer finished, but/)).toBeNull();
   });
 
-  test('while the host has not said whose install this is, Install is inert; then the operator gets the dialog', async () => {
+  test('Install stays disabled until the host responds and then opens the dialog for the operator', async () => {
     let answer: () => void = () => undefined;
     serve({
       hold: new Promise<void>((resolve) => {
@@ -844,8 +863,7 @@ describe('Home with nothing installed', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(page.calls.every((call) => call.method === 'GET')).toBe(true);
     answer();
-    await waitFor(() => expect(install.disabled).toBe(false));
-    fireEvent.click(install);
+    fireEvent.click(await installButton('Install Claude Code'));
     expect(
       await screen.findByRole('dialog', { name: 'Install Claude Code' }),
     ).toBeTruthy();
@@ -871,7 +889,7 @@ describe('Home with nothing installed', () => {
       ).toBeNull(),
     );
     expect(
-      screen.getByText('irm https://claude.ai/install.ps1 | iex'),
+      await screen.findByText('irm https://claude.ai/install.ps1 | iex'),
     ).toBeTruthy();
     expect(page.calls.every((call) => call.method === 'GET')).toBe(true);
   });
@@ -886,7 +904,11 @@ describe('Home with nothing installed', () => {
     );
     // The command and Copy come with the instruction; the card does not say
     // the computer and the Node.js need a second time.
-    expect(screen.getAllByText('Install it on this computer:')).toHaveLength(2);
+    await waitFor(() =>
+      expect(screen.getAllByText('Install it on this computer:')).toHaveLength(
+        2,
+      ),
+    );
     expect(screen.queryByText(/with one command/)).toBeNull();
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(page.calls.every((call) => call.method === 'GET')).toBe(true);
@@ -915,6 +937,7 @@ function paragraph(text: string) {
 }
 
 describe('a first Home that cannot yet tell whether this is a first run', () => {
+  beforeEach(() => localStorage.clear());
   function renderAsking(overrides: Record<string, unknown>) {
     const client = new QueryClient({
       defaultOptions: { queries: { retry: false } },
@@ -922,11 +945,7 @@ describe('a first Home that cannot yet tell whether this is a first run', () => 
     clients.push(client);
     const surface = (next: Record<string, unknown>) => (
       <QueryClientProvider client={client}>
-        <HomeSurface
-          model={model(next)}
-          continuation={null}
-          onNavigate={vi.fn()}
-        />
+        <HomeSurface model={model(next)} onNavigate={vi.fn()} />
       </QueryClientProvider>
     );
     const view = render(surface(overrides));
@@ -970,6 +989,41 @@ describe('a first Home that cannot yet tell whether this is a first run', () => 
     expect(
       screen.queryByRole('status', { name: 'Loading your Home' }),
     ).toBeNull();
+  });
+
+  test('somebody who had work here gets the message box at once, and keeps it', () => {
+    writeCardSizes('http://station.test', { projects: 2 });
+    const answer = renderAsking({ ...asking, apiBase: 'http://station.test' });
+    const form = screen.getByRole('form', { name: 'Start work' });
+    expect(
+      screen.queryByRole('status', { name: 'Loading your Home' }),
+    ).toBeNull();
+
+    answer({
+      apiBase: 'http://station.test',
+      firstSession: false,
+      projects: [{ slug: 'web', name: 'Web' }],
+    });
+
+    expect(screen.getByRole('form', { name: 'Start work' })).toBe(form);
+    expect(readCardSizes('http://station.test').projects).toBe(2);
+  });
+
+  test('a Station that was emptied, or another one, is not taken for one with work', async () => {
+    const emptied = { apiBase: 'http://station.test' };
+    writeCardSizes(emptied.apiBase, { projects: 2, finished: 1 });
+    const answer = renderAsking({ ...asking, ...emptied });
+    answer(emptied);
+    await screen.findByRole('heading', { name: 'Pick what will do the work' });
+    cleanup();
+
+    renderAsking({ ...asking, ...emptied });
+    expect(screen.queryByRole('form', { name: 'Start work' })).toBeNull();
+    cleanup();
+
+    writeCardSizes(emptied.apiBase, { projects: 2 });
+    renderAsking({ ...asking, apiBase: 'http://other.test' });
+    expect(screen.queryByRole('form', { name: 'Start work' })).toBeNull();
   });
 
   test('shows the ordinary Home after a short wait when the answer does not come', () => {

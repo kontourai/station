@@ -106,8 +106,8 @@ function isNoProjectChatScratch(
 /**
  * Whether `cwd` is a folder Station made for one chat: a managed engine
  * workspace (#4448, archive#1403) or a no-project scratch folder (#4389).
- * The session summary names such a folder "Chat workspace"
- * (`cwdManagedWorkspace`), and the Codex adapter does not replace it.
+ * The session summary marks such a folder (`cwdManagedWorkspace`), so that no
+ * client shows its path as if somebody had chosen it, and the Codex adapter does not replace it.
  */
 export function isStationChatFolder(
   cwd: string,

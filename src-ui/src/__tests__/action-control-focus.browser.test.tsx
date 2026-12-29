@@ -17,7 +17,8 @@ const fixture = `
   function Case({title, busyProps, idle = {}, after = idle, children = 'Save'}) {
     const [busy, setBusy] = useState(false);
     const [done, setDone] = useState(false);
-    window.finish = () => { setBusy(false); setDone(true); };
+    // At once: on a loaded machine the next key came before the page had changed.
+    window.finish = () => flushSync(() => { setBusy(false); setDone(true); });
     window.begin = () => setBusy(true);
     return <section aria-label={title} onClick={() => { window.calls.row += 1; }}>
       <button type="button">Before</button>
@@ -30,7 +31,7 @@ const fixture = `
   }
   function Form() {
     const [busy, setBusy] = useState(false);
-    window.finish = () => setBusy(false);
+    window.finish = () => flushSync(() => setBusy(false));
     return <form onSubmit={(event) => { event.preventDefault(); window.calls.submit += 1; setBusy(true); }}>
       <input aria-label="Name" />
       <Button type="submit" pending={busy}>Save</Button>
@@ -39,7 +40,7 @@ const fixture = `
   function Confirm() {
     const [open, setOpen] = useState(true);
     const [busy, setBusy] = useState(false);
-    window.finish = () => setBusy(false);
+    window.finish = () => flushSync(() => setBusy(false));
     return <ConfirmModal isOpen={open} title="Remove this?" message="It will be gone."
       confirmLabel="Remove" variant="danger" pending={busy}
       onConfirm={() => { window.calls.press += 1; setBusy(true); }} onCancel={() => setOpen(false)} />;

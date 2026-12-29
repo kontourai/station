@@ -432,10 +432,10 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
     chatReturnBehavior,
     featureSettings,
     developerToolsEnabled,
-    confirmConversationDelete,
     // #2144 decision 2: these had a device-settings contract row and no
     // Settings row, so the in-chat gear was the only place to change them.
     chatDockAutoHide,
+    closedPanelBar,
     dockSlotPlacement,
   } = useDeviceSettings();
   const { setDeviceSetting, resetDeviceSetting } = useDeviceSettingsActions();
@@ -671,6 +671,7 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
       !highlight ||
       !entry ||
       (entry.conditional === 'chat-workspace' && !chatWorkspace) ||
+      (entry.id === 'closed-panel-bar' && isMobile) ||
       (entry.conditional === 'project-sharing-setting' &&
         !projectSharingSetting)
     ) {
@@ -1929,31 +1930,31 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
                   projectOverride={projectOverride}
                 />
               )}
-              {chatWorkspace && (
-                <PageRow
-                  {...settingsRow('chat-return-behavior')}
-                  description={CHAT_RETURN_HINT}
-                  control={
-                    <Select
-                      aria-label={settingsRow('chat-return-behavior').title}
-                      value={chatReturnBehavior}
-                      onChange={(event) => {
-                        const choice = CHAT_RETURN_OPTIONS.find(
-                          ({ value }) => value === event.target.value,
-                        );
-                        if (choice)
-                          setDeviceSetting('chatReturnBehavior', choice.value);
-                      }}
-                    >
-                      {CHAT_RETURN_OPTIONS.map(({ value, label }) => (
-                        <option key={value} value={value}>
-                          {label}
-                        </option>
-                      ))}
-                    </Select>
-                  }
-                />
-              )}
+              {/* The composer reads this in every layout, so its row is never
+                  gated on a preview: Settings is its only home. */}
+              <PageRow
+                {...settingsRow('chat-return-behavior')}
+                description={CHAT_RETURN_HINT}
+                control={
+                  <Select
+                    aria-label={settingsRow('chat-return-behavior').title}
+                    value={chatReturnBehavior}
+                    onChange={(event) => {
+                      const choice = CHAT_RETURN_OPTIONS.find(
+                        ({ value }) => value === event.target.value,
+                      );
+                      if (choice)
+                        setDeviceSetting('chatReturnBehavior', choice.value);
+                    }}
+                  >
+                    {CHAT_RETURN_OPTIONS.map(({ value, label }) => (
+                      <option key={value} value={value}>
+                        {label}
+                      </option>
+                    ))}
+                  </Select>
+                }
+              />
               <PageRow
                 {...settingsRow('under-each-answer')}
                 description={
@@ -2015,9 +2016,10 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
               />
               <PageRow
                 {...settingsRow('chat-dock-position')}
+                description="The side of the window where chats open. The tabs beside the chat move with it."
                 control={
                   <Select
-                    aria-label="Dock position"
+                    aria-label={settingsRow('chat-dock-position').title}
                     value={chatDockRegion ?? dockSlotPlacement}
                     disabled={isMobile || !regionModel}
                     onChange={(event) => {
@@ -2034,9 +2036,24 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
                   </Select>
                 }
               />
+              {chatWorkspace && !isMobile && (
+                <PageRow
+                  {...settingsRow('closed-panel-bar')}
+                  description="Its tabs stay in reach at the bottom of the window. Turn this off to use a button in the bottom corner instead."
+                  control={
+                    <Toggle
+                      checked={closedPanelBar}
+                      onChange={(checked) =>
+                        setDeviceSetting('closedPanelBar', checked)
+                      }
+                      label={settingsRow('closed-panel-bar').title}
+                    />
+                  }
+                />
+              )}
               <PageRow
                 {...settingsRow('chat-dock-auto-hide')}
-                description="Collapse the idle chat dock after five seconds."
+                description="Closes the chat panel after five seconds without use."
                 control={
                   <Toggle
                     checked={chatDockAutoHide}
@@ -2063,22 +2080,6 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
                       })
                     }
                     label={settingsRow('chat-auto-float-browser').title}
-                  />
-                }
-              />
-              {!matches && (
-                <h3 className="settings__group-title">Confirmations</h3>
-              )}
-              <PageRow
-                {...settingsRow('confirm-conversation-delete')}
-                description="Deletion is permanent. Clearing all conversations always asks for confirmation."
-                control={
-                  <Toggle
-                    checked={confirmConversationDelete}
-                    onChange={(checked) =>
-                      setDeviceSetting('confirmConversationDelete', checked)
-                    }
-                    label={settingsRow('confirm-conversation-delete').title}
                   />
                 }
               />

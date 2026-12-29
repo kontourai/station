@@ -5,6 +5,7 @@
 import type {
   AccessTokensWaitingAttentionItem,
   DeviceOwnerAttentionItem,
+  TaskQuestionAttentionItem,
   WaitingTokenToKeep,
 } from '@kontourai/station-contracts/attention';
 import { AUTHORITY_OBSERVATION_SCHEMA_VERSION } from '@kontourai/station-contracts/authority-observation';
@@ -288,20 +289,29 @@ function baseApproval(
 }
 
 describe('AttentionCard — approval kind', () => {
-  test('renders an "Open session" link that deep-links to the resolved target when metadata resolves a session', () => {
+  test('renders an "Open chat" link that deep-links to the resolved target when metadata resolves a session', () => {
     renderCard(baseApproval({ openHref: '/projects/demo?chat=thread-1' }));
 
-    const link = screen.getByRole('link', { name: 'Open session' });
+    const link = screen.getByRole('link', { name: 'Open chat' });
     expect(link.getAttribute('href')).toBe('/projects/demo?chat=thread-1');
   });
 
-  test('renders no "Open session" action when metadata does not resolve a session (synthetic notification)', () => {
-    renderCard(baseApproval());
+  // No chat shows the whole of it, so nobody may allow it unseen.
+  test('an approval that belongs to no chat can only be denied, and says why', () => {
+    renderCard(
+      baseApproval({
+        actions: [
+          { id: 'accept', label: 'Allow once' },
+          { id: 'decline', label: 'Deny' },
+        ],
+      }),
+    );
 
-    expect(screen.queryByRole('link', { name: 'Open session' })).toBeNull();
-    // Title/body/actions still render normally.
+    expect(screen.queryByRole('link', { name: 'Open chat' })).toBeNull();
     expect(screen.getByText('Approval needed')).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Allow once' })).toBeTruthy();
+    expect(screen.getByText(/it can only be denied here/)).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Deny' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /allow/i })).toBeNull();
   });
 });
 
@@ -401,7 +411,7 @@ describe('AttentionCard — dismiss affordance', () => {
       container.querySelector('.attention-item__message')?.textContent,
     ).toBe('Fix the login redirect');
     expect(screen.getByText('Engine exited with code 1')).toBeTruthy();
-    const link = screen.getByRole('link', { name: 'Open session' });
+    const link = screen.getByRole('link', { name: 'Open chat' });
     expect(link.getAttribute('href')).toBe(
       '/?surface=activity&session=thread-boom',
     );
@@ -1104,7 +1114,7 @@ describe('AttentionCard — opening acknowledges (#3203)', () => {
   test('opening a failed session navigates in the app, then acknowledges it', async () => {
     renderCard(baseFailure());
 
-    screen.getByRole('link', { name: 'Open session' }).click();
+    screen.getByRole('link', { name: 'Open chat' }).click();
 
     // In-app navigation unloads nothing, so opening does not wait for the ack.
     expect(navigate).toHaveBeenCalledWith(
@@ -1117,7 +1127,7 @@ describe('AttentionCard — opening acknowledges (#3203)', () => {
     acknowledgeAsync.mockRejectedValue(new Error('offline'));
     renderCard(baseFailure());
 
-    screen.getByRole('link', { name: 'Open session' }).click();
+    screen.getByRole('link', { name: 'Open chat' }).click();
 
     await vi.waitFor(() =>
       expect(navigate).toHaveBeenCalledWith(
@@ -1132,7 +1142,7 @@ describe('AttentionCard — opening acknowledges (#3203)', () => {
     // that changes nothing while claiming the row was seen.
     renderCard(baseApproval({ openHref: '/projects/demo?chat=thread-1' }));
 
-    screen.getByRole('link', { name: 'Open session' }).click();
+    screen.getByRole('link', { name: 'Open chat' }).click();
 
     expect(acknowledgeAsync).not.toHaveBeenCalled();
     expect(navigate).toHaveBeenCalledWith('/projects/demo?chat=thread-1');
@@ -1320,15 +1330,16 @@ describe('AttentionCard — Flow gate cards and the device Flow preview', () => 
     source,
     openHref: FLOW_HREF,
   };
-  const exception: GateExceptionAttentionItem = {
-    id: 'gate-exception:run-1:verify',
+  const stoppedRun = {
+    id: 'gate-exception:shop:run-1:verify',
     kind: 'gate-exception',
-    title: 'Exception needed: verify',
+    title: 'Release check stopped at “Security review”',
+    body: 'Missing: a second reviewer. And 2 more.',
     ...stamps,
     source,
-    openHref: FLOW_HREF,
+    openHref: '/projects/shop/flow/run-1',
     limitExceeded: true,
-  };
+  } satisfies GateExceptionAttentionItem;
   const cases = [
     { item: routeBack, action: 'Re-evaluate' },
     { item: blocked, action: 'Re-evaluate' },
@@ -1339,6 +1350,33 @@ describe('AttentionCard — Flow gate cards and the device Flow preview', () => 
       'developerToolsEnabled',
       'experimentalFlowEnabled',
     ]),
+  );
+
+  test.each([
+    ['a stopped run', stoppedRun, 'Open the run'],
+    [
+      "an agent's question",
+      {
+        id: 'task-question:ferry:1',
+        kind: 'task-question',
+        title: 'Ferry times',
+        body: 'Which pier should the page name? The north one is closed on Sundays.',
+        ...stamps,
+        source: { taskId: 'ferry', key: 'pier', version: 1 },
+        openHref: '/tasks/ferry?taskQuestion=1',
+      } satisfies TaskQuestionAttentionItem,
+      'Answer',
+    ],
+  ] as const)(
+    '%s says all of it and has the one step to where it is settled',
+    (_, item, step) => {
+      renderCard(item);
+      expect(screen.getByText(item.title)).toBeTruthy();
+      expect(screen.getByText(item.body)).toBeTruthy();
+      const link = screen.getByRole('link', { name: step });
+      expect(link.getAttribute('href')).toBe(item.openHref);
+      expect(screen.queryByRole('button', { name: /accept/i })).toBeNull();
+    },
   );
 
   test('explains an explicitly reopened run using the evaluation response', async () => {
@@ -1361,17 +1399,20 @@ describe('AttentionCard — Flow gate cards and the device Flow preview', () => 
     ).toBeTruthy();
   });
 
-  test.each(cases)(
-    '$item.kind: with the Flow preview off, offers no flow console link but keeps the card and its action',
-    ({ item, action }) => {
-      // Developer tools on but the Flow switch off: still off on this device.
-      deviceSettingsStore.set('developerToolsEnabled', true);
-      deviceSettingsStore.set('experimentalFlowEnabled', false);
+  // The run says why it stopped, and its page opens whatever this device shows.
+  test.each(
+    cases.flatMap((row) =>
+      [true, false].map((preview) => ({ ...row, preview })),
+    ),
+  )(
+    '$item.kind leads to its run and keeps its action (Flow preview $preview)',
+    ({ item, action, preview }) => {
+      deviceSettingsStore.set('developerToolsEnabled', preview);
+      deviceSettingsStore.set('experimentalFlowEnabled', preview);
       renderCard(item);
 
-      expect(
-        screen.queryByRole('link', { name: 'Open flow console' }),
-      ).toBeNull();
+      const link = screen.getByRole('link', { name: 'Open the run' });
+      expect(link.getAttribute('href')).toBe(FLOW_HREF);
       expect(screen.getByText(item.title)).toBeTruthy();
       expect(screen.getByRole('button', { name: action })).toBeTruthy();
       if (item.kind === 'gate-route-back')
@@ -1381,42 +1422,15 @@ describe('AttentionCard — Flow gate cards and the device Flow preview', () => 
     },
   );
 
-  test.each(cases)(
-    '$item.kind: with Developer tools off, offers no flow console link',
-    ({ item, action }) => {
-      deviceSettingsStore.set('developerToolsEnabled', false);
-      deviceSettingsStore.set('experimentalFlowEnabled', true);
-      renderCard(item);
-
-      expect(
-        screen.queryByRole('link', { name: 'Open flow console' }),
-      ).toBeNull();
-      expect(screen.getByRole('button', { name: action })).toBeTruthy();
-    },
-  );
-
-  test.each(cases)(
-    '$item.kind: with the Flow preview on, links to the run console',
-    ({ item, action }) => {
-      deviceSettingsStore.set('developerToolsEnabled', true);
-      deviceSettingsStore.set('experimentalFlowEnabled', true);
-      renderCard(item);
-
-      const link = screen.getByRole('link', { name: 'Open flow console' });
-      expect(link.getAttribute('href')).toBe(FLOW_HREF);
-      expect(screen.getByRole('button', { name: action })).toBeTruthy();
-    },
-  );
-
   test.each([true, false])(
     'a run out of attempts leads to its page and decides nothing here (Flow preview %s)',
     (preview) => {
       deviceSettingsStore.set('developerToolsEnabled', preview);
       deviceSettingsStore.set('experimentalFlowEnabled', preview);
-      renderCard({ ...exception, viewerCanAccept: true });
+      renderCard({ ...stoppedRun, viewerCanAccept: true });
 
       const link = screen.getByRole('link', { name: 'Open the run' });
-      expect(link.getAttribute('href')).toBe(FLOW_HREF);
+      expect(link.getAttribute('href')).toBe(stoppedRun.openHref);
       expect(screen.queryByRole('button', { name: /accept/i })).toBeNull();
     },
   );

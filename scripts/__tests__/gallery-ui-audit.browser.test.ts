@@ -156,6 +156,69 @@ async function pressAt(selector: string, x?: number, y?: number) {
   );
 }
 
+describe('hit-target audit floating action', { timeout: 60_000 }, () => {
+  // New chat over the phone's Chats list, 100px tall with the button in its
+  // last 60px. The list scrolls, so a row lies under the button.
+  async function overlaps(
+    room: number,
+    {
+      rows = ['One', 'Two', 'Three'],
+      height = 50,
+      list = '',
+      row = '',
+    }: { rows?: string[]; height?: number; list?: string; row?: string } = {},
+  ) {
+    await render(
+      `<div style="position:relative;height:100px;width:200px"><div class="mobile-inbox__list" style="height:100%;overflow-y:auto;box-sizing:border-box;padding-bottom:${room}px;${list}">${rows.map((name) => `<button aria-label="${name}" style="display:block;width:200px;height:${height}px;${row}">${name}</button>`).join('')}</div><button class="mobile-inbox__new-chat" aria-label="New chat" style="position:absolute;right:0;bottom:0;width:60px;height:60px">+</button></div>`,
+    );
+    const audit = (await page.evaluate(HIT_TARGET_AUDIT)) as HitTargetAudit;
+    return audit.overlapPairs.map(({ first, second, layeredBy }) => ({
+      pair: `${first} / ${second}`,
+      layeredBy,
+    }));
+  }
+
+  it('credits a row under it while the list keeps room to scroll the row clear', async () => {
+    const pairs = await overlaps(60);
+    expect(pairs.length).toBeGreaterThan(0);
+    expect(pairs.every(({ layeredBy }) => layeredBy === 'floating')).toBe(true);
+  });
+
+  it('still reports the overlap when the last row could never come clear', async () => {
+    const pairs = await overlaps(20);
+    expect(pairs.length).toBeGreaterThan(0);
+    expect(pairs.some(({ layeredBy }) => layeredBy === null)).toBe(true);
+  });
+
+  // A press on New chat would open the chat.
+  it('reports a row painted over the button, whatever room the list keeps', async () => {
+    expect(
+      await overlaps(60, { row: 'position:relative;z-index:1' }),
+    ).toContainEqual({ pair: 'Two / New chat', layeredBy: null });
+  });
+
+  it('reports a row in a list that keeps the room but does not scroll', async () => {
+    const pairs = await overlaps(60, { list: 'overflow-y:hidden' });
+    expect(pairs.length).toBeGreaterThan(0);
+    expect(pairs.some(({ layeredBy }) => layeredBy === null)).toBe(true);
+  });
+
+  // Two 35px rows end 30px below the button's top, inside the 100px list.
+  it('reads a short list whose last row only just reaches the button by its own scroll', async () => {
+    const short = { rows: ['One', 'Two'], height: 35 };
+    expect(await overlaps(60, short)).toEqual([
+      { pair: 'Two / New chat', layeredBy: 'floating' },
+    ]);
+    // Everything fits, so nothing scrolls and the row stays where it is.
+    expect(await overlaps(0, short)).toEqual([
+      { pair: 'Two / New chat', layeredBy: null },
+    ]);
+    expect(await overlaps(50, short)).toEqual([
+      { pair: 'Two / New chat', layeredBy: null },
+    ]);
+  });
+});
+
 describe('hit-target audit paint containment', { timeout: 60_000 }, () => {
   async function audit(body: string) {
     await render(body);
@@ -432,6 +495,29 @@ describe('gallery finding identities', { timeout: 60_000 }, () => {
       await page.mouse.move(200, 400);
       await page.mouse.wheel(0, 300);
       await expect(row.click({ timeout: 1000 })).rejects.toThrow();
+    },
+  );
+
+  it.each([
+    [48, false],
+    [8, true],
+  ])(
+    'a page that keeps %ipx at its end under the closed dock’s button: its last action is reported %s',
+    async (room, reported) => {
+      await render(`
+      <div style="position:fixed;inset:0;overflow:auto;padding-bottom:${room}px">
+        <div style="height:805px"></div>
+        <button aria-label="Last action" style="display:block;margin-left:auto;width:120px;height:32px">Last action</button>
+      </div>
+      <div class="chat-dock is-collapsed" data-closed-dock style="position:fixed;right:16px;bottom:8px;height:24px;width:90px;background:#333"></div>
+    `);
+      const audit = await auditGalleryScreen(page, 'fixture');
+      expect(
+        audit.findings.some(
+          ({ identity }) =>
+            identity === 'hit-target:occluded-by-dock:button[Last action]',
+        ),
+      ).toBe(reported);
     },
   );
 

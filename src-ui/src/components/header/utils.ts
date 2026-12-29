@@ -16,6 +16,11 @@ interface HeaderBreadcrumb {
    * the item after the section from it (`sectionCrumbs`).
    */
   view?: NavigationView;
+  /**
+   * The page has no heading of its own (`PageFrameSpec.titleInBar`), so a
+   * phone's bar names it where the product name stands otherwise.
+   */
+  namesPage?: boolean;
 }
 
 const SECTION_LABELS: Partial<Record<NavigationView['type'], string>> = {
@@ -28,6 +33,7 @@ const SECTION_LABELS: Partial<Record<NavigationView['type'], string>> = {
   appearance: 'Appearance',
   profile: 'Profile',
   notifications: 'Inbox',
+  'all-work': 'All Tasks',
 };
 
 /** Display label for a standalone section view, or null if it has none. */
@@ -80,7 +86,10 @@ export function getHeaderBreadcrumb(
       return { projectSlug: view.slug, projectPage: 'Session board' };
     default: {
       const section = sectionLabel(view, accountPreview);
-      return section ? { section, view } : null;
+      if (!section) return null;
+      return view.type === 'notifications'
+        ? { section, view, namesPage: true }
+        : { section, view };
     }
   }
 }

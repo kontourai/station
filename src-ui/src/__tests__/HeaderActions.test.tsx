@@ -383,6 +383,35 @@ describe('HeaderActions attention badge', () => {
     ).toBeTruthy();
   });
 
+  test.each([
+    ['approval', 'calm', 'count-pill--attention', 'Inbox, 1 needs you'],
+    [
+      'session-failed',
+      'red, and says so,',
+      'count-pill--danger',
+      'Inbox, 1 needs you, including a failure',
+    ],
+  ])('with a waiting %s the number is %s', (kind, _look, look, name) => {
+    pendingCount = 3;
+    const time = '2026-12-27T08:00:00.000Z';
+    attentionItems = [
+      {
+        id: `${kind}:one`,
+        kind,
+        title: 'One entry',
+        createdAt: time,
+        updatedAt: time,
+        source: { threadId: 'one', notificationId: 'one' },
+        actions: [],
+      } as unknown as AttentionItem,
+    ];
+    renderHeader();
+    expect(
+      screen.getByRole('button', { name }).querySelector('.count-pill')
+        ?.className,
+    ).toBe(`count-pill ${look}`);
+  });
+
   test('does not render a badge when no session needs attention', () => {
     renderHeader();
 

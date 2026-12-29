@@ -3,7 +3,10 @@ import { homedir, platform } from 'node:os';
 import { isAbsolute, join } from 'node:path';
 import type { Prerequisite } from '@kontourai/station-contracts/tool';
 import { execFileChildWorkload as execFile } from '@kontourai/station-shared/child-workload';
+import { windowsSystemUtilityPath } from '@kontourai/station-shared/windows-system-utility';
+import { allowedEnvironment } from '../../services/engines/installer-environment.js';
 import { ensureEngineSpawnTmpDir } from '../../services/infra/engine-spawn-tmpdir.js';
+import { stationToolFolders } from '../../services/setup/station-tools.js';
 import {
   defaultTerminalShell,
   terminalShellInstalled,
@@ -98,6 +101,7 @@ export function wellKnownInstallDirCandidates(): string[] {
         : []),
       ...(process.env.APPDATA ? [join(process.env.APPDATA, 'npm')] : []),
       ...prefixBin,
+      ...stationToolFolders(),
     ];
   }
   const home = homedir();
@@ -111,6 +115,7 @@ export function wellKnownInstallDirCandidates(): string[] {
     `${home}/.nix-profile/bin`,
     `${home}/.local/share/mise/shims`,
     ...prefixBin,
+    ...stationToolFolders(),
   ];
 }
 
@@ -342,8 +347,11 @@ const REGISTRY_PATH_KEYS: readonly { key: string; user: boolean }[] = [
 type RegistryQuery = (key: string) => Promise<string>;
 
 const queryWindowsRegistry: RegistryQuery = async (key) => {
-  const { stdout } = await execFile('reg', ['query', key, '/v', 'Path'], {
+  // Windows' own, by its fixed place, with only what it needs to start.
+  const reg = windowsSystemUtilityPath('reg', process.env);
+  const { stdout } = await execFile(reg, ['query', key, '/v', 'Path'], {
     encoding: 'utf-8',
+    env: allowedEnvironment('win32', process.env),
     timeout: LOGIN_PATH_RESOLVE_TIMEOUT_MS,
     killSignal: 'SIGKILL',
     windowsHide: true,
@@ -668,10 +676,12 @@ export async function runCliCommand(
      * mask one with an empty value), e.g. an ambient key a profile run drops.
      */
     omitEnv?: readonly string[];
+    /** All the child sees, in place of the inherited variables. */
+    onlyEnv?: Readonly<Record<string, string>>;
   },
 ): Promise<CliCommandResult | null> {
   try {
-    const augmented = await augmentedSpawnEnv();
+    const augmented = await augmentedSpawnEnv(bounds?.onlyEnv);
     const env = envOverlay
       ? scrubBootInternalSecrets({
           ...augmented,

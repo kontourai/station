@@ -74,7 +74,7 @@ export function WorkspaceProjectRoute({
     query.isPending ||
     !query.data
   ) {
-    return <ProjectLoadState query={query} />;
+    return <ProjectLoadState slug={slug} query={query} />;
   }
   if (query.isMemberProject) {
     return (

@@ -312,7 +312,7 @@ export function ChatBackgroundStrip({
     .filter((entry) => !shownAbove(entry));
   return (
     <div className="background-tasks-strip">
-      {onOpen && localTasks.length > 0 ? (
+      {onOpen && work.some((item) => item.kind === 'agent') ? (
         // archive#1301: a `<button>` cannot also carry `role="status"` (an
         // interactive element and a live region are mutually exclusive ARIA
         // roles), so a visually hidden sibling carries the live region and
@@ -322,7 +322,7 @@ export function ChatBackgroundStrip({
             type="button"
             className="background-tasks-banner"
             onClick={onOpen}
-            aria-label={`${label} — open background tasks`}
+            aria-label={`${label} — open agents`}
           >
             {dots}
             <span className="background-tasks-banner__label" aria-hidden="true">

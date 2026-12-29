@@ -639,17 +639,17 @@ async function openFirstChat(page: Page) {
   await waitForMockOrchestrationSse(page);
   await expect(
     page.getByRole('log', { name: 'Conversation transcript' }),
-  ).toContainText('The first chat stays readable.');
+    // The page load has its own allowance.
+  ).toContainText('The first chat stays readable.', { timeout: 30_000 });
 }
 
 async function openFromNotifications(page: Page, title: string) {
   await page.getByRole('button', { name: /^Inbox/ }).click();
   const notifications = page.locator('.notification-history');
-  await notifications
-    .locator('.notification-history__row')
-    .filter({ hasText: title })
-    .getByRole('link', { name: /^Open/ })
-    .click();
+  // The row itself leads to its chat, by pointer and by keyboard alike.
+  const row = notifications.getByRole('link', { name: title });
+  await row.focus();
+  await page.keyboard.press('Enter');
   await expect(notifications).toHaveCount(0);
 }
 

@@ -224,15 +224,8 @@ for (const width of [1440, 390]) {
       const dock = chatDockShell(page);
       const list = chatList(page, phone);
       if (phone) await dock.getByRole('button', { name: /^Chats/ }).click();
-      else {
-        // The first press opens the closed dock, the second one its list.
-        const show = dock.getByRole('button', { name: /^Show chats/ });
-        await show.click();
-        await expect(
-          dock.getByRole('textbox', { name: 'What would you like done?' }),
-        ).toBeVisible();
-        await show.click();
-      }
+      // The closed dock opens with its list.
+      else await dock.getByRole('button', { name: /^Show chats/i }).click();
       await expect(list).toBeVisible();
       await findOld(page, list, phone);
     });

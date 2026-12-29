@@ -29,20 +29,24 @@ import type {
 } from '../../types';
 import { ChatInputArea } from '../chat/ChatInputArea';
 import { ConversationConnectionProvider } from '../conversation/ConversationConnectionContext';
-import { ErrorState, SkeletonBlock } from '../state';
+import { ErrorState } from '../state';
 import './NeedsInputReply.css';
 import { useDecisionSurface } from '../../lib/custom-appearance/decision-surfaces';
 import { userFacingErrorMessage } from '../../utils/errorText';
 import { describeStationFailure } from '../../utils/stationFailure';
 import { Button } from '../Button';
+import { useAwayFor, useReadOnceGone } from './station-away';
 import { useAttentionDraft } from './useAttentionDraft';
 
 type Scope = NonNullable<ReturnType<typeof useHostRequestAuthorityScope>>;
 export function NeedsInputReply({
+  gone = false,
   item,
   scope,
   onAnswered,
 }: {
+  /** Its list says that it no longer waits. */
+  gone?: boolean;
   item: NeedsInputAttentionItem & { inputReference: AttentionRequestReference };
   scope: Scope;
   onAnswered?: () => void;
@@ -84,14 +88,17 @@ export function NeedsInputReply({
     gcTime: 0,
     staleTime: 0,
   });
+  const away = useAwayFor(query);
+  useReadOnceGone(gone, query.refetch);
+  /** What can be written for; sending also needs a fresh answer. */
   const context =
     scope.isCurrent() &&
     !changed &&
-    !query.isError &&
-    !query.isFetching &&
+    (!query.isError || query.isFetching || away) &&
     query.data?.state === 'open'
       ? query.data
       : undefined;
+  const fresh = Boolean(context) && !query.isFetching && !away;
   const modelSupport = useModelImageSupport(context?.modelId);
   const matrix =
     Object.values(ENGINE_CAPABILITY_MATRICES).find(
@@ -164,6 +171,7 @@ export function NeedsInputReply({
   const submit = () => {
     if (
       !context ||
+      !fresh ||
       !scope.isCurrent() ||
       changed ||
       submitting.current ||
@@ -251,7 +259,10 @@ export function NeedsInputReply({
         </p>
       ) : null}
       {query.isFetching ? (
-        <SkeletonBlock count={1} label="Checking input request" />
+        // Said, not drawn: a line here would push the box under the pointer.
+        <span className="sr-only" role="status">
+          Checking input request
+        </span>
       ) : !context && !changed ? (
         <ErrorState
           title={
@@ -318,6 +329,8 @@ export function NeedsInputReply({
           submitAction={{
             label: mutation.isPending ? 'Sending…' : 'Send answer',
             placeholder: 'Answer this request',
+            locked: !fresh,
+            away,
           }}
         />
       </ConversationConnectionProvider>
@@ -330,7 +343,7 @@ export function NeedsInputReply({
         </p>
       )}
       {attempt && mutation.isError && (
-        <Button onClick={submit} disabled={!context || changed}>
+        <Button onClick={submit} disabled={!fresh || changed}>
           Retry same answer
         </Button>
       )}

@@ -181,6 +181,23 @@ export function endsWithQuestion(output: string): boolean {
   return QUESTIONS.some((pattern) => pattern.test(line));
 }
 
+/**
+ * Why an installer behind a pipe never began, though it ended well: `curl … |
+ * bash` ends with bash's 0 when curl got nothing. Only the first line counts.
+ * Later lines come from an installer that ran, and it saw no failure in them.
+ */
+export function downloadFailure(
+  output: string,
+): EngineInstallFailure | undefined {
+  const first = output
+    .slice(0, MAX_OUTPUT_CHARS)
+    .replace(ANSI, '')
+    .split(/[\r\n]+/)
+    .find((line) => line.trim());
+  const failure = classifyInstallFailure({ exitCode: 0, output: first ?? '' });
+  return failure.kind === 'stopped' ? undefined : failure;
+}
+
 export function classifyInstallFailure(input: {
   exitCode: number | null;
   output: string;

@@ -355,10 +355,16 @@ export const SCHEDULER_RECENT_OUTCOMES_LIMIT = 12;
 /**
  * How one finished run ended, by occurrence (a run that retried is one):
  * `worked`, `failed`, `skipped` (a late occurrence recorded missed instead
- * of run, see `SchedulerLogEntry.skipped`), or `unknown` (Station cannot
- * tell whether the run reached the engine).
+ * of run, see `SchedulerLogEntry.skipped`), `interrupted` (Station restarted
+ * during it, see `SchedulerLogEntry.interrupted`), or `unknown` (Station
+ * cannot tell whether the run reached the engine).
  */
-export type SchedulerRunOutcome = 'worked' | 'failed' | 'skipped' | 'unknown';
+export type SchedulerRunOutcome =
+  | 'worked'
+  | 'failed'
+  | 'skipped'
+  | 'interrupted'
+  | 'unknown';
 
 /** Refused: only the Station's owner may set up or start a job. */
 export const SCHEDULER_JOB_OWNER_ONLY = 'automation_owner_only';
@@ -467,6 +473,11 @@ export interface SchedulerJob {
     reasonCode?: SchedulerLogEntry['failureCode'];
     reasonsDiffered?: boolean;
   }>;
+  /**
+   * Present on a job that is turned off and whose chat was deleted. It cannot
+   * be turned on until it has another place to run. Read-only.
+   */
+  pausedBecause?: 'chat-deleted';
   enabled: boolean;
   retryCount?: number;
   retryDelaySecs?: number;
@@ -521,6 +532,14 @@ export interface SchedulerLogEntry {
    * taken out. Not a failure: none of them notifies or counts toward fatigue.
    */
   skipped?: 'late' | 'chat-waiting' | 'chat-busy';
+  /**
+   * Station restarted during this run; `state` is `indeterminate`. What the
+   * run was doing then: `waiting` for a person's answer, or `working`. Station
+   * never starts it again by itself. When a person continues it in its chat,
+   * `state` is `running` until that ends; then the run takes its result and
+   * this goes away. Not a failure: it doesn't count toward fatigue.
+   */
+  interrupted?: keyof typeof import('./session-attention.js').RESTART_INTERRUPTION_SENTENCES;
 }
 
 export interface AddJobOpts {
@@ -710,6 +729,8 @@ export interface SchedulerEvent {
     | 'job.missed'
     /** A run was taken out of its chat's queue: see `SchedulerLogEntry.skipped`. */
     | 'job.skipped'
+    /** A run a restart interrupted: recorded, going on in its chat, or ended. */
+    | 'job.interrupted'
     | 'monitor.observed'
     | 'monitor.actionable'
     | 'monitor.blocked'
@@ -732,4 +753,17 @@ export interface SchedulerEvent {
   /** Bounded monitor outcome; no source body or secret material. */
   monitorOutcome?: import('./external-monitor').ExternalMonitorOutcome;
   monitorState?: import('./external-monitor').ExternalMonitorState;
+}
+
+/**
+ * Whether an automation needs the person: Station paused it after failures,
+ * or it is on and its latest run failed. It no longer does once a run works,
+ * somebody turns it off or, when paused, turns it on again.
+ */
+export function automationNeedsPerson(
+  job: Pick<SchedulerJob, 'enabled' | 'consecutiveFailures' | 'pausedItself'>,
+): boolean {
+  return Boolean(
+    job.pausedItself || (job.enabled && (job.consecutiveFailures ?? 0) > 0),
+  );
 }

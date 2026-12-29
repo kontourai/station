@@ -4021,6 +4021,21 @@ export function legacyActionlintSources(workflows) {
   };
   return workflows.map(({ file, document }) => {
     const copy = structuredClone(document);
+    // GitHub enforces cache-mode through scoped tokens. Like queue above,
+    // it is newer than actionlint 1.7.12. Only adapt this exact restriction.
+    // https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax#cache-mode
+    if (file === '.github/workflows/engine-installers.yml') {
+      if (
+        document?.['cache-mode'] !== 'none' ||
+        Object.values(document.jobs ?? {}).some((job) =>
+          Object.hasOwn(job, 'cache-mode'),
+        )
+      )
+        throw new Error(
+          'Installer jobs must have cache-mode: none and no overrides',
+        );
+      delete copy['cache-mode'];
+    }
     const concurrency = copy?.concurrency;
     if (Object.hasOwn(expected, file)) {
       if (

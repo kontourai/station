@@ -7,6 +7,7 @@ import {
 } from '../../components/AccountIdentityConflict';
 import { Button } from '../../components/Button';
 import { LazyBoundary } from '../../components/LazyBoundary';
+import { UnsentProjectNotes } from '../../components/room/UnsentChannelNotes';
 import { ErrorState, SkeletonBlock } from '../../components/state';
 import { useNavigation } from '../../contexts/NavigationContext';
 import type { useScopedProjectPageViewQuery } from '../../contexts/ProjectsContext';
@@ -32,8 +33,10 @@ export function useSelectedNativeRelay() {
 }
 
 export function ProjectLoadState({
+  slug,
   query,
 }: {
+  slug: string;
   query: ReturnType<typeof useScopedProjectPageViewQuery>;
 }) {
   const selectedNativeRelay = useSelectedNativeRelay();
@@ -95,11 +98,20 @@ export function ProjectLoadState({
     // Station says 404 for a Project that is gone and for one that isn't this
     // person's, so the page can't say which.
     content = (
-      <ErrorState
-        title="This Project can’t be opened here"
-        description="It was deleted, or you don’t have access to it on this device."
-        action={<Button onClick={() => navigate('/')}>Go home</Button>}
-      />
+      <>
+        <ErrorState
+          title="This Project can’t be opened here"
+          description="It was deleted, or you don’t have access to it on this device."
+          action={<Button onClick={() => navigate('/')}>Go home</Button>}
+        />
+        <UnsentProjectNotes
+          slug={slug}
+          partition={
+            query.requestScope.draftRecoveryKey ??
+            query.requestScope.authorityKey
+          }
+        />
+      </>
     );
   } else if (query.isError) {
     content = (

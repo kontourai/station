@@ -268,19 +268,19 @@
       "src-ui/src/views/station/StationDevices.tsx"
     ],
     "external-history-dark-desktop": [
-      "src-ui/src/components/chat/ConversationHistory.tsx",
+      "src-ui/src/components/chat-dock/useChatListSources.tsx",
       "src-ui/src/components/chat/ExternalSessionHistory.tsx"
     ],
     "external-history-light-desktop": [
-      "src-ui/src/components/chat/ConversationHistory.tsx",
+      "src-ui/src/components/chat-dock/useChatListSources.tsx",
       "src-ui/src/components/chat/ExternalSessionHistory.tsx"
     ],
     "external-history-dark-mobile": [
-      "src-ui/src/components/chat/ConversationHistory.tsx",
+      "src-ui/src/components/chat-dock/useChatListSources.tsx",
       "src-ui/src/components/chat/ExternalSessionHistory.tsx"
     ],
     "external-history-light-mobile": [
-      "src-ui/src/components/chat/ConversationHistory.tsx",
+      "src-ui/src/components/chat-dock/useChatListSources.tsx",
       "src-ui/src/components/chat/ExternalSessionHistory.tsx"
     ],
     "member-project-channels-light": [
@@ -758,6 +758,138 @@
       "src-ui/src/views/HomeView.tsx",
       "src-ui/src/components/chat-dock/ChatDock.tsx"
     ],
+    "chat-details-normal-dark-desktop": [
+      "src-ui/src/views/HomeView.tsx",
+      "src-ui/src/components/chat-dock/ChatDock.tsx",
+      "src-ui/src/components/chat-dock/SessionContextCard.tsx",
+      "src-ui/src/components/chat-dock/SessionContextSheet.tsx",
+      "src-ui/src/components/coding-layout/ChatInspectorDetails.tsx"
+    ],
+    "chat-details-delegated-dark-desktop": [
+      "src-ui/src/views/HomeView.tsx",
+      "src-ui/src/components/chat-dock/ChatDock.tsx",
+      "src-ui/src/components/chat-dock/SessionContextCard.tsx",
+      "src-ui/src/components/chat-dock/SessionContextSheet.tsx",
+      "src-ui/src/components/coding-layout/ChatInspectorDetails.tsx"
+    ],
+    "chat-details-someone-else-dark-desktop": [
+      "src-ui/src/views/HomeView.tsx",
+      "src-ui/src/components/chat-dock/ChatDock.tsx",
+      "src-ui/src/components/chat-dock/SessionContextCard.tsx",
+      "src-ui/src/components/chat-dock/SessionContextSheet.tsx",
+      "src-ui/src/components/coding-layout/ChatInspectorDetails.tsx"
+    ],
+    "chat-details-normal-light-desktop": [
+      "src-ui/src/views/HomeView.tsx",
+      "src-ui/src/components/chat-dock/ChatDock.tsx",
+      "src-ui/src/components/chat-dock/SessionContextCard.tsx",
+      "src-ui/src/components/chat-dock/SessionContextSheet.tsx",
+      "src-ui/src/components/coding-layout/ChatInspectorDetails.tsx"
+    ],
+    "chat-details-delegated-light-desktop": [
+      "src-ui/src/views/HomeView.tsx",
+      "src-ui/src/components/chat-dock/ChatDock.tsx",
+      "src-ui/src/components/chat-dock/SessionContextCard.tsx",
+      "src-ui/src/components/chat-dock/SessionContextSheet.tsx",
+      "src-ui/src/components/coding-layout/ChatInspectorDetails.tsx"
+    ],
+    "chat-details-someone-else-light-desktop": [
+      "src-ui/src/views/HomeView.tsx",
+      "src-ui/src/components/chat-dock/ChatDock.tsx",
+      "src-ui/src/components/chat-dock/SessionContextCard.tsx",
+      "src-ui/src/components/chat-dock/SessionContextSheet.tsx",
+      "src-ui/src/components/coding-layout/ChatInspectorDetails.tsx"
+    ],
+    "chat-details-normal-dark-mobile": [
+      "src-ui/src/views/HomeView.tsx",
+      "src-ui/src/components/chat-dock/ChatDock.tsx",
+      "src-ui/src/components/chat-dock/SessionContextCard.tsx",
+      "src-ui/src/components/chat-dock/SessionContextSheet.tsx",
+      "src-ui/src/components/coding-layout/ChatInspectorDetails.tsx"
+    ],
+    "chat-details-delegated-dark-mobile": [
+      "src-ui/src/views/HomeView.tsx",
+      "src-ui/src/components/chat-dock/ChatDock.tsx",
+      "src-ui/src/components/chat-dock/SessionContextCard.tsx",
+      "src-ui/src/components/chat-dock/SessionContextSheet.tsx",
+      "src-ui/src/components/coding-layout/ChatInspectorDetails.tsx"
+    ],
+    "chat-details-someone-else-dark-mobile": [
+      "src-ui/src/views/HomeView.tsx",
+      "src-ui/src/components/chat-dock/ChatDock.tsx",
+      "src-ui/src/components/chat-dock/SessionContextCard.tsx",
+      "src-ui/src/components/chat-dock/SessionContextSheet.tsx",
+      "src-ui/src/components/coding-layout/ChatInspectorDetails.tsx"
+    ],
+    "chat-details-normal-light-mobile": [
+      "src-ui/src/views/HomeView.tsx",
+      "src-ui/src/components/chat-dock/ChatDock.tsx",
+      "src-ui/src/components/chat-dock/SessionContextCard.tsx",
+      "src-ui/src/components/chat-dock/SessionContextSheet.tsx",
+      "src-ui/src/components/coding-layout/ChatInspectorDetails.tsx"
+    ],
+    "chat-details-delegated-light-mobile": [
+      "src-ui/src/views/HomeView.tsx",
+      "src-ui/src/components/chat-dock/ChatDock.tsx",
+      "src-ui/src/components/chat-dock/SessionContextCard.tsx",
+      "src-ui/src/components/chat-dock/SessionContextSheet.tsx",
+      "src-ui/src/components/coding-layout/ChatInspectorDetails.tsx"
+    ],
+    "chat-details-someone-else-light-mobile": [
+      "src-ui/src/views/HomeView.tsx",
+      "src-ui/src/components/chat-dock/ChatDock.tsx",
+      "src-ui/src/components/chat-dock/SessionContextCard.tsx",
+      "src-ui/src/components/chat-dock/SessionContextSheet.tsx",
+      "src-ui/src/components/coding-layout/ChatInspectorDetails.tsx"
+    ],
+    "chat-waiting-messages-unsent-dark-desktop": [
+      "src-ui/src/views/HomeView.tsx",
+      "src-ui/src/components/chat-dock/ChatDock.tsx",
+      "src-ui/src/components/chat/QueuedMessages.tsx",
+      "src-ui/src/components/chat/QueueMessageActions.tsx"
+    ],
+    "chat-waiting-messages-waiting-dark-desktop": [
+      "src-ui/src/views/HomeView.tsx",
+      "src-ui/src/components/chat-dock/ChatDock.tsx",
+      "src-ui/src/components/chat/QueuedMessages.tsx",
+      "src-ui/src/components/chat/QueueMessageActions.tsx"
+    ],
+    "chat-waiting-messages-unsent-light-desktop": [
+      "src-ui/src/views/HomeView.tsx",
+      "src-ui/src/components/chat-dock/ChatDock.tsx",
+      "src-ui/src/components/chat/QueuedMessages.tsx",
+      "src-ui/src/components/chat/QueueMessageActions.tsx"
+    ],
+    "chat-waiting-messages-waiting-light-desktop": [
+      "src-ui/src/views/HomeView.tsx",
+      "src-ui/src/components/chat-dock/ChatDock.tsx",
+      "src-ui/src/components/chat/QueuedMessages.tsx",
+      "src-ui/src/components/chat/QueueMessageActions.tsx"
+    ],
+    "chat-waiting-messages-unsent-dark-mobile": [
+      "src-ui/src/views/HomeView.tsx",
+      "src-ui/src/components/chat-dock/ChatDock.tsx",
+      "src-ui/src/components/chat/QueuedMessages.tsx",
+      "src-ui/src/components/chat/QueueMessageActions.tsx"
+    ],
+    "chat-waiting-messages-waiting-dark-mobile": [
+      "src-ui/src/views/HomeView.tsx",
+      "src-ui/src/components/chat-dock/ChatDock.tsx",
+      "src-ui/src/components/chat/QueuedMessages.tsx",
+      "src-ui/src/components/chat/QueueMessageActions.tsx"
+    ],
+    "chat-waiting-messages-unsent-light-mobile": [
+      "src-ui/src/views/HomeView.tsx",
+      "src-ui/src/components/chat-dock/ChatDock.tsx",
+      "src-ui/src/components/chat/QueuedMessages.tsx",
+      "src-ui/src/components/chat/QueueMessageActions.tsx"
+    ],
+    "chat-waiting-messages-waiting-light-mobile": [
+      "src-ui/src/views/HomeView.tsx",
+      "src-ui/src/components/chat-dock/ChatDock.tsx",
+      "src-ui/src/components/chat/QueuedMessages.tsx",
+      "src-ui/src/components/chat/QueueMessageActions.tsx"
+    ],
     "station-key-revoke-dark-desktop": [
       "src-ui/src/views/connections-hub/ComputersPage.tsx",
       "src-ui/src/views/connections-hub/RelayRouteKeyApproval.tsx"
@@ -1105,24 +1237,24 @@
       "src-ui/src/views/project-page/ProjectRoomCoordinator.css"
     ],
     "notifications-for-you-dark-desktop": [
-      "src-ui/src/pages/NotificationsPage.tsx",
-      "src-ui/src/components/notifications/PersonMentionsSection.tsx",
-      "src-ui/src/components/notifications/PersonMentionsSection.css"
+      "src-ui/src/pages/inbox/InboxPage.tsx",
+      "src-ui/src/pages/inbox/InboxExtras.tsx",
+      "src-ui/src/pages/inbox/InboxPage.css"
     ],
     "notifications-for-you-dark-mobile": [
-      "src-ui/src/pages/NotificationsPage.tsx",
-      "src-ui/src/components/notifications/PersonMentionsSection.tsx",
-      "src-ui/src/components/notifications/PersonMentionsSection.css"
+      "src-ui/src/pages/inbox/InboxPage.tsx",
+      "src-ui/src/pages/inbox/InboxExtras.tsx",
+      "src-ui/src/pages/inbox/InboxPage.css"
     ],
     "notifications-for-you-light-desktop": [
-      "src-ui/src/pages/NotificationsPage.tsx",
-      "src-ui/src/components/notifications/PersonMentionsSection.tsx",
-      "src-ui/src/components/notifications/PersonMentionsSection.css"
+      "src-ui/src/pages/inbox/InboxPage.tsx",
+      "src-ui/src/pages/inbox/InboxExtras.tsx",
+      "src-ui/src/pages/inbox/InboxPage.css"
     ],
     "notifications-for-you-light-mobile": [
-      "src-ui/src/pages/NotificationsPage.tsx",
-      "src-ui/src/components/notifications/PersonMentionsSection.tsx",
-      "src-ui/src/components/notifications/PersonMentionsSection.css"
+      "src-ui/src/pages/inbox/InboxPage.tsx",
+      "src-ui/src/pages/inbox/InboxExtras.tsx",
+      "src-ui/src/pages/inbox/InboxPage.css"
     ],
     "room-keyboard-dark-desktop": [
       "src-ui/src/views/project-page/ProjectRoom.tsx"

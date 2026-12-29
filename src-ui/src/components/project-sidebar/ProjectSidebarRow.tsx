@@ -27,6 +27,7 @@ import {
 } from '../../lib/project-views';
 import { getInitials } from '../../utils/layout';
 import { WORK_STATUS_WORDS } from '../../utils/work-status-words';
+import { useInProjectRoom } from '../../views/project-page/project-room-navigation';
 import { AnchoredMenu } from '../AnchoredMenu';
 import { Count } from '../Count';
 import { ArrowDownGlyph, ArrowRightGlyph } from '../icons/Glyph';
@@ -119,6 +120,8 @@ export function ProjectSidebarRow({
   // paths before any consumer sees them); reading `window.location` here
   // instead meant depending on a whole-store subscription to refresh it.
   const pathname = useNavigation((state) => state.pathname);
+  // The channels are the Project's page with another section.
+  const inRoom = useInProjectRoom();
   // Which page the path names comes from the route parser, never from the
   // path's text: a project whose slug is `session-board` has its own page at
   // `/projects/session-board`, and that is not the Session Board.
@@ -173,10 +176,7 @@ export function ProjectSidebarRow({
     {
       key: 'shortcut:overview',
       name: 'Overview',
-      current:
-        isActive &&
-        routeView.type === 'project' &&
-        !window.location.search.includes('section=room'),
+      current: isActive && routeView.type === 'project' && !inRoom,
       activate: activate(() => setProject(project.slug)),
     },
     ...(member

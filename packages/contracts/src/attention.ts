@@ -12,6 +12,8 @@ import type {
   SessionFailureClassification,
 } from './provider-failure.js';
 import type { RequestOpenedEvent } from './runtime-events.js';
+import { automationNeedsPerson, type SchedulerJob } from './scheduler.js';
+import type { TaskStatus } from './task-graph.js';
 
 /** The exact canonical open event behind one actionable approval/permission. */
 export interface AttentionRequestReference {
@@ -123,6 +125,11 @@ export interface AttentionItemBase {
   updatedAt: string;
   sessionId?: string;
   /**
+   * The conversation `sessionId` runs in, only when its id is a different one.
+   * One conversation can have run in several Sessions, and it is one chat.
+   */
+  conversationId?: string;
+  /**
    * Set when the user dismisses this current attention fact without deleting
    * any underlying activity. Presence means the user acknowledged THIS EXACT
    * `updatedAt` version, via
@@ -141,6 +148,33 @@ export interface AttentionItemBase {
    * Snoozing never resolves the source or acknowledges the item.
    */
   snoozedUntil?: string;
+  /**
+   * `false`: the reader sees what stands open and can do nothing about it, so
+   * it waits for somebody else. The Station decides it for each reader. Absent
+   * when they can, or when the Station is older and doesn't say.
+   */
+  viewerCanAct?: false;
+  /**
+   * The agent asks a question that is answered with a form, however the
+   * request arrived. `title` is then the question itself.
+   */
+  asksQuestion?: true;
+  /**
+   * The name of the engine the person connected, where the chat's provider
+   * alone says nothing (`acp`).
+   */
+  engineName?: string;
+  /**
+   * It failed before this Station counted failures under "Needs you". It
+   * stays listed, apart, and is in no count.
+   */
+  earlier?: true;
+  /**
+   * The same on every entry of the chats one restart cut off, which a list
+   * shows as one row. Each of them still counts. Only to compare, never to
+   * show; absent when it stands alone.
+   */
+  restart?: string;
   /**
    * #2064 (D4): the project this item belongs to, when the projection could
    * derive one from the item's own source — a session's `projectSlug`, a
@@ -219,6 +253,12 @@ export interface NeedsInputAttentionItem
   source: { threadId: string };
   openHref: string;
   requestType?: AttentionRequestType;
+  /**
+   * The turn was cut off and nobody is asking anything. It leaves when the
+   * person continues or writes in the conversation, or marks it done. Opening
+   * the conversation is not enough.
+   */
+  interrupted?: { conversationId: string };
 }
 
 /**
@@ -395,7 +435,7 @@ export interface GateExceptionAttentionItem extends AttentionItemBase {
  * already renders as the row's eyebrow via `attentionKindLabel`, so a failed
  * session announced itself with the same three words twice and three failures
  * from three different sessions were byte-identical rows. It is now the
- * session's `displayTitle`, falling back to `'Untitled session'` — never a
+ * session's `displayTitle`, falling back to `UNTITLED_CHAT_TITLE` — never a
  * thread id (station#3139).
  */
 export interface SessionFailedAttentionItem
@@ -840,13 +880,86 @@ export interface AutomationStoppedAttentionItem extends AttentionItemBase {
   openHref: string;
 }
 
+/** What the Station keeps a Task's personal state under, beside the chats'. */
+export const taskWorkKey = (taskId: string) => `task:${taskId}`;
+
 export interface ToolRequestAttentionItem extends AttentionItemBase {
   kind: 'tool-request';
   source: { requestId: string };
   openHref: string;
 }
 
+/**
+ * A follow-up somebody planned, and its time has come. It leaves when it is
+ * marked done or moved to a later date, not when it is opened: a reminder that
+ * goes after one look is soon forgotten.
+ */
+export interface FollowUpDueAttentionItem extends AttentionItemBase {
+  kind: 'follow-up-due';
+  source: { followUpId: string };
+  due: string;
+  /** Free text: who said they would do it. */
+  owner?: string;
+  openHref: string;
+}
+
+/**
+ * A question an agent left open on a Task, sent only to a person who may
+ * answer it. Read from the Task's memory on every read, so answering or
+ * retiring it anywhere takes it away. The id names one asking: a question
+ * asked again is a new item, which an earlier snooze doesn't hide.
+ */
+export interface TaskQuestionAttentionItem extends AttentionItemBase {
+  kind: 'task-question';
+  source: { taskId: string; key: string; version: number };
+  openHref: string;
+}
+
+/** The notice a Station lists for as long as its scheduler stands still. */
+export const AUTOMATIONS_NOT_RUNNING = 'automations-not-running';
+
+/**
+ * Something that needs the person, of a kind without a form of its own here:
+ * what it says, and where it leads if it says so (`readAttentionItem`).
+ */
+export interface NoticeAttentionItem extends AttentionItemBase {
+  kind: 'notice';
+  /** The kind the Station gave it. */
+  source: { kind: string };
+  openHref?: string;
+}
+
+/**
+ * Messages the reader wrote in one chat that did not get to its agent. One
+ * entry for the chat, however many there are, for their writer only and
+ * without their text. It is there until each was sent again, edited or
+ * removed; a message Station still sends by itself is not in it.
+ *
+ * `updatedAt` is when Station gave up the newest one, so a message that fails
+ * later ends an earlier snooze and nothing else does. `sessionId` and
+ * `conversationId` are always present.
+ */
+export interface MessageDeliveryAttentionItem extends AttentionItemBase {
+  kind: 'message-delivery';
+  sessionId: string;
+  conversationId: string;
+  /** All messages this entry stands for. */
+  count: number;
+  /**
+   * How many of them were not sent. A second count can join it here for
+   * messages Station cannot tell about, so read `count` for the total.
+   */
+  notSent: number;
+  /** `clientTurnIds`: the keys the reader's devices sent the messages with. */
+  source: { threadId: string; clientTurnIds: string[] };
+  openHref: string;
+}
+
 export type AttentionItem =
+  | NoticeAttentionItem
+  | MessageDeliveryAttentionItem
+  | TaskQuestionAttentionItem
+  | FollowUpDueAttentionItem
   | DeviceOwnerAttentionItem
   | ToolRequestAttentionItem
   | AutomationStoppedAttentionItem
@@ -929,6 +1042,12 @@ export const DECISION_RESOLVED_ATTENTION_KINDS: ReadonlySet<
   'device-owner',
   // Resolved at the automation: moved, changed or paused.
   'automation-stopped',
+  // Resolved by its answer.
+  'task-question',
+  'follow-up-due',
+  'notice',
+  // Resolved by sending, editing or removing the message.
+  'message-delivery',
 ]);
 
 /**
@@ -971,6 +1090,12 @@ export interface AttentionProjection {
   /** Pending decisions for this viewer by Project slug. Older Stations omit this field. */
   needsYouCountByProject?: Record<string, number>;
   /**
+   * Automations that need this person (`automationNeedsPerson`), on top of
+   * `needsYouCount`: they are listed from their own read, not as items.
+   * Absent when none was read, or from an older Station.
+   */
+  automationsNeedingYou?: number;
+  /**
    * Absent when the read covered every source, so a consumer cannot read an
    * empty array as "nothing was reported". See {@link AttentionSourceUnavailable}.
    */
@@ -993,7 +1118,8 @@ export function isPendingAttentionItem(item: AttentionPendingFields): boolean {
   return !item.acknowledgedAt && !item.snoozedUntil;
 }
 
-const NEEDS_YOU_BY_KIND = {
+/** Kinds that ask a person for a decision or an answer. */
+const ASKS_BY_KIND = {
   approval: true,
   'tool-request': true,
   'automation-stopped': true,
@@ -1007,49 +1133,301 @@ const NEEDS_YOU_BY_KIND = {
   'login-owner': true,
   'device-owner': true,
   'gate-exception': true,
+  'task-question': true,
   review_pending: true,
   'session-failed': false,
   'setup-incomplete': false,
   'gate-route-back': false,
   'gate-blocked': false,
   'pull-request-feedback': false,
+  'message-delivery': false,
+  'follow-up-due': false,
+  notice: false,
 } satisfies Record<AttentionItem['kind'], boolean>;
 
-export function isNeedsYouAttentionItem(
+const isText = (value: unknown): value is string =>
+  typeof value === 'string' && value.trim() !== '';
+const NO_TIME = new Date(0).toISOString();
+const isTime = (value: unknown): value is string =>
+  isText(value) && !Number.isNaN(Date.parse(value));
+
+/**
+ * An item as this build can show it. A Station may be newer than the app and
+ * list a kind the app has no words for. That becomes a plain `notice`, which is
+ * listed, counted and snoozed like the rest: an entry that needs the person
+ * must never vanish, nor break the list for the others.
+ */
+export function readAttentionItem(item: AttentionItem): AttentionItem {
+  if (Object.keys(ASKS_BY_KIND).includes(item.kind)) return item;
+  // What such an item holds is only known once it is looked at.
+  const raw: Partial<Record<keyof NoticeAttentionItem, unknown>> = item;
+  const { title, body, createdAt, projectSlug, openHref } = raw;
+  const { acknowledgedAt, snoozedUntil } = raw;
+  const at = [raw.updatedAt, createdAt].find(isTime) ?? NO_TIME;
+  return {
+    id: item.id,
+    kind: 'notice',
+    title: isText(title) ? title : 'Something needs you',
+    ...(isText(body) ? { body } : {}),
+    createdAt: isTime(createdAt) ? createdAt : at,
+    updatedAt: at,
+    ...(isText(projectSlug) ? { projectSlug } : {}),
+    ...(isText(acknowledgedAt) ? { acknowledgedAt } : {}),
+    ...(isText(snoozedUntil) ? { snoozedUntil } : {}),
+    source: { kind: String(raw.kind) },
+    // Only a place inside the app, never an address from elsewhere.
+    ...(isText(openHref) && /^\/(?![/\\])/.test(openHref) ? { openHref } : {}),
+  };
+}
+
+/**
+ * Whether the item is a request: something waits for this person's answer, so
+ * it can't be marked done without one. Work that was cut off asks nothing.
+ */
+export function isAttentionRequest(
   item: AttentionPendingFields &
     Pick<AttentionItem, 'kind'> &
-    Pick<SessionFailedAttentionItem, 'signInNeeded'>,
+    Pick<NeedsInputAttentionItem, 'interrupted'>,
 ): boolean {
   return (
-    (NEEDS_YOU_BY_KIND[item.kind] || item.signInNeeded === true) &&
-    isPendingAttentionItem(item)
+    ASKS_BY_KIND[item.kind] && !item.interrupted && isPendingAttentionItem(item)
   );
 }
 
+/**
+ * THE rule behind every "Needs you" number: the Inbox heading, the bell, a
+ * Project's badge and the app icon's. It counts requests and also what failed
+ * or stopped, and a chat only once (`needsYouKey`).
+ *
+ * Something counts only for whoever can do what it asks for: answer, allow,
+ * continue or repair it (`viewerCanAct`).
+ *
+ * An entry leaves once it is answered, opened, continued, marked done or
+ * snoozed. Two kinds never count: a standing notice, which nobody can finish
+ * from here, and a failure from before this Station counted them (`earlier`).
+ */
+export function isNeedsYouAttentionItem(
+  item: AttentionPendingFields &
+    Pick<AttentionItem, 'kind' | 'earlier' | 'viewerCanAct'>,
+): boolean {
+  return (
+    isPendingAttentionItem(item) &&
+    item.viewerCanAct !== false &&
+    !item.earlier &&
+    !isStandingAttentionKind(item.kind)
+  );
+}
+
+/**
+ * Whether a person may mark a pending item done without deciding anything:
+ * something that failed, an update, or work that was cut off.
+ */
+export function canMarkAttentionItemDone(item: AttentionItem): boolean {
+  return (
+    isPendingAttentionItem(item) &&
+    isAcknowledgeableAttentionKind(item.kind) &&
+    !isAttentionRequest(item as Parameters<typeof isAttentionRequest>[0])
+  );
+}
+
+/** An engine's sign-in names the chat it was found in, which asks nothing. */
+export const isEngineRequest = (request: AttentionItem): boolean =>
+  request.kind === 'session-failed' && request.signInNeeded === true;
+
 /** An engine's sign-in belongs to the Station, not to one of its Projects. */
 const needsYouInItsProject = (item: AttentionItem): boolean =>
-  NEEDS_YOU_BY_KIND[item.kind] && isPendingAttentionItem(item);
+  isNeedsYouAttentionItem(item) && !isEngineRequest(item);
 
-/** #2064 (D4): the viewer's pending decisions for one project. */
+/**
+ * What an entry counts as, and what a list groups by, so that a number and the
+ * rows under it agree: its chat, however many things are open in it, else the
+ * entry itself (a device that wants to connect, an engine's sign-in). A
+ * question left on a Task belongs with the Task's own chat.
+ */
+export function needsYouKey(item: AttentionItem): string {
+  return requestChat(item) ?? item.id;
+}
+
+const countEntries = (items: readonly AttentionItem[]): number =>
+  new Set(items.map(needsYouKey)).size;
+
+/**
+ * The automations that need the person and have no entry of their own. One
+ * that stopped at a tool has: that entry says why and leads to the run. So do
+ * those that won't run, all in one entry for the owner. An entry stands for its
+ * automations while it is snoozed, too.
+ */
+export function automationsNeedingPerson<
+  Job extends Parameters<typeof automationNeedsPerson>[0] &
+    Pick<SchedulerJob, 'name' | 'wontRun'>,
+>(jobs: readonly Job[], items: readonly AttentionItem[]): Job[] {
+  const listed = new Set(
+    items.flatMap((item) =>
+      item.kind === 'automation-stopped' ? [item.source.jobName] : [],
+    ),
+  );
+  const held = items.some(({ kind }) => kind === 'automations-held');
+  return jobs.filter(
+    (job) =>
+      automationNeedsPerson(job) &&
+      !listed.has(job.name) &&
+      !(held && job.enabled && job.wontRun),
+  );
+}
+
+/** #2064 (D4): what needs the viewer in one project. */
 export function attentionCountForProject(
   items: readonly AttentionItem[],
   projectSlug: string,
 ): number {
-  return items.filter(
-    (item) => item.projectSlug === projectSlug && needsYouInItsProject(item),
-  ).length;
+  return countEntries(
+    items.filter(
+      (item) => item.projectSlug === projectSlug && needsYouInItsProject(item),
+    ),
+  );
 }
 
 /** Every project with at least one pending item. See {@link attentionCountForProject}. */
 export function attentionProjectCounts(
   items: readonly AttentionItem[],
 ): Map<string, number> {
-  const counts = new Map<string, number>();
-  for (const item of items) {
-    if (!item.projectSlug || !needsYouInItsProject(item)) continue;
-    counts.set(item.projectSlug, (counts.get(item.projectSlug) ?? 0) + 1);
-  }
-  return counts;
+  const slugs = new Set(
+    items.flatMap((item) =>
+      item.projectSlug && needsYouInItsProject(item) ? [item.projectSlug] : [],
+    ),
+  );
+  return new Map(
+    [...slugs].map((slug) => [slug, attentionCountForProject(items, slug)]),
+  );
+}
+
+/** The parts of an attention read that say what needs the reader. */
+export type NeedsYouRead = Pick<AttentionProjection, 'items'> &
+  Partial<
+    Pick<
+      AttentionProjection,
+      'needsYouCount' | 'needsYouCountByProject' | 'automationsNeedingYou'
+    >
+  >;
+
+/**
+ * What needs the reader, from one attention read: the bell's number and
+ * everything that must agree with it. A surface that says "Needs you" asks
+ * this and nothing else. A Task that is blocked or ready for review, with
+ * nothing asked, is "waiting": it isn't in here.
+ */
+export interface NeedsYou {
+  /**
+   * `false` until a read arrived. The numbers are then 0 because nothing is
+   * known, so a surface must not say that nothing needs the reader.
+   */
+  known: boolean;
+  /**
+   * The bell's number: the chats that need the reader, each once, and what
+   * needs them without being a chat. Automations that failed are in it.
+   */
+  requests: number;
+  /** The same by Project slug. A Project without one has no entry. */
+  requestsByProject: ReadonlyMap<string, number>;
+  /**
+   * The chats in `requests` alone, for a surface that leads to a list of
+   * chats: some requests have no chat (a device that wants to connect).
+   */
+  chats: number;
+  /**
+   * Open requests of one chat or Task, by the ids `isRequestOf` takes. 0 means
+   * it doesn't need the reader.
+   */
+  requestsOf(ids: Iterable<string | undefined>): number;
+  /**
+   * `chats`, among these chats and Tasks only: for the heading of a list that
+   * a filter narrows. For a list of everything the two are the same number. A
+   * Task and its own chat are one, a chat and its subagent's chat are two,
+   * whether or not a list folds them into one row.
+   */
+  chatsOf(ids: Iterable<string | undefined>): number;
+  /**
+   * How many messages the reader wrote in one chat were not sent. The chat has
+   * one open request for all of them (`MessageDeliveryAttentionItem`).
+   */
+  notSentOf(ids: Iterable<string | undefined>): number;
+}
+
+/**
+ * Whether a request is one chat's or Task's. `ids` are its conversation and
+ * every Session it has run in, and for a Task also its own id. A question left
+ * on a Task belongs to the Task and not to its chat.
+ */
+export function isRequestOf(
+  request: AttentionItem,
+  ids: Iterable<string | undefined>,
+): boolean {
+  if (isEngineRequest(request)) return false;
+  const names =
+    request.kind === 'task-question'
+      ? [request.source.taskId]
+      : [request.conversationId, request.sessionId];
+  for (const id of ids) if (id && names.includes(id)) return true;
+  return false;
+}
+
+/** What a request counts as in `chats`. Undefined when it has no chat or Task. */
+function requestChat(request: AttentionItem): string | undefined {
+  if (isEngineRequest(request)) return undefined;
+  return (
+    request.conversationId ??
+    request.sessionId ??
+    (request.kind === 'task-question' ? request.source.taskId : undefined)
+  );
+}
+
+function countChats(requests: readonly AttentionItem[]): number {
+  return new Set(requests.flatMap((request) => requestChat(request) ?? []))
+    .size;
+}
+
+export function needsYou(read: NeedsYouRead | undefined): NeedsYou {
+  const open = (read?.items ?? []).filter(isNeedsYouAttentionItem);
+  const of = (ids: Iterable<string | undefined>) => {
+    const names = [...ids];
+    return open.filter((request) => isRequestOf(request, names));
+  };
+  return {
+    known: read !== undefined,
+    // The Station's own numbers win: older Stations don't send them.
+    requests:
+      (read?.needsYouCount ?? countEntries(open)) +
+      (read?.automationsNeedingYou ?? 0),
+    requestsByProject: read?.needsYouCountByProject
+      ? new Map(Object.entries(read.needsYouCountByProject))
+      : attentionProjectCounts(open),
+    chats: countChats(open),
+    requestsOf: (ids) => of(ids).length,
+    chatsOf: (ids) => countChats(of(ids)),
+    notSentOf: (ids) =>
+      of(ids).reduce(
+        (sum, request) =>
+          sum + (request.kind === 'message-delivery' ? request.notSent : 0),
+        0,
+      ),
+  };
+}
+
+/**
+ * Whether a Task is "waiting": blocked or ready for review, with nothing
+ * asked and nobody at work. With an open request (`NeedsYou.requestsOf`) it
+ * needs the reader, and while its agent runs it is working. A Task is only
+ * ever one of the three.
+ */
+export function isTaskWaiting(
+  status: TaskStatus,
+  { requests, running }: { requests: number; running: boolean },
+): boolean {
+  return (
+    requests === 0 &&
+    !running &&
+    (status === 'blocked' || status === 'review' || status === 'verification')
+  );
 }
 
 export type AttentionInputReplyContext =

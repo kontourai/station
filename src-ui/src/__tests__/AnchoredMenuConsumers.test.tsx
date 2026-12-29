@@ -81,12 +81,12 @@ test.each([
     name: 'message actions',
     triggerName: 'More message actions',
     first: 'Fork from here…',
-    next: 'Discard unsent message',
+    next: 'Edit',
     component: (
       <UserMessageActionsMenu
         forkSource={fork}
         onForkFromTurn={noop}
-        onDiscardUnsent={noop}
+        onEditUnsent={noop}
       />
     ),
   },

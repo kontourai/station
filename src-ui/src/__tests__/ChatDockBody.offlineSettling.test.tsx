@@ -28,6 +28,9 @@ vi.mock('@kontourai/station-sdk', async () => ({
     return { data: undefined };
   },
   useFeaturePreviewsQuery: () => ({ data: [] }),
+  // No held message waits for an engine's setup in these chats.
+  usePluginVisibilityQuery: () => ({ data: undefined, error: null }),
+  isPluginVisibilityForbidden: () => false,
   // No engine has a sign-in to report in these chats.
   useEngineConnectionsQuery: () => ({ data: [] }),
   // #3418: the live body names Sessions in Station tool rows.
@@ -165,6 +168,7 @@ const chatInput = {
   removeQuote: vi.fn(),
   input: '',
   attachments: [],
+  attachmentStages: [],
   textareaRef: { current: null },
   currentModel: undefined,
   canModelSelect: false,
@@ -239,12 +243,10 @@ function DockFixture({
         activeOrchestrationSessionRead={read}
         chatFontSize={14}
         dockHeight={400}
-        showStatsPanel={false}
         modelSupportsAttachments={false}
         fileAttachmentsSupported={false}
         availableModels={[]}
         chatInput={chatInput as any}
-        setShowStatsPanel={vi.fn()}
       />
     </QueryClientProvider>
   );
@@ -288,7 +290,7 @@ describe('the outbox facts the pending list reads', () => {
       expect(lastOutbox()).toMatchObject({
         count: 2,
         needsReview: false,
-        notSent: false,
+        notSent: 0,
       }),
     );
     rerender(
@@ -308,7 +310,7 @@ describe('the outbox facts the pending list reads', () => {
     await waitFor(() =>
       expect(lastOutbox()).toMatchObject({
         needsReview: true,
-        notSent: false,
+        notSent: 0,
       }),
     );
     rerender(
@@ -324,7 +326,7 @@ describe('the outbox facts the pending list reads', () => {
       ),
     );
     await waitFor(() =>
-      expect(lastOutbox()).toMatchObject({ needsReview: true, notSent: true }),
+      expect(lastOutbox()).toMatchObject({ needsReview: true, notSent: 1 }),
     );
   });
 

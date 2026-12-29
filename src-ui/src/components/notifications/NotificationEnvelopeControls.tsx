@@ -6,11 +6,29 @@ import {
   type NotificationMuteTarget,
 } from '../../lib/notification-preferences-client';
 import type { AnchoredMenuAction } from '../AnchoredMenuActions';
+import { OutcomeChip } from '../WriteOutcome';
+
+interface MuteResult {
+  chip: string;
+  hover?: string;
+  failed?: boolean;
+}
+
+/** What became of a mute, on the row it was asked from. */
+export function MuteOutcome({ outcome }: { outcome: MuteResult | undefined }) {
+  return outcome ? (
+    <OutcomeChip
+      tone={outcome.failed ? 'negative' : 'positive'}
+      chip={outcome.chip}
+      hover={outcome.hover}
+    />
+  ) : null;
+}
 
 export function useNotificationMuteActions(
   envelope: NotificationEnvelopeV1 | undefined,
   authority: NonNullable<AttentionInboxController['authority']>,
-): { items: AnchoredMenuAction[]; status?: string } {
+): { items: AnchoredMenuAction[]; outcome: MuteResult | undefined } {
   const source =
     envelope?.source.kind === 'agent' ? envelope.source : undefined;
   const { apiBase, authorityKey } = authority;
@@ -45,7 +63,7 @@ export function useNotificationMuteActions(
     preferences.isError ||
     preferences.data !== 'ok'
   )
-    return { items: [] };
+    return { items: [], outcome: undefined };
   const item = (
     label: string,
     target: NotificationMuteTarget,
@@ -69,13 +87,16 @@ export function useNotificationMuteActions(
           ]
         : []),
     ],
-    status:
+    outcome:
       mute.data === 'muted'
-        ? mute.variables?.kind === 'project'
-          ? 'Agent notifications from this project muted'
-          : 'Muted'
+        ? {
+            chip: 'Muted',
+            ...(mute.variables?.kind === 'project' && {
+              hover: 'Agent notifications from this project are muted.',
+            }),
+          }
         : mute.data
-          ? 'Could not mute'
+          ? { chip: 'Could not mute', failed: true }
           : undefined,
   };
 }

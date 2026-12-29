@@ -1,5 +1,6 @@
 import { useEffect, useEffectEvent, useState } from 'react';
 import { toastStore } from '../../contexts/ToastContext';
+import { CloseGlyph } from '../icons/Glyph';
 import type { Notice } from './toast-plan';
 
 export function ToastSummary({
@@ -15,11 +16,9 @@ export function ToastSummary({
 }) {
   const [hover, setHover] = useState(false);
   const [focus, setFocus] = useState(false);
-  const hide = () =>
-    toastStore.present(
-      items.map((item) => item.id),
-      'quiet',
-    );
+  const hide = () => {
+    for (const item of items) toastStore.dismiss(item.id);
+  };
   const settle = useEffectEvent(hide);
   const newest = items[0]?.id;
   const paused = reviewing || hover || focus || importantCount > 0;
@@ -73,7 +72,7 @@ export function ToastSummary({
         aria-label="Dismiss updates"
         onClick={hide}
       >
-        ×
+        <CloseGlyph />
       </button>
     </fieldset>
   );

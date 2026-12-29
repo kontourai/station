@@ -289,10 +289,49 @@
 /* ── Tasks & Relation Graph ─────────────────────────────────────── */
 
 .project-page__task-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--k-space-2);
+  margin-bottom: var(--k-space-3);
+}
+
+.project-page__task-form[data-expanded] {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: 8px;
-  margin-bottom: 12px;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--k-space-3);
+}
+
+.project-page__task-form > .action-row {
+  flex: 1 0 auto;
+  gap: var(--k-space-2);
+}
+
+.project-page__task-form > .action-row > :first-child {
+  margin-inline-end: auto;
+}
+
+.project-page__task-form .control {
+  min-width: 0;
+  background: var(--k-panel);
+  font-size: var(--st-body);
+}
+
+.project-page__task-form > .control--input {
+  flex: 100 1 18rem;
+}
+
+.project-page__task-form > .control--input,
+.project-page__task-options button.choice-trigger.choice-trigger--field {
+  min-height: max(var(--touch-target-min, 0px), var(--st-control-h));
+  padding-block: var(--k-space-1);
+}
+
+.project-page__task-options .field__label {
+  font: inherit;
+  font-weight: 500;
+  text-transform: none;
+  color: var(--k-text);
 }
 
 .project-page__task-input {

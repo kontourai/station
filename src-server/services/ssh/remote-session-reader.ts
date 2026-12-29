@@ -79,6 +79,8 @@ export interface RemoteEnvironmentSessions {
 }
 
 export interface RemoteEnvironmentUnavailable {
+  /** Only a connection refusal or timeout, never an HTTP refusal or unknown error. */
+  offline?: true;
   environmentId: string;
   environmentName: string;
 }
@@ -464,6 +466,10 @@ export async function listConnectedRemoteSessions(
       unavailable.push({
         environmentId: source.id,
         environmentName: source.name,
+        ...(result.reason instanceof StationRequestTimeoutError ||
+        isConnectionRefused(result.reason)
+          ? { offline: true as const }
+          : {}),
       });
     });
   }

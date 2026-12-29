@@ -431,7 +431,9 @@ function keepPreview(
 ) {
   void relations.keep(instanceId).then((outcome) => {
     if (!outcome.ok)
-      toastStore.show(describeRelatedOpenRefusal(outcome.reason));
+      toastStore.show(describeRelatedOpenRefusal(outcome.reason), {
+        tone: 'warning',
+      });
   });
 }
 

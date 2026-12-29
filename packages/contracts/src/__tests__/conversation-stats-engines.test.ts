@@ -72,6 +72,35 @@ describe('parseConversationStatsResponse engines (#5389)', () => {
     ).toBeUndefined();
   });
 
+  test('carries only the bounded provider marker and a finite occupancy percentage', () => {
+    const parsed = parseConversationStatsResponse({
+      ...base,
+      contextAwaiting: { provider: 'codex' },
+      engines: [{ ...claude, lastContextPercentage: 59 }, codex],
+    });
+    expect(parsed?.contextAwaiting).toEqual({ provider: 'codex' });
+    expect(parsed?.engines?.[0]?.lastContextPercentage).toBe(59);
+  });
+
+  test.each([
+    { provider: 'codex', sessionId: 'private-successor' },
+    { provider: 'x'.repeat(129) },
+    { provider: '' },
+  ])(
+    'drops an invalid reset marker and retains the measured figures',
+    (contextAwaiting) => {
+      for (const lastContextPercentage of [-1, 101, Number.NaN, Infinity]) {
+        expect(
+          parseConversationStatsResponse({
+            ...base,
+            contextAwaiting,
+            engines: [{ ...codex, lastContextPercentage }],
+          }),
+        ).toEqual({ ...base, engines: [codex] });
+      }
+    },
+  );
+
   test('a cache figure alone counts as reported tokens', () => {
     expect(reportsEngineTokens({ cacheWriteTokens: 0 })).toBe(true);
     expect(reportsEngineTokens({})).toBe(false);

@@ -27,9 +27,6 @@ const sdk = vi.hoisted(() => ({
 }));
 vi.mock('@kontourai/station-sdk/conversation-pull-request-links', () => sdk);
 
-vi.mock('../components/conversation-stats/ConversationStats', () => ({
-  ContextPercentage: () => null,
-}));
 vi.mock('../components/chat/FileAttachmentInput', () => ({
   FileAttachmentInput: () => null,
 }));

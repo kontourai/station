@@ -10,8 +10,10 @@ import { type AgentFixRoute, AgentReadinessCell } from '../AgentReadinessCell';
 import { agentRunnability } from '../agent-runnability';
 import { Button } from '../Button';
 import { InlineCodeText } from '../connections/InlineCodeText';
+import { EngineGlyph, PlusGlyph, RefreshGlyph } from '../icons/Glyph';
 import { inItsPlace, latePart } from '../LazyBoundary';
 import { SkeletonBlock } from '../state';
+import './ChatStart.css';
 
 const EnginePicker = latePart(
   () =>
@@ -63,7 +65,7 @@ export function ChatSetupHelper({
       <div className="chat-start__recent-heading">
         <h4>Connect an engine or model to start chatting</h4>
         <Button variant="ghost" tone="link" pending={busy} onClick={onCheck}>
-          Check again
+          <RefreshGlyph /> Check again
         </Button>
       </div>
       <ul className="chat-start__setup-agents">
@@ -176,12 +178,12 @@ export function ChatSetupHelper({
         className="chat-start__setup-actions"
         primary={
           <Button variant="primary" onClick={() => onSetup()}>
-            Set up an engine
+            <EngineGlyph /> Set up an engine
           </Button>
         }
         secondary={
           <Button variant="secondary" onClick={onModels}>
-            Add a provider
+            <PlusGlyph /> Add a provider
           </Button>
         }
         overflowLabel="More setup actions"

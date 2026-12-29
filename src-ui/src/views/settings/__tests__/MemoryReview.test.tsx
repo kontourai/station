@@ -1,7 +1,11 @@
 /** @vitest-environment jsdom */
 import type { MemoryQueue } from '@kontourai/station-contracts/knowledge-memory';
 import { setClientCredentialResolver } from '@kontourai/station-sdk/client';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import {
+  onlineManager,
+  QueryClient,
+  QueryClientProvider,
+} from '@tanstack/react-query';
 import {
   act,
   cleanup,
@@ -9,6 +13,7 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from '@testing-library/react';
 import { Profiler } from 'react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
@@ -153,7 +158,10 @@ function mount(review = <MemoryReview />) {
 
 function host(
   routes: Partial<
-    Record<'queue' | 'decision' | 'proposals' | 'recall', () => Response>
+    Record<
+      'queue' | 'decision' | 'proposals' | 'recall' | 'deletion' | 'remove',
+      () => Response
+    >
   >,
   capabilities: Record<string, boolean> = { privateMemoryReview: true },
 ) {
@@ -176,6 +184,9 @@ function host(
       if (url.endsWith('/proposals') && routes.proposals)
         return routes.proposals();
       if (url.includes('/recall?') && routes.recall) return routes.recall();
+      if (url.endsWith('/deletion') && routes.deletion)
+        return routes.deletion();
+      if (init?.method === 'DELETE' && routes.remove) return routes.remove();
       if (url.endsWith('/queue') && routes.queue) return routes.queue();
       if (url.endsWith('/open'))
         return reply({ success: true, data: { itemId: 'x' } });
@@ -359,7 +370,7 @@ test('a correction is sent as the value the person typed, from the overflow menu
         screen.getByText('Which version should Station remember?'),
       )
     ).map(({ name }) => name),
-  ).toEqual(['Use new', 'Keep current', 'Correct it', 'Not sure']);
+  ).toEqual(['Use new', 'Keep current', 'Correct it', 'Not sure', 'Delete']);
   fireEvent.keyDown(document.activeElement!, { key: 'Escape' });
   fireEvent.click(
     await screen.findByRole('button', { name: /More ways to decide/ }),
@@ -647,4 +658,254 @@ test('correcting a search result binds it to the current claim and a change of o
   expect(screen.queryByDisplayValue('Private topic')).toBeNull();
   expect(screen.queryByText('Postgres')).toBeNull();
   expect(screen.queryByRole('dialog')).toBeNull();
+});
+
+/** Decided items keep their text too, so they can be deleted as well. */
+const DECIDED: MemoryQueue = {
+  recallableWithoutReview: 0,
+  items: [
+    {
+      ...QUEUE.items[0]!,
+      status: 'decided',
+      decision: { outcome: 'reject' } as never,
+    },
+  ],
+};
+const deletion = (revision: string, more: object = {}) =>
+  reply({
+    success: true,
+    data: { title: 'MySQL', revision, alsoDeleted: [], kept: [], ...more },
+  });
+
+test('Delete says what goes, what stays and who keeps a copy, and then the memory is gone', async () => {
+  let deleted = false;
+  const calls = host({
+    queue: () =>
+      reply({
+        success: true,
+        data: deleted ? { ...DECIDED, items: [] } : DECIDED,
+      }),
+    deletion: () =>
+      deletion('rev/1', {
+        alsoDeleted: ['Widget backups run on MySQL'],
+        kept: ['Which services moved in November'],
+      }),
+    remove: () => {
+      deleted = true;
+      return reply({ success: true, data: { cleaned: true } });
+    },
+  });
+  mount();
+  fireEvent.click(await screen.findByText('Decided (1)'));
+  fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
+  const question = await screen.findByRole('alertdialog');
+  expect(question.textContent).toContain('Delete this memory?');
+  expect(question.textContent).toContain('Widget service · database: MySQL');
+  await within(question).findByText('Widget backups run on MySQL');
+  expect(question.textContent).toContain('Which services moved in November');
+  expect(question.textContent).toContain(
+    'Chats that already used it keep what they wrote.',
+  );
+  expect(calls.some(({ method }) => method === 'DELETE')).toBe(false);
+  fireEvent.click(within(question).getByRole('button', { name: 'Delete' }));
+  await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+  expect(
+    calls.find(({ method }) => method === 'DELETE')?.url.split('/memory/')[1],
+  ).toBe('proposals/p-new?revision=rev%2F1');
+  await waitFor(() => expect(screen.queryByText('Decided (1)')).toBeNull());
+});
+
+test('a changed memory is asked about again, and nothing is deleted meanwhile', async () => {
+  let asked = 0;
+  const calls = host({
+    queue: () => reply({ success: true, data: DECIDED }),
+    deletion: () => deletion(`rev-${++asked}`),
+    remove: () =>
+      reply({ success: false, error: 'x', code: 'memory_changed' }, 409),
+  });
+  mount();
+  fireEvent.click(await screen.findByText('Decided (1)'));
+  fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
+  const question = await screen.findByRole('alertdialog');
+  const confirm = within(question).getByRole('button', {
+    name: 'Delete',
+  }) as HTMLButtonElement;
+  await waitFor(() => expect(confirm.disabled).toBe(false));
+  fireEvent.click(confirm);
+  await within(question).findByText(/nothing was deleted/);
+  await waitFor(() => expect(confirm.disabled).toBe(false));
+  fireEvent.click(confirm);
+  await waitFor(() =>
+    expect(
+      calls
+        .filter(({ method }) => method === 'DELETE')
+        .map(({ url }) => url.split('revision=')[1]),
+    ).toEqual(['rev-1', 'rev-2']),
+  );
+});
+
+test.each([
+  [
+    'lost connection',
+    () => {
+      throw new TypeError('Failed to fetch');
+    },
+  ],
+  [
+    'timeout',
+    () => {
+      throw new DOMException('Timed out', 'TimeoutError');
+    },
+  ],
+  ['bad gateway', () => new Response('Bad Gateway', { status: 502 })],
+  ['gateway timeout', () => reply({ success: false }, 504)],
+  ['unknown conflict', () => reply({ success: false }, 409)],
+  ['incomplete confirmation', () => reply({ success: true })],
+] as const)(
+  'Delete leaves the result open after a %s and retries the same revision',
+  async (_, firstReply) => {
+    let answers = 0;
+    const calls = host({
+      queue: () => reply({ success: true, data: DECIDED }),
+      deletion: () => deletion('rev-1'),
+      remove: () =>
+        ++answers === 1
+          ? firstReply()
+          : reply({ success: true, data: { cleaned: false } }),
+    });
+    mount();
+    fireEvent.click(await screen.findByText('Decided (1)'));
+    fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
+    const question = await screen.findByRole('alertdialog');
+    const confirm = within(question).getByRole<HTMLButtonElement>('button', {
+      name: 'Delete',
+    });
+    await waitFor(() => expect(confirm.disabled).toBe(false));
+    fireEvent.click(confirm);
+    await within(question).findByText(
+      'Couldn’t confirm whether this memory was deleted. Try again.',
+    );
+    expect(question.textContent).not.toMatch(/still there|nothing was deleted/);
+    expect(answers).toBe(1);
+    expect(calls.filter(({ url }) => url.endsWith('/deletion'))).toHaveLength(
+      1,
+    );
+    fireEvent.click(confirm);
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+    expect(
+      calls
+        .filter(({ method }) => method === 'DELETE')
+        .map(({ url }) => url.split('revision=')[1]),
+    ).toEqual(['rev-1', 'rev-1']);
+  },
+);
+
+test.each(['changed', 'unavailable'] as const)(
+  'reconnecting after a lost reply keeps the confirmed revision when the preview is %s',
+  async (outcome) => {
+    let previews = 0;
+    let attempts = 0;
+    const calls = host({
+      queue: () => reply({ success: true, data: DECIDED }),
+      deletion: () => {
+        if (++previews === 1)
+          return deletion('rev-1', { alsoDeleted: ['Reviewed title'] });
+        return outcome === 'changed'
+          ? deletion('rev-2', { alsoDeleted: ['New dependent title'] })
+          : reply({ success: false }, 404);
+      },
+      remove: () => {
+        if (++attempts === 1) return reply({ success: false }, 504);
+        if (attempts === 2)
+          return reply({ success: false, code: 'memory_changed' }, 409);
+        return reply({ success: true, data: { cleaned: true } });
+      },
+    });
+    mount();
+    fireEvent.click(await screen.findByText('Decided (1)'));
+    fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
+    const question = within(await screen.findByRole('alertdialog'));
+    const confirm = question.getByRole<HTMLButtonElement>('button', {
+      name: 'Delete',
+    });
+    await question.findByText('Reviewed title');
+    fireEvent.click(confirm);
+    await question.findByText(/Couldn’t confirm/);
+    await act(async () => {
+      onlineManager.setOnline(false);
+      onlineManager.setOnline(true);
+    });
+    if (outcome === 'unavailable') {
+      await question.findByText('This memory is unavailable');
+      expect(question.queryByRole('button', { name: 'Delete' })).toBeNull();
+      expect(question.queryByText('Reviewed title')).toBeNull();
+      expect(attempts).toBe(1);
+      return;
+    }
+    // The live query really did move ahead while the dialog was open.
+    await waitFor(() =>
+      expect(
+        clients[0]!.getQueryData([
+          'memory',
+          'deletion',
+          state.apiBase,
+          state.authorityKey,
+          'p-new',
+        ]),
+      ).toMatchObject({ revision: 'rev-2' }),
+    );
+    await waitFor(() => expect(confirm.disabled).toBe(false));
+    expect(question.getByText('Reviewed title')).toBeTruthy();
+    expect(question.queryByText('New dependent title')).toBeNull();
+    fireEvent.click(confirm);
+    await question.findByText(/nothing was deleted/);
+    await question.findByText('New dependent title');
+    await waitFor(() => expect(confirm.disabled).toBe(false));
+    expect(previews).toBe(3);
+    expect(attempts).toBe(2);
+    fireEvent.click(confirm);
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+    expect(
+      calls
+        .filter(({ method }) => method === 'DELETE')
+        .map(({ url }) => url.split('revision=')[1]),
+    ).toEqual(['rev-1', 'rev-1', 'rev-2']);
+  },
+);
+
+test('an incomplete preview cannot authorize deletion', async () => {
+  const calls = host({
+    queue: () => reply({ success: true, data: DECIDED }),
+    deletion: () => deletion('rev-1', { kept: [null] }),
+  });
+  mount();
+  fireEvent.click(await screen.findByText('Decided (1)'));
+  fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
+  const question = await screen.findByRole('alertdialog');
+  await within(question).findByText(/Couldn't check/);
+  const confirm = within(question).getByRole<HTMLButtonElement>('button', {
+    name: 'Delete',
+  });
+  expect(confirm.disabled).toBe(true);
+  fireEvent.click(confirm);
+  expect(calls.some(({ method }) => method === 'DELETE')).toBe(false);
+});
+
+test('an unavailable preview only offers to close', async () => {
+  host({
+    queue: () => reply({ success: true, data: DECIDED }),
+    deletion: () => reply({ success: false, error: 'gone' }, 404),
+  });
+  mount();
+  fireEvent.click(await screen.findByText('Decided (1)'));
+  fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
+  const question = await screen.findByRole('alertdialog');
+  await within(question).findByText('This memory is unavailable');
+  expect(within(question).queryByRole('button', { name: 'Delete' })).toBeNull();
+  fireEvent.click(within(question).getByRole('button', { name: 'Close' }));
+  await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+  // The rest of the page is still there.
+  expect(
+    screen.getByRole('heading', { name: 'Your saved memories' }),
+  ).toBeTruthy();
 });

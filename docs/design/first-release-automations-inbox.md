@@ -214,7 +214,7 @@ On a phone: The same sheet.
 | Turn Completed and "Your agent finished" | Simplify | Becomes Done, as the item's row and not an event. |
 | Delivery unconfirmed (Needs you lane) and Done (Just finished) | Simplify | Becomes Done plus the flag "Last message may not have arrived" and Check. This follows the Tasks board rule. |
 | "Waiting" for a scheduled item | Simplify | Was "Waiting". Now "Scheduled · 4 PM". It collided with "Waiting on you". |
-| Approval request and Input needed | Simplify | Was two phrasings. Now "Needs approval" and "Needs input", ladder words everywhere. |
+| Approval request and Input needed | Simplify | Was two phrasings. Now "Needs approval" and "Question", ladder words everywhere. |
 | Settle conversation, Dismiss from inbox, Hide from inbox and notification Dismiss | Simplify | Was four verbs. Now "Mark done", one verb for "I've handled this". |
 | Reopen conversation and Restore to inbox | Simplify | Was two verbs. Now "Reopen". |
 | Close chat on the inbox row | Simplify | Removed from the row. Close stays on the open chat (⌘W). Closing a tab is not an inbox action. |

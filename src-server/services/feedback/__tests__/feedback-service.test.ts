@@ -797,3 +797,34 @@ test('request-local evidence capture parses once and refuses changed, deleted, o
   service.stop();
   rmSync(root, { recursive: true, force: true });
 });
+
+test('a deleted chat takes its ratings and their words along, and no other chat’s', () => {
+  const root = temp('feedback-forget-');
+  const service = new FeedbackService(root);
+  const file = () =>
+    readFileSync(join(root, 'feedback', 'feedback.json'), 'utf8');
+  for (const conversationId of ['going', 'staying'])
+    service.rateMessage({
+      ...ratingInput,
+      conversationId,
+      messagePreview: `preview of ${conversationId}`,
+      reason: `reason in ${conversationId}`,
+    });
+  // Rated again: the earlier words are in the history.
+  service.rateMessage({
+    ...ratingInput,
+    conversationId: 'going',
+    messagePreview: 'preview of going',
+    reason: 'going, second reason',
+  });
+  expect(file()).toContain('going');
+  service.forget(['going']);
+  expect(file()).not.toContain('going');
+  expect(service.getRatings().map((rating) => rating.reason)).toEqual([
+    'reason in staying',
+  ]);
+  const before = file();
+  service.forget(['going', 'never rated']);
+  expect(file()).toBe(before);
+  service.stop();
+});

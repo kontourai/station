@@ -1,0 +1,81 @@
+{
+  "revision": "5920c289c5fd03525b94d0874c9a969ec2827fa0",
+
+  "notes": [
+    {"path":"docs/adr/0018-sse-is-the-realtime-transport-because-resume-rides-last-event-id.md","note":"#6937: presence bullet and phone results updated. A hidden Task tab stops its heartbeats instead of leaving. Checked against ProjectTaskRoomContext, live-work-session.ts and the iPhone simulator run.","inputs":["docs/adr/0018-sse-is-the-realtime-transport-because-resume-rides-last-event-id.md"]},
+
+    {"path":"docs/architecture/modules/workspace-surfaces.md","note":"#6937: provider and room stream paragraphs checked against ProjectTaskRoomContext and project-task-room-runtime.ts, including the 12 hour lapse and lost access.","inputs":["docs/architecture/modules/workspace-surfaces.md"]},
+
+    {"path":"docs/architecture/modules/collaboration.md","note":"#6937: LiveWorkSession contract checked against absenceMs and the TTL path. One announcement still owns one closure.","inputs":["docs/architecture/modules/collaboration.md","src-server/domain/__tests__/live-work-session.test.ts","src-server/domain/live-work-session.ts","src-server/services/orchestration/__tests__/project-task-room-runtime.test.ts","src-server/services/orchestration/project-task-room-runtime.ts"]},
+
+    {"path":"docs/design/live-work-session.md","note":"#6937: added absenceMs and endPresence, checked against live-work-session.ts and its tests. Recovery format is unchanged; a restart still closes each open presence once.","inputs":["docs/design/live-work-session.md","src-server/domain/__tests__/live-work-session.test.ts","src-server/domain/live-work-session.ts","src-server/services/orchestration/project-task-room-runtime.ts"]},
+
+    {"path":"docs/design/project-task-room-history.md","note":"#6937: added when a lapse is recorded, restarts and lost access, checked against the runtime tests.","inputs":["docs/design/project-task-room-history.md","src-server/services/orchestration/__tests__/project-task-room-runtime.test.ts","src-server/services/orchestration/project-task-room-runtime.ts"]},
+
+    {"path":"docs/design/shared-task-channels.md","note":"#6937: presence paragraph checked against the hidden-tab, two-device and lost-access tests.","inputs":["docs/design/shared-task-channels.md","src-ui/src/views/task-workspace/TaskRoomPage.tsx"]},
+
+    {"path":"docs/guides/connections.md","note":"#6937: added the section on many tabs. HTTPS follows from the browser requirement for Web Locks and was not run. The rest of the page was not re-reviewed.","inputs":["docs/guides/connections.md"]},
+
+    {"path":"docs/architecture/module-map.md","note":"#6937: a lapse can be recorded late and presence can be ended at once. Announcement, closure, replay and recovery contracts are unchanged.","inputs":["src-server/domain/live-work-session.ts"]},
+
+    {"path":"docs/architecture/modules/collaboration.md","note":"#6937: a lapse can be recorded late and presence can be ended at once. Announcement, closure, replay and recovery contracts are unchanged.","inputs":["src-server/domain/live-work-session.ts"]},
+
+    {"path":"docs/design/live-work-session.md","note":"#6937: a lapse can be recorded late and presence can be ended at once. Announcement, closure, replay and recovery contracts are unchanged.","inputs":["src-server/domain/live-work-session.ts"]},
+
+    {"path":"docs/architecture/modules/collaboration.md","note":"#6937: adds tests for quiet participants. Existing cases are unchanged.","inputs":["src-server/domain/__tests__/live-work-session.test.ts"]},
+
+    {"path":"docs/design/live-work-session.md","note":"#6937: adds tests for quiet participants. Existing cases are unchanged.","inputs":["src-server/domain/__tests__/live-work-session.test.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"#6937: sets the 12 hour lapse, drops people whose access ended on each live read, and sends the new list on a membership change. Routes, history format, evidence, agent requests and transfer behavior are unchanged.","inputs":["src-server/services/orchestration/project-task-room-runtime.ts"]},
+
+    {"path":"docs/architecture/modules/collaboration.md","note":"#6937: sets the 12 hour lapse, drops people whose access ended on each live read, and sends the new list on a membership change. Routes, history format, evidence, agent requests and transfer behavior are unchanged.","inputs":["src-server/services/orchestration/project-task-room-runtime.ts"]},
+
+    {"path":"docs/architecture/modules/verification-and-evidence.md","note":"#6937: sets the 12 hour lapse, drops people whose access ended on each live read, and sends the new list on a membership change. Routes, history format, evidence, agent requests and transfer behavior are unchanged.","inputs":["src-server/services/orchestration/project-task-room-runtime.ts"]},
+
+    {"path":"docs/design/channel-home-authority.md","note":"#6937: sets the 12 hour lapse, drops people whose access ended on each live read, and sends the new list on a membership change. Routes, history format, evidence, agent requests and transfer behavior are unchanged.","inputs":["src-server/services/orchestration/project-task-room-runtime.ts"]},
+
+    {"path":"docs/design/conversation-state.md","note":"#6937: sets the 12 hour lapse, drops people whose access ended on each live read, and sends the new list on a membership change. Routes, history format, evidence, agent requests and transfer behavior are unchanged.","inputs":["src-server/services/orchestration/project-task-room-runtime.ts"]},
+
+    {"path":"docs/design/live-work-session.md","note":"#6937: sets the 12 hour lapse, drops people whose access ended on each live read, and sends the new list on a membership change. Routes, history format, evidence, agent requests and transfer behavior are unchanged.","inputs":["src-server/services/orchestration/project-task-room-runtime.ts"]},
+
+    {"path":"docs/design/project-task-room-history.md","note":"#6937: sets the 12 hour lapse, drops people whose access ended on each live read, and sends the new list on a membership change. Routes, history format, evidence, agent requests and transfer behavior are unchanged.","inputs":["src-server/services/orchestration/project-task-room-runtime.ts"]},
+
+    {"path":"docs/design/revision-bound-evidence.md","note":"#6937: sets the 12 hour lapse, drops people whose access ended on each live read, and sends the new list on a membership change. Routes, history format, evidence, agent requests and transfer behavior are unchanged.","inputs":["src-server/services/orchestration/project-task-room-runtime.ts"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"#6937: sets the 12 hour lapse, drops people whose access ended on each live read, and sends the new list on a membership change. Routes, history format, evidence, agent requests and transfer behavior are unchanged.","inputs":["src-server/services/orchestration/project-task-room-runtime.ts"]},
+
+    {"path":"docs/guides/starter-work.md","note":"#6937: sets the 12 hour lapse, drops people whose access ended on each live read, and sends the new list on a membership change. Routes, history format, evidence, agent requests and transfer behavior are unchanged.","inputs":["src-server/services/orchestration/project-task-room-runtime.ts"]},
+
+    {"path":"docs/learn/media/shared-task-document.png","note":"#6937: sets the 12 hour lapse, drops people whose access ended on each live read, and sends the new list on a membership change. Routes, history format, evidence, agent requests and transfer behavior are unchanged.","inputs":["src-server/services/orchestration/project-task-room-runtime.ts"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"#6937: sets the 12 hour lapse, drops people whose access ended on each live read, and sends the new list on a membership change. Routes, history format, evidence, agent requests and transfer behavior are unchanged.","inputs":["src-server/services/orchestration/project-task-room-runtime.ts"]},
+
+    {"path":"docs/reference/api.md","note":"#6937: sets the 12 hour lapse, drops people whose access ended on each live read, and sends the new list on a membership change. Routes, history format, evidence, agent requests and transfer behavior are unchanged.","inputs":["src-server/services/orchestration/project-task-room-runtime.ts"]},
+
+    {"path":"docs/reference/interactive-workspace-performance.md","note":"#6937: sets the 12 hour lapse, drops people whose access ended on each live read, and sends the new list on a membership change. Routes, history format, evidence, agent requests and transfer behavior are unchanged.","inputs":["src-server/services/orchestration/project-task-room-runtime.ts"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"#6937: sets the 12 hour lapse, drops people whose access ended on each live read, and sends the new list on a membership change. Routes, history format, evidence, agent requests and transfer behavior are unchanged.","inputs":["src-server/services/orchestration/project-task-room-runtime.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"#6937: adds tests for hidden tabs, devices, restarts and lost access. The renewed-credential expiry case now waits for the 12 hour lapse.","inputs":["src-server/services/orchestration/__tests__/project-task-room-runtime.test.ts"]},
+
+    {"path":"docs/architecture/modules/collaboration.md","note":"#6937: adds tests for hidden tabs, devices, restarts and lost access. The renewed-credential expiry case now waits for the 12 hour lapse.","inputs":["src-server/services/orchestration/__tests__/project-task-room-runtime.test.ts"]},
+
+    {"path":"docs/design/project-task-room-history.md","note":"#6937: adds tests for hidden tabs, devices, restarts and lost access. The renewed-credential expiry case now waits for the 12 hour lapse.","inputs":["src-server/services/orchestration/__tests__/project-task-room-runtime.test.ts"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"#6937: adds tests for hidden tabs, devices, restarts and lost access. The renewed-credential expiry case now waits for the 12 hour lapse.","inputs":["src-server/services/orchestration/__tests__/project-task-room-runtime.test.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"#6937: adds a catching-up label at the end of the status row. Status, sharing and work evidence are unchanged.","inputs":["src-ui/src/views/task-workspace/TaskRoomPage.tsx"]},
+
+    {"path":"docs/design/shared-task-channels.md","note":"#6937: adds a catching-up label at the end of the status row. Status, sharing and work evidence are unchanged.","inputs":["src-ui/src/views/task-workspace/TaskRoomPage.tsx"]},
+
+    {"path":"docs/guides/starter-work.md","note":"#6937: adds a catching-up label at the end of the status row. Status, sharing and work evidence are unchanged.","inputs":["src-ui/src/views/task-workspace/TaskRoomPage.tsx"]},
+
+    {"path":"docs/architecture/abstraction-review.md","note":"#6937: only the hidden-tab amendment changed. The transport decision and frame cap that citing pages rely on still stand.","inputs":["docs/adr/0018-sse-is-the-realtime-transport-because-resume-rides-last-event-id.md"]},
+
+    {"path":"docs/design/mcp-subregistry-curation.md","note":"#6937: adds one section on many tabs. Subregistry and machine relationship sections are unchanged.","inputs":["docs/guides/connections.md"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"#6937: adds one section on many tabs. Subregistry and machine relationship sections are unchanged.","inputs":["docs/guides/connections.md"]},
+
+    {"path":"docs/reference/station-docs.md","note":"#6937: regenerated from the reviewed pages.","inputs":["src-server/tools/station-docs-content.ts"]}
+  ]
+}

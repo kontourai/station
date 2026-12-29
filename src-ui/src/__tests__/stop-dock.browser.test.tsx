@@ -14,6 +14,16 @@ async function measureStop(page: Page, double: boolean) {
     [reply, textarea, stop].map((x) => x.elementHandle()),
   );
   const samples = page.evaluate(async (els) => {
+    const button = els[2]!;
+    // Observe the second click before React handles it. A miss proves no guard.
+    let pendingClicks = 0;
+    button.addEventListener(
+      'click',
+      () => {
+        if (button.getAttribute('aria-disabled') === 'true') pendingClicks++;
+      },
+      true,
+    );
     const start = performance.now();
     const rows = [];
     for (;;) {
@@ -25,7 +35,12 @@ async function measureStop(page: Page, double: boolean) {
         stopping: !!document.querySelector(
           '[data-chat-status-pill="stopping"]',
         ),
-        disabled: els[2]?.hasAttribute('disabled'),
+        nativeDisabled: button.matches(':disabled'),
+        ariaDisabled: button.getAttribute('aria-disabled') === 'true',
+        busy: button.getAttribute('aria-busy') === 'true',
+        focused: document.activeElement === button,
+        draftFocused: document.activeElement === els[1],
+        pendingClicks,
         canceled: text.split('Canceled').length - 1,
         rects: els.map((e) => {
           const r = e.getBoundingClientRect();
@@ -65,7 +80,8 @@ for (const viewport of [DESKTOP, PHONE]) {
           phone ? 390 : 644,
         );
         await page.evaluate('window.__hike()');
-        const rows = await measureStop(page, phone === (theme === 'dark'));
+        const double = phone === (theme === 'dark');
+        const rows = await measureStop(page, double);
         const first = rows[0]!;
         const end = rows.findIndex((row) => row.canceled > first.canceled);
         const pending = rows.slice(0, end);
@@ -74,9 +90,17 @@ for (const viewport of [DESKTOP, PHONE]) {
         expect(end).toBeGreaterThan(0);
         const started = pending.findIndex((row) => row.stopping);
         expect(started).toBeGreaterThan(0);
-        expect(
-          pending.slice(started).every((row) => row.stopping && row.disabled),
-        ).toBe(true);
+        for (const row of pending.slice(started)) {
+          expect(row, `${row.ms} ms`).toMatchObject({
+            stopping: true,
+            nativeDisabled: false,
+            ariaDisabled: true,
+            busy: true,
+            focused: true,
+          });
+        }
+        expect(rows.at(-1)!.pendingClicks).toBe(double ? 1 : 0);
+        expect(rows.at(-1)!.draftFocused).toBe(true);
         expect(pending.at(-1)!.ms).toBeGreaterThan(500);
         for (const row of pending)
           expect(row.rects, `${row.ms} ms`).toEqual(first.rects);

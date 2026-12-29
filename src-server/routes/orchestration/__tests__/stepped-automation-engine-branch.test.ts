@@ -21,6 +21,7 @@ import { sessionReadAuthorityFromRequest } from '@kontourai/station-contracts/te
 import { Hono } from 'hono';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { readJson } from '../../../__test-utils__/read-json.js';
+import { TEST_AUTHOR } from '../../../__test-utils__/task-change-author.js';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import type {
   ProviderAdapterMetadata,
@@ -297,6 +298,7 @@ describe('where a stepped automation run’s engine is chosen (#5869)', () => {
     const outcome = await world.dispatcher.dispatch(taskId, {
       agentId: 'writer',
       fullAccessGrant: null,
+      author: TEST_AUTHOR,
       ownerUserId: OWNER,
       sourceSurface: 'automation-rule',
       steppedAutomationStart: {
@@ -354,6 +356,7 @@ describe('where a stepped automation run’s engine is chosen (#5869)', () => {
       const outcome = await world.dispatcher.dispatch(taskId, {
         agentId: 'writer',
         fullAccessGrant: null,
+        author: TEST_AUTHOR,
         ownerUserId: OWNER,
         sourceSurface: 'automation-rule',
         steppedAutomationStart: {
@@ -380,6 +383,7 @@ describe('where a stepped automation run’s engine is chosen (#5869)', () => {
     const outcome = await world.dispatcher.dispatch(taskId, {
       agentId: 'writer',
       fullAccessGrant: null,
+      author: TEST_AUTHOR,
       ownerUserId: OWNER,
       sourceSurface: 'automation-rule',
     });
@@ -666,6 +670,7 @@ describe('where a stepped automation run’s engine is chosen (#5869)', () => {
     const outcome = await world.dispatcher.dispatch(taskId, {
       agentId: 'writer',
       fullAccessGrant: null,
+      author: TEST_AUTHOR,
       ownerUserId: OWNER,
       sourceSurface: 'automation-rule',
       steppedAutomationStart: {
@@ -722,6 +727,7 @@ describe('where a stepped automation run’s engine is chosen (#5869)', () => {
     const outcome = await world.dispatcher.dispatch(taskId, {
       agentId: 'writer',
       fullAccessGrant: null,
+      author: TEST_AUTHOR,
       ownerUserId: OWNER,
       sourceSurface: 'automation-rule',
       steppedAutomationStart: { provider: ollama.provider, modelId: 'm' },

@@ -36,12 +36,20 @@ import {
 } from '../regions/region-model';
 import {
   forgetRegionPaneState,
+  forgetTypedAddress,
   type RegionPaneContext,
   regionSurfaceOfPane,
   regionSurfacePane,
+  tabContext,
 } from '../regions/region-surface-panes';
 import type { DockMode } from '../types';
 import { LayoutPaneTitles } from './LayoutPaneTitles';
+import {
+  setTerminalProject,
+  useHeldTerminal,
+  usePageChat,
+  useTerminalProject,
+} from './page-chat';
 import {
   RegionChromeBar,
   RegionChromeSlotsProvider,
@@ -131,7 +139,7 @@ export function createRegionPaneHostDocument(
     const pane = regionSurfacePane(surfaceId);
     if (!pane)
       throw new Error(`Region surface "${surfaceId}" has no built-in pane`);
-    const instance = pane.instance(context);
+    const instance = pane.instance(tabContext(context, surfaceId));
     if (surfaceId === selectedSurfaceId) selected = instance?.instanceId;
     return instance ? [instance] : [];
   });
@@ -292,7 +300,9 @@ function isRegionPane(
 ): boolean {
   const surfaceId = regionSurfaceOfPane(instance);
   if (surfaceId === null || !occupants.includes(surfaceId)) return false;
-  const canonical = regionSurfacePane(surfaceId)?.instance(context);
+  const canonical = regionSurfacePane(surfaceId)?.instance(
+    tabContext(context, surfaceId),
+  );
   return (
     canonical !== undefined &&
     canonical !== null &&
@@ -325,6 +335,12 @@ export type RenderChatPane = (
 const loadRegionBuiltinPane = () =>
   import('./RegionBuiltinPane').then((module) => ({
     default: module.RegionBuiltinPane,
+  }));
+
+const TERMINAL_SURFACE = 'coding:terminal';
+const loadChoosePanelProject = () =>
+  import('./PanelProject').then((module) => ({
+    default: module.ChoosePanelProject,
   }));
 
 /**
@@ -437,6 +453,7 @@ export function RegionPaneHost({
 }) {
   const model = useRegionModelOptional();
   const relations = usePaneRelations();
+  const chatFile = useChatFileOrigin();
   const layerRelation = model?.phoneLayer
     ? relations.relationOf(model.phoneLayer.surfaceId)
     : undefined;
@@ -447,7 +464,12 @@ export function RegionPaneHost({
   // Opening a preview replaces a docked Files layer. Only Up returns
   // to its tree. Back restores the page or conversation beneath both.
   const layerBackLabel =
-    layerOpener?.source.kind === 'files' ? null : layerOpener?.label;
+    layerOpener?.source.kind === 'files'
+      ? null
+      : (layerOpener?.label ??
+        (chatFile && chatFile.surfaceId === model?.phoneLayer?.surfaceId
+          ? chatFile.openerLabel
+          : undefined));
   const region = regionId && model ? model.regions[regionId] : undefined;
   const regionPanes = region?.panes;
   // Resolve the tab inventory once in arrangement order. A preview entry
@@ -474,11 +496,31 @@ export function RegionPaneHost({
   // the instance ids do not change, so `reconcileRegionPaneHostDocument`
   // (ids only) is not what carries it.
   const { projectId, projectSlug, pending: projectPending } = useDockProject();
-  const chatFile = useChatFileOrigin();
+  // A shell keeps its folder when the chat beside it changes, so the Terminal
+  // tab keeps the Project it was opened in until somebody opens another.
+  const terminal = useTerminalProject();
+  const besideChat = usePageChat() !== null;
+  const holdsTerminal = panes.includes(TERMINAL_SURFACE);
+  const heldFor = useHeldTerminal(projectId);
+  const heldTerminal = holdsTerminal ? heldFor : null;
   const context = useMemo<RegionPaneContext>(
-    () => ({ projectId, projectSlug, chatFile }),
-    [projectId, projectSlug, chatFile],
+    () => ({
+      projectId,
+      projectSlug,
+      chatFile,
+      ...(heldTerminal
+        ? { held: new Map([[TERMINAL_SURFACE, heldTerminal]]) }
+        : {}),
+    }),
+    [heldTerminal, projectId, projectSlug, chatFile],
   );
+  const terminalShown =
+    holdsTerminal && selected === TERMINAL_SURFACE && region?.visible;
+  useEffect(() => {
+    if (!terminalShown || !projectId || !projectSlug) return;
+    if (!besideChat || !terminal)
+      setTerminalProject({ projectId, projectSlug });
+  }, [besideChat, projectId, projectSlug, terminal, terminalShown]);
   const document = useMemo(
     () => createRegionPaneHostDocument(documentId, panes, selected, context),
     [context, documentId, panes, selected],
@@ -567,6 +609,7 @@ export function RegionPaneHost({
           resolveRegionSurface(surfaceId)?.title ??
           surfaceId,
         tooltip,
+        icon: resolveRegionSurface(surfaceId)?.icon,
       })),
     [layoutTitles, paneEntries],
   );
@@ -598,6 +641,8 @@ export function RegionPaneHost({
         () => {
           if (!model.removePane(regionId, surfaceId)) return;
           if (surfaceId === 'device') promoteClosedDevicePane();
+          if (surfaceId === TERMINAL_SURFACE) setTerminalProject(null);
+          forgetTypedAddress(surfaceId);
           const related = relations.relationOf(surfaceId) !== undefined;
           if (forgetState || related) forgetRegionPaneState(surfaceId);
           if (related) void relations.forget(surfaceId);
@@ -672,6 +717,8 @@ export function RegionPaneHost({
     regionId && model && isDockRegion(regionId) && !projectPending
       ? regionId
       : undefined;
+  const layerIsHere =
+    regionId !== undefined && model?.phoneLayer?.region === regionId;
   return (
     <DockShell
       regionId={regionId}
@@ -686,6 +733,7 @@ export function RegionPaneHost({
           onMoveTab={regionId && model ? moveTab : undefined}
           onAddPane={chooserRegion ? openChooser : undefined}
           absorb={absorbRegionActions}
+          overChat={layerIsHere}
         >
           {layoutPaneIds.length > 0 ? (
             <LayoutPaneTitles
@@ -699,9 +747,7 @@ export function RegionPaneHost({
             tabs={tabs}
             selectedSurfaceId={selected}
             onSelectTab={selectTab}
-            onCloseTab={
-              regionId && model && tabs.length > 1 ? closePane : undefined
-            }
+            onCloseTab={regionId && model ? closePane : undefined}
             onReorderTab={reorderTab}
             onMoveTab={regionId && model ? moveTab : undefined}
             onAddPane={chooserRegion ? openChooser : undefined}
@@ -711,7 +757,7 @@ export function RegionPaneHost({
             trailingSlotRef={setTrailingSlot}
             regionActionsAbsorbed={regionActionsAbsorbed > 0}
             onBackToChat={
-              model?.phoneLayer && model.phoneLayer.region === regionId
+              model && layerIsHere
                 ? // Called, not passed: the click event must not become
                   // the layer close's continuation.
                   () => model.closePhoneLayer()
@@ -781,6 +827,12 @@ export function RegionPaneHost({
                       renderChatPane(instance, onRequestAuth, shellChrome)
                     ) : (
                       <LazyBoundary
+                        // A terminal's tabs and first shell are one Project's.
+                        key={
+                          surfaceId === TERMINAL_SURFACE
+                            ? instance.boundContext?.projectId
+                            : undefined
+                        }
                         load={
                           instance.instanceId.startsWith('plugin-pane:')
                             ? loadRegionPluginPane
@@ -812,13 +864,11 @@ export function RegionPaneHost({
             </div>
           ) : selected !== undefined ? (
             projectId === null ? (
-              <div className="dock-slot__body">
-                <Empty
-                  variant="compact"
-                  label="Choose a project for this dock"
-                  description={`Open a Project to use ${selectedTitle}.`}
-                />
-              </div>
+              <LazyBoundary
+                load={loadChoosePanelProject}
+                componentProps={{ tool: selectedTitle }}
+                surface={{ id: 'panel-project', label: 'the Project picker' }}
+              />
             ) : (
               <RegionPaneUnavailable
                 label={`${selectedTitle} is not available in this dock`}

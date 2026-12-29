@@ -714,7 +714,21 @@ describe('configureRuntimeRoutes: the station-control authority guard', () => {
       (option) => option.shape.type.value,
     );
     expect(types.length).toBeGreaterThan(0);
-    for (const type of types) {
+    // Deleting a chat is refused before anybody's scope is asked: it is a
+    // person's own act, so no agent deletes a chat of any Project, its own
+    // included.
+    expect(types).toContain('deleteConversation');
+    for (const threadId of ['op-thread-b', 'op-thread']) {
+      const refused = await fetch(`${base}/api/orchestration/commands`, {
+        method: 'POST',
+        headers: callerFor('op-codex', 'url-token'),
+        body: JSON.stringify({ type: 'deleteConversation', threadId }),
+      });
+      expect(refused.status).toBe(403);
+      expect(await refused.json()).toMatchObject({ code: 'person_only' });
+    }
+    expect(support.dispatched).toEqual([]);
+    for (const type of types.filter((type) => type !== 'deleteConversation')) {
       const thread = (threadId: string) =>
         type === 'adoptSession'
           ? { sourceThreadId: threadId }

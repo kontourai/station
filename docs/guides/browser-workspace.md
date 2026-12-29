@@ -213,7 +213,7 @@ touch screen. A pinch zooms your view without zooming the page. See
   your note, to the chat. Review the images and page data before sending.
 - If the chat accepts images only, Station adds the capture description and
   any note as labeled data after your existing draft. If the combined text
-  exceeds the saved-draft limit, nothing is attached. Save the image or use
+  exceeds the message limit, nothing is attached. Save the image or use
   a chat that accepts files.
 - **Record** captures a silent clip of up to 30 seconds. Save it as WebM,
   attach sampled frames to the chat, or add it to a Task.

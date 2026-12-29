@@ -18,14 +18,7 @@ import {
   useInfiniteQuery,
   useQuery,
 } from '@tanstack/react-query';
-import {
-  act,
-  cleanup,
-  render,
-  screen,
-  waitFor,
-  within,
-} from '@testing-library/react';
+import { act, cleanup, screen, waitFor, within } from '@testing-library/react';
 import { createRef, type ReactElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
@@ -33,6 +26,7 @@ import {
   FOLD_SESSION_CREATED_AT,
 } from '../../../tests/helpers/session-summary-fold-fixtures';
 import type { AgentSummary } from '../types';
+import { renderChatList as render } from './helpers/chat-list-providers';
 
 const NOW = Date.parse('2026-09-30T10:01:15.000Z');
 const CHAT_TAB = 'tab-1';
@@ -109,6 +103,8 @@ vi.mock('@kontourai/station-sdk', async (importOriginal) => ({
     };
   },
   useOrchestrationSessionsQuery: () => ({ data: SESSIONS }),
+  // The panel's own reads; each test fills the shared cache itself.
+  useConversationInventoryQuery: () => ({ data: undefined }),
   useProjectLayoutsQuery: () => ({ data: [] }),
   useReorderProjectsMutation: () => ({ mutate: vi.fn() }),
   useFeaturePreviewsQuery: () => ({ data: [] }),
@@ -166,7 +162,6 @@ function DockInbox({
       onOpenConversation={vi.fn()}
       onOpenSession={vi.fn()}
       onCloseChat={vi.fn()}
-      onOpenHistory={vi.fn()}
       now={NOW}
     />
   );
@@ -255,13 +250,18 @@ describe('open chat approval status in the dock and mobile inbox', () => {
       name: ROW_NAME,
     });
 
-    expect(statusTextIn(dock.container)).toBe('Needs you');
+    // The heading says that it needs them, the row what for.
+    expect(
+      within(dock.container).getByRole('region', { name: /^Needs you/ }),
+    ).toBeTruthy();
+    expect(statusTextIn(dock.container)).toBe('Needs approval');
     expect(within(dock.container).getByTestId('inbox-row').dataset.lane).toBe(
       'needsYou',
     );
+    // The session's own time: opening its chat just now does not renew it.
     expect(dockRow).toBe(
       within(dock.container).getByRole('button', {
-        name: /^Mismatch demo chat Project B Demo agent Needs you now$/,
+        name: /^Mismatch demo chat Demo agent, Claude Code Project B Needs approval 1m ago$/,
       }),
     );
     expect(
@@ -275,7 +275,7 @@ describe('open chat approval status in the dock and mobile inbox', () => {
     renderWithProviders(<MobileSwitcher />);
     const row = await screen.findByRole('button', { name: ROW_NAME });
     const sheet = row.closest('[data-testid="inbox-row"]') as HTMLElement;
-    expect(within(sheet).getByText('Needs you', STATUS_COPY)).toBeTruthy();
+    expect(within(sheet).getByText('Needs approval', STATUS_COPY)).toBeTruthy();
     expect(sheet.dataset.lane).toBe('needsYou');
   });
 
@@ -346,7 +346,7 @@ describe('inbox observation freshness', () => {
       </>,
     );
     await waitFor(() =>
-      expect(screen.getAllByText('Last known: Needs you')).toHaveLength(2),
+      expect(screen.getAllByText('Last known: Needs approval')).toHaveLength(2),
     );
     for (const row of screen.getAllByTestId('inbox-row-status')) {
       const tone =
@@ -357,9 +357,9 @@ describe('inbox observation freshness', () => {
     }
     await act(async () => screen.getByText('Read history').click());
     await waitFor(() =>
-      expect(screen.queryByText('Last known: Needs you')).toBeNull(),
+      expect(screen.queryByText('Last known: Needs approval')).toBeNull(),
     );
-    expect(screen.getAllByText('Needs you', STATUS_COPY)).toHaveLength(2);
+    expect(screen.getAllByText('Needs approval', STATUS_COPY)).toHaveLength(2);
   });
 
   it('a newer stream activity clears the failed read and stays current when an older pending read fails', async () => {
@@ -390,9 +390,9 @@ describe('inbox observation freshness', () => {
       </>,
       client,
     );
-    await screen.findByText('Last known: Needs you');
+    await screen.findByText('Last known: Needs approval');
     act(() => deliver(3));
-    expect(screen.getByText('Last known: Needs you')).toBeTruthy();
+    expect(screen.getByText('Last known: Needs approval')).toBeTruthy();
     let rejectRead!: (reason: Error) => void;
     historyRead.mockImplementationOnce(
       () =>
@@ -404,10 +404,10 @@ describe('inbox observation freshness', () => {
     try {
       act(() => deliver(4));
       await waitFor(() =>
-        expect(screen.queryByText('Last known: Needs you')).toBeNull(),
+        expect(screen.queryByText('Last known: Needs approval')).toBeNull(),
       );
       await act(async () => rejectRead(new Error('late failure')));
-      expect(screen.getByText('Needs you', STATUS_COPY)).toBeTruthy();
+      expect(screen.getByText('Needs approval', STATUS_COPY)).toBeTruthy();
     } finally {
       release();
     }
@@ -425,7 +425,7 @@ describe('inbox observation freshness', () => {
       </>,
       client,
     );
-    await screen.findByText('Last known: Needs you');
+    await screen.findByText('Last known: Needs approval');
     const release = ensureOrchestrationEventStream('http://test.local', client);
     try {
       act(() =>
@@ -447,9 +447,9 @@ describe('inbox observation freshness', () => {
         }),
       );
       await waitFor(() =>
-        expect(screen.queryByText('Last known: Needs you')).toBeNull(),
+        expect(screen.queryByText('Last known: Needs approval')).toBeNull(),
       );
-      expect(screen.getByText('Needs you', STATUS_COPY)).toBeTruthy();
+      expect(screen.getByText('Needs approval', STATUS_COPY)).toBeTruthy();
     } finally {
       release();
     }
@@ -472,7 +472,7 @@ describe('inbox observation freshness', () => {
     );
     // The failed reader belongs to another conversation, so T stays live.
     expect(
-      within(first.container).getByText('Needs you', STATUS_COPY),
+      within(first.container).getByText('Needs approval', STATUS_COPY),
     ).toBeTruthy();
     first.unmount();
     // AuthorityQueryProvider creates a distinct client for each verified
@@ -487,17 +487,20 @@ describe('inbox observation freshness', () => {
       </>,
       otherStation,
     );
-    await within(second.container).findByText('Last known: Needs you');
+    await within(second.container).findByText('Last known: Needs approval');
     const originalStation = renderWithProviders(<DockInbox />, client);
     expect(
-      within(originalStation.container).getByText('Needs you', STATUS_COPY),
+      within(originalStation.container).getByText(
+        'Needs approval',
+        STATUS_COPY,
+      ),
     ).toBeTruthy();
     const otherAuthority = new QueryClient({
       defaultOptions: { queries: { retry: false } },
     });
     const third = renderWithProviders(<DockInbox />, otherAuthority);
     expect(
-      within(third.container).getByText('Needs you', STATUS_COPY),
+      within(third.container).getByText('Needs approval', STATUS_COPY),
     ).toBeTruthy();
   });
 
@@ -536,7 +539,7 @@ describe('inbox observation freshness', () => {
         })
         .catch(() => {});
     });
-    expect(screen.getByText('Last known: Needs you')).toBeTruthy();
+    expect(screen.getByText('Last known: Needs approval')).toBeTruthy();
     const observer = new InfiniteQueryObserver(client, {
       queryKey: ['conversation-inventory'],
       initialPageParam: undefined as string | undefined,
@@ -558,11 +561,11 @@ describe('inbox observation freshness', () => {
     await act(async () => {
       await observer.fetchNextPage();
     });
-    expect(screen.getByText('Last known: Needs you')).toBeTruthy();
+    expect(screen.getByText('Last known: Needs approval')).toBeTruthy();
     await act(async () => {
       await observer.refetch();
     });
-    expect(screen.getByText('Needs you', STATUS_COPY)).toBeTruthy();
+    expect(screen.getByText('Needs approval', STATUS_COPY)).toBeTruthy();
   });
 
   it.each([false, true])(
@@ -630,7 +633,7 @@ describe('inbox observation freshness', () => {
         );
         expect(
           screen.getByText(
-            newerStream ? 'Needs you' : 'Last known: Needs you',
+            newerStream ? 'Needs approval' : 'Last known: Needs approval',
             STATUS_COPY,
           ),
         ).toBeTruthy();
@@ -696,12 +699,12 @@ it('successful older-history retry clears last-known rows', async () => {
   );
   await screen.findByText('Older available');
   await act(async () => screen.getByText('Older available').click());
-  await screen.findByText('Last known: Needs you');
+  await screen.findByText('Last known: Needs approval');
   await act(async () => screen.getByText('Older available').click());
   await screen.findByText('Older exhausted');
   expect(historyRead).toHaveBeenCalledTimes(3);
   expect(screen.queryByText('older page offline')).toBeNull();
-  expect(screen.queryByText('Last known: Needs you')).toBeNull();
+  expect(screen.queryByText('Last known: Needs approval')).toBeNull();
 });
 
 it('inventory notifications stay linear across conversation subscribers', async () => {
@@ -759,10 +762,10 @@ it('a failed row stays last known across unmount and same-sequence replay', asyn
   await waitFor(() => expect(historyRead).toHaveBeenCalledTimes(1));
   historyRead.mockRejectedValueOnce(new Error('offline'));
   await act(async () => screen.getByText('Read history').click());
-  await screen.findByText('Last known: Needs you');
+  await screen.findByText('Last known: Needs approval');
   view.unmount();
   renderWithProviders(<DockInbox />, client);
-  expect(screen.getByText('Last known: Needs you')).toBeTruthy();
+  expect(screen.getByText('Last known: Needs approval')).toBeTruthy();
   act(() =>
     observation.streamObserved({
       ...SESSIONS[0]!.conversationActivity!,
@@ -770,7 +773,7 @@ it('a failed row stays last known across unmount and same-sequence replay', asyn
       asOfSequence: 3,
     }),
   );
-  expect(screen.getByText('Last known: Needs you')).toBeTruthy();
+  expect(screen.getByText('Last known: Needs approval')).toBeTruthy();
   act(() =>
     observation.streamObserved({
       ...SESSIONS[0]!.conversationActivity!,
@@ -778,7 +781,7 @@ it('a failed row stays last known across unmount and same-sequence replay', asyn
       asOfSequence: 4,
     }),
   );
-  expect(screen.queryByText('Last known: Needs you')).toBeNull();
+  expect(screen.queryByText('Last known: Needs approval')).toBeNull();
 });
 
 it('older-history recovery cannot clear a failing main history reader', async () => {
@@ -806,15 +809,15 @@ it('older-history recovery cannot clear a failing main history reader', async ()
   await screen.findByText('Probe older');
   historyRead.mockRejectedValueOnce(new Error('independent reader offline'));
   renderWithProviders(<HistoryReader />, client);
-  await screen.findByText('Last known: Needs you');
+  await screen.findByText('Last known: Needs approval');
   historyRead.mockRejectedValueOnce(new Error('older offline'));
   await act(async () => screen.getByText('Probe older').click());
   historyRead.mockResolvedValueOnce(historyPage);
   await act(async () => screen.getByText('Probe older').click());
-  expect(screen.getByText('Last known: Needs you')).toBeTruthy();
+  expect(screen.getByText('Last known: Needs approval')).toBeTruthy();
   historyRead.mockResolvedValueOnce(historyPage);
   await act(async () => screen.getByText('Read history').click());
-  expect(screen.queryByText('Last known: Needs you')).toBeNull();
+  expect(screen.queryByText('Last known: Needs approval')).toBeNull();
 });
 
 it('inventory removal drops tracked records and refresh leaves untracked conversations alone', async () => {
@@ -822,7 +825,7 @@ it('inventory removal drops tracked records and refresh leaves untracked convers
   const observation = workObservation(client);
   const view = renderWithProviders(<DockInbox />, client);
   act(() => observation.failed('T'));
-  expect(screen.getByText('Last known: Needs you')).toBeTruthy();
+  expect(screen.getByText('Last known: Needs approval')).toBeTruthy();
   view.unmount();
   await client.fetchQuery({
     queryKey: ['conversation-inventory'],
@@ -842,7 +845,7 @@ it('inventory removal drops tracked records and refresh leaves untracked convers
   expect(observation.unavailable('T')).toBeUndefined();
   expect(observation.unavailable('untracked')).toBeUndefined();
   const remount = renderWithProviders(<DockInbox />, client);
-  expect(screen.queryByText('Last known: Needs you')).toBeNull();
+  expect(screen.queryByText('Last known: Needs approval')).toBeNull();
   remount.unmount();
   client.clear();
 });
@@ -855,17 +858,17 @@ it('clearing the query cache releases retained observation failures and fences',
     observation.observed('T', 100);
     observation.failed('T');
   });
-  expect(screen.getByText('Last known: Needs you')).toBeTruthy();
+  expect(screen.getByText('Last known: Needs approval')).toBeTruthy();
   view.unmount();
   client.clear();
   expect(observation.unavailable('T')).toBeUndefined();
   renderWithProviders(<DockInbox />, client);
-  expect(screen.queryByText('Last known: Needs you')).toBeNull();
+  expect(screen.queryByText('Last known: Needs approval')).toBeNull();
   act(() => observation.failed('T'));
-  expect(screen.getByText('Last known: Needs you')).toBeTruthy();
+  expect(screen.getByText('Last known: Needs approval')).toBeTruthy();
   act(() => client.clear());
   expect(observation.unavailable('T')).toBeUndefined();
-  expect(screen.queryByText('Last known: Needs you')).toBeNull();
+  expect(screen.queryByText('Last known: Needs approval')).toBeNull();
 });
 
 it('a healthy inventory read cannot clear a failed sessions observation', async () => {
@@ -883,7 +886,7 @@ it('a healthy inventory read cannot clear a failed sessions observation', async 
       })
       .catch(() => {});
   });
-  expect(screen.getByText('Last known: Needs you')).toBeTruthy();
+  expect(screen.getByText('Last known: Needs approval')).toBeTruthy();
   await act(async () => {
     await client.fetchQuery({
       queryKey: ['conversation-inventory'],
@@ -894,14 +897,14 @@ it('a healthy inventory read cannot clear a failed sessions observation', async 
       }),
     });
   });
-  expect(screen.getByText('Last known: Needs you')).toBeTruthy();
+  expect(screen.getByText('Last known: Needs approval')).toBeTruthy();
   await act(async () => {
     await client.fetchQuery({
       queryKey: ['orchestration-sessions'],
       queryFn: async () => SESSIONS,
     });
   });
-  expect(screen.queryByText('Last known: Needs you')).toBeNull();
+  expect(screen.queryByText('Last known: Needs approval')).toBeNull();
   client.clear();
 });
 
@@ -911,7 +914,7 @@ it('inventory omission preserves a failed open chat until its final mounted read
   historyRead.mockRejectedValueOnce(new Error('history offline'));
   const reader = renderWithProviders(<HistoryReader />, client);
   const dock = renderWithProviders(<DockInbox />, client);
-  await screen.findByText('Last known: Needs you');
+  await screen.findByText('Last known: Needs approval');
   await act(async () => {
     await client.fetchQuery({
       queryKey: ['conversation-inventory'],
@@ -921,7 +924,7 @@ it('inventory omission preserves a failed open chat until its final mounted read
     });
   });
   expect(screen.getByRole('button', { name: ROW_NAME })).toBeTruthy();
-  expect(screen.getByText('Last known: Needs you')).toBeTruthy();
+  expect(screen.getByText('Last known: Needs approval')).toBeTruthy();
   dock.unmount();
   // A mounted history reader still owns the failure even without a status row.
   expect(observation.unavailable('T')).toBe(true);
@@ -961,7 +964,7 @@ it('stream evidence supersedes each failed reader at its own watermark', async (
   );
   historyRead.mockRejectedValueOnce(new Error('history offline'));
   await act(async () => screen.getByText('Read history').click());
-  await screen.findByText('Last known: Needs you');
+  await screen.findByText('Last known: Needs approval');
   const resolution = {
     status: 'resolved',
     conversation: {
@@ -991,7 +994,7 @@ it('stream evidence supersedes each failed reader at its own watermark', async (
     );
   });
   // A successful open read at 20 does not recover history's failure at 10.
-  expect(screen.getByText('Last known: Needs you')).toBeTruthy();
+  expect(screen.getByText('Last known: Needs approval')).toBeTruthy();
   openRead.mockRejectedValueOnce(new Error('open offline'));
   await act(async () => {
     await expect(
@@ -1019,7 +1022,7 @@ it('stream evidence supersedes each failed reader at its own watermark', async (
     });
   try {
     act(() => stream(15));
-    expect(screen.getByText('Last known: Needs you')).toBeTruthy();
+    expect(screen.getByText('Last known: Needs approval')).toBeTruthy();
     openRead.mockResolvedValueOnce(resolution);
     await act(async () => {
       await resolveConversationOpenAuthoritatively(
@@ -1028,7 +1031,7 @@ it('stream evidence supersedes each failed reader at its own watermark', async (
         observation,
       );
     });
-    expect(screen.queryByText('Last known: Needs you')).toBeNull();
+    expect(screen.queryByText('Last known: Needs approval')).toBeNull();
     expect(screen.getByRole('alert').textContent).toBe('history offline');
     // With both sources failing again, 25 exceeds both failure watermarks.
     historyRead.mockRejectedValueOnce(new Error('history offline'));
@@ -1043,10 +1046,10 @@ it('stream evidence supersedes each failed reader at its own watermark', async (
         ),
       ).rejects.toThrow('open offline');
     });
-    expect(screen.getByText('Last known: Needs you')).toBeTruthy();
+    expect(screen.getByText('Last known: Needs approval')).toBeTruthy();
     act(() => stream(25));
-    expect(screen.queryByText('Last known: Needs you')).toBeNull();
-    expect(screen.getByText('Needs you', STATUS_COPY)).toBeTruthy();
+    expect(screen.queryByText('Last known: Needs approval')).toBeNull();
+    expect(screen.getByText('Needs approval', STATUS_COPY)).toBeTruthy();
     expect(screen.getByRole('alert').textContent).toBe('history offline');
   } finally {
     release();
@@ -1087,7 +1090,7 @@ it('a released open reader cannot recreate a record after dock and picker releas
   expect(o.unavailable('T')).toBe(true);
   open.unmount();
   expect(o.unavailable('T')).toBe(true);
-  expect(screen.getByText('Last known: Needs you')).toBeTruthy();
+  expect(screen.getByText('Last known: Needs approval')).toBeTruthy();
   picker.unmount();
   expect(o.unavailable('T')).toBeUndefined();
   // Settle after the last reference was released: it must not recreate an orphan.
@@ -1204,17 +1207,17 @@ it('pending history and partial stream produce the same current status in both c
             }),
           }),
         );
-        expect(screen.getByText('Last known: Needs you')).toBeTruthy();
+        expect(screen.getByText('Last known: Needs approval')).toBeTruthy();
         if (settleAfterStream)
           await act(async () => rejectOlder(new Error('late older failure')));
         act(() => o.observed('T', 20, 'open'));
         expect(screen.getByRole('alert').textContent).toBe(
           'late older failure',
         );
-        expect(screen.queryByText('Last known: Needs you')).toBeNull();
+        expect(screen.queryByText('Last known: Needs approval')).toBeNull();
         finalStates.push({
           unavailable: o.unavailable('T'),
-          status: screen.getByText('Needs you', STATUS_COPY).textContent,
+          status: screen.getByText('Needs approval', STATUS_COPY).textContent,
           historyError: screen.getByRole('alert').textContent,
         });
       } finally {
@@ -1351,14 +1354,14 @@ describe('stream epoch changes', () => {
       ).toBe(1);
       historyRead.mockRejectedValueOnce(new Error('new epoch history offline'));
       history = renderWithProviders(<HistoryReader />, client);
-      await screen.findByText('Last known: Needs you');
+      await screen.findByText('Last known: Needs approval');
       act(() => sendActivity(2));
       expect(
         activeChatsStore.getSnapshot()[CHAT_TAB]?.conversationActivity
           ?.asOfSequence,
       ).toBe(2);
-      expect(screen.queryByText('Last known: Needs you')).toBeNull();
-      expect(screen.getByText('Needs you', STATUS_COPY)).toBeTruthy();
+      expect(screen.queryByText('Last known: Needs approval')).toBeNull();
+      expect(screen.getByText('Needs approval', STATUS_COPY)).toBeTruthy();
       expect(screen.getByRole('alert').textContent).toBe(
         'new epoch history offline',
       );
@@ -1398,14 +1401,14 @@ describe('stream epoch changes', () => {
         if (outcome === 'success') {
           historyRead.mockRejectedValueOnce(new Error('new epoch failure'));
           newHistory = renderWithProviders(<HistoryReader />, client);
-          await screen.findByText('Last known: Needs you');
+          await screen.findByText('Last known: Needs approval');
           await act(async () => resolveOld({ ...historyPage, watermark: 100 }));
-          expect(screen.getByText('Last known: Needs you')).toBeTruthy();
+          expect(screen.getByText('Last known: Needs approval')).toBeTruthy();
         } else {
-          expect(screen.queryByText('Last known: Needs you')).toBeNull();
+          expect(screen.queryByText('Last known: Needs approval')).toBeNull();
           await act(async () => rejectOld(new Error('old epoch failure')));
-          expect(screen.queryByText('Last known: Needs you')).toBeNull();
-          expect(screen.getByText('Needs you', STATUS_COPY)).toBeTruthy();
+          expect(screen.queryByText('Last known: Needs approval')).toBeNull();
+          expect(screen.getByText('Needs approval', STATUS_COPY)).toBeTruthy();
         }
       } finally {
         oldHistory?.unmount();
@@ -1426,13 +1429,13 @@ describe('stream epoch changes', () => {
       act(() => sendSnapshot('retained-old', 100));
       historyRead.mockRejectedValueOnce(new Error('unrecovered history'));
       history = renderWithProviders(<HistoryReader />, client);
-      await screen.findByText('Last known: Needs you');
+      await screen.findByText('Last known: Needs approval');
       // The replacement snapshot carries no activity for this conversation.
       act(() => sendSnapshot('retained-new', 1, false));
-      expect(screen.getByText('Last known: Needs you')).toBeTruthy();
+      expect(screen.getByText('Last known: Needs approval')).toBeTruthy();
       act(() => sendActivity(2));
-      expect(screen.queryByText('Last known: Needs you')).toBeNull();
-      expect(screen.getByText('Needs you', STATUS_COPY)).toBeTruthy();
+      expect(screen.queryByText('Last known: Needs approval')).toBeNull();
+      expect(screen.getByText('Needs approval', STATUS_COPY)).toBeTruthy();
       expect(screen.getByRole('alert').textContent).toBe('unrecovered history');
     } finally {
       history?.unmount();
@@ -1509,9 +1512,9 @@ describe('stream epoch changes', () => {
         await act(async () => resolveOld(oldPage()));
         historyRead.mockRejectedValueOnce(new Error('fresh history failed'));
         newHistory = renderWithProviders(<HistoryReader />, client);
-        await screen.findByText('Last known: Needs you');
+        await screen.findByText('Last known: Needs approval');
         act(() => sendActivity(2));
-        expect(screen.queryByText('Last known: Needs you')).toBeNull();
+        expect(screen.queryByText('Last known: Needs approval')).toBeNull();
         expect(
           activeChatsStore.getSnapshot()[CHAT_TAB]?.conversationActivity
             ?.asOfSequence,
@@ -1611,9 +1614,9 @@ describe('stream epoch changes', () => {
         });
         historyRead.mockRejectedValueOnce(new Error('fresh history failed'));
         history = renderWithProviders(<HistoryReader />, client);
-        await screen.findByText('Last known: Needs you');
+        await screen.findByText('Last known: Needs approval');
         act(() => sendActivity(2));
-        expect(screen.queryByText('Last known: Needs you')).toBeNull();
+        expect(screen.queryByText('Last known: Needs approval')).toBeNull();
         expect(
           activeChatsStore.getSnapshot()[CHAT_TAB]?.conversationActivity
             ?.asOfSequence,
@@ -1730,9 +1733,9 @@ describe('stream epoch changes', () => {
         retiredFeed = renderWithProviders(<RetiredFeed />, client);
         historyRead.mockRejectedValueOnce(new Error('fresh history failed'));
         history = renderWithProviders(<HistoryReader />, client);
-        await screen.findByText('Last known: Needs you');
+        await screen.findByText('Last known: Needs approval');
         act(() => sendActivity(2));
-        expect(screen.queryByText('Last known: Needs you')).toBeNull();
+        expect(screen.queryByText('Last known: Needs approval')).toBeNull();
         expect(
           activeChatsStore.getSnapshot()[CHAT_TAB]?.conversationActivity
             ?.asOfSequence,
@@ -1932,7 +1935,7 @@ it('older read begun after epoch replacement captures the current activity fence
     await act(async () => {
       await history.loadOlder();
     });
-    await screen.findByText('Last known: Needs you');
+    await screen.findByText('Last known: Needs approval');
     act(() =>
       streams.get('http://test.local')!({
         event: 'orchestration:activity',
@@ -1945,7 +1948,7 @@ it('older read begun after epoch replacement captures the current activity fence
         }),
       }),
     );
-    expect(screen.queryByText('Last known: Needs you')).toBeNull();
+    expect(screen.queryByText('Last known: Needs approval')).toBeNull();
     expect(
       activeChatsStore.getSnapshot()[CHAT_TAB]?.conversationActivity
         ?.asOfSequence,

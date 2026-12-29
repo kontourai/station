@@ -3,7 +3,6 @@ import { groupMobileActivity } from '../components/chat-dock/mobile-activity-gro
 import { HOME_LIFECYCLE_LABELS } from '../utils/lifecycle-priority';
 import {
   computeStableActiveOrder,
-  foldRepeatedTasks,
   type HomeLaneItem,
   isTerminalLifecycle,
   orderItemsByKeys,
@@ -70,7 +69,7 @@ it('places each family at its first highest-priority member and keeps snoozed ch
 });
 
 describe('ready local delegation completion', () => {
-  it('shares an unread result across both shelves and returns a read result to open work', () => {
+  it('shares an unread result across both shelves and files a read result with the finished work', () => {
     const now = 24 * 60 * 60 * 1000;
     const result = item({
       id: 'task:unseen-delegation',
@@ -109,7 +108,7 @@ describe('ready local delegation completion', () => {
 
     const read = { ...result, unread: false };
     expect(partition([read]).idle).toEqual([read]);
-    expect(grouped([read], 'Idle')).toEqual([read]);
+    expect(grouped([read], 'Earlier')).toEqual([read]);
   });
 });
 
@@ -213,7 +212,7 @@ describe('computeStableActiveOrder (AC1 ordering invariant)', () => {
     expect(order).toEqual(['a', 'c']);
 
     // If b later returns (e.g. woke from snooze) it re-enters as new, at top.
-    order = computeStableActiveOrder(order, [a, c, b]);
+    order = computeStableActiveOrder(order, [a, c, b], new Set(['b']));
     expect(order).toEqual(['b', 'a', 'c']);
   });
 });
@@ -552,22 +551,36 @@ describe('desktop/mobile lane agreement (station#3227 A6)', () => {
     const desktop = desktopPartition();
     expect(mobileIds('needsYou')).toEqual(ids(desktop.needsYou));
     expect(mobileIds('running')).toEqual(ids(desktop.running));
-    expect(mobileIds('idle')).toEqual(ids(desktop.idle));
     expect(mobileIds('settled')).toEqual(ids(desktop.recentlyFinished));
     expect(mobileIds('snoozed')).toEqual(ids(desktop.snoozed));
-    expect(mobileIds('earlier')).toEqual(ids(desktop.settled));
+    // The inbox keeps "Not started" for what nobody has begun; desktop's
+    // resting rows stand among the finished ones there, in order of age.
+    expect(mobileIds('idle')).toEqual([]);
+    const resting = ids(desktop.idle);
+    expect(mobileIds('earlier').filter((id) => !resting.includes(id))).toEqual(
+      ids(desktop.settled),
+    );
+    expect(mobileIds('earlier').filter((id) => resting.includes(id))).toEqual(
+      resting,
+    );
   });
 
-  it('the live lanes split by what is happening — idle/unanswerable work is Idle, not Running, and terminal work is never live', () => {
+  it('the live lanes split by what is happening — resting and unanswerable work is never live, and terminal work is never live', () => {
     expect(mobileIds('needsYou')).toEqual(['attention']);
     expect(mobileIds('running')).toEqual(['running']);
-    expect(mobileIds('idle')).toEqual(['ready', 'idle-recent', 'unanswerable']);
+    expect(mobileIds('idle')).toEqual([]);
     expect(mobileIds('settled')).toEqual([
       'fresh-done',
       'conv-unseen',
       'fresh-failed',
     ]);
-    expect(mobileIds('earlier')).toEqual(['old-done', 'conv-acked']);
+    expect(mobileIds('earlier')).toEqual([
+      'ready',
+      'idle-recent',
+      'unanswerable',
+      'old-done',
+      'conv-acked',
+    ]);
   });
 
   it('both surfaces settle non-conversation terminal work at the SAME shared linger boundary', () => {
@@ -732,78 +745,5 @@ describe('withStableIds (AC1 identity-alias fix, review finding)', () => {
     expect(local.stableId).toBe('thread-1');
     expect(remote.stableId).toBe('remote:env-a:thread-1');
     expect(local.stableId).not.toBe(remote.stableId);
-  });
-});
-
-describe('foldRepeatedTasks', () => {
-  const review = (id: string, over: Partial<HomeWorkItem> = {}) =>
-    item({
-      id,
-      kind: 'task',
-      kindLabel: 'Task · In review',
-      title: 'Automation: Main qualification red',
-      projectSlug: 'station',
-      projectLabel: 'station',
-      agentLabel: 'main-repair',
-      lifecycleLabel: 'Needs attention',
-      ...over,
-    });
-
-  it('folds the Tasks a row cannot tell apart at the first one, and keeps every Task', () => {
-    const chat = item({
-      id: 'chat',
-      title: 'Automation: Main qualification red',
-    });
-    const folds = foldRepeatedTasks([
-      review('a'),
-      chat,
-      review('b'),
-      review('c'),
-    ]);
-    expect(folds.map((fold) => fold.items.map((task) => task.id))).toEqual([
-      ['a', 'b', 'c'],
-      ['chat'],
-    ]);
-    // The same key whichever Task leads, so an open fold stays open.
-    expect(foldRepeatedTasks([review('c'), review('a')])[0].key).toBe(
-      folds[0].key,
-    );
-    expect(folds[1].key).toBe('chat');
-  });
-
-  it('keeps apart Tasks that differ in a fact the row shows', () => {
-    const folds = foldRepeatedTasks([
-      review('a'),
-      review('status', { kindLabel: 'Task · Blocked' }),
-      review('project', { projectSlug: 'other', projectLabel: 'other' }),
-      review('agent', { agentLabel: 'triage' }),
-      review('title', { title: 'Automation: Nightly red' }),
-    ]);
-    expect(folds.map((fold) => fold.key)).toEqual([
-      'a',
-      'status',
-      'project',
-      'agent',
-      'title',
-    ]);
-  });
-
-  it('never folds chats, and leaves a Task the host holds out on its own row', () => {
-    const chats = [
-      item({ id: 'one', title: 'Continue' }),
-      item({ id: 'two', title: 'Continue' }),
-    ];
-    expect(foldRepeatedTasks(chats).map((fold) => fold.key)).toEqual([
-      'one',
-      'two',
-    ]);
-    const folds = foldRepeatedTasks(
-      [review('a'), review('asked'), review('c')],
-      (task) => task.id === 'asked',
-    );
-    expect(folds.map((fold) => fold.items.map((task) => task.id))).toEqual([
-      ['a', 'c'],
-      ['asked'],
-    ]);
   });
 });

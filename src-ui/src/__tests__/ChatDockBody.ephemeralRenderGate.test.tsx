@@ -150,6 +150,7 @@ const appearanceHook = (id: string) =>
 
 function buildChatInput(): Parameters<typeof ChatDockBody>[0]['chatInput'] {
   return {
+    askParent: async () => ({ kind: 'queued' }),
     canSendLiveImages: false,
     quotes: [],
     quotedDraftText: '',
@@ -166,6 +167,8 @@ function buildChatInput(): Parameters<typeof ChatDockBody>[0]['chatInput'] {
     attachmentStages: [],
     sendBlockedReason: undefined,
     attachmentNotice: undefined,
+    textFromBefore: false,
+    textHasNoRoom: false,
     attachUnavailableReason: undefined,
     removalUnblocksSend: false,
     modelSelectionReason: undefined,
@@ -245,19 +248,16 @@ describe('ChatDockBody ephemeral render gate (station#1292)', () => {
     });
     const onNewChat = vi.fn();
     const input = buildChatInput();
-    const setShowStatsPanel = vi.fn();
     const tree = (draft: string, newChat = onNewChat) => (
       <QueryClientProvider client={queryClient}>
         <ChatDockBody
           activeSession={session}
           chatFontSize={14}
           dockHeight={400}
-          showStatsPanel={false}
           modelSupportsAttachments={false}
           fileAttachmentsSupported={false}
           availableModels={[]}
           chatInput={{ ...input, input: draft }}
-          setShowStatsPanel={setShowStatsPanel}
           onNewChat={newChat}
         />
       </QueryClientProvider>
@@ -324,12 +324,10 @@ describe('ChatDockBody ephemeral render gate (station#1292)', () => {
           activeSession={session}
           chatFontSize={14}
           dockHeight={400}
-          showStatsPanel={false}
           modelSupportsAttachments={false}
           fileAttachmentsSupported={false}
           availableModels={[]}
           chatInput={buildChatInput()}
-          setShowStatsPanel={vi.fn()}
         />
       </QueryClientProvider>,
     );

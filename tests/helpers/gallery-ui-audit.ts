@@ -48,8 +48,9 @@ const TOUCH_LAYOUT_MAX_WIDTH = 600;
  * over its own content is reported. Content outside an open modal, and
  * content under a full-viewport scrim while a dialog is shown, is exempt
  * too. A control an independently scrolling pane can bring fully clear of
- * the layer's top edge is credited with that reach; no other scroll
- * position is credited.
+ * the layer's top edge is credited with that reach, whether the pane ends
+ * above the layer or keeps room at its own end; no other scroll position is
+ * credited.
  */
 const OCCLUSION_AUDIT = `(() => {
   ${STABLE_ANCHOR_SOURCE}
@@ -79,7 +80,7 @@ const OCCLUSION_AUDIT = `(() => {
     for (let ancestor = control.parentElement; ancestor && ancestor !== document.body; ancestor = ancestor.parentElement) {
       const style = getComputedStyle(ancestor), pane = ancestor.getBoundingClientRect();
       const listBoundary = Math.min(pane.bottom, d.top);
-      const endsAboveLayer = pane.bottom <= d.top + 1;
+      const endsAboveLayer = pane.bottom - (parseFloat(style.paddingBottom) || 0) <= d.top + 1;
       const settingsList = control.closest('.settings__section') !== null;
       if (!pinned && (style.overflowY === 'auto' || style.overflowY === 'scroll') &&
           ancestor.scrollHeight > ancestor.clientHeight &&

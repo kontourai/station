@@ -26,6 +26,7 @@ import {
 } from '@kontourai/station-contracts/runtime-events';
 import { INTERNAL_SESSION_READ_SCOPE } from '@kontourai/station-contracts/tenancy';
 import { unframeAgentMessage } from '@kontourai/station-shared/agent-message-frame';
+import { TURN_INTERRUPTED_MESSAGE } from '@kontourai/station-shared/runtime-event-projection';
 import { Hono } from 'hono';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import {
@@ -1602,6 +1603,7 @@ describe('delegated task result delivery (#3158)', () => {
         eventId: 'turn-interrupted-abort:boundary-1',
         turnId: 'child-turn-1',
         recoveryTerminal: true,
+        reason: TURN_INTERRUPTED_MESSAGE,
       });
       emit(h, CHILD, 'session.state-changed', {
         sessionState: 'needs_input',
@@ -1614,7 +1616,7 @@ describe('delegated task result delivery (#3158)', () => {
       expect(h.starts).toHaveLength(1);
       expect(h.starts[0]!.parentConversationId).toBe(PARENT);
       expect(h.starts[0]!.text).toContain(
-        'was interrupted when Station restarted, before it finished',
+        'was interrupted. Station restarted while this was running.',
       );
       // Its text cannot be attributed to this run, so none is quoted.
       expect(h.starts[0]!.text).not.toContain('half done');
