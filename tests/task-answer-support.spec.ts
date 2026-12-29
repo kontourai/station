@@ -306,11 +306,7 @@ function json(data: unknown) {
   return { contentType: 'application/json', body: JSON.stringify(data) };
 }
 
-/** Whether no part of any matched element is inside the viewport. */
-/**
- * A Task opens on Chat; Kept answers (Answer details) and the Basis host share
- * the Details tab, as the reveal contract (#3883) requires.
- */
+/** Answer details and the Basis host share the Details tab (#3883). */
 async function openAnswerDetails(page: Page) {
   await page.getByRole('tab', { name: 'Details', exact: true }).click();
   const answerDetails = page
@@ -326,6 +322,7 @@ async function openAnswerDetails(page: Page) {
       .click();
 }
 
+/** Whether no part of any matched element is inside the viewport. */
 function outOfView(target: Locator): Promise<boolean> {
   return target.evaluateAll((nodes) =>
     nodes.every((node) => {
@@ -1061,6 +1058,14 @@ test('renders an exact answer-support projection in the real Task workspace DOM'
   await expect(
     page.getByRole('button', { name: STATION_CHIP_NAME }),
   ).toBeVisible();
+  await page.getByRole('tab', { name: 'Overview', exact: true }).click();
+  const results = page.getByRole('region', { name: 'Task results' });
+  await expect(
+    results.getByRole('button', {
+      name: 'Exact answer with explicit support.',
+    }),
+  ).toBeVisible();
+  await expect(results.getByText('Linked claim · verified')).toBeVisible();
   await openAnswerDetails(page);
   const answerReference = page.locator('.task-workspace__answer-reference');
   await expect(answerReference).toHaveCount(1);

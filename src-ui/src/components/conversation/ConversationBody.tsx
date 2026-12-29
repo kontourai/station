@@ -2841,6 +2841,7 @@ function LiveConversationBody({
       {activeSession.unsentMessages?.length ? (
         <LazyBoundary
           load={loadUnsentMessages}
+          surface={{ id: 'unsent-messages', label: 'your unsent messages' }}
           pending={null}
           componentProps={{
             sessionId: activeSession.id,
@@ -2859,6 +2860,8 @@ function LiveConversationBody({
           // two ids can match, so terminal notes need a separate key space.
           key={`queue:${activeSession.id}`}
           load={loadConversationInboxMessages}
+          quiet={!activeSession.queuedMessages.length && !outboxRows}
+          surface={{ id: 'waiting-messages', label: 'your waiting messages' }}
           pending={null}
           componentProps={{
             conversationId: activeSession.replay
@@ -3395,7 +3398,7 @@ function LiveConversationBody({
               chatInput.currentModel,
             ])}
             load={loadLiveChatPort}
-            pending={null}
+            quiet
             componentProps={{
               scope: visualScope,
               sessionId: activeSession.id,
@@ -3428,7 +3431,10 @@ function LiveConversationBody({
         <LazyBoundary
           key={visualKey}
           load={loadVisualAssistance}
-          pending={null}
+          opens={{
+            title: 'Ask about a screen',
+            closeLabel: 'Close visual assistance',
+          }}
           componentProps={{
             apiBase,
             sessionId: activeSession.id,
@@ -3792,6 +3798,7 @@ function LiveConversationBody({
       ) : activeSession.replay ? (
         <LazyBoundary
           load={loadReplayTransport}
+          surface={{ id: 'replay-controls', label: 'replay controls' }}
           pending={null}
           componentProps={{ sessionId: activeSession.id }}
         />
@@ -3807,7 +3814,7 @@ function LiveConversationBody({
           {signingIn && (
             <LazyBoundary
               load={loadChatSignIn}
-              pending={null}
+              opens={{ title: 'Sign in again', closeLabel: 'Close sign in' }}
               componentProps={{
                 engineId: signingIn,
                 engineName: refusingEngineLabel ?? 'this engine',
@@ -4354,6 +4361,7 @@ function LiveConversationBody({
                   ])}
                   load={loadChatVoiceCall}
                   pending={null}
+                  unavailable={() => null}
                   componentProps={{
                     agent,
                     busy: isExecutionActive || turnInFlight,

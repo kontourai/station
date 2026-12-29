@@ -335,7 +335,9 @@ network first, falling back on network failure or a 502/503/504 response. Auth r
 passed through. The fallback marker opens the local reader even when the browser
 link stays online; **Reconnect** loads current server HTML. APIs, SSE, auth routes,
 query-bearing URLs, mutations and authorization-bearing requests are not cached.
-Hashed assets use cache-first storage after anonymous fetches. Which assets are
+Hashed assets use cache-first storage after anonymous fetches. When storage takes
+longer than a second, the network is asked as well and the first whole file
+answers. Only a complete answer is stored. Which assets are
 hashed, and the fallback's policy, come from
 [ui-document-policy](../../packages/shared/src/ui-document-policy.ts): the
 listener applies the same pattern and policy, with its per-request script nonce,
@@ -349,14 +351,17 @@ batches of four. This best-effort download skips Save-Data connections.
 Other lazy chunks are cached when first opened online. New build workers
 activate immediately and remove older shell caches; registration bypasses the
 HTTP worker cache and checks for updates at launch and on returning to the tab.
-When the controller changes, the open page offers **Reload to update** in a row
-above the workspace. You choose when to reload. While you are offline,
+When the controller changes, the open page compares its own files with the ones
+the server's page names. If they differ, it offers **Reload to update** in a row
+above the workspace. A page that already loaded the new build shows nothing. You
+choose when to reload. While you are offline,
 **Read saved copies** gets its own row. Workspace controls and an open phone
 Chat dock start below both rows. On a short phone screen, the dock can cover
 the notices while the keyboard is open to keep the composer visible.
 
 A page loaded from the anonymous fallback reloads on reconnect to obtain the
-current runtime bootstrap. Ordinary navigations always request fresh HTML.
+current runtime bootstrap. Once somebody has used it, it says **Online
+again** instead, with **Reload** beside it. Ordinary navigations always request fresh HTML.
 
 The web build also links a web app manifest, so a phone can install Station.
 Native shells and the dev server load the same document under a policy without

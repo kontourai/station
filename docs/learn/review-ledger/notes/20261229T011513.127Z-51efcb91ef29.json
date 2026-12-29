@@ -1,0 +1,7 @@
+{
+  "revision": "20933180452bcdfd2a73fd1e8571572272c0fe9c",
+
+  "notes": [
+    {"path":"docs/architecture/modules/workspace-surfaces.md","note":"Checked Task workspace composition and the Basis host in Details. Both entry points open the same exact answer reference. Verified the second of two turns in the mounted host.","inputs":["docs/architecture/modules/workspace-surfaces.md","src-ui/src/__tests__/TaskWorkspaceView.test.tsx","src-ui/src/views/TaskWorkspaceView.tsx"]}
+  ]
+}

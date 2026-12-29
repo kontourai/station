@@ -1,7 +1,4 @@
-import {
-  createTaskAnswerBasisPaneInstance,
-  createWholeTaskBasisPaneInstance,
-} from '@kontourai/station-basis-pane/workspace-basis-pane';
+import { createWholeTaskBasisPaneInstance } from '@kontourai/station-basis-pane/workspace-basis-pane';
 import { isSupportedTurnProvenanceEnvelope } from '@kontourai/station-contracts/turn-provenance';
 import {
   type TaskTurnReferenceProjection,
@@ -23,6 +20,7 @@ import { markdownPreviewLine } from '../../utils/markdownPreviewLine';
 import { formatDateTime } from '../../utils/relativeTime';
 import { describeStationFailure } from '../../utils/stationFailure';
 import { useBasisPaneLauncher } from '../../workspace-panes/BasisPaneLauncher';
+import { InspectAnswerEvidence } from './InspectAnswerEvidence';
 
 type AvailableReference = Extract<
   TaskTurnReferenceProjection,
@@ -169,26 +167,11 @@ export function TaskTurnReferenceView({
                           <span>{answeredAt(reference)}</span>
                         )}
                       </button>
-                      <Button
-                        size="sm"
-                        onClick={(event) =>
-                          openBasis(
-                            createTaskAnswerBasisPaneInstance(
-                              projectId,
-                              taskId,
-                              reference.id,
-                            ),
-                            {
-                              kind: 'task-answer',
-                              taskId,
-                              answerReferenceId: reference.id,
-                            },
-                            event.currentTarget,
-                          )
-                        }
-                      >
-                        Inspect evidence
-                      </Button>
+                      <InspectAnswerEvidence
+                        projectId={projectId}
+                        taskId={taskId}
+                        referenceId={reference.id}
+                      />
                     </div>
                   );
                 })}

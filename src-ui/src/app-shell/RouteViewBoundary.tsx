@@ -11,9 +11,9 @@ import {
 import { ActionRow } from '../components/ActionRow';
 import { Button } from '../components/Button';
 import {
+  addFailedPart,
   failedImport,
   failedLazyBoundaries,
-  type LazyBoundaryLoad,
 } from '../components/LazyBoundary';
 import { ErrorState } from '../components/state';
 import { TroubleshootAction } from '../components/troubleshoot/TroubleshootAction';
@@ -21,6 +21,8 @@ import { useDegradedQueryState } from '../hooks/useDegradedQueryState';
 import { useOnline } from '../hooks/useOnline';
 import { type LocaleContextValue, useLocale } from '../i18n/LocaleContext';
 import { openConnectionsModal } from '../lib/connectionModalEvents';
+import { reloadStation } from '../lib/reload-station';
+import { missingFile } from '../lib/startup-wait';
 import { requestTroubleshoot } from '../lib/troubleshootEvents';
 import { RoutePendingSkeleton } from './RoutePendingSkeleton';
 import { routeTransitionStore } from './route-transition-store';
@@ -74,6 +76,7 @@ export function routeFailureTroubleshootRequest(error: unknown): {
 
 interface RouteErrorBoundaryState {
   error: unknown;
+  gone: boolean;
 }
 
 /**
@@ -85,9 +88,12 @@ interface RouteErrorBoundaryState {
  */
 function RouteChunkFailure({
   message,
+  gone,
   onRetry,
 }: {
   message: LocaleContextValue['message'];
+  /** The page belongs to an older version: only a reload brings it. */
+  gone: boolean;
   /** Absent when the import belongs to something inside the page. */
   onRetry?: () => void;
 }) {
@@ -104,9 +110,11 @@ function RouteChunkFailure({
   return (
     <ErrorState
       title={message('route.chunk.title')}
-      description={message('route.chunk.description', {
-        product: 'Station',
-      })}
+      description={
+        gone
+          ? message('route.chunk.goneDescription', { product: 'Station' })
+          : message('route.chunk.description', { product: 'Station' })
+      }
       action={
         <ActionRow
           overflowLabel={message('route.moreActions')}
@@ -120,7 +128,7 @@ function RouteChunkFailure({
           secondary={
             <Button
               variant={onRetry ? 'secondary' : 'primary'}
-              onClick={() => window.location.reload()}
+              onClick={reloadStation}
             >
               {message('route.chunk.action')}
             </Button>
@@ -139,10 +147,10 @@ class RouteErrorBoundary extends Component<
   },
   RouteErrorBoundaryState
 > {
-  state: RouteErrorBoundaryState = { error: null };
+  state: RouteErrorBoundaryState = { error: null, gone: false };
 
   static getDerivedStateFromError(error: unknown) {
-    return { error };
+    return { error, gone: missingFile(error) === 'gone' };
   }
 
   componentDidUpdate(previous: Readonly<{ routeKey: string }>) {
@@ -159,11 +167,15 @@ class RouteErrorBoundary extends Component<
     console.error('Route view failed to load:', error, info);
     const failed = failedImport(error);
     if (!failed) return;
-    this.recovery = { props: { load: failed.load, retry: this.retry } };
-    failedLazyBoundaries.add(this.recovery);
+    this.recovery = {
+      props: { load: failed.load, retry: this.retry },
+      // Its message offers the reload for any other reason as well.
+      onNeedsReload: (needs) => this.setState({ gone: needs === true }),
+    };
+    addFailedPart(this.recovery, error);
   }
 
-  private recovery?: { props: { load: LazyBoundaryLoad; retry: () => void } };
+  private recovery?: Parameters<typeof addFailedPart>[0];
 
   /** The next mount asks for a page that failed instead of replaying it. */
   private renew() {
@@ -183,7 +195,7 @@ class RouteErrorBoundary extends Component<
    */
   retry = () => {
     this.renew();
-    this.setState({ error: null });
+    this.setState({ error: null, gone: false });
   };
 
   render() {
@@ -193,7 +205,12 @@ class RouteErrorBoundary extends Component<
         return (
           <RouteChunkFailure
             message={this.props.message}
-            onRetry={failedImport(this.state.error)?.renew && this.retry}
+            gone={this.state.gone}
+            onRetry={
+              this.state.gone
+                ? undefined
+                : failedImport(this.state.error)?.renew && this.retry
+            }
           />
         );
       if (kind === 'authority') {
@@ -307,9 +324,7 @@ function RouteViewPending({
         <Button
           variant="primary"
           onClick={
-            reviewConnection
-              ? () => openConnectionsModal()
-              : () => window.location.reload()
+            reviewConnection ? () => openConnectionsModal() : reloadStation
           }
         >
           {reviewConnection

@@ -39,6 +39,7 @@ import {
 } from '../../components/ActionOverflowMenu';
 import { Button } from '../../components/Button';
 import { LazyMarkdown } from '../../components/chat/LazyMarkdown';
+import { DisclosureToggle } from '../../components/DisclosureToggle';
 import { ArrowDownGlyph, ChecklistGlyph } from '../../components/icons/Glyph';
 import { LazyTaskMarkdown } from '../../components/LazyTaskMarkdown';
 import { PageFrameActions, usePageHeader } from '../../components/page-frame';
@@ -64,6 +65,7 @@ import { ProjectTaskSharingControl } from '../project-page/ProjectTaskSharingCon
 import { TaskStateChip } from '../project-page/TaskStateChip';
 import type { TaskStatusPresentation } from '../project-page/taskStatusPresentation';
 import { useTaskPullRequestOpen } from '../project-page/useTaskPullRequestOpen';
+import { InspectAnswerEvidence } from './InspectAnswerEvidence';
 import { TaskOutputRow } from './TaskOutputsSection';
 import { taskPlan } from './task-plan';
 import {
@@ -439,6 +441,18 @@ function useResults(task: TaskRecord) {
   };
 }
 
+// A kept turn can include progress messages before the agent's closing words.
+function answerPreview(content: string) {
+  const text = content.trim().replace(/^#+\s*/, '');
+  if (text.length <= 220) return text || 'Kept answer';
+  const end = text.slice(-220);
+  const paragraph = end.search(/\r?\n\s*\r?\n/);
+  if (paragraph >= 0) return `… ${end.slice(paragraph).trimStart()}`;
+  const boundary = end.search(/\s/);
+  const start = boundary >= 0 && boundary < 40 ? boundary : 0;
+  return `… ${end.slice(start).trimStart()}`;
+}
+
 const samePullRequest = (
   a: Pick<TaskKeptDeclaredPullRequest, 'host' | 'repository' | 'ref'>,
   b: Pick<TaskKeptDeclaredPullRequest, 'host' | 'repository' | 'ref'>,
@@ -505,20 +519,30 @@ export function useTaskRoomResults(
         {answers.data?.map((answer, index) =>
           answer.state === 'available' ? (
             <li key={answer.id}>
-              <span className="task-room-result-kind">Answer</span>
-              <Button
-                variant="ghost"
-                tone="link"
-                onClick={() =>
+              <span className="task-room-result-kind">Agent answer</span>
+              <span className="task-room-result-support">
+                {answer.support.state === 'available' ? (
+                  <>Linked claim · {answer.support.card.claim.status}</>
+                ) : answer.support.state === 'unassessed' ? (
+                  'No claim linked'
+                ) : (
+                  'Support unavailable'
+                )}
+              </span>
+              <DisclosureToggle
+                className="task-room-answer-preview"
+                expanded={selected === answer.id}
+                onToggle={() =>
                   setSelected(selected === answer.id ? undefined : answer.id)
                 }
               >
-                {answer.answer.content
-                  .split('\n')
-                  .find((line) => line.trim())
-                  ?.replace(/^#+\s*/, '')
-                  .slice(0, 120) || 'Kept answer'}
-              </Button>
+                {answerPreview(answer.answer.content)}
+              </DisclosureToggle>
+              <InspectAnswerEvidence
+                projectId={task.projectId}
+                taskId={task.id}
+                referenceId={answer.id}
+              />
               <Button
                 variant="ghost"
                 tone="link"

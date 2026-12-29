@@ -34,11 +34,7 @@ export default function DeferredAppOverlays() {
         />
       </AfterFirstView>
       {isTauri && (
-        <LazyBoundary
-          load={loadNativeAppListeners}
-          componentProps={{}}
-          pending={null}
-        />
+        <LazyBoundary load={loadNativeAppListeners} componentProps={{}} quiet />
       )}
     </>
   );

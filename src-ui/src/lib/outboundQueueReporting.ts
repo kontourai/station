@@ -6,6 +6,7 @@ import {
   isTurnInFlight,
 } from '../contexts/active-chats-state';
 import { activeChatsStore } from '../contexts/active-chats-store';
+import { reloadStation } from './reload-station';
 
 const UNAVAILABLE_PREFIX = 'Offline queue delivery status is unavailable:';
 
@@ -69,7 +70,7 @@ export function reportReloadSendsWaiting(
       endsWhen: 'next-send',
       sendFailure: true,
       content,
-      action: { label: 'Reload', handler: () => window.location.reload() },
+      action: { label: 'Reload', handler: reloadStation },
     });
   }
 }

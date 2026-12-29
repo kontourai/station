@@ -1,9 +1,9 @@
-import { lazy, Suspense } from 'react';
 import type { BackgroundTaskNotice } from '../../contexts/active-chats-state';
 import { scaledPx } from '../../lib/font-preferences';
 import type { FullAccessRefusalNotice } from '../../utils/approvalMode';
 import { Button } from '../Button';
 import { CloseGlyph } from '../icons/Glyph';
+import { inItsPlace, latePart } from '../LazyBoundary';
 import { Skeleton } from '../state';
 import { FullAccessRefusalCard } from './FullAccessRefusalCard';
 import { LazyMarkdown } from './LazyMarkdown';
@@ -11,14 +11,18 @@ import { StandaloneTranscriptChild } from './message-bubble/MessageContent';
 
 // DOMPurify is ~118 KB of source and only the rare `contentType: 'html'`
 // ephemeral message needs it, so the sanitizing renderer loads on demand.
-const SanitizedHtml = lazy(() =>
-  import('./SanitizedHtml').then((m) => ({ default: m.SanitizedHtml })),
+const inTheMessage = inItsPlace('this message', <Skeleton variant="line" />);
+const SanitizedHtml = latePart(
+  () => import('./SanitizedHtml').then((m) => ({ default: m.SanitizedHtml })),
+  inTheMessage,
 );
 
-const BackgroundTaskNoticeCard = lazy(() =>
-  import('./BackgroundTaskNoticeCard').then((module) => ({
-    default: module.BackgroundTaskNoticeCard,
-  })),
+const BackgroundTaskNoticeCard = latePart(
+  () =>
+    import('./BackgroundTaskNoticeCard').then((module) => ({
+      default: module.BackgroundTaskNoticeCard,
+    })),
+  inTheMessage,
 );
 
 interface EphemeralAction {
@@ -155,13 +159,9 @@ export function EphemeralMessage({
       {msg.fullAccessRefusal ? (
         <FullAccessRefusalCard notice={msg.fullAccessRefusal} />
       ) : msg.backgroundTaskNotice ? (
-        <Suspense fallback={<Skeleton variant="line" />}>
-          <BackgroundTaskNoticeCard notice={msg.backgroundTaskNotice} />
-        </Suspense>
+        <BackgroundTaskNoticeCard notice={msg.backgroundTaskNotice} />
       ) : msg.contentType === 'html' ? (
-        <Suspense fallback={<Skeleton variant="line" />}>
-          <SanitizedHtml html={msg.content} />
-        </Suspense>
+        <SanitizedHtml html={msg.content} />
       ) : (
         <LazyMarkdown
           loadingProjection={<MarkdownLoadingProjection source={textContent} />}

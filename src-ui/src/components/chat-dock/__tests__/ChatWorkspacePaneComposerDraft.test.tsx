@@ -18,6 +18,7 @@
  * resolvers are table-tested in `chat-dock-utils.test.ts`; these tests pin
  * that the pane hands their results to the right surfaces.
  */
+
 import { agentId } from '@kontourai/station-contracts/agent-identity';
 import type { ConversationOpenResolution } from '@kontourai/station-contracts/orchestration';
 import {
@@ -38,6 +39,7 @@ import {
 } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, beforeAll, describe, expect, test, vi } from 'vitest';
+import { findDialogWithControl } from '../../../__tests__/fixtures/dialog-with-control';
 import { flushHistoryTraversals as flushHistory } from '../../../__tests__/fixtures/history-traversals';
 import { ActiveChatsProvider } from '../../../contexts/ActiveChatsContext';
 import { activeChatsStore } from '../../../contexts/active-chats-store';
@@ -595,6 +597,17 @@ function CaptureRegionModel() {
   return null;
 }
 
+/** The region shells are mounted, as in the app: without one, nothing opens. */
+function mountRegionShells() {
+  act(() => {
+    regionModel!.registerRegionSurfaceHost();
+  });
+}
+
+/** The imported conversation really took the reading surface from the chat. */
+const importedReaderOpen = () =>
+  waitFor(() => expect(screen.queryByTestId('active-chat-body')).toBeNull());
+
 let relations: PaneRelationsValue | undefined;
 function CaptureRelations() {
   relations = usePaneRelations();
@@ -865,8 +878,9 @@ test('file drops follow the pane’s attachment owner: none without an active ch
 
   // An imported conversation takes over the reading surface; the chat behind
   // it still exists, but nothing on screen can hold an attachment.
+  mountRegionShells();
   act(() => showSurface!('chat', { session: 'imported-thread' }));
-  await act(async () => {});
+  await importedReaderOpen();
   expect(
     dragFileOverPane(),
     'an imported conversation’s pane took a file',
@@ -1198,8 +1212,9 @@ test.each([
       await togglePhoneInbox();
       await screen.findByRole('region', { name: 'Chats' });
     } else if (destination === 'imported reader') {
+      mountRegionShells();
       act(() => showSurface!('chat', { session: 'imported-thread' }));
-      await act(async () => {});
+      await importedReaderOpen();
     } else {
       act(() =>
         navigationStore.navigate(
@@ -1248,6 +1263,7 @@ test('closing a linked phone reader after a fragment does not replay the opening
     },
   });
   try {
+    mountRegionShells();
     act(() =>
       navigationStore.navigate(
         '/',
@@ -1255,6 +1271,7 @@ test('closing a linked phone reader after a fragment does not replay the opening
         { transcriptChatLink: true },
       ),
     );
+    await importedReaderOpen();
     await waitFor(() =>
       expect(slide).toHaveBeenCalledWith('var(--k-space-2) 0'),
     );
@@ -1292,6 +1309,7 @@ test('Back to Chats on a linked fragment leaves Chats visible through the first 
   navigationStore.navigate('/', { chat: 'chat-a', dock: 'open' });
   renderDockedPane();
   await screen.findByRole('textbox', { name: 'Chat composer' });
+  mountRegionShells();
   act(() =>
     navigationStore.navigate(
       '/',
@@ -1299,6 +1317,7 @@ test('Back to Chats on a linked fragment leaves Chats visible through the first 
       { transcriptChatLink: true },
     ),
   );
+  await importedReaderOpen();
   const linkedUrl = window.location.href;
   act(() => {
     window.location.hash = 'anything';
@@ -2566,10 +2585,12 @@ test.each([false, true])(
       );
       // Without a list beside the chat (a phone here), finding one is a dialog.
       fireEvent.keyDown(document, { key: 'o', ctrlKey: true });
-      await screen.findByRole('dialog', { name: 'Open chat' });
-      fireEvent.click(
-        screen.getByRole('button', { name: /Other Project conversation/ }),
+      const { control: otherChat } = await findDialogWithControl(
+        'Open chat',
+        'button',
+        /Other Project conversation/,
       );
+      fireEvent.click(otherChat);
       if (deferred) {
         await waitFor(() => expect(resolveOpen).toBeDefined());
         fireEvent.keyDown(document, { key: 'Escape' });
@@ -4497,13 +4518,14 @@ describe('Session goals in Details with the Chat workspace preview off (#6294)',
     renderDockedPane();
     await screen.findByTestId('active-chat-body');
     fireEvent.click(screen.getByRole('button', { name: 'Open chat details' }));
-    const details = within(
-      await screen.findByRole('dialog', { name: 'Details' }),
+    const { dialog, control: setup } = await findDialogWithControl(
+      'Details',
+      'button',
+      'Setup',
     );
     // Details opens short: the goal is in Setup, unfolded as a person does.
-    const setup = details.getByRole('button', { name: 'Setup' });
     if (setup.getAttribute('aria-expanded') === 'false') fireEvent.click(setup);
-    return details;
+    return within(dialog);
   }
 
   test("this Station's chat reaches its exact Session goal from Details", async () => {

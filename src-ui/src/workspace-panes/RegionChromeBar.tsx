@@ -709,7 +709,7 @@ export function RegionChromeBar({
           <LazyBoundary
             load={loadRegionTabStrip}
             shareAcrossMounts
-            pending={null}
+            surface={{ id: 'panel-tabs', label: 'panel tabs' }}
             componentProps={{
               groupId,
               tabs: stripTabs,
@@ -835,7 +835,10 @@ export function RegionChromeBar({
         <LazyBoundary
           load={loadRegionTabMoveMenu}
           shareAcrossMounts
-          pending={null}
+          opens={{
+            title: `Move ${moving.tab.title}`,
+            closeLabel: 'Close move menu',
+          }}
           componentProps={{
             tab: moving.tab,
             regions: moveTargets(moving.tab.surfaceId),

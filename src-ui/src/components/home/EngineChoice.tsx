@@ -11,7 +11,7 @@ import {
 } from '../engine-install/LookingForEngine';
 import { AgentIcon } from '../icons/AgentIcon';
 import { DownloadGlyph, LockGlyph } from '../icons/Glyph';
-import { LazyBoundary } from '../LazyBoundary';
+import { LazyBoundary, type PartAction } from '../LazyBoundary';
 import './EngineChoice.css';
 import './HomeSlotNarrow.css';
 import type { InstallCheckState } from './install-check';
@@ -85,6 +85,7 @@ interface InstallState {
 interface ReadRetry {
   onRetryRead: () => void;
   retryPending: boolean;
+  missingAction?: PartAction;
 }
 
 export interface NativeCardProps {
@@ -118,6 +119,7 @@ export function NativeCard({
   late,
   onRetryRead,
   retryPending,
+  missingAction,
 }: NativeCardProps & { state: InstallState } & Partial<ReadRetry>) {
   // Whose install this is takes longer than a moment: the button says so.
   const checking = late && state.access === 'unknown' && !state.readError;
@@ -228,10 +230,12 @@ export function NativeCard({
             variant="secondary"
             pending={state.readError ? retryPending : false}
             onClick={
-              state.readError ? onRetryRead : () => installCheck.look(engine.id)
+              state.readError
+                ? (missingAction?.onClick ?? onRetryRead)
+                : () => installCheck.look(engine.id)
             }
           >
-            Try again
+            {missingAction?.label ?? 'Try again'}
           </Button>
         </div>
       ) : (
@@ -319,10 +323,10 @@ export function EngineChoice({
                 load={loadInstallerCard}
                 shareAcrossMounts
                 pending={<NativeCard state={UNKNOWN} {...props} />}
-                unavailable={(retry) => (
+                unavailable={(action) => (
                   <NativeCard
                     state={{ ...UNKNOWN, readError: true }}
-                    onRetryRead={retry}
+                    missingAction={action}
                     {...props}
                   />
                 )}

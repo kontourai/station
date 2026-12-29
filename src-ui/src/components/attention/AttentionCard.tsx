@@ -700,6 +700,7 @@ function AttentionAction({
           load={loadKeepWaitingToken}
           componentProps={{ item }}
           pending={null}
+          surface={{ id: 'attention-token', label: 'the answers' }}
         />
       ) : (
         <OpenPeople href={item.openHref} onOpen={onOpen} />
@@ -710,6 +711,7 @@ function AttentionAction({
           load={loadDeviceOwnerActions}
           componentProps={{ item }}
           pending={null}
+          surface={{ id: 'attention-device-owner', label: 'the answers' }}
         />
       );
     case 'login-owner':

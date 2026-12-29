@@ -827,6 +827,30 @@ test('a blocked participant and its completion show one failure with full-run ac
   );
   expect(screen.queryByRole('button', { name: 'Stop' })).toBeNull();
 });
+test.each(['?', '\uFF1F', '\u061F'])(
+  'a closing %s starts open and can still be folded without creating an input request',
+  (mark) => {
+    vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockReturnValue(400);
+    vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(120);
+    mocks.records = [
+      {
+        ...record(1, true),
+        body: {
+          kind: 'human-message',
+          text:
+            'Two rises went missing. '.repeat(15) +
+            `\n\nShould the one metre rise count${mark}\n`,
+        },
+      },
+    ];
+    mount();
+    fireEvent.click(screen.getByRole('button', { name: 'Show less' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Show more' }));
+    expect(screen.getByRole('button', { name: 'Show less' })).toBeTruthy();
+    expect(screen.queryByText('Needs you')).toBeNull();
+  },
+);
+
 test('long agent answers expand and collapse without opening the full run', () => {
   vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockReturnValue(400);
   vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(120);

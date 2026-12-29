@@ -39,7 +39,7 @@ import '@/components/chat-dock/ChatListBar.css';
 import '@/components/page-frame/page-frame.css';
 import '@/views/HomeView.css';
 import { ChatDockResizeHandle } from '@/components/chat-dock/ChatDockResizeHandle';
-import { LandscapeSlot } from '@/components/CustomAppearanceBridge';
+import { LandscapeSlot } from '@/components/LandscapeSlot';
 import { deriveDockSlotGeometry } from '@/hooks/dock-slot-geometry';
 import { setActiveCustomAppearance } from '@/lib/custom-appearance/controller';
 import { reportRegionClearance } from '@/regions/region-clearance';

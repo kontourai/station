@@ -59,6 +59,7 @@ import {
 } from '../state';
 import { AgentPickerGroups, NO_AGENT_SETUP_HINT } from './AgentPickerRow';
 import { ContextPickerOptions, CwdBreadcrumb } from './ContextPickerOptions';
+import { START_ASKS_WHO } from './startChatSelection';
 import {
   resolveNewChatAgentUnavailability,
   scheduleSelectedAgentVisibility,
@@ -179,8 +180,7 @@ export function StartAgentMenu({
       panelClassName="composer-popover-panel start-menu__panel"
     >
       <ResponsiveDialogHeader
-        title={asking ? 'Who should do this?' : 'Agent'}
-        subtitle={asking ? 'Your message is kept.' : undefined}
+        {...(asking ? START_ASKS_WHO : { title: 'Agent' })}
         closeLabel="Close agent list"
         onClose={onClose}
       />

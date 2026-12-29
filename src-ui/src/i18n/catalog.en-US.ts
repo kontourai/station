@@ -5,6 +5,7 @@ export const enUSCatalog = {
   'route.pending.connectionTitle': 'Check your Station connection.',
   'route.chunk.title': "Couldn't load this page.",
   'route.chunk.description': '{product} may be restarting.',
+  'route.chunk.goneDescription': '{product} was updated. Reload to go on.',
   'route.chunk.action': 'Reload Station',
   'route.chunk.offlineTitle': 'This view isn’t saved on this device.',
   'route.chunk.offlineDescription':

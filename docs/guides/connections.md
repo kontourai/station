@@ -656,6 +656,8 @@ has had no answer and offers **Try again**, **Back to** the Station most
 recently used before it, and **Manage stations**, instead of waiting out the
 request deadline. In the desktop and phone apps, a Station that answered but is
 still loading its data says so after six seconds and offers **Back to** and
+**Manage stations**. If your preferences take that long, **Try again** cancels
+the pending read and asks the same Station again. You can also choose
 **Manage stations**.
 
 While the app checks Station recovery, **Back to** is available when there is

@@ -856,6 +856,11 @@ test.describe('A send whose app closed before Station answered', () => {
       // The new page has its files, and the words came along.
       await page.unrouteAll({ behavior: 'ignoreErrors' });
       await reload.click();
+      // A press on a reload is always asked about.
+      await page
+        .getByRole('alertdialog')
+        .getByRole('button', { name: 'Reload', exact: true })
+        .click();
       await expect(composer).toHaveValue(text, { timeout: 60_000 });
       await page.getByRole('button', { name: 'Send', exact: true }).click();
       await expect

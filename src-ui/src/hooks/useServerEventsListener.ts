@@ -28,6 +28,7 @@ import { activeChatsStore } from '../contexts/active-chats-store';
 import { navigationStore } from '../contexts/NavigationContext';
 import { toastStore } from '../contexts/ToastContext';
 import { deviceSettingsStore } from '../lib/device-settings-store';
+import { reloadStation } from '../lib/reload-station';
 import { isChatSnoozed } from '../utils/snoozed-chats';
 import { GENERAL_EVENTS_RESUMED_EVENT } from './orchestration/resumeCursor';
 import { subscribeSharedOrchestrationStream } from './orchestration/sharedStreamListeners';
@@ -258,7 +259,7 @@ const DATA_HANDLERS: Record<
         {
           label: 'Refresh',
           variant: 'primary',
-          onClick: () => window.location.reload(),
+          onClick: reloadStation,
         },
       ],
     );

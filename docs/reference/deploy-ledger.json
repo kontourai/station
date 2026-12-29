@@ -1,5 +1,38 @@
 [
   {
+    "timestampUtc": "2026-12-28T23:13:33Z",
+    "channel": "nightly-npm",
+    "version": "0.13.0-nightly.20261228.52404037016",
+    "sha": "f59afbc6fc446f1c47627594dde829d34b292b1c",
+    "artifactBuiltAt": null,
+    "workflowRunUrl": "https://github.com/kontourai/station/actions/runs/52404037016",
+    "artifacts": [
+      "npm:@kontourai/station-cli@0.13.0-nightly.20261228.52404037016 (dist-tag nightly; artifactBuiltAt unknown)"
+    ],
+    "gateResult": "Nightly exact gates success; npm registry gitHead equals source SHA",
+    "notes": [
+      "artifactBuiltAt is null: npm package has no native artifact manifest",
+      "Command line only. Native staging did not finish."
+    ],
+    "changelog": {
+      "previousSha": "3e8867ad387ac8e6e4887a1540d21ef52998d200",
+      "groups": {
+        "feat": [
+          "[#7114](https://github.com/kontourai/station/pull/7114) feat: start again after a cut-off, simpler settings and commands on every engine"
+        ],
+        "fix": [],
+        "ci": [],
+        "docs": [],
+        "other": [
+          "Merge commit from fork",
+          "Merge commit from fork"
+        ]
+      },
+      "note": null,
+      "commitCount": 3
+    }
+  },
+  {
     "timestampUtc": "2026-12-28T13:42:05Z",
     "channel": "nightly-desktop",
     "version": "0.2.0-nightly.20261228.1",

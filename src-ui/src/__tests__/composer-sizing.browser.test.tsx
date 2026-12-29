@@ -42,6 +42,8 @@ const controls: Plugin = {
       'ContextPercentage',
     ];
     for (const name of names) modules[name] = `export const ${name}=()=>null;`;
+    modules.ComposerIconAction +=
+      ' export const PortableDraftsTrigger=()=>null;';
     modules.ModelSelector = 'export const ModelSelectorAutocomplete=()=>null;';
     builder.onResolve({ filter: /./ }, (args) => {
       const name = args.path.split('/').at(-1)!;

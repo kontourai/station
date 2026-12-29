@@ -632,6 +632,11 @@ of the chat on screen, in any dock region or placement (full screen on a phone):
   (the whole draft takes them), and does not count as on screen for turn
   notifications.
 - **Focus.** A plain New chat draft on desktop normally focuses its input.
+  On a cold start, New chat and an empty Project Overview wait for the launch
+  dialog to close. They focus the draft only if focus is still on the page
+  body. Someone who already tabbed to another control keeps their place.
+  On a phone, opening an empty Project leaves the keyboard closed until
+  the person taps the field or chooses a start action.
   If a menu already holds focus, this autofocus leaves it there instead, including
   when revealing the dock mounts its resting draft. Dismissal returns focus to
   the control that opened the draft,

@@ -7,15 +7,16 @@ import {
   BANNER_PRIORITY,
   bannerStore,
 } from '../../contexts/banner-store';
-import { LazyBoundary } from '../LazyBoundary';
+import { LazyBoundary, type PartAction } from '../LazyBoundary';
 import { useWarningVisibility } from './hidden-warnings';
 
 const loadNotice = () => import('./DataFolderNotice');
 
 /** Stands in while the notice itself can't be loaded, so it has to be true for every reason. */
-function PlainNotice({ path, onRetry }: { path: string; onRetry: () => void }) {
-  const retry = useRef(onRetry);
-  retry.current = onRetry;
+function PlainNotice({ path, action }: { path: string; action: PartAction }) {
+  const press = useRef(action.onClick);
+  press.current = action.onClick;
+  const label = action.needs ? action.label : 'Try again';
   useEffect(() => {
     bannerStore.present({
       id: BANNER_IDS.dataFolder,
@@ -24,12 +25,12 @@ function PlainNotice({ path, onRetry }: { path: string; onRetry: () => void }) {
       badge: 'Data folder',
       dismissible: false,
       message: 'Station’s data folder may be open to others.',
-      detail: 'Try again to see who can open it and what helps.',
+      detail: `${label} to see who can open it and what helps.`,
       more: path,
-      actions: [{ label: 'Try again', onClick: () => retry.current() }],
+      actions: [{ label, onClick: () => press.current() }],
     });
     return () => bannerStore.clear(BANNER_IDS.dataFolder);
-  }, [path]);
+  }, [path, label]);
   return null;
 }
 
@@ -67,8 +68,8 @@ export function DataFolderBannerSource() {
       shareAcrossMounts
       pending={null}
       componentProps={{ folder, onHide }}
-      unavailable={(onRetry) => (
-        <PlainNotice path={folder.path} onRetry={onRetry} />
+      unavailable={(action) => (
+        <PlainNotice path={folder.path} action={action} />
       )}
     />
   );

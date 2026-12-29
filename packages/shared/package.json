@@ -42,6 +42,7 @@
     "./ui-document-policy": "./src/ui-document-policy.ts",
     "./sample-workspace": "./src/sample-workspace/index.ts",
     "./visual-viewport": "./src/visual-viewport.ts",
+    "./page-reload": "./src/page-reload.ts",
     "./strict-indexeddb": "./src/strict-indexeddb.ts",
     "./build-provenance": "./src/build-provenance.ts",
     "./checkpoints": "./src/checkpoints.ts",

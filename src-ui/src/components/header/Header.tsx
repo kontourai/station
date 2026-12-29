@@ -6,7 +6,7 @@ import { useIsMobile } from '../../hooks/useIsMobile';
 import { usePlatformProfile } from '../../platform/PlatformProfileContext';
 import type { NavigationView } from '../../types';
 import { activatable } from '../../utils/activatable';
-import { MenuGlyph, RefreshGlyph, SidebarGlyph } from '../icons/Glyph';
+import { MenuGlyph, SidebarGlyph } from '../icons/Glyph';
 import { LazyBoundary } from '../LazyBoundary';
 import { useShowsTrail } from '../page-frame/top-bar-trail';
 import { CommandPaletteEntry } from './CommandPaletteEntry';
@@ -144,7 +144,7 @@ export function Header({
       {showNavigationHistory && !isMobile && !isMobileShell && (
         <LazyBoundary
           load={loadNavigationHistoryControls}
-          pending={null}
+          quiet
           componentProps={{}}
         />
       )}
@@ -175,21 +175,11 @@ export function Header({
                 {breadcrumbName}
               </span>
             }
+            // The name stays; its links come back by themselves.
             unavailable={() => (
-              <>
-                <span className="app-toolbar__breadcrumb-current">
-                  {breadcrumbName}
-                </span>
-                <button
-                  type="button"
-                  className="app-toolbar__icon-btn"
-                  aria-label="Reload to show this location"
-                  title="Reload to show this location"
-                  onClick={() => window.location.reload()}
-                >
-                  <RefreshGlyph />
-                </button>
-              </>
+              <span className="app-toolbar__breadcrumb-current">
+                {breadcrumbName}
+              </span>
             )}
             shareAcrossMounts
           />

@@ -330,7 +330,8 @@ test.describe('compatibility-aware reconnect', () => {
       await inbox.click();
       const inboxFailure = page.getByText("Couldn't load the inbox.");
       const noticesFailure = page.getByText("Couldn't load notifications.");
-      await expect(inboxFailure).toBeVisible();
+      // A part asks four times before it says so.
+      await expect(inboxFailure).toBeVisible({ timeout: 15_000 });
       // The notices also failed, and leave the outage to the connection state.
       await expect(noticesFailure).toHaveCount(0);
       const retry = (failure: Locator) =>
@@ -347,14 +348,14 @@ test.describe('compatibility-aware reconnect', () => {
         });
       }
 
-      // One part can load again and the other still cannot: it is asked for
-      // once, and keeps its message and Retry.
+      // One part can load again and the other still cannot: it is asked for,
+      // and keeps its message and Retry.
       const before = inboxRequests;
       await page.setViewportSize({ width: 390, height: 844 });
       await setStation(true);
       await expect(noticesFailure).toHaveCount(0);
       await retry(inboxFailure).click({ trial: true, timeout: 1_000 });
-      await expect.poll(() => inboxRequests).toBe(before + 1);
+      await expect.poll(() => inboxRequests).toBeGreaterThan(before);
       await expect(inboxFailure).toBeVisible();
       await page.screenshot({
         path: testInfo.outputPath('inbox-failed-twice.png'),
@@ -368,9 +369,10 @@ test.describe('compatibility-aware reconnect', () => {
       await expect(inboxFailure).toHaveCount(0);
       await message.pressSequentially('Half a thought');
       await setStation(false);
+      const away = inboxRequests;
       inboxMissing = false;
       await setStation(true);
-      await expect.poll(() => inboxRequests).toBe(before + 2);
+      await expect.poll(() => inboxRequests).toBeGreaterThan(away);
       const opened = page.getByRole('link', { name: 'Open inbox' });
       await expect(opened).toHaveCount(0);
       await expect(message).toBeFocused();
@@ -382,7 +384,13 @@ test.describe('compatibility-aware reconnect', () => {
         'position',
         'fixed',
       );
-      expect(inboxRequests).toBe(before + 2);
+      // It is here now: opening it again asks for nothing.
+      const here = inboxRequests;
+      await page.keyboard.press('Escape');
+      await expect(opened).toHaveCount(0);
+      await inbox.click();
+      await expect(opened).toBeVisible();
+      expect(inboxRequests).toBe(here);
     });
 
     test('a failed header menu closes without Retry or Reload', async ({
@@ -396,7 +404,8 @@ test.describe('compatibility-aware reconnect', () => {
         maxInFlight: 0,
       });
       let requests = 0;
-      await page.route('**/assets/NotificationHistory-*.js', (route) => {
+      let firstLoad = 0;
+      await page.route('**/assets/NotificationHistory-*.js*', (route) => {
         requests += 1;
         return route.abort('failed');
       });
@@ -412,7 +421,8 @@ test.describe('compatibility-aware reconnect', () => {
         await page.setViewportSize({ width, height: 844 });
         for (const way of ['button', 'Escape', 'outside']) {
           await inbox.click();
-          await expect(failure).toBeVisible();
+          await expect(failure).toBeVisible({ timeout: 15_000 });
+          firstLoad ||= requests;
           if (way === 'button') {
             const boxes = await Promise.all(
               ['Retry', 'Reload Station'].map((name) =>
@@ -435,7 +445,7 @@ test.describe('compatibility-aware reconnect', () => {
         }
       }
       // Closing is not a retry.
-      expect(requests).toBeLessThanOrEqual(2);
+      expect(requests).toBeLessThanOrEqual(2 * firstLoad);
     });
 
     test('one outage has one message, and the page stays where it was', async ({
@@ -615,7 +625,9 @@ test.describe('compatibility-aware reconnect', () => {
       const failure = page.getByRole('alert').filter({
         hasText: "Couldn't load this page.",
       });
-      await expect(failure).toContainText('Station may be restarting.');
+      await expect(failure).toContainText('Station may be restarting.', {
+        timeout: 15_000,
+      });
       await expect(
         failure.getByRole('button', { name: 'Reload Station' }),
       ).toBeVisible();

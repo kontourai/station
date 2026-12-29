@@ -1,7 +1,7 @@
 import { MODEL_PROVIDER_AMBIGUOUS_CODE } from '@kontourai/station-contracts/model-provider-ambiguous';
 import type { DevicePresentation } from '@kontourai/station-contracts/system-status';
 import type { AgentConnectionView } from '@kontourai/station-contracts/tool';
-import { lazy, Suspense, useState } from 'react';
+import { useState } from 'react';
 import type { AgentData } from '../../contexts/AgentsContext';
 import { useBackgroundStatusReconciliation } from '../../hooks/useBackgroundStatusReconciliation';
 import { openExternalLink } from '../../platform/openExternalLink';
@@ -11,13 +11,19 @@ import { agentRunnability } from '../agent-runnability';
 import { Button } from '../Button';
 import { InlineCodeText } from '../connections/InlineCodeText';
 import { EngineGlyph, PlusGlyph, RefreshGlyph } from '../icons/Glyph';
+import { inItsPlace, latePart } from '../LazyBoundary';
 import { SkeletonBlock } from '../state';
 import './ChatStart.css';
 
-const EnginePicker = lazy(() =>
-  import('../EnginePicker').then((module) => ({
-    default: module.EnginePicker,
-  })),
+const EnginePicker = latePart(
+  () =>
+    import('../EnginePicker').then((module) => ({
+      default: module.EnginePicker,
+    })),
+  inItsPlace(
+    'engine choices',
+    <SkeletonBlock count={1} label="Opening engine choices" />,
+  ),
 );
 
 /** Setup guidance reads server prerequisites; installation and sign-in remain explicit actions. */
@@ -158,19 +164,15 @@ export function ChatSetupHelper({
         })}
       </ul>
       {choosingStationEngine && (
-        <Suspense
-          fallback={<SkeletonBlock count={1} label="Opening engine choices" />}
-        >
-          <EnginePicker
-            title="Choose what powers the Station agent"
-            description="Choose an engine or provider for the Station agent."
-            onDismiss={() => setChoosingStationEngine(false)}
-            onChosen={() => {
-              setChoosingStationEngine(false);
-              onCheck();
-            }}
-          />
-        </Suspense>
+        <EnginePicker
+          title="Choose what powers the Station agent"
+          description="Choose an engine or provider for the Station agent."
+          onDismiss={() => setChoosingStationEngine(false)}
+          onChosen={() => {
+            setChoosingStationEngine(false);
+            onCheck();
+          }}
+        />
       )}
       <ActionRow
         className="chat-start__setup-actions"

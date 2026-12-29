@@ -237,6 +237,11 @@
       "reason": "The emoji picker's search frame (.room-emoji-picker__search) is the visible field and draws the focus border and ring while its input has focus (:focus-within), as the room composer frame does; the room-reaction-picker gallery scenes show the focused search at 1440 in both themes."
     },
     {
+      "path": "src-ui/src/views/ProjectSettingsView.css",
+      "selector": ".project-settings__title h2:focus",
+      "reason": "Opening a section moves focus to its heading for screen readers. The heading is not a control and is not in the Tab order; every control keeps its ring."
+    },
+    {
       "path": "src-ui/src/components/project-sidebar/ProjectSidebar.css",
       "selector": ".sidebar:not(.sidebar--collapsed) :is(.sidebar__project-row-main, .sidebar__board-row-main) > .sidebar__project-btn",
       "reason": "The row draws the ring while its button has keyboard focus, as it draws the fill: the button ends before the row's small buttons, and a ring at its edge would cut the fill in two. The small buttons keep the global ring."

@@ -31,6 +31,11 @@ the download and both transcription records, so a skipped test fails the job.
 A separate [packaged WebView check](../guides/native-shell-verification.md#what-can-run-today)
 also verifies that an install key survives restart and is removed afterward.
 
+Started by hand with **Check only the packaged macOS app's start**, the workflow
+runs none of these. It opens the
+[packaged app's Home and late pages](../guides/native-shell-verification.md#the-packaged-apps-start)
+instead.
+
 For a billable OpenAI Realtime check, configure `STATION_REALTIME_SMOKE_KEY`
 and select `live_voice` when running the workflow on main. Only that step
 receives the key. It requires text, speech, interruption and stop to complete.

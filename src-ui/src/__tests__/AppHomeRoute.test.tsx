@@ -27,6 +27,7 @@ import {
 import App from '../App';
 import { markHomeStartPainted } from '../app-shell/after-home-paint';
 import { resolveLayoutChatPlacement } from '../app-shell/project-layout-kind';
+import { failedLazyBoundaries } from '../components/LazyBoundary';
 import { ResponsiveDialogSurface } from '../components/ResponsiveDialogSurface';
 import {
   type UpdateNotice,
@@ -818,18 +819,23 @@ describe('App home route resolution', () => {
     ).toBeLessThan(serverEventsMount.mock.invocationCallOrder[0]!);
   });
 
-  test('retries a failed event transport load from the app boundary', async () => {
+  test('asks again by itself for an event transport that did not arrive, and says nothing', async () => {
     serverEventsMount.mockClear();
     const load = vi
       .fn()
       .mockRejectedValueOnce(new Error('chunk unavailable'))
       .mockResolvedValue({ default: serverEventsMount });
     render(<App loadServerEvents={load} />);
-    await screen.findByText("Couldn't load this part of Station.");
+    await waitFor(() => expect(failedLazyBoundaries.size).toBe(1));
+    expect(
+      screen.queryByText("Couldn't load this part of Station."),
+    ).toBeNull();
     expect(serverEventsMount).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    // The network is back: what is missing is asked for at once.
+    fireEvent(window, new Event('online'));
     await waitFor(() => expect(serverEventsMount).toHaveBeenCalled());
-    expect(load).toHaveBeenCalledTimes(2);
+    // Lost, then fetched to see that it is there, then mounted.
+    expect(load).toHaveBeenCalledTimes(3);
   });
 
   test('resetting device defaults stops browser push while Home owns the route without prompting for permission', async () => {

@@ -65,8 +65,15 @@ folded.addEventListener('change', startFoldReader);
 startFoldReader();
 
 import App from './App';
+import {
+  loadBuiltinChat,
+  loadBuiltinHome,
+  preloadDirectDestination,
+} from './app-shell/builtinViewLoaders';
+import { SAFE_MODE_PATH } from './app-shell/shellBootAdmission';
 import { NativeConnectionStartup } from './components/NativeConnectionStartup';
 import { OfflineReadingBoundary } from './components/OfflineReadingBoundary';
+import { ReloadQuestion } from './components/ReloadQuestion';
 import { WebOfflineShell } from './components/WebOfflineShell';
 import './components/editor-controls.css';
 import './components/NewChatAction.css';
@@ -136,6 +143,7 @@ import {
   stationMutationDefaults,
   stationQueryDefaults,
 } from './lib/queryDefaults';
+import { untilHere } from './lib/startup-wait';
 import {
   PlatformBootstrap,
   usePlatformProfile,
@@ -181,10 +189,23 @@ const loadPluginRegistryBootstrap = () =>
     default: module.PluginRegistryBootstrap,
   }));
 
-const loadShellBootBoundary = () =>
-  import('./app-shell/ShellBootBoundary').then((module) => ({
-    default: module.ShellBootBoundary,
-  }));
+const loadShellBootBoundary = () => {
+  // The page asks for these next. Only somebody who was let in gets here, so no
+  // sign-in or account page loads them, and Safe mode does without.
+  const path = window.location.pathname;
+  if (path !== SAFE_MODE_PATH)
+    for (const load of [
+      () => preloadDirectDestination(path),
+      loadBuiltinHome,
+      loadBuiltinChat,
+    ])
+      load().catch(() => {});
+  return untilHere(() =>
+    import('./app-shell/ShellBootBoundary').then((module) => ({
+      default: module.ShellBootBoundary,
+    })),
+  );
+};
 
 function ShellRecovery({ children }: { children: React.ReactNode }) {
   return (
@@ -402,6 +423,9 @@ function renderApp(): void {
         <PlatformBootstrap>
           <KeyboardShortcutsProvider>
             <WebOfflineShell />
+            {/* Here from the first file on: the part that is missing may be the
+                one that would have asked. */}
+            <ReloadQuestion />
             <NativeRelayLinkIntake>
               <ClientOriginProfileBridge />
               <ApiBaseProvider>

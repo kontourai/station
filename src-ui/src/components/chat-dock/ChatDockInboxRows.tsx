@@ -69,6 +69,7 @@ import {
   RefreshGlyph,
   ReturnGlyph,
   TimeGlyph,
+  WarningGlyph,
 } from '../icons/Glyph';
 import { ProjectIcon } from '../icons/ProjectIcon';
 import { IdentityMarks } from '../inbox-row/IdentityMarks';
@@ -88,7 +89,7 @@ import { inboxRowChips } from '../inbox-row/inbox-row-chips';
 import { useRowArrival } from '../inbox-row/RowArrival';
 import { useInboxRowIdentityActions } from '../inbox-row/useInboxRowIdentityActions';
 import { WorkRunDuration } from '../inbox-row/WorkRunDuration';
-import { LazyBoundary } from '../LazyBoundary';
+import { LazyBoundary, LazyBoundaryError } from '../LazyBoundary';
 import { MenuLoad } from '../MenuLoad';
 import { warmMenus } from '../menu-loader';
 import { LinkedPullRequestMark } from '../pull-requests/LinkedPullRequestMark';
@@ -294,6 +295,28 @@ function useInboxRowHoverCard() {
 const loadInboxRowApproval = () => import('./InboxRowApproval');
 const loadUnconfirmedDeliveryFlag = () =>
   import('../inbox-row/UnconfirmedDeliveryFlag');
+
+/** The flag before its Check is here. An unseen one holds its place, so
+ *  nothing moves when it comes. */
+const unconfirmedInWords = (id: string, checkable: boolean) => (
+  <div className="inbox-row__flag">
+    <WarningGlyph className="inbox-row__flag-glyph" />
+    <span id={id} className="inbox-row__flag-text">
+      {LAST_MESSAGE_UNCONFIRMED_LABEL}
+    </span>
+    {checkable && (
+      <Button
+        variant="ghost"
+        tone="link"
+        className="inbox-row__flag-action"
+        style={{ visibility: 'hidden' }}
+        tabIndex={-1}
+      >
+        Check
+      </Button>
+    )}
+  </div>
+);
 
 const loadChatInboxHoverCard = () =>
   import('./ChatInboxHoverCard').then((module) => ({
@@ -1169,6 +1192,7 @@ export function InboxRow({
   const reasonId = `${statusId}-reason`;
   const durationId = `${statusId}-duration`;
   const flagId = `${statusId}-flag`;
+  const flagCheckable = !remoteProject && facts?.hostDetails !== false;
   const explanation =
     size === 'slim'
       ? (status.detail ?? status.reason)
@@ -1661,18 +1685,30 @@ export function InboxRow({
               : null}
         </div>
       )}
+      {chatList && facts?.unconfirmedDelivery && (
+        <span className="sr-only" id={flagId}>
+          {LAST_MESSAGE_UNCONFIRMED_LABEL}
+        </span>
+      )}
       {!chatList && facts?.unconfirmedDelivery && (
         <LazyBoundary
           load={loadUnconfirmedDeliveryFlag}
           shareAcrossMounts
-          pending={
-            <span className="inbox-row__flag-text" id={flagId}>
-              {LAST_MESSAGE_UNCONFIRMED_LABEL}
-            </span>
+          pending={unconfirmedInWords(flagId, flagCheckable)}
+          // The words are the message here; only Check needs the file.
+          unavailable={(action, broken) =>
+            broken ? (
+              <>
+                {unconfirmedInWords(flagId, false)}
+                <LazyBoundaryError action={action} />
+              </>
+            ) : (
+              unconfirmedInWords(flagId, flagCheckable)
+            )
           }
           componentProps={{
             turns: facts.unconfirmedDelivery,
-            checkable: !remoteProject && facts.hostDetails !== false,
+            checkable: flagCheckable,
             title: item.title,
             id: flagId,
           }}
@@ -1686,7 +1722,7 @@ export function InboxRow({
         item.orchestrationThreadId && (
           <LazyBoundary
             load={loadInboxRowApproval}
-            pending={null}
+            quiet
             componentProps={{
               threadId: item.orchestrationThreadId,
               resting: Boolean(selectedIds),
@@ -1710,7 +1746,7 @@ export function InboxRow({
       {tooltip && !context && !detailsOpen && hover.anchor && (
         <LazyBoundary
           load={loadChatInboxHoverCard}
-          pending={null}
+          quiet
           componentProps={{
             item,
             now,
@@ -1732,7 +1768,7 @@ export function InboxRow({
         mounted && (
           <LazyBoundary
             load={loadChatInboxDetailsSheet}
-            pending={null}
+            opens={{ title: item.title, closeLabel: 'Close details' }}
             componentProps={{
               item,
               now,

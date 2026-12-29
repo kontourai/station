@@ -18,8 +18,6 @@ import {
 import { randomCorrelationId } from '@kontourai/station-shared/random-id';
 import { applyReturnFocus } from '@kontourai/station-shared/return-focus';
 import {
-  lazy,
-  Suspense,
   useCallback,
   useEffect,
   useId,
@@ -34,6 +32,7 @@ import {
   DocumentGlyph,
   WarningGlyph,
 } from '../components/icons/Glyph';
+import { inItsPlace, latePart } from '../components/LazyBoundary';
 import { ConfirmModal } from '../components/modals/ConfirmModal';
 import { RoomComposer } from '../components/room/RoomComposer';
 import {
@@ -78,10 +77,17 @@ import { pause, untilAnswered } from './until-answered';
 import { READING_MS, useSavedRequest } from './useSavedRequest';
 import './TaskRoomComposer.css';
 
-const TaskTeamInvitation = lazy(() => import('./TaskTeamInvitation'));
+const TaskTeamInvitation = latePart(
+  () => import('./TaskTeamInvitation'),
+  inItsPlace('the team', <SkeletonBlock label="Loading team" />),
+);
 
-const TaskReferenceMenu = lazy(
+const TaskReferenceMenu = latePart(
   () => import('../components/task-references/TaskReferenceMenu'),
+  inItsPlace(
+    'Task references',
+    <SkeletonBlock label="Loading Task references" />,
+  ),
 );
 
 export interface TaskAgentIntent {
@@ -1689,31 +1695,25 @@ export function TaskRoomComposer({
               </fieldset>
             )}
             {showReferences && (
-              <Suspense
-                fallback={<SkeletonBlock label="Loading Task references" />}
-              >
-                <TaskReferenceMenu
-                  key={owner}
-                  disabled={locked}
-                  onDiscard={() => setShowDiscardRecovery(true)}
-                  taskId={taskId}
-                  taskCreatedAt={taskCreatedAt}
-                  projectSlug={projectSlug}
-                  context={
-                    !requests.isError ? requests.data?.context : undefined
-                  }
-                  draft={draft}
-                  onAdd={(request) => {
-                    if (!scope?.isCurrent() || currentOwner.current !== owner)
-                      return;
-                    setDraftOwner(owner);
-                    setDraft((current) =>
-                      current ? `${current}\n\n${request}` : request,
-                    );
-                    textarea.current?.focus();
-                  }}
-                />
-              </Suspense>
+              <TaskReferenceMenu
+                key={owner}
+                disabled={locked}
+                onDiscard={() => setShowDiscardRecovery(true)}
+                taskId={taskId}
+                taskCreatedAt={taskCreatedAt}
+                projectSlug={projectSlug}
+                context={!requests.isError ? requests.data?.context : undefined}
+                draft={draft}
+                onAdd={(request) => {
+                  if (!scope?.isCurrent() || currentOwner.current !== owner)
+                    return;
+                  setDraftOwner(owner);
+                  setDraft((current) =>
+                    current ? `${current}\n\n${request}` : request,
+                  );
+                  textarea.current?.focus();
+                }}
+              />
             )}
             {asksAgent && (
               <label className="task-room-brief-choice">
@@ -1786,21 +1786,19 @@ export function TaskRoomComposer({
         }
       />
       {canInvite && scope && teamOwner === owner && (
-        <Suspense fallback={<SkeletonBlock label="Loading team" />}>
-          <TaskTeamInvitation
-            key={owner}
-            scope={scope}
-            projectSlug={projectSlug}
-            taskId={taskId}
-            taskCreatedAt={taskCreatedAt}
-            invitee={invitee}
-            onClose={() => setTeamOwner(undefined)}
-            onPosted={() => {
-              setTeamOwner(undefined);
-              setNotice('Invitation posted. Request work separately.');
-            }}
-          />
-        </Suspense>
+        <TaskTeamInvitation
+          key={owner}
+          scope={scope}
+          projectSlug={projectSlug}
+          taskId={taskId}
+          taskCreatedAt={taskCreatedAt}
+          invitee={invitee}
+          onClose={() => setTeamOwner(undefined)}
+          onPosted={() => {
+            setTeamOwner(undefined);
+            setNotice('Invitation posted. Request work separately.');
+          }}
+        />
       )}
       {connectionChanged ? (
         <p role="alert">

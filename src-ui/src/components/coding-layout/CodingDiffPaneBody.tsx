@@ -3,8 +3,9 @@ import type {
   PullRequestLinkIdentity,
 } from '@kontourai/station-contracts/conversation-pull-request-links';
 import { useReposQuery } from '@kontourai/station-sdk';
-import { lazy, Suspense, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigationActions } from '../../contexts/NavigationContext';
+import { inItsPlace, latePart } from '../LazyBoundary';
 import { Empty, SkeletonBlock } from '../state';
 import { BranchToolbar } from './BranchToolbar';
 import { DiffPanel } from './DiffPanel';
@@ -14,15 +15,19 @@ import {
 } from './PullRequestsPanel';
 import './CodingDiffPaneBody.css';
 
-const TrackChangesCard = lazy(() =>
-  import('./TrackChangesCard').then((module) => ({
-    default: module.TrackChangesCard,
-  })),
+const TrackChangesCard = latePart(
+  () =>
+    import('./TrackChangesCard').then((module) => ({
+      default: module.TrackChangesCard,
+    })),
+  inItsPlace('the change tracking options', <SkeletonBlock />),
 );
-const GitMissingCard = lazy(() =>
-  import('../git-install/GitMissingCard').then((module) => ({
-    default: module.GitMissingCard,
-  })),
+const GitMissingCard = latePart(
+  () =>
+    import('../git-install/GitMissingCard').then((module) => ({
+      default: module.GitMissingCard,
+    })),
+  inItsPlace('the Git setup options', <SkeletonBlock />),
 );
 
 type DiffPaneView = 'changes' | 'pulls';
@@ -79,16 +84,14 @@ export function CodingDiffPaneBody({
   };
   if (folder?.gitMissing)
     return (
-      <Suspense fallback={<SkeletonBlock />}>
-        <GitMissingCard
-          fallback={
-            <Empty
-              variant="compact"
-              label="Git isn’t installed on this Station"
-            />
-          }
-        />
-      </Suspense>
+      <GitMissingCard
+        fallback={
+          <Empty
+            variant="compact"
+            label="Git isn’t installed on this Station"
+          />
+        }
+      />
     );
   // Not the diff first and then the card.
   if (isPending) return <SkeletonBlock />;
@@ -100,21 +103,16 @@ export function CodingDiffPaneBody({
     folder.repos.length === 0
   )
     return (
-      <Suspense fallback={<SkeletonBlock />}>
-        <TrackChangesCard
-          projectSlug={projectSlug}
-          workingDir={workingDir}
-          onChooseFolder={() =>
-            navigate(`/projects/${encodeURIComponent(projectSlug)}/settings`)
-          }
-          fallback={
-            <Empty
-              variant="compact"
-              label="This folder has no Git repository"
-            />
-          }
-        />
-      </Suspense>
+      <TrackChangesCard
+        projectSlug={projectSlug}
+        workingDir={workingDir}
+        onChooseFolder={() =>
+          navigate(`/projects/${encodeURIComponent(projectSlug)}/settings`)
+        }
+        fallback={
+          <Empty variant="compact" label="This folder has no Git repository" />
+        }
+      />
     );
   return (
     <div className="workspace-coding-diff-pane">

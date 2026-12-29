@@ -123,11 +123,11 @@ test('the Station’s own numbers win over a recount of the rows it sent', () =>
 });
 
 test('a question left on a Task belongs to the Task, and is one chat with its run', () => {
-  const onTask = question('q', {
+  const withoutRun = question('q', {
     kind: 'task-question',
-    sessionId: 'run',
     source: { taskId: 'task', key: 'tier', version: 1 },
   });
+  const onTask = { ...withoutRun, sessionId: 'run' };
   const needs = needsYou({ items: [onTask] });
 
   expect(needs).toMatchObject({ requests: 1, chats: 1 });
@@ -136,9 +136,7 @@ test('a question left on a Task belongs to the Task, and is one chat with its ru
   expect(
     needsYou({ items: [onTask, question('a', { sessionId: 'run' })] }),
   ).toMatchObject({ requests: 1, chats: 1 });
-  expect(needsYou({ items: [{ ...onTask, sessionId: undefined }] }).chats).toBe(
-    1,
-  );
+  expect(needsYou({ items: [withoutRun] }).chats).toBe(1);
 });
 
 test('before the first read nothing is known, which is not the same as nothing', () => {

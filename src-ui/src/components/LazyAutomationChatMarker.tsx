@@ -10,7 +10,7 @@ export function LazyAutomationChatMarker(props: { held: boolean }) {
     <LazyBoundary
       load={loadAutomationChatMarker}
       componentProps={props}
-      pending={null}
+      quiet
     />
   ) : null;
 }

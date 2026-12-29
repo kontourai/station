@@ -70,7 +70,10 @@ export function EngineSignInButton({
                 void queryClient.invalidateQueries({ queryKey });
             },
           }}
-          pending={null}
+          opens={{
+            title: `Sign in to ${engineName}`,
+            closeLabel: `Close sign in to ${engineName}`,
+          }}
         />
       )}
     </>

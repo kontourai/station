@@ -200,6 +200,10 @@ choice that was refused gives way to what the Station holds, and one that anothe
 device overtook says so. Offline mutations wait in memory and say they are not saved yet;
 closing the page can lose those pending changes. Errors belong to the authority
 that initiated the save. The client refreshes on activation, focus and reconnect.
+A verified account can read preferences from a reachable local Station while
+the browser reports offline. The initial read offers a retry after six seconds.
+Retry resets only the active account and connection’s query, cancelling the
+old read. The SDK deadline bounds each read to 30 seconds of active time.
 It reports loading and save failure separately from saved values. The row that
 was changed shows the failure; a toast does when that page is gone or the change
 was made elsewhere. Account changes retire

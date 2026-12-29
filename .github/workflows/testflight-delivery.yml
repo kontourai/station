@@ -215,7 +215,7 @@ jobs:
             test -n "$APPLE_NOTIFICATION_SERVICE_PROVISIONING_PROFILE_BASE64" || { echo "Missing required protected channel value: APPLE_NOTIFICATION_SERVICE_PROVISIONING_PROFILE_BASE64" >&2; exit 1; }
           fi
           [[ "$TESTFLIGHT_INTERNAL_GROUP_ID" =~ ^[A-Za-z0-9-]+$ ]]
-      - run: STATION_BUILD_BRANCH="$AUTHORITY_REF" npm run build:native-client
+      - run: test ! -e dist-ui && STATION_BUILD_BRANCH="$AUTHORITY_REF" node scripts/write-native-client-build-manifest.mjs
       - name: Generate the exact channel identity overlay
         run: |
           mkdir -p provider-receipts
@@ -493,6 +493,7 @@ jobs:
           NOTIFICATION_SERVICE: ${{ steps.live_activity.outputs.notification_enabled }}
           APS_ENVIRONMENT: ${{ steps.live_activity.outputs.aps_environment }}
         run: |
+          test -s dist-ui/index.html
           ipa=$(find src-desktop/gen/apple/build -type f -name '*.ipa' -print)
           test "$(printf '%s\n' "$ipa" | sed '/^$/d' | wc -l | tr -d ' ')" = 1
           verification_dir="$RUNNER_TEMP/station-ios-ipa"

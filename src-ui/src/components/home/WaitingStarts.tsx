@@ -1,5 +1,5 @@
 import { useLeftWaitingStarts } from '../../lib/waiting-start';
-import { LazyBoundary } from '../LazyBoundary';
+import { LazyBoundary, noCard } from '../LazyBoundary';
 
 const loadHomeStart = () =>
   import('./HomeStartComposer').then(({ HomeStartComposer }) => ({
@@ -17,7 +17,7 @@ export default function WaitingStarts() {
       <LazyBoundary
         key={`${waiting.projectSlug}:${waiting.since}`}
         load={loadHomeStart}
-        pending={null}
+        unavailable={noCard}
         componentProps={{
           waiting,
           projectSlug: waiting.projectSlug,

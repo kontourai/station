@@ -12,6 +12,7 @@ import {
 } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import type { PartAction } from '../../LazyBoundary';
 
 const part = vi.hoisted(() => ({
   state: 'on its way' as 'on its way' | 'not loaded',
@@ -23,8 +24,16 @@ vi.mock('../../LazyBoundary', () => ({
     unavailable,
   }: {
     pending: ReactNode;
-    unavailable?: (retry: () => void) => ReactNode;
-  }) => (part.state === 'on its way' ? pending : unavailable?.(part.retry)),
+    unavailable?: (action: PartAction) => ReactNode;
+  }) =>
+    part.state === 'on its way'
+      ? pending
+      : unavailable?.({
+          label: 'Retry',
+          onClick: part.retry,
+          needs: false,
+          again: vi.fn(),
+        }),
 }));
 vi.mock('../../../contexts/ApiBaseContext', () => ({
   useHostRequestAuthorityScope: () => ({ apiBase: 'http://station.test' }),
@@ -106,6 +115,6 @@ test('a part that cannot be loaded says so on its card and is asked for again', 
   expect(
     screen.getAllByText('Station couldn’t check this install on Studio Mac.'),
   ).toHaveLength(2);
-  fireEvent.click(screen.getAllByRole('button', { name: 'Try again' })[0]);
+  fireEvent.click(screen.getAllByRole('button', { name: 'Retry' })[0]);
   expect(part.retry).toHaveBeenCalledOnce();
 });

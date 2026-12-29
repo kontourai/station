@@ -2018,8 +2018,12 @@ until Station answers instead.
 
 You can go on writing while Station restarts for an update. A text message waits in the
 chat and goes out once, by itself, when Station is back. A message that needs a part this
-page never loaded, such as one with a quote, returns to the box and says so. If the update
-replaced the page itself, the words stay in the box and the notice offers **Reload**.
+page never loaded, such as one with a quote, returns to the box and says so. So does a
+message with files, which come back with it. If the update replaced the page itself, the
+words stay in the box and the notice offers **Reload**. When another part of the page is
+missing for that reason, one notice says that Station was updated and offers
+**Reload Station**. Station always asks before a reload you press, as text you
+haven’t sent may be lost.
 
 If Station cannot confirm delivery after three automatic checks, the row shows
 **May have reached the agent** and pauses those checks. **Check if it arrived**
@@ -2428,8 +2432,32 @@ history. A Project channel keeps the latest 500 messages in view: at that point
 it says so instead of offering more, and when new messages unload older ones,
 a note says so above **Load earlier messages**. A failed agent request stays in the room
 with **Retry** and **Open run**. When you ask an agent, the latest saved brief is included by default.
-Clear **Include brief** to leave it out of the request. Saved answers appear on Overview, under **What came of it so far** or, once the Task is in review, **Waiting for review**. Open
-**Answer details** in Details for their source and evidence. **Details › History** shows where the Task was and for how long, who had it, and who changed what; everybody who can read the Task sees it, with the texts from before. History can group consecutive Plan edits by the same person on the same device for up to 30 minutes. A plan longer than 12,000 characters is not kept twice, and the line says so. It names the sign-in a change came from, which does not prove who was at the keyboard. If something was written there that should not be, open the **⋯** of that line and choose **Remove this text…**. For engines that can resume, idle agent threads remain available after restarting Station. Ended or replaced runs still require a new agent request.
+Clear **Include brief** to leave it out of the request. Long replies ending in a
+question mark open in full. Choose **Show less** to fold one.
+
+Choose **Keep** on an agent answer to save it on **Overview**. Look under
+**What came of it so far** while work continues, **Waiting for review** during
+review, or **What came of it** when the Task is done.
+
+A leading … means you’re reading the end. Expand the preview to read the whole
+answer, including any progress notes. **Inspect evidence** opens the record for
+that answer. **Open full run** takes you to its conversation.
+
+A test result in the text is the agent’s report. **No claim linked** means
+nobody has linked a supporting claim to that answer. For the source and any
+linked claim, open **Details → Answer details**. With Task review enabled,
+check **Details → Verification evidence** separately for recorded reviews and gates.
+
+**Details → History** shows where the Task was and for how long, who had it,
+and who changed what. Everybody who can read the Task sees the earlier text.
+History can group consecutive Plan edits by the same person on the same device
+for up to 30 minutes. If a plan exceeds 12,000 characters, Station skips the
+second copy and says so in the entry. An entry identifies the sign-in used
+for a change. It cannot prove who was at the keyboard. To remove text that
+shouldn’t be there, open **⋯** on that entry and choose **Remove this text…**.
+
+For engines that can resume, idle agent threads remain available after restarting
+Station. Ended or replaced runs still require a new agent request.
 
 Create Tasks from a Project; Home no longer offers a first-task card.
 Existing guided starter links keep their focused title entry and dispatch receipt. If the Agent is unavailable, Station

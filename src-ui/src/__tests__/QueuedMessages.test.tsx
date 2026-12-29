@@ -252,10 +252,13 @@ describe('one send order and one count across the list', () => {
         screen.getAllByText('A message waits for your answer: who sent it?'),
       ).toHaveLength(1);
       // Open, it stands in the list once, not twice.
-      fireEvent.click(screen.getByRole('button', { name: /Queue · / }));
+      fireEvent.click(screen.getByRole('button', { name: 'Waiting · 1' }));
+      const dialog = screen.getByRole('dialog', { name: 'Waiting messages' });
       expect(
-        screen.getAllByText('A message waits for your answer: who sent it?'),
-      ).toHaveLength(1);
+        dialog.contains(
+          screen.getByText('A message waits for your answer: who sent it?'),
+        ),
+      ).toBe(true);
     } finally {
       toolbar.remove();
     }
@@ -865,7 +868,9 @@ describe('a refused follow-up', () => {
         canChoose: false,
       });
       fireEvent.click(
-        screen.getByRole('button', { name: '1 not sent, 3 waiting' }),
+        screen.getByRole('button', {
+          name: '4 messages · 1 not sent, 3 waiting',
+        }),
       );
       const text = screen.getByRole('dialog', {
         name: 'Waiting messages',

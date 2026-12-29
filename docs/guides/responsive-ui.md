@@ -118,6 +118,11 @@ step needs a different focus target. For example, device approval uses
 `always` for number entry and `panel` when a mismatch replaces the form.
 Closing still returns focus to the original opener when it remains available.
 
+When a loading dialog gives way to its contents, the replacement inherits
+the opener if focus fell back to the page body. An explicit return target or
+another focused control takes precedence. Escape during loading returns focus
+to the opener and leaves no saved target for a later opening.
+
 Compact composer popovers may opt into `preserveComposerFocus`. If a pointer
 press leaves the draft textarea focused, the surface opens without moving focus
 and Escape dismisses it from the draft. A keyboard-focused trigger opens the

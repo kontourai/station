@@ -184,6 +184,15 @@ release PR receive a successful skipped job without consuming macOS capacity;
 the merge group still builds a relevant candidate. The cancellation group
 supersedes stale runs for the same candidate.
 
+The iOS job stages the source and timestamp before initialization. Tauri
+then runs the full native client build once, including Connect, SDK, Vite
+and the bundle budget. The simulator job hashes the fresh UI files and
+provenance into an asset name. Before starting that same app it checks the
+executable for the matching Tauri asset key and the generated JavaScript
+and CSS names, and compares the packaged provenance bytes. This checks
+the simulator package. TestFlight and release Android also build the client
+inside Tauri and retain their own signed archive provenance checks.
+
 The required `build-ios-verification` check runs on Linux and follows the
 Mac build. On a pull request it skips when the build skips. Otherwise, a
 pull request gets a single attempt. For a merge group it reports the

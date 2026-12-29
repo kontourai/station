@@ -18,9 +18,10 @@ import {
 } from './helpers/install-plugin';
 
 const pluginName = 'shell-safe-mode-test';
-const homeModule = /\/assets\/HomeView-[^/]+\.js(?:\?|$)/;
-const homeRenderer = /\/assets\/HomeWorkspacePane-[^/]+\.js(?:\?|$)/;
-const chatRenderer = /\/assets\/ChatDock-[^/]+\.js(?:\?|$)/;
+// The files that hold Home and Chat (`scripts/vite-start-packs.ts`). Every
+// interception below proves that it was asked for.
+const homeFile = /\/assets\/start-shell-[^/]+\.js(?:\?|$)/;
+const chatFile = /\/assets\/start-chat-[^/]+\.js(?:\?|$)/;
 const browserBundle =
   /\/(?:api\/plugins\/[^/]+|plugin-draft\/generations\/[^/]+\/[^/]+)\/bundle\.(?:js|css)(?:\?|$)/;
 
@@ -54,13 +55,13 @@ function writeBrokenBundle(name: string) {
   return () => rmSync(directory, { recursive: true, force: true });
 }
 
-test('a missing required Home module opens the plugin manager before any plugin fetch', async ({
+test('a broken required Home module opens the plugin manager before any plugin fetch', async ({
   authenticatedRequest,
   page,
 }) => {
   const remove = writeBrokenBundle(pluginName);
   try {
-    const observedModule = page.waitForResponse(homeModule);
+    const observedModule = page.waitForResponse(homeFile);
     const observedPlugin = page.waitForRequest(
       (request) =>
         new URL(request.url()).pathname ===
@@ -73,12 +74,16 @@ test('a missing required Home module opens the plugin manager before any plugin 
       page.getByRole('region', { name: 'Home', exact: true }),
     ).toBeVisible();
 
-    // Abort the real production module request, without stubbing the shell
-    // decision, plugin inventory, or recovery API.
+    // The real production module arrives and fails, without stubbing the shell
+    // decision, plugin inventory, or recovery API. One that does not arrive is
+    // the connection's doing, and is waited for.
     let failedLoads = 0;
-    await page.route(homeModule, (route) => {
+    await page.route(homeFile, (route) => {
       failedLoads += 1;
-      return route.abort('failed');
+      return route.fulfill({
+        contentType: 'text/javascript',
+        body: "throw new Error('Broken Home fixture');",
+      });
     });
     const requests: string[] = [];
     page.on('request', (request) => {
@@ -104,7 +109,7 @@ test('a missing required Home module opens the plugin manager before any plugin 
     await expect(broken.getByText(/Browser code disabled/)).toBeVisible();
     expect(requests).toEqual([]);
 
-    await page.unroute(homeModule);
+    await page.unroute(homeFile);
     await page.getByRole('button', { name: 'Leave Safe mode' }).click();
     await expect(
       page.getByRole('region', { name: 'Home', exact: true }),
@@ -129,6 +134,47 @@ test('a missing required Home module opens the plugin manager before any plugin 
     remove();
     expect(clear.ok()).toBe(true);
   }
+});
+
+test('Safe mode opens on its own when the code of Home and Chat is broken', async ({
+  page,
+}) => {
+  const broken = new Set<string>();
+  const breakFile = (file: RegExp) =>
+    page.route(file, (route) => {
+      broken.add(new URL(route.request().url()).pathname);
+      return route.fulfill({
+        contentType: 'text/javascript',
+        body: "throw new Error('Broken file');",
+      });
+    });
+  const safeMode = page.getByRole('heading', { name: 'Safe mode' });
+
+  await breakFile(chatFile);
+  await page.goto('/');
+  await expect(safeMode).toBeVisible();
+  await expect(page.getByText(/^Inbox\/Chat couldn't load/)).toBeVisible();
+  expect([...broken]).toEqual([expect.stringMatching(chatFile)]);
+
+  // Opened by its address as well. Parts outside the shell still ask for both
+  // files here, so this page stands beside two that are broken.
+  await breakFile(homeFile);
+  broken.clear();
+  await page.goto('/safe-mode');
+  await expect(safeMode).toBeVisible();
+  await expect(
+    page.getByRole('button', { name: 'Leave Safe mode' }),
+  ).toBeVisible();
+
+  await expect.poll(() => broken.size).toBe(2);
+  await expect(safeMode).toBeVisible();
+
+  await page.goto('/');
+  await expect(
+    page.getByText(/^(Home|Inbox\/Chat) couldn't load/),
+  ).toBeVisible();
+  await expect(safeMode).toBeVisible();
+  expect([...broken].some((file) => homeFile.test(file))).toBe(true);
 });
 
 test('live legacy Home override falls back after a render crash, disable and uninstall', async ({
@@ -310,7 +356,7 @@ test('only two failed trusted retries without a healthy render open a clean Safe
       if (sessionStorage.getItem('break-required-home') === null)
         sessionStorage.setItem('break-required-home', '1');
     });
-    await page.route(homeRenderer, async (route) => {
+    await page.route(homeFile, async (route) => {
       const response = await route.fetch();
       const original = await response.text();
       // Inject a fault into the built-in render, after successful module load.
@@ -457,7 +503,7 @@ test('only two failed trusted retries without a healthy render open a clean Safe
 test('trusted Close and Minimize recover the built-in Chat dock', async ({
   page,
 }) => {
-  await page.route(chatRenderer, async (route) => {
+  await page.route(chatFile, async (route) => {
     const response = await route.fetch();
     const original = await response.text();
     // Inject a render failure only while the linked conversation is selected.

@@ -1739,7 +1739,7 @@ export function QueuedMessages({
                           ? `Waiting · ${listedCount}`
                           : notSentCount === listedCount
                             ? `Not sent · ${listedCount}`
-                            : `${notSentCount} not sent, ${listedCount - notSentCount} waiting`
+                            : `${listedCount} messages · ${notSentCount} not sent, ${listedCount - notSentCount} waiting`
                       }
                       data-refused={notSentCount ? true : undefined}
                       aria-haspopup="dialog"

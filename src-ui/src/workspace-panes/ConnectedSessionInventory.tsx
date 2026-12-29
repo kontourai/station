@@ -23,11 +23,12 @@ import {
 import { useKeepSessionOutputMutation } from '@kontourai/station-sdk/session-output-actions';
 import { randomCorrelationId } from '@kontourai/station-shared/random-id';
 import { buildBasisPanelViewModel } from '@kontourai/surface/basis/view';
-import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   sessionInventoryLiveItems,
   useSessionInventoryLive,
 } from '../components/chat-dock/useSessionInventoryLive';
+import { inItsPlace, latePart } from '../components/LazyBoundary';
 import { SkeletonBlock } from '../components/state';
 import { useHostRequestAuthorityScope } from '../contexts/ApiBaseContext';
 import { KeepAnswerInTask } from './KeepAnswerInTask';
@@ -43,12 +44,14 @@ import {
 } from './sessionInventorySelection';
 import './SessionInventory.css';
 
-const LazySessionInventoryTaskPicker = lazy(() =>
-  import('./SessionInventoryTaskPicker').then(
-    ({ SessionInventoryTaskPicker }) => ({
-      default: SessionInventoryTaskPicker,
-    }),
-  ),
+const LazySessionInventoryTaskPicker = latePart(
+  () =>
+    import('./SessionInventoryTaskPicker').then(
+      ({ SessionInventoryTaskPicker }) => ({
+        default: SessionInventoryTaskPicker,
+      }),
+    ),
+  inItsPlace('Tasks', <SkeletonBlock count={2} label="Loading Task picker" />),
 );
 
 export function ConnectedSessionInventory({
@@ -416,20 +419,16 @@ function OutputAction({
           Inspect
         </button>
         {inspectOpen ? (
-          <Suspense
-            fallback={<SkeletonBlock count={2} label="Loading output" />}
-          >
-            <LazySessionOutputInspector
-              row={row}
-              requestScope={requestScope}
-              returnFocusTarget={trigger.current}
-              onClose={() => setInspectOpen(false)}
-              onUnavailable={() => {
-                setInspectOpen(false);
-                onUnavailable();
-              }}
-            />
-          </Suspense>
+          <LazySessionOutputInspector
+            row={row}
+            requestScope={requestScope}
+            returnFocusTarget={trigger.current}
+            onClose={() => setInspectOpen(false)}
+            onUnavailable={() => {
+              setInspectOpen(false);
+              onUnavailable();
+            }}
+          />
         ) : null}
       </>
     );
@@ -497,16 +496,12 @@ function KeepOutput({
         {label}
       </button>
       {pickerOpen ? (
-        <Suspense
-          fallback={<SkeletonBlock count={2} label="Loading Task picker" />}
-        >
-          <LazySessionInventoryTaskPicker
-            row={row}
-            currentProjectId={currentProjectId}
-            requestScope={requestScope}
-            onClose={() => setPickerOpen(false)}
-          />
-        </Suspense>
+        <LazySessionInventoryTaskPicker
+          row={row}
+          currentProjectId={currentProjectId}
+          requestScope={requestScope}
+          onClose={() => setPickerOpen(false)}
+        />
       ) : null}
     </>
   );

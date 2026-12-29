@@ -442,10 +442,9 @@ the Corpus adapter binding when opening a root and before cached reads, but does
 not pin that identity across a Station restart. Replacing the store directory can
 therefore cause a reopened registration to adopt a different store. Durable host
 binding is tracked in [corpus#61](https://github.com/kontourai/corpus/issues/61).
-Proposals submitted through this route are attributed to the operator; Corpus
-refuses that same person as an approver. Corpus permits the proposer to reject a
-proposal, but rejection retains its content until you
-[delete it](#delete-a-memory).
+For candidates submitted through this route, the operator is the proposer
+and can reject the proposal but cannot approve it. Corpus keeps the content
+of rejected proposals. They no longer appear in **Your saved memories**.
 
 ### Choose what a chat remembers
 
@@ -1343,7 +1342,7 @@ The plugin deliberately keeps the two-layer authority boundary visible:
 
 It shows personal roots plus roots for the active project only. Root choice stays explicit, so the
 surface does not invent an automatic recall-routing policy. If there is no relevant root, it links
-to `Settings → Knowledge` instead of showing an empty successful graph. A graph failure and a
+to `Settings → Your knowledge` instead of showing an empty successful graph. A graph failure and a
 canonical-record failure remain distinct visible errors.
 
 From the repository root, build and install it like the other examples:

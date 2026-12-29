@@ -338,7 +338,10 @@ function ConnectedRegionToolbarControls() {
           <LazyBoundary
             load={loadFoldedRegionMenu}
             shareAcrossMounts
-            pending={null}
+            opens={{
+              title: 'Region surfaces',
+              closeLabel: 'Close regions menu',
+            }}
             componentProps={{
               items: menuItems,
               anchorRight: menuAnchorRight,
@@ -386,9 +389,6 @@ function ConnectedRegionToolbarControls() {
       })}
       {notice}
       {chooser ? (
-        // `pending={null}`: the chunk is small and the panel is the response
-        // to a gesture the user just completed, so a skeleton hanging under
-        // the toggle for a frame would be more motion than information.
         <LazyBoundary
           load={loadRegionChooserPanel}
           componentProps={{
@@ -396,7 +396,7 @@ function ConnectedRegionToolbarControls() {
             anchor: chooser.anchor,
             onClose: closeChooser,
           }}
-          pending={null}
+          opens={{ title: 'Add a panel', closeLabel: 'Close' }}
         />
       ) : null}
     </fieldset>

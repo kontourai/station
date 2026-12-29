@@ -69,15 +69,19 @@ import { useAgentNeeds } from './useAgentNeeds';
 
 function RoomAnswer({
   text,
-  expanded,
+  expanded: choice,
   onToggle,
 }: {
   text: string;
-  expanded: boolean;
-  onToggle(): void;
+  expanded: boolean | undefined;
+  onToggle(expanded: boolean): void;
 }) {
   const body = useRef<HTMLDivElement>(null);
-  const [overflowing, setOverflowing] = useState(expanded);
+  const [overflowing, setOverflowing] = useState(choice === true);
+  // Punctuation only affects the fold. It never creates a request for input.
+  const expanded =
+    choice ??
+    (overflowing && /[?\uFF1F\u061F][*_~"’”')\]]*$/.test(text.trimEnd()));
   useLayoutEffect(() => {
     void text;
     const element = body.current;
@@ -99,7 +103,7 @@ function RoomAnswer({
         ref={body}
         className={`task-room-answer${expanded ? '' : ' task-room-answer--preview'}${clamped ? ' task-room-answer--clamped' : ''}`}
         onFocusCapture={() => {
-          if (clamped) onToggle();
+          if (clamped) onToggle(true);
         }}
       >
         <LazyMarkdown
@@ -114,7 +118,7 @@ function RoomAnswer({
           className="task-room-expand"
           size="sm"
           aria-expanded={expanded}
-          onClick={onToggle}
+          onClick={() => onToggle(!expanded)}
         >
           {expanded ? 'Show less' : 'Show more'}
         </Button>
@@ -316,7 +320,7 @@ export function ProjectTaskRoomConversation({
     Parameters<typeof continueDelegatedTask>[2] | undefined
   >(undefined);
   useEffect(() => () => stopReplying.current?.abort(), []);
-  const [expanded, setExpanded] = useState<Set<number>>(new Set());
+  const [expanded, setExpanded] = useState<Map<number, boolean>>(new Map());
   const [kept, setKept] = useState<Set<string>>(new Set());
   const references = useTaskTurnReferencesQuery(taskId);
   // The reply in the box: nobody knows whether the agent has it, or the agent
@@ -757,14 +761,11 @@ export function ProjectTaskRoomConversation({
             body: (
               <RoomAnswer
                 text={record.body.text}
-                expanded={expanded.has(record.sequence)}
-                onToggle={() =>
-                  setExpanded((current) => {
-                    const next = new Set(current);
-                    if (next.has(record.sequence)) next.delete(record.sequence);
-                    else next.add(record.sequence);
-                    return next;
-                  })
+                expanded={expanded.get(record.sequence)}
+                onToggle={(open) =>
+                  setExpanded((current) =>
+                    new Map(current).set(record.sequence, open),
+                  )
                 }
               />
             ),

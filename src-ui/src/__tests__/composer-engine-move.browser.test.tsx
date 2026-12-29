@@ -32,6 +32,8 @@ const controls = (fullToolbar = false): Plugin => ({
       names.push('ComposerActionsMenu', 'VoiceOrb', 'FileAttachmentInput');
     }
     for (const name of names) modules[name] = `export const ${name}=()=>null;`;
+    modules.ComposerIconAction +=
+      ' export const PortableDraftsTrigger=()=>null;';
     // The shared Agent & model picker formats the context window with it.
     modules.SessionModelPicker +=
       ' export const formatContextWindow=(tokens)=>`${Math.round(tokens/1000)}k`;';

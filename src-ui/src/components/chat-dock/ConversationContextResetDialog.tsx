@@ -8,24 +8,25 @@ import {
   isSessionLifecycleStateAtRest,
 } from '@kontourai/station-contracts/session-lifecycle';
 import type { OrchestrationSessionSummary } from '@kontourai/station-sdk';
-import { isProvablyNotSent } from '@kontourai/station-sdk';
+import {
+  dispatchOrchestrationCommandWithReceipt,
+  isProvablyNotSent,
+  STOP_REQUEST_BUDGET_MS,
+} from '@kontourai/station-sdk';
 import {
   ChatHttpError,
   cancelConversationContextBoundary,
   reserveConversationContextBoundary,
 } from '@kontourai/station-sdk/client';
 import { randomCorrelationId } from '@kontourai/station-shared/random-id';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import type { ChatSession } from '../../types';
 import { continuationRecovery } from '../../utils/continuationRecovery';
 import { userFacingErrorMessage } from '../../utils/errorText';
 import { somebodyElsesPart } from '../../utils/stationFailure';
-import { ActionRow } from '../ActionRow';
 import { Button } from '../Button';
-import {
-  ResponsiveDialogCloseButton,
-  ResponsiveDialogSurface,
-} from '../ResponsiveDialogSurface';
+import { DecisionChoices } from '../DecisionChoices';
+import { Dialog } from '../Dialog';
 import type { ConversationContextBoundaryEligibility } from './conversationContextBoundaryEligibility';
 import { conversationContextBoundaryEligibility } from './conversationContextBoundaryEligibility';
 import {
@@ -36,6 +37,14 @@ import {
   rememberContextBoundaryIntent,
   useContextBoundaryRecovery,
 } from './conversationContextBoundaryUiState';
+
+const policies = [
+  { value: 'continue-from-history', label: 'Continue with chat history' },
+  {
+    value: 'empty-next-cold-start',
+    label: 'Start fresh (agent forgets this chat)',
+  },
+] as const;
 
 function describeNextStart(policy: ConversationContextBoundaryPolicy) {
   if (policy === 'empty-next-cold-start') return 'starts fresh';
@@ -58,6 +67,7 @@ export function ConversationContextResetDialog({
   onReserved,
   onContinuationRefused,
   onClose,
+  returnFocusTarget,
   redesigned = false,
 }: {
   apiBase: string;
@@ -80,9 +90,11 @@ export function ConversationContextResetDialog({
     notice: NonNullable<ReturnType<typeof continuationRecovery>>,
   ) => void;
   onClose: () => void;
+  returnFocusTarget?: HTMLElement | null;
   /** Chat workspace names this "Start fresh context"; without it, main's words. */
   redesigned?: boolean;
 }) {
+  const policyName = useId();
   const name = redesigned ? 'Start fresh context' : 'Reset agent context';
   const eligibility =
     suppliedEligibility ??
@@ -114,7 +126,7 @@ export function ConversationContextResetDialog({
     useContextBoundaryRecovery(scope, apiBase);
   const stored = candidate?.legacy ? undefined : candidate;
   const [selectedPolicy, setPolicy] = useState<
-    'continue-from-history' | 'empty-next-cold-start'
+    (typeof policies)[number]['value']
   >('empty-next-cold-start');
   const policy =
     stored?.policy ??
@@ -264,11 +276,6 @@ export function ConversationContextResetDialog({
     setStopNote(false);
     try {
       try {
-        const {
-          dispatchOrchestrationCommandWithReceipt,
-          STOP_REQUEST_BUDGET_MS,
-        } = await import('@kontourai/station-sdk');
-        if (!scope.isCurrent()) return;
         await dispatchOrchestrationCommandWithReceipt(
           { type: 'stopSession', threadId: sessionId },
           apiBase,
@@ -325,44 +332,65 @@ export function ConversationContextResetDialog({
       setPending(false);
     }
   };
+
+  const primary =
+    eligibility.kind === 'reserve' && couldRetry ? (
+      <Button variant="primary" onClick={reserve} disabled={pending || !scope}>
+        {pending
+          ? 'Applying…'
+          : stored
+            ? 'Retry reset'
+            : redesigned
+              ? 'Start fresh'
+              : 'Reset agent context'}
+      </Button>
+    ) : eligibility.kind === 'stop-session' && !statusValue && !stored ? (
+      <Button
+        variant="primary"
+        onClick={stopThenReserve}
+        disabled={pending || !scope}
+      >
+        {pending ? 'Stopping agent…' : 'Stop agent and reset'}
+      </Button>
+    ) : undefined;
+  const secondary = canCancel ? (
+    <Button onClick={cancel} disabled={pending} variant="secondary">
+      Cancel reset
+    </Button>
+  ) : stored && !statusValue && !pending ? (
+    <Button onClick={refetch} variant="secondary">
+      Check reset status
+    </Button>
+  ) : undefined;
   return (
-    <ResponsiveDialogSurface
-      layer="dialog"
-      ariaLabel={name}
+    <Dialog
+      title={name}
+      closeLabel={pending ? undefined : 'Close context reset'}
+      dismissible={!pending}
       onClose={pending ? () => {} : onClose}
       historyMode="entry"
+      returnFocusTarget={returnFocusTarget}
+      footer={
+        primary || secondary ? (
+          <>
+            {secondary}
+            {primary}
+          </>
+        ) : undefined
+      }
     >
-      <header className="responsive-dialog__header">
-        <h2>{name}</h2>
-        <ResponsiveDialogCloseButton
-          label="Close context reset"
-          disabled={pending}
-          onClick={onClose}
-        />
-      </header>
-      <div className="responsive-dialog__body">
+      <div className="content-stack">
         <p>
           Your chat history, Task links and evidence stay. If the agent is
           running, it's stopped first.
         </p>
-        <label>
-          <input
-            type="radio"
-            checked={policy === 'continue-from-history'}
-            onChange={() => setPolicy('continue-from-history')}
-            disabled={choiceLocked}
-          />{' '}
-          Continue with chat history
-        </label>
-        <label>
-          <input
-            type="radio"
-            checked={policy === 'empty-next-cold-start'}
-            onChange={() => setPolicy('empty-next-cold-start')}
-            disabled={choiceLocked}
-          />{' '}
-          Start fresh (agent forgets this chat)
-        </label>
+        <DecisionChoices
+          name={policyName}
+          options={policies}
+          selected={(value) => policy === value}
+          onChoose={setPolicy}
+          disabled={choiceLocked}
+        />
         {policy === 'empty-next-cold-start' && (
           <p>
             The agent also loses its tool state and approvals. It keeps its
@@ -399,40 +427,7 @@ export function ConversationContextResetDialog({
           </p>
         )}
         {error && <p role="alert">{error}</p>}
-        <ActionRow
-          overflowLabel="More reset actions"
-          primary={
-            eligibility.kind === 'reserve' && couldRetry ? (
-              <Button onClick={reserve} disabled={pending || !scope}>
-                {pending
-                  ? 'Applying…'
-                  : stored
-                    ? 'Retry reset'
-                    : redesigned
-                      ? 'Start fresh'
-                      : 'Reset agent context'}
-              </Button>
-            ) : eligibility.kind === 'stop-session' &&
-              !statusValue &&
-              !stored ? (
-              <Button onClick={stopThenReserve} disabled={pending || !scope}>
-                {pending ? 'Stopping agent…' : 'Stop agent and reset'}
-              </Button>
-            ) : undefined
-          }
-          secondary={
-            canCancel ? (
-              <Button onClick={cancel} disabled={pending} variant="secondary">
-                Cancel reset
-              </Button>
-            ) : stored && !statusValue && !pending ? (
-              <Button onClick={refetch} variant="secondary">
-                Check reset status
-              </Button>
-            ) : undefined
-          }
-        />
       </div>
-    </ResponsiveDialogSurface>
+    </Dialog>
   );
 }

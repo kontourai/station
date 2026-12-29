@@ -94,6 +94,7 @@ import { EXECUTION_MODE } from '@kontourai/station-contracts/tool';
 import type { WorkspacePaneInstance } from '@kontourai/station-contracts/workspace-pane';
 import {
   conversationQueries,
+  forkConversation,
   orchestrationQueries,
   telemetry,
   useAcknowledgeConversationMutation,
@@ -281,7 +282,6 @@ import {
 } from '../../workspace-panes/agents/childWorkSelectors';
 import { agentRunnability } from '../agent-runnability';
 import { Button } from '../Button';
-import { LandscapeSlot } from '../CustomAppearanceBridge';
 import {
   ConversationCompanionContext,
   useDockCompanion,
@@ -303,6 +303,7 @@ import {
 } from '../conversation/ConversationConnectionContext';
 import { chatUsageSource } from '../conversation-stats/chatUsageSource';
 import { FlowGatedChip } from '../flow/FlowGatedChip';
+import { LandscapeSlot } from '../LandscapeSlot';
 import { LazyBoundary, noCard } from '../LazyBoundary';
 import { GLOBAL_CONTEXT } from '../modals/new-chat-modal-utils';
 import { WorkspaceStationState } from '../notifications/StationConditions';
@@ -1917,12 +1918,6 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
         );
       });
   }, [activeSession, apiBase, showToast]);
-  // The occurrence store's key for THIS dock's inventory. Owned here because
-  // #1536 F split the inventory's control (a row of the header's More menu)
-  // from its host (`ChatDockSessionInventoryHost`, lazily mounted), and both
-  // halves have to name the same host. Stable for the dock's lifetime: the
-  // registration is re-written whenever the session identity changes, and a
-  // remounting id would drop an open panel on every such change.
   const inventoryChatStoreId = activeSession?.id;
   // The card's pull-request and Scheduled rows read this Station's own
   // per-conversation records; a chat another Station owns has none here.
@@ -5761,14 +5756,17 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     setMobileInboxOpen(false);
     chatInput.openModelForExecution();
   };
-  const startFreshContext = () => {
+  const startFreshContext = (returnFocusTarget: HTMLElement | null) => {
     if (
       !canStartFreshContext ||
       !activeSession?.conversationId ||
       !requestAuthority?.isCurrent()
     )
       return;
-    setContextResetSource({ id: activeSession.conversationId });
+    setContextResetSource({
+      id: activeSession.conversationId,
+      returnFocusTarget,
+    });
   };
   const freshContextRefusal = conversationConnection
     ? 'A chat on another Station can’t start fresh context here.'
@@ -5796,7 +5794,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
           );
           return 'refused';
         }
-        startFreshContext();
+        startFreshContext(chatInput.textareaRef.current);
         return 'handled';
       case '/new':
       case '/resume':
@@ -6690,12 +6688,10 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     forkAbortRef.current = controller;
     setForkOperation({ pending: true, error: null });
     try {
-      const [{ forkConversation }, { runForkAttempt }, { forkOpenExecution }] =
-        await Promise.all([
-          import('@kontourai/station-sdk'),
-          import('./forkAttemptKey'),
-          import('./forkSourceExecution'),
-        ]);
+      const [{ runForkAttempt }, { forkOpenExecution }] = await Promise.all([
+        import('./forkAttemptKey'),
+        import('./forkSourceExecution'),
+      ]);
       if (generation !== forkGenerationRef.current || !isForkIntentCurrent())
         return;
       const opened = await runForkAttempt(
@@ -7483,6 +7479,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
         <LazyBoundary
           load={loadChatWorkspaceLists}
           shareAcrossMounts
+          surface={{ id: 'chat-lists', label: 'your chats' }}
           pending={null}
           componentProps={{
             ...desktopInboxPanelProps,
@@ -8187,6 +8184,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                           <LazyBoundary
                             load={loadActiveWorkContextFrame}
                             shareAcrossMounts
+                            surface={{ id: 'active-work', label: 'this panel' }}
                             pending={null}
                             componentProps={{
                               panel: activeWorkPanel,
@@ -8811,6 +8809,21 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                                 },
                               },
                             }}
+                            opens={
+                              inspectorBesideChat
+                                ? undefined
+                                : {
+                                    title: 'Details',
+                                    closeLabel: 'Close inspector',
+                                    anchor:
+                                      sessionContextReturnFocus ??
+                                      sessionContextChipRef.current,
+                                  }
+                            }
+                            surface={{
+                              id: 'chat-details',
+                              label: 'this chat’s details',
+                            }}
                             pending={null}
                           />
                         )}
@@ -8823,7 +8836,13 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                 <LazyBoundary
                   load={loadActiveWorkContextFrame}
                   shareAcrossMounts
-                  pending={null}
+                  opens={{
+                    title:
+                      activeWorkPanel === 'files'
+                        ? 'Changed files'
+                        : 'Task context',
+                    closeLabel: 'Close',
+                  }}
                   componentProps={{
                     panel: activeWorkPanel,
                     isMobile,
@@ -8855,7 +8874,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                   returnFocusTarget: backgroundTasksTriggerRef.current,
                   onClose: closeBackgroundTasks,
                 }}
-                pending={null}
+                opens={{ title: 'Agents', closeLabel: 'Close agents' }}
               />
             )}
 
@@ -8884,7 +8903,14 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                         : sessionContextChipRef.current,
                     onClose: () => setIsSessionContextSheetOpen(false),
                   }}
-                  pending={null}
+                  opens={{
+                    title: 'Details',
+                    closeLabel: 'Close details',
+                    anchor:
+                      (isMobile || chatWorkspace
+                        ? sessionContextReturnFocus
+                        : null) ?? sessionContextChipRef.current,
+                  }}
                 />
               )}
             {memory.dialog && (
@@ -8931,7 +8957,10 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                     );
                   },
                 }}
-                pending={null}
+                opens={{
+                  title: 'Command launcher',
+                  closeLabel: 'Close command launcher',
+                }}
               />
             )}
 
@@ -8961,7 +8990,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                     notifyTaskStarted(task, placement.stationName);
                   },
                 }}
-                pending={null}
+                opens={{ title: 'Delegate', closeLabel: 'Close delegation' }}
               />
             )}
 
@@ -9006,7 +9035,21 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                     ? stagedAgentChange.stage
                     : undefined,
                 }}
-                pending={null}
+                opens={{
+                  title: forkSource
+                    ? 'Fork from here'
+                    : contextResetSource
+                      ? chatWorkspace
+                        ? 'Start fresh context'
+                        : 'Reset agent context'
+                      : 'Switch agent',
+                  closeLabel: 'Close',
+                  onClose: () => {
+                    conversationBoundaryDialogs.cancelFork();
+                    conversationBoundaryDialogs.setHandoffSource(null);
+                    conversationBoundaryDialogs.setContextResetSource(null);
+                  },
+                }}
               />
             )}
 
@@ -9031,7 +9074,14 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                   // controller resolves, opens, and binds this row as one command.
                   onSessionPickerSelect: openConversationForDock,
                 }}
-                pending={null}
+                opens={{
+                  title: 'Open chat',
+                  closeLabel: 'Close',
+                  onClose: () => {
+                    cancelReaderOpen();
+                    setShowSessionPicker(false);
+                  },
+                }}
               />
             )}
 
@@ -9065,7 +9115,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                         ).engineId,
                   agents,
                 }}
-                pending={null}
+                quiet
               />
             ) : null}
 
@@ -9150,6 +9200,7 @@ export function ChatDock({
         chatPaneFailureContext: ambientChatPaneFailureContext,
         regionId,
       }}
+      surface={{ id: 'panel', label: 'this panel' }}
       pending={null}
     />
   );

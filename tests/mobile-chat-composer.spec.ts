@@ -18,6 +18,7 @@ import {
   expect,
   type Locator,
   type Page,
+  type Route,
   type TestInfo,
 } from '@playwright/test';
 import { PNG } from 'pngjs';
@@ -3399,7 +3400,7 @@ async function checkMobileMessageActions(
       JSON.stringify(stored.map((entry) => ({ ...entry, name }))),
     );
   }, longStationName);
-  const taskActionChunk = '**/assets/AttachAnswerToTaskButton-*.js';
+  const taskActionChunk = '**/assets/AttachAnswerToTaskButton-*.js*';
   let releaseTaskAction: () => void = () => undefined;
   const taskActionMayLoad = new Promise<void>((resolve) => {
     releaseTaskAction = resolve;
@@ -3542,7 +3543,8 @@ async function checkMobileMessageActions(
     .getByRole('button', { name: 'Answer details and actions', exact: true })
     .click();
   const unavailable = answerSheet.locator('.turn-footer__unavailable-note');
-  await expect(unavailable).toBeVisible();
+  // Asked for four times first.
+  await expect(unavailable).toBeVisible({ timeout: 15_000 });
   await expect(unavailable).toHaveText('Add to Task is unavailable.');
   expect(refusedTaskChunkRequests).toBeGreaterThan(0);
   await expect(attachAnswer).toHaveCount(0);
@@ -8193,7 +8195,12 @@ async function openPendingQueue(page: Page, name: string | RegExp) {
 async function queueSendForRetry(
   page: Page,
   viewport: { width: number; height: number },
-  options: { maximize?: boolean; withHistory?: boolean } = {},
+  options: {
+    maximize?: boolean;
+    withHistory?: boolean;
+    /** Station's own program files stop arriving too, as in a real outage. */
+    withoutFiles?: boolean;
+  } = {},
 ) {
   await page.setViewportSize(viewport);
   await installMockOrchestrationSse(page);
@@ -8209,6 +8216,12 @@ async function queueSendForRetry(
     });
     await page.goto(`/?dock=open&chat=${threadId}`);
     await expect(
+      page.getByRole('region', { name: /^Needs you/ }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole('complementary', { name: 'Chats' }),
+    ).toBeVisible();
+    await expect(
       page.getByText('Transcript fixture 7: prompt.', {
         exact: true,
       }),
@@ -8220,22 +8233,35 @@ async function queueSendForRetry(
   // and the connection check fails. A queued send is replayed the moment the
   // connection reads as healthy, so the state under test (queued, waiting)
   // exists only once the app has noticed the outage.
-  await page.route('**/api/orchestration/chat{,/background}', (route) =>
-    route.abort(),
-  );
+  let away = true;
+  const outage = (route: Route) => (away ? route.abort() : route.fallback());
+  await page.route('**/api/orchestration/chat{,/background}', outage);
   await page.route(
     /\/api\/orchestration\/conversations\/[^/]+\/turn-deliveries\/[^/?]+(?:\?|$)/,
-    (route) =>
-      route.request().method() === 'GET'
-        ? route.abort()
-        : rejectUnexpectedFixtureRequest(route),
+    (route) => {
+      if (route.request().method() !== 'GET')
+        return rejectUnexpectedFixtureRequest(route);
+      if (away) return route.abort();
+      // Station is back and cannot tell either, so the row keeps its flag.
+      const [, conversationId, clientTurnId] =
+        /\/conversations\/([^/]+)\/turn-deliveries\/([^/?]+)/.exec(
+          route.request().url(),
+        )!;
+      return route.fulfill({
+        json: {
+          success: true,
+          data: { outcome: 'indeterminate', conversationId, clientTurnId },
+        },
+      });
+    },
   );
   for (const health of [
     '**/api/system/status',
     '**/api/system/identity',
     '**/.well-known/station/v1',
   ])
-    await page.route(health, (route) => route.abort());
+    await page.route(health, outage);
+  if (options.withoutFiles) await page.route('**/assets/**', outage);
   await page.evaluate(() => window.dispatchEvent(new Event('online')));
   await expect(
     page.getByRole('button', { name: STATION_CHIP_NAME }),
@@ -8247,6 +8273,11 @@ async function queueSendForRetry(
   await expect(page.locator('.chat-messages .ephemeral-message')).toHaveCount(
     0,
   );
+  const stationReturns = () => {
+    away = false;
+  };
+  // The queue's list is one of the files that do not come.
+  if (options.withoutFiles) return { textarea, stationReturns };
   // Measure the settled state: the queue has listed the message (a send with
   // no answer waits for Station to confirm it never arrived before it is
   // sent again, #3652) and the send's "Working" pill has left.
@@ -8259,8 +8290,61 @@ async function queueSendForRetry(
   await pending.getByRole('button', { name: 'Close waiting messages' }).click();
   await expect(pending).toBeHidden();
   await expect(page.locator('.chat-status-pill')).toHaveCount(0);
-  return { textarea };
+  return { textarea, stationReturns };
 }
+
+// Home lists definite failures. Only the chat row offers a delivery check
+// for a message that might already have reached Station.
+test.describe('the flag of a message sent while Station is away', () => {
+  // The worker would serve the file past the route that holds it back.
+  test.use({ serviceWorkers: 'block' });
+  test('returns in Chats without reporting a failed send on Home', async ({
+    page,
+  }) => {
+    const { stationReturns } = await queueSendForRetry(
+      page,
+      { width: 1440, height: 1000 },
+      // A chat somebody has read, so only the flag itself was never needed.
+      { withoutFiles: true, withHistory: true },
+    );
+    const chats = page.getByRole('complementary', { name: 'Chats' });
+    const needs = page.getByRole('region', { name: /^Needs you/ });
+    const row = chats.getByTestId('inbox-row').filter({
+      hasText: 'Last message may not have arrived',
+    });
+    const check = row
+      .getByTestId('inbox-row-unconfirmed-flag')
+      .getByRole('button', { name: /^Check delivery in / });
+    const home = async () => {
+      await expect(needs).toBeVisible();
+      await expect(needs.getByText(/Not sent/)).toHaveCount(0);
+      await expect(
+        needs.getByText('Last message may not have arrived'),
+      ).toHaveCount(0);
+    };
+    await expect(
+      row.getByText('Last message may not have arrived'),
+    ).toBeVisible();
+    await expect(row.getByText(/^Couldn't load/)).toHaveCount(0);
+    await expect(check).toHaveCount(0);
+    await home();
+    const height = async () =>
+      Math.round(((await row.boundingBox())?.height ?? 0) * 10) / 10;
+    const before = await height();
+    expect(before).toBeGreaterThan(0);
+
+    // Nothing is pressed, and no browser event announces the return.
+    stationReturns();
+    const returned = Date.now();
+    await expect(check).toBeVisible({ timeout: 30_000 });
+    expect(await height()).toBe(before);
+    await home();
+    test.info().annotations.push({
+      type: 'back after',
+      description: `${Date.now() - returned} ms`,
+    });
+  });
+});
 
 /**
  * A message with no answer says so once, on itself, and offers nothing to press
@@ -8305,99 +8389,146 @@ for (const [name, viewport, options] of [
  * chat and Station), then tells the app the queue changed, as another window
  * would. A window still running holds its renderer lock; a closed one does not.
  */
-async function seedOutboxRows(page: Page, longText: string) {
-  await page.evaluate(async (pendingText) => {
-    await new Promise<void>((granted) => {
-      void navigator.locks.request(
-        'station-outbound-renderer:e2e-running-window',
-        () =>
-          new Promise<void>((release) => {
-            (
-              window as { e2eCloseRunningWindow?: () => void }
-            ).e2eCloseRunningWindow = release;
-            granted();
-          }),
-      );
-    });
-    const database = await new Promise<IDBDatabase>((resolve, reject) => {
-      const open = indexedDB.open('station-outbound-queue');
-      open.onerror = () => reject(open.error);
-      open.onsuccess = () => resolve(open.result);
-    });
-    await new Promise<void>((resolve, reject) => {
-      const store = database
-        .transaction('queue', 'readwrite')
-        .objectStore('queue');
-      const read = store.get('station-outbound-queue-v1');
-      read.onerror = () => reject(read.error);
-      read.onsuccess = () => {
-        const record = read.result as {
-          turns: Array<Record<string, unknown>>;
+async function seedOutboxRows(
+  page: Page,
+  longText: string,
+  onlyFailed = false,
+) {
+  await page.evaluate(
+    async ({ pendingText, onlyFailed }) => {
+      if (!onlyFailed)
+        await new Promise<void>((granted) => {
+          void navigator.locks.request(
+            'station-outbound-renderer:e2e-running-window',
+            () =>
+              new Promise<void>((release) => {
+                (
+                  window as { e2eCloseRunningWindow?: () => void }
+                ).e2eCloseRunningWindow = release;
+                granted();
+              }),
+          );
+        });
+      const database = await new Promise<IDBDatabase>((resolve, reject) => {
+        const open = indexedDB.open('station-outbound-queue');
+        open.onerror = () => reject(open.error);
+        open.onsuccess = () => resolve(open.result);
+      });
+      await new Promise<void>((resolve, reject) => {
+        const store = database
+          .transaction('queue', 'readwrite')
+          .objectStore('queue');
+        const read = store.get('station-outbound-queue-v1');
+        read.onerror = () => reject(read.error);
+        read.onsuccess = () => {
+          const record = read.result as {
+            turns: Array<Record<string, unknown>>;
+          };
+          const written = record.turns[0]!;
+          const now = Date.now();
+          const base = {
+            sessionId: written.sessionId,
+            conversationId: written.conversationId,
+            agentSlug: written.agentSlug,
+            ...(written.projectSlug
+              ? { projectSlug: written.projectSlug }
+              : {}),
+            ...(written.station ? { station: written.station } : {}),
+            createdAt: now,
+          };
+          const write = store.put(
+            {
+              ...record,
+              turns: onlyFailed
+                ? [
+                    ...record.turns,
+                    {
+                      ...base,
+                      clientTurnId: 'e2e-failed',
+                      content: pendingText,
+                      attempts: 1,
+                      status: 'failed',
+                      lastAttemptAt: now,
+                    },
+                  ]
+                : [
+                    ...record.turns,
+                    {
+                      ...base,
+                      clientTurnId: 'e2e-pending',
+                      content: pendingText,
+                      attempts: 0,
+                      status: 'pending',
+                    },
+                    {
+                      ...base,
+                      clientTurnId: 'e2e-accepted',
+                      content: 'Accepted message the agent is working on',
+                      attempts: 1,
+                      status: 'accepted',
+                      providerTurnId: 'e2e-provider-turn',
+                    },
+                    {
+                      ...base,
+                      clientTurnId: 'e2e-running',
+                      content: 'Sent from a window that is still open',
+                      attempts: 1,
+                      status: 'invoking',
+                      dispatchBootId: 'e2e-running-window',
+                      claimedAt: now,
+                      lastAttemptAt: now,
+                    },
+                    {
+                      ...base,
+                      clientTurnId: 'e2e-closed',
+                      content: 'Sent from a window that has closed',
+                      attempts: 1,
+                      status: 'invoking',
+                      dispatchBootId: 'e2e-closed-window',
+                      claimedAt: now,
+                      lastAttemptAt: now,
+                    },
+                  ],
+            },
+            'station-outbound-queue-v1',
+          );
+          write.onerror = () => reject(write.error);
+          write.onsuccess = () => resolve();
         };
-        const written = record.turns[0]!;
-        const now = Date.now();
-        const base = {
-          sessionId: written.sessionId,
-          conversationId: written.conversationId,
-          agentSlug: written.agentSlug,
-          ...(written.projectSlug ? { projectSlug: written.projectSlug } : {}),
-          ...(written.station ? { station: written.station } : {}),
-          createdAt: now,
-        };
-        const write = store.put(
-          {
-            ...record,
-            turns: [
-              ...record.turns,
-              {
-                ...base,
-                clientTurnId: 'e2e-pending',
-                content: pendingText,
-                attempts: 0,
-                status: 'pending',
-              },
-              {
-                ...base,
-                clientTurnId: 'e2e-accepted',
-                content: 'Accepted message the agent is working on',
-                attempts: 1,
-                status: 'accepted',
-                providerTurnId: 'e2e-provider-turn',
-              },
-              {
-                ...base,
-                clientTurnId: 'e2e-running',
-                content: 'Sent from a window that is still open',
-                attempts: 1,
-                status: 'invoking',
-                dispatchBootId: 'e2e-running-window',
-                claimedAt: now,
-                lastAttemptAt: now,
-              },
-              {
-                ...base,
-                clientTurnId: 'e2e-closed',
-                content: 'Sent from a window that has closed',
-                attempts: 1,
-                status: 'invoking',
-                dispatchBootId: 'e2e-closed-window',
-                claimedAt: now,
-                lastAttemptAt: now,
-              },
-            ],
-          },
-          'station-outbound-queue-v1',
-        );
-        write.onerror = () => reject(write.error);
-        write.onsuccess = () => resolve();
-      };
-    });
-    database.close();
-    const channel = new BroadcastChannel('station-outbound-queue');
-    channel.postMessage('station-outbound-queue');
-    channel.close();
-  }, longText);
+      });
+      database.close();
+      const channel = new BroadcastChannel('station-outbound-queue');
+      channel.postMessage('station-outbound-queue');
+      channel.close();
+    },
+    { pendingText: longText, onlyFailed },
+  );
 }
+
+test('Home opens the unsent message when this device knows the send failed', async ({
+  page,
+}) => {
+  await queueSendForRetry(
+    page,
+    { width: 1440, height: 1000 },
+    { withHistory: true },
+  );
+  const text = 'This message never left the device';
+  await seedOutboxRows(page, text, true);
+  const needs = page.getByRole('region', { name: /^Needs you/ });
+  const failed = needs
+    .locator('.need-row')
+    .filter({ hasText: 'Not sent · only on this device' });
+  await expect(failed).toHaveCount(1);
+  const list = page.getByRole('dialog', { name: 'Waiting messages' });
+  await expect(list).toBeHidden();
+  await failed.getByRole('button', { name: /^Open chat:/ }).click();
+  await expect(
+    list
+      .getByRole('region', { name: 'Not sent' })
+      .getByText(text, { exact: true }),
+  ).toBeVisible();
+});
 
 for (const viewport of [
   { width: 390, height: 844 },

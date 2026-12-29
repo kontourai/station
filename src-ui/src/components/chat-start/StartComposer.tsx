@@ -14,6 +14,7 @@ import {
 } from 'react';
 import { flushSync } from 'react-dom';
 import { AfterFirstView } from '../../app-shell/AfterFirstView';
+import { idleAfterFirstView } from '../../app-shell/after-home-paint';
 import type { AgentData } from '../../contexts/AgentsContext';
 import { useDeviceSettings } from '../../contexts/DeviceSettingsContext';
 import { useAgentModelLabel } from '../../hooks/useAgentModelLabel';
@@ -27,6 +28,7 @@ import {
 import { answerForReload, type LostByReload } from '../../lib/reload-loses';
 import { textIsKept } from '../../lib/text-is-kept';
 import { holdTyping, takeTypingBack } from '../../lib/typing-ahead';
+import { useConstrainedNetwork } from '../../platform/networkCost';
 import type { ApprovalMode } from '../../utils/approvalMode';
 import { filesFromDataTransfer } from '../../utils/attachment-file-transfer';
 import {
@@ -50,7 +52,7 @@ import {
   WarningGlyph,
 } from '../icons/Glyph';
 import { displayableProjectIcon, ProjectIcon } from '../icons/ProjectIcon';
-import { LazyBoundary, noCard } from '../LazyBoundary';
+import { inItsWindow, LazyBoundary, latePart, noCard } from '../LazyBoundary';
 import {
   AttachedNotice,
   type AttachedNoticeMessage,
@@ -64,7 +66,10 @@ import {
   type StartWorkspaceChoice,
   StartWorkspaceMenu,
 } from './StartWorkspaceMenu';
-import { PENDING_START_DRAFT_REASON } from './startChatSelection';
+import {
+  PENDING_START_DRAFT_REASON,
+  START_ASKS_WHO,
+} from './startChatSelection';
 import {
   type KeptEnd,
   type KeptPress,
@@ -74,6 +79,35 @@ import {
 } from './useKeptStart';
 import { useRestingLine } from './useRestingLine';
 import './StartComposer.css';
+
+const LIST_NAMES = {
+  agents: ['Agent', 'Close agent list'],
+  project: ['Project', 'Close project list'],
+  'create-project': ['New Project', 'Close new Project'],
+  model: ['Model', 'Close model list'],
+  'add-model': ['Model', 'Close model list'],
+  station: ['Runs on', 'Close Station list'],
+} as const;
+
+const loadStartPickerMenus = () =>
+  import('./StartPickerMenus').then((module) => ({
+    default: module.StartPickerMenus,
+  }));
+
+/** The start box's lists, on Home and in New chat. */
+export const StartPickerMenus = latePart(
+  loadStartPickerMenus,
+  inItsWindow(({ menu, setMenu }) => {
+    const [title, closeLabel] = LIST_NAMES[menu.kind];
+    return {
+      ...(menu.asking ? START_ASKS_WHO : { title }),
+      closeLabel,
+      anchor: menu.trigger,
+      frame: 'start-menu',
+      onClose: () => setMenu(null),
+    };
+  }),
+);
 
 const loadVoiceOrb = () =>
   import('../voice/VoiceOrb').then(({ VoiceOrb }) => ({ default: VoiceOrb }));
@@ -602,6 +636,14 @@ export function StartComposer({
     const timer = setTimeout(giveTypingBack, NOTHING_BEGAN_MS);
     return () => clearTimeout(timer);
   }, [starts, pending]);
+  // Before the first press: once Station is updated or away, they can't come.
+  const constrained = useConstrainedNetwork();
+  useEffect(() => {
+    if (!constrained)
+      return idleAfterFirstView(() => {
+        loadStartPickerMenus().catch(() => undefined);
+      });
+  }, [constrained]);
   // Gone without a chat: nothing may keep the focus.
   useEffect(() => () => void takeTypingBack(), []);
   const nativeContentSizing =
@@ -922,6 +964,7 @@ export function StartComposer({
                     load={loadStartFileThumbnail}
                     shareAcrossMounts
                     pending={null}
+                    unavailable={noCard}
                     componentProps={{ file }}
                   />
                 )}
@@ -991,6 +1034,7 @@ export function StartComposer({
                   load={loadVoiceOrb}
                   shareAcrossMounts
                   pending={pendingMic}
+                  unavailable={noCard}
                   componentProps={ownVoice}
                 />
               )}
@@ -999,6 +1043,7 @@ export function StartComposer({
                   load={loadStartDictation}
                   shareAcrossMounts
                   pending={pendingMic}
+                  unavailable={noCard}
                   componentProps={{
                     ...voice,
                     starts,

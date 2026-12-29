@@ -2,21 +2,22 @@ import { useState } from 'react';
 import { useNotificationHistory } from '../../contexts/ToastContext';
 import { useOwnFailure } from '../../hooks/useOwnFailure';
 import { retryableUiChunk } from '../../lib/retryableUiChunk';
-import { LazyBoundary, LazyBoundaryError } from '../LazyBoundary';
+import {
+  LazyBoundary,
+  LazyBoundaryError,
+  type PartAction,
+} from '../LazyBoundary';
 import './LazyNotificationContainer.css';
 
 // The toast stack draws only once something it shows is in the store, and the store itself is eager (`ToastContext`), so nothing raised
 // before this chunk arrives is lost. Keeping the stack out of the entry bundle
 // holds the first-paint budget (`scripts/ui-bundle-budget.json`).
 const stack = retryableUiChunk(
-  'NotificationContainer',
   () => import('./NotificationContainer'),
   () => true,
 );
 
 function loadNotificationContainer() {
-  // LazyBoundary retries React's load. The browser may still remember the
-  // failed module URL after the Station comes back.
   stack.resetFailure();
   return stack.load();
 }
@@ -38,8 +39,8 @@ export function LazyNotificationContainer() {
       load={loadNotificationContainer}
       pending={null}
       componentProps={{}}
-      unavailable={(onRetry) => (
-        <NotificationsUnavailable newest={newest} onRetry={onRetry} />
+      unavailable={(action) => (
+        <NotificationsUnavailable newest={newest} action={action} />
       )}
     />
   );
@@ -48,17 +49,17 @@ export function LazyNotificationContainer() {
 /** Close lasts until there is another notice to show. */
 function NotificationsUnavailable({
   newest = '',
-  onRetry,
+  action,
 }: {
   newest?: string;
-  onRetry: () => void;
+  action: PartAction;
 }) {
   const [closedAt, setClosedAt] = useState<string>();
   const own = useOwnFailure(true);
   if (closedAt === newest || !own) return null;
   return (
     <LazyBoundaryError
-      onRetry={onRetry}
+      action={action}
       onClose={() => setClosedAt(newest)}
       surface={{ id: 'notifications', label: 'notifications' }}
     />

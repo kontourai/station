@@ -10,8 +10,13 @@ export function phoneChatDetailsControls(page: Page) {
   };
 }
 
+// The status chip opens folded Details. The settings button opens Setup,
+// and a chat title can itself start with “Details”.
 export function desktopChatDetailsTrigger(page: Page) {
-  return page.locator('#chat-dock').getByRole('button', { name: /^Details\b/ });
+  return page
+    .locator('#chat-dock')
+    .getByRole('button', { name: /^Details(?: — .+)?$/ })
+    .and(page.locator('[aria-haspopup="dialog"]'));
 }
 
 export async function openChatDetailsInputs(page: Page) {

@@ -480,6 +480,14 @@
 .composer-popover-panel.start-menu__panel {
   --responsive-header-padding: var(--start-menu-inset);
 }
+/* A list whose code is on its way or missing keeps the height of a short one:
+   header, folder line, filter, two rows and the action below them. */
+.start-menu__panel.late-part-window {
+  min-block-size: 282px;
+}
+.start-menu__overlay[data-sheet] .start-menu__panel.late-part-window {
+  min-block-size: 306px;
+}
 .start-menu__search {
   margin: var(--k-space-2) var(--start-menu-inset);
   min-height: 44px;

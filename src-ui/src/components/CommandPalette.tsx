@@ -114,7 +114,7 @@ import {
 import { LayoutIcon } from './icons/LayoutIcon';
 import { ProjectIcon } from './icons/ProjectIcon';
 import { Keycap } from './Keycap';
-import { LazyBoundary } from './LazyBoundary';
+import { LazyBoundary, MissingPart } from './LazyBoundary';
 import { useInboxSearchCommands } from './notifications/inbox-search-commands';
 import {
   type InstalledPluginCommandSource,
@@ -123,7 +123,7 @@ import {
 import { destinationIcon } from './project-sidebar/destination-icons';
 import { useSidebarPillRegions } from './project-sidebar/pill-region-open';
 import { sidebarLayoutPaneId } from './project-sidebar/pill-region-placement';
-import { Empty, ErrorState, SkeletonBlock } from './state';
+import { Empty, SkeletonBlock } from './state';
 
 /** `dock.session1` … `dock.session9` — the ⌘1–⌘9 chat-switch bindings. */
 const SESSION_SWITCH_SHORTCUT = /^dock\.session[1-9]$/;
@@ -174,12 +174,13 @@ export function WorkspaceSearchBoundary({
       load={load}
       componentProps={props}
       pending={frame(<SkeletonBlock count={1} label="Opening search" />)}
-      unavailable={(retry) =>
+      unavailable={(action) =>
         frame(
-          <ErrorState
+          <MissingPart
             title="Search unavailable"
             description="Couldn't load search."
-            action={<Button onClick={retry}>Retry search</Button>}
+            retryLabel="Retry search"
+            action={action}
           />,
         )
       }

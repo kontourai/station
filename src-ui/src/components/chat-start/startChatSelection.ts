@@ -15,6 +15,12 @@ import {
   type SelectableModel,
 } from '../../utils/modelCapabilities';
 
+/** The Agent list when Start asks who should do it. */
+export const START_ASKS_WHO = {
+  title: 'Who should do this?',
+  subtitle: 'Your message is kept.',
+} as const;
+
 export const MAX_START_MODELS = 4;
 export const PENDING_START_DRAFT_REASON =
   'Starting this chat. Wait before editing the draft.';

@@ -81,7 +81,7 @@ function childEnv(extra: Record<string, string>) {
 // Launch the actual suite in a private checkout facade. The only executable
 // there is a Station stand-in that invokes a fixture engine and refuses boot.
 function smokeChild(root: string, specs: string[], container = false) {
-  for (const dir of ['tests', 'src-ui', 'src-server', 'packages'])
+  for (const dir of ['tests', 'src-ui', 'src-server', 'packages', 'scripts'])
     symlinkSync(join(ROOT, dir), join(root, dir), 'dir');
   for (const name of ['chromium-1', 'chromium_headless_shell-1']) {
     mkdirSync(join(root, name));

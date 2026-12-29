@@ -71,7 +71,7 @@ jobs:
       - if: steps.lookup.outputs.cache-hit != 'true'
         run: brew install xcodegen libimobiledevice cocoapods
       - if: steps.lookup.outputs.cache-hit != 'true'
-        run: npm run dependencies:ci && npm run build:native-client
+        run: npm run dependencies:ci && test ! -e dist-ui && node scripts/write-native-client-build-manifest.mjs
       - if: steps.lookup.outputs.cache-hit != 'true'
         working-directory: src-desktop
         run: npx tauri ios init --ci --skip-targets-install --config tauri.conf.json

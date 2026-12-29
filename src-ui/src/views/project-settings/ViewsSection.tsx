@@ -13,7 +13,7 @@ import { projectViewRows } from '../../components/app-views/app-view-model';
 import { Button } from '../../components/Button';
 import { Dialog } from '../../components/Dialog';
 import { GripGlyph } from '../../components/icons/GripGlyph';
-import { LazyBoundary } from '../../components/LazyBoundary';
+import { LazyBoundary, MissingPart } from '../../components/LazyBoundary';
 import { ConfirmModal } from '../../components/modals/ConfirmModal';
 import { PageRow } from '../../components/PageRow';
 import { PageSection } from '../../components/PageSection';
@@ -215,11 +215,8 @@ export default function ViewsSection({
             load={loadAddViewMenu}
             componentProps={{ project, mode: 'apps-only', onClose: close }}
             pending={<SkeletonBlock count={1} label="Loading apps" />}
-            unavailable={(retry) => (
-              <ErrorState
-                title="Couldn't open views"
-                action={<Button onClick={retry}>Retry</Button>}
-              />
+            unavailable={(action) => (
+              <MissingPart title="Couldn't open views" action={action} />
             )}
           />
         </AppViewPickerSurface>

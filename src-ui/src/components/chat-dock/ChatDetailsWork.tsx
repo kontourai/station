@@ -20,7 +20,7 @@ import {
   useSessionInventoryQuery,
 } from '@kontourai/station-sdk/session-inventory';
 import { buildBasisPanelViewModel } from '@kontourai/surface/basis/view';
-import { Suspense, useEffect, useId, useMemo, useState } from 'react';
+import { useEffect, useId, useMemo, useState } from 'react';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import type { ChatMessage } from '../../types';
 import { plural } from '../../utils/plural';
@@ -265,14 +265,12 @@ function ProducedRow({
         />
       )}
       {inspectTrigger && row?.kind === 'station-session-output' && (
-        <Suspense fallback={<SkeletonBlock count={2} label="Loading output" />}>
-          <LazySessionOutputInspector
-            row={row}
-            requestScope={requestScope}
-            returnFocusTarget={inspectTrigger}
-            onClose={() => setInspectTrigger(undefined)}
-          />
-        </Suspense>
+        <LazySessionOutputInspector
+          row={row}
+          requestScope={requestScope}
+          returnFocusTarget={inspectTrigger}
+          onClose={() => setInspectTrigger(undefined)}
+        />
       )}
       {showDetails && (
         <SessionInventoryItemDetails item={item} requestScope={requestScope} />

@@ -187,6 +187,7 @@ export function useConversationBoundaryDialogs({
   };
   const [contextResetSource, setContextResetSource] = useState<{
     id: string;
+    returnFocusTarget?: HTMLElement | null;
   } | null>(null);
 
   const activeConversationId = activeSession?.conversationId ?? '';

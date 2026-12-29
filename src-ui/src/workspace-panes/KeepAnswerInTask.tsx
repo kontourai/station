@@ -1,12 +1,15 @@
 import type { ApiRequestScope } from '@kontourai/station-sdk/client';
-import { lazy, Suspense, useState } from 'react';
+import { useState } from 'react';
 import { Button } from '../components/Button';
+import { inItsPlace, latePart } from '../components/LazyBoundary';
 import { SkeletonBlock } from '../components/state';
 
-const Picker = lazy(() =>
-  import('./BasisAnswerTaskPicker').then(({ BasisAnswerTaskPicker }) => ({
-    default: BasisAnswerTaskPicker,
-  })),
+const Picker = latePart(
+  () =>
+    import('./BasisAnswerTaskPicker').then(({ BasisAnswerTaskPicker }) => ({
+      default: BasisAnswerTaskPicker,
+    })),
+  inItsPlace('Tasks', <SkeletonBlock count={1} label="Loading Tasks" />),
 );
 
 /** Opening the chooser captures the answer and connection; it never follows the active chat. */
@@ -53,15 +56,13 @@ export function KeepAnswerInTask({
         <span role="status">Answer kept in Task “{keptTask}”.</span>
       ) : null}
       {target ? (
-        <Suspense fallback={<SkeletonBlock count={1} label="Loading Tasks" />}>
-          <Picker
-            target={target.answer}
-            currentProjectId={currentProjectId}
-            returnFocusTarget={target.trigger}
-            onClose={() => setTarget(null)}
-            onKept={setKeptTask}
-          />
-        </Suspense>
+        <Picker
+          target={target.answer}
+          currentProjectId={currentProjectId}
+          returnFocusTarget={target.trigger}
+          onClose={() => setTarget(null)}
+          onKept={setKeptTask}
+        />
       ) : null}
     </>
   );

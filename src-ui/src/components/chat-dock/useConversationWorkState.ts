@@ -1,9 +1,7 @@
 import {
   createContext,
   createElement,
-  lazy,
   type ReactNode,
-  Suspense,
   useContext,
   useMemo,
   useState,
@@ -15,6 +13,7 @@ import type { SnoozeMap } from '../../utils/activity-snooze-store';
 import type { InboxPins } from '../../utils/inbox-pin-store';
 import type { HomeWorkItem } from '../../views/home/home-view-model';
 import type { WorkFacts, WorkFactsById } from '../../views/home/work-facts';
+import { latePart } from '../LazyBoundary';
 
 const EMPTY_SETTLED: Readonly<Record<string, string>> = Object.freeze({});
 /** What it takes to tell what a row's snooze and pin are kept under. */
@@ -96,7 +95,8 @@ const inactive: WorkState = {
   scopeKey: null,
 };
 const WorkStateContext = createContext(inactive);
-const LiveWorkState = lazy(() => import('./LiveConversationWorkState'));
+// Without its file the app around it goes on; only settling and hiding wait.
+const LiveWorkState = latePart(() => import('./LiveConversationWorkState'));
 
 export function ConversationWorkStateProvider({
   children,
@@ -127,18 +127,14 @@ export function ConversationWorkStateProvider({
     children,
     activation &&
       scope &&
-      createElement(
-        Suspense,
-        { fallback: null },
-        createElement(LiveWorkState, {
-          key: activation,
-          activation,
-          scope,
-          namespace,
-          settlePreview: flags.has('settle-when-done'),
-          publish,
-        }),
-      ),
+      createElement(LiveWorkState, {
+        key: activation,
+        activation,
+        scope,
+        namespace,
+        settlePreview: flags.has('settle-when-done'),
+        publish,
+      }),
   );
 }
 export function useConversationWorkState(): WorkState {

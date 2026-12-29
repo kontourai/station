@@ -3,15 +3,18 @@ import type { OrchestrationSessionSummary } from '@kontourai/station-contracts/o
 import type { TaskRecord } from '@kontourai/station-contracts/task-graph';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import type { ComponentProps, ReactElement } from 'react';
 import { expect, test, vi } from 'vitest';
 import type { HomeStartComposer } from '../components/home/HomeStartComposer';
 import { NavigationProvider } from '../contexts/NavigationContext';
 import { navigationStore } from '../contexts/navigation-store';
+import * as device from '../hooks/useIsMobile';
 import {
   rememberSettledHeight,
   resetSettledHeightsForTest,
 } from '../lib/settled-height';
+import * as startup from '../lib/startup-presentation';
 import { ProjectOverviewSection } from '../views/project-page/ProjectOverviewSection';
 
 const fixture = vi.hoisted(() => {
@@ -123,6 +126,63 @@ function task(id: string): TaskRecord {
     updatedAt: now,
   };
 }
+
+test('a Project ready under the startup dialog respects Tab and leaving the page', async () => {
+  fixture.tasks = [];
+  fixture.sessions = [];
+  navigationStore.navigate('/projects/docs');
+  const listeners = new Set<() => void>();
+  const active = vi
+    .spyOn(startup, 'initialStartupIsActive')
+    .mockReturnValue(true);
+  const after = vi
+    .spyOn(startup, 'afterInitialStartup')
+    .mockImplementation((run) => {
+      listeners.add(run);
+      return () => {
+        listeners.delete(run);
+      };
+    });
+  try {
+    const user = userEvent.setup();
+    const view = renderOverview(
+      <>
+        <button type="button">Skip to content</button>
+        {tree()}
+      </>,
+    );
+    const skip = screen.getByRole('button', { name: 'Skip to content' });
+    expect(listeners.size).toBe(1);
+    expect(document.activeElement).toBe(document.body);
+    await user.tab();
+    expect(document.activeElement).toBe(skip);
+    for (const run of listeners) run();
+    expect(document.activeElement).toBe(skip);
+    view.unmount();
+    expect(listeners.size).toBe(0);
+  } finally {
+    after.mockRestore();
+    active.mockRestore();
+  }
+});
+
+test('a phone waits for a tap before focusing an empty Project', () => {
+  fixture.tasks = [];
+  fixture.sessions = [];
+  navigationStore.navigate('/projects/docs');
+  const mobile = vi.spyOn(device, 'useIsMobile').mockReturnValue(true);
+  try {
+    renderOverview(tree());
+    expect(screen.getByText('Docs Site is ready')).toBeTruthy();
+    expect(document.activeElement).toBe(document.body);
+    fireEvent.click(screen.getByRole('button', { name: 'Start a chat' }));
+    expect(document.activeElement).toBe(
+      screen.getByPlaceholderText('What should we do in Docs Site?'),
+    );
+  } finally {
+    mobile.mockRestore();
+  }
+});
 
 test('an empty Project arriving late preserves focus until the user asks to compose', () => {
   fixture.tasks = [];

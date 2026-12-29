@@ -43,7 +43,7 @@ export function ChatDockModalStack({
             onSelect: onSessionPickerSelect,
             onClose: onCloseSessionPicker,
           }}
-          pending={null}
+          opens={{ title: 'Open chat', closeLabel: 'Close' }}
         />
       )}
     </>

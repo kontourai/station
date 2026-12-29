@@ -177,6 +177,7 @@ export function NotificationStationOpener() {
       <LazyBoundary
         load={loadNotificationOpenFailure}
         shareAcrossMounts
+        surface={{ id: 'notification', label: 'this notification' }}
         pending={null}
         componentProps={{ notice }}
       />

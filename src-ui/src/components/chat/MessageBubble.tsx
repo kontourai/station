@@ -225,7 +225,7 @@ const FALLBACK_AGENT: { name: string } = { name: 'AI' };
 export function answerBasisLabels(
   text: string,
   settledAt: number,
-): { answer: string; retry: string } {
+): { answer: string } {
   const words = text.replace(/\s+/g, ' ').trim();
   const at = absoluteTime(settledAt);
   const answer = words
@@ -233,10 +233,7 @@ export function answerBasisLabels(
     : at
       ? `the answer at ${at}`
       : 'this answer';
-  return {
-    answer,
-    retry: `Basis didn’t load · Retry for ${answer}`,
-  };
+  return { answer };
 }
 
 /** A fixed, ordered list of optional slots (never reordered), so its index
@@ -365,7 +362,7 @@ function MessageBubbleComponent({
       <LazyBoundary
         load={loadShareAnswerButton}
         componentProps={{ provenance: msg.provenance }}
-        pending={null}
+        quiet
       />
     ) : undefined;
   const textContent = typeof msg.content === 'string' ? msg.content : '';
@@ -948,12 +945,12 @@ function MessageBubbleComponent({
         pending={null}
         // In the phone sheet a failed load must not leave an empty sheet
         // behind its ⋯; the desktop corner simply omits the menu.
-        unavailable={(retry) =>
+        unavailable={(action) =>
           isMobile ? (
             <span className="task-picker__status" role="alert">
               Message actions unavailable.{' '}
-              <button type="button" onClick={retry}>
-                Retry
+              <button type="button" onClick={action.onClick}>
+                {action.label}
               </button>
             </span>
           ) : null
@@ -989,11 +986,11 @@ function MessageBubbleComponent({
               <Skeleton variant="line" />
             </span>
           }
-          unavailable={(retry) => (
+          unavailable={(action) => (
             <span className="task-picker__status" role="alert">
               Task action unavailable.{' '}
-              <button type="button" onClick={retry}>
-                Retry
+              <button type="button" onClick={action.onClick}>
+                {action.label}
               </button>
             </span>
           )}
@@ -1101,16 +1098,16 @@ function MessageBubbleComponent({
         shareAcrossMounts
         // A chunk that failed to load leaves a visible, retryable chip
         // rather than an answer that silently lost its Basis entry.
-        unavailable={(retry) =>
+        unavailable={(action) =>
           !openChatDetails && (
             <button
               type="button"
               className="answer-basis-chip answer-basis-chip--unavailable"
               // Visible text first, then which answer (as the chip itself).
-              aria-label={basisLabels.retry}
-              onClick={retry}
+              aria-label={`Basis didn’t load · ${action.label} for ${basisLabels.answer}`}
+              onClick={action.onClick}
             >
-              Basis didn’t load · Retry
+              Basis didn’t load · {action.label}
             </button>
           )
         }
@@ -1285,7 +1282,7 @@ function MessageBubbleComponent({
         !replaying && (
           <LazyBoundary
             load={loadTurnChanges}
-            pending={null}
+            quiet
             componentProps={{
               sessionId: answerSessionId,
               turnId: msg.turnId,
@@ -1441,13 +1438,13 @@ function MessageBubbleComponent({
           children: avatarContent,
         }}
         pending={avatarContent}
-        unavailable={(retry) => (
+        unavailable={(action) => (
           <Button
             variant="ghost"
             className="message-details__copy"
-            aria-label={`Retry loading profile for ${profileName ?? msg.agentSlug}`}
-            title="Retry loading agent profile"
-            onClick={retry}
+            aria-label={`${action.label} to load the profile of ${profileName ?? msg.agentSlug}`}
+            title={`${action.label} to load the agent profile`}
+            onClick={action.onClick}
           >
             {avatarContent}
           </Button>
@@ -1714,6 +1711,7 @@ function MessageBubbleComponent({
               load={loadSentCitations}
               shareAcrossMounts
               componentProps={{ citations: sentCitations }}
+              surface={{ id: 'quotes', label: 'the quotes' }}
               pending={null}
             />
           )}
@@ -1739,12 +1737,12 @@ function MessageBubbleComponent({
                     turnId={msg.turnId}
                   />
                 }
-                unavailable={(retry) => (
+                unavailable={(action) => (
                   <>
                     <TaskProposalDetails proposal={taskProposal} />
                     <LazyBoundaryError
                       surface={{ id: 'task-proposal', label: 'Task proposal' }}
-                      onRetry={retry}
+                      action={action}
                     />
                   </>
                 )}

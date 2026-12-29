@@ -510,6 +510,7 @@ export function ApprovalSheetProvider({
             <LazyBoundary
               key={key}
               load={loadInputRequest}
+              surface={{ id: 'request', label: 'this request' }}
               pending={null}
               componentProps={{ request, withinReview: mobile }}
             />

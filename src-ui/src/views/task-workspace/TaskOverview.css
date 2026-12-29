@@ -127,6 +127,19 @@
   min-width: calc(var(--k-space-6) * 2);
 }
 
+.task-room-result-support {
+  color: var(--k-text-muted);
+  font-size: var(--k-text-sm);
+}
+.task-room-answer-preview {
+  flex: 1 0 100%;
+  min-height: var(--st-touch);
+}
+.task-room-answer-preview .disclosure-toggle__label {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
 /* What the Task is for, on the page itself: the boxes are for what happens. */
 .task-room-rail-content {
   position: relative;

@@ -263,7 +263,7 @@ export default function FilePreviewContent({
             <SkeletonBlock count={3} label="Loading PDF preview" />
           </>
         }
-        unavailable={(retry) => (
+        unavailable={(action) => (
           <>
             <div className="file-preview__toolbar file-preview__toolbar--end">
               {download}
@@ -271,7 +271,7 @@ export default function FilePreviewContent({
             <Empty
               label="Preview unavailable"
               description="Couldn't load the PDF viewer. Download the file, or try again."
-              action={<Button onClick={retry}>Retry</Button>}
+              action={<Button onClick={action.onClick}>{action.label}</Button>}
             />
           </>
         )}

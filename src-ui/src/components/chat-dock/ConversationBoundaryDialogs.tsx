@@ -351,12 +351,11 @@ export function ConversationBoundaryDialogs({
                 ) ?? null
               );
             }}
-            onClose={() => {
-              setContextResetSource(null);
-              requestAnimationFrame(() =>
-                composerMenuTriggerRef.current?.focus(),
-              );
-            }}
+            returnFocusTarget={
+              contextResetSource.returnFocusTarget ??
+              composerMenuTriggerRef.current
+            }
+            onClose={() => setContextResetSource(null)}
             onReserved={(boundary) => {
               invalidate(orchestrationQueries.sessions().queryKey);
               if (boundary.status === 'reserved')

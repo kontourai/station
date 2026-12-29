@@ -1,0 +1,7 @@
+{
+  "revision": "20933180452bcdfd2a73fd1e8571572272c0fe9c",
+
+  "notes": [
+    {"path":"docs/user/getting-started.md","note":"Traced the room fold and Keep through the saved turn, answer-specific Basis launcher and verification drawer. The ending is an excerpt. A question mark changes presentation only. Tested disclosure and two answers in one Session.","inputs":["docs/user/getting-started.md","src-ui/src/workspace-panes/ProjectTaskRoomConversation.tsx"]}
+  ]
+}

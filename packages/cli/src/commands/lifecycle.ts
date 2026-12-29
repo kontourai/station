@@ -86,6 +86,7 @@ import {
   OWNED_DEPENDENCY_INSTALL_SCRIPT,
   ownedDependencyInstallerUnavailable,
 } from '@kontourai/station-shared/owned-dependency-installer';
+import { pageReloads } from '@kontourai/station-shared/page-reload';
 import { STATION_RELEASE_RINGS } from '@kontourai/station-shared/ports';
 import {
   installerInheritedEnv,
@@ -177,6 +178,7 @@ import {
   TELL_AFTER_FAILED_STARTS,
 } from '@kontourai/station-supervisor/start-record';
 import { isLoopbackHost, planWatchChildren } from './dev-watch.js';
+import { watchEntryFile } from './entry-file-watch.js';
 import {
   CWD,
   DEFAULT_INSTANCE_ID,
@@ -1546,8 +1548,7 @@ function createUiRequestHandler(
 }
 
 /**
- * The inline bootstrap injected into every HTML response the UI shell serves,
- * or `''` when there is nothing for it to set.
+ * The inline bootstrap injected into every HTML response the UI shell serves.
  *
  * It deliberately does NOT publish the response's CSP nonce to page code
  * (station#4287). It used to — `window.__STATION_CSP_NONCE__` — so that the
@@ -1573,10 +1574,13 @@ function createUiRequestHandler(
 export function buildUiBootstrapScript(opts: {
   apiBaseOverride?: string;
 }): string {
-  if (!opts.apiBaseOverride) return '';
   const statements = [
-    `window.__API_BASE__=${JSON.stringify(opts.apiBaseOverride)}`,
+    ...(opts.apiBaseOverride
+      ? [`window.__API_BASE__=${JSON.stringify(opts.apiBaseOverride)}`]
+      : []),
     'document.currentScript.remove()',
+    // A bundler may wrap inner functions in a name helper the page lacks.
+    `(()=>{const __name=(f)=>f;(${watchEntryFile.toString()})(window,(${pageReloads.toString()})(window))})()`,
   ].join(';');
   return `<script>${statements}</script>`;
 }

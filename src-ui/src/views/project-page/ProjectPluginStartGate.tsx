@@ -63,7 +63,7 @@ export function ProjectPluginStartGate({
     <LazyBoundary
       load={loadProjectPluginStartCallout}
       componentProps={{ project }}
-      pending={null}
+      quiet
     />
   );
 }

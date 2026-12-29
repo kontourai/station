@@ -231,6 +231,8 @@ describe('e2e manifest', () => {
       'tests/project-architecture.spec.ts': expect.any(String),
       'tests/browser-relay-route-acceptance.spec.ts': expect.any(String),
       'tests/buffered-answer-delivery.spec.ts': expect.any(String),
+      'tests/home-placeholder.spec.ts': expect.any(String),
+      'tests/start-files.spec.ts': expect.any(String),
       'tests/task-first-home.spec.ts': expect.any(String),
       'tests/boot-stability.spec.ts': expect.any(String),
     });
@@ -373,6 +375,7 @@ describe('e2e manifest', () => {
 
   describe('a journey that runs only when its files change', () => {
     const inbox = 'tests/notifications-inbox.spec.ts';
+    const home = 'tests/home-placeholder.spec.ts';
     const signIn = 'tests/engine-sign-in-expired.spec.ts';
     const firstStart = 'tests/first-start.spec.ts';
     const standing = PR_BROWSER_SMOKE_CONTRACT.journeys.map(({ path }) => path);
@@ -403,6 +406,13 @@ describe('e2e manifest', () => {
       ).toEqual([...standing, firstStart]);
     });
 
+    it('runs the start of Home for the build that loads its files', () => {
+      expect(getPrSmokeSpecs(['scripts/vite-station-parts.mjs'])).toEqual([
+        ...standing,
+        home,
+      ]);
+    });
+
     it('leaves it out for other files, a longer name included', () => {
       expect(
         getPrSmokeSpecs([
@@ -418,12 +428,14 @@ describe('e2e manifest', () => {
       expect(getPrSmokeSpecs(null)).toEqual([
         ...standing,
         inbox,
+        home,
         signIn,
         firstStart,
       ]);
       expect(prSmokeSpecsForRun({ base: 'f'.repeat(40) })).toEqual([
         ...standing,
         inbox,
+        home,
         signIn,
         firstStart,
       ]);

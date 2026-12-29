@@ -370,7 +370,7 @@ export function ChatDockHeader({
       {workspaceControls && bar.newChat ? (
         <LazyBoundary
           load={loadChatDockWorkspaceActions}
-          pending={null}
+          quiet
           componentProps={{
             ...workspaceControls,
             iconOnly: true,

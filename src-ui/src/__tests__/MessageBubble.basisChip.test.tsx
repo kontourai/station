@@ -565,20 +565,18 @@ it.skipIf(chromiumAvailable)(
 );
 
 describe('answerBasisLabels', () => {
-  it('names the answer by its words or its time, for the chip and its Retry', async () => {
+  it('names the answer by its words or its time', async () => {
     const { answerBasisLabels } = await import(
       '../components/chat/MessageBubble'
     );
     expect(answerBasisLabels('Short answer.', Number.NaN)).toEqual({
       answer: 'the answer “Short answer.”',
-      retry: 'Basis didn’t load · Retry for the answer “Short answer.”',
     });
     expect(
       answerBasisLabels('', Date.parse('2026-08-01T00:00:00Z')).answer,
     ).toMatch(/^the answer at \S/);
     expect(answerBasisLabels('', Number.NaN)).toEqual({
       answer: 'this answer',
-      retry: 'Basis didn’t load · Retry for this answer',
     });
     const long = answerBasisLabels('word '.repeat(40), Number.NaN).answer;
     expect(long.startsWith('the answer “word word')).toBe(true);

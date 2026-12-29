@@ -9,7 +9,7 @@ import {
   useToolLibraryChange,
   useToolRequests,
 } from '@kontourai/station-sdk/tool-library';
-import { lazy, type MouseEvent, Suspense, useState } from 'react';
+import { type MouseEvent, useState } from 'react';
 import { useRecordInboxDecision } from '../../hooks/useRecordInboxDecision';
 import { useDecisionSurface } from '../../lib/custom-appearance/decision-surfaces';
 import {
@@ -22,14 +22,17 @@ import { useAway, WhileAway } from '../attention/station-away';
 import { Button } from '../Button';
 import { Dialog } from '../Dialog';
 import { DisclosureToggle } from '../DisclosureToggle';
+import { inItsPlace, latePart } from '../LazyBoundary';
 import { PageHeaderScope } from '../page-frame';
 import { SkeletonList } from '../state';
 import './ToolRequestsPanel.css';
 
-const Registry = lazy(() =>
-  import('../../views/RegistryView').then((module) => ({
-    default: module.RegistryView,
-  })),
+const Registry = latePart(
+  () =>
+    import('../../views/RegistryView').then((module) => ({
+      default: module.RegistryView,
+    })),
+  inItsPlace('the tool library', <SkeletonList count={2} />),
 );
 
 const isOpen = ({ status }: ToolAccessRequest) =>
@@ -247,18 +250,16 @@ function ToolRequest({
           size="lg"
         >
           <PageHeaderScope>
-            <Suspense fallback={<SkeletonList count={2} />}>
-              <Registry
-                initialTab="plugins"
-                toolPicker
-                installTarget={request.sourceId}
-                onInstalled={() => {
-                  void act('complete')
-                    .catch(() => {})
-                    .finally(() => setReviewing(false));
-                }}
-              />
-            </Suspense>
+            <Registry
+              initialTab="plugins"
+              toolPicker
+              installTarget={request.sourceId}
+              onInstalled={() => {
+                void act('complete')
+                  .catch(() => {})
+                  .finally(() => setReviewing(false));
+              }}
+            />
           </PageHeaderScope>
         </Dialog>
       )}

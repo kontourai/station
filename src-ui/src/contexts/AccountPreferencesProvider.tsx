@@ -5,6 +5,7 @@ import type {
   AccountPreferencesView,
 } from '@kontourai/station-contracts/account-preferences';
 import {
+  DEFAULT_CLIENT_REQUEST_TIMEOUT_MS,
   getAccountPreferences,
   patchAccountPreferences,
   StationHttpError,
@@ -26,7 +27,7 @@ import {
   useRef,
 } from 'react';
 import { idleAfterFirstView } from '../app-shell/after-home-paint';
-import { StartupScreen } from '../components/StartupScreen';
+import { StationConnectingScreen } from '../components/StationConnectingScreen';
 import { useRetainedReadFailure } from '../components/state';
 import { applyAccentColor } from '../lib/accent-contrast';
 import { applyAccountPreferencePatch } from '../lib/account-preference-values';
@@ -115,7 +116,13 @@ export function AccountPreferencesProvider({
     queryKey,
     enabled: eligible && !!scope,
     queryFn: ({ signal }) =>
-      getAccountPreferences(apiBase, { signal, requestScope: scope }),
+      getAccountPreferences(apiBase, {
+        signal,
+        requestScope: scope,
+        timeoutMs: DEFAULT_CLIENT_REQUEST_TIMEOUT_MS,
+      }),
+    // A local Station can answer even when the device reports no internet.
+    networkMode: 'always',
     staleTime: 0,
     refetchOnWindowFocus: true,
     refetchOnMount: 'always',
@@ -492,7 +499,17 @@ export function AccountPreferencesProvider({
     !readFailure &&
     (query.isPending || (query.isFetching && !query.isFetchedAfterMount))
   )
-    return <StartupScreen message="Loading your preferences" />;
+    return (
+      <StationConnectingScreen
+        step="Loading your preferences"
+        answered
+        onRetry={() => {
+          // A refetch would join the first request while it is still in flight.
+          if (scope?.isCurrent())
+            void queryClient.resetQueries({ queryKey, exact: true });
+        }}
+      />
+    );
   return (
     <AccountPreferencesContext.Provider value={value}>
       {children}

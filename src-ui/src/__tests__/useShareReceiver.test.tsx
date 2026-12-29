@@ -101,4 +101,25 @@ describe('useShareReceiver', () => {
 
     expect(dispose).toHaveBeenCalledOnce();
   });
+
+  test('what another app hands over counts as use of the page', async () => {
+    let hand: (event: { text: string }) => void = () => {};
+    mocks.nativePlatformPromise = Promise.resolve(
+      adapter(
+        vi.fn((onShare) => {
+          hand = onShare;
+          return { dispose: vi.fn() };
+        }) as never,
+      ),
+    );
+    const { useShareReceiver } = await import('../hooks/useShareReceiver');
+    const { pageWasUsed } = await import('../lib/startup-wait');
+    const onShare = vi.fn();
+    renderHook(() => useShareReceiver({ enabled: true, onShare }));
+    await act(async () => {});
+    expect(pageWasUsed()).toBe(false);
+    act(() => hand({ text: 'https://station.test/a' }));
+    expect(onShare).toHaveBeenCalledWith('https://station.test/a');
+    expect(pageWasUsed()).toBe(true);
+  });
 });

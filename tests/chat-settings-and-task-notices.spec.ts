@@ -221,16 +221,20 @@ async function openChat(page: Page, viewport: { width: number }) {
 }
 
 /** Details' redesigned sheet is part of the Chat workspace preview. */
-async function enableChatWorkspace(page: Page) {
+async function enableChatWorkspace(page: Page, parallelWorktree = false) {
+  const data = [
+    { id: 'chat-workspace', label: 'Chat workspace', enabled: true },
+  ];
+  if (parallelWorktree)
+    data.push({
+      id: 'parallel-worktree',
+      label: 'Parallel worktree',
+      enabled: true,
+    });
   await page.route('**/api/feature-previews', (route) =>
-    route.fulfill({
-      json: {
-        success: true,
-        data: [
-          { id: 'chat-workspace', label: 'Chat workspace', enabled: true },
-        ],
-      },
-    }),
+    route.request().method() === 'GET'
+      ? route.fulfill({ json: { success: true, data } })
+      : rejectUnexpectedFixtureRequest(route),
   );
 }
 
@@ -977,7 +981,7 @@ test('replay working chat selection focuses its transcript', async ({
   ).toBeFocused();
 });
 
-async function seedProviderRefusalChat(page: Page) {
+async function seedChatWithCallerAccess(page: Page) {
   await seedChat(page);
   await page.route(`**/api/conversations/${CONVERSATION_ID}/open`, (request) =>
     request.request().method() !== 'GET'
@@ -1028,7 +1032,7 @@ for (const viewport of [PHONE, DESKTOP]) {
     page,
   }, testInfo) => {
     await page.setViewportSize(viewport);
-    await seedProviderRefusalChat(page);
+    await seedChatWithCallerAccess(page);
     const route = '**/api/orchestration/chat/**/continue';
     const requests: string[] = [];
     const mockRefusal = (request: import('@playwright/test').Route) => {
@@ -1097,7 +1101,7 @@ for (const viewport of [PHONE, DESKTOP]) {
     page,
   }, testInfo) => {
     await page.setViewportSize(viewport);
-    await seedProviderRefusalChat(page);
+    await seedChatWithCallerAccess(page);
     await page.route('**/api/agents', (route) =>
       route.fulfill({
         json: {
@@ -1148,7 +1152,7 @@ test.describe('first provider refusal on a cold page', () => {
     page,
   }) => {
     await page.setViewportSize(PHONE);
-    await seedProviderRefusalChat(page);
+    await seedChatWithCallerAccess(page);
     const refusal = (route: import('@playwright/test').Route) =>
       route.fulfill(
         foregroundProviderAmbiguityRefusal('Private fixture diagnostic'),
@@ -1286,18 +1290,15 @@ test.describe('foldable chat workspace', () => {
   });
 });
 
-test('Details’ Work lists the files an answer changed, with only Chat workspace on', async ({
-  page,
-}) => {
-  await page.setViewportSize(PHONE);
-  await seedChat(page);
-  await enableChatWorkspace(page);
+async function seedChangedFile(page: Page) {
   // The answer's checkpoint names its changed files, as the transcript's
   // own changed-files row reads them.
   await page.route(
     `**/api/orchestration/sessions/${SESSION_ID}/checkpoints**`,
-    (route) =>
-      route.fulfill({
+    (route) => {
+      if (route.request().method() !== 'GET')
+        return rejectUnexpectedFixtureRequest(route);
+      return route.fulfill({
         json: {
           success: true,
           data: [
@@ -1310,8 +1311,108 @@ test('Details’ Work lists the files an answer changed, with only Chat workspac
             },
           ],
         },
-      }),
+      });
+    },
   );
+}
+
+test.describe('Escape while phone Details is loading', () => {
+  test.use({
+    viewport: PHONE,
+    hasTouch: true,
+    isMobile: true,
+    serviceWorkers: 'block',
+  });
+
+  for (const [where, name] of [
+    ['dock', 'Chat actions'],
+    ['dock', 'More'],
+    ['chats', 'More'],
+    ['chats', 'Open turn patch'],
+  ] as const) {
+    test(`returns to ${name} in the ${where} before the file arrives`, async ({
+      page,
+    }) => {
+      const patch = name === 'Open turn patch';
+      if (patch) {
+        await seedChatWithCallerAccess(page);
+        await seedChangedFile(page);
+      } else {
+        await seedChat(page);
+      }
+      if (name !== 'Chat actions') await enableChatWorkspace(page, patch);
+
+      const chat = encodeURIComponent(CONVERSATION_ID);
+      await page.goto(
+        where === 'chats'
+          ? `/chats/${chat}`
+          : `/?dock=open&maximize=true&chat=${chat}`,
+      );
+      await waitForMockOrchestrationSse(page);
+      if (patch) {
+        await page
+          .getByRole('log', { name: 'Conversation transcript' })
+          .getByText('1 changed file', { exact: true })
+          .tap();
+      }
+      // Keep the actual chunk pending through Escape and the focus assertion.
+      const chunk =
+        where === 'chats'
+          ? /\/ChatCodingInspectorPanel(?:-[^/]+\.js|\.tsx)(?:\?.*)?$/
+          : /\/SessionContextSheet(?:-[^/]+\.js|\.tsx)(?:\?.*)?$/;
+      let release!: () => void;
+      const held = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      let requested = false;
+      await page.route(chunk, async (route) => {
+        requested = true;
+        await held;
+        await route.continue();
+      });
+      const trigger = page.getByRole('button', { name, exact: true });
+      const dialog = page.getByRole('dialog', { name: 'Details', exact: true });
+      try {
+        await trigger.tap();
+        if (!patch)
+          await page.getByRole('menuitem', { name: /^Details\b/ }).tap();
+        await expect.poll(() => requested).toBe(true);
+        await expect(
+          dialog.getByRole('button', {
+            name: where === 'chats' ? 'Close inspector' : 'Close details',
+          }),
+        ).toBeVisible();
+        await page.keyboard.press('Escape');
+        await expect(dialog).toHaveCount(0);
+        await expect(trigger).toBeFocused();
+        const arrived = page.waitForResponse(chunk);
+        release();
+        const response = await arrived;
+        expect(response.ok()).toBe(true);
+        expect(await response.finished()).toBeNull();
+        // Join the same module load and let React commit any late retry.
+        await page.evaluate(async (url) => {
+          await import(/* @vite-ignore */ url);
+          await new Promise((resolve) =>
+            requestAnimationFrame(() => requestAnimationFrame(resolve)),
+          );
+        }, response.url());
+        await expect(dialog).toHaveCount(0);
+        await expect(trigger).toBeFocused();
+      } finally {
+        release();
+      }
+    });
+  }
+});
+
+test('Details’ Work lists the files an answer changed, with only Chat workspace on', async ({
+  page,
+}) => {
+  await page.setViewportSize(PHONE);
+  await seedChat(page);
+  await enableChatWorkspace(page);
+  await seedChangedFile(page);
   await openChat(page, PHONE);
   // The transcript already shows them on the answer.
   await expect(

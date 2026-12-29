@@ -27,6 +27,10 @@ Keyboard shortcuts and Developer tools keep working. Where a page holds
 settings saved on the Station, it says they couldn't load, says why when the
 Station can't be reached, and offers **Retry**.
 
+If opening Station stalls while loading preferences, choose **Try again** or
+**Manage stations**. Retrying asks the selected Station for your saved choices.
+If the read fails, use **Retry loading preferences** in Settings.
+
 In **General → You**, choose **Change…** to set a display name and picture
 on this device. Without a picture, Station uses your initials or saved avatar.
 
@@ -1100,7 +1104,9 @@ and flags stale, superseded or revoked evidence and evidence Station could
 not check. To follow a route-back to its run, enable **Flow delivery** in
 Developer tools. A review
 with any unfinished reviewer stays incomplete even when it has zero
-findings. Use **Copy review ID** to share the exact review reference.
+findings. Before expanding a review, look for warnings about the checkout
+revision and Task requirements. Station compares these separately. A change
+to the plan can make the review outdated at the same commit. Use **Copy review ID** to share the exact review reference.
 
 With **Walkthroughs** also enabled, Browser clips made by the Task's bound
 agent appear under **Screens** with their commit and duration. With **Device

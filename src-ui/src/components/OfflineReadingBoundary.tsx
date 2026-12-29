@@ -4,11 +4,14 @@ import {
   clearOfflineReading,
   offlineReadingBinding,
 } from '../lib/offlineReadingShelf';
+import { reloadStation } from '../lib/reload-station';
+import { pageWasUsed } from '../lib/startup-wait';
 import { usePlatformProfile } from '../platform/PlatformProfileContext';
 import { ActionRow } from './ActionRow';
 import { Button } from './Button';
 import { LazyBoundary } from './LazyBoundary';
 import { SkeletonList } from './Skeleton';
+import { OutcomeChip } from './WriteOutcome';
 import './OfflineReadingBoundary.css';
 
 const loadCopies = () => import('./OfflineSavedCopies');
@@ -27,6 +30,7 @@ export function OfflineReadingBoundary({ children }: { children: ReactNode }) {
   const [reloadShell] = useState(isReloadShell);
   const [offline, setOffline] = useState(initiallyOffline);
   const [readerOpen, setReaderOpen] = useState(initiallyOffline);
+  const [reloadHelps, setReloadHelps] = useState(false);
   const previousBinding = useRef(binding);
   useEffect(() => {
     if (previousBinding.current !== null && previousBinding.current !== binding)
@@ -40,8 +44,10 @@ export function OfflineReadingBoundary({ children }: { children: ReactNode }) {
       if (
         navigator.onLine &&
         document.querySelector('meta[name="station-offline-shell"]')
-      )
-        window.location.reload();
+      ) {
+        if (pageWasUsed()) setReloadHelps(true);
+        else window.location.reload();
+      }
     };
     window.addEventListener('online', changed);
     window.addEventListener('offline', changed);
@@ -54,7 +60,7 @@ export function OfflineReadingBoundary({ children }: { children: ReactNode }) {
   const reconnectAction = (
     <Button
       variant={reloadShell ? 'primary' : 'secondary'}
-      onClick={() => window.location.reload()}
+      onClick={reloadStation}
     >
       Reconnect
     </Button>
@@ -71,20 +77,31 @@ export function OfflineReadingBoundary({ children }: { children: ReactNode }) {
     <>
       {/* A strip above the app, in the page's flow: the page gives it its own
           row, so it never floats over a card's text or a row's time. */}
-      {offline && !readerOpen && !profile.isTauri && (
+      {(offline ? !readerOpen && !profile.isTauri : reloadHelps) && (
         <aside
           className="offline-reading-launcher offline-reading-launcher--strip"
-          aria-label="Offline"
+          aria-label={offline ? 'Offline' : 'Online again'}
         >
-          <span>Offline</span>
-          <Button
-            variant="ghost"
-            tone="link"
-            size="sm"
-            onClick={() => setReaderOpen(true)}
-          >
-            Read saved copies
-          </Button>
+          {offline ? (
+            <>
+              <span>Offline</span>
+              <Button
+                variant="ghost"
+                tone="link"
+                size="sm"
+                onClick={() => setReaderOpen(true)}
+              >
+                Read saved copies
+              </Button>
+            </>
+          ) : (
+            <OutcomeChip
+              tone="positive"
+              chip="Online again"
+              hover="Reload to go on."
+              action={{ label: 'Reload', onClick: reloadStation }}
+            />
+          )}
         </aside>
       )}
       <div

@@ -3351,7 +3351,7 @@ describe('settings catalog completeness', () => {
       filter().focus();
       fireEvent.change(filter(), { target: { value: 'approval guardian' } });
       await screen.findByRole('status', {
-        name: /^Loading settings (section|page)$/i,
+        name: 'Loading the approval guardian',
       });
       expect(document.activeElement).toBe(filter());
     } finally {

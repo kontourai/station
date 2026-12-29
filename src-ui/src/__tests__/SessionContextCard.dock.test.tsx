@@ -39,6 +39,7 @@ import { navigationStore } from '../contexts/navigation-store';
 import { deviceSettingsStore } from '../lib/device-settings-store';
 import type { ChatSession } from '../types';
 import type { HomeWorkItem } from '../views/home/home-view-model';
+import { findDialogWithControl } from './fixtures/dialog-with-control';
 
 const fixture = vi.hoisted(() => ({
   session: null as unknown,
@@ -1056,13 +1057,16 @@ describe('a chat in a separate copy, with the preview off', () => {
   });
 });
 
+const sheetWithBranch = () =>
+  findDialogWithControl('Details', 'button', /^2 changed files/);
+
 describe('the chip opens the rows as a sheet', () => {
   test('opens and closes; Escape returns focus to the chip', async () => {
     fixture.surfaceWidth = 600;
     renderDock();
     await waitFor(() => expect(chip()).not.toBeNull());
     fireEvent.click(chip()!);
-    const dialog = await screen.findByRole('dialog', { name: 'Details' });
+    const { dialog } = await sheetWithBranch();
     expect(dialog.textContent).toContain('feature/parser');
     expect(chip()!.getAttribute('aria-expanded')).toBe('true');
     fireEvent.keyDown(dialog, { key: 'Escape' });
@@ -1078,10 +1082,8 @@ describe('the chip opens the rows as a sheet', () => {
     renderDock();
     await waitFor(() => expect(chip()).not.toBeNull());
     fireEvent.click(chip()!);
-    const dialog = await screen.findByRole('dialog', { name: 'Details' });
-    fireEvent.click(
-      await within(dialog).findByRole('button', { name: /^2 changed files/ }),
-    );
+    const { control: branch } = await sheetWithBranch();
+    fireEvent.click(branch);
     await waitFor(() =>
       expect(screen.queryByRole('dialog', { name: 'Details' })).toBeNull(),
     );
@@ -1139,10 +1141,11 @@ describe('one inventory host per chat', () => {
       renderDock();
       await waitFor(() => expect(fixture.openAnswerDetails).not.toBeNull());
       expect(admitBasisAnswer()).toBe(true);
-      const details = await screen.findByRole('dialog', { name: 'Details' });
-      const scope = await within(details).findByRole('button', {
-        name: 'This answer',
-      });
+      const { dialog: details, control: scope } = await findDialogWithControl(
+        'Details',
+        'button',
+        'This answer',
+      );
       expect(scope.getAttribute('aria-pressed')).toBe('true');
       expect(screen.getAllByRole('dialog', { name: 'Details' })).toHaveLength(
         1,
@@ -1566,9 +1569,11 @@ describe('the chat’s own worktree', () => {
     // The chat header loads lazily.
     fireEvent.click(await screen.findByRole('button', { name: 'More' }));
     fireEvent.click(screen.getByRole('menuitem', { name: 'Details' }));
-    const details = await screen.findByRole('dialog', { name: 'Details' });
-
-    const setup = within(details).getByRole('button', { name: 'Setup' });
+    const { dialog: details, control: setup } = await findDialogWithControl(
+      'Details',
+      'button',
+      'Setup',
+    );
     // Details opens short: Setup is unfolded to reach the worktree's action.
     if (setup.getAttribute('aria-expanded') === 'false') fireEvent.click(setup);
     fireEvent.click(
@@ -2232,7 +2237,7 @@ describe('on a phone', () => {
   test('the actions sheet row opens a bottom sheet; closing it returns to ⋯', async () => {
     renderDock();
     const actions = await openFromActions();
-    const dialog = await screen.findByRole('dialog', { name: 'Details' });
+    const { dialog } = await sheetWithBranch();
     expect(
       dialog.closest('.responsive-surface-overlay')?.hasAttribute('data-sheet'),
     ).toBe(true);
@@ -2249,10 +2254,8 @@ describe('on a phone', () => {
   test('a row in the sheet closes it before opening its surface', async () => {
     renderDock();
     await openFromActions();
-    const dialog = await screen.findByRole('dialog', { name: 'Details' });
-    fireEvent.click(
-      await within(dialog).findByRole('button', { name: /^2 changed files/ }),
-    );
+    const { control: branch } = await sheetWithBranch();
+    fireEvent.click(branch);
     await waitFor(() =>
       expect(screen.queryByRole('dialog', { name: 'Details' })).toBeNull(),
     );
@@ -2812,7 +2815,11 @@ describe('the chat’s Station tools', () => {
       fireEvent.click(
         await screen.findByRole('menuitem', { name: 'Details — Working' }),
       );
-      const dialog = await screen.findByRole('dialog', { name: 'Details' });
+      const { dialog } = await findDialogWithControl(
+        'Details',
+        'button',
+        'Setup',
+      );
       await unfoldDetails(['Setup']);
       await waitFor(() => expect(stationRow(dialog)).not.toBeNull());
       const row = stationRow(dialog);
