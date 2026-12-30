@@ -1775,20 +1775,35 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     conversationConnection,
     conversationAgents,
   } = chatView;
+  // The picker offers all Station connections. Their identical alias IDs can
+  // name different models, so only this chat's binding can describe its model.
+  const identityProviderId =
+    activeSessionForHook?.executionMode === EXECUTION_MODE.STATION
+      ? activeSessionForHook.providerId
+      : undefined;
+  const identityModels = useMemo(
+    () =>
+      identityProviderId
+        ? effectiveModels.filter(
+            (model) => model.providerId === identityProviderId,
+          )
+        : effectiveModels,
+    [effectiveModels, identityProviderId],
+  );
   // One model has one name in this chat: its bar, its message box and the lines
   // under its answers read the same list. An earlier answer's model, from
   // another engine, is looked up in all of them.
   const modelName = useCallback(
     (modelId: string | null | undefined) =>
-      effectiveModels.some(
+      identityModels.some(
         ({ id, originalId }) => id === modelId || originalId === modelId,
       )
         ? shortModelLabel(
-            modelIdentityLabel(modelId, effectiveModels),
-            effectiveModels.map((model) => modelOptionLabel(model)),
+            modelIdentityLabel(modelId, identityModels),
+            identityModels.map((model) => modelOptionLabel(model)),
           )
         : resolveModelLabel(modelId),
-    [effectiveModels, resolveModelLabel],
+    [identityModels, resolveModelLabel],
   );
   // The person asked to go to an approval's chat (the queue card): when it
   // is this dock's chat, covered by the phone's Chats list, uncover it.
@@ -2826,7 +2841,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
   );
   const activeChatModelLabel = chatModelLabel(
     activeChatModelId,
-    effectiveModels,
+    identityModels,
   );
   const activeComparison = useSyncExternalStore(
     activeChatsStore.subscribe,
@@ -6163,7 +6178,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     undefined;
   const inspectorIdentity = useAgentModelLabel({
     modelId: inspectorModelId,
-    models: effectiveModels,
+    models: identityModels,
     effort:
       typeof inspectorEffort === 'string'
         ? effortLabel(inspectorEffort)

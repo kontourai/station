@@ -304,6 +304,29 @@ test('a model row without a brand mark shows a glyph, not initials outside its n
   expect(row.querySelector('.brand-icon svg')).toBeTruthy();
 });
 
+test('names a resolved default alongside its recommendation and selects the alias', () => {
+  const alias = {
+    id: 'default',
+    name: 'Default (recommended)',
+    providerId: 'local',
+    resolvedModel: main.id,
+  };
+  const { onSelect } = mount({
+    entries: [{ ...entries[1]!, models: [remote, alias, main] }],
+    modelKey: modelChoiceKey(alias),
+  });
+  const row = screen.getByRole('button', {
+    name: 'Main model · Default (recommended)',
+  });
+  expect(row.textContent).toContain('Main model');
+  expect(screen.getByRole('button', { name: 'Main model' })).toBeTruthy();
+  fireEvent.click(row);
+  expect(onSelect).toHaveBeenCalledWith(
+    { agentSlug: 'codex', model: alias },
+    { keepOpen: true },
+  );
+});
+
 test('same-route pointer selection stays open and Enter requests close', () => {
   const { onSelect } = mount();
   const alternateRow = screen.getByRole('button', {
