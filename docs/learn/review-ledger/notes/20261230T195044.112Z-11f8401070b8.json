@@ -1,0 +1,27 @@
+{
+  "revision": "d50d5f5f20eb727de0d9856c8c4286e2f5ce7e0f",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Checked TaskGraph reads and the Inbox projection against the Task list, chat visibility, workspace, dispatch and resume claims. An exact text match lets readTask copy one record. File reads, caller authorization, locked mutations and Task identity stay unchanged. Paired local GET /api/tasks responses matched byte for byte.","inputs":["src-server/services/projects/task-graph-service.ts"]},
+
+    {"path":"docs/architecture/modules/work-and-projects.md","note":"Checked TaskGraph reads and the Inbox projection against the Task list, chat visibility, workspace, dispatch and resume claims. An exact text match lets readTask copy one record. File reads, caller authorization, locked mutations and Task identity stay unchanged. Paired local GET /api/tasks responses matched byte for byte.","inputs":["src-server/services/projects/task-graph-service.ts"]},
+
+    {"path":"docs/decisions/ended-task-resume.md","note":"Checked TaskGraph reads and the Inbox projection against the Task list, chat visibility, workspace, dispatch and resume claims. An exact text match lets readTask copy one record. File reads, caller authorization, locked mutations and Task identity stay unchanged. Paired local GET /api/tasks responses matched byte for byte.","inputs":["src-server/services/projects/task-graph-service.ts"]},
+
+    {"path":"docs/design/ended-task-resume.md","note":"Checked TaskGraph reads and the Inbox projection against the Task list, chat visibility, workspace, dispatch and resume claims. An exact text match lets readTask copy one record. File reads, caller authorization, locked mutations and Task identity stay unchanged. Paired local GET /api/tasks responses matched byte for byte.","inputs":["src-server/services/projects/task-graph-service.ts"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Checked TaskGraph reads and the Inbox projection against the Task list, chat visibility, workspace, dispatch and resume claims. An exact text match lets readTask copy one record. File reads, caller authorization, locked mutations and Task identity stay unchanged. Paired local GET /api/tasks responses matched byte for byte.","inputs":["src-server/services/projects/task-graph-service.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked TaskGraph reads and the Inbox projection against the Task list, chat visibility, workspace, dispatch and resume claims. An exact text match lets readTask copy one record. File reads, caller authorization, locked mutations and Task identity stay unchanged. Paired local GET /api/tasks responses matched byte for byte.","inputs":["src-server/services/projects/task-graph-service.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Checked TaskGraph reads and the Inbox projection against the Task list, chat visibility, workspace, dispatch and resume claims. An exact text match lets readTask copy one record. File reads, caller authorization, locked mutations and Task identity stay unchanged. Paired local GET /api/tasks responses matched byte for byte.","inputs":["src-server/services/projects/task-graph-service.ts"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"Checked TaskGraph reads and the Inbox projection against the Task list, chat visibility, workspace, dispatch and resume claims. An exact text match lets readTask copy one record. File reads, caller authorization, locked mutations and Task identity stay unchanged. Paired local GET /api/tasks responses matched byte for byte.","inputs":["src-server/services/projects/task-graph-service.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked TaskGraph reads and the Inbox projection against the Task list, chat visibility, workspace, dispatch and resume claims. An exact text match lets readTask copy one record. File reads, caller authorization, locked mutations and Task identity stay unchanged. Paired local GET /api/tasks responses matched byte for byte.","inputs":["src-server/services/projects/task-graph-service.ts"]},
+
+    {"path":"docs/reference/station-docs.md","note":"Checked TaskGraph reads and the Inbox projection against the Task list, chat visibility, workspace, dispatch and resume claims. An exact text match lets readTask copy one record. File reads, caller authorization, locked mutations and Task identity stay unchanged. Paired local GET /api/tasks responses matched byte for byte.","inputs":["src-server/services/projects/task-graph-service.ts"]},
+
+    {"path":"docs/architecture/modules/work-and-projects.md","note":"Reviewed the cache fixture against the read snapshot description. The added warm lookup checks copying the second Task alone, nested mutation isolation and a missing ID. Existing cases still cover changed bytes, corruption, deep JSON and recovery.","inputs":["src-server/services/projects/__tests__/task-graph-cache.test.ts"]}
+  ]
+}
