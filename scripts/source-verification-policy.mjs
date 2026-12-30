@@ -178,6 +178,94 @@ function jobState(job) {
   return 'pending';
 }
 
+// A Mac lost before assignment can leave the whole run red (#7133).
+// Recognize only the two recovered PR paths in build-ios.yml. The jobs
+// endpoint calls the lost job cancelled even when needs says abandoned.
+function iosRecoveryProof(jobs, markers) {
+  const byName = new Map(jobs.map((job) => [job.name, job]));
+  if (jobs.length !== 9 || byName.size !== jobs.length) return null;
+  const skipped = (job) =>
+    jobState(job) === 'skipped' &&
+    Array.isArray(job.steps) &&
+    !job.steps.length;
+  const passed = (job, ...required) =>
+    jobState(job) === 'success' &&
+    Array.isArray(job.steps) &&
+    job.steps.every((step) =>
+      ['success', 'skipped'].includes(jobState(step)),
+    ) &&
+    required.every((name) => {
+      const matches = job.steps.filter((step) => step.name === name);
+      return matches.length === 1 && jobState(matches[0]) === 'success';
+    });
+  if (
+    !skipped(byName.get('queue-verdict')) ||
+    !passed(byName.get('classify'), 'Classify iOS verification inputs') ||
+    markers.length !== 1 ||
+    jobState(markers[0]) !== 'skipped' ||
+    !passed(
+      byName.get('build-ios-verification'),
+      'Require one successful build or an explicit exclusion',
+    )
+  )
+    return null;
+
+  const attempts = [1, 2, 3].map((n) => byName.get(`iOS build attempt ${n}`));
+  const confirmations = [
+    'confirm-first',
+    'confirm-second',
+    'confirm-third',
+  ].map((name) => byName.get(name));
+  const winner = attempts.findIndex((job) => jobState(job) === 'success');
+  if (winner < 1) return null;
+  for (const [index, build] of attempts.entries()) {
+    const confirmation = confirmations[index];
+    if (index > winner) {
+      if (!skipped(build) || !skipped(confirmation)) return null;
+      continue;
+    }
+    if (
+      !Array.isArray(build?.labels) ||
+      build.labels.length !== 1 ||
+      build.labels[0] !== 'macos-26'
+    )
+      return null;
+    if (index === winner) {
+      if (
+        !passed(
+          build,
+          'Verify and package simulator artifact',
+          'Prove the packaged WKWebView leaves startup',
+        ) ||
+        !Number.isSafeInteger(build.runner_id) ||
+        build.runner_id <= 0 ||
+        !skipped(confirmation)
+      )
+        return null;
+    } else if (
+      build.status !== 'completed' ||
+      build.conclusion !== 'cancelled' ||
+      ![0, null].includes(build.runner_id) ||
+      !['', null].includes(build.runner_name) ||
+      !Array.isArray(build.steps) ||
+      build.steps.length !== 0 ||
+      !passed(
+        confirmation,
+        'Require one cancelled Mac job with no runner or steps',
+      )
+    )
+      return null;
+  }
+  // Bind each role to its job ID across the publisher's two snapshots.
+  return [
+    attempts[winner].id,
+    attempts[winner].runner_id,
+    ...attempts.map((job) => job.id),
+    ...confirmations.map((job) => job.id),
+    byName.get('queue-verdict').id,
+  ];
+}
+
 const METADATA_AGGREGATE_NAMES = [
   'fast-checks (metadata only)',
   "github.event_name == 'pull_request_target' && github.event.action == 'edited' && !github.event.changes.base && 'fast-checks (metadata only)' || 'fast-checks'",
@@ -644,7 +732,20 @@ export async function reconcileSourceVerification({
           !Number.isFinite(Date.parse(attempt.run_started_at))
         )
           throw new Error('Untrusted source attempt identity');
-        attempts.push(attempt);
+        attempts.push({
+          ...attempt,
+          confirmedFailure: [summary, current, attempt].every(
+            (row) =>
+              row.id === attempt.id &&
+              row.path === attempt.path &&
+              row.workflow_id === attempt.workflow_id &&
+              row.event === attempt.event &&
+              row.head_sha === attempt.head_sha &&
+              row.run_attempt === attempt.run_attempt &&
+              row.status === 'completed' &&
+              row.conclusion === 'failure',
+          ),
+        });
       }
       attempts.sort(
         (left, right) =>
@@ -695,6 +796,10 @@ export async function reconcileSourceVerification({
               (step) => step.name === 'Confirm no native iOS inputs',
             )
           : [];
+        const recovery =
+          platform.file === 'build-ios.yml' && run.confirmedFailure
+            ? iosRecoveryProof(jobs, markers)
+            : null;
         examined.push([
           identity.id,
           run.id,
@@ -708,6 +813,7 @@ export async function reconcileSourceVerification({
           classifier?.id,
           jobState(classifier),
           markers,
+          recovery,
           landing,
         ]);
         if (
@@ -723,7 +829,10 @@ export async function reconcileSourceVerification({
           return wait;
         if (jobState(job) === 'failure')
           return failure(`${platform.job} failed or was cancelled`);
-        if (run.status !== 'completed' || run.conclusion !== 'success')
+        if (
+          run.status !== 'completed' ||
+          (run.conclusion !== 'success' && !recovery)
+        )
           return wait;
         if (
           landing &&
