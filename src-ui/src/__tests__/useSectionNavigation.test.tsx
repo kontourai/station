@@ -2,7 +2,7 @@
  * @vitest-environment jsdom
  */
 
-import { act, renderHook, waitFor } from '@testing-library/react';
+import { act, fireEvent, renderHook, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 
 // The shell's container, as a number.
@@ -91,6 +91,84 @@ describe('useSectionNavigation', () => {
     await waitFor(() => expect(document.activeElement).toBe(target));
     expect(shell.openAt.mock.calls).toEqual([[0]]);
     target.remove();
+  });
+
+  test.each(['key', 'pointer', 'field link'])(
+    'a late section yields to a newer %s action',
+    async (action) => {
+      window.history.replaceState({}, '', '/settings?view=appearance');
+      const field = document.createElement('input');
+      const section = document.createElement('section');
+      section.id = 'section-appearance';
+      section.tabIndex = -1;
+      document.body.append(field);
+      try {
+        shell.openAt.mockClear();
+        renderHook(() =>
+          useSectionNavigation(['appearance'], 'appearance', {
+            queryKey: 'view',
+          }),
+        );
+        field.focus();
+        if (action === 'field link') {
+          act(() => {
+            window.history.pushState(
+              {},
+              '',
+              '/settings?view=appearance&highlight=theme',
+            );
+            window.dispatchEvent(new PopStateEvent('popstate'));
+          });
+        } else if (action === 'pointer') fireEvent.pointerDown(field);
+        else fireEvent.keyDown(field, { key: 'a' });
+
+        await act(async () => {
+          document.body.append(section);
+        });
+        expect(document.activeElement).toBe(field);
+        expect(shell.openAt).not.toHaveBeenCalled();
+      } finally {
+        field.remove();
+        section.remove();
+      }
+    },
+  );
+
+  test('Back restores the previous page after a field link took focus', async () => {
+    window.history.replaceState({}, '', '/settings?view=general');
+    const general = document.createElement('section');
+    general.id = 'section-general';
+    general.tabIndex = -1;
+    const field = document.createElement('input');
+    document.body.append(general, field);
+    try {
+      const { result } = renderHook(() =>
+        useSectionNavigation(['general', 'appearance'], 'general', {
+          queryKey: 'view',
+        }),
+      );
+      expect(document.activeElement).toBe(general);
+      shell.at = 310;
+      act(() => {
+        window.history.pushState(
+          {},
+          '',
+          '/settings?view=appearance&highlight=theme',
+        );
+        window.dispatchEvent(new PopStateEvent('popstate'));
+      });
+      expect(result.current.activeSection).toBe('appearance');
+      expect(shell.at).toBe(0);
+      field.focus();
+      act(() => window.history.back());
+      await waitFor(() => expect(result.current.activeSection).toBe('general'));
+      expect(document.activeElement).toBe(general);
+      expect(shell.at).toBe(310);
+    } finally {
+      general.remove();
+      field.remove();
+      shell.at = 0;
+    }
   });
 
   test('a page opens at its top, by its address and from the menu', async () => {

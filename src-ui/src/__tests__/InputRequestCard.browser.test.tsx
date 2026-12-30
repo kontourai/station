@@ -17,7 +17,10 @@ test.each([320, 390])(
       import {inputRequestFromMcpElicitation} from '@kontourai/station-shared/mcp-elicitation';
       const server = inputRequestFromMcpElicitation('Trail Maps', {
         message:'Choose a map for the report.',
-        requestedSchema:{type:'object',properties:{map:{type:'string',title:'Map',enum:['Terrain','Streets']}},required:['map']},
+        requestedSchema:{type:'object',properties:{
+          map:{type:'string',title:'Map',enum:['Terrain','Streets']},
+          day:{type:'string',title:'Map date',format:'date'},
+        },required:['map','day']},
       });
       const climbs = {
         header:'Climbs', question:'Should climbs under 5 m count?',
@@ -133,6 +136,23 @@ test.each([320, 390])(
       await sheet
         .getByText(/Share only what you would give Trail Maps directly/)
         .waitFor();
+      const day = sheet.getByLabel('Map date', { exact: true });
+      await day.scrollIntoViewIfNeeded();
+      // The calendar mark must be inside the touch target and let the tap through.
+      expect(
+        await day.evaluate((input) => {
+          const icon = input.parentElement
+            ?.querySelector('svg')
+            ?.getBoundingClientRect();
+          if (!icon?.width || !icon.height) return false;
+          return (
+            document.elementFromPoint(
+              icon.x + icon.width / 2,
+              icon.y + icon.height / 2,
+            ) === input
+          );
+        }),
+      ).toBe(true);
       await capture('server');
       expect(await page.evaluate(() => Reflect.get(window, 'answers'))).toEqual(
         ['decline', 'accept'],

@@ -1,0 +1,13 @@
+{
+  "revision": "c806b8251d2b0b2e751008b0e2feba9075ad67f9",
+
+  "notes": [
+    {"path":"docs/learn/media/project-invitation-before-390-light.png","note":"Checked the 390px light Viewer invitation setup and Create link capture against the invitation fixture. The new long-name case covers General in a separate test. The invitation fixture and its controls are unchanged and its Chromium test passed.","inputs":["docs/learn/media/project-invitation-before-390-light.png","src-ui/src/__tests__/project-settings.browser.test.tsx"]},
+
+    {"path":"docs/learn/media/project-invitation-after-390-light.png","note":"Checked the 390px light single-use invitation summary and Copy link capture against the invitation fixture. The new long-name case covers General in a separate test. The invitation fixture and its controls are unchanged and its Chromium test passed.","inputs":["docs/learn/media/project-invitation-after-390-light.png","src-ui/src/__tests__/project-settings.browser.test.tsx"]},
+
+    {"path":"docs/learn/media/project-invitation-before-1440-dark.png","note":"Checked the 1440px dark Viewer invitation setup and Create link capture against the invitation fixture. The new long-name case covers General in a separate test. The invitation fixture and its controls are unchanged and its Chromium test passed.","inputs":["docs/learn/media/project-invitation-before-1440-dark.png","src-ui/src/__tests__/project-settings.browser.test.tsx"]},
+
+    {"path":"docs/learn/media/project-invitation-after-1440-dark.png","note":"Checked the 1440px dark single-use invitation summary and Copy link capture against the invitation fixture. The new long-name case covers General in a separate test. The invitation fixture and its controls are unchanged and its Chromium test passed.","inputs":["docs/learn/media/project-invitation-after-1440-dark.png","src-ui/src/__tests__/project-settings.browser.test.tsx"]}
+  ]
+}

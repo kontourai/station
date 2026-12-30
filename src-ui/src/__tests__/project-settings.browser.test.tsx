@@ -361,6 +361,47 @@ async function expectSeparateSaveBar(page: Page, run: string) {
   }
 }
 
+test('long Project names wrap beside the phone section arrow and stay editable', async () => {
+  await onPhones({}, async (page, run) => {
+    await setLargeCompact(page, true);
+    await selectSection(page, 'General');
+    const name = page.getByRole('textbox', { name: 'Name *' });
+    const draft = 'NorthwestOperations'.repeat(4);
+    await name.fill(draft);
+    await page.getByRole('link', { name: /^‹?\s*Settings$/ }).tap();
+
+    const row = page.getByRole('link', {
+      name: `General ${draft}`,
+      exact: true,
+    });
+    await expect.poll(() => isFocused(row)).toBe(true);
+    await expectPressable(row, run);
+    const layout = await row.evaluate((link) => {
+      const arrow = link.querySelector('svg')!.getBoundingClientRect();
+      const text = document.createRange();
+      text.selectNodeContents(
+        link.querySelector('.section-navigation__row-value')!,
+      );
+      const lines = [...text.getClientRects()];
+      return {
+        wrapped: lines.length > 1,
+        clear: lines.every((line) => line.right <= arrow.left),
+        visible:
+          arrow.width > 0 && arrow.right <= link.getBoundingClientRect().right,
+        overflow: link.scrollWidth - link.clientWidth,
+      };
+    });
+    expect(layout, run).toEqual({
+      wrapped: true,
+      clear: true,
+      visible: true,
+      overflow: 0,
+    });
+    await row.tap();
+    expect(await name.inputValue(), run).toBe(draft);
+  });
+}, 120_000);
+
 test('phone Project settings restore the fields on Back and Forward but start a new selection at the top', async () => {
   const { browser, page, errors } = await openPhone(
     {},

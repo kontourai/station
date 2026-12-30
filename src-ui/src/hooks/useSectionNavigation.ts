@@ -6,7 +6,7 @@ import {
   TRANSCRIPT_CHAT_FRAGMENT_SOURCE_INDEX_KEY,
 } from '../contexts/navigation-store';
 import { pushStationHistoryEntry } from '../contexts/station-history-bridge';
-import { arrivedByTraversal } from '../lib/page-presses';
+import { arrivedByTraversal, pagePresses } from '../lib/page-presses';
 import {
   dropReturnIntent,
   dropReturnIntentUnlessAt,
@@ -51,7 +51,10 @@ function openSection(
   scrollPanel: SectionNavigationOptions['scrollPanel'],
 ) {
   let stopPanelRestore: (() => void) | undefined;
+  const presses = pagePresses();
   const reveal = () => {
+    // A late section must yield to someone already using the page.
+    if (pagePresses() !== presses) return true;
     const target = document.getElementById(targetId);
     if (!target) return false;
     // A background route must not scroll or take focus from an open dialog.
@@ -127,11 +130,6 @@ export function useSectionNavigation(
   );
   const cancelFocusRef = useRef<(() => void) | undefined>(undefined);
 
-  // The section this page last moved focus to. A history event that lands on
-  // the same section (a dialog's own entry closing) changes nothing the reader
-  // is looking at, so it must not pull focus off the control they just used.
-  const focusedSectionRef = useRef<string | null>(null);
-
   // A page opens at its top. Only Back and Forward bring a person to where they
   // were. The shell handles returns from other routes except for nested panels.
   const pageRef = useRef<string | null>(null);
@@ -188,13 +186,15 @@ export function useSectionNavigation(
       }
 
       const page = named ?? '';
+      // A field link changes pages without focusing the section itself.
+      // Compare the page we left before placeOf records the new one.
+      const samePage = event?.type === 'popstate' && pageRef.current === page;
       const top = placeOf(page, event ? event.isTrusted : arrivedByTraversal());
       setActiveSection(next);
       setHasSection(page !== '');
-      // The phone list and General share a fallback section but are different pages.
-      const sameDestination =
-        event?.type === 'popstate' && focusedSectionRef.current === page;
-      if (sameDestination) return;
+      // Closing a dialog on this page leaves focus with its opener.
+      // A new field link must still cancel a pending section reveal.
+      if (samePage && !hasHighlight) return;
       cancelFocusRef.current?.();
       // A catalog leaf owns focus for `highlight`; section focus must never
       // race it and steal the final destination.
@@ -202,13 +202,8 @@ export function useSectionNavigation(
       cancelFocusRef.current = moveFocus
         ? openSection(focusIdForSection(next), top, scrollPanel)
         : undefined;
-      if (moveFocus) focusedSectionRef.current = next;
-      else {
-        // The list of pages takes no focus. For a link to a field this ends a
-        // restore that still waits, before the field is brought into view.
-        if (!page) focusedSectionRef.current = null;
-        if (top !== undefined) pageScroll.openAt(top);
-      }
+      // Reset the list or end a pending restore before a field scrolls into view.
+      if (!moveFocus && top !== undefined) pageScroll.openAt(top);
     },
     [
       aliases,
@@ -279,7 +274,6 @@ export function useSectionNavigation(
         cancelFocusRef.current = section
           ? openSection(focusIdForSection(section), top, scrollPanel)
           : undefined;
-        focusedSectionRef.current = section;
       }
     },
     [
