@@ -352,19 +352,17 @@ export const InboxGroupList = memo(function InboxGroupList({
       return [group, families] as const;
     }),
   );
-  // An automatically opened family stays open after the request is answered.
-  useEffect(() => {
+  // Commit the choices that survive each render before the tray can act.
+  // A family opened for a request stays open after it is answered.
+  useLayoutEffect(() => {
     if (autoOpened.length)
       setExpandedFamilies((prior) => new Set([...prior, ...autoOpened]));
-  }, [autoOpened]);
-  // Forget hidden choices before the tray can act, even if the rows return.
-  useLayoutEffect(() => {
     if (!selectedIds?.size || !onSelectionPruned) return;
     const remaining = new Set(
       [...selectedIds].filter((id) => visibleIds.has(id)),
     );
     if (remaining.size !== selectedIds.size) onSelectionPruned(remaining);
-  }, [selectedIds, visibleIds, onSelectionPruned]);
+  });
   const detailsRowRendered = detailsFor !== null && visibleIds.has(detailsFor);
   const swipedRowRendered = swipedFor !== null && visibleIds.has(swipedFor);
   useEffect(() => {
