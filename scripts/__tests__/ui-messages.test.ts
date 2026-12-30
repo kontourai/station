@@ -38,6 +38,23 @@ test('the translator inventory includes display copy and substitutions, excludin
   ]);
 });
 
+test('translates editor labels without translating configuration or identifiers', () => {
+  const messages: string[] = [];
+  const source = `function Editor() {
+    return <>
+      <textarea aria-label="Raw configuration" placeholder='{"project":["hooks"]}' />
+      <input placeholder={token ? 'TOKEN_NAME' : 'acme.atlassian.net'} />
+      <span title={name ?? 'factory.yaml'}>Inspect factory.yaml</span>
+    </>;
+  }`;
+  const result = compileUiMessages(source, 'editor.tsx', (key) =>
+    messages.push(key),
+  );
+  expect(messages).toEqual(['Raw configuration', 'Inspect factory.yaml']);
+  expect(result?.code).toContain(`placeholder='{"project":["hooks"]}'`);
+  expect(result?.code).toContain("token ? 'TOKEN_NAME' : 'acme.atlassian.net'");
+});
+
 test('keeps the translation hook unconditional and invalidates memoized UI on a language change', () => {
   const result = compileUiMessages(
     `

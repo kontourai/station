@@ -78,6 +78,14 @@ function jsxText(text: string) {
 }
 
 function readable(key: string) {
+  // An editor's hint can be a configuration example, environment variable,
+  // file name or host. Keep those literal even when the field label changes.
+  if (
+    /^(?:\{\s*"|\[\s*[{"]|[A-Z][A-Z0-9]*_[A-Z0-9_]+$|[\w-]+(?:\.[\w-]+)+$)/.test(
+      key,
+    )
+  )
+    return false;
   return (
     /[a-zA-Z]{2}/.test(key) &&
     !/^(?:https?:|[./#@]|[a-z0-9]+[-_][a-z0-9_-]+$)|\w+:\/\/|(?:^| )--\w|&(?:\w+|#\d+);/.test(
