@@ -82,6 +82,7 @@ vi.mock('../hooks/orchestration/useSessionEventWindow', () => ({
 }));
 
 import { ChatMessageList } from '../components/chat/ChatMessageList';
+import { createTranscriptChildProjector } from '../components/chat/transcriptChildProjection';
 import { CheckGlyph, InfoGlyph } from '../components/icons/Glyph';
 import { ActiveChatsProvider } from '../contexts/ActiveChatsContext';
 import { activeChatsStore } from '../contexts/active-chats-store';
@@ -453,6 +454,104 @@ function renderTranscript(session = chatSession(), streamingShell = false) {
 async function findCard(): Promise<HTMLElement> {
   return screen.findByTestId('subagent-card');
 }
+
+describe('live transcript child projection', () => {
+  test('reuses cards through streamed prose and reasoning, counting only prose for the next spawn', () => {
+    const project = createTranscriptChildProjector();
+    const [start, , tool, spawn] = spawningTurn();
+    const initial = [start, tool, spawn];
+    const cards = project(THREAD, initial);
+    expect(cards.size).toBe(1);
+    const streamed = [
+      ...initial.map(({ event }) => ({ event })),
+      runtimeEvent(STARTED_AT, {
+        method: 'content.reasoning-delta',
+        turnId: 'turn-1',
+        itemId: 'reasoning',
+        delta: 'Thinking',
+      }),
+      runtimeEvent(STARTED_AT, {
+        method: 'content.text-delta',
+        turnId: 'turn-1',
+        itemId: 'reply',
+        delta: 'Ready.',
+      }),
+    ];
+    expect(project(THREAD, streamed)).toBe(cards);
+    const next = childWork(STARTED_AT, {
+      kind: 'upsert',
+      item: { ...runningChild, childId: 'next', parent: { turnId: 'turn-1' } },
+    });
+    const updated = project(THREAD, [...streamed, next]);
+    expect([...updated.values()].map((child) => child.spawn)).toMatchObject([
+      { textOffset: 0, turnTextOffset: 0 },
+      { textOffset: 6, turnTextOffset: 6 },
+    ]);
+  });
+
+  test('replays a corrected prefix, older pages and replacements even with the same event IDs', () => {
+    const project = createTranscriptChildProjector();
+    const [start, text, tool, spawn, completed, tail] = spawningTurn();
+    const original = [start, text, tool, spawn, completed];
+    if (text.event.method !== 'content.text-delta')
+      throw new Error('Missing prose');
+    const cards = project(THREAD, original);
+    expect([...cards.values()][0].spawn?.textOffset).toBe(
+      text.event.delta.length,
+    );
+    const corrected = { ...text, event: { ...text.event, delta: 'New' } };
+    const revised = [start, corrected, tool, spawn, completed, tail];
+    const result = project(THREAD, revised);
+    expect([...result.values()][0].spawn?.textOffset).toBe(3);
+    expect(
+      [...project(THREAD, [...original, tail]).values()][0].spawn?.textOffset,
+    ).toBe(text.event.delta.length);
+    expect(
+      [...project(THREAD, [spawn, completed]).values()][0].toolAnchor,
+    ).toBe(false);
+    expect([...project(THREAD, original).values()][0].toolAnchor).toBe(true);
+    expect(project(THREAD, [start, text, tool, completed]).size).toBe(0);
+    expect(project(THREAD, original)).not.toBe(cards);
+  });
+
+  test('retains only the current reader window and drops it on a session switch or clear', () => {
+    const project = createTranscriptChildProjector();
+    const events = spawningTurn();
+    const first = project(THREAD, events);
+    expect(first.size).toBe(1);
+    expect(createTranscriptChildProjector()(THREAD, events)).not.toBe(first);
+    expect(project('another-session', events)).not.toBe(first);
+    const reopened = project(THREAD, events);
+    expect(reopened).not.toBe(first);
+    expect(project(THREAD, undefined).size).toBe(0);
+    expect(project(THREAD, events)).not.toBe(reopened);
+  });
+
+  test('a later tool anchors a terminal child and an exit ends outstanding work', () => {
+    const project = createTranscriptChildProjector();
+    const [start, , tool] = spawningTurn();
+    const running = childWork(STARTED_AT, {
+      kind: 'upsert',
+      item: { ...runningChild, childId: 'other', parent: { turnId: 'turn-1' } },
+    });
+    const events = [start, running, ...settles('Done')];
+    expect(project(THREAD, events).size).toBe(1);
+    const anchored = project(THREAD, [...events, tool]);
+    expect([...anchored.values()]).toMatchObject([
+      { item: { status: 'running' } },
+      { item: { status: 'completed' }, toolAnchor: true },
+    ]);
+    const exit = runtimeEvent(ENDED_AT, {
+      method: 'session.exited',
+      sessionId: THREAD,
+    });
+    const ended = project(THREAD, [...events, tool, exit]);
+    expect([...ended.values()].map(({ item }) => item.status)).toEqual([
+      'unresolved',
+      'completed',
+    ]);
+  });
+});
 
 describe('subagent transcript cards', () => {
   beforeEach(() => {

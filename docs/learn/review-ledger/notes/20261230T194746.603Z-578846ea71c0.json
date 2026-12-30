@@ -1,0 +1,11 @@
+{
+  "revision": "0271064a31e3a09c6be004e05698108cbd5f4473",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"For #7144, traced the streaming pipeline and durable recovery selector. Plain deltas retain provider boundaries for new turns and input-chunks/1 replay. Legacy replay and possible tags still use the character parser. Compared exact output against the original handler across 9,852 local streams. The documented frame layout is unchanged.","inputs":["src-server/runtime/streaming/handlers/ReasoningHandler.ts"]},
+
+    {"path":"packages/agent-runtime/CONTEXT.md","note":"For #7144, traced the streaming pipeline and durable recovery selector. Plain deltas retain provider boundaries for new turns and input-chunks/1 replay. Legacy replay and possible tags still use the character parser. Compared exact output against the original handler across 9,852 local streams. The documented frame layout is unchanged.","inputs":["src-server/runtime/streaming/handlers/ReasoningHandler.ts"]},
+
+    {"path":"packages/agent-runtime/README.md","note":"For #7144, traced the streaming pipeline and durable recovery selector. Plain deltas retain provider boundaries for new turns and input-chunks/1 replay. Legacy replay and possible tags still use the character parser. Compared exact output against the original handler across 9,852 local streams. The documented frame layout is unchanged.","inputs":["src-server/runtime/streaming/handlers/ReasoningHandler.ts"]}
+  ]
+}

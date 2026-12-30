@@ -386,12 +386,14 @@ answerability, yields between rows and rechecks access before delivery.
 Changes to history membership, owner, tenant, Agent binding or Session
 lineage advance the inventory revision. So does every stored event, because
 each one touches its Session row. When the revision has moved, the writer
-compares the listed Sessions' owner, tenant, Agent, provider, status, model,
-folder, control mode, latest configuration event and lineage, plus the
-number of Sessions in the store. A difference or a changed personal owner
-set discards the page. Timestamps and message counts can advance during the
-read, so a streaming Session does not restart it. An unlisted Session that
-changes owner during the read appears on the next one. [History tests](../../../src-server/services/orchestration/__tests__/conversation-history-read-service.test.ts)
+checks every Session in each listed conversation. Earlier Sessions can
+contribute a title, message count or creation date even when the latest
+Session stays visible. The writer compares owner, tenant, Agent, provider,
+status, model, folder, control mode, latest configuration event and lineage,
+plus the number of Sessions in the store. A difference or a changed personal
+owner set discards the page. Timestamps and message counts can advance during
+the read, so a streaming Session does not restart it. Ownership changes in
+other conversations take effect on the next read. [History tests](../../../src-server/services/orchestration/__tests__/conversation-history-read-service.test.ts)
 cover these races, cursor order, archived reads and cancellation.
 
 The [queue](../../../src-server/services/orchestration/session-inventory-reader.ts)

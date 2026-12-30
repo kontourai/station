@@ -4,6 +4,16 @@ Nightly publications record what changed since the previous ship on that channel
 
 ## 2026-12-30
 
+Nightly desktop `0.2.0-nightly.20261230.1` · Nightly for Android `0.2.0-nightly.20261230.1` · Nightly npm package `0.13.0-nightly.20261230.52808889785`
+
+[`373ba5c`](https://github.com/kontourai/station/commit/373ba5c37ec9caccbf5dbdee6d7ada8509520a72)
+
+### Fixes
+
+- [#7138](https://github.com/kontourai/station/pull/7138) fix(ui): preserve settings focus and confirm the current installer
+
+## 2026-12-30
+
 Nightly desktop `0.2.0-nightly.20261230` · Nightly for Android `0.2.0-nightly.20261230`
 
 [`0f5266d`](https://github.com/kontourai/station/commit/0f5266d9489407f389a71eacf2c6776b8068fa07)
@@ -3044,14 +3054,3 @@ Nightly desktop `0.2.0-nightly.20261228.1` · Nightly for Android `0.2.0-nightly
 
 - [#7109](https://github.com/kontourai/station/pull/7109) fix(plugins): give iPhone companions the available project pane height
 - [#7103](https://github.com/kontourai/station/pull/7103) fix(ci): let the secret scan retry stalled history fetches
-
-## 2026-12-28
-
-Nightly npm package `0.13.0-nightly.20261228.52295135320`
-
-[`3e8867a`](https://github.com/kontourai/station/commit/3e8867ad387ac8e6e4887a1540d21ef52998d200)
-
-### Features
-
-- [#7112](https://github.com/kontourai/station/pull/7112) feat: messages stand at their control, a steadier Stop, and fifteen backlog issues
-- [#7111](https://github.com/kontourai/station/pull/7111) feat: one Privacy page, Projects where you find them, and automations that wait for you
