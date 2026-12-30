@@ -485,7 +485,7 @@ function SheetBody({
                   {!checking && !starting && login?.phase !== 'starting' && (
                     <p className="engine-sign-in-sheet__waiting-text">
                       {asksForCode
-                        ? `${engineName} opened its sign-in page. Approve access there, then paste the code it shows. This closes by itself once ${engineName} says you’re signed in.`
+                        ? `Approve access on the sign-in page ${engineName} opened, then paste the code here. This window closes when ${engineName} confirms you’re signed in.`
                         : `${engineName} opened its sign-in page. This closes by itself once ${engineName} says you’re signed in.`}
                     </p>
                   )}

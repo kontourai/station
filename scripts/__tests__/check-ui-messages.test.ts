@@ -59,7 +59,7 @@ test.each([
   [
     'components/engine-sign-in/EngineAccountSignInSheet.tsx',
     [
-      '{0} opened its sign-in page. Approve access there, then paste the code it shows. This closes by itself once {1} says you’re signed in.',
+      'Approve access on the sign-in page {0} opened, then paste the code here. This window closes when {1} confirms you’re signed in.',
     ],
   ],
   [
