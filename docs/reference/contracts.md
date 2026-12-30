@@ -745,6 +745,19 @@ observed snapshot. The same change can appear on multiple Tasks. Never sum
 their counts. Missing evidence stays unknown. A zero count means no observed
 waits for that change. Room publications currently omit both kinds of evidence.
 
+### Private review drafts
+
+[WorkReviewDraft](../../packages/contracts/src/work-review.ts) describes
+choices for the Work map editor. Only `oldest-first` and `downstream-impact`
+are orders that `compareWorkReview` can use. Keep `customer-impact` and
+`undecided` unresolved. A filter or weekday is a request. A role names a
+suggested Skill, without binding it to an Agent. Presentation is local.
+The draft carries no package identity, live work, transcript or authority.
+
+Use [the private draft endpoint](api.md#personal-work-map) with
+`SaveWorkReviewDraft` and the revision from `WorkReviewDraftState`.
+A draft stays separate from the plugin manifest and local review binding.
+
 ### Orbit draft migration
 
 The [standing-agents contract](../../packages/contracts/src/standing-agents.ts)

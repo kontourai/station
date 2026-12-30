@@ -18,6 +18,7 @@ import { useAuthorityPersistence } from '../../contexts/AuthorityPersistenceCont
 import { useNavigation } from '../../contexts/NavigationContext';
 import { toastStore } from '../../contexts/ToastContext';
 import { errorText } from '../../utils/errorText';
+import ReviewDraft from './ReviewDraft';
 import { useWorkMap } from './useWorkFollowUp';
 import { Tracker, WorkDetail } from './WorkDetail';
 import { WorkPreferences } from './WorkEditor';
@@ -57,6 +58,7 @@ export default function WorkFollowUp({ slug }: WorkScope) {
   const [view, setView] = useState<WorkView>(slug ? 'all' : 'attention');
   const [query, search] = useState('');
   const [limit, more] = useState(40);
+  const [draft, setDraft] = useState(false);
   const [graph, setGraph] = useState(false);
   const [key, choose] = useState<string>();
 
@@ -259,7 +261,9 @@ export default function WorkFollowUp({ slug }: WorkScope) {
         >
           Refresh
         </Button>
+        <Button onClick={() => setDraft(true)}>Draft review…</Button>
       </div>
+      {draft && <ReviewDraft onClose={() => setDraft(false)} />}
       {!slug && <WorkPreferences settings={map.data.settings} />}
       {board && issues.isLoading && (
         <SkeletonList count={1} label="Loading project board" />

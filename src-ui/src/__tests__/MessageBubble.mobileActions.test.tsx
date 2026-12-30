@@ -100,6 +100,7 @@ function renderRow(
     userForkSource?: ForkTurnSource | null;
     onForkFromTurn?: (source: ForkTurnSource) => void;
   } = {},
+  followUpEnabled = false,
 ) {
   const onCopy = vi.fn();
   render(
@@ -108,6 +109,7 @@ function renderRow(
         msg={msg}
         idx={0}
         activeSession={{
+          followUpEnabled,
           id: 'thread-1',
           agentSlug: 'agent',
           agentName: 'Station',
@@ -191,11 +193,12 @@ describe('MessageBubble phone copy and details actions', () => {
       screen.queryByRole('button', { name: 'Branch from this answer' }),
     ).toBeNull();
   });
-  it('puts Copy beside the ⋯ of a user message, and the sheet does not repeat it', () => {
+  it('offers a review draft in the user message sheet without repeating Copy', async () => {
     mobile.current = true;
     const { onCopy } = renderRow(
       { role: 'user', content: 'Ship the fix?' },
       { onNewChatFromMessage: () => {} },
+      true,
     );
 
     const { copy, trigger } = expectCopyBesideTrigger(
@@ -207,6 +210,9 @@ describe('MessageBubble phone copy and details actions', () => {
 
     fireEvent.click(trigger);
     const sheet = screen.getByRole('dialog', { name: 'Your message actions' });
+    expect(
+      await within(sheet).findByRole('button', { name: 'Draft review…' }),
+    ).toBeTruthy();
     expect(within(sheet).queryByRole('button', { name: /^Copy/ })).toBeNull();
     expect(screen.getAllByRole('button', { name: /^Copy/ })).toHaveLength(1);
   });

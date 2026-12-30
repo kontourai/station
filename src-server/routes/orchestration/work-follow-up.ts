@@ -10,13 +10,14 @@ import {
   type WorkFollowUp,
   workEdit,
 } from '../../services/projects/work-follow-up.js';
+import { saveReviewDraft } from '../../services/projects/work-review-draft.js';
 
 export function createWorkFollowUpRoutes(work: WorkFollowUp) {
   const app = new Hono();
   // Only digests survive the request. Each delta carries the entire current key set,
   // so removal and access changes also evict rows on the client.
   let previous: { revision: string; hashes: Map<string, string> } | undefined;
-  app.on(['GET', 'POST'], '/', async (c, next) => {
+  app.on(['GET', 'POST'], ['/', '/review-draft'], async (c, next) => {
     c.header('Cache-Control', 'private, no-store');
     if (!work.enabled())
       return c.json(
@@ -51,6 +52,35 @@ export function createWorkFollowUpRoutes(work: WorkFollowUp) {
           503,
         ),
   );
+  app.get('/review-draft', (c) => {
+    const data = work.drafts.read(c.req.raw);
+    if (!data) return c.json({ success: false, error: 'Access changed.' }, 403);
+    return c.json({ success: true, data });
+  });
+  app.post('/review-draft', async (c) => {
+    const body = await readBoundedRequestBody(c.req.raw, 2048);
+    let raw: unknown;
+    try {
+      if (body.status === 'ok') raw = JSON.parse(body.body);
+    } catch {
+      return c.json({ success: false, error: 'Invalid JSON.' }, 400);
+    }
+    const edit = saveReviewDraft.safeParse(raw);
+    if (!edit.success)
+      return c.json(
+        { success: false, error: 'Check the review choices.' },
+        400,
+      );
+    const data = await work.drafts.save(c.req.raw, edit.data);
+    if (!data || !work.allowed(c.req.raw))
+      return c.json({ success: false, error: 'Access changed.' }, 403);
+    if (data === 'conflict')
+      return c.json(
+        { success: false, error: 'Review the latest draft before saving.' },
+        409,
+      );
+    return c.json({ success: true, data });
+  });
   app.get('/', async (c) => {
     if (c.req.query('projection') === 'work-facts') {
       const projectId = c.req.query('projectId');

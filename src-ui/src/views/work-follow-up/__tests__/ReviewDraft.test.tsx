@@ -1,0 +1,201 @@
+// @vitest-environment jsdom
+import { setClientCredentialResolver } from '@kontourai/station-sdk/client';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react';
+import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { UserMessageActionsMenu } from '../../../components/chat/TurnActionsMenu';
+import ReviewDraft from '../ReviewDraft';
+
+const copy = vi.hoisted(() => vi.fn(async (_text: string) => true));
+vi.mock('../../../lib/clipboard', () => ({ copyToClipboard: copy }));
+const flags = vi.hoisted(() => new Set<string>());
+const host = vi.hoisted(() => ({
+  apiBase: 'https://first.example',
+  authorityKey: 'first',
+  isCurrent: () => true,
+}));
+vi.mock('../../../hooks/useSurfaceVisibilityFlags', () => ({
+  useSurfaceVisibilityFlags: () => flags,
+}));
+vi.mock('../../../contexts/ApiBaseContext', () => ({
+  useHostRequestAuthorityScope: () => ({ ...host }),
+}));
+
+const current = {
+  order: 'oldest-first',
+  scope: 'all',
+  trigger: 'manual',
+  coordinator: 'coordinate',
+  reviewer: 'evidence-review',
+  destination: 'plan',
+  presentation: 'grouped',
+};
+const saved = { current, revision: 'one', previous: null };
+beforeEach(() => {
+  flags.add('work-follow-up');
+  setClientCredentialResolver(() => ({
+    origin: host.apiBase,
+    requestAuthority: host,
+  }));
+});
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+  setClientCredentialResolver(undefined);
+  host.authorityKey = 'first';
+});
+
+function open(
+  responses: (typeof saved | number)[],
+  message?: string,
+  inline = false,
+) {
+  const calls: unknown[] = [];
+  const fetch = vi.fn(async (url: string, init?: RequestInit) => {
+    calls.push([url, init?.body ? JSON.parse(String(init.body)) : null]);
+    const response = responses.shift();
+    if (!response) throw new Error('Unexpected request');
+    if (typeof response === 'number')
+      return Response.json({ success: false }, { status: response });
+    return Response.json({ success: true, data: response });
+  });
+  vi.stubGlobal('fetch', fetch);
+  const client = new QueryClient();
+  const tree = () => (
+    <QueryClientProvider client={client}>
+      {message ? (
+        <UserMessageActionsMenu inline={inline} reviewMessage={message} />
+      ) : (
+        <ReviewDraft onClose={() => {}} />
+      )}
+    </QueryClientProvider>
+  );
+  const view = render(tree());
+  if (message) {
+    if (!inline)
+      fireEvent.click(
+        screen.getByRole('button', { name: 'More message actions' }),
+      );
+    fireEvent.click(
+      screen.getByRole(inline ? 'button' : 'menuitem', {
+        name: 'Draft review…',
+      }),
+    );
+  }
+  return { calls, refresh: () => view.rerender(tree()) };
+}
+const url =
+  'https://first.example/api/pull-request-feedback/work-map/review-draft';
+const press = async (name: string) =>
+  fireEvent.click(await screen.findByRole('button', { name }));
+test('a message proposes three edits without sending private text or probing missing evidence', async () => {
+  const draft = {
+    ...current,
+    order: 'customer-impact',
+    scope: 'exclude-tooling',
+    trigger: 'monday',
+  };
+  const { calls } = open(
+    [saved, { ...saved, current: draft }],
+    'Put customer-impacting blockers first, leave out internal tooling and show it to me every Monday. Confidential release.',
+  );
+  await press('Review changes');
+  expect(
+    await screen.findByText(/How should we identify customer impact/),
+  ).toBeTruthy();
+  expect(screen.getByText(/Neither is ranked/)).toBeTruthy();
+  expect(screen.getAllByRole('listitem')).toHaveLength(3);
+  fireEvent.change(screen.getByLabelText('Example'), {
+    target: { value: 'blocked' },
+  });
+  expect(screen.getByText(/Project access missing/)).toBeTruthy();
+  fireEvent.change(screen.getByLabelText('Example'), {
+    target: { value: 'empty' },
+  });
+  expect(screen.getByText(/Nothing to follow up/)).toBeTruthy();
+  expect(calls).toEqual([[url, null]]);
+  await press('Save inactive');
+  expect(await screen.findByText(/Saved privately/)).toBeTruthy();
+  expect(calls).toEqual([
+    [url, null],
+    [url, { expectedRevision: 'one', draft }],
+  ]);
+});
+test('a phone reviewer edit survives interruption and compares a competing edit without losing its other choices', async () => {
+  const latest = {
+    ...saved,
+    revision: 'two',
+    current: { ...current, destination: 'chat', reviewer: 'none' },
+  };
+  const draft = { ...latest.current, reviewer: 'release-review' };
+  const { calls } = open(
+    [saved, 503, 409, latest, { ...saved, current: draft }],
+    'Use the release reviewer',
+    true,
+  );
+  await press('Review changes');
+  await press('Save inactive');
+  expect(await screen.findByText('Save unconfirmed')).toBeTruthy();
+  await press('Save inactive');
+  await press('Compare latest');
+  expect(
+    await screen.findByText(/No reviewer → Release review Skill/),
+  ).toBeTruthy();
+  expect(calls).toHaveLength(4);
+  expect(calls[1]).toEqual(calls[2]);
+  await press('Save inactive');
+  await waitFor(() =>
+    expect(calls[4]).toEqual([url, { expectedRevision: 'two', draft }]),
+  );
+});
+test('disabled preview and changed Station keep a saved review out of the next authority', async () => {
+  flags.clear();
+  const disabled = open([]);
+  expect(disabled.calls).toHaveLength(0);
+  cleanup();
+  flags.add('work-follow-up');
+  const { calls, refresh } = open([saved]);
+  expect(await screen.findByDisplayValue('Evidence review Skill')).toBeTruthy();
+  host.authorityKey = 'second';
+  refresh();
+  expect(screen.queryByDisplayValue('Evidence review Skill')).toBeNull();
+  expect(calls).toEqual([[url, null]]);
+});
+
+test('copying a ranking and view leaves local choices private and works in another chat', async () => {
+  const { calls } = open(
+    [saved],
+    'Keep this private and share only my ranking and view.',
+  );
+  await press('Copy ranking and view');
+  expect(copy.mock.calls).toEqual([
+    ['Oldest block first. Show results in the Project plan.'],
+  ]);
+  expect(calls).toEqual([[url, null]]);
+  cleanup();
+  const recipient = {
+    ...current,
+    order: 'downstream-impact',
+    destination: 'chat',
+    trigger: 'friday',
+    reviewer: 'none',
+  };
+  const next = open([{ ...saved, current: recipient }], copy.mock.calls[0][0]);
+  await press('Review changes');
+  expect(
+    screen.getByText(/Most waiting chats first → Oldest block first/),
+  ).toBeTruthy();
+  expect(screen.getByText(/Chat → Project plan/)).toBeTruthy();
+  await press('Back');
+  expect(screen.getByDisplayValue('Fridays')).toBeTruthy();
+  expect(screen.getByDisplayValue('No reviewer')).toBeTruthy();
+  await press('Cancel');
+  await press('Discard');
+  expect(next.calls).toEqual([[url, null]]);
+});

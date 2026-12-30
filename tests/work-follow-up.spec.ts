@@ -399,3 +399,104 @@ for (const width of [390, 1440])
       ]);
     });
   }
+
+for (const width of [320, 390, 1440]) {
+  for (const theme of ['light', 'dark']) {
+    test(`Private draft at ${width} in ${theme} previews and saves from an empty Work map`, async ({
+      page,
+    }, testInfo) => {
+      await page.setViewportSize({ width, height: 800 });
+      await page.route(
+        'http://station.test/api/**',
+        rejectUnexpectedFixtureRequest,
+      );
+      await page.route('http://station.test/', (route) =>
+        route.fulfill({
+          contentType: 'text/html',
+          body: `<!doctype html><html data-theme="${theme}"><head><meta name="viewport" content="width=device-width, initial-scale=1"></head><body><div id="root"></div></body></html>`,
+        }),
+      );
+      const path = 'http://station.test/api/pull-request-feedback/work-map';
+      await page.route(path, (route) =>
+        route.fulfill({
+          json: {
+            success: true,
+            data: {
+              revision: '0',
+              items: [],
+              asOf: '2026-12-30T00:00:00Z',
+              settings: { revision: 0, alerts: false, digestHour: null },
+              feedbackEnabled: false,
+            },
+          },
+        }),
+      );
+      const saves: unknown[] = [];
+      await page.route(`${path}/review-draft`, (route) => {
+        const request = route.request();
+        if (request.method() === 'POST') {
+          const edit = request.postDataJSON();
+          saves.push(edit);
+          return route.fulfill({
+            json: {
+              success: true,
+              data: { current: edit.draft, previous: null, revision: 'one' },
+            },
+          });
+        }
+        return route.fulfill({
+          json: {
+            success: true,
+            data: { current: null, previous: null, revision: null },
+          },
+        });
+      });
+      await page.goto('http://station.test/');
+      await page.addStyleTag({ content: css });
+      await page.addScriptTag({ content: script });
+      await page
+        .getByRole('button', { name: 'Follow-ups', exact: true })
+        .click();
+      await page.getByRole('button', { name: 'Draft review…' }).press('Enter');
+      const dialog = page.getByRole('dialog');
+      await dialog.getByRole('button', { name: 'Copy weekly starter' }).click();
+      await dialog.getByLabel(/Ranking/).selectOption('oldest-first');
+      await dialog.getByLabel(/Reviewer/).selectOption('evidence-review');
+      await expect(dialog.getByLabel(/Reviewer/)).toHaveValue(
+        'evidence-review',
+      );
+      expect(
+        await dialog.evaluate((el) => el.scrollWidth - el.clientWidth),
+      ).toBeLessThanOrEqual(1);
+      await page.screenshot({ path: testInfo.outputPath('draft.png') });
+      await dialog.getByRole('button', { name: 'Review changes' }).click();
+      await expect(
+        dialog.getByRole('list').last().getByRole('listitem').first(),
+      ).toContainText('Release notes');
+      await expect(dialog.getByText(/Blocked since 2026-04-09/)).toBeVisible();
+      expect(saves).toHaveLength(0);
+      expect(
+        await dialog.evaluate((el) => el.scrollWidth - el.clientWidth),
+      ).toBeLessThanOrEqual(1);
+      await page.screenshot({ path: testInfo.outputPath('review.png') });
+      await dialog.getByRole('button', { name: 'Save inactive' }).click();
+      await expect(dialog.getByText(/Saved privately/)).toBeVisible();
+      expect(saves).toEqual([
+        {
+          expectedRevision: null,
+          draft: {
+            order: 'oldest-first',
+            scope: 'all',
+            trigger: 'weekly',
+            coordinator: 'coordinate',
+            reviewer: 'evidence-review',
+            destination: 'plan',
+            presentation: 'compact',
+          },
+        },
+      ]);
+      await dialog.getByRole('button', { name: 'Done' }).click();
+      await expect(dialog).toHaveCount(0);
+    });
+  }
+}

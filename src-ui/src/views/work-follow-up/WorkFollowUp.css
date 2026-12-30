@@ -164,3 +164,22 @@
   padding-inline-start: var(--k-space-2);
   border-inline-start: var(--k-border-thick) solid var(--k-line-strong);
 }
+.review-draft {
+  overflow-wrap: anywhere;
+}
+.review-draft__choices {
+  display: grid;
+  gap: var(--k-space-3);
+  grid-template-columns: repeat(auto-fit, minmax(min(13rem, 100%), 1fr));
+  align-items: start;
+}
+.review-draft :is(select, summary) {
+  max-inline-size: 100%;
+  min-height: 44px;
+}
+.review-draft :is(ol, ul, p) {
+  margin-block: var(--k-space-2);
+}
+.review-draft summary {
+  cursor: pointer;
+}
