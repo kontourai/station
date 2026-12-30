@@ -1,5 +1,113 @@
 [
   {
+    "timestampUtc": "2026-12-30T20:07:43Z",
+    "channel": "nightly-desktop",
+    "version": "0.2.0-nightly.20261230.1",
+    "sha": "373ba5c37ec9caccbf5dbdee6d7ada8509520a72",
+    "artifactBuiltAt": "2026-12-30T18:48:34.048Z",
+    "workflowRunUrl": "https://github.com/kontourai/station/actions/runs/52808889785",
+    "artifacts": [
+      "github-release:nightly-desktop (cohort-finalized)"
+    ],
+    "gateResult": "native cohort final receipt complete",
+    "notes": [
+      "ios: TestFlight delivery success (run 52808889785)"
+    ],
+    "changelog": {
+      "previousSha": "0f5266d9489407f389a71eacf2c6776b8068fa07",
+      "groups": {
+        "feat": [],
+        "fix": [
+          "[#7138](https://github.com/kontourai/station/pull/7138) fix(ui): preserve settings focus and confirm the current installer"
+        ],
+        "ci": [],
+        "docs": [
+          "[#7138](https://github.com/kontourai/station/pull/7138) docs: verify project invitation captures after the settings test addition",
+          "[#7138](https://github.com/kontourai/station/pull/7138) docs: record the settings and date field review",
+          "[#7139](https://github.com/kontourai/station/pull/7139) docs: verify install policy and privacy guidance for the ssh2 fixture"
+        ],
+        "other": [
+          "[#7138](https://github.com/kontourai/station/pull/7138) test(ui): render the account layout with PageSection",
+          "[#7139](https://github.com/kontourai/station/pull/7139) build(deps): update the OpenSSH test fixture to ssh2 2.0.0"
+        ]
+      },
+      "note": null,
+      "commitCount": 6
+    }
+  },
+  {
+    "timestampUtc": "2026-12-30T20:07:43Z",
+    "channel": "nightly-android",
+    "version": "0.2.0-nightly.20261230.1",
+    "sha": "373ba5c37ec9caccbf5dbdee6d7ada8509520a72",
+    "artifactBuiltAt": "2026-12-30T18:11:39.397Z",
+    "workflowRunUrl": "https://github.com/kontourai/station/actions/runs/52808889785",
+    "artifacts": [
+      "play-internal-aab:cohort-finalized"
+    ],
+    "gateResult": "native cohort final receipt complete",
+    "notes": [
+      "ios: TestFlight delivery success (run 52808889785)"
+    ],
+    "changelog": {
+      "previousSha": "0f5266d9489407f389a71eacf2c6776b8068fa07",
+      "groups": {
+        "feat": [],
+        "fix": [
+          "[#7138](https://github.com/kontourai/station/pull/7138) fix(ui): preserve settings focus and confirm the current installer"
+        ],
+        "ci": [],
+        "docs": [
+          "[#7138](https://github.com/kontourai/station/pull/7138) docs: verify project invitation captures after the settings test addition",
+          "[#7138](https://github.com/kontourai/station/pull/7138) docs: record the settings and date field review",
+          "[#7139](https://github.com/kontourai/station/pull/7139) docs: verify install policy and privacy guidance for the ssh2 fixture"
+        ],
+        "other": [
+          "[#7138](https://github.com/kontourai/station/pull/7138) test(ui): render the account layout with PageSection",
+          "[#7139](https://github.com/kontourai/station/pull/7139) build(deps): update the OpenSSH test fixture to ssh2 2.0.0"
+        ]
+      },
+      "note": null,
+      "commitCount": 6
+    }
+  },
+  {
+    "timestampUtc": "2026-12-30T18:16:43Z",
+    "channel": "nightly-npm",
+    "version": "0.13.0-nightly.20261230.52808889785",
+    "sha": "373ba5c37ec9caccbf5dbdee6d7ada8509520a72",
+    "artifactBuiltAt": null,
+    "workflowRunUrl": "https://github.com/kontourai/station/actions/runs/52808889785",
+    "artifacts": [
+      "npm:@kontourai/station-cli@0.13.0-nightly.20261230.52808889785 (dist-tag nightly; artifactBuiltAt unknown)"
+    ],
+    "gateResult": "Nightly exact gates success; npm registry gitHead equals source SHA",
+    "notes": [
+      "artifactBuiltAt is null: npm package has no native artifact manifest"
+    ],
+    "changelog": {
+      "previousSha": "0f5266d9489407f389a71eacf2c6776b8068fa07",
+      "groups": {
+        "feat": [],
+        "fix": [
+          "[#7138](https://github.com/kontourai/station/pull/7138) fix(ui): preserve settings focus and confirm the current installer"
+        ],
+        "ci": [],
+        "docs": [
+          "[#7138](https://github.com/kontourai/station/pull/7138) docs: verify project invitation captures after the settings test addition",
+          "[#7138](https://github.com/kontourai/station/pull/7138) docs: record the settings and date field review",
+          "[#7139](https://github.com/kontourai/station/pull/7139) docs: verify install policy and privacy guidance for the ssh2 fixture"
+        ],
+        "other": [
+          "[#7138](https://github.com/kontourai/station/pull/7138) test(ui): render the account layout with PageSection",
+          "[#7139](https://github.com/kontourai/station/pull/7139) build(deps): update the OpenSSH test fixture to ssh2 2.0.0"
+        ]
+      },
+      "note": null,
+      "commitCount": 6
+    }
+  },
+  {
     "timestampUtc": "2026-12-30T11:00:53Z",
     "channel": "nightly-desktop",
     "version": "0.2.0-nightly.20261230",

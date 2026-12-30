@@ -28,6 +28,9 @@ The public raw JSON URL can be read without authentication. Publishing workflows
 
 | Date (UTC) | Channel | Version | Ship SHA | Gate | Run |
 | --- | --- | --- | --- | --- | --- |
+| 2026-12-30T20:07:43Z | nightly-desktop | 0.2.0-nightly.20261230.1 | `373ba5c` | native cohort final receipt complete | [run](https://github.com/kontourai/station/actions/runs/52808889785) |
+| 2026-12-30T20:07:43Z | nightly-android | 0.2.0-nightly.20261230.1 | `373ba5c` | native cohort final receipt complete | [run](https://github.com/kontourai/station/actions/runs/52808889785) |
+| 2026-12-30T18:16:43Z | nightly-npm | 0.13.0-nightly.20261230.52808889785 | `373ba5c` | Nightly exact gates success; npm registry gitHead equals source SHA | [run](https://github.com/kontourai/station/actions/runs/52808889785) |
 | 2026-12-30T11:00:53Z | nightly-desktop | 0.2.0-nightly.20261230 | `0f5266d` | native cohort final receipt complete | [run](https://github.com/kontourai/station/actions/runs/52725378756) |
 | 2026-12-30T11:00:53Z | nightly-android | 0.2.0-nightly.20261230 | `0f5266d` | native cohort final receipt complete | [run](https://github.com/kontourai/station/actions/runs/52725378756) |
 | 2026-12-30T10:10:25Z | nightly-npm | 0.13.0-nightly.20261230.52725378756 | `0f5266d` | Nightly exact gates success; npm registry gitHead equals source SHA | [run](https://github.com/kontourai/station/actions/runs/52725378756) |
@@ -741,6 +744,84 @@ The public raw JSON URL can be read without authentication. Publishing workflows
 | 2026-08-28T16:30:48Z | stable-npm | 0.7.0 | `b4fe42e` | npm trusted-publisher OIDC preflight success; changeset publish from refs/heads/main (b4fe42e5cc089fc95f8f513d549d78b82f198d96) | [run](https://github.com/kontourai/station/actions/runs/33188020921) |
 | 2026-08-28T16:25:30Z | stable-npm | 0.7.0 | `b4fe42e` | npm trusted-publisher OIDC preflight success; changeset publish from refs/heads/main (b4fe42e5cc089fc95f8f513d549d78b82f198d96) | [run](https://github.com/kontourai/station/actions/runs/33188020921) |
 | 2026-08-27T10:54:02Z | nightly-android | 0.1.2-nightly.2430 | `c4229f4` | no test gate existed for this ship: the nightly test gate landed after it (station#4565 merged 2026-08-27T16:04:07Z, this nightly job completed 2026-08-27T10:54:02Z) | [run](https://github.com/kontourai/station-archive/actions/runs/33064078473) |
+
+## 2026-12-30T20:07:43Z · nightly-desktop · 0.2.0-nightly.20261230.1
+
+- Ship SHA: `373ba5c37ec9caccbf5dbdee6d7ada8509520a72`
+- Artifact built at: `2026-12-30T18:48:34.048Z` (not provider upload/record time)
+- Artifact: github-release:nightly-desktop (cohort-finalized)
+- Note: ios: TestFlight delivery success (run 52808889785)
+
+### Changelog
+
+Commits since `0f5266d` ([full sha](https://github.com/kontourai/station/commit/0f5266d9489407f389a71eacf2c6776b8068fa07)):
+
+**Fixes**
+
+- [#7138](https://github.com/kontourai/station/pull/7138) fix(ui): preserve settings focus and confirm the current installer
+
+**Docs**
+
+- [#7138](https://github.com/kontourai/station/pull/7138) docs: verify project invitation captures after the settings test addition
+- [#7138](https://github.com/kontourai/station/pull/7138) docs: record the settings and date field review
+- [#7139](https://github.com/kontourai/station/pull/7139) docs: verify install policy and privacy guidance for the ssh2 fixture
+
+**Other**
+
+- [#7138](https://github.com/kontourai/station/pull/7138) test(ui): render the account layout with PageSection
+- [#7139](https://github.com/kontourai/station/pull/7139) build(deps): update the OpenSSH test fixture to ssh2 2.0.0
+
+## 2026-12-30T20:07:43Z · nightly-android · 0.2.0-nightly.20261230.1
+
+- Ship SHA: `373ba5c37ec9caccbf5dbdee6d7ada8509520a72`
+- Artifact built at: `2026-12-30T18:11:39.397Z` (not provider upload/record time)
+- Artifact: play-internal-aab:cohort-finalized
+- Note: ios: TestFlight delivery success (run 52808889785)
+
+### Changelog
+
+Commits since `0f5266d` ([full sha](https://github.com/kontourai/station/commit/0f5266d9489407f389a71eacf2c6776b8068fa07)):
+
+**Fixes**
+
+- [#7138](https://github.com/kontourai/station/pull/7138) fix(ui): preserve settings focus and confirm the current installer
+
+**Docs**
+
+- [#7138](https://github.com/kontourai/station/pull/7138) docs: verify project invitation captures after the settings test addition
+- [#7138](https://github.com/kontourai/station/pull/7138) docs: record the settings and date field review
+- [#7139](https://github.com/kontourai/station/pull/7139) docs: verify install policy and privacy guidance for the ssh2 fixture
+
+**Other**
+
+- [#7138](https://github.com/kontourai/station/pull/7138) test(ui): render the account layout with PageSection
+- [#7139](https://github.com/kontourai/station/pull/7139) build(deps): update the OpenSSH test fixture to ssh2 2.0.0
+
+## 2026-12-30T18:16:43Z · nightly-npm · 0.13.0-nightly.20261230.52808889785
+
+- Ship SHA: `373ba5c37ec9caccbf5dbdee6d7ada8509520a72`
+- Artifact built at: `unknown` (no immutable artifact manifest binding)
+- Artifact: npm:@kontourai/station-cli@0.13.0-nightly.20261230.52808889785 (dist-tag nightly; artifactBuiltAt unknown)
+- Note: artifactBuiltAt is null: npm package has no native artifact manifest
+
+### Changelog
+
+Commits since `0f5266d` ([full sha](https://github.com/kontourai/station/commit/0f5266d9489407f389a71eacf2c6776b8068fa07)):
+
+**Fixes**
+
+- [#7138](https://github.com/kontourai/station/pull/7138) fix(ui): preserve settings focus and confirm the current installer
+
+**Docs**
+
+- [#7138](https://github.com/kontourai/station/pull/7138) docs: verify project invitation captures after the settings test addition
+- [#7138](https://github.com/kontourai/station/pull/7138) docs: record the settings and date field review
+- [#7139](https://github.com/kontourai/station/pull/7139) docs: verify install policy and privacy guidance for the ssh2 fixture
+
+**Other**
+
+- [#7138](https://github.com/kontourai/station/pull/7138) test(ui): render the account layout with PageSection
+- [#7139](https://github.com/kontourai/station/pull/7139) build(deps): update the OpenSSH test fixture to ssh2 2.0.0
 
 ## 2026-12-30T11:00:53Z · nightly-desktop · 0.2.0-nightly.20261230
 
