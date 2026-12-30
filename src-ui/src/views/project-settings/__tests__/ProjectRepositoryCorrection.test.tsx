@@ -99,7 +99,10 @@ function mount(
         return reply(
           mode === 'older'
             ? result
-            : { ...result, repositoryChoices: [replacement] },
+            : {
+                ...result,
+                repositoryChoices: ['git.example/acme/other', replacement],
+              },
         );
       }
       if (
@@ -140,16 +143,25 @@ async function open() {
   fireEvent.click(await screen.findByText('Checkout and access details'));
 }
 
+async function chooseRepository() {
+  const input = await screen.findByLabelText('Repository for this Project');
+  fireEvent.click(input);
+  fireEvent.click(
+    await screen.findByRole('menuitemradio', { name: replacement }),
+  );
+  expect(input.textContent).toContain(replacement);
+}
+
 test('only an explicit choice changes the repository and refreshes its card', async () => {
   const { calls, reads, other, client } = mount('ready');
   await screen.findByRole('link', { name: /acme\/fork/ });
   expect(reads).toEqual([]);
   await open();
-  const input = await screen.findByLabelText('Repository for this Project');
+  await screen.findByLabelText('Repository for this Project');
   expect(reads).toEqual(['?repositoryChoices=1']);
   const change = screen.getByRole('button', { name: 'Change repository' });
   expect(change).toHaveProperty('disabled', true);
-  fireEvent.change(input, { target: { value: replacement } });
+  await chooseRepository();
   expect(calls).toEqual([]);
   fireEvent.click(change);
   await screen.findByRole('link', { name: /acme\/site/ });
@@ -182,16 +194,13 @@ test.each(['older', 'changed'] as const)(
 test('a conflict requires a fresh choice and never retries the write', async () => {
   const { calls, reads } = mount('conflict');
   await open();
-  fireEvent.change(
-    await screen.findByLabelText('Repository for this Project'),
-    { target: { value: replacement } },
-  );
+  await chooseRepository();
   fireEvent.click(screen.getByRole('button', { name: 'Change repository' }));
   fireEvent.click(await screen.findByRole('button', { name: 'Check again' }));
   await waitFor(() => expect(reads).toHaveLength(2));
   expect(
     await screen.findByLabelText('Repository for this Project'),
-  ).toHaveProperty('value', '');
+  ).toHaveProperty('textContent', 'Choose another repository');
   expect(calls).toHaveLength(1);
 });
 
@@ -201,7 +210,7 @@ test('checking an unavailable checkout again only reads the choices', async () =
   fireEvent.click(await screen.findByRole('button', { name: 'Check again' }));
   expect(
     await screen.findByLabelText('Repository for this Project'),
-  ).toHaveProperty('value', '');
+  ).toHaveProperty('textContent', 'Choose another repository');
   expect(reads).toEqual(['?repositoryChoices=1', '?repositoryChoices=1']);
   expect(calls).toEqual([]);
 });
@@ -209,12 +218,7 @@ test('checking an unavailable checkout again only reads the choices', async () =
 test('a replacement Project with the same slug needs its own choice', async () => {
   const { calls, reads, replaceProject } = mount('ready');
   await open();
-  fireEvent.change(
-    await screen.findByLabelText('Repository for this Project'),
-    {
-      target: { value: replacement },
-    },
-  );
+  await chooseRepository();
   expect(
     screen.getByRole('button', { name: 'Change repository' }),
   ).toHaveProperty('disabled', false);
@@ -224,7 +228,7 @@ test('a replacement Project with the same slug needs its own choice', async () =
   await waitFor(() => expect(reads).toHaveLength(2));
   expect(
     await screen.findByLabelText('Repository for this Project'),
-  ).toHaveProperty('value', '');
+  ).toHaveProperty('textContent', 'Choose another repository');
   expect(
     screen.getByRole('button', { name: 'Change repository' }),
   ).toHaveProperty('disabled', true);

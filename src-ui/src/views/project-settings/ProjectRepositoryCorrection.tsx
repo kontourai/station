@@ -8,9 +8,11 @@ import {
   readEnvelopeOrThrow,
 } from '@kontourai/station-sdk';
 import type { ApiRequestScope } from '@kontourai/station-sdk/client';
+import { Field } from '@kontourai/ui/react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useId, useState } from 'react';
 import { Button } from '../../components/Button';
+import { ChoiceMenu } from '../../components/ChoiceMenu';
 import { ErrorState, SkeletonBlock } from '../../components/state';
 
 /** Only open checkout details ask the Station to inspect the folder. */
@@ -109,15 +111,11 @@ export function ProjectRepositoryCorrection({
     return (
       <ErrorState
         variant="compact"
+        mark="glyph"
         title={
           save.isError
-            ? 'Couldn’t confirm the change'
+            ? 'Couldn’t confirm the change. Check the current repository before trying again.'
             : 'Couldn’t check the other repositories in this folder'
-        }
-        description={
-          save.isError
-            ? 'Check the current repository before trying again.'
-            : undefined
         }
         action={
           <Button
@@ -141,22 +139,24 @@ export function ProjectRepositoryCorrection({
   const selected = options.data.includes(choice) ? choice : '';
   const busy = save.isPending || save.isSuccess || options.isFetching;
   return (
-    <section className="project-sources__form" aria-label="Change repository">
-      <label htmlFor={input}>Repository for this Project</label>
-      <select
-        id={input}
-        className="editor-input"
-        value={selected}
-        disabled={busy}
-        onChange={(event) => choose(event.target.value)}
-      >
-        <option value="">Choose another repository</option>
-        {options.data.map((address) => (
-          <option value={address} key={address}>
-            {address}
-          </option>
-        ))}
-      </select>
+    <section
+      className="project-sources__form project-repositories__checkout"
+      aria-label="Change repository"
+    >
+      <Field htmlFor={input} label="Repository for this Project">
+        <ChoiceMenu
+          fieldId={input}
+          label="Repository for this Project"
+          placeholder="Choose another repository"
+          value={selected}
+          disabled={busy}
+          options={options.data.map((address) => ({
+            id: address,
+            label: address,
+          }))}
+          onChange={choose}
+        />
+      </Field>
       <p className="project-sources__hint">
         The Project keeps this folder. Git remotes and files stay as they are.
       </p>
