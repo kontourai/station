@@ -282,7 +282,13 @@
 
     "src-ui/src/views/project-settings/ProjectKnowledgeSources.tsx",
 
-    "src-ui/src/views/settings/MemoryDelete.tsx"
+    "src-ui/src/views/settings/MemoryDelete.tsx",
+
+    "src-server/knowledge-index/automatic-index.ts",
+
+    "src-server/knowledge-index/search-destination.ts",
+
+    "src-ui/src/views/settings/PastChats.tsx"
   ],
 
   "checks": [

@@ -78,7 +78,9 @@
 
     "src-server/runtime/frameworks/station-agent-prompt.ts",
 
-    "src-ui/src/components/conversation-stats/ContextCacheInspector.tsx"
+    "src-ui/src/components/conversation-stats/ContextCacheInspector.tsx",
+
+    "src-ui/src/views/learning-review/LearningReviewPanel.tsx"
   ],
 
   "checks": [

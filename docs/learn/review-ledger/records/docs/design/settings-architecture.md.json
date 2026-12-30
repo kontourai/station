@@ -124,7 +124,9 @@
 
     "src-ui/src/__tests__/project-settings.browser.test.tsx",
 
-    "src-ui/src/views/settings/privacy/OwnMonitoringSection.tsx"
+    "src-ui/src/views/settings/privacy/OwnMonitoringSection.tsx",
+
+    "src-ui/src/views/settings/PastChats.tsx"
   ],
 
   "checks": [

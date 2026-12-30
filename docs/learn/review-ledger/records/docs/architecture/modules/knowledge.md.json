@@ -108,7 +108,11 @@
 
     "src-server/routes/walkthroughs.ts",
 
-    "src-server/tools/station-control-walkthrough-tools.ts"
+    "src-server/tools/station-control-walkthrough-tools.ts",
+
+    "src-server/knowledge-index/automatic-index.ts",
+
+    "src-server/services/learning-review/learning-review-service.ts"
   ],
 
   "checks": []

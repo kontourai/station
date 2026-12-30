@@ -50,7 +50,9 @@
 
     "src-ui/src/views/settings/KnowledgeStoreSection.tsx",
 
-    "src-ui/src/views/project-page/ProjectKnowledgeSection.tsx"
+    "src-ui/src/views/project-page/ProjectKnowledgeSection.tsx",
+
+    "src-server/knowledge-index/automatic-index.ts"
   ],
 
   "checks": [

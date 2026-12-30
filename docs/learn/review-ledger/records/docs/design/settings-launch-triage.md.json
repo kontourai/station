@@ -24,7 +24,9 @@
 
     "src-ui/src/app-shell/codingWorkspaceDocument.ts",
 
-    "src-ui/src/views/settings/SystemSection.tsx"
+    "src-ui/src/views/settings/SystemSection.tsx",
+
+    "src-ui/src/views/settings/PastChats.tsx"
   ],
 
   "checks": [
