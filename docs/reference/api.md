@@ -4641,6 +4641,9 @@ read. Agents read and propose Boards instead.
 
 `GET /api/me/layouts` returns `{success: true, data: layouts}` for that owner,
 in the order the owner stored (below); Boards not in it follow by slug.
+For a private work review the list entry includes `personalOnly: true`.
+Clients should omit the move to Project action. Promotion of that review
+returns 409 and leaves the owner's Layout in place.
 
 ### Reorder my apps
 
