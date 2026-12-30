@@ -364,9 +364,9 @@ app (on the welcome screen it is under **More ways to connect**). Discovery is
 off by default and shows names and local addresses without
 granting access. The desktop app accepts only local connections, so it can
 appear nearby only when it has one HTTPS Tailscale address and the **Dynamic
-HTTPS routes** preview is on; the phone then connects to that address and must
-be on your tailnet. Otherwise the computer says it can't be reached directly:
-scan its QR code or enter a pairing code instead. If nothing is found, the phone
+HTTPS routes** setting is on under **Settings → Advanced → Host options**.
+Your phone must be on your tailnet to connect to that address. If the computer
+says it can't be reached directly, scan its QR code or enter a pairing code. If nothing is found, the phone
 lists why: the computer isn't advertising, it only accepts local connections,
 the phone is on a different or guest Wi-Fi, or you reach it only over Tailscale,
 which local discovery can't see. Select the intended computer, confirm the exact
@@ -883,8 +883,8 @@ show what **Start** will use:
 - On a phone, tap **+** then **Attach files**. The microphone stays beside
   **+**. On a computer, use the paperclip. You can also paste or drop a file.
 - Open **+** on a phone or **⋯** on a computer for **Use a visual skill**
-  (in New Chat, once a visual skill is installed) and **Copy link to this draft** while
-  [**Prompt links**](settings.md#feature-previews) is on.
+  (in New Chat, once a visual skill is installed) and, in a browser,
+  [**Copy link to this draft**](#start-from-a-prompt-link).
 
 To start one request on several models, open **Run settings** in the chat
 dock and choose **Add model** next to **Model**.
@@ -980,9 +980,9 @@ replies still make sense. When the connection breaks, your messages wait in the
 channel and go by themselves, in their order. One that Station didn't take, or
 that was waiting when you closed the window, stays there on this device until you
 retry or discard it. Only you see it. Use **Bring an Agent** for an explicit request whose answer returns
-to the channel. With the **Coordinator in #general** preview on, the Agent you
-ask in `#general` answers, proposes Tasks you start from a card, or passes your
-message to a running Task, and posts each Task's result back
+to the channel. The Agent you ask in `#general` answers, proposes Tasks
+you can start from a card, or passes your message to a running Task. The Agent
+posts each Task's result back in the channel
 ([Coordinator in #general](settings.md#coordinator-in-general)). Direct Agent conversations stay in the chat
 dock. **Tasks** groups work by status in Board and List; **Files**
 holds the Project's context. To change where new Agent work starts, open the
@@ -1568,9 +1568,10 @@ Use the floating **New chat** button in Chats, or the compose icon in the chat b
 the chat's engine and folder, its agents, inventory,
 setup, usage and work, in one scroll. The chat's state and pending messages
 stay in the chat list and the message box, and its copy actions in the
-three-dot menu. With the **Station tools in chats** preview on, Setup
-also says which Station tools the chat has, or why it has none, with a link to
-the Agent's tools. In the coding inspector,
+three-dot menu. On a personal Station, the owner can turn on **Station tools
+in chats** under **Settings → Permissions and safety**. With that setting on,
+Setup shows which Station tools the chat has or why it has none, with a link
+to the Agent's tools. In the coding inspector,
 use the section picker beside the close button to switch between **Details**
 and the available workspace views (**Files**, **Changes**, **Terminal**). On a computer, a wide dock
 shows the same panel beside the transcript, and a narrower one puts it behind
@@ -1677,10 +1678,9 @@ and to close an open chat. When the item has a browser link, you can also choose
 
 Enable **Inbox row actions preview** under Settings → Advanced → Developer
 tools to pin a row, see its details, and copy its chat, session, or task ID. The
-Pinned section stays at the top of Chats. With the Open and Settled inbox preview
-on, a pin is yours on all your devices; pins from this browser move over by
-themselves. Pins of third-party sessions and of work on another Station stay on
-this device. Pinning a snoozed row wakes it.
+Pinned section stays at the top of Chats. Your pins sync across your devices.
+Station picks up existing pins from this browser automatically. Pins of
+third-party sessions and of work on another Station stay on this device. Pinning a snoozed row wakes it.
 
 On mobile, hold a row to select just that chat, even if others were selected.
 Tap other rows to add or remove them. You can also start with **Select
@@ -1699,8 +1699,8 @@ while the toast is shown; a **Mark done** on several selected rows has one
 Undo for all of them. After the toast has gone, search the chat list for the
 conversation, find it under **Marked done** in the results, and choose
 **Reopen** from its menu.
-On a Station released before December 21, 2026 with the Open and Settled
-inbox preview off, Mark done is saved on this browser/device, like Snooze. A changed status, a
+On older Stations with the Open and Settled inbox preview off, Mark done
+is saved on this device, like Snooze. A changed status, a
 changed attention kind, or newer activity outside a running turn brings the
 conversation back; streaming progress during the same running turn does not.
 A turn the engine opens on its own, such as its reply when background work
@@ -1719,8 +1719,7 @@ choice takes effect here and syncs when you reconnect. A newer choice on
 Station wins.
 
 Snoozes of third-party sessions and of work on another Station stay on this
-device. Their menu says **Snooze on this device until**. Without the Open and
-Settled inbox preview, every snooze stays on the device.
+device. Their menu says **Snooze on this device until**.
 Other tabs of this browser share local snoozes. If the browser cannot save a
 choice, it still holds for this page session.
 
@@ -1739,11 +1738,12 @@ that does not run (unknown, or refused) stays in the composer to correct.
 
 Unfinished conversations stay **Open** after an Agent finishes a turn. Choose **Mark
 done** when the conversation's work is done, or **Reopen** to bring it back. Closed
-Tasks follow their existing close-on-merge setting; standalone linked PRs do
-not settle a conversation automatically, unless
-[Settle when merged](settings.md#settle-when-merged) is on. Sending a message reopens a settled
-conversation, as does a question, a failure or a stop; the end of a settled
-conversation shows when you settled it and a **Reopen**. Settlement syncs across your devices
+Tasks follow their existing close-on-merge setting. On a self-hosted Station,
+[Pull request agent feedback](settings.md#settle-when-merged) can settle the
+operator’s chat when its last linked pull request merges. Sending a message
+reopens a settled conversation, as does a question, a failure or a stop. At
+the end of the chat you can see when it was settled and choose **Reopen**.
+Settlement syncs across your devices
 and is separate from deletion. **Working** holds running and
 monitoring chats and armed check-backs, which show **Waiting**; **Needs you** takes priority whenever input is owed.
 Drafts appear as a pencil on the chat row in its current status. Collapse a
@@ -2206,7 +2206,7 @@ request's page. A GitLab merge request reads `!4242` rather than `#4242`. When t
 offers **Link** so it appears in the chat's pull requests; **Not now** leaves
 it unlinked. The menu says so when the project has no repository remote or
 no supported forge. Each search reads the repository through the host's
-`gh` or `glab` login. With the preview off, `#` is ordinary text.
+`gh` or `glab` login.
 
 
 #### Cite part of a message
