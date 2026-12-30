@@ -10,9 +10,11 @@ import {
   STATION_COMPAT_MIN_SERVER_PROTOCOL,
   STATION_COMPAT_PROTOCOL_VERSION,
 } from '@kontourai/station-contracts/environment-security';
+import { compareWorkReview } from '@kontourai/station-contracts/work-review';
 import {
   fetchAgentCatalog,
   getJson,
+  getProjectWorkFacts,
   listProjectViews,
   listProjectWorkspacePanes,
   StationHttpError,
@@ -20,6 +22,7 @@ import {
 import { inspectPluginReview } from '@kontourai/station-shared/agent-plugin-review';
 import { readBoundedRegularFileSync } from '@kontourai/station-shared/regular-file';
 import {
+  cliRequestScope,
   configureApiCredential,
   parseCoreArgs,
   printJson,
@@ -124,20 +127,29 @@ async function checkHost(
     warnings.push(
       'Optional routine: host does not advertise Project schedules',
     );
-  return { environmentId: host.environmentId, projectId: project.id, warnings };
+  return {
+    environmentId: host.environmentId,
+    projectId: project.id,
+    projectSlug: project.slug,
+    warnings,
+  };
 }
 
 export async function runPluginReview(args: string[]) {
   const parsed = parseCoreArgs(args);
   const { flags, positionals } = parsed;
   const check = flags['check-host'] === true;
+  const compare = flags.compare;
   const allowed = [
     'binding',
     'manifest',
-    ...(check ? ['check-host', 'station', 'api-base', 'credential'] : []),
+    ...(check
+      ? ['check-host', 'station', 'api-base', 'credential', 'compare']
+      : []),
   ];
   if (
     positionals.length !== 1 ||
+    (compare !== undefined && compare !== 'private' && compare !== 'room') ||
     Object.keys(flags).some((key) => !allowed.includes(key)) ||
     (flags.binding !== undefined &&
       (typeof flags.binding !== 'string' || !flags.binding)) ||
@@ -145,7 +157,7 @@ export async function runPluginReview(args: string[]) {
     (check && (!flags.binding || flags.manifest))
   )
     throw new Error(
-      'Usage: station plugin review <plugin> [--binding=<json>] [--manifest | --check-host]',
+      'Usage: station plugin review <plugin> [--binding=<json>] [--manifest | --check-host [--compare=private|room]]',
     );
   let local: unknown;
   if (typeof flags.binding === 'string') {
@@ -170,11 +182,32 @@ export async function runPluginReview(args: string[]) {
     printJson(result.manifest);
     return;
   }
-  let host: Awaited<ReturnType<typeof checkHost>> | null = null;
+  let host = null;
+  let comparison: ReturnType<typeof compareWorkReview> | undefined;
   if (check && result.binding) {
     const apiBase = resolveApiBase(parsed);
     configureApiCredential(parsed, apiBase);
-    host = await checkHost(apiBase, result.binding, result.effective);
+    const { projectSlug, ...checked } = await checkHost(
+      apiBase,
+      result.binding,
+      result.effective,
+    );
+    host = checked;
+    if (compare) {
+      const page = await getProjectWorkFacts(
+        cliRequestScope(apiBase),
+        {
+          audience: compare,
+          projectId: checked.projectId,
+          projectSlug,
+        },
+        { limit: 50 },
+      );
+      comparison = compareWorkReview(page, {
+        packageDigest: result.source.packageDigest,
+        order: result.effective.order,
+      });
+    }
   }
-  printJson({ ...result, host });
+  printJson({ ...result, host, comparison });
 }

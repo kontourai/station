@@ -2,11 +2,9 @@ import {
   type CreateStandingAgent,
   ORBIT_PATCHES,
   type OrbitPatchId,
-  STANDING_AGENT_STARTERS,
   type StandingAgentInventory,
   type StandingAgentRecord,
-  type StandingAgentStarter,
-  standingAgentStarterDraft,
+  standingAgentDraft,
 } from '@kontourai/station-contracts/standing-agents';
 import { useConversationInventoryQuery } from '@kontourai/station-sdk';
 import type { ApiRequestScope } from '@kontourai/station-sdk/client';
@@ -130,7 +128,6 @@ export function OrbitSetup({
   const id = useId();
   const [existing, setExisting] = useState(false);
   const [chatTitle, setChatTitle] = useState('');
-  const [starter, setStarter] = useState<StandingAgentStarter>();
   const [intent, setIntent] = useState('');
   const [proposal, setProposal] = useState<CreateStandingAgent>();
   const localTemplates = templates.filter((agent) => !agent.project);
@@ -367,50 +364,19 @@ export function OrbitSetup({
           onSubmit={(event) => {
             event.preventDefault();
             onDirty(true);
-            const next = standingAgentStarterDraft(
-              starter,
-              intent,
-              defaultTemplate,
-            );
-            if (supportsPatches)
-              next.patch =
-                starter === 'morning-brief'
-                  ? 'sunrise'
-                  : starter === 'dependency-keeper'
-                    ? 'signal'
-                    : 'orbit';
+            const next = standingAgentDraft(intent, defaultTemplate);
+            if (supportsPatches) next.patch = 'orbit';
             setProposal(next);
           }}
         >
           <h2>Create Orbit agent</h2>
           <p>
-            Describe your own task or choose a starter. You can change the name,
+            Describe the work or paste instructions. You can change the name,
             instructions and Agent template before saving.
           </p>
           <Button onClick={() => setExisting(true)}>
             Choose an existing chat
           </Button>
-          <Field label="Starting point" htmlFor={`${id}-starter`}>
-            <Select
-              id={`${id}-starter`}
-              value={starter ?? ''}
-              onChange={(event) => {
-                const choice = Object.keys(STANDING_AGENT_STARTERS).find(
-                  (key): key is StandingAgentStarter =>
-                    key === event.target.value &&
-                    Object.hasOwn(STANDING_AGENT_STARTERS, key),
-                );
-                setStarter(choice);
-              }}
-            >
-              <option value="">Start from scratch</option>
-              {Object.entries(STANDING_AGENT_STARTERS).map(([key, preset]) => (
-                <option key={key} value={key}>
-                  {preset.name}
-                </option>
-              ))}
-            </Select>
-          </Field>
           <Field
             label="What should this agent handle?"
             htmlFor={`${id}-intent`}
@@ -427,11 +393,7 @@ export function OrbitSetup({
             overflowLabel="Setup actions"
             secondary={<Button onClick={onCancel}>Cancel</Button>}
             primary={
-              <Button
-                type="submit"
-                variant="primary"
-                disabled={!starter && !intent.trim()}
-              >
+              <Button type="submit" variant="primary" disabled={!intent.trim()}>
                 Review proposal
               </Button>
             }

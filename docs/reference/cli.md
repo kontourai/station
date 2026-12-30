@@ -5447,6 +5447,7 @@ station plugin review ./package
 station plugin review ./package --binding=./mine.json
 station plugin review ./package --binding=./mine.json --manifest
 station plugin review ./package --binding=./mine.json --check-host --station=my-station
+station plugin review ./package --binding=./mine.json --check-host --station=my-station --compare=private
 ```
 
 Only `--check-host` contacts Station. It needs a binding and uses the
@@ -5454,6 +5455,14 @@ selected Station's authenticated catalogs. Required failures exit nonzero.
 Read `host.warnings` for optional view and schedule gaps. Inspection never
 installs, activates or invokes the review. Try the
 [worked example](../../examples/unblock-review/README.md).
+
+Add `--compare=private` for the owner's Work map preview or `--compare=room`
+for Task collaboration. This adds one read of up to 50 Tasks. Station never
+switches audiences. Check `comparison.coverage` before interpreting the
+[selected and alternative orders](contracts.md#compare-two-review-orders).
+A page may omit the most important item. Room shares currently lack recorded
+waits, so both orders defer blocked items. The command makes no model call
+and cannot dispatch work. Keep the report private.
 
 ### `plugin experience inspect|review`
 

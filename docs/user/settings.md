@@ -934,10 +934,10 @@ use model credits. Check the saved schedule in **Setup**. Use the routine contro
 run leaves the schedule paused. On older Stations, check the displayed UTC
 time because the local hour can shift when clocks change.
 
-To start from a template or keep an existing chat instead, follow these steps.
+To create an Orbit agent directly or keep an existing chat, follow these steps.
 
 1. Open **Orbit** and choose **Create Orbit agent**.
-2. Keep **Start from scratch** and describe the work, or choose a starter.
+2. Describe the work or paste instructions you have reviewed. The first line supplies an editable name.
    Select **Review proposal**.
    To keep a chat you own, select **Choose an existing chat**.
    It keeps its Agent and approval settings. Use a chat with restricted

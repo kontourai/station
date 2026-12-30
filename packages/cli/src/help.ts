@@ -620,7 +620,7 @@ const VERBS: Record<string, VerbSpec> = {
       'station plugin init [name]',
       'station plugin create [name] [--template=<pane|full|provider>]',
       'station plugin dev [--port=<n>] [flags]',
-      'station plugin review <plugin> [--binding=<json>] [--manifest | --check-host]',
+      'station plugin review <plugin> [--binding=<json>] [--manifest | --check-host [--compare=private|room]]',
       'station plugin experience inspect <library> --entries=<skill,...>',
       'station plugin experience review <plugin> --library=<path> --entries=<skill,...> [--receipt=<json>]',
     ],
