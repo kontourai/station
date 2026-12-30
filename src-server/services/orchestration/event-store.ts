@@ -153,6 +153,8 @@ import { z } from 'zod';
 import { CHAT_INPUT_MAX_CHARS } from '../../../src-shared/chat-input-limits.js';
 import {
   canonicalPersistedRequestId,
+  DELIVERY_TURN_PREDICATE,
+  DELIVERY_TURN_PREFIXES,
   ensureCredentialApplicationCommitPendingIndex,
   ensureNativeInvocationRunColumns,
   ensureOrchestrationAdoptionColumns,
@@ -10551,14 +10553,16 @@ export class EventStore extends SessionListingReader {
     threadId: string,
     clientTurnId: string,
   ): string | undefined {
-    const row = this.db
-      .prepare(
-        `SELECT turn_id FROM orchestration_events
+    const delivery = DELIVERY_TURN_PREFIXES.some((prefix) =>
+      clientTurnId.startsWith(prefix),
+    );
+    const row = this.cachedStatement(
+      `SELECT turn_id FROM orchestration_events
           WHERE thread_id = ? AND method = 'turn.started' AND json_valid(payload)
             AND json_extract(payload, '$.clientTurnId') = ?
+            ${delivery ? `AND (${DELIVERY_TURN_PREDICATE})` : ''}
           ORDER BY sequence ASC LIMIT 1`,
-      )
-      .get(threadId, clientTurnId) as { turn_id: string | null } | undefined;
+    ).get(threadId, clientTurnId) as { turn_id: string | null } | undefined;
     return row?.turn_id ?? undefined;
   }
 

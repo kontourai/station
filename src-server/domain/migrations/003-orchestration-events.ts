@@ -34,6 +34,19 @@ export const WORKTREE_START_SCOPE = `CASE
     THEN 'id:' || json_extract(payload, '$.metadata.localProjectId')
   ELSE 'legacy' END`;
 
+// Only scheduled runs, Continue and Task review look up starts by delivery
+// key. Keep ordinary chat sends out of the index. Version the index if its
+// predicate changes, and leave other keys readable through the event log.
+export const DELIVERY_TURN_PREFIXES = [
+  'scheduler:',
+  'standing-agent:',
+  'continue-interrupted:',
+  'tr-',
+] as const;
+export const DELIVERY_TURN_PREDICATE = DELIVERY_TURN_PREFIXES.map(
+  (prefix) => `json_extract(payload, '$.clientTurnId') GLOB '${prefix}*'`,
+).join(' OR ');
+
 export const ORCHESTRATION_EVENT_STORE_MIGRATION = `
 CREATE TABLE IF NOT EXISTS orchestration_events (
   id TEXT PRIMARY KEY,
@@ -125,13 +138,12 @@ CREATE INDEX IF NOT EXISTS idx_events_method
   ON orchestration_events(method);
 CREATE INDEX IF NOT EXISTS idx_events_history_projection
   ON orchestration_events(thread_id, method, sequence);
--- turnStartedByClientTurn seeks the first matching start, including after
--- retries. Equality implies IS NOT NULL, so unkeyed starts need no entry.
-CREATE INDEX IF NOT EXISTS idx_events_client_turn
+CREATE INDEX IF NOT EXISTS idx_events_delivery_turn_v1
   ON orchestration_events(thread_id, json_extract(payload, '$.clientTurnId'), sequence)
   WHERE method = 'turn.started'
     AND json_valid(payload)
-    AND json_extract(payload, '$.clientTurnId') IS NOT NULL;
+    AND json_extract(payload, '$.clientTurnId') IS NOT NULL
+    AND (${DELIVERY_TURN_PREDICATE});
 -- Keep history and accepted-model reads off unrelated event payloads.
 CREATE INDEX IF NOT EXISTS idx_events_environment_identity
   ON orchestration_events(thread_id, sequence DESC)
