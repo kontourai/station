@@ -44,7 +44,6 @@ import {
   readSequencedLiveEvents,
   readSequencedLiveFloor,
   readSequencedLiveTruncation,
-  subscribeSequencedLiveEvents,
 } from './sequencedLiveEvents';
 import {
   getStreamConnectionState,
@@ -53,6 +52,7 @@ import {
 } from './streamConnectionState';
 import { parseTurnStartedAt } from './turnHandlers';
 import { useSessionEventWindow } from './useSessionEventWindow';
+import { useTranscriptLiveEvents } from './useTranscriptLiveEvents';
 
 /**
  * How long after each failed read the next one is made when Station could not
@@ -603,15 +603,12 @@ export function useActiveChatTranscript(
   const partialTurnStartEventIds = replayHistory
     ? undefined
     : serverWindow.partialTurnStartEventIds;
-  const subscribeLive = useCallback(
-    (listener: () => void) => subscribeSequencedLiveEvents(apiBase, listener),
-    [apiBase],
+  const { liveEvents, subscribeLive, threadIds } = useTranscriptLiveEvents(
+    apiBase,
+    session.id,
+    session.currentSessionId,
+    window.sessionLineage,
   );
-  const readLive = useCallback(
-    () => readSequencedLiveEvents(apiBase),
-    [apiBase],
-  );
-  const liveEvents = useSyncExternalStore(subscribeLive, readLive, readLive);
   const windowWatermark = replay
     ? Number.MAX_SAFE_INTEGER
     : serverWindow.watermark;
@@ -621,8 +618,15 @@ export function useActiveChatTranscript(
   const windowFailedEmpty = Boolean(
     serverWindow.error && serverWindow.events.length === 0,
   );
-  const truncatedPastWindow =
+  // Another conversation can evict frames past this window even when
+  // the selected events stay the same.
+  const readTruncatedPastWindow = () =>
     !replay && windowWatermark < readSequencedLiveTruncation(apiBase);
+  const truncatedPastWindow = useSyncExternalStore(
+    subscribeLive,
+    readTruncatedPastWindow,
+    readTruncatedPastWindow,
+  );
   const liveGap = truncatedPastWindow && !windowFailedEmpty;
   // The same failed, empty window must not draw the buffered live tail as
   // its transcript either: past the truncation that tail starts mid-chat.
@@ -676,7 +680,7 @@ export function useActiveChatTranscript(
   // the live store can still supply them while the server page loads.
   const initialSequence = Math.max(
     liveFloor,
-    liveEvents.at(-1)?.sequence ?? 0,
+    readSequencedLiveEvents(apiBase).at(-1)?.sequence ?? 0,
     session.conversationActivity?.asOfSequence ?? 0,
   );
   const [entryView, setEntryView] = useState(() => ({
@@ -688,17 +692,11 @@ export function useActiveChatTranscript(
   }
   const previousArrivals = useRef<readonly OrchestrationSequencedEvent[]>([]);
   const arrivals = useMemo(() => {
-    const threadIds = new Set([
-      session.id,
-      session.currentSessionId,
-      ...(window.sessionLineage ?? []).map((entry) => entry.sessionId),
-    ]);
     const next = replay
       ? []
       : liveEvents.filter(
           ({ sequence, event }) =>
             sequence > entryView.sequence &&
-            threadIds.has(event.threadId) &&
             (event.method === 'turn.started' ||
               (TURN_TERMINAL_METHODS.includes(event.method) &&
                 !isDeferredRetriableTurnError(event))),
@@ -711,14 +709,7 @@ export function useActiveChatTranscript(
       return prior;
     previousArrivals.current = next;
     return next;
-  }, [
-    entryView.sequence,
-    liveEvents,
-    replay,
-    session.id,
-    session.currentSessionId,
-    window.sessionLineage,
-  ]);
+  }, [entryView.sequence, liveEvents, replay]);
   const behindSnapshot =
     !replay &&
     windowWatermark < liveFloor &&
@@ -756,23 +747,11 @@ export function useActiveChatTranscript(
       windowEvents: window.events,
       watermark: windowWatermark,
       liveEvents,
-      threadIds: new Set([
-        session.id,
-        session.currentSessionId,
-        ...(window.sessionLineage ?? []).map((entry) => entry.sessionId),
-      ]),
+      threadIds,
     });
     previousStitchedEvents.current = next;
     return next;
-  }, [
-    replay,
-    window.events,
-    windowWatermark,
-    window.sessionLineage,
-    liveEvents,
-    session.id,
-    session.currentSessionId,
-  ]);
+  }, [replay, window.events, windowWatermark, liveEvents, threadIds]);
   const projectedOpenThread =
     session.conversationActivity?.openTurn?.threadId ??
     session.currentSessionId ??
