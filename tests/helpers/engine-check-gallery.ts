@@ -206,7 +206,9 @@ const SCENES: ReadonlyArray<{
     path: '/customize',
     answers: { found: 'empty-response' },
     act: async (page) => {
-      const group = page.getByRole('region', { name: /^What they run on/ });
+      const group = page
+        .getByRole('region', { name: /^What they run on/ })
+        .filter({ hasText: SENDS });
       await group.scrollIntoViewIfNeeded();
       await expect(
         group.getByRole('link', { name: 'Engines', exact: true }),
