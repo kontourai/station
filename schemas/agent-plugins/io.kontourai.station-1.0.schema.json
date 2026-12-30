@@ -6,6 +6,11 @@
   "type": "object",
   "additionalProperties": false,
   "required": ["schemaVersion"],
+  "dependentSchemas": {
+    "review": {
+      "propertyNames": { "enum": ["schemaVersion", "title", "review"] }
+    }
+  },
   "properties": {
     "schemaVersion": { "const": "1.0" },
     "telemetry": {
@@ -112,9 +117,71 @@
     "integrations": { "type": "object" },
     "tools": { "type": "object" },
     "knowledge": { "type": "object" },
-    "prompts": { "type": "object" }
+    "prompts": { "type": "object" },
+    "review": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["version", "id", "question", "skills", "defaults"],
+      "properties": {
+        "version": { "const": "1.0" },
+        "id": { "$ref": "#/$defs/id" },
+        "question": { "$ref": "#/$defs/question" },
+        "skills": {
+          "type": "array",
+          "maxItems": 16,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["name"],
+            "properties": {
+              "name": { "$ref": "#/$defs/skillName" },
+              "requires": { "$ref": "#/$defs/skillNames" }
+            }
+          }
+        },
+        "defaults": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["order", "coordinator", "reviewer", "view", "routine"],
+          "properties": {
+            "order": { "enum": ["downstream-impact", "oldest-first"] },
+            "coordinator": { "$ref": "#/$defs/role" },
+            "reviewer": { "$ref": "#/$defs/role" },
+            "view": {
+              "anyOf": [
+                { "type": "null" },
+                {
+                  "type": "object",
+                  "required": ["version", "descriptorId"],
+                  "additionalProperties": false,
+                  "properties": {
+                    "version": { "const": "1.0" },
+                    "descriptorId": { "type": "string", "pattern": "^pane:builtin:[a-z0-9:-]+$", "maxLength": 128 }
+                  }
+                }
+              ]
+            },
+            "routine": { "enum": ["daily", "weekly", null] }
+          }
+        },
+        "setup": {
+          "type": "object",
+          "propertyNames": { "enum": ["project", "coordinator", "reviewer", "order", "view", "routine"] },
+          "additionalProperties": { "$ref": "#/$defs/question" }
+        }
+      }
+    }
   },
   "$defs": {
+    "question": { "type": "string", "pattern": "\\S", "maxLength": 256 },
+    "skillName": { "type": "string", "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$", "maxLength": 64 },
+    "skillNames": {
+      "type": "array",
+      "maxItems": 16,
+      "uniqueItems": true,
+      "items": { "$ref": "#/$defs/skillName" }
+    },
+    "role": { "anyOf": [{ "enum": [null, "inherit"] }, { "$ref": "#/$defs/skillNames" }] },
     "operationalSources": {
       "type": "array",
       "maxItems": 16,

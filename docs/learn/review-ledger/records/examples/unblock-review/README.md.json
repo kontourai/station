@@ -1,0 +1,33 @@
+{
+  "path": "examples/unblock-review/README.md",
+
+  "kind": "current",
+
+  "state": "source-reviewed",
+
+  "summary": "Checked the editable Agent Plugin, separate local bindings, CLI export and host catalog checks.",
+
+  "limits": "Local author inspection and fixture HTTP reads only. No installed activation, live model, scheduler, saved view or release qualification.",
+
+  "sources": [
+    "examples/unblock-review/bindings/release.json",
+
+    "examples/unblock-review/bindings/research.json",
+
+    "examples/unblock-review/package/plugin.json",
+
+    "examples/unblock-review/package/skills/coordinate/SKILL.md",
+
+    "examples/unblock-review/package/skills/evidence-review/SKILL.md",
+
+    "examples/unblock-review/package/skills/release-review/SKILL.md",
+
+    "packages/cli/src/commands/plugin-review.ts",
+
+    "packages/shared/src/agent-plugin-review.ts"
+  ],
+
+  "checks": [
+    "Ran the built CLI against an isolated copy and HTTP fixture. Checked both bindings, reviewer-only export, reread and stale digest refusal."
+  ]
+}

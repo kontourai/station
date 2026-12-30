@@ -6,8 +6,11 @@
 import { randomUUID } from 'node:crypto';
 import { join } from 'node:path';
 import { sessionReadAuthorityFromRequest } from '@kontourai/station-contracts/tenancy';
-import type { WorkSnapshot } from '@kontourai/station-contracts/work-follow-up';
-import { expect, onTestFinished, test } from 'vitest';
+import type {
+  ProjectWorkFacts,
+  WorkSnapshot,
+} from '@kontourai/station-contracts/work-follow-up';
+import { expect, onTestFinished, test, vi } from 'vitest';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { createAgentScheduleRoutes } from '../../../routes/orchestration/agent-schedule.js';
 import { createWorkFollowUpRoutes } from '../../../routes/orchestration/work-follow-up.js';
@@ -28,8 +31,8 @@ const BEN = 'human:account:ben';
 const as = (userId: string) =>
   sessionReadAuthorityFromRequest(userId, undefined, undefined);
 
-/** One chat, one Session for each of `people`, then Start fresh. */
-function startedFresh(people: readonly string[]) {
+/** One chat, one Session for each of `people`, optionally followed by Start fresh. */
+function startedChat(people: readonly string[], reserveFresh = true) {
   const home = tempDir('reserved-readers-');
   const store = new EventStore(join(home, 'orchestration.sqlite'));
   onTestFinished(() => void store.close());
@@ -59,17 +62,18 @@ function startedFresh(people: readonly string[]) {
       metadata: { userId: people[index] },
     });
   }
-  store.reserveConversationContextBoundary({
-    boundaryId: 'fresh',
-    conversationId: 'chat',
-    predecessorSessionId: threads.at(-1)!,
-    successorSessionId: 'chat:fresh',
-    idempotencyKey: 'fresh-key',
-    policy: 'empty-next-cold-start',
-    status: 'reserved',
-    actorId: people.at(-1)!,
-    createdAt: AT,
-  });
+  if (reserveFresh)
+    store.reserveConversationContextBoundary({
+      boundaryId: 'fresh',
+      conversationId: 'chat',
+      predecessorSessionId: threads.at(-1)!,
+      successorSessionId: 'chat:fresh',
+      idempotencyKey: 'fresh-key',
+      policy: 'empty-next-cold-start',
+      status: 'reserved',
+      actorId: people.at(-1)!,
+      createdAt: AT,
+    });
   const orchestration = new OrchestrationService({
     eventStore: store,
     eventBus: new EventBus(),
@@ -82,7 +86,7 @@ function startedFresh(people: readonly string[]) {
 
 /** What `reader` is answered in each of the three places. */
 async function answers(people: readonly string[], reader: string) {
-  const { home, store, orchestration, last } = startedFresh(people);
+  const { home, store, orchestration, last } = startedChat(people);
   const automations = createAgentScheduleRoutes(
     composeAgentSchedule({
       store: undefined,
@@ -193,4 +197,88 @@ test.each([
           'on the Work map': [],
         },
   );
+});
+
+test('the private facts read checks current claim visibility and refuses a release during the liveness read', async () => {
+  const { home, store, orchestration } = startedChat([ANNA], false);
+  const claims = store.createWorkClaimStore({ maxActivePerClaimant: 10 });
+  const claimant = { sessionId: 'chat' };
+  const result = claims.claim({
+    claimant,
+    scope: { kind: 'project', id: 'p' },
+    paths: ['private.txt'],
+    note: 'unpublished',
+    ttlSeconds: 600,
+  });
+  if (result.kind !== 'claimed') throw new Error('Expected active claim');
+  let reader = ANNA;
+  const work = bindWorkFollowUp(
+    {
+      orchestrationEventStore: store,
+      orchestrationService: orchestration,
+      environmentSecurityService: {
+        authorizeCredential: () => true,
+        resolveGrantedScope: () => 'orchestration:read orchestration:operate',
+      },
+      configLoader: { getProjectHomeDir: () => home },
+      featurePreviews: {
+        bind: () => ({
+          select: (is: { enabled: () => boolean }) => is.enabled(),
+        }),
+      },
+      projectService: { listProjects: () => [{ id: 'p', slug: 'demo' }] },
+      taskGraphService: {
+        workMapCandidates: () => ({
+          tasks: [],
+          links: [],
+          keeps: [],
+          dispatches: [],
+          chats: [],
+        }),
+      },
+    } as never,
+    {
+      current: () => true,
+      taskReadable: () => true,
+      authority: () => as(reader),
+      links: { candidates: () => [] } as never,
+      resolutions: { read: () => ({}), readHidden: () => ({}) } as never,
+    },
+  )!;
+  const app = createWorkFollowUpRoutes(work);
+  const get = () => {
+    const request = new Request(
+      'http://station.test/?projection=work-facts&projectId=p',
+    );
+    setRuntimeAuthenticatedRequestPrincipal(request, {
+      kind: 'credential',
+      credential: 'test-only',
+      authority: 'operator-credential',
+      source: 'bearer',
+    });
+    return app.request(request);
+  };
+  const read = async () => {
+    const response = await get();
+    expect(response.status).toBe(200);
+    return ((await response.json()) as { data: ProjectWorkFacts }).data;
+  };
+  const own = await read();
+  expect(own.claims).toMatchObject([{ claimId: result.claim.claimId }]);
+  expect(JSON.stringify(own)).not.toMatch(/private.txt|unpublished/);
+  reader = BEN;
+  const other = await read();
+  expect(other.claims).toEqual([]);
+  reader = ANNA;
+  const list = orchestration.listSessionReadModel.bind(orchestration);
+  const spy = vi
+    .spyOn(orchestration, 'listSessionReadModel')
+    .mockImplementationOnce(async (...args) => {
+      claims.release(result.claim.claimId, claimant);
+      return list(...args);
+    });
+  expect((await get()).status).toBe(409);
+  expect(spy).toHaveBeenCalledOnce();
+  spy.mockRestore();
+  expect((await read()).revision).toBe(other.revision);
 });
