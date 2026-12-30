@@ -1154,6 +1154,9 @@ export function registerPluginInstallRoutes(
           manifest,
           hasBundle: existsSync(join(tempDir, 'dist', 'bundle.js')),
           installationRevision,
+          // Older hosts can treat the same files as inherited Skills. A review
+          // restore must positively identify a reader that keeps them dormant.
+          inertReviewId: read.stationExtension?.reviewId,
           registryTrustRevision,
           registryTrust: pluginRegistryTrust({
             state: 'observed',

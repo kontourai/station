@@ -105,7 +105,11 @@ type PluginManifestFormat = 'legacy' | 'agent-plugin-1.0';
 interface PluginManifestWithFormat {
   manifest: PluginManifest;
   format: PluginManifestFormat;
-  stationExtension?: { status: 'validated' | 'disabled'; reason?: string };
+  stationExtension?: {
+    status: 'validated' | 'disabled';
+    reason?: string;
+    reviewId?: string;
+  };
 }
 
 export async function readPluginManifestFileWithFormat(
@@ -298,7 +302,10 @@ function readAgentPluginManifest(
       }));
     return {
       manifest: parsePluginManifest(JSON.stringify(normalized), manifestPath),
-      stationExtension: { status: 'validated' },
+      stationExtension: {
+        status: 'validated',
+        ...(extension.review ? { reviewId: extension.review.id } : {}),
+      },
     };
   } catch (error) {
     return {
