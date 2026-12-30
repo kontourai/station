@@ -535,6 +535,10 @@ export class PersonalLayoutService {
   ): Promise<LayoutConfig | undefined> {
     const board = this.get(owner, layoutSlug);
     if (board === undefined) return undefined;
+    if (board.config.workReview !== undefined)
+      throw new PersonalBoardMoveConflict(
+        'A private work review cannot move to a Project.',
+      );
     if (board.config.dashboardProposal !== undefined)
       throw new PersonalLayoutConflictError(
         'Apply or dismiss the Board proposal before moving it to a Project.',

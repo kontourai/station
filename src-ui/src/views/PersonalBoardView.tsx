@@ -6,6 +6,7 @@ import {
 } from '@kontourai/station-sdk';
 import { useState } from 'react';
 import { Button } from '../components/Button';
+import { LazyBoundary } from '../components/LazyBoundary';
 import { ErrorState } from '../components/state';
 import {
   useNavigation,
@@ -18,6 +19,8 @@ import { layoutWorkspaceShape } from './layout-workspace-shape';
 import { PersonalBoardWorkspace } from './personal-board/PersonalBoardWorkspace';
 import { AgentSetup } from './plugin-management/AgentSetup';
 
+const loadReview = () => import('./work-follow-up/WorkReview');
+
 /** Dashboard authoring and legacy Layout tabs share one principal-owned Board.
  * Legacy panes keep their navigation and refresh controls; neither host launches
  * Project-bound prompts from a Board without a Project capability context.
@@ -28,7 +31,9 @@ export function PersonalBoardView({ boardSlug }: { boardSlug: string }) {
     isLoading,
     error,
     refetch,
-  } = usePersonalLayoutQuery(boardSlug);
+    isFetching,
+    isFetchedAfterMount,
+  } = usePersonalLayoutQuery(boardSlug, { refetchOnMount: 'always' });
   const [refreshKey, setRefreshKey] = useState(0);
   const [authoring, setAuthoring] = useState(false);
   const activeTabId = useNavigation((state) => state.activeTab);
@@ -66,6 +71,25 @@ export function PersonalBoardView({ boardSlug }: { boardSlug: string }) {
             </button>
           )
         }
+      />
+    );
+  }
+
+  if (board && 'workReview' in board.config) {
+    if (error)
+      return (
+        <ErrorState
+          title="Private view unavailable"
+          action={<Button onClick={() => refetch()}>Retry</Button>}
+        />
+      );
+    if (isFetching || !isFetchedAfterMount || board.slug !== boardSlug)
+      return <FullScreenLoader />;
+    return (
+      <LazyBoundary
+        load={loadReview}
+        componentProps={{ saved: board }}
+        pending={<FullScreenLoader />}
       />
     );
   }

@@ -615,7 +615,7 @@ export default function ProjectSidebarBoards({
                     Add to a project as a view…
                   </button>
                 )}
-                {!board.plugin && (
+                {!board.plugin && !board.personalOnly && (
                   <button
                     type="button"
                     className="menu-row"
@@ -703,16 +703,18 @@ export default function ProjectSidebarBoards({
                 >
                   Rename
                 </button>
-                <button
-                  type="button"
-                  className="menu-row"
-                  role="menuitem"
-                  onClick={() =>
-                    setMode({ kind: 'pick-project', slug: board.slug })
-                  }
-                >
-                  Move to project…
-                </button>
+                {!board.personalOnly && (
+                  <button
+                    type="button"
+                    className="menu-row"
+                    role="menuitem"
+                    onClick={() =>
+                      setMode({ kind: 'pick-project', slug: board.slug })
+                    }
+                  >
+                    Move to project…
+                  </button>
+                )}
                 {/* WHERE this Board can go: after the row that already
                     answers "where does this live" and BEFORE the destructive
                     one, which stays last.
