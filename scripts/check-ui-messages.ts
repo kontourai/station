@@ -20,12 +20,14 @@ const placeholders = (text: string) =>
 // rendered. Never collect a view override or a computer name as a key.
 const destinations = 'src-ui/src/app-shell/destination-registry.ts';
 const frames = 'src-ui/src/app-shell/page-frame-registry.ts';
+const header = 'src-ui/src/components/header/utils.ts';
+const crumbs = 'src-ui/src/components/header/section-crumbs.ts';
 const hosts = 'src-ui/src/components/host-action/host-action-copy.ts';
 
 export function inspectSource(source: string, file: string) {
   const messages: string[] = [];
   try {
-    if (file === destinations || file === frames || file === hosts) {
+    if ([destinations, frames, hosts, header, crumbs].includes(file)) {
       const tree = ts.createSourceFile(
         file,
         source,
@@ -36,6 +38,15 @@ export function inspectSource(source: string, file: string) {
         if (ts.isPropertyAssignment(node)) {
           const name = node.name.getText();
           const value = node.initializer;
+          if (
+            ts.isStringLiteralLike(value) &&
+            ((file === crumbs && (name === 'label' || name === 'heading')) ||
+              (file === header &&
+                (name === 'projectPage' ||
+                  (ts.isVariableDeclaration(node.parent.parent) &&
+                    node.parent.parent.name.getText() === 'SECTION_LABELS'))))
+          )
+            messages.push(value.text);
           if (
             file === destinations &&
             name === 'label' &&
@@ -49,6 +60,21 @@ export function inspectSource(source: string, file: string) {
             ts.isStringLiteralLike(value)
           )
             messages.push(value.text);
+        }
+        if (file === header) {
+          if (
+            ts.isVariableDeclaration(node) &&
+            node.name.getText() === 'ACCOUNT_TITLE' &&
+            node.initializer &&
+            ts.isStringLiteralLike(node.initializer)
+          )
+            messages.push(node.initializer.text);
+          if (
+            ts.isReturnStatement(node) &&
+            node.expression &&
+            ts.isStringLiteralLike(node.expression)
+          )
+            messages.push(node.expression.text);
         }
         if (
           file === hosts &&
@@ -152,7 +178,7 @@ function main() {
   const files = globSync(['src-ui/src/**/*.tsx', 'packages/*/src/**/*.tsx'])
     .map((file) => file.replaceAll('\\', '/'))
     .filter(isUiMessageSource);
-  files.push(destinations, frames, hosts);
+  files.push(destinations, frames, hosts, header, crumbs);
   const messages = new Set<string>();
   const sentences = new Map<string, readonly string[]>();
   const problems: string[] = [];

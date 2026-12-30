@@ -94,6 +94,15 @@ test.each([
       'Narrow',
     ],
   ],
+  [
+    'components/chat-dock/ClosedChatsSummary.tsx',
+    ['Chats', '{0} needs you', '{0} need you', '{0} working', '{0} unread'],
+  ],
+  [
+    'components/header/utils.ts',
+    ['Appearance', 'My account', 'Session board', 'Customize'],
+  ],
+  ['components/header/section-crumbs.ts', ['Agents', 'Tools', 'Tool servers']],
   ['app-shell/destination-registry.ts', ['Chats', 'Automations']],
   ['app-shell/page-frame-registry.ts', ['Appearance']],
   [

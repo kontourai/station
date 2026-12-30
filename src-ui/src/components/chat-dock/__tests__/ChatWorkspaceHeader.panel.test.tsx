@@ -10,9 +10,11 @@ import {
 import { createRef } from 'react';
 import { afterEach, expect, test, vi } from 'vitest';
 import type { DockShellChrome } from '../../../hooks/useDockShellChrome';
+import { messageFormatter, UiMessages } from '../../../i18n/UiMessages';
 import { usePanelChat } from '../../../regions/panel-marks';
 import { reportPanelRows } from '../../../regions/panel-rows';
 import { RegionChromeSlotsContext } from '../../../workspace-panes/RegionChromeSlots';
+import { ClosedChatsFacts } from '../ClosedChatsSummary';
 
 vi.mock('../../../hooks/useKeyboardShortcut', () => ({
   useShortcutDisplay: () => '',
@@ -75,6 +77,31 @@ afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
   document.body.replaceChildren();
+});
+
+test('the closed list reads each translated count with its number intact', () => {
+  const labels: Record<string, string> = {
+    Chats: 'Conversaciones',
+    '{0} needs you': 'Te necesita {0}',
+    '{0} need you': 'Te necesitan {0}',
+    '{0} working': '{0} en curso',
+    '{0} unread': '{0} sin leer',
+  };
+  const show = (count: number) => (
+    <UiMessages.Provider
+      value={messageFormatter((key) => labels[key] ?? key, false)}
+    >
+      <ClosedChatsFacts needsYou={count} working={3} unread={4} />
+    </UiMessages.Provider>
+  );
+  const { rerender } = render(show(1));
+  expect(
+    screen.getByText('Conversaciones, Te necesita 1, 3 en curso, 4 sin leer'),
+  ).toBeTruthy();
+  rerender(show(2));
+  expect(
+    screen.getByText('Conversaciones, Te necesitan 2, 3 en curso, 4 sin leer'),
+  ).toBeTruthy();
 });
 
 test('a wide panel keeps the changed-file count in its header', () => {

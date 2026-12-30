@@ -14,6 +14,7 @@ import { useContextMenuGesture } from '../../hooks/useContextMenuGesture';
 import type { DockShellChrome } from '../../hooks/useDockShellChrome';
 import { useFoldSplit } from '../../hooks/useFoldSplit';
 import { useShortcutDisplay } from '../../hooks/useKeyboardShortcut';
+import { useUiLabels } from '../../i18n/UiMessages';
 import { reportPanelChat } from '../../regions/panel-marks';
 import { usePanelRows } from '../../regions/panel-rows';
 import { useRegionChromeSlots } from '../../workspace-panes/RegionChromeSlots';
@@ -254,6 +255,7 @@ function useChatHeaderModel(props: ChatWorkspaceHeaderProps) {
 
 export function ChatWorkspaceHeader(props: ChatWorkspaceHeaderProps) {
   const coarse = useCoarsePointer();
+  const text = useUiLabels();
   const { isMobile, chrome, inbox } = props;
   // A phone host's own leading control (the Coding view's tool picker), as
   // the dock's mobile header draws it: the same place on every chat screen.
@@ -287,9 +289,9 @@ export function ChatWorkspaceHeader(props: ChatWorkspaceHeaderProps) {
   const inboxLabel =
     inbox &&
     (compactInboxOpen
-      ? 'Back to chat'
+      ? text('Back to chat')
       : isMobile
-        ? 'Back to chats'
+        ? text('Back to chats')
         : inboxToggleLabel(
             inbox.open,
             inbox.needsYou,
@@ -306,7 +308,7 @@ export function ChatWorkspaceHeader(props: ChatWorkspaceHeaderProps) {
   const named = compactInboxOpen
     ? !folded
     : !childTrail && (props.showing ?? 'chat') === 'chat';
-  const title = compactInboxOpen ? 'Chats' : props.title;
+  const title = compactInboxOpen ? text('Chats') : props.title;
   const tabTitle = named ? title : null;
   const behind =
     isMobile && inbox
@@ -337,7 +339,8 @@ export function ChatWorkspaceHeader(props: ChatWorkspaceHeaderProps) {
     inboxBeside: props.inboxBeside || Boolean(inbox?.column && inbox.open),
   });
   const foldedMark = folded && inbox ? chatsMark(inbox) : undefined;
-  const foldedLabel = foldedMark && inbox ? closedChatsLabel(inbox) : undefined;
+  const foldedLabel =
+    foldedMark && inbox ? closedChatsLabel(inbox, text) : undefined;
   const menu = bar.order.includes('menu') && !folded;
   const region = model.panel ? chrome.effectiveDockSlotPlacement : null;
   const needsYou = othersNeedYou || Boolean(props.needsYou);
@@ -417,7 +420,7 @@ export function ChatWorkspaceHeader(props: ChatWorkspaceHeaderProps) {
       ) : (
         <>
           {compactInboxOpen ? <ArrowLeftGlyph /> : <SidebarGlyph />}
-          {inbox.column && inbox.open && 'Chats'}
+          {inbox.column && inbox.open && text('Chats')}
           {!inbox.open && (
             <ChatsMark mark={chatsMark({ ...inbox, working: listWorking })} />
           )}
