@@ -1,7 +1,7 @@
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { trackTempDirs } from '../../src-server/__test-utils__/temp-dirs.js';
 import {
   assertGalleryScreenSourcesCover,
@@ -299,6 +299,35 @@ describe('gallery screen sources', () => {
       galleryCoverage({ changedPaths: ['docs/guides/testing.md'] }),
     ).toBeNull();
   });
+
+  it.each(['', "can't", 'two,names', 'two names'])(
+    'refuses a screen ID that cannot be passed as one shell argument: %j',
+    async (id) => {
+      const path = 'src-ui/src/View.tsx';
+      vi.resetModules();
+      vi.doMock('../../tests/gallery-screen-sources.mjs', () => ({
+        GALLERY_SHELL_ENTRIES: [],
+        GALLERY_SCREEN_ENTRIES: { [id]: [path] },
+      }));
+      try {
+        const { galleryCoverage } = await import(
+          '../lib/gallery-screen-coverage.mjs'
+        );
+        expect(() =>
+          galleryCoverage({
+            changedPaths: [path],
+            moduleGraph: {
+              edges: () => ({ static: [], dynamic: [] }),
+              closure: (entries: readonly string[]) => new Set(entries),
+            },
+          }),
+        ).toThrow(/Invalid Gallery screen ID/);
+      } finally {
+        vi.doUnmock('../../tests/gallery-screen-sources.mjs');
+        vi.resetModules();
+      }
+    },
+  );
 
   it('prints the screen union once and keeps all three expanded commands in the plan', () => {
     const paths = ['src-ui/src/Shared.tsx', 'src-ui/src/Shared.css'];

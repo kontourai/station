@@ -821,6 +821,83 @@ describe('CI health metrics', () => {
       '| fast-checks shard dependencies:ci minutes median / p90 | 2 / 2 (n=1) |',
     );
   });
+  it('counts distinct step positions once and rejects invalid shard timings', () => {
+    const checkout = {
+      number: 1,
+      name: 'Run actions/checkout@v7',
+      started_at: at(6),
+      completed_at: at(7),
+      conclusion: 'success',
+    };
+    const shard = {
+      name: 'fast-checks shard 1',
+      steps: [
+        checkout,
+        { ...checkout },
+        { ...checkout, number: 2, started_at: at(7), completed_at: at(9) },
+        { ...checkout, number: 3, completed_at: at(5) },
+        {
+          ...checkout,
+          number: 4,
+          name: 'Run focused tests',
+          completed_at: 'invalid',
+        },
+      ],
+    };
+    const metrics = setupMetrics([
+      job(1, shard),
+      job(2, { ...shard, started_at: 'invalid' }),
+      job(3, { ...shard, completed_at: at(5) }),
+    ]);
+    expect(metrics['fast-checks shard']).toMatchObject({
+      samples: 1,
+      setupMinutes: { count: 1, median: 10, p90: 10 },
+      setupStepMinutes: { checkout: { count: 2, median: 2, p90: 2 } },
+    });
+  });
+
+  it('counts a repeated job row once and keeps the rerun of the same shard', async () => {
+    const retry = run(1, { run_attempt: 2 });
+    const shard = (id: number) =>
+      job(id, {
+        name: 'fast-checks shard 1',
+        steps: [
+          {
+            name: 'Run npm run dependencies:ci',
+            started_at: at(6),
+            completed_at: at(6 + id),
+            conclusion: 'success',
+          },
+        ],
+      });
+    const data = await collectHealth(
+      options,
+      async (endpoint: string) => {
+        if (endpoint.includes('/actions/runs?'))
+          return { total_count: 1, workflow_runs: [retry] };
+        if (endpoint.endsWith('/attempts/1'))
+          return run(1, { conclusion: 'failure' });
+        if (endpoint.includes('/attempts/1/jobs'))
+          return { jobs: [shard(1), shard(1)] };
+        if (endpoint.includes('/attempts/2/jobs')) return { jobs: [shard(2)] };
+        if (endpoint.startsWith('search/issues?'))
+          return { total_count: 0, incomplete_results: false, items: [] };
+        throw new Error(`Unexpected REST call ${endpoint}`);
+      },
+      async (_exe: string, args: string[]) =>
+        args[0] === 'remote' ? 'git@github.com:kontourai/station.git' : '',
+    );
+    expect(data.reasons).toEqual([]);
+    expect(data.jobs).toMatchObject([
+      { health_run_key: '1:1' },
+      { health_run_key: '1:2' },
+    ]);
+    const snapshot = buildSnapshot(data, options);
+    expect(snapshot.setupVsTest['fast-checks shard'].setupStepMinutes).toEqual({
+      'dependencies:ci': { count: 2, median: 2, p90: 2 },
+    });
+  });
+
   it('counts only PR merges touching review-ledger files from git log', () => {
     const log =
       '\x1efix: one (#3102)\n\nA\tdocs/learn/review-ledger/a.json\nM\tdocs/learn/review-ledger/b.json\n\x1efix: two (#3103)\n\nA\tdocs/learn/review-ledger/c.json\n\x1eautomation\n\nA\tdocs/learn/review-ledger/d.json\n\x1eother (#3104)\n\nM\tscripts/foo.mjs\n';

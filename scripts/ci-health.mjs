@@ -456,14 +456,26 @@ const setupSteps = {
   checkout: /^Run (?:actions|useblacksmith)\/checkout@\S+$/,
   'dependencies:ci': /^Run npm run dependencies:ci$/,
 };
+const timed = (row) =>
+  typeof row.started_at === 'string' &&
+  typeof row.completed_at === 'string' &&
+  time(row.completed_at) >= time(row.started_at);
+
 export function setupMetrics(jobs) {
   const families = new Map();
   for (const job of jobs.filter(executed)) {
     const family = shardFamily(job.name);
-    if (!family || !job.steps?.length) continue;
-    const steps = job.steps.filter(
-      (s) => s.started_at && s.completed_at && s.conclusion !== 'skipped',
-    );
+    if (!family || !job.steps?.length || !timed(job)) continue;
+    // Step numbers are local to a job. Two checkouts can share a display name.
+    const seen = new Set();
+    const steps = job.steps.filter((s) => {
+      if (s.conclusion === 'skipped' || !timed(s)) return false;
+      const key =
+        s.number ?? JSON.stringify([s.name, s.started_at, s.completed_at]);
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
     const testMinutes = steps
       .filter(
         (s) =>
@@ -486,13 +498,7 @@ export function setupMetrics(jobs) {
       const steps = samples.flatMap((s) => s.steps);
       const setupStepMinutes = {};
       for (const [label, pattern] of Object.entries(setupSteps)) {
-        const minutes = steps
-          .filter(
-            (s) =>
-              pattern.test(s.name) &&
-              time(s.completed_at) >= time(s.started_at),
-          )
-          .map(duration);
+        const minutes = steps.filter((s) => pattern.test(s.name)).map(duration);
         if (minutes.length) setupStepMinutes[label] = distribution(minutes);
       }
       return [
@@ -1166,9 +1172,13 @@ export async function collectHealth(
           'jobs',
         );
         const key = `${run.id}:${attempt}`;
-        // The API returns steps with jobs; retain at most 20 per family.
-        for (const job of attemptJobs)
+        // Overlapping REST pages can repeat a job and displace a real sample.
+        const seen = new Set();
+        for (const job of attemptJobs) {
+          if (job.id != null && seen.has(job.id)) continue;
+          seen.add(job.id);
           collectedJobs.push({ ...job, health_run_key: key });
+        }
         collectedRuns.push({
           ...detail,
           run_attempt: attempt,

@@ -91,6 +91,15 @@ export function galleryCoverage({
   const screens = coveredByAll
     ? 'all'
     : [...new Set(paths.flatMap(({ screens: names }) => names))].sort();
+  // These become both shell text and comma-separated arguments. An empty
+  // name would turn a one-screen selection into an unrestricted command.
+  if (
+    screens !== 'all' &&
+    screens.some((name) => !/^[a-z0-9][a-z0-9-]*$/.test(name))
+  )
+    throw new Error(
+      'Invalid Gallery screen ID in tests/gallery-screen-sources.json',
+    );
   const commands =
     screens === 'all'
       ? captureCommands(null)
