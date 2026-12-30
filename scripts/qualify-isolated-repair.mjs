@@ -17,6 +17,7 @@ import { parseArgs } from 'node:util';
 import { runCodexDockerWorker } from '@kontourai/flow-agents/docker-worker';
 import { startProviderProxy } from '@kontourai/flow-agents/provider-broker';
 import { execFileSyncBounded } from './lib/bounded-capture.mjs';
+import { pretendProvider } from './lib/pretend-provider.mjs';
 
 const hash = (bytes) => createHash('sha256').update(bytes).digest('hex');
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -68,40 +69,6 @@ const input = join(temporary, 'input');
 const credentials = join(temporary, 'credentials');
 const oracle = join(temporary, 'oracle');
 const artifacts = join(output, id);
-function responseEvents(item, sequence) {
-  const response = {
-    id: `resp_qualification_${sequence}`,
-    object: 'response',
-    status: 'completed',
-    model: 'station-repair-fixture',
-    output: [item],
-    usage: {
-      input_tokens: 1,
-      output_tokens: 1,
-      total_tokens: 2,
-      input_tokens_details: { cached_tokens: 0 },
-    },
-  };
-  return [
-    {
-      type: 'response.created',
-      response: { ...response, status: 'in_progress', output: [] },
-    },
-    {
-      type: 'response.output_item.added',
-      output_index: 0,
-      item: {
-        ...item,
-        arguments: item.arguments === undefined ? undefined : '',
-      },
-    },
-    { type: 'response.output_item.done', output_index: 0, item },
-    { type: 'response.completed', response },
-  ]
-    .map((event) => `event: ${event.type}\ndata: ${JSON.stringify(event)}\n\n`)
-    .join('');
-}
-
 let broker;
 let networkId;
 let result;
@@ -166,71 +133,16 @@ json.dump({'host_paths_absent': True, 'ambient_credential_channels_absent': True
   )[0];
   assert.equal(admitted.Id, networkId);
   assert.equal(admitted.Internal, false);
-  let forwarded = 0;
   broker = await startProviderProxy({
     apiKey: syntheticCredential,
     model: 'station-repair-fixture',
     reasoningEffort: 'medium',
     maxRequests: 4,
-    fetchImpl: async (url, request) => {
-      assert.equal(url, 'https://api.openai.com/v1/responses');
-      assert.equal(
-        request.headers.authorization,
-        `Bearer ${syntheticCredential}`,
-      );
-      const body = JSON.parse(request.body);
-      assert.equal(JSON.stringify(body).includes(syntheticCredential), false);
-      forwarded += 1;
-      let item;
-      if (forwarded === 1) {
-        const tool = body.tools?.find(
-          (candidate) =>
-            candidate.type === 'function' &&
-            ['exec_command', 'shell_command', 'shell'].includes(candidate.name),
-        );
-        assert.ok(tool, 'The real CLI must offer a known shell tool');
-        const shell = 'echo after > repair.txt';
-        const args =
-          tool.name === 'exec_command'
-            ? { cmd: shell, max_output_tokens: 256 }
-            : tool.name === 'shell_command'
-              ? { command: shell }
-              : { command: ['sh', '-c', shell] };
-        item = {
-          type: 'function_call',
-          id: 'fc_qualification',
-          call_id: 'call_qualification',
-          name: tool.name,
-          arguments: JSON.stringify(args),
-        };
-      } else {
-        assert.equal(
-          forwarded,
-          2,
-          'The fixture permits one command and one final response',
-        );
-        assert.ok(
-          body.input.some((entry) => entry.type === 'function_call_output'),
-          'Completion must follow a real tool result',
-        );
-        item = {
-          type: 'message',
-          id: 'msg_qualification',
-          status: 'completed',
-          role: 'assistant',
-          content: [
-            {
-              type: 'output_text',
-              text: 'Controlled repair completed.',
-              annotations: [],
-            },
-          ],
-        };
-      }
-      return new Response(responseEvents(item, forwarded), {
-        headers: { 'content-type': 'text/event-stream' },
-      });
-    },
+    fetchImpl: pretendProvider({
+      credential: syntheticCredential,
+      shell: 'echo after > repair.txt',
+      say: 'Controlled repair completed.',
+    }),
   });
   const options = {
     image,

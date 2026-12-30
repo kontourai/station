@@ -159,6 +159,17 @@ export interface MemoryRecall {
   notes: { proposalId: string; title: string }[];
 }
 
+/** What deleting a memory does, for the question before it. */
+export interface MemoryDeletionPreview {
+  title: string;
+  /** Goes with the confirmation: nothing is deleted if anything changed since. */
+  revision: string;
+  /** Titles of memories that rest only on this one. */
+  alsoDeleted: string[];
+  /** Titles of memories that rest on it and on something else. */
+  kept: string[];
+}
+
 /** The background block a new session starts with. */
 export interface MemoryBrief {
   /** Null when nothing qualified; no block is injected then. */

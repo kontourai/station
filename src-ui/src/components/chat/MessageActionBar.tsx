@@ -9,6 +9,10 @@ export function MessageActionBar({
   children,
 }: {
   copy?: { label: string; onSelect: () => void };
+  /**
+   * The classic icon. With Details, Fork and Edit and resend are rows of the
+   * message's ⋯: a bubble keeps two buttons beside it, copy and ⋯.
+   */
   fork?: () => void;
   children?: ReactNode;
 }) {

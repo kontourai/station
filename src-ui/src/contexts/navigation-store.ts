@@ -11,18 +11,20 @@ import {
 import {
   adoptDialogFragmentEntry,
   closeReaderChat,
+  closingDialogPage,
   DIALOG_HISTORY_KEY,
   DIALOG_INDEXED_KEY,
   dropClosedReaderChat,
   MOBILE_READER_HISTORY_PREFIX,
   releaseCoveredReaders,
+  restoreClosingDialogPage,
   setCollapsedDialogEntryAdopter,
   withoutDialogStamps,
 } from '../components/dialog-history';
 import { hasChatMessageHash } from '../lib/chat-message-link';
 import { deviceSettingsStore } from '../lib/device-settings-store';
 import { localManagementDestination } from '../lib/local-management-destination';
-import { noteLocationCommitted } from '../lib/page-presses';
+import { noteLocationCommitted, pagePresses } from '../lib/page-presses';
 import {
   type DockMode,
   type NavigationView,
@@ -345,6 +347,30 @@ class NavigationStore {
   private navigationGuardBypass = false;
   private historyIndex = 0;
   private navigationGeneration = {};
+  // A fresh visit can reuse both the URL and the index. Only the push
+  // that left the page may offer it focus on a direct Back.
+  private backFocus?: {
+    target: string;
+    href: string;
+    index: number;
+    key?: string;
+    presses?: number;
+  };
+
+  /** Consume even when the destination ends up yielding to a dialog. */
+  takeBackFocus(target: string): boolean {
+    const back = this.backFocus;
+    if (back?.presses === undefined) return false;
+    this.backFocus = undefined;
+    return (
+      back.target === target &&
+      back.presses === pagePresses() &&
+      back.href === window.location.href &&
+      back.index === this.historyIndex &&
+      back.key === window.navigation?.currentEntry?.key
+    );
+  }
+
   private guardGeneration = {};
   private navigationHref = '';
   private transcriptChatLinkState: unknown;
@@ -508,6 +534,7 @@ class NavigationStore {
    * `navigate`, `updateParams`, or a `popstate`). */
   private commitState(state: NavigationState, newEntry = false) {
     const href = typeof window === 'undefined' ? '' : window.location.href;
+    if (newEntry) this.backFocus = undefined;
     if (newEntry || href !== this.navigationHref)
       this.navigationGeneration = {};
     this.navigationHref = href;
@@ -584,7 +611,20 @@ class NavigationStore {
     this.notify();
   };
 
-  private commitPoppedRoute(next: NavigationState) {
+  private commitPoppedRoute(next: NavigationState, event: PopStateEvent) {
+    // Only an admitted traversal can deliver focus. A guard's bounce never
+    // gets here, and a push announces itself with a synthetic popstate.
+    const back = this.backFocus;
+    if (back && event.isTrusted) {
+      if (
+        back.presses === undefined &&
+        this.departedHistoryIndex === back.index + 1 &&
+        this.historyIndex === back.index &&
+        window.location.href === back.href
+      )
+        back.presses = pagePresses();
+      else this.backFocus = undefined;
+    }
     const previousProject = this.state.selectedProject;
     this.commitState(next);
     if (next.selectedProject && next.selectedProject !== previousProject)
@@ -592,6 +632,7 @@ class NavigationStore {
   }
 
   private handlePopState = (event: PopStateEvent) => {
+    if (restoreClosingDialogPage(event)) return;
     this.departedHistoryIndex = this.historyIndex;
     if (event.isTrusted) dropClosedReaderChat(this.navigationHref);
     const browserDelta = observeStationHistoryPop(event);
@@ -603,7 +644,7 @@ class NavigationStore {
       const from = this.navigationHref;
       const direction = this.traversalDirection(targetIndex);
       if (targetIndex !== undefined) this.historyIndex = targetIndex;
-      this.commitPoppedRoute(this.parseUrl());
+      this.commitPoppedRoute(this.parseUrl(), event);
       commitRouteChange(this.notifyListeners, { from, direction });
       return;
     }
@@ -719,7 +760,7 @@ class NavigationStore {
       const from = this.navigationHref;
       const direction = this.traversalDirection(targetIndex);
       if (targetIndex !== undefined) this.historyIndex = targetIndex;
-      this.commitPoppedRoute(newState);
+      this.commitPoppedRoute(newState, event);
       commitRouteChange(this.notifyListeners, { from, direction });
       return;
     }
@@ -730,6 +771,7 @@ class NavigationStore {
     // restore delta from the wrong place. A dialog layer shares the index of
     // the entry beneath it, so for that traversal this assigns what it had.
     if (targetIndex !== undefined) this.historyIndex = targetIndex;
+    if (event.isTrusted) this.backFocus = undefined;
     this.commitState(newState);
   };
 
@@ -1093,6 +1135,8 @@ class NavigationStore {
     options?: {
       preserveChatProjectDefault?: boolean;
       transcriptChatLink?: boolean;
+      /** The source page can reclaim focus on a direct Back from this push. */
+      focusOnBack?: string;
       /**
        * Replace the current history entry instead of adding one. For a
        * navigation that only resolves where the entry should have pointed (a
@@ -1215,9 +1259,20 @@ class NavigationStore {
       url.searchParams.get('chat') !== messageChat
     )
       url.hash = '';
-    const nextIndex = options?.replace
-      ? this.historyIndex
-      : this.historyIndex + 1;
+    const cleanup = closingDialogPage();
+    const nextIndex =
+      options?.replace || cleanup?.replacing
+        ? this.historyIndex
+        : this.historyIndex + 1;
+    const backFocus =
+      options?.focusOnBack && !options.replace && !cleanup
+        ? {
+            target: options.focusOnBack,
+            href: window.location.href,
+            index: this.historyIndex,
+            key: window.navigation?.currentEntry?.key,
+          }
+        : undefined;
     const currentHistoryState = window.history.state;
     const nextHistoryState = withoutDialogStamps(currentHistoryState ?? {});
     nextHistoryState[NAVIGATION_INDEX_KEY] = nextIndex;
@@ -1248,8 +1303,9 @@ class NavigationStore {
     // Likewise `main`'s page stamp: it says what the entry being LEFT showed.
     // The region model stamps the destination itself when it is `/`.
     delete nextHistoryState[MAIN_PAGE_HISTORY_KEY];
-    if (options?.replace) {
+    if (options?.replace || cleanup) {
       window.history.replaceState(nextHistoryState, '', url.toString());
+      cleanup?.commit(nextHistoryState, url.href);
       if (!nextHistoryState[DIALOG_HISTORY_KEY]) markStationHistoryPage();
     } else {
       pushStationHistoryEntry(nextHistoryState, url.toString());
@@ -1263,6 +1319,7 @@ class NavigationStore {
     const next = this.parseUrl();
     const previousProject = this.state.selectedProject;
     this.commitState(next, true);
+    this.backFocus = backFocus;
     if (
       !options?.preserveChatProjectDefault &&
       next.selectedProject &&
@@ -1318,6 +1375,8 @@ class NavigationStore {
       '',
       url.toString(),
     );
+    const cleanup = closingDialogPage();
+    if (cleanup?.replacing) cleanup.commit(window.history.state, url.href);
     noteLocationCommitted();
     this.commitState(this.parseUrl(), true);
     this.notify();
@@ -1464,6 +1523,7 @@ class NavigationStore {
     projectSlug: string,
     layoutSlug: string,
     options?: {
+      newTask?: boolean;
       openFilePreviewIntent?: OpenFilePreviewIntent;
       /** The Files pane's own row write; absent for any other writer. */
       from?: 'pane';
@@ -1525,7 +1585,15 @@ class NavigationStore {
         }
         return;
       }
-      this.navigate(pathname, previewFields, options);
+      this.navigate(
+        pathname,
+        {
+          ...previewFields,
+          ...(options?.newTask &&
+            layoutSlug === 'tasks' && { compose: 'task', starter: null }),
+        },
+        options,
+      );
     } finally {
       this.nextPreviewIntentFrom = null;
     }

@@ -10,6 +10,7 @@ import { createServer, type IncomingMessage, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { join, resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, test } from 'vitest';
+import { waitForTestChild } from '../../../../scripts/__tests__/helpers/test-process.js';
 import { trackTempDirs } from '../../../../src-server/__test-utils__/temp-dirs.js';
 
 const BIN = resolve(__dirname, '../bin.ts');
@@ -76,45 +77,46 @@ afterEach(async () => {
   await new Promise<void>((done) => server.close(() => done()));
 });
 
-function run(args: string[], apiBase?: string) {
+async function run(args: string[], apiBase?: string) {
   const home = makeTempDir('station-cli-producers-');
-  return new Promise<{ status: number | null; stdout: string; stderr: string }>(
-    (done) => {
-      const child = spawn(
-        process.execPath,
-        [
-          '--import',
-          'tsx/esm',
-          BIN,
-          'telemetry',
-          'producers',
-          ...args,
-          `--api-base=${apiBase ?? base}`,
-          `--credential=${CREDENTIAL}`,
-        ],
-        {
-          env: {
-            ...process.env,
-            HOME: home,
-            STATION_HOME: home,
-            STATION_ROOT: home,
-            STATION_API_CREDENTIAL: '',
-          },
-          stdio: ['ignore', 'pipe', 'pipe'],
-          windowsHide: true,
-        },
-      );
-      let stdout = '';
-      let stderr = '';
-      child.stdout.on('data', (chunk) => {
-        stdout += String(chunk);
-      });
-      child.stderr.on('data', (chunk) => {
-        stderr += String(chunk);
-      });
-      child.on('close', (status) => done({ status, stdout, stderr }));
+  const child = spawn(
+    process.execPath,
+    [
+      '--import',
+      'tsx/esm',
+      BIN,
+      'telemetry',
+      'producers',
+      ...args,
+      `--api-base=${apiBase ?? base}`,
+      `--credential=${CREDENTIAL}`,
+    ],
+    {
+      env: {
+        ...process.env,
+        HOME: home,
+        STATION_HOME: home,
+        STATION_ROOT: home,
+        STATION_API_CREDENTIAL: '',
+      },
+      stdio: ['ignore', 'pipe', 'pipe'],
+      windowsHide: true,
     },
   );
+  let stdout = '';
+  let stderr = '';
+  child.stdout.on('data', (chunk) => {
+    stdout += String(chunk);
+  });
+  child.stderr.on('data', (chunk) => {
+    stderr += String(chunk);
+  });
+  const status = await waitForTestChild(
+    child,
+    'station telemetry producers',
+    20_000,
+  );
+  return { status, stdout, stderr };
 }
 
 const producer = {

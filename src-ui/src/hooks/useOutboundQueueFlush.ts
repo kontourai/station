@@ -46,7 +46,8 @@ import {
 } from '../lib/outboundQueueReporting';
 import { loadSendPart, SendPartMissingError } from '../lib/send-parts';
 import { checkServerHealth, probeServerConnection } from '../lib/serverHealth';
-import { describeStationFailure } from '../utils/stationFailure';
+import { mayReachStation, subscribeStationAnswers } from '../lib/stationOnline';
+import { describeStationFailure, saidByStation } from '../utils/stationFailure';
 import {
   getStreamConnectionState,
   subscribeStreamConnectionState,
@@ -260,7 +261,7 @@ export function useOutboundQueueFlush(
             reconcileScope.connection.capabilities.send.state === 'allowed')) &&
         !pageHidden.current &&
         document.visibilityState !== 'hidden' &&
-        navigator.onLine !== false &&
+        mayReachStation() &&
         !sendingHeld();
       if (wasAllowed !== reconciliationAllowed.current)
         availabilityGeneration.current += 1;
@@ -283,7 +284,10 @@ export function useOutboundQueueFlush(
     window.addEventListener('online', onAvailability);
     window.addEventListener('pagehide', onPageHide);
     window.addEventListener('pageshow', onPageShow);
-    const stopListening = subscribeAccessDoubt(onAvailability);
+    const stopAccess = subscribeAccessDoubt(onAvailability);
+    // A local Station can answer after this hook reconnects, with no
+    // browser online event to wake the queue.
+    const stopAnswers = subscribeStationAnswers(onAvailability);
     onAvailability();
     return () => {
       availabilityGeneration.current += 1;
@@ -295,7 +299,8 @@ export function useOutboundQueueFlush(
       window.removeEventListener('online', onAvailability);
       window.removeEventListener('pagehide', onPageHide);
       window.removeEventListener('pageshow', onPageShow);
-      stopListening();
+      stopAccess();
+      stopAnswers();
     };
   }, [reconcileScope]);
 
@@ -317,7 +322,7 @@ export function useOutboundQueueFlush(
         reconciliationAllowed.current &&
         (!connection || connection.isCurrent()) &&
         document.visibilityState !== 'hidden' &&
-        navigator.onLine !== false &&
+        mayReachStation() &&
         // Open who is here: these are the words of whoever wrote them.
         !sendingHeld();
       if (!current()) return;
@@ -481,6 +486,7 @@ export function useOutboundQueueFlush(
                     refusal?.stationEnvelope === true &&
                     (refusal.code === 'inbox_stale_head' ||
                       refusal.code === 'conversation_inbox_full' ||
+                      saidByStation(error) ||
                       isSteerConflictCode(refusal.code))
                   )
                     return {

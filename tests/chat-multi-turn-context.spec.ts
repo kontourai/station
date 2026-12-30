@@ -309,7 +309,9 @@ test.describe('Multi-turn context retention', () => {
         await item.getByRole('button', { name: 'Review', exact: true }).click();
         if (action === 'Use new') await expect(item).toContainText(oldColor);
         await item.getByRole('button', { name: action, exact: true }).click();
-        await expect(review.getByText('Saved.', { exact: true })).toBeVisible();
+        await expect(
+          page.getByTestId('toast-card').getByText('Saved.', { exact: true }),
+        ).toBeVisible();
         const question = `Which color do I use for ${topic}? Check ${action}.`;
         await send(question);
         const matches = () =>
@@ -357,7 +359,9 @@ test.describe('Multi-turn context retention', () => {
       await review
         .getByRole('button', { name: 'Remember', exact: true })
         .click();
-      await expect(review.getByText('Saved.', { exact: true })).toBeVisible();
+      await expect(
+        page.getByTestId('toast-card').getByText('Saved.', { exact: true }),
+      ).toBeVisible();
 
       for (const [mode, label] of [
         ['read-only', 'Don’t remember this chat'],
@@ -435,7 +439,7 @@ test.describe('Multi-turn context retention', () => {
 
     const composer = page
       .locator('#chat-dock, #chat-workspace-pane')
-      .getByPlaceholder(/^Type a message/);
+      .getByPlaceholder(/^Write a message/);
     const transcript = page.getByRole('log', {
       name: 'Conversation transcript',
     });

@@ -84,8 +84,9 @@ export interface EngineInstallTerminalSetup {
   canStop: boolean;
   terminal: EngineInstallTerminalView | null;
   /**
-   * Set when the latest installer ended badly. Absent on a host that does not
-   * classify installer output, and while the installer runs or succeeded.
+   * Set when the latest installer ended badly, or ended with exit code 0 but
+   * downloaded nothing and its program is not there. Absent on a host that does
+   * not classify installer output, and while the installer runs or succeeded.
    */
   failure?: EngineInstallFailure;
   /**
@@ -97,6 +98,47 @@ export interface EngineInstallTerminalSetup {
   /** Set once the latest installer has ended. */
   output?: EngineInstallOutputState;
 }
+
+/** How an installation ended. */
+export interface InstallationResult {
+  exitCode: number | null;
+  failure?: EngineInstallFailure;
+  /** It ended badly, but its program is there now and starts. */
+  installed?: true;
+  /** Somebody stopped it, or Station did. */
+  stopped?: true;
+  /** A person said that it's over, where Station couldn't tell. */
+  cleared?: true;
+  /** Why it never began. */
+  reason?: string;
+}
+
+/**
+ * The one installation of a Station, whatever is installed. Every request that
+ * changes it carries `number`; one that carries another number changes nothing
+ * and is answered with the present record.
+ */
+export interface InstallationRecord {
+  state: 'none' | 'preparing' | 'running' | 'ending' | 'ended';
+  number: string;
+  tool?: { id: string; name: string };
+  terminalId?: string;
+  /** While `ending`: Station can't tell whether the process is gone. */
+  unclear?: true;
+  /** Station's own download, without a process. */
+  download?: true;
+  /** Of those, one that can't be interrupted. */
+  cannotStop?: true;
+  result?: InstallationResult;
+  /** Which of the operator's devices started it. Never sent to a client. */
+  startedFrom?: string;
+}
+
+/** The record as a client reads it. */
+export type InstallationView = Omit<InstallationRecord, 'startedFrom'> & {
+  /** Another of the operator's devices started it. */
+  startedElsewhere?: true;
+};
 
 export interface EngineStationToolsSetup {
   agentSlug: string | null;
@@ -371,15 +413,23 @@ export function compareEngineVersions(a: string, b: string): number {
   return 0;
 }
 
+interface ReviewedTerminalAuthMethod {
+  id: string;
+  name: string;
+  args: string[];
+  helpArgs: string[];
+  requiredHelpText: string;
+}
+
 export interface ACPEngineAuthDescriptor {
-  /** Reviewed built-in CLI login, offered only after its help advertises the required flag. */
-  terminalLogin?: {
-    id: string;
-    name: string;
-    args: string[];
-    helpArgs: string[];
-    requiredHelpText: string;
+  /** Reviewed actions for a login shared by connections on this host. */
+  terminalAccount?: {
+    scope: string;
+    signOut: ReviewedTerminalAuthMethod;
+    signInMethods: ReviewedTerminalAuthMethod[];
   };
+  /** Reviewed built-in CLI login, offered only after its help advertises the required flag. */
+  terminalLogin?: ReviewedTerminalAuthMethod;
   /**
    * A non-interactive command (argv, no shell) documented to report sign-in
    * status. Run only from built-in entries, and only together with
@@ -779,24 +829,37 @@ export function validateACPEngineDescriptor(
       errors.push('auth must be an object');
     } else {
       const auth = entry.auth;
-      if (auth.terminalLogin !== undefined) {
-        const login = auth.terminalLogin;
+      if (auth.terminalLogin !== undefined)
+        validateReviewedTerminalAuthMethod(
+          auth.terminalLogin,
+          'auth.terminalLogin',
+          errors,
+        );
+      if (auth.terminalAccount !== undefined) {
+        const account = auth.terminalAccount;
         if (
-          !isObjectRecord(login) ||
-          !isBoundedText(login.id) ||
-          !isBoundedText(login.name) ||
-          !isBoundedText(login.requiredHelpText)
-        )
+          !isObjectRecord(account) ||
+          !isBoundedText(account.scope) ||
+          !Array.isArray(account.signInMethods) ||
+          account.signInMethods.length > 8 ||
+          !auth.statusCommand ||
+          !auth.statusRule
+        ) {
           errors.push(
-            'auth.terminalLogin needs bounded id, name and requiredHelpText',
+            'auth.terminalAccount requires a bounded scope, sign-in methods and a status check',
           );
-        if (isObjectRecord(login)) {
-          boundedStringList(login.args, 'auth.terminalLogin.args', errors);
-          boundedStringList(
-            login.helpArgs,
-            'auth.terminalLogin.helpArgs',
+        } else {
+          validateReviewedTerminalAuthMethod(
+            account.signOut,
+            'auth.terminalAccount.signOut',
             errors,
           );
+          for (const method of account.signInMethods)
+            validateReviewedTerminalAuthMethod(
+              method,
+              'auth.terminalAccount.signInMethods',
+              errors,
+            );
         }
       }
       if (auth.statusCommand !== undefined) {
@@ -835,6 +898,24 @@ export function validateACPEngineDescriptor(
     validateMinimumVersion(entry.minimumVersion, errors);
   }
   return errors;
+}
+
+function validateReviewedTerminalAuthMethod(
+  method: unknown,
+  field: string,
+  errors: string[],
+): void {
+  if (
+    !isObjectRecord(method) ||
+    !isBoundedText(method.id) ||
+    !isBoundedText(method.name) ||
+    !isBoundedText(method.requiredHelpText)
+  ) {
+    errors.push(`${field} needs bounded id, name and requiredHelpText`);
+    return;
+  }
+  boundedStringList(method.args, `${field}.args`, errors);
+  boundedStringList(method.helpArgs, `${field}.helpArgs`, errors);
 }
 
 function validateMinimumVersion(value: unknown, errors: string[]): void {
@@ -897,6 +978,35 @@ export function engineSupportsPlatform(
     !entry.platforms ||
     (entry.platforms as readonly string[]).includes(platform)
   );
+}
+
+/** How Git, a tool beside the engines, gets onto the computer Station runs on. */
+export type GitInstallPlan =
+  /** Station runs it. `asks` names the window that may ask on that computer. */
+  | {
+      how: 'run';
+      command: string;
+      asks?: 'apple' | 'windows' | 'linux';
+      /** The same by hand, for a person who isn't at that computer. */
+      byHand?: string;
+      /** Station runs in a container: what it installs goes with it. */
+      container?: true;
+    }
+  /** A person runs it on that computer; Station notices when Git is there. */
+  | {
+      how: 'copy';
+      command: string;
+      /** Git is there, but Apple's licence for its tools isn't accepted. */
+      why?: 'apple-licence';
+    }
+  /** No known way here: only Git's own download page helps. */
+  | { how: 'guide' };
+
+/** Whether Git works on that computer. */
+export interface GitReadiness {
+  ready: boolean;
+  /** Only when it was asked for and Git is missing. */
+  install?: GitInstallPlan;
 }
 
 /** The install recipe for one host platform (`process.platform` values). */

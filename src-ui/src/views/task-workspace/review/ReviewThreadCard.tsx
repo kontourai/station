@@ -304,6 +304,7 @@ export function ReviewThreadCard({
       data-review-thread={thread.threadId}
       tabIndex={-1}
       className="review-thread"
+      data-row-menu=""
       data-coarse-pointer={coarse || undefined}
       data-review-emphasized={
         review?.emphasizedThread === thread.threadId || undefined
@@ -480,7 +481,10 @@ export function ReviewThreadCard({
             </Button>
           ) : (
             !replying && (
-              <ResponsiveSurfaceActions className="review-thread__footer">
+              <ResponsiveSurfaceActions
+                className="review-thread__footer"
+                data-row-buttons=""
+              >
                 <Button
                   ref={replyTrigger}
                   size="sm"

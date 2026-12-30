@@ -37,8 +37,8 @@ export function ExternalSessionHistory({
   const [provider, setProvider] = useState('');
   return (
     <Dialog
-      title="Third-party history"
-      closeLabel="Close third-party history"
+      title="Import from other tools"
+      closeLabel="Close import from other tools"
       onClose={onClose}
     >
       {!scope ? (

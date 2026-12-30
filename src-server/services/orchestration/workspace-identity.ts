@@ -1,4 +1,5 @@
 import { realpath } from 'node:fs/promises';
+import { withinDeadline } from '../../utils/bounded-async.js';
 import { errorMessage } from '../../utils/error-message.js';
 import { execGit } from '../../utils/git-exec.js';
 import { findGitEntryOnPath } from '../projects/checkout-remote-reader.js';
@@ -54,4 +55,24 @@ export async function resolveWorkspaceIdentity(
       return { kind: 'directory', key: `directory:${root}`, root };
     return { kind: 'unknown', key: UNKNOWN_WORKSPACE_KEY, root };
   }
+}
+
+/**
+ * Where folders really are, or undefined for one that gives no answer in time:
+ * a network drive that hangs must not hold up whoever waits for this.
+ */
+export function resolveFolders(
+  folders: readonly string[],
+  resolve: (folder: string) => Promise<string> = (folder) => realpath(folder),
+  limitMs: number = RESOLVE_TIMEOUT_MS,
+): Promise<(string | undefined)[]> {
+  return Promise.all(
+    folders.map((folder) =>
+      withinDeadline(
+        resolve(folder).catch(() => undefined),
+        limitMs,
+        () => undefined,
+      ),
+    ),
+  );
 }

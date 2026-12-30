@@ -1,3 +1,7 @@
+import {
+  isDetectedEngineApp,
+  isStationAgentIdentity,
+} from '@kontourai/station-contracts/agent-identity';
 import { curatedModelIdentityByCanonicalId } from '@kontourai/station-contracts/model-inventory';
 import {
   type KeyboardEvent,
@@ -18,6 +22,7 @@ import type { AgentModelEntry } from '../../hooks/useAgentModelCatalog';
 import { AGENT_MODEL_LABEL } from '../../hooks/useAgentModelLabel';
 import { useCoarsePointer } from '../../hooks/useCoarsePointer';
 import { useIsMobile } from '../../hooks/useIsMobile';
+import { useMobileVisualViewport } from '../../hooks/useMobileVisualViewport';
 import {
   updateModelPickerPreferences,
   useModelPickerPreferences,
@@ -30,14 +35,18 @@ import {
 } from '../../settings/modelPickerSelection';
 import {
   effortLabel,
+  modelIdentityLabel,
   modelListLabels,
   type SelectableModel,
 } from '../../utils/modelCapabilities';
 import { agentUnavailableReason } from '../agent-runnability';
 import { Button } from '../Button';
-import { BrandIcon } from '../icons/BrandIcon';
 import {
-  AgentGlyph,
+  BrandIcon,
+  hasBundledEngineMark,
+  sameEngineMark,
+} from '../icons/BrandIcon';
+import {
   ArrowDownGlyph,
   CheckGlyph,
   PlusGlyph,
@@ -52,11 +61,13 @@ import { ModelRuntimeOptionFields } from '../ModelRuntimeOptionFields';
 import { ResponsiveDialogSurface } from '../ResponsiveDialogSurface';
 import { ModelCatalogUnavailableState } from '../session/ModelCatalogUnavailableState';
 import { formatContextWindow } from '../session/SessionModelPicker';
+import { StaleModelCatalogNote } from '../session/StaleModelCatalogNote';
 import { Empty, SkeletonList } from '../state';
 import {
   agentModelSections,
   orderAgentModelEntries,
 } from './agentModelSections';
+import { StillAnswering } from './StillAnswering';
 
 const COLLECTIONS = Symbol();
 const PROVIDER_BADGES: Readonly<Record<string, string>> = {
@@ -94,6 +105,43 @@ function moveFocus(event: KeyboardEvent<HTMLElement>, selector: string) {
         : (index + (event.key === 'ArrowUp' ? -1 : 1) + controls.length) %
           controls.length;
   controls[next]?.focus();
+}
+
+function AgentPicture({ entry }: { entry: AgentModelEntry }) {
+  const app = isDetectedEngineApp(entry);
+  const station = isStationAgentIdentity(entry.slug);
+  const engine =
+    !entry.engineId || entry.engineId === 'acp'
+      ? (entry.provenance?.engineId ?? entry.engineId)
+      : entry.engineId;
+  const picture = station ? 'station' : app ? engine : undefined;
+  const explicit = entry.icon?.startsWith('brand:')
+    ? entry.icon.slice(6)
+    : picture;
+  return (
+    <span className="agent-model-picker__picture" aria-hidden="true">
+      <BrandIcon
+        icon={entry.icon}
+        iconUrl={entry.iconUrl}
+        allowSafeImageIcon
+        name={entry.name}
+        engineId={picture}
+        identiconSeed={entry.slug}
+        size={32}
+      />
+      {!app &&
+        engine &&
+        hasBundledEngineMark(engine) &&
+        !sameEngineMark(explicit, engine) && (
+          <BrandIcon
+            className="agent-model-picker__engine-mark"
+            name={entry.engineDisplayName ?? engine}
+            engineId={engine}
+            size={18}
+          />
+        )}
+    </span>
+  );
 }
 
 export function AgentModelPicker({
@@ -156,30 +204,67 @@ export function AgentModelPicker({
     value: string | number | boolean | null | undefined,
   ) => void;
 }) {
-  const [rail, setRail] = useState<RailSelection>(agentSlug);
+  const [viewedSlug, setViewedSlug] = useState(agentSlug);
+  const [collections, setCollections] = useState(false);
+  const rail = collections ? COLLECTIONS : viewedSlug;
   const [railFocus, setRailFocus] = useState<RailSelection>(agentSlug);
   const [query, setQuery] = useState('');
   const [showHidden, setShowHidden] = useState(false);
+  const [showAgents, setShowAgents] = useState(false);
+  const agentListRef = useRef<HTMLElement>(null);
   const [optionsExpanded, setOptionsExpanded] = useState(false);
   const optionId = useId();
   const optionsDrawerId = useId();
   const panelRef = useRef<HTMLDivElement>(null);
-  const [compact, setCompact] = useState(false);
+  const searchRef = useRef<HTMLInputElement>(null);
+  const [layout, setLayout] = useState<'wide' | 'short' | 'tall' | 'keep-pair'>(
+    'wide',
+  );
+  const compact = layout !== 'wide';
   // A phone-width or touch picker keeps 44px targets even in its wider
   // layout (560-768px), as the rest of the composer does there.
   const mobile = useIsMobile();
+  // A phone keyboard can resize the sheet after touch down but before the
+  // browser targets the click. Hold its viewport until that tap completes.
+  const viewport = useMobileVisualViewport();
+  const [pressedViewport, setPressedViewport] =
+    useState<typeof viewport.style>();
+  const releaseFrame = useRef<number | undefined>(undefined);
+  useEffect(
+    () => () => {
+      if (releaseFrame.current !== undefined)
+        cancelAnimationFrame(releaseFrame.current);
+    },
+    [],
+  );
+  const releaseViewport = () => {
+    if (!pressedViewport) return;
+    releaseFrame.current = requestAnimationFrame(() =>
+      setPressedViewport(undefined),
+    );
+  };
   const coarsePointer = useCoarsePointer();
   const touchTargets = mobile || coarsePointer;
   useLayoutEffect(() => {
     const panel = panelRef.current;
     if (!panel || typeof ResizeObserver === 'undefined') return;
     const observer = new ResizeObserver(([entry]) => {
-      if (entry) setCompact(entry.contentRect.width < 560);
+      if (!entry) return;
+      const { width, height } = entry.contentRect;
+      const searching = document.activeElement === searchRef.current;
+      setLayout((previous) => {
+        if (width >= 560) return 'wide';
+        if (height >= 480) return 'tall';
+        // A keyboard resize can arrive between touch down and the click.
+        // Keep a visible pair in place until search takes the space.
+        if (!searching && (previous === 'tall' || previous === 'keep-pair'))
+          return 'keep-pair';
+        return 'short';
+      });
     });
     observer.observe(panel);
     return () => observer.disconnect();
   }, []);
-  const searchRef = useRef<HTMLInputElement>(null);
   const approvalFocusRef = useRef<HTMLButtonElement>(null);
   const selectedRef = useRef<HTMLButtonElement>(null);
   const preferences = useModelPickerPreferences();
@@ -215,17 +300,41 @@ export function AgentModelPicker({
     capabilities
   );
   const hasOptions = !!(hasExpandableOptions || autopilot);
-  const viewed =
-    rail === COLLECTIONS
-      ? undefined
-      : entries.find((entry) => entry.slug === rail);
+  const profile = entries.find((entry) => entry.slug === viewedSlug);
+  const viewed = collections ? undefined : profile;
+  // Leave room for search and models when the keyboard shortens the sheet.
+  const paired =
+    (layout === 'tall' || layout === 'keep-pair') && agents.length === 2;
+  const choosingAgent = compact && !paired && (showAgents || !profile);
+  const collapsed = compact && !paired && !choosingAgent;
   const viewedReason = viewed && agentUnavailableReason(viewed);
-  const candidates = viewed?.models ?? entries.flatMap((entry) => entry.models);
+  const candidates = !profile
+    ? []
+    : collections && !isDetectedEngineApp(profile)
+      ? entries.flatMap((entry) => entry.models)
+      : profile.models;
   const hiddenCount = candidates.filter((model) =>
     preferences.hidden.includes(modelChoiceKey(model)),
   ).length;
   const filters = showHidden ? { ...preferences, hidden: [] } : preferences;
   const visible = visibleModelChoices(candidates, filters, query);
+  const elsewhere =
+    query.trim() &&
+    !loading &&
+    !stale &&
+    !visible.length &&
+    profile &&
+    isDetectedEngineApp(profile)
+      ? agents.find(
+          (entry) =>
+            entry.slug !== profile.slug &&
+            isDetectedEngineApp(entry) &&
+            entry.available !== false &&
+            visibleModelChoices(entry.models, filters, query).some(
+              (model) => model.available !== false,
+            ),
+        )
+      : undefined;
   const owners = new Map(
     entries.flatMap((entry) =>
       entry.models.map((model) => [model, entry.slug] as const),
@@ -242,6 +351,9 @@ export function AgentModelPicker({
       recents.has(modelChoiceKey(model)),
   );
   const browsingCollections = rail === COLLECTIONS && !query.trim();
+  // Whether a model is missing is only known once everybody has answered.
+  const waiting =
+    browsingCollections || loading ? [] : (profile?.stillAnswering ?? []);
   const sections = viewed ? agentModelSections(viewed) : [];
   const groupAcrossAgents = (models: SelectableModel[]) =>
     groupModelsByCanonicalIdentity(models, curatedModelIdentityByCanonicalId);
@@ -253,11 +365,13 @@ export function AgentModelPicker({
     !browsingCollections && !viewed ? groupAcrossAgents(visible) : [];
   const rowsInSection = (section: (typeof sections)[number]) =>
     visible.filter((model) => section.models.includes(model));
-  const selectable = viewed
-    ? sections.flatMap(rowsInSection)
-    : [...favoriteGroups, ...recentGroups, ...searchGroups].flatMap((group) =>
-        group.kind === 'route' ? [group.model] : group.routes,
-      );
+  const selectable = choosingAgent
+    ? []
+    : viewed
+      ? sections.flatMap(rowsInSection)
+      : [...favoriteGroups, ...recentGroups, ...searchGroups].flatMap(
+          (group) => (group.kind === 'route' ? [group.model] : group.routes),
+        );
   const choose = (model: SelectableModel, keepOpen: boolean) => {
     const owner = owners.get(model);
     if (owner !== undefined)
@@ -312,6 +426,18 @@ export function AgentModelPicker({
   useEffect(() => {
     selectedRef.current?.scrollIntoView?.({ block: 'nearest' });
   }, []);
+
+  useLayoutEffect(() => {
+    if (choosingAgent || !compact) {
+      agentListRef.current
+        ?.querySelector(
+          rail === COLLECTIONS
+            ? '[aria-label="Favorites"]'
+            : '[aria-pressed="true"]',
+        )
+        ?.scrollIntoView?.({ block: 'nearest' });
+    }
+  }, [choosingAgent, compact, rail]);
 
   const nameOf = modelListLabels(candidates);
   function renderRow(model: SelectableModel) {
@@ -412,7 +538,9 @@ export function AgentModelPicker({
     navigationStore.navigate(path);
   };
   const pickRail = (next: RailSelection) => {
-    setRail(next);
+    setShowAgents(false);
+    setCollections(next === COLLECTIONS);
+    if (next !== COLLECTIONS) setViewedSlug(next);
     setRailFocus(next);
     setQuery('');
     setShowHidden(false);
@@ -425,6 +553,7 @@ export function AgentModelPicker({
       runtimeOptions={runtimeOptions ?? {}}
       disabled={selectedModel?.available === false || !!confirmation}
       effortPresentation="choices"
+      showDefaultEffort
       agentEngineScoped
       section={section}
       onRuntimeOptionChange={onRuntimeOptionChange}
@@ -434,6 +563,7 @@ export function AgentModelPicker({
     <ResponsiveDialogSurface
       layer={layer}
       panelRef={panelRef}
+      overlayStyle={pressedViewport}
       panelAttributes={{
         'data-agent-model-picker': '',
         'data-compact': compact ? '' : undefined,
@@ -470,6 +600,19 @@ export function AgentModelPicker({
       )}
       <div className="agent-model-picker__body" data-options={hasOptions}>
         <nav
+          ref={agentListRef}
+          onPointerDownCapture={(event) => {
+            if (!compact || event.pointerType !== 'touch' || !event.isPrimary)
+              return;
+            if (releaseFrame.current !== undefined)
+              cancelAnimationFrame(releaseFrame.current);
+            setPressedViewport(viewport.style);
+          }}
+          onPointerUpCapture={releaseViewport}
+          onPointerCancelCapture={() => setPressedViewport(undefined)}
+          onClickCapture={() => setPressedViewport(undefined)}
+          data-collapsed={collapsed || undefined}
+          data-paired={paired || undefined}
           aria-label="Agents"
           className="agent-model-picker__rail"
           onKeyDown={(event) => moveFocus(event, '[data-rail]')}
@@ -483,15 +626,21 @@ export function AgentModelPicker({
             onFocus={() => setRailFocus(COLLECTIONS)}
             onClick={() => pickRail(COLLECTIONS)}
           >
-            <span aria-hidden="true">★</span>
+            <span
+              className="agent-model-picker__rail-symbol"
+              aria-hidden="true"
+            >
+              ★
+            </span>
             <span className="agent-model-picker__rail-label">Favorites</span>
           </Button>
-          {agents.map((entry, index) => {
-            const count = agentModelSections(entry).length;
+          {(collapsed && profile ? [profile] : agents).map((entry, index) => {
+            const previous = agents[index - 1];
             const divider =
-              index > 0 &&
-              agents[index - 1]?.engineDefault === true &&
-              entry.engineDefault !== true;
+              !paired &&
+              previous &&
+              isDetectedEngineApp(previous) !== isDetectedEngineApp(entry);
+            const canExpand = collapsed && !collections;
             return (
               <div key={entry.slug}>
                 {divider && <hr />}
@@ -500,43 +649,67 @@ export function AgentModelPicker({
                   data-rail=""
                   tabIndex={railFocus === entry.slug ? 0 : -1}
                   aria-pressed={rail === entry.slug}
+                  aria-current={entry.slug === agentSlug}
                   aria-label={entry.name}
-                  aria-description={count > 1 ? `${count} sections` : undefined}
+                  aria-description={
+                    isDetectedEngineApp(entry)
+                      ? undefined
+                      : entry.engineDisplayName
+                  }
+                  aria-expanded={
+                    compact &&
+                    !paired &&
+                    entry.slug === viewedSlug &&
+                    !collections
+                      ? choosingAgent
+                      : undefined
+                  }
                   data-unavailable={entry.available === false || undefined}
                   onFocus={() => setRailFocus(entry.slug)}
-                  onClick={() => pickRail(entry.slug)}
+                  onClick={() => {
+                    if (canExpand) {
+                      setShowAgents(true);
+                      setOptionsExpanded(false);
+                    } else pickRail(entry.slug);
+                  }}
                 >
-                  <BrandIcon
-                    icon={entry.icon}
-                    name={entry.name}
-                    engineId={entry.engineId}
-                    size={compact ? 22 : 18}
-                    fallback={<AgentGlyph />}
-                  />
+                  <AgentPicture entry={entry} />
                   <span className="agent-model-picker__rail-label">
                     {entry.name}
                   </span>
-                  {count > 1 && <small aria-hidden="true">{count}</small>}
+                  {entry.slug === agentSlug && (
+                    <CheckGlyph
+                      className="agent-model-picker__check"
+                      aria-hidden="true"
+                    />
+                  )}
+                  {canExpand && <ArrowDownGlyph aria-hidden="true" />}
                 </Button>
               </div>
             );
           })}
-          <details>
-            <summary aria-label="Add an agent">
-              <PlusGlyph aria-hidden="true" />
-            </summary>
-            <Button
-              variant="ghost"
-              onClick={() => goToSetup('/customize/engines')}
-            >
-              Set up an engine
-            </Button>
-            <Button variant="ghost" onClick={() => goToSetup('/agents/new')}>
-              New agent
-            </Button>
-          </details>
+          {!collapsed && (
+            <details>
+              <summary>
+                <span className="agent-model-picker__rail-symbol">
+                  <PlusGlyph aria-hidden="true" />
+                </span>
+                Add an agent or engine
+              </summary>
+              <Button
+                variant="ghost"
+                onClick={() => goToSetup('/customize/engines')}
+              >
+                Set up an engine
+              </Button>
+              <Button variant="ghost" onClick={() => goToSetup('/agents/new')}>
+                New agent
+              </Button>
+            </details>
+          )}
         </nav>
         <section
+          hidden={choosingAgent}
           aria-label="Models"
           className="agent-model-picker__models"
           onKeyDown={(event) => {
@@ -545,11 +718,24 @@ export function AgentModelPicker({
             moveFocus(event, '[data-model-row]:not(:disabled)');
           }}
         >
-          {engineNote &&
+          {profile?.slug === agentSlug &&
+            engineNote &&
             (engineNote.engine || engineNote.connection || engineNote.move) && (
-              <p className="agent-model-picker__engine-note">
+              <p
+                className={
+                  engineNote.move || engineNote.connection
+                    ? 'agent-model-picker__engine-note'
+                    : 'agent-model-picker__engine-note sr-only'
+                }
+              >
                 {engineNote.engine && (
-                  <span className="agent-model-picker__engine">
+                  <span
+                    className={
+                      engineNote.move
+                        ? 'agent-model-picker__engine'
+                        : 'agent-model-picker__engine sr-only'
+                    }
+                  >
                     {engineNote.engine}
                   </span>
                 )}
@@ -573,14 +759,25 @@ export function AgentModelPicker({
               aria-label="Search models"
               placeholder="Search models"
               value={query}
+              onFocus={() =>
+                setLayout((current) =>
+                  current === 'keep-pair' ? 'short' : current,
+                )
+              }
               onChange={(event) => setQuery(event.target.value)}
             />
           </div>
-          {stale && candidates.length > 0 && (
-            <Empty
-              variant="compact"
-              label="Model data could not be refreshed"
-              description="Existing models, if shown, may be out of date."
+          {candidates.length > 0 && (
+            // #6247: the retained catalog's notice hides until the models
+            // it holds change, as in the session picker.
+            <StaleModelCatalogNote
+              stale={stale === true}
+              catalog="agent-models"
+              modelKeys={entries.flatMap((entry) =>
+                entry.models.map(
+                  (model) => `${entry.slug}:${modelChoiceKey(model)}`,
+                ),
+              )}
             />
           )}
           {viewed?.available === false && (
@@ -597,7 +794,7 @@ export function AgentModelPicker({
                           ? '/customize/providers'
                           : viewed.unavailableFix?.kind ===
                               'agent-configuration'
-                            ? '/customize/agents'
+                            ? '/agents'
                             : '/customize/engines',
                       )
                     }
@@ -628,15 +825,37 @@ export function AgentModelPicker({
                 />
               )}
             </>
-          ) : visible.length === 0 ? (
+          ) : visible.length === 0 &&
+            waiting.length > 0 &&
+            !elsewhere ? null : visible.length === 0 ? (
             <Empty
               variant="compact"
               label={
-                query.trim() ? 'No matching models' : 'No models available'
+                !query.trim()
+                  ? 'No models available'
+                  : profile && isDetectedEngineApp(profile)
+                    ? `No model called “${query.trim()}” in ${profile.name}.`
+                    : 'No matching models'
+              }
+              className={
+                elsewhere ? 'agent-model-picker__elsewhere' : undefined
               }
               description={query.trim() ? undefined : viewedReason}
               action={
-                query.trim() ? undefined : (
+                elsewhere ? (
+                  <Button
+                    variant="ghost"
+                    tone="link"
+                    onClick={() => {
+                      setViewedSlug(elsewhere.slug);
+                      setRailFocus(elsewhere.slug);
+                      setCollections(false);
+                      searchRef.current?.focus();
+                    }}
+                  >
+                    Found in {elsewhere.name}
+                  </Button>
+                ) : query.trim() ? undefined : (
                   <Button
                     variant="ghost"
                     onClick={() => goToSetup('/customize/engines')}
@@ -662,6 +881,7 @@ export function AgentModelPicker({
           ) : (
             renderAcrossAgents(searchGroups)
           )}
+          {waiting.length > 0 && <StillAnswering sources={waiting} />}
           {hiddenCount > 0 && (
             <Button
               variant="ghost"
@@ -671,15 +891,19 @@ export function AgentModelPicker({
             </Button>
           )}
         </section>
-        {hasOptions && (!compact || optionsExpanded) && (
+        {hasOptions && !choosingAgent && (!compact || optionsExpanded) && (
           <aside
             id={optionsDrawerId}
             className="agent-model-picker__options"
             aria-label="Model options"
           >
             {defaultForNewChats && (
-              <small className="agent-model-picker__meta-note">
-                Default for new chats · {defaultForNewChats}
+              <small
+                className="agent-model-picker__meta-note"
+                aria-hidden={viewed?.slug !== agentSlug || undefined}
+              >
+                Default for new chats ·{' '}
+                {modelIdentityLabel(defaultForNewChats, selectedAgent?.models)}
               </small>
             )}
             {optionFields('options')}
@@ -720,7 +944,10 @@ export function AgentModelPicker({
                 className="agent-model-picker__summary-toggle"
                 aria-expanded={optionsExpanded}
                 aria-controls={optionsDrawerId}
-                onClick={() => setOptionsExpanded((open) => !open)}
+                onClick={() => {
+                  setShowAgents(false);
+                  setOptionsExpanded((open) => !open);
+                }}
               >
                 <span>{effortPillLabel}</span>
                 <ArrowDownGlyph

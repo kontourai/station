@@ -86,10 +86,14 @@ export default function PromptLinkDelivery({
       () => showChatPageOrDock(() => setDockState(true)),
       COLD_LOAD_FRAMES,
     ).then((taken) => {
-      if (!taken) toastStore.show("Couldn't open Chat. Open the link again.");
+      if (!taken)
+        toastStore.show("Couldn't open Chat. Open the link again.", {
+          tone: 'error',
+        });
       else if (kept)
         toastStore.show(
           'Kept your open draft. Clear it, then open the link again.',
+          { tone: 'warning' },
         );
       else {
         // One notice about the text: what was taken out of it, and how much of
@@ -100,18 +104,22 @@ export default function PromptLinkDelivery({
         if (draft.cleaned && long)
           toastStore.show(
             `Hidden text was removed from this link's draft. Read all ${lines} lines first.`,
+            { tone: 'warning' },
           );
         else if (draft.cleaned)
           toastStore.show(
             "Hidden characters or long gaps were removed from this link's text.",
+            { tone: 'warning' },
           );
         else if (long)
           toastStore.show(
             `This link's draft has ${lines} lines. Read all of it before you start.`,
+            { tone: 'warning' },
           );
         if (draft.projectUnreadable || (draft.projectSlug && !project))
           toastStore.show(
             "Couldn't use the link's Project. Choose one in the draft.",
+            { tone: 'warning' },
           );
       }
       onSettled();

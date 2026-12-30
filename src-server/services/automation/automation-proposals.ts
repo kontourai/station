@@ -1164,6 +1164,8 @@ function parseProposer(value: unknown): AutomationProposer | undefined {
           principal: {
             id: principal.id as string,
             elevationEligible: principal.elevationEligible as boolean,
+            // RD-1: proposed from a turn sent without owner standing.
+            ...(principal.narrowed === true ? { narrowed: true as const } : {}),
           },
         }
       : {}),

@@ -13,6 +13,7 @@ import { expect, type Page } from '@playwright/test';
 import {
   agentConnectionFixture,
   modelConnectionFixture,
+  stationToolReads,
 } from './helpers/connection-fixtures';
 import { E2E_STATION_COMPATIBILITY } from './helpers/current-station-contract';
 import { rejectUnexpectedFixtureRequest, test } from './helpers/fixture-audit';
@@ -151,12 +152,22 @@ const THIS_DEVICE = {
 
 /** Reads whose answer never changes in these journeys, each in its route's envelope. */
 const STATIC_READS: Readonly<Record<string, unknown>> = {
+  ...stationToolReads,
   '/api/knowledge/status': {
     success: true,
     data: {
       vectorDb: null,
       embedding: null,
       stats: { totalDocuments: 0, totalChunks: 0, projectCount: 0 },
+    },
+  },
+  '/api/knowledge/roots': { success: true, data: [] },
+  '/api/knowledge/capabilities': {
+    success: true,
+    data: {
+      canManageSources: true,
+      canAttachLegacy: true,
+      canCheckHostPaths: true,
     },
   },
   '/api/system/identity': {
@@ -487,6 +498,15 @@ async function seedRoutes(
       const path = new URL(request.url()).pathname;
       if (request.method() === 'GET' && Object.hasOwn(ACP_READS, path)) {
         await route.fulfill(json(ACP_READS[path]));
+        return;
+      }
+      if (request.method() === 'GET' && path === '/acp/installation') {
+        await route.fulfill(
+          json({
+            success: true,
+            data: { state: 'none', number: 'fixture.1' },
+          }),
+        );
         return;
       }
       // Home's engine cards ask whether this person may start an installer.

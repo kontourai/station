@@ -31,6 +31,7 @@ import {
   type ExecutionTargetExecutionDependencies,
   executeForegroundMessage,
 } from '../../../services/execution-target/execution-target-execution.js';
+import { LOCAL_OPERATOR_PRINCIPAL_ID } from '../../../services/identity/principal-resolver.js';
 import { EventBus } from '../../../services/orchestration/event-bus.js';
 import { EventStore } from '../../../services/orchestration/event-store.js';
 import { OrchestrationService } from '../../../services/orchestration/orchestration-service.js';
@@ -47,7 +48,7 @@ import { createConversationRoutes } from '../../chat/conversations.js';
  * foreground start of that conversation seeds the engine with it, and a
  * later Agent/engine handoff still carries it.
  */
-const OWNER = 'import-qualification-owner';
+const OWNER = LOCAL_OPERATOR_PRINCIPAL_ID;
 const ENVIRONMENT = 'import-qualification-station';
 const CARRIED_ONLY = 'CARRIED-FROM-SOURCE-5521';
 const FIRST_MESSAGE = 'Pick up where the other Station left off.';

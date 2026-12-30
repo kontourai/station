@@ -170,7 +170,7 @@ You can also find it again in **Chats** by its task description. On a hosted
 Station, the task shows the receiving Station, status
 and read-only text replies. Long replies can show a partial answer.
 Where paired chats are served, open the task in **Chats** to reply on the receiving
-Station. Open **Details** (or **This chat** in the classic dock) and look
+Station. Open **Details** and look
 under **Task** for the original status, session ID and evidence.
 The receiver must be reachable and allow this connection to read
 and continue the conversation. Read access alone leaves the transcript
@@ -318,12 +318,18 @@ and the [bridge design](../design/chat-composer.md#paired-station-foreground-cha
 
 ### What a paired device may do, and full access
 
+On a personal Station, first check whose device it is. Your own device
+acts as you within the access you gave it. A device tied to somebody else
+opens only that person's own records and the shared work their roles allow.
+A device still waiting for you to confirm it is yours cannot use your access.
+Check **Needs you** for a sign-in that needs your answer.
+
 A paired device holds scopes: `orchestration:read`, `orchestration:operate`,
 `terminal:operate`, and the elevated ones the operator adds to an
 already-paired device, or keeps when approving a request that asked for
-`coding:exec` or `approval:full-access`, as the Station app does (**Limit
-access** leaves them out; `station environment access scopes` lists them all
-with their meanings). The operator can change them per device on the Station's
+`coding:exec` or `approval:full-access`, as the Station app does (they stay off
+unless the operator ticks them under **Change**; `station environment access
+scopes` lists them all with their meanings). The operator can change them per device on the Station's
 own host, or explicitly grant `access:devices` to an already-paired administrator.
 One of the owner's own devices that already has a host shell can also change
 ordinary devices' access, with the host browser's limits
@@ -345,9 +351,13 @@ station environment access scope <device> --remove approval:full-access
 Open the Station menu, choose **Manage Station → Devices with access** and
 choose **Change access** for the device. Changing the base level keeps extra
 permissions. **Participate in shared Projects** replaces them with read and
-operate only. The panel uses its authenticated credential. A client with
+operate only. The panel uses its authenticated credential. A client admitted to device management with
 **Manage device access** (`access:devices`) can administer devices remotely.
-Only the operator can grant or remove that permission; **Skip approval prompts**
+Only the Station owner can approve a device as their own. An approver
+acting for somebody else cannot change an owner's device or give another
+device more access than the approver holds.
+Only the operator can grant or remove **Manage device access**.
+**Skip approval prompts**
 (`approval:full-access`) alone cannot change device grants. Operator passkey
 sign-in adds inventory access and per-action passkey confirmation for supported
 changes. For Device pairing approval, the approver enters the requesting
@@ -356,9 +366,10 @@ device’s six digits on the consent origin before confirming. See
 
 A device tied to a person (a verified Tailscale identity or an account) is
 also capped by that person's **Station group** (#3557). In **Member**, the
-default, it may use only Standard (`orchestration:read orchestration:operate
-terminal:operate`), whatever else it was granted; in **Admin** it may also
-use `coding:exec`, `approval:full-access`, `access:approve`, `access:devices` and
+default, its effective scope is at most Standard (`orchestration:read
+orchestration:operate terminal:operate`). In **Admin** its effective scope
+can also include `coding:exec`, `approval:full-access`, `access:approve`,
+`access:devices` and
 `consent:decide`. The stored grant is never rewritten, so moving the person
 back to Admin restores it. Moving a person to Member re-authenticates their
 devices' live terminal and voice connections and takes back any full access
@@ -369,9 +380,10 @@ yet. When a Member's device asks for full access, the refusal says the group
 is what stops it and points the operator at People, adding the device's own
 `--add approval:full-access` command only if its grant lacks it too.
 
-Account-bound guest principals remain restricted by their separate route
-allowlist: it excludes device administration even with an Admin group and an
-`access:devices` grant. Use an operator-approved personal Device or the host
+These are ceilings on the credential. On a personal Station, even an
+Admin cannot use a member sign-in for the owner's terminal, Station
+settings or device administration. Account-bound guests also have a
+separate list of permitted routes. Use an operator-approved personal Device or the host
 operator channel. The CLI reports this policy refusal distinctly.
 
 **Full access** (`approval:full-access`) is the scope that lets a device put a
@@ -426,12 +438,12 @@ changing them:
 The scope command prints both lists, and the desktop app shows the same after
 the change.
 
-Only the operator in person or a paired device can give a session full access
-when it starts. A caller that may choose full access but is neither (for
-example an account session that holds the scope) now starts its new sessions
-confined. They run at full access only if a full-access decision is recorded
-for the conversation, and that decision's actor is recorded as unknown, not
-as a device, so revoking a device does not reset it.
+A chat's full access does not carry over to every sender. A turn sent
+from a device that cannot use it runs with normal approvals. A message
+queued or edited on a device with limited access keeps that limit. Steering
+from that device also limits what Station tools can do for the rest of the
+turn. Sending again from a device with more access does not widen the turn
+already running.
 
 ### People, groups and access tokens
 
@@ -441,25 +453,32 @@ lists everyone with a tied device, a group or a token, what each tied device
 may use, and their personal access tokens.
 
 A person's **group** caps every device tied to them. **Member**, the default,
-allows Read, Operate and Terminal. **Admin** also allows `coding:exec`, full
-access, approving other devices and deciding consent requests. A device keeps
+caps the grant at Read, Operate and Terminal. **Admin** raises the ceiling
+to include `coding:exec`, full access, pairing approvals and consent decisions.
+Neither group opens routes reserved for the Station owner. A device keeps
 what it was granted; when its person's group removes part of it, People shows
 the device as **Limited by Member group**. Changing a group needs the operator
 credential: the desktop app's local grant can view People but its changes are
 refused.
 
-When a Member's device asks for full access, the refusal says the Member group
-stops it. The remedy has two steps, not two options: the operator makes the
-person Admin on People, then, if the device's own grant lacks
-`approval:full-access`, runs the host command the refusal prints.
+When a refusal names the Member group, the operator can review the group
+on People and the device's own grant separately. Raising the group ceiling
+does not add `approval:full-access` to the grant or make the device the
+Station owner's.
 
 A **personal access token** (`stp_…`) lets a script or integration act as a
 person, with Read or Read & operate, expiring after 30 days, 90 days, a year, or
-never. It never exceeds what the person's group allows. The operator makes and
-revokes anyone's tokens on People; a person manages their own under **Settings
-→ Pairing → Your access tokens**, from a device tied to them (the
-panel does not appear on other devices). The secret is shown once, when the
-token is made. A person tied by a Station local account can hold tokens too
+never. It never exceeds what the person's group allows. The operator
+manages people's tokens on **People**. The owner can make their own token
+on their phone, tablet or other paired computer under **Settings → Pairing
+→ Your access tokens**. A member whose Settings only shows Appearance and
+Keyboard shortcuts can use the [token API](../reference/api.md#personal-access-tokens)
+from a device tied to them. On People
+the owner's tokens are one entry, **You**, without a group. The secret is shown once, when the
+token is made. A token made from a paired device ends when that device is
+removed or given another owner. Reducing the device's access narrows the
+token too. Restoring access on the device does not widen the token.
+A person tied by a Station local account can hold tokens too
 (#3586): the token acts as the account without a browser session, sees only
 the Projects the account is a member of, and stops working when the account
 is disabled, signed out everywhere or deleted; re-enabling the account does
@@ -546,8 +565,8 @@ and its linked source owners for the current guest boundaries.
 
 Project Rooms support shared discussion, presence, revision-checked notes and
 explicit Agent requests. Each action requires current Project membership and
-independent transport permission. Agent execution also requires current host
-execution permission and a verified Project execution root. Room participation
+independent transport permission. Only the Station's owner runs Agents there, with
+current host execution permission and a verified Project execution root. Room participation
 does not grant general Project mutation, repository setup, fleet access or
 access to private work. Broader execution offers and independent-human
 qualification remain separate work.

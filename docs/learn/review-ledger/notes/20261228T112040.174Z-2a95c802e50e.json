@@ -1,0 +1,25 @@
+{
+  "revision": "c3bd9892af4dadd592a320878c5a193a577876c9",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Searched for claims about repeated creation of a Task. The change makes a repeated request without a description find its Task again, as the Starter Work guide already says (creates or retrieves the exact Task; Retry creation repeats the same request). No other statement on these pages is touched.","inputs":["src-server/services/projects/task-graph-service.ts"]},
+
+    {"path":"docs/architecture/modules/work-and-projects.md","note":"Searched for claims about repeated creation of a Task. The change makes a repeated request without a description find its Task again, as the Starter Work guide already says (creates or retrieves the exact Task; Retry creation repeats the same request). No other statement on these pages is touched.","inputs":["src-server/services/projects/task-graph-service.ts"]},
+
+    {"path":"docs/decisions/ended-task-resume.md","note":"Searched for claims about repeated creation of a Task. The change makes a repeated request without a description find its Task again, as the Starter Work guide already says (creates or retrieves the exact Task; Retry creation repeats the same request). No other statement on these pages is touched.","inputs":["src-server/services/projects/task-graph-service.ts"]},
+
+    {"path":"docs/design/ended-task-resume.md","note":"Searched for claims about repeated creation of a Task. The change makes a repeated request without a description find its Task again, as the Starter Work guide already says (creates or retrieves the exact Task; Retry creation repeats the same request). No other statement on these pages is touched.","inputs":["src-server/services/projects/task-graph-service.ts"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Searched for claims about repeated creation of a Task. The change makes a repeated request without a description find its Task again, as the Starter Work guide already says (creates or retrieves the exact Task; Retry creation repeats the same request). No other statement on these pages is touched.","inputs":["src-server/services/projects/task-graph-service.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Searched for claims about repeated creation of a Task. The change makes a repeated request without a description find its Task again, as the Starter Work guide already says (creates or retrieves the exact Task; Retry creation repeats the same request). No other statement on these pages is touched.","inputs":["src-server/services/projects/task-graph-service.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Searched for claims about repeated creation of a Task. The change makes a repeated request without a description find its Task again, as the Starter Work guide already says (creates or retrieves the exact Task; Retry creation repeats the same request). No other statement on these pages is touched.","inputs":["src-server/services/projects/task-graph-service.ts"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"Searched for claims about repeated creation of a Task. The change makes a repeated request without a description find its Task again, as the Starter Work guide already says (creates or retrieves the exact Task; Retry creation repeats the same request). No other statement on these pages is touched.","inputs":["src-server/services/projects/task-graph-service.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Searched for claims about repeated creation of a Task. The change makes a repeated request without a description find its Task again, as the Starter Work guide already says (creates or retrieves the exact Task; Retry creation repeats the same request). No other statement on these pages is touched.","inputs":["src-server/services/projects/task-graph-service.ts"]},
+
+    {"path":"docs/reference/station-docs.md","note":"Searched for claims about repeated creation of a Task. The change makes a repeated request without a description find its Task again, as the Starter Work guide already says (creates or retrieves the exact Task; Retry creation repeats the same request). No other statement on these pages is touched.","inputs":["src-server/services/projects/task-graph-service.ts"]}
+  ]
+}

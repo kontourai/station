@@ -19,6 +19,7 @@ import { CodexAdapter } from '../../providers/adapters/codex-adapter.js';
 import { createHtmlReplyRoutes } from '../../routes/orchestration/html-replies.js';
 import { createSelectedStationControlMcpServer } from '../../tools/station-control-mcp-server.js';
 import type { ACPProcess } from '../acp/acp-process.js';
+import { LOCAL_OPERATOR_PRINCIPAL_ID } from '../identity/principal-resolver.js';
 import { EventBus } from '../orchestration/event-bus.js';
 import { EventStore } from '../orchestration/event-store.js';
 import { OrchestrationService } from '../orchestration/orchestration-service.js';
@@ -223,15 +224,23 @@ test.each(['acp', 'codex'] as const)(
         }),
       });
     try {
-      const started = service.dispatch({
-        type: 'startSession',
-        input: {
-          threadId,
-          provider,
-          cwd,
-          metadata: { connectionId: 'fixture-acp', agentSlug: 'fixture-acp' },
+      // The Station's owner starts the chat and sends its turn.
+      const started = service.dispatch(
+        {
+          type: 'startSession',
+          input: {
+            threadId,
+            provider,
+            cwd,
+            metadata: {
+              connectionId: 'fixture-acp',
+              agentSlug: 'fixture-acp',
+              userId: LOCAL_OPERATOR_PRINCIPAL_ID,
+            },
+          },
         },
-      });
+        { userId: LOCAL_OPERATOR_PRINCIPAL_ID },
+      );
       await Promise.all([
         started,
         (async () => {
@@ -247,10 +256,13 @@ test.each(['acp', 'codex'] as const)(
           .prepare('SELECT COUNT(*) AS n FROM orchestration_html_reply_pages')
           .get(),
       ).toEqual({ n: 0 });
-      const sent = service.dispatch({
-        type: 'sendTurn',
-        input: { threadId, input: 'Publish a page' },
-      });
+      const sent = service.dispatch(
+        {
+          type: 'sendTurn',
+          input: { threadId, input: 'Publish a page' },
+        },
+        { userId: LOCAL_OPERATOR_PRINCIPAL_ID },
+      );
       await Promise.all([
         sent,
         provider === 'codex'

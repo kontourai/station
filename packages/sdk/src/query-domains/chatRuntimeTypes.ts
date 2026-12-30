@@ -193,6 +193,11 @@ export type OrchestrationCommandInput =
       /** #2312: delete a Draft server-side, for every device. */
       type: 'discardDraft';
       threadId: string;
+    }
+  | {
+      /** Delete a chat for good; only a person may ask. */
+      type: 'deleteConversation';
+      threadId: string;
     };
 
 export interface OrchestrationCommandReceipt {

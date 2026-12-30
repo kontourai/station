@@ -168,6 +168,16 @@ test.each([
       ),
   ],
   [
+    'the latest turn of a finished delegate',
+    () =>
+      getOrchestrationSessionEventWindow(
+        BASE,
+        'delegate:1',
+        { direction: 'newest', turnLimit: 1 },
+        opts,
+      ),
+  ],
+  [
     'one session',
     () =>
       getOrchestrationSessionDetailWindow(
@@ -265,7 +275,7 @@ test('a new place that can call a paired Station is looked at first', () => {
         readFileSync(join(root, path), 'utf8'),
       ),
     )
-    .map((path) => relative(root, join(root, path)))
+    .map((path) => relative(root, join(root, path)).replaceAll('\\', '/'))
     .sort();
   expect(
     places,
@@ -301,4 +311,5 @@ const PLACES: string[] = [
   'hooks/useActiveChatSessionMessaging.ts',
   'hooks/useConversationInboxSnapshot.ts',
   'hooks/useConversationStartTarget.ts',
+  'workspace-panes/agents/DelegateOutcome.tsx',
 ];

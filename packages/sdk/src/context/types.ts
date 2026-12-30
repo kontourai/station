@@ -2,7 +2,7 @@
  * Message context provider interfaces.
  *
  * A MessageContextProvider contributes ambient context that is prepended to
- * outgoing messages (e.g. GPS coordinates, timezone, calendar state).
+ * outgoing messages (e.g. the timezone or attached files).
  *
  * Providers register themselves in contextRegistry on load. The
  * MessageContextContext React context subscribes to changes and composes

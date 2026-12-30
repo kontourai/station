@@ -190,9 +190,8 @@ Use this route for weak-test cleanup, fixture repairs, and performance work. The
 
 The E2E runner confines external-session observation to temporary history roots
 using `STATION_EXTERNAL_CODEX_SOURCE_ROOT`,
-`STATION_EXTERNAL_CLAUDE_SOURCE_ROOT` and `STATION_EXTERNAL_OPENCODE_SOURCE_ROOT`. The `smoke-live` server retains the host's
-CLI authentication configuration so installed-CLI journeys can execute real
-turns. Other suites also isolate the CLI configuration directories. Fixture
+`STATION_EXTERNAL_CLAUDE_SOURCE_ROOT` and `STATION_EXTERNAL_OPENCODE_SOURCE_ROOT`. All browser suites isolate CLI configuration by default.
+Only a named account spec with explicit permission can use the host's sign-in. Fixture
 writers always receive temporary provider directories; never seed test history
 into the host's authenticated CLI home or treat an empty auth directory as
 evidence that the host is logged out.
@@ -221,14 +220,25 @@ captured document
 ([`opencode-serve-fingerprint.test.ts`](../../src-server/providers/__tests__/opencode-serve-fingerprint.test.ts)).
 Re-capture when a new OpenCode version is to be allowlisted.
 
-Real-binary process tests ask for the OpenCode major version they cover
-([`opencode-real-binary.ts`](../../src-server/providers/__tests__/opencode-real-binary.ts)).
-The 1.x ACP probes (`opencode-client-write`, `opencode-project-config`) skip on
-a 2.x `opencode`. `opencode-native.process.test.ts` drives a real 2.x server
-through the real pool. It uses `STATION_TEST_OPENCODE_2_BINARY` when set,
-otherwise `opencode` on `PATH`, and only a version on the allowlist. Each
-skips loudly, with the reason in its title, when no matching binary resolves.
-CI has none, so a skip there is not native evidence.
+A test never runs an engine program because one is installed: that program
+belongs to a person, with their settings and sign-in. Every Vitest run starts
+with a `PATH` that hides them and tells Station's own search to look nowhere
+else (`hideInstalledEngines` in [`vitest.global-setup.ts`](../../vitest.global-setup.ts)),
+so a computer with engines behaves like one without. A test that means a real
+program uses [`real-engine-program.ts`](../../src-server/__test-utils__/real-engine-program.ts),
+which runs only the one a setting names by its full path, with an empty home:
+
+| Setting | Tests |
+| --- | --- |
+| `STATION_TEST_CODEX_BINARY` | `codex-project-config` |
+| `STATION_TEST_OPENCODE_1_BINARY` | `opencode-client-write`, `opencode-project-config` (over ACP) |
+| `STATION_TEST_OPENCODE_2_BINARY` | `opencode-native`, a real 2.x server through the real pool |
+
+Without the setting each skips loudly, with the reason in its title. A setting
+that names an unusable program or another version is an error. CI sets none, so
+a skip there is no evidence about the real engine.
+[`no-installed-engines.test.ts`](../../scripts/__tests__/no-installed-engines.test.ts)
+fails when a test looks for an engine another way.
 
 Use the shared typed factory and assert the rendered engine/model/approval state before exercising that path. A chat titled “Claude” is not evidence that it runs in the external-engine mode. For restored chats, supply the authoritative conversation-open response and the conversation-scoped transcript endpoint; sessionStorage is only a client seed. In a mock API router, declare optional reads with their actual envelopes or a deliberate unavailable response. End an unknown branch with `rejectUnexpectedFixtureRequest` and use the audited `test` fixture so those failures cannot disappear at teardown.
 
@@ -245,7 +255,7 @@ remain unchanged; this cohort does not qualify clock progression or expiry.
 The path attachments `home-initial-authority-corpus.json` and
 `home-refreshed-authority-corpus.json` retain the four selected successful
 response payloads. `home-refresh-request-timing.json` separately retains their
-request start times, the real click time, and native document time origins and
+request start times, the time the pull ended, and native document time origins and
 URLs before and after refresh. Its `completedAt` is observed after corpus
 attachment, not the profiler endpoint or refresh latency. These are selected
 responses, not a complete request census. Timing metadata adds runner-side work;
@@ -281,9 +291,9 @@ qualify native display latency or live provider performance.
 
 The long-transcript and conversation-switch profiles opt into a quiet, open legacy `/events` feed. An empty-data `ping` on the orchestration stream must show Catching up before `orchestration:caughtUp` clears recovery through the production event parser. Both measured phases start after reconnecting, catching-up, unavailable and restored status pills disappear; switching checks settlement at each destination. Streaming also requires the rendered Working status before the first content delta. Receipts record `caughtUpMarkers: 1` and `keepaliveFrames: 1`; establish a fresh baseline rather than comparing these workloads with historical reconnect/catch-up captures. These are settled checkpoints, not proof of uninterrupted health between them. The fixture does not qualify real-server replay, multiplexed transport or reconnect behavior. Explicit outage scenarios keep their own recovery fixtures.
 
-Home also records a separate explicit-refresh phase at each width (`home-refresh` and `home-refresh-mobile`). It starts after the initial session, task, conversation-inventory and supported remote-session reads. The fixture keeps session identity, ordering and timestamps stable while changing a Recent work title and adding one Task. The measured action uses **Refresh recent work**, requires successful responses to requests issued after the actual click from all four sources, the new rendered title and Task, success feedback, and retained draft and refresh-control focus. A held Task-read failure checks that both rows and the draft remain usable while pending and after failure; recovery is checked afterward. Failure and recovery are outside the successful profile. This covers fixture-backed read/render behavior, not backend refresh latency, scroll retention or Inbox refresh.
+Home also records a separate refresh phase at each width (`home-refresh` and `home-refresh-mobile`). It starts after the initial session, task, conversation-inventory and supported remote-session reads. The fixture keeps session identity, ordering and timestamps stable while changing the title of the work its Project offers and adding one Task. The measured action pulls Home down (both widths send synthetic touch input), requires successful responses to requests issued after the pull ended from all four sources, the new rendered title and open-Task count, and the retained draft with its focus. A failed Task read then checks that the rows and the draft stay, marked with their age, and that the read comes back without a press. Failure and recovery are outside the successful profile. This covers fixture-backed read/render behavior, not backend refresh latency, scroll retention or Inbox refresh.
 
-The separate `home-history-mixed-age` group runs the same Home journey with four minute-spaced recent sessions and 996 sessions aged eight to ninety days. Each generated session starts before its last update. The journey checks a visible aged row's date label; its six phase IDs append `-mixed-age`, and receipts record the aged-session count and maximum age. The original recent-history group remains unchanged. Use the same committed fixture on both sides of a comparison; do not compare these timings with recent-only history or interpret a date-heavy workload gain as an application-wide improvement.
+The separate `home-history-mixed-age` group runs the same Home journey with four minute-spaced recent sessions and 996 sessions aged eight to ninety days. Each generated session starts before its last update. Home does not list the aged rows; the group measures reading and sorting them. Its six phase IDs append `-mixed-age`, and receipts record the aged-session count and maximum age. The original recent-history group remains unchanged. Use the same committed fixture on both sides of a comparison; do not compare these timings with recent-only history or interpret a date-heavy workload gain as an application-wide improvement.
 
 For fixture-backed UI diagnosis on a host without the POSIX Station E2E lifecycle, use `npm run test:journeys:profile -- --ui-only --samples=3`. This opt-in lane builds the production UI with source maps, enforces its bundle budget, and owns its preview and Playwright process trees through the platform ownership primitive. It uses a free loopback port, fresh browser fixture credentials, one browser worker, and no retries. It does not start a Station server or use a real account. Unknown fixture requests still fail, and cleanup must settle before a summary is written. Receipts label this lane `fixture-backed-ui-only`, retain the source diff digest, viewport and browser device characteristics, and cannot qualify real-server latency, authentication, physical mobile, or native shells. The existing mobile journeys use mobile-width desktop Chromium, not phone hardware or mobile CPU/network emulation. Three repeats support a diagnostic median, not a p95/p99 claim.
 
@@ -491,6 +501,44 @@ stage in the job summary. A failure confined to the newer release warrants
 investigation before upgrading. A setup failure gives no compatibility
 verdict. Only the version and outcome report is uploaded.
 
+### Weekly engine installers
+
+[Engine installers](../../.github/workflows/engine-installers.yml) asks every
+Monday, and on manual dispatch, whether
+[Station's own install commands](../../scripts/engine-install-check.ts) still
+work. On a fresh macOS, Linux and Windows machine it runs each engine's
+installer as Station does, then checks that Station finds the program and can
+start it; an engine Station has no other start for has to give its version. An
+engine that fails gets one second try in a new home, so a short outage does not
+count. The table also names the engines without an install command there.
+
+**Red does not mean that `main` is broken.** A vendor changed its installer, or
+its server didn't answer. Nothing waits for this workflow: no merge, no queue,
+no Nightly. Main: Health keeps its one ticket, which names the engine, the
+system and the step that failed, and the next green run closes it.
+
+Whoever maintains the engines' installers (`builtin-acp-engines.ts`,
+`native-engine-installs.ts`) looks at that ticket:
+
+1. Start the workflow again by hand, once.
+2. Red again: compare the vendor's instructions with our command and correct
+   ours, with a changed recipe or, for a new launcher on Windows,
+   `windows-cli-invocation.ts`.
+3. The vendor's own command is broken too: say so in the ticket and leave the
+   recipe. The next green run closes it.
+
+The same jobs fetch GitHub's own tool the way Station does and start it
+([`github-tool-check.ts`](../../scripts/github-tool-check.ts)). Red there means a
+new pin in `github-tool.ts`.
+
+The jobs start no sign-in and receive no repository secrets. GitHub enforces
+[`cache-mode: none`](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax#cache-mode)
+for every job, so a manual or scheduled run can neither restore nor save
+Actions caches. The scripts also remove runner settings from the environment
+they pass to installers and engines. **Never run this check on a computer
+somebody uses.** It runs vendors' installers and requires a disposable
+GitHub-hosted runner.
+
 ### Idle weight and request overhead
 
 `npm run perf:station-weight` is the per-PR check for Station's weight at rest
@@ -615,6 +663,8 @@ main push, `PR: CI` still runs its classifier, then
 `scripts/ci-merge-group-verdict.mjs` skips the heavy lane only when the newest
 merge-group run for that exact SHA succeeded, its queue base equals the push's
 `before`, and its `fast-checks` and `Merge-queue regression` jobs succeeded.
+That proof covers one landing only. If an earlier landing is still unproven, the
+lane runs over both ([main landings](#landing-without-the-merge-queue)).
 Direct or admin pushes, pushes carrying several queue entries, and any API
 error or unexpected response keep the classifier's full lane. Every answer an
 ordinary push cannot produce (a failed, refused or unreadable lookup, a
@@ -698,11 +748,23 @@ tracker exists yet.
 A cancelled run is attributed from its jobs' annotations. Only a person's
 cancel ("The run was canceled by @…") and a run superseded in its concurrency
 group ("Canceling since a higher priority waiting request for … exists") write
-nothing. A job GitHub never gave a runner, or whose runner was lost, is
-reported, and so is any cancel whose cause is not recognised, including an API
-cancel by automation, which leaves no annotation. Push and dispatch runs on
-`main` of a watched workflow report too; `Nightly: iOS Rust cache` and the
-push-only `Main: Seatbelt kernel legs` are the push-triggered ones.
+nothing. Main Health reports jobs that never acquired a runner, lost their
+runner or exceeded the job time limit. GitHub may mark a timeout as
+`cancelled`. The tracker identifies it from the maximum execution time
+annotation and quotes the limit. An unexplained cancellation also opens a
+tracker. The one-day hold checks run conclusions only, so it counts
+`failure`, `timed_out` and `startup_failure` but excludes `cancelled` even
+when a job timed out.
+
+Watched workflows also report pushes and manual runs on `main`. For example,
+`Main: Room copy across operating systems` checks whether separate runners can
+exchange a Room copy after a change to the transfer code or workflow.
+For Room copy, Main Health reads the jobs from the triggering attempt. If
+every unsuccessful job was cancelled before any step ran, has no assigned
+runner and carries only GitHub’s hosted runner acquisition failure, Main
+Health warns that Room copy was not checked. It leaves any existing tracker
+unchanged. A failed job alongside that cancellation still opens or updates
+the tracker.
 
 A schedule that stops firing is a failure as well. On every Main: Health run,
 its `overdue-schedules` job reads each watched scheduled workflow's cron from
@@ -715,6 +777,7 @@ an unrelated edit to the file does not postpone detection. GitHub fires
 this repository's schedules late and sparsely (largest gaps measured
 2026-10-17..11-16: 10.8 h for hourly crons, 15.8 h for six-hourly, 28.6 h for
 daily, 170 h for weekly), so the tolerance is 20 h, 20 h, 48 h and 14 days.
+Browser journeys use 30 hours so a missed night is visible before the next run.
 Only a successful scheduled run can close a tracker opened for a missed
 schedule. For the [dependency audit](dependency-security.md), the overdue
 notice preserves the last failure. Recovery requires the npm scan, Cargo scan
@@ -807,13 +870,14 @@ also serve release/Nightly callers and the shared delivery-validation workflow.
 | [`android-test.yml`](../../.github/workflows/android-test.yml) | Android Tests | **Main: Android tests** | after `Main: Android build`; manual dispatch. |
 | [`backlog-priority-policy.yml`](../../.github/workflows/backlog-priority-policy.yml) | Backlog disposition policy | **Repo: Backlog policy** | UTC schedule: `23 13 * * *`; manual dispatch. |
 | [`bubblewrap-kernel.yml`](../../.github/workflows/bubblewrap-kernel.yml) | — | **Tool: bubblewrap kernel legs** | manual dispatch. |
+| [`browser-journeys.yml`](../../.github/workflows/browser-journeys.yml) | Browser journeys result | **Main: Browser journeys** | daily at 07:37 UTC (`37 7 * * *`) and manual dispatch on main. |
 | [`browser-specs.yml`](../../.github/workflows/browser-specs.yml) | Browser specs result | **Tool: Browser specs** | manual dispatch from `main`. |
 | [`build-android.yml`](../../.github/workflows/build-android.yml) | Build Android verification artifact | **Main: Android build** | main pushes (path filtered); manual dispatch. |
-| [`build-ios.yml`](../../.github/workflows/build-ios.yml) | Build iOS verification artifact | **PR: iOS build** | PR events (build skipped for drafts and the release PR); merge queue; main pushes (classifier-filtered: UI-only landings); manual dispatch. |
+| [`build-ios.yml`](../../.github/workflows/build-ios.yml) | Build iOS verification artifact | **PR: iOS build** | PR events (build skipped for drafts and the unarmed release PR); merge queue; main pushes (classifier-filtered: UI-only landings, and native ones the merge queue did not build); manual dispatch. |
 | [`ci-extended.yml`](../../.github/workflows/ci-extended.yml) | CI Extended | **Tool: CI extended** | manual dispatch. |
 | [`ci.yml`](../../.github/workflows/ci.yml) | CI | **PR: CI** | PR events; merge queue; main pushes (heavy lane skipped when the merge queue already verified that exact SHA and base); manual dispatch. |
 | [`container-smoke.yml`](../../.github/workflows/container-smoke.yml) | Container smoke | **Main: Container smoke** | main pushes; manual dispatch. |
-| [`daily-driver.yml`](../../.github/workflows/daily-driver.yml) | Tool: Daily-driver baseline | **Main: Daily-driver baseline** | Tuesdays at 05:17 UTC (`17 5 * * 2`) and manual dispatch. |
+| [`daily-driver.yml`](../../.github/workflows/daily-driver.yml) | Tool: Daily-driver baseline | **Main: Daily-driver baseline** | Tuesdays at 05:17 UTC (`17 5 * * 2`) and manual dispatch, which can also run only the packaged macOS app's start. |
 | [`dated-todo-sweep.yml`](../../.github/workflows/dated-todo-sweep.yml) | Dated TODO sweep | **Repo: Dated TODO sweep** | UTC schedule: `41 4 * * 1`; manual dispatch. |
 | [`dependency-advisory.yml`](../../.github/workflows/dependency-advisory.yml) | Scheduled dependency advisory floor | **Repo: Dependency advisory** | UTC schedule: `23 2,8,14,20 * * *`; manual dispatch. |
 | [`delivery-validation.yml`](../../.github/workflows/delivery-validation.yml) | — | **Delivery validation** | selected after PR core checks; all families after scheduled full qualification. |
@@ -822,6 +886,7 @@ also serve release/Nightly callers and the shared delivery-validation workflow.
 | [`docs-freshness-sweep.yml`](../../.github/workflows/docs-freshness-sweep.yml) | Documentation freshness sweep | **Repo: Docs freshness sweep** | UTC schedule: `37 5 * * *`; manual dispatch. |
 | [`docs-kit.yml`](../../.github/workflows/docs-kit.yml) | Main: Docs kit | **PR: Docs kit** | PR events; merge queue; manual dispatch. |
 | [`ecosystem-packaging.yml`](../../.github/workflows/ecosystem-packaging.yml) | Ecosystem packaging dry-run | **PR: Ecosystem packaging** | reused by `Delivery validation`; manual dispatch. |
+| [`focused-tests.yml`](../../.github/workflows/focused-tests.yml) | — | **Tool: Focused tests** | manual dispatch on main for a public branch of this repository. |
 | [`fresh-home-walkthrough.yml`](../../.github/workflows/fresh-home-walkthrough.yml) | Fresh-home walkthrough | **Nightly: Fresh-home walkthrough** | UTC schedule: `0 10 * * *`; manual dispatch. |
 | [`full-regression.yml`](../../.github/workflows/full-regression.yml) | Hosted full regression | **Main: Full qualification** | reused by `Main: Publish packages`, `Main: Qualification`, `PR: CI`, `Release: Publish`, `Release: Stage`. |
 | [`first-paint-aa.yml`](../../.github/workflows/first-paint-aa.yml) | Cold Home first-paint qualification | **Cold Home first-paint A/A** | Manual dispatch against a pinned main SHA. Ten independent hosted A/A comparisons. |
@@ -833,7 +898,7 @@ also serve release/Nightly callers and the shared delivery-validation workflow.
 | [`issue-lifecycle.yml`](../../.github/workflows/issue-lifecycle.yml) | Issue lifecycle | **Repo: Issue lifecycle** | opened and reopened issues, `needs:reporter` label additions and reporter comments on issues carrying that label. |
 | [`landing-automation.yml`](../../.github/workflows/landing-automation.yml) | Landing automation | **Repo: Landing automation** | PR events; after `PR: CI`. |
 | [`main-guardian.yml`](../../.github/workflows/main-guardian.yml) | — | **Main: Guardian** | after `PR: CI` `push` runs on `main`; manual dispatch. |
-| [`main-health.yml`](../../.github/workflows/main-health.yml) | Main pipeline health | **Main: Health** | after `Nightly`, `Nightly: Gallery`, `Main: Qualification health`, `Main: Container smoke`, `Main: Daily-driver baseline`, `PR: Secret scan`, `Repo: Dependency advisory`, `PR: Security analysis`, `Main: Android tests`, `PR: iOS build`, `Repo: Docs freshness sweep`, `Repo: Backlog policy`, `Repo: Dated TODO sweep`, `Repo: Starved PR report`, `Repo: Duplicate sweep`, `Nightly: Fresh-home walkthrough`, `Nightly: iOS Rust cache`, `Main: Seatbelt kernel legs`, filtered to runs on `main`. |
+| [`main-health.yml`](../../.github/workflows/main-health.yml) | Main pipeline health | **Main: Health** | after `Nightly`, `Nightly: Gallery`, `Main: Qualification health`, `Main: Container smoke`, `Main: Daily-driver baseline`, `Main: Browser journeys`, `Main: Engine compatibility`, `Weekly: Engine installers`, `PR: Secret scan`, `Repo: Dependency advisory`, `PR: Security analysis`, `Main: Android tests`, `PR: iOS build`, `PR: Windows`, `Repo: Docs freshness sweep`, `Repo: Backlog policy`, `Repo: Dated TODO sweep`, `Repo: Starved PR report`, `Repo: Duplicate sweep`, `Nightly: Fresh-home walkthrough`, `Nightly: iOS Rust cache`, `Main: Seatbelt kernel legs`, `Main: Room copy across operating systems`, filtered to runs on `main`. |
 | [`main-qualification.yml`](../../.github/workflows/main-qualification.yml) | Main qualification | **Main: Qualification** | UTC schedule: `17 */6 * * *`; manual dispatch. |
 | [`merge-queue-regression.yml`](../../.github/workflows/merge-queue-regression.yml) | Merge integration | **Diagnostic (manual): Merge integration** | manual full-corpus diagnosis, never a required check; automatic integration belongs to `PR: CI`. |
 | [`native-store-preflight.yml`](../../.github/workflows/native-store-preflight.yml) | Native store credential preflight | **Tool: Native store preflight** | manual dispatch. |
@@ -854,6 +919,7 @@ also serve release/Nightly callers and the shared delivery-validation workflow.
 | [`recover-terminal-capacity-owner.yml`](../../.github/workflows/recover-terminal-capacity-owner.yml) | Recover terminal physical-host capacity owner | **Tool: Recover terminal capacity owner** | manual dispatch. |
 | [`release-advisory.yml`](../../.github/workflows/release-advisory.yml) | Release dependency advisory gate | **Release: Dependency advisory gate** | reused by `Nightly`, tagged staging, protected release publication, manual npm publication and TestFlight. |
 | [`release.yml`](../../.github/workflows/release.yml) | Stage Station release | **Release: Stage** | `v*` tag pushes. |
+| [`room-copy-platforms.yml`](../../.github/workflows/room-copy-platforms.yml) | — | **Main: Room copy across operating systems** | Path-filtered pushes to main and manual runs. |
 | [`seatbelt-kernel.yml`](../../.github/workflows/seatbelt-kernel.yml) | Tool: Seatbelt kernel legs | **Main: Seatbelt kernel legs** | main pushes (path filtered); manual dispatch. |
 | [`secret-scan-controls.yml`](../../.github/workflows/secret-scan-controls.yml) | — | **Tool: Secret scan controls** | manual dispatch. |
 | [`secret-scan.yml`](../../.github/workflows/secret-scan.yml) | Secret Scan | **PR: Secret scan** | PR events, merge queue, main pushes and manual dispatch. |
@@ -861,7 +927,7 @@ also serve release/Nightly callers and the shared delivery-validation workflow.
 | [`source-availability.yml`](../../.github/workflows/source-availability.yml) | Source availability | **Main: Source availability** | main pushes. |
 | [`starved-pr-report.yml`](../../.github/workflows/starved-pr-report.yml) | Starved pull request report | **Repo: Starved PR report** | UTC schedule: `17 * * * *`; manual dispatch. |
 | [`testflight-delivery.yml`](../../.github/workflows/testflight-delivery.yml) | Deliver iOS TestFlight channel | **Release: TestFlight delivery** | reused by `Nightly: Native cohort`, `Nightly: Native staging`, `Release: Stage`, `Release: Internal TestFlight cohort`. |
-| [`windows-pr-verification.yml`](../../.github/workflows/windows-pr-verification.yml) | Windows PR Verification | **PR: Windows** | PR events (floor skipped for drafts and the release PR); merge queue. |
+| [`windows-pr-verification.yml`](../../.github/workflows/windows-pr-verification.yml) | Windows PR Verification | **PR: Windows** | PR events (floor skipped for drafts and the unarmed release PR); merge queue; main pushes (floor skipped when the merge queue already verified that exact SHA). |
 | [`windows-vitest-diagnostic.yml`](../../.github/workflows/windows-vitest-diagnostic.yml) | Windows Full Vitest Diagnostic | **Tool: Windows full vitest diagnostic** | manual dispatch. |
 
 ### Retirement candidates for owner review
@@ -973,8 +1039,8 @@ and the cancelled-run share. Snapshots recorded before those fields show
 
 | Measure | Definition |
 | --- | --- |
-| Merge groups built, failed, failure rate | Distinct queue branches across workflows; a group fails if any workflow run attempt concludes `failure`. Groups with cancelled or timed-out runs have separate counts (which may overlap failed groups). Rate divides failed groups by all built groups, including unfinished groups. |
-| First observed failed jobs | The five most frequent first failures across failed groups. Each queue branch contributes its earliest completed failed or timed-out job across its observed attempts, breaking ties by job ID. Missing job evidence counts as unavailable. This is a triage hint. Check the composed diff and log before attributing a failure. |
+| Merge groups built, failed, failure rate | A queue branch fails if any workflow attempt concludes `failure`. For an iOS build with separate attempts, the same run attempt’s `build-ios-verification` job decides success or failure, including a verdict timeout. Without a decisive verdict, use the workflow conclusion. Groups with cancelled or timed-out runs have separate counts (which may overlap failed groups). Rate divides failed groups by all built groups, including unfinished groups. |
+| First observed failed jobs | The five most frequent first failures across failed groups. Each queue branch contributes its earliest completed failed or timed-out job across its observed attempts, breaking ties by job ID. When the separate iOS verdict decides the outcome, only that job represents the iOS attempt. Missing job evidence counts as unavailable. This is a triage hint. Check the composed diff and log before attributing a failure. |
 | Bot removal to next entry | Minutes from each counted bot removal to the next observed queue entry before the window ends, median and p90. Pending removals contribute no duration. This omits time before removal and excludes PRs without a failed group in the sample. |
 | Integration failures and duration | Failed groups containing the required `Merge-queue regression` job; median/p90 elapsed time of concluded, non-cancelled owning workflow attempts (`run_started_at` to `updated_at`, including runner waits). `ci.yml` owns new candidates only when that exact attempt contains the integration aggregate; its custom run display name does not determine ownership. Legacy integration workflows remain measurable; mixed candidates prefer the new owner without counting both. |
 | PRs with a failed group, bot removals | PR membership from the queue branch, REST run metadata and synthetic commit subjects; `removed_from_merge_queue` events by actor login `github-merge-queue[bot]` for those PRs inside the window. Other bot actors are excluded. Removals within one minute of a merge are excluded. |
@@ -983,7 +1049,7 @@ and the cancelled-run share. Snapshots recorded before those fields show
 | Time with >=18 jobs running | Sweep-line share clipped to `since`–`until`, including idle gaps. Only assigned, non-queued jobs occupy runners; unfinished execution extends to `until`. JSON separates hosted and self-hosted concurrency from the combined inventory. Free-pool comparisons use hosted occupancy. Simultaneous completions precede starts. |
 | Jobs waiting >5 / >20 minutes; OS wait | Shares among attributed executed jobs, known unfinished jobs and cancellations before runner assignment, using observed wait or wait so far and strict thresholds. Linux/Windows/macOS waits have median/p90 minutes; labels containing macOS or Windows identify those systems, other labels count as Linux as in the baseline. |
 | Per PR push / per merge group | Executed jobs, summed runner-minutes, and creation-to-last-completion wall minutes, each median/p90. The baseline approximates a PR push by PR number and ten-minute creation bucket, combining `pull_request` and `pull_request_target` workflows. When a run's `pull_requests` list is empty, its PR comes from the PRs whose head is the run's branch, found by commit and then by branch name: among those created before the run, the ones still open at the run own it, otherwise the latest-created one. A run with no such PR sets `incomplete: true` with a reason naming the run, commit and branch. Queue branches group merge workflows. Groups with fewer than five executed jobs or any unfinished run/job are excluded, so an in-progress merge group is never a completed wall-time sample. |
-| Shard setup versus tests | Up to 20 executed jobs per family: `fast-checks shard`, `Ordinary corpus`, `Process-heavy corpus`. Named test/corpus/regression/shard steps count as tests; installation, planning, downloads and uploads do not. Remaining job duration counts as overhead, including teardown and gaps. This is a step-name estimate, not a profiler measurement. |
+| Shard setup versus tests | Up to 20 executed jobs per family: `fast-checks shard`, `Ordinary corpus`, `Process-heavy corpus`. Named test/corpus/regression/shard steps count as tests; installation, planning, downloads and uploads do not. Remaining job duration counts as overhead, including teardown and gaps. This is a step-name estimate. Within that overhead, `setupStepMinutes` reports median and p90 minutes and sample counts for checkout and `npm run dependencies:ci`. Each timed step counts once per job, including separate executions on reruns. Skipped steps, missing or invalid timings and post-job cleanup do not contribute to those distributions. |
 | Main qualification and recovery | Every available push, scheduled or manual attempt of `Main: Qualification` (including its historical name) on `main`; non-success conclusions count as failed or incomplete. Restore time runs from the first terminal failure's creation to the next successful attempt's update. An episode with no observed success remains unresolved. Repair-step executions are reported separately and do not establish qualification success. |
 | PR merges touching the review ledger | First-parent `origin/main` commits with a PR number in the subject and changed paths under `docs/learn/review-ledger/`; count, median and maximum changed record/note files. A note archive and the loose notes a baseline advance deleted into it (#3394) are not counted; notes the same merge adds are. |
 | Lane ledger | One row per workflow file, normalized job name and event among the capacity population: executed jobs, runner-minutes clipped to the window and their share of the total, median/p90 full job minutes, median/p90 wait minutes (creation to start) of executed jobs, failed or timed-out jobs, and runner-minutes of executed jobs whose run attempt concluded `cancelled` (superseded runs, including legs that finished first). Counters in job names become `N`, so shard and matrix legs share a lane: `X of Y` ranges (`1-2 of 8`, `ordinary-1-of-8`) and numbers standing alone after a space, `(`, `,` or `/` (`shard 3`, `test (1, 4)`, `1/4`). A number joined to a word by a hyphen (`macos-14`, `windows-2022`, `ubuntu-22`), inside a token (`linux-x64`, `ubuntu-22.04`) or leading the name as a stage ordinal (`1 · Source gate`) names a platform or step and stays; a version written after a space, such as `node 20`, is indistinguishable from a counter and merges. Lane runner-minutes sum to the capacity runner-hours. Rows with unfinished or unattributed jobs carry `incomplete: true`; those jobs already make the snapshot incomplete. A lane whose jobs were all cancelled before runner assignment has no row. The top 25 lanes by runner-minutes are kept; the rest fold into one `other` row. |
@@ -1391,9 +1457,72 @@ pull request and confirm its `Decide whether the heavy checks run` step prints
 prints which path it took: `head already verified: cheap`, `not verified:
 heavy` or `status unreadable: heavy`.
 
-The browser step also defers PRs confined to docs, changesets and UI or
-shared test sources. Its base-controlled classifier defaults to running.
-The merge group runs the full smoke before it can pass.
+Every heavy run executes the full browser smoke and the full Windows floor. No
+part of them is left to the merge queue, because the same run has to be enough
+for a landing without it.
+
+### Landing without the merge queue
+
+The checks below work with and without the merge queue. The ruleset decides
+which of them GitHub requires.
+
+**On a pull request** the source publisher sets a second status,
+`Landing proof`. It succeeds only when all of this is true for the exact head:
+
+- One `PR: CI` run holds everything: the sharded affected-test plan valid for
+  that head, all its shards, statics, the browser journeys, the repository
+  source scans, and the cold Home start measured against the merge base. The
+  `fast-checks` job judges that and records it in the step
+  `Record complete landing proof`; the publisher reads only that record.
+- The newest `PR: Windows` run passed its complete floor.
+- The newest `PR: iOS build` run built, or the trusted classifier confirmed that
+  no native input changed.
+
+An empty test selection, no UI build input and no native input are results: the
+plan or classifier says so. A skipped, missing, deferred, cancelled or
+unmeasured part is not. When the plan defers tests to the full regression, the
+status says "provisional". That is the same bound as in the merge queue, and
+not the same as an empty plan. The status stays pending for a fork, for a run from
+before these checks, and while another open pull request on the same commit
+lacks its own proof. Landing does not chase main: a proof stays valid while
+its base is an ancestor of main.
+
+A ruleset can bind a required status to GitHub Actions only as a whole, not to
+one workflow. The governance proof therefore refuses any job outside the reviewed
+publishers that may write statuses or check runs, or that is named like one of
+these statuses ([`ci-workflow-governance.mjs`](../../scripts/ci-workflow-governance.mjs)).
+
+**On main** every push is judged by `Main landing verdict` (`PR: CI`) and
+`Windows landing verdict` (`PR: Windows`). Runs coalesce: one runs, one waits,
+and a newer landing replaces the waiting one. The checked range starts at the
+newest main commit whose verdict was green, so a replaced or red landing stays
+in the range until a later run has passed over it. For commits from before
+these verdicts, the merge queue's proof of that exact commit counts instead.
+[`main-landing-base.mjs`](../../scripts/main-landing-base.mjs) fails the run when
+it cannot prove a starting point. A commit that the merge queue already proved
+is not checked twice, and neither is a direct landing whose files are exactly
+those of the proven pull-request head on the same parent. In both cases an
+earlier landing that is still unproven brings the checks back; Nightly's record
+commits change only generated documentation and do not. The iOS push
+run builds native inputs too, unless the queue already built that commit.
+
+If a push to main fails, Main Guardian records CI failures and Main Health
+opens a tracker for Windows or iOS. The owner coordinates a pause, identifies
+the first failing check in the combined range and lands a repair through the
+same required checks. Verify the repaired range on main before resuming.
+A skipped Windows floor leaves its tracker open.
+
+These verdicts have the same bounds as the merge queue: tests that the plan
+defers belong to the full regression, which a release still needs on its exact
+commit.
+
+`Main cold Home start` measures the start over the whole range when a UI build
+input changed in it. The range may grow by what its landings were allowed: the
+normal allowance each, or, where the owner approved more for a head, what was
+measured on exactly that head
+([`main-first-paint-budget.mjs`](../../scripts/main-first-paint-budget.mjs)).
+Growth beyond that comes from the combination and fails. A failed build,
+browser or lookup fails too, but says that nothing was measured.
 
 On merge groups alone, a failed shard stops its matrix siblings.
 The shards and statics check the public jobs API with
@@ -1422,38 +1551,28 @@ producer is skipped. Ambiguous metadata remains non-passing. Missing or incomple
 source proof remains pending; failed or cancelled source proof remains non-passing. The required-context
 rollout is described in [releasing](releasing.md#qualification-cadence-and-evidence-reuse).
 
-While PR checks run on GitHub's runners, PR source computation has
-repository-wide FIFO ceilings (a
-[paid provider](private-runner-partition.md#choosing-who-runs-ci) has none; each
-run there has its own groups): at most three statics
-jobs and five affected-test shard jobs run across all PRs. Statics use three
-buckets by the PR number's last digit (0, 2, 4 and 6 `even`; 1, 3 and 5 `odd`;
-7, 8 and 9 `third`), so every run of one PR waits in the same bucket. Shards use five shared buckets: the PR number's
-last digit mod 5 plus the shard index, mod 5 (the table is in `ci.yml`), so one
-PR's shards 1 to 4 never share a bucket and every plan's first shard spreads across all
-five; a larger plan's legs 5 to 16 continue the same ring through those five
-buckets, so PR source shard work stays within five running shared slots whatever
-the plan size. A train, a combined PR on a `train/…` branch of this repository,
-uses none of these. Trains have eight shard buckets, four for even and four for
-odd PR numbers (`ci-pr-train-even-a` to `ci-pr-train-odd-d`), and one statics
-bucket for each, so two trains run side by side. Forks and merge groups never
-get them. A queued leg waits as pending (`queue: max`), but GitHub bounds
-that queue at 100 pending jobs per concurrency group and cancels any additional
-job once it is full; legs 5 and up can share a bucket with an earlier leg of
-the same PR. The
+On GitHub's runners, ordinary PRs and trains share ten FIFO slots for
+affected tests. The PR number rotates shards 1–5 through five slots. Shards
+6–10 use the same rotation in a second set, and 11–16 reuse the slots for
+1–6. Each of the two jobs for static checks and browser journeys has its
+own slots. For ordinary PRs each uses three by the PR number's last digit
+(0, 2, 4 and 6 `even`, 1, 3 and 5 `odd`, 7, 8 and 9 `third`). For a train
+(a `train/…` branch in this repository), each uses two by PR number parity.
+Merge groups have independent slots. A
+[paid provider](private-runner-partition.md#choosing-who-runs-ci) gives each
+PR run its own groups. GitHub queues up to 100 pending jobs per group
+(`queue: max`) and cancels additional jobs. The
 release-bot PR (head
 `changeset-release/main` from this repository, opened by
 `station-automation[bot]`) is re-pushed whenever a main push changes what it
 releases, and also on a conflict, unreadable state, a dirty checkout or a probe
-timeout, where it fails open ([releasing](releasing.md#release-procedure)), so its shard and
-statics jobs share one dedicated `ci-pr-release-bot` slot and never enter the
+timeout, where it fails open ([releasing](releasing.md#release-procedure)), so its shards and
+both matrix jobs share one dedicated `ci-pr-release-bot` slot and never enter the
 shared buckets; supersession cancels its older heads as for any PR. A job holds
 its bucket while it waits for a runner. Waiting jobs consume no runner. `pull_request_target` reads these
 groups from the base branch, so a bucket change applies to PR runs created
-after it lands. The three-bucket statics change kept the `odd` and `even`
-names, so runs created before it share those buckets and the ceiling stays
-three; until such a run finishes or is superseded, a PR ending in 7, 8 or 9 can
-hold its old bucket and `third` at once. Different-head
+after it lands. Let older trains finish before admitting a full-width train,
+as the older workflow used separate shard slots. Different-head
 supersession still cancels obsolete source runs, including native FIFO
 `pending` waiters, after rechecking the live PR head and run attempt. A normal
 cancellation request is followed to its observed state. If the same obsolete
@@ -1481,14 +1600,15 @@ A manual `workflow_dispatch` of `PR: CI` remains the explicit diagnostic escape 
 Nightly runs independently. Its hourly decision checks the default six-hour
 minimum publication interval before running lint, all typecheck lanes, native
 boundary checks and deterministic browser smoke against one exact source SHA.
-Those checks are a subset of `fast-checks statics`, which `ci.yml` runs on the
+Those checks span `fast-checks statics` and `fast-checks journeys` in `ci.yml` on the
 exact commit in a `merge_group` run or on a heavy `push` to `main`. The gate
 first looks for that receipt ([`nightly-source-gate-receipt.mjs`](../../scripts/nightly-source-gate-receipt.mjs)):
 either exactly one successful `merge_group` run of `ci.yml` from a
 `gh-readonly-queue/main/` branch at the Nightly source SHA, or—when no
 `merge_group` run exists—exactly one successful `push` run of `ci.yml` on
-`main` at that exact SHA, whose `fast-checks statics` job passed with its
-`ci:fast` and browser-journey steps executed. It then records
+`main` at that exact SHA, with both jobs and their respective `ci:fast`
+and browser steps successful in the same attempt. For older runs both steps
+must have passed in the single statics job. It then records
 that run in a notice and the job summary and skips its own checks; the job,
 its name and its `source_sha` output are unchanged for everything downstream.
 Anything else, including a deploy-ledger or docs-only commit (where
@@ -1576,34 +1696,98 @@ ran when the check was added and may only become shorter. The runner refuses an
 argument it does not know, so `tests/new-chat-provider-managed.spec.ts` without
 `--spec=` runs nothing.
 
+**Tool: Focused tests** runs exact unit test files or one named type check
+on a public branch of this repository. Start the workflow from main.
+
+```sh
+gh workflow run focused-tests.yml --ref main -f branch=feature/example -f files="scripts/__tests__/focused-tests-by-hand.test.ts"
+gh workflow run focused-tests.yml --ref main -f branch=feature/example -f typecheck=typecheck:ui
+```
+
+Separate files with spaces or commas. The planner pins the branch commit
+and accepts only regular test files in that tree. Never name a branch whose
+contents must stay private. Each group lists the commit and a result per
+file in the run summary. A failure leaves the group red, prints up to 200
+lines of diagnostic output in the job log and lets the other files run.
+No artifacts are uploaded. Focused tests share the ordinary Browser specs
+queue and its three Ubuntu runners. Short browser runs can use one more
+Ubuntu runner. Both tools give priority to required checks.
+A passing manual run does not replace the required merge checks.
+
+**Main: Browser journeys** checks public browser specs nightly on one main
+commit. It uses the same selection as **Tool: Browser specs**. Files that
+require accounts, cover private areas or pair Stations stay off public
+runners. Gallery and Android have separate workflows. The public summary
+counts exclusions without listing them.
+
+The product suite runs in three groups. Extended runs separately, and the
+other public suites share a fifth group. At most three free Ubuntu runners
+work at once, after giving waiting pull requests and merge groups priority.
+Each group has 45 minutes for tests. Missing results, blocked cases and
+failed groups turn the run red. The public report omits test titles,
+errors, traces and machine names.
+
+Set `BROWSER_HEALTH_ISSUE` to the number of the issue named
+`Browser journeys: nightly runs`. Each run has one comment, updated on a
+repeat. Main: Health tracks a red run separately and checks for a missed
+schedule. The [known failures](../../scripts/browser-journeys.mjs) record
+the case and observation date. Remove entries as fixes land. Known
+failures stay red. New failures are marked separately.
+
+Before Stable, require an empty known list and one green run covering every
+public spec on the exact release commit. Check the separate private and
+platform results as well. Start it from main with
+`gh workflow run browser-journeys.yml --ref main -f commit=<full-main-sha>`.
+Use a first-parent commit. Re-run all jobs together for a new result.
+A partial retry cannot borrow another attempt's evidence. This workflow
+neither checks pull requests nor authorizes publication.
+
 **Tool: Browser specs** runs browser specs of a branch on GitHub's free machines,
-started by hand:
+started by hand. Use it before one of our own machines when the branch is on
+GitHub and its specs may run there:
 
 ```sh
 gh workflow run browser-specs.yml -f branch=<branch> -f specs="task-first-home settings"
 ```
 
-Without `specs` it runs every spec that may run there, in parts of about ten
-minutes, three at a time. The branch must be in this repository. The result is one
-line for each file: passed, failed with the first failure, skipped or not finished;
-pictures and traces of the failures are its artifacts. It waits while pull requests
-or the merge queue wait for a Linux machine, or for any once all 20 places are
-taken. If they still do after 20 minutes, the
-result begins with **Not run, others needed the machines**, and is red so that it
-never looks like a pass: use **Re-run failed jobs** later. One run goes at a time,
-and a part ends after 35 minutes at most. Whoever started a run watches it; anybody
-with write access may cancel one that hangs, and the next one starts:
+Add `-f short=true` for a small selection that should run alongside a long
+run. This queue runs one request at a time on one Ubuntu runner. Name the
+specs explicitly. After exclusions, deduplication and splitting by suite and
+size, the planner must have one or two parts. A larger plan stops before
+any tests start. Use the ordinary queue for that selection.
+
+- **Ordinary queue** runs up to three Linux parts at once. Omitting `specs`
+  selects every eligible file and can take hours.
+- **Priority** is checked after runner allocation, before planning and again
+  before each part. Both queues give way when a pull request or merge group
+  has waited more than a minute for Linux or, when all 20 places are taken,
+  for any runner. The ordinary queue waits up to 20 minutes before planning
+  and five minutes before a part.
+- **Short queue** also gives way as soon as a merge group is queued or running,
+  even before its jobs appear. It gives way if counting its runner would leave
+  fewer than five of the 20 places free. In each case it exits without waiting.
+  This check sees only this repository's current jobs. Coordinate starts
+  with the CI owner. A running part cannot give its runner back early.
+  A run that gives way is red and marked **Not run**.
+- **Result:** one line for each file: passed, failed with the first failure, skipped,
+  or did not finish. A part with a red file is red too, and the run's page names the
+  red files. Pictures and traces of the failures are its artifacts for seven days.
+  It informs; nothing waits for it.
+- **Title:** the branch and whether you selected specs. The names appear once the
+  plan has left out the private ones.
+- **Left out and only counted**, because the log is public: specs about access,
+  sign-in or devices, those that pair two Stations, and those that need an account.
+
+Whoever started a run watches it. A part ends after 35 minutes at most; anybody
+with write access may cancel a run that hangs, and the next one starts:
 
 ```sh
 gh run list --workflow browser-specs.yml --limit 5
 gh run cancel <run id>
 ```
 
-Specs about access, sign-in or
-devices, those that pair two Stations, and those that need an account are left
-out and only counted, because the log is public.
 [`browser-specs-by-hand.mjs`](../../scripts/browser-specs-by-hand.mjs) splits the
-specs and writes the result. It informs; nothing waits for it.
+specs and writes the result.
 
 The bounded [CI browser installer](../../scripts/install-playwright-browsers.mjs)
 uses the installed Playwright package. Windows runs its advertised CLI binary
@@ -1629,6 +1813,11 @@ generated sources. It uses the TypeScript syntax tree to measure declarations,
 methods, and callbacks, including nested functions. The default ceilings are
 1,000 lines per file and 700 per function. Larger sources have individual
 ceilings in [`source-size-baseline.json`](../../scripts/source-size-baseline.json).
+
+Only sources a branch changes since its common ancestor with `origin/main`
+count. A file or function already over its ceiling that a pull request leaves
+alone never fails that pull request; it counts again once a change touches
+it. Without a common ancestor every source counts.
 
 - **Advisory (`"enforced": false`).** Overages appear in the logs and the
   build continues, including for PRs already armed when the ratchet lands.
@@ -1656,11 +1845,10 @@ including imports and other code, must fit within that ceiling. The source
 file gives up the transferred lines, down to the 1,000-line default. Run
 the update command to record the new paths and measured sizes.
 
-The owner enables enforcement in a follow-up PR when the queue is ready.
-Merge current `origin/main`, run the update command while still in advisory
-mode, set `"enforced": true`, and commit both changes together. Run the
-ratchet again to verify the refreshed snapshot. The advisory base allows
-that refresh, and subsequent branches inherit shrink-only ceilings.
+The owner switches enforcement on once the large pending merges are on main
+(#6136): merge current `origin/main`, run the update command while still in
+advisory mode, and set `"enforced": true` in the same change. Branches that
+start after it lands inherit shrink-only ceilings for the files they change.
 
 ### Pre-push orchestration transfer gate
 
@@ -1908,7 +2096,9 @@ suite runs there as well: output caps, exits and ACP engine terminals without a
 PTY (its PTY restart cases are POSIX-only). So do the terminal session,
 real-socket and retention suites, typing into cmd.exe on ConPTY, their cases
 built on POSIX job control POSIX-only; the history file privacy suite, which
-reads the permissions Windows reports; the saved history suite, which trims
+reads the permissions Windows reports; the private database suite, which
+opens a database in a folder that others may read and checks that Windows then
+shuts them out; the saved history suite, which trims
 while another program holds a history file open; and the agent-run and script-runner
 suite with the launch builder's cases: package managers' batch shims run
 through cmd.exe, and an approved command reaches cmd with its quotes as shown
@@ -2049,8 +2239,9 @@ so it opens the pages people will get.
 
 #### Engines installed on the computer that runs a suite
 
-Except for `smoke-live`, a browser suite never sees the engines installed on
-the computer it runs on. The runner gives its Station and its tests a `PATH`
+By default, every browser suite, including `smoke-live`, uses a temporary
+home, separate configuration folders and a test user name. The runner gives
+its Station and its tests a `PATH`
 without those programs and turns off the lookup in the login shell and the usual
 install folders. It also hides the ways to a real sign-in: the macOS Keychain,
 which is looked up by user name, and variables such as `ANTHROPIC_API_KEY`. Then
@@ -2069,13 +2260,13 @@ requirement where its own metadata lives:
 
 - an E2E spec: `requiresAccount: '<the account>'` on its `tests/e2e-manifest.mjs`
   entry;
-- a core-loop journey: the `requiresAccount` option of `runJourney` in
-  `tests/live/core-loop-journeys.mjs`;
+- a core-loop journey in `CORE_LOOP_ACCOUNT_JOURNEYS` in
+  `scripts/lib/account-requirement.mjs`;
 - the semantic image review in `scripts/usability-feedback.mjs`.
 
 Accounts are absent when `STATION_CI_ACCOUNTS=absent`, or when it is unset and
-`CI=true` or `GITHUB_ACTIONS=true`; `STATION_CI_ACCOUNTS=present` runs them
-anyway, and any other value is refused. The affected workflows set `absent`
+`CI=true` or `GITHUB_ACTIONS=true`. The value `present` declares an available
+account. It does not grant browser tests access. Other values are refused. The affected workflows set `absent`
 explicitly. A declared check is then skipped before it starts (a spec is
 dropped before any Station boots; a journey never begins; the image reviewer
 makes no request), with the reason "requires a signed-in account; disabled in
@@ -2083,12 +2274,24 @@ CI until #2318". It appears under **Disabled in CI (requires account)** in the
 step summary, the coverage coordinator's summary and the latest-E2E manifest
 (`buckets[].disabled`), and the usability report, where its status is
 `DISABLED`. It is not a pass, and it does not make the job exit non-zero;
-`NOT_VERIFIED` from any other cause still exits 2. Outside CI, declared checks
-run as before, except an E2E spec whose manifest entry also says
-`sendsRealTurns: true`. It would send messages on whichever account the machine
-is signed in to, so it runs only with `STATION_CI_ACCOUNTS=present`. Named on
-its own without that, the runner exits 1 before it starts a Station. Declare a check only when it cannot run for want of an
-account, not when a tool is merely missing from the runner.
+`NOT_VERIFIED` from any other cause still exits 2.
+
+A full browser suite leaves account specs out even on a signed-in host. To
+authorize a single `smoke-live` account spec, name it with `--spec` and set
+`STATION_E2E_HOST_SPEC` to its exact manifest path for that invocation only.
+A spec marked `sendsRealTurns: true` also requires `STATION_CI_ACCOUNTS=present`.
+A missing permission or a mixed selection stops the runner with exit 1 before
+Station starts. Keep new stand-in specs in a suite such as `product`. Declare
+an account requirement only if the check needs the login.
+
+The CLI agent, Tauri shell, live walkthrough, terminal and journey runners
+also start children in a private environment. The Tauri build can find the
+installed Rust toolchain. Browser reporters receive their output paths.
+A full core-loop run exercises pairing and lists the engine journeys as disabled.
+For a real turn, name one account journey in `CORE_LOOP_JOURNEYS` and grant that
+same ID through `STATION_E2E_HOST_SPEC` for this invocation. It requires
+`STATION_CI_ACCOUNTS=present` as well. The engine requirement flags alone
+cannot authorize a sign-in.
 
 For a local review using the installed Muse CLI and its configured provider,
 set `UI_REVIEW_BACKEND=muse`. This does not require the CI review API key.
@@ -2282,7 +2485,7 @@ Station's reported `stationName` with the seeded connection's name, `Station E2E
 The Station chip, the Station page and the Connect dialog show the reported name
 ahead of the label the browser saved, so leaving it alone would show the
 container's hostname. This keeps a Docker container's random name out of
-exact-pixel references without changing readiness or device locality. The runner's synthetic status leaves out `externalEngines`, so while the page is Home (`/`) the handler adds the rows a fresh Linux host publishes for Claude Code and Codex, with the product's own install recipes from `native-engine-installs.ts`, unless the status already carries engine rows. The Gallery also answers Home's remote-work read (`GET /api/environments/ssh/sessions`) with the authorized empty inventory and the two engine cards' setup reads (`GET /acp/registry/{claude,codex}/install-terminal`) as an operator with nothing running. Both fixtures are GET-only, so the host's own refusal of those reads would otherwise be photographed as Home. The Home scenes assert that both Install buttons are enabled and that the remote-work read finished unrefused. The child chat scenes advertise `childWorkSteering` on their handshake and return one empty instruction page for their parent and child, because the SDK checks the capability before it asks for history. Screen-specific status fixtures retain their declared scenarios. The conversation
+exact-pixel references without changing readiness or device locality. The runner's synthetic status leaves out `externalEngines`, so while the page is Home (`/`) the handler adds the rows a fresh Linux host publishes for Claude Code and Codex, with the product's own install recipes from `native-engine-installs.ts`, unless the status already carries engine rows. The Gallery also answers Home's remote-work read (`GET /api/environments/ssh/sessions`) with the authorized empty inventory and the two engine cards' setup reads (`GET /acp/registry/{claude,codex}/install-terminal` and `GET /acp/installation`) as an operator with nothing running. Both fixtures are GET-only, so the host's own refusal of those reads would otherwise be photographed as Home. The Home scenes assert that both Install buttons are enabled and that the remote-work read finished unrefused. The child chat scenes advertise `childWorkSteering` on their handshake and return one empty instruction page for their parent and child, because the SDK checks the capability before it asks for history. Screen-specific status fixtures retain their declared scenarios. The conversation
 resync scenarios retain their route fixtures through the screenshot and recovery
 checks, then release them in per-screen cleanup. Unregistering those routes in
 `afterGoto` lets live polling replace the asserted state before it is photographed.
@@ -2438,10 +2641,17 @@ request's layout (#5028). It is not excused, because a pull request that breaks
 a chunk's delivery fails the same way.
 So a break already on `main` does not turn unrelated
 PRs red, while breaking the same screen another way stays red. A crash or
-test-level assertion with no failing screen, a failing screen `main` lacks,
-more than 40 failing screens, an incomplete capture, or an attribution that
-cannot run also stays red; when a tool failed or the capture is incomplete, the
-verdict says the failure was not compared with `main` instead of naming the PR. A PR failure hidden behind an earlier failing
+test-level assertion with no failing screen, a failing screen `main` lacks, an
+incomplete capture, or an attribution that cannot run also stays red; when a
+tool failed or the capture is incomplete, the verdict says the failure was not
+compared with `main` instead of naming the PR. Up to 100 failing screens are all
+compared. Of more, the job compares 100, one for each different failure first. If
+`main` lacks one of the compared failures, that is the PR's. If `main` has them
+all, the job stays red under **Gallery fails on main too**: that shows no fault of
+the PR and does not rule one out, because a shared style or loading change can
+affect a screen that was not compared. Every answer about a sample lists the
+failures it did not compare; review them and capture the relevant screens on both
+revisions. A PR failure hidden behind an earlier failing
 assertion in the same test is not seen until `main` is fixed, a different
 console error on an otherwise identical failure is not distinguished, and the
 excused screens get no pixel report. The base judge is authoritative for honest
@@ -2494,8 +2704,11 @@ the selection. A PR that also changes other Gallery inputs, such as contracts
 or server code, captures only the screens its UI files load, and the job says
 so; Nightly covers what the other inputs reach. A shell, unmapped or deleted UI
 file, no changed UI file, or a selection over 500 screens captures nothing on
-the PR; Nightly covers it. The `full-checks` label, or a selector that fails,
-uses all screens.
+the PR; Nightly covers it. The job is green then, and its summary begins with
+**Gallery: no pictures taken**: it proves nothing about the screens. When the
+capture job runs, the `full-checks` label, a train (a combined PR on a `train/…`
+branch of this repository), or a selector that fails uses all screens. A train
+that changes no Gallery input, such as docs only, skips the job like any PR.
 When none of the selected screens has a reference picture, the comparison passes
 and names them for inspection; an empty baseline still fails.
 Attribution requires the exact requested set of screens and their capture
@@ -2562,6 +2775,7 @@ one still fails its job. The screenshots and traces of failed specs are kept for
 are public, so [`e2e-public-failures.mjs`](../../scripts/e2e-public-failures.mjs)
 leaves out specs about connections, sign-in, devices, approvals and similar areas
 and says only that they are red.
+A suite that stops before its first test is named there as red too.
 [`e2e-public-log.mjs`](../../scripts/e2e-public-log.mjs) does the same for the job
 log: a check that may include such a spec prints counts and names, not its output.
 Reproduce such a failure locally and take it to
@@ -2612,9 +2826,14 @@ photographed, recorded per screen as `uiAudit` in `gallery/capture.json`
   a modal `<dialog>`, or the expanded chat dock. Content behind, or partly
   under, a covering sheet, including the non-modal expanded chat dock, is
   cleared; a user can still tap the visible part of such content, which
-  this check accepts. Scroll position is not credited, so content a user
-  could scroll clear of a bar is still reported (conservative by design);
-  controls the UA does not render, inside a closed `<details>`, are
+  this check accepts. A control under an open list (`role="listbox"`) is
+  cleared too, when only one of the two is in a list and the list takes the
+  press across the whole visible overlap; one that shows through at an edge is
+  reported. For the mobile New chat button over the Inbox list and the
+  closed dock over the content view, the floating action must take the
+  centre hit and the remaining scroll must let every control the list
+  scrolls clear that action. Other bar overlaps still count.
+  Controls the UA does not render, inside a closed `<details>`, are
   skipped; accepted limitation: the sheet test trusts markup, so a bar that
   carries `aria-modal="true"` or the `chat-dock` class is treated as a
   sheet), and, at the touch layout (600px wide or less), targets under 44px. Desktop is exempt from
@@ -2646,8 +2865,10 @@ own sticky header or footer over its own content is reported. A popup is
 open when it is a shown popover or non-modal `<dialog>`, or when a trigger
 outside it has `aria-expanded="true"` and names it (`aria-controls`,
 `aria-owns`, `aria-describedby`) or, controlling nothing else on the page,
-has the matching `aria-haspopup`; a dialog, tooltip or listbox role nobody
-opened is not exempt. Content outside an open modal, and content under a
+has the matching `aria-haspopup`. A listbox is also open while a text field
+outside it points at one of its own options (`aria-activedescendant`), unless
+the field has `aria-expanded="false"` or controls something else. A dialog, tooltip or
+listbox role nobody opened is not exempt. Content outside an open modal, and content under a
 full-viewport scrim while a dialog is shown, is exempt too. A row in a
 scroll area that can bring it fully above the layer is credited as it is
 for the dock. No other scroll position is credited.
@@ -2797,17 +3018,96 @@ loader's original promise separate from the tracing promise React receives.
 This lets a caller reuse its settled promise across mounts. A rejected import
 can be retried through the boundary, which creates a fresh lazy attempt.
 
-When the Station answers again after an outage or a restart, each failed import
-is requested once more, one at a time
-([recoverLazyBoundaries](../../src-ui/src/components/recoverLazyBoundaries.ts)).
-The failure row stays until its import succeeds, and one that fails again keeps
-Retry. A page whose own code failed ([routeLazy](../../src-ui/src/app-shell/route-lazy.ts))
-is retried the same way, and Station never reloads the app for it. A surface
-that loaded and then threw is not retried. The build asks for
-a stylesheet only once, so every retry, by hand or automatic, first fetches the
-ones that failed. The
-[reconnect spec](../../tests/connect-reconnect-banner.spec.ts) covers this with
-text half typed in another field.
+**A late file that does not arrive comes back by itself.** Three pieces share
+the work:
+
+- The build's import helper
+  ([vite-station-parts.mjs](../../scripts/vite-station-parts.mjs)) preloads
+  every script and stylesheet of a late part before the browser's module loader
+  sees it, and asks up to four times. The loader keeps a failure in some
+  browsers, a preload does not. Each file is asked for once when all goes well.
+  Its errors carry a mark, read with `missingFile(error)`
+  ([startup-wait.ts](../../src-ui/src/lib/startup-wait.ts)): `lost` did not
+  arrive, `refused` was answered by somebody without the file, such as a
+  sign-in page, `gone` no longer exists, `stuck` is here but the loader keeps
+  refusing. The page's own stylesheets, which a browser asks for only once, go
+  through the same helper
+  ([startup-styles.ts](../../src-ui/src/lib/startup-styles.ts)). Code that arrived and threw has no mark, and is never retried.
+- Everything on screen that is still missing shares one clock (`planRecovery`):
+  5, 15, 30, then every 60 seconds, at once when the network or the Station is
+  back, and not while the window is hidden. One pass asks for one part at a time
+  ([recoverLazyBoundaries](../../src-ui/src/components/recoverLazyBoundaries.ts))
+  and ends early while nothing answers. A page's own code
+  ([routeLazy](../../src-ui/src/app-shell/route-lazy.ts)) recovers the same way.
+- A start cannot go on without its first files, the shell, Home and Chat.
+  `untilHere` waits for them with one sentence on the start screen. For a file
+  that is `refused`, or when the reloads below are used up or somebody has used the
+  page, the start screen offers **Reload Station** instead. `lookAgain` goes on behind it: after 5, 10,
+  then every 30 seconds, not while the window is hidden, and it opens Station by
+  itself. If not even
+  the entry file arrives, a few lines in the page itself do that
+  ([entry-file-watch.ts](../../packages/cli/src/commands/entry-file-watch.ts)).
+
+A part that is a single file reaches the helper without its address. If it fails,
+the helper asks whether the page's first script still exists; if not, the part
+counts as `gone`.
+
+Station reloads the page only where nothing else helps (`gone`, `stuck`). One
+module decides about every such reload, for the app and for the few lines that
+watch the entry file
+([page-reload.ts](../../packages/shared/src/page-reload.ts)): only once the page
+itself can be fetched, and three times in a run. After that it takes ten minutes,
+or the network or the person coming back, for one more.
+
+Station never reloads a page by itself once somebody has used it: pressed,
+touched, typed, pasted, dropped or scrolled anything, or handed something over
+from another app (`pageIsUsed` in
+[startup-wait.ts](../../src-ui/src/lib/startup-wait.ts)). That lasts until the
+page is left, so no part has to say what it holds. A running app nobody has used
+is reloaded only for `stuck`. Everywhere else the message offers
+**Reload Station**, which always asks first; a `stuck` part is still asked for
+beside it. The first part
+found `gone` also says so once for the whole page (`offerReload` in
+[reload-station.ts](../../src-ui/src/lib/reload-station.ts)), because some parts
+show nothing while they are missing. That notice lies behind an open
+window, so a part whose failure stands in a window of its own uses
+`MissingPart`. Reload a page for a missing part
+with that file's `reloadStation`, never with `window.location.reload()`.
+
+A place that writes its own message gets one finished `action` from
+`LazyBoundary` (`unavailable`): **Retry**, or **Reload Station** where only that
+helps. Use its `label` and `onClick` for the button. `again` asks for the file
+without a word, and is only for a press on something else.
+
+While Station cannot be reached, a part nobody answered for shows one quiet
+line, "Comes back with Station.", instead of **Retry** and **Reload Station**,
+which cannot help then. A part whose own words matter keeps them: a chat row
+still says that a message may not have arrived, and only its **Check** waits.
+
+A new late part uses `LazyBoundary`, or `latePart` when it stands inside
+something people are using, such as a message box: the box and its text stay.
+Each part says what stands there while its file is missing:
+
+| The part | `LazyBoundary` | `latePart` | What people see |
+| --- | --- | --- | --- |
+| opens at a press | `opens` | `inItsWindow` | its own window, by its name: placeholder rows, then "Couldn't load this. Trying again." |
+| fills a place | `surface` | `inItsPlace` | "Couldn't load Logs." with **Retry**, in that place |
+| stands in a frame of its own | none | `missingNotice` | the same sentence, naming the part where no title does |
+| was asked for by nobody | `quiet` | the default | nothing |
+
+A part whose code arrived but failed is not asked for again by itself. It says
+"Couldn't open this." and offers **Retry**.
+
+The [lazy boundary ratchet](../../scripts/lazy-boundary-ratchet.mjs) refuses a
+part that shows nothing while it loads and does not say this. It also counts
+plain `lazy()` parts; that number may only fall.
+
+The [reconnect spec](../../tests/connect-reconnect-banner.spec.ts) covers a
+return with text half typed in another field, and the
+[start spec](../../tests/home-placeholder.spec.ts) holds a first file back. That
+spec also cuts a late file off, keeps it away, removes it and answers it with a
+page. Run it once more with `STATION_UI_JOURNEY_BROWSER=webkit`: the two browsers
+keep a failed file differently.
 
 The live first-run journey observes **Chat actions** and **Chats** by their
 stable `data-lazy-surface` IDs on visible failure rows. An unrelated failure
@@ -2824,8 +3124,8 @@ cover those contracts with controlled loaders and saved failure markup.
 
 #### Gallery app error states and the after-photo control record
 
-When a lazily loaded part of the product fails, it shows an error surface and
-does not retry on its own unless the Station connection drops and returns. Photographed and audited, that state produced
+When a lazily loaded part of the product fails, it can show an error surface
+until its file arrives. Photographed and audited, that state produced
 hit-target findings that attribution, which re-captures only on `main`, blamed
 on the pull request: 7 certain and 3 probable of 312 finished runs between
 2026-11-13 and 2026-11-15. `tests/screenshots.spec.ts` therefore checks every
@@ -2913,6 +3213,22 @@ chunk delivery fail intermittently, or only on a screen's first visit, passes
 each such screen as a transient with a warning, and fails only once more than
 five screens in one run need a second capture.
 
+A screen can also come up without one of Station's own files (a script, a style or
+a font) and show no error surface: on 2026-12-27 two screens of 612 had lost
+`HeaderBreadcrumb` and passed with a page name cut to one letter. Lost means that
+the showing document asked for the file and never got it; a request that was
+cancelled while the same file arrived anyway does not count, and in that capture 28
+screens had one. Such a screen is captured once more, within a limit of its own
+(`MAX_LOST_FILE_CAPTURES`, 5 for each shard). If every file comes, it passes with a
+`::warning` and a `LOST FILE <screen>: ...` line in the summary, so that one can see
+how often it happens; `lostFileCaptures` in `capture.json` has the record and
+`gallery/transients/` the first image. There is never a third capture, so a file that
+the second one lacks is the finding `lost-file:<its name without the hash>`, also
+when an app error surface was the reason for the second capture. The record keeps
+both captures' files and compares their exact paths: `lost-again` means that one was
+lost both times, `lost-other` that all were lost the second time alone. Past the
+limit the first capture stands, and the line says so.
+
 Each screen's page is replaced with an empty one before its `cleanup` runs, so a
 cleanup puts back stored values, routes and server data and never uses the app.
 A click, key press or wait there fails at once and names the screen
@@ -2983,14 +3299,19 @@ STATION_E2E_GALLERY_FAULTS='[{"screen":"run-setup-dark-412","kind":"chunk","chun
   npm run test:e2e:screenshot -- --screens=run-setup-dark-412
 ```
 
-`npm run gate:for` names the gallery screens whose module graph loads each
-changed `.tsx`/`.css` under `src-ui/src` or `packages/*-pane/src`, and prints
-the `--screens=` capture, diff and assertion commands. Coverage is the import
-closure (`scripts/lib/ui-module-graph.mjs`) of each screen's entry modules in
-`tests/gallery-screen-sources.json`; the shell's eager closure counts as every
-screen. A path no screen loads prints "no gallery screen covers this path,
-add one". The capture refuses to start when that map and `SCREENS` disagree.
-Loading a module does not prove it renders on that screen.
+`npm run gate:for` reports how many Gallery screens load each changed
+`.tsx` or `.css` file under `src-ui/src` or `packages/*-pane/src`. For a subset,
+run the printed `gallery_screens` assignment and the capture, diff and assertion
+commands in the same POSIX shell. For standalone commands and the screen IDs
+for each path, use `npm run gate:for -- --detail <paths...>`. The `--json`
+plan always includes the expanded commands when screens match.
+
+The [UI module graph](../../scripts/lib/ui-module-graph.mjs) follows imports
+from each screen's entry modules in `tests/gallery-screen-sources.json`.
+Every screen loads the shell's eager imports. A path no screen loads prints
+"no gallery screen covers this path, add one". The capture refuses to start
+when that map and `SCREENS` disagree. Loading a module does not prove it
+renders on that screen.
 
 ### Attach PR screenshots
 
@@ -4170,6 +4491,15 @@ fixtures shaped like the real project and orchestration read models; do not
 invent a resumable URL for an orchestration row that Station can only open via
 Sessions.
 
+`tests/home-placeholder.spec.ts` owns what the start of Home holds in place: the
+start box at 1440, 390 and 320 pixels, the sidebar rows, the search pill and a
+sidebar that snaps. It also holds back a first file and expects one sentence and
+an opening without a press. The Search cases keep a draft in the box while
+files are unavailable. They check that a different Station entry offers
+**Reload Station**, that Cancel preserves the draft and that Search opens
+after a confirmed reload. A pull request runs the spec when one of its
+`whenChanged` inputs changes.
+
 `tests/home-font-swap.spec.ts` owns delayed-font Home geometry and draft focus
 at 360, 390 and 1440 pixels in both themes, using the same canonical fixture in
 `tests/helpers/task-first-home.ts`. A seventh case holds the kit's Hanken
@@ -4491,30 +4821,38 @@ six overruns had more than 40 process-heavy files a shard, and none of the 895
 at 40 or fewer overran. That plan now takes six shards; on that sample the term
 adds 92 legs to 4,153, where a 300-file large-plan target would add 584 and
 still leave one overrunning plan at 49 process-heavy files a shard.
-On GitHub's runners every shard of an ordinary PR still takes one of the five
-shared PR slots, a train's one of its own, and
-one run has at most four shard legs in flight (`max-parallel: 4`) on every
-event, so a larger plan runs in waves: sixteen legs are four waves, each a
-twenty-minute budget plus setup. Four waves are estimated to fit the merge
-queue's 120-minute response window; this is an estimate, not a measured
-result, and it assumes three things: setup of about 1.5 to 1.7 minutes per leg
-(measured 1.3 to 1.7 across recent hosted runs, plan job at most 2.9 minutes),
-hosted runners available promptly, and the twenty-minute budget timer, which
-starts inside the test runner, beginning after checkout, provisioning and
-install. On those assumptions sixteen legs reach receipt upload in about
-2.9 + 4 x (20 + 1.7 + 0.1) = 90 minutes, and five minutes of setup per wave
-gives 103. The response also includes the downstream tail: the 10-minute
-`fast-checks` aggregate, then the 6-minute job that checks final regression
-and publishes source status. Charging those fences gives about 106 minutes
-with measured setup and 119 with five minutes of setup, assuming the other prerequisites
-finish in time. Runner queueing is excluded from every figure, and the
-eight-minute actionlint producer, which runs alongside the planner, can become
-the longer prerequisite. Shard jobs have a 75-minute limit. The test run of
-each wave has a twenty-minute budget, but setup can exceed five
-minutes under the existing install and Chromium step limits, and waiting for a
-hosted runner is the one term the arithmetic cannot bound. The 2,758-file plan
-takes two waves. Hosted runs must establish the actual timing and savings; an
-exact-head 16-leg hosted result is still outstanding. The matrix creates
+
+For a single Vitest project, hosted related discovery builds one reverse
+index of Vite's static and dynamic imports and follows it from changed files
+to their importing tests. Local discovery and multi-project configurations
+use Vitest's native walk.
+
+The planner places the slowest measured process-heavy files first in the
+least loaded slices, keeping each slice's file count. The checked-in
+[time estimates](../../scripts/lib/fast-checks-timings.json) affect only
+the order in the plan. When no file has an estimate, the original order
+stands. The receipt check still derives each slice from the uploaded plan.
+
+On the Ubuntu shards, each process-heavy file logs a start when a worker
+begins collection and an end with elapsed milliseconds when its tests finish.
+After five minutes the runner names the file in a warning and lets it continue.
+A start without an end locates unfinished work. Only the shard receipt records
+the verdict. The existing twenty-minute budget still applies to the shard.
+
+A run can execute up to ten shards concurrently (`max-parallel: 10`).
+With enough runners, ten legs fit in one wave and sixteen in two. The
+[shared slots](releasing.md) can delay PRs. Coordinate manual starts with
+the CI owner. Run one full-width train at a time and queue nothing behind
+it. When a merge queue run is imminent or active, defer pushes and PR arming
+that would start another full PR run. While the train is in the merge queue,
+use idle slots only for jobs that usually finish within about ten minutes,
+need no Mac and do not run at full width. Keep at least five of the 20
+GitHub runner slots free for the queue. If this extra work makes the queue
+wait for a runner, stop filling slots and notify the coordinator.
+
+Each shard still has a 75-minute job limit and a twenty-minute
+test budget. Checkout, setup, waiting for runners and downstream aggregation
+also count toward the merge queue's 120-minute response window. The matrix creates
 only planned legs; omitted legs need no receipt and cannot keep the aggregate
 pending. The workflow opts in with `STATION_FAST_CHECKS_ADAPTIVE_SHARDS=true`.
 Without that handshake, a new planner retains four shards for the old base
@@ -4526,12 +4864,13 @@ still run, so one run names every failure. A killed or unstarted Vitest child
 and the budget do end it. The receipt's `files` is the plan; `filesRun` counts
 the files of groups with a complete result, and `groupsNotRun` and the summary
 line name the others. (`npm run test:changed` on a developer's machine still
-stops at the first failing group.) Meanwhile, `fast-checks-statics` runs `ci:fast` with
-`STATION_CI_FAST_SCOPE=statics` plus the browser smoke, performance smoke and
-entry CSS budget, enforced by the fresh browser startup build. The separate
+stops at the first failing group.) Meanwhile, the `fast-checks-statics` matrix runs
+`ci:fast` with `STATION_CI_FAST_SCOPE=statics` and performance smoke in one
+job. Its sibling runs browser smoke and enforces the entry CSS budget on
+the fresh browser startup build. The separate
 [Cold Home first paint](development.md#cold-home-first-paint) job measures
 pre-paint JavaScript on the exact merge-group pair. On full runs,
-`fast-checks` requires successful plan and statics jobs. A
+`fast-checks` requires the plan and both matrix jobs to succeed. A
 [deferred run](#heavy-checks-when-armed) requires a successful plan and
 skipped statics and shards. It supplies no execution proof.
 The `aggregate` command independently validates empty-plan omission or proves

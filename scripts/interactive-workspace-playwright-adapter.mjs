@@ -1387,9 +1387,9 @@ export async function prepareRemoteApplyBrief(page, taskId) {
     throw new Error('Brief Task identity changed');
   await page.getByRole('tab', { name: 'Plan', exact: true }).click();
   const panel = page.getByRole('tabpanel', { name: 'Plan', exact: true });
-  await panel.getByRole('button', { name: 'Edit brief', exact: true }).click();
+  await panel.getByRole('button', { name: 'Edit plan', exact: true }).click();
   const editor = panel.getByRole('textbox', {
-    name: 'Task brief',
+    name: 'Plan',
     exact: true,
   });
   await editor.waitFor({ state: 'visible', timeout: 15_000 });
@@ -1410,7 +1410,7 @@ export async function typeRemoteApplyBrief(page, taskId, command) {
     throw new Error('Brief input identity changed');
   const editor = page
     .getByRole('tabpanel', { name: 'Plan', exact: true })
-    .getByRole('textbox', { name: 'Task brief', exact: true });
+    .getByRole('textbox', { name: 'Plan', exact: true });
   if (
     !(await editor.isVisible()) ||
     !(await editor.isEditable()) ||

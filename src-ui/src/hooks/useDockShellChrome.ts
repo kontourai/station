@@ -47,6 +47,7 @@ import {
   deriveDockSlotGeometry,
 } from './dock-slot-geometry';
 import { useChatDockVerticalDrag } from './useChatDockVerticalDrag';
+import { useCoarsePointer } from './useCoarsePointer';
 import { useDragResize } from './useDragResize';
 import { useDockSlotPlacement, useIsMobile } from './useIsMobile';
 import { useKeyboardShortcut } from './useKeyboardShortcut';
@@ -129,6 +130,8 @@ export interface DockShellChrome {
    * computations that could disagree mid-render.
    */
   isCollapsedDragPreview: boolean;
+  /** The bottom dock is a corner button instead of a row of tabs. */
+  isClosedWithoutBar: boolean;
   toolbarHeight: number;
   collapsedHeight: number;
   isMobile: boolean;
@@ -556,6 +559,16 @@ export function useDockShellChrome({
   });
   const [liveDragHeight, setLiveDragHeight] = useState<number | null>(null);
   const isCollapsedDragPreview = !readerIsDockOpen && liveDragHeight !== null;
+  const coarse = useCoarsePointer();
+  const isClosedWithoutBar =
+    !isMobile &&
+    effectiveDockSlotPlacement === 'bottom' &&
+    !readerIsDockOpen &&
+    !isCollapsedDragPreview &&
+    (!preview.enabled ||
+      (!coarse &&
+        availableDockSlotPlacements.length > 1 &&
+        settings.closedPanelBar === false));
 
   // The toolbar's height is not a mount-time constant: it can be hidden or not
   // yet laid out when the dock mounts (a full-screen mobile chat, a route that
@@ -598,14 +611,16 @@ export function useDockShellChrome({
     observer.observe(toolbar);
     return () => observer.disconnect();
   }, []);
+  // The styles choose it by width and by pointer (`--dock-closed-size`).
   const collapsedHeight = useMemo(() => {
     void isMobile;
+    void coarse;
     if (typeof window === 'undefined') return DOCK_COLLAPSED_HEIGHT;
     const raw = getComputedStyle(document.documentElement).getPropertyValue(
-      '--chat-dock-header-height',
+      isClosedWithoutBar ? '--closed-dock-size' : '--dock-closed-size',
     );
     return parseInt(raw, 10) || DOCK_COLLAPSED_HEIGHT;
-  }, [isMobile]);
+  }, [coarse, isClosedWithoutBar, isMobile]);
   // One set of metrics for every height this hook resolves, so a control's
   // level and the level a drag lands on are always the same pixels.
   const snapMetrics = useMemo<SnapMetrics>(
@@ -913,6 +928,7 @@ export function useDockShellChrome({
     const geometry = deriveDockSlotGeometry({
       placement: effectiveDockSlotPlacement,
       isOpen: readerIsDockOpen,
+      closedSize: collapsedHeight,
       height: renderedDockHeight,
       width: renderedDockWidth,
       liveDragHeight,
@@ -922,6 +938,7 @@ export function useDockShellChrome({
       onRenderedRegionGeometryChange?.(effectiveDockSlotPlacement, null);
     };
   }, [
+    collapsedHeight,
     effectiveDockSlotPlacement,
     renderedDockWidth,
     readerIsDockOpen,
@@ -1014,6 +1031,7 @@ export function useDockShellChrome({
     liveDragHeight,
     setLiveDragHeight,
     isCollapsedDragPreview,
+    isClosedWithoutBar,
     toolbarHeight,
     collapsedHeight,
     isMobile,

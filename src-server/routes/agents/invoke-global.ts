@@ -3,6 +3,8 @@ import { jsonSchema } from 'ai';
 import { DEFAULT_MAX_STEPS } from '../../constants.js';
 import { DEFAULT_SYSTEM_PROMPT } from '../../domain/config-loader.js';
 import { createAgentHooks } from '../../runtime/agents/agent-hooks.js';
+import { assistantTemplate } from '../../runtime/agents/runtime-template-variables.js';
+import { waitForAgentConfiguration } from '../../runtime/plugins/agent-configuration-ready.js';
 import {
   captureRuntimeConfigurationLease,
   requireCurrentRuntimeConfiguration,
@@ -13,6 +15,7 @@ import { createRuntimeModelSelection } from '../../runtime/plugins/runtime-provi
 import { guardRuntimeGenerationTools } from '../../runtime/tools/runtime-generation-tools.js';
 import type { ITool, RuntimeContext } from '../../runtime/types.js';
 import { getAgentPolicyService } from '../../services/agents/agent-policy-service.js';
+import { startDeadline } from '../../services/execution-target/start-deadline.js';
 import { INVOKE_GLOBAL_SERVICE_PRINCIPAL } from '../../services/identity/service-principals.js';
 import {
   executeNativeInvocation,
@@ -23,6 +26,7 @@ import {
 export async function invokeGlobalPrompt(
   ctx: RuntimeContext,
   payload: {
+    signal?: AbortSignal;
     prompt: string;
     schema: unknown;
     tools?: string[];
@@ -33,6 +37,12 @@ export async function invokeGlobalPrompt(
     visual?: { frames: string[]; check: () => void; signal: AbortSignal };
   },
 ) {
+  await waitForAgentConfiguration(
+    ctx,
+    undefined,
+    payload.signal ?? payload.visual?.signal,
+    startDeadline(),
+  );
   const configurationLease = captureRuntimeConfigurationLease(ctx);
   requireCurrentRuntimeConfiguration(ctx, configurationLease);
   const appConfig = ctx.appConfig;
@@ -106,9 +116,16 @@ export async function invokeGlobalPrompt(
       ).model;
   requireCurrentRuntimeConfiguration(ctx, configurationLease);
 
-  const resolvedDefault = appConfig.systemPrompt
-    ? ctx.replaceTemplateVariables(appConfig.systemPrompt)
-    : ctx.replaceTemplateVariables(DEFAULT_SYSTEM_PROMPT);
+  const instructions = [
+    appConfig.systemPrompt &&
+      ctx.replaceTemplateVariables(appConfig.systemPrompt),
+    system ||
+      ctx.replaceTemplateVariables(
+        assistantTemplate(DEFAULT_SYSTEM_PROMPT, appConfig),
+      ),
+  ]
+    .filter(Boolean)
+    .join('\n\n');
 
   // archive#1834: an unattended invocation has no approval channel, so the
   // gate would deny every non-autoApproved tool. The authenticated caller
@@ -134,7 +151,7 @@ export async function invokeGlobalPrompt(
   const tempAgent = await ctx.framework.createTempAgent({
     purpose: 'agent-run',
     name: `invoke-${Date.now()}`,
-    instructions: system || resolvedDefault,
+    instructions,
     model: mainModel,
     tools: filteredTools,
     maxSteps,

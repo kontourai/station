@@ -7,11 +7,11 @@ import type {
   DiscordChannelSessionBinding,
   DiscordGatewayConfiguration,
 } from '@kontourai/station-contracts/discord';
-import { FOREGROUND_MESSAGE_INDETERMINATE_CODE } from '@kontourai/station-contracts/orchestration';
 import {
-  type CanonicalRuntimeEvent,
-  SERVER_EVENTS,
-} from '@kontourai/station-contracts/runtime-events';
+  FOREGROUND_MESSAGE_INDETERMINATE_CODE,
+  OWNER_ANSWERS_FIRST_CODE,
+} from '@kontourai/station-contracts/orchestration';
+import { SERVER_EVENTS } from '@kontourai/station-contracts/runtime-events';
 import type { StandingAgentChannelOption } from '@kontourai/station-contracts/standing-agents';
 import { activityDeepLink } from '@kontourai/station-contracts/surface-deep-link';
 import WebSocket from 'ws';
@@ -19,7 +19,15 @@ import { discordGatewayEvents } from '../../telemetry/metrics.js';
 import { isRecord } from '../../utils/is-record.js';
 import type { Logger } from '../../utils/logger.js';
 import { ChatAppCore, splitChatText } from '../chat-apps/chat-app-core.js';
+import { isOperatorOwner } from '../identity/operator-owner.js';
+import { principalKind } from '../identity/principal-kinds.js';
+import { canonicalTerminalOutcome } from '../orchestration/canonical-terminal-outcome.js';
+import {
+  ENGINE_OWNER_ONLY_CODE,
+  ENGINE_OWNER_ONLY_REASON,
+} from '../orchestration/coding-engine-for-others.js';
 import type { StandingAgentsService } from '../orchestration/standing-agents-service.js';
+import type { TurnEnd } from './discord-answers.js';
 import type { DiscordAuthorizationResult } from './discord-authorization.js';
 import { DiscordAuthorizationService } from './discord-authorization.js';
 import {
@@ -27,7 +35,10 @@ import {
   DiscordGatewayConfigurationStore,
   findDiscordChannelSessionBinding,
 } from './discord-gateway-config-store.js';
-import { DiscordTurnRelayStore } from './discord-turn-relay-store.js';
+import {
+  type DiscordTurnRelay,
+  DiscordTurnRelayStore,
+} from './discord-turn-relay-store.js';
 
 const DISCORD_GATEWAY_URL = 'wss://gateway.discord.gg/?v=10&encoding=json';
 const DISCORD_GUILD_MESSAGES_INTENT = 1 << 9;
@@ -90,8 +101,16 @@ interface DiscordGatewayServiceOptions {
     userId: string;
     clientTurnId: string;
   }) => Promise<{ providerTurnId: string }>;
-  /** Reads the canonical Station transcript projection for one completed turn. */
+  /**
+   * Reads the canonical Station transcript projection for one completed turn,
+   * from the session that answered.
+   */
   readTranscript?: (input: { sessionId: string; turnId: string }) => string;
+  /**
+   * How a turn of the chat the channel is connected to ended. Without it no
+   * answer is sent.
+   */
+  turnEnd?: (turn: { sessionId: string; turnId: string }) => TurnEnd;
   deliverMessage?: (input: {
     token: string;
     channelId: string;
@@ -140,6 +159,21 @@ function gatewayResumeUrl(value: string): string | undefined {
     return undefined;
   }
 }
+
+/**
+ * Whether a linked identity names a person: the owner by the exact id, or
+ * somebody else by theirs. The configuration takes any text. A bare name reads
+ * as the owner's in older records, and `station:` as another Station with its
+ * own rules, so neither may start anything from a channel.
+ */
+function namesSomebodyHere(stationIdentity: string): boolean {
+  return (
+    isOperatorOwner(stationIdentity) ||
+    principalKind(stationIdentity) === 'person'
+  );
+}
+
+const ANSWER_UNFINISHED = "This answer didn't finish. Ask again.";
 
 /**
  * Resumable Discord transport over Station's durable messaging authority.
@@ -318,6 +352,7 @@ export class DiscordGatewayService {
     }
     this.token = configuration.token;
     this.subscribeToOrchestrationEvents();
+    void this.settleRelays();
     this.connect(this.resumeGatewayUrl ?? DISCORD_GATEWAY_URL);
   }
 
@@ -630,6 +665,7 @@ export class DiscordGatewayService {
     // Discord turn needs fresh remote identity/capability resolution at its
     // own ingress boundary; carrying it through an offline-device queue would
     // blur that decision and permit unbounded channel backlog.
+    await this.settleRelays(binding.sessionId);
     if (
       this.dispatchingSessions.has(binding.sessionId) ||
       this.relayStore.hasSession(binding.sessionId)
@@ -652,6 +688,16 @@ export class DiscordGatewayService {
         payload.channel_id,
         'A Station turn is already running for this channel. Please wait for it to finish.',
         { refusalId },
+      );
+      return;
+    }
+
+    if (!namesSomebodyHere(result.stationIdentity)) {
+      recordGatewayEvent('turn_refused');
+      await this.deliverAcknowledgement(
+        payload.guild_id,
+        payload.channel_id,
+        'Station does not know the person this Discord account is linked to. Ask the owner to correct the link.',
       );
       return;
     }
@@ -725,6 +771,8 @@ export class DiscordGatewayService {
         externalMessageId: payload.id,
       });
       recordGatewayEvent('turn_started');
+      // It may have ended before Station knew that the channel waits for it.
+      await this.settleRelays(binding.sessionId);
     } catch (error) {
       // Keep an unknown dispatch pending. A rejection need not prove the
       // provider saw no effect, so this path must never invite automatic replay.
@@ -734,13 +782,19 @@ export class DiscordGatewayService {
         isRecord(error) &&
         error.code === FOREGROUND_MESSAGE_INDETERMINATE_CODE &&
         error.outcome === 'indeterminate';
+      const ownerOnly =
+        isRecord(error) &&
+        (error.code === ENGINE_OWNER_ONLY_CODE ||
+          error.code === OWNER_ANSWERS_FIRST_CODE);
       recordGatewayEvent(indeterminate ? 'turn_indeterminate' : 'turn_refused');
       await this.deliverAcknowledgement(
         payload.guild_id,
         payload.channel_id,
         indeterminate
           ? 'Station could not confirm that this turn started. Do not retry automatically.'
-          : 'Station could not start this turn.',
+          : ownerOnly
+            ? ENGINE_OWNER_ONLY_REASON
+            : 'Station could not start this turn.',
       );
     } finally {
       this.dispatchingSessions.delete(binding.sessionId);
@@ -752,22 +806,70 @@ export class DiscordGatewayService {
     this.unsubscribeEvents = this.options.eventBus.subscribe((message) => {
       if (message.event !== SERVER_EVENTS.ORCHESTRATION_EVENT) return;
       const event = message.data?.event;
-      if (!isCanonicalTurnCompletedEvent(event)) return;
-      void this.relayTurnCompletion(event).catch(() => {
-        this.options.logger.warn('Discord turn relay failed');
-        recordGatewayEvent('relay_error');
-      });
+      if (
+        !isRecord(event) ||
+        typeof event.method !== 'string' ||
+        typeof event.turnId !== 'string' ||
+        !canonicalTerminalOutcome({ ...event, method: event.method })
+      )
+        return;
+      const relay = this.relayStore.findByTurnId(event.turnId);
+      // Only a reason to look. Another chat's turn can have the same number, so
+      // whether it ended, and what it says, comes from this chat's own record.
+      if (relay) void this.settleRelays(relay.sessionId);
     });
   }
 
+  /**
+   * Station may have missed how a turn ended: it was off, or the turn ended
+   * before Station knew that a channel waits for it. The channel would stay
+   * busy for good. So this asks the record, for one chat or for all of them.
+   */
+  private async settleRelays(sessionId?: string): Promise<void> {
+    for (const relay of this.relayStore.list()) {
+      if (sessionId !== undefined && relay.sessionId !== sessionId) continue;
+      // Another call may have sent it while this one was sending.
+      if (!this.relayStore.findByTurnId(relay.turnId)) continue;
+      try {
+        const end = this.options.turnEnd?.(relay);
+        if (end?.kind === 'completed')
+          await this.relayTurnCompletion(relay, end.sessionId);
+        else if (end?.kind === 'unfinished') await this.dropRelay(relay);
+      } catch {
+        // Still waiting, as before. The next message asks again.
+        this.options.logger.warn('Discord turn relay failed');
+        recordGatewayEvent('relay_error');
+      }
+    }
+  }
+
+  private async dropRelay(relay: DiscordTurnRelay): Promise<void> {
+    this.relayStore.remove(relay.turnId);
+    recordGatewayEvent('relay_unfinished');
+    // Only a channel that this chat still answers in hears about it.
+    const { allowed } = this.authorization.authorize({
+      discordUserId: relay.discordUserId,
+      guildId: relay.guildId,
+      channelId: relay.channelId,
+      capability: 'turn:start',
+      expectedSessionId: relay.sessionId,
+    });
+    if (allowed)
+      await this.deliverAcknowledgement(
+        relay.guildId,
+        relay.channelId,
+        ANSWER_UNFINISHED,
+      );
+  }
+
+  /** `answeredBy` is a session of the relay's own chat. */
   private async relayTurnCompletion(
-    event: Extract<CanonicalRuntimeEvent, { method: 'turn.completed' }>,
+    relay: DiscordTurnRelay,
+    answeredBy: string,
   ): Promise<void> {
-    const relay = this.relayStore.findByTurnId(event.turnId);
-    if (!relay) return;
     // Consume the relay before authorization reads or delivery. A failed read
     // must release the channel, and a duplicate completion must not send twice.
-    this.relayStore.remove(event.turnId);
+    this.relayStore.remove(relay.turnId);
     const standingReplyAllowed = () => {
       const admission = this.checkStandingAgent(
         this.configurationStore.read(),
@@ -801,8 +903,8 @@ export class DiscordGatewayService {
 
     const transcript =
       this.options.readTranscript?.({
-        sessionId: relay.sessionId,
-        turnId: event.turnId,
+        sessionId: answeredBy,
+        turnId: relay.turnId,
       }) || 'Station completed the turn.';
     const iterator = splitChatText(transcript, DISCORD_MESSAGE_MAX_CHARS);
     const chunks: string[] = [];
@@ -886,16 +988,6 @@ export class DiscordGatewayService {
       return false;
     }
   }
-}
-
-function isCanonicalTurnCompletedEvent(
-  value: unknown,
-): value is Extract<CanonicalRuntimeEvent, { method: 'turn.completed' }> {
-  return (
-    isRecord(value) &&
-    value.method === 'turn.completed' &&
-    typeof value.turnId === 'string'
-  );
 }
 
 function stationSessionPointer(sessionId: string): string {

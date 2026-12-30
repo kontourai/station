@@ -17,6 +17,7 @@ import { test as auditedTest } from './fixture-audit';
 import {
   allocateLiveStation,
   createRepository,
+  endLiveStations,
   type LiveStation,
   pairBrowserDevice,
   prepareLiveStationBuild,
@@ -512,17 +513,17 @@ export const test = mergeTests(authenticatedTest, auditedTest).extend<{
       } catch (error) {
         errors.push(error);
       } finally {
-        const cleanup = await Promise.allSettled([
-          ...models.map((model) => closeFixtureServer(model.server)),
-          ...started
-            .reverse()
-            .map(({ live, environment }) => stopStation(live, { environment })),
+        const [cleanup, unended] = await Promise.all([
+          Promise.allSettled(
+            models.map((model) => closeFixtureServer(model.server)),
+          ),
+          endLiveStations(started),
         ]);
         const failures = cleanup.filter(
           (result): result is PromiseRejectedResult =>
             result.status === 'rejected',
         );
-        errors.push(...failures.map((result) => result.reason));
+        errors.push(...failures.map((result) => result.reason), ...unended);
       }
       if (errors.length)
         throw new AggregateError(errors, 'Station qualification failed');
@@ -581,20 +582,12 @@ export async function startConnectionChat(
       .getByRole('dialog', { name: 'Where this work runs' })
       .getByRole('button', { name: /Receiver/ })
       .click();
-    const picker = modelPicker(page);
-    if (!(await picker.isVisible()))
-      await (
-        await runSetupControl(form, (panel) =>
-          panel.getByRole('button', {
-            name: `Agent & model: Connection qualification, ${CONNECTION_MODEL}`,
-            exact: true,
-          }),
-        )
-      ).click();
-    await picker
-      .getByRole('button', { name: new RegExp('^' + CONNECTION_MODEL) })
-      .click();
-    await closeRunSetup(page);
+    // Receiver offers one model. Wait for its selection before choosing the
+    // Project, without opening or dismissing a model list.
+    await expect(form.getByTestId('run-setup-trigger')).toHaveAccessibleName(
+      new RegExp(CONNECTION_MODEL),
+    );
+    await expect(modelPicker(page)).toBeHidden();
     await form.getByRole('button', { name: /^Project:/ }).click();
     await page
       .getByRole('dialog', { name: 'Choose project', exact: true })

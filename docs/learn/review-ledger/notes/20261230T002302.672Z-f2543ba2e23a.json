@@ -1,0 +1,11 @@
+{
+  "revision": "79e0498a7cccb64ad3c8fdfd953379407da6e672",
+
+  "notes": [
+    {"path":"docs/design/shared-task-channels.md","note":"Checked the linked Coordinator and Feature previews sections. The new Project sharing restart guidance leaves both anchors, default settings, preview availability and local-account permissions intact.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"Checked the linked Coordinator and Feature previews sections. The new Project sharing restart guidance leaves both anchors, default settings, preview availability and local-account permissions intact.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Checked the linked Coordinator and Feature previews sections. The new Project sharing restart guidance leaves both anchors, default settings, preview availability and local-account permissions intact.","inputs":["docs/user/settings.md"]}
+  ]
+}

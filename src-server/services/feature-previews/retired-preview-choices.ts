@@ -83,8 +83,8 @@ export const RETIRED_PREVIEW_SETTINGS: readonly RetiredPreviewSetting[] = [
     absorbs: ['pull-request-head-review', 'settle-when-done'],
   },
   { previewId: 'task-tracker-follow-ups', settingKey: 'taskTrackerFollowUps' },
-  // Became a setting, off by default, on 2026-12-24: collected memories
-  // cannot be deleted yet (Release 06). Gates collection and the brief.
+  // Collection, the brief and owner review require opt-in. Turning the
+  // setting off does not delete saved text.
   { previewId: 'private-memory', settingKey: 'privateMemory' },
   // 2026-12-21: chat, connections and hosting.
   { previewId: 'pinned-local-host', settingKey: 'pinnedLocalHost' },

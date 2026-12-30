@@ -7,7 +7,7 @@
  * review module is a spy: `run` records the request it was given and
  * answers with a receipt the test chose.
  */
-import { execFileSync } from 'node:child_process';
+
 import { createHash } from 'node:crypto';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -30,6 +30,7 @@ import remarkGfm from 'remark-gfm';
 import remarkParse from 'remark-parse';
 import { unified } from 'unified';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { execFileSync } from '../../../../scripts/__tests__/helpers/test-process.js';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import {
   CONVERSATION,

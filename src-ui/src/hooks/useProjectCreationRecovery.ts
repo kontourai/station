@@ -30,6 +30,7 @@ const pendingSchema = z
         iconDisabled: z.boolean().optional(),
         description: z.string().optional(),
         workingDirectory: z.string().optional(),
+        parentDirectory: z.string().optional(),
         repositoryAcquisitionId: z.string().uuid().optional(),
         defaultEnvironment: z
           .discriminatedUnion('kind', [
@@ -40,6 +41,7 @@ const pendingSchema = z
             }),
           ])
           .optional(),
+        copyEngineChats: z.boolean().optional(),
       })
       .strict(),
     starterLayoutId: z.string().nullable().optional(),

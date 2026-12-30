@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { closeToOthers } from '@kontourai/station-shared/station-home-folder';
 /**
  * App-home profiles (archive#896, `docs/design/agent-engine-unification.md` §6.1's
  * overlay model, channel 2): a Station-owned, per-engine config home
@@ -152,8 +153,8 @@ interface AppHomeStat {
   isFile: boolean;
   isDirectory: boolean;
   size: number;
-  dev: number;
-  ino: number;
+  dev: bigint;
+  ino: bigint;
 }
 
 /**
@@ -212,14 +213,12 @@ export interface AppHomeFsPort {
    * platform (free defense-in-depth on POSIX against a same-type swap —
    * e.g. one regular file replaced by a different one — that `O_NOFOLLOW`
    * alone does not catch, mirroring `claude-skills-materialization.ts`'s
-   * dev/ino identity check at delete time). Omitted (`undefined`) when the
-   * caller has no prior dispatch `lstat` to compare against (e.g. the
-   * profile marker check, which is deliberately open-only with no separate
-   * lstat step) — the check is simply skipped in that case.
+   * dev/ino identity check at delete time). Without it Windows follows a
+   * link, so every caller passes the identity of what its `lstat` found.
    */
   openForRead: (
     path: string,
-    expectedIdentity?: { dev: number; ino: number },
+    expectedIdentity?: { dev: bigint; ino: bigint },
   ) => Promise<AppHomeFileHandle | null>;
   writeFile: (path: string, data: Buffer) => Promise<void>;
   /** `O_CREAT|O_EXCL|O_WRONLY` — `'created'` on success, `'exists'` (never throws) if the path already exists in any form. */
@@ -250,15 +249,16 @@ function toStat(stat: {
   isSymbolicLink(): boolean;
   isFile(): boolean;
   isDirectory(): boolean;
-  size: number;
-  dev: number;
-  ino: number;
+  size: bigint;
+  dev: bigint;
+  ino: bigint;
 }): AppHomeStat {
   return {
     isSymbolicLink: stat.isSymbolicLink(),
     isFile: stat.isFile(),
     isDirectory: stat.isDirectory(),
-    size: stat.size,
+    size: Number(stat.size),
+    // A file number doesn't always fit a Number exactly.
     dev: stat.dev,
     ino: stat.ino,
   };
@@ -268,7 +268,7 @@ function defaultFsPort(): AppHomeFsPort {
   return {
     lstat: async (path) => {
       try {
-        return toStat(nodeLstatSync(path));
+        return toStat(nodeLstatSync(path, { bigint: true }));
       } catch {
         return null;
       }
@@ -302,7 +302,7 @@ function defaultFsPort(): AppHomeFsPort {
         if (code === 'ENOENT' || code === 'ELOOP') return null;
         throw error;
       }
-      const stat = await handle.stat();
+      const stat = await handle.stat({ bigint: true });
       if (
         expectedIdentity &&
         (stat.dev !== expectedIdentity.dev || stat.ino !== expectedIdentity.ino)
@@ -317,7 +317,7 @@ function defaultFsPort(): AppHomeFsPort {
       }
       return {
         isFile: stat.isFile(),
-        size: stat.size,
+        size: Number(stat.size),
         read: () => handle.readFile() as Promise<Buffer>,
         close: () => handle.close(),
       };
@@ -481,10 +481,11 @@ export async function readAppHomeProfileStatus(
   const dir = appHomeProfileDir(engineId, options.homeDir);
   const markerPath = join(dir, PROFILE_MARKER_FILENAME);
   const dispatchStat = await fs.lstat(markerPath);
-  const handle = await fs.openForRead(
-    markerPath,
-    dispatchStat ? { dev: dispatchStat.dev, ino: dispatchStat.ino } : undefined,
-  );
+  if (!dispatchStat) return { dir, exists: false };
+  const handle = await fs.openForRead(markerPath, {
+    dev: dispatchStat.dev,
+    ino: dispatchStat.ino,
+  });
   if (!handle) {
     // ENOENT (no profile yet) or ELOOP (a symlink at the marker path,
     // refused by O_NOFOLLOW) — both report as "no profile" rather than
@@ -747,7 +748,14 @@ export async function markAppHomeProfileImported(
   const markerPath = join(dir, PROFILE_MARKER_FILENAME);
 
   let createdAt = now;
-  const existingHandle = await fs.openForRead(markerPath);
+  // The identity makes Windows, which has no `O_NOFOLLOW`, refuse a link too.
+  const existing = await fs.lstat(markerPath);
+  const existingHandle =
+    existing &&
+    (await fs.openForRead(markerPath, {
+      dev: existing.dev,
+      ino: existing.ino,
+    }));
   if (existingHandle) {
     try {
       if (!existingHandle.isFile) {
@@ -877,7 +885,7 @@ export interface ImportClaudeGlobalSnapshotResult {
 async function readSourceFileGuarded(
   path: string,
   fs: AppHomeFsPort,
-  expectedIdentity?: { dev: number; ino: number },
+  expectedIdentity?: { dev: bigint; ino: bigint },
 ): Promise<{ ok: true; content: Buffer } | { ok: false; reason: string }> {
   const handle = await fs.openForRead(path, expectedIdentity);
   if (!handle) {
@@ -1027,6 +1035,20 @@ async function importGlobalSnapshot(
   }
 
   await fs.mkdirRecursive(profileDir);
+  // Its own rights can differ from those of the folder around it, and what is
+  // imported takes them over.
+  if (!closeToOthers(profileDir)) {
+    const reason = 'profile-dir-open-to-others';
+    logger.warn?.(
+      `App home import: other accounts can open the profile dir '${profileDir}'; refusing to import anything.`,
+    );
+    return {
+      outcome: 'failed',
+      reason,
+      copied: [],
+      skipped: [{ path: '.', reason }],
+    };
+  }
 
   let entries: AppHomeDirEntry[];
   try {

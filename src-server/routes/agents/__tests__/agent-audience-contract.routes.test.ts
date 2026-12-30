@@ -11,7 +11,7 @@ import type { AgentSpec } from '@kontourai/station-contracts/agent';
 import { AGENT_AUDIENCE_VERSION } from '@kontourai/station-contracts/agent';
 import { PAIRING_SCOPE_ORCHESTRATION_OPERATE } from '@kontourai/station-contracts/environment-security';
 import { Hono } from 'hono';
-import { describe, expect, onTestFinished, test, vi } from 'vitest';
+import { afterEach, describe, expect, onTestFinished, test, vi } from 'vitest';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { ConfigLoader } from '../../../domain/config-loader.js';
 import { FileStorageAdapter } from '../../../domain/file-storage-adapter.js';
@@ -38,6 +38,11 @@ import {
 } from '../enriched-agents.js';
 
 const makeTempDir = trackTempDirs();
+const openStores: EventStore[] = [];
+// Registered after the folders, so it runs before they go.
+afterEach(() => {
+  for (const store of openStores.splice(0)) store.close();
+});
 
 function fixture(
   reviewSource?: (
@@ -57,10 +62,7 @@ function fixture(
   const events = sharing
     ? new EventStore(join(home, 'orchestration.sqlite'))
     : undefined;
-  if (events)
-    onTestFinished(() => {
-      events.close();
-    });
+  if (events) openStores.push(events);
   const generations = events?.sharedComputeGenerations();
   const providers = new FileStorageAdapter(home, undefined, generations);
   const configLoader = new ConfigLoader({

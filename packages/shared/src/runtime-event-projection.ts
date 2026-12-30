@@ -22,6 +22,10 @@ import {
   isProviderTriggeredTurn,
   type SessionStateChangedEvent,
 } from '@kontourai/station-contracts/runtime-events';
+import {
+  type InterruptedWork,
+  interruptionLine,
+} from '@kontourai/station-contracts/session-attention';
 import { stationControlRefusalView } from '@kontourai/station-contracts/station-control-refusal';
 import type { TurnProvenanceEnvelope } from '@kontourai/station-contracts/turn-provenance';
 import { PARALLEL_WRITER_WARNING_CODE } from '@kontourai/station-contracts/workspace-isolation';
@@ -45,8 +49,9 @@ import {
   sessionRewoundMarker,
 } from './extension-transcript-markers.js';
 import {
+  inputRequestFormRecord,
   inputRequestFromRequestEvent,
-  inputRequestOutcome,
+  inputRequestSettlement,
   inputRequestSummary,
   inputRequestUrlFromRequestEvent,
 } from './input-request.js';
@@ -135,12 +140,20 @@ function appendRuntimeErrorPart(
 export const TURN_INTERRUPTED_MESSAGE =
   'Turn interrupted — the process restarted while this turn was in progress.';
 
+/** The same banner for a turn that stood still until a person answered it. */
+export const TURN_INTERRUPTED_WAITING_MESSAGE =
+  'Turn interrupted — the process restarted while this turn waited for an answer.';
+
 /**
  * The same banner when Station settles, without a restart, a turn start it
  * could not confirm because the Session's engine process ended around it.
  */
 export const TURN_ENGINE_ENDED_MESSAGE =
   'Turn interrupted — the engine process ended before Station could confirm this turn started. Nothing is running now; your next message starts a new turn.';
+
+/** The same banner for a turn that stood still until a person answered it. */
+export const TURN_ENGINE_ENDED_WAITING_MESSAGE =
+  'Turn interrupted — the engine process ended while this turn waited for an answer. Nothing is running now; your next message starts a new turn.';
 
 /**
  * `runtime.warning.code` Station writes when a turn it already recorded as
@@ -177,14 +190,14 @@ export const SIGNED_IN_AGAIN_CONTINUE_PROMPT =
 
 /**
  * The Continue prompt for an interruption notice, chosen by the notice's
- * reason (the text after `[SYSTEM_EVENT] [TURN_INTERRUPTED]`): an exact
+ * reason (the text after `[SYSTEM_EVENT] [TURN_INTERRUPTED]`): an
  * engine-ended reason gets its own prompt, every other one the restart
  * prompt, as before.
  */
 export function turnInterruptedContinuePrompt(
   reason: string | undefined,
 ): string {
-  return reason?.trim() === TURN_ENGINE_ENDED_MESSAGE
+  return interruptedWorkOf(reason)?.startsWith('agent')
     ? TURN_ENGINE_ENDED_CONTINUE_PROMPT
     : TURN_INTERRUPTED_CONTINUE_PROMPT;
 }
@@ -216,12 +229,29 @@ const PLAIN_STOP_REASONS = new Set([
   'canceled',
 ]);
 
+const INTERRUPTION_REASONS: ReadonlyMap<string, InterruptedWork> = new Map([
+  [TURN_INTERRUPTED_WAITING_MESSAGE, 'waiting'],
+  [TURN_INTERRUPTED_MESSAGE, 'working'],
+  [TURN_ENGINE_ENDED_WAITING_MESSAGE, 'agentStoppedWaiting'],
+  [TURN_ENGINE_ENDED_MESSAGE, 'agentStopped'],
+]);
+
+/**
+ * What the reason recovery stored says about the cut-off work, or undefined
+ * for a reason Station does not write. Whoever tells a person about it reads
+ * this, and the words from `INTERRUPTION_SENTENCES`.
+ */
+export function interruptedWorkOf(
+  reason: string | undefined,
+): InterruptedWork | undefined {
+  return INTERRUPTION_REASONS.get(reason?.trim() ?? '');
+}
+
 /** Short lines for the stop reasons engines and Station write as tokens. */
 const STOP_REASON_LINES: ReadonlyMap<string, string> = new Map([
   ['engine-restarted', 'The agent restarted'],
-  ['engine-ended-before-start', 'The agent exited before starting'],
+  ['engine-ended-before-start', 'The agent stopped before starting'],
   ['superseded', 'Replaced by a newer message'],
-  [TURN_INTERRUPTED_MESSAGE, 'Station restarted mid-turn'],
 ]);
 
 /**
@@ -238,7 +268,9 @@ export function stoppedTurnReason(
   if (by === 'person' || (!by && reason === FORCED_STOP_REASON)) return;
   if (by === 'stall' || (!by && reason === STALL_FORCED_STOP_REASON))
     return 'No progress for too long';
-  if (by === 'restart') return 'Station restarted mid-turn';
+  const work =
+    interruptedWorkOf(reason) ?? (by === 'restart' ? 'working' : undefined);
+  if (work) return interruptionLine(work);
   if (!reason || PLAIN_STOP_REASONS.has(reason)) return;
   return STOP_REASON_LINES.get(reason) ?? reason;
 }
@@ -1433,6 +1465,13 @@ function createRuntimeMessageProjection(
         }
         if (userParts.length > 0) {
           pushMessage('user', userParts, ev.inputKind);
+          if (ev.fullAccessRefused) {
+            const row = messages[messages.length - 1]!;
+            row.metadata = {
+              ...row.metadata,
+              fullAccessRefused: ev.fullAccessRefused,
+            };
+          }
           if (isStationCheckBackTurn(ev)) {
             const row = messages[messages.length - 1]!;
             row.metadata = { ...row.metadata, stationCheckBack: true };
@@ -1909,6 +1948,7 @@ function createRuntimeMessageProjection(
           kind: 'form' | 'decision' | 'url',
           requester: string,
           message: string,
+          questions?: string[],
         ) => {
           turnSessionId ??= ev.threadId;
           turnOpen = true;
@@ -1923,6 +1963,7 @@ function createRuntimeMessageProjection(
               kind,
               requester,
               message: standingUnresolved ? '' : message,
+              ...(!standingUnresolved && questions ? { questions } : {}),
               outcome: 'pending',
             },
           };
@@ -1939,7 +1980,13 @@ function createRuntimeMessageProjection(
         // tool's Allow/Deny.
         const form = inputRequestFromRequestEvent(ev);
         if (form) {
-          openRecord('form', form.requester, inputRequestSummary(form.message));
+          const summary = inputRequestFormRecord(form, ev.payload);
+          openRecord(
+            'form',
+            summary.requester,
+            summary.message,
+            summary.questions,
+          );
           break;
         }
         // A link is opened from its own card too, never allowed in a click.
@@ -2034,9 +2081,9 @@ function createRuntimeMessageProjection(
           openApprovalParts.get(key)?.part ?? approvalTargets.get(ev.requestId);
         openApprovalParts.delete(key);
         if (target?.inputRequestRecord) {
-          target.inputRequestRecord.outcome = inputRequestOutcome(
-            target.inputRequestRecord.kind,
-            ev.status,
+          Object.assign(
+            target.inputRequestRecord,
+            inputRequestSettlement(target.inputRequestRecord.kind, ev),
           );
         } else if (target) {
           target.needsApproval = false;
@@ -2045,7 +2092,10 @@ function createRuntimeMessageProjection(
             target.approvalStatus = 'user-denied';
             // #6170: a denied call never runs; the denial ends it.
             target.completedAt ??= ev.createdAt;
-          } else retireApprovalCard(target, ev.createdAt);
+          } else {
+            retireApprovalCard(target, ev.createdAt);
+            if (ev.status === 'expired') target.approvalStatus = 'expired';
+          }
         }
         break;
       }

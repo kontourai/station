@@ -1,7 +1,12 @@
+import { spawnSync } from 'node:child_process';
 import { createHash, generateKeyPairSync } from 'node:crypto';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { mkdir, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import {
+  DOCKER_REPAIRS_ON_WINDOWS,
+  isolatedRepairStopWords,
+} from '@kontourai/station-contracts/isolated-repair';
 import { afterEach, expect, test, vi } from 'vitest';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { FileStorageAdapter } from '../../../domain/file-storage-adapter.js';
@@ -73,6 +78,15 @@ async function fixture(
     projectRef?: string;
     /** Replace the Project with a same-slug one before the repair tick. */
     replaceProject?: boolean;
+    /** The worker's failure, instead of a repair. */
+    workerFails?: (
+      input: RepairWorkerInput,
+      controller: IsolatedRepairController,
+    ) => Promise<never>;
+    /** The computer Station believes it runs on, once all is set up. */
+    platformAtStart?: NodeJS.Platform;
+    /** The run ends before anything ran. */
+    expectCanceled?: boolean;
   } = {},
 ) {
   const home = temporary('isolated-repair-caller-');
@@ -147,6 +161,8 @@ async function fixture(
   const worker = vi.fn(
     async (input: RepairWorkerInput): Promise<RepairWorkerEvidence> => {
       await input.assertCurrent();
+      if (options.workerFails) return options.workerFails(input, controller);
+      input.onModelRequest?.();
       expect(readFileSync(join(input.workspace, 'repair.txt'), 'utf8')).toBe(
         '\uFEFFbefore\n',
       );
@@ -316,8 +332,10 @@ async function fixture(
       );
     throw new Error(`Unexpected publication request ${path}`);
   });
+  let platform: NodeJS.Platform = 'linux';
   const controller = new IsolatedRepairController({
     home,
+    platform: () => platform,
     enabled: () =>
       preview.select({ enabled: () => true, disabled: () => false }),
     generation: () => previews.generation(REPAIR_PREVIEW),
@@ -490,12 +508,46 @@ async function fixture(
     // Only these fields are read when the Project was replaced.
     return { controller, tasks, ledger, worker } as never;
   }
+  // The same fault again, as a later run of the workflow.
+  const nextEvent = async (runId: number) => {
+    const again = workflowRun({
+      id: runId,
+      conclusion: 'failure',
+      runAttempt: 2,
+      updatedAt: new Date(Date.now() - 1000).toISOString(),
+    });
+    again.head_sha = baseSha;
+    const next = normalizeGitHubWorkflowRun(again, {
+      source: config.sources[0]!,
+      receivedAt: Date.now(),
+    });
+    if (next.kind !== 'event') throw new Error(next.reason);
+    recordAutomationEvent({
+      ledger,
+      source: config.sources[0],
+      rules: [config.rules[0]!],
+      event: next.event,
+      transportId: next.event.semanticKey,
+      now: Date.now(),
+    });
+    return ledger
+      .listDeliveries()
+      .find(({ semanticKey }) => semanticKey === next.event.semanticKey);
+  };
+  if (options.platformAtStart) {
+    platform = options.platformAtStart;
+    await controller.tick();
+    // No run exists: only these fields are read.
+    return { controller, tasks, ledger, worker, nextEvent } as never;
+  }
   await controller.tick();
   await vi.waitFor(() =>
     expect(controller.list()[0]?.phase, controller.list()[0]?.reasonCode).toBe(
-      options.failure || options.expectIndeterminate
-        ? 'indeterminate'
-        : 'proposed',
+      options.expectCanceled
+        ? 'canceled'
+        : options.failure || options.expectIndeterminate
+          ? 'indeterminate'
+          : 'proposed',
     ),
   );
   const retained = controller.store.read(controller.list()[0]!.runId)!;
@@ -524,8 +576,12 @@ async function fixture(
     publisherFetch,
     execution,
     intake,
+    nextEvent,
     request,
     app,
+    onPlatform: (next: NodeJS.Platform) => {
+      platform = next;
+    },
     applyPatch,
     previews,
     disable: () => previews.setEnabled(REPAIR_PREVIEW, false),
@@ -1005,7 +1061,7 @@ test('#4519: under the managed limit the worker relay binds loopback and passes 
   const linux = process.platform === 'linux';
   const context = await fixture({
     listenerAdmission,
-    expectIndeterminate: linux,
+    expectCanceled: linux,
   });
   if (linux) {
     expect(context.worker).not.toHaveBeenCalled();
@@ -1349,4 +1405,190 @@ test('a repair whose Project was deleted and recreated under the same slug start
   expect(context.controller.list()).toEqual([]);
   expect(context.tasks.listTasks()).toEqual([]);
   expect(context.worker).not.toHaveBeenCalled();
+});
+
+const blockedTask = async (context: Awaited<ReturnType<typeof fixture>>) => {
+  await vi.waitFor(() =>
+    expect(context.tasks.readTaskView(context.retained.taskId)?.status).toBe(
+      'blocked',
+    ),
+  );
+  return context.tasks.readTaskView(context.retained.taskId)!;
+};
+
+test('a repair that stopped before any model request blocks its Task, says nothing was spent, and lets the next failure start a new one', async () => {
+  const context = await fixture({
+    expectCanceled: true,
+    workerFails: async () => {
+      throw new Error(
+        'Cannot connect to the Docker daemon at unix:///Users/me/.docker/run/docker.sock. Is the docker daemon running?',
+      );
+    },
+  });
+  const task = await blockedTask(context);
+  expect(task.repairStop).toMatchObject({ ran: false, reason: 'docker' });
+  expect(task.repairStop?.detail).toContain('Is the docker daemon running?');
+  expect(task.repairStop?.detail).not.toContain('/Users/me');
+  expect(isolatedRepairStopWords(task.repairStop!)).toEqual({
+    word: "Repair didn't start",
+    reason: "Station couldn't use Docker. No model ran and nothing was spent.",
+    nextStep: 'Start Docker. The next failure starts a new repair.',
+  });
+  const delivery = context.ledger.listDeliveries()[0];
+  expect(delivery).toMatchObject({
+    outcome: 'failed',
+    reason: 'repair-not-started',
+  });
+  expect(context.ledger.listOpenEpisodes()).toEqual([]);
+  expect((await context.nextEvent(55555555))?.decisions).toMatchObject([
+    { outcome: 'intent-retained' },
+  ]);
+  await context.controller.tick();
+  await vi.waitFor(() => expect(context.worker).toHaveBeenCalledTimes(2));
+});
+
+test('a repair that stopped after a model request blocks its Task, says the result is unknown, and still holds the next failure back', async () => {
+  const context = await fixture({
+    expectIndeterminate: true,
+    workerFails: async (input) => {
+      input.onModelRequest?.();
+      throw new Error('worker container termination unverified');
+    },
+  });
+  const task = await blockedTask(context);
+  expect(task.repairStop).toMatchObject({ ran: true, reason: 'other' });
+  expect(isolatedRepairStopWords(task.repairStop!).reason).toBe(
+    'The repair stopped while it was running. Its result is unknown, and it may have cost credits.',
+  );
+  expect(context.ledger.listDeliveries()[0]).toMatchObject({
+    outcome: 'indeterminate',
+    reason: 'repair-result-unknown',
+  });
+  expect(context.ledger.listOpenEpisodes()).toMatchObject([
+    { state: 'indeterminate' },
+  ]);
+  expect((await context.nextEvent(55555555))?.decisions).toMatchObject([
+    { outcome: 'suppressed', reason: 'episode-indeterminate' },
+  ]);
+  await context.controller.tick();
+  expect(context.worker).toHaveBeenCalledTimes(1);
+});
+
+test('a repair a person stops says so on its Task', async () => {
+  const context = await fixture({
+    expectCanceled: true,
+    workerFails: async (input, controller) => {
+      const stopped = new Promise<never>((_, reject) =>
+        input.signal.addEventListener('abort', () =>
+          reject(new Error('repair-execution-stopped')),
+        ),
+      );
+      void controller.cancel(input.runId, operator);
+      return stopped;
+    },
+  });
+  expect((await blockedTask(context)).repairStop).toMatchObject({
+    ran: false,
+    reason: 'person',
+  });
+});
+
+test('a repair whose Station ended is told as unknown, because nobody knows whether it asked a model', async () => {
+  const context = await fixture();
+  await context.controller.store.change(
+    context.retained.runId,
+    context.retained.revision,
+    (run) => ({
+      ...run,
+      phase: 'executing',
+      owner: {
+        pid: spawnSync(process.execPath, ['-e', ''], { windowsHide: true }).pid,
+        start: 'a Station that is gone',
+      },
+    }),
+  );
+  // As the scheduler does: a tick leaves a run alone while it is still active.
+  await vi.waitFor(async () => {
+    await context.controller.tick();
+    expect(context.controller.list()[0]?.phase).toBe('indeterminate');
+  });
+  expect((await blockedTask(context)).repairStop).toMatchObject({
+    ran: true,
+    reason: 'station-ended',
+  });
+});
+
+test('moving a blocked repair Task on clears its reason', async () => {
+  const context = await fixture({
+    expectCanceled: true,
+    workerFails: async () => {
+      throw new Error('repair-credential-unavailable');
+    },
+  });
+  const task = await blockedTask(context);
+  expect(task.repairStop?.reason).toBe('credential');
+  await context.tasks.updateTaskStatus(task.id, 'todo');
+  expect(context.tasks.readTaskView(task.id)?.repairStop).toBeUndefined();
+});
+
+test('on Windows an event starts nothing: no Task, no worker, the reason in Automations, and the next failure is not held back', async () => {
+  const context = await fixture({ platformAtStart: 'win32' });
+  expect(context.tasks.listTasks()).toEqual([]);
+  expect(context.controller.list()).toEqual([]);
+  expect(context.worker).not.toHaveBeenCalled();
+  expect(context.ledger.listDeliveries()[0]).toMatchObject({
+    outcome: 'refused',
+    reason: 'docker_repairs_on_windows',
+  });
+  expect(context.ledger.listOpenEpisodes()).toEqual([]);
+  expect((await context.nextEvent(55555555))?.decisions).toMatchObject([
+    { outcome: 'intent-retained' },
+  ]);
+});
+
+test('on Windows a repair profile and a repair rule cannot be enabled, and the answer says why; reviewing and switching off keep working', async () => {
+  const context = await fixture();
+  context.onPlatform('win32');
+  const refused = async (path: string, value: unknown) => {
+    const response = await context.request(path, value);
+    expect(response.status).toBe(409);
+    expect(await response.json()).toMatchObject({
+      success: false,
+      error: DOCKER_REPAIRS_ON_WINDOWS,
+    });
+  };
+  const rule = context.policy.read().rules[0]!;
+  const fingerprint = () =>
+    context.controller.automationConfiguration().fingerprint;
+  await refused(`profiles/${context.execution.id}/enable`, {
+    expectedRevision: 2,
+    enabled: true,
+  });
+  await refused('configuration/enable', {
+    kind: 'rule',
+    id: rule.id,
+    expectedFingerprint: fingerprint(),
+    mode: 'live',
+  });
+  expect((await reviewedPublicationInput(context)).bindingDigest).toBe(
+    context.artifact.bindingDigest,
+  );
+  expect(
+    (
+      await context.request('configuration/enable', {
+        kind: 'rule',
+        id: rule.id,
+        expectedFingerprint: fingerprint(),
+        enabled: false,
+      })
+    ).status,
+  ).toBe(200);
+  expect(
+    (
+      await context.request(`profiles/${context.execution.id}/enable`, {
+        expectedRevision: 2,
+        enabled: false,
+      })
+    ).status,
+  ).toBe(200);
 });

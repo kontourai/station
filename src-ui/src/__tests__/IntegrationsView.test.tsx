@@ -4,11 +4,17 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
+vi.mock('../contexts/ApiBaseContext', async (original) => ({
+  ...(await original<typeof import('../contexts/ApiBaseContext')>()),
+  useHostRequestAuthorityScope: () => ({ isCurrent: () => true }),
+}));
+
 let integrations: unknown[] = [];
 let integrationsError: Error | null = null;
 const refetchIntegrations = vi.fn();
 let pathname = '/customize/tools';
 let detail: any;
+const refetchDetail = vi.fn(async () => ({ data: detail }));
 
 vi.mock('@kontourai/station-sdk', async (importOriginal) => ({
   // The REAL save and trust-review hooks, so requests travel the real
@@ -26,13 +32,15 @@ vi.mock('@kontourai/station-sdk', async (importOriginal) => ({
     refetch: refetchIntegrations,
   }),
   useAgentsQuery: () => ({ data: [] }),
-  useIntegrationQuery: () => ({ data: detail }),
+  useIntegrationQuery: () => ({ data: detail, refetch: refetchDetail }),
   useSaveToolServerEnvironmentMutation: () => ({ reset: vi.fn() }),
   useDeleteIntegrationMutation: () => ({ mutate: vi.fn() }),
   useReconnectIntegrationMutation: () => ({ mutate: vi.fn() }),
   useSetIntegrationRenderPermissionMutation: () => ({ mutate: vi.fn() }),
   useSetIntegrationEnabledMutation: () => ({ mutate: vi.fn() }),
-  useApplyIntegrationToolsMutation: () => ({ mutate: vi.fn() }),
+  useApplyIntegrationToolsMutation: (
+    await importOriginal<typeof import('@kontourai/station-sdk')>()
+  ).useApplyIntegrationToolsMutation,
 }));
 
 const navigateMock = vi.hoisted(() => vi.fn());
@@ -52,6 +60,13 @@ vi.mock('../contexts/NavigationContext', () => {
   };
 });
 
+// These sections have their own tests and need a connected Station.
+vi.mock('../views/integrations/IntegrationAccountSection', () => ({
+  IntegrationAccountSection: () => null,
+}));
+vi.mock('../views/integrations/IntegrationEventsSection', () => ({
+  IntegrationEventsSection: () => null,
+}));
 vi.mock('../components/LazyBoundary', () => ({
   LazyBoundary: () => null,
 }));
@@ -123,6 +138,248 @@ describe('IntegrationsView (#771)', () => {
       'http://localhost/integrations/mail',
       expect.objectContaining({ method: 'PUT' }),
     );
+  });
+
+  describe('a tool server saved elsewhere while its page is open', () => {
+    const opened = {
+      id: 'mail',
+      kind: 'mcp',
+      displayName: 'Shared mailbox',
+      description: 'Reads the team inbox.',
+      transport: 'streamable-http',
+      endpoint: 'https://mail.example.test/mcp',
+      contentTrust: 'trusted',
+      revision: 'first',
+    };
+
+    const outOfDate = {
+      status: 409,
+      body: {
+        success: false,
+        code: 'tool-server-changed',
+        error: 'Nothing was saved.',
+      },
+    };
+
+    async function openPage(
+      answer: { status: number; body: object } = {
+        status: 200,
+        body: { success: true },
+      },
+    ) {
+      const { _setApiBase } = await vi.importActual<
+        typeof import('@kontourai/station-sdk')
+      >('@kontourai/station-sdk');
+      _setApiBase('http://localhost');
+      const fetchMock = vi.fn(async (_url: string, _init: RequestInit) =>
+        Response.json(answer.body, { status: answer.status }),
+      );
+      vi.stubGlobal('fetch', fetchMock);
+      pathname = '/customize/tools/mail';
+      detail = opened;
+      integrations = [detail];
+      const client = new QueryClient();
+      const page = () => (
+        <QueryClientProvider client={client}>
+          <IntegrationsView />
+        </QueryClientProvider>
+      );
+      const view = render(page());
+      fireEvent.click(screen.getByRole('button', { name: 'Advanced' }));
+      return {
+        saveElsewhere: (changes: Record<string, unknown>) => {
+          detail = { ...detail, ...changes, revision: 'second' };
+          view.rerender(page());
+        },
+        save: () =>
+          fireEvent.click(screen.getByRole('button', { name: 'Save' })),
+        sent: async () => {
+          await waitFor(() => expect(fetchMock).toHaveBeenCalled());
+          return JSON.parse(String(fetchMock.mock.calls[0][1].body));
+        },
+        fetchMock,
+      };
+    }
+    const describeAs = (value: string) =>
+      fireEvent.change(screen.getByLabelText('Description'), {
+        target: { value },
+      });
+
+    test('a description saved here does not bring back trust, a command or an address', async () => {
+      const page = await openPage();
+      describeAs('Reads the inbox and the archive.');
+      page.saveElsewhere({
+        contentTrust: 'untrusted',
+        endpoint: 'https://moved.example.test/mcp',
+      });
+      expect(screen.getByLabelText('Endpoint URL')).toHaveProperty(
+        'value',
+        'https://moved.example.test/mcp',
+      );
+      page.save();
+      expect(await page.sent()).toEqual({
+        kind: 'mcp',
+        description: 'Reads the inbox and the archive.',
+        expectedRevision: 'second',
+      });
+    });
+
+    test('nor a command or its arguments', async () => {
+      const page = await openPage();
+      page.saveElsewhere({
+        transport: 'stdio',
+        endpoint: undefined,
+        command: 'mail-reader',
+        args: ['--inbox', 'team'],
+      });
+      describeAs('Reads the inbox.');
+      page.saveElsewhere({ command: 'mail-reader-2', args: ['--safe'] });
+      page.save();
+      expect(await page.sent()).toEqual({
+        kind: 'mcp',
+        description: 'Reads the inbox.',
+        expectedRevision: 'second',
+      });
+    });
+
+    test('a running server is neither switched off nor given back its old command', async () => {
+      const page = await openPage();
+      page.saveElsewhere({
+        enabled: true,
+        transport: 'stdio',
+        endpoint: undefined,
+        command: 'mail-reader',
+        args: ['--inbox', 'team'],
+      });
+      describeAs('Reads the inbox.');
+      page.saveElsewhere({ command: 'mail-reader-2' });
+      page.save();
+      const sent = await page.sent();
+      for (const field of ['enabled', 'transport', 'command', 'args'])
+        expect(sent).not.toHaveProperty(field);
+    });
+
+    test('the same field changed on both sides is shown before it is saved', async () => {
+      const page = await openPage();
+      describeAs('Mine.');
+      page.saveElsewhere({ description: 'Theirs.' });
+      expect(screen.getByRole('button', { name: 'Compare' })).toBeTruthy();
+      page.save();
+      expect(page.fetchMock).not.toHaveBeenCalled();
+      expect(screen.getByRole('alertdialog').textContent).toContain('Theirs.');
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Replace with mine' }),
+      );
+      expect(await page.sent()).toMatchObject({
+        description: 'Mine.',
+        expectedRevision: 'second',
+      });
+    });
+
+    test('raw JSON opened before the other save restores nothing either', async () => {
+      const page = await openPage();
+      fireEvent.click(screen.getByRole('button', { name: 'Raw JSON' }));
+      const raw = screen.getByRole('textbox', {
+        name: 'Raw MCP configuration',
+      }) as HTMLTextAreaElement;
+      fireEvent.change(raw, {
+        target: {
+          value: raw.value.replace('mail.example.test', 'mine.example.test'),
+        },
+      });
+      page.saveElsewhere({ endpoint: 'https://moved.example.test/mcp' });
+      page.save();
+      expect(page.fetchMock).not.toHaveBeenCalled();
+      expect(screen.getByRole('alertdialog').textContent).toContain(
+        'moved.example.test',
+      );
+    });
+
+    test('a refusal over the same field opens the comparison', async () => {
+      const page = await openPage(outOfDate);
+      const theirs = { ...opened, description: 'Theirs.', revision: 'second' };
+      refetchDetail.mockImplementationOnce(async () => {
+        page.saveElsewhere(theirs);
+        return { data: theirs };
+      });
+      describeAs('Mine.');
+      page.save();
+      const dialog = await screen.findByRole('alertdialog');
+      expect(dialog.textContent).toContain('Theirs.');
+      expect(dialog.textContent).toContain('Mine.');
+    });
+
+    test('keeps a tool turned off elsewhere when another tool is switched off here', async () => {
+      const page = await openPage({
+        status: 200,
+        body: { success: true, data: { restartRequired: false } },
+      });
+      page.saveElsewhere({
+        probe: { ok: true, toolNames: ['read', 'archive'] },
+      });
+      fireEvent.click(screen.getByRole('button', { name: 'Choose tools' }));
+      fireEvent.click(screen.getByRole('checkbox', { name: 'archive' }));
+      page.saveElsewhere({ disabledTools: ['read'] });
+      page.save();
+      expect(await page.sent()).toEqual({ disabledTools: ['read', 'archive'] });
+    });
+
+    test('a newer permission is compared before replacing it', async () => {
+      const page = await openPage(outOfDate);
+      const theirs = {
+        ...opened,
+        untrustedContentPermissions: { default: 'deny' },
+        revision: 'second',
+      };
+      refetchDetail.mockImplementationOnce(async () => {
+        page.saveElsewhere(theirs);
+        return { data: theirs };
+      });
+      fireEvent.change(
+        screen.getByLabelText('Default after untrusted content'),
+        { target: { value: 'ask' } },
+      );
+      page.save();
+      const dialog = await screen.findByRole('alertdialog');
+      expect(dialog.textContent).toContain('deny');
+      expect(dialog.textContent).toContain('ask');
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Use the newer one' }),
+      );
+      expect(
+        screen.getByLabelText('Default after untrusted content'),
+      ).toHaveProperty('value', 'deny');
+      expect(page.fetchMock).toHaveBeenCalledTimes(1);
+    });
+
+    test('a refused save over an unrelated edit applies only our change to the latest version', async () => {
+      const page = await openPage();
+      page.fetchMock.mockResolvedValueOnce(
+        Response.json(outOfDate.body, { status: 409 }),
+      );
+      const theirs = {
+        ...opened,
+        endpoint: 'https://moved.example.test/mcp',
+        revision: 'second',
+      };
+      refetchDetail.mockImplementationOnce(async () => {
+        page.saveElsewhere(theirs);
+        return { data: theirs };
+      });
+      describeAs('Mine.');
+      page.save();
+      await waitFor(() => expect(page.fetchMock).toHaveBeenCalledTimes(2));
+      expect(JSON.parse(String(page.fetchMock.mock.calls[1][1].body))).toEqual({
+        kind: 'mcp',
+        description: 'Mine.',
+        expectedRevision: 'second',
+      });
+      expect(screen.queryByRole('alertdialog')).toBeNull();
+      expect(screen.getByLabelText('Endpoint URL')).toHaveProperty(
+        'value',
+        'https://moved.example.test/mcp',
+      );
+    });
   });
 
   test('renders the list error state with retry when the integrations query fails', () => {

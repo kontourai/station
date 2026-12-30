@@ -18,7 +18,10 @@
     // kept including today. Ingestion refuses with 507 at either ceiling.
     "LITE_MAX_ROWS": "1000000",
     "LITE_MAX_BYTES": "1073741824",
-    "LITE_RETENTION_DAYS": "90"
+    "LITE_RETENTION_DAYS": "90",
+    // For everybody together: nothing recognizes a sender (see the README).
+    "LITE_MAX_REPORTS_PER_DAY": "14000",
+    "LITE_MAX_FEEDBACK_PER_HOUR": "60"
   },
   // Secrets (set with `wrangler secret put`, never in this file):
   //   OPERATOR_KEY  `sto_` + 43 base64url characters. Without it every
@@ -26,8 +29,7 @@
   //
   // Per-location and eventually consistent: cost ceilings, not accounting.
   // Checked narrowest first, so a refused client never spends the shared
-  // budget. Bindings only offer 10 s or 60 s periods. The receiver also keeps
-  // its own 60-attempts-per-UTC-day budget per network (in the object).
+  // budget. Bindings only offer 10 s or 60 s periods.
   "ratelimits": [
     {
       // POST /v1/lite/*, per IPv4 address or IPv6 /64. Counts every request,
@@ -52,8 +54,7 @@
   // All receiver state: one SQLite-backed Durable Object (src/receiver.ts),
   // which the Workers Free plan includes. Deploying creates it; there is no
   // namespace to create by hand. Its hourly alarm finalizes closed days,
-  // erases their salts and contributor keys, publishes closed weeks and
-  // applies retention.
+  // publishes closed weeks and applies retention.
   "durable_objects": {
     "bindings": [{ "name": "LITE_RECEIVER", "class_name": "LiteReceiver" }]
   },

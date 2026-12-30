@@ -38,6 +38,7 @@ import {
   REGION_HOST_WARM_TIMEOUT_MS,
   warmRegionHostImports,
 } from './warmRegionHostImports';
+import { warmRegionTabs } from './warmRegionTabs';
 
 vi.mock('@kontourai/station-sdk', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@kontourai/station-sdk')>()),
@@ -113,6 +114,7 @@ function currentModel(): ReturnType<typeof useRegionModel> {
 }
 
 // First-mount import cost is paid here, once, not inside the first test's waits.
+beforeAll(warmRegionTabs, 90_000);
 beforeAll(warmRegionHostImports, REGION_HOST_WARM_TIMEOUT_MS);
 
 beforeEach(() => {
@@ -670,11 +672,9 @@ test('choosing Agents in an empty Right region places it there and renders it', 
   ).toEqual(['Files', 'Changes', 'Terminal', 'Chat', 'Agents', 'Device']);
   expect(
     within(list)
-      .getByRole('button', {
-        name: 'Terminal Choose a project for this dock before opening that pane.',
-      })
+      .getByRole('button', { name: /^Terminal Needs a Project/ })
       .getAttribute('aria-disabled'),
-  ).toBe('true');
+  ).toBeNull();
 
   fireEvent.click(within(list).getByRole('button', { name: 'Agents Add' }));
   expect(currentModel().regions.right).toMatchObject({

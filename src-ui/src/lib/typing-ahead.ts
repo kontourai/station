@@ -16,7 +16,8 @@ const LONGEST_WAIT_MS = 5_000;
 
 function finish(): string {
   clearTimeout(limit);
-  const text = field?.value ?? '';
+  // The space bar on the way from one message to the next is not a word.
+  const text = field?.value.trimStart() ?? '';
   field?.remove();
   field = undefined;
   deliver = undefined;

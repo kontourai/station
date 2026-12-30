@@ -15,7 +15,7 @@ const fixture = `
   import {_setApiBase} from '@kontourai/station-sdk';
   import {setClientCredentialResolver} from '@kontourai/station-sdk/client';
   import {ToastProvider} from './src-ui/src/contexts/ToastContext';
-  import {ConversationHistory} from './src-ui/src/components/chat/ConversationHistory';
+  import {LinkedConversationHistory} from './src-ui/src/components/chat/LinkedConversationHistory';
   _setApiBase('http://station.test');
   setClientCredentialResolver(() => ({origin:window.location.origin,requestAuthority:window.scope}));
   const root = createRoot(document.getElementById('root'));
@@ -25,17 +25,14 @@ const fixture = `
     window.scope={apiBase:window.location.origin, authorityKey:key, isCurrent:()=>key===window.scope.authorityKey};
     root.render(<QueryClientProvider client={client}><ToastProvider>
       <div style={{height:560,display:'flex',maxWidth:700}}><div className="chat-dock__content-area">
-        <ConversationHistory sessions={[]} activeSessionId={null}
-          agents={[{slug:'station',name:'Station'}]} projects={[]}
-          onTitleUpdate={()=>{}} onDelete={()=>{}} onSelect={()=>{}}
-          onOpenConversation={()=>{}} onClose={()=>{}} />
+        <LinkedConversationHistory />
       </div></div>
     </ToastProvider></QueryClientProvider>);
   };
   window.mountHistory('first');
 `;
 
-test('History offers a scoped read-only link and withdraws visible and cached chats on unlink or a Station switch', async () => {
+test('the Station page offers a scoped read-only link and withdraws visible and cached chats on unlink or a Station switch', async () => {
   let linked = false;
   let supported = true;
   let reads = 0;
@@ -53,17 +50,6 @@ test('History offers a scoped read-only link and withdraws visible and cached ch
       await page.route('http://station.test/api/**', async (route) => {
         const req = route.request();
         const url = new URL(req.url());
-        if (url.pathname === '/api/feature-previews')
-          return route.fulfill({
-            json: {
-              success: true,
-              data: [{ id: 'linked-conversation-history', enabled: true }],
-            },
-          });
-        if (url.pathname === '/api/conversations')
-          return route.fulfill({
-            json: { success: true, data: { items: [], hasMore: false } },
-          });
         if (url.pathname === '/api/auth/history-link') {
           if (!supported)
             return route.fulfill({

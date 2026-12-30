@@ -1,0 +1,15 @@
+{
+  "revision": "451e396c84fa388f81ccce4270659b71c1e7494c",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Reviewed the closed start control, its available width and the phone and Home fixtures. The Agent and model now share one line. When space runs out, effort, model and then Agent text yield to the marks. The full choice stays in the accessible name. The historical 390px capture predates these rules.","inputs":["docs/design/chat-composer.md"]},
+
+    {"path":"docs/design/motion.md","note":"The filled picker scenes now require the two labels to share a line. Their motion emulation and animation settlement are unchanged. Geometry checks add no new motion measurement.","inputs":["docs/design/motion.md","tests/screenshots.spec.ts"]},
+
+    {"path":"docs/guides/testing.md","note":"Checked the stricter inline order and alignment assertions against the shared Gallery capture steps. The separate accessibility audit, screenshot timing, error checks and comparison policy are unchanged.","inputs":["docs/guides/testing.md","tests/screenshots.spec.ts"]},
+
+    {"path":"docs/reference/shared.md","note":"The only further Gallery edit checks label positions inside the start control. The sample automation still uses the schedule selected by the sample workspace seed.","inputs":["docs/reference/shared.md","tests/screenshots.spec.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"The alignment checks apply only to the filled picker. The Privacy scenes still select the same Home, settings and Do Not Track states for desktop and mobile with controlled endpoints.","inputs":["docs/reference/usage-telemetry.md","tests/screenshots.spec.ts"]}
+  ]
+}

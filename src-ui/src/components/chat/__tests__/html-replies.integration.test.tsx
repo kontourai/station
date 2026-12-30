@@ -80,6 +80,7 @@ test('the frame stays loaded through composer changes and only trusted controls 
         '/api/board',
         createBoardRoutes(boards, {
           canReadSession: (id) => id === board.id,
+          canChangeSession: (id) => id === board.id,
           taskExists: () => false,
           resolveHtmlReplyPin: (ref) => (pages.contains(ref) ? {} : undefined),
         }),

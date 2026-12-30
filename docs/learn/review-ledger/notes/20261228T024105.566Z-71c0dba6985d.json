@@ -1,0 +1,7 @@
+{
+  "revision": "04489c55b3ebc8148ea32eb7c32c409f1cc470de",
+
+  "notes": [
+    {"path":"docs/strategy/differentiators.md","note":"New public promise from the owner's decision of 28 December 2026. Compared it with the README, the Pages home and corpus.json; the hygiene check passes. Removed the sentence that limited the old wording about teams, because the new promise makes no team claim. The GitHub description still has the old words and is changed separately.","inputs":["docs/strategy/differentiators.md"]}
+  ]
+}

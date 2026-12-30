@@ -6,12 +6,12 @@ function repositoryLabel(remote: string): string {
 }
 
 import type { AgentId } from '@kontourai/station-contracts/agent-identity';
-import { isStationAgentIdentity } from '@kontourai/station-contracts/agent-identity';
-import type { NoProjectChatFolder } from '@kontourai/station-contracts/config';
 import {
-  MODEL_PROVIDER_AMBIGUOUS_CODE,
-  MODEL_PROVIDER_AMBIGUOUS_SENTENCE,
-} from '@kontourai/station-contracts/model-provider-ambiguous';
+  isDetectedEngineApp,
+  isEngineProvenanceAgent,
+  isStationAgentIdentity,
+} from '@kontourai/station-contracts/agent-identity';
+import type { NoProjectChatFolder } from '@kontourai/station-contracts/config';
 import type { ProjectRunLocations } from '@kontourai/station-contracts/project';
 import {
   type ProjectChatDefaultsView,
@@ -39,16 +39,8 @@ import {
   resolveEffectiveModel,
   runtimeCatalogSourceLabel,
 } from '../../utils/execution';
-import type {
-  ModelProviderOption,
-  SelectableModel,
-} from '../../utils/modelCapabilities';
-import { isEngineProvenanceAgent } from '../agent-provenance';
-import {
-  AGENT_NOT_SET_UP_LABEL,
-  agentRunnability,
-  agentUnavailableReason,
-} from '../agent-runnability';
+import { modelIdentityLabel } from '../../utils/modelCapabilities';
+import { agentRunnability } from '../agent-runnability';
 import { selectProjectScopedChatAgents } from '../agent-selection-policy';
 import { displayableProjectIcon } from '../icons/ProjectIcon';
 import { resolveNewChatAgentEnable } from './new-chat-agent-enable';
@@ -165,66 +157,6 @@ function projectRunDirectory(
   return runsAt.kind === 'folder' || runsAt.kind === 'execution-root'
     ? runsAt.path
     : undefined;
-}
-
-/** Spoken when the server refused a row without saying why. */
-export const NEW_CHAT_AGENT_UNAVAILABLE_FALLBACK =
-  'This agent is currently unavailable.';
-
-/**
- * The short state a "not yet enabled" engine-default row reads as. Two words,
- * and a STATE rather than an instruction: the row's own Enable button already
- * carries the verb, so repeating it here would say the same thing twice.
- * Sibling vocabulary note: `workspacePaneAvailabilityPresentation.ts` labels
- * the analogous pane state "Setup needed"; that phrasing pairs with a
- * "Complete setup" action, whereas this row's action is "Enable".
- */
-export const NEW_CHAT_AGENT_NOT_SET_UP_LABEL = AGENT_NOT_SET_UP_LABEL;
-
-/**
- * How an unavailable picker row presents itself.
- *
- * `unavailableReason` is a server string written for API clients, the 400 body
- * on a refused turn, and delegation — the engine-default refusal alone is 249
- * characters, and five engine rows turned the picker into a wall of amber
- * prose that read as an explanation rather than a state. So the row's VISIBLE
- * treatment is chosen here:
- *   - `state`  — the row carries the machine-readable `enable` signal, so its
- *     condition is fully known ("no authored Agent yet"). Render the chip; the
- *     full sentence stays as the row's accessible description.
- *   - `reason` — anything else. The server's text is the only thing that knows
- *     what is wrong, so keep showing it, visually bounded to one line.
- *
- * `description` is always the complete text either way: nothing is truncated
- * in the DOM, only in pixels, so `aria-describedby` is unaffected.
- */
-type NewChatAgentUnavailability =
-  | { kind: 'state'; stateLabel: string; description: string }
-  | { kind: 'reason'; description: string };
-
-export function resolveNewChatAgentUnavailability(
-  agent: Pick<
-    AgentData,
-    | 'available'
-    | 'enable'
-    | 'unavailableReason'
-    | 'unavailableFix'
-    | 'engineDisplayName'
-  > &
-    Partial<Pick<AgentData, 'name'>>,
-): NewChatAgentUnavailability | undefined {
-  if (agent.available !== false) return undefined;
-  const description =
-    agent.unavailableFix?.code === MODEL_PROVIDER_AMBIGUOUS_CODE
-      ? MODEL_PROVIDER_AMBIGUOUS_SENTENCE
-      : (agentUnavailableReason(agent) ?? NEW_CHAT_AGENT_UNAVAILABLE_FALLBACK);
-  return resolveNewChatAgentEnable(agent)
-    ? {
-        kind: 'state',
-        stateLabel: NEW_CHAT_AGENT_NOT_SET_UP_LABEL,
-        description,
-      }
-    : { kind: 'reason', description };
 }
 
 /**
@@ -390,7 +322,7 @@ export function newChatProjectModelNote({
   agentSlug?: string;
   effectiveModel?: Pick<
     EffectiveModel,
-    'source' | 'unavailableProjectLastUsed'
+    'source' | 'unavailableProjectLastUsed' | 'selectableModels'
   >;
   chosen: boolean;
 }): string | undefined {
@@ -404,8 +336,13 @@ export function newChatProjectModelNote({
   if (effectiveModel.source === 'project last used')
     return 'The model your last chat in this project started with.';
   const fallback = FALLBACK_MODEL_SOURCE_TEXT[effectiveModel.source];
-  if (effectiveModel.unavailableProjectLastUsed)
-    return `Your last model in this project (${effectiveModel.unavailableProjectLastUsed}) is no longer offered, so this chat starts on ${fallback}.`;
+  if (effectiveModel.unavailableProjectLastUsed) {
+    const name = modelIdentityLabel(
+      effectiveModel.unavailableProjectLastUsed,
+      effectiveModel.selectableModels,
+    );
+    return `Your last model in this project (${name}) is no longer offered, so this chat starts on ${fallback}.`;
+  }
   if (!projectLastUsedModelFor(projectChatDefaults, agentSlug))
     return `No chat with this Agent has been recorded in this project yet, so this chat starts on ${fallback}.`;
   return undefined;
@@ -423,34 +360,6 @@ const FALLBACK_MODEL_SOURCE_TEXT: Record<EffectiveModelSource, string> = {
   'first available': 'the first model offered',
   unknown: 'the default model',
 };
-
-export function scheduleSelectedAgentVisibility(
-  element: HTMLButtonElement | null,
-  schedule: (callback: FrameRequestCallback) => number = requestAnimationFrame,
-): number | null {
-  if (!element) return null;
-  return schedule(() => element.scrollIntoView({ block: 'nearest' }));
-}
-
-export function splitCwdBreadcrumb(path: string): {
-  parent: string;
-  separator: string;
-  leaf: string;
-} {
-  const normalized = path === '/' ? path : path.replace(/\/+$/, '');
-  const separatorIndex = normalized.lastIndexOf('/');
-  if (separatorIndex < 0) {
-    return { parent: '', separator: '', leaf: normalized };
-  }
-  if (normalized === '/') {
-    return { parent: '', separator: '', leaf: '/' };
-  }
-  return {
-    parent: normalized.slice(0, separatorIndex),
-    separator: '/',
-    leaf: normalized.slice(separatorIndex + 1),
-  };
-}
 
 export interface NewChatModalContextOption {
   value: string;
@@ -516,11 +425,13 @@ function newChatOrderKey(agent: AgentData): string {
  * of that engine's own Agents stands in for it, or the alias cannot start and
  * an Agent someone authored runs on the same engine connection (the
  * archive#3027(c) dead row). A runnable alias stays: an authored Agent never
- * takes its engine away. One rule for the picker's rows and the fixed order,
- * so the default for new chats is always a row the picker shows.
+ * takes its engine away, and so does one that is a saved default: only an app
+ * that stands in for it takes its place. One rule for the picker's rows and the
+ * fixed order, so the default for new chats is always a row the picker shows.
  */
 export function aliasFoldedAway(
   agents: Iterable<AgentData>,
+  savedDefaults: readonly (string | undefined)[] = [],
 ): (agent: AgentData) => boolean {
   const engineOwned = new Set<string>();
   const anyBound = new Set<string>();
@@ -529,22 +440,23 @@ export function aliasFoldedAway(
     if (agent.engineDefault || !connectionId) continue;
     anyBound.add(connectionId);
     // Station's own Agent may run on an engine; it doesn't stand for it.
-    if (isEngineProvenanceAgent(agent) && !isStationAgentIdentity(agent.slug))
-      engineOwned.add(connectionId);
+    if (isDetectedEngineApp(agent)) engineOwned.add(connectionId);
   }
   return (agent) => {
     const connectionId = agent.execution?.agentConnectionId;
     if (!agent.engineDefault || !connectionId) return false;
     return (
       engineOwned.has(connectionId) ||
-      (anyBound.has(connectionId) && !agentRunnability(agent).runnable)
+      (anyBound.has(connectionId) &&
+        !agentRunnability(agent).runnable &&
+        !savedDefaults.includes(agent.slug))
     );
   };
 }
 
 /**
- * The row that shows the Station's default for new chats among `agents`: the
- * stored Agent itself, or, when it is an engine's alias row that another of
+ * The row that shows a saved default (the Station's for new chats, or a
+ * Project's) among `agents`: the stored Agent itself, or, when it is an engine's alias row that another of
  * that engine's own Agents now stands in for, that Agent (the row the menu
  * shows in its place). The stored record is left as it is.
  */
@@ -556,7 +468,7 @@ export function newChatDefaultRow(
   const stored = agents.find((agent) => agent.slug === storedSlug);
   const connectionId = stored?.execution?.agentConnectionId;
   if (!stored?.engineDefault || !connectionId) return storedSlug;
-  if (!aliasFoldedAway(agents)(stored)) return storedSlug;
+  if (!aliasFoldedAway(agents, [storedSlug])(stored)) return storedSlug;
   const standIns = agents
     .filter(
       (agent) =>
@@ -570,6 +482,13 @@ export function newChatDefaultRow(
           Number(agentRunnability(a).runnable) || a.slug.localeCompare(b.slug),
     );
   return standIns[0]?.slug ?? storedSlug;
+}
+
+/** Station is updating its Agents, and this one is back in a moment. */
+export function agentIsUpdating(agent: AgentData): boolean {
+  return (
+    !agentRunnability(agent).runnable && agent.unavailableFix?.kind === 'none'
+  );
 }
 
 /** The runnable Agents the fixed order can pick, in that order. */
@@ -630,6 +549,8 @@ export function resolveNewChatDefaultSelection({
   projectChatDefaults,
   lastChosenModelByBinding = {},
   preferredAgentSlug,
+  keepPreferred = false,
+  agentsUpdating = false,
 }: {
   flatList: AgentData[];
   /**
@@ -645,12 +566,17 @@ export function resolveNewChatDefaultSelection({
   /** The selected Project's new-chat defaults, when a Project is selected. */
   projectChatDefaults?: ProjectChatDefaultsView;
   preferredAgentSlug?: string;
+  /** The person counts on it: no other Agent takes its place while it can't start. */
+  keepPreferred?: boolean;
+  /** Station is updating its Agents: the list may still lack some. */
+  agentsUpdating?: boolean;
   lastChosenModelByBinding?: LastChosenModelMap;
 }) {
   const preferredAgent = preferredAgentSlug
     ? listedAgents.find((candidate) => candidate.slug === preferredAgentSlug)
     : undefined;
-  // Quick-start consumers need a runnable recommendation. The draft can show a preferred Agent needing repair.
+  // Runnable, except one the person counts on: a quick start checks that
+  // itself, and the draft shows what it needs.
   // With nothing preferred, only an engine that is the single one ready. Read
   // from every Agent offered here, so typing a search never moves the default.
   const folded = aliasFoldedAway(listedAgents);
@@ -660,10 +586,27 @@ export function resolveNewChatDefaultSelection({
   const onlyOne =
     onlyReadyAgent(listedAgents) ??
     (runnable.length === 1 ? runnable[0] : undefined);
+  // Nothing for a person to repair: Station is updating its Agents. The start
+  // waits for the saved default, whichever Agent is back first.
+  const defaultUpdating =
+    keepPreferred &&
+    (preferredAgent ? agentIsUpdating(preferredAgent) : agentsUpdating);
+  // The whole list was read and doesn't have it.
+  const settledGone = keepPreferred && !defaultUpdating && !preferredAgent;
   const agent =
-    preferredAgent && agentRunnability(preferredAgent).runnable
-      ? preferredAgent
-      : onlyOne;
+    defaultUpdating || settledGone
+      ? undefined
+      : preferredAgent &&
+          (keepPreferred || agentRunnability(preferredAgent).runnable)
+        ? preferredAgent
+        : onlyOne;
+  // Several could be it, and Station still asks some of them: it neither takes
+  // one nor asks the person before it knows which are really there.
+  const stillChecking =
+    !agent &&
+    !defaultUpdating &&
+    !settledGone &&
+    runnable.some(({ readiness }) => readiness === 'checking');
   const runtimeConnection = agentConnections.find(
     (connection) => connection.id === agent?.execution?.agentConnectionId,
   );
@@ -693,12 +636,20 @@ export function resolveNewChatDefaultSelection({
   return {
     agent,
     preferredAgent,
+    /** The saved default is back in a moment; nothing starts before it. */
+    defaultUpdating,
+    stillChecking,
     /** Several could start and nothing says which: the person chooses. */
-    needsChoice: !agent && runnable.length > 1,
+    needsChoice:
+      !agent &&
+      !defaultUpdating &&
+      !settledGone &&
+      !stillChecking &&
+      runnable.length > 1,
+    /** The Agent the person counts on isn't on this Station: nothing starts. */
+    settledGone,
     /** Several could start, whether or not something says which. */
     severalReady: !onlyOne && runnable.length > 1,
-    missingPreferredAgentSlug:
-      preferredAgentSlug && !preferredAgent ? preferredAgentSlug : undefined,
     effectiveModel: guaranteeConcreteModel(effectiveModel),
   };
 }
@@ -807,6 +758,7 @@ export function buildNewChatModalViewModel({
   selectedProjectAgentFilter,
   providerManagedAgentSlugs = [],
   recentSlugs,
+  savedDefaults,
 }: {
   agents: AgentData[];
   projects: ProjectMetadata[];
@@ -820,6 +772,8 @@ export function buildNewChatModalViewModel({
   layoutIcon?: string;
   providerManagedAgentSlugs?: AgentId[];
   recentSlugs: string[];
+  /** The Project's and the Station's saved default, whose rows stay. */
+  savedDefaults?: readonly (string | undefined)[];
 }): NewChatModalViewModel {
   const contextOptions = buildContextOptions(projects);
   const filteredContextOptions = filterContextOptions(
@@ -860,7 +814,10 @@ export function buildNewChatModalViewModel({
   // also uses). Purely derived state: deleting that Agent un-hides the alias
   // on the next build. Derived from the pre-search eligible set so typing a
   // query matching only the alias cannot resurrect it.
-  const isDemotedAliasRow = aliasFoldedAway(eligibleAgents.values());
+  const isDemotedAliasRow = aliasFoldedAway(
+    eligibleAgents.values(),
+    savedDefaults,
+  );
   const filtered = [...eligibleAgents.values()].filter(
     (agent) =>
       !isDemotedAliasRow(agent) &&
@@ -885,10 +842,7 @@ export function buildNewChatModalViewModel({
       note: 'Work on code in a folder',
       // Not Station's lightning mark: two groups under one icon read as one.
       glyph: 'code',
-      agents: ordered.filter(
-        (agent) =>
-          !isStationAgentIdentity(agent.slug) && isEngineProvenanceAgent(agent),
-      ),
+      agents: ordered.filter(isDetectedEngineApp),
     },
     {
       label: 'My agents',
@@ -911,6 +865,7 @@ export function buildNewChatModalViewModel({
       connection.type !== 'acp' &&
       connection.enabled &&
       connection.capabilities.includes('agent-runtime') &&
+      !connection.readiness &&
       (connection.status === 'degraded' || connection.status === 'error'),
   );
   const compatibilityMessage = degradedRuntime
@@ -943,49 +898,6 @@ export {
   isProviderManagedAgent,
   resolveNewChatAgentEnable,
 };
-
-/**
- * The Model picker's provider rail: one entry per connection the Agent's
- * Models come from. The rail represents a connection, not whichever model
- * entry was last encountered; Station-mode choices are eligibility-filtered
- * in the selection hook, and external catalogs keep their own status. Shared
- * by the dock's list mode and the start composer's picker.
- */
-export function modelPickerProviders(
-  models: SelectableModel[],
-  modelConnections: ConnectionConfig[],
-): ModelProviderOption[] {
-  return Array.from(
-    new Map(
-      models
-        .filter((model) => model.providerId)
-        .map((model) => {
-          const connection = modelConnections.find(
-            (candidate) => candidate.id === model.providerId,
-          );
-          const available = connection
-            ? connection.enabled && connection.status === 'ready'
-            : model.available !== false;
-          return [
-            model.providerId!,
-            {
-              id: model.providerId!,
-              name: model.providerName ?? model.providerId!,
-              available,
-              ...(!available
-                ? {
-                    detail:
-                      model.unavailableReason ??
-                      connection?.status ??
-                      'Unavailable',
-                  }
-                : {}),
-            },
-          ];
-        }),
-    ).values(),
-  );
-}
 
 /**
  * Said wherever a separate copy could be chosen in a jj repository. It lives

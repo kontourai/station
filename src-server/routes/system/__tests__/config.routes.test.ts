@@ -1,6 +1,8 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
+import os from 'node:os';
 import { join } from 'node:path';
+import { DOCKER_REPAIRS_ON_WINDOWS } from '@kontourai/station-contracts/isolated-repair';
 import { pluginTelemetryPublisherId } from '@kontourai/station-shared/plugin-telemetry';
 import { Hono } from 'hono';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
@@ -86,6 +88,86 @@ const mockLogger = {
 };
 
 describe('Config Routes', () => {
+  test.each(['win32', 'linux'] as const)(
+    'isolated repair changes follow the Station platform (%s), including mixed saves',
+    async (platform) => {
+      const connect = (initial: Record<string, unknown>) => {
+        const loader = createMockConfigLoader(initial);
+        const host = vi.spyOn(os, 'platform').mockReturnValue(platform);
+        try {
+          const routes = createConfigRoutes(loader as never, mockLogger);
+          const app = withOperatorPrincipal(routes);
+          const agent = new Hono();
+          agent.use('*', async (c, next) => {
+            setRuntimeAuthenticatedRequestPrincipal(c.req.raw, {
+              kind: 'internal',
+              credential: 'internal-test',
+              authority: 'operator-credential',
+              source: 'bearer',
+            });
+            await next();
+          });
+          agent.route('/', routes);
+          return {
+            loader,
+            read: async () => (await json(await app.request('/app'))).data,
+            write: (enabled: boolean, asAgent = false) =>
+              (asAgent ? agent : app).request('/app', {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                  isolatedGitHubRepairs: enabled,
+                  isolatedGitHubRepairsUnavailable: 'client supplied',
+                  terminalHistoryMaxAgeDays: 11,
+                }),
+              }),
+          };
+        } finally {
+          host.mockRestore();
+        }
+      };
+      const fresh = connect({});
+      const before = await fresh.read();
+      expect(before.isolatedGitHubRepairsUnavailable).toBe(
+        platform === 'win32' ? DOCKER_REPAIRS_ON_WINDOWS : undefined,
+      );
+      const denied = await fresh.write(true, true);
+      expect(denied.status).toBe(403);
+      expect(await json(denied)).toMatchObject({
+        code: 'command-not-granted',
+        persisted: false,
+      });
+      expect(fresh.loader.updateAppConfig).not.toHaveBeenCalled();
+      const result = await fresh.write(true);
+      if (platform === 'win32') {
+        expect(result.status).toBe(409);
+        expect(await json(result)).toMatchObject({
+          code: 'docker_repairs_on_windows',
+          error: DOCKER_REPAIRS_ON_WINDOWS,
+          persisted: false,
+        });
+        expect(fresh.loader.updateAppConfig).not.toHaveBeenCalled();
+        expect(await fresh.loader.loadAppConfig()).toEqual({});
+      } else {
+        expect(result.status).toBe(200);
+        expect(await fresh.loader.loadAppConfig()).toMatchObject({
+          isolatedGitHubRepairs: true,
+          terminalHistoryMaxAgeDays: 11,
+        });
+      }
+      const saved = connect({ isolatedGitHubRepairs: true });
+      const echo = await saved.write(true);
+      expect(echo.status).toBe(200);
+      expect((await json(echo)).data.isolatedGitHubRepairsUnavailable).toBe(
+        before.isolatedGitHubRepairsUnavailable,
+      );
+      expect((await saved.write(false)).status).toBe(200);
+      expect((await saved.read()).isolatedGitHubRepairs).toBe(false);
+      expect(await saved.loader.loadAppConfig()).not.toHaveProperty(
+        'isolatedGitHubRepairsUnavailable',
+      );
+    },
+  );
   test('provider failover config requires a human operator, a Station that serves it, and Model Connections', async () => {
     const saved = { primary: ['fallback'] };
     const loader = createMockConfigLoader({ modelConnectionFallbacks: saved });
@@ -2525,7 +2607,7 @@ describe('Config Routes (real ConfigLoader + filesystem)', () => {
       ]) {
         const rejected = await request({
           productTelemetryEndpoint: address,
-          defaultMaxTurns: 7,
+          terminalHistoryMaxAgeDays: 7,
         });
         expect(rejected.status).toBe(400);
         expect(await rejected.text()).not.toContain('private-key');
@@ -3478,11 +3560,11 @@ describe('Station default approval mode under a managed ceiling', () => {
       };
       expect(read.data.defaultApprovalMode).toBe('ask');
       // Settings sends only the key it changed.
-      const saved = await put(app, { defaultMaxTurns: 27 });
+      const saved = await put(app, { terminalHistoryMaxAgeDays: 27 });
       expect(saved.status, await saved.clone().text()).toBe(200);
       const body = (await saved.json()) as { data: Record<string, unknown> };
       expect(body.data.defaultApprovalMode).toBe('ask');
-      expect(body.data.defaultMaxTurns).toBe(27);
+      expect(body.data.terminalHistoryMaxAgeDays).toBe(27);
       // The saved default is not changed by either.
       expect((await loader.loadAppConfig()).defaultApprovalMode).toBe('never');
       // Resending the saved `never` is not a raise: 200, nothing changes.

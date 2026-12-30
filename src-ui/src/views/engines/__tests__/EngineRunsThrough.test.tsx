@@ -20,7 +20,8 @@ const state: { providers: unknown[]; operator: boolean } = {
   operator: true,
 };
 const checkFormats = vi.fn();
-const apply = vi.fn();
+const apply = vi.fn(async (): Promise<unknown> => ({}));
+const readApplication = vi.fn();
 let accounts:
   | {
       activeProfileRef: string | null;
@@ -37,21 +38,30 @@ vi.mock('@kontourai/station-sdk', () => ({
   usePluginVisibilityQuery: () => ({ isSuccess: state.operator }),
   ProviderFormatsUnsupportedError: class extends Error {},
   useApplyCredentialProfileMutation: () => ({
-    mutate: apply,
-    isPending: false,
-    isError: false,
+    mutateAsync: apply,
+    variables: undefined,
   }),
   useCredentialRecoveryQuery: () => ({
-    data: { application: { capability: 'restart_resume' } },
+    data: {
+      application: {
+        capability: 'restart_resume',
+        activeProfileRef: accounts?.activeProfileRef,
+      },
+    },
+    refetch: async () => ({
+      isError: false,
+      data: { application: readApplication() },
+    }),
   }),
 }));
 vi.mock('@kontourai/station-sdk/engine-accounts', () => ({
   useEngineAccountsQuery: () => ({ data: accounts, refetch: vi.fn() }),
 }));
+let authorityKey = 'test';
 vi.mock('../../../contexts/ApiBaseContext', () => ({
   useHostRequestAuthorityScope: () => ({
     apiBase: 'http://station.test',
-    authorityKey: 'test',
+    authorityKey,
     isCurrent: () => true,
   }),
 }));
@@ -121,9 +131,19 @@ function renderPicker(
   engine: 'claude' | 'codex' = 'claude',
   onChange: (proxyId: string) => void = vi.fn(),
   showEnvironment?: boolean,
+  given: { config?: Record<string, unknown>; managedLocked?: boolean } = {},
+) {
+  return render(picker(engine, onChange, showEnvironment, given));
+}
+
+function picker(
+  engine: 'claude' | 'codex',
+  onChange: (proxyId: string) => void,
+  showEnvironment?: boolean,
+  given: { config?: Record<string, unknown>; managedLocked?: boolean } = {},
 ) {
   const name = engine === 'claude' ? 'Claude Code' : 'Codex';
-  return render(
+  return (
     <EngineRunsThrough
       connection={
         {
@@ -134,7 +154,7 @@ function renderPicker(
           enabled: true,
           status: 'ready',
           capabilities: [],
-          config: {},
+          config: given.config ?? {},
           prerequisites: [],
         } as never
       }
@@ -143,9 +163,10 @@ function renderPicker(
       onChange={onChange}
       onConfigChange={async () => true}
       {...(showEnvironment === undefined ? {} : { showEnvironment })}
+      managedLocked={given.managedLocked}
       saving={false}
       feedback={null}
-    />,
+    />
   );
 }
 
@@ -163,11 +184,205 @@ function options(group: string) {
 
 beforeEach(() => {
   state.providers = [];
+  authorityKey = 'test';
   accounts = undefined;
   apply.mockClear();
+  readApplication.mockReset();
   state.operator = true;
   checkFormats.mockReset();
   checkFormats.mockResolvedValue({ formats: {}, checkedAt: 'now' });
+});
+
+describe('a hub, from the engine', () => {
+  const link = () => screen.queryByRole('link', { name: 'Add a hub or proxy' });
+
+  test.each(['claude', 'codex'] as const)(
+    '%s links straight to the hub setup',
+    (engine) => {
+      renderPicker(engine);
+      expect(link()?.getAttribute('href')).toBe(
+        `/customize/providers/new?service=proxy&engine=${engine}`,
+      );
+    },
+  );
+
+  test('a device that may not check a provider, or an engine the policy holds, is not sent there', () => {
+    state.operator = false;
+    const { unmount } = renderPicker();
+    expect(link()).toBeNull();
+    expect(screen.getByLabelText('Provider')).toHaveProperty('disabled', true);
+    unmount();
+    state.operator = true;
+    renderPicker('claude', vi.fn(), undefined, { managedLocked: true });
+    expect(link()).toBeNull();
+    expect(screen.getByLabelText('Provider')).toHaveProperty('disabled', true);
+  });
+
+  test('choosing a hub asks first, names what it clears, and Cancel changes nothing', () => {
+    state.providers = [provider('hub', 'Team hub', {}, ANTHROPIC)];
+    const onChange = vi.fn();
+    renderPicker('claude', onChange, undefined, {
+      config: { envConfigured: ['TOKEN'], configHome: '/x', defaultModel: 'm' },
+    });
+    const select = screen.getByLabelText('Provider') as HTMLSelectElement;
+    fireEvent.change(select, { target: { value: 'hub' } });
+    const dialog = screen.getByRole('dialog');
+    expect(dialog.textContent).toContain('Route Claude Code through Team hub?');
+    expect(dialog.textContent).toContain(
+      "This affects every Claude Code chat on this Station, including ones already open. Claude Code's own sign-in stops being used. It also clears Claude Code's saved environment variables, config folder setting and default model.",
+    );
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    expect(onChange).not.toHaveBeenCalled();
+    expect(select.value).toBe('custom');
+
+    fireEvent.change(select, { target: { value: 'hub' } });
+    fireEvent.click(
+      within(screen.getByRole('dialog')).getByRole('button', {
+        name: 'Route Claude Code',
+      }),
+    );
+    expect(onChange).toHaveBeenCalledExactlyOnceWith('hub');
+  });
+
+  test('the hub in use is named with its address', () => {
+    state.providers = [
+      provider('home', 'Home hub', {}, ANTHROPIC),
+      provider('work', 'Work hub', {}, ANTHROPIC),
+    ];
+    renderPicker('claude', vi.fn(), undefined, {
+      config: { proxyConnectionId: 'work' },
+    });
+    expect(
+      screen.getByText(/address and key saved for Work hub \(work\.test\)/),
+    ).toBeTruthy();
+  });
+
+  test('two hubs stay apart by name, and one that is turned off is not listed', () => {
+    state.providers = [
+      provider('home', 'Home hub', {}, ANTHROPIC),
+      provider('work', 'Work hub', {}, ANTHROPIC),
+      provider('old', 'Old hub', { enabled: false }, ANTHROPIC),
+    ];
+    renderPicker();
+    expect(
+      options('Through a proxy').map((option) => option.text?.split(' ·')[0]),
+    ).toEqual(['Home hub', 'Work hub']);
+    expect(screen.queryByText(/Old hub/)).toBeNull();
+  });
+
+  test('custom settings can be left for the own sign-in, with what that clears', () => {
+    const onChange = vi.fn();
+    renderPicker('claude', onChange, undefined, {
+      config: { envConfigured: ['TOKEN'] },
+    });
+    const select = screen.getByLabelText('Provider') as HTMLSelectElement;
+    expect(select.value).toBe('custom');
+    fireEvent.change(select, { target: { value: '' } });
+    const dialog = screen.getByRole('dialog');
+    expect(dialog.textContent).toContain(
+      "It also clears Claude Code's saved environment variables.",
+    );
+    fireEvent.click(within(dialog).getByRole('button', { name: /^Use / }));
+    expect(onChange).toHaveBeenCalledExactlyOnceWith('');
+  });
+
+  test.each<{
+    what: string;
+    change?: () => void;
+    engine?: 'claude' | 'codex';
+    given?: { config?: Record<string, unknown>; managedLocked?: boolean };
+  }>([
+    {
+      what: 'the access',
+      change: () => {
+        authorityKey = 'other';
+      },
+    },
+    {
+      what: 'operator access',
+      change: () => {
+        state.operator = false;
+      },
+    },
+    { what: 'the engine', engine: 'codex' },
+    {
+      what: 'the hub',
+      change: () => {
+        state.providers = [
+          provider('hub', 'Team hub', { enabled: false }, ANTHROPIC),
+        ];
+      },
+    },
+    {
+      what: 'the format check for the same hub',
+      change: () => {
+        const hub = provider('hub', 'Team hub', {}, ANTHROPIC);
+        state.providers = [
+          {
+            ...hub,
+            readinessEvidence: {
+              ...hub.readinessEvidence,
+              check: {
+                ...hub.readinessEvidence.check,
+                formatsCheckedAt: '2026-12-28T10:00:00Z',
+              },
+            },
+          },
+        ];
+      },
+    },
+    {
+      what: 'the hub address',
+      change: () => {
+        const hub = provider('hub', 'Team hub', {}, ANTHROPIC);
+        state.providers = [
+          {
+            ...hub,
+            config: { ...hub.config, baseUrl: 'https://changed.test' },
+          },
+        ];
+      },
+    },
+    { what: 'the saved route', given: { config: { proxyConnectionId: 'x' } } },
+    { what: 'the policy', given: { managedLocked: true } },
+  ])(
+    'the question closes unanswered when $what changes under it',
+    ({ change, engine = 'claude', given }) => {
+      const both = { ...ANTHROPIC, 'openai-responses': 'answers' };
+      state.providers = [provider('hub', 'Team hub', {}, both)];
+      const onChange = vi.fn();
+      const { rerender } = renderPicker('claude', onChange);
+      fireEvent.change(screen.getByLabelText('Provider'), {
+        target: { value: 'hub' },
+      });
+      expect(screen.getByRole('dialog')).toBeTruthy();
+      change?.();
+      rerender(picker(engine, onChange, undefined, given));
+      expect(screen.queryByRole('dialog')).toBeNull();
+      authorityKey = 'test';
+      state.operator = true;
+      state.providers = [provider('hub', 'Team hub', {}, both)];
+      rerender(picker('claude', onChange));
+      expect(screen.queryByRole('dialog')).toBeNull();
+      expect(onChange).not.toHaveBeenCalled();
+    },
+  );
+
+  test('going back to the own sign-in asks, too', () => {
+    state.providers = [provider('hub', 'Team hub', {}, ANTHROPIC)];
+    const onChange = vi.fn();
+    renderPicker('claude', onChange, undefined, {
+      config: { proxyConnectionId: 'hub' },
+    });
+    fireEvent.change(screen.getByLabelText('Provider'), {
+      target: { value: '' },
+    });
+    const dialog = screen.getByRole('dialog');
+    expect(dialog.textContent).toMatch(/Use .+ for Claude Code\?/);
+    expect(dialog.textContent).not.toContain('stops being used');
+    fireEvent.click(within(dialog).getByRole('button', { name: /^Use / }));
+    expect(onChange).toHaveBeenCalledExactlyOnceWith('');
+  });
 });
 
 test('an unknown active account stays distinct from the first choice, including after Cancel', () => {
@@ -192,11 +407,36 @@ test('an unknown active account stays distinct from the first choice, including 
   expect(apply).not.toHaveBeenCalled();
   fireEvent.change(select, { target: { value: 'work' } });
   fireEvent.click(screen.getByRole('button', { name: 'Check and switch' }));
-  expect(apply).toHaveBeenCalledExactlyOnceWith(
-    { id: 'claude', ref: 'work', confirmed: true },
-    expect.anything(),
-  );
+  expect(apply).toHaveBeenCalledExactlyOnceWith({
+    id: 'claude',
+    ref: 'work',
+    confirmed: true,
+  });
 });
+
+test.each([
+  ['is the active one', { activeProfileRef: 'work' }, 'Switched'],
+  ['is still the old one', { activeProfileRef: 'gone' }, /^Not switched:/],
+])(
+  'a switch whose answer got lost is looked up, never sent again: the account %s',
+  async (_, application, says) => {
+    accounts = {
+      activeProfileRef: 'gone',
+      accounts: [{ ref: 'work', label: 'Work', authState: 'authenticated' }],
+    };
+    apply.mockRejectedValueOnce(new TypeError('Failed to fetch'));
+    readApplication.mockReturnValue(application);
+    renderPicker();
+    fireEvent.change(screen.getByLabelText('Account'), {
+      target: { value: 'work' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Check and switch' }));
+    expect(await screen.findByText(says)).toBeTruthy();
+    expect(apply).toHaveBeenCalledOnce();
+    // Trying again can cost money, so it goes through the question again.
+    expect(screen.queryByRole('button', { name: 'Switch again' })).toBeNull();
+  },
+);
 
 describe('the route picker groups proxies by what the engine can use (customize-12b)', () => {
   test('a proxy that answers the engine’s format is offered, and one that does not is in the disabled group with the format reason', () => {
@@ -207,7 +447,7 @@ describe('the route picker groups proxies by what the engine can use (customize-
     renderPicker('claude');
 
     expect(options('Through a proxy')).toEqual([
-      { text: 'CLIProxy · Answers in Anthropic format', disabled: false },
+      { text: 'CLIProxy · Anthropic format supported', disabled: false },
     ]);
     expect(options("Can't be used by Claude Code")).toEqual([
       {
@@ -230,7 +470,7 @@ describe('the route picker groups proxies by what the engine can use (customize-
     renderPicker('codex');
 
     expect(options('Through a proxy')).toEqual([
-      { text: 'Gateway · Answers in OpenAI Responses format', disabled: false },
+      { text: 'Gateway · OpenAI Responses format supported', disabled: false },
     ]);
     expect(options("Can't be used by Codex")).toEqual([
       {
@@ -370,7 +610,7 @@ describe('the route picker groups proxies by what the engine can use (customize-
 
     expect(check()).toBeNull();
     expect(options('Through a proxy')).toEqual([
-      { text: 'Known · Answers in Anthropic format', disabled: false },
+      { text: 'Known · Anthropic format supported', disabled: false },
     ]);
     expect(options("Can't be used by Claude Code")).toEqual([
       { text: 'New proxy · Not checked yet', disabled: true },
@@ -435,11 +675,11 @@ describe('the route picker groups proxies by what the engine can use (customize-
     expect(
       options('Through a proxy').filter((option) => /Known/.test(option.text)),
     ).toEqual([
-      { text: 'Known · Answers in Anthropic format', disabled: false },
+      { text: 'Known · Anthropic format supported', disabled: false },
     ]);
   });
 
-  test('Sol 4: on a host that cannot check formats, choosing a healthy keyed proxy requests a save immediately', async () => {
+  test('Sol 4: on a host that cannot check formats, choosing a healthy keyed proxy requests a save once confirmed', async () => {
     const { ProviderFormatsUnsupportedError } = await import(
       '@kontourai/station-sdk'
     );
@@ -459,6 +699,12 @@ describe('the route picker groups proxies by what the engine can use (customize-
     fireEvent.change(screen.getByLabelText('Provider'), {
       target: { value: 'legacy' },
     });
+    expect(onChange).not.toHaveBeenCalled();
+    fireEvent.click(
+      within(screen.getByRole('dialog')).getByRole('button', {
+        name: 'Route Claude Code',
+      }),
+    );
     expect(onChange).toHaveBeenCalledExactlyOnceWith('legacy');
   });
 

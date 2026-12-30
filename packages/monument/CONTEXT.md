@@ -161,8 +161,8 @@ vite or vitest configs are accepted limits, left to review.
   `inboxSettledRetentionMs`; display notes use the same expiry. Steer keys
   and dismissed uncertain claims survive until explicit inbox deletion. So do
   retired follow-up keys on the SQLite adapter; the in-memory adapter expires
-  them with other settled follow-ups. A host retires a waiting input when it records a replacement
-  in the same transaction. Display
+  them with other settled follow-ups. A host retires a waiting or refused input
+  when it records a replacement in the same transaction. Display
   notes have their own `inboxMaxDisplay` capacity (50 by default); a new note
   past the bound answers `capacity`, while an existing key remains idempotent. An
   inbox holds at most `inboxMaxUnsettled` unsettled entries; a queued submit past it

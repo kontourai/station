@@ -16,7 +16,6 @@ import {
   act,
   cleanup,
   fireEvent,
-  render,
   screen,
   waitFor,
   within,
@@ -27,6 +26,7 @@ import { conversationOnScreenStore } from '../contexts/conversation-on-screen-st
 import { deviceSettingsStore } from '../lib/device-settings-store';
 import { withConversationInventory } from '../views/home/conversation-inventory-facts';
 import type { HomeWorkItem } from '../views/home/home-view-model';
+import { renderChatList as render } from './helpers/chat-list-providers';
 
 // The app supplies connection authority; these isolated row tests supply the
 // project catalogue used by the scope labels without starting remote reads.
@@ -96,7 +96,6 @@ function renderPanel(
       onOpenConversation={vi.fn()}
       onOpenSession={vi.fn()}
       onCloseChat={vi.fn()}
-      onOpenHistory={vi.fn()}
       now={NOW}
       {...overrides}
     />,
@@ -228,7 +227,6 @@ describe('inbox unread state comes from the server', () => {
           onOpenConversation={vi.fn()}
           onOpenSession={vi.fn()}
           onCloseChat={vi.fn()}
-          onOpenHistory={vi.fn()}
           now={NOW}
         />
       </QueryClientProvider>,

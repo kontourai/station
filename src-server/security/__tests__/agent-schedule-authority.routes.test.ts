@@ -174,6 +174,8 @@ const facts = {
   hostNow: new Set<string>(),
   /** Conversations the person may not send to (or act on). */
   mayNotSend: new Set<string>(),
+  /** Of those, where they may still cancel, decline and switch off. */
+  mayEnd: new Set<string>(),
   /** Conversations the person may not read as a whole. */
   mayNotRead: new Set<string>(),
   /** What the scheduler lists as targeting each conversation. */
@@ -318,6 +320,9 @@ async function boot(options: {
     orchestration: {
       canUserReadConversation: (conversationId) =>
         !facts.mayNotRead.has(conversationId),
+      ownerWritesInSomebodyElses: () => false,
+      canUserEndSession: (threadId) =>
+        !facts.mayNotSend.has(threadId) || facts.mayEnd.has(threadId),
       canUserMutateSession: (threadId) => !facts.mayNotSend.has(threadId),
       currentConversationSessionId: (conversationId) => conversationId,
       readUsageLimitRecovery: async () => undefined,
@@ -597,6 +602,7 @@ beforeEach(() => {
   addJob.mockClear();
   facts.hostNow.clear();
   facts.mayNotSend.clear();
+  facts.mayEnd.clear();
   facts.mayNotRead.clear();
   facts.automations.clear();
 });
@@ -1112,6 +1118,23 @@ describe('the person’s view and Cancel', () => {
     expect(canceled.body.data).toEqual({ canceled: true });
     expect(store.wakeUp(created.body.data.id)).toMatchObject({
       canceledBy: 'person',
+    });
+  });
+
+  test('who may no longer send there still cancels a wake-up and declines a job, and approves neither', async () => {
+    const sessionId = nextSession();
+    const chat = `conv-${sessionId}`;
+    const wakeUp = await agent('bound', sessionId, 'POST', WAKE_UPS, {
+      delayMs: FIVE_MINUTES,
+      note: 'x',
+    });
+    const path = `${schedulePath(chat)}/wake-ups/${wakeUp.body.data.id}`;
+    facts.mayNotSend.add(chat);
+    expect((await personRequest('POST', `${path}/cancel`)).status).toBe(404);
+    facts.mayEnd.add(chat);
+    expect((await personRequest('POST', `${path}/approve`)).status).toBe(404);
+    expect((await personRequest('POST', `${path}/cancel`)).body.data).toEqual({
+      canceled: true,
     });
   });
 
@@ -1732,6 +1755,23 @@ describe('propose_job: a person approves under their own credential, or declines
     });
     expect(approve.body.code).toBe('job_proposal_settled');
     expect(addJob).not.toHaveBeenCalled();
+  });
+
+  test('who may no longer send there still declines, and does not approve', async () => {
+    const { sessionId, id } = await propose();
+    facts.mayNotSend.add(`conv-${sessionId}`);
+    facts.mayEnd.add(`conv-${sessionId}`);
+    const approve = await personRequest('POST', '/scheduler/jobs', {
+      ...PROPOSED,
+      proposalId: id,
+    });
+    expect(approve.status).toBe(404);
+    expect(addJob).not.toHaveBeenCalled();
+    const declined = await personRequest(
+      'POST',
+      `${schedulePath(`conv-${sessionId}`)}/job-proposals/${id}/decline`,
+    );
+    expect(declined.body.data).toEqual({ declined: true });
   });
 
   test('an agent cannot decline', async () => {
@@ -3833,8 +3873,29 @@ describe('acting on an untargeted job is admitted against its owner', () => {
         ? {
             projectAccess: {
               projectExists: (id) => id === extra.projectId,
-              principalMayInProject:
-                createProjectPrincipalPermission(undefined),
+              // v2: the job's creator is a person, so it needs a Project
+              // role; it is a contributor in this Project.
+              principalMayInProject: createProjectPrincipalPermission({
+                admissionsForResolvedPrincipal: (principalId: string) =>
+                  principalId === owner
+                    ? [
+                        {
+                          scope: {
+                            stationId: 'station',
+                            localProjectId: extra.projectId!,
+                            localProjectSlug: extra.projectId!,
+                            portableProjectId: extra.projectId!,
+                          },
+                          member: {
+                            status: 'active',
+                            actions: ['view', 'discuss', 'edit', 'execute'],
+                          },
+                        },
+                      ]
+                    : [],
+              } as unknown as Parameters<
+                typeof createProjectPrincipalPermission
+              >[0]),
             },
           }
         : {}),

@@ -153,8 +153,14 @@ describe('peer tunnel through two real runtime admission boundaries', () => {
     const first = await world.source.call(path, world.owner.credential);
     expect(first.status).toBe(200);
     const before = await readDescriptor(first);
-    expect(JSON.parse(before.principalNamespace)[2]).toBe(
-      pairedDevicePrincipal(world.peerGrant.device, undefined).id,
+    // R names the connection `station:<id>`; what pages kept from before R did
+    // is the form below, and it has to go on matching.
+    const { id } = world.peerGrant.device;
+    expect(pairedDevicePrincipal(world.peerGrant.device, undefined).id).toBe(
+      `station:${id}`,
+    );
+    expect(before.principalNamespace).toBe(
+      JSON.stringify([world.id, 'human', `human:device:${id}`, id]),
     );
     expect(JSON.stringify(before)).not.toContain(world.peerGrant.credential);
     const restartedSource = await peerChatRuntime(world.source.homeDir);
@@ -287,7 +293,13 @@ describe('peer tunnel through two real runtime admission boundaries', () => {
       world.receiver.app.route(
         '/api/orchestration',
         createOrchestrationRoutes(
-          { hasSessionStartRecord: async () => false } as never,
+          {
+            hasSessionStartRecord: async () => false,
+            // A new chat: there's nothing to read yet, so the route goes on
+            // to the dispatch this test is about.
+            hasReadableSession: async () => false,
+            ownerWritesInSomebodyElses: () => false,
+          } as never,
           {
             eventBus: new EventBus(),
             logger: { debug() {} },
@@ -426,6 +438,12 @@ describe('peer tunnel through two real runtime admission boundaries', () => {
         createOrchestrationRoutes(
           {
             hasReadableSession: async () => true,
+            // The receiver lets this caller change the chat; what this test
+            // is about is the onward target the chat was stored with.
+            currentConversationSessionId: () => undefined,
+            ownerWritesInSomebodyElses: () => false,
+            canUserEndSession: () => true,
+            canUserMutateSession: () => true,
             readCurrentConversationSession: async () => ({
               events: [
                 {

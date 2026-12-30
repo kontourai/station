@@ -102,9 +102,9 @@ non-allocation version shapes remain visible unchanged.
 A manual `source_sha` may only echo the current workflow event SHA. It cannot
 select an older Stable/TestFlight candidate. Native staging needs the successful exact-SHA source usability gate; promotion
 requires that gate and completed staging. Full regression runs independently.
-The gate accepts the merge queue's passing `fast-checks statics` run on the
-same exact SHA instead of repeating it, and runs its own checks otherwise; the
-run's notice and job summary name the accepted run (see
+The gate can reuse passing static checks and browser journeys from the same
+CI attempt on the exact source SHA. Without that evidence it runs its own
+checks. The notice and job summary name the accepted run (see
 [testing](testing.md#default-implementation-loop)).
 
 **Signing and upload.** `nightly-native-stage.yml` authenticates through Google
@@ -145,25 +145,49 @@ that is only safe within a day of staging.
 
 ### Retry after GitHub never started a job
 
-GitHub sometimes gives up on a hosted Mac before the job starts. When that
-happens to a native build and nothing else went wrong, the Nightly is retried
-once by itself. The last job of the run, **Decide on a retry**, writes one line
-in the run's summary saying why it retries or not
+The desktop macOS build asks GitHub for a hosted Mac up to three times in
+the same Nightly. GitHub usually gives up after about 15 minutes per request,
+so three misses take about 45 minutes plus the time to check the job records.
+Before asking again, staging requires a cancelled job in this run attempt with
+no runner and no steps. Signing and notarization run at most once. iOS waits
+for the last request. A recovered build can publish only with the verified
+plan for this run and successful platform builds and desktop assembly.
+
+The initial iOS package and each portable Mac archive can get one replacement
+runner in the same run. The check matches the cancelled job to the reserved
+version, source, run and runner label. Any runner assignment, step or start
+marker rules out a replacement. A missing Intel archive leaves the Apple
+silicon archive alone, and vice versa. The replacements use the original
+build checks. The iOS job only stages the package. Publication still requires
+the original security and delivery checks. If a second request also goes
+unanswered, the affected publication stops.
+
+If those three desktop requests go unanswered and the other builds succeeded, the
+CLI ship in the ledger and What's new says “Command line only; no app this
+time: GitHub had no Mac”. A build failure gets its own explanation. A later
+app ship at the same commit clears the message in What's new. After a failed
+Nightly with a passing source gate, the next schedule can try the same source
+under the existing recovery limit (at most two failed producers), even when
+the only new commit records the CLI. The old version stays reserved.
+
+For other native jobs that GitHub never started, a Nightly with no other
+failure can get one run-wide retry. A lost desktop Mac, iOS package or
+portable Mac request rules this out even when its replacement succeeded.
+The last job of the run, **Decide on a retry**, writes one line in the run's summary saying why it retries or not
 ([the rule](../../scripts/nightly-retry.mjs)); Main: Health then asks GitHub to
 rerun the lost jobs of that same run. GitHub also repeats every job that depends
 on them:
 
 - The security scan runs again, so publishers get a decision for the new
   attempt. The check itself is unchanged.
-- iOS is rebuilt when only the macOS build was lost. That build uploads nothing.
 - The server is not built again when the first attempt published it. The run
   first confirms that the published version has this source, a valid signature
   and the archives its manifest names, and stops with an error otherwise.
 
-There is no retry after a job really failed, after a person cancelled the run,
-or for a second attempt. A run whose source gate did not pass started no build,
-so it makes no decision either. A lost server or publishing job alone is not retried
-either; dispatch Nightly or wait for the next one.
+There is no run-wide retry after a job really failed, after a person cancelled
+the run, or for a second attempt. A run whose source gate did not pass started no build,
+so it makes no decision either. A lost server or publishing job alone cannot
+trigger a run-wide retry.
 
 **Decide on a retry** runs after every other Nightly on `main`, and a quiet one
 reads `Not retried: no job was lost.` It decides from each job's own conclusion
@@ -378,6 +402,21 @@ The local installer below and the hosted desktop publisher are separate paths.
 The hosted cohort stages notarized macOS artifacts and publishes a rolling
 GitHub prerelease with a signed updater feed. A locally certificate-signed build
 does not acquire that publication or notarization receipt.
+
+**The finished app's server is started once.** After the upload, the macOS
+build unpacks its own updater archive and runs
+[packaged-server-start.mjs](../../scripts/packaged-server-start.mjs): the
+server alone, with the Node inside the app, an empty home and free ports. It
+must answer its public handshake. A failure stops nothing that is being
+published; the job **The Mac app's server starts** turns the Nightly red and
+names the reason in the last step of the macOS build. When a later Mac took over,
+GitHub may lose that report; the job then says so in a warning, and the step
+itself has the answer. It does not open the app itself. To try it on an app you
+have:
+
+```bash
+node scripts/packaged-server-start.mjs path/to/app.tar.gz
+```
 
 ## Update checks in Settings: source check vs release check
 
@@ -736,6 +775,18 @@ npm run dependencies:ci
 That example number is a local test identity. Hosted releases consume the
 reserved `plan-cohort.outputs.bundle_version`. Generated output from a prior
 build must be retained separately before another build uses the same worktree.
+
+**The installed app is started twice.** After the native builds, the job **The
+installed Windows app** installs the setup file on a fresh GitHub machine and
+runs a scene from
+[desktop-scenes/windows](../../scripts/desktop-scenes/windows/start-twice.ps1):
+start, wait until the server answers and the app is signed in to its own
+Station, close the window, end Station, start again. Pictures, the app's log
+and the red step's name are kept with the run. "Signed in" is what the app
+writes to its log once it has proven the identity of its server; whether the
+page then asks for anything else only the pictures show. A failure turns the
+Nightly red and stops nothing that is being published. A further scene is one
+more script and its name in the job's list.
 
 Windows publisher signing is optional for Nightly. It can use Tauri's `signCommand` through the protected
 `WINDOWS_SIGN_COMMAND` variable, with the signing tool and its credentials

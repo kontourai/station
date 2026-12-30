@@ -122,8 +122,8 @@ export function VoiceProviderContext({ children }: { children: ReactNode }) {
           shareAcrossMounts
           componentProps={{ publish }}
           pending={null}
-          unavailable={(retry) => (
-            <VoiceUnavailable publish={publish} onRetry={retry} />
+          unavailable={({ again }) => (
+            <VoiceUnavailable publish={publish} onRetry={again} />
           )}
         />
         {children}

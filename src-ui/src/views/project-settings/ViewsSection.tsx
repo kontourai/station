@@ -13,7 +13,7 @@ import { projectViewRows } from '../../components/app-views/app-view-model';
 import { Button } from '../../components/Button';
 import { Dialog } from '../../components/Dialog';
 import { GripGlyph } from '../../components/icons/GripGlyph';
-import { LazyBoundary } from '../../components/LazyBoundary';
+import { LazyBoundary, MissingPart } from '../../components/LazyBoundary';
 import { ConfirmModal } from '../../components/modals/ConfirmModal';
 import { PageRow } from '../../components/PageRow';
 import { PageSection } from '../../components/PageSection';
@@ -35,13 +35,14 @@ export default function ViewsSection({
   project,
   preferences,
   onChange,
-  canUpdateViews,
+  outdated,
   onRefresh,
 }: {
   project: { name: string; slug: string };
   preferences?: ProjectViewPreferences;
   onChange(value: ProjectViewPreferences): void;
-  canUpdateViews: boolean;
+  /** Station answered that it can't save views; absent answers don't count. */
+  outdated: boolean;
   onRefresh(): void;
 }) {
   const { slug } = project;
@@ -137,7 +138,7 @@ export default function ViewsSection({
                   className="page-row--control-inline"
                   title={row.label}
                   onSelect={
-                    mobile && canUpdateViews
+                    mobile && !outdated
                       ? () => setSelected(row.slug)
                       : undefined
                   }
@@ -153,7 +154,7 @@ export default function ViewsSection({
                         <Toggle
                           label={`Show ${row.label} as a tab`}
                           checked={!row.hidden}
-                          disabled={!canUpdateViews}
+                          disabled={outdated}
                           onChange={(checked) => {
                             const hidden = (preferences?.hidden ?? []).filter(
                               (viewSlug) => viewSlug !== row.slug,
@@ -168,7 +169,7 @@ export default function ViewsSection({
                           Remove
                         </Button>
                       )}
-                      {!mobile && canUpdateViews && (
+                      {!mobile && !outdated && (
                         <Button
                           variant="ghost"
                           aria-label={`Move ${row.label}`}
@@ -193,7 +194,7 @@ export default function ViewsSection({
       <span className="sr-only" aria-live="polite">
         {announcement}
       </span>
-      {!canUpdateViews && (
+      {outdated && (
         <p className="editor-hint">Update Station to reorder or hide views.</p>
       )}
       <Button
@@ -214,11 +215,8 @@ export default function ViewsSection({
             load={loadAddViewMenu}
             componentProps={{ project, mode: 'apps-only', onClose: close }}
             pending={<SkeletonBlock count={1} label="Loading apps" />}
-            unavailable={(retry) => (
-              <ErrorState
-                title="Couldn't open views"
-                action={<Button onClick={retry}>Retry</Button>}
-              />
+            unavailable={(action) => (
+              <MissingPart title="Couldn't open views" action={action} />
             )}
           />
         </AppViewPickerSurface>

@@ -28,6 +28,7 @@ export function startRoomHost(
     member: async () => undefined,
     current: () => true,
     allows: () => true,
+    runsAgents: (_request, id) => id === owner.id,
     authority: () => ({
       current: async () => ({ principal: owner, verifiedEmails: [] }),
       operator: async () => {},

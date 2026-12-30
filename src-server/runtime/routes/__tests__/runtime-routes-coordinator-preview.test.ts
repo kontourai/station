@@ -212,6 +212,8 @@ describe('configureRuntimeRoutes: the coordinatorChat setting', () => {
         canUserReadSession: () => true,
         canUserReadConversation: () => true,
         firstStartedMetadataOfThread: () => undefined,
+        // The scheduler looks after cut-off runs once this has settled.
+        whenInterruptedTurnsRecovered: async () => {},
         ...options.orchestration,
       }),
       storageAdapter: deepStub({

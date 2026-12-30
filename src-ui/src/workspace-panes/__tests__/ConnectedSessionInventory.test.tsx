@@ -3,6 +3,7 @@
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { SessionInventoryProjection } from '@kontourai/station-contracts/session-inventory';
+import { SessionOutputsRequestError } from '@kontourai/station-sdk/session-outputs';
 import { chromium, expect as expectPlaywright } from '@playwright/test';
 import {
   act,
@@ -19,6 +20,7 @@ import {
   resolveCssImports,
 } from '../../../../tests/helpers/css-cascade-fixture';
 import { MIN_TOUCH_TARGET_PX } from '../../../../tests/helpers/touch-target';
+import { MarkdownLinkContext } from '../../components/chat/MarkdownLinkContext';
 import { loadHomeTaskStatus } from '../../views/home/home-task-status-loader';
 import { commitSessionInventorySelection } from '../sessionInventorySelection';
 
@@ -31,6 +33,9 @@ const hooks = vi.hoisted(() => ({
   inspection: vi.fn(),
   tasks: vi.fn(),
   keep: vi.fn(),
+  openFile: vi.fn(),
+  dismiss: vi.fn(),
+  fetch: vi.fn(),
   answer: vi.fn(),
   authority: {
     apiBase: 'http://station.test',
@@ -54,11 +59,17 @@ vi.mock('@kontourai/station-sdk/session-inventory', async (importOriginal) => ({
   useSessionInventoryQuery: (...args: unknown[]) => hooks.inventory(...args),
   useSessionInventoryGroupPage: (...args: unknown[]) => hooks.page(...args),
 }));
-vi.mock('@kontourai/station-sdk/session-outputs', () => ({
+vi.mock('@kontourai/station-sdk/session-outputs', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
   useSessionOutputInspection: (...args: unknown[]) => hooks.inspection(...args),
 }));
 vi.mock('@kontourai/station-sdk', () => ({
   useTasksQuery: (...args: unknown[]) => hooks.tasks(...args),
+  authenticatedFetch: (...args: unknown[]) => hooks.fetch(...args),
+}));
+// Where a chat's files open has its own tests; here: whether it is asked.
+vi.mock('../../components/chat/useConversationFileOpener', () => ({
+  useConversationFileOpener: (link: unknown) => (link ? hooks.openFile : null),
 }));
 vi.mock('@kontourai/station-sdk/session-output-actions', () => ({
   useKeepSessionOutputMutation: () => ({
@@ -456,7 +467,7 @@ describe('ConnectedSessionInventory', () => {
     expect(
       screen.queryByText('Compare the two invoices, including tax.'),
     ).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Open session' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Open chat' }));
     expect(onDismiss).toHaveBeenCalledOnce();
     expect(hooks.showSurface).toHaveBeenCalledWith('chat', {
       session: 'session',
@@ -561,9 +572,20 @@ describe('ConnectedSessionInventory', () => {
       expect.anything(),
     );
     expect(
-      within(details).getByRole('button', { name: 'Open session' }),
+      within(details).getByRole('button', { name: 'Open chat' }),
     ).toBeTruthy();
   });
+
+  // Reading the message is what the person came for; checking again rarely
+  // helps, so it never takes the one primary button.
+  const expectOpenChatLeads = () => {
+    const primary = (name: string) =>
+      screen
+        .getByRole('button', { name })
+        .classList.contains('button--primary');
+    expect(primary('Open chat')).toBe(true);
+    expect(primary('Check again')).toBe(false);
+  };
 
   test('an input on a host that does not serve the read says so, suggests an update, and can check again', () => {
     const recheckHost = vi.fn();
@@ -571,16 +593,17 @@ describe('ConnectedSessionInventory', () => {
     const failure = screen.getByRole('alert');
     // #4177: hosted deployments also withdraw the flag, so the copy must not
     // claim the host is outdated; it only offers updating as one remedy.
+    expect(failure.textContent).toContain("Details aren't available here");
     expect(failure.textContent).toContain(
-      "This Station can't show input details",
+      'may run an older version. Open the chat to read the message',
     );
-    expect(failure.textContent).toContain('update Station on the host');
-    expect(failure.textContent).not.toContain('runs an older version');
+    expect(failure.textContent).not.toContain('Station runs an older version');
     // Not a retry of the read: a re-ask of the host, for after it updates.
     expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
     expect(
       [...failure.querySelectorAll('button')].map((b) => b.textContent),
-    ).toEqual(['Check again', 'Open session']);
+    ).toEqual(['Open chat', 'Check again']);
+    expectOpenChatLeads();
     fireEvent.click(screen.getByRole('button', { name: 'Check again' }));
     expect(recheckHost).toHaveBeenCalledOnce();
     expect(screen.queryByText('Recorded origin')).toBeNull();
@@ -615,11 +638,12 @@ describe('ConnectedSessionInventory', () => {
     view.rerender(<ConnectedSessionInventory sessionId="session" />);
     const failure = screen.getByRole('alert');
     expect(failure.textContent).toContain(
-      "This Station still can't show input details",
+      "Details still aren't available here",
     );
     expect(failure.textContent).toContain(
-      "Checked again just now: the Station host this app is connected to still doesn't offer input details.",
+      'Checked just now. Open the chat to read the message.',
     );
+    expectOpenChatLeads();
     // A hosted deployment never serves the read; the result must not call
     // the host outdated.
     expect(failure.textContent).not.toMatch(/still on an older version/i);
@@ -828,14 +852,14 @@ describe('ConnectedSessionInventory', () => {
     ).toBeNull();
   });
 
-  test('a read input shows its text, then its recorded origin and Open session', () => {
+  test('a read input shows its text, then its recorded origin and Open chat', () => {
     openInputDetails(SUCCESS_INPUT);
     const details = screen.getByRole('region', {
       name: 'Authored message details',
     });
     expect(details.querySelector('pre')?.textContent).toBe('Continue');
     expect(screen.getByText('Recorded origin')).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Open session' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Open chat' })).toBeTruthy();
     expect(screen.queryByRole('alert')).toBeNull();
   });
 
@@ -886,6 +910,129 @@ describe('ConnectedSessionInventory', () => {
     expect(screen.queryByRole('link')).toBeNull();
   });
 
+  /** Presses Open in the list of `session`, inside the chat `link`. */
+  function inspect(inspection: object, link?: { threadId: string }) {
+    configure();
+    hooks.openFile.mockClear();
+    hooks.dismiss.mockClear();
+    hooks.inspection.mockReturnValue({
+      isLoading: false,
+      error: null,
+      ...inspection,
+    });
+    const list = () => (
+      <MarkdownLinkContext.Provider value={(link ?? null) as never}>
+        <ConnectedSessionInventory
+          sessionId="session"
+          currentProjectId="project"
+          onDismiss={hooks.dismiss}
+        />
+      </MarkdownLinkContext.Provider>
+    );
+    const view = render(list());
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Outputs 2+, at least 2 items' }),
+    );
+    const trigger = screen.getByRole('button', { name: 'Open report.txt' });
+    fireEvent.click(trigger);
+    return { trigger, again: () => view.rerender(list()) };
+  }
+  const shown = (more: object) => ({
+    data: { kind: 'text', text: 'As delivered', ...more },
+  });
+
+  // The shared inspector stays loaded after the first open in this suite.
+  test('opens a file its folder still has where the chat opens its files', async () => {
+    hooks.inspection.mockClear();
+    const { trigger, again } = inspect(
+      { isLoading: true },
+      { threadId: 'session' },
+    );
+    expect(screen.getByRole('button', { name: 'Opening report.txt' })).toBe(
+      trigger,
+    );
+    expect(trigger.textContent).toBe('Opening…');
+    expect(trigger.getAttribute('aria-busy')).toBe('true');
+    expect(hooks.inspection).not.toHaveBeenCalled();
+    expect(
+      screen.queryByRole('status', { name: /Loading output|Opening file/ }),
+    ).toBeNull();
+    await waitFor(() => expect(hooks.inspection).toHaveBeenCalled());
+    expect(trigger.textContent).toBe('Opening…');
+    expect(screen.queryByRole('dialog')).toBeNull();
+    hooks.inspection.mockReturnValue({
+      isLoading: false,
+      error: null,
+      ...shown({ folderFile: 'same' }),
+    });
+    again();
+    await waitFor(() =>
+      expect(hooks.openFile).toHaveBeenCalledWith('report.txt', trigger),
+    );
+    expect(hooks.openFile).toHaveBeenCalledTimes(1);
+    // The list can cover the chat, and then the file with it.
+    expect(hooks.dismiss.mock.invocationCallOrder[0]).toBeLessThan(
+      hooks.openFile.mock.invocationCallOrder[0]!,
+    );
+    expect(trigger.textContent).toBe('Open');
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  test.each([
+    ['gitlab', undefined, 'tools/reports !42', 'merge request', 'Keep MR'],
+    ['github', undefined, 'tools/reports #42', 'pull request', 'Keep PR'],
+    [
+      'gitlab',
+      'Review the report',
+      'Review the report',
+      'merge request',
+      'Keep MR',
+    ],
+  ] as const)(
+    'shows %s output %s in the row and inspector',
+    async (provider, label, title, noun, keep) => {
+      configure();
+      const { label: _label, ...declared } = output.output;
+      const request = {
+        ...output,
+        output: {
+          ...declared,
+          ...(label && { label }),
+          descriptor: {
+            kind: 'pull-request' as const,
+            provider,
+            host: `${provider}.example.test`,
+            repository: { owner: 'tools', name: 'reports' },
+            ref: '42',
+            nativeId: '123',
+            liveExternal: true as const,
+          },
+        },
+      };
+      hooks.inventory.mockReturnValue({
+        data: {
+          ...projection,
+          groups: [{ ...projection.groups[0], items: [request] }],
+        },
+        isLoading: false,
+        error: null,
+      });
+      render(<ConnectedSessionInventory sessionId="session" />);
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Outputs 2+, at least 2 items' }),
+      );
+      expect(screen.getByText(title)).toBeTruthy();
+      expect(screen.getByRole('button', { name: keep })).toBeTruthy();
+      fireEvent.click(screen.getByRole('button', { name: 'Inspect output' }));
+      const dialog = await screen.findByRole('dialog', { name: title });
+      expect(
+        within(dialog).getByText(
+          `Metadata only. This ${noun} is live external state.`,
+        ),
+      ).toBeTruthy();
+    },
+  );
+
   test('defers inspection, paging, and Task reads until their explicit actions', async () => {
     configure();
     hooks.inspection.mockClear();
@@ -908,7 +1055,7 @@ describe('ConnectedSessionInventory', () => {
     fireEvent.click(
       screen.getByRole('button', { name: 'Outputs 2+, at least 2 items' }),
     );
-    fireEvent.click(screen.getByRole('button', { name: 'Inspect output' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Open report.txt' }));
     await waitFor(() =>
       expect(hooks.inspection).toHaveBeenLastCalledWith(
         'session',
@@ -917,7 +1064,7 @@ describe('ConnectedSessionInventory', () => {
       ),
     );
     fireEvent.click(
-      await screen.findByRole('button', { name: 'Close Session output' }),
+      await screen.findByRole('button', { name: 'Close report.txt' }),
     );
     fireEvent.click(screen.getByRole('button', { name: 'Load more Outputs' }));
     await waitFor(() =>
@@ -935,6 +1082,189 @@ describe('ConnectedSessionInventory', () => {
         expect.objectContaining({ enabled: true, requestScope }),
       ),
     );
+  });
+
+  test.each([
+    [
+      'changed since',
+      'session-output-changed',
+      "This isn't the file the agent delivered any more",
+      false,
+    ],
+    [
+      'gone with its folder',
+      'session-output-folder-gone',
+      'The folder this file was in is gone',
+      false,
+    ],
+    ['not readable now', undefined, "Station couldn't open this file", true],
+  ])(
+    'says in the open window when a delivered file is %s',
+    async (_, code, words, retry) => {
+      configure();
+      const refetch = vi.fn();
+      const error = new SessionOutputsRequestError(503);
+      Object.assign(error, { code });
+      hooks.inspection.mockReturnValue({ error, isLoading: false, refetch });
+      render(
+        <ConnectedSessionInventory
+          sessionId="session"
+          currentProjectId="project"
+        />,
+      );
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Outputs 2+, at least 2 items' }),
+      );
+      fireEvent.click(screen.getByRole('button', { name: 'Open report.txt' }));
+      const window = await screen.findByRole('dialog', {
+        name: 'report.txt',
+      });
+      expect(within(window).getByText(words)).toBeTruthy();
+      const again = within(window).queryByRole('button', { name: 'Retry' });
+      expect(!!again).toBe(retry);
+      if (again) fireEvent.click(again);
+      expect(refetch).toHaveBeenCalledTimes(retry ? 1 : 0);
+    },
+  );
+
+  test.each([
+    ['another chat', { threadId: 'other' }, 'same', null],
+    ['no chat', undefined, 'same', null],
+    [
+      'a changed file',
+      { threadId: 'session' },
+      'changed',
+      /has changed since. This is the version the agent delivered/,
+    ],
+    [
+      'a folder that is gone',
+      { threadId: 'session' },
+      'gone',
+      /no longer in its folder. This is the copy kept with the chat/,
+    ],
+    [
+      'a file Station cannot check',
+      { threadId: 'session' },
+      'unreadable',
+      /couldn't check the file in its folder. This is the copy kept with the chat/,
+    ],
+  ])(
+    'shows the delivered version in a window for %s',
+    async (_, link, folderFile, words) => {
+      inspect(shown({ folderFile }), link);
+      const window = await screen.findByRole('dialog', { name: 'report.txt' });
+      expect(screen.queryByText('Opening…')).toBeNull();
+      expect(within(window).getByText('As delivered')).toBeTruthy();
+      expect(!!within(window).queryByText(/folder/)).toBe(words !== null);
+      if (words) expect(within(window).getByText(words)).toBeTruthy();
+      expect(hooks.openFile).not.toHaveBeenCalled();
+      expect(hooks.dismiss).not.toHaveBeenCalled();
+    },
+  );
+
+  test('shows a Markdown file as a reader wants it', async () => {
+    const markdown = structuredClone(projection);
+    const [item] = markdown.groups[0]!.items as unknown as (typeof output)[];
+    item!.output.label = 'Quarterly report';
+    item!.output.descriptor.relativePath = 'out/report.md';
+    configure();
+    hooks.inventory.mockReturnValue({
+      data: markdown,
+      isLoading: false,
+      error: null,
+    });
+    hooks.inspection.mockReturnValue({
+      isLoading: false,
+      error: null,
+      data: { kind: 'text', text: '# Revenue', folderFile: 'gone' },
+    });
+    render(<ConnectedSessionInventory sessionId="session" />);
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Outputs 2+, at least 2 items' }),
+    );
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Open Quarterly report' }),
+    );
+    const window = await screen.findByRole('dialog', {
+      name: 'Quarterly report',
+    });
+    expect(
+      await within(window).findByRole('heading', { name: 'Revenue' }),
+    ).toBeTruthy();
+  });
+
+  test('downloads the copy kept with the chat, and says when that failed', async () => {
+    const keptRef = `sha256-${'a'.repeat(64)}`;
+    const names: string[] = [];
+    vi.stubGlobal(
+      'URL',
+      Object.assign(URL, {
+        createObjectURL: () => 'blob:kept',
+        revokeObjectURL: () => {},
+      }),
+    );
+    const click = vi
+      .spyOn(HTMLAnchorElement.prototype, 'click')
+      .mockImplementation(function (this: HTMLAnchorElement) {
+        names.push(this.download);
+      });
+    try {
+      hooks.fetch
+        .mockReset()
+        .mockResolvedValueOnce({ ok: false, status: 404 })
+        .mockRejectedValueOnce(new TypeError('Failed to fetch'));
+      hooks.fetch.mockResolvedValue({ ok: true, blob: async () => new Blob() });
+      inspect({ data: { kind: 'metadata', folderFile: 'gone', keptRef } });
+      const window = await screen.findByRole('dialog', { name: 'report.txt' });
+      expect(within(window).getByText(/Download it to open it/)).toBeTruthy();
+      const download = () =>
+        fireEvent.click(
+          within(window).getByRole('button', { name: 'Download' }),
+        );
+      download();
+      expect(
+        await within(window).findByText("Couldn't download: the copy is gone"),
+      ).toBeTruthy();
+      fireEvent.click(
+        within(window).getByRole('button', { name: 'Try again' }),
+      );
+      expect(
+        await within(window).findByText("Couldn't download: no connection"),
+      ).toBeTruthy();
+      expect(names).toEqual([]);
+      fireEvent.click(
+        within(window).getByRole('button', { name: 'Try again' }),
+      );
+      await waitFor(() => expect(names).toEqual(['report.txt']));
+      expect(within(window).queryByText(/Couldn't download/)).toBeNull();
+      expect(hooks.fetch).toHaveBeenLastCalledWith(
+        `http://station.test/api/attachments/${keptRef}`,
+        { requestScope },
+      );
+    } finally {
+      click.mockRestore();
+      vi.unstubAllGlobals();
+    }
+  });
+
+  test('closes the window when this reader lost access to the output', async () => {
+    configure();
+    hooks.inspection.mockReturnValue({
+      error: new SessionOutputsRequestError(404),
+      isLoading: false,
+    });
+    render(
+      <ConnectedSessionInventory
+        sessionId="session"
+        currentProjectId="project"
+      />,
+    );
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Outputs 2+, at least 2 items' }),
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Open report.txt' }));
+    await waitFor(() => expect(hooks.inspection).toHaveBeenCalled());
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   });
 
   test('keeps only in the explicitly selected Task with the captured authority', async () => {

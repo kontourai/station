@@ -1,5 +1,4 @@
 import { existsSync, readFileSync } from 'node:fs';
-import { pathToFileURL } from 'node:url';
 import vm from 'node:vm';
 import { describe, expect, it, vi } from 'vitest';
 import { readWorkflowDocuments } from '../actionlint-gate.mjs';
@@ -172,6 +171,11 @@ function annotation(message: string, level = 'failure') {
  * (`gh api repos/kontourai/station/check-runs/<job id>/annotations`).
  */
 const REAL_CANCELS = {
+  timeout: {
+    // Main: Room copy across operating systems run 52348346511, job 161909212016.
+    message: 'The job has exceeded the maximum execution time of 20m0s',
+    cause: 'timeout',
+  },
   person: {
     // Nightly run 39698506810, job 119580381450.
     message: 'The run was canceled by @briananderson1222.',
@@ -294,6 +298,16 @@ function fakeGithub({
     rest: {
       actions: {
         listJobsForWorkflowRun: listJobs,
+        listJobsForWorkflowRunAttempt: async ({
+          run_id,
+          attempt_number,
+        }: {
+          run_id: number;
+          attempt_number: number;
+        }) => {
+          calls.push(`attempt ${run_id}/${attempt_number}`);
+          return listJobs();
+        },
         listWorkflowRuns: async ({
           workflow_id,
           event,
@@ -575,10 +589,7 @@ async function runMainHealth(
         },
         {
           env: {
-            GITHUB_WORKSPACE: pathToFileURL(root.pathname).href.replace(
-              /\/$/,
-              '',
-            ),
+            GITHUB_WORKSPACE: root.href.replace(/\/$/, ''),
             ...resolveEnv(step.env, github),
           },
         },
@@ -753,6 +764,55 @@ describe('scheduled workflow failure reporting', () => {
         expect(step.with?.['persist-credentials']).toBe(false);
       }
     }
+  });
+
+  it('reports a Windows failure on main and keeps the tracker open if the floor skipped', async () => {
+    const name = 'PR: Windows';
+    expect(mainHealth().on?.workflow_run?.workflows).toContain(name);
+    const fake = fakeGithub();
+    const floor = 'Windows PR portable floor';
+    const step = 'Run bounded Windows portable floor';
+    fake.setRun({
+      jobs: [job(21, floor, 'failure', [[step, 'failure']])],
+      annotations: {},
+    });
+    const failure = workflowRunEvent(name, 'failure', { event: 'push' });
+    await runMainHealth(fake, failure, { only: REPORT });
+    expect(fake.issues).toHaveLength(1);
+    const [tracker] = fake.issues;
+    expect(tracker.title).toBe('Main pipeline red: PR: Windows');
+    expect(tracker.body).toContain(failure.event.workflow_run.html_url);
+    expect(tracker.body).toContain(`${floor} > ${step} (failure)`);
+    fake.setRun({
+      jobs: [
+        job(22, floor, 'skipped'),
+        job(23, 'Windows landing verdict', 'success'),
+      ],
+      annotations: {},
+    });
+    await runMainHealth(
+      fake,
+      workflowRunEvent(name, 'success', { event: 'push' }),
+      {
+        only: REPORT,
+      },
+    );
+    expect(tracker.state).toBe('open');
+    fake.setRun({
+      jobs: [
+        job(24, floor, 'success'),
+        job(25, 'Windows landing verdict', 'success'),
+      ],
+      annotations: {},
+    });
+    await runMainHealth(
+      fake,
+      workflowRunEvent(name, 'success', { event: 'push' }),
+      {
+        only: REPORT,
+      },
+    );
+    expect(tracker.state).toBe('closed');
   });
 
   it('opens one tracker on the first red run, updates it on the second, and closes it on green', async () => {
@@ -1146,6 +1206,143 @@ describe('scheduled workflow failure reporting', () => {
     expect(fake.issues[0].body).toContain('- smoke (cancelled)');
   });
 
+  const roomCopy = 'Main: Room copy across operating systems';
+  const roomEvent = (conclusion: string, run_attempt = 3) =>
+    workflowRunEvent(roomCopy, conclusion, {
+      event: 'push',
+      id: 52348346511,
+      run_attempt,
+    });
+  const mac = {
+    ...job(161954789624, 'Receive on macos-15', 'cancelled'),
+    runner_id: 0,
+    runner_name: '',
+    run_attempt: 3,
+  };
+  const unavailable = {
+    [mac.id]: [annotation(REAL_CANCELS.notAcquiredIos.message)],
+  };
+
+  it.each(['failure', 'cancelled'])(
+    'warns without touching the tracker when only the Room copy Mac was unassigned (%s)',
+    async (conclusion) => {
+      const fake = fakeGithub();
+      fake.setRun({
+        jobs: [
+          job(161947087686, 'Send from win32', 'success'),
+          job(161947088223, 'Send from linux', 'success'),
+          job(161947088269, 'Send from darwin', 'success'),
+          job(161954789536, 'Receive on ubuntu-22.04', 'success'),
+          job(161954789561, 'Receive on windows-latest', 'success'),
+          mac,
+        ],
+        annotations: unavailable,
+      });
+      const { core } = await runMainHealth(fake, roomEvent(conclusion), {
+        only: REPORT,
+      });
+      expect(fake.writes).toEqual([]);
+      expect(core.warning).toHaveBeenCalledWith(
+        expect.stringContaining('Room copy not checked'),
+      );
+      expect(fake.calls).toContain('attempt 52348346511/3');
+    },
+  );
+
+  it('keeps Room copy failures visible alongside an unassigned Mac', async () => {
+    const fake = fakeGithub();
+    fake.setRun({
+      jobs: [mac, job(32, 'Receive on windows-latest', 'failure')],
+      annotations: unavailable,
+    });
+    await runMainHealth(fake, roomEvent('failure'), { only: REPORT });
+    expect(fake.issues[0].body).toContain(
+      'Receive on windows-latest (failure)',
+    );
+  });
+
+  it.each([
+    { reason: 'missing annotation', receiver: mac, failures: [] },
+    { reason: 'assigned runner', receiver: { ...mac, runner_id: 7 } },
+    {
+      reason: 'started step',
+      receiver: {
+        ...mac,
+        steps: job(1, 'mac', 'cancelled', [['Setup', 'success']]).steps,
+      },
+    },
+    {
+      reason: 'lost runner',
+      receiver: mac,
+      failures: [annotation(REAL_CANCELS.runnerLost.message)],
+    },
+    {
+      reason: 'another error',
+      receiver: mac,
+      failures: [
+        ...unavailable[mac.id],
+        annotation(REAL_CANCELS.timeout.message),
+      ],
+    },
+  ])(
+    'reports incomplete Room copy evidence ($reason)',
+    async ({ receiver, failures }) => {
+      const fake = fakeGithub();
+      fake.setRun({
+        jobs: [receiver],
+        annotations: { [mac.id]: failures ?? unavailable[mac.id] },
+      });
+      await runMainHealth(fake, roomEvent('failure'), { only: REPORT });
+      expect(fake.issues).toHaveLength(1);
+    },
+  );
+
+  it('leaves a superseded Room copy run silent', async () => {
+    const fake = fakeGithub();
+    fake.setRun({
+      jobs: [mac],
+      annotations: {
+        [mac.id]: [annotation(REAL_CANCELS.supersededSmoke.message)],
+      },
+    });
+    const { core } = await runMainHealth(fake, roomEvent('cancelled'), {
+      only: REPORT,
+    });
+    expect(fake.writes).toEqual([]);
+    expect(core.warning).not.toHaveBeenCalled();
+  });
+
+  it('reports a Room copy checkout that hit the job limit as a timeout', async () => {
+    const fake = fakeGithub();
+    const name = roomCopy;
+    expect(mainHealth().on?.workflow_run?.workflows).toContain(name);
+    const checkout =
+      'Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1';
+    fake.setRun({
+      jobs: [
+        job(161909212016, 'Send from linux', 'cancelled', [
+          [checkout, 'cancelled'],
+          ['Setup pinned pnpm', 'skipped'],
+        ]),
+      ],
+      annotations: {
+        161909212016: [
+          annotation(REAL_CANCELS.timeout.message),
+          annotation('The operation was canceled.'),
+        ],
+      },
+    });
+    await runMainHealth(fake, roomEvent('cancelled', 1), {
+      only: REPORT,
+    });
+    expect(fake.issues).toHaveLength(1);
+    const [issue] = fake.issues;
+    expect(issue.title).toBe(`Main pipeline red: ${name}`);
+    expect(issue.body).toContain('a job exceeded its time limit');
+    expect(issue.body).toContain(`Send from linux > ${checkout} (cancelled)`);
+    expect(issue.body).toContain(REAL_CANCELS.timeout.message);
+  });
+
   it('reports a cancel whose cause it does not recognise, and says so', async () => {
     // An API cancel by automation leaves no annotation at all (Main:
     // Qualification run 43982701666, job 133702919995).
@@ -1278,6 +1475,16 @@ describe('scheduled workflow failure reporting', () => {
     expect(
       classifyCancellation([annotation('The operation was canceled.')]),
     ).toBe('unknown');
+    for (const { message, cause } of [
+      REAL_CANCELS.person,
+      REAL_CANCELS.superseded,
+    ])
+      expect(
+        classifyCancellation([
+          annotation(REAL_CANCELS.timeout.message),
+          annotation(message),
+        ]),
+      ).toBe(cause);
   });
 
   it('still opens the tracker when the run details cannot be read, then fails visibly', async () => {
@@ -1360,6 +1567,26 @@ describe('scheduled workflows that stop running', () => {
     expect(overdueLimitMs(6 * HOUR)).toBeGreaterThan(15.8 * HOUR);
     expect(overdueLimitMs(24 * HOUR)).toBeGreaterThan(28.6 * HOUR);
     expect(overdueLimitMs(168 * HOUR)).toBeGreaterThan(170.3 * HOUR);
+  });
+
+  it('flags one missed browser night but allows a late start and a new schedule', () => {
+    const now = Date.parse('2026-11-16T12:00:00Z');
+    const ago = (hours: number) => new Date(now - hours * HOUR).toISOString();
+    const browser = {
+      file: 'browser-journeys.yml',
+      intervalMs: 24 * HOUR,
+      now,
+    };
+    expect(decideOverdue({ ...browser, lastRunAt: ago(29) }).overdue).toBe(
+      false,
+    );
+    expect(decideOverdue({ ...browser, lastRunAt: ago(31) }).overdue).toBe(
+      true,
+    );
+    expect(
+      decideOverdue({ ...browser, lastRunAt: null, scheduleChangedAt: ago(2) })
+        .overdue,
+    ).toBe(false);
   });
 
   it('says when the schedule last ran and what the tolerance is', () => {

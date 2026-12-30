@@ -42,9 +42,12 @@ Choose **New Board** in the Apps launcher (see Browse Apps above); the command
 palette has no entry for it. Rename a Board from its row's **⋯** menu in **Apps** (on a phone, open
 the navigation drawer first; on the collapsed rail, expand the sidebar first).
 **Apps** has no **+**: **Discover** finds apps to add. Only the Station's
-operator adds, updates, configures or removes apps; anyone else sees **Ask to
-add** in Discover and Library, which sends the operator a request with the app's
-Git URL. Start with
+operator can add, update, configure or remove apps. Use the Station computer
+or the operator's own paired device with Standard access. If you're signed
+in as a member, you can't send a request through **Ask to add** in Discover
+or Library yet. Give the operator the app's Git URL directly.
+
+Start with
 **Daily brief**, **Project watch**, **Review desk**, or **Start blank**. Project
 watch asks you to choose an available Project first.
 
@@ -56,13 +59,11 @@ Project or **All available Projects** to change the filter.
 In the sidebar, a failed **Apps** read shows one row with **Retry**. The
 collapsed rail shows a warning mark instead; select it to retry. The row
 offers no Retry when the failure is a refusal that trying again cannot change
-(missing access, for example). While the device has no connection and no Apps
-are listed, whether they never loaded or the last answer was an empty list, the
-section says **Offline** instead and asks again when the connection returns. If
-a refresh fails after the Apps were already listed, the list stays and a quiet
-note offers **Refresh**. While Station can't be reached, the section says
-nothing about it: the connection state at the top does, and the list loads again
-when Station returns.
+(missing access, for example). If a refresh fails, the Apps already listed
+stay in place. Choose **Refresh** if available. When the Station button says
+**Offline**, the heading shows the age of saved rows, such as **As of 4:52 PM**.
+If **Projects** shows the same time, it appears only once. The list loads
+again when Station answers.
 
 Use **Edit Board** to change its name and description, add or remove sections,
 and choose half or full width. Under **Sections**, each row previews its
@@ -153,9 +154,10 @@ Board leaves the sidebar and a notice offers **Undo**. **⌘Z** on macOS or
 moves the Board only when the notice closes, so Undo leaves the saved Board as
 it is, including edits made on another device in the meantime. The notice stays
 while you point at it or it has focus. Deleting or moving the open Board returns
-to Home; Undo returns to the Board if you are still there. If Station changes, or the
-page closes or reloads before the notice closes, the Board is kept. A refused
-delete or move is reported, and the Board comes back.
+to Home; Undo returns to the Board if you are still there. Closing or reloading
+the page before the notice closes gives up Undo and finishes the change. If you
+switch Station first, the Board is kept. A refused delete or
+move is reported with **Try again**, and the Board comes back.
 
 Existing Boards with configured Layout tabs keep those tabs when you add a
 dashboard. A plugin pane you added with **Add to my apps** (the **Plugin apps**

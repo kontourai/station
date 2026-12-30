@@ -36,17 +36,15 @@ test.describe('notification stack recovery', () => {
     page,
     authenticatedRequest,
   }) => {
-    // The first module URL stays unavailable for this document. A separate
-    // stylesheet cannot be relied on either after the initial preload failed.
-    let failedUrl: string | undefined;
+    // The code and its styles stay away until the connection is back.
+    let missing = true;
+    let refused = 0;
     await page.route(
       (url) => url.pathname.startsWith('/assets/NotificationContainer-'),
       (route) => {
-        const url = route.request().url();
-        if (new URL(url).pathname.endsWith('.css'))
-          return route.abort('failed');
-        failedUrl ??= url;
-        return url === failedUrl ? route.abort('failed') : route.continue();
+        if (!missing) return route.continue();
+        refused += 1;
+        return route.abort('failed');
       },
     );
     await openNotificationsPage(page);
@@ -58,8 +56,10 @@ test.describe('notification stack recovery', () => {
     const failure = page.getByRole('alert').filter({
       hasText: "Couldn't load notifications.",
     });
-    await expect(failure).toBeVisible();
-    expect(failedUrl).toBeDefined();
+    // The file is asked for four times first.
+    await expect(failure).toBeVisible({ timeout: 15_000 });
+    expect(refused).toBeGreaterThan(0);
+    missing = false;
     await failure.getByRole('button', { name: 'Retry' }).click();
     const card = page.getByTestId('toast-card').filter({ hasText: title });
     await expect(card).toBeVisible();

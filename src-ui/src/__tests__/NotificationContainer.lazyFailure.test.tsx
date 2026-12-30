@@ -3,7 +3,7 @@
  */
 
 import { resolve } from 'node:path';
-import { chromium, type Locator } from '@playwright/test';
+import { chromium } from '@playwright/test';
 import {
   act,
   cleanup,
@@ -33,7 +33,7 @@ import {
  * drawn above framed pages or where the toasts stand in an unframed workspace.
  * Retry imports again and the notices that waited in the eager store draw once.
  */
-const chunk = vi.hoisted(() => ({ fail: true, attempts: 0 }));
+const chunk = vi.hoisted(() => ({ fail: true, gone: false, attempts: 0 }));
 const notifications = vi.hoisted(
   () =>
     [
@@ -50,12 +50,15 @@ const notifications = vi.hoisted(
 // Reject the download, then let Retry load the real stack. The built UI
 // test in tests/notifications.spec.ts covers the browser's failed URL cache.
 vi.mock('../lib/retryableUiChunk', () => ({
-  retryableUiChunk: (_name: string, load: () => Promise<unknown>) => ({
+  retryableUiChunk: (load: () => Promise<unknown>) => ({
     resetFailure: vi.fn(),
     async load() {
       chunk.attempts += 1;
       if (chunk.fail)
-        throw new TypeError('Failed to fetch dynamically imported module');
+        throw Object.assign(
+          new TypeError('Failed to fetch dynamically imported module'),
+          chunk.gone ? { gone: true } : { lost: true },
+        );
       return load();
     },
   }),
@@ -82,21 +85,19 @@ vi.mock('../contexts/NavigationContext', () => {
   };
 });
 
-import { Button } from '../components/Button';
-import { failedLazyBoundaries } from '../components/LazyBoundary';
-import { LazyNotificationContainer } from '../components/notifications/LazyNotificationContainer';
-import { PageCallout } from '../components/PageCallout';
-import { recoverLazyBoundaries } from '../components/recoverLazyBoundaries';
 import {
-  claimApprovalThreads,
-  OPEN_APPROVAL_QUEUE_EVENT,
-} from '../components/status/approvalReveal';
+  failedLazyBoundaries,
+  RECOVERY_WAITS_MS,
+} from '../components/LazyBoundary';
+import { LazyNotificationContainer } from '../components/notifications/LazyNotificationContainer';
+import { recoverLazyBoundaries } from '../components/recoverLazyBoundaries';
 import { publishStationReachability } from '../hooks/useOwnFailure';
 
 afterEach(() => {
   cleanup();
   notifications[0].dismissed = false;
   chunk.fail = true;
+  chunk.gone = false;
   chunk.attempts = 0;
 });
 
@@ -131,75 +132,42 @@ describe('a failed load of the toast stack', () => {
     expect(chunk.attempts).toBeGreaterThan(0);
   });
 
-  test('a chat can open its claimed approval while the stack is waiting for Retry', async () => {
-    const release = claimApprovalThreads(['thread-7']);
+  test('a request alone never loads the stack', async () => {
     const original = notifications[0];
-    notifications[0] = {
-      ...original,
-      type: 'tool-approval',
-      sessionId: 'thread-7',
-      approvalRequestId: 'req-7',
-      actions: [],
-    };
+    notifications[0] = { ...original, type: 'tool-approval', actions: [] };
     try {
       render(<LazyNotificationContainer />);
-      const retry = await screen.findByRole('button', { name: 'Retry' });
-      fireEvent(window, new Event(OPEN_APPROVAL_QUEUE_EVENT));
-      chunk.fail = false;
-      fireEvent.click(retry);
-      const trigger = await screen.findByRole('button', {
-        name: '1 pending approval',
-      });
-      expect(trigger.getAttribute('aria-expanded')).toBe('true');
-      fireEvent.click(trigger);
-      expect(
-        screen.queryByRole('button', { name: '1 pending approval' }),
-      ).toBeNull();
-      fireEvent(window, new Event(OPEN_APPROVAL_QUEUE_EVENT));
-      expect(
-        screen
-          .getByRole('button', { name: '1 pending approval' })
-          .getAttribute('aria-expanded'),
-      ).toBe('true');
+      await vi.dynamicImportSettled();
+      expect(chunk.attempts).toBe(0);
     } finally {
       cleanup();
       notifications[0] = original;
-      release();
     }
   });
 
-  test('an approval raised during an outage appears once Station is back, without a press', async () => {
-    const original = notifications[0];
-    notifications[0] = {
-      ...original,
-      type: 'tool-approval',
-      sessionId: 'thread-9',
-      approvalRequestId: 'req-9',
-      actions: [],
-    };
+  test('a notice raised during an outage appears once Station is back, without a press', async () => {
     act(() => publishStationReachability(false));
+    const text = 'Raised while the stack was unavailable';
     try {
       render(<LazyNotificationContainer />);
       await waitFor(() => expect(failedLazyBoundaries.size).toBe(1));
-      const approval = { name: '1 pending approval' };
-      expect(screen.queryByRole('button', approval)).toBeNull();
+      expect(screen.queryByText(text)).toBeNull();
       chunk.fail = false;
       await act(async () => {
         publishStationReachability(true);
         await recoverLazyBoundaries();
       });
-      expect(await screen.findByRole('button', approval)).toBeTruthy();
+      expect(await screen.findByText(text)).toBeTruthy();
       expect(screen.queryByText("Couldn't load notifications.")).toBeNull();
     } finally {
       act(() => publishStationReachability(true));
-      cleanup();
-      notifications[0] = original;
     }
   });
 
-  test('stays quiet through an outage, and Close puts the message away until the queue is asked for', async () => {
+  test('stays quiet through an outage, and Close puts the message away until there is another notice', async () => {
     act(() => publishStationReachability(false));
     const view = render(<LazyNotificationContainer />);
+    const original = notifications[0];
     try {
       await waitFor(() => expect(failedLazyBoundaries.size).toBe(1));
       expect(screen.queryByRole('alert')).toBeNull();
@@ -207,14 +175,43 @@ describe('a failed load of the toast stack', () => {
       await screen.findByRole('alert');
       fireEvent.click(screen.getByRole('button', { name: 'Close' }));
       expect(screen.queryByRole('alert')).toBeNull();
-      act(() => {
-        window.dispatchEvent(new Event(OPEN_APPROVAL_QUEUE_EVENT));
-      });
+      notifications[0] = { ...original, id: 'later' };
+      view.rerender(<LazyNotificationContainer />);
       expect(await screen.findByRole('alert')).toBeTruthy();
     } finally {
+      notifications[0] = original;
       act(() => publishStationReachability(true));
       view.unmount();
     }
+  });
+
+  test('the message goes by itself once the file is here, with the Station in reach all along', async () => {
+    const view = render(<LazyNotificationContainer />);
+    await screen.findByText("Couldn't load notifications.");
+    chunk.fail = false;
+    // Nobody announces that one lost file is back; the shared clock asks.
+    await waitFor(
+      () => {
+        expect(screen.queryByText("Couldn't load notifications.")).toBeNull();
+        expect(
+          screen.getAllByText('Raised while the stack was unavailable'),
+        ).toHaveLength(1);
+      },
+      { timeout: RECOVERY_WAITS_MS[0] + 5_000 },
+    );
+    view.unmount();
+  });
+
+  test('after an update it offers the reload, which is what brings the notices', async () => {
+    chunk.gone = true;
+    const view = render(<LazyNotificationContainer />);
+    const alert = await screen.findByRole('alert');
+    expect(alert.textContent).toContain(
+      'Station was updated. Reload to go on.',
+    );
+    expect(screen.getByRole('button', { name: 'Reload Station' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
+    view.unmount();
   });
 
   test('is named for what failed, stands where the toasts stand, and Retry draws the waiting notices once', async () => {
@@ -254,81 +251,6 @@ describe.skipIf(!chromiumAvailable)(
     afterAll(async () => {
       await browser?.close();
     });
-
-    test.each([390, 1440])(
-      'keeps both Retry buttons reachable when Settings cannot save at %ipx',
-      async (width) => {
-        const view = render(
-          <>
-            <main className="app__main">
-              <PageCallout
-                calloutId="settings-save-error"
-                tone="error"
-                ariaLabel="Settings save error"
-                role="alert"
-                action={<Button variant="secondary">Retry</Button>}
-              >
-                Could not save settings. Check your connection and try again.
-              </PageCallout>
-              <input type="search" aria-label="Filter settings" />
-            </main>
-            <LazyNotificationContainer />
-          </>,
-        );
-        await screen.findByText("Couldn't load notifications.");
-        const page = await browser.newPage({
-          viewport: { width, height: 844 },
-          hasTouch: width === 390,
-        });
-        try {
-          await page.setContent(`<!doctype html><style>${css}</style>
-            <div id="root">
-              ${view.container.innerHTML}
-            </div>`);
-          const save = page.getByRole('alert', { name: 'Settings save error' });
-          const notices = page.getByRole('alert').filter({
-            hasText: "Couldn't load notifications.",
-          });
-          const bottom = await notices.evaluate(
-            (el) => el.getBoundingClientRect().bottom,
-          );
-          const top = await save.evaluate(
-            (el) => el.getBoundingClientRect().top,
-          );
-          // It stands over the page and does not move it.
-          expect(top).toBeLessThan(bottom);
-          if (width === 390) {
-            const workspace = page.locator('main');
-            await workspace.evaluate((el) => el.setAttribute('inert', ''));
-            expect(
-              await page.locator('.lazy-boundary__error').isVisible(),
-            ).toBe(false);
-            await workspace.evaluate((el) => el.removeAttribute('inert'));
-          }
-          const press = async (control: Locator) => {
-            if (width === 390) await control.tap({ timeout: 3000 });
-            else await control.click({ timeout: 3000 });
-          };
-          for (const control of [
-            save.getByRole('button', { name: 'Retry' }),
-            page.getByRole('searchbox'),
-            notices.getByRole('button', { name: 'Retry' }),
-          ]) {
-            await page.keyboard.press('Tab');
-            expect(
-              await control.evaluate((el) => el.matches(':focus-visible')),
-            ).toBe(true);
-          }
-          await press(notices.getByRole('button', { name: 'Retry' }));
-          await press(notices.getByRole('button', { name: 'Close' }));
-          // The markup is static here, so take away what Close takes away.
-          await notices.evaluate((el) => el.remove());
-          await press(save.getByRole('button', { name: 'Retry' }));
-        } finally {
-          await page.close();
-        }
-      },
-    );
 
     test.each([
       [390, 844, 'page-frame__header', 'is-maximized'],

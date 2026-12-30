@@ -55,15 +55,16 @@ export function PromptLinkHost() {
 
   const next = held[0];
   if (!next) return null;
+  const settle = () =>
+    setHeld((links) => links.filter((link) => link !== next));
   return (
     <LazyBoundary
       load={loadPromptLinkDelivery}
-      pending={null}
+      opens={{ title: 'Open link', closeLabel: 'Close', onClose: settle }}
       shareAcrossMounts
       componentProps={{
         link: next,
-        onSettled: () =>
-          setHeld((links) => links.filter((link) => link !== next)),
+        onSettled: settle,
       }}
     />
   );

@@ -16,7 +16,6 @@ describe('boot routes', () => {
     branding: async () => ({ success: true, data: { name: 'Station' } }),
     agents: async () => ({ success: true, data: [] }),
     projects: async () => ({ success: true, data: [] }),
-    models: async () => ({ success: true, data: [] }),
   });
   test('returns a versioned complete envelope', async () => {
     const response = await createBootRoutes(providers()).request('/');
@@ -33,10 +32,24 @@ describe('boot routes', () => {
         branding: { data: { success: true, data: { name: 'Station' } } },
         agents: { data: { success: true, data: [] } },
         projects: { data: { success: true, data: [] } },
-        models: { data: { success: true, data: [] } },
       },
     });
   });
+  test.each(['branding'] as const)(
+    'an App that never answers for %s holds up nothing',
+    async (name) => {
+      const startedAt = performance.now();
+      const response = await createBootRoutes({
+        ...providers(),
+        [name]: () => new Promise<never>(() => undefined),
+      }).request('/');
+      expect(performance.now() - startedAt).toBeLessThan(2_500);
+      const { sections } = await json(response);
+      // Not Station's own look: nothing is said at all.
+      expect(sections[name]).toEqual({ error: true });
+      expect(sections.projects).toEqual({ data: { success: true, data: [] } });
+    },
+  );
   test('isolates one provider failure', async () => {
     const response = await createBootRoutes({
       ...providers(),

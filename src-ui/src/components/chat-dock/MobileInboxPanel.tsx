@@ -7,6 +7,7 @@ import {
   useCallback,
   useEffect,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
 } from 'react';
@@ -19,29 +20,29 @@ import {
 import { useOnline } from '../../hooks/useOnline';
 import { useRowFocusPreservation } from '../../hooks/useRowFocusPreservation';
 import type { HomeWorkItem } from '../../views/home/home-view-model';
+import { StationAway } from '../attention/station-away';
+import { useStillBeforeAllow } from '../attention/still-before-allow';
 import { Button } from '../Button';
-import { CloseGlyph, MessageGlyph } from '../icons/Glyph';
+import { CloseGlyph } from '../icons/Glyph';
 import { ReadStatusNote } from '../inbox-row/ReadStatusNote';
 import { NewChatAction } from '../NewChatAction';
-import { HideableHeldReadNote } from '../notifications/HideableHeldReadNote';
 import {
   type ListRefresh,
   ListRefreshPull,
   ListRefreshStatus,
 } from '../refresh/ListRefresh';
 import type { UpdatingSource } from '../refresh/updatingSource';
-import { ErrorState, SkeletonList } from '../state';
+import { ErrorState, HeldReadNote, SkeletonList } from '../state';
+import { ChatRowDialogHost } from './ChatRowDialogHost';
+import type { ChatMapSource } from './chatMapModel';
 import { dockMayClaimPageFocus } from './dockFocus';
 import { InboxEmpty, InboxSearchEmpty } from './InboxEmpty';
 import { InboxGroupList, type InboxGroupListProps } from './InboxGroupList';
-import {
-  INBOX_REFRESH_WARNING,
-  type InboxFailedRead,
-  inboxRefreshFingerprint,
-} from './inboxRetry';
 import { useSelectionHoldsStill } from './inboxSelectionStill';
 import { MobileInboxSelection } from './MobileInboxSelection';
 import { MobileInboxTools } from './MobileInboxTools';
+import { useChatListSources } from './useChatListSources';
+import { useChatMap } from './useChatMap';
 
 import {
   INBOX_STATUS_LABELS,
@@ -64,10 +65,10 @@ function MobileInboxPanelImpl({
   onFocusChat,
   onOpenConversation,
   onOpenSession,
-  onOpenHistory,
   agentsLoaded,
   authority,
   status,
+  mapSource,
   onOpenSearchPalette,
   searchPaletteOpen,
   onOpenFailed,
@@ -76,18 +77,23 @@ function MobileInboxPanelImpl({
   now: suppliedNow,
   agents,
   workFacts,
+  needs,
   gitLocationByThreadId,
   projectAccentBySlug,
   projectIconBySlug,
   pending = false,
   loadError = false,
-  failedReads,
   heldSince,
   retryable = true,
   updating,
   refresh,
 }: {
   open: boolean;
+  /**
+   * The header's place for the list's tools: `null` until the header is there,
+   * absent where it has none and the list draws them itself. A list that drew
+   * them while it waited slid down and up again on every way back.
+   */
   toolsHost?: HTMLDivElement | null;
   backInHeader?: boolean;
   onNewChat?: () => void;
@@ -101,11 +107,11 @@ function MobileInboxPanelImpl({
    *  overlay — mirrors `useChatDockActions`' `openConversation`. */
   authority?: InboxPanelControllerOptions['authority'];
   status?: InboxPanelControllerOptions['status'];
+  mapSource?: ChatMapSource;
   onOpenSearchPalette?: (trigger: HTMLElement) => void;
   searchPaletteOpen?: boolean;
   onOpenConversation: InboxPanelControllerOptions['onOpenConversation'];
   onOpenSession: (threadId: string) => void;
-  onOpenHistory?: () => void;
   /** See WorkItemOpenHandlers.agentsLoaded (station#3687). */
   agentsLoaded?: boolean;
   /** A click that opened nothing reports why; the host owns the toast. */
@@ -123,15 +129,14 @@ function MobileInboxPanelImpl({
   agents?: InboxGroupListProps['agents'];
   /** Status facts by item id; see `InboxGroupListProps.workFacts`. */
   workFacts?: InboxGroupListProps['workFacts'];
+  needs?: InboxGroupListProps['needs'];
   gitLocationByThreadId?: InboxGroupListProps['gitLocationByThreadId'];
   projectAccentBySlug?: InboxGroupListProps['projectAccentBySlug'];
   projectIconBySlug?: InboxGroupListProps['projectIconBySlug'];
   /** True until every read contributing rows has settled. */
   pending?: boolean;
   loadError?: boolean;
-  /** The reads that failed, which key the hidden warning (`inboxFailedReads`). */
-  failedReads?: readonly InboxFailedRead[];
-  /** When the held list last answered, for "From 4:52 PM". */
+  /** When the held list last answered, for "As of 4:52 PM". */
   heldSince?: number;
   /** Whether Retry is an honest offer for the failure. */
   retryable?: boolean;
@@ -139,10 +144,17 @@ function MobileInboxPanelImpl({
   refresh?: ListRefresh;
 }) {
   const panelRef = useRef<HTMLDivElement>(null);
+  useStillBeforeAllow(panelRef);
   const listRef = useRef<HTMLDivElement>(null);
   const showLoadError = loadError || refresh?.recovering;
   // Offline, an empty list is the last one this browser saw, not "No chats yet".
   const online = useOnline();
+  const refreshing =
+    refresh?.phase === 'refreshing' || Boolean(refresh?.recovering);
+  const refreshNow = useMemo(
+    () => (refresh && retryable ? () => void refresh.run(true) : undefined),
+    [refresh, retryable],
+  );
   const [selected, writeSelected] = useState<Set<string> | null>(null);
   const [requestedDetails, setRequestedDetails] = useState<string | null>(null);
   const selecting = selected !== null;
@@ -170,9 +182,15 @@ function MobileInboxPanelImpl({
   useRowFocusPreservation(panelRef, '.chat-dock-inbox__item');
   const returnFocusRef = useRef<HTMLElement[]>([]);
 
+  const map = useChatMap(selecting || arranging ? undefined : mapSource);
   const controller = useInboxPanelController({
     items: tasks,
     open,
+    listRef,
+    unanswered: {
+      waiting: Boolean(pending),
+      failed: Boolean(loadError) || !online,
+    },
     authority,
     status,
     panelRef,
@@ -182,6 +200,7 @@ function MobileInboxPanelImpl({
     onFocusChat,
     onOpenConversation,
     onOpenSession,
+    agents,
     agentsLoaded,
     onOpenFailed,
     onCloseChat,
@@ -199,6 +218,29 @@ function MobileInboxPanelImpl({
     hiddenAttention,
     hasVisibleItems,
   } = controller;
+
+  const showMap = open && map.showing;
+  const noHeading = showMap || groups[0]?.id === 'unsorted';
+  const note = useMemo(
+    () => (
+      <HeldReadNote
+        alone={noHeading}
+        since={heldSince ?? 0}
+        failed={showLoadError}
+        retrying={refreshing}
+        onRefresh={refreshNow}
+      />
+    ),
+    [noHeading, heldSince, showLoadError, refreshing, refreshNow],
+  );
+  const empty =
+    tasks.length === 0 &&
+    !hasVisibleItems &&
+    !(
+      showMap &&
+      mapSource?.inventory?.data?.unavailable.some((item) => item.offline)
+    );
+  const sources = useChatListSources({ open, onOpenSession });
 
   const selectionKey = JSON.stringify([
     controller.stateKey,
@@ -232,7 +274,9 @@ function MobileInboxPanelImpl({
     </div>
   ) : (
     <MobileInboxTools
+      viewChoice={map.choice}
       scope={scope}
+      sources={sources.actions}
       status={statusFilter}
       onStatus={setStatusFilter}
       searchOpen={searchPaletteOpen ?? searchOpen}
@@ -341,10 +385,10 @@ function MobileInboxPanelImpl({
       data-no-dock-drag=""
     >
       {open &&
-        (toolsHost ? (
-          createPortal(tools, toolsHost)
-        ) : (
+        (toolsHost === undefined ? (
           <div className="mobile-inbox__toolbar">{tools}</div>
+        ) : (
+          toolsHost && createPortal(tools, toolsHost)
         ))}
       {(scope.effectiveValue !== 'all' || statusFilter !== 'All statuses') && (
         <div className="mobile-inbox__filter-summary">
@@ -379,7 +423,8 @@ function MobileInboxPanelImpl({
             setStatusFilter('All statuses');
           }}
         >
-          {hiddenAttention} need you outside this filter · Show all
+          {hiddenAttention} {hiddenAttention === 1 ? 'needs' : 'need'} you
+          outside this filter · Show all
         </Button>
       )}
       {arranging && (
@@ -401,25 +446,21 @@ function MobileInboxPanelImpl({
           onChange={(event) => setQuery(event.target.value)}
         />
       )}
+      {open && <StationAway />}
       <div className="mobile-inbox__list" ref={listRef}>
         <ListRefreshPull
           surfaceRef={listRef}
           refresh={retryable ? refresh : undefined}
           enabled={open}
         >
-          {online && showLoadError && !hasVisibleItems ? (
+          {online && showLoadError && empty ? (
             <ErrorState
               variant="compact"
               title="Couldn't load your chats"
-              onRetry={
-                refresh && retryable ? () => void refresh.run(true) : undefined
-              }
-              retrying={
-                refresh?.phase === 'refreshing' || Boolean(refresh?.recovering)
-              }
+              onRetry={refreshNow}
+              retrying={refreshing}
             />
-          ) : !online && !hasVisibleItems ? null : pending &&
-            !hasVisibleItems ? (
+          ) : !online && empty ? null : pending && !hasVisibleItems ? (
             <div
               role="status"
               aria-busy="true"
@@ -427,7 +468,10 @@ function MobileInboxPanelImpl({
             >
               <SkeletonList count={3} />
             </div>
-          ) : !hasVisibleItems && query.trim() ? (
+          ) : showMap &&
+            mapSource?.inventory?.data?.unavailable.some(
+              (item) => item.offline,
+            ) ? null : !hasVisibleItems && query.trim() ? (
             <InboxSearchEmpty query={query} scope={scope} setQuery={setQuery} />
           ) : !hasVisibleItems ? (
             <InboxEmpty
@@ -441,37 +485,42 @@ function MobileInboxPanelImpl({
               }}
             />
           ) : null}
-          {(hasVisibleItems || !showLoadError || !online) && (
-            // The rows stay; this says how old they are, and "Offline" while
-            // the connection is down. With no rows, a failure is the error
-            // row above, so only the offline form shows here.
-            <HideableHeldReadNote
-              // A time is for rows on screen; an empty answer has none to date.
-              since={hasVisibleItems ? (heldSince ?? 0) : 0}
-              failed={hasVisibleItems && Boolean(showLoadError)}
-              warning={{
-                ...INBOX_REFRESH_WARNING,
-                facts: failedReads ?? [],
-                fingerprint: inboxRefreshFingerprint(failedReads ?? []),
-              }}
-              settling={pending || (!loadError && Boolean(refresh?.recovering))}
-              retrying={refresh?.phase === 'refreshing'}
-              onRefresh={
-                refresh && retryable ? () => void refresh.run(true) : undefined
-              }
-            />
-          )}
           <ReadStatusNote items={tasks} />
           <InboxGroupList
             key={controller.stateKey}
-            swipeActions={swipeActions}
+            map={
+              showMap && mapSource
+                ? {
+                    ...mapSource,
+                    phone: true,
+                    filter: JSON.stringify([
+                      scope.effectiveValue,
+                      scope.pullRequestFilter,
+                      statusFilter,
+                      query,
+                    ]),
+                    allStations:
+                      scope.effectiveValue === 'all' &&
+                      !query &&
+                      statusFilter === 'All statuses' &&
+                      !scope.pullRequestFilter,
+                    reveal: onClose,
+                  }
+                : undefined
+            }
+            swipeActions={!showMap && swipeActions}
             groups={groups}
             actionsOnHold
+            searching={Boolean(controller.query.trim())}
             onSelectRow={choose}
-            onHoldRow={(item) => {
-              holdStill(item.id);
-              writeSelected((previous) => new Set(previous).add(item.id));
-            }}
+            onHoldRow={
+              showMap
+                ? undefined
+                : (item) => {
+                    holdStill(item.id);
+                    writeSelected((previous) => new Set(previous).add(item.id));
+                  }
+            }
             selectedIds={selected}
             requestedDetails={requestedDetails}
             onConsumeDetails={() => setRequestedDetails(null)}
@@ -480,12 +529,12 @@ function MobileInboxPanelImpl({
             now={now}
             agents={agents}
             workFacts={controller.rowFacts}
+            needs={needs}
             gitLocationByThreadId={gitLocationByThreadId}
             projectAccentBySlug={projectAccentBySlug}
             projectNames={scope.projectNames}
+            headNote={!empty && note}
             projectIconBySlug={projectIconBySlug}
-            showGroupCounts
-            searching={controller.searching}
             collapsible={{
               sections: inboxSections,
               order: inboxSections.order,
@@ -504,18 +553,9 @@ function MobileInboxPanelImpl({
             }}
             chrome="touch"
             actionsInDetails
+            more={controller.more}
             {...controller.rowActions}
           />
-          {onOpenHistory && (
-            <Button
-              variant="ghost"
-              className="mobile-inbox__browse"
-              onClick={onOpenHistory}
-            >
-              <MessageGlyph />
-              Browse all conversations
-            </Button>
-          )}
         </ListRefreshPull>
       </div>
       {open && selected && (
@@ -530,7 +570,9 @@ function MobileInboxPanelImpl({
           }
           snooze={controller.rowActions.onSnoozeWake}
           dismiss={controller.dismissSelected}
+          cutOff={controller.cutOff}
           restore={controller.restore}
+          deletable={controller.deletable}
           details={(item) => {
             setRequestedDetails(item.id);
             setSelected(null);
@@ -541,6 +583,8 @@ function MobileInboxPanelImpl({
         <NewChatAction className="mobile-inbox__new-chat" onClick={onNewChat} />
       )}
       {controller.notice}
+      <ChatRowDialogHost controller={controller} />
+      {sources.dialog}
     </section>
   );
 }

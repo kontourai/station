@@ -620,3 +620,128 @@ test('a direct login cannot establish recoverable standing without both live che
   delete adapter.sessionReferences;
   expect(service.captureSharedTaskSession(original)).toBeUndefined();
 });
+
+describe('whether the account session a response was opened with still stands', () => {
+  // An app or page that continues an account session answers for itself:
+  // application-session-service.test.ts asks the real one.
+  async function opened() {
+    let clock = now;
+    const adapter = provider();
+    const says = vi.fn((): boolean => true);
+    adapter.isVerifiedSessionCurrent = says;
+    const service = new DeploymentAuthenticationService(adapter, () => clock);
+    const signedIn = request();
+    await service.authenticate(signedIn);
+    vi.mocked(adapter.authenticate).mockClear();
+    return {
+      adapter,
+      says,
+      service,
+      signedIn,
+      expire: () => {
+        clock = Date.parse(session().expiresAt);
+      },
+    };
+  }
+
+  test('signing out ends it, silence does not', async () => {
+    const { adapter, says, service, signedIn } = await opened();
+    const standing = service.captureSessionStanding(signedIn)!;
+    expect(standing()).toBe('allowed');
+    says.mockImplementation(() => {
+      throw new Error('store unavailable');
+    });
+    expect(standing()).toBe('unknown');
+    says.mockImplementation(() => true);
+    expect(standing()).toBe('allowed');
+    says.mockImplementation(() => false);
+    expect(standing()).toBe('ended');
+    // Answered from what this Station holds.
+    expect(adapter.authenticate).not.toHaveBeenCalled();
+  });
+
+  test('it ends when the session runs out, even if the provider still says yes', async () => {
+    const { expire, service, signedIn } = await opened();
+    const standing = service.captureSessionStanding(signedIn)!;
+    expire();
+    expect(standing()).toBe('ended');
+  });
+
+  test('a store that is busy as the response opens is asked again, not left out', async () => {
+    const { says, service, signedIn } = await opened();
+    says.mockImplementation(() => {
+      throw new Error('store busy');
+    });
+    const standing = service.captureSessionStanding(signedIn)!;
+    expect(standing()).toBe('unknown');
+    says.mockImplementation(() => false);
+    expect(standing()).toBe('ended');
+  });
+
+  test('a request with no account, or whose provider cannot say here, is left to the check before each piece', async () => {
+    const { adapter, service, signedIn } = await opened();
+    expect(service.captureSessionStanding(request())).toBeUndefined();
+    delete adapter.isVerifiedSessionCurrent;
+    expect(service.captureSessionStanding(signedIn)).toBeUndefined();
+  });
+});
+
+describe('which account counts: none for the operator’s own proof', () => {
+  const at = (path: string, cookie = 'fixture_account=value') =>
+    new Request(`http://station.test${path}`, { headers: { cookie } });
+  const setUp = (result?: DeploymentAuthenticationResult) => {
+    const adapter = provider(result);
+    const service = new DeploymentAuthenticationService(adapter, () => now);
+    const operator = new WeakSet<Request>();
+    service.installOperatorProof((request) => operator.has(request));
+    return { adapter, service, operator };
+  };
+
+  test.each([
+    ['a valid account', { kind: 'authenticated', session: session() }],
+    ['an expired one', { kind: 'invalid', reason: 'expired' }],
+    ['one signed out elsewhere', { kind: 'invalid', reason: 'revoked' }],
+    ['a broken one', { kind: 'invalid', reason: 'invalid-credential' }],
+  ] as const)(
+    'with %s alongside, the operator’s request has no account, and a person’s keeps it',
+    async (_name, result) => {
+      const { adapter, service, operator } = setUp(result);
+      // Admission reads the account before it knows who asks.
+      const owner = at('/api/tasks');
+      await service.authenticate(owner);
+      const person = at('/api/tasks');
+      await service.authenticate(person);
+      operator.add(owner);
+      const calls = vi.mocked(adapter.authenticate).mock.calls.length;
+      expect(service.current(owner)).toEqual({ kind: 'absent' });
+      expect(await service.authenticate(owner)).toEqual({ kind: 'absent' });
+      expect(service.admittedPrincipalSnapshot(owner)).toBeUndefined();
+      expect(service.resolvePrincipal(owner)).toBeUndefined();
+      expect(service.captureCurrentSession(owner)()).toBe(false);
+      expect(service.captureSessionStanding(owner)).toBeUndefined();
+      // Setting it aside asks no provider.
+      expect(vi.mocked(adapter.authenticate).mock.calls.length).toBe(calls);
+      expect(service.current(person)?.kind).toBe(result.kind);
+    },
+  );
+
+  test('the account’s own pages still read the account, so the owner can see and end it', async () => {
+    const { service, operator } = setUp();
+    const page = at('/api/account-auth/session');
+    operator.add(page);
+    expect((await service.authenticate(page)).kind).toBe('authenticated');
+    expect(service.current(page)?.kind).toBe('authenticated');
+  });
+
+  test('a failing answer sets nothing aside, and without one every account counts', async () => {
+    const failing = new DeploymentAuthenticationService(provider(), () => now);
+    failing.installOperatorProof(() => {
+      throw new Error('cannot tell');
+    });
+    const request = at('/api/tasks');
+    expect((await failing.authenticate(request)).kind).toBe('authenticated');
+    const plain = new DeploymentAuthenticationService(provider(), () => now);
+    const other = at('/api/tasks');
+    expect((await plain.authenticate(other)).kind).toBe('authenticated');
+  });
+});

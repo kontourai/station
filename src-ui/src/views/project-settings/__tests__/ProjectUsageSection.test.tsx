@@ -12,6 +12,7 @@ import {
   within,
 } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { NavigationProvider } from '../../../contexts/NavigationContext';
 import { setShowEstimatedCosts } from '../../../lib/cost-formatting';
 
 const host = vi.hoisted(() => ({
@@ -117,12 +118,18 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-function mount() {
-  return render(
+function usage() {
+  return (
     <QueryClientProvider client={client}>
-      <ProjectUsageSection slug="export" />
-    </QueryClientProvider>,
+      <NavigationProvider>
+        <ProjectUsageSection slug="export" />
+      </NavigationProvider>
+    </QueryClientProvider>
   );
+}
+
+function mount() {
+  return render(usage());
 }
 
 /** What the 30-second poll does. */
@@ -140,6 +147,25 @@ function figuresOf(name: string) {
     .getAllByRole('cell')
     .map((cell) => cell.textContent);
 }
+
+test('By model shows a readable name and keeps its exact ID on hover', async () => {
+  answers.model = rollup([MODEL, row('model:unattributed')]);
+  mount();
+  const table = within(await screen.findByRole('table', { name: 'By model' }));
+  expect(table.getByText('Claude Opus 5.5').title).toBe('claude-opus-5-5');
+  expect(table.getByText('Model not reported').title).toBe('');
+});
+
+test('By model keeps distinct figures when two IDs have the same name', async () => {
+  answers.model = rollup([
+    MODEL,
+    row('model:claude-opus-5.5', { model: 'claude-opus-5.5', inputTokens: 0 }),
+  ]);
+  mount();
+  await screen.findByRole('table', { name: 'By model' });
+  expect(figuresOf('Claude Opus 5.5 (claude-opus-5-5)')[0]).toBe(TOKENS);
+  expect(figuresOf('Claude Opus 5.5 (claude-opus-5.5)')[0]).toBe('200');
+});
 
 describe('failed and refused reads', () => {
   test.each([
@@ -205,11 +231,7 @@ describe('failed and refused reads', () => {
     const view = mount();
     await screen.findByRole('table', { name: 'By Task' });
     host.current = false;
-    view.rerender(
-      <QueryClientProvider client={client}>
-        <ProjectUsageSection slug="export" />
-      </QueryClientProvider>,
-    );
+    view.rerender(usage());
     expect(
       screen.getByText('Connect to this Station to view usage'),
     ).toBeTruthy();
@@ -324,9 +346,14 @@ describe('what each figure means', () => {
     act(() => setShowEstimatedCosts(false));
     expect(costs()).toEqual(['Hidden', 'Not reported', '$0.5000', 'Hidden']);
     expect(screen.getByText(/^Estimated costs are hidden\./)).toBeTruthy();
+    const name = 'Settings › Chat › Under each answer';
+    expect(screen.getByRole('link', { name }).getAttribute('href')).toBe(
+      '/settings?view=chat&highlight=under-each-answer',
+    );
 
     act(() => setShowEstimatedCosts(true));
     expect(costs()).toEqual(shown);
     expect(screen.queryByText(/^Estimated costs are hidden\./)).toBeNull();
+    expect(screen.queryByRole('link', { name })).toBeNull();
   });
 });

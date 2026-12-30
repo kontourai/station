@@ -26,6 +26,19 @@ const STATUS_READY = JSON.stringify({
   },
 });
 
+// Cold navigation can outlast the normal action timeout. Keep the outage
+// and recovery assertions on their own deadlines.
+const INITIAL_VIEW_TIMEOUT_MS = 15_000;
+const BACKGROUND_FAILURE =
+  /Couldn't load this part of Station|This part comes back with Station/;
+
+async function openHome(page: Page): Promise<Locator> {
+  await page.goto('/');
+  const home = page.getByRole('form', { name: 'Start work' });
+  await expect(home).toBeVisible({ timeout: INITIAL_VIEW_TIMEOUT_MS });
+  return home;
+}
+
 async function seedConnection(
   page: Page,
   recovered: boolean | string = false,
@@ -235,8 +248,7 @@ test.describe('compatibility-aware reconnect', () => {
       maxInFlight: 0,
     };
     await installTransport(page, state);
-    await page.goto('/');
-    await expect(page.getByRole('form', { name: 'Start work' })).toBeVisible();
+    await openHome(page);
 
     await page.evaluate(() => {
       (
@@ -321,16 +333,15 @@ test.describe('compatibility-aware reconnect', () => {
           ).toBeVisible();
         else await expect(connection).toHaveAttribute('aria-label', /Offline/);
       };
-      await page.goto('/');
-      const start = page.getByRole('form', { name: 'Start work' });
-      await expect(start).toBeVisible();
+      const start = await openHome(page);
 
       await setStation(false);
       const inbox = page.getByRole('button', { name: /^Inbox/ });
       await inbox.click();
       const inboxFailure = page.getByText("Couldn't load the inbox.");
       const noticesFailure = page.getByText("Couldn't load notifications.");
-      await expect(inboxFailure).toBeVisible();
+      // A part asks four times before it says so.
+      await expect(inboxFailure).toBeVisible({ timeout: 15_000 });
       // The notices also failed, and leave the outage to the connection state.
       await expect(noticesFailure).toHaveCount(0);
       const retry = (failure: Locator) =>
@@ -347,14 +358,14 @@ test.describe('compatibility-aware reconnect', () => {
         });
       }
 
-      // One part can load again and the other still cannot: it is asked for
-      // once, and keeps its message and Retry.
+      // One part can load again and the other still cannot: it is asked for,
+      // and keeps its message and Retry.
       const before = inboxRequests;
       await page.setViewportSize({ width: 390, height: 844 });
       await setStation(true);
       await expect(noticesFailure).toHaveCount(0);
       await retry(inboxFailure).click({ trial: true, timeout: 1_000 });
-      await expect.poll(() => inboxRequests).toBe(before + 1);
+      await expect.poll(() => inboxRequests).toBeGreaterThan(before);
       await expect(inboxFailure).toBeVisible();
       await page.screenshot({
         path: testInfo.outputPath('inbox-failed-twice.png'),
@@ -368,9 +379,10 @@ test.describe('compatibility-aware reconnect', () => {
       await expect(inboxFailure).toHaveCount(0);
       await message.pressSequentially('Half a thought');
       await setStation(false);
+      const away = inboxRequests;
       inboxMissing = false;
       await setStation(true);
-      await expect.poll(() => inboxRequests).toBe(before + 2);
+      await expect.poll(() => inboxRequests).toBeGreaterThan(away);
       const opened = page.getByRole('link', { name: 'Open inbox' });
       await expect(opened).toHaveCount(0);
       await expect(message).toBeFocused();
@@ -382,7 +394,13 @@ test.describe('compatibility-aware reconnect', () => {
         'position',
         'fixed',
       );
-      expect(inboxRequests).toBe(before + 2);
+      // It is here now: opening it again asks for nothing.
+      const here = inboxRequests;
+      await page.keyboard.press('Escape');
+      await expect(opened).toHaveCount(0);
+      await inbox.click();
+      await expect(opened).toBeVisible();
+      expect(inboxRequests).toBe(here);
     });
 
     test('a failed header menu closes without Retry or Reload', async ({
@@ -396,13 +414,12 @@ test.describe('compatibility-aware reconnect', () => {
         maxInFlight: 0,
       });
       let requests = 0;
-      await page.route('**/assets/NotificationHistory-*.js', (route) => {
+      let firstLoad = 0;
+      await page.route('**/assets/NotificationHistory-*.js*', (route) => {
         requests += 1;
         return route.abort('failed');
       });
-      await page.goto('/');
-      const start = page.getByRole('form', { name: 'Start work' });
-      await expect(start).toBeVisible();
+      const start = await openHome(page);
       const inbox = page.getByRole('button', { name: /^Inbox/ });
       const failure = page.getByRole('alert').filter({
         hasText: "Couldn't load the inbox.",
@@ -412,7 +429,8 @@ test.describe('compatibility-aware reconnect', () => {
         await page.setViewportSize({ width, height: 844 });
         for (const way of ['button', 'Escape', 'outside']) {
           await inbox.click();
-          await expect(failure).toBeVisible();
+          await expect(failure).toBeVisible({ timeout: 15_000 });
+          firstLoad ||= requests;
           if (way === 'button') {
             const boxes = await Promise.all(
               ['Retry', 'Reload Station'].map((name) =>
@@ -435,7 +453,7 @@ test.describe('compatibility-aware reconnect', () => {
         }
       }
       // Closing is not a retry.
-      expect(requests).toBeLessThanOrEqual(2);
+      expect(requests).toBeLessThanOrEqual(2 * firstLoad);
     });
 
     test('one outage has one message, and the page stays where it was', async ({
@@ -463,7 +481,7 @@ test.describe('compatibility-aware reconnect', () => {
         name: 'Automations',
         level: 1,
       });
-      await expect(heading).toBeVisible();
+      await expect(heading).toBeVisible({ timeout: INITIAL_VIEW_TIMEOUT_MS });
       const place = () => heading.boundingBox();
       const before = await place();
 
@@ -500,7 +518,7 @@ test.describe('compatibility-aware reconnect', () => {
     });
 
     for (const width of [390, 1280]) {
-      test(`Start during an outage keeps the message and says why at ${width}px`, async ({
+      test(`Start during an outage waits in sight and starts once by itself at ${width}px`, async ({
         page,
       }, testInfo) => {
         await page.setViewportSize({ width, height: 844 });
@@ -523,8 +541,7 @@ test.describe('compatibility-aware reconnect', () => {
             .filter((one) => one.type === 'sendExecutionMessage')
             .map((one) => (one.input as { message?: string }).message);
         const message = 'Summarise the release notes';
-        await page.goto('/');
-        const home = page.getByRole('form', { name: 'Start work' });
+        const home = await openHome(page);
         const field = home.getByRole('textbox', {
           name: 'What would you like done?',
         });
@@ -539,43 +556,40 @@ test.describe('compatibility-aware reconnect', () => {
         await expect(
           page.getByTestId('app-toolbar-connection'),
         ).toHaveAttribute('aria-label', /Offline/);
-        const kept = home.getByText(
-          'Station is offline. Your message is kept.',
-        );
+        const kept = home.getByText('Starts when Station is ready');
         await expectNothingMoves(page, {
           control: home.locator('.start-composer__box'),
           action: () => start.click(),
           message: kept,
         });
         await expect(field).toHaveValue(message);
-        await expect(
-          page.getByText("Couldn't load this part of Station"),
-        ).toHaveCount(0);
+        await expect(page.getByText(BACKGROUND_FAILURE)).toHaveCount(0);
         await page.screenshot({
           path: testInfo.outputPath(`start-in-outage-${width}.png`),
         });
-        // A second try that fails is seen to have been one.
-        await home.getByRole('button', { name: 'Try again' }).click();
-        await expect(home.getByText('Tried 2 times.')).toBeVisible();
         // The button says it, and the box; nothing else does.
         await expect(page.locator('.toast-card')).toHaveCount(0);
         await page.screenshot({
-          path: testInfo.outputPath(`start-tried-twice-${width}.png`),
+          path: testInfo.outputPath(`start-waits-${width}.png`),
         });
 
-        // Back: nothing starts by itself, and one press sends it once.
+        // Back: it goes by itself, once.
+        expect(sent()).toEqual([]);
         state.healthy = true;
         await check();
-        await expect(
-          home.getByText('Connected again. You can press Start.'),
-        ).toBeVisible();
-        await expect(field).toHaveValue(message);
-        expect(sent()).toEqual([]);
-        await page.screenshot({
-          path: testInfo.outputPath(`start-back-${width}.png`),
-        });
-        await start.click();
         await expect.poll(sent).toEqual([message]);
+        await expect(kept).toHaveCount(0);
+        // Longer than a second start would take to follow.
+        const settled = (await page.evaluate(() => performance.now())) + 1_500;
+        await expect
+          .poll(() => page.evaluate(() => performance.now()))
+          .toBeGreaterThan(settled);
+        expect(sent()).toEqual([message]);
+        // And in one chat: a second one would have an id of its own.
+        const chats = commands
+          .filter((one) => one.type === 'sendExecutionMessage')
+          .map((one) => (one.input as { threadId?: string }).threadId);
+        expect(new Set(chats).size).toBe(1);
       });
     }
 
@@ -591,13 +605,20 @@ test.describe('compatibility-aware reconnect', () => {
       };
       await installTransport(page, state);
       let missing = true;
+      // Launch checks share the last startup file. Only the requested page
+      // should report a failure while both files are missing.
+      const background = /\/assets\/start-rest-[^/?]+\.js(?:\?|$)/;
+      let missedBackground = false;
+      await page.route(background, (route) => {
+        if (!missing) return route.continue();
+        missedBackground = true;
+        return route.abort('failed');
+      });
       await page.route('**/assets/DeveloperView-*', (route) =>
         missing ? route.abort('failed') : route.continue(),
       );
-      await page.goto('/');
-      await expect(
-        page.getByRole('form', { name: 'Start work' }),
-      ).toBeVisible();
+      await openHome(page);
+      await expect.poll(() => missedBackground).toBe(true);
       await page.evaluate(() => {
         Object.assign(window, { __sameDocument: true });
       });
@@ -616,22 +637,29 @@ test.describe('compatibility-aware reconnect', () => {
       const failure = page.getByRole('alert').filter({
         hasText: "Couldn't load this page.",
       });
-      await expect(failure).toContainText('Station may be restarting.');
+      await expect(failure).toContainText('Station may be restarting.', {
+        timeout: 15_000,
+      });
       await expect(
         failure.getByRole('button', { name: 'Reload Station' }),
       ).toBeVisible();
       await expect(
         failure.getByRole('button', { name: 'Retry', exact: true }),
       ).toBeVisible();
+      await expect(page.getByText(BACKGROUND_FAILURE)).toHaveCount(0);
       await page.screenshot({ path: testInfo.outputPath('page-failed.png') });
 
       missing = false;
       state.healthy = true;
-      await probe();
-      await expect(failure).toHaveCount(0);
+      const [restored] = await Promise.all([
+        page.waitForResponse(background, { timeout: 5_000 }),
+        probe().then(() => expect(failure).toHaveCount(0)),
+      ]);
+      expect(restored.ok()).toBe(true);
       await expect(
         page.getByRole('heading', { name: 'Logs', level: 1 }),
       ).toBeVisible();
+      await expect(page.getByText(BACKGROUND_FAILURE)).toHaveCount(0);
       await page.screenshot({ path: testInfo.outputPath('page-back.png') });
       expect(await page.evaluate(() => '__sameDocument' in window)).toBe(true);
     });
@@ -653,8 +681,7 @@ test.describe('compatibility-aware reconnect', () => {
     // before the page loads so it can be paused once the menu shows, as the
     // standalone Retry spec does.
     await page.clock.install();
-    await page.goto('/');
-    await expect(page.getByRole('form', { name: 'Start work' })).toBeVisible();
+    await openHome(page);
     state.healthy = false;
     await page.evaluate(() => window.dispatchEvent(new Event('online')));
     const connection = page.getByTestId('app-toolbar-connection');
@@ -807,8 +834,7 @@ test.describe('compatibility-aware reconnect', () => {
       });
     });
 
-    await page.goto('/');
-    await expect(page.getByRole('form', { name: 'Start work' })).toBeVisible();
+    await openHome(page);
     primaryHealthy = false;
     await page.evaluate(() => window.dispatchEvent(new Event('online')));
     await expect(page.getByTestId('app-toolbar-connection')).toHaveAttribute(

@@ -14,7 +14,15 @@ import {
   within,
 } from '@testing-library/react';
 import { useSyncExternalStore } from 'react';
-import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  onTestFinished,
+  test,
+  vi,
+} from 'vitest';
 import {
   AGENT,
   CONVERSATION,
@@ -34,6 +42,7 @@ import {
   _setOutboundQueueStorage,
   outboundDispatch,
 } from '../lib/outboundQueue';
+import { publishStationAnswers } from '../lib/stationOnline';
 
 const connection = vi.hoisted(() => ({ status: 'connected' }));
 const requestScope = vi.hoisted(() => ({
@@ -171,12 +180,10 @@ function Composer() {
         onRetryOrchestrationSessions={() => {}}
         chatFontSize={14}
         dockHeight={400}
-        showStatsPanel={false}
         modelSupportsAttachments={false}
         fileAttachmentsSupported={false}
         availableModels={[]}
         chatInput={chat}
-        setShowStatsPanel={() => {}}
       />
     </PreviewProvider>
   );
@@ -273,6 +280,8 @@ describe('mounted composer inbox handoff (test-scoped caller)', () => {
       // row is released for Station's lookup and replayed on reconnect.
       let online = path === 'direct send';
       vi.spyOn(navigator, 'onLine', 'get').mockImplementation(() => online);
+      publishStationAnswers(false);
+      onTestFinished(() => publishStationAnswers(true));
       connection.status = online ? 'connected' : 'disconnected';
       const posts: string[] = [];
       vi.stubGlobal(
@@ -367,6 +376,8 @@ describe('mounted composer inbox handoff (test-scoped caller)', () => {
     let online = false;
     let submissions = 0;
     vi.spyOn(navigator, 'onLine', 'get').mockImplementation(() => online);
+    publishStationAnswers(false);
+    onTestFinished(() => publishStationAnswers(true));
     connection.status = 'disconnected';
     vi.stubGlobal('fetch', (input: RequestInfo | URL, init?: RequestInit) => {
       if (!online) return Promise.reject(new TypeError('network unavailable'));
@@ -595,7 +606,7 @@ describe('mounted composer inbox handoff (test-scoped caller)', () => {
       await waitFor(() => expect(heldRead).toBeDefined());
       fireEvent.keyDown(textbox, { key: 'Enter', ctrlKey: true });
       fireEvent.click(
-        await screen.findByRole('button', { name: 'Queue · 1 pending' }),
+        await screen.findByRole('button', { name: 'Waiting · 1' }),
       );
       expect(screen.getByText('then summarize')).toBeTruthy();
       expect(textbox).toHaveProperty('value', '');
@@ -619,7 +630,7 @@ describe('mounted composer inbox handoff (test-scoped caller)', () => {
     refuseInboxReads = false;
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
     expect(
-      await screen.findByRole('button', { name: 'Queue · 1 pending' }),
+      await screen.findByRole('button', { name: 'Waiting · 1' }),
     ).toBeTruthy();
     await waitFor(async () => {
       const response = await world.listInbox(READER);

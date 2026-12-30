@@ -22,6 +22,7 @@ import {
 } from '../../utils/inbox-dismissal-store';
 import type { HomeWorkItem } from '../../views/home/home-view-model';
 import type { WorkFactsById } from '../../views/home/work-facts';
+import { openQuestions } from '../../views/home/work-status';
 import {
   trackPendingUndo,
   untrackPendingUndo,
@@ -31,6 +32,7 @@ import {
   isHostHidden,
   useConversationWorkState,
 } from './useConversationWorkState';
+import type { useCutOffDone } from './useCutOffDone';
 import { useHeldLifecycles } from './useHeldLifecycles';
 
 export function useInboxDismissals(
@@ -61,7 +63,10 @@ export function useInboxDismissals(
     const adopted: string[] = [];
     for (const item of heldItems) {
       const itemFacts = facts?.get(item.id);
-      if (
+      // What still asks something is not done: it stays where the person
+      // answers it, and is put away once they have.
+      if (itemFacts?.openRequests) visible.push(item);
+      else if (
         isHostHidden(item, hidden, itemFacts) ||
         isInboxDismissed(item, entries, itemFacts, taskInbox)
       )
@@ -102,6 +107,7 @@ export function useInboxDismissals(
 export function useInboxDismissActions(
   items: HomeWorkItem[],
   facts?: WorkFactsById,
+  cutOff?: ReturnType<typeof useCutOffDone>,
 ) {
   const { namespace } = useAuthorityPersistence();
   const currentNamespace = useRef(namespace);
@@ -164,6 +170,12 @@ export function useInboxDismissActions(
         offerInboxUndo('Marked done', () => restore(item));
         return;
       }
+      if (!reviewedChecks && cutOff?.is(item)) {
+        setError(null);
+        dropInboxUndo();
+        cutOff.done([item]);
+        return;
+      }
       try {
         dismissInboxItem(item, facts?.get(item.id), namespace, reviewedChecks);
       } catch {
@@ -176,7 +188,11 @@ export function useInboxDismissActions(
       offerInboxUndo(
         reviewedChecks
           ? 'Marked reviewed on this device'
-          : localDoneNotice(item, workState.supported),
+          : facts?.get(item.id)?.openRequests
+            ? openQuestions(facts.get(item.id)) > 0
+              ? 'Marked done. It stays here until you answer.'
+              : 'Marked done. It stays here until your message is sent or removed.'
+            : localDoneNotice(item, workState.supported),
         () => restore(item),
       );
     },

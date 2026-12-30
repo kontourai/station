@@ -15,6 +15,7 @@ vi.mock('@kontourai/station-shared/child-workload', async (importOriginal) => ({
 }));
 
 const { AcpAdapter } = await import('../adapters/acp-adapter.js');
+const { forgetCliProbes } = await import('../auth/shared-cli-probe.js');
 
 /**
  * A saved command engine that is turned off is listed from its path alone; one
@@ -24,6 +25,8 @@ const { AcpAdapter } = await import('../adapters/acp-adapter.js');
 describe('AcpAdapter prerequisites for a turned-off command engine', () => {
   beforeEach(() => {
     started.length = 0;
+    // A check answered for one test must not answer for the next.
+    forgetCliProbes();
   });
 
   const connection = (enabled: boolean): ACPConnectionConfig => ({

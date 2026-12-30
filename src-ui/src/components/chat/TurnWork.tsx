@@ -103,7 +103,7 @@ export function TurnWork({
   );
 }
 
-export function WorkActions({
+function WorkActions({
   work,
   turns,
   jump,
@@ -193,7 +193,7 @@ export function WorkActions({
   );
 }
 
-export function TurnReply({ item, jump }: { item: WorkItem; jump: Jump }) {
+function TurnReply({ item, jump }: { item: WorkItem; jump: Jump }) {
   return (
     <div className="turn-work__pair">
       <Button variant="ghost" onClick={() => jump(item.index)}>
@@ -213,7 +213,7 @@ export function TurnReply({ item, jump }: { item: WorkItem; jump: Jump }) {
   );
 }
 
-export function TurnFiles({
+function TurnFiles({
   partial,
   turns,
   conversationId,

@@ -89,6 +89,17 @@ export const gitCheckoutSchema = z.object({
 // #2363: commit and push act on a Project's own folder. `path` only selects
 // a repository inside it (a multi-repo workspace); the route refuses one
 // outside the Project.
+// The folder the view shows; the route starts only in the Project's own.
+export const trackChangesSchema = z.object({
+  projectSlug: z.string().min(1).max(200),
+  path: z.string().min(1).max(4096),
+  /** What the person looked at, from the offer. */
+  fingerprint: z
+    .string()
+    .regex(/^[0-9a-f]{64}$/)
+    .optional(),
+});
+
 export const gitCommitSchema = z.object({
   projectSlug: z.string().min(1).max(200),
   path: z.string().min(1).optional(),
@@ -277,6 +288,11 @@ const pluginInstallationRevisionSchema = z
   })
   .strict();
 
+/** The `changeUnconfirmed` value of the row the person confirmed. */
+export const pluginInterruptedChangeSchema = z
+  .object({ change: z.string().uuid() })
+  .strict();
+
 export const pluginRecoverySchema = z
   .object({
     recoveryRevision: z.string().regex(/^sha256:[0-9a-f]{64}$/),
@@ -448,11 +464,10 @@ export const feedbackDeleteSchema = z.object({
 });
 
 // Conversations
-export const conversationUpdateSchema = z
-  .object({
-    title: z.string().optional(),
-  })
-  .passthrough();
+/** Only the name can be changed; whatever else a body holds goes no further. */
+export const conversationUpdateSchema = z.object({
+  title: z.string().optional(),
+});
 
 // Skills
 /**

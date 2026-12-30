@@ -280,6 +280,9 @@ async function composeOver(
       hasSessionStartRecord: () => true,
       currentConversationSessionId: (conversationId: string) => conversationId,
       canUserReadSession: () => true,
+      ownerWritesInSomebodyElses: () => false,
+      canUserEndSession: () => true,
+      canUserMutateSession: () => true,
       canUserReadConversation: (id: string) => id === PARENT,
       inspectTurnDelivery: (conversationId: string, clientTurnId: string) =>
         support.inspect?.(conversationId, clientTurnId),
@@ -328,7 +331,11 @@ async function composeOver(
         throw new Error('no project');
       },
     }),
-    projectMembership: deepStub({ admissionsForResolvedPrincipal: () => [] }),
+    projectMembership: deepStub({
+      admissionsForResolvedPrincipal: () => [],
+      // The shutdown calls what this returns.
+      subscribeJoined: () => () => undefined,
+    }),
     taskGraphService: {
       ...routeTaskGraphStub(),
       readTaskView: (id: string) =>

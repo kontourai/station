@@ -1,0 +1,7 @@
+{
+  "revision": "cbb44e5712d8ce0ed21bb3a22be017d0ac00afb3",
+
+  "notes": [
+    {"path":"docs/design/placement.md","note":"Checked the inspector and transcript callers, the independent controls and the narrow layout. The inspector row opens the chat when navigation is available. Its arrow controls details separately. An unavailable row expands without entering a different Station. The transcript still offers its own chat action. A peer receipt without an independent Stop explains why.","inputs":["docs/design/placement.md","src-ui/src/components/chat/SubagentTranscriptCard.css","src-ui/src/components/chat/DelegatedWorkCard.tsx"]}
+  ]
+}

@@ -180,7 +180,7 @@ async function openChatThroughRegionControl(page: Page): Promise<boolean> {
     // `aria-selected` back rather than trusting the click. `count()` does
     // not wait, so the strip is given the region's own settle first.
     const chatTab = page
-      .getByRole('tablist', { name: 'Region panes' })
+      .getByRole('tablist', { name: /^Tabs of (this|the \w+) panel$/ })
       .getByRole('tab', { name: 'Chat', exact: true });
     await page.getByRole('region', { name: 'Dock', exact: true }).waitFor();
     if (
@@ -263,8 +263,13 @@ export async function openChatRegion(page: Page): Promise<void> {
       .catch(() => undefined);
     const centre = page.locator('#chat-workspace-pane');
     if ((await centre.count()) > 0) {
+      // The workbench's Chat page holds the centre when Chat workspace is
+      // off; with the preview on, the centre stands alone and has no pages.
       const chatPage = page.locator('.coding-workbench__page--chat');
-      if ((await chatPage.getAttribute('data-active')) !== 'true') {
+      if (
+        (await chatPage.count()) > 0 &&
+        (await chatPage.getAttribute('data-active')) !== 'true'
+      ) {
         // On a drill-in: the conversation is one step back.
         await page
           .getByRole('navigation', { name: 'Coding navigation' })
@@ -1186,7 +1191,8 @@ export async function seedOrchestrationRoutes(
 /**
  * Started chats as Station lists them, with the folder they work in: the
  * sample Project's own unless a chat names another. Tools beside a chat wait
- * for this. Call it after `seedOrchestrationRoutes`.
+ * for this. Call it after `seedOrchestrationRoutes`. The Chats list folds a
+ * chat nobody has touched for a while under Earlier; `at` says when it was.
  */
 export async function seedListedChats(
   page: Page,
@@ -1195,6 +1201,7 @@ export async function seedListedChats(
     conversationId: string;
     title?: string;
     folder?: string;
+    at?: string;
   }>,
 ): Promise<void> {
   const data = chats.map(
@@ -1213,8 +1220,8 @@ export async function seedListedChats(
       isLoaded: true,
       isPersisted: true,
       eventCount: 0,
-      createdAt: '2026-01-01T00:00:00.000Z',
-      updatedAt: '2026-01-01T00:00:00.000Z',
+      createdAt: chat.at ?? '2026-01-01T00:00:00.000Z',
+      updatedAt: chat.at ?? '2026-01-01T00:00:00.000Z',
       ...(chat.title ? { displayTitle: chat.title } : {}),
     }),
   );

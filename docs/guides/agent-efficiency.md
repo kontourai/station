@@ -218,7 +218,10 @@ owner's private POSIX file adapter; hosted and Windows hosts do not offer it.
 
 The context-compaction preview offers a manual action and `/compact` only when
 Station owns that operation. Declared native and ACP commands take precedence.
-Engine-owned compaction stays attributed to its engine.
+Engine-owned compaction stays attributed to its engine. Station checks that
+the caller can change the current Session. Before sending chat history
+to a summary model, it also checks that the engine may run for the chat's
+owner. If that check fails, Station sends nothing to the model.
 
 For a Task-bound conversation, **Refresh Task context** reads the current bounded
 Task brief without calling a summary model. It also works before the first turn
@@ -283,7 +286,7 @@ after a restart.
 Supervision wakes the person's coordinator, so it needs the default-off
 **Coordinator chat** setting in Settings → Agent runs. Opted-in Task supervision retains the Task
 incarnation, coordinator identity, checkpoint and known wait state. If no
-coordinator is designated, open an existing chat from **Linked chats** or use
+coordinator is designated, open an existing chat from **Chats** or use
 **Start a project chat**. In the chat’s **More** menu, select **Make this Houston**.
 Open Task Details to set the wake limit and enable supervision.
 Reconciliation reads canonical Task and Session facts; an idle Session does not
@@ -354,7 +357,9 @@ Turn on **GitHub automation observations** and **Isolated GitHub repairs** in
 **Settings → Agent runs**. Both start off. This is a personal-host operator API: it has no agent/MCP grant
 surface or hosted-tenant execution. Running the model can spend provider credits.
 Docker, Python 3 and an immutable image containing the pinned Codex CLI must be
-available. The command below prepares and separately qualifies that image.
+available. Repairs in Docker don't work on Windows yet: there the preview, a
+repair profile and a `live` repair rule cannot be turned on, and a matching
+failure starts nothing. The command below prepares and separately qualifies that image.
 Under a [managed policy](managed-policy.md#network-exposure) that allows no
 remote clients, the worker's relay binds loopback, and repairs are refused on
 Linux (`repair-network-local-only`), where Docker reaches the host over its
@@ -434,6 +439,20 @@ so grant again after turning it back on. The trusted publisher opens a draft PR;
 the normal landing policy still apply. Main moving requires new reviewable
 source; publication never silently rebases or overwrites a different branch.
 
+A repair that fails blocks its Task, which says what stopped it and what helps:
+Docker isn't running, the provider's key can't be read, the time limit is
+reached. What another program reported is behind **Details**, without folders or
+keys. Station's own relay decides what happens to the next failure:
+
+- It passed on no model request. Nothing ran and nothing was spent, the run is
+  `canceled`, and the next matching failure starts a new repair. It still counts
+  toward the rule's hourly limit.
+- It passed on at least one, or the Station that ran it ended. The result is
+  unknown and may have cost credits. The run is `indeterminate` and holds back
+  the next failure until an operator resolves it.
+
+Moving the Task on clears the reason.
+
 `revoke` and `cancel` accept an empty JSON object. Cancellation cannot undo an
 unknown remote effect. A crash or ambiguous result stays **indeterminate** and
 cannot replay or consume its grant again. `POST /<run>/followup` records a
@@ -450,8 +469,7 @@ pruned to make room.
 Turning the setting off, or revoking the source, stops future execution and
 publication. Current
 operators can still inspect retained evidence and disable, revoke, cancel,
-resolve or archive it. Every route is private/no-store. Windows execution,
-desktop host UID mapping, live model/account billing and causal savings need
+resolve or archive it. Every route is private/no-store. Desktop host UID mapping, live model/account billing and causal savings need
 separate qualification. The fixture suite and container command do not establish
 those claims or authorize enabling a source on the operator's behalf.
 
@@ -464,6 +482,20 @@ version, then supply the immutable local image ID it prints:
 npm run qualify:isolated-repair:prepare -- --codex-version 0.156.0
 npm run qualify:isolated-repair -- --image sha256:<image-id>
 ```
+
+Then try whole repairs, from a failed run on GitHub to the Task a person reads:
+
+```sh
+npm run qualify:isolated-repair:journey -- --image sha256:<image-id>
+```
+
+The [journeys](../../scripts/qualify-repair-journey.ts) use the real controller,
+ledger, Task graph, container and command line; only the provider is pretended,
+so no model runs and no key is needed. Docker cannot be reached and the next
+failure is repaired; a person stops a repair; the Station that runs one is killed
+and another starts. Run both commands for each new version of
+`@kontourai/flow-agents`. Without `--image` only the part that needs no Docker
+runs.
 
 The [qualification command](../../scripts/qualify-isolated-repair.mjs) uses an
 isolated fixture workspace and synthetic provider credentials. A local Responses

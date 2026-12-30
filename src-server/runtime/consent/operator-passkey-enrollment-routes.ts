@@ -46,6 +46,8 @@ export interface OperatorPasskeyConsentDeps {
   readonly channel: ConsentChannelService;
   readonly credentials: ConsentDecisionCredentialResolver;
   readonly logger?: Logger;
+  /** Why not, while somebody's account is signed in in the browser that asks. */
+  readonly refusalBesideAccount?: (request: Request) => string | undefined;
 }
 
 const JSON_BODY_LIMIT = 32 * 1024;
@@ -210,6 +212,12 @@ export function registerOperatorPasskeyEnrollmentRoutes(
         return fail(c, 400, 'invalid_request', 'Expected a JSON body.');
       }
     }
+    // A passkey makes whoever holds it the owner for good. While an account is
+    // signed in the device is that person's, also between the host's
+    // confirmation and the second passkey it allows.
+    const besideAccount = deps.refusalBesideAccount?.(c.req.raw);
+    if (besideAccount !== undefined)
+      return fail(c, 403, 'station_owner_only', besideAccount);
     const who = requester(c);
     if (who === null) {
       return fail(
@@ -280,9 +288,10 @@ export function registerOperatorPasskeyEnrollmentRoutes(
   };
 
   app.get(OPERATOR_PASSKEY_ENROLL_PATH, (c) => {
-    const reason = unavailable();
+    const besideAccount = deps.refusalBesideAccount?.(c.req.raw) ?? null;
+    const reason = besideAccount ?? unavailable();
     const html = enrollmentPage(deps.service.rpId, reason);
-    return c.html(html, reason === null ? 200 : 503, {
+    return c.html(html, besideAccount ? 403 : reason === null ? 200 : 503, {
       'Content-Security-Policy': PAGE_CSP,
     });
   });

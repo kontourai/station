@@ -72,6 +72,11 @@ interface LiveWorkRecoveryAuthority {
 }
 export interface LiveWorkBounds {
   readonly ttlMs: number;
+  /**
+   * How long someone whose lease lapsed may return before the lapse is
+   * recorded. They are hidden at once either way. Zero records it at once.
+   */
+  readonly absenceMs: number;
   readonly pausedTtlMs: number;
   readonly typingTtlMs: number;
   readonly maxTyping: number;
@@ -92,6 +97,7 @@ export interface LiveWorkBounds {
 }
 export const DEFAULT_LIVE_WORK_BOUNDS: LiveWorkBounds = Object.freeze({
   ttlMs: 30_000,
+  absenceMs: 0,
   pausedTtlMs: 30_000,
   typingTtlMs: 8_000,
   maxTyping: 64,
@@ -115,6 +121,7 @@ export const DEFAULT_LIVE_WORK_BOUNDS: LiveWorkBounds = Object.freeze({
 });
 const ABSOLUTE: LiveWorkBounds = Object.freeze({
   ttlMs: 86_400_000,
+  absenceMs: 86_400_000,
   pausedTtlMs: 86_400_000,
   typingTtlMs: 86_400_000,
   maxTyping: 256,
@@ -255,6 +262,8 @@ interface Participant {
   identity: LiveWorkIdentity;
   expiresAt: number;
   published: boolean;
+  /** Published, then lapsed: hidden, with nothing recorded yet. */
+  away?: true;
 }
 interface Pane {
   state: 'watching' | 'following' | 'paused';
@@ -518,9 +527,11 @@ export class LiveWorkSession {
         lifecycle.identity = clone(identity);
         this.#renewDormantRecoveryClosure(lifecycle);
       }
-      current.expiresAt = this.#expiry(now);
+      this.#renewLease(current, now);
       return { outcome: 'refreshed' };
     }
+    if (this.#participants.size >= this.#bounds.maxParticipants)
+      this.#endLongestAbsence(now);
     if (this.#participants.size >= this.#bounds.maxParticipants)
       return { outcome: 'capacity_exceeded' };
     this.#participants.set(input.actorId, {
@@ -547,7 +558,7 @@ export class LiveWorkSession {
     this.#prune(now);
     const participant = this.#participants.get(input.actorId);
     if (!participant) return { outcome: 'forbidden' };
-    participant.expiresAt = this.#expiry(now);
+    this.#renewLease(participant, now);
     return { outcome: 'updated' };
   }
 
@@ -1449,32 +1460,16 @@ export class LiveWorkSession {
     this.#pruneRateLedger(this.#recoveryTimes, now);
     for (const [actorId, participant] of [...this.#participants]) {
       if (participant.expiresAt > now) continue;
-      const lifecycle = this.#activeLifecycle(actorId);
-      if (lifecycle && !lifecycle.closureId && this.#ports.history) {
-        const closure = this.#takeClosure(
-          lifecycle,
-          lifecycle.identity.ttlClosureRequestId,
-          now,
-          'expired',
-        );
-        this.#convertClosureReservation(lifecycle, closure);
-        lifecycle.closureId = closure.intentId;
-        lifecycle.state = 'closing';
-        const pending: Pending = {
-          intent: closure,
-          port: 'history',
-          capability: 'join',
-          actorId,
-          lifecycleId: lifecycle.announcementId,
-          afterIntentId: lifecycle.announcementId,
-          bytes: this.#intentBytes(closure),
-        };
-        this.#pending.set(closure.intentId, pending);
-        this.#pendingBytes += pending.bytes;
+      if (
+        (participant.published || participant.away) &&
+        participant.expiresAt + this.#bounds.absenceMs > now
+      ) {
+        if (participant.away) continue;
+        this.#hideParticipant(actorId, now);
+        participant.away = true;
+        continue;
       }
-      // A published participant can only exist with a reserved/retained closure.
-      if (!participant.published || !lifecycle || lifecycle.closureId)
-        this.#removeParticipant(actorId, now);
+      this.#expireParticipant(actorId, participant, now);
     }
     for (const [actorId, panes] of this.#panes) {
       for (const [paneId, pane] of panes) {
@@ -1491,6 +1486,67 @@ export class LiveWorkSession {
     }
     for (const [actorId, expiresAt] of this.#typing)
       if (expiresAt <= now) this.#typing.delete(actorId);
+  }
+
+  /** Ends a lapsed presence, retaining its closure for the durable port. */
+  #expireParticipant(
+    actorId: string,
+    participant: Participant,
+    now: number,
+  ): void {
+    const lifecycle = this.#activeLifecycle(actorId);
+    if (lifecycle && !lifecycle.closureId && this.#ports.history) {
+      const closure = this.#takeClosure(
+        lifecycle,
+        lifecycle.identity.ttlClosureRequestId,
+        // An absence is recorded late, at the time it began.
+        participant.away ? participant.expiresAt : now,
+        'expired',
+      );
+      this.#convertClosureReservation(lifecycle, closure);
+      lifecycle.closureId = closure.intentId;
+      lifecycle.state = 'closing';
+      const pending: Pending = {
+        intent: closure,
+        port: 'history',
+        capability: 'join',
+        actorId,
+        lifecycleId: lifecycle.announcementId,
+        afterIntentId: lifecycle.announcementId,
+        bytes: this.#intentBytes(closure),
+      };
+      this.#pending.set(closure.intentId, pending);
+      this.#pendingBytes += pending.bytes;
+    }
+    // A published participant can only exist with a reserved/retained closure.
+    if (!participant.published || !lifecycle || lifecycle.closureId)
+      this.#removeParticipant(actorId, now);
+  }
+
+  #renewLease(participant: Participant, now: number): void {
+    participant.expiresAt = this.#expiry(now);
+    if (!participant.away) return;
+    delete participant.away;
+    participant.published = true;
+  }
+
+  /** Ends the presence of someone whose access is gone, with no grace period. */
+  endPresence(actorId: string, now: number): void {
+    const participant = this.#participants.get(actorId);
+    if (this.#closed || !participant) return;
+    this.#expireParticipant(actorId, participant, this.#clampNow(now));
+  }
+
+  /** People who are away never keep someone who is here out of a full room. */
+  #endLongestAbsence(now: number): void {
+    let longest: [string, Participant] | undefined;
+    for (const entry of this.#participants)
+      if (
+        entry[1].away &&
+        (!longest || entry[1].expiresAt < longest[1].expiresAt)
+      )
+        longest = entry;
+    if (longest) this.#expireParticipant(...longest, now);
   }
 
   #removeParticipant(actorId: string, now: number): LiveWorkMutationOutcome {
@@ -2912,7 +2968,7 @@ export class LiveWorkSession {
       (Object.keys(DEFAULT_LIVE_WORK_BOUNDS) as (keyof LiveWorkBounds)[]).every(
         (key) =>
           Number.isSafeInteger(this.#bounds[key]) &&
-          this.#bounds[key] > 0 &&
+          this.#bounds[key] >= (key === 'absenceMs' ? 0 : 1) &&
           this.#bounds[key] <= ABSOLUTE[key],
       ) &&
       this.#bounds.maxTransitionsPerWindow <=

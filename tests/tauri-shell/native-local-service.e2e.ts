@@ -12,6 +12,7 @@ import { join, resolve } from 'node:path';
 import { upsertInstance } from '@kontourai/station-shared/instance-registry';
 import { lookupProcessBirthFingerprint } from '@kontourai/station-shared/process-identity';
 import { startTauriShellFixture } from './direct-webdriver.js';
+import { reportVisible } from './report-visible.js';
 
 // #6020 L10 against the real shell and a real Station: a Station already
 // running as a service on this computer, with the pinned local listener
@@ -139,28 +140,8 @@ function devicesInHome(): unknown[] {
 
 let failure: unknown;
 try {
-  // The named fixture seam above, applied once the page exists and before
-  // the app's first screen.
-  await driver.waitUntil(
-    async () =>
-      Boolean(await driver.execute(() => document.readyState !== 'loading')),
-    { timeout: 60_000, timeoutMsg: 'The app page never loaded.' },
-  );
-  const screenState = await driver.execute(() => {
-    const wasHidden = document.visibilityState === 'hidden';
-    if (wasHidden) {
-      // Assigned, not written in a literal: a literal's `get:` is a named
-      // function, which the test runner wraps in a helper the page lacks.
-      const state: PropertyDescriptor = { configurable: true };
-      state.get = () => 'visible';
-      Reflect.defineProperty(document, 'visibilityState', state);
-      const hidden: PropertyDescriptor = { configurable: true };
-      hidden.get = () => false;
-      Reflect.defineProperty(document, 'hidden', hidden);
-      document.dispatchEvent(new Event('visibilitychange'));
-    }
-    return wasHidden ? 'hidden' : 'visible';
-  });
+  // The named fixture seam above, applied before the app's first screen.
+  const screenState = await reportVisible(driver);
 
   // The app finds the service and offers it, before anything is sent.
   await driver.waitUntil(

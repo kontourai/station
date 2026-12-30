@@ -1,19 +1,20 @@
 import {
-  type KeyboardEvent,
   type ReactNode,
   type PointerEvent as ReactPointerEvent,
+  useCallback,
   useEffect,
-  useLayoutEffect,
   useMemo,
   useRef,
   useState,
 } from 'react';
+import { loadBuiltinChat } from '../app-shell/builtinViewLoaders';
 import { useChatWorkspacePreview } from '../app-shell/chat-workspace-preview';
 import type { OverflowAction } from '../components/ActionOverflowMenu';
-import { AnchoredMenu } from '../components/AnchoredMenu';
+import './ClosedDockButton.css';
 import { DockPlacementControl } from '../components/chat-dock/DockPlacementControl';
-import { CloseGlyph } from '../components/icons/Glyph';
+import { LazyBoundary } from '../components/LazyBoundary';
 import { withShortcutHint } from '../contexts/KeyboardShortcutsContext';
+import { useCoarsePointer } from '../hooks/useCoarsePointer';
 import type { DockShellChrome } from '../hooks/useDockShellChrome';
 import { useShortcutDisplay } from '../hooks/useKeyboardShortcut';
 import {
@@ -23,15 +24,10 @@ import {
   surfaceMayOccupy,
 } from '../regions/region-model';
 import type { DockMode } from '../types';
-import { nextTabIndex } from '../utils/tab-navigation';
 import {
   type RegionChromeSlots,
   RegionChromeSlotsContext,
 } from './RegionChromeSlots';
-import {
-  workspacePaneHostPanelIdentity,
-  workspacePaneHostTabIdentity,
-} from './workspacePaneHostIdentity';
 
 /** One tab of a region's strip: a surface the region holds, as a pane. */
 export interface RegionChromeTab {
@@ -42,7 +38,54 @@ export interface RegionChromeTab {
   title: string;
   /** The tab's tooltip, where the pane supplies one. */
   tooltip?: string;
+  /** `RegisteredSurface.icon`, for the panel header's tab. */
+  icon?: string;
 }
+
+// Loaded with the first panel that draws it: a phone and a window without Chat
+// workspace never do.
+/** Through the chat, whose code it counts with. */
+const loadCoveredChatWork = () =>
+  loadBuiltinChat().then((module) => module.loadCoveredChatWork());
+
+const loadPanelHeader = () =>
+  import('./PanelHeader').then((module) => ({ default: module.PanelHeader }));
+
+/**
+ * Whether this region is drawn with the panel header (`PanelHeader`): a mouse
+ * on a window with more than one panel. A phone, a touch tablet and a pane
+ * open over Chat keep the bar they have.
+ */
+function useOwnsPanelHeader(
+  chrome: DockShellChrome,
+  overChat: boolean,
+): boolean {
+  const coarse = useCoarsePointer();
+  return (
+    useChatWorkspacePreview().enabled &&
+    !coarse &&
+    !chrome.isMobile &&
+    !overChat &&
+    chrome.availableDockSlotPlacements.length > 1
+  );
+}
+
+// Two tabs side by side without the panel header, and a menu somebody opened:
+// neither is there when Station starts.
+export const loadRegionTabStrip = () =>
+  import('./RegionTabStrip').then((module) => ({
+    default: module.RegionTabStrip,
+  }));
+export const loadRegionTabMoveMenu = () =>
+  import('./RegionTabStrip').then((module) => ({
+    default: module.RegionTabMoveMenu,
+  }));
+
+/** The anchor a trigger's box gives the menu: under it, and over it, for the flip. */
+const moveAnchorFrom = (trigger: Element): RegionMoveState['anchor'] => {
+  const { left, bottom, top } = trigger.getBoundingClientRect();
+  return { x: left, y: bottom + GAP, top: top - GAP };
+};
 
 /**
  * What a click on the bar's non-interactive surface must NOT reach through:
@@ -121,91 +164,6 @@ function RegionMoveGlyph() {
     >
       <path d="M14 4h6v6M20 4l-8 8M16 13v5a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h5" />
     </svg>
-  );
-}
-
-/**
- * A pane's placement (#2143): a `menu` of the regions this pane may move to,
- * opened from the tab's context menu (right-click, or Shift+F10 / the Menu
- * key on a focused tab) and — for the SELECTED pane — from the bar's Move
- * button (#2160), which is the only route a LONE pane has, since a region
- * holding one pane renders no strip and so has no tab to press. One pane
- * moves — `placeSurface` into the chosen
- * region, which joins that region's panes and leaves this one (#2046 2a) —
- * where the bar's ⋮⋮ grab moves the whole region. `main` is offered to a
- * pane that declares it (Activity), and takes the primary area the way
- * `placeSurface` documents (the displaced surface is unplaced).
- *
- * This is where #1552 D2's placement picker went: a surface's placement is a
- * property of its tab, not of the app toolbar, so it is chosen on the tab.
- * The row set is the model's own `surfaceMayOccupy` over the regions this
- * device can use, so no row offers a move `placeSurface` would refuse.
- */
-function RegionTabMoveMenu({
-  tab,
-  regions,
-  anchor,
-  onMove,
-  onClose,
-}: {
-  tab: RegionChromeTab;
-  regions: readonly RegionId[];
-  /** `x`/`y`: where the menu opens (the trigger's left, bottom + gap); `top`: its top, for the flip. */
-  anchor: { x: number; y: number; top: number };
-  onMove: (region: RegionId) => void;
-  onClose: () => void;
-}) {
-  const menuRef = useRef<HTMLDivElement>(null);
-  // Anchored under its trigger (a tab, or the bar's Move button), then kept
-  // inside the viewport. Sideways it is pulled back to the edge; vertically it
-  // FLIPS ABOVE the trigger when there is no room below, never slides up over
-  // it — a panel that is pulled up over its own trigger is the #2112 shape
-  // the backdrop family forbids (a press on the trigger must reach the
-  // backdrop). Measured after mount, the way the grab's own menu measures
-  // before it picks a direction. `anchor.y` is the trigger's bottom edge;
-  // `anchor.top` its top edge, for the flip.
-  const [position, setPosition] = useState({ x: anchor.x, y: anchor.y });
-  useLayoutEffect(() => {
-    const menu = menuRef.current;
-    if (!menu) return;
-    const box = menu.getBoundingClientRect();
-    const left = Math.max(0, Math.min(anchor.x, window.innerWidth - box.width));
-    const below = anchor.y;
-    const top =
-      below + box.height <= window.innerHeight
-        ? below
-        : Math.max(0, anchor.top - GAP - box.height);
-    setPosition((current) =>
-      current.x === left && current.y === top ? current : { x: left, y: top },
-    );
-  }, [anchor]);
-  return (
-    <AnchoredMenu
-      panelRef={menuRef}
-      className="menu-surface dock-placement-menu region-tabs__move-menu"
-      label={`Move ${tab.title}`}
-      style={{ left: position.x, top: position.y }}
-      backdropLabel={`Close move menu for ${tab.title}`}
-      backdropClassName="chat-dock__more-backdrop"
-      onClose={onClose}
-    >
-      {regions.map((region) => (
-        <button
-          key={region}
-          type="button"
-          role="menuitem"
-          className="menu-row"
-          onClick={(event) => {
-            event.stopPropagation();
-            onClose();
-            onMove(region);
-          }}
-        >
-          <span className="menu-row__glyph" aria-hidden="true" />
-          Move to {regionLabel(region)}
-        </button>
-      ))}
-    </AnchoredMenu>
   );
 }
 
@@ -337,9 +295,11 @@ export function RegionChromeSlotsProvider({
   onMoveTab,
   onAddPane,
   absorb,
+  overChat = false,
   children,
 }: {
   slots: Pick<RegionChromeSlots, 'start' | 'leading' | 'trailing'>;
+  overChat?: boolean;
   chrome: DockShellChrome;
   tabs: readonly RegionChromeTab[];
   selectedSurfaceId: string | undefined;
@@ -348,6 +308,7 @@ export function RegionChromeSlotsProvider({
   absorb: () => () => void;
   children: ReactNode;
 }) {
+  const panel = useOwnsPanelHeader(chrome, overChat);
   const actions = useRegionMenuActions({
     chrome,
     tabs,
@@ -383,224 +344,14 @@ export function RegionChromeSlotsProvider({
         })),
         absorb,
       },
+      ...(panel ? { panel: true as const } : {}),
     }),
-    [slots.start, slots.leading, slots.trailing, absorb, signature],
+    [slots.start, slots.leading, slots.trailing, absorb, panel, signature],
   );
   return (
     <RegionChromeSlotsContext.Provider value={value}>
       {children}
     </RegionChromeSlotsContext.Provider>
-  );
-}
-
-/** The anchor a trigger's box gives the menu: under it, its top kept for the flip. */
-function moveAnchorFrom(rect: DOMRect): RegionMoveState['anchor'] {
-  return { x: rect.left, y: rect.bottom + GAP, top: rect.top };
-}
-
-/**
- * The region's tab strip (#2046 2b): one tab per pane the region holds, in
- * `RegionState.panes` order, the selected one pressed. Driven by the REGION
- * MODEL, not the pane host's controller — a tab click is the model's
- * `selectPane` (the host then follows the arrangement, the way it already
- * followed a chord), close is `removePane`, and a reorder writes `panes`
- * — so the arrangement stays the one authority for what a region holds and
- * which pane shows, and the host's persisted document carries nothing the
- * arrangement does not.
- *
- * Keyboard: the arrow keys, Home and End move the selection (the same
- * contract as every other tablist in the app, `nextTabIndex`); Alt+Left /
- * Alt+Right move the focused tab one place. Pointer: a press selects, and a
- * drag over another tab reorders as it passes — the same pointer-capture
- * shape as the placement grab's drag (`DockPlacementControl`).
- *
- * Close renders only with two or more tabs: the last pane of a region is the
- * region, and the region has its own visibility control beside this strip.
- * No "+" here: the region's "+" (#2047) sits in the bar's actions cluster,
- * beside maximize, because a ONE-pane region — which renders no strip —
- * must be able to add a pane too.
- */
-function RegionTabStrip({
-  groupId,
-  tabs,
-  selectedSurfaceId,
-  onSelect,
-  onClose,
-  onReorder,
-  canMove,
-  onOpenMove,
-}: {
-  groupId: string;
-  tabs: readonly RegionChromeTab[];
-  selectedSurfaceId: string | undefined;
-  onSelect: (surfaceId: string) => void;
-  onClose: ((surfaceId: string) => void) | undefined;
-  onReorder: (surfaceId: string, toIndex: number) => void;
-  /** Whether this pane has anywhere to go — false leaves the browser's own menu alone. */
-  canMove: (surfaceId: string) => boolean;
-  /** Opens the bar's one move menu for this tab; the menu itself is the bar's. */
-  onOpenMove: (tab: RegionChromeTab, anchor: RegionMoveState['anchor']) => void;
-}) {
-  const [dragging, setDragging] = useState<string | null>(null);
-  // The strip scrolls when the bar is too narrow for every tab; it keeps the
-  // selected tab in view, so the name of the pane on screen is never the one
-  // cut off behind the bar's buttons ("Agen").
-  const stripRef = useRef<HTMLDivElement>(null);
-  useLayoutEffect(() => {
-    const strip = stripRef.current;
-    if (!strip || selectedSurfaceId === undefined || tabs.length === 0) return;
-    const reveal = () => {
-      const item = Array.from(
-        strip.querySelectorAll<HTMLElement>('[data-region-tab]'),
-      )
-        .find((tab) => tab.dataset.regionTab === selectedSurfaceId)
-        ?.closest('.region-tabs__item');
-      if (!item) return;
-      const bounds = strip.getBoundingClientRect();
-      const box = item.getBoundingClientRect();
-      // A tab wider than the strip (its name plus its close button, with
-      // wide font metrics) shows from its start, so its name is the part in
-      // view; otherwise the whole tab comes into view.
-      if (box.width > bounds.width || box.left < bounds.left)
-        strip.scrollLeft -= bounds.left - box.left;
-      else if (box.right > bounds.right)
-        strip.scrollLeft += box.right - bounds.right;
-    };
-    reveal();
-    if (typeof ResizeObserver === 'undefined') return;
-    const observer = new ResizeObserver(reveal);
-    observer.observe(strip);
-    return () => observer.disconnect();
-  }, [selectedSurfaceId, tabs]);
-  const tabAt = (x: number, y: number): number => {
-    const element = document.elementFromPoint(x, y);
-    const target =
-      element?.closest<HTMLElement>('[data-region-tab]')?.dataset.regionTab;
-    return target === undefined
-      ? -1
-      : tabs.findIndex((tab) => tab.surfaceId === target);
-  };
-  const onKeyDown = (
-    event: KeyboardEvent<HTMLButtonElement>,
-    index: number,
-    surfaceId: string,
-  ) => {
-    if (
-      event.altKey &&
-      (event.key === 'ArrowLeft' || event.key === 'ArrowRight')
-    ) {
-      // Keep Back and Forward from taking over at either end of the strip.
-      event.preventDefault();
-      const toIndex = index + (event.key === 'ArrowRight' ? 1 : -1);
-      if (toIndex < 0 || toIndex >= tabs.length) return;
-      onReorder(surfaceId, toIndex);
-      return;
-    }
-    const next = nextTabIndex(index, tabs.length, event.key);
-    if (next === null) return;
-    event.preventDefault();
-    const target = tabs[next];
-    if (!target) return;
-    onSelect(target.surfaceId);
-    event.currentTarget
-      .closest('[role="tablist"]')
-      ?.querySelectorAll<HTMLButtonElement>('[role="tab"]')
-      [next]?.focus();
-  };
-  const onPointerMove = (event: ReactPointerEvent<HTMLButtonElement>) => {
-    if (dragging === null) return;
-    const from = tabs.findIndex((tab) => tab.surfaceId === dragging);
-    const to = tabAt(event.clientX, event.clientY);
-    if (from === -1 || to === -1 || to === from) return;
-    onReorder(dragging, to);
-  };
-  const endDrag = () => setDragging(null);
-  return (
-    <div
-      ref={stripRef}
-      role="tablist"
-      aria-label="Region panes"
-      className="region-tabs"
-      data-dock-toggle-shield=""
-    >
-      {tabs.map((tab, index) => {
-        const isSelected = tab.surfaceId === selectedSurfaceId;
-        return (
-          <div className="region-tabs__item" key={tab.surfaceId}>
-            <button
-              type="button"
-              role="tab"
-              id={workspacePaneHostTabIdentity(groupId, tab.instanceId)}
-              aria-selected={isSelected}
-              // Only the selected pane is mounted (the dock host renders
-              // one tabpanel), so only its tab names a panel that exists.
-              aria-controls={
-                isSelected
-                  ? workspacePaneHostPanelIdentity(groupId, tab.instanceId)
-                  : undefined
-              }
-              tabIndex={isSelected ? 0 : -1}
-              data-region-tab={tab.surfaceId}
-              title={tab.tooltip}
-              className="region-tabs__tab"
-              onClick={() => onSelect(tab.surfaceId)}
-              onKeyDown={(event) => onKeyDown(event, index, tab.surfaceId)}
-              // The tab's own menu (#2143), opened by `contextmenu` — a
-              // right-click, or the keyboard's context-menu gesture. Anchored
-              // BELOW THE TAB, never at the pointer: a panel at the pointer
-              // sits over the tab that opened it, which is the #2112 shape
-              // the backdrop family forbids (a press on the trigger must reach
-              // the backdrop), and the keyboard has no pointer anyway.
-              onContextMenu={(event) => {
-                if (!canMove(tab.surfaceId)) return;
-                event.preventDefault();
-                onOpenMove(
-                  tab,
-                  moveAnchorFrom(event.currentTarget.getBoundingClientRect()),
-                );
-              }}
-              onPointerDown={(event) => {
-                if (event.button !== 0) return;
-                event.currentTarget.setPointerCapture?.(event.pointerId);
-                setDragging(tab.surfaceId);
-              }}
-              onPointerMove={onPointerMove}
-              onPointerUp={endDrag}
-              onPointerCancel={endDrag}
-              onLostPointerCapture={endDrag}
-            >
-              {tab.title}
-            </button>
-            {onClose ? (
-              <button
-                type="button"
-                className="region-tabs__close"
-                aria-label={`Close ${tab.title}`}
-                onClick={(event) => {
-                  // The button under focus is about to unmount; keep focus
-                  // in the bar. With two tabs the strip itself goes, so the
-                  // bar's first control is the stable target; with more,
-                  // the tab the model selects next (the neighbour).
-                  const bar =
-                    event.currentTarget.closest<HTMLElement>('.region-chrome');
-                  onClose(tab.surfaceId);
-                  queueMicrotask(() => {
-                    if (document.activeElement !== document.body) return;
-                    const target =
-                      bar?.querySelector<HTMLElement>(
-                        '[role="tab"][aria-selected="true"]',
-                      ) ?? bar?.querySelector<HTMLElement>('button');
-                    target?.focus();
-                  });
-                }}
-              >
-                <CloseGlyph />
-              </button>
-            ) : null}
-          </div>
-        );
-      })}
-    </div>
   );
 }
 
@@ -652,7 +403,7 @@ export function RegionChromeBar({
   tabs,
   selectedSurfaceId,
   onSelectTab,
-  onCloseTab,
+  onCloseTab: onCloseLastTab,
   onReorderTab,
   onMoveTab,
   onAddPane,
@@ -669,7 +420,7 @@ export function RegionChromeBar({
   tabs: readonly RegionChromeTab[];
   selectedSurfaceId: string | undefined;
   onSelectTab: (surfaceId: string) => void;
-  /** Absent when a tab cannot be closed (one pane; no region model). */
+  /** Absent without a region model, where no tab can close. */
   onCloseTab: ((surfaceId: string) => void) | undefined;
   onReorderTab: (surfaceId: string, toIndex: number) => void;
   /** A tab's move to another region (#2143); absent for the model-less mount. */
@@ -698,7 +449,16 @@ export function RegionChromeBar({
    */
   backLabel?: string | null;
 }) {
+  const panel = useOwnsPanelHeader(chrome, onBackToChat !== undefined);
+  const onCloseTab = tabs.length > 1 ? onCloseLastTab : undefined;
   const barRef = useRef<HTMLDivElement | null>(null);
+  // The panel header arrives after this bar has mounted, so its element is
+  // state: the listener below has to see it come.
+  const [panelBar, setPanelBar] = useState<HTMLDivElement | null>(null);
+  const panelBarRef = useCallback((element: HTMLDivElement | null) => {
+    barRef.current = element;
+    setPanelBar(element);
+  }, []);
   // ONE open move menu for the whole bar, whichever trigger opened it (#2160).
   const [moving, setMoving] = useState<RegionMoveState | null>(null);
   // The menu acts on ONE pane, and that pane can leave the region while the
@@ -777,6 +537,7 @@ export function RegionChromeBar({
   // `ChatDockHeader` handler applied (#1064). A DRAG that began on this
   // surface releases as a click retargeted at the bar; the chrome's click
   // capture swallows exactly that one, so dragging never toggles.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `panelBar` is the arrival of the element `barRef` holds.
   useEffect(() => {
     const bar = barRef.current;
     if (!bar || mobileChat) return;
@@ -807,9 +568,59 @@ export function RegionChromeBar({
       bar.removeEventListener('click', revealForChatAction, true);
       bar.removeEventListener('click', onClick);
     };
-  }, [applyDockSnap, isDockOpen, mobileChat, previewChat, selectedSurfaceId]);
+  }, [
+    applyDockSnap,
+    isDockOpen,
+    mobileChat,
+    panelBar,
+    previewChat,
+    selectedSurfaceId,
+  ]);
 
   if (mobileChat) return null;
+
+  // Closed, a computer's bottom dock is one button in the corner, the same on
+  // every page. It keeps this element, so a drag that starts on it carries on
+  // while the bar takes its place.
+  if (chrome.isClosedWithoutBar)
+    return (
+      <div
+        ref={barRef}
+        className="region-chrome region-chrome--closed"
+        onPointerDown={chrome.onHeaderDragPointerDown}
+        onClickCapture={chrome.onHeaderDragClickCapture}
+        data-dock-drag-surface=""
+      >
+        {panel &&
+          selectedSurfaceId !== 'chat' &&
+          tabs.some((tab) => tab.surfaceId === 'chat') && (
+            <LazyBoundary
+              load={loadCoveredChatWork}
+              componentProps={{ region: 'bottom' }}
+              pending={null}
+              unavailable={() => null}
+            />
+          )}
+        <button
+          type="button"
+          className="closed-dock"
+          onClick={() => chrome.setRegionOpen(true)}
+          title={withShortcutHint(
+            visibilityLabel,
+            chrome.surfaceShortcutId,
+            () => toggleShortcut,
+          )}
+        >
+          <span className="sr-only">Show</span>{' '}
+          {selectedSurfaceId === 'chat' ? (
+            // Chat fills this in once its code is here.
+            <span className="closed-dock__chats" ref={leadingSlotRef} />
+          ) : (
+            (selectedTab?.title ?? chrome.surfaceTitle)
+          )}
+        </button>
+      </div>
+    );
 
   // While a pane is open over Chat (the phone layer), "‹ Chat" is the way
   // back to Chat; a Chat tab beside it would be a second control for the same
@@ -829,6 +640,39 @@ export function RegionChromeBar({
     isDockOpen &&
     !isDockMaximized &&
     chrome.dockWidth < COMPACT_SIDE_BAR_WIDTH;
+
+  if (panel)
+    return (
+      <LazyBoundary
+        load={loadPanelHeader}
+        shareAcrossMounts
+        componentProps={{
+          barRef: panelBarRef,
+          chrome,
+          groupId,
+          tabs,
+          selectedSurfaceId,
+          onSelect: onSelectTab,
+          // Its last tab can close: the empty panel offers every tool.
+          onClose: onCloseLastTab,
+          onReorder: onReorderTab,
+          onMove: onMoveTab,
+          moveTargets,
+          onAdd: onAddPane,
+          addOpen: addPaneOpen,
+          startSlotRef,
+          toolbarSlotRef: leadingSlotRef,
+          onDragPointerDown,
+        }}
+        // The row's own height, so nothing below it moves when it arrives.
+        pending={
+          <div
+            className="region-chrome panel-header-pending"
+            style={{ blockSize: 48 }}
+          />
+        }
+      />
+    );
 
   return (
     <div
@@ -862,23 +706,31 @@ export function RegionChromeBar({
           onPlacementChange={chrome.commitDockPlacement}
         />
         {showStrip ? (
-          <RegionTabStrip
-            groupId={groupId}
-            tabs={stripTabs}
-            selectedSurfaceId={selectedSurfaceId}
-            onSelect={onSelectTab}
-            onClose={onCloseTab}
-            // The strip counts positions among the tabs it shows; the region
-            // orders all of them, Chat included.
-            onReorder={(surfaceId, toIndex) => {
-              const target = stripTabs[toIndex]?.surfaceId;
-              const index = tabs.findIndex((tab) => tab.surfaceId === target);
-              if (index >= 0) onReorderTab(surfaceId, index);
+          <LazyBoundary
+            load={loadRegionTabStrip}
+            shareAcrossMounts
+            surface={{ id: 'panel-tabs', label: 'panel tabs' }}
+            componentProps={{
+              groupId,
+              tabs: stripTabs,
+              selectedSurfaceId,
+              onSelect: onSelectTab,
+              onClose: onCloseTab,
+              // The strip counts positions among the tabs it shows; the region
+              // orders all of them, Chat included.
+              onReorder: (surfaceId, toIndex) => {
+                const target = stripTabs[toIndex]?.surfaceId;
+                const index = tabs.findIndex((tab) => tab.surfaceId === target);
+                if (index >= 0) onReorderTab(surfaceId, index);
+              },
+              canMove,
+              onOpenMove: (tab, trigger) =>
+                setMoving({
+                  tab,
+                  anchor: moveAnchorFrom(trigger),
+                  from: 'tab',
+                }),
             }}
-            canMove={canMove}
-            onOpenMove={(tab, anchor) =>
-              setMoving({ tab, anchor, from: 'tab' })
-            }
           />
         ) : null}
         <span className="chat-dock__pane-toolbar" ref={leadingSlotRef} />
@@ -898,9 +750,7 @@ export function RegionChromeBar({
             onClick={(event) =>
               setMoving({
                 tab: barMoveTab,
-                anchor: moveAnchorFrom(
-                  event.currentTarget.getBoundingClientRect(),
-                ),
+                anchor: moveAnchorFrom(event.currentTarget),
                 from: 'bar',
               })
             }
@@ -982,12 +832,20 @@ export function RegionChromeBar({
         )}
       </div>
       {moving && !movingIsStale && onMoveTab ? (
-        <RegionTabMoveMenu
-          tab={moving.tab}
-          regions={moveTargets(moving.tab.surfaceId)}
-          anchor={moving.anchor}
-          onMove={(region) => onMoveTab(moving.tab.surfaceId, region)}
-          onClose={() => setMoving(null)}
+        <LazyBoundary
+          load={loadRegionTabMoveMenu}
+          shareAcrossMounts
+          opens={{
+            title: `Move ${moving.tab.title}`,
+            closeLabel: 'Close move menu',
+          }}
+          componentProps={{
+            tab: moving.tab,
+            regions: moveTargets(moving.tab.surfaceId),
+            anchor: moving.anchor,
+            onMove: (region) => onMoveTab(moving.tab.surfaceId, region),
+            onClose: () => setMoving(null),
+          }}
         />
       ) : null}
     </div>

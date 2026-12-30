@@ -135,7 +135,6 @@ import {
   useRef,
   useState,
 } from 'react';
-import { OfflineSessionIndex } from '../components/OfflineSessionIndex';
 import {
   isPluginCommandEffectCookieAuthEligible,
   notifyPluginCommandEffectAuthoritySwitch,
@@ -149,6 +148,8 @@ import {
   useConnectionSwitchScope,
   useInvalidateCachesOnConnectionSwitch,
 } from '../hooks/useInvalidateCachesOnConnectionSwitch';
+import { useStationReachable } from '../hooks/useOwnFailure';
+import { deviceWaitsForOwner } from '../hooks/useStationPolicyReadOnly';
 import { confirmPerson } from '../lib/accessDoubt';
 import {
   authorityPersistenceKey,
@@ -169,6 +170,7 @@ import {
   applyPersistedQueryGcTimeDefaults,
   buildPersistOptions,
 } from '../lib/queryPersistence';
+import { textOwner } from '../lib/text-owner';
 import { usePlatformProfile } from '../platform/PlatformProfileContext';
 import { useHostRequestAuthorityScope } from './ApiBaseContext';
 import {
@@ -179,6 +181,7 @@ import {
 } from './AuthorityPersistenceContext';
 import { activeChatsStore } from './active-chats-store';
 import { useBrowserAccessRequired } from './BrowserSessionContext';
+import { chatDraftsStore } from './chat-drafts-store';
 
 export interface AuthorityObservationRequest {
   apiBase: string;
@@ -241,6 +244,7 @@ interface ActiveAuthorityClient {
 function failedObservationPersistence(
   unauthorized: boolean,
   reobserve: () => void,
+  askAgain: () => void,
   lastConfirmed?: AuthorityObservation,
 ): AuthorityPersistenceContextValue {
   const failed = {
@@ -251,7 +255,7 @@ function failedObservationPersistence(
   };
   return unauthorized
     ? { ...failed, status: 'unavailable' }
-    : { ...failed, status: 'unverified', reobserve };
+    : { ...failed, status: 'unverified', reobserve, askAgain };
 }
 
 export function createAuthorityClient(): QueryClient {
@@ -304,8 +308,12 @@ export function AuthorityQueryProvider({
    */
   observationTimeoutMs?: number;
 }): ReactNode {
-  const readObservation =
-    fetchObservation ?? defaultFetchAuthorityObservation(observationTimeoutMs);
+  const readObservation = useMemo(
+    () =>
+      fetchObservation ??
+      defaultFetchAuthorityObservation(observationTimeoutMs),
+    [fetchObservation, observationTimeoutMs],
+  );
   const connections = useConnections();
   const { apiBase, activeConnection, credentialAuthorityGeneration } =
     connections;
@@ -396,7 +404,10 @@ export function AuthorityQueryProvider({
     // the previous shelf from cache.
     staleTime: 0,
     refetchOnMount: 'always',
-    refetchOnWindowFocus: false,
+    // Returning to a waiting phone after confirmation changes the principal,
+    // so Projects load under the new namespace with the same credential.
+    refetchOnWindowFocus: (query) =>
+      deviceWaitsForOwner(query.state.data ?? null),
     // A reconnect without a switch keeps key and namespace (module header).
     // Re-reading a VERIFIED observation on the browser's `online` event would
     // unverify it for the length of the fetch and replace the whole protected
@@ -438,9 +449,69 @@ export function AuthorityQueryProvider({
     observationQuery.fetchStatus === 'idle'
       ? (observationQuery.data as AuthorityObservation)
       : null;
+  // A bootstrap refetch unmounts the verified tree for its duration. Probe
+  // separately while waiting, then let bootstrap verify a changed answer.
+  const waiting = deviceWaitsForOwner(liveObservation);
+  const reachable = useStationReachable();
+  useEffect(() => {
+    if (!waiting || !reachable || !boundScope || !liveObservation) return;
+    const controller = new AbortController();
+    const { signal } = controller;
+    void import('./waitingDeviceProbe').then(
+      ({ startWaitingDeviceProbe }) =>
+        startWaitingDeviceProbe(
+          apiBase,
+          boundScope,
+          buildAuthorityNamespace(liveObservation),
+          readObservation,
+          reobserve,
+          signal,
+        ),
+      // Home stays on the waiting notice. Focus and reconnect still recheck.
+      () => {},
+    );
+    return () => controller.abort();
+  }, [
+    waiting,
+    reachable,
+    boundScope,
+    liveObservation,
+    readObservation,
+    apiBase,
+    reobserve,
+  ]);
   const verifiedNamespace = liveObservation
     ? buildAuthorityNamespace(liveObservation)
     : null;
+  // One question at a time, and none that outlives its Station or this page.
+  const askingRef = useRef<AbortController | null>(null);
+  useEffect(() => {
+    if (!boundScope) return;
+    return () => {
+      askingRef.current?.abort();
+      askingRef.current = null;
+    };
+  }, [boundScope]);
+  const askAgain = useCallback(() => {
+    if (!boundScope || askingRef.current) return;
+    const asking = new AbortController();
+    askingRef.current = asking;
+    void import('./waitingDeviceProbe')
+      .then(({ askAgainWhoIsHere }) =>
+        askAgainWhoIsHere(
+          apiBase,
+          boundScope,
+          verifiedNamespace,
+          readObservation,
+          reobserve,
+          asking.signal,
+        ),
+      )
+      .catch(() => {})
+      .finally(() => {
+        if (askingRef.current === asking) askingRef.current = null;
+      });
+  }, [apiBase, boundScope, verifiedNamespace, readObservation, reobserve]);
   useEffect(() => {
     if (verifiedNamespace)
       void discardOfflineReadingUnless(
@@ -755,10 +826,25 @@ export function AuthorityQueryProvider({
       status: 'verified',
       namespace: verifiedNamespace ?? null,
       observation: liveObservation,
+      reobserve: waiting ? reobserve : undefined,
+      askAgain: waiting ? askAgain : undefined,
       firstConfirmed,
     }),
-    [verifiedNamespace, liveObservation, firstConfirmed],
+    [
+      verifiedNamespace,
+      liveObservation,
+      firstConfirmed,
+      waiting,
+      reobserve,
+      askAgain,
+    ],
   );
+  // Unsent texts are the person's: shown and stored once the page knows them.
+  const writer =
+    verifiedNamespace && active?.namespace === verifiedNamespace
+      ? textOwner(liveObservation)
+      : undefined;
+  useLayoutEffect(() => chatDraftsStore.setPerson(writer), [writer]);
   const bootSettled =
     bootCapability !== null &&
     bootCapability.scope === boundScope &&
@@ -818,7 +904,6 @@ export function AuthorityQueryProvider({
           persistOptions={persistOptions}
         >
           <AuthoritySwitchInvalidator />
-          <OfflineSessionIndex requestScope={requestScope ?? undefined} />
           <ClientBootstrapContext.Provider value={clientBootstrap}>
             <SessionReadModelProvider>{children}</SessionReadModelProvider>
           </ClientBootstrapContext.Provider>
@@ -841,6 +926,7 @@ export function AuthorityQueryProvider({
         value={failedObservationPersistence(
           unauthorized,
           reobserve,
+          askAgain,
           connectionId ? provenRef.current[connectionId] : undefined,
         )}
       >

@@ -26,7 +26,9 @@ test('memory routes require the preview and owner, and expose proposals only exp
   const persistence = new FileStorageAdapter(home);
   const store = new KnowledgeStoreProvider(persistence);
   let enabled = false;
+  let cleaned = false;
   let allowRead = true;
+  let reviewerKind: 'human' | 'agent' = 'agent';
   const manager = new MemoryRootManager(
     store,
     persistence,
@@ -53,7 +55,8 @@ test('memory routes require the preview and owner, and expose proposals only exp
       request.headers.get('x-test-user') === 'owner' &&
       root.readPolicy?.ownerId === owner.userId,
     review: new MemoryReviewService({ manager, home }),
-    reviewerKind: () => 'agent',
+    cleanDeleted: async () => cleaned,
+    reviewerKind: () => reviewerKind,
     guardReadResponse: async (_request, _roots, response) => response,
   });
   const headers = {
@@ -103,42 +106,34 @@ test('memory routes require the preview and owner, and expose proposals only exp
   });
   expect(proposed.status).toBe(201);
   const id = ((await proposed.json()) as { data: { id: string } }).data.id;
+  const memory = `/memory/proposals/${id}`;
+  const question = (as: Record<string, string> = headers) =>
+    app.request(`${memory}/deletion`, { headers: as });
+  // An agent may propose a memory, but never ask to delete one.
+  expect((await question()).status).toBe(403);
+  reviewerKind = 'human';
   expect(
     (
-      await app.request(
-        '/memory/erasure-preview?kind=record&id=..%2F..%2Fsecret',
-        { headers },
-      )
-    ).status,
-  ).toBe(400);
-  const preview = await app.request(
-    `/memory/erasure-preview?kind=proposal&id=${id}`,
-    { headers },
-  );
-  expect(await preview.json()).toEqual({
-    success: true,
-    data: { kind: 'proposal', id, title: 'Proposed' },
-  });
-  allowRead = false;
-  expect(
-    (
-      await app.request(`/memory/erasure-preview?kind=proposal&id=${id}`, {
+      await app.request('/memory/proposals/..%2F..%2Fsecret/deletion', {
         headers,
       })
     ).status,
-  ).toBe(404);
+  ).toBe(400);
+  const preview = await question();
+  expect(await preview.json()).toEqual({
+    success: true,
+    data: {
+      title: 'Proposed',
+      revision: expect.any(String),
+      alsoDeleted: [],
+      kept: [],
+    },
+  });
+  allowRead = false;
+  expect((await question()).status).toBe(404);
   allowRead = true;
-  expect(
-    (
-      await app.request(`/memory/erasure-preview?kind=proposal&id=${id}`, {
-        headers: { 'x-test-user': 'other' },
-      })
-    ).status,
-  ).toBe(404);
-  expect(
-    (await app.request(`/memory/erasure-preview?kind=proposal&id=${id}`))
-      .status,
-  ).toBe(403);
+  expect((await question({ 'x-test-user': 'other' })).status).toBe(404);
+  expect((await question({})).status).toBe(403);
   const registeredRoot = await manager.findRoot(owner, () => {});
   expect(registeredRoot).not.toBeNull();
   await expect(
@@ -202,4 +197,32 @@ test('memory routes require the preview and owner, and expose proposals only exp
     404,
   );
   await expect(adapter.listByType('raw')).rejects.toThrow();
+  const remove = (revision: string) =>
+    app.request(`${memory}?revision=${encodeURIComponent(revision)}`, {
+      method: 'DELETE',
+      headers,
+    });
+  expect((await remove('switched-off')).status).toBe(404);
+  enabled = true;
+  expect((await remove('')).status).toBe(400);
+  const changed = await remove('an-older-one');
+  expect(changed.status).toBe(409);
+  expect(await changed.json()).toMatchObject({ code: 'memory_changed' });
+  const { data } = (await (await question()).json()) as {
+    data: { revision: string };
+  };
+  reviewerKind = 'agent';
+  expect((await remove(data.revision)).status).toBe(403);
+  reviewerKind = 'human';
+  const removed = await remove(data.revision);
+  expect(await removed.json()).toEqual({
+    success: true,
+    data: { cleaned: false },
+  });
+  cleaned = true;
+  expect(await (await remove(data.revision)).json()).toEqual({
+    success: true,
+    data: { cleaned: true },
+  });
+  expect((await question()).status).toBe(404);
 });

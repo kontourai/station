@@ -1,0 +1,7 @@
+{
+  "revision": "08b9c30f678e869fa3a1361de6b85ff720d4d68d",
+
+  "notes": [
+    {"path":"docs/guides/theming.md","note":"Checked the startup section against startup-animation.ts, startup-screen.css, StationPreparingSurface.css and the browser tests. Both status labels now reserve their position in CSS and fade in there. The mark, track, visible-time rules and reduced-motion behavior still match the guide. Chromium passed all 24 cases on the same four source files, including long messages and both actions at 130% text on 320, 390 and 1440 px screens. The native host was simulated.","inputs":["docs/guides/theming.md","src-ui/src/__tests__/startup-presentation.browser.test.tsx","src-ui/src/lib/startup-animation.ts"]}
+  ]
+}

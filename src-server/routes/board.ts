@@ -67,6 +67,8 @@ import { getBody, validate } from './schemas/schemas.js';
  */
 export interface BoardRouteAuthorization {
   canReadSession: (sessionId: string, request: Request) => boolean;
+  /** A chat's own board belongs to the chat: changing one changes the other. */
+  canChangeSession: (sessionId: string, request: Request) => boolean;
   taskExists: (projectId: string, taskId: string) => boolean;
   resolveHtmlReplyPin?: (
     page: HtmlReplyReference,
@@ -84,9 +86,9 @@ export interface BoardRouteAuthorization {
   ) => string | undefined;
   /**
    * #2377 slice B: whether this request may read (`view`) or change
-   * (`edit`) the board of a Task in `projectId`. A station-control agent
-   * acting for an account principal needs that principal's Project action;
-   * every other caller keeps the existence-only rule above. Absent: allowed.
+   * (`edit`) the board of a Task in `projectId`: a person, and an agent
+   * acting for one, needs that Project action. The owner and Station's own
+   * code keep the existence-only rule above. Absent: allowed.
    */
   mayUseTaskBoard?: (
     projectId: string,
@@ -420,14 +422,16 @@ export function createBoardRoutes(
     c: Context,
     reference: BoardReferenceInput,
   ): Response | null {
+    const reads = c.req.method === 'GET' || c.req.method === 'HEAD';
     const authorized =
       reference.kind === 'session'
-        ? authz.canReadSession(reference.id, c.req.raw)
+        ? authz.canReadSession(reference.id, c.req.raw) &&
+          (reads || authz.canChangeSession(reference.id, c.req.raw))
         : authz.taskExists(reference.projectId, reference.id) &&
           (authz.mayUseTaskBoard?.(
             reference.projectId,
             c.req.raw,
-            c.req.method === 'GET' || c.req.method === 'HEAD' ? 'view' : 'edit',
+            reads ? 'view' : 'edit',
           ) ??
             true);
     if (authorized) return null;

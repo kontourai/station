@@ -11,7 +11,12 @@ import { RoutePendingSkeleton } from './RoutePendingSkeleton';
 import { routeIdentity, routeSurfaceIdentity } from './route-identity';
 import { isCataloguePageTab } from './routing';
 import './route-transition.css';
-import { loadBuiltinHome } from './builtinViewLoaders';
+import {
+  ChatsRoute,
+  loadBuiltinHome,
+  ProjectPage,
+  SettingsView,
+} from './builtinViewLoaders';
 import { CustomizeShell, loadCustomizeNav } from './CustomizeShell';
 import {
   APP_DESTINATION_REGISTRY,
@@ -100,9 +105,9 @@ const AppearancePage = routeLazy(() =>
     default: module.AppearancePage,
   })),
 );
-const NotificationsPage = routeLazy(() =>
-  import('../pages/NotificationsPage').then((module) => ({
-    default: module.NotificationsPage,
+const InboxPage = routeLazy(() =>
+  import('../pages/inbox/InboxPage').then((module) => ({
+    default: module.InboxPage,
   })),
 );
 const SkillsPage = routeLazy(() =>
@@ -150,11 +155,7 @@ const AutomationPage = routeLazy(() =>
     default: module.AutomationPage,
   })),
 );
-const SettingsView = preloadableLazy(() =>
-  import('../views/SettingsView').then((module) => ({
-    default: module.SettingsView,
-  })),
-);
+const AllWorkPage = routeLazy(() => import('../views/AllWorkPage'));
 const TaskWorkspaceView = routeLazy(() =>
   import('../views/TaskWorkspaceView').then((module) => ({
     default: module.TaskWorkspaceView,
@@ -254,7 +255,7 @@ export function AppViewContent(props: AppViewContentProps) {
           // One per route: a header action belongs to the route it mounted for.
           key={surfaceKey}
           load={loadUnpinHeaderAction}
-          pending={null}
+          quiet
           componentProps={{ id: itemRoot }}
         />
       ) : null}
@@ -507,11 +508,23 @@ function AppViewContentBody({
       />
     );
   }
+  if (currentView.type === 'chats')
+    return (
+      <ChatsRoute
+        chatId={currentView.chatId ?? null}
+        usage={currentView.usage}
+      />
+    );
+  if (currentView.type === 'project' || currentView.type === 'project-files') {
+    return (
+      <ProjectPage
+        slug={currentView.slug}
+        page={currentView.type === 'project-files' ? 'files' : 'overview'}
+      />
+    );
+  }
   if (
-    currentView.type === 'project' ||
-    currentView.type === 'project-files' ||
     currentView.type === 'project-edit' ||
-    currentView.type === 'chats' ||
     currentView.type === 'layout' ||
     currentView.type === 'workspace-pane' ||
     currentView.type === 'project-session-board' ||
@@ -524,6 +537,7 @@ function AppViewContentBody({
       />
     );
   }
+  if (currentView.type === 'all-work') return <AllWorkPage />;
   if (currentView.type === 'task') {
     return <TaskWorkspaceView taskId={currentView.taskId} />;
   }
@@ -553,7 +567,7 @@ function AppViewContentBody({
     return <AppearancePage />;
   }
   if (currentView.type === 'notifications') {
-    return <NotificationsPage />;
+    return <InboxPage onNavigate={onNavigate} />;
   }
   if (currentView.type === 'developer') {
     return <DeveloperView tab={currentView.tab} apiBase={apiBase} />;

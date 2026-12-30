@@ -36,6 +36,7 @@ import { OrchestrationService } from '../../../services/orchestration/orchestrat
 import { restartContinuationEntry } from '../../../services/orchestration/restart-continuation.js';
 import { UNATTRIBUTED_AGENT_OWNER_ATTRIBUTION } from '../../../services/orchestration/session-owner-attribution.js';
 import { taskQuestionWakeKey } from '../../../services/orchestration/task-question-wake.js';
+import { AttentionProjectionService } from '../../../services/projects/attention-projection.js';
 import { composeTaskDispatcher } from '../../../services/projects/task-dispatch-composition.js';
 import { TaskGraphService } from '../../../services/projects/task-graph-service.js';
 import { EnvironmentSecurityService } from '../../../services/ssh/environment-security-service.js';
@@ -56,10 +57,19 @@ const support = vi.hoisted(() => ({
   options: undefined as
     | {
         threadInbox?: () =>
-          | { submit(input: unknown): { outcome: string } }
+          | {
+              submit(input: unknown): { outcome: string };
+              list(conversationId: string): {
+                clientTurnId: string;
+                state: string;
+                reasonCode?: string;
+              }[];
+            }
           | undefined;
       }
     | undefined,
+  /** The bell's own projection, over this test's stores. */
+  attentionProjection: undefined as unknown,
   /** The follow-up wake the support services would compose (#4508). */
   taskFollowUpWake: undefined as unknown,
 }));
@@ -76,7 +86,7 @@ vi.mock('../runtime-route-support.js', () => {
       return {
         schedulerService: stub,
         notificationService: support.notificationService,
-        attentionProjection: stub,
+        attentionProjection: support.attentionProjection ?? stub,
         webPushService: stub,
         webPushEnabled: false,
         taskFollowUpWake: support.taskFollowUpWake,
@@ -146,6 +156,11 @@ describe('an engine keeps Task memory through its own MCP connection', () => {
     closers.unshift(async () => {
       await orchestration.shutdown();
     });
+    support.attentionProjection = new AttentionProjectionService(
+      notifications,
+      orchestration,
+      {} as never,
+    );
     const projectService = {
       listProjects: () => [{ id: PROJECT, slug: PROJECT }],
       getProject: (slug: string) => {
@@ -812,6 +827,37 @@ describe('an engine keeps Task memory through its own MCP connection', () => {
     expect((await listed())?.openQuestionCount).toBeUndefined();
   });
 
+  test("an agent's question rings the bell of the person who may answer, until they do", async () => {
+    const e = await setup();
+    const { taskId, sessionId } = await e.dispatchedTask();
+    const bell = async () =>
+      (await e.asOperator('GET', '/api/attention')).json.data;
+    expect((await bell()).needsYouCount).toBe(0);
+    const call = await e.connect(sessionId);
+    await call('task_record', {
+      kind: 'question',
+      key: 'scope',
+      text: 'CLI too?',
+    });
+    expect(await bell()).toMatchObject({
+      needsYouCount: 1,
+      items: [
+        {
+          kind: 'task-question',
+          body: 'CLI too?',
+          source: { taskId, key: 'scope', version: 1 },
+        },
+      ],
+    });
+    const answered = await e.asOperator(
+      'POST',
+      `/api/tasks/${taskId}/room/memory/records`,
+      { kind: 'question', key: 'scope', action: 'answer', text: 'No.' },
+    );
+    expect(answered.status, JSON.stringify(answered.json)).toBe(200);
+    expect(await bell()).toMatchObject({ needsYouCount: 0, items: [] });
+  });
+
   test("the production composition wakes the lead's conversation inbox with a person's answer, once", async () => {
     const e = await setup();
     const { taskId, sessionId } = await e.dispatchedTask();
@@ -984,10 +1030,22 @@ describe('an engine keeps Task memory through its own MCP connection', () => {
     // The re-check passes over every other key.
     const other = `tf-${'2'.repeat(40)}`;
     expect(submit(other).outcome).toBe('queued');
-    await vi.waitFor(() => expect(entry(other)?.state).not.toBe('queued'), {
-      timeout: 10_000,
-    });
-    expect(entry(other)?.state).not.toBe('refused');
+    // It was tried: sent, or kept for the next try with the reason beside it.
+    const tried = () =>
+      inbox!
+        .list(conversation)
+        .find(({ clientTurnId }) => clientTurnId === other);
+    await vi.waitFor(
+      () => {
+        const now = tried();
+        expect(
+          now?.state !== 'queued' || now.reasonCode !== undefined,
+          JSON.stringify(now),
+        ).toBe(true);
+      },
+      { timeout: 10_000 },
+    );
+    expect(tried()?.state).not.toBe('refused');
   });
 
   test("the production inbox asks the Task follow-up wake's placement re-check before placing a queued tf- wake (#4508)", async () => {

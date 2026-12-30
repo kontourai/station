@@ -131,6 +131,7 @@ export function BrowserPreviewWorkspacePane({
     <LazyBoundary
       load={loadBrowserPane}
       componentProps={{
+        paneKey: instance.stateKey,
         projectSlug: identity.project.slug,
         target,
         onAttach,

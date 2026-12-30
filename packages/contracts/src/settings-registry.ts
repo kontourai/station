@@ -87,8 +87,7 @@ export interface SettingDefinition<
    * Optional input placeholder for the registry-driven row renderer
    * (station#settings-revamp slice 3, `views/settings/registry-row.tsx`) —
    * used instead of a fabricated default when a field has real "absent"
-   * behavior that isn't a single number/string worth pre-filling (e.g.
-   * `defaultMaxOutputTokens`: absent means "no Station-applied cap", not 0).
+   * behavior that isn't a single number/string worth pre-filling.
    */
   placeholder?: string;
   /**
@@ -134,9 +133,7 @@ export interface SettingDefinition<
    * 'default' }` provenance (`buildAppConfigProvenance`). Deliberately NOT
    * set from `schemas/app.schema.json`'s `"default"` hints blind: each value
    * here is cross-checked against the code that actually reads the field
-   * absent, and follows the code where the two disagree (see the comments
-   * on `defaultMaxTurns` and `defaultMaxOutputTokens` below for the one
-   * case found where they do).
+   * absent, and follows the code where the two disagree.
    */
   defaultValue?: unknown;
 }
@@ -210,13 +207,10 @@ export const APP_SETTINGS_REGISTRY = [
     key: 'systemPrompt',
     scope: 'defaults',
     descriptor: { kind: 'string' },
-    // "System prompt" retired (station#1543): the rendered control for this
-    // same field already reads "Default Agent Instructions"
-    // (views/settings/AgentDefaultsSection.tsx) — the registry was carrying a
-    // second, divergent name for one setting.
-    label: 'Default agent instructions',
-    help: 'Station prepends these to prompts it builds, uses them in place of its built-in prompt, and omits them for external engines.',
-    description: 'Instructions for prompts built by Station.',
+    label: "Instructions for Station's own agents",
+    help: "Added for agents that run on Station's own engine.",
+    description: 'Shared instructions for agents on Station’s own engine.',
+    defaultValue: '',
   }),
   defineSetting({
     key: 'templateVariables',
@@ -358,6 +352,7 @@ export const APP_SETTINGS_REGISTRY = [
       maxLength: 2048,
       pattern: '^https?://[^\\s?#@]+$',
     },
+    placeholder: 'https://counts.example.com/v1/product/events',
     label: 'Product receiver address',
     help: 'Station sends disclosed product observations to this full POST address.',
     description:
@@ -386,6 +381,7 @@ export const APP_SETTINGS_REGISTRY = [
       maxLength: 2048,
       pattern: '^https?://[^\\s?#@]+$',
     },
+    placeholder: 'https://otel.example.com',
     label: 'Collector address',
     help: 'Station uses this collector for metrics and traces after restart.',
     description:
@@ -546,7 +542,7 @@ export const APP_SETTINGS_REGISTRY = [
     label: 'Review guides',
     help: 'Allow AI-written tours of pull requests on this server.',
     description:
-      'Enable shared, head-bound pull request guides. Generation sends the change to the configured model.',
+      'The guide is shared: everybody who opens the pull request in Station sees the same one. It belongs to the commit it was written for. After a new commit it shows without its line notes until it is written again.',
     defaultValue: false,
   }),
   defineSetting({
@@ -555,7 +551,8 @@ export const APP_SETTINGS_REGISTRY = [
     descriptor: { kind: 'string', maxLength: 255 },
     label: 'Review guide model',
     help: 'Choose the model that writes pull request guides.',
-    description: 'Uses the structure model when empty.',
+    description:
+      'Without a model here, Station uses the one set as the structure model, which also answers requests for structured output.',
   }),
   defineSetting({
     key: 'reviewGuideInstructions',
@@ -564,7 +561,7 @@ export const APP_SETTINGS_REGISTRY = [
     label: 'Review guide instructions',
     help: 'Change the emphasis and reading order of generated guides.',
     description:
-      'Preferences cannot change file coverage, excerpt validation, or the guide format.',
+      'They change the emphasis and the order of reading. The files covered, the check of quoted lines and the format stay the same.',
   }),
   defineSetting({
     key: 'approvalGuardian',
@@ -943,7 +940,7 @@ export const APP_SETTINGS_REGISTRY = [
     // Replaced the `private-memory` preview; read at each memory route, each
     // proposal and each brief (runtime-routes.ts `memoryEnabled`).
     description:
-      'Collected memories cannot be deleted yet; rejecting one keeps its text. Off by default.',
+      'Rejecting a memory keeps its text. You can delete it in Your saved memories. Off by default.',
     defaultValue: false,
   }),
   defineSetting({
@@ -982,62 +979,6 @@ export const APP_SETTINGS_REGISTRY = [
       'Controls which layouts Station offers to projects after its next restart. Standard offers built-in layouts and locally installed plugin layouts; Minimal offers no layout sources. This is application configuration, not build or distribution, and does not set the Registry URL.',
   }),
   defineSetting({
-    key: 'defaultMaxTurns',
-    scope: 'station',
-    descriptor: { kind: 'number', min: 1, integer: true },
-    label: 'Default max turns',
-    help: 'Set the fallback step limit for supported runs on Station’s own engine, while external engines use their own limits.',
-    description:
-      'Fallback step limit for supported runs on Station’s own engine.',
-    // `resolveMaxSteps` (src-server/constants.ts) falls through
-    // `defaultMaxTurns || DEFAULT_MAX_STEPS` — the code's real absent-value
-    // behavior is 200, not the file schema's stale documented "default": 10
-    // (schemas/app.schema.json corrected to match in this same slice).
-    defaultValue: 200,
-  }),
-  defineSetting({
-    key: 'checkoutStaleAfterCommits',
-    scope: 'station',
-    descriptor: { kind: 'number', min: 1, integer: true },
-    label: 'Stale checkout after commits',
-    help: 'The stale checkout warning appears once a Project’s checkout is this many commits behind its upstream.',
-    description:
-      'Commits behind its upstream branch at which a Project’s checkout reads as stale. Used by the Stale checkout warning preview.',
-    // `resolveProjectCheckoutStaleThresholds` falls through to
-    // DEFAULT_CHECKOUT_STALE_AFTER_COMMITS.
-    defaultValue: 50,
-  }),
-  defineSetting({
-    key: 'checkoutStaleAfterDays',
-    scope: 'station',
-    descriptor: { kind: 'number', min: 1, integer: true },
-    label: 'Stale checkout after days',
-    help: 'The stale checkout warning appears once a Project’s checkout has lacked an upstream commit, or gone unfetched, this many days.',
-    description:
-      'Days a Project’s checkout may lack a commit on its upstream branch, or go without a fetch, before it reads as stale. Used by the Stale checkout warning preview.',
-    // `resolveProjectCheckoutStaleThresholds` falls through to
-    // DEFAULT_CHECKOUT_STALE_AFTER_DAYS.
-    defaultValue: 3,
-  }),
-  defineSetting({
-    key: 'defaultMaxOutputTokens',
-    scope: 'station',
-    descriptor: { kind: 'number', min: 1, integer: true },
-    label: 'Default max output tokens',
-    help: 'A model may produce at most this many tokens in one response, and empty means the model’s own limit applies.',
-    description:
-      'Cap on the tokens a model may produce in one response. Leave empty to use each model’s own limit.',
-    placeholder: 'no cap',
-    // Deliberately no `defaultValue`: every consumer (framework-model-factory.ts,
-    // voltagent-adapter.ts) passes `spec.guardrails?.maxTokens ??
-    // appConfig.defaultMaxOutputTokens` straight into the model constructor
-    // with no secondary source — absent means "no Station-applied cap",
-    // deferring to the underlying model's own default, not a fixed number.
-    // The file schema's documented "default": 16384 is aspirational, not
-    // enforced by any code path; left as-is (informational) rather than
-    // corrected, since there is no single number to correct it to.
-  }),
-  defineSetting({
     key: 'defaultChatFontSize',
     scope: 'station',
     descriptor: { kind: 'number', min: 10, max: 24 },
@@ -1061,7 +1002,11 @@ export const APP_SETTINGS_REGISTRY = [
   defineSetting({
     key: 'defaultWorkspaceIsolation',
     scope: 'station',
-    descriptor: { kind: 'enum', values: ['shared', 'worktree'] },
+    descriptor: {
+      kind: 'enum',
+      values: ['shared', 'worktree'],
+      labels: { shared: 'The folder', worktree: 'Separate copy' },
+    },
     label: 'New chat workspace',
     help: 'New chats in a project that names no workspace of its own run in this one.',
     // Station scope, not `defaults`: `defaults`'s own registry test pins an
@@ -1071,7 +1016,7 @@ export const APP_SETTINGS_REGISTRY = [
     // controls. Resolution order and the reason it is shared:
     // `resolveWorkspaceIsolationMode` in `workspace-isolation.ts`.
     description:
-      'Shared runs every chat in the project’s own checkout. Worktree gives each chat its own git worktree, which needs the project’s working directory to be a git repository — a chat that cannot get one fails to start rather than quietly sharing.',
+      'The folder runs every chat in the project’s own folder. Separate copy gives each chat its own git worktree, which needs the project’s folder to be a git repository. A chat that cannot get one fails to start rather than quietly sharing.',
     // Confirmed against execution-target-resolver.ts and
     // workspace-pane-host-admission.ts: both fall through to 'shared'.
     defaultValue: 'shared',
@@ -1378,6 +1323,7 @@ export const INTERNAL_APP_CONFIG_FIELDS = [
   // first when `terminalShell` is unset. It is the DEFAULT for a registered
   // setting, never a setting of its own, so it must not be writable.
   'defaultTerminalShell',
+  'isolatedGitHubRepairsUnavailable',
 ] as const satisfies readonly (keyof AppConfig)[];
 
 /**
@@ -1390,7 +1336,11 @@ export const INTERNAL_APP_CONFIG_FIELDS = [
  * `STATION_FEATURES=managed-chat-orchestration` flag (ADR 0010). ADR 0014
  * recorded it as inert, and it was retired.
  */
-export const RETIRED_APP_CONFIG_KEYS = ['managedChatOrchestration'] as const;
+export const RETIRED_APP_CONFIG_KEYS = [
+  'managedChatOrchestration',
+  'defaultMaxTurns',
+  'defaultMaxOutputTokens',
+] as const;
 
 type RegisteredKey = (typeof APP_SETTINGS_REGISTRY)[number]['key'];
 type InternalKey = (typeof INTERNAL_APP_CONFIG_FIELDS)[number];

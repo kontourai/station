@@ -1,11 +1,18 @@
-import { AttentionSnoozeUntilError } from '@kontourai/station-contracts/attention';
+import {
+  AttentionSnoozeUntilError,
+  automationsNeedingPerson,
+} from '@kontourai/station-contracts/attention';
+import type { SchedulerJob } from '@kontourai/station-contracts/scheduler';
 import type { SessionReadAuthority } from '@kontourai/station-contracts/tenancy';
 import { type Context, Hono } from 'hono';
+import type { NotSentMessages } from '../../services/orchestration/thread-inbox.js';
 import {
   type AttentionProjectionService,
   AttentionSnoozeUnavailableError,
+  type OpenTaskQuestion,
   type StoppedAutomation,
 } from '../../services/projects/attention-projection.js';
+import type { DueFollowUp } from '../../services/projects/work-follow-up.js';
 import { param } from '../schemas/schemas.js';
 
 /**
@@ -70,6 +77,17 @@ export function createAttentionRoutes(
      */
     viewerIsOperator?: (c: Context) => boolean;
     /**
+     * Whether THIS request may answer "This is my device" as Devices with
+     * access would let it. Absent fails closed: no waiting device is named.
+     */
+    viewerMayAnswerOwner?: (c: Context) => boolean;
+    /**
+     * Whether THIS request may keep a waiting access token, as
+     * `POST /api/pairing/people/:principalId/tokens/:tokenId/keep` would.
+     * Absent fails closed.
+     */
+    viewerMayKeepWaitingTokens?: (c: Context) => boolean;
+    /**
      * Whether THIS request's caller passes the HTTP boundary and the
      * station-control dispatch scope (`approve`) for
      * `POST /api/orchestration/delegations/:taskId/respond` on a
@@ -95,6 +113,23 @@ export function createAttentionRoutes(
     viewerStoppedAutomations?: (
       c: Context,
     ) => Promise<readonly StoppedAutomation[]>;
+    /** The open Task questions THIS request's person may answer. */
+    viewerTaskQuestions?: (c: Context) => Promise<readonly OpenTaskQuestion[]>;
+    /** When automations last ran, while they don't and this person can help. */
+    viewerAutomationsStandStillSince?: (c: Context) => string | undefined;
+    /**
+     * Whether THIS request may answer, allow or continue in this chat
+     * (`mayCommandChat`). Absent claims nothing.
+     */
+    viewerMayCommandChat?: (c: Context, threadId: string) => boolean;
+    /** Whether THIS request is admitted to a POST route at all. */
+    viewerMayPost?: (c: Context, path: string) => boolean;
+    /** The follow-ups due for this request's person. Absent projects none. */
+    dueFollowUps?: (request: Request) => readonly DueFollowUp[];
+    /** The automations this request may read, as the Automations page lists them. */
+    visibleAutomations?: (c: Context) => Promise<SchedulerJob[]>;
+    /** The messages THIS request's person wrote that were not sent. */
+    viewerNotSentMessages?: (c: Context) => readonly NotSentMessages[];
   } = {},
 ) {
   const app = new Hono();
@@ -121,7 +156,21 @@ export function createAttentionRoutes(
             options.viewerMayAcceptFlowException!(c, projectSlug, runId),
         }
       : {}),
+    ...(options.viewerMayCommandChat
+      ? {
+          mayCommandChat: (threadId: string) =>
+            options.viewerMayCommandChat!(c, threadId),
+        }
+      : {}),
+    ...(options.viewerMayPost
+      ? { mayPost: (path: string) => options.viewerMayPost!(c, path) }
+      : {}),
     isOperator: options.viewerIsOperator?.(c) ?? false,
+    ...(options.dueFollowUps
+      ? { dueFollowUps: () => options.dueFollowUps?.(c.req.raw) ?? [] }
+      : {}),
+    mayAnswerOwner: options.viewerMayAnswerOwner?.(c) ?? false,
+    mayKeepWaitingTokens: options.viewerMayKeepWaitingTokens?.(c) ?? false,
     ...(options.viewerMayRespondToPeerTask
       ? {
           mayRespondToPeerTask: (
@@ -146,16 +195,39 @@ export function createAttentionRoutes(
           stoppedAutomations: () => options.viewerStoppedAutomations!(c),
         }
       : {}),
+    ...(options.viewerTaskQuestions
+      ? { taskQuestions: () => options.viewerTaskQuestions!(c) }
+      : {}),
+    automationsStandStillSince: () =>
+      options.viewerAutomationsStandStillSince?.(c),
+    ...(options.viewerNotSentMessages
+      ? { notSentMessages: () => options.viewerNotSentMessages!(c) }
+      : {}),
   });
-  app.get('/', async (c) =>
-    c.json({
-      success: true,
-      data: await attention.list(
+  app.get('/', async (c) => {
+    const [projection, automations] = await Promise.all([
+      attention.list(
         options.readAuthorityForRequest?.(c.req.raw),
         viewerFor(c),
       ),
-    }),
-  );
+      // The requests must list even when the schedule can't be read.
+      options.visibleAutomations?.(c).catch(() => undefined),
+    ]);
+    return c.json({
+      success: true,
+      data: {
+        ...projection,
+        ...(automations
+          ? {
+              automationsNeedingYou: automationsNeedingPerson(
+                automations,
+                projection.items,
+              ).length,
+            }
+          : {}),
+      },
+    });
+  });
   app.post('/:id/ack', async (c) => {
     const id = param(c, 'id');
     const acknowledged = await attention.acknowledge(
@@ -225,11 +297,12 @@ export function createAttentionRoutes(
       throw error;
     }
   });
-  app.delete('/:id/snooze', (c) => {
+  app.delete('/:id/snooze', async (c) => {
     try {
-      attention.unsnooze(
+      await attention.unsnooze(
         param(c, 'id'),
         options.readAuthorityForRequest?.(c.req.raw),
+        viewerFor(c),
       );
       return c.json({ success: true });
     } catch (error) {

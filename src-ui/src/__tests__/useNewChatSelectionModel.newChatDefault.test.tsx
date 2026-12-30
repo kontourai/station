@@ -27,6 +27,10 @@ import {
   reserveNewChatDefault,
   resetRecordNewChatDefaultForTests,
 } from '../hooks/useRecordNewChatDefault';
+import {
+  resetStartChoicesForTests,
+  useStartSelection,
+} from '../hooks/useStartSelection';
 
 const state = vi.hoisted(() => ({
   config: undefined as Record<string, unknown> | undefined,
@@ -35,6 +39,9 @@ const state = vi.hoisted(() => ({
   /** The engine connections read in full, prerequisites included. */
   engines: [] as unknown[],
   catalogFetching: false,
+  catalogAgents: [] as AgentData[],
+  agentUpdatedAt: 0,
+  catalogState: undefined as 'reconciling' | undefined,
   record: vi.fn(),
   projects: [] as unknown[],
   projectConfig: {} as Record<string, unknown>,
@@ -51,11 +58,13 @@ vi.mock('@kontourai/station-sdk', () => ({
   useRecordNewChatDefaultMutation: () => ({ mutate: state.record }),
   useEngineConnectionsQuery: () => ({ data: state.engines, isFetching: false }),
   useAgentsQuery: () => ({
-    data: [],
+    data: state.catalogAgents,
+    isSuccess: true,
+    isPlaceholderData: false,
     isFetching: false,
     error: null,
-    catalogState: undefined,
-    dataUpdatedAt: 0,
+    catalogState: state.catalogState,
+    dataUpdatedAt: state.agentUpdatedAt,
     refetch: async () => ({}),
   }),
   useProjectsQuery: () => ({
@@ -66,7 +75,11 @@ vi.mock('@kontourai/station-sdk', () => ({
     refetch: async () => ({}),
   }),
   useModelPickerCatalogQuery: () => ({
-    data: { agentConnections: state.connections, modelConnections: [] },
+    // Absent until the first read has answered.
+    data: state.connections && {
+      agentConnections: state.connections,
+      modelConnections: [],
+    },
     isLoading: false,
     isFetching: state.catalogFetching,
     error: null,
@@ -252,6 +265,9 @@ beforeEach(() => {
   state.config = { defaultModel: '' };
   state.capability = true;
   state.catalogFetching = false;
+  state.catalogAgents = [];
+  state.agentUpdatedAt = Date.now();
+  state.catalogState = undefined;
   state.connections = [];
   state.engines = [];
   state.record.mockReset();
@@ -295,7 +311,7 @@ describe('the default for new chats', () => {
     expect(state.record).not.toHaveBeenCalled();
   });
 
-  test('a stored default that cannot start is passed over for this chat and kept', () => {
+  test('a stored default that cannot start stays selected beside others that can', () => {
     state.config = {
       defaultModel: '',
       newChatDefault: { agent: 'codex', reason: 'first-signed-in' },
@@ -306,11 +322,11 @@ describe('the default for new chats', () => {
       engineAgent('claude', 'Claude Code', true),
       engineAgent('codex', 'Codex', false),
     ]);
-    expect(view.result.current.defaultSelection.agent?.slug).toBe('claude');
+    expect(view.result.current.defaultSelection.agent?.slug).toBe('codex');
     expect(view.result.current.newChatDefaultSlug).toBe('codex');
 
-    // With two others ready the person is asked, and the answer for this chat
-    // does not replace the default that is only out of reach right now.
+    // Two others ready: no question either, and another Agent picked for this
+    // chat does not replace the default that is only out of reach right now.
     view.rerender({
       list: [
         STATION,
@@ -319,22 +335,252 @@ describe('the default for new chats', () => {
       ],
     });
     const { defaultSelection, recordAnswer } = view.result.current;
-    expect(defaultSelection.agent).toBeUndefined();
-    expect(defaultSelection.needsChoice).toBe(true);
+    expect(defaultSelection.agent?.slug).toBe('codex');
+    expect(defaultSelection.needsChoice).toBe(false);
     recordAnswer(engineAgent('claude', 'Claude Code', true));
     expect(state.record).not.toHaveBeenCalled();
   });
 
-  test('a stale stored default with nothing able to start is not reported as a missing Agent', () => {
+  test('a Project’s saved Agent stays selected too, and so does the Station’s in a Project without one', () => {
+    state.projects = [{ slug: 'alpha', name: 'Alpha', layoutCount: 0 }];
+    state.config = {
+      defaultModel: '',
+      newChatDefault: { agent: 'codex', reason: 'chosen' },
+    };
+    signedIn(engine('claude', 'Claude Code'));
+    const agents = [
+      engineAgent('claude', 'Claude Code', true),
+      engineAgent('codex', 'Codex', false),
+      engineAgent('goose', 'Goose', false),
+    ];
+    state.projectConfig = { defaultAgent: 'goose' };
+    expect(
+      renderSelection(agents, 'alpha').result.current.defaultSelection.agent
+        ?.slug,
+    ).toBe('goose');
+    state.projectConfig = {};
+    expect(
+      renderSelection(agents, 'alpha').result.current.defaultSelection.agent
+        ?.slug,
+    ).toBe('codex');
+  });
+
+  test('while Station updates its Agents, a start waits for the stored default, whichever is back first', () => {
+    state.config = {
+      defaultModel: '',
+      newChatDefault: { agent: 'codex', reason: 'chosen' },
+    };
+    signedIn(engine('claude', 'Claude Code'), engine('codex', 'Codex'));
+    const updating = (agent: AgentData): AgentData => ({
+      ...agent,
+      available: false,
+      unavailableReason: 'Station is updating its agents.',
+      unavailableFix: { kind: 'none' },
+    });
+    const claude = engineAgent('claude', 'Claude Code', true);
+    const codex = engineAgent('codex', 'Codex', true);
+    const view = renderSelection([updating(claude), updating(codex)]);
+    const now = () => view.result.current.defaultSelection;
+    expect(now()).toMatchObject({ defaultUpdating: true, needsChoice: false });
+    expect(now().agent).toBeUndefined();
+
+    view.rerender({ list: [claude, updating(codex)] });
+    expect(now()).toMatchObject({ defaultUpdating: true, needsChoice: false });
+    expect(now().agent).toBeUndefined();
+
+    // The list itself is not whole yet: it lacks the default, which is not
+    // the same as this Station no longer having it.
+    state.catalogState = 'reconciling';
+    view.rerender({ list: [claude] });
+    expect(now()).toMatchObject({ defaultUpdating: true, needsChoice: false });
+    expect(now().agent).toBeUndefined();
+    state.catalogState = undefined;
+    view.rerender({ list: [claude] });
+    // Really gone: the person's choice is still theirs, so nobody takes over.
+    expect(now()).toMatchObject({ defaultUpdating: false, settledGone: true });
+    expect(now().agent).toBeUndefined();
+
+    view.rerender({ list: [claude, codex] });
+    expect(now().defaultUpdating).toBe(false);
+    expect(now().agent?.slug).toBe('codex');
+  });
+
+  test('a stale default Station recorded by itself is not reported as a missing Agent; one a person chose is', () => {
+    state.config = {
+      defaultModel: '',
+      newChatDefault: { agent: 'deleted-agent', reason: 'first-signed-in' },
+    };
+    const view = renderSelection([engineAgent('claude', 'Claude Code', false)]);
+    expect(view.result.current.defaultSelection.agent).toBeUndefined();
+    expect(view.result.current.defaultSelection.settledGone).toBe(false);
+    expect(view.result.current.settledAgent).toBeUndefined();
+
     state.config = {
       defaultModel: '',
       newChatDefault: { agent: 'deleted-agent', reason: 'chosen' },
     };
-    const view = renderSelection([engineAgent('claude', 'Claude Code', false)]);
-    expect(view.result.current.defaultSelection.agent).toBeUndefined();
-    expect(
-      view.result.current.defaultSelection.missingPreferredAgentSlug,
-    ).toBeUndefined();
+    // Another one is ready, and still nothing goes to it.
+    view.rerender({ list: [engineAgent('claude', 'Claude Code', true)] });
+    expect(view.result.current.settledAgent).toEqual({
+      slug: 'deleted-agent',
+      by: 'default',
+    });
+    expect(view.result.current.defaultSelection).toMatchObject({
+      agent: undefined,
+      settledGone: true,
+      needsChoice: false,
+    });
+  });
+
+  describe('a chosen default is judged by all this Station has, not by the list of one place', () => {
+    const muse = engineAgent('muse', 'Muse Code', true);
+    const claude = engineAgent('claude', 'Claude Code', true);
+    const renderBox = (agents: AgentData[], context = GLOBAL_CONTEXT) => {
+      state.catalogAgents = agents;
+      return renderHook(
+        () =>
+          useStartSelection(
+            useNewChatSelectionModel({
+              agents,
+              projects: state.projects as ProjectMetadata[],
+              selectedContext: context,
+            }),
+            context,
+          ),
+        {
+          wrapper: ({ children }) => (
+            <AuthorityPersistenceContext.Provider value={PERSISTENCE}>
+              {children}
+            </AuthorityPersistenceContext.Provider>
+          ),
+        },
+      );
+    };
+    const box = (agents: AgentData[], context = GLOBAL_CONTEXT) => {
+      const { settled, waiting, problem, agent } = renderBox(agents, context)
+        .result.current;
+      return {
+        counts: settled?.slug,
+        waiting,
+        problem,
+        starts: problem || waiting ? undefined : agent?.slug,
+      };
+    };
+    beforeEach(() => {
+      state.config = {
+        defaultModel: '',
+        newChatDefault: { agent: 'muse', reason: 'chosen' },
+      };
+      state.projects = [{ slug: 'alpha', name: 'Alpha', layoutCount: 0 }];
+      signedIn(engine('claude', 'Claude Code'), engine('muse', 'Muse Code'));
+    });
+
+    test('a Project without a list of its own starts it', () => {
+      expect(box([claude, muse], 'alpha')).toEqual({
+        counts: 'muse',
+        waiting: false,
+        problem: undefined,
+        starts: 'muse',
+      });
+    });
+
+    test('a Project that doesn’t offer it passes over it, and says nothing of it', () => {
+      state.projectConfig = { agents: ['claude'] };
+      expect(box([claude, muse], 'alpha')).toEqual({
+        counts: undefined,
+        waiting: false,
+        problem: undefined,
+        starts: 'claude',
+      });
+      // Outside that Project it counts as before.
+      state.projectConfig = {};
+      expect(box([claude, muse]).starts).toBe('muse');
+    });
+
+    test.each([
+      ['isn’t ready', [connection('muse', 'Muse Code', 'error')]],
+      ['is missing from the connections', []],
+    ])('while its engine %s it is unavailable, never gone', (_, engines) => {
+      state.connections = [connection('claude', 'Claude Code'), ...engines];
+      for (const context of [GLOBAL_CONTEXT, 'alpha'])
+        expect(box([claude, muse], context)).toEqual({
+          counts: 'muse',
+          waiting: false,
+          problem: "Muse Code isn't available right now.",
+          starts: undefined,
+        });
+    });
+
+    test('the one used last is judged the same', () => {
+      state.config = { defaultModel: '' };
+      state.connections = [connection('claude', 'Claude Code')];
+      trackContextAgent(PERSISTENCE.namespace, GLOBAL_CONTEXT, 'muse');
+      expect(box([claude, muse]).problem).toBe(
+        "Muse Code isn't available right now.",
+      );
+    });
+
+    test('only one this Station has no more is gone', () => {
+      // The restored list and the fresh answer both omit Muse.
+      state.agentUpdatedAt = performance.timeOrigin - 1;
+      const view = renderBox([claude]);
+      expect(view.result.current).toMatchObject({
+        settled: { slug: 'muse', by: 'default' },
+        waiting: true,
+        problem: undefined,
+        agent: undefined,
+      });
+
+      state.agentUpdatedAt = Date.now();
+      view.rerender();
+      expect(view.result.current).toMatchObject({
+        settled: { slug: 'muse', by: 'default' },
+        waiting: false,
+        problem: "Muse Code isn't available any more.",
+        agent: undefined,
+      });
+    });
+
+    test('on another Station it is not this one that says what is available', () => {
+      state.connections = [connection('claude', 'Claude Code')];
+      const list = [claude, muse];
+      const view = renderHook(
+        () =>
+          useStartSelection(
+            useNewChatSelectionModel({
+              agents: list,
+              projects: [],
+              selectedContext: GLOBAL_CONTEXT,
+            }),
+            GLOBAL_CONTEXT,
+          ),
+        {
+          wrapper: ({ children }) => (
+            <AuthorityPersistenceContext.Provider value={PERSISTENCE}>
+              {children}
+            </AuthorityPersistenceContext.Provider>
+          ),
+        },
+      );
+      const now = () => view.result.current;
+      expect(now().problem).toBe("Muse Code isn't available right now.");
+      act(() => now().setExecutionEnvironment(muse, 'studio-mac'));
+      expect(now().problem).toBeUndefined();
+      expect(now().agent?.slug).toBe('muse');
+      act(() => now().setExecutionEnvironment(muse, 'current'));
+      expect(now().problem).toBe("Muse Code isn't available right now.");
+      act(() => resetStartChoicesForTests());
+    });
+
+    test('until the engines are read, nobody is unavailable', () => {
+      state.connections = undefined as never;
+      expect(box([claude, muse])).toMatchObject({
+        counts: 'muse',
+        waiting: true,
+        problem: undefined,
+        starts: undefined,
+      });
+    });
   });
 
   test('with several ready and none stored, Station asks and records only the answer', () => {
@@ -700,6 +946,68 @@ describe('the default for new chats', () => {
       expect(rows).toContain(view.result.current.defaultSelection.agent?.slug);
       expect(rows).toContain(view.result.current.newChatDefaultSlug);
       cleanup();
+    }
+  });
+
+  test('with nothing saved, a list that is not whole yet holds nothing back', () => {
+    state.catalogState = 'reconciling';
+    const claude = engineAgent('claude', 'Claude Code', true);
+    signedIn(engine('claude', 'Claude Code'));
+    const view = renderSelection([claude]);
+    expect(view.result.current.defaultSelection).toMatchObject({
+      defaultUpdating: false,
+      agent: { slug: 'claude' },
+    });
+    signedIn(engine('claude', 'Claude Code'), engine('codex', 'Codex'));
+    view.rerender({ list: [claude, engineAgent('codex', 'Codex', true)] });
+    expect(view.result.current.defaultSelection).toMatchObject({
+      defaultUpdating: false,
+      needsChoice: true,
+    });
+  });
+
+  test('a saved engine that cannot start keeps its row beside an Agent someone wrote for it, for the Station and a Project', () => {
+    const alias = {
+      ...engineAgent('claude', 'Claude Code', false),
+      engineDefault: true,
+    } as AgentData;
+    const reviewer = {
+      slug: agentId('reviewer'),
+      name: 'Reviewer',
+      available: false,
+      execution: { agentConnectionId: engineConnectionId('claude') },
+    } as AgentData;
+    const app = {
+      ...engineAgent('claude', 'Claude Code', false),
+      slug: agentId('claude-code'),
+    } as AgentData;
+    const codex = engineAgent('codex', 'Codex', true);
+    signedIn(engine('codex', 'Codex'));
+    state.projects = [{ slug: 'alpha', name: 'Alpha', layoutCount: 0 }];
+    const read = (agents: AgentData[], context?: string) => {
+      const { viewModel, defaultSelection } = renderSelection(agents, context)
+        .result.current;
+      return {
+        rows: viewModel.flatList.map(({ slug }) => String(slug)),
+        selected: defaultSelection.agent?.slug,
+      };
+    };
+    // Not saved: a dead row beside the Agent someone wrote, as before.
+    expect(read([reviewer, alias, codex]).rows).not.toContain('claude');
+    for (const [config, projectConfig, context] of [
+      [{ agent: 'claude', reason: 'chosen' }, {}, undefined],
+      [undefined, { defaultAgent: 'claude' }, 'alpha'],
+    ] as const) {
+      state.config = { defaultModel: '', newChatDefault: config };
+      state.projectConfig = projectConfig;
+      const beside = read([reviewer, alias, codex], context);
+      expect(beside.selected).toBe('claude');
+      expect(beside.rows).toContain('claude');
+      // The engine's own app takes the row's place, and the choice with it.
+      const standIn = read([reviewer, alias, app, codex], context);
+      expect(standIn.selected).toBe('claude-code');
+      expect(standIn.rows).toContain('claude-code');
+      expect(standIn.rows).not.toContain('claude');
     }
   });
 

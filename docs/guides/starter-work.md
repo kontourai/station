@@ -14,8 +14,12 @@ feature only where those owners are available. Hosted tenant execution has no
 personal-home Starter route.
 
 New Project asks where the work lives: **Start empty**, **A folder** or **Clone
-from Git**. It offers no layout to choose, so a new Project is created without
-one. Add documents and connected tools after creation in **Files & connections**.
+from Git**. A folder that Station makes is shown before it is made, and can go
+elsewhere. The form offers no layout to choose, so a new Project is created without
+one. For a folder or a clone, **Copy chats from other tools** decides whether
+Station copies the chats you have there with Claude Code, Codex and other tools;
+it is on until you turn it off. Add documents or connected tools after creation
+in **Files**.
 Saved creation requests retain their original destination, including earlier
 requests that open Sources or Tools. Opening the recovered Project completes
 the setup. Creating a Project or choosing a layout does not dispatch a Task.
@@ -28,10 +32,11 @@ See the [application walkthrough](../learn/walkthroughs.md#projects-and-tasks) f
 
 ## Start Your First Task
 
-Open a Project to create a Task. General **New Task** entry points
-[shape an idea in chat](../reference/station-docs.md#tasks-and-the-task-workspace)
-and wait for proposal acceptance without dispatching implementation work.
-New Task expands the Chat dock, or shows Chat in the center of a Coding layout.
+Choose **New task** from the Project sidebar menu or the Tasks tab. A title
+is enough to **Create** a Task. Choose **More** to add a Plan, select a Project
+agent or open **Task options** (⋯) to [plan in chat](../reference/station-docs.md#tasks-and-the-task-workspace).
+**Plan in chat** expands the Chat dock or shows Chat in the center of a Coding layout.
+The chat waits for proposal acceptance before creating a Task.
 While Chat is opening for a request, Station keeps that first request and
 asks you to retry a different Task request once Chat opens.
 Existing guided Starter links retain their focused title entry and saved launch
@@ -72,10 +77,10 @@ A connected GitHub issue offers **Start Task**, which creates a Task with its
 description and latest comments in the shared document, or opens its existing
 open Task. Other provider items remain read-only.
 
-The Task workspace opens on **Overview** with status, completion criteria,
-Activity, Linked chats and any subtasks. **Chat** opens the shared discussion.
+The Task workspace opens on **Overview** with the goal, completion criteria,
+what is next, chats and any subtasks. **Chat** opens the shared discussion.
 **Plan** edits the autosaved document that supplies the goal and checklist.
-**Linked chats** opens Agent conversations with their own access rules.
+**Chats** on Overview opens Agent conversations with their own access rules.
 **Plan** also shows the linked tracker item, Task memory and, for a done Task,
 lessons for the Project. **Details** contains identity, workspace metadata,
 Basis, references and inspection.

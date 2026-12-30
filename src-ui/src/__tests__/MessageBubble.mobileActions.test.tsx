@@ -528,7 +528,7 @@ describe('MessageBubble phone copy and details actions', () => {
       });
       expect(
         await within(sheet).findByRole('button', {
-          name: 'Discard unsent message',
+          name: 'Edit',
         }),
       ).toBeTruthy();
       expect(

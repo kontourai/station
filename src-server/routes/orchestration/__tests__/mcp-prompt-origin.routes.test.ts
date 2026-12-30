@@ -1,5 +1,6 @@
 import { expect, test, vi } from 'vitest';
 import { EventBus } from '../../../services/orchestration/event-bus.js';
+import type { OrchestrationService } from '../../../services/orchestration/orchestration-service.js';
 import { issueMcpPromptOrigin } from '../../../services/plugins/mcp-prompt-origin-receipt.js';
 import { createOrchestrationRoutes } from '../orchestration.js';
 
@@ -10,7 +11,24 @@ test('foreground chat carries the prompt origin into the authorized executor', a
     providerTurnId: 'turn',
     target: { kind: 'agent', id: 'station' },
   });
-  const app = createOrchestrationRoutes({} as any, {
+  const service = {
+    hasReadableSession: async (id, reader) =>
+      id === 'existing-projection-conversation' &&
+      'userId' in reader &&
+      reader.userId === 'person',
+    currentConversationSessionId: (id) =>
+      id === 'existing-projection-conversation' ? 'session' : id,
+    ownerWritesInSomebodyElses: () => false,
+    canUserMutateSession: (id, userId) =>
+      id === 'session' && userId === 'person',
+  } satisfies Pick<
+    OrchestrationService,
+    | 'hasReadableSession'
+    | 'currentConversationSessionId'
+    | 'canUserMutateSession'
+    | 'ownerWritesInSomebodyElses'
+  > as unknown as OrchestrationService;
+  const app = createOrchestrationRoutes(service, {
     eventBus: new EventBus(),
     logger: { debug: vi.fn() },
     getUserId: () => 'person',

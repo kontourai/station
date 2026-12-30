@@ -18,7 +18,7 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import {
   readInstanceRegistry,
   removeInstance,
@@ -77,7 +77,8 @@ function legacyFixture(
       label: 'default',
       nodePath: '',
       platform: 'darwin',
-      repoPath: '/tmp/station-service',
+      // Absolute on the machine the test runs on, or it is no such file.
+      repoPath: resolve('/tmp/station-service'),
       serverPort: 3141,
       uiPort: 3000,
       unitPath: '',
@@ -449,6 +450,11 @@ describe('instance registry bridge legacy manifest transaction (archive#4457)', 
       root: stationRoot,
     });
     expect(heldProfile.status).toBe(1);
+    // Its own code, so the app can wait instead of blaming the data folder.
+    expect(JSON.parse(heldProfile.stdout)).toEqual({
+      ok: false,
+      error: { code: 'PROFILE_STORE_BUSY' },
+    });
     const registry = acquireFileMutationLock(
       `${resolveInstanceRegistryPath(fixture.home)}.mutation`,
     );
@@ -856,24 +862,38 @@ describe('instance registry bridge legacy manifest transaction (archive#4457)', 
     );
   });
 
-  test('refuses symlinks and loose modes without moving the source', async () => {
+  // Windows has no such file rights: chmod only sets the read-only mark there,
+  // so nothing would be loose.
+  test.skipIf(process.platform === 'win32')(
+    'refuses loose modes without moving the source',
+    async () => {
+      const stationRoot = root();
+      const fixture = legacyFixture(stationRoot);
+      chmodSync(fixture.manifest, 0o644);
+      await expect(prepareRuntime(fixture.home, stationRoot)).resolves.toEqual({
+        kind: 'refused',
+      });
+      expect(existsSync(fixture.manifest)).toBe(true);
+    },
+  );
+
+  test('refuses a linked service folder without moving the source', async () => {
     const stationRoot = root();
     const fixture = legacyFixture(stationRoot);
-    chmodSync(fixture.manifest, 0o644);
-    await expect(prepareRuntime(fixture.home, stationRoot)).resolves.toEqual({
-      kind: 'refused',
-    });
-    chmodSync(fixture.manifest, 0o600);
     const outside = join(stationRoot, 'outside');
     mkdirSync(outside, { mode: 0o700 });
     renameSync(
       join(fixture.home, 'service'),
       join(fixture.home, 'service-real'),
     );
-    symlinkSync(outside, join(fixture.home, 'service'));
+    // A junction needs no special right on Windows; elsewhere it is a symlink.
+    symlinkSync(outside, join(fixture.home, 'service'), 'junction');
     await expect(prepareRuntime(fixture.home, stationRoot)).resolves.toEqual({
       kind: 'refused',
     });
+    expect(existsSync(join(fixture.home, 'service-real', 'default.json'))).toBe(
+      true,
+    );
   });
 
   test('refuses a source swap immediately before rename', async () => {

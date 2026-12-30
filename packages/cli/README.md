@@ -69,8 +69,12 @@ to it. Use `setup existing` for an endpoint you choose.
 The CLI registers a device request and waits. An operator approves it **on the
 host** (`station environment access approve <request-id>` there, with the
 existing Station home selected; for a loopback address the printed command
-also carries `--api-base=<address>`). The operator enters the six digits
-shown by the waiting CLI. On approval, the CLI stores the issued bearer credential in the operating-system keyring and
+also carries `--api-base=<address>`). If Station asks whose verified
+Tailscale sign-in this is, type `mine` only for your own or `theirs` for
+someone else's. The choice applies to all devices under that sign-in. In a
+script, use `--my-device` or `--bind-person` for that choice. The operator
+enters the six digits shown by the waiting CLI. On approval, the CLI stores
+the issued bearer credential in the operating-system keyring and
 saves only its reference with the Station entry. That Station becomes the
 default only after pairing succeeds. On macOS the Keychain is reached through
 `/usr/bin/security`, so one **Always Allow** survives upgrades. A Keychain wait
@@ -246,16 +250,18 @@ The published CLI drives Stations that are already running — see `station stat
 
 **Selected local operations are available in the published CLI.** `open`,
 `doctor`, `environment show`, `environment credential show`, `environment offer`,
-`environment access list|approve|deny|devices|scope|revoke|remove`, `environment operator passkeys`, and `service status|start|stop` support
+`environment access list|approve|deny|devices|scope|revoke|remove`, `environment operator passkeys`, `environment people`, and `service status|start|stop` support
 an existing local installation. Local authorization validates the selected
 owner-only home and the loopback listener; it does not create a missing home.
 Bare host-approval commands prefer the live listener in the selected local home
 before project or saved-default Stations; explicit targets keep their precedence.
-`environment offer` creates a single-use invitation with Standard access. Choose
-ordinary Device-use permissions; protected management and consent permissions
-require a separate operator promotion after pairing. Choose
-`--scope` to change that access, `--require-approval` to review the recipient first,
-or `--browser-url=<web-origin>` to print a link for the web UI.
+Invoke `environment offer` for a single-use invitation with Standard access.
+Type `mine` (`--my-device`) to approve your own device in advance or `theirs`
+(`--bind-person`) to wait for approval. An account or a Tailscale sign-in
+Station doesn't recognize as yours still needs review. Use `--require-approval`
+to skip the question and always review the request. Choose `--scope` to change
+ordinary Device permissions or `--browser-url=<web-origin>` to print a web link.
+Protected management and consent permissions need separate promotion after pairing.
 For a saved paired Station, `environment access devices|scope|revoke|remove`
 use its paired credential and work remotely when the operator explicitly grants
 `access:devices`. This is separate from using full access. Only the operator can

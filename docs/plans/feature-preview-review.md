@@ -28,10 +28,9 @@ Postponed: Orbit stays a preview, so it adds no sidebar entry for everyone.
 
 Changed on 2026-12-24: Private memory is no longer held as a preview. It is
 the default-off `privateMemory` setting in **Your knowledge**, which gates
-both collecting memories and the brief new chats start with: Station cannot
-delete a memory yet, and rejecting one keeps its text, so nothing is collected
-until the operator turns it on. A home whose preview was saved on keeps it on,
-carried over once. Release 06 builds deletion in its own change.
+both collection and the brief new chats start with. A saved on choice
+carries over once. Rejecting a suggestion keeps its text under **Decided**
+until the owner deletes it. See [Delete a memory](../guides/knowledge.md#delete-a-memory).
 
 Postponed: Learning lifecycle review stays a preview; Release 06 turns it
 into Project memory.
@@ -382,7 +381,8 @@ not affect it, and daily rollups answer the same with either switch. The
 [attribution test](../../src-server/services/orchestration/__tests__/connection-usage-attribution.test.ts)
 covers the four switch combinations through the route, and
 [UsageViews.test.tsx](../../src-ui/src/components/usage-stats/UsageViews.test.tsx)
-covers saved Agent tabs kept while hidden. Keep the switch separate in the
+covers the fallback to **By day** and verifies that preset tabs leave old
+saved views untouched. Keep the switch separate in the
 API and combined with Usage views in the interface. Promote both once Usage
 views qualifies, after a live off, on and off check on an isolated Station.
 

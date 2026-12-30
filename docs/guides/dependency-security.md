@@ -15,6 +15,13 @@ remain in place. Registry disclosure is not a source-test failure.
 The central [scheduled scan](../../.github/workflows/dependency-advisory.yml)
 runs all six npm full/production views and both Cargo locks every six hours
 and on explicit dispatch. The native step runs even after an npm finding.
+The same run asks whether the `gh` that Station fetches for people without it
+(`scripts/github-tool-advisory.mjs`) is named in one of
+[GitHub's published notices](https://github.com/cli/cli/security/advisories).
+If it is, `VERSION`, sizes and checksums in
+[`github-tool.ts`](../../src-server/services/setup/github-tool.ts) need a newer
+release; Station replaces the copy it fetched after its next update.
+
 A failure opens or updates **Main pipeline red: Repo: Dependency advisory**
 through [Main: Health](../../.github/workflows/main-health.yml), assigned to
 `@briananderson1222`, the dependency-policy CODEOWNER. The issue links the exact
@@ -309,7 +316,7 @@ the installed bytes by a `remediations` record in the
 
 The workspace moved to the official node-forge 1.4.3 release and removed
 the patch, its `patchedDependencies` entry, its secret-scan allowlist and the
-`remediations` record. The lockfile now resolves 1.4.4. Release 1.4.1 contains upstream commit
+`remediations` record. The lockfile now resolves 1.5.0. Release 1.4.1 contains upstream commit
 `2bce9d477a2f` ("Require canonical DigestInfo in RSA PKCS#1 v1.5 verify"),
 which re-encodes the DigestInfo and requires a byte-identical canonical DER
 value with or without the NULL parameter, also rejecting the nested-element
@@ -602,9 +609,9 @@ no test runs the deferred serializers. An exporter package that cannot load now
 fails inside VoltAgent's existing processor setup, which drops VoltOps export
 quietly, as it already did for an exporter that could not be constructed.
 
-The stream finish tests pin Core 2.11.0 and AI SDK 6.0.347. The installed
+The stream finish tests pin Core 2.11.0 and AI SDK 6.0.354. The installed
 CommonJS and ESM entry points for `ai` and `ai/test` matched the registry
-archive verified against the lockfile. Between 6.0.346 and 6.0.347, only the
+archive verified against the lockfile. Between 6.0.347 and 6.0.354, only the
 version constant changed in the `ai` entry points. The `ai/test` entry points
 were byte-identical.
 
@@ -1053,7 +1060,8 @@ is needed during such a complete publication outage.
 
 The isolated [source-policy workflow](../../.github/workflows/source-verification-policy.yml)
 also receives `statuses:write`. It checks out trusted policy, never candidate
-code, and publishes only `Source verification policy` from existing GitHub run
+code, and publishes only `Source verification policy` and
+[`Landing proof`](testing.md#landing-without-the-merge-queue) from existing GitHub run
 and job evidence. `PR: CI` calls it after core source checks and before optional
 delivery work for source-changing PR events. On merge groups the
 `Merge-queue regression` job shares its runner with the publisher. It has

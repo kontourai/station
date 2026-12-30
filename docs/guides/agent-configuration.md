@@ -17,7 +17,7 @@ For full field reference see [docs/reference/config.md](../reference/config.md).
 | Field | Description |
 |-------|-------------|
 | `name` | Display name |
-| `prompt` | Optional agent instructions. On its own engine, Station combines the default instructions with the authored instructions. Station expands `{{key}}` when it builds the prompt. External engines receive authored text. Delivered as a system prompt where supported, or with the first message on Codex and other first-turn engines (and again with the next message when an ACP engine had to start a new session in place of the conversation; see [the ACP guide](acp.md#creation)) |
+| `prompt` | Optional agent instructions. On its own engine, Station adds **Instructions for Station's own agents** before the Agent’s own instructions. The shared field starts empty. Station expands `{{key}}` when it builds the prompt. External engines receive authored text. Delivered as a system prompt where supported, or with the first message on Codex and other first-turn engines (and again with the next message when an ACP engine had to start a new session in place of the conversation; see [the ACP guide](acp.md#creation)) |
 | `model` | Station-engine model preference; see resolution order below |
 | `execution.agentConnectionId` | Saved engine connection binding; absence selects Station's engine |
 | `execution.modelConnectionId` | Provider selection for Station's engine; separate from the engine binding |
@@ -282,8 +282,8 @@ Station (with a link to the setting), **Needs update** when the engine
 needs an update, **No tools** when no tool is chosen, and **Unavailable** when
 the engine cannot take them or the Station is hosted. Station Assistant's row
 reads **Already included**: it already has every Station tool. Each chat's
-**This chat** details show what that chat was handed, in the same words, and
-link back to this tab ([Station tools in your own chats](self-configuring-agent.md#station-tools-in-your-own-chats)).
+**Details › Setup** shows what that chat was handed, in the same words, and
+links back to this tab ([Station tools in your own chats](self-configuring-agent.md#station-tools-in-your-own-chats)).
 A chat another agent starts or delegates
 never gets the set, and tools that manage Agents, Connections, Projects and
 plugins are not part of it.
@@ -375,16 +375,18 @@ decides who can act. Records live in `security/agent-stewardship.json` in the
 Station home. An older Station ignores that file, so resume or hand over held
 Agents before downgrading if you rely on them staying stopped.
 
-The Station operator installs and connects sources. Project Admins and Owners
-can create and edit Project agents and attach permitted installed sources. An
+The Station operator installs and connects sources. On a personal Station,
+only the Station owner can create or edit Project Agents, attach sources or
+change the Project's tool policy. Project Admins and Owners can request
+sources and manage teams and maintainers within their Project. An
 uninstalled source offers **Request**, then **Pending**. The operator handles
 requests in the existing Inbox, including connection or plugin consent setup.
 Requests survive restarts and become available only when setup succeeds and the
-Project still permits the source. Installation approval never widens an Owner's
-selected policy.
+Project still permits the source. Installation approval never widens the
+Project's tool policy.
 
 Project **Tool permissions** defaults to all sources shared by the operator. A
-Project Owner can select a smaller list. The operator can withdraw a source from
+Station owner can select a smaller list. The operator can withdraw a source from
 Projects using **About this source → Share with Projects**. This setting covers
 all Projects on the Station; turning it off blocks new Project runs using the
 source without uninstalling it. Already-running engines without pre-tool
@@ -408,14 +410,18 @@ Admins and Owners can reach **Agents and tools** there and from their shared
 Project. Shared Project pages load Agent management only when it is opened;
 viewers and contributors do not load the tool catalog. This authoring surface
 grants no execution permission. Direct Agent and orchestration HTTP routes
-retain their member-execution gate. Explicit Project Room Agent requests
-separately require current Project execution authority, transport permission,
+retain their member-execution gate. Only the Station's owner makes
+explicit Project Room Agent requests; they also require transport permission,
 host execution permission and the selected execution root. These source paths
 do not by themselves qualify provider execution. The engine picker includes
 managed **Station** alongside enabled external connections. Connections that
 still need setup appear with their status and cannot be newly selected. For an
 unavailable saved binding, use **Set up engine** to review the connection.
 Station Agents keep their managed choice and tool approvals when edited and saved.
+
+When other people can read a Session's answers, Station starts Claude
+without the owner's personal instructions, Skills, subagents or automatic
+folder memory. Settings and hooks still apply.
 
 Explicit Room Agent requests capture only Task summaries already shared to the
 Project, even for an operator. The immutable snapshot includes Task/share
@@ -550,9 +556,7 @@ protocol-version field, and there is no era selector to maintain.
 To restore a default, open the Agent’s **Advanced** page, clear **Region**,
 **Temperature**, **Longest reply** or **Steps per turn**, then select **Save**.
 Clearing one override keeps the others. **Steps per turn** is editable for
-custom Agents using Station’s VoltAgent runtime. For the built-in Station
-Agent, change the step limit under
-**Settings → General → Agent runs → Default max turns**.
+custom Agents using Station’s VoltAgent runtime. The built-in Assistant uses the framework’s own step limit.
 
 For the Station engine, guardrails constrain model inference per Agent. External
 engines apply only the controls their adapter and live capabilities support; a
@@ -568,8 +572,8 @@ Station guardrail declaration does not establish external enforcement:
 }
 ```
 
-- `maxSteps` — top-level model-step cap per VoltAgent turn. Set 1–100 or leave it unset to inherit the Station fallback. Strands and external engines use their own limits.
-- `maxTokens` — maximum output tokens per model call (overrides `defaultMaxOutputTokens` from app.json)
+- `maxSteps` — top-level model-step cap per VoltAgent turn. Set 1–100 or leave it unset for a limit of 200 steps. Strands and external engines use their own limits.
+- `maxTokens` — maximum output tokens per model call (otherwise the model’s own limit applies)
 - `temperature` / `topP` — standard inference parameters. On VoltAgent, `topP` is ignored when `temperature` is also set (see the [config reference](../reference/config.md)).
 - `stopSequences` — accepted and typed, but not currently applied by any engine. Do not rely on it to constrain model output.
 
@@ -749,7 +753,8 @@ The `InjectableStream` wrapper ensures approval events are emitted in the correc
 
 With the **Chat workspace** preview on, use **Deny** or **Allow once** on the
 approval card in the chat. The card's **⋯** menu offers the session grants
-available for that request.
+available for that request. If someone else started all or part of the chat,
+Station refuses approval. You can still choose **Deny**.
 
 When several approvals are waiting, **Review all** opens the **Approvals**
 sheet. Select the requests to include, then choose **Allow all** to allow
@@ -771,7 +776,22 @@ For a task on a paired Station, the Inbox can forward a permitted
 decision or answer a question bound to the paired
 Station's request and event. When the required access or request details
 are missing, the card directs you to the paired Station. The header
-badge is the same deduplicated active-attention count shown in the Inbox.
+badge counts entries under **Needs you**, including failed chats and
+automations. It also counts each chat with unsent messages on this device
+once if it isn't already counted. Only people who can act on a request see
+it in the count. Someone who may only read a chat sees in the chat list that it is waiting,
+without a number.
+A request that belongs to no chat, such as one from an app's panel, can only be
+denied from the Inbox, because Station can't show everything it asks for.
+
+**For you** lists what others sent: a mention, somebody who joined a Project, or
+an agent you are asked to maintain. The bell shows the newest three. A dot on
+the bell without a number means that one of them is new.
+In a chat, **Needs approval · Review** goes to the request's card. If the chat
+can't show that card, it opens the request's row in the Inbox. If the request
+isn't waiting there, the Inbox says so in one sentence above the list.
+A chat opened from another Station marks its own row in the Chats list; its
+requests aren't in this Station's Inbox or header badge.
 Concrete approval requests suppress a duplicate lifecycle item for the same
 session. Gate exceptions also suppress that session's lifecycle duplicate;
 gate route-back and blocked items remain separate and offer re-evaluation.
@@ -790,9 +810,10 @@ enforce tenant ownership. See the [Session API attention contract](../reference/
 Claude Code's `AskUserQuestion`, Codex's `requestUserInput` and questions an
 ACP engine asks through Cursor's `cursor/ask_question` or Grok Build's
 `_x.ai/ask_user_question` appear as one form in the Session, rendered by the same card as a tool server's form
-(#3390): inline on desktop, and in the request sheet on a phone. Each
-question keeps the engine's short header above it, when it has one. Select an
-option, choose several where the harness supports it, or choose Other to
+(#3390). On desktop, answer inline. On a phone, tap **Answer** to open the
+request sheet. A single question starts with its prompt. When several arrive
+together, each keeps the engine's short header if it has one. Select an
+option, choose several where the harness supports it, or choose **Other** to
 enter a custom answer (`cursor/ask_question` and `_x.ai/ask_user_question`
 offer no Other: the engine takes back only the options it offered). Send checks every question first; an unanswered one is
 marked on its own field with its reason, and focus moves to the first.
@@ -810,8 +831,9 @@ drafts; this does not promise secrecy in the engine's own history. A failed
 send keeps the entered answers. Optional Codex questions remain answerable
 without pausing the running Session. Every question, form and approval with no
 tool row of its own leaves a transcript record that shows what became of it
-(answered, declined, cancelled, allowed, denied), including when it was
-answered on another device.
+(answered, declined, canceled, allowed, denied, expired), including when it was
+answered on another device. For an agent's questions, the record shows the
+prompts and the outcome, such as **Answered**. It leaves out your answers.
 
 ### What autoApprove never covers
 

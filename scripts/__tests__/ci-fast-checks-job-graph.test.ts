@@ -10,7 +10,7 @@ import {
 } from 'node:fs';
 import { delimiter, join, resolve } from 'node:path';
 import { JSON_SCHEMA, load } from 'js-yaml';
-import { describe, expect, test } from 'vitest';
+import { beforeEach, describe, expect, test } from 'vitest';
 import { trackTempDirs } from '../../src-server/__test-utils__/temp-dirs.js';
 import { spawnSyncBounded } from '../lib/bounded-capture.mjs';
 import { decideHeavyChecks } from '../pr-heavy-checks-decision.mjs';
@@ -78,6 +78,7 @@ type State = {
 
 const root = resolve(import.meta.dirname, '../..');
 const REPOSITORY = 'kontourai/station';
+const makeTempDir = trackTempDirs();
 
 function readJobs(
   text = readFileSync(resolve(root, '.github/workflows/ci.yml'), 'utf8'),
@@ -394,6 +395,267 @@ function aggregatorPartResults(jobs: Record<string, Job>, state: State) {
   );
   return result.status;
 }
+
+const COMPLETE = {
+  'fast-checks-plan': { legacy: 'false', 'integration-ready': 'true' },
+  'ui-bundle-delta': { 'first-paint': 'pass' },
+};
+
+/** Runs one step of a job over the simulated needs, as GitHub would. */
+function runStep(
+  jobs: Record<string, Job>,
+  state: State,
+  id: string,
+  name: string,
+  event = 'push',
+) {
+  const step = (
+    jobs[id] as Job & { steps: Array<{ name?: string; run?: string }> }
+  ).steps.find((candidate) => candidate.name === name);
+  const output = join(makeTempDir('station-landing-step-'), 'output');
+  writeFileSync(output, '');
+  const result = spawnSync(
+    'bash',
+    ['--noprofile', '--norc', '-eo', 'pipefail', '-c', String(step?.run)],
+    {
+      encoding: 'utf8',
+      env: {
+        PATH: process.env.PATH ?? '',
+        GITHUB_OUTPUT: output,
+        EVENT: event,
+        NEEDS: JSON.stringify(
+          Object.fromEntries(
+            needsOf(jobs[id]).map((need) => [
+              need,
+              {
+                result: state.results.get(need),
+                outputs: state.outputs.get(need),
+              },
+            ]),
+          ),
+        ),
+      },
+      timeout: 30_000,
+      windowsHide: true,
+    },
+  );
+  return { ...result, output: readFileSync(output, 'utf8') };
+}
+
+/** 'complete', or the notice that names what the run lacks. */
+function judgeLanding(
+  jobs: Record<string, Job>,
+  state: State,
+  event = 'pull_request_target',
+) {
+  const { status, stdout, output } = runStep(
+    jobs,
+    state,
+    'fast-checks',
+    'Judge the complete landing proof',
+    event,
+  );
+  expect(status).toBe(0);
+  return output === 'complete=true\n' ? 'complete' : stdout;
+}
+
+describe('the landing proof of one run', () => {
+  const jobs = readJobs();
+
+  test.each(EVENTS)(
+    '%s: a complete run proves its commit',
+    (_n, context, outputs) => {
+      const state = simulate(jobs, context, {
+        outputs: { ...outputs, ...COMPLETE },
+      });
+      expect(judgeLanding(jobs, state, context.event)).toBe('complete');
+    },
+  );
+
+  test.each(['skipped', 'cancelled', 'failure', 'success'] as const)(
+    'a pull request without a measured start is incomplete when its admission is %s',
+    (admission) => {
+      const state = simulate(jobs, sameRepositoryPr, {
+        outputs: { 'fast-checks-plan': COMPLETE['fast-checks-plan'] },
+      });
+      state.results.set('pr-admission', admission);
+      state.results.set('ui-bundle-delta', 'skipped');
+      expect(judgeLanding(jobs, state)).toContain('cold Home');
+      // An event nobody listed is not exempt either.
+      expect(judgeLanding(jobs, state, '')).toContain('cold Home');
+    },
+  );
+
+  test.each<
+    [
+      string,
+      Record<string, Record<string, string>>,
+      Record<string, Result>,
+      string,
+    ]
+  >([
+    ['an unmeasured start', { 'ui-bundle-delta': {} }, {}, 'cold Home'],
+    ['a failed measurement', {}, { 'ui-bundle-delta': 'failure' }, 'cold Home'],
+    [
+      'growth without approval',
+      { 'ui-bundle-delta': { 'first-paint': 'regression' } },
+      {},
+      'cold Home',
+    ],
+    ['red scans', {}, { 'repo-scans': 'failure' }, 'source scans'],
+    ['cancelled scans', {}, { 'repo-scans': 'cancelled' }, 'source scans'],
+    [
+      'a plan that is not valid for this commit',
+      { 'fast-checks-plan': { legacy: 'false', 'integration-ready': 'false' } },
+      {},
+      'integration plan',
+    ],
+    [
+      'a plan without a decision',
+      { 'fast-checks-plan': { legacy: 'false' } },
+      {},
+      'integration plan',
+    ],
+    [
+      'a candidate without the sharded lane',
+      { 'fast-checks-plan': { legacy: 'true', 'integration-ready': 'true' } },
+      {},
+      'sharded test plan',
+    ],
+  ])('%s proves nothing', (_name, outputs, outcomes, reason) => {
+    const state = simulate(jobs, sameRepositoryPr, {
+      outputs: { ...COMPLETE, ...outputs },
+      outcomes,
+    });
+    expect(judgeLanding(jobs, state)).toContain(reason);
+  });
+
+  test.each([
+    ['nothing to measure', { 'first-paint': 'not-applicable' }, {}],
+    [
+      'growth approved for this head',
+      { 'first-paint': 'regression' },
+      { 'paint-approved': 'true' },
+    ],
+  ])('%s is a result, not a gap', (_name, delta, admission) => {
+    const state = simulate(jobs, sameRepositoryPr, {
+      outputs: {
+        ...COMPLETE,
+        'ui-bundle-delta': delta as Record<string, string>,
+        'pr-admission': admission as Record<string, string>,
+      },
+    });
+    expect(judgeLanding(jobs, state)).toBe('complete');
+  });
+
+  test('an empty test selection is a result, not a gap', () => {
+    const state = simulate(jobs, sameRepositoryPr, {
+      outputs: {
+        ...COMPLETE,
+        'fast-checks-plan': { ...COMPLETE['fast-checks-plan'], empty: 'true' },
+      },
+    });
+    expect(state.results.get('fast-checks-shard')).toBe('skipped');
+    expect(aggregatorPartResults(jobs, state)).toBe(0);
+    expect(judgeLanding(jobs, state)).toBe('complete');
+    // The same skip without that answer fails the aggregate.
+    state.outputs.set('fast-checks-plan', COMPLETE['fast-checks-plan']);
+    expect(aggregatorPartResults(jobs, state)).toBe(1);
+  });
+});
+
+describe('the verdict about a commit on main', () => {
+  const jobs = readJobs();
+  const push = { ...sameRepositoryPr, event: 'push' };
+  const base = 'a'.repeat(40);
+  const verdict = (state: State) =>
+    runStep(
+      jobs,
+      state,
+      'main-landing-verdict',
+      'Require every landing check on this commit',
+    ).status;
+  const landed = (
+    classify: Record<string, string>,
+    outcomes: Record<string, Result> = {},
+    landing = 'true',
+    coverage = 'planned',
+    state = 'pass',
+  ) =>
+    simulate(jobs, push, {
+      outputs: {
+        ...COMPLETE,
+        classify,
+        'fast-checks': { landing, coverage },
+        'main-first-paint': { state },
+      },
+      outcomes,
+    });
+
+  test('needs the complete lane, or the answer that nothing needs it', () => {
+    expect(verdict(landed({ heavy: 'true', base }))).toBe(0);
+    expect(verdict(landed({ heavy: 'false', base }))).toBe(0);
+    expect(
+      verdict(landed({ heavy: 'true', base }, {}, 'true', 'provisional')),
+    ).toBe(0);
+  });
+
+  test.each<[string, State]>([
+    [
+      'a failed lane',
+      landed({ heavy: 'true', base }, { 'fast-checks': 'failure' }),
+    ],
+    ['an incomplete lane', landed({ heavy: 'true', base }, {}, '')],
+    [
+      'a lane that did not say what it covered',
+      landed({ heavy: 'true', base }, {}, 'true', ''),
+    ],
+    [
+      'a red start size',
+      landed(
+        { heavy: 'true', base },
+        { 'main-first-paint': 'failure' },
+        'true',
+        'planned',
+        'regression',
+      ),
+    ],
+    [
+      'a start size nobody measured',
+      landed({ heavy: 'true', base }, {}, 'true', 'planned', ''),
+    ],
+    ['an unknown range', landed({ heavy: 'true' })],
+    ['a range that could not be found', landed({}, { classify: 'failure' })],
+    ['no answer about the lane', landed({ base })],
+  ])('refuses %s', (_name, state) => {
+    expect(state.results.get('main-landing-verdict')).toBe('success');
+    expect(verdict(state)).not.toBe(0);
+  });
+
+  test('a cancelled run still answers, and answers no', () => {
+    const state = simulate(jobs, push, {
+      outputs: { ...COMPLETE, classify: { heavy: 'true', base } },
+      cancel: { before: ['classify'], running: [] },
+    });
+    expect(state.results.get('fast-checks')).toBe('success');
+    expect(state.results.get('fast-checks-plan')).toBe('cancelled');
+    expect(aggregatorPartResults(jobs, state)).toBe(1);
+  });
+
+  test('exists only for main', () => {
+    for (const event of [
+      'pull_request_target',
+      'merge_group',
+      'workflow_dispatch',
+    ])
+      expect(
+        simulate(jobs, { ...sameRepositoryPr, event }).results.get(
+          'main-landing-verdict',
+        ),
+        event,
+      ).toBe('skipped');
+  });
+});
 
 describe('fast-checks under GitHub job-status semantics (#2709 re-land)', () => {
   const jobs = readJobs();
@@ -768,10 +1030,10 @@ describe('fast-checks under GitHub job-status semantics (#2709 re-land)', () => 
       expect(state.results.get(id), id).toBe('skipped');
   });
 
-  // The repo-scans comments (ci.yml, REPO_SCAN_SUITES) say a red there is
-  // only feedback on a pull request, and that the merge queue runs it and
-  // requires it. A fork pull request never runs it.
-  test('repo-scans is feedback on a pull request and required in the merge queue', () => {
+  // The repo-scans comments (ci.yml, REPO_SCAN_SUITES) say a red there does
+  // not fail the source policy, and that the merge queue, main and the landing
+  // proof require it. A fork pull request never runs it.
+  test('repo-scans is feedback for the source policy and required for landing', () => {
     const red = simulate(jobs, sameRepositoryPr, {
       outcomes: { 'repo-scans': 'failure' },
       outputs: { 'fast-checks-plan': { legacy: 'false', shards: '[1]' } },
@@ -779,8 +1041,8 @@ describe('fast-checks under GitHub job-status semantics (#2709 re-land)', () => 
     expect(red.results.get('repo-scans')).toBe('failure');
     for (const id of ['fast-checks', 'source-policy'])
       expect(red.results.get(id), id).toBe('success');
-    for (const id of ['fast-checks', 'source-policy'])
-      expect(ancestors(jobs, id).has('repo-scans'), id).toBe(false);
+    expect(aggregatorPartResults(jobs, red)).toBe(0);
+    expect(judgeLanding(jobs, red)).toContain('the repository source scans');
     expect(ancestors(jobs, 'merge-queue-regression').has('repo-scans')).toBe(
       true,
     );
@@ -1136,7 +1398,11 @@ describe("classify's heavy output under the merge-group verdict", () => {
   )
     .replace(/^\$\{\{\s*/, '')
     .replace(/\s*\}\}$/, '');
-  const evaluateHeavy = (verdict: Record<string, string>, classifier: string) =>
+  const evaluateHeavy = (
+    verdict: Record<string, string>,
+    classifier: string,
+    settled: string | undefined = 'true',
+  ) =>
     evaluate(
       heavy,
       ([head, id, field, name, ...rest]) => {
@@ -1145,6 +1411,7 @@ describe("classify's heavy output under the merge-group verdict", () => {
         if (id === 'classify' && name === 'heavy') return classifier;
         if (id === 'merge-group-verdict' && name === 'verified')
           return verdict.verified;
+        if (id === 'landing-base' && name === 'settled') return settled;
         throw new Error(`unmodelled steps.${id}.outputs.${name}`);
       },
       {},
@@ -1154,6 +1421,11 @@ describe("classify's heavy output under the merge-group verdict", () => {
     'a proven verdict turns heavy off when the classifier says %s',
     (classifier) => {
       expect(evaluateHeavy({ verified: 'true' }, classifier)).toBe('false');
+      // It proves this landing only, not an unproven one below it.
+      for (const settled of ['false', ''])
+        expect(evaluateHeavy({ verified: 'true' }, classifier, settled)).toBe(
+          classifier,
+        );
     },
   );
 
@@ -1239,6 +1511,7 @@ describe('repository-wide PR source runner ceilings', () => {
     event = 'pull_request_target',
     sha = 'a'.repeat(40),
     identity: { ref?: string; repo?: string; login?: string } = {},
+    part = 'statics',
   ) => {
     if (!job.concurrency) throw new Error('Missing source concurrency');
     const github = {
@@ -1262,7 +1535,10 @@ describe('repository-wide PR source runner ceilings', () => {
     return evaluate(
       job.concurrency.group.slice(3, -2),
       (path) => {
-        const context: Record<string, unknown> = { github, matrix: { shard } };
+        const context: Record<string, unknown> = {
+          github,
+          matrix: { shard, part },
+        };
         let value: unknown = context;
         for (const key of path)
           value = (value as Record<string, unknown>)?.[key];
@@ -1308,7 +1584,7 @@ describe('repository-wide PR source runner ceilings', () => {
     'ci-pr-statics-third',
     'ci-pr-statics-third',
   ];
-  test('25 simultaneous PRs expose exactly three statics and five shard slots, with no cancellation or pending replacement', () => {
+  test('25 four-shard PRs use three statics slots and the first five shard slots without cancellation', () => {
     const statics = new Set();
     const shards = new Set();
     for (let pr = 3700; pr < 3725; pr++) {
@@ -1389,39 +1665,22 @@ describe('repository-wide PR source runner ceilings', () => {
     expect(firstShard.size).toBe(5);
     expect([...firstShard.values()]).toEqual([2, 2, 2, 2, 2]);
   });
-  // #5829: a plan above 1,600 files runs 5 to 16 legs. Every ordinary-PR leg
-  // stays inside the five shared slots (PR source shard work is bounded at
-  // five running jobs, whatever the plan size); `queue: max` holds an extra leg
-  // as pending until its slot frees. GitHub bounds that queue at 100 pending
-  // jobs per concurrency group and cancels any additional job once it is full.
-  test('every ordinary-PR leg 1-16, for every last digit, resolves to one of the five shared groups', () => {
+  test('all PRs and trains share ten shard slots, including plans with sixteen legs', () => {
     const job = jobs['fast-checks-shard'];
-    // Independent restatement: ring position (last digit mod 5 + leg - 1) mod 5.
-    const ring = ['even', 'odd', 'third', 'fourth', 'fifth'];
-    const perGroup = new Map<unknown, number>();
-    for (let digit = 0; digit <= 9; digit++) {
-      for (let shard = 1; shard <= 16; shard++) {
-        const cell = new Set([
-          sourceGroups(job, 4940 + digit, shard),
-          sourceGroups(job, 120 + digit, shard, undefined, 'c'.repeat(40)),
-        ]);
-        expect(cell.size, `digit ${digit} leg ${shard}`).toBe(1);
-        const [group] = cell;
-        expect(group, `digit ${digit} leg ${shard}`).toBe(
-          `ci-pr-shards-${ring[((digit % 5) + shard - 1) % 5]}`,
+    const groups = new Set<unknown>();
+    for (const ref of ['feature', 'train/one', 'train/two']) {
+      for (let digit = 0; digit < 10; digit++) {
+        const slots = Array.from({ length: 16 }, (_, index) =>
+          sourceGroups(job, 4940 + digit, index + 1, undefined, undefined, {
+            ref,
+          }),
         );
-        expect(SHARD_GROUPS).toContain(group);
-        perGroup.set(group, (perGroup.get(group) ?? 0) + 1);
+        expect(new Set(slots.slice(0, 10)).size).toBe(10);
+        expect(slots.slice(10)).toEqual(slots.slice(0, 6));
+        for (const slot of slots) groups.add(slot);
       }
     }
-    // 10 digits x 16 legs = 160 cells over five groups.
-    expect([...perGroup.values()]).toEqual([32, 32, 32, 32, 32]);
-    // No leg of any size takes a per-run group on an ordinary PR.
-    for (const pr of [3700, 3701, 3702, 3703, 3704, 3705, 3709])
-      for (let shard = 1; shard <= 16; shard++)
-        expect(String(sourceGroups(job, pr, shard))).not.toMatch(
-          /^ci-fast-shard-/,
-        );
+    expect(groups.size).toBe(10);
   });
   test("legs 1-4 keep today's table so runs under the old mapping share slots", () => {
     const job = jobs['fast-checks-shard'];
@@ -1440,13 +1699,13 @@ describe('repository-wide PR source runner ceilings', () => {
           `${digit}/${shard}`,
         ).toBe(`ci-pr-shards-${TODAY[digit % 5][shard - 1]}`);
   });
-  test('the shard job queues extra legs as pending behind a shared slot (GitHub caps pending at 100 per group) without cancelling the running job or its siblings, with four legs in flight per run', () => {
+  test('the shard job queues extra legs as pending behind a shared slot (GitHub caps pending at 100 per group) without cancelling the running job or its siblings, with ten legs in flight per run', () => {
     const job = jobs['fast-checks-shard'];
     expect(job.concurrency?.queue).toBe('max');
     expect(job.concurrency?.['cancel-in-progress']).toBe(false);
-    expect(job.strategy?.['max-parallel']).toBe(4);
+    expect(job.strategy?.['max-parallel']).toBe(10);
   });
-  test('one-shard PRs use every slot; four-way plans keep every shard without cancelling siblings', () => {
+  test('one-shard PRs rotate through the first five slots and four-way plans keep every shard', () => {
     const firstShards = [3700, 3701, 3702, 3703, 3704].map((pr) =>
       sourceGroups(jobs['fast-checks-shard'], pr),
     );
@@ -1489,39 +1748,31 @@ describe('repository-wide PR source runner ceilings', () => {
         identity,
       );
 
-    test('two trains in a row share no place with each other or with any single pull request', () => {
-      const even = legs(7076, TRAIN);
-      const odd = legs(7077, TRAIN);
-      expect(new Set(even)).toEqual(
-        new Set(['a', 'b', 'c', 'd'].map((leg) => `ci-pr-train-even-${leg}`)),
+    test('trains share the bounded pool and keep the two statics legs independent', () => {
+      expect(legs(7076, TRAIN)).toEqual(legs(7076, {}));
+      expect(new Set([...legs(7076, TRAIN), ...legs(7077, TRAIN)]).size).toBe(
+        10,
       );
-      expect(new Set(odd)).toEqual(
-        new Set(['a', 'b', 'c', 'd'].map((leg) => `ci-pr-train-odd-${leg}`)),
-      );
-      expect(even.slice(0, 5)).toEqual([
-        'ci-pr-train-even-a',
-        'ci-pr-train-even-b',
-        'ci-pr-train-even-c',
-        'ci-pr-train-even-d',
-        'ci-pr-train-even-a',
-      ]);
       expect(statics(7076, TRAIN)).toBe('ci-pr-train-statics-even');
       expect(statics(7077, TRAIN)).toBe('ci-pr-train-statics-odd');
-    });
-
-    test('all trains together hold eight shard places and two statics places, whatever their numbers', () => {
-      const shards = new Set<unknown>();
-      const slots = new Set<unknown>();
-      for (let pr = 7000; pr < 7040; pr++) {
-        for (const group of legs(pr, TRAIN)) shards.add(group);
-        slots.add(statics(pr, TRAIN));
+      for (const event of [
+        'pull_request_target',
+        'merge_group',
+        'workflow_dispatch',
+        'push',
+      ]) {
+        expect(
+          sourceGroups(
+            jobs['fast-checks-statics'],
+            7076,
+            1,
+            event,
+            undefined,
+            TRAIN,
+            'journeys',
+          ),
+        ).not.toBe(statics(7076, TRAIN, event));
       }
-      expect(shards.size).toBe(8);
-      expect(slots.size).toBe(2);
-      // One run's own bound; a cancelled run frees its places like any other.
-      const job = jobs['fast-checks-shard'];
-      expect(job.strategy?.['max-parallel']).toBe(4);
-      expect(job.concurrency?.queue).toBe('max');
     });
 
     test.each([
@@ -1533,7 +1784,7 @@ describe('repository-wide PR source runner ceilings', () => {
       ['a branch called train', { ref: 'train' }],
     ])('%s keeps the ordinary places', (_name, identity) => {
       for (const group of legs(7076, identity))
-        expect(SHARD_GROUPS).toContain(group);
+        expect(SHARD_GROUPS).toContain(String(group).replace(/-second$/, ''));
       expect(STATICS_GROUPS).toContain(statics(7076, identity));
     });
 
@@ -1593,14 +1844,16 @@ describe('repository-wide PR source runner ceilings', () => {
       for (let digit = 0; digit <= 9; digit++) {
         for (let shard = 1; shard <= 16; shard++)
           expect(SHARD_GROUPS).toContain(
-            sourceGroups(
-              jobs['fast-checks-shard'],
-              4090 + digit,
-              shard,
-              undefined,
-              undefined,
-              identity,
-            ),
+            String(
+              sourceGroups(
+                jobs['fast-checks-shard'],
+                4090 + digit,
+                shard,
+                undefined,
+                undefined,
+                identity,
+              ),
+            ).replace(/-second$/, ''),
           );
         expect(
           sourceGroups(
@@ -1671,7 +1924,6 @@ describe('the pinned actionlint provisioning text, executed (#4748)', () => {
   const INSTALL_STEP = 'Install pinned actionlint';
   const CONSUMERS = ['fast-checks-shard', 'fast-checks-statics', 'fork-smoke'];
   const ARCHIVE = 'actionlint_1.7.12_linux_amd64.tar.gz';
-  const makeTempDir = trackTempDirs();
 
   type Outcome = { status: number; stdout: string; stderr: string };
   /**
@@ -1810,15 +2062,30 @@ describe('the pinned actionlint provisioning text, executed (#4748)', () => {
     };
   }
 
-  test('the fixtures run on GNU sha256sum and GNU tar, so a host without them fails here instead of passing vacuously', () => {
+  /** Why this computer is not like GitHub's, where the steps really run. */
+  const unlikeGitHub = (() => {
     for (const [tool, banner] of [
       ['sha256sum', /GNU coreutils/],
       ['tar', /GNU tar/],
     ] as const) {
-      const result = bounded(`${tool} --version`, tool, ['--version']);
-      expect(result.status, tool).toBe(0);
-      expect(`${result.stdout}${result.stderr}`, tool).toMatch(banner);
+      const { error, stdout, stderr } = spawnSync(tool, ['--version'], {
+        encoding: 'utf8',
+        timeout: 30_000,
+        windowsHide: true,
+      });
+      const said = error ? error.message : `${stdout}${stderr}`;
+      if (!banner.test(said))
+        return `needs GNU ${tool}, and this computer has: ${said.split('\n')[0]}`;
     }
+    return undefined;
+  })();
+  // GitHub must have them: a skip there would hide that nothing was proven.
+  beforeEach((context) => {
+    if (unlikeGitHub && !process.env.GITHUB_ACTIONS) context.skip(unlikeGitHub);
+  });
+
+  test('the fixtures run on GNU sha256sum and GNU tar, so GitHub fails here instead of passing vacuously', () => {
+    expect(unlikeGitHub).toBeUndefined();
   });
 
   describe('the producer download step', () => {
@@ -2490,10 +2757,8 @@ describe('heavy pull-request checks switch under GitHub job-status semantics', (
       expect(state.shards.get('fast-checks-shard')).toEqual([1, 2]);
       expect(aggregatorPartResults(jobs, state)).toBe(0);
       expect(aggregateSteps(state)).toEqual(['Record heavy checks ran']);
-      // The push run of that head already scanned it; arming does not repeat.
-      expect(state.results.get('repo-scans')).toBe(
-        armedAtEvent ? 'success' : 'skipped',
-      );
+      // One run holds the whole landing proof, so arming scans again.
+      expect(state.results.get('repo-scans')).toBe('success');
     },
   );
 
@@ -2551,65 +2816,4 @@ describe('heavy pull-request checks switch under GitHub job-status semantics', (
       expect(ran).toEqual(expected);
     },
   );
-
-  /**
-   * The switch unset must plan exactly what ci.yml planned before it existed,
-   * origin/main at f7f8f28e46. Compares job results only, for jobs present
-   * then; delete this case once ci.yml's admission changes for another
-   * reason, since it pins that revision rather than a lasting rule.
-   */
-  test('switch unset: preserve the pre-switch jobs except the consolidated queue publisher and the queued source scans', () => {
-    const baseline = spawnSync(
-      'git',
-      ['show', 'f7f8f28e46:.github/workflows/ci.yml'],
-      { cwd: root, encoding: 'utf8', windowsHide: true },
-    );
-    expect(
-      baseline.status,
-      `pre-switch ci.yml unavailable: ${baseline.stderr}`,
-    ).toBe(0);
-    const before = readJobs(baseline.stdout);
-    const contexts: Array<[string, Context]> = [
-      ['same-repository synchronize', sameRepositoryPr],
-      ['opened', { ...sameRepositoryPr, action: 'opened' }],
-      ['metadata edit', { ...sameRepositoryPr, action: 'edited' }],
-      [
-        'base retarget',
-        { ...sameRepositoryPr, action: 'edited', retarget: true },
-      ],
-      ['fork', fork],
-      ['merge group', { ...sameRepositoryPr, event: 'merge_group' }],
-      ['dispatch', { ...sameRepositoryPr, event: 'workflow_dispatch' }],
-      ['push', { ...sameRepositoryPr, event: 'push' }],
-    ];
-    for (const [name, context] of contexts) {
-      const outputs = {
-        'pr-admission': decided(context),
-        'fast-checks-plan': { legacy: 'false', shards: '[1,2,3]' },
-        classify: { heavy: 'true' },
-      };
-      const now = simulate(jobs, context, { outputs });
-      const then = simulate(before, context, { outputs });
-      const pick = (state: State) =>
-        Object.fromEntries(
-          Object.keys(before).map((id) => [id, state.results.get(id)]),
-        );
-      const expected = pick(then);
-      if (context.event === 'merge_group') {
-        // The regression job now publishes source status on the same runner.
-        expect(expected['source-policy']).toBe('success');
-        expected['source-policy'] = 'skipped';
-        // The queue now runs the source scans, and its required check needs them.
-        expect(expected['repo-scans']).toBe('skipped');
-        expected['repo-scans'] = 'success';
-      }
-      expect(pick(now), name).toEqual(expected);
-      expect(now.shards.get('fast-checks-shard'), name).toEqual(
-        then.shards.get('fast-checks-shard'),
-      );
-      expect(aggregatorPartResults(jobs, now), name).toBe(
-        aggregatorPartResults(before, then),
-      );
-    }
-  });
 });

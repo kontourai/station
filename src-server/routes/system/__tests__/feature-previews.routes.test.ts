@@ -56,6 +56,54 @@ afterEach(() => {
 });
 
 describe('feature preview routes', () => {
+  test('a preview that cannot work on this computer says why, refuses to be turned on, and can still be turned off', async () => {
+    const supported = registryWithConsumer();
+    await supported.setEnabled('real-consumer', true);
+    const preview = {
+      id: 'elsewhere',
+      label: 'Elsewhere',
+      description: 'A branch for another computer.',
+    };
+    supported.bind(preview);
+    const home = directories.at(-1)!;
+    const reason = 'It does not work here yet.';
+    const registry = new FeaturePreviewRegistry(home, logger);
+    registry.bind({ ...preview, unavailable: reason });
+    const app = createFeaturePreviewRoutes(registry, logger);
+    const put = (enabled: boolean) =>
+      app.request(`/${preview.id}`, {
+        method: 'PUT',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ enabled }),
+      });
+    const read = async () => {
+      const listed = (await (await app.request('/')).json()) as {
+        data: { id: string }[];
+      };
+      return listed.data.find(({ id }) => id === preview.id);
+    };
+    expect(await read()).toMatchObject({ enabled: false, unavailable: reason });
+    const refused = await put(true);
+    expect(refused.status).toBe(409);
+    expect(await refused.json()).toEqual({
+      success: false,
+      error: reason,
+      persisted: false,
+    });
+    expect(registry.savedChoice(preview.id)).toBeUndefined();
+
+    await supported.setEnabled(preview.id, true);
+    expect(await read()).toMatchObject({ enabled: true, unavailable: reason });
+    expect((await put(true)).status).toBe(409);
+    expect(registry.savedChoice(preview.id)).toBe(true);
+    expect((await put(false)).status).toBe(200);
+    expect(registry.generation(preview.id)).toBe(1);
+    expect(registry.savedChoice('real-consumer')).toBe(true);
+    expect(
+      new FeaturePreviewRegistry(home, logger).savedChoice(preview.id),
+    ).toBe(false);
+  });
+
   test('admits desktop browsing only while the live setting is on, and refuses it unset or unreadable', async () => {
     const registry = registryWithConsumer();
     let setting: boolean | undefined | Error;
@@ -369,7 +417,7 @@ describe('feature preview routes', () => {
       id: 'chat-workspace',
       label: 'Chat workspace',
       description:
-        'Use four-corner chat rows and customize Row details. In wide docks, open Chats beside the conversation. Inline Inbox approvals also work with this preview off.',
+        'In wide docks, open Chats beside the conversation. Open Details from an answer or a command. Inline Inbox approvals also work with this preview off.',
       enabled: false,
     });
     // Everything the registry lists, then only the graduated previews kept

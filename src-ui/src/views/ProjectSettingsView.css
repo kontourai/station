@@ -111,6 +111,12 @@
   font-size: var(--k-text-sm);
 }
 
+.project-settings__usage-note > .inline-link {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: var(--touch-target-min, 0px);
+}
+
 /* #5065 Project memory. */
 .project-settings__memory-list {
   display: flex;
@@ -246,6 +252,7 @@
 
 .project-settings__back.inline-link {
   display: inline-flex;
+  justify-self: start;
   align-items: center;
   min-block-size: 44px;
   gap: var(--k-space-1);
@@ -364,6 +371,18 @@
   scroll-padding-block: var(--k-space-2);
 }
 
+/* Tab can land on a field already inside the scrollport but behind a
+   wrapped toast. Leave two touch rows and their gutters for the warning
+   without taking space from the form or moving it when a toast arrives. */
+:root:has(.toast-stack:not([data-exit-only]))
+  .project-settings__editor--phone
+  .project-settings__scroll {
+  scroll-padding-block-start: min(
+    50%,
+    calc(2 * var(--st-touch) + var(--k-space-6))
+  );
+}
+
 .project-settings__editor > .section-navigation {
   inline-size: 13.75rem;
 }
@@ -373,9 +392,14 @@
 }
 
 .project-settings__title h2 {
-  outline-offset: var(--k-space-1);
   margin: 0;
   font-size: var(--st-heading);
+}
+
+/* Opening a section puts the focus here for screen readers. It is a heading,
+   not a control, so it draws no ring; Tab goes on to the first control. */
+.project-settings__title h2:focus {
+  outline: none;
 }
 
 .project-settings__fields .page-section {

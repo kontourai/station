@@ -13,13 +13,7 @@
  *   untouched, and keeps its socket, token, and lock through a home schema
  *   migration, since its run directory is beside the home.
  */
-import {
-  type ChildProcess,
-  execFile,
-  fork,
-  spawn,
-  spawnSync,
-} from 'node:child_process';
+import { type ChildProcess, execFile, fork, spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import {
   existsSync,
@@ -31,7 +25,7 @@ import {
   writeFileSync,
 } from 'node:fs';
 import http from 'node:http';
-import { createConnection, createServer } from 'node:net';
+import { createConnection } from 'node:net';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -52,7 +46,9 @@ import {
 } from '@kontourai/station-supervisor/protocol';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { WebSocket } from 'ws';
+import { spawnSync } from '../../../../scripts/__tests__/helpers/test-process.js';
 import { scaleLivenessMs } from '../../../../scripts/lib/liveness-scale.mjs';
+import { freeTestPort } from '../../../__test-utils__/no-running-station.js';
 import {
   type ControlConnection,
   connectControl,
@@ -177,6 +173,7 @@ beforeAll(async () => {
     cwd: repoRoot,
     env: { ...process.env, STATION_BUILD_SERVER_DIR: buildDir },
     timeout: BUILD_TIMEOUT_MS,
+    killSignal: 'SIGKILL',
   });
   expect(existsSync(SUPERVISOR)).toBe(true);
   expect(existsSync(CORE)).toBe(true);
@@ -764,17 +761,6 @@ afterEach(async () => {
   );
 });
 
-async function freeLoopbackPort(): Promise<number> {
-  const server = createServer();
-  await new Promise<void>((resolveListen) =>
-    server.listen(0, '127.0.0.1', resolveListen),
-  );
-  const address = server.address();
-  await new Promise<void>((resolveClose) => server.close(() => resolveClose()));
-  if (typeof address !== 'object' || !address) throw new Error('no port');
-  return address.port;
-}
-
 async function startSourceSupervisor(home: string) {
   const env: NodeJS.ProcessEnv = {};
   for (const [key, value] of Object.entries(process.env)) {
@@ -792,7 +778,7 @@ async function startSourceSupervisor(home: string) {
       SOURCE_INSTANCE,
     ],
     {
-      env: { ...env, FAKE_CORE_PORT: String(await freeLoopbackPort()) },
+      env: { ...env, FAKE_CORE_PORT: String(await freeTestPort()) },
       stdio: ['ignore', 'pipe', 'pipe'],
       windowsHide: true,
     },

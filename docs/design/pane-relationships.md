@@ -11,9 +11,9 @@ Station has one workspace sidebar and three default content areas: Main,
 Related on the right, and Tools below. Left remains an advanced placement in
 Layout and pane controls. Saved arrangements and explicit plugin placements
 remain readable. Chat's inbox belongs inside its surface. The
-[Chat workspace preview](chat-composer.md#chat-workspace-preview) adds chats
-to the workspace sidebar and lets the dock show the inbox beside the
-conversation or in place of it, depending on available width.
+[Chat workspace preview](chat-composer.md#chat-workspace-preview) opens
+the **Chats** page from the sidebar shortcut. On desktop, the page shows
+the list beside the conversation. On phones, use Back to return to the list.
 Related and Tools are shell siblings of Main.
 
 With the Orbit preview enabled, an agent’s dashboard occupies Main.
@@ -50,13 +50,13 @@ Loading, offline, missing, denied and wrong-Station outcomes remain distinct.
 Activity Quick review is retired. A child transcript opens in the chat pane
 using the shared message renderer. Each chat pane keeps its own ancestor stack;
 choosing a breadcrumb, Back, or Escape returns to the parent reader. The parent
-stays mounted, preserving its draft and scroll state. Engine child records are
-read only and use the owning Station's transcript query, refreshing while running.
-Local delegates read their own Session thread with the same conversation
-reader. Peer tasks open the sender’s record in Chat. Where paired chats are
-not served (a hosted sender), the sender shows only the returned task output.
-Otherwise the receiver authorizes reading and continuing the conversation
-separately.
+stays mounted, preserving its draft and scroll state. The child transcript
+is read-only and refreshes from its owning Station while work runs. Eligible
+children can receive instructions. For a Codex child without direct input,
+a writable parent can receive an addressed request. The dock opens a current
+local delegated chat as its own conversation. Peer tasks open the sender’s record in Chat. With Paired Station
+chats off, the sender shows only the returned task output. With it on, the
+receiver authorizes reading and continuing the conversation separately.
 The dock names the destination. When a peer conversation is open, the
 mounted reader supplies the **Task** section in Chat details. A chat behind
 it cannot supply its project, usage or controls. The lock marks read-only

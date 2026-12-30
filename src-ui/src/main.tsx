@@ -13,6 +13,7 @@ import { AccountPreferencesProvider } from './contexts/AccountPreferencesProvide
 import { ManagedPolicyProvider } from './contexts/ManagedPolicyContext';
 import { installPluginSharedRuntime } from './core/pluginSharedRuntime';
 import { installVisualViewportInset } from './hooks/useMobileVisualViewport';
+import { installHiddenTabStreamRelease } from './lib/hiddenTabStreams';
 import { installAndroidSafeArea } from './platform/androidSafeArea';
 import { clientOriginSurfaceForProfile } from './platform/client-origin-surface';
 import { hasTauriRuntime } from './platform/native';
@@ -39,6 +40,7 @@ installAndroidSafeArea();
 // The visible-viewport bottom inset, on the document element, so every fixed
 // surface reads one value instead of the one its own subtree happens to carry.
 installVisualViewportInset();
+installHiddenTabStreamRelease();
 // A flat browser can acquire a second segment without resizing. Load the
 // platform readers once, when the shell or a segmented window needs them.
 function startFoldReader() {
@@ -63,8 +65,15 @@ folded.addEventListener('change', startFoldReader);
 startFoldReader();
 
 import App from './App';
+import {
+  loadBuiltinChat,
+  loadBuiltinHome,
+  preloadDirectDestination,
+} from './app-shell/builtinViewLoaders';
+import { SAFE_MODE_PATH } from './app-shell/shellBootAdmission';
 import { NativeConnectionStartup } from './components/NativeConnectionStartup';
 import { OfflineReadingBoundary } from './components/OfflineReadingBoundary';
+import { ReloadQuestion } from './components/ReloadQuestion';
 import { WebOfflineShell } from './components/WebOfflineShell';
 import './components/editor-controls.css';
 import './components/NewChatAction.css';
@@ -134,6 +143,8 @@ import {
   stationMutationDefaults,
   stationQueryDefaults,
 } from './lib/queryDefaults';
+import { untilHere } from './lib/startup-wait';
+import { followStationOnline } from './lib/stationOnline';
 import {
   PlatformBootstrap,
   usePlatformProfile,
@@ -179,10 +190,23 @@ const loadPluginRegistryBootstrap = () =>
     default: module.PluginRegistryBootstrap,
   }));
 
-const loadShellBootBoundary = () =>
-  import('./app-shell/ShellBootBoundary').then((module) => ({
-    default: module.ShellBootBoundary,
-  }));
+const loadShellBootBoundary = () => {
+  // The page asks for these next. Only somebody who was let in gets here, so no
+  // sign-in or account page loads them, and Safe mode does without.
+  const path = window.location.pathname;
+  if (path !== SAFE_MODE_PATH)
+    for (const load of [
+      () => preloadDirectDestination(path),
+      loadBuiltinHome,
+      loadBuiltinChat,
+    ])
+      load().catch(() => {});
+  return untilHere(() =>
+    import('./app-shell/ShellBootBoundary').then((module) => ({
+      default: module.ShellBootBoundary,
+    })),
+  );
+};
 
 function ShellRecovery({ children }: { children: React.ReactNode }) {
   return (
@@ -376,6 +400,7 @@ function renderApp(): void {
   // their Station. A
   // navigation before then supersedes it.
   if (!isAccountPath && !isSharedAnswerPath) {
+    followStationOnline();
     installNavigationPosition(() => navigationStore.getHistoryIndex());
     holdColdNotificationLink(window.location, (params) =>
       navigationStore.updateParams(params),
@@ -400,6 +425,9 @@ function renderApp(): void {
         <PlatformBootstrap>
           <KeyboardShortcutsProvider>
             <WebOfflineShell />
+            {/* Here from the first file on: the part that is missing may be the
+                one that would have asked. */}
+            <ReloadQuestion />
             <NativeRelayLinkIntake>
               <ClientOriginProfileBridge />
               <ApiBaseProvider>

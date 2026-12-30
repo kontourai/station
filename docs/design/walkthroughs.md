@@ -154,9 +154,11 @@ Other transcription failures are terminal; cancellation after admission is unsup
 
 List pages default to 25, maximum 50. MCP frame pages default to four, maximum
 four, each at most 512 KiB, with the complete bounded manifest and a numeric
-`nextCursor`. Read authority is Project `view`, import is `drive`; these
-currently admit the operator or an active Project owner/admin. Non-operator
-Station-control callers also stay in their recorded Project.
+`nextCursor`. Reads require Project `view` and imports require `drive`.
+On a personal Station, only the Station owner can use these HTTP routes
+directly. Station Control checks the recorded caller. Unless the caller is
+a bound operator, reads require an active admin or owner role in the
+Session's recorded Project.
 
 ## Speech and media tools, on demand
 

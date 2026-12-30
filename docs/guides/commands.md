@@ -1,6 +1,13 @@
-# Custom Slash Commands
+# Commands
 
-A slash command can run a Station UI action, expand a reusable prompt, or pass
+**A command is a skill you call with “/”.** Turn it on in the skill (**Customize ›
+Skills**, **Runnable as a slash command**), then type `/` and its word in a chat.
+It is offered to every agent; turn **Offer to every agent** off to keep it to the agents you
+add the skill to.
+Station fills in what you typed and sends the finished text, so it works with
+every engine you chat with. A remote task takes no commands.
+
+A slash command can also run a Station UI action, expand a reusable prompt, or pass
 text to the selected engine. Its behavior depends on the command source and
 engine connection. The command catalog shows the source and, where available,
 why a command is unavailable.
@@ -15,14 +22,24 @@ why a command is unavailable.
 | MCP prompt | A prompt offered by an MCP server in the Station agent's tool view, typed as `/<server>:<prompt>` | The server reads the prompt (`prompts/get`) with the typed arguments; its text is sent as the turn |
 | Engine command | Commands advertised by an engine connected through ACP | Raw command text sent to that engine |
 
-Station handles `/usage` before checking any other command source. ACP connections send the remaining slash commands to
-the engine directly. Other connections check authored commands, then offered
-command skills, then MCP prompts, then built-in handlers. Claude and Codex
-receive unrecognized commands, and other providers show an unknown-command notice. A command appearing
-in a catalog is not proof that a remote engine will accept it. A command that
+Station handles `/usage` before checking any other command source. Every
+connection then checks authored commands and offered command skills. An ACP
+connection sends any other slash command to the engine as typed. Other
+connections go on to MCP prompts, then built-in handlers.
+
+When your command and an ACP engine's have the same word, yours runs. The menu
+shows both: yours as `/review` and the engine's as `/engine:review`, marked
+with the engine's name, which always goes to the engine as `/review`. Claude and Codex take `/engine:<name>`
+the same way, except `/engine:clear`.
+
+Claude and Codex receive unrecognized commands, and other providers show an
+unknown-command notice. A command appearing in a catalog is not proof that a remote engine will accept it. A command that
 runs takes its line out of the composer and out of the chat's saved draft,
 which keeps its quotes. One that does not run (unknown, refused, or a line the
-parser cannot read) stays in the composer, and saved, to be corrected.
+parser cannot read) stays in the composer, and saved, to be corrected. When the
+typed values are the reason, one notice on the composer says so, for example
+"Nothing was sent. /review needs: The file." It uses the description the skill
+or the Agent gave that value, and goes when the line changes.
 
 The built-in `/new` opens New chat, the same action as the chat panel's New
 chat button; where a surface has none, it says so. `/new` takes no text: a line
@@ -75,8 +92,8 @@ existing valid specification; this is not a complete Agent file:
 }
 ```
 
-Keep the map key and `name` identical and lowercase. The catalog displays
-`name`; dispatch looks up the lowercase typed word in the map. Parameters have
+Keep the map key and `name` identical. The catalog displays `name`; the typed
+word finds its key in any letter case. Parameters have
 names, descriptions, an optional `required` declaration, and string defaults;
 they do not have a typed-value conversion system. Authored commands stay saved
 with the Agent and appear in the eligible chat command catalog. For this
@@ -84,12 +101,12 @@ release, edit an Agent's authored command definitions through its configuration.
 
 ## Usage
 
-Type `/usage` in a chat to open its Usage tab. The tab shows context size,
+Type `/usage` in a chat to open Usage in its Details sheet. Usage shows context size,
 account limits where permitted, and the usage this chat reported. Older links
 to Station’s `/stats` page redirect to `/usage`. The composer still sends an
 engine’s own `/stats` command to that engine. Reported costs and estimates
-have separate labels. Turn off **Show estimated costs** in Settings to see
-only reported costs.
+have separate labels. To see only reported costs, open **Settings → Chat →
+Under each answer**, choose **Customize** and turn off **Estimated costs**.
 
 Type `/` at the start of a message to inspect available commands. The list
 puts the closest name or alias first, then commands whose description has a
@@ -105,7 +122,7 @@ word and keeps the rest of the message. Quote text that must be one argument:
 
 The non-ACP client parser groups single- or double-quoted words. A backslash
 escapes the next character outside single quotes. An unterminated quote shows
-an error without dispatching. ACP interprets its own commands. Station handles `/usage` and its alias locally.
+an error without dispatching. An ACP engine interprets its own commands. Station handles `/usage` and its alias locally.
 
 ## Parameter Expansion
 
@@ -185,7 +202,7 @@ transaction here.
 The [catalog](../../src-ui/src/hooks/useSlashCommands.ts) composes sources and
 availability; the [hook](../../src-ui/src/hooks/useSlashCommandHandler.ts)
 loads the [dispatcher](../../src-ui/src/slashCommands/dispatch.ts) when a
-command is submitted. ACP commands pass through without loading it. A failed
+command is submitted. An ACP engine's own commands pass through without loading it. A failed
 dispatcher load reports that nothing was sent. The dispatcher owns command
 precedence and authored expansion. The
 [catalog helpers](../../src-ui/src/utils/skill-command-catalog.ts) select
@@ -207,7 +224,8 @@ ranks offered commands with the shared
 only for a `/` that begins the message, using the
 [trigger detector](../../src-ui/src/lib/composerTrigger.ts).
 
-Existing [catalog tests](../../src-ui/src/__tests__/useSlashCommands.test.ts) and
+The [delivery tests](../../src-ui/src/slashCommands/__tests__/dispatch-person-commands.test.ts)
+pin the finished text for every engine and the same-word rule. Existing [catalog tests](../../src-ui/src/__tests__/useSlashCommands.test.ts) and
 [skill-handler tests](../../src-ui/src/__tests__/useSlashCommandHandler.skills.test.tsx)
 exercise synthetic chat state and bodies. The
 [ranking tests](../../src-ui/src/__tests__/SlashCommandSelector.ranking.test.tsx)

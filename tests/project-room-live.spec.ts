@@ -200,16 +200,8 @@ test.describe
 
     test('the operator can add and reopen a Library file while a contributor cannot read it', async () => {
       const library = `/api/projects/${SLUG}/library`;
-      // Project Library graduated: it reads as on and has no switch to set.
-      const catalog = await operatorJson('/api/feature-previews');
-      expect(catalog.status).toBe(200);
-      expect(
-        catalog.body.data.find(
-          (flag: { id: string }) => flag.id === 'project-library',
-        ),
-      ).toMatchObject({ enabled: true });
       const page = operator.page;
-      await page.goto(`${live.ui}/projects/${SLUG}/files`);
+      await page.goto(`${live.ui}/projects/${SLUG}?section=sources`);
       const section = page.locator('#section-library');
       await expect(section.getByText('This Library is empty')).toBeVisible();
       const chooser = page.waitForEvent('filechooser');
@@ -521,25 +513,17 @@ test.describe
           item.metadata?.messageId === messageId,
       );
       expect(mentionRecord, 'the mention record').toBeTruthy();
-      // Opening it from the Inbox's Mentions lands on the message, in view
-      // and marked read.
-      await operator.page.goto(`${live.ui}/inbox`);
-      // Explicitly unread before it is opened: the tab says so.
-      const unreadMentions = operator.page.getByRole('tab', {
-        name: 'Mentions, needs attention',
-      });
-      await expect(unreadMentions).toBeVisible({ timeout: 15_000 });
-      await unreadMentions.click();
-      const row = operator.page.getByRole('button', {
+      // Opening it from For you lands on the message, in view and marked.
+      await operator.page.goto(`${live.ui}/notifications`);
+      const forYou = operator.page.getByRole('region', { name: /^For you/ });
+      const row = forYou.getByRole('button', {
         name: /mentioned you in #general/,
       });
       await expect(row).toHaveCount(1);
-      await row.click();
-      const open = operator.page
-        .getByRole('region', { name: 'Notification details' })
-        .getByRole('button', { name: 'Open in room' });
-      // The ordinary user action: Enter on the focused control.
-      await open.focus();
+      // Explicitly unread before it is opened.
+      await expect(row).toHaveAccessibleName(/^New:/);
+      // The ordinary user action: Enter on the focused row.
+      await row.focus();
       await operator.page.keyboard.press('Enter');
       await expect(operator.page).toHaveURL(new RegExp(`message=${messageId}`));
       const target = operator.room.locator('.room-row--focused');
@@ -548,22 +532,19 @@ test.describe
       await expect(target.locator('.room-mention--self')).toHaveText(
         `@${operatorView.actor.displayName}`,
       );
-      // Back in the Inbox the mention reads as read. The Mentions tab must be
-      // present and its row listed: a missing or loading view cannot pass.
+      // Back on Notifications the same row now reads as read. The For you
+      // region must be present: a missing or loading section cannot pass.
       const readRow = async () => {
-        const mentions = operator.page.getByRole('tab', {
-          name: 'Mentions',
-          exact: true,
-        });
-        await expect(mentions).toBeVisible({ timeout: 15_000 });
-        await mentions.click();
-        const rows = operator.page.getByRole('button', {
+        const settled = operator.page.getByRole('region', { name: /^For you/ });
+        await expect(settled).toBeVisible({ timeout: 15_000 });
+        const rows = settled.getByRole('button', {
           name: /mentioned you in #general/,
         });
         await expect(rows).toHaveCount(1);
+        await expect(rows).not.toHaveAccessibleName(/^New:/);
         return rows;
       };
-      await operator.page.goto(`${live.ui}/inbox`);
+      await operator.page.goto(`${live.ui}/notifications`);
       const afterOpen = await readRow();
       const name = await afterOpen.evaluate(
         (node) => node.getAttribute('aria-label') ?? node.textContent,

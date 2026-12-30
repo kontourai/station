@@ -1,8 +1,10 @@
 // @vitest-environment jsdom
+
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeAll, expect, test, vi } from 'vitest';
 import { ApprovalModeChip } from '../components/badges/ApprovalModeChip';
 import { ComposerRunControl } from '../components/ComposerRunControl';
+import { findDialogWithControl } from './fixtures/dialog-with-control';
 
 /**
  * The approval picker opened from Agent & model replaces the Agent & model panel on
@@ -75,7 +77,11 @@ test('the approval picker stands in for Agent & model and opens at its anchor, i
   expect(overlayOf(runSetup).hasAttribute('data-yielded')).toBe(false);
 
   fireEvent.click(approvalChip);
-  const sheet = await screen.findByRole('dialog', { name: 'Approval mode' });
+  const { dialog: sheet } = await findDialogWithControl(
+    'Approval mode',
+    'radiogroup',
+    'Approval mode',
+  );
 
   // One surface at a time: Agent & model gives way while the picker is open.
   expect(overlayOf(runSetup).hasAttribute('data-yielded')).toBe(true);
@@ -97,7 +103,11 @@ test('the approval picker stands in for Agent & model and opens at its anchor, i
 test('a click outside the picker closes the picker and the hidden Agent & model', async () => {
   const { approvalChip } = renderComposer();
   fireEvent.click(approvalChip);
-  const sheet = await screen.findByRole('dialog', { name: 'Approval mode' });
+  const { dialog: sheet } = await findDialogWithControl(
+    'Approval mode',
+    'radiogroup',
+    'Approval mode',
+  );
   fireEvent.pointerDown(overlayOf(sheet));
   expect(screen.queryByRole('dialog', { name: 'Approval mode' })).toBeNull();
   expect(screen.queryByRole('dialog', { name: 'Run settings' })).toBeNull();

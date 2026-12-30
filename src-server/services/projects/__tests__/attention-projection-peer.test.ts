@@ -78,7 +78,7 @@ test('a peer-hosted needs_input item names its paired Station and links to Activ
     conversationId: 'task:peer-attention',
     prompt: 'Verify the release candidate',
     userId: 'default',
-    projectSlug: 'campfit',
+    projectSlug: 'orchard',
     environment: { id: 'environment-peer', name: 'Station B', kind: 'peer' },
     target: { kind: 'agent', id: 'codex' },
   });
@@ -160,7 +160,7 @@ test('a local needs_input item carries no environment and keeps its chat link (c
     sessionState: 'running',
     transitionReason: 'session_started',
     transitionSource: 'runtime',
-    metadata: { userId: 'default', projectSlug: 'campfit' },
+    metadata: { userId: 'default', projectSlug: 'orchard' },
   });
   publish(
     createManualSessionTransitionEvent({
@@ -182,7 +182,7 @@ test('a local needs_input item carries no environment and keeps its chat link (c
   expect(item).toBeDefined();
   expect(item).not.toHaveProperty('environmentKind');
   expect(item).not.toHaveProperty('environmentName');
-  expect(item?.openHref).toBe(`/projects/campfit?chat=${threadId}&dock=open`);
+  expect(item?.openHref).toBe(`/projects/orchard?chat=${threadId}&dock=open`);
 });
 
 test('peer finishes notify only readers of the sending Station’s receipt, once', async () => {
@@ -280,7 +280,7 @@ test('failed peer work opens the task result and never identifies the local rece
     conversationId: 'task:peer-failed',
     prompt: 'Build',
     userId: 'default',
-    projectSlug: 'campfit',
+    projectSlug: 'orchard',
     environment: { id: 'peer', name: 'Workshop', kind: 'peer' },
     target: { kind: 'agent', id: 'codex' },
   });

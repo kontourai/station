@@ -43,6 +43,7 @@ vi.mock('../hooks/useNewChatSelectionModel', () => ({
     selectedProjectConfig: { agents: ['claude'] },
     modelsForAgent: () => [],
     executionModelsForAgent: () => [],
+    stillAnsweringFor: () => [],
     defaultEffectiveModelForAgent: () => ({ id: undefined }),
   }),
 }));

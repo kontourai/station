@@ -12,8 +12,10 @@ import {
 import { acquireFileMutationLockAsync } from '@kontourai/station-shared/lifecycle-events';
 import { Hono } from 'hono';
 import { afterEach, expect, test, vi } from 'vitest';
+import { TEST_AUTHOR } from '../../../__test-utils__/task-change-author.js';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { FileStorageAdapter } from '../../../domain/file-storage-adapter.js';
+import { createTaskHistoryRoutes } from '../../../routes/orchestration/task-history.js';
 import { createTaskRelationshipRoutes } from '../../../routes/orchestration/task-relationships.js';
 import { createTaskRoutes } from '../../../routes/orchestration/tasks.js';
 import { DeploymentAuthenticationService } from '../../../services/identity/deployment-authentication-service.js';
@@ -96,8 +98,10 @@ async function fixture(
   seed('private', 'other');
   seed('cross-project', 'owner', 'foreign');
   let live = true;
+  const leftOut: Record<string, unknown>[] = [];
   const adapters = createTaskRelationshipAuthority({
     graph,
+    warn: (_message, details) => leftOut.push(details),
     projects: () =>
       storage.listProjects().map((p) => storage.getProject(p.slug)),
     sessions,
@@ -114,6 +118,7 @@ async function fixture(
   });
   const work = new TaskRoomWorkModule(join(home, 'room-requests.json'));
   const inbox = createTaskInboxProjection({
+    isOperator: (request) => request.headers.get('operator') === 'yes',
     graph,
     work,
     events: store,
@@ -122,7 +127,10 @@ async function fixture(
       storage.listProjects().map((p) => storage.getProject(p.slug)),
   });
   const app = new Hono()
-    .route('/api/tasks', createTaskRelationshipRoutes(graph, adapters))
+    .route(
+      '/api/tasks',
+      createTaskRelationshipRoutes(graph, () => TEST_AUTHOR, adapters),
+    )
     .route(
       '/api/tasks',
       createTaskRoutes(graph, {
@@ -168,6 +176,7 @@ async function fixture(
     app,
     link,
     list,
+    leftOut,
     revoke: () => {
       live = false;
     },
@@ -378,6 +387,75 @@ test('mounted composition uses real Conversation open/read authority, prepares l
   });
   h.seed('child');
   expect((await h.link('child')).status).toBe(404);
+});
+
+test('the history names each reader the linked chats they may open, and no other', async () => {
+  const h = await fixture();
+  const { task } = h;
+  for (const [id, principal] of [
+    ['chat', 'owner'],
+    ['private', 'other'],
+  ] as const) {
+    const linked = await h.app.request(`/api/tasks/${task.id}/work-chats`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', principal },
+      body: JSON.stringify({
+        operationId: `link-${id}`,
+        task: { taskId: task.id, taskCreatedAt: task.createdAt },
+        conversationId: id,
+        expectedRevision: 0,
+      }),
+    });
+    expect(linked.status, await linked.text()).toBe(200);
+  }
+  const record = h.store.recordedChangesStore();
+  record.finish(
+    record.begin('station-1', [
+      {
+        projectId: h.project.id,
+        task: { id: task.id, createdAt: task.createdAt },
+        texts: [
+          { field: 'chat', after: 'chat' },
+          { field: 'chat', after: 'private' },
+        ],
+        author: TEST_AUTHOR,
+      },
+    ]),
+  );
+  const app = new Hono().route(
+    '/api/tasks',
+    createTaskHistoryRoutes({
+      graph: h.graph,
+      store: record,
+      access: h.adapters,
+      chatTitle: (id) => `Title of ${id}`,
+      canReadSession: () => false,
+      canReadPlan: async () => false,
+      readerId: () => 'owner',
+      operatorId: 'human:local:operator',
+      authorOf: () => TEST_AUTHOR,
+      isPersonInClient: () => true,
+    }),
+  );
+  const read = async (principal: string) => {
+    const response = await app.request(
+      `/api/tasks/${task.id}/history?taskCreatedAt=${encodeURIComponent(task.createdAt)}`,
+      { headers: { principal } },
+    );
+    const text = await response.text();
+    expect(response.status, text).toBe(200);
+    return { text, texts: JSON.parse(text).data.entries[0].texts };
+  };
+  const named = (id: string) => ({
+    field: 'chat',
+    link: 'added',
+    opens: { kind: 'chat', conversationId: id, title: `Title of ${id}` },
+  });
+  const unnamed = { field: 'chat', link: 'added' };
+  const owners = await read('owner');
+  expect(owners.texts).toEqual([named('chat'), unnamed]);
+  expect(owners.text).not.toContain('private');
+  expect((await read('other')).texts).toEqual([unnamed, named('private')]);
 });
 
 test.each([
@@ -717,6 +795,212 @@ test('Task list groups authorized independent room requests and linked chats wit
   expect(revoked).not.toHaveProperty('hasDispatchedRoomRequest');
 });
 
+/**
+ * What an engine publishes after the start, when a turn begins or the model
+ * changes. None of them names the Project again.
+ */
+const LATER_SETTINGS: Record<string, object> = {
+  'claude, at each turn': {
+    provider: 'claude',
+    model: 'sonnet',
+    metadata: { permissionMode: 'default', approvalMode: 'ask' },
+  },
+  'codex, at a change of model': {
+    provider: 'codex',
+    model: 'gpt-5',
+    metadata: { modelSelectionReceipt: { appliedModel: 'gpt-5' } },
+  },
+  'opencode, at a change of model': { provider: 'opencode', model: 'glm' },
+  "Station's own agent, at a change of model": {
+    provider: 'station-agent',
+    model: 'local',
+    metadata: { agentId: 'station' },
+  },
+};
+async function listed() {
+  const h = await fixture();
+  expect((await h.link('chat')).status).toBe(200);
+  let count = 0;
+  /** A later settings event of a chat; `more` is what it says. */
+  const settings = (more: object, id = 'chat') =>
+    h.store.appendEvent({
+      eventId: `${id}-later-${++count}`,
+      threadId: id,
+      sessionId: id,
+      provider: 'claude',
+      method: 'session.configured',
+      createdAt: '2026-10-03T00:00:00.000Z',
+      ...more,
+    } as Parameters<typeof h.store.appendEvent>[0]);
+  const inList = async (principal = 'owner') => {
+    const { data } = (await (await h.list(principal)).json()) as {
+      data: { chats: { conversationId: string }[] };
+    };
+    return data.chats.map(({ conversationId }) => conversationId);
+  };
+  /** The chats the Task's row in the Project's list names. */
+  const inRow = async (principal = 'owner') => {
+    const response = await h.app.request('/api/tasks', {
+      headers: { principal },
+    });
+    const { data } = (await response.json()) as {
+      data: { id: string; workChatConversationIds: string[] }[];
+    };
+    return data.find(({ id }) => id === h.task.id)?.workChatConversationIds;
+  };
+  expect(await inList()).toEqual(['chat']);
+  return { ...h, settings, inList, inRow };
+}
+
+test.each(Object.entries(LATER_SETTINGS))(
+  'a Task keeps listing its chats after their first answer: %s',
+  async (_engine, event) => {
+    const h = await listed();
+    h.settings(event);
+    h.settings(event);
+    expect(await h.inList()).toEqual(['chat']);
+    expect(await h.inRow()).toEqual(['chat']);
+    expect(h.leftOut).toEqual([]);
+    // Whoever may not read that chat still gets nothing of it.
+    expect(await h.inList('other')).toEqual([]);
+    expect(await h.inRow('other')).toEqual([]);
+    expect(h.leftOut).toEqual([]);
+  },
+);
+
+test.each([
+  ['another Project', { metadata: { projectSlug: 'foreign' } }],
+  ['another Project by its id', { metadata: { localProjectId: 'foreign-id' } }],
+  ['a Project that is gone', { metadata: { projectSlug: 'gone' } }],
+])(
+  'a chat that ever named %s stays out, whatever it names last',
+  async (_name, event) => {
+    const h = await listed();
+    h.settings(event);
+    expect(await h.inList()).toEqual([]);
+    h.settings({
+      metadata: { projectSlug: 'project', localProjectId: 'project-id' },
+    });
+    h.settings(LATER_SETTINGS['claude, at each turn']!);
+    expect(await h.inList()).toEqual([]);
+    expect(await h.inRow()).toEqual([]);
+  },
+);
+
+/** What following a terminal chat publishes when its folder counts anew. */
+const recounted = (project: object) => ({
+  method: 'session.configured',
+  metadata: {
+    controlMode: 'read-only-attached',
+    attachedProvider: 'claude',
+    userId: 'owner',
+    ...project,
+  },
+});
+test.each([
+  ['no Project', { projectAttribution: 'unattributed' }],
+  [
+    'one of several',
+    {
+      projectAttribution: 'ambiguous',
+      projectCandidates: ['project', 'foreign'],
+    },
+  ],
+])(
+  'a followed chat that now counts for %s is left out until it is this one again',
+  async (_name, project) => {
+    const h = await listed();
+    h.settings(recounted(project));
+    expect(await h.inList()).toEqual([]);
+    expect(await h.inRow()).toEqual([]);
+    h.settings(LATER_SETTINGS['claude, at each turn']!);
+    expect(await h.inList()).toEqual([]);
+    h.settings(recounted({ projectSlug: 'project' }));
+    expect(await h.inList()).toEqual(['chat']);
+  },
+);
+
+test('a followed chat that counted for another Project first stays out', async () => {
+  const h = await listed();
+  h.settings(recounted({ projectSlug: 'project' }), 'cross-project');
+  expect((await h.link('cross-project')).status).toBe(404);
+});
+
+test('a chat that began in another Project, or names none, stays out', async () => {
+  const h = await listed();
+  h.settings({ metadata: { projectSlug: 'project' } }, 'cross-project');
+  expect((await h.link('cross-project')).status).toBe(404);
+  h.seed('no-project', 'owner', '');
+  h.settings({ metadata: { projectSlug: null } }, 'no-project');
+  h.settings({ metadata: { localProjectId: 'project-id' } }, 'no-project');
+  expect((await h.link('no-project')).status).toBe(404);
+});
+
+test('a chat of a deleted Project stays out of a new one with the same address', async () => {
+  const h = await listed();
+  await h.storage.deleteProject('project');
+  await h.storage.createProject({
+    ...h.project,
+    createdAt: '2026-10-02T00:00:00.000Z',
+  });
+  // Newer than the new Project, and still a chat of the old one.
+  h.settings({ metadata: { projectSlug: 'project' } });
+  expect(await h.inList()).toEqual([]);
+  // One that began in the new Project is listed.
+  h.store.upsertSession({
+    provider: 'claude',
+    threadId: 'new-chat',
+    status: 'closed',
+    createdAt: '2026-10-04T00:00:00.000Z',
+    updatedAt: '2026-10-04T00:00:00.000Z',
+  });
+  h.store.appendEvent({
+    eventId: 'new-chat-start',
+    threadId: 'new-chat',
+    sessionId: 'new-chat',
+    provider: 'claude',
+    method: 'session.started',
+    createdAt: '2026-10-04T00:00:00.000Z',
+    metadata: {
+      userId: 'owner',
+      projectSlug: 'project',
+      agentSlug: 'station',
+    },
+  });
+  expect((await h.link('new-chat')).status).toBe(200);
+  expect(await h.inList()).toEqual(['new-chat']);
+});
+
+test('a chat of which one part names another Project stays out as a whole', async () => {
+  const h = await listed();
+  h.store.reserveNextConversationSession({
+    conversationId: 'chat',
+    predecessorSessionId: 'chat',
+    proposedSessionId: 'second',
+    createdAt: '2026-10-02T00:00:00.000Z',
+  });
+  h.seed('second');
+  h.settings(LATER_SETTINGS['claude, at each turn']!);
+  h.settings(LATER_SETTINGS['claude, at each turn']!, 'second');
+  expect(await h.inList()).toEqual(['chat']);
+  h.settings({ metadata: { projectSlug: 'foreign' } }, 'second');
+  expect(await h.inList()).toEqual([]);
+});
+
+test('a chat left out for somebody who may open it is noted once, by its id only', async () => {
+  const h = await listed();
+  h.settings({ metadata: { localProjectId: 'foreign-id' } });
+  await h.inList();
+  await h.inRow();
+  await h.inList('other');
+  expect(h.leftOut).toEqual([
+    { taskId: h.task.id, conversationId: 'chat', reason: 'project' },
+  ]);
+  // A chat somebody may not add is refused to their face, not noted.
+  expect((await h.link('cross-project')).status).toBe(404);
+  expect(h.leftOut).toHaveLength(1);
+});
+
 test('task list omits chats whose Task admission disappeared and propagates unexpected failures', async () => {
   let readable = true;
   const h = await fixture(
@@ -743,4 +1027,26 @@ test('task list omits chats whose Task admission disappeared and propagates unex
       workChatConversationIds: ['chat'],
     }),
   ]);
+});
+
+test('only the operator is told that every chat of a Task was read, and only when it was', async () => {
+  const h = await fixture();
+  const read = async (headers: Record<string, string>) => {
+    const response = await h.app.request('/api/tasks', { headers });
+    const body = (await response.json()) as {
+      data: { id: string; allWorkChatsReadable?: true }[];
+    };
+    const task = body.data.find((row) => row.id === h.task.id);
+    ok(task, 'Task list omitted the requested Task');
+    return task.allWorkChatsReadable;
+  };
+  const operator = { principal: 'owner', operator: 'yes' };
+  // A Task without any chat: everyone else is told nothing at all.
+  expect(await read(operator)).toBe(true);
+  expect(await read({ principal: 'owner' })).toBeUndefined();
+  expect((await h.link('chat')).status).toBe(200);
+  expect(await read(operator)).toBe(true);
+  expect(await read({ principal: 'owner' })).toBeUndefined();
+  // Someone who may not read that chat cannot claim to have read them all.
+  expect(await read({ principal: 'other', operator: 'yes' })).toBeUndefined();
 });

@@ -134,7 +134,13 @@
 
     "scripts/__tests__/agent-hook-doctor.test.ts",
 
-    "scripts/__tests__/run-repo-scan-suites.test.ts"
+    "scripts/__tests__/run-repo-scan-suites.test.ts",
+
+    "scripts/check-prepush-push-range.mjs",
+
+    "scripts/lib/local-names.mjs",
+
+    "scripts/__tests__/prepush-push-range.process.test.ts"
   ],
 
   "checks": [

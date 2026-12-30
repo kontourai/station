@@ -1,6 +1,8 @@
 import { constants, DatabaseSync } from 'node:sqlite';
 import { setImmediate } from 'node:timers/promises';
 import { expect, it, vi } from 'vitest';
+import { auditSqliteAgentJournal } from '../index.js';
+import { forgetSqliteAgentConversations } from '../internal.js';
 import { turnFixture } from './turn-fixture.js';
 import {
   retentionBacklog,
@@ -160,6 +162,75 @@ it('a pinned WAL reader refuses more growth until checkpointing can resume', asy
     ).toBe(0);
   } finally {
     reader?.close();
+    await f.close();
+  }
+});
+
+it('drops all that one conversation said at once, whatever its age, and nothing of the others', async () => {
+  const f = await turnFixture();
+  try {
+    await seedRetentionBacklog(f, 4, 3);
+    const said = (conversation: string) => {
+      const { id, record } = f.database
+        .prepare('SELECT id,record FROM agent_steps_turns WHERE conversation=?')
+        .get(conversation) as { id: string; record: string };
+      return {
+        input: JSON.parse(record).spec.input as string,
+        effects: Number(
+          f.database
+            .prepare(
+              'SELECT count(*) AS n FROM agent_steps_effects WHERE turn_id=?',
+            )
+            .get(id)?.n,
+        ),
+      };
+    };
+    const bodies = () =>
+      Number(
+        f.database.prepare('SELECT count(*) AS n FROM agent_steps_bodies').get()
+          ?.n,
+      );
+    const before = bodies();
+    const kept = said('backlog-2');
+    expect(said('backlog-1')).toEqual({ input: 'turn-1', effects: 3 });
+    // The moment they settled: age alone would keep every one for a week.
+    const now = Number(
+      f.database
+        .prepare('SELECT max(settled_at) AS at FROM agent_steps_terminal')
+        .get()?.at,
+    );
+    const forget = () =>
+      forgetSqliteAgentConversations({
+        database: f.database,
+        conversations: ['backlog-1', 'never-was'],
+        now,
+      });
+    let slices = 0;
+    let answer = forget();
+    while (answer === 'more' && slices++ < 500) answer = forget();
+    expect(answer).toBe('done');
+    expect(said('backlog-1')).toEqual({ input: '[expired]', effects: 0 });
+    expect(said('backlog-2')).toEqual(kept);
+    expect(bodies()).toBeLessThan(before);
+    expect(forget()).toBe('done');
+    // The journal still proves itself.
+    expect(auditSqliteAgentJournal({ database: f.database }).turns).toBe(5);
+  } finally {
+    await f.close();
+  }
+});
+
+it('changes nothing while a turn is running', async () => {
+  const f = await turnFixture();
+  try {
+    expect(
+      forgetSqliteAgentConversations({
+        database: f.database,
+        conversations: [f.key.conversationId],
+      }),
+    ).toBe('busy');
+    await f.lease.run(async () => {});
+  } finally {
     await f.close();
   }
 });

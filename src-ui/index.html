@@ -8,6 +8,15 @@
     <title>Station</title>
     <meta name="station-eager-entry" content="main" />
     <script src="/startup-theme.js"></script>
+    <!-- The still start picture for as long as the stylesheet below is missing.
+         `:where` counts for nothing, so every rule of that one wins. -->
+    <style>
+      :where(.station-startup) { position: fixed; inset: 0; background: #0a0e13; color: #aebccb; font-family: system-ui, sans-serif; }
+      :where([data-theme="light"] .station-startup) { background: #f5f4ef; color: #5b626b; }
+      :where(.station-startup__canvas) { opacity: 0; }
+      :where(.station-startup__logo) { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); }
+      :where(.station-startup [data-startup-waiting], .station-startup__recovery) { position: absolute; top: calc(50% + 72px); left: 16px; right: 16px; text-align: center; text-wrap: balance; }
+    </style>
     <link rel="stylesheet" href="/src/components/startup-screen.css" />
   </head>
   <body>

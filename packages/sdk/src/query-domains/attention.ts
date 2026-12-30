@@ -1,4 +1,7 @@
-import type { AttentionProjection } from '@kontourai/station-contracts/attention';
+import {
+  type AttentionProjection,
+  readAttentionItem,
+} from '@kontourai/station-contracts/attention';
 import { apiErrorMessage } from '../api-core';
 import { envelopeError } from '../client/api-error-message';
 import {
@@ -27,7 +30,7 @@ export async function fetchAttention(
   const data = await readEnvelopeOrThrow<AttentionProjection>(response);
   if (!isAttentionProjection(data))
     throw new Error('Station’s answer about what needs you could not be read');
-  return data;
+  return { ...data, items: data.items.map(readAttentionItem) };
 }
 
 /**

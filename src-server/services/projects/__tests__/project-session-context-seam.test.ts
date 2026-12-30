@@ -12,13 +12,21 @@
  * is actually handed.
  */
 
-import { createHash } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { engineId } from '@kontourai/station-contracts/agent-identity';
+import { UNKNOWN_CLIENT_ORIGIN } from '@kontourai/station-contracts/client-origin';
 import type { ProjectConfig } from '@kontourai/station-contracts/project';
-import { PROJECT_SESSION_CONTEXT_COMPOSED_METADATA_KEY } from '@kontourai/station-contracts/provider';
+import { composeProjectSessionContext } from '@kontourai/station-contracts/project-session-context';
+import {
+  DELEGATION_PROVENANCE_METADATA_KEY,
+  PROJECT_SESSION_CONTEXT_COMPOSED_METADATA_KEY,
+  PROJECT_SESSION_CONTEXT_METADATA_KEY,
+  READ_BY_OTHERS_METADATA_KEY,
+} from '@kontourai/station-contracts/provider';
 import type { CanonicalRuntimeEvent } from '@kontourai/station-contracts/runtime-events';
+import { sessionReadAuthorityFromRequest } from '@kontourai/station-contracts/tenancy';
 import {
   CONTEXT_INJECTION_METADATA_KEY,
   type TurnProvenanceContextInjection,
@@ -51,6 +59,8 @@ import type {
 import type { IProviderAdapterRegistry } from '../../../providers/provider-interfaces.js';
 import { AsyncEventQueue } from '../../../providers/sessions/async-event-queue.js';
 import { composeProjectCoordinationRuntime } from '../../../runtime/project-coordination-runtime.js';
+import { registerOperatorOwnerSource } from '../../identity/operator-owner.js';
+import { LOCAL_OPERATOR_PRINCIPAL_ID } from '../../identity/principal-resolver.js';
 import { resolveKnowledgeStorageDir } from '../../knowledge/knowledge-namespaces.js';
 import { KnowledgeService } from '../../knowledge/knowledge-service.js';
 import { mutateKnowledgeDocuments } from '../../knowledge/knowledge-storage.js';
@@ -90,6 +100,7 @@ class RecordingAdapter implements ProviderAdapterShape {
       threadId: input.threadId,
       status: 'ready',
       cwd: input.cwd,
+      resumeCursor: { native: input.threadId },
       createdAt: now,
       updatedAt: now,
     };
@@ -209,8 +220,12 @@ describe('a new Session in a Project starts with its brief and memory on every e
   let eventStore: EventStore;
   let adapters: RecordingAdapter[];
   let service: OrchestrationService;
+  /** A Station started on the same stored chats. */
+  let openService: () => OrchestrationService;
   let memory: ProjectMemoryStore;
   let projects: Record<string, ProjectConfig>;
+  /** People who no longer belong to the Project. */
+  const leftTheProject = new Set<string>();
   let sessionCount: number;
   let knowledge: KnowledgeService;
   const legacy = 'Work the fixture queue before taking new requests.';
@@ -262,6 +277,7 @@ describe('a new Session in a Project starts with its brief and memory on every e
     });
     memory = coordination.memory;
     sessionCount = 0;
+    leftTheProject.clear();
     const project = (slug: string, extra: Partial<ProjectConfig> = {}) =>
       ({
         id: `${slug}-id`,
@@ -281,27 +297,43 @@ describe('a new Session in a Project starts with its brief and memory on every e
       get: (provider) => adapters.find((a) => a.provider === provider),
       list: () => adapters,
     };
-    service = new OrchestrationService({
-      adapterRegistry: registry,
-      eventBus: new EventBus(),
-      eventStore,
-      logger: { debug: vi.fn(), warn: vi.fn() },
-      listProjects: () => Object.values(projects),
-      resolveSessionAgent: async (input) => ({
-        ...input,
-        agent: { slug: 'agent' },
-      }),
-      projectSessionContext: coordination.sessionContext,
-    });
+    openService = () =>
+      new OrchestrationService({
+        adapterRegistry: registry,
+        eventBus: new EventBus(),
+        eventStore,
+        logger: { debug: vi.fn(), warn: vi.fn() },
+        listProjects: () => Object.values(projects),
+        resolveSessionAgent: async (input) => ({
+          ...input,
+          agent: { slug: 'agent' },
+        }),
+        projectSessionContext: coordination.sessionContext,
+        personMayReadProject: (principalId) => !leftTheProject.has(principalId),
+        // Chats of other people run only on Station's own engine, and only for
+        // an Agent without such tools.
+        agentReachesComputer: () => false,
+      });
+    service = openService();
   });
 
   afterEach(async () => {
     vi.unstubAllEnvs();
+    registerOperatorOwnerSource(undefined);
     await service.shutdown();
     eventStore.close?.();
   });
 
-  async function startIn(engine: Engine, projectSlug: string, userId?: string) {
+  // A chat belongs to whoever starts it; by default the Station's owner,
+  // whose Project memory it is.
+  async function startIn(
+    engine: Engine,
+    projectSlug: string,
+    // `null`: a chat with no recorded owner (an omitted argument is the
+    // operator's).
+    owner: string | null = LOCAL_OPERATOR_PRINCIPAL_ID,
+  ) {
+    const userId = owner ?? undefined;
     sessionCount += 1;
     const threadId = `${engine}-${projectSlug}-${sessionCount}`;
     await service.dispatch(
@@ -354,6 +386,11 @@ describe('a new Session in a Project starts with its brief and memory on every e
     async (engine) => {
       const home = join(tmp, 'home');
       vi.stubEnv('STATION_HOME', home);
+      // OWNER is one of the Station owner's own ids.
+      registerOperatorOwnerSource({
+        isOperatorOwned: (principalId) => principalId === OWNER,
+        operatorOwnedIds: () => [LOCAL_OPERATOR_PRINCIPAL_ID, OWNER],
+      });
       const text = 'Use the owner-specific release checklist.';
       const { authority, manager, review } = await seedConfirmedMemory(home, [
         claim({
@@ -612,6 +649,434 @@ describe('a new Session in a Project starts with its brief and memory on every e
     expect(input).not.toContain('Forget me');
   });
 
+  // A Project's memory is its owner's: its index goes into a chat only when
+  // whoever the chat belongs to may read it. The brief, which members of the
+  // Project read on the Project's page, goes in either way.
+  test.each([
+    ['the owner’s chat', LOCAL_OPERATOR_PRINCIPAL_ID, true],
+    ['a member’s chat', 'human:tailscale-serve:member@example.test', false],
+    ['another Station’s delegated chat', 'station:remote:peer-station', false],
+    // Refused for now, but the chat starts and answers all the same.
+    ['a hosted tenant’s person', 'human:tenant:alpha:alice', false],
+    ['a chat whose owner is unknown', null, false],
+  ] as const)(
+    '%s gets the memory index only if its owner may read it',
+    async (_label, owner, sees) => {
+      await memory.createNote(
+        'export',
+        { title: 'Owner only: pricing talks', body: 'Not for members.' },
+        { kind: 'person', label: 'Project owner' },
+      );
+      const threadId = await startIn('station-agent', 'export', owner);
+      const input = (await turn('station-agent', threadId, 'Go.')).input;
+      expect(input).toContain(INSTRUCTIONS);
+      if (sees) expect(input).toContain('Owner only: pricing talks');
+      else expect(input).not.toContain('Owner only: pricing talks');
+      // The start record keeps exactly what went in.
+      const started = eventStore
+        .listEvents(threadId)
+        .find((event) => event.method === 'session.started');
+      expect(
+        JSON.stringify(started).includes('Owner only: pricing talks'),
+      ).toBe(sees);
+    },
+  );
+
+  // What a chat started from stays in Station, whoever reads and whoever the
+  // chat belongs to, also in a record an older version wrote. The stored
+  // record itself is not rewritten: a later session of the chat needs it.
+  test.each([
+    ['a member’s older chat', 'human:tailscale-serve:member@example.test'],
+    ['the owner’s chat', LOCAL_OPERATOR_PRINCIPAL_ID],
+  ] as const)(
+    '%s is read back without what it started from',
+    async (_label, owner) => {
+      const threadId = await startIn('station-agent', 'export', owner);
+      await turn('station-agent', threadId, 'Go.');
+      const older = composeProjectSessionContext({
+        projectSlug: 'export',
+        projectName: 'Export',
+        goal: 'Ship the export flow by Friday',
+        notes: [{ id: 'note-older', title: 'Owner only: pricing talks' }],
+      })!;
+      eventStore.appendEvent({
+        eventId: `${threadId}:older-record`,
+        threadId,
+        sessionId: threadId,
+        provider: 'station-agent',
+        method: 'session.configured',
+        createdAt: new Date().toISOString(),
+        metadata: { [PROJECT_SESSION_CONTEXT_METADATA_KEY]: older },
+      } as never);
+      // The window the app reads; one by turns never holds a start record.
+      const options = {
+        turnLimit: 10,
+        direction: 'newest' as const,
+        authority: sessionReadAuthorityFromRequest(owner, undefined, undefined),
+      };
+      for (const window of [
+        await service.readSessionEventWindow(threadId, options),
+        await service.readConversationEventWindow(threadId, options),
+      ]) {
+        const sent = JSON.stringify(window?.events);
+        expect(sent).toContain('older-record');
+        expect(sent).not.toContain('Owner only: pricing talks');
+        expect(sent).not.toContain('Ship the export flow by Friday');
+      }
+      expect(
+        JSON.stringify(eventStore.listEvents(threadId)).includes(
+          'Owner only: pricing talks',
+        ),
+      ).toBe(true);
+    },
+  );
+
+  // A Task dispatch records its owner on the start (`metadata.userId`) and
+  // sends no command user: the owner's own Task Session still gets the index.
+  test.each([
+    ['the owner’s', LOCAL_OPERATOR_PRINCIPAL_ID, true],
+    ['a member’s', 'human:tailscale-serve:member@example.test', false],
+  ] as const)(
+    '%s Task Session, owner recorded only on the start, gets the index only if the owner may read it',
+    async (_label, owner, sees) => {
+      await memory.createNote(
+        'export',
+        { title: 'Owner only: launch plan', body: '' },
+        { kind: 'person', label: 'Project owner' },
+      );
+      sessionCount += 1;
+      const threadId = `own-engine-task-${sessionCount}`;
+      await service.dispatch(
+        {
+          type: 'startSession',
+          input: {
+            threadId,
+            provider: 'station-agent',
+            cwd: tmp,
+            metadata: {
+              projectSlug: 'export',
+              agentSlug: 'agent',
+              userId: owner,
+            },
+          },
+        },
+        {},
+      );
+      await vi.waitFor(() =>
+        expect(
+          eventStore
+            .listEvents(threadId)
+            .some((event) => event.method === 'session.started'),
+        ).toBe(true),
+      );
+      const input = (await turn('station-agent', threadId, 'Go.')).input;
+      if (sees) expect(input).toContain('Owner only: launch plan');
+      else expect(input).not.toContain('Owner only: launch plan');
+    },
+  );
+
+  test('somebody who left the Project starts with nothing of it, also in a chat of their own', async () => {
+    const member = 'human:tailscale-serve:member@example.test';
+    const before = await startIn('station-agent', 'export', member);
+    expect((await turn('station-agent', before, 'Go.')).input).toContain(
+      INSTRUCTIONS,
+    );
+    const nextInTheSameChat = () =>
+      service['projectSessionContextForStart'](
+        { threadId: 'next', metadata: { projectSlug: 'export' } },
+        before,
+        member,
+        member,
+      );
+    expect((await nextInTheSameChat())?.text).toContain(INSTRUCTIONS);
+
+    leftTheProject.add(member);
+    expect(await nextInTheSameChat()).toBeUndefined();
+    const after = await startIn('station-agent', 'export', member);
+    const { input } = await turn('station-agent', after, 'Go.');
+    expect(input).toContain('Go.');
+    expect(input).not.toContain(INSTRUCTIONS);
+    expect(input).not.toContain('project_brief');
+    // The owner notices nothing.
+    const owners = await startIn('station-agent', 'export');
+    expect((await turn('station-agent', owners, 'Go.')).input).toContain(
+      INSTRUCTIONS,
+    );
+  });
+
+  test.each(ENGINE_FAMILIES)(
+    '%s: a run whose answers others may read gets the brief and no private note, also after a restart and in a Session that takes over',
+    async (engine) => {
+      await memory.createNote(
+        'export',
+        { title: 'Owner only: hiring list', body: '' },
+        { kind: 'person', label: 'Project owner' },
+      );
+      const adapter = () => adapters.find((item) => item.provider === engine)!;
+      const threadId = `read-by-others-${engine}`;
+      const start = (id: string, metadata: Record<string, unknown> = {}) => ({
+        type: 'start-session' as const,
+        input: {
+          threadId: id,
+          provider: engine,
+          cwd: tmp,
+          metadata: {
+            projectSlug: 'export',
+            agentSlug: 'agent',
+            userId: LOCAL_OPERATOR_PRINCIPAL_ID,
+            ...metadata,
+          },
+        },
+      });
+      const context = {
+        userId: LOCAL_OPERATOR_PRINCIPAL_ID,
+        clientOrigin: UNKNOWN_CLIENT_ORIGIN,
+        fullAccessGrant: null,
+      };
+      await service.startSessionInternal(start(threadId), context, {
+        commandId: randomUUID(),
+        readByOthers: true,
+      });
+      await vi.waitFor(() => expect(service.readByOthers(threadId)).toBe(true));
+      const first = (await turn(engine, threadId, 'Go.')).input;
+      expect(first).toContain(INSTRUCTIONS);
+      expect(first).not.toContain('Owner only: hiring list');
+
+      // Another account takes over: a new Session of the same conversation.
+      const { conversationId } = eventStore.conversationForSession(threadId)!;
+      const next = `${threadId}-next`;
+      eventStore.reserveNextConversationSession({
+        conversationId,
+        predecessorSessionId: threadId,
+        proposedSessionId: next,
+        createdAt: new Date().toISOString(),
+      });
+      await service.startSessionInternal(start(next), context, {
+        commandId: randomUUID(),
+      });
+      await vi.waitFor(() => expect(service.readByOthers(next)).toBe(true));
+      expect((await turn(engine, next, 'Go on.')).input).not.toContain(
+        'Owner only: hiring list',
+      );
+
+      // Station dies and starts again (an orderly end would close the Session):
+      // what starts the engine again still says it.
+      const died = service;
+      adapters = ENGINE_FAMILIES.map((family) => new RecordingAdapter(family));
+      service = openService();
+      try {
+        const after = (await turn(engine, next, 'And now?')).input;
+        expect(after).not.toContain('Owner only: hiring list');
+        expect(adapter().startSession).toHaveBeenCalledTimes(1);
+        expect(adapter().startSession.mock.calls[0]![0].metadata).toMatchObject(
+          {
+            [READ_BY_OTHERS_METADATA_KEY]: true,
+          },
+        );
+      } finally {
+        await died.shutdown();
+      }
+    },
+  );
+
+  test.each(ENGINE_FAMILIES)(
+    '%s: what it delegates starts without a private note, and so does what that delegates',
+    async (engine) => {
+      await memory.createNote(
+        'export',
+        { title: 'Owner only: hiring list', body: '' },
+        { kind: 'person', label: 'Project owner' },
+      );
+      const start = (threadId: string, parentSessionId?: string) => ({
+        type: 'start-session' as const,
+        input: {
+          threadId,
+          provider: engine,
+          cwd: tmp,
+          metadata: {
+            projectSlug: 'export',
+            agentSlug: 'agent',
+            userId: LOCAL_OPERATOR_PRINCIPAL_ID,
+            ...(parentSessionId ? { delegation: { parentSessionId } } : {}),
+          },
+        },
+      });
+      const context = {
+        userId: LOCAL_OPERATOR_PRINCIPAL_ID,
+        clientOrigin: UNKNOWN_CLIENT_ORIGIN,
+        fullAccessGrant: null,
+      };
+      const begin = async (
+        threadId: string,
+        parentSessionId?: string,
+        internal: { readByOthers?: true } = {},
+      ) => {
+        await service.startSessionInternal(
+          start(threadId, parentSessionId),
+          context,
+          { commandId: randomUUID(), ...internal },
+        );
+        await vi.waitFor(() =>
+          expect(
+            eventStore
+              .listEvents(threadId)
+              .some((event) => event.method === 'session.started'),
+          ).toBe(true),
+        );
+        return (await turn(engine, threadId, 'Go.')).input;
+      };
+      const [asked, helper, next] = ['asked', 'helper', 'next'].map(
+        (name) => `${name}-${engine}`,
+      );
+      await begin(asked!, undefined, { readByOthers: true });
+      for (const input of [
+        await begin(helper!, asked),
+        await begin(next!, helper),
+      ]) {
+        expect(input).toContain(INSTRUCTIONS);
+        expect(input).not.toContain('Owner only: hiring list');
+      }
+      // The owner's own helpers keep what they had.
+      await begin(`alone-${engine}`);
+      expect(
+        await begin(`alone-helper-${engine}`, `alone-${engine}`),
+      ).toContain('Owner only: hiring list');
+    },
+  );
+
+  test('a channel shared since its run began counts for what the run delegates from then on', async () => {
+    await memory.createNote(
+      'export',
+      { title: 'Owner only: hiring list', body: '' },
+      { kind: 'person', label: 'Project owner' },
+    );
+    const shared = new Set<string>();
+    service.bindChannelReaders((threadId) => shared.has(threadId));
+    const run = await startIn('station-agent', 'export');
+    const delegated = async (threadId: string, from = run) => {
+      await service.startSessionInternal(
+        {
+          type: 'start-session',
+          input: {
+            threadId,
+            provider: 'station-agent',
+            cwd: tmp,
+            metadata: {
+              projectSlug: 'export',
+              agentSlug: 'agent',
+              userId: LOCAL_OPERATOR_PRINCIPAL_ID,
+              delegation: { parentSessionId: from },
+            },
+          },
+        },
+        {
+          userId: LOCAL_OPERATOR_PRINCIPAL_ID,
+          clientOrigin: UNKNOWN_CLIENT_ORIGIN,
+          fullAccessGrant: null,
+        },
+        { commandId: randomUUID() },
+      );
+      return (await turn('station-agent', threadId, 'Go.')).input;
+    };
+    expect(await delegated('before')).toContain('Owner only: hiring list');
+    shared.add(run);
+    expect(await delegated('after')).not.toContain('Owner only: hiring list');
+    // However long the chain: 17 further down still ends in that channel.
+    const chain = async (name: string, top: string) => {
+      let from = top;
+      for (let step = 1; step <= 17; step += 1) {
+        const id = `${name}-${step}`;
+        eventStore.appendEvent({
+          eventId: `${id}:start`,
+          threadId: id,
+          sessionId: id,
+          provider: 'station-agent',
+          method: 'session.started',
+          createdAt: new Date().toISOString(),
+          initialState: 'created',
+          metadata: {
+            projectSlug: 'export',
+            userId: LOCAL_OPERATOR_PRINCIPAL_ID,
+            delegation: { parentSessionId: from },
+            [DELEGATION_PROVENANCE_METADATA_KEY]: 'caller-derived',
+          },
+        } as unknown as CanonicalRuntimeEvent);
+        from = id;
+      }
+      return from;
+    };
+    expect(await delegated('far', await chain('shared', run))).not.toContain(
+      'Owner only: hiring list',
+    );
+    const own = await startIn('station-agent', 'export');
+    expect(await delegated('own-far', await chain('own', own))).toContain(
+      'Owner only: hiring list',
+    );
+    // A check that fails takes away, too.
+    service.bindChannelReaders(() => {
+      throw new Error('store closed');
+    });
+    expect(await delegated('unknown')).not.toContain('Owner only: hiring list');
+  });
+
+  test('a caller cannot claim or drop it: only Station says who reads', async () => {
+    const threadId = 'claimed-by-the-caller';
+    await service.dispatch(
+      {
+        type: 'startSession',
+        input: {
+          threadId,
+          provider: 'claude',
+          cwd: tmp,
+          metadata: {
+            projectSlug: 'export',
+            agentSlug: 'agent',
+            userId: LOCAL_OPERATOR_PRINCIPAL_ID,
+            [READ_BY_OTHERS_METADATA_KEY]: true,
+          },
+        },
+      },
+      { userId: LOCAL_OPERATOR_PRINCIPAL_ID },
+    );
+    expect(service.readByOthers(threadId)).toBe(false);
+  });
+
+  test('the owner’s chat gets no index when somebody else sent its start', async () => {
+    await memory.createNote(
+      'export',
+      { title: 'Owner only: hiring list', body: '' },
+      { kind: 'person', label: 'Project owner' },
+    );
+    sessionCount += 1;
+    const threadId = `sent-by-member-${sessionCount}`;
+    await service.dispatch(
+      {
+        type: 'startSession',
+        input: {
+          threadId,
+          provider: 'station-agent',
+          cwd: tmp,
+          metadata: {
+            projectSlug: 'export',
+            agentSlug: 'agent',
+            userId: LOCAL_OPERATOR_PRINCIPAL_ID,
+          },
+        },
+      },
+      { userId: 'human:tailscale-serve:member@example.test' },
+    );
+    await vi.waitFor(() =>
+      expect(
+        eventStore
+          .listEvents(threadId)
+          .some((event) => event.method === 'session.started'),
+      ).toBe(true),
+    );
+    const input = (await turn('station-agent', threadId, 'Go.')).input;
+    expect(input).toContain(INSTRUCTIONS);
+    expect(input).not.toContain('Owner only: hiring list');
+  });
+
   test("one Project's memory never reaches another Project's Sessions", async () => {
     await memory.createNote(
       'export',
@@ -628,7 +1093,12 @@ describe('a new Session in a Project starts with its brief and memory on every e
     const threadId = 'claude-no-project';
     await service.dispatch({
       type: 'startSession',
-      input: { threadId, provider: 'claude', cwd: tmp, metadata: {} },
+      input: {
+        threadId,
+        provider: 'claude',
+        cwd: tmp,
+        metadata: { userId: LOCAL_OPERATOR_PRINCIPAL_ID },
+      },
     });
     await vi.waitFor(() =>
       expect(

@@ -1,5 +1,7 @@
 // @vitest-environment jsdom
+import { ConnectionsProvider } from '@kontourai/station-connect';
 import type { OrchestrationSessionSummary } from '@kontourai/station-sdk';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
   act,
   fireEvent,
@@ -103,7 +105,16 @@ function renderRow(
       onActivate={vi.fn()}
     />
   );
-  const mounted = render(view({ ...facts, ...override }));
+  const client = new QueryClient();
+  const mounted = render(view({ ...facts, ...override }), {
+    wrapper: ({ children }) => (
+      <QueryClientProvider client={client}>
+        <ConnectionsProvider seedDefault={false}>
+          {children}
+        </ConnectionsProvider>
+      </QueryClientProvider>
+    ),
+  });
   return { ...mounted, item, facts, view };
 }
 
@@ -232,8 +243,8 @@ describe('the inbox row flag for an unconfirmed delivery (#5398)', () => {
     });
     fireEvent.click(await screen.findByRole('button', { name: CHECK }));
     await waitFor(() =>
-      expect(screen.getByRole('status').textContent).toContain(
-        'Station did not receive it.',
+      expect(screen.getByRole('status').textContent).toBe(
+        'The message was not sent.',
       ),
     );
     // The answer settles the outbox message: the next facts list nothing
@@ -242,7 +253,7 @@ describe('the inbox row flag for an unconfirmed delivery (#5398)', () => {
     rerender(view(settled));
     expect(screen.queryByTestId('inbox-row-unconfirmed-flag')).toBeNull();
     expect(toastStore.getSnapshot().map((toast) => toast.message)).toEqual([
-      'Say hello in one short line: Station did not receive it. Retry sends it with the same message key.',
+      'Say hello in one short line: The message was not sent.',
     ]);
   });
 
@@ -295,10 +306,7 @@ describe('the inbox row flag for an unconfirmed delivery (#5398)', () => {
 
   it.each([
     ['started', 'The agent started this message.'],
-    [
-      'not-received',
-      'Station did not receive it. Retry sends it with the same message key.',
-    ],
+    ['not-received', 'The message was not sent.'],
     [
       'indeterminate',
       'Station still can’t confirm it. Open the chat to discard it.',
@@ -342,7 +350,7 @@ describe('the inbox row flag for an unconfirmed delivery (#5398)', () => {
     const check = await screen.findByRole<HTMLButtonElement>('button', {
       name: CHECK,
     });
-    check.focus();
+    act(() => check.focus());
     // Three presses before React renders again, as fast key repeats land.
     act(() => {
       check.click();
@@ -373,7 +381,7 @@ describe('the inbox row flag for an unconfirmed delivery (#5398)', () => {
       [CONVERSATION]: chatState(UNCONFIRMED),
     });
     const check = await screen.findByRole('button', { name: CHECK });
-    check.focus();
+    act(() => check.focus());
     fireEvent.click(check);
     await waitFor(() =>
       expect(screen.getByRole('status').textContent).toBe(
@@ -383,9 +391,14 @@ describe('the inbox row flag for an unconfirmed delivery (#5398)', () => {
     const { unconfirmedDelivery: _gone, ...settled } = facts ?? {};
     rerender(view(settled));
     expect(screen.queryByTestId('inbox-row-unconfirmed-flag')).toBeNull();
-    expect(document.activeElement).toBe(
-      container.querySelector('.inbox-row__open'),
-    );
+    const open = container.querySelector('.inbox-row__open');
+    expect(document.activeElement).toBe(open);
+    // Returning keyboard focus also opens the row’s lazy metadata card.
+    const card = await screen.findByRole('tooltip');
+    expect(
+      card.querySelector('.chat-dock-inbox-hover-card__title')?.textContent,
+    ).toBe(TITLE);
+    expect(document.activeElement).toBe(open);
   });
 
   it('answers that say nothing new are left out of the count', async () => {

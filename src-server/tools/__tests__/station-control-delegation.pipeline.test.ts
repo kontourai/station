@@ -774,6 +774,7 @@ describe('delegation supervision producer pipeline (#2269)', () => {
           async (_conversationId, authority) =>
             canRead(authority) ? detail : null,
         ),
+        ownerWritesInSomebodyElses: vi.fn(() => false),
         currentConversationSessionId: vi.fn(() => 'task-pipeline'),
         reservedConversationHandoff: vi.fn(() => undefined),
         resolveConversationContinuation: vi.fn(async () => ({

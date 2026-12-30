@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { type ComponentProps, useEffect, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { AfterFirstView } from '../../app-shell/AfterFirstView';
 import { idleAfterHomeStartPaint } from '../../app-shell/after-home-paint';
@@ -22,6 +22,7 @@ import { ProjectSidebarApps } from './ProjectSidebarApps';
 import { QuietRow } from './QuietRow';
 import { SidebarAccountControl } from './SidebarAccountControl';
 import './QuietSidebar.css';
+import { Keycap } from '../Keycap';
 
 /**
  * Runs `use` with the route preloader, which loads once Home has painted or a
@@ -40,6 +41,8 @@ const withRoutePreload =
  */
 interface QuietSidebarPartProps {
   hideHeading?: boolean;
+  /** What the Projects heading says about its rows' age. */
+  projectsAge?: ComponentProps<typeof ProjectSidebarApps>['projectsAge'];
   shortcutsFolded?: boolean;
   part: 'new-chat' | 'apps' | 'footer';
   collapsed: boolean;
@@ -208,7 +211,7 @@ function QuietNewChat({
         hint && !collapsed ? (
           <>
             {/* A space, so the words on screen read "New chat Ctrl+T". */}{' '}
-            <kbd className="sidebar__quiet-hint">{hint}</kbd>
+            <Keycap className="sidebar__quiet-hint">{hint}</Keycap>
           </>
         ) : null
       }

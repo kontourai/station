@@ -29,6 +29,7 @@ import {
 } from '@kontourai/station-contracts/provider';
 import type { TenantExecutionContext } from '@kontourai/station-contracts/tenancy';
 import { getRuntimeAuthenticatedRequestPrincipal } from '../../security/runtime-request-security.js';
+import { isOperatorPrincipal } from '../../services/identity/principal-kinds.js';
 import type { OrchestrationService } from '../../services/orchestration/orchestration-service.js';
 import type { SessionActingPrincipal } from '../../services/orchestration/session-authorization.js';
 import {
@@ -36,6 +37,7 @@ import {
   SESSION_LOCAL_PROJECT_ID_REFUSED_METADATA_KEY,
 } from '../../services/orchestration/session-project-identity.js';
 import {
+  callerActsForRecordedOwner,
   STATION_CONTROL_CALLER_TOKEN_HEADER,
   STATION_CONTROL_ORIGIN_AGENT_TOOL,
   STATION_CONTROL_ORIGIN_HEADER,
@@ -133,6 +135,8 @@ export interface StationControlCallerRecordSources {
   delegatedAppearanceOwner?(sessionId: string): string | undefined;
   /** `OrchestrationService.stationControlOwnTaskGrant`. */
   ownTaskGrant?(sessionId: string): string | undefined;
+  /** RD-1: `OrchestrationService.isTurnNarrowed`. Absent, never narrowed. */
+  turnNarrowed?(sessionId: string): boolean;
   /**
    * The metadata the session STARTED with (its first `session.started`).
    * Never the latest `session.configured`: engines publish sparse later
@@ -169,9 +173,26 @@ export function createStationControlCallerRecordResolver(
     const run = stationControlRequestRun(sessionId);
     if (run)
       return {
-        principal: { id: run.principalId, source: 'session-owner' as const },
+        principal: {
+          id: run.principalId,
+          source: 'session-owner' as const,
+          // RD-1: as for a session, only the operator's run narrows.
+          ...(run.narrowed && isOperatorPrincipal(run.principalId)
+            ? { narrowed: true as const }
+            : {}),
+        },
       };
-    const principal = sources.actingPrincipal(sessionId);
+    const acting = sources.actingPrincipal(sessionId);
+    // RD-1: the operator's work running now was sent from a device without
+    // owner standing. Another person's session is held to their own roles
+    // already, so only the operator's narrows.
+    const principal =
+      acting &&
+      !acting.narrowed &&
+      isOperatorPrincipal(acting.id) &&
+      sources.turnNarrowed?.(sessionId) === true
+        ? { ...acting, narrowed: true as const }
+        : acting;
     const appearanceOwnerId = sources.delegatedAppearanceOwner?.(sessionId);
     // Only for a Session that acts for no one: a principal needs no grant.
     const ownTaskId = principal ? undefined : sources.ownTaskGrant?.(sessionId);
@@ -233,9 +254,13 @@ export function createStationControlCallerRecordResolver(
  * principal or project differently.
  */
 export function stationControlCallerRecordSources(runtime: {
+  // RD-1: `isTurnNarrowed` is required, so every composition passes the
+  // turn's standing; left out, an agent would act with full standing.
   orchestrationService: Pick<
     OrchestrationService,
-    'resolveSessionActingPrincipal' | 'firstStartedMetadataOfThread'
+    | 'resolveSessionActingPrincipal'
+    | 'firstStartedMetadataOfThread'
+    | 'isTurnNarrowed'
   > &
     Partial<
       Pick<
@@ -262,6 +287,8 @@ export function stationControlCallerRecordSources(runtime: {
       runtime.orchestrationService.resolveSessionActingPrincipal(sessionId),
     ownTaskGrant: (sessionId) =>
       runtime.orchestrationService.stationControlOwnTaskGrant?.(sessionId),
+    turnNarrowed: (sessionId) =>
+      runtime.orchestrationService.isTurnNarrowed(sessionId),
     delegatedAppearanceOwner: (sessionId) =>
       runtime.orchestrationService.delegatedAppearanceOwner?.(sessionId),
     startedMetadata: (sessionId) =>
@@ -349,6 +376,7 @@ function resolveVerifiedStationControlCaller(
           principal: stationControlCallerPrincipal(
             record.principal.id,
             record.principal.source,
+            record.principal.narrowed === true,
           ),
         }
       : {}),
@@ -476,10 +504,13 @@ export function isAgentOriginatedRequest(request: Request): boolean {
  */
 export function createAgentDispatchActorResolver(
   resolveRecord?: StationControlCallerRecordResolver,
-): (
-  request: Request,
-) =>
-  | { readonly kind: 'verified'; readonly principalId: string }
+): (request: Request) =>
+  | {
+      readonly kind: 'verified';
+      readonly principalId: string;
+      /** RD-1: the caller's own turn was sent without owner standing. */
+      readonly narrowed?: true;
+    }
   | { readonly kind: 'unattributed' }
   | undefined {
   return (request) => {
@@ -491,10 +522,16 @@ export function createAgentDispatchActorResolver(
     );
     // #6067: a chat's default tools never start work that acts for the
     // person. Every child of such a caller is agent-started.
+    // RD-1: a caller whose turn was sent without owner standing still acts
+    // for its owner, and so does its child, narrowed for the child's life.
     return caller?.assurance === 'bound' &&
       caller.defaultSet !== true &&
-      caller.principal?.elevationEligible
-      ? { kind: 'verified', principalId: caller.principal.id }
+      callerActsForRecordedOwner(caller.principal)
+      ? {
+          kind: 'verified',
+          principalId: caller.principal.id,
+          ...(caller.principal.narrowed ? { narrowed: true as const } : {}),
+        }
       : { kind: 'unattributed' };
   };
 }

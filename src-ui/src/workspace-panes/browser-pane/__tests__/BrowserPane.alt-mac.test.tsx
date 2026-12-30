@@ -86,6 +86,7 @@ test('macOS Alt+Left and Alt+Right stay with the address field', async () => {
           }
         >
           <BrowserPane
+            paneKey="pane-1"
             projectSlug="alpha"
             target={{ kind: 'session', browserSessionId: sessionId }}
             onAttach={() => {}}

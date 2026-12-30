@@ -72,15 +72,14 @@ rejects new uses.
 On a phone, `Dialog` defaults to a bottom sheet that leaves a gap above the
 panel. Pane-host text prompts use that sheet. File rename and independent review
 use the `modal-overlay` and `modal-dialog` classes to stay inset and centered.
-Chat settings also stays centered with `modal-overlay` and its own compact
-panel. Both placements use shared visual-viewport containment and a scrollable
+That placement uses shared visual-viewport containment and a scrollable
 body. If a file or pane-host prompt fails to load, its dialog
 offers Retry and Cancel. Escape also cancels, and dismissal returns focus to
 the invoking control when it is still present.
 
 The [modal-family ceiling](../../scripts/state-primitives-baseline.json) is
-two. New Chat and New Project still use modal class families. Chat settings,
-text prompts and independent review use `Dialog`.
+two. New Chat and New Project still use modal class families. Text prompts
+and independent review use `Dialog`.
 Add machine, Import skills and Editor add also use its shared body classes.
 
 Use `startFull` on a dismissible `Dialog` whose phone form should open at full
@@ -118,6 +117,11 @@ and a sheet preserves the selected control. Change the policy when a new
 step needs a different focus target. For example, device approval uses
 `always` for number entry and `panel` when a mismatch replaces the form.
 Closing still returns focus to the original opener when it remains available.
+
+When a loading dialog gives way to its contents, the replacement inherits
+the opener if focus fell back to the page body. An explicit return target or
+another focused control takes precedence. Escape during loading returns focus
+to the opener and leaves no saved target for a later opening.
 
 Compact composer popovers may opt into `preserveComposerFocus`. If a pointer
 press leaves the draft textarea focused, the surface opens without moving focus
@@ -188,8 +192,7 @@ matching direct-child controls a 44px minimum, under the phone-width query
 only. A wide touch tablet does not match that query; a control that needs the
 floor there declares it itself under `(hover: none)`. Use the existing block in
 `index.css` for a control styled by the entry sheet (today the send-blocked
-line's Remove attachments and the queued-retry Discard the composer repeats in
-a short dock). The transcript notice actions such as Retry and Discard take
+line's Remove attachments). The transcript notice actions such as Retry and Discard take
 their 44px width from the same block: their look loads later with chat.css and
 sets no width. Use the feature's own sheet for a control styled by a lazily
 loaded chunk, which lands later in the cascade (today the Diff tools in the
@@ -256,10 +259,12 @@ A flick up opens Full, a moderate flick down moves down one level and never
 closes an open dock, and a fast flick down collapses it. The resize grip's
 arrow keys move one level for keyboards and assistive technology.
 
-The web update and offline reading actions take their own rows above the
-workspace. A full phone dock leaves those rows visible. On a short touch
-screen, the open dock covers the toolbar and can use the rows' space while
-the keyboard is open. See [offline reading](../design/offline-outbound-queue.md).
+The web update notice has its own row above the workspace. A full phone dock
+leaves it visible. On a short touch screen, the open dock covers the toolbar
+and can use the notice's space while the keyboard is open. Losing the
+connection adds no row. The **Offline** button opens the Station menu, where
+**Read saved copies** appears if copies are available. See
+[offline reading](../design/offline-outbound-queue.md).
 
 An open Project room gives up the height of any row that appears above it and
 takes it back when the row leaves, so its message box stays whole above the
@@ -291,8 +296,11 @@ maximized, however it was maximized: the level, or on a computer the exact
 height it was dragged to. Restore never closes the dock; hiding it is the
 chevron's job, so a dock maximized from its bar restores open. The chevron
 points the way the dock will move: toward its edge while open, back out while
-collapsed. A navigation restore is separate: it returns a maximized dock to its
-docked size and leaves it open.
+collapsed. On a desktop with **Chat workspace** on there is no chevron: the top
+bar's toggles show and hide a panel
+([panel header](../design/placement.md#the-panel-header-on-a-desktop)).
+A navigation restore is separate: it returns a maximized dock to its docked
+size and leaves it open.
 
 Every `ResponsiveDialogSurface` declares `layer="dialog"`, `"popover"` or
 `"system"`. [The token scale](../../src-ui/src/tokens.css) includes dock,
@@ -309,6 +317,12 @@ launcher and mobile task context also portal to the dialog layer. A menu opened 
 toolbar's right end opens into their column; its dismiss backdrop stays below
 them. A modal dialog supersedes notification chrome. A notice clears the
 app toolbar and a full-screen Chat bar (`--notice-chat-bar-clearance`).
+Keep page header actions reachable even when hovering pauses a toast. In
+Project settings, measure the first row below the Project bar. A toast sits
+below Save and Discard on desktop and beside the Settings link on a phone
+when the browser can measure it. While a toast is present, the phone form
+leaves scroll padding for keyboard focus to clear a wrapped warning.
+Approval panels keep the full width.
 When an open bottom dock covers the toolbar on a short touch screen,
 measure from the bottom of the Chat bar alone (`--notice-chat-edge`).
 If the [notification stack](../design/notification-delivery.md) fails to
@@ -360,15 +374,9 @@ the phone shell but shows its list beside the detail; see
 [Foldable displays](#foldable-displays).
 
 Content whose room depends on the dock rather than the window measures the
-dock. The session context card beside the Chat transcript
-([sessionContextCardModel.ts](../../src-ui/src/components/chat-dock/sessionContextCardModel.ts))
-reads the transcript column's width (the conversation surface less any column
-beside the transcript in it, such as an open Chat inventory aside) with a
-`ResizeObserver` and shows only when the transcript keeps its 640px floor
-beside it, so opening the inventory folds the card behind its chip (#3882);
-while the inventory is open the aside gives way first, down to its 16rem
-minimum, so the transcript keeps 640px wherever the surface has room for
-both. ChatDock uses `SplitPaneCompanion`'s opt-in `inspection` slots for the
+dock. Opening Details beside the Chat transcript keeps the transcript's 640px
+floor (#3882); the inline session context card that once measured that room is
+retired. ChatDock uses `SplitPaneCompanion`'s opt-in `inspection` slots for the
 transcript and its lazy inspection portal. `containerFit` lets the shared
 primitive cover the local surface below their combined 895px fit threshold;
 content in the support slot marks its root with `data-companion-content`.
@@ -450,18 +458,19 @@ its available controls. **Snooze** opens the time choices. **Mark done**
 offers Undo. The controls share the row’s height with its content so that
 wrapped labels stay inside the row.
 
-With **Chat workspace** on, editable chats on this Station in Chats offer **More →
-Work** and **Jump to a turn…**. Work uses the inline inspector on wide screens
-and the same full-height sheet as Usage on phones. A jump closes the sheet.
+With **Chat workspace** on, editable chats on this Station in Chats offer **Jump
+to a turn…** in **More**, and **Details** holds the chat's Work. Details uses the
+inline inspector on wide screens and, on phones, a sheet that opens at its
+content's height (it opens short, sections folded) and drags to full height.
+A jump closes the sheet.
 
-The classic chat header's **⋯** menu holds **Chat inventory** (the full reader) and
-**Browse turns** on desktop and phones; the **This chat** card's footer link
-opens the compact inventory beside the transcript. Keeping secondary actions there avoids wrapping the
-phone header onto a second line (#4192). This is separate from the compact Basis/answer inspection described
-above. Selecting a row reveals detail inline within the existing scrollable
-reader. Closing the full reader returns focus to the menu button. Closing the
-compact inventory restores focus to the **This chat** chip, then to the card's
-**Chat inventory** button when the card has room again.
+The classic chat header's **⋯** menu holds **Browse turns** on desktop and
+phones, and its Details control (⌘I) opens one **Details** sheet with Setup,
+Usage and Work; on a phone the Chat actions sheet offers the same Details row.
+Keeping secondary actions there avoids wrapping the phone header onto a second
+line (#4192). Selecting a Work row reveals detail inline within the sheet's
+scrollable body, and closing the sheet returns focus to the control that opened
+it.
 
 ### Coding tools on phones
 
@@ -574,49 +583,66 @@ Station type roles to the published Kontour UI tokens: inside the sheet
 `--st-label` reads `--k-text-sm`, `--st-meta` and `--st-body` read `--k-text-md`
 (14px), action-menu labels use `--k-text-lg` (18px), and shared sheet headings,
 the shared `Dialog`'s title included, use `--k-text-xl` (22px). That includes
-the Chat settings and Agent & model sheet titles, which their own rules would
+the Agent & model sheet title, which its own rules would
 otherwise set at a body size. A sheet's menu
 rows are at least 44px tall and their labels start on the heading's left edge,
 in the composer's menus as in the chat menu. Those kit tokens follow the
 person's Text size like the roles do. Desktop density remains owned by each surface; the
 person's Comfortable or Compact choice sets only the base text tokens and
 never shrinks a touch target ([density and motion](theming.md#density-and-motion)).
-With the Chat workspace preview off, Chats list cards allow two lines for the title. The
-metadata reads project first, then agent, as it does on Home. The status
-column shows elapsed time, a scheduled time, or recency. On Chats, Inbox and
-Home rows, an active turn uses compact elapsed time such as `1m` or `1h 34m`.
-A running row with no recorded start leaves the time slot blank. On phones,
-this also applies to sub-agent work without an open turn. When the watchdog
-detects silence, the status reads **No progress** and the time slot shows
+On Home, the metadata reads project first, then agent, and the status column
+shows elapsed time, a scheduled time, or recency. On Chats, Inbox and Home rows,
+an active turn uses compact elapsed time such as `1m` or `1h 34m`.
+A running row with no recorded start leaves the time slot blank. Sub-agent
+work without an open turn shows its last activity instead, on phones and
+desktop alike. The compact Inbox row shows `5m` for an update five minutes
+ago. Its accessible name says `5m ago` so the time is distinct from a running
+turn’s duration. When the watchdog detects silence, the status reads **Quiet**
+and the time slot shows
 elapsed and quiet time, as in `34m · quiet 5m`. If only the start of silence
-is known, the slot shows `quiet 5m`. The hover card shows the same durations
-as the row. Screen readers get the durations in words.
+is known, the slot shows `quiet 5m`. Where the word stands right beside the
+time, as in the hover card, only the quiet time follows it: `Quiet · 5m`. Screen readers get the durations in words.
 
-With the Chat workspace preview on, Chats rows put the project and run time
-above a title that can wrap to two lines. The chat’s recorded Station, a
-branch that differs from its recorded comparison base, and a failure reason
-appear below the title when available. On desktop, open **Row details** from
-the Chats toolbar. On phones, find the same choices under **Actions for
-Chats**. These choices control the indicators at the lower right and are
-saved on this device. Issues and browser tabs are optional reads and start
-off. Approvals and swipe actions remain in the phone list. With the preview
-on or off, a Chats row's approval that can be answered there folds to one
+Every chat and Task has one row, in the Chats list on every screen and in the
+sidebar: the project, the state and the time above the name, and the agent's icon
+beside the name, which can wrap to two lines. A screen reader hears the name
+first and the agent by name. Holding a row on a phone shows the agent's name
+beside **1 selected**. A state has its word beside the time. Three states show
+less: a working chat shows its turning mark, an idle one its age, and a row under
+a heading that already says the word shows the mark. A run that has reported
+nothing for a while says so once, with how long: **Quiet · 4m**. The word stays under
+**Pinned** and **Earlier**, in the sidebar and in search results. The chat’s
+recorded Station, a branch that differs from its recorded comparison base, and a
+failure reason appear below the title when available. In dark, a phone's row is a
+card one step lighter than the list. On desktop, find **Row details** in the
+Chats list's filter menu. On phones, find the same choices under **Actions for
+Chats**. They control the agent's icon and the indicators at the lower right, and
+are saved on this device. Issues and browser tabs are optional reads and start
+off. A Chats row's approval that can be answered there folds to one
 line, the request's summary and a **Review** toggle at least 44px tall, below
 the row's primary action; **Review** unfolds the request and its decisions. A
 read-only row, or one without displayable request content, shows no decision
 controls; the row opens the chat.
 
 A task opens from its row. Its work-chat disclosure stays separate. A desktop row's ⋯ menu
-appears on hover or keyboard focus. Open Search from its icon or the narrow header menu. **New chat** floats below the Chats list, which ends above it so no row scrolls under it. This list replaces the title-triggered Chats and tasks sheet
+appears on hover or keyboard focus. Open Search from its icon or the narrow header menu. **New chat** floats over the Chats list, which runs to the bottom: only the button covers a row, and the list keeps room at its end so the last row scrolls clear of it. This list replaces the title-triggered Chats and tasks sheet
 and shares the desktop Chats list's scope and history preferences. It stays mounted
 behind a conversation, retaining its search and list position. While reading a
 chat, **Chats** in Chat actions opens the same list. The phone dock centers
 **Chats** whenever its collapsed bar names the list, with or without a chat open
-behind the list, and aligns it left as the dock opens. **Browse all conversations**
-opens the saved conversation list.
+behind the list, and aligns it left as the dock opens.
 Project choice belongs to the start composer on phone and desktop; the dock
 header has no project picker, including while empty or showing Chats.
-The desktop inbox and collapsed dock bar share
+With Chat workspace on, a computer's closed bottom panel keeps its tab bar by
+default. **Hide this bar** leaves a corner button, also used with Chat workspace
+off ([RegionChromeBar](../../src-ui/src/workspace-panes/RegionChromeBar.tsx)).
+Chats shows one mark for the highest priority among chats that need you, working
+chats and unread replies, in that order. The corner button takes no row.
+The page keeps `--closed-dock-size` free at its end,
+so whatever is under the button scrolls clear of it, and a page that fills its
+height ends above it. Above a page's Save bar it moves up. Drag it up, or press it,
+to open the dock.
+The desktop inbox and the phone's dock bar share
 [NewChatAction](../../src-ui/src/components/NewChatAction.tsx).
 An open desktop dock or visible full-screen Chat pane with no conversation
 shows the [start composer](../design/chat-composer.md) directly. The composer
@@ -638,10 +664,10 @@ beside a separate Talk control. The bar sits a small inset in from the screen ed
 Queue or Steer above the draft. Without the Chat workspace preview, a Project chat offers **Open in Chats**, which opens that chat on the Chats page: the desktop header keeps a button for it, and a phone's chat menu lists it. With the preview on it is not offered; a plugin layout that owns the chat keeps its own entry.
 The new-chat composer's controls are one row at every width from 320px:
 Attach, voice and More, then Agent & model, then Start with its whole label.
-Agent & model gives up its width first: it shows the model's short name
-(**GLM-5.4** for `zai-coding-plan/GLM-5.4`), and where even that does not fit
-it shows its marks alone and the location line under the box says **Uses** and
-the model. A removable chip, a second start action or **Sign in and start**
+Agent & model shows the Agent above the short model name in a narrow bar
+(**GLM-5.4** for `zai-coding-plan/GLM-5.4`). Where the names cannot fit,
+the marks and caret still open the picker. The accessible name keeps the
+full selection. A removable chip, a second start action or **Sign in and start**
 moves the start actions to a second row
 ([design](../design/chat-composer.md)). Targets remain at least 44px; picker menus are edge
 sheets on phones with their own
@@ -708,15 +734,18 @@ On a phone the Station chip shows its dot and a chevron, with a warning triangle
 in place of the dot while the Station has a notice. In words it says only
 **Offline** and a **Busy** that lasts three failed checks; its
 accessible name carries the Station's name and any state word. The app wordmark
-wraps away whole before the chip yields space, and the home logo stays. Up to
-480px wide, a state said in words takes the place of the logo and of the page's
-name; the words then shorten before any button leaves the screen.
+wraps away whole before the chip yields space, and the home logo stays. The chip
+keeps the word's room free while it has nothing to say, and shows the word whole
+and without the chevron, so no button moves when the connection drops. A page's
+name gets the room that is left: about eight letters or more, otherwise it isn't
+shown. The width decides that, not the connection.
 Holding the Station chip reveals the full name. The Inbox badge shows `9+`
 above nine, and the button's accessible name states the exact count.
 
 Reserve space for the toolbar actions before sizing the breadcrumb. On direct
 pane routes up to 480px wide, the Project link sits above the pane title. Long
-names can truncate within that space. The account button stays fully visible
+names can truncate within that space, and leave it where fewer than about eight
+letters would fit. The account button stays fully visible
 and its accessible name includes the displayed initials when the account
 preview is on.
 
@@ -848,27 +877,74 @@ success.
 
 ### Context menus and holds
 
-A right-click, the keyboard's context-menu key, or a touch hold on an item opens
-the menu that item already has. It adds no item actions that are not reachable
-another way. An item with a `⋯` opens that same menu through the
-`handleRef` on [`ActionOverflowMenu`](../../src-ui/src/components/ActionOverflowMenu.tsx)
-(pull request rows; chat messages through their own `⋯` menus in
-[`TurnActionsMenu`](../../src-ui/src/components/chat/TurnActionsMenu.tsx)).
-An item with no `⋯`, such as a file in the tree, opens a
-[`ContextMenu`](../../src-ui/src/components/ContextMenu.tsx) at the pointer, on
-the layer above whatever hosts the item. In **Files**, focus a file or folder
-and press **Shift+F10** to open its actions. **Escape** returns focus to the
-row. In the phone Chats list, a hold selects the row. Elsewhere a phone inbox
-row's hold opens its Details sheet.
+A right-click opens the item's own menu at the pointer. The menu key or
+Shift+F10 opens it from the keyboard. Keep existing touch gestures, including
+text selection and scrolling. Only wire a hold where the item already uses one.
+There are four ways to connect a menu.
+
+- **The item has a `⋯`.** Give
+  [`ActionOverflowMenu`](../../src-ui/src/components/ActionOverflowMenu.tsx) a
+  `handleRef` and call its `open(point)` from the gesture: automations, pull
+  request rows and the Task title. The keyboard has no
+  point, so the menu opens at the `⋯`; closing returns focus there. Chat
+  messages open their own `⋯` menus
+  ([`TurnActionsMenu`](../../src-ui/src/components/chat/TurnActionsMenu.tsx)).
+- **A list draws the row in its own loop.** Mark the row or card
+  `data-row-menu` and the `⋯` inside it answers a right-click and the menu key.
+  It adds no touch hold. `PageRow` is marked already; Task outputs, Library
+  files, saved themes and notification toasts mark theirs.
+- **The item has no `⋯` to open.** Task cards, agents and Inbox messages pass
+  their actions to [`useItemContextMenu`](../../src-ui/src/components/ItemContextMenu.tsx).
+  The hook returns the gesture and the menu. The keyboard opens it under the
+  focused control and focus returns there. Pass no actions when the item only
+  opens so the platform keeps the gesture.
+- **The item places its own menu**, such as an inbox row or a file in the tree:
+  render `ContextMenu` at the point.
+
+On desktop, Inbox rows, Task cards and marked rows can preload
+[`RowMenuCommands`](../../src-ui/src/components/RowMenuCommands.tsx) on mouse
+movement. That module builds the link commands and grouped rows and reads the
+buttons beside a row’s `⋯`. If the user opens the menu first,
+[`MenuLoad`](../../src-ui/src/components/MenuLoad.tsx) keeps the original
+pointer or keyboard position while the commands load.
+Escape cancels that opening. If loading fails, Retry appears in the same place.
+The row's `⋯` button works immediately, even when the download fails.
+
+A right-click menu starts with what people most often do with the item, even
+when the item has a button for it, and ends with what removes it. It never holds
+only a dangerous action. `ActionRow` marks its buttons `data-row-buttons`, and
+the menu lists them above the `⋯` rows (`rowButtons`). A row with a `handleRef`
+passes its own first action as `open`'s second argument. Mark a plain button that
+deletes `data-danger`. Allow and Deny stay on their card, never in a menu.
+
+An item's menu may repeat an action from the item's own page. Your own agent
+offers its page's Chat, Duplicate and Delete, and a Task card offers the Task
+header's moves and Copy link. Reuse the action's owner, so its limits and its
+confirmation come with it: Task moves are `taskStatusMoves` and
+`useTaskStatusMove`. A phone inbox row's hold opens its Details sheet; in the
+phone Chats list it selects the row.
+
+Escape closes the menu and returns focus without choosing an action. An outside
+press or a wheel gesture on the backdrop closes a menu opened at a point. A
+right-click elsewhere closes it and opens that item's menu instead.
+
+macOS raises no `contextmenu` for the menu key or Shift+F10.
+[`ContextMenuKey`](../../src-ui/src/components/ContextMenuKey.tsx) raises one on
+the focused element there, once for the app. A field and the terminal keep the
+key, and **Files** handles it itself. A Project row handles the key even before
+the app listener loads. It saves a right-click, a menu key or a hold on the
+Project button while its actions load. Escape or an outside press cancels the
+request. A second right-click opens the menu at the new point.
 
 Wire the gesture with
 [`useContextMenuGesture`](../../src-ui/src/hooks/useContextMenuGesture.ts).
 Only a finger or pen can hold (500ms, cancelled by 8px of movement or a scroll).
-Until that finger lifts it can do nothing else, wherever it lands: what the hold
-opened can move the page, and the platform hit-tests its own long press and the
-click of the lift afresh, so either could act on another item. The hook takes
-both at the document. The guard ends with that click, with the next press or
-key, or 700ms after the lift, so a deliberate tap on the menu acts. A press
+Opening the menu can move another item under the finger. The hook catches the
+platform's long press and the click from the lift at the document. It also
+blocks the first compatibility `mousedown` after that pointer lifts so the
+backdrop cannot take focus and dismiss the menu. The guard ends on the click,
+the next `pointerdown` or key press, or 700ms after the lift. A deliberate tap
+or mouse press on the menu therefore works immediately. A press
 inside what the item opened never starts a hold on the item, and a right-click
 there is that surface's own. The platform's long-press `contextmenu` for the
 same hold reopens the menu, which Chromium's long-press can close by moving
@@ -877,9 +953,16 @@ idempotent. While a finger is down on
 an item with a hold, the hook refuses the platform's drag and text selection there:
 Android starts a draggable row's drag just before the hold completes and cancels
 the touch. A mouse on the same device still drags. Set `touchHold: false` on mostly
-selectable text: chat messages open their menu only on a mouse right-click,
-because a held finger there selects text. `useLongPress` is a different
+selectable text: chat messages and Inbox messages open their menu only on a
+mouse right-click, because a held finger there selects text. `useLongPress` is a different
 gesture: one control whose click it owns, plus a second act behind a hold.
+
+Links in messages and descriptions keep the browser's menu. Mark only the
+link that opens the row itself with `data-item-link`. A right-click on that name
+opens the row's menu just as it does on the surrounding space. Chat, Task and
+Project rows use `useRowLinkActions` for Open in a new tab and Copy link when
+the item has a local browser route. Shift+right-click still opens the browser's
+menu.
 
 [`wantsNativeContextMenu`](../../src-ui/src/lib/native-context-menu.ts) leaves
 three cases to the platform: Shift held on a mouse right-click (`button === 2`),
@@ -889,10 +972,10 @@ Android's WebView sends a buttonless one, just outside the selected text, when
 a selection-handle drag ends. Refusing it would hide the selection toolbar
 (Copy, Share, Cite) until the next long-press. The terminal opens its own
 menu (Copy, Paste, Add to chat) and the guard leaves a menu it already
-answered alone. Files handles Shift+F10 directly because macOS browsers may
-omit the keyboard context menu event. Controls that rely on that event
-expect `button: 0`, which jsdom tests assume and no desktop WebView run has
-confirmed. In the Tauri apps,
+answered alone. Because the Shift case requires
+the right mouse button, Shift+F10 opens Station's menu. On macOS that was
+checked in Chromium; elsewhere it rests on keyboard-raised events reporting
+`button: 0`, which jsdom tests assume and no desktop WebView run has confirmed. In the Tauri apps,
 [`NativeContextMenuGuard`](../../src-ui/src/components/NativeContextMenuGuard.tsx)
 refuses every other right-click that no control claimed. Without it the
 WebView would offer Reload and, in nightly and dev builds, Inspect Element.
@@ -900,7 +983,9 @@ Shift+right-click is the deliberate route to the inspector. A link to another
 origin gets the guard's one menu of its own: Open link (a click on the link, so
 it routes the way a left-click does) and Copy link. A browser tab keeps the
 browser's own menu. The behavior is covered in jsdom by the
-`*.contextMenu.test.tsx` suites, `NativeContextMenuGuard.test.tsx`, and the hold
+`*.contextMenu.test.tsx` suites, `itemContextMenu.test.tsx`,
+`rowContextMenus.test.tsx`, `ContextMenuKey.test.tsx`,
+`NativeContextMenuGuard.test.tsx`, and the hold
 cases in `useContextMenuGesture.test.tsx`, `FileTreePanel.test.tsx`,
 `InboxRow.test.tsx` and `InboxRow.touchHold.test.tsx`, and was rendered in
 Chromium. `phone-chats-list.browser.test.tsx` holds rows with Chromium's touch
@@ -968,8 +1053,9 @@ its title in the bar; tap the title to resume it.
 A collapsed Chats list still offers Chats and New chat.
 In Chats, the down arrow collapses the dock. In chat, Back returns to Chats
 or, when reading a subagent, to its parent. Back wears one mark about the chats
-behind the one on screen: a green dot while any of them is working, and the
-number with unread replies. The same facts are its description.
+behind the one on screen, without a number: a full dot when one needs the
+person, else the turning ring while one is working, else an empty ring for
+unread replies. All of it, with the numbers, is its description.
 The first time a chat opens, its title, the line under it and Back show while the
 rest of the bar loads
 ([`PendingMobileHeader`](../../src-ui/src/components/chat-dock/PendingMobileHeader.tsx)).
@@ -977,8 +1063,8 @@ The controls' space is kept, so nothing moves when they arrive.
 
 Chats floats **New chat** above the list. At narrow widths the Chats menu also
 holds Search and Filter. Filters combine Station, Project and status. Hold a conversation or
-choose **Select conversations** to select rows. The tray offers Snooze and
-Mark done; Mark done settles or dismisses each row as a single row would, and
+choose **Select conversations** to select rows. The tray offers Snooze,
+Mark done and Pin; More holds Details, the IDs and Delete…. Mark done settles or dismisses each row as a single row would, and
 its notice offers one Undo (and ⌘Z) for them all.
 Starting or ending a selection moves no row
 ([`inboxSelectionStill.ts`](../../src-ui/src/components/chat-dock/inboxSelectionStill.ts)):

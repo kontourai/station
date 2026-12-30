@@ -376,13 +376,13 @@ test.describe
       ).toContainText(messageMarker);
       await operator.getByRole('tab', { name: 'Plan', exact: true }).click();
       await operator
-        .getByRole('button', { name: 'Edit brief', exact: true })
+        .getByRole('button', { name: 'Edit plan', exact: true })
         .click();
       const savedBrief = operator.waitForResponse(
         `**/api/tasks/${encodeURIComponent(sharedTask.id)}/room/batches`,
       );
       await operator
-        .getByRole('textbox', { name: 'Task brief', exact: true })
+        .getByRole('textbox', { name: 'Plan', exact: true })
         .fill(documentMarker);
       const saved = await savedBrief;
       expect(saved.status()).toBe(200);
@@ -795,7 +795,7 @@ test.describe
           .click();
         await devices
           .getByRole('radio', {
-            name: /Use guest\.commenter’s Project access/,
+            name: /guest\.commenter’s device/,
           })
           .check();
         await devices
@@ -870,7 +870,7 @@ test.describe
           await expect(guest.getByText(documentMarker)).toBeVisible();
           await guest.getByRole('tab', { name: 'Chat', exact: true }).click();
           await expect(guest.getByText(messageMarker)).toBeVisible();
-          await guest.getByRole('tab', { name: 'Brief', exact: true }).click();
+          await guest.getByRole('tab', { name: 'Plan', exact: true }).click();
           await expect(guest.getByText(documentMarker)).toBeVisible();
         };
 
@@ -1276,8 +1276,8 @@ test.describe
           capture,
           expectEndAction,
         );
-        await viewer.getByRole('tab', { name: 'Brief', exact: true }).click();
-        await guest.getByRole('tab', { name: 'Brief', exact: true }).click();
+        await viewer.getByRole('tab', { name: 'Plan', exact: true }).click();
+        await guest.getByRole('tab', { name: 'Plan', exact: true }).click();
         const checkPicker = async (
           button: Locator,
           page: 'project' | 'projects',
@@ -1342,7 +1342,7 @@ test.describe
           await projectRow.press('Enter');
           await taskRow.press('Enter');
           await expect(
-            guest.getByRole('tab', { name: 'Brief', exact: true }),
+            guest.getByRole('tab', { name: 'Plan', exact: true }),
           ).toHaveAttribute('aria-selected', 'true');
           await expect(guest.getByText(documentMarker)).toBeVisible();
           await expect(replyBox).toBeEditable();
@@ -1393,14 +1393,14 @@ test.describe
         await replyBox.focus();
         await operator.getByRole('tab', { name: 'Plan', exact: true }).click();
         await operator
-          .getByRole('button', { name: 'Edit brief', exact: true })
+          .getByRole('button', { name: 'Edit plan', exact: true })
           .click();
         const updated = 'The rollout is now scheduled for Friday at 11 am.';
         const committed = operator.waitForResponse(
           `**/api/tasks/${encodeURIComponent(sharedTask.id)}/room/batches`,
         );
         await operator
-          .getByRole('textbox', { name: 'Task brief', exact: true })
+          .getByRole('textbox', { name: 'Plan', exact: true })
           .fill(updated);
         expect(await (await committed).json()).toMatchObject({
           data: { kind: 'committed', text: updated },
@@ -1567,7 +1567,7 @@ test.describe
             page.getByRole('textbox', { name: 'Reply to this Task' }),
           ).toHaveCount(0);
           await expect(
-            page.getByRole('tab', { name: 'Brief', exact: true }),
+            page.getByRole('tab', { name: 'Plan', exact: true }),
           ).toHaveCount(0);
           await expect(
             page.getByRole('button', { name: 'Refresh', exact: true }),

@@ -1,6 +1,9 @@
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import type { WorktreeOutputSettlement } from '@kontourai/station-contracts/workspace-isolation';
+import type {
+  WorktreeCleanupPreservation,
+  WorktreeOutputSettlement,
+} from '@kontourai/station-contracts/workspace-isolation';
 import { afterEach, describe, expect, test } from 'vitest';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { WORKTREE_OUTPUT_SETTLEMENTS_MIGRATION } from '../../../domain/migrations/029-worktree-output-settlements.js';
@@ -194,11 +197,28 @@ describe('a database made by the first build of migration 029 (#4771)', () => {
       await events.close();
     });
     const store = events.worktreeOutputSettlementStore();
-    expect(store.readCleanupPreservation('old')).toBe('submodules');
-    store.recordCleanupPreservation('config', 'unsafe-config');
-    store.recordCleanupPreservation('status', 'status-unavailable');
-    expect(store.readCleanupPreservation('config')).toBe('unsafe-config');
-    expect(store.readCleanupPreservation('status')).toBe('status-unavailable');
+    expect(store.readCleanupPreservation('old')).toEqual({
+      reason: 'submodules',
+    });
+    store.recordCleanupPreservation('config', { reason: 'unsafe-config' });
+    store.recordCleanupPreservation('status', { reason: 'status-unavailable' });
+    expect(store.readCleanupPreservation('config')).toEqual({
+      reason: 'unsafe-config',
+    });
+    expect(store.readCleanupPreservation('status')).toEqual({
+      reason: 'status-unavailable',
+    });
+    const unsaved: WorktreeCleanupPreservation = {
+      reason: 'unsaved-work',
+      unsaved: { files: 2, commits: 1, names: ['.env'], ignored: 1 },
+    };
+    store.recordCleanupPreservation('status', unsaved);
+    expect(store.readCleanupPreservation('status')).toEqual(unsaved);
+    // Its numbers belong to that reason only.
+    store.recordCleanupPreservation('status', { reason: 'submodules' });
+    expect(store.readCleanupPreservation('status')).toEqual({
+      reason: 'submodules',
+    });
   });
 
   test('a malformed stored owner is dropped, never judged', () => {

@@ -25,7 +25,7 @@ export const DECISION_SURFACES = [
   'attention-approval-actions', // AttentionCard: ApprovalActions
   'permission-request-modal', // PermissionRequestModal
   'mcp-tool-call-approval', // MCPToolUIFrame: pending call confirm
-  'approval-toast', // NotificationContainer: approvals, pairing requests, any notification with a command
+  'approval-toast', // NotificationContainer: pairing requests, any notification with a command
   // Task and agent requests
   'peer-request-decision', // AttentionCard: PeerRequestDecisionActions
   'needs-input-reply', // NeedsInputReply
@@ -45,7 +45,7 @@ export const DECISION_SURFACES = [
   // Sharing review
   'task-sharing', // ProjectTaskSharingControl
   'account-sharing', // AccountSharingSection: SharingControls
-  'usage-sharing-prompt', // UsageSharingPrompt
+  'usage-numbers-card', // UsageNumbersCard
   // Agent proposals
   'job-proposal', // AgentScheduleNotes: JobProposalCard
   'automation-proposal', // AgentScheduleNotes: AutomationProposalCard

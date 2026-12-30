@@ -1,9 +1,17 @@
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import {
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs';
+import { dirname, join } from 'node:path';
 import type {
   CliSessionGroupListPage,
   CliSessionGroupView,
 } from '@kontourai/station-contracts/delegation-group';
+import { verifyWindowsPrivateTree } from '@kontourai/station-shared/windows-file-security';
 import { afterEach, expect, test, vi } from 'vitest';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { EventBus } from '../../../services/orchestration/event-bus.js';
@@ -257,3 +265,56 @@ test('revoking the credential at cancellation publication leaves the prior group
     [],
   );
 });
+
+test.runIf(process.platform === 'win32')(
+  'Windows creates a private session groups folder and keeps it for later requests',
+  async () => {
+    const f = fixture();
+    await f.setPreview(true);
+    expect((await f.create()).status).toBe(200);
+    verifyWindowsPrivateTree(f.root);
+    expect((await f.create('second')).status).toBe(200);
+  },
+);
+
+test.runIf(process.platform === 'win32')(
+  'Windows explains when a junction prevents private session group storage',
+  async () => {
+    const f = fixture();
+    await f.setPreview(true);
+    const target = temporary('station-group-target-');
+    mkdirSync(dirname(f.root), { recursive: true });
+    symlinkSync(target, f.root, 'junction');
+    const response = await f.create();
+    expect(response.status).toBe(409);
+    expect(await response.json()).toMatchObject({
+      code: 'group_storage_unavailable',
+      message: expect.stringContaining('private to your Windows account'),
+    });
+    expect(readdirSync(target)).toEqual([]);
+  },
+);
+
+test.runIf(process.platform === 'win32')(
+  'Windows finishes setting up an empty session groups folder',
+  async () => {
+    const f = fixture();
+    await f.setPreview(true);
+    mkdirSync(f.root, { recursive: true });
+    expect((await f.create()).status).toBe(200);
+    verifyWindowsPrivateTree(f.root);
+  },
+);
+
+test.runIf(process.platform === 'win32')(
+  'Windows preserves existing files when session group setup stops',
+  async () => {
+    const f = fixture();
+    await f.setPreview(true);
+    mkdirSync(f.root, { recursive: true });
+    const file = join(f.root, 'marker');
+    writeFileSync(file, 'keep');
+    expect((await f.create()).status).toBe(409);
+    expect(readFileSync(file, 'utf8')).toBe('keep');
+  },
+);

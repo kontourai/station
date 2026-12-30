@@ -1,4 +1,4 @@
-import { wakeTime } from '../../utils/relativeTime';
+import { clockTime, wakeTime } from '../../utils/relativeTime';
 
 /**
  * THE snooze list, for every surface that snoozes: the dock and phone inbox
@@ -46,9 +46,11 @@ export function snoozeChoices(
 ): { label: string; hint: string; wakeAt: number }[] {
   return snoozePresets(new Date(now)).map((preset) => ({
     label: preset.label,
-    // "6:00 PM", "tomorrow 9:00 AM", "Mon 9:00 AM" or a date: never two
-    // days that read the same.
-    hint: wakeTime(preset.until.getTime(), now),
+    // "6:00 PM", "Mon 9:00 AM" or a date: never two days that read the same,
+    // and never the day the label just said.
+    hint: preset.label.startsWith('Tomorrow')
+      ? clockTime(preset.until.getTime(), preset.until.getTime())
+      : wakeTime(preset.until.getTime(), now),
     wakeAt: preset.until.getTime(),
   }));
 }

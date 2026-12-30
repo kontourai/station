@@ -168,7 +168,7 @@ async function mountRoom() {
 
 function editor() {
   return screen.getByRole('textbox', {
-    name: 'Task brief',
+    name: 'Plan',
   }) as HTMLTextAreaElement;
 }
 async function deliver(revision: string, text: string) {
@@ -294,7 +294,7 @@ test('a room that cannot be read is no second no', async () => {
   await waitFor(() => expect(mocks.discover).toHaveBeenCalledTimes(2));
   await act(async () => {});
   expect(screen.queryByText(/can’t change this Task/)).toBeNull();
-  expect(screen.queryByText('This brief is read-only now.')).toBeNull();
+  expect(screen.queryByText('This plan is read-only now.')).toBeNull();
   expect(editor().value).toBe('my words');
 }, 15_000);
 

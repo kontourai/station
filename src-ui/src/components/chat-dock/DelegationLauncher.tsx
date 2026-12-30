@@ -37,6 +37,7 @@ import {
   modelDisplayLabel,
   modelOptionLabel,
 } from '../../utils/modelCapabilities';
+import { mayTakeWork, waitLabel } from '../../utils/readiness-wait';
 import { describeStationFailure } from '../../utils/stationFailure';
 import { Button } from '../Button';
 import { Dialog } from '../Dialog';
@@ -78,6 +79,8 @@ type TargetOption = {
   name: string;
   detail: string;
   ready: boolean;
+  /** Its engine has not answered yet, in words. */
+  wait?: string;
   unavailableReason?: string;
   defaultModel?: string;
   models: DelegationTargetOption['models'];
@@ -250,7 +253,8 @@ export function DelegationLauncher({
       value: `agent:${option.id}`,
       name: option.name,
       detail: 'Agent',
-      ready: option.ready,
+      ready: mayTakeWork(option),
+      wait: waitLabel(option),
       unavailableReason: option.unavailableReason,
       defaultModel: option.defaultModel,
       models: option.models,
@@ -973,7 +977,11 @@ export function DelegationLauncher({
                         disabled={!option.ready}
                       >
                         {option.name} — {option.detail}
-                        {!option.ready ? ' (unavailable)' : ''}
+                        {!option.ready
+                          ? ' (unavailable)'
+                          : option.wait
+                            ? ` (${option.wait})`
+                            : ''}
                       </option>
                     ))}
                   </select>

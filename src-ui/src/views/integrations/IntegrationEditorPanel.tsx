@@ -57,6 +57,7 @@ export function IntegrationEditorPanel({
   onToggleTool,
   dirtyCount = 0,
   onDiscard,
+  changedElsewhere,
   restartRequired,
   renderAllowed = true,
   renderPermPending = false,
@@ -93,6 +94,8 @@ export function IntegrationEditorPanel({
   onToggleTool?: (name: string) => void;
   dirtyCount?: number;
   onDiscard?: () => void;
+  /** Takes the place of the unsaved count beside Save. */
+  changedElsewhere?: ReactNode;
   restartRequired?: boolean;
   renderAllowed?: boolean;
   renderPermPending?: boolean;
@@ -504,6 +507,7 @@ export function IntegrationEditorPanel({
               (editForm.transport ??
                 (editForm.command ? 'stdio' : undefined)) !== 'stdio',
           }}
+          surface={{ id: 'secret-picker', label: 'your saved secrets' }}
           pending={null}
         />
       )}
@@ -512,6 +516,7 @@ export function IntegrationEditorPanel({
         <LazyBoundary
           load={loadSecretBindingsSection}
           componentProps={{}}
+          surface={{ id: 'secret-bindings', label: 'linked secrets' }}
           pending={null}
         />
       )}
@@ -536,6 +541,7 @@ export function IntegrationEditorPanel({
       onRemove={onDelete}
       onSave={onSave}
       onDiscard={onDiscard}
+      changedElsewhere={changedElsewhere}
       restartRequired={restartRequired}
     />
   );

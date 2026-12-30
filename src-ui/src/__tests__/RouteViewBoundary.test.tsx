@@ -295,6 +295,25 @@ describe('RouteViewBoundary', () => {
         expect(failedLazyBoundaries.size).toBe(0);
       });
 
+      test('that an update has taken meanwhile offers only the reload', async () => {
+        const { load, Page } = outage();
+        render(outlet(Page));
+        await screen.findByRole('alert');
+        // The Station is back with another version.
+        load.mockRejectedValue(
+          Object.assign(new TypeError('gone'), { gone: true }),
+        );
+        await act(() => recoverLazyBoundaries());
+        expect(screen.getByRole('alert').textContent).toContain(
+          'Station was updated. Reload to go on.',
+        );
+        expect(
+          screen.getByRole('button', { name: 'Reload Station' }),
+        ).toBeTruthy();
+        expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
+        expect(failedLazyBoundaries.size).toBe(0);
+      });
+
       test('reads any failure of its download as one, by any message', async () => {
         vi.spyOn(console, 'error').mockImplementation(() => undefined);
         const Page = routeLazy(async (): Promise<Page> => {

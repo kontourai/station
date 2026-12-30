@@ -18,9 +18,7 @@ import { ConversationConnectionProvider } from '../conversation/ConversationConn
 import { ErrorState, SkeletonList } from '../state';
 
 export {
-  ephemeralAfterQueueDiscard,
   findPrecedingUserTurn,
-  latestQueuedRetryNotice,
   latestSendFailureLine,
   staleSendFailureIds,
 } from '../conversation/ConversationBody';

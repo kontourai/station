@@ -125,6 +125,10 @@ vi.mock('@anthropic-ai/claude-agent-sdk', async () => {
   };
 });
 
+type CliPrerequisiteInput = Parameters<
+  typeof import('../auth/cli-auth.js').buildCliRuntimePrerequisites
+>[0];
+
 vi.mock('../auth/cli-auth.js', () => ({
   buildCliRuntimePrerequisites: mockBuildCliRuntimePrerequisites,
   augmentedSpawnEnv: mockAugmentedSpawnEnv,
@@ -1425,7 +1429,10 @@ describe('ClaudeAdapter', () => {
     });
     const promptQueue = mockQuery.mock.calls[0][0].prompt;
     const iterator = promptQueue[Symbol.asyncIterator]();
-    await iterator.next();
+    // A turn's text reaches Claude unchanged (a filled-in command, too).
+    expect((await iterator.next()).value).toMatchObject({
+      message: { role: 'user', content: 'initial' },
+    });
     await events.next();
     await events.next();
     await events.next();
@@ -1441,6 +1448,9 @@ describe('ClaudeAdapter', () => {
     await expect(events.next()).resolves.toMatchObject({
       value: {
         method: 'turn.started',
+        // The id Claude Code writes the message down under, so that deleting
+        // the chat can tell it from one a person typed there.
+        eventId: steered.value!.uuid,
         turnId: turn.turnId,
         prompt: 'course correct',
         inputKind: 'steer',
@@ -11577,18 +11587,21 @@ describe('ClaudeAdapter', () => {
       ['garbage output', status('not json at all')],
       ['a spawn failure', vi.fn().mockResolvedValue(null)],
       ['a rejection', vi.fn().mockRejectedValue(new Error('spawn'))],
-      [
-        'a timeout that had printed logged-in JSON',
-        vi.fn().mockResolvedValue({
+    ])('%s is unknown, never authenticated', async (_name, authStatus) => {
+      const { state } = await authStateWith({ authStatus });
+      expect(state).toBe('unknown');
+    });
+
+    test('a timeout is silent even if the CLI printed logged-in JSON', async () => {
+      const { state } = await authStateWith({
+        authStatus: vi.fn().mockResolvedValue({
           stdout: '{"loggedIn":true}',
           stderr: '',
           code: 1,
           timedOut: true,
         }),
-      ],
-    ])('%s is unknown, never authenticated', async (_name, authStatus) => {
-      const { state } = await authStateWith({ authStatus });
-      expect(state).toBe('unknown');
+      });
+      expect(state).toBe('silent');
     });
 
     test.each([
@@ -13256,6 +13269,38 @@ echo '{"loggedIn":true}'
         pathToClaudeCodeExecutable: selected,
       });
       await adapter.stopSession('thread-unlocked-pin-own-program');
+    });
+
+    test('a chosen program that stays silent is still there, and is asked only once', async () => {
+      const selected = join(tmpdir(), 'claude-selected.exe');
+      const runCommand = vi.fn(async () => ({
+        stdout: '',
+        stderr: '',
+        code: 1,
+        timedOut: true as const,
+      }));
+      let found: string | null | undefined;
+      mockBuildCliRuntimePrerequisites.mockImplementationOnce(
+        async (input: CliPrerequisiteInput) => {
+          found = input.findBinary?.('claude');
+          await input.runCommand?.(selected, ['--version']);
+          return [];
+        },
+      );
+      const adapter = new ClaudeAdapter({
+        getConnectionLaunch: async () => ({
+          binaryPath: selected,
+          env: undefined,
+          args: [],
+        }),
+        findBinary: async (command) => (command === selected ? selected : null),
+        readBundledVersion: () => '2.1.224',
+        runCommand,
+      });
+      await adapter.getPrerequisites?.();
+      // Null would read as "isn't at …", which is false.
+      expect(found).toBe(selected);
+      expect(runCommand).toHaveBeenCalledTimes(1);
     });
 
     test('a proxy route that cannot resolve leaves readiness reading "missing", not throwing', async () => {

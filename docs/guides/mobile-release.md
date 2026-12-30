@@ -170,21 +170,45 @@ build only after landing: `scripts/vite-ui-assets.ts` (its native
 `precompress: false` branch) and `scripts/lib/desktop-build-manifest.mjs`
 (imported by the native manifest writers). `scripts/classify-ci-change.mjs` owns both lists, and
 its test derives them from the job's commands and the UI's imports; files
-read only at run time are not derived. A `main` push builds when its range
-has a post-merge change and no native input, since the merge queue
-fast-forwards `main` to the candidate it already built whenever a native
-input was present. Post-merge builds coalesce to one running and one
-pending, and a red one opens a `main-health.yml` tracker. A commit pushed to
-`main` without the merge queue is the gap: if it has a native input, no
-build covers it until someone dispatches the workflow on `main`.
+read only at run time are not derived. When the merge queue proved the exact
+commit, a `main` push builds only if its range has a post-merge change and no
+native input, since the queue already built that tree whenever a native
+input was present. Without that proof a native input builds too, so a commit
+that reached `main` without the queue is covered. Post-merge builds coalesce
+to one running and one pending, and a red one opens a `main-health.yml`
+tracker.
 Test-only `__tests__/`, `*.test.*` and `*.spec.*` TypeScript files under
 `src-ui/` and `src-shared/`, and a package's top-level `src/__tests__/`,
-never count: the app's builds never compile them. Unrelated candidates, drafts and the automation
-release PR receive a successful skipped job without consuming macOS capacity;
+never count: the app's builds never compile them. Unrelated candidates, drafts and the unarmed
+automation release PR receive a successful skipped job without consuming macOS capacity;
 the merge group still builds a relevant candidate. The cancellation group
 supersedes stale runs for the same candidate.
 
-When GitHub drops a candidate because it could not acquire a macOS runner,
+The iOS job stages the source and timestamp before initialization. Tauri
+then runs the full native client build once, including Connect, SDK, Vite
+and the bundle budget. The simulator job hashes the fresh UI files and
+provenance into an asset name. Before starting that same app it checks the
+executable for the matching Tauri asset key and the generated JavaScript
+and CSS names, and compares the packaged provenance bytes. This checks
+the simulator package. TestFlight and release Android also build the client
+inside Tauri and retain their own signed archive provenance checks.
+
+The required `build-ios-verification` check runs on Linux and follows the
+Mac build. On a pull request it skips when the build skips. Otherwise, for a
+pull request and for a merge group it reports the
+result of up to three requests for a GitHub-hosted Mac in the same run.
+Before another request, a Linux job checks that GitHub cancelled the previous
+job, assigned no runner and recorded no steps. The build must also have left
+no start marker. Cancelling the run stops further requests. The first build
+that starts decides the result, including a failure or timeout. If all three
+requests miss, or the evidence is incomplete, the required check fails.
+The other checks keep their results throughout these requests. The queue
+verdict also runs for an excluded change and checks that the classifier
+succeeded and all three attempts skipped. On main, only a successful Mac
+build and verdict from the same attempt can clear an iOS health issue.
+
+In older runs where the required job itself requested the Mac, a different
+recovery path applies. When GitHub drops a candidate for lack of a runner,
 [landing automation](development.md#landing-a-pull-request) can requeue the
 unchanged, human-enqueued PR head up to twice. It also does so while a required
 summary check doesn't exist yet, because GitHub creates that only after the tests
@@ -533,10 +557,9 @@ Both extensions, the native plugin, signing and IPA audits follow that single
 resolved answer. Missing profiles fail an enabled build; they never silently
 disable push. This is build configuration, not provider or device-delivery proof.
 
-This uses the existing iOS 18+ registration path, which currently requires
-Live Activities to be supported and enabled before registering even for alerts
-(`src-ui/src/platform/native/agentActivity.ts`). Enabling Stable does not add
-push to iOS 16/17 or an alert-only opt-in with Live Activities disabled.
+The lock-screen card needs iOS 18 with Live Activities on. Alerts do not: an
+iPhone where the card cannot show registers for alerts alone
+(`src-ui/src/platform/native/agentActivity.ts`).
 
 The exclusion originated in [#2664](https://github.com/kontourai/station/pull/2664)
 (commit `923c4a4d7f0`, #2513): its delivery scope was Beta/Nightly, with

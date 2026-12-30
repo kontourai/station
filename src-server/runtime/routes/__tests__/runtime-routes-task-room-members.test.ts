@@ -30,10 +30,12 @@ import {
   TASK_ROOM_SHARED_CONTEXT_VERSION,
   TASK_ROOM_SHARED_WORK_VERSION,
 } from '@kontourai/station-contracts/task-room-work';
+import { UNIFIED_SEARCH_V1 } from '@kontourai/station-contracts/unified-search';
 import type { ProjectWorktreesRead } from '@kontourai/station-contracts/workspace-isolation';
 import * as childWorkload from '@kontourai/station-shared/child-workload';
 import { Hono } from 'hono';
 import { afterEach, expect, test, vi } from 'vitest';
+import { awaitSessionAttachmentSettled } from '../../../__test-utils__/session-runtime-barriers.js';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { DEFAULT_OLLAMA_BASE_URL } from '../../../constants.js';
 import { ConfigLoader } from '../../../domain/config-loader.js';
@@ -48,6 +50,7 @@ import { FeaturePreviewRegistry } from '../../../services/feature-previews/featu
 import { createApplicationSessionRuntime } from '../../../services/identity/application-session-runtime.js';
 import { deploymentAccountPrincipal } from '../../../services/identity/deployment-authentication-service.js';
 import { loadLocalAccounts } from '../../../services/identity/local-account-runtime.js';
+import { LOCAL_OPERATOR_PRINCIPAL_ID } from '../../../services/identity/principal-resolver.js';
 import { EventBus } from '../../../services/orchestration/event-bus.js';
 import { EventStore } from '../../../services/orchestration/event-store.js';
 import { OrchestrationService } from '../../../services/orchestration/orchestration-service.js';
@@ -56,11 +59,14 @@ import { ProjectManifestStore } from '../../../services/projects/project-manifes
 import { createProjectMembershipRuntime } from '../../../services/projects/project-membership-runtime.js';
 import { ProjectService } from '../../../services/projects/project-service.js';
 import { TaskGraphService } from '../../../services/projects/task-graph-service.js';
+import { TaskRoomConversationModule } from '../../../services/projects/task-room-conversation-module.js';
 import { WorktreeOutputSettlementService } from '../../../services/projects/worktree-output-settlement-service.js';
 import { WorktreeProvisioningService } from '../../../services/projects/worktree-provisioning-service.js';
+import { createRuntimeSearch } from '../../../services/search/runtime-search.js';
 import { EnvironmentSecurityService } from '../../../services/ssh/environment-security-service.js';
 import * as gitProcess from '../../../utils/git-exec.js';
 import { createLogger } from '../../../utils/logger.js';
+import { STATION_OWNER_ONLY_SIGNED_IN } from '../../bootstrap/account-bound-device-gate.js';
 import { composeLearningReviewRuntime } from '../../learning-review-runtime.js';
 import { createCanonicalTaskSourceReader } from '../../task-source-read-authority.js';
 import { configureRuntimeRoutes } from '../runtime-routes.js';
@@ -79,6 +85,31 @@ vi.mock('../runtime-route-support.js', () => {
   };
 });
 
+// The gate for other people closes most addresses before their route. Held
+// open here, the routes show what they refuse by themselves.
+const personGate = vi.hoisted(() => ({ open: false }));
+vi.mock(
+  '../../bootstrap/account-bound-device-gate.js',
+  async (importOriginal) => {
+    const actual =
+      await importOriginal<
+        typeof import('../../bootstrap/account-bound-device-gate.js')
+      >();
+    return {
+      ...actual,
+      installPersonGate: (
+        app: Parameters<typeof actual.installPersonGate>[0],
+        deps: Parameters<typeof actual.installPersonGate>[1],
+      ) =>
+        actual.installPersonGate(app, {
+          ...deps,
+          personHeldToProjects: async (request) =>
+            !personGate.open && (await deps.personHeldToProjects(request)),
+        }),
+    };
+  },
+);
+
 function deepCallable(): unknown {
   return new Proxy(() => undefined, {
     get: (_target, property) =>
@@ -96,6 +127,7 @@ function deepStub<T extends object>(overrides: T): T {
 const makeTempDir = trackTempDirs();
 const closers: Array<() => Promise<void> | void> = [];
 afterEach(async () => {
+  personGate.open = false;
   for (const close of closers.splice(0).reverse()) await close();
   vi.unstubAllEnvs();
   vi.restoreAllMocks();
@@ -114,6 +146,9 @@ async function fixture(
     keptWorktrees?: boolean;
     sharedAgent?: boolean;
     learning?: boolean;
+    /** An Agent run of the owner's own, whose answer the room can publish. */
+    ownersRun?: boolean;
+    search?: boolean;
   } = {},
 ) {
   const root = realpathSync(makeTempDir('task-room-members-'));
@@ -191,7 +226,7 @@ async function fixture(
   const app = new Hono();
   const eventBus = new EventBus();
   const orchestration =
-    options.keptWorktrees || options.sharedAgent
+    options.keptWorktrees || options.sharedAgent || options.search
       ? new OrchestrationService({
           adapterRegistry: {
             register() {},
@@ -204,6 +239,22 @@ async function fixture(
         })
       : undefined;
   if (orchestration) closers.push(() => orchestration.shutdown());
+  if (options.search && orchestration) {
+    orchestration.initialize();
+    await awaitSessionAttachmentSettled(orchestration);
+  }
+  const runtimeSearch =
+    options.search && orchestration
+      ? createRuntimeSearch({
+          stationId,
+          tasks: graph,
+          transcripts: orchestration,
+        })
+      : undefined;
+  if (runtimeSearch)
+    closers.push(async () => {
+      await runtimeSearch.close();
+    });
   const settlements = options.keptWorktrees
     ? new WorktreeOutputSettlementService({
         store: store.worktreeOutputSettlementStore(),
@@ -263,7 +314,10 @@ async function fixture(
     featurePreviews,
     agentService: loader
       ? new AgentService(loader, storage, new Map(), new Map(), new Map(), {})
-      : deepStub({ listAgents: async () => [] }),
+      : deepStub({
+          listAgents: async () => [],
+          getAgent: async () => ({ name: 'Scout' }),
+        }),
     projectMembership: membership.service,
     projectSharedTasks: membership.sharedTasks,
     deploymentAuthentication: accounts,
@@ -275,6 +329,7 @@ async function fixture(
     fileTreeService: new FileTreeService(),
     taskGraphService: graph,
     orchestrationEventStore: store,
+    ...(runtimeSearch ? { runtimeSearch } : {}),
     environmentSecurityService: security,
     eventBus,
     ...(orchestration
@@ -282,7 +337,14 @@ async function fixture(
           orchestrationService: orchestration,
           worktreeOutputSettlements: () => settlements,
         }
-      : {}),
+      : options.ownersRun
+        ? {
+            orchestrationService: deepStub({
+              currentConversationSessionId: (id: string) => id,
+              readSession: async () => null,
+            }),
+          }
+        : {}),
     activeAgents: new Map(),
     agentMetadataMap: new Map(),
     agentFixedTokens: new Map(),
@@ -446,8 +508,60 @@ async function fixture(
         ...(init.headers ?? {}),
       },
     });
+  /** One of the owner's own devices: tied to nobody else. */
+  const pairOwnDevice = () => {
+    const pairing = security.devicePairing;
+    const offer = pairing.createOffer({
+      endpoint: origin,
+      scope: 'orchestration:read orchestration:operate',
+    });
+    const pending = pairing.requestPairing({
+      offerId: offer.offerId,
+      proof: offer.challenge,
+      deviceName: 'Personal review browser',
+      requesterPosition: 'unproven',
+      source: 'same-origin',
+    });
+    pairing.confirmRequest(
+      pending.requestId,
+      { kind: 'presented-credential' },
+      undefined,
+      { matchNumber: pending.matchNumber, mayDeny: true },
+    );
+    const paired = pairing.exchange({
+      offerId: offer.offerId,
+      proof: offer.challenge,
+      requestId: pending.requestId,
+    });
+    expect(
+      security.identifyDevice(paired.credential)?.principalBinding,
+    ).toBeUndefined();
+    // Commands on the computer included, so that a refusal is about the
+    // person and never about what the device may do.
+    pairing.setDeviceScope(
+      paired.device.id,
+      ['orchestration:read', 'orchestration:operate', 'coding:exec'],
+      { kind: 'presented-credential' },
+    );
+    return paired;
+  };
+  let ownDevice: ReturnType<typeof pairOwnDevice> | undefined;
+  /**
+   * The person, signed in to their account on one of the owner's devices. The
+   * owner's own proof would make the same request the owner's.
+   */
+  const requestOnOwnersDevice = (
+    person: (typeof people)[number],
+    path: string,
+    init: RequestInit = {},
+  ) => {
+    ownDevice ??= pairOwnDevice();
+    return request({ ...person, credential: ownDevice.credential }, path, init);
+  };
   return {
     app,
+    pairOwnDevice,
+    requestOnOwnersDevice,
     runtime,
     loader,
     storage,
@@ -549,6 +663,402 @@ test('member Task status writes refuse admitted, other and unknown ids with iden
   expect(f.graph.readTask(other.id)?.status).toBe(other.status);
 });
 
+/** Every Task address of `id`, reading and writing, as [method, path, body]. */
+const taskCalls = (task: { id: string; createdAt: string }) => {
+  const at = `/api/tasks/${task.id}`;
+  const created = `taskCreatedAt=${encodeURIComponent(task.createdAt)}`;
+  const identity = { taskId: task.id, taskCreatedAt: task.createdAt };
+  const reads = [
+    '',
+    '/graph',
+    '/claim',
+    '/work-item',
+    '/resume',
+    '/basis',
+    '/turn-references',
+    '/tool-result-references',
+    '/kept-pull-requests',
+    '/pull-request-watch',
+    `/children?${created}`,
+    `/work-chats?${created}`,
+    '/outputs',
+    '/outputs/any-output',
+    '/outputs/any-output/content',
+    '/room',
+    '/room/history',
+    '/room/document',
+    '/room/events',
+    '/room/memory',
+    '/room/memory/summary/revisions',
+    '/room/attachments/any-attachment',
+    '/room/agent-requests/shared',
+    '/room/agent-results/shared',
+    '/review',
+    '/review/captures/any-capture/content',
+    '/write-back',
+  ].map((leaf) => ['GET', `${at}${leaf}`] as const);
+  const writes = [
+    ['PATCH', '/title', { title: 'Theirs', expectedCreatedAt: task.createdAt }],
+    ['PATCH', '/status', { status: 'canceled' }],
+    [
+      'POST',
+      '/children',
+      {
+        operationId: 'child',
+        parent: identity,
+        task: { projectId: 'review-project', title: 'Theirs' },
+      },
+    ],
+    [
+      'PUT',
+      '/parent',
+      { operationId: 'p', child: identity, parent: null, expectedRevision: 0 },
+    ],
+    [
+      'POST',
+      '/work-chats',
+      {
+        operationId: 'chat',
+        task: identity,
+        conversationId: 'any-chat',
+        expectedRevision: 0,
+      },
+    ],
+    [
+      'DELETE',
+      '/work-chats',
+      {
+        operationId: 'unlink',
+        task: identity,
+        conversationId: 'any-chat',
+        expectedRevision: 0,
+      },
+    ],
+    ['POST', '/references', { kind: 'turn' }],
+    ['POST', '/dispatch', {}],
+    ['POST', '/resume', {}],
+    ['POST', '/basis/app-read', {}],
+    ['POST', '/outputs', { title: 'Theirs' }],
+    ['DELETE', '/outputs/any-output'],
+    ['POST', '/room/messages', { proposalId: 'theirs', text: 'Theirs' }],
+    ['POST', '/room/live', { command: 'join' }],
+    [
+      'POST',
+      '/room/edit-plan',
+      {
+        intentId: 'theirs',
+        desiredText: 'Theirs',
+        selection: { anchor: 0, focus: 0 },
+      },
+    ],
+    ['POST', '/room/attachments', {}],
+    ['PUT', '/room/memory/summary', { text: 'Theirs', baseRevision: 0 }],
+    ['POST', '/review/threads', { text: 'Theirs' }],
+    ['POST', '/review/send', {}],
+    ['POST', '/write-back', {}],
+  ] as const;
+  return {
+    reads,
+    writes: writes.map(
+      ([method, leaf, body]) => [method, `${at}${leaf}`, body] as const,
+    ),
+  };
+};
+
+// An account decides what somebody may see, not whose device they hold: on the
+// owner's own browser, a person gets no Task they wouldn't get on theirs.
+test('a person signed in on the owner’s browser reaches no Task they couldn’t reach on their own device', async () => {
+  const f = await fixture({ codeReviewCheckout: true });
+  const person = f.people[0]!;
+  const theirs = await f.projects.createProject({
+    name: 'Theirs alone',
+    slug: 'theirs-alone',
+    workingDirectory: f.checkout,
+  });
+  await f.membership.service.enable(theirs.slug, theirs.id, {
+    current: async () => ({ principal: person.principal, verifiedEmails: [] }),
+    operator: async () => {},
+  });
+  const foreign = await f.projects.createProject({
+    name: 'Foreign',
+    slug: 'foreign',
+    workingDirectory: f.checkout,
+  });
+  const make = (projectId: string, title: string) =>
+    f.graph.createTask({ projectId, title });
+  const tasks = {
+    'in a Project of theirs that nobody else is in': await make(
+      theirs.id,
+      'KEPT-own',
+    ),
+    'in somebody else’s Project': await make(foreign.id, 'KEPT-foreign'),
+    // Tasks outlive their Project.
+    'without a Project': await make('project-that-is-gone', 'KEPT-gone'),
+    'not shared with them, in a Project they share': f.privateTask,
+  };
+  type Call = readonly [method: string, path: string, body?: unknown];
+  type Send = (path: string, init: RequestInit) => Response | Promise<Response>;
+  const ask = async (send: Send, [method, path, body]: Call) => {
+    const abort = new AbortController();
+    const response = await send(path, {
+      method,
+      signal: abort.signal,
+      ...(body === undefined
+        ? {}
+        : {
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(body),
+          }),
+    });
+    // The event stream always answers 200, and says in its first event whether
+    // there is anything to follow. An open one never ends by itself.
+    let { status } = response;
+    let text = '';
+    if (response.headers.get('content-type')?.startsWith('text/event-stream')) {
+      const reader = response.body!.getReader();
+      while (!text.includes('\n\n')) {
+        const next = await reader.read();
+        if (next.done) break;
+        text += new TextDecoder().decode(next.value);
+      }
+      if (text === 'event: terminal\ndata: {}\n\n') status = 404;
+      void reader.cancel().catch(() => {});
+    } else text = await response.text();
+    abort.abort();
+    return { status, text };
+  };
+  const onTheirDevice: Send = (path, init) => f.request(person, path, init);
+  const onOwnersBrowser: Send = (path, init) =>
+    f.requestOnOwnersDevice(person, path, init);
+  const ownersDevice = f.pairOwnDevice();
+  const asOwner: Send = (path, init) =>
+    f.app.request(`${origin}${path}`, {
+      ...init,
+      headers: {
+        ...init.headers,
+        Authorization: `Bearer ${ownersDevice.credential}`,
+        Origin: origin,
+      },
+    });
+
+  const stored = () => JSON.stringify(f.graph.listTasks());
+  const before = stored();
+  const reached: string[] = [];
+  const compare = async (call: Call, where: string) => {
+    const own = await ask(onTheirDevice, call);
+    const there = await ask(onOwnersBrowser, call);
+    const line = `${call[0]} ${call[1].replace(/\/api\/tasks\/[^/?]+/, '…')} ${where}: ${own.status}, there ${there.status} ${there.text.slice(0, 90)}`;
+    // Refused, and by who they are: a 400 would mean the request was let in and
+    // only its body was wrong, a 5xx that nobody decided.
+    const refused = (status: number) => status > 400 && status < 500;
+    if (
+      !refused(there.status) ||
+      own.status < 400 ||
+      /KEPT|Unshared/.test(there.text)
+    )
+      reached.push(line);
+    return { own, there };
+  };
+  for (const [where, task] of Object.entries(tasks)) {
+    const { reads, writes } = taskCalls(task);
+    for (const call of [...reads, ...writes]) await compare(call, where);
+  }
+  expect(reached).toEqual([]);
+  expect(stored()).toBe(before);
+
+  // The list of all Tasks names none, asked for with or without a Project.
+  for (const query of [
+    '',
+    `?projectId=${theirs.id}`,
+    `?projectId=${foreign.id}`,
+  ]) {
+    const { status, text } = await ask(onOwnersBrowser, [
+      'GET',
+      `/api/tasks${query}`,
+    ]);
+    expect([query, status < 400 ? JSON.parse(text).data : []]).toEqual([
+      query,
+      [],
+    ]);
+    expect(text).not.toMatch(/KEPT|Unshared|Shared task/);
+  }
+  const made = await ask(onOwnersBrowser, [
+    'POST',
+    '/api/tasks',
+    { projectId: theirs.id, title: 'Theirs' },
+  ]);
+  expect(made.status).toBe(403);
+  expect(stored()).toBe(before);
+
+  // The comparison isn't empty: a Task shared with them opens on their device.
+  const shared = await ask(onTheirDevice, [
+    'GET',
+    `/api/tasks/${f.task.id}/room`,
+  ]);
+  expect(shared.status, shared.text).toBe(200);
+
+  // The same browser without the account is the owner's, as before.
+  const refused: string[] = [];
+  for (const [where, task] of Object.entries(tasks)) {
+    const { reads, writes } = taskCalls(task);
+    for (const call of reads) {
+      const { status } = await ask(asOwner, call);
+      if (status === 401 || status === 403)
+        refused.push(`${call[0]} ${call[1]} ${where}: ${status}`);
+    }
+    const [title, setStatus] = writes;
+    for (const call of [
+      ['GET', `/api/tasks/${task.id}`],
+      ['GET', `/api/tasks/${task.id}/graph`],
+      ['GET', `/api/tasks/${task.id}/outputs`],
+      title!,
+      setStatus!,
+    ] as const) {
+      const { status, text } = await ask(asOwner, call);
+      if (status !== 200)
+        refused.push(`${call[0]} ${call[1]} ${where}: ${status} ${text}`);
+    }
+  }
+  expect(refused).toEqual([]);
+  const list = await ask(asOwner, ['GET', '/api/tasks']);
+  expect(list.status).toBe(200);
+  expect(JSON.parse(list.text).data).toHaveLength(f.graph.listTasks().length);
+}, 60_000);
+
+// A page and an address that answer the same question must give a member the
+// same answer. Each asks by a rule of its own, and once they drifted apart.
+test('every address names a member the same Projects, Tasks and brief as the shared pages', async () => {
+  const f = await fixture({ search: true });
+  const maya = f.people[0]!;
+  const outside = await f.projects.createProject({
+    name: 'Outside',
+    slug: 'outside',
+  });
+  const make = (projectId: string, title: string) =>
+    f.graph.createTask({ projectId, title });
+  const child = await make(f.project.id, 'Private child task');
+  const parent = await make(f.project.id, 'Private parent task');
+  const foreign = await make(outside.id, 'Foreign task');
+  const identity = (task: { id: string; createdAt: string }) => ({
+    taskId: task.id,
+    taskCreatedAt: task.createdAt,
+  });
+  const jsonHeaders = {
+    Authorization: `Bearer ${f.operatorCredential}`,
+    Origin: origin,
+    'Content-Type': 'application/json',
+  };
+  for (const [under, above] of [
+    [child, f.task],
+    [f.task, parent],
+  ] as const) {
+    const linked = await f.app.request(
+      `${origin}/api/tasks/${under.id}/parent`,
+      {
+        method: 'PUT',
+        headers: jsonHeaders,
+        body: JSON.stringify({
+          operationId: `under-${under.id}`,
+          child: identity(under),
+          parent: identity(above),
+          expectedRevision: 0,
+        }),
+      },
+    );
+    expect(linked.status, await linked.clone().text()).toBe(200);
+  }
+  const get = async (path: string, init?: RequestInit) => {
+    const response = await f.request(maya, path, init);
+    const text = await response.text();
+    return {
+      status: response.status,
+      text,
+      data: response.ok ? JSON.parse(text).data : undefined,
+    };
+  };
+  const post = (body: unknown): RequestInit => ({
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+  const search = (query: string) =>
+    get(
+      '/api/search',
+      post({ version: UNIFIED_SEARCH_V1, query, filters: { kinds: ['task'] } }),
+    );
+
+  // Which Projects there are.
+  const listed = await get('/api/projects');
+  expect(listed.data.map(({ slug }: { slug: string }) => slug)).toEqual([
+    f.project.slug,
+  ]);
+  expect((await get(`/api/projects/${f.project.slug}`)).data).toEqual(
+    listed.data[0],
+  );
+  const path = (slug: string, taskId = '') =>
+    `/api/projects/${slug}/shared-work${taskId && `/${taskId}`}`;
+  for (const hidden of ['', '/shared-work', '/room', '/channels'])
+    expect([
+      hidden,
+      (await get(`/api/projects/${outside.slug}${hidden}`)).status,
+    ]).toEqual([hidden, 404]);
+
+  // Which Tasks there are.
+  const tasks = [f.task, f.privateTask, child, parent, foreign];
+  const shown = await get(path(f.project.slug));
+  const names: Record<string, string[]> = {
+    'the page': shown.data.map(({ task }: { task: { id: string } }) => task.id),
+    'the list of all Tasks': (await get('/api/tasks')).data ?? [],
+    search: (await search('task')).data.results.map(
+      ({ id }: { id: string }) => id,
+    ),
+    'under a shared Task': (
+      (
+        await get(
+          `/api/tasks/${f.task.id}/children?taskCreatedAt=${encodeURIComponent(f.task.createdAt)}`,
+        )
+      ).data?.children ?? []
+    ).map(({ id }: { id: string }) => id),
+    'its own chat': [],
+    'opening a result': [],
+  };
+  for (const task of tasks) {
+    if ((await get(`/api/tasks/${task.id}/room`)).status === 200)
+      names['its own chat']!.push(task.id);
+    const opened = await get(
+      '/api/search/resolve-open',
+      post({ kind: 'task', projectId: task.projectId, taskId: task.id }),
+    );
+    if (opened.data?.state === 'resolved')
+      names['opening a result']!.push(task.id);
+  }
+  expect(names).toEqual({
+    'the page': [f.task.id],
+    'the list of all Tasks': [],
+    search: [f.task.id],
+    'under a shared Task': [],
+    'its own chat': [f.task.id],
+    'opening a result': [f.task.id],
+  });
+
+  // The brief, while it is shared and after.
+  const brief = async () => {
+    const page = await get(`${path(f.project.slug, f.task.id)}/document`);
+    const own = await get(`/api/tasks/${f.task.id}/room/document`);
+    return {
+      page: [page.status, page.data?.revision, page.data?.text],
+      own: [own.status, own.data?.revision, own.data?.text],
+    };
+  };
+  const now = await brief();
+  expect(now.page[0]).toBe(200);
+  expect(now.own).toEqual(now.page);
+  f.membership.sharedTasks.unshare(f.task.id, f.publication.shareId);
+  const after = await brief();
+  expect([after.page[0], after.own[0]]).toEqual([404, 404]);
+  expect((await search('task')).data.results).toEqual([]);
+}, 60_000);
+
 test('an admitted member cannot read a stored coding layout working directory', async () => {
   const f = await fixture();
   const path = `/api/projects/${f.project.slug}/layouts`;
@@ -618,6 +1128,8 @@ async function expectUniformCodingRefusal(
   }
 }
 
+const ownerOnlySignedIn = JSON.stringify(STATION_OWNER_ONLY_SIGNED_IN);
+
 test('Project coding reads refuse an account session uniformly and preserve operator access', async () => {
   const f = await codingFixture();
   const member = f.people[0]!;
@@ -625,7 +1137,6 @@ test('Project coding reads refuse an account session uniformly and preserve oper
     Authorization: `Bearer ${f.operatorCredential}`,
     Origin: origin,
   };
-  const memberHeaders = { ...authorization, Cookie: member.cookie };
   const admitted = await f.request(member, `/api/projects/${f.project.slug}`);
   expect(admitted.status).toBe(200);
   const notAdmitted = await f.request(
@@ -645,20 +1156,38 @@ test('Project coding reads refuse an account session uniformly and preserve oper
     ['repos', ''],
   ] as const) {
     const path = (slug: string) =>
-      `${origin}/api/coding/${leaf}?projectSlug=${slug}${query}`;
-    const operatorRead = await f.app.request(path(f.project.slug), {
-      headers: authorization,
-    });
-    expect(operatorRead.status, leaf).toBe(200);
-    expect(await operatorRead.json(), leaf).toMatchObject({ success: true });
+      `/api/coding/${leaf}?projectSlug=${slug}${query}`;
+    // The owner's own proof, also with somebody's sign-in alongside.
+    for (const headers of [
+      authorization,
+      { ...authorization, Cookie: member.cookie },
+    ]) {
+      const operatorRead = await f.app.request(
+        `${origin}${path(f.project.slug)}`,
+        { headers },
+      );
+      expect(operatorRead.status, leaf).toBe(200);
+      expect(await operatorRead.json(), leaf).toMatchObject({ success: true });
+    }
 
+    const asMember = ({ slug }: { slug: string }) =>
+      f.requestOnOwnersDevice(member, path(slug));
+    await expectUniformCodingRefusal(
+      `${leaf} at the gate`,
+      f.targets,
+      asMember,
+      403,
+      ownerOnlySignedIn,
+    );
+    personGate.open = true;
     await expectUniformCodingRefusal(
       leaf,
       f.targets,
-      ({ slug }) => f.app.request(path(slug), { headers: memberHeaders }),
+      asMember,
       404,
       projectNotFound,
     );
+    personGate.open = false;
   }
 });
 
@@ -692,22 +1221,28 @@ test('Project coding uniformly refuses member writes without changing disk or st
     ['git/push', { remote: 'origin', branch: 'main' }],
   ] as const) {
     const operatorAction = leaf === 'git/commit' || leaf === 'git/push';
+    const asMember = ({ slug, path }: (typeof f.targets)[number]) =>
+      f.requestOnOwnersDevice(f.people[0]!, `/api/coding/${leaf}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          projectSlug: slug,
+          ...(leaf === 'exec' ? { cwd: path } : { path }),
+          ...args,
+        }),
+      });
+    await expectUniformCodingRefusal(
+      `${leaf} at the gate`,
+      f.targets,
+      asMember,
+      403,
+      ownerOnlySignedIn,
+    );
+    personGate.open = true;
     await expectUniformCodingRefusal(
       leaf,
       f.targets,
-      ({ slug, path }) =>
-        f.request(f.people[0]!, `/api/coding/${leaf}`, {
-          method: 'POST',
-          headers: {
-            Authorization: `Bearer ${f.operatorCredential}`,
-            'Content-Type': 'application/json',
-          },
-          body: JSON.stringify({
-            projectSlug: slug,
-            ...(leaf === 'exec' ? { cwd: path } : { path }),
-            ...args,
-          }),
-        }),
+      asMember,
       operatorAction ? 403 : 404,
       operatorAction
         ? JSON.stringify({
@@ -716,12 +1251,39 @@ test('Project coding uniformly refuses member writes without changing disk or st
           })
         : projectNotFound,
     );
+    personGate.open = false;
   }
   expect.soft(runGit).not.toHaveBeenCalled();
   expect.soft(runGitSync).not.toHaveBeenCalled();
   expect.soft(spawnGit).not.toHaveBeenCalled();
   expect.soft(runCommand).not.toHaveBeenCalled();
   expect(checkouts.map(checkoutState)).toEqual(before);
+});
+
+test('the owner’s own proof writes Project files, also with a member signed in alongside', async () => {
+  const f = await codingFixture();
+  for (const [target, cookie] of [
+    ['alone.txt', undefined],
+    ['alongside.txt', f.people[0]!.cookie],
+  ] as const) {
+    const created = await f.app.request(`${origin}/api/coding/files/create`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${f.operatorCredential}`,
+        Origin: origin,
+        'Content-Type': 'application/json',
+        ...(cookie ? { Cookie: cookie } : {}),
+      },
+      body: JSON.stringify({
+        projectSlug: f.project.slug,
+        path: f.checkout,
+        target,
+        type: 'file',
+      }),
+    });
+    expect(created.status, await created.clone().text()).toBe(200);
+    expect(readdirSync(f.checkout)).toContain(target);
+  }
 });
 
 test('paired devices and personal tokens bound to an account are refused Project coding by the allowlist', async () => {
@@ -988,20 +1550,45 @@ test('Project readers hide Task reviews from members while preserving ordinary P
     receipts.push(result.result.receipt);
   }
   const request = (path: string, member: boolean) =>
-    f.app.request(`${origin}${path}`, {
+    member
+      ? f.requestOnOwnersDevice(f.people[0]!, path)
+      : f.app.request(`${origin}${path}`, {
+          headers: {
+            Authorization: `Bearer ${f.operatorCredential}`,
+            Origin: origin,
+          },
+        });
+  const base = `/api/projects/${f.project.slug}/reviews`;
+  // The owner's own proof, also with the member's sign-in alongside.
+  for (const cookie of [undefined, f.people[0]!.cookie]) {
+    const operatorList = await f.app.request(`${origin}${base}`, {
       headers: {
         Authorization: `Bearer ${f.operatorCredential}`,
         Origin: origin,
-        ...(member ? { Cookie: f.people[0]!.cookie } : {}),
+        ...(cookie ? { Cookie: cookie } : {}),
       },
     });
-  const base = `/api/projects/${f.project.slug}/reviews`;
-  const operatorList = await request(base, false);
-  expect(operatorList.status, await operatorList.clone().text()).toBe(200);
-  const operatorPayload = (await operatorList.json()) as {
-    data: Array<{ requestId: string }>;
-  };
-  expect(operatorPayload.data).toHaveLength(2);
+    expect(operatorList.status, await operatorList.clone().text()).toBe(200);
+    const operatorPayload = (await operatorList.json()) as {
+      data: Array<{ requestId: string }>;
+    };
+    expect(operatorPayload.data).toHaveLength(2);
+  }
+  // A Project's reviews aren't among the addresses open to a member.
+  for (const path of [
+    base,
+    '/api/review-evidence',
+    ...receipts.flatMap((receipt) => [
+      `${base}/${receipt.receiptId}`,
+      `${base}/requests/${receipt.requestId}`,
+    ]),
+  ]) {
+    const refused = await request(path, true);
+    expect(refused.status, path).toBe(403);
+    expect(await refused.text(), path).toBe(ownerOnlySignedIn);
+  }
+  // What the routes behind the gate show a member.
+  personGate.open = true;
   const memberList = await request(base, true);
   expect(memberList.status, await memberList.clone().text()).toBe(200);
   const memberPayload = (await memberList.json()) as {
@@ -1081,39 +1668,87 @@ test('Project readers hide Task reviews from members while preserving ordinary P
   expect(execute).toHaveBeenCalledTimes(2);
 }, 60000);
 
-test('Task code review refuses account identity even with valid operator or unbound Device transport', async () => {
-  const f = await fixture({ codeReviewCheckout: true });
-  const pairing = f.security.devicePairing;
-  const offer = pairing.createOffer({
-    endpoint: origin,
-    scope: 'orchestration:read orchestration:operate',
-  });
-  const pending = pairing.requestPairing({
-    offerId: offer.offerId,
-    proof: offer.challenge,
-    deviceName: 'Personal review browser',
-    requesterPosition: 'unproven',
-    source: 'same-origin',
-  });
-  pairing.confirmRequest(
-    pending.requestId,
-    { kind: 'presented-credential' },
-    undefined,
-    { matchNumber: pending.matchNumber, mayDeny: true },
-  );
-  const paired = pairing.exchange({
-    offerId: offer.offerId,
-    proof: offer.challenge,
-    requestId: pending.requestId,
-  });
-  expect(
-    f.security.identifyDevice(paired.credential)?.principalBinding,
-  ).toBeUndefined();
+const codeReviewPath = (f: Awaited<ReturnType<typeof fixture>>) => {
   const path = `/api/tasks/${f.task.id}/review/code`;
-  const readPath = `${path}?projectId=${f.project.id}&taskCreatedAt=${encodeURIComponent(f.task.createdAt)}`;
-  for (const credential of [f.operatorCredential, paired.credential]) {
+  return {
+    path,
+    readPath: `${path}?projectId=${f.project.id}&taskCreatedAt=${encodeURIComponent(f.task.createdAt)}`,
+  };
+};
+
+test.each([
+  {
+    who: 'on a device paired to them',
+    gateOpen: false,
+    send: 'request',
+    refusal: { error: { code: 'account_bound_device_route_forbidden' } },
+  },
+  {
+    who: 'signed in on the owner’s device',
+    gateOpen: false,
+    send: 'requestOnOwnersDevice',
+    refusal: STATION_OWNER_ONLY_SIGNED_IN,
+  },
+  {
+    // The Task board's own guard: a Task's code review is not one of the room
+    // or relationship leaves a member reaches (E-29).
+    who: 'signed in there, asking past the gate',
+    gateOpen: true,
+    send: 'requestOnOwnersDevice',
+    refusal: { success: false, error: 'Tasks are available in your Projects' },
+  },
+] as const)(
+  'a member can neither read nor request a Task’s code review: $who',
+  async ({ gateOpen, send, refusal }) => {
+    const f = await fixture({ codeReviewCheckout: true });
+    const member = f.people[0]!;
+    // The Task is shared with them; its room opens.
+    const room = await f[send](member, `/api/tasks/${f.task.id}/room`);
+    expect(room.status, await room.clone().text()).toBe(200);
+    personGate.open = gateOpen;
+    const { path, readPath } = codeReviewPath(f);
+    const read = await f[send](member, readPath);
+    const requested = await f[send](member, path, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        requestId: 'member-code-review',
+        projectId: f.project.id,
+        projectCreatedAt: f.project.createdAt,
+        taskCreatedAt: f.task.createdAt,
+        baseSha: f.head,
+        headSha: f.head,
+        reviewerAgentSlug: 'reviewer',
+      }),
+    });
+    for (const response of [read, requested]) {
+      expect(response.status, await response.clone().text()).toBe(403);
+      expect(await response.json()).toEqual(refusal);
+    }
+    // Nothing was requested.
+    const owner = await f.app.request(`${origin}${readPath}`, {
+      headers: { Authorization: `Bearer ${f.operatorCredential}` },
+    });
+    expect(owner.status, await owner.clone().text()).toBe(200);
+    expect(await owner.json()).toMatchObject({ data: { requests: [] } });
+  },
+  60000,
+);
+
+test('the owner reads a Task’s code review at the computer, also with a member signed in there, and on their own device', async () => {
+  const f = await fixture({ codeReviewCheckout: true });
+  const paired = f.pairOwnDevice();
+  const { readPath } = codeReviewPath(f);
+  for (const headers of [
+    { Authorization: `Bearer ${f.operatorCredential}` },
+    {
+      Authorization: `Bearer ${f.operatorCredential}`,
+      Cookie: f.people[0]!.cookie,
+    },
+    { Authorization: `Bearer ${paired.credential}` },
+  ]) {
     const operatorRead = await f.app.request(`${origin}${readPath}`, {
-      headers: { Authorization: `Bearer ${credential}`, Origin: origin },
+      headers: { ...headers, Origin: origin },
     });
     expect(operatorRead.status, await operatorRead.clone().text()).toBe(200);
     expect(await operatorRead.json()).toMatchObject({
@@ -1124,42 +1759,12 @@ test('Task code review refuses account identity even with valid operator or unbo
         workspace: { state: 'available', path: f.checkout, headSha: f.head },
       },
     });
-    const account = f.people[0]!;
-    for (const method of ['GET', 'POST']) {
-      const refused = await f.request(
-        account,
-        method === 'GET' ? readPath : path,
-        {
-          method,
-          headers: {
-            Authorization: `Bearer ${credential}`,
-            'Content-Type': 'application/json',
-          },
-          ...(method === 'POST'
-            ? {
-                body: JSON.stringify({
-                  requestId: 'member-code-review',
-                  projectId: f.project.id,
-                  projectCreatedAt: f.project.createdAt,
-                  taskCreatedAt: f.task.createdAt,
-                  baseSha: f.head,
-                  headSha: f.head,
-                  reviewerAgentSlug: 'reviewer',
-                }),
-              }
-            : {}),
-        },
-      );
-      expect(refused.status, await refused.clone().text()).toBe(403);
-      expect(await refused.json()).toMatchObject({
-        success: false,
-        code: 'forbidden',
-      });
-    }
   }
-  pairing.setDeviceScope(paired.device.id, ['orchestration:read'], {
-    kind: 'presented-credential',
-  });
+  f.security.devicePairing.setDeviceScope(
+    paired.device.id,
+    ['orchestration:read'],
+    { kind: 'presented-credential' },
+  );
   const readOnly = await f.app.request(`${origin}${readPath}`, {
     headers: { Authorization: `Bearer ${paired.credential}`, Origin: origin },
   });
@@ -1428,6 +2033,282 @@ test('shared room names both accounts, refuses a viewer post and closes on revoc
     documentWrite: false,
   });
 }, 60000);
+
+// Only a device tied to an account was asked for a role here. Anybody else's
+// counted as the owner's.
+test.each([
+  ['a phone tied to a Tailscale login', 'tailscale'],
+  ['an account signed in on a device tied to nobody', 'account'],
+] as const)(
+  'a Task room asks for the Project role on %s, for each read, write and frame',
+  async (_name, way) => {
+    const f = await fixture();
+    const pairing = f.security.devicePairing;
+    const cara = humanPrincipal('tailscale-serve', 'cara@example.test', 'Cara');
+    /**
+     * A phone: over Tailscale, tied to that login or confirmed as the owner's
+     * own ("This is my device"), or paired at the computer and tied to nobody.
+     */
+    const pair = (
+      over: { login: string; whose: 'theirs' | 'mine' } | undefined,
+    ) => {
+      const offer = pairing.createOffer({
+        endpoint: origin,
+        scope: 'orchestration:read orchestration:operate',
+      });
+      const pending = pairing.requestPairing({
+        offerId: offer.offerId,
+        proof: offer.challenge,
+        deviceName: 'Phone',
+        requesterPosition: 'unproven',
+        ...(over
+          ? {
+              source: 'tailnet' as const,
+              requester: { provider: 'tailscale-serve', login: over.login },
+            }
+          : { source: 'same-origin' as const }),
+      });
+      pairing.confirmRequest(
+        pending.requestId,
+        { kind: 'presented-credential' },
+        // Who approves it: the owner, saying whose it is.
+        over?.whose === 'theirs'
+          ? {
+              principalId: LOCAL_OPERATOR_PRINCIPAL_ID,
+              kind: 'verified-ingress',
+            }
+          : undefined,
+        {
+          matchNumber: pending.matchNumber,
+          mayDeny: true,
+          loginAnswer:
+            over && (over.whose === 'theirs' ? 'anothers' : 'owners'),
+        },
+      );
+      return pairing.exchange({
+        offerId: offer.offerId,
+        proof: offer.challenge,
+        requestId: pending.requestId,
+      }).credential;
+    };
+    const credential = pair(
+      way === 'tailscale'
+        ? { login: 'cara@example.test', whose: 'theirs' }
+        : undefined,
+    );
+    const bob = f.people[1]!;
+    const person =
+      way === 'tailscale'
+        ? { name: 'Cara', principal: cara, cookie: '', credential }
+        : { ...bob, credential };
+    let revision = 1;
+    const setMember = async (
+      role: 'viewer' | 'contributor',
+      status: 'active' | 'revoked',
+    ) => {
+      await f.membership.service.changeMember(
+        f.scope,
+        person.principal.id,
+        revision,
+        { role, status },
+        authority,
+      );
+      revision += 1;
+    };
+    const room = (id: string) => `/api/tasks/${id}/room`;
+    const say = (
+      text: string,
+      id = f.task.id,
+      headers: Record<string, string> = {},
+    ) =>
+      f.request(person, `${room(id)}/messages`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...headers },
+        body: JSON.stringify({ proposalId: text.replaceAll(' ', '-'), text }),
+      });
+    /** Refused exactly as a Task that doesn't exist. */
+    const expectClosed = async () => {
+      const unknown = 'eeeeeeee-1111-4111-8111-000000000000';
+      for (const path of ['', '/history', '/document', '/events']) {
+        const [refused, missing] = await Promise.all([
+          f.request(person, `${room(f.task.id)}${path}`),
+          f.request(person, `${room(unknown)}${path}`),
+        ]);
+        // The live stream has answered 200 by the time it looks, and ends.
+        expect(refused.status, path).toBe(path === '/events' ? 200 : 404);
+        const text = await refused.text();
+        expect([refused.status, text], path).toEqual([
+          missing.status,
+          await missing.text(),
+        ]);
+        if (path === '/events')
+          expect(text.trim()).toBe('event: terminal\ndata: {}');
+      }
+      const [refused, missing] = await Promise.all([
+        say('Not mine to write'),
+        say('Not mine to write', unknown),
+      ]);
+      expect([refused.status, await refused.text()]).toEqual([
+        missing.status,
+        await missing.text(),
+      ]);
+      expect(refused.status).toBe(404);
+    };
+
+    // Without a role.
+    if (way === 'account') await setMember('viewer', 'revoked');
+    await expectClosed();
+
+    // As a member, with what the role allows and no more.
+    if (way === 'tailscale') {
+      const invitation = await f.membership.service.invite(
+        f.scope,
+        {
+          email: null,
+          role: 'viewer',
+          expiresAt: new Date(Date.now() + 3600_000).toISOString(),
+        },
+        authority,
+      );
+      await f.membership.service.accept(invitation.token, {
+        current: async () => ({ principal: cara, verifiedEmails: [] }),
+        operator: async () => {},
+      });
+    } else await setMember('viewer', 'active');
+    expect((await f.request(person, room(f.task.id))).status).toBe(200);
+    expect((await say('As a viewer')).status).toBe(404);
+    // The other Task isn't shared with anybody.
+    expect((await f.request(person, room(f.privateTask.id))).status).toBe(404);
+    await setMember('contributor', 'active');
+    const said = await say('As a contributor');
+    expect(said.status, await said.clone().text()).toBe(200);
+
+    // Removed while the live stream is open.
+    const stream = await openStream(f, person);
+    try {
+      await setMember('contributor', 'revoked');
+      expect(await readUntil(stream.reader, 'event: terminal', 5000)).toContain(
+        'event: terminal',
+      );
+    } finally {
+      stream.abort.abort();
+      await stream.reader.cancel();
+    }
+    await expectClosed();
+
+    // The owner needs no role, at the computer or on their own phone, and
+    // reads who wrote.
+    for (const [where, own] of [
+      ['at the computer', f.operatorCredential],
+      ['on their phone', pair({ login: 'owner@example.test', whose: 'mine' })],
+    ] as const) {
+      const asOwner = (path: string, init: RequestInit = {}) =>
+        f.app.request(`${origin}${path}`, {
+          ...init,
+          headers: {
+            Authorization: `Bearer ${own}`,
+            Origin: origin,
+            'Content-Type': 'application/json',
+          },
+        });
+      const history = await asOwner(`${room(f.task.id)}/history`);
+      expect(history.status, `${where}: ${await history.clone().text()}`).toBe(
+        200,
+      );
+      expect(await history.text()).toContain('As a contributor');
+      expect((await asOwner(room(f.privateTask.id))).status).toBe(200);
+      const written = await asOwner(`${room(f.task.id)}/messages`, {
+        method: 'POST',
+        body: JSON.stringify({
+          proposalId: crypto.randomUUID(),
+          text: 'From the owner',
+        }),
+      });
+      expect(written.status, await written.clone().text()).toBe(200);
+    }
+    if (way === 'account') {
+      // The same device without that account is one of the owner's again.
+      const own = await f.app.request(`${origin}${room(f.privateTask.id)}`, {
+        headers: { Authorization: `Bearer ${credential}` },
+      });
+      expect(own.status, await own.clone().text()).toBe(200);
+    }
+  },
+  60000,
+);
+
+test('a member reads what people wrote in a shared Task and nothing of the owner’s own Agent runs, whichever address they ask', async () => {
+  const f = await fixture({ ownersRun: true });
+  const alice = f.people[0]!;
+  const secret = 'Answer of the owner’s own run';
+  const answers = vi
+    .spyOn(TaskRoomConversationModule.prototype, 'answers')
+    .mockResolvedValue([
+      { turnId: 'turn-1', text: secret, occurredAt: new Date().toISOString() },
+    ]);
+  const readTask = f.graph.readTaskView.bind(f.graph);
+  const task = vi
+    .spyOn(f.graph, 'readTaskView')
+    .mockImplementation((id: string) => {
+      const found = readTask(id);
+      return found && id === f.task.id
+        ? { ...found, agentId: 'scout', sessionId: 'owner-run' }
+        : found;
+    });
+  try {
+    const room = `/api/tasks/${f.task.id}/room`;
+    expect((await f.request(alice, room)).status).toBe(200);
+    const said = await f.request(alice, `${room}/messages`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        proposalId: 'from-alice',
+        text: 'What people wrote',
+        expectedMember: {
+          principalId: alice.principal.id,
+          shareId: f.publication.shareId,
+        },
+      }),
+    });
+    expect(said.status, await said.clone().text()).toBe(200);
+    // Alice has the chat open while the answer arrives.
+    const stream = await openStream(f, alice);
+    try {
+      await f.runtime.projectTaskRoomRuntime!.publishAgentAnswers(
+        f.task.id,
+        'owner-run',
+      );
+      const sent = await readUntil(stream.reader, '"type":"history"', 10_000);
+      expect(sent).not.toContain(secret);
+    } finally {
+      stream.abort.abort();
+      await stream.reader.cancel();
+    }
+    // It is there: without this the rest would prove nothing.
+    const owner = await f.app.request(`${origin}${room}/history`, {
+      headers: { Authorization: `Bearer ${f.operatorCredential}` },
+    });
+    expect(await owner.text()).toContain(secret);
+    for (const path of [
+      `${room}/history`,
+      `/api/projects/${f.project.slug}/shared-work/${f.task.id}/history?share=${f.publication.shareId}`,
+    ]) {
+      const answer = await f.request(alice, path);
+      const text = await answer.text();
+      expect(answer.status, `${path}: ${text}`).toBe(200);
+      expect(text, path).toContain('What people wrote');
+      expect(text, path).not.toContain(secret);
+      expect(text, path).not.toContain('owner-run');
+    }
+    for (const path of [room, `${room}/document`]) {
+      const text = await (await f.request(alice, path)).text();
+      expect(text, path).not.toContain(secret);
+    }
+  } finally {
+    task.mockRestore();
+    answers.mockRestore();
+  }
+}, 60_000);
 
 test('idle room recheck closes a revoked reader when membership subscription is absent', async () => {
   const f = await fixture();

@@ -1,0 +1,13 @@
+{
+  "revision": "63a4fff676b59536f89855011fce14613d0a6733",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Checked Home and New chat with the composer phone tests. Project and Start now use the same inner width in the narrow Home bar. At 20rem the Project icon remains, and just above it the name fits. At 390px the default selection shows the model. When space runs out the trigger still names it for assistive technology. Project, selection and Start retained 44px touch targets at 320px and 390px with default text and Compact at 125%.","inputs":["docs/design/chat-composer.md","src-ui/src/components/chat-start/StartComposer.css"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Traced Inbox tool requests from AttentionCard to the tool panel. The card reserves space for Details and both answers while the request loads, including an extra row when larger text wraps. In the phone tests the next entry stayed within 0.4px through the answer and receipt at 320px and 390px, including Compact at 125%. The change leaves inspection, permissions and decision routing intact. The layout tests use fixture responses.","inputs":["docs/guides/agent-configuration.md","src-ui/src/components/attention/AttentionCard.css"]},
+
+    {"path":"docs/learn/media/new-chat-start-before.png","note":"Checked the saved frame and digest against the c5f0c9ec70 comparison. The earlier New chat dialog has separate selection and Project controls with Start below. It remains a historical example. The Home bar sizing change does not alter that frame. No recapture.","inputs":["docs/learn/media/new-chat-start-before.png","src-ui/src/components/chat-start/StartComposer.css"]},
+
+    {"path":"docs/learn/media/new-chat-start-after.png","note":"Verified the stored image and digest for the 7f7c805189 phone comparison. Attach, Dictate, the scripted selection and Start share one row above Runs on Sample Station. The image predates later label changes and remains evidence of that New chat layout only. Checked current Home sizing separately. No recapture.","inputs":["docs/learn/media/new-chat-start-after.png","src-ui/src/components/chat-start/StartComposer.css"]}
+  ]
+}

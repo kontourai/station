@@ -20,6 +20,11 @@ export interface FeaturePreviewDefinition {
   label: string;
   description: string;
   defaultEnabled?: boolean;
+  /**
+   * Why it cannot work on this Station's computer, as a person reads it. It
+   * can then not be turned on; one already on can still be turned off.
+   */
+  unavailable?: string;
 }
 
 export interface FeaturePreview extends FeaturePreviewDefinition {
@@ -71,6 +76,13 @@ export class FeaturePreviewNotOfferedError extends Error {
   constructor(id: string) {
     super(`Feature preview '${id}' is not currently offered.`);
     this.name = 'FeaturePreviewNotOfferedError';
+  }
+}
+
+export class FeaturePreviewUnavailableHereError extends Error {
+  constructor(reason: string) {
+    super(reason);
+    this.name = 'FeaturePreviewUnavailableHereError';
   }
 }
 
@@ -126,7 +138,7 @@ export class FeaturePreviewRegistry {
       id: 'chat-workspace',
       label: 'Chat workspace',
       description:
-        'Use four-corner chat rows and customize Row details. In wide docks, open Chats beside the conversation. Inline Inbox approvals also work with this preview off.',
+        'In wide docks, open Chats beside the conversation. Open Details from an answer or a command. Inline Inbox approvals also work with this preview off.',
     });
     // UI-only: the client shows the Apps library while this reads on. It
     // stays a preview until Release 14's single Apps page replaces it.
@@ -231,6 +243,8 @@ export class FeaturePreviewRegistry {
   async setEnabled(id: string, enabled: boolean): Promise<FeaturePreview> {
     const definition = this.consumers.get(id);
     if (!definition) throw new FeaturePreviewNotOfferedError(id);
+    if (enabled && definition.unavailable)
+      throw new FeaturePreviewUnavailableHereError(definition.unavailable);
     await this.state.mutate(id, (current) => {
       current[id] = { enabled };
       return current;

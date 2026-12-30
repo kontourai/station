@@ -4,11 +4,11 @@
   "type": "module",
   "description": "Forwards Station-signed agent-activity pushes to FCM and APNs. Deployed by Kontour; not part of the Station workspace.",
   "dependencies": {
-    "@noble/curves": "2.5.0",
-    "@noble/hashes": "2.5.0"
+    "@noble/curves": "2.5.2",
+    "@noble/hashes": "2.5.1"
   },
   "scripts": {
     "test": "cd ../.. && npm run test:focused -- deploy/push-gateway/test/*.test.ts",
-    "deploy": "npx --yes wrangler@4 deploy"
+    "check:bundle": "npx --yes wrangler@4 deploy --dry-run"
   }
 }

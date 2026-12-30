@@ -496,7 +496,9 @@ describe('SkillsView', () => {
       saveElsewhere({ tags: ['notes', 'release'] });
       finish();
       await waitFor(() =>
-        expect(showToastMock).toHaveBeenCalledWith('Skill saved'),
+        expect(showToastMock).toHaveBeenCalledWith('Skill saved', {
+          tone: 'success',
+        }),
       );
       expect(screen.queryByText(/changed elsewhere/)).toBeNull();
       expect(screen.queryByText('unsaved')).toBeNull();
@@ -853,7 +855,10 @@ describe('SkillsView', () => {
       URL.revokeObjectURL = realRevoke;
     });
 
-    test('turns a skill into a command and writes both switches', async () => {
+    test.each([
+      ['one press makes it a command for every agent', false],
+      ['the second switch keeps it to the agents that have the skill', true],
+    ])('%s', async (_what, limited) => {
       selectSkill(
         { name: 'release-check', source: 'local' },
         { name: 'release-check', source: 'local', body: 'Ship {{ticket}}' },
@@ -863,15 +868,16 @@ describe('SkillsView', () => {
       fireEvent.click(
         screen.getByRole('switch', { name: 'Runnable as a slash command' }),
       );
-      fireEvent.click(
-        screen.getByRole('switch', { name: 'Offer to every agent' }),
-      );
+      if (limited)
+        fireEvent.click(
+          screen.getByRole('switch', { name: 'Offer to every agent' }),
+        );
       fireEvent.click(screen.getByRole('button', { name: 'Save' }));
 
       await waitFor(() => expect(updateLocalSkillMock).toHaveBeenCalled());
       expect(updateLocalSkillMock.mock.calls[0][0].command).toEqual({
         enabled: true,
-        global: true,
+        global: !limited,
       });
     });
 
@@ -925,6 +931,7 @@ describe('SkillsView', () => {
       await waitFor(() =>
         expect(showToastMock).toHaveBeenCalledWith(
           'A command word is lowercase letters, digits and dashes.',
+          { tone: 'error' },
         ),
       );
       expect(fetchMock).toHaveBeenCalledWith(
@@ -1312,6 +1319,7 @@ describe('SkillsView', () => {
       ).not.toContain(sourcePath);
       expect(showToastMock).toHaveBeenCalledWith(
         'The changes could not be saved.',
+        { tone: 'error' },
       );
       expect(screen.getByDisplayValue('My unsaved edit')).toBeTruthy();
     });
@@ -1337,6 +1345,7 @@ describe('SkillsView', () => {
       await waitFor(() =>
         expect(showToastMock).toHaveBeenCalledWith(
           'The changes could not be saved.',
+          { tone: 'error' },
         ),
       );
       expect(JSON.stringify(showToastMock.mock.calls)).not.toContain(

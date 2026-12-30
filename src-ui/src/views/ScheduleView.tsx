@@ -2,7 +2,6 @@ import type { SchedulerJob } from '@kontourai/station-contracts/scheduler';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Button } from '../components/Button';
 import { ConfirmModal } from '../components/modals/ConfirmModal';
-import { HideableHeldReadNote } from '../components/notifications/HideableHeldReadNote';
 import { PageSection } from '../components/PageSection';
 import { PageFrameActions } from '../components/page-frame';
 import { JobDetail, relTime } from '../components/scheduler';
@@ -15,6 +14,7 @@ import {
 import {
   ErrorState,
   FilteredEmpty,
+  HeldReadNote,
   ReadFailure,
   readFailureRetryable,
   SkeletonBlock,
@@ -37,7 +37,6 @@ import {
 } from '../hooks/useScheduler';
 import { useWaitingChats } from '../hooks/useWaitingChats';
 import { errorText } from '../utils/errorText';
-import { describeStationFailure } from '../utils/stationFailure';
 import { TableFilter } from './SortableTable';
 import {
   duplicateAutomationPrefill,
@@ -54,7 +53,10 @@ import {
   type PendingRowAction,
   ScheduleAutomationList,
 } from './schedule/ScheduleAutomationList';
-import { ScheduleEmptyState } from './schedule/ScheduleEmptyState';
+import {
+  OwnerSetsThemUp,
+  ScheduleEmptyState,
+} from './schedule/ScheduleEmptyState';
 import { NextDaysTitle, ScheduleNextDays } from './schedule/ScheduleNextDays';
 import { selectSchedulerFailure } from './schedule/utils';
 import './ScheduleView.css';
@@ -84,6 +86,8 @@ export function ScheduleView() {
     refetch: refetchStatus,
     isFetching: fetchingStatus,
   } = useSchedulerStatus();
+  // An older Station doesn't say, and takes one from anybody.
+  const maySetUp = status?.maySetUp !== false;
   const online = useOnline();
   const runsQuery = useRunsQuery();
   const { data: runs = [], isPending: runsLoading } = runsQuery;
@@ -242,7 +246,7 @@ export function ScheduleView() {
   const runStarted = useCallback(
     (job: SchedulerJob) => {
       setRunError(null);
-      showToast(`Started a run of '${jobLabel(job)}'.`);
+      showToast(`Started a run of '${jobLabel(job)}'.`, { tone: 'success' });
     },
     [showToast],
   );
@@ -263,7 +267,7 @@ export function ScheduleView() {
       const onError = (e: Error) => {
         const title = `Couldn't ${action} '${label}': ${errorText(e)}`;
         setRunError({ authority, title, job });
-        showToast(title);
+        showToast(title, { tone: 'error' });
       };
       toggleJob.mutate(
         {
@@ -316,9 +320,9 @@ export function ScheduleView() {
   // the Scheduled run section lists it from the cached run history.
   const runsOnPage = Boolean(exactRun) && !matchedDeepLinkedJob;
   const runsHeldFailed = runsOnPage && Boolean(runsFailure?.held);
-  // One held note for the whole page, whichever of its reads failed or while
-  // offline. It sits under the list's title, so a failed jobs read and a failed
-  // runs read never say it twice.
+  // One age for the whole page, whichever of its reads failed or while
+  // offline. It is in the line of the list's title, so a failed jobs read and a
+  // failed runs read never say it twice.
   // Offline, every held read is as old as the oldest of them.
   const heldTimes = [
     ...(refreshFailed || !runsHeldFailed ? [jobsUpdatedAt] : []),
@@ -327,26 +331,10 @@ export function ScheduleView() {
       : []),
   ].filter((time) => time > 0);
   const heldNote = (
-    <HideableHeldReadNote
+    <HeldReadNote
+      alone={jobs.length === 0}
       since={heldTimes.length ? Math.min(...heldTimes) : 0}
       failed={Boolean(refreshFailed) || runsHeldFailed}
-      warning={{
-        id: 'automations',
-        label: 'Automations could not be refreshed',
-        facts: [
-          refreshFailed
-            ? [
-                jobsUpdatedAt,
-                jobsFailure
-                  ? describeStationFailure(jobsFailure).title
-                  : undefined,
-              ]
-            : null,
-          runsHeldFailed
-            ? [runsQuery.dataUpdatedAt, runsFailure?.detail]
-            : null,
-        ],
-      }}
       retrying={
         fetchingJobs ||
         fetchingStatus ||
@@ -371,15 +359,17 @@ export function ScheduleView() {
           (SHELL-11); the action travels to the frame's action cell, as the
           one shared `Button`. */}
       <PageFrameActions>
-        <Button
-          variant="primary"
-          disabled={!authority}
-          onClick={() => {
-            if (authority) schedulerJobDialogStore.open({ authority });
-          }}
-        >
-          New automation
-        </Button>
+        {maySetUp && (
+          <Button
+            variant="primary"
+            disabled={!authority}
+            onClick={() => {
+              if (authority) schedulerJobDialogStore.open({ authority });
+            }}
+          >
+            New automation
+          </Button>
+        )}
       </PageFrameActions>
 
       {firstFailure ? (
@@ -472,7 +462,8 @@ export function ScheduleView() {
           {jobs.length === 0 ? (
             <>
               {heldNote}
-              {!exactRun && (
+              {!exactRun && !maySetUp && <OwnerSetsThemUp />}
+              {!exactRun && maySetUp && (
                 <ScheduleEmptyState
                   onSelectTemplate={(template) => {
                     if (authority)
@@ -495,9 +486,9 @@ export function ScheduleView() {
               <PageSection
                 title="All automations"
                 className="automations-section"
+                note={heldNote}
                 actions={<OutcomeLegend jobs={jobs} />}
               >
-                {heldNote}
                 {filtering && (
                   <div className="schedule__filter">
                     <TableFilter
@@ -545,6 +536,7 @@ export function ScheduleView() {
                           },
                         });
                       },
+                      maySetUp,
                       onResume: (job) => changeJob(job, 'resume'),
                       onEdit: (job) => {
                         if (authority)

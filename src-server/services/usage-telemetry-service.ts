@@ -3,6 +3,7 @@ import { isDeepStrictEqual } from 'node:util';
 import type { AppConfig } from '@kontourai/station-contracts/config';
 import type { TelemetryPublisherId } from '@kontourai/station-contracts/product-telemetry';
 import {
+  DETAILED_EVENT_WORDS,
   PRODUCT_TELEMETRY_ACKNOWLEDGEMENT_PROTOCOL,
   PRODUCT_TELEMETRY_ENVELOPE,
   type ProductTelemetryBatch,
@@ -242,6 +243,7 @@ export class UsageTelemetryService {
     null;
   private lastFailure: ProductTelemetryDeliveryStatus['lastFailure'] = null;
   private latestDelivery: 'never' | 'acknowledged' | 'failed' = 'never';
+  private failingSince: string | null = null;
   /** Interval and batch-full flushes wait until then after a retryable failure. */
   private retryNotBefore = 0;
   private consecutiveRetryableFailures = 0;
@@ -976,6 +978,8 @@ export class UsageTelemetryService {
       fullInventoryRevision: string;
       /** This host takes a choice and its receipts in one request. */
       bundledConsent: true;
+      /** An earlier yes was taken back because its words changed. */
+      askedAgain?: true;
     }
   > {
     await this.recoverPendingConsent();
@@ -1018,6 +1022,7 @@ export class UsageTelemetryService {
       },
       liteConfirmations: daily?.confirmations ?? {},
       liteNotices: daily?.notices ?? {},
+      ...(daily?.askedAgain ? { askedAgain: true as const } : {}),
       liteInventoryRevision: LITE_TELEMETRY_INVENTORY_REVISION,
       liteInventory: STATION_DAILY_FIELDS,
       fullInventoryRevision: FULL_TELEMETRY_ACKNOWLEDGEMENT_REVISION,
@@ -1073,7 +1078,16 @@ export class UsageTelemetryService {
       ...(additionalHost ? { additionalHost } : {}),
       acknowledged: this.hasCurrentDisclosureReceipt,
       inventoryRevision: FULL_TELEMETRY_ACKNOWLEDGEMENT_REVISION,
-      events: USAGE_TELEMETRY_EVENTS,
+      // The person reads the words; the wire keeps its own descriptions.
+      events: Object.fromEntries(
+        Object.entries(DETAILED_EVENT_WORDS).map(([event, description]) => [
+          event,
+          {
+            ...USAGE_TELEMETRY_EVENTS[event as UsageTelemetryEvent],
+            description,
+          },
+        ]),
+      ),
       acknowledgementProtocol: PRODUCT_TELEMETRY_ACKNOWLEDGEMENT_PROTOCOL,
       envelope: Object.entries(PRODUCT_TELEMETRY_ENVELOPE)
         .map(
@@ -1127,6 +1141,7 @@ export class UsageTelemetryService {
         ? { ...this.lastAcknowledged }
         : null,
       lastFailure: this.lastFailure ? { ...this.lastFailure } : null,
+      failingSince: this.failingSince,
       probe: this.probeSnapshot(),
       ...(operator.managedDenial !== undefined
         ? { managedDenial: operator.managedDenial }
@@ -1278,6 +1293,7 @@ export class UsageTelemetryService {
     if (this.enabled !== (nextTier === 'full') || destinationChanged) {
       this.deliveryEpoch++;
       this.latestDelivery = 'never';
+      this.failingSince = null;
       this.lastFailure = null;
       this.resetRetry();
       this.warnedFailure = undefined;
@@ -1449,6 +1465,8 @@ export class UsageTelemetryService {
     // Lite projects validated activity and maps its own build version at send time.
     if (this.publisher === 'operator')
       await this.publishers.observe(event, properties);
+    // Detailed holds only what the person read about (DETAILED_EVENT_WORDS).
+    if (!Object.hasOwn(DETAILED_EVENT_WORDS, event)) return;
     try {
       assertUsageTelemetryInventoryContract('station_started', {
         version: this.build.version,
@@ -1551,8 +1569,44 @@ export class UsageTelemetryService {
     }
     return resume;
   }
+  /**
+   * Asks once more after the words of the daily report changed: the saved yes
+   * is taken back out of the settings, so the choice stands as open as on a
+   * new Station and nothing is sent until somebody answers. A no is kept. If
+   * the settings cannot be written, the old yes still sends nothing (its
+   * receipt is not renewed), and the next start tries again.
+   */
+  private async askAgainAfterNewWording(): Promise<void> {
+    const store = this.options.configStore;
+    if (this.publisher !== 'operator' || !store || this.consentPending())
+      return;
+    if (this.publishers.answersToAskAgain().length === 0) return;
+    try {
+      await this.withChoiceWriteLock(async (recoveryPending) => {
+        if (recoveryPending) throw recoveryPending;
+        // Read again under the lock: an answer given meanwhile stands.
+        const open = this.publishers.answersToAskAgain();
+        if (open.length === 0) return;
+        const updated = await store.mutateAppConfig((current) => ({
+          telemetryTier: Object.fromEntries(
+            open
+              .filter((id) => (current.telemetryTier?.[id] ?? 'off') !== 'off')
+              .map((id) => [id, undefined]),
+          ) as AppConfig['telemetryTier'],
+        }));
+        this.reconfigure(updated);
+        await this.publishers.rememberAskedAgain();
+      });
+    } catch (error) {
+      this.warn(
+        'The usage-sharing question could not be asked again; nothing is sent until it is answered.',
+        error,
+      );
+    }
+  }
   async stationStarted(): Promise<void> {
     await this.recoverPendingConsent();
+    await this.askAgainAfterNewWording();
     await this.pluginPublishers?.notice(
       (this.options.env ?? process.env).STATION_STDOUT_HANDSHAKE !== '1',
     );
@@ -1890,6 +1944,7 @@ export class UsageTelemetryService {
           eventCount: receipt.eventIds.length,
         };
         this.latestDelivery = 'acknowledged';
+        this.failingSince = null;
         this.resetRetry();
         this.warnedFailure = undefined;
         this.recordBatch('acknowledged');
@@ -1899,6 +1954,7 @@ export class UsageTelemetryService {
         this.counts.failedAttempts++;
         this.lastFailure = failure;
         this.latestDelivery = 'failed';
+        this.failingSince ??= new Date().toISOString();
         this.recordOutcome('batch_failed');
         if (isPermanentTelemetryFailure(failure)) {
           // Resending cannot change a 4xx judgement of the request, so the

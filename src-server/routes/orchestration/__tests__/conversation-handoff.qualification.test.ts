@@ -24,6 +24,7 @@ import {
   continuityRegistry,
   TerminalHandoffAdapter,
 } from '../../../__test-utils__/scripted-continuity-adapter.js';
+import { testUsesOwnerIds } from '../../../__test-utils__/station-owner.js';
 import { nativeSessionIdentityKey } from '../../../providers/adapters/native-resume-binding.js';
 import {
   createConversationHandoffIntent,
@@ -39,6 +40,8 @@ import { createSessionAgentResolver } from '../../../services/orchestration/sess
 import { createOrchestrationRoutes } from '../orchestration.js';
 
 const OWNER = 'handoff-qualification-owner';
+// The test's user stands for the Station's owner.
+testUsesOwnerIds(OWNER);
 const ENVIRONMENT = 'handoff-qualification-station';
 const CONTEXT_TOKEN = 'HANDOFF-CARRY-731';
 

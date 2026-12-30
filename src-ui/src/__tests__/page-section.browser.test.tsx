@@ -8,11 +8,13 @@ test('section actions use the available pane width and wrap long labels without 
     import {createRoot} from 'react-dom/client';
     import {PageSection} from './src-ui/src/components/PageSection';
     import {Button} from './src-ui/src/components/Button';
+    import {Count} from './src-ui/src/components/Count';
     createRoot(document.getElementById('root')).render(<main style={{maxWidth:310}}>
       <PageSection title="Tools" description="Check the available tools before choosing which ones to allow." actions={<Button>Add tools</Button>}>First</PageSection>
       <PageSection title="Layout options" actions={<a href="#layout">Add layout</a>}>Second</PageSection>
       <PageSection title="A longer section heading" actions={<Button>Choose a different configuration for this Project</Button>}>Third</PageSection>
       <PageSection title="Other tasks" actions={<><Button>Start a Task</Button><Button>View recent activity</Button></>}>Fourth</PageSection>
+      <PageSection title="Waiting on you" actions={<Count value={12} />}>Fifth</PageSection>
     </main>);
   `);
   try {
@@ -24,6 +26,7 @@ test('section actions use the available pane width and wrap long labels without 
       for (const [label, action] of [
         ['Tools', 'Add tools'],
         ['Layout options', 'Add layout'],
+        ['Waiting on you', '12'],
       ]) {
         const heading = (await page
           .getByRole('heading', { name: label, exact: true })

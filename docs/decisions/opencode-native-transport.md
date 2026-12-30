@@ -528,5 +528,5 @@ features:
 - **CI coverage of the real binary**:
   [`opencode-native.process.test.ts`](../../src-server/providers/__tests__/opencode-native.process.test.ts)
   drives a real 2.x server. It is skipped, with the reason in its title, unless
-  `STATION_TEST_OPENCODE_2_BINARY` (or `PATH`) gives a verified version. CI has
+  `STATION_TEST_OPENCODE_2_BINARY` names a verified version. CI has
   none, so CI runs the replay suites against the captured fixtures.

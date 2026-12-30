@@ -67,7 +67,9 @@ its upstream connection before Station does, rather than reusing one Station
 has just closed.
 
 The built shell preloads its `station-eager-entry` main module while the boot
-module prepares startup recovery. Page and highlight-worker builds share the
+module prepares startup recovery. The served page also carries a few lines of its
+own that wait for the entry file if the connection fails before it arrives, say
+so in one sentence, and open Station when it can be fetched. Page and highlight-worker builds share the
 same content-versioned Shiki grammar modules; each context still owns its own
 highlighter instance. The LAN phone helper uses the same static delivery owner.
 
@@ -101,7 +103,8 @@ forwarded through this proxy to the API listener. The dedicated voice listener
 is separate; this proxy has no upgrade bridge to it, and the default mapping
 does not publish its port.
 The image runs as Node's unprivileged UID/GID `1000` and persists its home
-in the `station-data` volume. One Station runs per data volume. A second
+in the `station-data` volume. So are the folders Station makes for new Projects,
+in `/data/station/workspaces`. One Station runs per data volume. A second
 container on it waits until the first one ends, and then goes on by itself, so
 an update to a new container needs nothing else. After a crash or a power cut
 the container starts again by itself. Using the same data folder from two
@@ -201,14 +204,18 @@ the reusable environment credential:
    docker compose exec station ./station environment access approve <request-id>
    ```
 
-   A script needs both `--number <six-digits>` and `--force`.
+   A script needs `--number <six-digits>` and `--force`. If Station asks
+   whose device this is, add `--my-device` for your own Tailscale login or
+   `--bind-person` for someone else's. The choice applies to everything
+   under that sign-in.
 
 On successful completion the browser receives a revocable HttpOnly Device
 session and can reconnect. A paired browser is not automatically an approver:
 approval requires the route's current operator/local-home authority,
 owner-device standing, or an
 explicitly promoted `access:approve` Device (one tied to a person only while
-that person's Station group is Admin). Use the connection manager's
+that person's Station group is Admin), which approves a device as the
+person's, never the operator's, and never beyond its own scope. Use the connection manager's
 **Devices with access** view to remove access. Registration, successful enrollment
 and an authenticated subsequent request are separate observations.
 
@@ -308,6 +315,8 @@ that the published client can restore a server home:
 ```
 
 The archive contains sensitive home files and is not an encrypted transport.
+It doesn't hold the files of Projects whose folder lies elsewhere, such as
+`~/Station`; the command names one at its end. Copy those folders as well.
 Use a v2-capable CLI for newly written home archives; it preserves empty
 directories and can also read older v1 archives. A v1 archive cannot recover
 empty directories it never recorded. This format compatibility does not
@@ -887,7 +896,9 @@ shell execution, physical Android/iOS behavior, and end-to-end failover remain
 [native admission threat model](../design/station-routes.md#native-host-authorized-alternate-origins).
 
 With this origin set, a paired browser can enroll an operator passkey and sign
-in; see [Operator passkeys](operator-passkeys.md). The host-scoped session
+in. Sign out of any Station account in that browser first. Signing in or out
+of an account ends its operator sessions. See [Operator passkeys](operator-passkeys.md).
+The host-scoped session
 cookie also reaches the same-host app origin. It admits the documented reads
 and requests for per-action review, including turning on Project sharing; a fresh
 passkey confirmation on the consent origin is required before a reviewed change
@@ -950,8 +961,11 @@ credential:
 The second command prompts for the six digits displayed on the phone and uses
 the host credential only over loopback. The phone receives a revocable HttpOnly device session and reconnects
 automatically. If several requests are waiting, use the exact ID shown by
-`access list`; `--latest` is an explicit convenience. Noninteractive SSH requires both
-`--number <six-digits>` and `--force`. For a non-default instance, export the same `STATION_HOME`
+`access list`. Use `--latest` only when you mean the newest request.
+Noninteractive SSH requires `--number <six-digits>` and `--force`. When
+Station asks whose device this is, also pass `--my-device` for your own
+Tailscale login or `--bind-person` for someone else's. The answer covers
+everything under that sign-in. For a non-default instance, export the same `STATION_HOME`
 and `STATION_PORT` used at startup (or pass the matching loopback `--api-base`)
 before running either command. The CLI verifies the Station's nonce/HMAC proof
 before it sends authorization, so a wrong local port fails closed.

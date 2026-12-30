@@ -279,7 +279,7 @@ holds up to 2 MiB including encoded files. Use the same build on all three Stati
 | --- | --- | --- |
 | Retained messages, posted attachments and send receipts | Unposted uploads and drafts | Missing files or an oversized archive |
 | Working documents, edit receipts, retained revision history and save order | Live cursors and local workspace paths | Pending saves, claimed publications and Station-signed evidence |
-| Task summary, records, Brief answers and settled acknowledgements | Credentials, Sessions and provider state | Pending execution, notification delivery, automation and Learning records with local effects |
+| Task summary, records, Brief answers and settled acknowledgements | Credentials, Sessions, provider state and the history of who changed the Task | Pending execution, notification delivery, automation and Learning records with local effects |
 
 ### Start writing on the target
 

@@ -604,11 +604,16 @@ function formatTargetsSummary(options: DelegationOptions): string {
     `Targets on ${options.environment.name} (${options.environment.kind})`,
   ];
   for (const target of options.targets) {
-    const mark = target.ready ? '✓' : '✗';
-    const reason =
-      !target.ready && target.unavailableReason
-        ? ` (${target.unavailableReason})`
-        : '';
+    // Not answered yet is no refusal: handing work over asks its engine first.
+    const wait =
+      target.readiness === 'checking'
+        ? 'still being checked'
+        : target.readiness === 'no-answer'
+          ? 'no answer yet'
+          : undefined;
+    const mark = target.ready ? '✓' : wait ? '…' : '✗';
+    const why = wait ?? (target.ready ? undefined : target.unavailableReason);
+    const reason = why ? ` (${why})` : '';
     lines.push(
       `  ${mark} ${displayTargetKind(target.kind)} ${target.id} — ${target.name}${reason}`,
     );

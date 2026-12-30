@@ -53,6 +53,11 @@ export interface ToolPermissions {
   allowedPaths?: string[];
 }
 
+/** A tool server save refused because someone else's save came first. */
+export const TOOL_SERVER_CHANGED_CODE = 'tool-server-changed';
+export const TOOL_SERVER_CHANGED_MESSAGE =
+  'This tool server was changed elsewhere. Nothing was saved.';
+
 export interface ToolDef {
   id: string;
   kind: 'mcp' | 'builtin';
@@ -602,6 +607,8 @@ export interface Prerequisite {
   programPath?: string;
   category: 'required' | 'optional';
   source?: string;
+  /** Beside `error`: nothing was said in time, so nothing is known to be wrong. */
+  reason?: 'timed_out';
   installGuide?: {
     steps: string[];
     commands?: string[];
@@ -770,6 +777,12 @@ export interface ConnectionSmokeEvidence {
   reasonCode?: ConnectionSmokeFailureReason;
   reason?: string;
   action?: string;
+  /**
+   * What the engine answered, or its error: at most 500 characters, without
+   * known credentials. Only in the response to the check itself; Station stores
+   * it nowhere.
+   */
+  detail?: string;
   /** Explicit dogfood smoke is bounded to exactly one user turn. */
   turnLimit: 1;
 }
@@ -1031,6 +1044,13 @@ export interface ConnectionConfig {
   prerequisites: Prerequisite[];
   lastCheckedAt?: string | null;
   readinessEvidence?: ConnectionReadinessEvidence;
+  /**
+   * Set while the provider or engine has not answered: Station is asking it,
+   * or gets no answer for now and goes on asking. `status` is then `degraded`
+   * and says nothing yet, and what only an answer can tell is left out. Absent
+   * once it has answered, and on one that is turned off.
+   */
+  readiness?: 'checking' | 'no-answer';
 }
 
 /**
@@ -1043,6 +1063,32 @@ export function connectionMayTryAgain(
   connection: Pick<ConnectionConfig, 'config' | 'enabled'>,
 ): boolean {
   return connection.enabled && connection.config.signInRefused === true;
+}
+
+/**
+ * The next step for this engine is signing in: it refused its login, or it is
+ * installed and nobody signed in yet. Through a proxy it uses that key instead.
+ * A list that drops the prerequisites carries the answer as
+ * `config.signInNeeded`.
+ */
+export function engineAsksForSignIn({
+  id,
+  enabled,
+  config,
+  prerequisites = [],
+}: Pick<ConnectionConfig, 'id' | 'enabled' | 'config'> &
+  Partial<Pick<ConnectionConfig, 'prerequisites'>>): boolean {
+  const missing = (suffix: string) =>
+    prerequisites.some(
+      (part) => part.id === `${id}-${suffix}` && part.status === 'missing',
+    );
+  return (
+    enabled &&
+    (config.signInNeeded === true ||
+      (!config.proxyConnectionId &&
+        !missing('cli') &&
+        (config.signInRefused === true || missing('auth'))))
+  );
 }
 
 /**
@@ -1117,6 +1163,7 @@ export interface AgentConnectionView extends ConnectionConfig {
    * older host, or an adapter that declares none) is unknown.
    */
   modelLaunch?: import('./provider.js').ModelLaunchCapabilities;
+  /** Absent while the engine is still being asked for its models. */
   runtimeCatalog?: RuntimeCatalogStatus;
   /** Live ACP provider-routing evidence; absent on non-ACP connections. */
   providerRouting?: ACPProviderRoutingStatus;

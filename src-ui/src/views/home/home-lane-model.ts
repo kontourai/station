@@ -353,24 +353,30 @@ export function partitionHomeWorkItems<T extends HomeWorkItem>({
  * still present in `activeItems` keep their prior relative position exactly
  * recomputing this every render on the same set of stable ids is a no-op
  * regardless of how many times a row's `lifecycleLabel`, `updatedAt`, or
- * even its raw `id` changed in between. Only stable ids genuinely new to the
- * lane (not in `previousOrder`) are inserted, at the top, ordered by recency
- * among themselves via `compareTaskRecency`. A stable id that leaves the
- * lane (settled or snoozed) is dropped and — if it later returns — re-enters
- * as new.
+ * even its raw `id` changed in between. A stable id not in `previousOrder`
+ * enters by what the page knows of it. One it has shown before (`seen`: woken,
+ * reopened, resumed) goes to the top. One it has not takes its place by
+ * recency (`compareTaskRecency`): Home's reads answer in any order, and older
+ * work that loads last must not land above a chat that is waiting.
  */
 export function computeStableActiveOrder(
   previousOrder: readonly string[],
   activeItems: readonly HomeLaneItem[],
+  seen: ReadonlySet<string> = new Set(),
 ): string[] {
   const byStableId = new Map(activeItems.map((item) => [item.stableId, item]));
-  const kept = previousOrder.filter((id) => byStableId.has(id));
-  const keptSet = new Set(kept);
-  const incoming = [...activeItems]
-    .filter((item) => !keptSet.has(item.stableId))
-    .sort(compareTaskRecency)
-    .map((item) => item.stableId);
-  return [...incoming, ...kept];
+  const order = previousOrder.flatMap((id) => byStableId.get(id) ?? []);
+  const kept = new Set(order);
+  const incoming = activeItems
+    .filter((item) => !kept.has(item))
+    .sort((a, b) => compareTaskRecency(b, a));
+  for (const item of incoming) {
+    const at = seen.has(item.stableId)
+      ? 0
+      : order.findIndex((one) => compareTaskRecency(item, one) < 0);
+    order.splice(at < 0 ? order.length : at, 0, item);
+  }
+  return order.map(({ stableId }) => stableId);
 }
 
 export function orderItemsByKeys(
@@ -405,68 +411,6 @@ export function sortSettledTail<T extends HomeWorkItem>(
   return [...items].sort(
     (left, right) => finishedAtOf(right) - finishedAtOf(left),
   );
-}
-
-/** Short relative label for a future wake time ("in 12m", "in 3h", "in 2d"). */
-export function formatWakeTime(wakeAt: number, now: number): string {
-  const diffMs = Math.max(0, wakeAt - now);
-  const minutes = Math.round(diffMs / 60_000);
-  if (minutes < 1) return 'now';
-  if (minutes < 60) return `in ${minutes}m`;
-  const hours = Math.round(minutes / 60);
-  if (hours < 24) return `in ${hours}h`;
-  const days = Math.round(hours / 24);
-  return `in ${days}d`;
-}
-
-/** One line of a lane: a row, or the Tasks that read the same on a row. */
-export interface LaneRowFold<T> {
-  /** Stable across membership changes: the fold's key, else the row's id. */
-  key: string;
-  items: T[];
-}
-
-/**
- * Folds the Tasks in one lane that a row cannot tell apart: the same title,
- * Project, agent and status word. A rule that starts a Task per event names
- * every one of them alike, so eight of them were eight identical rows. They
- * are still separate Tasks: the fold only groups them, at the first one's
- * place, and the host lists them with a fact that differs (when each was
- * created).
- *
- * `keepOwnRow` holds a Task out of every fold. Home passes the Tasks whose
- * folded work chats need the person, so a fold never hides an open request.
- */
-export function foldRepeatedTasks<T extends HomeWorkItem>(
-  items: readonly T[],
-  keepOwnRow: (item: T) => boolean = () => false,
-): LaneRowFold<T>[] {
-  const folds: LaneRowFold<T>[] = [];
-  const byKey = new Map<string, LaneRowFold<T>>();
-  for (const item of items) {
-    if (item.kind !== 'task' || keepOwnRow(item)) {
-      folds.push({ key: item.id, items: [item] });
-      continue;
-    }
-    const key = `repeated:${JSON.stringify([
-      item.title,
-      item.projectSlug ?? item.projectLabel,
-      item.agentLabel,
-      item.kindLabel,
-    ])}`;
-    const fold = byKey.get(key);
-    if (fold) fold.items.push(item);
-    else {
-      const created = { key, items: [item] };
-      byKey.set(key, created);
-      folds.push(created);
-    }
-  }
-  // A Task alone is a row like any other, under its own id.
-  for (const fold of folds) {
-    if (fold.items.length === 1) fold.key = fold.items[0].id;
-  }
-  return folds;
 }
 
 /** Count actionable members, not only folded roots. */

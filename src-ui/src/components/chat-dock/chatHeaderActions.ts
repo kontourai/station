@@ -4,7 +4,8 @@ import { SIDE_CHAT_NEEDS_REPLY } from './sideChat';
 
 export type ChatWorkspaceAction = Omit<DockMoreAction, 'group'> & {
   group?: DockMoreAction['group'] | 'dock' | 'settings' | 'show' | 'developer';
-  surface?: 'desktop' | 'phone';
+  surface?: 'desktop' | 'phone' | 'palette';
+  palette?: false;
 };
 
 /**
@@ -45,15 +46,9 @@ export interface ChatActionsInput {
     turnIntoTask: boolean;
     saveToProject: boolean;
   };
-  inventory?: {
-    work?: boolean;
-    /** The lazily loaded host has registered; until then the row is disabled. */
-    ready: boolean;
-    open: boolean;
-    onSelect: (trigger: HTMLElement) => void;
-  };
   backgroundTasks?: {
     runningCount: number;
+    agentsLabel?: string;
     limited?: boolean;
     /** Opens the Agents pane rather than the sheet: no dialog semantics. */
     opensPane?: boolean;
@@ -71,9 +66,7 @@ export interface ChatActionsInput {
       status?: string;
       onOpen: (trigger: HTMLElement | null) => void;
     };
-    conversationStats?: { label: string; onSelect: () => void };
     onOpenChats?: () => void;
-    onBrowseConversations?: () => void;
     openProject?: { name: string | null; onSelect: () => void };
     clearScope?: { name: string; onSelect: () => void };
     /** Full screen / Exit full screen: a phone's stand-in for the Maximize button. */
@@ -91,7 +84,7 @@ export interface ChatActionsInput {
   onChatSettings: () => void;
 }
 
-const CHAT_SETTINGS_ACTION_KEY = 'chat-settings';
+const CHAT_SETTINGS_ACTION_KEY = 'details';
 
 /** The rows of a surface: everything not tagged for the other one. */
 export function actionsForSurface(
@@ -105,8 +98,8 @@ export function actionsForSurface(
 
 function backgroundTasksLabel(runningCount: number, limited?: boolean): string {
   return runningCount > 0
-    ? `Background tasks (${runningCount} running${limited ? ' shown' : ''})`
-    : 'Background tasks';
+    ? `Agents (${runningCount} running${limited ? ' shown' : ''})`
+    : 'Agents';
 }
 
 export function buildChatActions(
@@ -115,7 +108,6 @@ export function buildChatActions(
   const {
     changedFiles,
     taskContext,
-    inventory,
     backgroundTasks,
     turnIntoTask,
     phone,
@@ -170,10 +162,10 @@ export function buildChatActions(
   if (phone?.sessionContext) {
     const { status, onOpen } = phone.sessionContext;
     rows.push({
-      key: 'session-context',
+      key: 'details',
       group: 'chat',
       surface: 'phone',
-      label: status ? `This chat — ${status}` : 'This chat',
+      label: status ? `Details — ${status}` : 'Details',
       haspopup: 'dialog',
       onSelect: (trigger) => onOpen(trigger),
     });
@@ -268,34 +260,11 @@ export function buildChatActions(
   for (const action of input.chatCommands ?? []) {
     rows.push({ ...action, group: 'chat' });
   }
-  if (inventory) {
-    rows.push({
-      key: 'session-inventory',
-      group: 'chat',
-      label: inventory.work
-        ? 'Work'
-        : inventory.ready
-          ? 'Chat inventory'
-          : 'Loading chat inventory',
-      haspopup: 'dialog',
-      expanded: inventory.open,
-      disabled: !inventory.ready,
-      onSelect: inventory.onSelect,
-    });
-  }
-  if (phone?.conversationStats) {
-    rows.push({
-      key: 'conversation-stats',
-      group: 'chat',
-      surface: 'phone',
-      label: phone.conversationStats.label,
-      haspopup: 'dialog',
-      onSelect: phone.conversationStats.onSelect,
-    });
-  }
   if (taskContext) {
     rows.push({
       key: 'panel-context',
+      toggle: true,
+      palette: false,
       group: 'show',
       label: 'Task context',
       checked: taskContext.checked,
@@ -306,10 +275,12 @@ export function buildChatActions(
     rows.push({
       key: 'background-tasks',
       group: 'chat',
-      label: backgroundTasksLabel(
-        backgroundTasks.runningCount,
-        backgroundTasks.limited,
-      ),
+      label: backgroundTasks.agentsLabel
+        ? `Agents (${backgroundTasks.agentsLabel})`
+        : backgroundTasksLabel(
+            backgroundTasks.runningCount,
+            backgroundTasks.limited,
+          ),
       ...(backgroundTasks.opensPane
         ? {}
         : { haspopup: 'dialog' as const, expanded: backgroundTasks.open }),
@@ -323,15 +294,6 @@ export function buildChatActions(
       surface: 'phone',
       label: 'Chats',
       onSelect: phone.onOpenChats,
-    });
-  }
-  if (phone?.onBrowseConversations) {
-    rows.push({
-      key: 'browse-conversations',
-      group: 'chat',
-      surface: 'phone',
-      label: 'Browse all conversations',
-      onSelect: phone.onBrowseConversations,
     });
   }
   if (phone?.openProject) {
@@ -385,11 +347,12 @@ export function buildChatActions(
       onSelect: phone.clearScope.onSelect,
     });
   }
-  if (!workspacePreview)
+  if (!workspacePreview && !phone?.sessionContext)
     rows.push({
       key: CHAT_SETTINGS_ACTION_KEY,
       group: 'settings',
-      label: 'Chat settings',
+      label: 'Details',
+      haspopup: 'dialog',
       onSelect: input.onChatSettings,
     });
   return rows;

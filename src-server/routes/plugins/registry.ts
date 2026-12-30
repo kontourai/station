@@ -79,6 +79,7 @@ import {
   installPluginFromSource,
   isRegistryPluginRemovalTarget,
   type PluginLifecycleEventBus,
+  PluginRemovalRefused,
   readRegistryPluginAvailability,
   resolvePluginRegistryInstall,
   uninstallInstalledPlugin,
@@ -208,8 +209,9 @@ function refusePluginInstallCaller(c: Context): Response | undefined {
   // Authority model E-1: the operator's alone, even where the composition's
   // `authorizeOperator` hook is absent.
   return (
-    refuseUnlessStationPluginOperator(c, 'install a plugin') ??
-    refuseUngrantedCommandChoice(c)
+    refuseUnlessStationPluginOperator(c, 'install a plugin', {
+      persisted: false,
+    }) ?? refuseUngrantedCommandChoice(c, { persisted: false })
   );
 }
 
@@ -237,6 +239,9 @@ export function createRegistryRoutes(
         return c.json(
           {
             success: false,
+            ...(c.req.path.endsWith('/plugins/install')
+              ? { persisted: false }
+              : {}),
             error: 'Only the Station operator can install sources.',
           },
           403,
@@ -1713,7 +1718,11 @@ export function createRegistryRoutes(
     } = body;
     if (!pluginInstallDeps) {
       return c.json(
-        { success: false, message: 'Plugin install dependencies unavailable' },
+        {
+          success: false,
+          persisted: false,
+          message: 'Plugin install dependencies unavailable',
+        },
         500,
       );
     }
@@ -1740,11 +1749,18 @@ export function createRegistryRoutes(
           kind: 'no-operator-decision',
           caller: 'the plugin registry',
         };
+    // The same refusal can come from a dependency after the parent began writing.
+    let resolving = true;
+    let started = false;
     try {
       const registryInstall = await resolvePluginRegistryInstall(id);
       if (!registryInstall) {
         return c.json(
-          { success: false, message: `Plugin '${id}' not found in registry` },
+          {
+            success: false,
+            persisted: false,
+            message: `Plugin '${id}' not found in registry`,
+          },
           404,
         );
       }
@@ -1755,14 +1771,24 @@ export function createRegistryRoutes(
         agentEngines,
       );
       if (engineChoice.refused)
-        return c.json({ success: false, message: engineChoice.refused }, 400);
+        return c.json(
+          { success: false, persisted: false, message: engineChoice.refused },
+          400,
+        );
+      resolving = false;
       const mutation = await capturePluginConfigurationMutation(
         deps?.applyConfigurationMutation,
         async (beginMutation, _activation, activationSession) => {
           const installed = await installPluginFromSource(
             registryInstall.source,
             skip ?? [],
-            { ...pluginInstallDeps, beginConfigurationMutation: beginMutation },
+            {
+              ...pluginInstallDeps,
+              beginConfigurationMutation: () => {
+                started = true;
+                beginMutation();
+              },
+            },
             {
               grantSnapshot: requestGrantRevisions,
               activationSession,
@@ -1776,6 +1802,7 @@ export function createRegistryRoutes(
                 : {}),
             },
           );
+          started = true;
           await deps?.settleProviderAdapterRetirements?.();
           return installed;
         },
@@ -1823,16 +1850,21 @@ export function createRegistryRoutes(
         settled.status as ContentfulStatusCode,
       );
     } catch (error: unknown) {
+      const refusal = started ? {} : { persisted: false };
       // #2998: the same closed install trust outcomes as the direct install.
       const trustRefusal = pluginInstallTrustErrorResponse(error);
       if (trustRefusal) {
         const { status, message, ...fields } = trustRefusal;
-        return c.json({ success: false, ...fields, message }, status);
+        return c.json(
+          { success: false, ...refusal, ...fields, message },
+          status,
+        );
       }
       if (isRegistryAcquisitionRefusal(error))
         return c.json(
           {
             success: false,
+            ...refusal,
             ...registryAcquisitionRefusalDetails(error),
           },
           registryAcquisitionRefusalStatus(error),
@@ -1863,6 +1895,7 @@ export function createRegistryRoutes(
           {
             success: false,
             message: errorMessage(error),
+            ...refusal,
             consent: {
               reason: error.reason,
               required: error.required,
@@ -1894,6 +1927,7 @@ export function createRegistryRoutes(
       return c.json(
         {
           success: false,
+          ...(resolving ? { persisted: false } : {}),
           message: errorMessage(error),
         },
         error instanceof Error && error.message.includes('ambiguous')
@@ -1905,7 +1939,7 @@ export function createRegistryRoutes(
 
   app.post(
     '/plugins/install',
-    validate(registryPluginInstallSchema),
+    validate(registryPluginInstallSchema, { writeRefusal: true }),
     async (c) => {
       const body = getBody(c);
       registryOps.add(1, { operation: 'install-plugin', item: body.id });
@@ -1914,24 +1948,35 @@ export function createRegistryRoutes(
   );
 
   // Authority model E-3: refused before any lookup.
-  const operatorRemoves = stationPluginOperatorOnly('remove a plugin');
+  const operatorRemoves = stationPluginOperatorOnly('remove a plugin', {
+    persisted: false,
+  });
   app.delete('/plugins/:id', operatorRemoves, async (c) => {
     const id = param(c, 'id');
     registryOps.add(1, { operation: 'uninstall-plugin', item: id });
     if (!pluginInstallDeps) {
       return c.json(
-        { success: false, message: 'Plugin install dependencies unavailable' },
+        {
+          success: false,
+          persisted: false,
+          message: 'Plugin install dependencies unavailable',
+        },
         500,
       );
     }
+    let removalStarted = false;
     try {
       const mutation = await captureConfigurationMutation(
         deps?.applyConfigurationMutation,
         async (beginMutation) => {
           const removed = await uninstallInstalledPlugin(id, {
             ...pluginInstallDeps,
-            beginConfigurationMutation: beginMutation,
+            beginConfigurationMutation: () => {
+              removalStarted = true;
+              beginMutation();
+            },
           });
+          removalStarted = true;
           await deps?.settleProviderAdapterRetirements?.();
           return removed;
         },
@@ -1967,14 +2012,16 @@ export function createRegistryRoutes(
         settled.status as ContentfulStatusCode,
       );
     } catch (error: unknown) {
+      if (!removalStarted && error instanceof PluginRemovalRefused)
+        return c.json(
+          { success: false, persisted: false, message: errorMessage(error) },
+          error.status,
+        );
       const message =
         error instanceof Error
           ? errorMessage(error)
           : `No provider could uninstall ${id}`;
-      return c.json(
-        { success: false, message },
-        message === 'Plugin not found' ? 404 : 500,
-      );
+      return c.json({ success: false, message }, 500);
     }
   });
 

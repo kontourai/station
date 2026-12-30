@@ -71,24 +71,22 @@ export function StationHistoryChooser({
   };
   return (
     <>
-      <div className="conversation-history__scope">
-        <Field label="Station" htmlFor={field}>
-          <Select
-            id={field}
-            value={activeConnection.id}
-            onChange={(event) => choose(event.target.value)}
-          >
-            <option value={activeConnection.id}>
-              {activeConnection.name} (current)
+      <Field label="Station" htmlFor={field}>
+        <Select
+          id={field}
+          value={activeConnection.id}
+          onChange={(event) => choose(event.target.value)}
+        >
+          <option value={activeConnection.id}>
+            {activeConnection.name} (current)
+          </option>
+          {others.map((profile) => (
+            <option key={profile.id} value={profile.id}>
+              {profile.name} · {profile.url}
             </option>
-            {others.map((profile) => (
-              <option key={profile.id} value={profile.id}>
-                {profile.name} · {profile.url}
-              </option>
-            ))}
-          </Select>
-        </Field>
-      </div>
+          ))}
+        </Select>
+      </Field>
       {target && (
         <Dialog
           title={target.name}

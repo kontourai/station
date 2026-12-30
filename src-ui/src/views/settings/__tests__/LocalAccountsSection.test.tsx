@@ -14,6 +14,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import {
   openOverflow,
   overflowItems,
+  rightClickItems,
 } from '../../../__tests__/helpers/overflow-menu';
 import { LocalAccountsSection } from '../LocalAccountsSection';
 
@@ -156,6 +157,12 @@ test('the account menu holds recovery and a destructive sign-out, and the confir
   mount();
   await screen.findByText('Collaborator');
 
+  expect(await rightClickItems(screen.getByText('Collaborator'))).toEqual([
+    { name: 'Disable sign-in', danger: false },
+    { name: 'Create recovery link', danger: false },
+    { name: 'Sign out all sessions', danger: true },
+  ]);
+  fireEvent.keyDown(document.activeElement!, { key: 'Escape' });
   expect(overflowItems(openOverflow('More actions for Collaborator'))).toEqual([
     { name: 'Create recovery link', danger: false },
     { name: 'Sign out all sessions', danger: true },

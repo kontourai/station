@@ -5,14 +5,13 @@ import {
   fetchUsageRollup,
   useUsageRollupQuery,
 } from '@kontourai/station-sdk/usage-rollup-query';
-import { randomCorrelationId } from '@kontourai/station-shared/random-id';
 import { isDeclaredUsageProvider } from '@kontourai/station-shared/usage-fold';
-import { Field, Input } from '@kontourai/ui/react';
 import { type ReactNode, useId, useState } from 'react';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { useAuthorityPersistence } from '../../contexts/AuthorityPersistenceContext';
 import { useProjects } from '../../contexts/ProjectsContext';
 import { useActiveStationName } from '../../hooks/useActiveStationName';
+import { useFleetVisible } from '../../hooks/useSecondStation';
 import {
   formatCostBuckets,
   useShowEstimatedCosts,
@@ -27,13 +26,13 @@ import { DelegatedRuns } from './DelegatedRuns';
 import { EstimatedCostsSetting } from './EstimatedCostsSetting';
 import { OutsideEngineUsage, usageCostSource } from './OutsideEngineUsage';
 import { UsagePeriod } from './UsagePeriod';
+import { UsageRowName } from './UsageRowName';
 import { UsageTable } from './UsageTable';
 import { UsageViewChart } from './UsageViewChart';
 import {
   defaultUsageView,
   formatUsageValue,
   groupLabels,
-  readPersonalUsageViews,
   type UsageGroup,
   type UsageMeasure,
   type UsageViewDefinition,
@@ -42,7 +41,6 @@ import {
   usagePresets,
   usageRowCost,
   usageRowValue,
-  writePersonalUsageViews,
 } from './usage-view-model';
 import './UsageRollupPanel.css';
 
@@ -60,33 +58,20 @@ export function UsageViews() {
     <StationUsageViews
       key={JSON.stringify([scope.apiBase, scope.authorityKey, personOnStation])}
       scope={scope}
-      personOnStation={personOnStation}
     />
   );
 }
 
-function StationUsageViews({
-  scope,
-  personOnStation,
-}: {
-  scope: Scope;
-  personOnStation?: string;
-}) {
+function StationUsageViews({ scope }: { scope: Scope }) {
   const tabId = useId();
+  const fleet = useFleetVisible();
   const stationName = useActiveStationName();
   const { projects } = useProjects();
   const showEstimates = useShowEstimatedCosts();
-  const [saved, setSaved] = useState(() =>
-    personOnStation ? readPersonalUsageViews(personOnStation) : [],
-  );
   const [selected, setSelected] = useState<string>('day');
   const [draft, setDraft] = useState<UsageViewDefinition>(defaultUsageView);
-  const [name, setName] = useState('');
-  const [saveError, setSaveError] = useState(false);
-  const [creating, setCreating] = useState(false);
-  const active = selected;
+  const active = !fleet && selected === 'delegated' ? 'day' : selected;
   const delegated = active === 'delegated';
-  const activeSaved = saved.find((view) => view.id === active);
   const config =
     active !== selected
       ? defaultUsageView
@@ -98,64 +83,26 @@ function StationUsageViews({
               : draft.measure,
         };
   const allowedGroups = Object.keys(groupLabels) as UsageGroup[];
-  const tabs = [
-    ...usagePresets.map((key) => ({
-      key,
-      label: `By ${groupLabels[key].toLowerCase()}`,
-    })),
-    ...saved.map((view) => ({ key: view.id, label: view.name })),
-    ...(creating && active === 'new'
-      ? [{ key: 'new', label: 'New view' }]
-      : []),
-  ];
-  tabs.splice(1, 0, { key: 'delegated', label: 'Delegated runs' });
+  const tabs: {
+    key: (typeof usagePresets)[number] | 'delegated';
+    label: string;
+  }[] = usagePresets.map((key) => ({
+    key,
+    label: `By ${groupLabels[key].toLowerCase()}`,
+  }));
+  if (fleet) tabs.splice(1, 0, { key: 'delegated', label: 'Delegated runs' });
   const select = (key: string) => {
-    const stored = saved.find((view) => view.id === key);
     setSelected(key);
-    setDraft(
-      stored ?? {
-        ...defaultUsageView,
-        days: draft.days,
-        groupBy: key === 'delegated' ? 'station' : (key as UsageGroup),
-      },
-    );
-    setName(stored?.name ?? '');
-    setCreating(false);
-    setSaveError(false);
+    setDraft({
+      ...defaultUsageView,
+      days: draft.days,
+      groupBy: key === 'delegated' ? 'station' : (key as UsageGroup),
+    });
   };
   const edit = (changes: Partial<UsageViewDefinition>) => {
     if (active !== selected) setSelected(active);
     setDraft({ ...(active === selected ? draft : config), ...changes });
   };
-  const startCustom = () => {
-    setSelected('new');
-    setCreating(true);
-    setName('');
-    setDraft(config);
-    setSaveError(false);
-  };
-  const save = () => {
-    const title = name.trim();
-    if (!title || !personOnStation || !scope.isCurrent()) return;
-    const view = {
-      ...draft,
-      id: activeSaved?.id ?? `saved-${randomCorrelationId()}`,
-      name: title,
-    };
-    const latest = readPersonalUsageViews(personOnStation);
-    const next = activeSaved
-      ? latest.map((item) => (item.id === view.id ? view : item))
-      : [...latest, view];
-    if (!writePersonalUsageViews(personOnStation, next)) {
-      setSaveError(true);
-      return;
-    }
-    setSaved(next);
-    setSelected(view.id);
-    setCreating(false);
-    setSaveError(false);
-  };
-
   return (
     <section className="usage-views" aria-label="Usage views">
       <div className="usage-views__header">
@@ -175,11 +122,6 @@ function StationUsageViews({
           onSelect={select}
           activation="manual"
         />
-        {!delegated && (
-          <Button size="sm" onClick={startCustom} disabled={!personOnStation}>
-            New view
-          </Button>
-        )}
       </div>
       <div
         className="usage-views__panel"
@@ -259,34 +201,6 @@ function StationUsageViews({
                 onChange={(chart) => edit({ chart })}
               />
             </div>
-            {(creating || activeSaved) && active === selected && (
-              <form
-                className="usage-views__controls"
-                onSubmit={(event) => {
-                  event.preventDefault();
-                  save();
-                }}
-              >
-                <Field label="View name" htmlFor={`${tabId}-name`}>
-                  <Input
-                    id={`${tabId}-name`}
-                    value={name}
-                    maxLength={80}
-                    onChange={(event) => setName(event.target.value)}
-                    required
-                  />
-                </Field>
-                <Button type="submit" size="sm">
-                  {activeSaved ? 'Save changes to view' : 'Save view'}
-                </Button>
-                {saveError && (
-                  <ErrorState
-                    variant="compact"
-                    title="Couldn't save this view"
-                  />
-                )}
-              </form>
-            )}
             <UsageViewResults
               scope={scope}
               config={config}
@@ -297,8 +211,8 @@ function StationUsageViews({
       </div>
       <footer>
         What goes to Kontour is set in{' '}
-        <InlineLink to="/settings?view=telemetry&highlight=usage-telemetry">
-          Privacy &amp; sharing › Usage sharing
+        <InlineLink to="/settings?view=usage-numbers&highlight=usage-telemetry">
+          Privacy &amp; sharing › Usage numbers
         </InlineLink>
         .
       </footer>
@@ -496,7 +410,13 @@ function UsageViewResults({
           rowKey={({ row, part }) => JSON.stringify([row.key, part.provider])}
           heading={{
             label: grouping,
-            cell: ({ row }) => labelOf(row),
+            cell: ({ row }) => (
+              <UsageRowName
+                row={row}
+                group={config.groupBy}
+                name={labelOf(row)}
+              />
+            ),
           }}
           columns={[
             {

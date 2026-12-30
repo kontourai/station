@@ -1050,11 +1050,7 @@
 * the editor. Measured at 390x844.
 */
   .agent-editor__capability-banner-action,
-  .editor__tools-link,
-  /* §7: the readiness row's ONE action is a real touch target. Declared in
-     this stylesheet's existing mobile block rather than in the component's
-     own file, so the lane adds no new page-local at-rule. */
-  .agent-readiness__action {
+  .editor__tools-link {
     min-height: 44px;
     display: inline-flex;
     align-items: center;

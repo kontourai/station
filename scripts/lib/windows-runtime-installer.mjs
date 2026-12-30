@@ -15,10 +15,11 @@ export async function stageWindowsRuntimeInstaller(
   const payload = await runtimeDigest(join(runtimeRoot, 'node_modules'));
   const commands = [];
   for (const [source, target] of Object.entries(config.bundle.resources)) {
-    if (!target?.startsWith('node_modules/')) continue;
+    if (target !== 'node_modules' && !target?.startsWith('node_modules/'))
+      continue;
     const dir = resolve(projectRoot, 'src-desktop', source);
     if (
-      !/^node_modules\/[a-zA-Z0-9@_./-]+$/.test(target) ||
+      !/^node_modules(?:\/[a-zA-Z0-9@_./-]+)?$/.test(target) ||
       target.split('/').includes('..') ||
       dir.includes('$')
     ) {

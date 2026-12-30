@@ -213,6 +213,18 @@ function reviewProofCheck(
         <StatusChip tone={incomplete ? 'caution' : 'neutral'}>
           {incomplete ? 'Review incomplete' : 'Review recorded'}
         </StatusChip>
+        {entry.freshness !== 'same-revision' && (
+          <StatusChip tone="caution">
+            {revisionLabels[entry.freshness]}
+          </StatusChip>
+        )}
+        {requirements && (
+          <StatusChip tone="caution">
+            {entry.requirementsFreshness === 'changed'
+              ? 'Requirements changed'
+              : 'Requirements unavailable'}
+          </StatusChip>
+        )}
       </>
     ),
     ran: (

@@ -18,26 +18,27 @@ import {
 import type { StationConnection } from '../../connections/station-connection';
 import type { ChatSession } from '../../types';
 import { branchHeading, branchLabel } from '../../utils/branchLabel';
-import { formatDateTime } from '../../utils/relativeTime';
 import { Button } from '../Button';
-import type { SessionContextCardProps } from '../chat-dock/SessionContextCard';
+import {
+  NO_PROJECT_LABEL,
+  OWN_FOLDER_LABEL,
+  type SessionContextCardProps,
+} from '../chat-dock/SessionContextCard';
 import type { ConversationConnection } from '../conversation/ConversationConnectionContext';
 import { BrandIcon } from '../icons/BrandIcon';
 import {
-  AgentGlyph,
   ArrowRightGlyph,
   BranchGlyph,
   ChartGlyph,
+  DiffGlyph,
   EngineGlyph,
   FolderGlyph,
-  MonitorGlyph,
-  ShieldGlyph,
-  TimeGlyph,
 } from '../icons/Glyph';
 import { ErrorState, SkeletonBlock } from '../state';
 import { ChatInspectorChecks } from './ChatInspectorChecks';
 import {
   ChatInspectorCustomization,
+  type DetailSectionId,
   detailLabels,
   useChatInspectorCustomization,
 } from './ChatInspectorCustomization';
@@ -60,6 +61,7 @@ export interface ChatInspectorData {
   engine?: string;
   provider?: string;
   model?: string;
+  modelId?: string;
   effort?: string;
   where?: string;
   since?: string | number;
@@ -67,10 +69,9 @@ export interface ChatInspectorData {
   lineage?: Parameters<typeof InspectorLineage>[0]['lineage'];
   onOpenModel?: () => void;
   modelBlockedReason?: string;
-  onOpenTools?: () => void;
 }
 
-function isAccountWeek(
+export function isAccountWeek(
   window: { id: string; scope?: 'account' },
   seconds: number | undefined,
 ) {
@@ -89,15 +90,13 @@ function accountWeek(usage: EngineAccountUsage | undefined) {
   );
 }
 
-export function ChatInspectorAccount({
+function ChatInspectorAccount({
   scope,
   connectionId,
-  showUsage,
   children,
 }: {
   scope: ApiRequestScope;
   connectionId: string;
-  showUsage: boolean;
   children: (data: {
     account?: string;
     engine?: string;
@@ -114,7 +113,7 @@ export function ChatInspectorAccount({
   const active = profiles?.accounts.find(
     (account) => account.ref === profiles.activeProfileRef,
   );
-  const readUsage = showUsage && active?.authState === 'authenticated';
+  const readUsage = active?.authState === 'authenticated';
   const usage = useEngineAccountUsageQuery(
     connectionId,
     active?.ref ?? null,
@@ -138,19 +137,16 @@ export function ChatInspectorAccount({
       return response.json();
     },
     {
-      enabled: showUsage && noProfileAccounts,
+      enabled: noProfileAccounts,
       retry: false,
       staleTime: 30_000,
     },
   );
-  const weeklyError =
-    showUsage &&
-    (noProfileAccounts ? quota.isError : readUsage && usage.isError);
+  const weeklyError = noProfileAccounts
+    ? quota.isError
+    : readUsage && usage.isError;
   const snapshot =
-    showUsage &&
-    noProfileAccounts &&
-    !quota.isError &&
-    quota.data?.kind === 'snapshot'
+    noProfileAccounts && !quota.isError && quota.data?.kind === 'snapshot'
       ? quota.data.snapshot
       : undefined;
   const quotaWeek = snapshot?.windows.find((window) =>
@@ -214,7 +210,6 @@ function Running({
   onOpenChanges: () => void;
   onOpenFiles: () => void;
 }) {
-  const since = data.since && formatDateTime(data.since);
   const git = details.gitStatus;
   const base = useApiQuery(
     [
@@ -258,26 +253,13 @@ function Running({
     data.engine && (engineDisplayLabel(data.engine) ?? data.engine);
   const title = data.model || engine;
   const subtitle = data.model && engine;
-  const facts = [
-    {
-      label: 'Effort',
-      value: title ? undefined : data.effort,
-      icon: EngineGlyph,
-    },
-    {
-      label: 'Agent',
-      value: data.agent === engine ? undefined : data.agent,
-      icon: AgentGlyph,
-    },
-    { label: 'Where', value: data.where, icon: MonitorGlyph },
-    { label: 'Since', value: since, icon: TimeGlyph },
-    {
-      label: 'Permissions',
-      value: details.details?.approvals,
-      icon: ShieldGlyph,
-    },
-  ].filter(({ value }) => Boolean(value));
   const project = details.workspace?.projectName;
+  const directory = details.workspace?.directory ?? undefined;
+  const managed = details.workspace?.managed === true;
+  // The folder's path shows under its name for a chat with its own folder;
+  // then its actions sit under it, on the same left edge.
+  const showsPath = Boolean(directory && (project || checkout || managed));
+  const stacked = showsPath || Boolean(checkout);
   const branch = git?.isRepo && branchLabel(git);
   return (
     <>
@@ -290,7 +272,7 @@ function Running({
             fallback={<EngineGlyph />}
           />
           <div>
-            <strong>{title}</strong>
+            <strong title={data.modelId}>{title}</strong>
             <p>
               {subtitle && <span>{subtitle}</span>}
               {subtitle && data.effort && ' · '}
@@ -303,39 +285,81 @@ function Running({
           </div>
         </div>
       )}
-      {(facts.length > 0 || project || checkout || branch) && (
+      {/* The glance names the engine above; what can be changed (agent,
+          effort, approvals) stands in Setup (owner, 2026-12-23). */}
+      {(project || checkout || directory || branch) && (
         <dl className="chat-inspector__checkout">
-          {facts.map(({ label, value, icon: Icon }) => (
-            <div key={label}>
-              <dt>
-                <Icon />
-                <span className="sr-only">{label}</span>
-              </dt>
-              <dd>{value}</dd>
-            </div>
-          ))}
-          {(project || checkout) && (
+          {(project || checkout || directory) && (
             <div>
               <dt>
                 <FolderGlyph />
                 <span className="sr-only">Workspace</span>
               </dt>
-              <dd className="chat-inspector__folder">
-                <span>{project || checkout?.projectSlug}</span>
-                {checkout && (
-                  <ChatInspectorOpenIn
-                    key={JSON.stringify([
-                      data.apiBase,
-                      data.requestScope?.authorityKey,
-                      data.conversationId,
-                      checkout.workingDir,
-                    ])}
-                    data={data}
-                    folder={checkout.workingDir}
-                    onOpenFiles={onOpenFiles}
-                  />
+              <dd
+                className={`chat-inspector__folder${stacked ? ' chat-inspector__folder--stacked' : ''}`}
+              >
+                {/* One folder line: its name, then where it is, as main's
+                    Workspace row said it. A folder Station made is named,
+                    its hashed path kept as the tooltip; any other prints
+                    its path. Copy folder path is the chat menu's. */}
+                <span className="chat-inspector__folder-name">
+                  <span>
+                    {project ||
+                      checkout?.projectSlug ||
+                      (managed ? NO_PROJECT_LABEL : directory)}
+                  </span>
+                  {showsPath &&
+                    (managed ? (
+                      <span
+                        className="chat-inspector__folder-path"
+                        title={directory}
+                      >
+                        {OWN_FOLDER_LABEL}
+                      </span>
+                    ) : (
+                      <span className="chat-inspector__folder-path">
+                        <bdi dir="ltr">{directory}</bdi>
+                      </span>
+                    ))}
+                </span>
+                {(details.workspace?.action || checkout) && (
+                  <span className="chat-inspector__folder-actions">
+                    {details.workspace?.action && (
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        onClick={details.workspace.action.onSelect}
+                      >
+                        {details.workspace.action.label}
+                      </Button>
+                    )}
+                    {checkout && (
+                      <ChatInspectorOpenIn
+                        key={JSON.stringify([
+                          data.apiBase,
+                          data.requestScope?.authorityKey,
+                          data.conversationId,
+                          checkout.workingDir,
+                        ])}
+                        data={data}
+                        folder={checkout.workingDir}
+                        onOpenFiles={onOpenFiles}
+                      />
+                    )}
+                  </span>
                 )}
               </dd>
+            </div>
+          )}
+          {/* A chat whose folder was removed says so where its branch
+              stood, never that it is clean or not a repository. */}
+          {git?.isRepo === false && git.folderMissing && (
+            <div>
+              <dt>
+                <BranchGlyph />
+                <span className="sr-only">Branch</span>
+              </dt>
+              <dd>This chat’s folder is gone</dd>
             </div>
           )}
           {branch && (
@@ -349,24 +373,14 @@ function Running({
               </dd>
             </div>
           )}
-        </dl>
-      )}
-      {checkout && data.requestScope && git?.isRepo && (
-        <dl className="chat-inspector__facts">
-          <div>
-            <dt>Project remote base</dt>
-            <dd>
-              {base.isError ? (
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  onClick={() => void base.refetch()}
-                >
-                  Retry base comparison
-                </Button>
-              ) : base.isFetching ? (
-                <SkeletonBlock count={1} label="Loading Project base" />
-              ) : comparison ? (
+          {/* The base comparison is a fact only when it has a value: no
+              "Unavailable" row, and no Retry a person must press. */}
+          {branch && comparison && (
+            <div>
+              <dt>
+                <span className="sr-only">Project remote base</span>
+              </dt>
+              <dd className="chat-inspector__base">
                 <span
                   role="img"
                   aria-label={`${comparison.ref} · ${comparison.ahead} ahead, ${comparison.behind} behind`}
@@ -374,19 +388,33 @@ function Running({
                   {comparison.ref.slice('refs/remotes/'.length)} · ↑
                   {comparison.ahead} ↓{comparison.behind}
                 </span>
-              ) : (
-                'Unavailable'
-              )}
-            </dd>
-          </div>
+              </dd>
+            </div>
+          )}
+          {git?.isRepo && git.changes.length > 0 && (
+            <div>
+              <dt>
+                <DiffGlyph />
+              </dt>
+              <dd>
+                {/* A row that opens Changes, with the chevron the other
+                    lines that open something carry. */}
+                <button
+                  type="button"
+                  className="chat-inspector__changes-link"
+                  onClick={onOpenChanges}
+                >
+                  <span>
+                    {git.changes.length} changed{' '}
+                    {git.changes.length === 1 ? 'file' : 'files'}
+                    {counts && ` · +${counts.additions} −${counts.deletions}`}
+                  </span>
+                  <ArrowRightGlyph />
+                </button>
+              </dd>
+            </div>
+          )}
         </dl>
-      )}
-      {git?.isRepo && git.changes.length > 0 && (
-        <Button size="sm" variant="ghost" onClick={onOpenChanges}>
-          {git.changes.length} changed{' '}
-          {git.changes.length === 1 ? 'file' : 'files'}
-          {counts && ` · +${counts.additions} −${counts.deletions}`}
-        </Button>
       )}
     </>
   );
@@ -400,12 +428,19 @@ export function ChatInspectorDetails({
   onOpenChanges,
   onOpenFiles,
   checkout,
+  only,
+  customize = true,
 }: {
   checkout?: { projectSlug: string; workingDir: string };
+  /** The blocks this mount draws; Details puts Usage's in its Usage section. */
+  only?: readonly DetailSectionId[];
+  /** Whether this mount draws the show, hide and reorder control. */
+  customize?: boolean;
   data: ChatInspectorData;
   details: SessionContextCardProps;
   history: ReturnType<typeof useChatInspectorLineage>;
-  onOpenUsage: () => void;
+  /** Absent where this mount is already the Usage section. */
+  onOpenUsage?: () => void;
   onOpenChanges: () => void;
   onOpenFiles: () => void;
 }) {
@@ -434,7 +469,6 @@ export function ChatInspectorDetails({
         <ChatInspectorAccount
           scope={data.accountScope}
           connectionId={data.connectionId}
-          showUsage
         >
           {({ weekly, engine, account }) => {
             const source = engine ?? data.provider ?? data.engine;
@@ -449,7 +483,7 @@ export function ChatInspectorDetails({
   return (
     <div className="chat-inspector__details">
       {preferences.sections
-        .filter(({ shown }) => shown)
+        .filter(({ id, shown }) => shown && (!only || only.includes(id)))
         .map(({ id }) =>
           id === 'checks' ? (
             <ChatInspectorChecks
@@ -463,17 +497,20 @@ export function ChatInspectorDetails({
               label={detailLabels[id]}
               lineage={data.lineage}
               history={history}
+              elsewhere={!customize}
             />
           ) : (
             <section key={id} aria-label={detailLabels[id]}>
               <h3
                 className={
-                  id === 'running' && (data.model || data.engine)
+                  (id === 'running' && (data.model || data.engine)) ||
+                  // Inside Details' Usage section its own name is the heading.
+                  (id === 'usage' && !onOpenUsage)
                     ? 'sr-only'
                     : undefined
                 }
               >
-                {id === 'usage' ? (
+                {id === 'usage' && onOpenUsage ? (
                   <Button
                     variant="ghost"
                     aria-label="View usage"
@@ -491,7 +528,7 @@ export function ChatInspectorDetails({
             </section>
           ),
         )}
-      <ChatInspectorCustomization {...preferences} />
+      {customize && <ChatInspectorCustomization {...preferences} />}
     </div>
   );
 }

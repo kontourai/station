@@ -27,7 +27,7 @@ npm run build --prefix examples/knowledge-library
 ./station plugin install ./examples/knowledge-library
 ```
 
-Use **Settings → Knowledge** to create or connect a personal store, then add
+Use **Settings → Your knowledge** to create or connect a personal store, then add
 the Knowledge Library layout to a Project. The current Settings card manages
 personal roots; a Project root registered through the store API also appears
 when that Project is active. If no relevant root exists, the plugin links back

@@ -23,6 +23,7 @@ import { stationControlRequestAuthority } from '../../../security/station-contro
 import { __resetStationServerSelfAttestationForTests } from '../../../security/station-server-scope.js';
 import { ApprovalRegistry } from '../../../services/approvals/approval-registry.js';
 import { LOCAL_OPERATOR_PRINCIPAL_ID } from '../../../services/identity/principal-resolver.js';
+import { ENGINE_OWNER_ONLY_REASON } from '../../../services/orchestration/coding-engine-for-others.js';
 import { EventBus } from '../../../services/orchestration/event-bus.js';
 import { EventStore } from '../../../services/orchestration/event-store.js';
 import { OrchestrationService } from '../../../services/orchestration/orchestration-service.js';
@@ -194,15 +195,15 @@ test("Station's engine calls station-control as its session's bound, owner-attri
   };
   try {
     await start('operator-session', LOCAL_OPERATOR_PRINCIPAL_ID);
-    await start('member-session', OTHER);
-    // The control: the ownership record names each session's owner.
+    // Another person's session of this Agent starts no engine.
+    await expect(start('member-session', OTHER)).rejects.toThrow(
+      ENGINE_OWNER_ONLY_REASON,
+    );
+    // The control: the ownership record names the session's owner.
     await vi.waitFor(() => {
       expect(
         service.resolveSessionActingPrincipal('operator-session')?.id,
       ).toBe(LOCAL_OPERATOR_PRINCIPAL_ID);
-      expect(service.resolveSessionActingPrincipal('member-session')?.id).toBe(
-        OTHER,
-      );
     });
 
     const read = await asTurn('operator-session', () =>
@@ -230,31 +231,17 @@ test("Station's engine calls station-control as its session's bound, owner-attri
     expect(parsed(write)).toEqual({ success: true, data: [] });
     expect(seen.at(-1)?.path).toBe('/config/app');
 
-    // Another person's session reads as that person, and may not.
-    const memberRead = await asTurn('member-session', () =>
-      callNativeStationControlTool('list_agents', {}),
-    );
-    expect(parsed(memberRead)).toEqual({ success: true, data: [] });
-    expect(seen.at(-1)).toMatchObject({
-      authority: {
-        kind: 'caller',
-        boundOperator: false,
-        caller: {
-          sessionId: 'member-session',
-          assurance: 'bound',
-          principal: { id: OTHER },
-        },
-      },
-    });
     const before = seen.length;
-    const memberWrite = await asTurn('member-session', () =>
-      callNativeStationControlTool('update_config', {
-        updates: { theme: 'dark' },
-      }),
-    );
-    expect(parsed(memberWrite)).toMatchObject({
+    // The refused session has no caller to act as.
+    expect(
+      parsed(
+        await asTurn('member-session', () =>
+          callNativeStationControlTool('list_agents', {}),
+        ),
+      ),
+    ).toMatchObject({
       success: false,
-      code: 'station_control_role_required',
+      code: 'station_control_caller_required',
     });
 
     // No authorized turn: a sessionless run acts for no one.

@@ -156,6 +156,26 @@ export class ProjectLifecycleService {
     return stored;
   }
 
+  /**
+   * Takes back the hold a Delete set when the Delete fails. A Project that was
+   * paused or archived before, was held anew since, or is gone stays as it is.
+   */
+  async releaseHold(
+    before: Pick<ProjectConfig, 'lifecycle'>,
+    held: Pick<ProjectConfig, 'slug' | 'id' | 'lifecycle'>,
+  ): Promise<void> {
+    if (before.lifecycle) return;
+    const now = this.deps.readProject(held.slug);
+    if (
+      now.id !== held.id ||
+      now.lifecycle?.state !== held.lifecycle?.state ||
+      now.lifecycle?.changedAt !== held.lifecycle?.changedAt
+    )
+      return;
+    await this.deps.writeLifecycle(held.slug, undefined);
+    this.held?.delete(held.slug);
+  }
+
   async apply(
     slug: string,
     action: ProjectLifecycleAction,

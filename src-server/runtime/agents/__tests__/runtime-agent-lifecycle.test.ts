@@ -1,5 +1,6 @@
 import { describe, expect, test, vi } from 'vitest';
 import type { FileMemoryAdapter } from '../../../adapters/file/memory-adapter.js';
+import { trackToolCall } from '../../mcp/tool-calls-under-way.js';
 import { ManagedModelUnavailableError } from '../../plugins/runtime-provider-resolution.js';
 import {
   reloadRuntimeAgents,
@@ -367,6 +368,54 @@ describe('reloadRuntimeAgents', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  test('a retired server that is running a tool closes when the tool has ended', async () => {
+    let endTool!: () => void;
+    const server = { disconnect: vi.fn(async () => undefined) };
+    const tool = trackToolCall(
+      server,
+      () => new Promise<void>((resolve) => (endTool = resolve)),
+    );
+    const retainRetiredResource = vi.fn();
+    const releaseRetiredResource = vi.fn();
+    const activeAgents = new Map([['existing', createAgent('existing')]]);
+
+    await reloadRuntimeAgents({
+      configLoader: {
+        listAgents: vi.fn(async () => [{ slug: 'replacement' }]),
+      } as any,
+      activeAgents,
+      agentMetadataMap: new Map(),
+      agentSpecs: new Map(),
+      agentTools: new Map(),
+      memoryAdapters: new Map(),
+      mcpConfigs: new Map([['server', server]]),
+      mcpConnectionStatus: new Map([['server', { connected: true }]]),
+      integrationMetadata: new Map([['server', { type: 'mcp' }]]),
+      voltAgent: {
+        registerAgent: vi.fn(),
+        removeAgent: vi.fn(() => true),
+      },
+      logger: { info: vi.fn(), error: vi.fn() },
+      eventBus: { emit: vi.fn() },
+      ...stagedAgentCallbacks(async (slug) => createAgent(slug)),
+      retainRetiredResource,
+      releaseRetiredResource,
+      loadAppConfig: async () => ({}) as any,
+    });
+
+    expect(activeAgents.has('replacement')).toBe(true);
+    expect(server.disconnect).not.toHaveBeenCalled();
+    // Station still owns it, so stopping Station closes it.
+    expect(retainRetiredResource).toHaveBeenCalledWith('server', server);
+
+    endTool();
+    await tool;
+    await vi.waitFor(() =>
+      expect(releaseRetiredResource).toHaveBeenCalledWith(server),
+    );
+    expect(server.disconnect).toHaveBeenCalledOnce();
   });
 
   test('preserves active agents and resources when staging a replacement fails', async () => {

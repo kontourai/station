@@ -23,6 +23,7 @@ import { execGitSync } from '../../../../src-server/utils/git-exec.js';
 import {
   createStationHomeBackup,
   createStationHomeUpdateBackup,
+  restoreStationHomeBackup,
   STATION_HOME_BACKUP_MANIFEST,
   STATION_HOME_RECOVERY_RECORD,
   STATION_HOME_UPDATE_BACKUP_SCHEMA,
@@ -309,21 +310,25 @@ describe('update backup and in-place restore (#2675 D)', () => {
     );
     const receiptBefore = readFileSync(receipt);
     const userFile = join(acquired.checkoutPath, 'README.md');
+    // A clone an earlier Station made lies in the home, and so in a backup of
+    // it. One made now lies where people find it, outside of both.
+    const earlier = [
+      'repository-acquisitions',
+      randomUUID(),
+      'checkout-1',
+      'README.md',
+    ];
+    mkdirSync(join(fixture.home, ...earlier.slice(0, -1)), { recursive: true });
+    writeFileSync(join(fixture.home, ...earlier), 'earlier clone');
     const human = createStationHomeBackup({
       homeDir: fixture.home,
       outputDir: join(fixture.root, 'human-backup'),
     });
-    const userPath = [
-      'repository-acquisitions',
-      request.requestId,
-      'checkout-1',
-      'README.md',
-    ];
     expect(
-      human.manifest.files.some(
-        (file) => file.path.join('/') === userPath.join('/'),
-      ),
-    ).toBe(true);
+      human.manifest.files
+        .map((file) => file.path.join('/'))
+        .filter((path) => path.endsWith('README.md')),
+    ).toEqual([earlier.join('/')]);
     const { manifest } = createStationHomeUpdateBackup({
       homeDir: fixture.home,
       backupDir: fixture.backupDir,
@@ -345,11 +350,9 @@ describe('update backup and in-place restore (#2675 D)', () => {
     expect(
       readFileSync(join(acquired.checkoutPath, 'untracked.txt'), 'utf8'),
     ).toBe('new user work\n');
-    expect(existsSync(join(fixture.backupDir, 'home', ...userPath))).toBe(
-      false,
-    );
+    expect(existsSync(join(fixture.backupDir, 'home', ...earlier))).toBe(false);
     expect(
-      manifest.files.some((file) => file.path.join('/') === userPath.join('/')),
+      manifest.files.some((file) => file.path.join('/') === earlier.join('/')),
     ).toBe(false);
     expect(readFileSync(receipt)).toEqual(receiptBefore);
     expect(
@@ -365,12 +368,10 @@ describe('update backup and in-place restore (#2675 D)', () => {
     const fixture = acquisitionHome();
     const service = new RepositoryAcquisitionService(fixture.home);
     const request = { requestId: randomUUID(), sourceUrl: fixture.source };
-    const directory = join(
-      fixture.home,
-      'repository-acquisitions',
-      request.requestId,
+    const checkout = join(
+      `${fixture.home}-projects`,
+      `.station-clone-${request.requestId}-1`,
     );
-    const checkout = join(directory, 'checkout-1');
     await expect(
       service.acquire(request, false, () => {
         if (existsSync(join(checkout, '.git')))
@@ -404,6 +405,61 @@ describe('update backup and in-place restore (#2675 D)', () => {
     );
   });
 
+  it('keeps work in the separate copies of a clone, whenever they were made', () => {
+    const fixture = serviceHome();
+    mkdirSync(join(fixture.root, 'update-backups'));
+    const request = join(fixture.home, 'repository-acquisitions', randomUUID());
+    const copies = join(request, 'checkout-1-worktrees');
+    const work = (copy: string) => join(copies, copy, 'work.txt');
+    mkdirSync(join(request, 'checkout-1'), { recursive: true });
+    mkdirSync(join(copies, 'one'), { recursive: true });
+    writeFileSync(work('one'), 'before the update');
+    writeFileSync(join(request, 'operation.json'), 'before the update');
+    const { manifest } = createStationHomeUpdateBackup({
+      homeDir: fixture.home,
+      backupDir: fixture.backupDir,
+    });
+    expect(
+      manifest.files.some(({ path }) => path.includes('checkout-1-worktrees')),
+    ).toBe(false);
+    writeFileSync(work('one'), 'written since');
+    mkdirSync(join(copies, 'two'));
+    writeFileSync(work('two'), 'made since');
+    writeFileSync(join(request, 'operation.json'), 'written since');
+    restoreStationHomeUpdateBackup({
+      homeDir: fixture.home,
+      backupDir: fixture.backupDir,
+    });
+    expect(readFileSync(work('one'), 'utf8')).toBe('written since');
+    expect(readFileSync(work('two'), 'utf8')).toBe('made since');
+    expect(readFileSync(join(request, 'operation.json'), 'utf8')).toBe(
+      'before the update',
+    );
+  });
+
+  it('still takes the separate copies of a clone along in a backup by hand, and brings them back', () => {
+    const fixture = serviceHome();
+    const segments = [
+      'repository-acquisitions',
+      randomUUID(),
+      'checkout-1-worktrees',
+      'one',
+      'work.txt',
+    ];
+    mkdirSync(join(fixture.home, ...segments, '..'), { recursive: true });
+    writeFileSync(join(fixture.home, ...segments), 'work');
+    const { backupDir, manifest } = createStationHomeBackup({
+      homeDir: fixture.home,
+      outputDir: join(fixture.root, 'by-hand'),
+    });
+    expect(manifest.files.map(({ path }) => path.join('/'))).toContain(
+      segments.join('/'),
+    );
+    const restored = join(fixture.root, 'restored');
+    restoreStationHomeBackup({ backupDir, homeDir: restored, confirm: true });
+    expect(readFileSync(join(restored, ...segments), 'utf8')).toBe('work');
+  });
+
   it('preserves orphan checkout directories but restores adjacent state, files and links without following them', () => {
     const fixture = serviceHome();
     mkdirSync(join(fixture.root, 'update-backups'));
@@ -419,6 +475,8 @@ describe('update backup and in-place restore (#2675 D)', () => {
       [id, 'checkout-0', 'work.txt'],
       [id, 'checkout-01', 'work.txt'],
       [id, 'checkout-2.previous'],
+      [id, 'checkout-0-worktrees', 'work.txt'],
+      [id, 'checkout-1-worktrees.json'],
       [id, 'operation.json'],
       [id, 'operation.mutation'],
       ['not-a-uuid', 'checkout-1', 'work.txt'],
@@ -1230,9 +1288,10 @@ describe('update backup of a realistic home (#2675 D review F1)', () => {
     expect(
       readFileSync(join(fixture.repo, 'written-during-trial.ts'), 'utf8'),
     ).toBe('x\n');
+    // Windows keeps a relative link with its own separator.
     expect(
       readlinkSync(join(fixture.repo, 'node_modules', '.bin', 'pkg')),
-    ).toBe('../pkg/cli.js');
+    ).toBe(join('..', 'pkg', 'cli.js'));
     expect(readFileSync(join(fixture.profile, 'Cookies'), 'utf8')).toBe(
       'trial\n',
     );

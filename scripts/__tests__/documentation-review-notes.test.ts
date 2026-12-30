@@ -1,4 +1,4 @@
-import { execFileSync, spawnSync } from 'node:child_process';
+import { spawnSync } from 'node:child_process';
 import {
   cpSync,
   mkdirSync,
@@ -15,6 +15,8 @@ import {
   renderLedgerMarkdown,
   renderWhatsNewMarkdown,
 } from '../deploy-ledger.mjs';
+import { execFileSyncBounded } from '../lib/bounded-capture.mjs';
+import { readGitObjects } from '../lib/review-git.mjs';
 import {
   REVIEW_LEDGER_DIR,
   recordFile,
@@ -1220,36 +1222,23 @@ describe('input review notes', () => {
     );
   });
 
-  // The property this storage rests on: freshness scripts from before input
-  // notes existed read what --input writes. Their code is taken from Git at
-  // the commit this lane started from, not copied into the repository. That
-  // reader is the one main had at that commit; the serialization pin above is
-  // what covers readers older than it.
-  it('is read by the freshness check as it was before input notes existed', () => {
-    const OLD = 'e75a9e7947e5';
-    const repo = join(import.meta.dirname, '../..');
-    // A shallow clone lacks the commit. Say so, instead of failing later on
-    // an unexplained `git show` error; this never becomes a pass.
+  const OLD = 'e75a9e7947e5';
+  const repo = join(import.meta.dirname, '../..');
+
+  function extractReader(revision: string) {
     const present = spawnSync(
       'git',
-      ['-C', repo, 'cat-file', '-e', `${OLD}^{commit}`],
+      ['-C', repo, 'cat-file', '-e', `${revision}^{commit}`],
       { env: gitEnv(), windowsHide: true },
     );
     if (present.status !== 0)
       throw new Error(
-        `this test needs full history (fetch-depth: 0): commit ${OLD} is absent from this checkout`,
+        `this test needs full history (fetch-depth: 0): commit ${revision} is absent from this checkout`,
       );
-    const show = (path: string) =>
-      execFileSync('git', ['-C', repo, 'show', `${OLD}:${path}`], {
-        env: gitEnv(),
-        maxBuffer: 64 * 1024 * 1024,
-        windowsHide: true,
-      });
-    const old = realpathSync(makeTempDir('station-old-freshness-'));
     const files = [
-      ...execFileSync(
+      ...execFileSyncBounded(
         'git',
-        ['-C', repo, 'ls-tree', '-r', '--name-only', OLD, 'scripts/lib'],
+        ['-C', repo, 'ls-tree', '-r', '--name-only', revision, 'scripts/lib'],
         { env: gitEnv(), encoding: 'utf8', windowsHide: true },
       )
         .split('\n')
@@ -1263,10 +1252,59 @@ describe('input review notes', () => {
       'scripts/deploy-changelog.mjs',
       'scripts/public-docs-hygiene.mjs',
     ];
-    for (const file of files) {
+    // Avoid a separate Git process for every module on Windows.
+    const blobs = readGitObjects(
+      repo,
+      files.map((file) => `${revision}:${file}`),
+      gitEnv(),
+    );
+    const old = realpathSync(makeFileTempDir('station-old-freshness-'));
+    for (const [index, file] of files.entries()) {
+      const bytes = blobs[index];
+      if (!bytes) throw new Error(`Missing ${revision}:${file}`);
       mkdirSync(dirname(join(old, file)), { recursive: true });
-      writeFileSync(join(old, file), show(file));
+      writeFileSync(join(old, file), bytes);
     }
+    return old;
+  }
+
+  // Both tests read the same historical files, even when run separately.
+  let reader: string | undefined;
+  function pinnedReader() {
+    reader ??= extractReader(OLD);
+    return reader;
+  }
+
+  it('extracts the same bytes as git show from the pinned history', () => {
+    const old = pinnedReader();
+    for (const file of [
+      'scripts/lib/documentation-freshness.mjs',
+      'scripts/check-documentation-freshness.mjs',
+      'scripts/public-docs-hygiene.mjs',
+    ]) {
+      const expected = execFileSyncBounded('git', ['show', `${OLD}:${file}`], {
+        cwd: repo,
+        env: gitEnv(),
+        windowsHide: true,
+      });
+      expect(readFileSync(join(old, file)).equals(expected), file).toBe(true);
+    }
+  });
+
+  it('requires full history when the reader revision is missing', () => {
+    const missing = '0'.repeat(40);
+    expect(() => extractReader(missing)).toThrow(
+      `this test needs full history (fetch-depth: 0): commit ${missing} is absent`,
+    );
+  });
+
+  // The property this storage rests on: freshness scripts from before input
+  // notes existed read what --input writes. Their code is taken from Git at
+  // the commit this lane started from, not copied into the repository. That
+  // reader is the one main had at that commit; the serialization pin above is
+  // what covers readers older than it.
+  it('is read by the freshness check as it was before input notes existed', () => {
+    const old = pinnedReader();
     symlinkSync(join(repo, 'node_modules'), join(old, 'node_modules'), 'dir');
     const oldCheck = (root: string, env: Record<string, string>) => {
       const result = spawnSync(

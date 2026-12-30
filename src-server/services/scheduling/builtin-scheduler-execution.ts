@@ -1,9 +1,9 @@
 import { writeFileSync } from 'node:fs';
 import {
-  AUTOMATION_RUN_POLICY,
   type SchedulerEvent,
   type SchedulerLogEntry,
 } from '@kontourai/station-contracts/scheduler';
+import { RESTART_INTERRUPTION_SENTENCES } from '@kontourai/station-contracts/session-attention';
 import {
   schedulerJobDuration,
   schedulerJobRuns,
@@ -14,7 +14,11 @@ import type {
   ScheduledTurnAdapter,
   ScheduledTurnOutcome,
 } from './builtin-scheduler.js';
-import type { ScheduledConversationRunner } from './scheduled-conversation-runs.js';
+import {
+  automationWaitLength,
+  type ScheduledConversationRunner,
+  TARGETED_RUN_MAX_MS,
+} from './scheduled-conversation-runs.js';
 import {
   type SchedulerAnnouncementClaim,
   type SchedulerAnnouncementOutbox,
@@ -100,10 +104,10 @@ export interface SchedulerExecutionResult {
 
 const JOB_TIMEOUT = 10 * 60_000;
 /**
- * A targeted run settles from its own turn deadline; this outer bound only
- * catches a runner that never answers, so it sits a minute past that.
+ * A targeted run settles from its own limits; this outer bound only catches a
+ * runner that never answers, so it sits a minute past the longest run.
  */
-const TARGETED_JOB_TIMEOUT = AUTOMATION_RUN_POLICY.turnDeadlineMs + 60_000;
+export const TARGETED_JOB_TIMEOUT = TARGETED_RUN_MAX_MS + 60_000;
 
 /**
  * The strings below reach the durable run log and a manual run's receipt
@@ -235,10 +239,9 @@ export async function executeSchedulerJobAttempt({
         // The provider may settle after this bounded scheduler lifecycle. It
         // cannot reclassify or retry the receipt; observe only its rejection.
         void invocation.catch(() => undefined);
+        if (raced.kind === 'stopping') throw new SchedulerRunInterruptedError();
         throw new SchedulerIndeterminateInvocationError(
-          raced.kind === 'stopping'
-            ? 'Scheduler stopped after provider invocation was authorized'
-            : `Scheduler invocation timed out after ${timeoutMs}ms`,
+          `Station stopped waiting after ${automationWaitLength(timeoutMs)}. Check the result before you run it again.`,
         );
       }
       turn = raced.outcome;
@@ -319,7 +322,40 @@ export async function executeSchedulerJobAttempt({
       };
     }
     if (turn.kind === 'indeterminate') {
+      if (turn.interrupted) throw new SchedulerRunInterruptedError();
       throw new SchedulerIndeterminateInvocationError(turn.error);
+    }
+    if (turn.kind === 'skipped') {
+      const completedAt = new Date().toISOString();
+      const settlement = receipt.settle({
+        success: false,
+        state: 'failed',
+        skipped: turn.skipped,
+        completedAt,
+        durationSecs: 0,
+        error: turn.error,
+        terminal: true,
+      });
+      const applied = settlement.kind === 'applied';
+      // The row says it. No notice: the question that holds the chat is one.
+      if (applied)
+        observe(() =>
+          broadcast({
+            event: 'job.skipped',
+            job: job.name,
+            provider: 'built-in',
+            id,
+          }),
+        );
+      return {
+        logId: id,
+        outcome: applied ? 'not-invoked' : 'indeterminate',
+        success: false,
+        error: applied
+          ? turn.error
+          : `${turn.error} (${receiptFailureLabel(settlement)})`,
+        durationSecs: 0,
+      };
     }
     if (turn.kind === 'failed') {
       throw new SchedulerTurnFailedError(turn.error, turn.failureCode);
@@ -376,6 +412,18 @@ export async function executeSchedulerJobAttempt({
       durationSecs,
     };
   } catch (error: any) {
+    if (error instanceof SchedulerRunInterruptedError)
+      return settleInterruptedRun({
+        job,
+        id,
+        startedAt,
+        receipt,
+        notificationService,
+        broadcast,
+        announcementOutbox,
+        announcedRunIds,
+        logger,
+      });
     const errorMessage = messageOf(error);
     try {
       writeFileSync(outFile, errorMessage, { flag: 'wx', mode: 0o600 });
@@ -451,6 +499,76 @@ export async function executeSchedulerJobAttempt({
 }
 
 /**
+ * Station is stopping under a run. It may have had its effect, so nothing
+ * starts it again; its chat is where it can be continued, and what becomes of
+ * it there is recorded later (`SchedulerLedger.resolveInterruptedRun`).
+ */
+async function settleInterruptedRun({
+  job,
+  id,
+  startedAt,
+  receipt,
+  notificationService,
+  broadcast,
+  announcementOutbox,
+  announcedRunIds,
+  logger,
+}: Pick<
+  SchedulerExecutionDeps,
+  | 'job'
+  | 'id'
+  | 'startedAt'
+  | 'receipt'
+  | 'notificationService'
+  | 'broadcast'
+  | 'announcementOutbox'
+  | 'announcedRunIds'
+  | 'logger'
+>): Promise<SchedulerExecutionResult> {
+  const error = RESTART_INTERRUPTION_SENTENCES.working;
+  const completedAt = new Date().toISOString();
+  const durationSecs = (Date.parse(completedAt) - Date.parse(startedAt)) / 1000;
+  const result = {
+    logId: id,
+    outcome: 'indeterminate' as const,
+    success: false,
+    durationSecs,
+  };
+  const settlement = receipt.settle({
+    success: false,
+    state: 'indeterminate',
+    interrupted: 'working',
+    completedAt,
+    durationSecs,
+    error,
+    terminal: true,
+  });
+  observe(() =>
+    logger?.warn(
+      'Scheduler stopped after the invocation of a run was authorized',
+      { errorClass: 'SchedulerRunInterrupted', settlement: settlement.kind },
+    ),
+  );
+  if (settlement.kind !== 'applied')
+    return {
+      ...result,
+      error: `${error} (${receiptFailureLabel(settlement)})`,
+    };
+  await announceSchedulerJobFailure({
+    job: job.name,
+    label: job.displayName ?? job.name,
+    id,
+    error,
+    interrupted: true,
+    broadcast,
+    notificationService,
+    outbox: announcementOutbox,
+    announcedRunIds,
+  });
+  return { ...result, error };
+}
+
+/**
  * The one route a recorded scheduler failure takes to a user.
  *
  * Three code paths can leave a `failed` run in the ledger — an invocation that
@@ -466,6 +584,7 @@ export async function announceSchedulerJobFailure({
   id,
   error,
   failureCode,
+  interrupted,
   broadcast,
   notificationService,
   outbox,
@@ -480,6 +599,11 @@ export async function announceSchedulerJobFailure({
   /** Why it failed. Never empty — every caller derives a specific reason. */
   error: string;
   failureCode?: SchedulerLogEntry['failureCode'];
+  /**
+   * A restart cut it off: it has not failed, and is not called that. A run
+   * with a chat is not announced here at all (its row is stamped already).
+   */
+  interrupted?: boolean;
   broadcast: (event: SchedulerEvent) => void;
   notificationService: NotificationService | null;
   /**
@@ -525,7 +649,7 @@ export async function announceSchedulerJobFailure({
   rememberAnnouncedRunId(announcedRunIds, id);
   observe(() =>
     broadcast({
-      event: 'job.failed',
+      event: interrupted ? 'job.interrupted' : 'job.failed',
       job,
       provider: 'built-in',
       id,
@@ -538,6 +662,7 @@ export async function announceSchedulerJobFailure({
     id,
     error,
     failureCode,
+    interrupted,
     notificationService,
   });
   if (!delivered) {
@@ -581,6 +706,7 @@ function persistFailureNotification({
   id,
   error,
   failureCode,
+  interrupted,
   notificationService,
 }: {
   job: string;
@@ -588,6 +714,7 @@ function persistFailureNotification({
   id: string;
   error: string;
   failureCode?: SchedulerLogEntry['failureCode'];
+  interrupted?: boolean;
   notificationService: NotificationService | null;
 }): Promise<boolean> {
   // No notification service means no durable channel exists at all, so
@@ -601,7 +728,7 @@ function persistFailureNotification({
           await notificationService.schedule(
             'scheduler',
             {
-              category: 'job-failure',
+              category: interrupted ? 'job-interrupted' : 'job-failure',
               title: label,
               body: error,
               priority: 'high',
@@ -698,6 +825,14 @@ class SchedulerTurnFailedError extends Error {
   ) {
     super(message);
     this.name = 'SchedulerTurnFailedError';
+  }
+}
+
+/** Station is stopping while the run's invocation is under way. */
+class SchedulerRunInterruptedError extends Error {
+  constructor() {
+    super(RESTART_INTERRUPTION_SENTENCES.working);
+    this.name = 'SchedulerRunInterruptedError';
   }
 }
 

@@ -45,6 +45,8 @@ over. Choices the decision left open:
   not report that account (no login, or a deleted one), no comment or review
   wakes the lead; only failing checks do.
 - Failing conclusions are `FAILURE`, `TIMED_OUT` and `STARTUP_FAILURE`.
+  A check name can come from someone else's branch. A wake that quotes it
+  runs without the chat's full access, even alongside a member's comment.
 - A wake the lead's owner may no longer read, or that finds no inbox or no
   owner, waits for the next poll; a Task that is done, canceled or has a
   stopped lead records the items without waking. See

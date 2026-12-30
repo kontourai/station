@@ -16,7 +16,10 @@ import {
   MemoryDecisionError,
   type MemoryReviewService,
 } from '../../knowledge-store/memory-review.js';
-import type { MemoryRootManager } from '../../knowledge-store/memory-root.js';
+import type {
+  DeletedMemories,
+  MemoryRootManager,
+} from '../../knowledge-store/memory-root.js';
 import { readBoundedRequestBody } from '../../security/bounded-request-body.js';
 import { settingDisabledRefusal } from '../../services/feature-previews/retired-preview-choices.js';
 
@@ -29,6 +32,8 @@ interface MemoryRouteDeps {
   ) => { scope: SessionReadAuthority; assertCurrent: () => void } | undefined;
   mayReadRoot: (request: Request, root: KnowledgeStoreRoot) => Promise<boolean>;
   review: MemoryReviewService;
+  /** Removes the other copies of deleted memories; `false`: not all of them yet. */
+  cleanDeleted: (deleted: DeletedMemories) => Promise<boolean>;
   /**
    * The host's attestation of who is deciding, read from the authenticated
    * request and never from its body. `human` only for the operator in person;
@@ -285,56 +290,6 @@ export function createMemoryRoutes(deps: MemoryRouteDeps) {
     }
   });
 
-  app.get('/memory/erasure-preview', async (c) => {
-    const caller = deps.authority(c.req.raw, 'view');
-    if (!caller)
-      return c.json(
-        { success: false, error: 'Private memory access denied.' },
-        403,
-      );
-    const kind = c.req.query('kind');
-    const id = c.req.query('id');
-    if (
-      (kind !== 'record' && kind !== 'proposal') ||
-      !isSafePathSegment(id) ||
-      id.length > 200
-    )
-      return c.json({ success: false, error: 'Invalid memory target.' }, 400);
-    try {
-      const root = await deps.manager.findRoot(
-        caller.scope,
-        caller.assertCurrent,
-      );
-      if (!root || !(await deps.mayReadRoot(c.req.raw, root)))
-        return c.json(
-          { success: false, error: 'Private memory not found.' },
-          404,
-        );
-      const target = await deps.manager.previewErasureTarget(
-        caller.scope,
-        root,
-        caller.assertCurrent,
-        kind,
-        id,
-      );
-      if (!target)
-        return c.json(
-          { success: false, error: 'Memory target not found.' },
-          404,
-        );
-      return deps.guardReadResponse(
-        c.req.raw,
-        [root],
-        c.json({ success: true, data: target }),
-      );
-    } catch {
-      return c.json(
-        { success: false, error: 'Private memory is unavailable.' },
-        503,
-      );
-    }
-  });
-
   app.get('/memory/proposals', async (c) => {
     const caller = deps.authority(c.req.raw, 'view');
     if (!caller)
@@ -428,6 +383,68 @@ export function createMemoryRoutes(deps: MemoryRouteDeps) {
       ? id
       : null;
   };
+
+  /** Deleting is the owner's in person, like every decision about a memory. */
+  const withOwnMemory = async (
+    c: import('hono').Context,
+    run: (
+      caller: Caller,
+      root: KnowledgeStoreRoot,
+      id: string,
+    ) => Promise<{ body: unknown } | Response>,
+  ): Promise<Response> => {
+    const id = c.req.param('id');
+    if (!isSafePathSegment(id) || id.length > 200)
+      return c.json({ success: false, error: 'Invalid memory.' }, 400);
+    if (deps.reviewerKind(c.req.raw) !== 'human')
+      return c.json(
+        { success: false, error: 'Private memory access denied.' },
+        403,
+      );
+    return withRoot(c, (caller, root) => run(caller, root, id));
+  };
+  const memoryGone = (c: import('hono').Context) =>
+    c.json({ success: false, error: 'This memory no longer exists.' }, 404);
+
+  app.get('/memory/proposals/:id/deletion', (c) =>
+    withOwnMemory(c, async (caller, root, id) => {
+      const body = await deps.manager.previewDeletion(
+        caller.scope,
+        root,
+        caller.assertCurrent,
+        id,
+      );
+      return body ? { body } : memoryGone(c);
+    }),
+  );
+
+  app.delete('/memory/proposals/:id', (c) =>
+    withOwnMemory(c, async (caller, root, id) => {
+      const revision = c.req.query('revision');
+      if (!revision || revision.length > 512)
+        return c.json({ success: false, error: 'Invalid memory.' }, 400);
+      const result = await deps.manager.deleteMemory(
+        caller.scope,
+        root,
+        caller.assertCurrent,
+        id,
+        revision,
+        deps.cleanDeleted,
+      );
+      if (result === null) return memoryGone(c);
+      if (result === 'changed')
+        return c.json(
+          {
+            success: false,
+            error: 'Your memories changed. Nothing was deleted.',
+            code: 'memory_changed',
+          },
+          409,
+        );
+      // `cleaning`: gone for everybody, but a file still holds it for now.
+      return { body: { cleaned: result === 'deleted' } };
+    }),
+  );
 
   app.get('/memory/queue', (c) =>
     withRoot(c, async (caller, root) => ({

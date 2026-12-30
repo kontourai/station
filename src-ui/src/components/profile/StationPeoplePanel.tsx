@@ -5,6 +5,8 @@ import {
 } from '@kontourai/station-sdk';
 import { useState } from 'react';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
+import { useNavigationActions } from '../../contexts/NavigationContext';
+import { stationSectionPath } from '../../views/station/station-sections';
 import { Button } from '../Button';
 import { Dialog } from '../Dialog';
 import { Empty, ErrorState, SkeletonBlock } from '../state';
@@ -37,6 +39,7 @@ function peopleFromDevices(devices: readonly PairedDevice[]) {
 }
 
 export function StationPeoplePanel() {
+  const { navigate } = useNavigationActions();
   const scope = useHostRequestAuthorityScope();
   const query = usePairedDevicesQuery(scope?.apiBase, {
     requestScope: scope ?? undefined,
@@ -78,7 +81,15 @@ export function StationPeoplePanel() {
         <Empty
           variant="compact"
           label="No approved person profiles"
-          description="Devices not tied to a person are under Station › Devices with access."
+          description="You can also review devices that aren’t tied to a person."
+          action={
+            <Button
+              size="sm"
+              onClick={() => navigate(stationSectionPath('devices'))}
+            >
+              Manage Station › Devices with access
+            </Button>
+          }
         />
       ) : (
         <ul className="profile-people-list">

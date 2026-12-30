@@ -69,6 +69,7 @@ const stores: TerminalSessionStore[] = [];
 afterEach(() => {
   for (const store of stores.splice(0)) store.dispose();
   setClientRawEgressPolicyResolver(undefined);
+  vi.unstubAllGlobals();
   vi.useRealTimers();
 });
 
@@ -507,3 +508,85 @@ test('a new channel acknowledges nothing a consumer finishes from the old one', 
       .map((item) => item.seq),
   ).toEqual([1]);
 });
+
+const generalRefusal = "This is for this Station's owner.";
+const waitingRefusal =
+  'This device isn’t confirmed yet. If it’s the Station owner’s, confirm it on the computer Station runs on, in Manage Station › Devices with access.';
+const signedInRefusal =
+  "You're signed in to an account on this device. Sign out of it here to use Station as its owner.";
+
+test.each([
+  {
+    reason: 'general owner refusal',
+    error: generalRefusal,
+    details: undefined,
+    message:
+      "This is for this Station's owner. Ask them to connect this device for you.",
+  },
+  {
+    reason: 'waiting for confirmation',
+    error: waitingRefusal,
+    details: { deviceWaiting: true },
+    message: waitingRefusal,
+  },
+  {
+    reason: 'waiting marker even with the general wording',
+    error: generalRefusal,
+    details: { deviceWaiting: true },
+    message: generalRefusal,
+  },
+  {
+    reason: 'account sign-out',
+    error: signedInRefusal,
+    details: { accountSignOutHelps: true },
+    message: signedInRefusal,
+  },
+])(
+  'after a policy close the new ticket explains the next step for $reason',
+  async ({ error, details, message }) => {
+    vi.useFakeTimers();
+    const apiBase = 'http://127.0.0.1:4198';
+    const fetchTicket = vi
+      .fn()
+      .mockResolvedValueOnce(
+        Response.json({ success: true, data: await ticket() }),
+      )
+      .mockResolvedValueOnce(
+        Response.json(
+          { success: false, code: 'station_owner_only', error, details },
+          { status: 403 },
+        ),
+      );
+    vi.stubGlobal('fetch', fetchTicket);
+    const sockets: Socket[] = [];
+    const store = new TerminalSessionStore({
+      apiBase,
+      resolveCredential: () => ({ origin: apiBase, credential: 'phone' }),
+      createSocket: (_url, protocols) => {
+        const socket = new Socket(protocols);
+        sockets.push(socket);
+        return socket;
+      },
+    });
+    stores.push(store);
+    const session = store.attach(target, id);
+    await flush();
+    const socket = sockets[0]!;
+    socket.open();
+    attachedReady(socket);
+    expect(session.state).toBe('ready');
+    socket.drop(1008);
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(fetchTicket).toHaveBeenCalledTimes(2);
+    expect(sockets).toHaveLength(1);
+    expect(session.state).toBe('failed');
+    expect(session.error?.code).toBe('refused');
+    expect(session.error?.message).toBe(message);
+    expect(session.error?.cause).toMatchObject({
+      status: 403,
+      code: 'station_owner_only',
+      message: error,
+      ...(details && { details }),
+    });
+  },
+);

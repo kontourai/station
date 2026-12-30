@@ -2,11 +2,14 @@ import { isConnectionUsable } from '@kontourai/station-contracts/connection-usab
 import type { AgentConnectionView } from '@kontourai/station-contracts/tool';
 import { useModelConnectionsQuery } from '@kontourai/station-sdk';
 import { Select } from '@kontourai/ui/react';
-import { type ReactNode, useId } from 'react';
+import { type ReactNode, useId, useState } from 'react';
 import { Button } from '../../components/Button';
 import { InlineLink } from '../../components/InlineLink';
+import { PlugGlyph } from '../../components/icons/Glyph';
 import { ConfirmModal } from '../../components/modals/ConfirmModal';
 import { PageSection } from '../../components/PageSection';
+import { SettledOutcome, SWITCH_WORDS } from '../../components/SettledOutcome';
+import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { useEngineAccountSwitch } from '../../hooks/useEngineAccountSwitch';
 import { accountSwitchWarning } from '../../hooks/useEngineRecovery';
 import {
@@ -14,13 +17,14 @@ import {
   modelHealthInput,
 } from '../connections-hub/connection-health';
 import type { ProviderConnection } from '../provider-settings/types';
-import { subscriptionName } from '../providers/provider-rows';
+import { addressLabel, subscriptionName } from '../providers/provider-rows';
 import { EngineEnvironment } from './EngineEnvironment';
 import {
   FORMAT_CHECK_FAILURE_WORDS,
   isProxyEngine,
   needsFormatAsk,
   proxyRouteFor,
+  routeImpactWords,
   useFormatCheck,
   useMayCheckFormats,
 } from './engine-proxy-format';
@@ -30,8 +34,9 @@ type AccountEngine = 'claude' | 'codex' | 'muse';
 
 /**
  * "Runs through": the provider and the account an engine's chats use, as one
- * pair. The provider saves on selection. An account switch asks before
- * checking the account with an engine turn.
+ * pair. Choosing another provider asks first, because it changes every chat on
+ * the engine and clears settings that belong to the old one; an account switch
+ * asks before checking the account with an engine turn.
  */
 export function EngineRunsThrough({
   connection,
@@ -150,9 +155,56 @@ export function EngineRunsThrough({
   const activeAccount = known.find((entry) => entry.ref === active);
   const showAccount = !selected && !custom && known.length > 0;
 
+  // What the select shows as saved: custom settings are not the own sign-in.
+  const current = selected || (custom ? 'custom' : '');
+  // The provider that was picked and not confirmed yet; '' is the own sign-in.
+  // The question belongs to this Station, access and engine, and to a provider
+  // the engine can still use: when one of them changes, it closes unanswered.
+  const scope = useHostRequestAuthorityScope();
+  const owner = JSON.stringify([
+    scope?.apiBase,
+    scope?.authorityKey,
+    connection.id,
+  ]);
+  const [question, setQuestion] = useState<{
+    owner: string;
+    from: string;
+    to: string;
+    address: unknown;
+    formatsCheckedAt?: string;
+  } | null>(null);
+  const picked =
+    question?.owner === owner &&
+    question.from === current &&
+    !managedLocked &&
+    mayCheck &&
+    !saving &&
+    connection.enabled &&
+    (question.to === '' ||
+      usable.some(
+        ({ item }) =>
+          item.id === question.to &&
+          item.config.baseUrl === question.address &&
+          item.readinessEvidence?.check?.formatsCheckedAt ===
+            question.formatsCheckedAt,
+      ))
+      ? question.to
+      : null;
+  if (question && picked === null) setQuestion(null);
+  const pickedName =
+    picked === ''
+      ? own
+      : (candidates.find((item) => item.id === picked)?.name ?? 'this proxy');
   function chooseProvider(value: string) {
-    if (value === 'custom') return;
-    onChange(value);
+    if (value === 'custom' || value === current) return;
+    const destination = candidates.find((item) => item.id === value);
+    setQuestion({
+      owner,
+      from: current,
+      to: value,
+      address: destination?.config.baseUrl,
+      formatsCheckedAt: destination?.readinessEvidence?.check?.formatsCheckedAt,
+    });
   }
 
   return (
@@ -169,8 +221,14 @@ export function EngineRunsThrough({
           </label>
           <Select
             id={`${id}-provider`}
-            value={selected || (custom ? 'custom' : '')}
-            disabled={managedLocked || saving || apply.isPending}
+            value={picked ?? current}
+            disabled={
+              !mayCheck ||
+              !connection.enabled ||
+              managedLocked ||
+              saving ||
+              apply.isPending
+            }
             onChange={(event) => chooseProvider(event.target.value)}
           >
             <option value="">{own}</option>
@@ -240,6 +298,8 @@ export function EngineRunsThrough({
             </Select>
           </div>
         )}
+        {/* No action: trying again asks first, because it can cost money. */}
+        <SettledOutcome dismissible state={apply.state} words={SWITCH_WORDS} />
       </div>
       {mayCheck && unchecked.length > 0 && (
         <ul className="engine-runs-through__unchecked">
@@ -267,11 +327,6 @@ export function EngineRunsThrough({
         </ul>
       )}
       {feedback}
-      {apply.isSuccess && (
-        <p className="editor-help" role="status">
-          Account switched
-        </p>
-      )}
       {showAccount && !canSwitch && known.length > 1 && (
         <p className="engine-runs-through__note">
           {engineName} can't switch accounts from here.
@@ -280,7 +335,7 @@ export function EngineRunsThrough({
       {(proxy || custom) && (
         <p className="engine-runs-through__note">
           {proxy
-            ? `Uses the address and key saved for ${proxy.name}. Tools still run on this Station.`
+            ? `Uses the address and key saved for ${proxy.name}${addressLabel(proxy) ? ` (${addressLabel(proxy)})` : ''}. Tools still run on this Station.`
             : 'Custom CLI settings are active. Choosing your account or a saved proxy replaces those connection settings.'}
         </p>
       )}
@@ -304,18 +359,45 @@ export function EngineRunsThrough({
         Changing providers affects every {engineName} chat on this Station,
         including ones already open.
       </p>
-      <InlineLink
-        to="/customize/providers"
-        className="engine-runs-through__link"
-      >
-        Manage proxies in Providers
-      </InlineLink>
-      {apply.isError && (
-        <p className="engine-runs-through__note" role="alert">
-          Station couldn't confirm the switch. Check the current account before
-          retrying.
-        </p>
-      )}
+      <div className="engine-runs-through__links">
+        {/* Only the operator can have a provider checked and saved, and a route
+            the policy holds is not changed from here. */}
+        {needsFormat && mayCheck && connection.enabled && !managedLocked && (
+          <InlineLink
+            to={`/customize/providers/new?service=proxy&engine=${encodeURIComponent(connection.id)}`}
+            className="engine-runs-through__link"
+          >
+            <PlugGlyph /> Add a hub or proxy
+          </InlineLink>
+        )}
+        <InlineLink
+          to="/customize/providers"
+          className="engine-runs-through__link"
+        >
+          Manage proxies in Providers
+        </InlineLink>
+      </div>
+      <ConfirmModal
+        isOpen={picked !== null}
+        title={
+          picked
+            ? `Route ${engineName} through ${pickedName}?`
+            : `Use ${pickedName} for ${engineName}?`
+        }
+        message={routeImpactWords(
+          connection.config,
+          engineName,
+          picked ? 'hub' : 'own',
+        )}
+        confirmLabel={picked ? `Route ${engineName}` : `Use ${pickedName}`}
+        cancelLabel="Cancel"
+        variant="warning"
+        onCancel={() => setQuestion(null)}
+        onConfirm={() => {
+          setQuestion(null);
+          if (picked !== null && scope?.isCurrent()) onChange(picked);
+        }}
+      />
       <ConfirmModal
         isOpen={!!account && showAccount}
         title={`Use ${account?.label ?? 'this account'} for ${engineName}?`}

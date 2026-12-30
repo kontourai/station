@@ -4,14 +4,8 @@ import {
   useSessionInventoryGroupPage,
 } from '@kontourai/station-sdk/session-inventory';
 import { Button } from '../Button';
+import { ToolCallOutcomeStrip } from '../chat-dock/ToolCallOutcomeStrip';
 import { ErrorState, Skeleton } from '../state';
-
-const outcomes = [
-  ['succeeded', 'Succeeded'],
-  ['failed', 'Failed'],
-  ['cancelled', 'Canceled'],
-  ['unresolved', 'No result'],
-] as const;
 
 export function ChatUsageInventory({
   sessionId,
@@ -44,32 +38,12 @@ export function ChatUsageInventory({
     return <Skeleton variant="line" aria-label="Reading tool call outcomes" />;
   const execution = inventory.data?.group;
   if (!execution?.count) return null;
-  const results = execution.items.flatMap((item) =>
-    item.kind === 'thread-tool-result' ? [item.terminalStatus] : [],
-  );
-  const countsArePartial =
-    execution.count.kind === 'at-least' || Boolean(execution.continuation);
-  if (results.length === 0 && countsArePartial) return null;
   return (
-    <section className="conversation-usage" aria-label="Tool call outcomes">
-      <h4>
-        Tool calls · {countsArePartial ? 'at least ' : ''}
-        {results.length.toLocaleString()}
-      </h4>
-      <dl className="chat-details-usage__totals">
-        {outcomes.map(([status, label]) => {
-          const count = results.filter((result) => result === status).length;
-          return (
-            <div key={status}>
-              <dt>{label}</dt>
-              <dd>
-                {countsArePartial ? 'At least ' : ''}
-                {count.toLocaleString()}
-              </dd>
-            </div>
-          );
-        })}
-      </dl>
-    </section>
+    <ToolCallOutcomeStrip
+      items={execution.items}
+      partial={
+        execution.count.kind === 'at-least' || Boolean(execution.continuation)
+      }
+    />
   );
 }

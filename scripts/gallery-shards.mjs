@@ -288,6 +288,7 @@ function writeGallery(shards, expected, out) {
     assetDiagnosticsBudget: null,
     selection: null,
     secondCaptures: captures.flatMap((c) => c.secondCaptures ?? []),
+    lostFileCaptures: captures.flatMap((c) => c.lostFileCaptures ?? []),
     shards: shards.map(({ receipt, capture }) => ({
       ...receipt,
       screens: capture.screens.length,

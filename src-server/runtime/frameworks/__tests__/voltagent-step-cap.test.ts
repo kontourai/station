@@ -74,7 +74,6 @@ test.each([1, 2])(
           defaultModel: 'fixture',
           invokeModel: 'fixture',
           structureModel: 'fixture',
-          defaultMaxTurns: 3,
         },
         projectHomeDir,
       },

@@ -386,7 +386,11 @@
 
     ".github/workflows/main-guardian.yml",
 
-    "scripts/main-guardian-incident.mjs"
+    "scripts/main-guardian-incident.mjs",
+
+    ".github/workflows/room-copy-platforms.yml",
+
+    "scripts/main-health-comment-policy.mjs"
   ],
 
   "checks": [

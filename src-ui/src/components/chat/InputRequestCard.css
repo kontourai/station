@@ -105,7 +105,7 @@
 }
 .input-request-card__provenance,
 .input-request-card__description,
-.input-request-card__required {
+.input-request-card__optional {
   color: var(--k-text-muted);
   font-size: var(--k-text-sm);
   line-height: 1.4;
@@ -119,6 +119,9 @@
   padding: 0;
   border: 0;
 }
+.input-request-card[data-question="multiple"] .input-request-card__fields {
+  row-gap: var(--k-space-5);
+}
 .input-request-card__group > legend {
   margin-bottom: var(--k-space-1);
   font-size: var(--k-text-sm);
@@ -128,13 +131,7 @@
   font-weight: 500;
 }
 .input-request-card
-  input:is(
-    [type="text"],
-    [type="email"],
-    [type="url"],
-    [type="date"],
-    [type="number"]
-  ) {
+  input:is([type="text"], [type="email"], [type="url"], [type="number"]) {
   width: 100%;
   min-height: 44px;
   color: var(--k-text);
@@ -226,7 +223,7 @@
   color: var(--k-text-muted);
   font-size: var(--k-text-sm);
 }
-.input-request-card[data-guided]
+.input-request-card[data-question]
   :is(legend, .input-request-card__field > label) {
   font-size: var(--k-text-md);
   font-weight: 600;
@@ -246,4 +243,38 @@
   field-sizing: content;
   max-height: 10em;
   resize: vertical;
+}
+
+.input-request-card[data-question] {
+  overflow-wrap: anywhere;
+}
+.input-request-card__agent,
+.input-request-card[data-question] .input-request-card__heading strong,
+.request-sheet:has(.input-request-card[data-question])
+  .responsive-dialog-header__title {
+  font-size: var(--k-text-sm);
+  font-weight: 500;
+  color: var(--k-text-muted);
+}
+.input-request-card__actions .action-row__status {
+  /* Keep the buttons at the bottom when choosing Other opens a text box. */
+  order: 0;
+  min-width: 0;
+  margin-right: auto;
+  overflow-wrap: anywhere;
+}
+.input-request-card__provenance {
+  font-weight: 400;
+}
+.input-request-card[data-question] :is(input, textarea) {
+  box-sizing: border-box;
+  min-width: 0;
+}
+.input-request-card[data-question] .input-request-card__message > :last-child {
+  margin-bottom: 0;
+}
+.request-sheet.responsive-surface-panel:has(
+  .input-request-card[data-question="multiple"]
+) {
+  height: 100%;
 }

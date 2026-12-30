@@ -9,6 +9,7 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { ensureStationHomeSchemaSync } from '@kontourai/station-shared/station-home-schema';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import {
   failFixtureArgumentUrlIteration,
@@ -500,6 +501,18 @@ ${JSON.stringify(
     expect(message.length).toBeLessThan(1400);
   });
 
+  test('what is imported before the first start is there at that start', async () => {
+    const source = join(cwd, 'before-the-start.json');
+    writeFileSync(
+      source,
+      JSON.stringify({ mcpServers: { github: { command: 'github-mcp' } } }),
+    );
+    const newHome = join(cwd, 'new-home');
+    const { importConfig } = await import('../commands/import.js');
+    await importConfig(source, { projectHome: newHome });
+    expect(() => ensureStationHomeSchemaSync(newHome)).not.toThrow();
+  });
+
   test('refuses a traversal integration id before any path write', async () => {
     const source = join(cwd, 'traversal.json');
     writeFileSync(
@@ -602,8 +615,8 @@ ${JSON.stringify(
     const { ToolServerCredentialStore } = await import(
       '@kontourai/station-shared/tool-server-credential-store'
     );
-    const credentials = new ToolServerCredentialStore(home);
     await importConfig(seed, { projectHome: home });
+    const credentials = new ToolServerCredentialStore(home);
     const manifest = (id: string) =>
       join(home, 'integrations', id, 'integration.json');
     const unrelatedBefore = readFileSync(manifest('unrelated'));

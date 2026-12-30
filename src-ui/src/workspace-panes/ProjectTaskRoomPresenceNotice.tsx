@@ -1,15 +1,25 @@
-import { ErrorState } from '../components/state';
+import { AttachedNotice } from '../components/state/AttachedNotice';
 import { useProjectTaskRoomContext } from './ProjectTaskRoomContext';
 
-/** Why this viewer is not shown as present in the Task, and the way to retry. */
+/**
+ * Why this viewer is not shown as present in the Task. Station keeps trying, so
+ * it goes away by itself. It hangs from its parent, a containing block.
+ */
 export function ProjectTaskRoomPresenceNotice({ taskId }: { taskId: string }) {
   const room = useProjectTaskRoomContext(taskId);
-  if (!room?.presenceError) return null;
   return (
-    <ErrorState
-      variant="compact"
-      title={room.presenceError}
-      onRetry={room.retryPresence}
+    <AttachedNotice
+      place="over"
+      className="task-room-presence-notice"
+      notice={
+        room?.presenceError
+          ? {
+              tone: 'warning',
+              text: room.presenceError,
+              action: { label: 'Try now', onClick: room.retryPresence },
+            }
+          : null
+      }
     />
   );
 }

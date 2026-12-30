@@ -30,7 +30,7 @@ import { restoreApprovalDecisions } from '../../../src-server/services/orchestra
  * `environmentId` — never a local request route — and only when this
  * Station's own checks pass for the reader (`viewerCanRespond`).
  *
- * Drives the real `NotificationsPage` and the Activity detail's
+ * Drives the real `InboxPage` and the Activity detail's
  * `SessionDetailAttention`; the SDK respond client is the only stub, so the
  * assertion is on exactly what the card sends.
  */
@@ -62,7 +62,12 @@ vi.mock('../contexts/ProjectsContext', () => ({
   useProjects: () => ({ projects: [] }),
 }));
 
-vi.mock('@kontourai/station-sdk', () => ({
+// What is running has its own tests (`WorkingNow.test.tsx`).
+vi.mock('../views/home/useHomeViewModel', () => ({
+  useHomeViewModel: () => ({ workItems: [], workFacts: new Map() }),
+}));
+vi.mock('@kontourai/station-sdk', async (original) => ({
+  ...(await original<typeof import('@kontourai/station-sdk')>()),
   // The page's For you section (#4799): this reader has no mentions.
   usePersonNotificationsQuery: () => ({
     data: [],
@@ -72,7 +77,13 @@ vi.mock('@kontourai/station-sdk', () => ({
   useMarkPersonNotificationReadMutation: () => ({ mutateAsync: vi.fn() }),
   LIVE_NOTIFICATION_STATUSES: ['pending', 'delivered'],
   useNotificationsQuery: () => ({ data: [], error: null, isLoading: false }),
-  useAttentionQuery: () => ({ data: attention, isLoading: false }),
+  useAttentionQuery: () => ({
+    data: attention,
+    isLoading: false,
+    refetch: vi.fn(async () => undefined),
+  }),
+  useSchedulerJobs: () => ({ data: [], isPending: false, isLoading: false }),
+  useConversationInventoryQuery: () => ({ data: [] }),
   useDevicePresentation: () => undefined,
   useFeaturePreviewsQuery: () => ({ data: snoozePreviews }),
   useSnoozeAttentionItemMutation: () => ({
@@ -123,7 +134,7 @@ vi.mock('../contexts/NavigationContext', () => ({
 }));
 
 import { SessionDetailAttention } from '../components/session-detail/SessionDetailAttention';
-import { NotificationsPage } from '../pages/NotificationsPage';
+import { InboxPage } from '../pages/inbox/InboxPage';
 
 const now = '2026-10-04T12:00:00.000Z';
 const THREAD = 'peer-delegation:abc';
@@ -157,7 +168,7 @@ function peerApproval(
 function renderPage() {
   return render(
     <QueryClientProvider client={new QueryClient()}>
-      <NotificationsPage />
+      <InboxPage onNavigate={vi.fn()} />
     </QueryClientProvider>,
   );
 }
@@ -178,7 +189,7 @@ beforeEach(() => {
   attention = { items: [peerApproval()], pendingCount: 1 };
 });
 
-describe('Notifications inbox: a paired-Station approval', () => {
+describe('Inbox: a paired-Station approval', () => {
   test('Allow posts the paired request id and environment to the respond route', async () => {
     renderPage();
     // No local request inspection is offered for the other Station's id.
@@ -385,27 +396,47 @@ function questionCard(): HTMLElement {
   return match;
 }
 
-describe('Notifications inbox: a paired-Station input question (bound answers)', () => {
-  test('switching inbox views asks before discarding a paired answer', () => {
+describe('Inbox: a paired-Station input question (bound answers)', () => {
+  test('showing another entry asks before discarding a paired answer', () => {
+    // Three columns: the entry in the middle is the only one with its card.
+    const width = vi
+      .spyOn(HTMLElement.prototype, 'clientWidth', 'get')
+      .mockReturnValue(1800);
     try {
-      attention = { items: [peerQuestion()], pendingCount: 1 };
+      attention = {
+        // Another chat's: two requests of one chat are one card.
+        items: [
+          peerQuestion(),
+          peerApproval({
+            id: 'review_pending:other',
+            sessionId: 'peer-delegation:other',
+            source: { threadId: 'peer-delegation:other' },
+          }),
+        ],
+        pendingCount: 2,
+      };
       renderPage();
       const answer = screen.getByLabelText('Answer on the paired Station');
       fireEvent.change(answer, { target: { value: 'Use staging' } });
-      const activity = screen.getByRole('tab', { name: 'Activity' });
-      fireEvent.click(activity);
+      const showOther = () => {
+        fireEvent.click(
+          within(card()).getByRole('button', { name: 'More actions' }),
+        );
+        fireEvent.click(
+          screen.getByRole('menuitem', { name: 'Show beside the list' }),
+        );
+      };
+      showOther();
       fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
       expect(
         screen.getByLabelText('Answer on the paired Station'),
       ).toHaveProperty('value', 'Use staging');
-      fireEvent.click(activity);
+      showOther();
       fireEvent.click(screen.getByRole('button', { name: 'Discard' }));
-      expect(
-        screen.queryByLabelText('Answer on the paired Station'),
-      ).toBeNull();
+      expect(screen.queryByDisplayValue('Use staging')).toBeNull();
       expect(continueTask).not.toHaveBeenCalled();
     } finally {
-      snoozePreviews.length = 0;
+      width.mockRestore();
     }
   });
 

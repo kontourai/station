@@ -399,6 +399,12 @@ function lifecycleWrites(name: string, source: string) {
         consent: { ...CONSENT, grantRevision: 'grant-1' },
       },
     ],
+    [
+      'POST',
+      `/api/plugins/${name}/confirm-interrupted-change`,
+      { change: '11111111-1111-4111-8111-111111111111' },
+    ],
+    ['DELETE', `/api/plugins/${name}/files-put-aside`, undefined],
     ['POST', `/api/plugins/${name}/update`, undefined],
     ['DELETE', `/api/plugins/${name}`, undefined],
     [

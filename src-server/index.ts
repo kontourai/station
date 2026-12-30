@@ -19,6 +19,12 @@ import {
 import type { LoadedManagedPolicy } from '@kontourai/station-shared/managed-policy';
 import { installNodeHttpCompatibility } from '@kontourai/station-shared/node-http-compat';
 import {
+  createLockedFoldersSync,
+  StationDriveNotPrivateError,
+  StationHomeNotYoursError,
+} from '@kontourai/station-shared/station-home-folder';
+import { closeMarkedStationHomeSync } from '@kontourai/station-shared/station-home-schema';
+import {
   assertStationHomeUpdateSettled,
   StationHomeUpdateUnfinishedError,
 } from '@kontourai/station-shared/station-home-update-hold';
@@ -86,6 +92,7 @@ import {
   managedTailscaleCommand,
   resolveManagedListenHost,
 } from './security/managed-network-exposure.js';
+import { closedAtStart } from './services/infra/data-folder-access.js';
 import { sweepOrphanedOwnedProcesses } from './services/infra/process-utils.js';
 import {
   getInstalledServerLogSink,
@@ -159,7 +166,11 @@ async function main() {
   // the temp and orphan sweeps (which could kill the live generation's
   // engines), the schema gate, the log sink, and the lifecycle journal.
   const supervisorLink = await parkOrExit();
-  if (supervisorLink) installListenerLink(supervisorLink);
+  if (supervisorLink) {
+    // The Station before this one has ended, and nothing is written yet.
+    closeMarkedStationHomeSync(resolveHomeDir());
+    installListenerLink(supervisorLink);
+  }
   allowHomeAccess();
   await initializeWorkloadResources({ homeDir: resolveHomeDir() });
   // Set as boot reaches them; a drain before then exits without them.
@@ -271,8 +282,15 @@ async function main() {
   // marker-less application data.
   try {
     ensureStationHomeSchemaSync(projectHomeDir);
+    closedAtStart(closeMarkedStationHomeSync(projectHomeDir));
+    createLockedFoldersSync(projectHomeDir);
   } catch (error) {
-    if (!(error instanceof StationHomeResetRequiredError)) throw error;
+    if (
+      !(error instanceof StationHomeResetRequiredError) &&
+      !(error instanceof StationDriveNotPrivateError) &&
+      !(error instanceof StationHomeNotYoursError)
+    )
+      throw error;
     processLifecycle.observeShutdown('startup_failure');
     processLifecycle.observeExit(CORE_STARTUP_REFUSED_EXIT_CODE);
     console.error(error.message);
@@ -287,11 +305,17 @@ async function main() {
   // does any real work, so boot itself is captured in the store.
   const serverLogSink = installServerLogSink({
     directory: join(projectHomeDir, 'logs', 'server'),
+    journalOwnerMismatch: processLifecycle.journalOwnerMismatch,
   });
   writeBootRecord(
     serverLogSink.writeLine.bind(serverLogSink),
     buildProvenanceSnapshot,
   );
+  // Said where the log would have been, and on the Developer page.
+  if (serverLogSink.unprotected)
+    console.error(
+      "Station isn't keeping its server log: others on this computer could read it.",
+    );
   const logger = createLogger({
     name: 'station',
     level: resolveLogLevel(),

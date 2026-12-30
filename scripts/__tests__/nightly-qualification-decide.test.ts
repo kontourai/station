@@ -7,6 +7,7 @@ import {
   main,
   parseReservationRefs,
 } from '../nightly-qualification-decide.mjs';
+import { recoveryDisposition } from '../release-pipeline.mjs';
 
 /**
  * Main qualification publishes a Nightly from the commit it just qualified,
@@ -147,6 +148,36 @@ describe('decideQualifiedNightly', () => {
       now: new Date(Date.parse(SHIPPED_AT) + HOUR),
     });
     expect(decision.publish).toBe(true);
+  });
+
+  it('retries the apps on the next schedule after a failed run and a CLI-only ledger commit', () => {
+    const producer = {
+      head_sha: PEELED,
+      head_repository: { full_name: 'owner/repo' },
+      head_branch: 'main',
+      event: 'schedule',
+      path: '.github/workflows/nightly.yml',
+      status: 'completed',
+      conclusion: 'failure',
+    };
+    const afterCli = (runs: (typeof producer)[]) =>
+      decide({
+        candidateSha: PEELED,
+        ledgerEntries: [
+          row('nightly-npm', PEELED),
+          row('nightly-desktop', SHIPPED),
+        ],
+        reservationRefs: reservation(PEELED),
+        recovery: recoveryDisposition(runs, PEELED, 'owner/repo'),
+      });
+    expect(afterCli([producer]).publish).toBe(true);
+    expect(afterCli([{ ...producer, status: 'in_progress' }]).publish).toBe(
+      false,
+    );
+    expect(afterCli([{ ...producer, conclusion: 'cancelled' }]).publish).toBe(
+      false,
+    );
+    expect(afterCli([producer, producer, producer]).publish).toBe(false);
   });
 
   it('skips a source the ledger already records, even after the interval', () => {

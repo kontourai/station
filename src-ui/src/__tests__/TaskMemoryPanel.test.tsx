@@ -56,6 +56,12 @@ let legacyHost = false;
 let store: ReturnType<typeof openTaskMemory>;
 let requests: Array<{ method: string; path: string; body?: unknown }>;
 
+const SESSIONS = new Map([
+  [
+    LEAD.sessionId,
+    { threadId: LEAD.sessionId, assignedAgentSlug: 'harbor-helper' } as never,
+  ],
+]);
 const write = (author: typeof PERSON | typeof LEAD) => ({
   projectId: 'project-1',
   ...TASK,
@@ -140,7 +146,12 @@ function renderPanel(automationSteps?: AutomationTaskStepsProjection) {
   });
   return render(
     <QueryClientProvider client={client}>
-      <TaskMemoryPanel taskId="task-1" automationSteps={automationSteps} />
+      <TaskMemoryPanel
+        taskId="task-1"
+        automationSteps={automationSteps}
+        sessions={SESSIONS}
+        agents={[{ slug: 'harbor-helper', name: 'Harbor Helper' }]}
+      />
     </QueryClientProvider>,
   );
 }
@@ -220,7 +231,7 @@ describe('Task memory panel', () => {
     const panel = await screen.findByTestId('task-memory-panel');
     await within(panel).findByText(/Now: parser fixed\./);
     expect(within(panel).getByTestId('task-summary-meta').textContent).toMatch(
-      /^Revision 1 · Session session-lead… · /,
+      /^Revision 1 · Harbor Helper · /,
     );
     const decisions = section(panel, 'Decisions');
     expect(
@@ -382,6 +393,12 @@ describe('Task memory panel', () => {
           within(request).getByRole('button', { name: 'Send answer' }),
         );
         await screen.findByText('Answer: Yes');
+        await screen.findByText('This question is answered.');
+        // Whoever comes from the bell reads what was said.
+        const said = screen.getByText('“Yes”').parentElement;
+        // And who said it, by a name and never by an id.
+        expect(said?.textContent).toMatch(/^“Yes”(A person|Station owner)$/);
+        expect(screen.queryByText(/changed or closed/)).toBeNull();
         expect(
           store.listOpenQuestions(TASK).map(({ record }) => record.key),
         ).toEqual(['budget']);
@@ -684,7 +701,7 @@ describe('Task memory panel', () => {
       .getByText('Answer: Warm.')
       .closest('[data-testid="task-memory-record"]') as HTMLElement;
     const meta = entry.querySelector('.task-memory__meta')!.textContent ?? '';
-    expect(meta).toMatch(/answered by\s*Session session-lead…/);
+    expect(meta).toMatch(/answered by\s*Harbor Helper/);
   });
 
   test('leaving with an unsaved summary edit asks first, and an untouched draft does not', async () => {

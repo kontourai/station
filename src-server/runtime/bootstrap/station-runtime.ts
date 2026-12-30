@@ -1,3 +1,4 @@
+import { UNKNOWN_CLIENT_ORIGIN } from '@kontourai/station-contracts/client-origin';
 import type { DeploymentAuthenticationConfiguration } from '@kontourai/station-contracts/deployment-authentication';
 import { sessionLifecycleOutcome } from '@kontourai/station-contracts/session-lifecycle';
 import { analyticsHomeExportActivation } from '../../analytics/analytics-activation.js';
@@ -15,6 +16,8 @@ import { CodexRolloutSessionSource } from '../../providers/sessions/codex-rollou
 import { GrokSessionSource } from '../../providers/sessions/grok-session-source.js';
 import { OpenCodeSessionSource } from '../../providers/sessions/opencode-session-source.js';
 import { createConversationMessageReader } from '../../routes/chat/conversation-message-reader.js';
+import type { StationPeopleSources } from '../../services/access/station-people.js';
+import { stationPeopleSources } from '../../services/access/station-people-sources.js';
 import { agentTerminalsFor } from '../../services/acp/acp-session-terminals.js';
 import { engineSignIn } from '../../services/acp/engine-sign-in.js';
 import { AgentStewardshipStore } from '../../services/agents/agent-stewardship-store.js';
@@ -38,7 +41,6 @@ import {
   loadDeploymentAuthentication,
   readDeploymentAuthenticationConfiguration,
 } from '../../services/identity/deployment-authentication-loader.js';
-import { isDeploymentAccountPrincipalId } from '../../services/identity/deployment-authentication-service.js';
 import {
   type LoadedLocalAccounts,
   type LocalAccountConfiguration,
@@ -46,7 +48,9 @@ import {
   readLocalAccountConfiguration,
 } from '../../services/identity/local-account-runtime.js';
 import { NativeRelayEnrollmentService } from '../../services/identity/native-relay-enrollment-service.js';
+import { isOperatorOwner } from '../../services/identity/operator-owner.js';
 import { OperatorSessionService } from '../../services/identity/operator-sessions.js';
+import { heldToProjectRoles } from '../../services/identity/principal-kinds.js';
 import { LOCAL_OPERATOR_PRINCIPAL_ID } from '../../services/identity/principal-resolver.js';
 import { createRelayEnrollmentRuntime } from '../../services/identity/relay-enrollment-service.js';
 import { stationHomeRecoveryId } from '../../services/orchestration/stream-epoch-recovery.js';
@@ -66,6 +70,7 @@ import {
   preparePluginActivationComposition,
 } from '../../services/plugins/plugin-activation-composition.js';
 import { PluginBrowserRecovery } from '../../services/plugins/plugin-browser-recovery.js';
+import { unfinishedPluginFolderChanges } from '../../services/plugins/plugin-folder-change.js';
 import { createLocalPluginInstallationHost } from '../../services/plugins/plugin-installation-local.js';
 import type { PluginInstallationHost } from '../../services/plugins/plugin-installation-service.js';
 import { PluginOperationalContributions } from '../../services/plugins/plugin-operational-contributions.js';
@@ -106,6 +111,7 @@ import { awaitSettlementWithin } from '../../utils/bounded-async.js';
 import { errorMessage } from '../../utils/error-message.js';
 import { recordManagedModelContext } from '../context-efficiency-runtime.js';
 import { currentNativeForegroundRelay } from '../conversation/native-foreground-invocation.js';
+import { learningMayReadProject } from '../learning-project-read.js';
 import {
   composeLearningReviewRuntime,
   type LearningReviewRuntime,
@@ -123,7 +129,10 @@ import {
   nativeDeviceProofPilotEnabled,
 } from './native-device-proof-runtime.js';
 import { orchestrationUsageRefFor } from './orchestration-usage-ref.js';
-import { parseSecureDeviceSessionCookie } from './runtime-http.js';
+import {
+  parseDeviceSessionCookie,
+  parseSecureDeviceSessionCookie,
+} from './runtime-http.js';
 /**
  * VoltAgent runtime integration for Station
  * Handles dynamic agent loading, switching, and MCP tool management
@@ -282,6 +291,7 @@ import { ChatHostImagesSetting } from '../../services/orchestration/chat-host-im
 import { EventBus } from '../../services/orchestration/event-bus.js';
 import { EventStore } from '../../services/orchestration/event-store.js';
 import { ExternalSessionHistorySettingsStore } from '../../services/orchestration/external-session-history-settings.js';
+import { filesNamedInChats } from '../../services/orchestration/files-named-in-chats.js';
 import { OrchestrationService } from '../../services/orchestration/orchestration-service.js';
 import { OrchestrationStreamPresence } from '../../services/orchestration/orchestration-stream-presence.js';
 import { settleOutsideConversationsChoice } from '../../services/orchestration/outside-conversations-choice.js';
@@ -309,8 +319,11 @@ import type { ProposedChangeService } from '../../services/projects/proposed-cha
 import { RepositoryAcquisitionService } from '../../services/projects/repository-acquisition-service.js';
 import { composeTaskBriefSource } from '../../services/projects/task-brief-source.js';
 import { composeTaskDispatcher } from '../../services/projects/task-dispatch-composition.js';
-import type { TaskDispatcher } from '../../services/projects/task-dispatcher.js';
-import { TaskGraphService } from '../../services/projects/task-graph-service.js';
+import type { AuthoredTaskDispatcher } from '../../services/projects/task-dispatcher.js';
+import {
+  type AuthoredTaskGraph,
+  TaskGraphService,
+} from '../../services/projects/task-graph-service.js';
 import { WorktreeOutputSettlementService } from '../../services/projects/worktree-output-settlement-service.js';
 import { WorktreeProvisioningService } from '../../services/projects/worktree-provisioning-service.js';
 import { createRemoteStationForwarder } from '../../services/remote-stations/remote-station-forwarder.js';
@@ -339,6 +352,7 @@ import {
   resolveLogLevel,
 } from '../../utils/logger.js';
 import { expandTilde, resolveHomeDir } from '../../utils/paths.js';
+import { narrowPrivateHomeState } from '../../utils/private-home-state.js';
 import type { VoiceSessionService } from '../../voice/voice-session.js';
 import { isExternalEngineBoundAgent } from '../agents/agent-engine-classification.js';
 import {
@@ -580,8 +594,10 @@ import { getCachedUser } from '../../routes/system/auth.js';
 import { SecurityAuditLog } from '../../security/security-audit-log.js';
 import { runAsStationServer } from '../../security/station-server-scope.js';
 import type { BrowserService } from '../../services/browser/browser-service.js';
+import { createTailscaleRunner } from '../../services/connections/tailscale-serve-exposure.js';
 import type { DeviceSessionService } from '../../services/devices/device-session-service.js';
 import type { DeviceToolchainService } from '../../services/devices/toolchain/device-toolchain-service.js';
+import { discordAnswers } from '../../services/discord/discord-answers.js';
 import { DiscordGatewayService } from '../../services/discord/discord-gateway-service.js';
 import type { LiveSurfaceRegistry } from '../../services/live-surface/registry.js';
 import { LspPoolService } from '../../services/lsp/lsp-pool-service.js';
@@ -670,6 +686,11 @@ import {
   createEventStoreWorkItemPrincipalLiveness,
   WorkItemCapture,
 } from '../work-item-capture.js';
+import {
+  ownLoginReader,
+  readHostTailnetLogin,
+  settleDeviceOwnersAtStartup,
+} from './device-owner-migration.js';
 import {
   assertHostedPersistenceBeforeSchemaSync,
   prepareHostedPersistenceAfterSchemaSync,
@@ -812,6 +833,8 @@ export class StationRuntime {
   private localAccountConfiguration?: LocalAccountConfiguration;
   /** #4305: process configuration that decides sharing; empty when Settings does. */
   private readonly accountSharingLockedBy: readonly string[];
+  /** What others could open in this home until this start (`private-home-state`). */
+  private narrowedHomeState: readonly string[] = [];
   /** #4305: this boot is trying a staged Settings change. */
   private accountSharingApplying = false;
   /** #4305: why the stored Settings choice is not in effect this boot. */
@@ -936,6 +959,8 @@ export class StationRuntime {
   private agentConfigurationMutationsClosed = false;
   /** The external engine the built-in Agent last bound to, if any. */
   private boundBuiltinEngine: BuiltinAgentEngineBinding | null = null;
+  /** Identity of the last automatic write. A saved choice alone cannot prove it. */
+  private builtinAdoption?: { connectionId: EngineConnectionId };
   /** Agents that could not be built, `default` for the Assistant. */
   private agentsLeftOut = new Set<string>();
   private leftOutRetry: NodeJS.Timeout | undefined;
@@ -946,7 +971,12 @@ export class StationRuntime {
         await this.configLoader.loadAppConfig(),
         await this.listEngineConnections(),
       ),
-    reload: () => this.reloadDefaultAgent(),
+    reload: async () => {
+      await this.reloadDefaultAgent();
+      // An open page shows the engine found, and Settings reads it anew.
+      this.emitAgentsChanged();
+      this.eventBus.emit(SERVER_EVENTS.CONFIG_CHANGED, { source: 'config' });
+    },
     stopped: () => this.agentConfigurationMutationsClosed,
     onError: (error) =>
       this.logger.warn('Built-in agent engine could not be rechecked', {
@@ -1016,7 +1046,7 @@ export class StationRuntime {
    * deliberately does not forward a caller's signal into its shared
    * `--version` probe (one caller abandoning readiness must not abort an
    * observation another is awaiting — see `versionProbe`'s comment), so a
-   * probe already spawned still runs to `runCliCommand`'s own 10s ceiling.
+   * probe already spawned still runs to its own 30s ceiling.
    * Nor does it cut a prime already under way: the signal is read once,
    * before the first await, and the adapter drops it on the way to
    * `runCommand`. What it does, exactly and only, is prevent a prime from
@@ -1522,7 +1552,7 @@ export class StationRuntime {
   private knowledgeService!: KnowledgeService;
   private knowledgeStoreProvider!: KnowledgeStoreProvider;
   private fileTreeService!: FileTreeService;
-  private readonly taskGraphService: TaskGraphService;
+  private readonly taskGraphService: AuthoredTaskGraph;
   private runtimeSearch?: RuntimeSearch;
   private searchAdmissionStopped = false;
   private searchRetirementRequired = false;
@@ -1531,7 +1561,7 @@ export class StationRuntime {
     'claim' | 'release' | 'status'
   >;
   private readonly resolveTaskDispatchWorkspace: WorkspacePathResolver;
-  private taskDispatcher!: TaskDispatcher;
+  private taskDispatcher!: AuthoredTaskDispatcher;
   /** #4003: the one exact-identity tracker reader (host `gh` login). */
   private readonly workItemObserver: WorkItemObserver =
     new GitHubWorkItemObserver();
@@ -1551,7 +1581,14 @@ export class StationRuntime {
    * orchestration store; Session-exit cleanup then records nothing.
    */
   private worktreeOutputSettlements?: WorktreeOutputSettlementService;
-  private readonly worktreeProvisioning = new WorktreeProvisioningService();
+  private readonly worktreeProvisioning = new WorktreeProvisioningService(
+    undefined,
+    undefined,
+    {
+      namedFiles: (folder) =>
+        filesNamedInChats(this.orchestrationEventStore, folder),
+    },
+  );
   private ptyAdapter!: IPtyAdapter;
   private readonly scopedTerminals: { sessions?: TerminalSessions<Request> } =
     {};
@@ -1791,6 +1828,31 @@ export class StationRuntime {
         this.secretBindingAdministration.resolveOAuthClientSecret(input),
     },
   });
+
+  /**
+   * A plugin change a predecessor did not finish is settled before anything
+   * reads the plugins. Almost never needed, so the installer is loaded only then.
+   */
+  private async settleUnfinishedPluginChanges(): Promise<void> {
+    const projectHomeDir = this.configLoader.getProjectHomeDir();
+    const pluginsDir = join(projectHomeDir, 'plugins');
+    try {
+      if (unfinishedPluginFolderChanges(pluginsDir).length === 0) return;
+      const { settleUnfinishedPluginChanges } = await import(
+        '../../services/plugins/plugin-install-transaction.js'
+      );
+      await settleUnfinishedPluginChanges({
+        agentsDir: join(projectHomeDir, 'agents'),
+        pluginsDir,
+        projectHomeDir,
+        logger: this.logger,
+      });
+    } catch (error) {
+      this.logger.error('Unfinished plugin changes could not be settled', {
+        error: errorMessage(error),
+      });
+    }
+  }
 
   private async resolveExternalMcpOAuth(input: ProviderSessionStartInput) {
     const servers = input.agent?.toolServers ?? [];
@@ -2219,6 +2281,10 @@ export class StationRuntime {
         `${projectHomeDir}/data`,
         orchestrationDatabasePath,
       );
+      // Before the first private file is read. A hosted home was just held to
+      // exact rights instead.
+      if (!isHostedTenantExecutionRequired())
+        this.narrowedHomeState = narrowPrivateHomeState(projectHomeDir);
       if (this.accountSharingLockedBy.length === 0) {
         // Never throws for stored state: a staged change a previous boot
         // never committed is rolled back here, before anything uses it.
@@ -2492,8 +2558,8 @@ export class StationRuntime {
           legacyOrigin: this.consentChannel.trustedOrigin,
         });
         const routePublications = this.routePublications;
-        lanDiscoveryFor(this.configLoader).setAppOriginResolver(() =>
-          routePublications.nearbyAppOrigin(),
+        lanDiscoveryFor(this.configLoader).setAppOriginResolver((look) =>
+          routePublications.nearbyAppOrigin(look),
         );
         // #6048: Connect a device sets up Tailscale Serve for this Station
         // on request. A hosted runtime has no host tailnet to publish on.
@@ -2588,6 +2654,10 @@ export class StationRuntime {
         readiness: new PeerReadinessService(),
         warn: (message) => this.logger.warn(message),
       });
+      const answers = () =>
+        this.orchestrationService &&
+        this.orchestrationEventStore &&
+        discordAnswers(this.orchestrationEventStore, this.orchestrationService);
       this.discordGatewayService = new DiscordGatewayService({
         homeDir: projectHomeDir,
         logger: this.logger,
@@ -2614,24 +2684,16 @@ export class StationRuntime {
           const orchestrationService = this.orchestrationService;
           return runAsStationServer(() =>
             continueExecutionTargetMessage(
-              input,
+              // A Discord account is no device Station could ask, not even the
+              // owner's own: as an unknown sender it never gets full access.
+              { ...input, clientOrigin: UNKNOWN_CLIENT_ORIGIN },
               orchestrationService,
               remoteStations,
             ),
           );
         },
-        readTranscript: ({ sessionId, turnId }) =>
-          this.orchestrationService
-            ?.readSessionMessages(sessionId, INTERNAL_SESSION_READ_SCOPE)
-            .filter(
-              (message) =>
-                message.role === 'assistant' &&
-                message.metadata?.turnId === turnId,
-            )
-            .flatMap((message) => message.parts)
-            .filter((part) => part.type === 'text')
-            .map((part) => part.text ?? '')
-            .join('') ?? '',
+        readTranscript: (turn) => answers()?.readTranscript(turn) ?? '',
+        turnEnd: (turn) => answers()?.turnEnd(turn) ?? { kind: 'open' },
       });
       this.resolveUnattendedGrant = makeUnattendedGrantResolver(
         this.unattendedGrantStore,
@@ -2658,9 +2720,14 @@ export class StationRuntime {
         projects: () => this.projectService.listProjects(),
         resolveDirectory: this.resolveTaskDispatchWorkspace,
         canRead: (projectId, principalId) =>
-          // Personal Device principals follow the canonical personal Project
-          // rule; account-bound callers still need current Project membership.
-          !isDeploymentAccountPrincipalId(principalId) ||
+          // v2: the operator (and Station's own work) reads every Project;
+          // every other principal needs current Project membership.
+          !heldToProjectRoles(
+            principalId,
+            (id) =>
+              this.environmentSecurityService.isOperatorOwnedPrincipalId(id),
+            isHostedTenantExecutionRequired(),
+          ) ||
           Boolean(
             this.projectMembership?.service
               .admissionsForResolvedPrincipal(principalId)
@@ -2763,6 +2830,15 @@ export class StationRuntime {
         // #4507: a Task worktree is never removed while a Session in it has a
         // running turn. Read when finalization runs, not at construction.
         isWorkspaceBusy: (path) => this.isWorkspaceBusy(path),
+        stationId: () => this.stationEnvironmentId,
+        recordedChanges: {
+          store: this.orchestrationEventStore.recordedChangesStore(),
+          stationId: () => {
+            if (!this.stationEnvironmentId)
+              throw new Error('Station has not read its identity yet.');
+            return this.stationEnvironmentId;
+          },
+        },
       });
       this.promptSuggestions = new PromptSuggestions(
         () => this.configLoader.readAppConfigSync().promptSuggestions === true,
@@ -2783,6 +2859,11 @@ export class StationRuntime {
       const conversationTitles = new ConversationTitleGeneration({
         eventStore: this.orchestrationEventStore,
         enabled: () => resolveTitleModel(this.appConfig ?? {}) !== undefined,
+        // The owner's title model names only the owner's own chats.
+        ownersChat: (threadId) =>
+          isOperatorOwner(
+            this.orchestrationService?.sessionRecordedOwnerId(threadId),
+          ),
         generate: (input) =>
           generateConversationTitle({
             ctx: this.buildRuntimeContext(),
@@ -2813,6 +2894,11 @@ export class StationRuntime {
         : undefined;
       // Emit diagnostics before scheduling boot writers. If construction
       // throws, its synchronous cleanup can still close the store and lease.
+      if (this.narrowedHomeState.length > 0)
+        this.logger.warn(
+          'Other users of this computer could open private files in this Station home. They no longer can.',
+          { narrowed: this.narrowedHomeState },
+        );
       this.logger.info('Station Runtime initializing', {
         voltagentCore: '1.1.37',
         aiSdkBedrock: '3.0.56',
@@ -3002,8 +3088,18 @@ export class StationRuntime {
     );
   }
 
-  /** Plain-data engine connections used to resolve the built-in binding. */
-  private async listEngineConnections(checkTimeoutMs?: number): Promise<
+  /**
+   * Plain-data engine connections used to resolve the built-in binding. With
+   * `check: false` no engine is asked anything: none reads as ready, and none
+   * as having answered.
+   */
+  private async listEngineConnections({
+    checkTimeoutMs,
+    check = true,
+  }: {
+    checkTimeoutMs?: number;
+    check?: boolean;
+  } = {}): Promise<
     Array<{
       id: EngineConnectionId;
       type: string;
@@ -3028,20 +3124,21 @@ export class StationRuntime {
         includeModelConnections: false,
         concurrency: ENGINE_BINDING_CHECK_CONCURRENCY,
         checkTimeoutMs,
+        ...(check ? {} : { includePrerequisites: false }),
       })
     ).map((connection) => ({
       id: engineConnectionId(connection.id),
       type: connection.type,
       name: connection.name,
       enabled: connection.enabled,
-      status: connection.status,
+      status: check ? connection.status : 'unchecked',
       engineId: parseEngineId(connection.config.engineId),
       capabilities: connection.capabilities,
       // archive#1549: per connection, from the projection the picker
       // reads — so the bootstrap binding and the picker derive the same
       // capability from the same evidence.
       controlPlaneObservation: connection.controlPlaneObservation,
-      unverified: connection.config.inspectionPartial === true,
+      unverified: !check || connection.config.inspectionPartial === true,
     }));
   }
 
@@ -3059,24 +3156,44 @@ export class StationRuntime {
     const explicitConnectionId = appConfig.builtinAgentEngineConnectionId;
     const binding = await this.bindBuiltinEngine(
       appConfig,
-      connections ?? (await this.listEngineConnections()),
+      // Startup asks no engine, chosen or not: Station opens first, and
+      // `builtinEngineRecheck` looks for one nobody has chosen.
+      connections ?? (await this.listEngineConnections({ check: false })),
     );
     // Record an adoption so the choice stops being a per-boot guess. Reading
     // readiness again must never take back an engine that is already the
     // built-in agent's — see the recorder's docblock for the failure this
     // closes.
-    await recordAdoptedBuiltinEngine({
+    const adopted = await recordAdoptedBuiltinEngine({
       configLoader: this.configLoader,
       explicitConnectionId,
       binding,
       logger: this.logger,
     });
+    if (adopted) this.builtinAdoption = { connectionId: adopted };
     return binding;
   }
 
   /**
-   * Finishes a first adoption's own write before a reload fences its inputs,
-   * as startup does. Recording it inside the fence made the reload refuse
+   * Whether nobody has chosen the built-in Agent's engine and Station is still
+   * finding one. Until then the Agent runs on Station's own engine as a
+   * stopgap, so nothing may be started on it.
+   */
+  builtinEngineUndecided(): boolean {
+    return this.builtinEngineRecheck?.undecided === true;
+  }
+
+  /**
+   * Looks for that engine now, or joins the look that is running. It may end
+   * undecided, when an engine stays silent; the caller brings its own limit.
+   */
+  async settleBuiltinEngine(): Promise<void> {
+    await this.builtinEngineRecheck?.settle();
+  }
+
+  /**
+   * Finishes a first adoption's own write before a reload fences its inputs.
+   * Recording it inside the fence made the reload refuse
    * itself. An engine that becomes ready after this runs is used by the reload
    * and recorded by the next one.
    */
@@ -3085,14 +3202,28 @@ export class StationRuntime {
   > {
     const appConfig = await this.configLoader.loadAppConfig();
     if (appConfig.builtinAgentEngineConnectionId !== undefined) return;
-    const connections = await this.listEngineConnections(
-      RELOAD_ENGINE_CHECK_TIMEOUT_MS,
-    );
+    const connections = await this.listEngineConnections({
+      checkTimeoutMs: RELOAD_ENGINE_CHECK_TIMEOUT_MS,
+    });
     await this.resolveBuiltinEngineBinding(appConfig, connections);
     // An engine just waited for in vain is not waited for again in this reload.
     return connections.some(({ unverified }) => unverified)
       ? connections
       : undefined;
+  }
+
+  /**
+   * A recorded choice stays, whatever its engine answers now, so nothing waits
+   * for that answer: Station opens, and whoever starts the engine asks it.
+   */
+  private enginesForBinding(
+    appConfig: AppConfig,
+    checkTimeoutMs?: number,
+  ): Promise<EngineConnections> {
+    return this.listEngineConnections({
+      checkTimeoutMs,
+      check: appConfig.builtinAgentEngineConnectionId === undefined,
+    });
   }
 
   /** Resolves the binding for use, and asks again later if it must wait. */
@@ -3121,9 +3252,10 @@ export class StationRuntime {
     defaultConnectionId: EngineConnectionId | null;
     connectionIds: EngineConnectionId[];
   }> {
-    const connections = await this.listEngineConnections();
+    const appConfig = await this.configLoader.loadAppConfig();
+    const connections = await this.enginesForBinding(appConfig);
     const binding = await this.computeBuiltinEngineBinding(
-      await this.configLoader.loadAppConfig(),
+      appConfig,
       connections,
     );
     return {
@@ -3146,38 +3278,33 @@ export class StationRuntime {
     appConfig: AppConfig,
     connections: EngineConnections,
   ): Promise<BuiltinAgentEngineBinding | null> {
-    const readyExternalEngines = connections
-      .filter(
-        (seed) =>
-          seed.enabled &&
-          seed.status === 'ready' &&
-          seed.capabilities.includes('agent-runtime'),
-      )
-      .map((seed) => ({
-        connectionId: seed.id,
-        matrix: resolveEngineCapabilityMatrix(seed.id, {
-          type: seed.type,
-          engineId: seed.engineId,
-        }),
-        controlPlaneObservation: seed.controlPlaneObservation,
-      }))
-      .filter((engine) => engine.matrix.engineId !== 'station');
+    const externalEngines = (ready: boolean) =>
+      connections
+        .filter(
+          (seed) =>
+            seed.enabled &&
+            (seed.status === 'ready') === ready &&
+            seed.capabilities.includes('agent-runtime'),
+        )
+        .map((seed) => ({
+          connectionId: seed.id,
+          matrix: resolveEngineCapabilityMatrix(seed.id, {
+            type: seed.type,
+            engineId: seed.engineId,
+          }),
+          controlPlaneObservation: seed.controlPlaneObservation,
+        }))
+        .filter((engine) => engine.matrix.engineId !== 'station');
 
     // An unchosen default is decided only once every engine it could be has
     // answered; until then Station's own engine runs, and nothing is recorded.
-    // A chosen engine already in use stays in use: a check that did not answer
-    // is no reason to move the person to another one.
-    if (this.builtinEngineAwaitsCheck(appConfig, connections))
-      return appConfig.builtinAgentEngineConnectionId !== undefined &&
-        this.boundBuiltinEngine?.connectionId ===
-          appConfig.builtinAgentEngineConnectionId
-        ? this.boundBuiltinEngine
-        : null;
+    if (this.builtinEngineAwaitsCheck(appConfig, connections)) return null;
 
     return resolveBuiltinAgentEngineBinding({
       explicitConnectionId: appConfig.builtinAgentEngineConnectionId,
       stationChatReady: this.stationChatReady(appConfig),
-      readyExternalEngines,
+      readyExternalEngines: externalEngines(true),
+      unreadyExternalEngines: externalEngines(false),
     });
   }
 
@@ -4768,6 +4895,13 @@ export class StationRuntime {
         : null;
   }
 
+  private pendingAgentReload(): Promise<void> | undefined {
+    return !this.agentConfigurationMutationsClosed &&
+      this.agentConfigurationRevision % 2 !== 0
+      ? this.agentConfigurationMutationQueue
+      : undefined;
+  }
+
   private getStableAgentConfigurationRevision(): number | null {
     if (
       this.agentConfigurationMutationsClosed ||
@@ -4984,7 +5118,10 @@ export class StationRuntime {
     const builtinEngineBinding = await this.bindBuiltinEngine(
       appConfig,
       settledConnections ??
-        (await this.listEngineConnections(RELOAD_ENGINE_CHECK_TIMEOUT_MS)),
+        (await this.enginesForBinding(
+          appConfig,
+          RELOAD_ENGINE_CHECK_TIMEOUT_MS,
+        )),
     );
     try {
       await this.rebuildDefaultAgent(
@@ -5443,6 +5580,41 @@ export class StationRuntime {
     }
   }
 
+  /** Whether a Task is shared. A read that fails says that it may be. */
+  private taskReadByOthers(taskId: string): boolean {
+    try {
+      return (
+        this.projectMembership?.sharedTasks.admission(taskId) !== undefined
+      );
+    } catch {
+      return true;
+    }
+  }
+
+  /**
+   * Whether a person other than the owner belongs to this Project now. No
+   * sharing means nobody does, and a read that fails is no yes.
+   */
+  private personMayReadProject(
+    principalId: string,
+    projectSlug: string,
+  ): boolean {
+    try {
+      return (
+        this.projectMembership?.service
+          .admissionsForResolvedPrincipal(principalId)
+          .some(
+            ({ scope, member }) =>
+              scope.localProjectSlug === projectSlug &&
+              member.status === 'active' &&
+              member.actions.includes('view'),
+          ) ?? false
+      );
+    } catch {
+      return false;
+    }
+  }
+
   /** Project membership, then the built-in account provider when configured. */
   private async loadProjectSharing(stationId: string): Promise<void> {
     if (this.projectSharingEnabled && !this.projectMembership) {
@@ -5472,6 +5644,68 @@ export class StationRuntime {
     this.environmentSecurityService.devicePairing.setAccountDirectory(
       this.localAccounts.accountDirectory,
     );
+  }
+
+  /**
+   * The people facts behind "does this Station have another person?"
+   * (`station-people.ts`), for the startup migration and the pairing inbox
+   * alike. Membership that failed to load this boot throws, which the
+   * shared rule reads as another person.
+   */
+  private stationPeopleSources(): StationPeopleSources {
+    return (this.stationPeople ??= stationPeopleSources({
+      home: this.configLoader.getProjectHomeDir(),
+      chatMakers: () => this.orchestrationEventStore.recordedSessionOwnerIds(),
+      chatsByMaker: () => this.orchestrationEventStore.recordedChatsByStarter(),
+      membership: () => this.projectMembership?.service,
+      localAccounts: () => this.localAccounts?.administration,
+      groupPrincipalIds: () =>
+        this.environmentSecurityService
+          .knownGroupAssignments()
+          .map((assignment) => assignment.principalId),
+      failed: () => this.accountSharingStartupFailure !== undefined,
+    }));
+  }
+  private stationPeople?: StationPeopleSources;
+  /** Set while a personal Station runs; asks only while an answer is owed. */
+  private readOwnLogin?: () => Promise<void>;
+
+  /**
+   * RD-2 one-time migration for devices paired before every device had a
+   * principal (`runDeviceOwnerMigration`): stored facts and this host's own
+   * Tailscale login only, before any listener serves. Membership that failed
+   * to load this boot reads as unknown, which decides as if another person
+   * exists.
+   */
+  private async reconcileDeviceOwners(): Promise<void> {
+    // First: nothing on this start has settled or deleted a device yet.
+    try {
+      this.environmentSecurityService.devicePairing.noteForgottenDevices(() =>
+        this.orchestrationEventStore.recordedDeviceChats(),
+      );
+    } catch (error) {
+      // It only counts for `station doctor`; the next start tries again.
+      this.logger.warn('Could not note the older devices with chats', {
+        error: error instanceof Error ? error.message : String(error),
+      });
+    }
+    await settleDeviceOwnersAtStartup({
+      devicePairing: this.environmentSecurityService.devicePairing,
+      ...this.stationPeopleSources(),
+      // The one-time decision also counts disabled guest accounts.
+      localAccountList: () => this.localAccounts?.administration.list() ?? [],
+      hostTailnetLogin: () => readHostTailnetLogin(createTailscaleRunner()),
+      logger: this.logger,
+    });
+    this.readOwnLogin = ownLoginReader(
+      this.environmentSecurityService.devicePairing,
+      () => readHostTailnetLogin(createTailscaleRunner()),
+      Date.now,
+      this.timers,
+    );
+    // A failure anywhere decides fail closed, and a decision whose write
+    // failed still applies to this boot and is written again on the next
+    // start (`settleDeviceOwnersAtStartup`).
   }
 
   /** #4305: what the account-sharing settings route reports. */
@@ -5509,6 +5743,10 @@ export class StationRuntime {
     const identity = await this.environmentSecurityService.initialize();
     this.logManagedCredentialSuspension();
     this.stationEnvironmentId = identity.environmentId;
+    // Not in the constructor: a history's entries name this Station.
+    this.trackTaskLifecycleWrite(this.assignmentClaimUpdates, () =>
+      this.taskGraphService.settleRecordedChanges(),
+    );
     try {
       await this.loadProjectSharing(identity.environmentId);
     } catch (error) {
@@ -5537,6 +5775,7 @@ export class StationRuntime {
         }
       }
     }
+    await this.reconcileDeviceOwners();
     // Local accounts and a module are exclusive (checked in the constructor).
     if (
       !this.localAccountConfiguration &&
@@ -5688,6 +5927,7 @@ export class StationRuntime {
     } else {
       await this.relayEnrollment.recoverBeforeAdmission();
     }
+    await this.settleUnfinishedPluginChanges();
     const packageProjections = await this.pluginInstallationHost.reconcile();
     if (packageProjections.status === 'pending')
       this.logger.warn('Plugin catalog projection remains pending', {
@@ -5813,6 +6053,14 @@ export class StationRuntime {
           coordinatorChatSetting: this.coordinatorChatSetting,
           stationDefaultToolsEnabled: this.stationDefaultToolsEnabled,
           projectSessionContext: this.projectCoordination?.sessionContext,
+          // A hosted tenant's people have their own way in.
+          ...(isHostedTenantExecutionRequired()
+            ? {}
+            : {
+                personMayReadProject: (principalId, projectSlug) =>
+                  this.personMayReadProject(principalId, projectSlug),
+                taskReadByOthers: (taskId) => this.taskReadByOthers(taskId),
+              }),
           projectCoordinatorEffort: (projectSlug) => {
             if (!this.projectCoordination) return undefined;
             try {
@@ -5887,12 +6135,6 @@ export class StationRuntime {
           agentLeftOut: (slug, error) => this.agentLeftOut(slug, error),
           replaceTemplateVariables: (text, agentName) =>
             this.replaceTemplateVariables(text, agentName),
-          checkBedrockCredentials: async () => {
-            const { checkBedrockCredentials } = await import(
-              '../../providers/llm/bedrock.js'
-            );
-            return checkBedrockCredentials();
-          },
           createDefaultSkillRegistryProvider: async () => {
             const { FilesystemSkillRegistryProvider } = await import(
               '../../providers/registries/filesystem-skill-registry.js'
@@ -5999,6 +6241,10 @@ export class StationRuntime {
                 this.storageAdapter,
               );
               const readLearningTaskSource = createCanonicalTaskSourceReader({
+                isOperatorOwnerId: (id) =>
+                  this.environmentSecurityService.isOperatorOwnedPrincipalId(
+                    id,
+                  ),
                 readTask: (id) => this.taskGraphService.readTaskView(id),
                 projects: () => this.projectService.listProjects(),
                 shares: this.projectMembership?.sharedTasks,
@@ -6022,19 +6268,17 @@ export class StationRuntime {
                   projects: () => this.projectService.listProjects(),
                   readTask: (id) => this.taskGraphService.readTaskView(id),
                   memory: () => this.orchestrationEventStore?.taskMemoryStore(),
+                  // v2 (RD-7): the operator (or history recorded under a
+                  // device bound to them) reads every Project; any other
+                  // person is held to Project roles, however they signed in.
                   mayReadProject: (projectId, actorId) =>
-                    actorId === LOCAL_OPERATOR_PRINCIPAL_ID ||
-                    (isDeploymentAccountPrincipalId(actorId) &&
-                      Boolean(
-                        this.projectMembership?.service
-                          .admissionsForResolvedPrincipal(actorId)
-                          .some(
-                            (entry) =>
-                              entry.scope.localProjectId === projectId &&
-                              entry.member.status === 'active' &&
-                              entry.member.actions.includes('view'),
-                          ),
-                      )),
+                    learningMayReadProject(projectId, actorId, {
+                      isOperatorOwnedPrincipalId: (id) =>
+                        this.environmentSecurityService.isOperatorOwnedPrincipalId(
+                          id,
+                        ),
+                      membership: this.projectMembership?.service,
+                    }),
                   mayReadTask: (taskId, actorId, shares) =>
                     readLearningTaskSource(taskId, actorId, {
                       operatorInPerson: actorId === LOCAL_OPERATOR_PRINCIPAL_ID,
@@ -6306,6 +6550,7 @@ export class StationRuntime {
     this.lateToolServersReady = true;
     void this.lateToolServers.publish();
     await this.releaseLanListenersAfterRetiredPreview();
+    this.builtinEngineRecheck.begin();
 
     const pluginEventSubscriptions =
       await this.pluginOperationalEventSubscriptions.start();
@@ -6604,6 +6849,10 @@ export class StationRuntime {
           provider: 'task-dispatch',
           sourceSurface: 'e2e-task-room-control',
           fullAccessGrant: null,
+          author: {
+            kind: 'person',
+            person: { id: LOCAL_OPERATOR_PRINCIPAL_ID },
+          },
           ownerUserId: LOCAL_OPERATOR_PRINCIPAL_ID,
         });
         if (dispatched.kind !== 'dispatched')
@@ -6749,6 +6998,26 @@ export class StationRuntime {
     return this.operatorSessions;
   }
 
+  /**
+   * The person gate's rule, for the listener that gate doesn't stand before:
+   * an account counts wherever its cookie is sent, except beside the
+   * operator's own proof (their credential, or the browser on this computer).
+   */
+  private accountSignedInForConsent(request: Request): boolean {
+    if (this.deploymentAuthentication?.service.hasCredential(request) !== true)
+      return false;
+    const security = this.environmentSecurityService;
+    const own = (credential: string) =>
+      security.verifyOperatorCredential(credential) ||
+      security.credentialLocality(credential) === 'home-possession';
+    // Several can arrive together: a jar is shared by every port of a host.
+    const credential = parseDeviceSessionCookie(
+      request.headers.get('cookie') ?? undefined,
+      own,
+    );
+    return credential === undefined || !own(credential);
+  }
+
   private async startConsentListenerOrReport(): Promise<void> {
     if (isHostedTenantExecutionRequired()) {
       // Same posture as the terminal listener above: hosted ingress is
@@ -6782,6 +7051,7 @@ export class StationRuntime {
         logger: this.logger,
         passkeys: this.getOperatorPasskeys(),
         sessions: this.getOperatorSessions(),
+        accountSignedIn: (request) => this.accountSignedInForConsent(request),
       }),
       port,
       host: this.host,
@@ -6864,6 +7134,8 @@ export class StationRuntime {
       },
       relayInvitationOwner: this.relayInvitationOwner,
       projectMembership: this.projectMembership?.service,
+      stationPeople: this.stationPeopleSources(),
+      readOwnLogin: this.readOwnLogin,
       projectSharedTasks: this.projectMembership?.sharedTasks,
       ...(this.nativeDeviceProofPilot
         ? {
@@ -6978,10 +7250,14 @@ export class StationRuntime {
       eventLogPath: this.eventLogPath,
       queryEventsFromDisk: (start, end, userId, options) =>
         this.eventLog.queryEvents(start, end, userId, options ?? {}),
+      forgetMonitoredChats: (ids) => this.eventLog.forget(ids),
       checkOllamaAvailability,
       buildRuntimeContext: () => this.buildRuntimeContext(),
+      builtinEngineUndecided: () => this.builtinEngineUndecided(),
+      settleBuiltinEngine: () => this.settleBuiltinEngine(),
       getAgentConfigurationRevision: () =>
         this.getStableAgentConfigurationRevision(),
+      getAgentConfigurationQueue: () => this.agentConfigurationMutationQueue,
       getAgentActivationFailure: (slug: string) =>
         this.agentActivationFailure(slug),
       reloadAgents: async () => this.reloadAgents(),
@@ -7140,6 +7416,26 @@ export class StationRuntime {
         MCPManager.getOriginalToolName(name, this.toolNameMapping),
       getAgentConfigurationRevision: () =>
         this.getStableAgentConfigurationRevision(),
+      agentConfigurationReload: () => this.pendingAgentReload(),
+      assistantEngineState: () => ({
+        undecided: this.builtinEngineUndecided(),
+        choice: this.appConfig.builtinAgentEngineConnectionId,
+        bound:
+          this.agentMetadataMap.get('default')?.execution?.agentConnectionId,
+        adoption: this.builtinAdoption,
+        // The managed Assistant is built from these settings. It has no
+        // ordinary entry in agentSpecs to compare across the wait.
+        settings: {
+          systemPrompt: this.appConfig.systemPrompt,
+          templateVariables: this.appConfig.templateVariables,
+          defaultModel: this.appConfig.defaultModel,
+          defaultLLMProvider: this.appConfig.defaultLLMProvider,
+          defaultApprovalMode: this.appConfig.defaultApprovalMode,
+          approvalGuardian: this.appConfig.approvalGuardian,
+          runtime: this.appConfig.runtime,
+        },
+      }),
+      settleBuiltinEngine: () => this.settleBuiltinEngine(),
       waitForAgentTools: (slug: string) => this.lateToolServers.waitFor(slug),
       isRuntimeAgentCurrent: (slug: string, agent: unknown) =>
         this.isRuntimeAgentCurrent(slug, agent),
@@ -7520,6 +7816,8 @@ export class StationRuntime {
           this.orchestrationService.stationControlOwnTaskGrant(threadId),
         firstStartedMetadataOfThread: (threadId) =>
           this.orchestrationService.firstStartedMetadataOfThread(threadId),
+        isTurnNarrowed: (threadId) =>
+          this.orchestrationService.isTurnNarrowed(threadId),
       },
       eventStore: this.orchestrationEventStore,
       getProject: (slug) => this.storageAdapter.getProject(slug),

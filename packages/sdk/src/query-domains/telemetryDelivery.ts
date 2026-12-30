@@ -317,6 +317,7 @@ const exportStatus = z.object({
   lastAttemptAt: time.nullable(),
   lastAcceptedAt: time.nullable(),
   lastFailureAt: time.nullable(),
+  failingSince: time.nullable().optional(),
 });
 const delivery = z.object({
   protocol: z.literal('station-telemetry-delivery/v1'),
@@ -353,6 +354,7 @@ const delivery = z.object({
         .object({ at: time, storedAt: time, eventCount: count })
         .nullable(),
       lastFailure: failure.nullable(),
+      failingSince: time.nullable().optional(),
       probe,
       // #4521: the managed policy turned telemetry off; absent on older hosts.
       managedDenial: z.string().min(1).max(4096).optional(),
@@ -383,6 +385,11 @@ const delivery = z.object({
         'restart-required',
       ]),
       endpointConfigured: z.boolean(),
+      host: z
+        .string()
+        .min(1)
+        .max(253 + 6)
+        .optional(),
       identity: z.enum(['unconfigured', 'pending', 'ready', 'failed']),
       downstreamDelivery: z.literal('unverified'),
       metrics: exportStatus,

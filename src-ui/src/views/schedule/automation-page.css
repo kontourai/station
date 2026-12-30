@@ -18,6 +18,10 @@
   border-style: dashed;
 }
 
+.automation-page__state--interrupted .status-pill__dot {
+  background: var(--k-caution);
+}
+
 /* A card's heading starts at the edge of the text below it. */
 .automation-page__card {
   --page-section-header-inset: var(--page-section-inset);
@@ -127,7 +131,9 @@ p.automation-page__muted {
   grid-template-columns: 1.5rem 11rem minmax(0, 1fr) auto;
   align-items: baseline;
   gap: var(--k-space-1) var(--k-space-3);
-  padding: var(--k-space-3) 0;
+  /* Block padding only: the inline edges are the shared link row's, which
+     keeps room for its chevron on a phone (page-layout.css). */
+  padding-block: var(--k-space-3);
   border-bottom: 1px solid var(--k-line);
 }
 
@@ -150,6 +156,10 @@ p.automation-page__muted {
 
 .automation-page__run--failed .automation-page__run-glyph {
   color: var(--k-negative);
+}
+
+.automation-page__run--interrupted .automation-page__run-glyph {
+  color: var(--k-caution);
 }
 
 .automation-page__run--skipped .automation-page__run-glyph,

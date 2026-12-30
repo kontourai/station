@@ -34,6 +34,8 @@ export interface PullRequestFeedbackRouteAccess {
   isPerson(request: Request): boolean;
   /** The inbox's live send rule: whether this person may continue the chat. */
   mayContinue(conversationId: string, userId: string): boolean;
+  /** Whether this person may turn off what is sent there. Absent: as above. */
+  mayEnd?(conversationId: string, userId: string): boolean;
 }
 
 const settingsSchema = z
@@ -70,6 +72,8 @@ export function pullRequestFeedbackWriterId(
   access: PullRequestFeedbackRouteAccess,
   request: Request,
   conversationId: string,
+  /** Only turning it off. */
+  ending = false,
 ): string | undefined {
   if (
     !access.enabled() ||
@@ -79,7 +83,10 @@ export function pullRequestFeedbackWriterId(
   )
     return undefined;
   const userId = access.operator(request);
-  return userId && access.mayContinue(conversationId, userId)
+  return userId &&
+    (ending && access.mayEnd
+      ? access.mayEnd(conversationId, userId)
+      : access.mayContinue(conversationId, userId))
     ? userId
     : undefined;
 }
@@ -120,11 +127,12 @@ export function createPullRequestFeedbackRoutes(
     userId,
     canRead: access.readerOf(c.req.raw),
   });
-  const writer = (c: any, conversationId: string) => {
+  const writer = (c: any, conversationId: string, ending = false) => {
     const userId = pullRequestFeedbackWriterId(
       access,
       c.req.raw,
       conversationId,
+      ending,
     );
     return userId ? viewerOf(c, userId) : undefined;
   };
@@ -163,7 +171,8 @@ export function createPullRequestFeedbackRoutes(
           conversationId,
           viewerOf(c, access.operator(c.req.raw) ?? ''),
         )),
-        viewerMayChange: !!writer(c, conversationId),
+        // Who may only turn it off still gets the control for it.
+        viewerMayChange: !!writer(c, conversationId, true),
       },
     });
   });
@@ -173,7 +182,8 @@ export function createPullRequestFeedbackRoutes(
     validate(writeSchema),
     async (c) => {
       const conversationId = param(c, 'conversationId');
-      const actor = writer(c, conversationId);
+      // `write` asks again: whoever may not write there only turns it off.
+      const actor = writer(c, conversationId, true);
       if (!actor) return unavailable(c);
       const body = getBody(c) as z.infer<typeof writeSchema>;
       const settings = parsePullRequestFeedbackSettings(body.settings);
@@ -235,7 +245,7 @@ export function createPullRequestFeedbackRoutes(
     validate(identityBodySchema),
     async (c) => {
       const conversationId = param(c, 'conversationId');
-      const actor = writer(c, conversationId);
+      const actor = writer(c, conversationId, true);
       if (!actor) return unavailable(c);
       const body = getBody(c) as z.infer<typeof identityBodySchema>;
       const result = await ownership.off({

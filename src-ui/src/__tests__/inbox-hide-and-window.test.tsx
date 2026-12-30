@@ -108,7 +108,6 @@ function Inbox({ items }: { items: HomeWorkItem[] }) {
               onOpenConversation={vi.fn()}
               onOpenSession={vi.fn()}
               onCloseChat={vi.fn()}
-              onOpenHistory={vi.fn()}
             />
             <NotificationContainer />
           </InboxDismissUndo>
@@ -175,7 +174,7 @@ beforeEach(() => {
 describe('Open and Settled inbox: Mark done settles owned work and hides third-party Sessions', () => {
   it('Mark done settles an owned conversation on the host, and its Undo reopens it', async () => {
     mount([owned]);
-    await hostRead(/^Idle/);
+    await hostRead(/^Open/);
     await choose('Owned chat', 'Mark done');
     await waitFor(() => expect(host.settled).toHaveProperty('owned'));
     // Nothing went to this browser's own dismissals.

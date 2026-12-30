@@ -1,4 +1,4 @@
-import { isAbsolute, join, relative, sep } from 'node:path';
+import { join, relative } from 'node:path';
 import type { WorkingMemoryScope } from '../../domain/conversation-memory-storage.js';
 
 /**
@@ -18,10 +18,25 @@ const WINDOWS_RESERVED_FILE_NAME_CHARS = /[%<>:"|?*]/g;
  */
 export const SET_ASIDE_AGENT_CHATS_DIR = '.set-aside';
 
-/** A conversation id whose file would resolve outside its directory. */
+/** Whether an id names one file by itself: no folder, no way up, no control characters. */
+export function isOnePlainPart(id: string): boolean {
+  return (
+    id !== '' &&
+    id !== '.' &&
+    id !== '..' &&
+    !id.includes('/') &&
+    !id.includes('\\') &&
+    ![...id].some((character) => {
+      const code = character.codePointAt(0) ?? 0;
+      return code < 32 || code === 127;
+    })
+  );
+}
+
+/** A conversation id that is not one plain part (`isOnePlainPart`). */
 export class ConversationPathEscapeError extends Error {
   constructor() {
-    super('Conversation id resolves outside its conversations directory');
+    super('A conversation id is one plain part of a file name');
     this.name = 'ConversationPathEscapeError';
   }
 }
@@ -32,13 +47,20 @@ export class MemoryAdapterPaths {
     private readonly platform: NodeJS.Platform = process.platform,
   ) {}
 
+  /** For every file named by a chat, so none of them can be in another place. */
   private fileName(id: string): string {
+    if (!isOnePlainPart(id)) throw new ConversationPathEscapeError();
     return this.platform === 'win32'
       ? id.replace(
           WINDOWS_RESERVED_FILE_NAME_CHARS,
           (char) => `%${char.charCodeAt(0).toString(16).toUpperCase()}`,
         )
       : id;
+  }
+
+  /** A path as it is told to a person: without where their home folder is. */
+  fromHome(path: string): string {
+    return relative(this.projectHomeDir, path);
   }
 
   getAgentsDir(): string {
@@ -53,19 +75,11 @@ export class MemoryAdapterPaths {
     return join(this.getAgentMemoryDir(resourceId), 'conversations');
   }
 
-  /**
-   * Refuses (`ConversationPathEscapeError`) an id whose file would resolve
-   * outside the conversations directory (#3075 review: `../escaped` read
-   * `memory/escaped.json`). Callers that take an id from a request parse it
-   * first; this is the containment every caller gets.
-   */
   getConversationPath(resourceId: string, conversationId: string): string {
-    const directory = this.getConversationsDir(resourceId);
-    const path = join(directory, `${this.fileName(conversationId)}.json`);
-    const inside = relative(directory, path);
-    if (inside.startsWith(`..${sep}`) || isAbsolute(inside))
-      throw new ConversationPathEscapeError();
-    return path;
+    return join(
+      this.getConversationsDir(resourceId),
+      `${this.fileName(conversationId)}.json`,
+    );
   }
 
   getSessionsDir(resourceId: string): string {

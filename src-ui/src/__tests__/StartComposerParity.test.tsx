@@ -11,6 +11,7 @@
  * - the project chip rebinds the dock, so both surfaces open on it.
  */
 
+import type { AuthorityObservation } from '@kontourai/station-contracts/authority-observation';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
   act,
@@ -28,15 +29,18 @@ import {
   beforeEach,
   describe,
   expect,
+  onTestFinished,
   test,
   vi,
 } from 'vitest';
 import { publishDockNewChatDraftOpen } from '../components/chat-dock/dockNewChatDraftPresence';
 import { StartComposer } from '../components/chat-start/StartComposer';
+import { conversationConnection } from '../components/conversation/__tests__/fixtures';
 import {
   publishHomeEngineAsk,
   useHomeEngineAsk,
 } from '../components/home/homeEngineAsk';
+import type { Newcomer } from '../components/home/StartSuggestion';
 import { displayableProjectIcon } from '../components/icons/ProjectIcon';
 import { projectAccents } from '../components/project-sidebar/projectAccent';
 import type { AgentData } from '../contexts/AgentsContext';
@@ -49,12 +53,19 @@ import {
 } from '../hooks/lastChosenModel';
 import { publishStationReachability } from '../hooks/useOwnFailure';
 import * as speech from '../hooks/useSTT';
+import * as selectionHooks from '../hooks/useStartSelection';
 import {
   resetStartChoicesForTests,
   seedHomeStartProjectForTests,
 } from '../hooks/useStartSelection';
+import {
+  type BackgroundStart,
+  onBackgroundStart,
+} from '../lib/background-start';
 import { deviceSettingsStore } from '../lib/device-settings-store';
+import { closeWindowForTests } from '../lib/kept-text';
 import type { NewChatIntent } from '../lib/newChatIntent';
+import { resetWaitingStartsForTests } from '../lib/waiting-start';
 import { DEFAULT_DEVICE_REGION_ARRANGEMENT } from '../regions/region-model';
 import { MODEL_NOT_REPORTED } from '../utils/modelCapabilities';
 
@@ -68,9 +79,12 @@ function render(ui: Parameters<typeof renderView>[0]) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false, refetchOnWindowFocus: false } },
   });
-  return renderView(
-    <QueryClientProvider client={client}>{ui}</QueryClientProvider>,
-  );
+  // As a wrapper, so that it is still there after `rerender`.
+  return renderView(ui, {
+    wrapper: ({ children }) => (
+      <QueryClientProvider client={client}>{children}</QueryClientProvider>
+    ),
+  });
 }
 
 vi.mock('../contexts/AccountPreferencesContext', () => ({
@@ -90,13 +104,27 @@ vi.mock('../contexts/ConfigContext', () => ({
   useConfig: () => ({ defaultApprovalMode: 'auto' }),
 }));
 
+const stationResolver = vi.hoisted(() => ({
+  current: null as ReturnType<
+    typeof import('../connections/StationConnectionsContext').useStationConnectionsOptional
+  >,
+}));
+vi.mock('../connections/StationConnectionsContext', () => ({
+  useStationConnectionsOptional: () => stationResolver.current,
+}));
+
 const state = vi.hoisted(() => {
   const requestAuthority = { epoch: 0 };
   return {
     /** App config as `useConfig` serves it; absent unless a test sets it. */
     config: undefined as Record<string, unknown> | undefined,
+    inventory: [] as { id: string }[],
     dockOpen: false,
     dockMaximized: false,
+    setDockState: vi.fn(),
+    navigate: vi.fn(),
+    /** The setup guidance arrives but cannot draw itself. */
+    setupFails: false,
     /** The chat the dock shows (`?chat=`), or null for an empty dock. */
     activeChat: null as string | null,
     requestAuthority,
@@ -110,6 +138,15 @@ const state = vi.hoisted(() => {
     /** The dock, asked to say when the draft's first message is in. */
     firstSend: vi.fn(),
     agents: [] as unknown[],
+    agentUpdatedAt: 0,
+    retryAgents: vi.fn(async () => ({})),
+    agentRead: 'ready' as
+      | 'ready'
+      | 'pending'
+      | 'failed'
+      | 'refreshing'
+      | 'reconciling'
+      | 'placeholder',
     projects: [] as unknown[],
     projectsLoading: false,
     projectsError: false,
@@ -122,6 +159,7 @@ const state = vi.hoisted(() => {
     peers: [] as unknown[],
     /** `GET /api/projects/:slug/chat-defaults`, by slug. */
     chatDefaults: {} as Record<string, unknown>,
+    catalogState: undefined as 'reconciling' | undefined,
     liveChatDefaults: false,
     /** What the device reports about this Station (its host name). */
     device: undefined as { hostName?: string } | undefined,
@@ -144,10 +182,12 @@ const sdk = await vi.importActual<typeof import('@kontourai/station-sdk')>(
 );
 
 vi.mock('@kontourai/station-sdk', () => ({
+  useQueryClient: () => sdk.useQueryClient(),
   // #5401: no host records a default here by itself.
   useNewChatDefaultCapability: () => ({ data: false }),
   useRecordNewChatDefaultMutation: () => ({ mutate: state.recordDefault }),
   useEngineConnectionsQuery: () => ({ data: undefined, isFetching: false }),
+  useConversationInventoryQuery: () => ({ data: state.inventory }),
   useFeaturePreviewsQuery: () => ({ data: state.featurePreviews }),
   useSshEnvironmentsQuery: () => ({
     data: state.environments,
@@ -156,15 +196,24 @@ vi.mock('@kontourai/station-sdk', () => ({
   }),
   usePeerCredentialsQuery: () => ({
     data: state.peers,
+    refetch: async () => ({ isSuccess: true, data: state.peers }),
     isSuccess: true,
     isError: false,
   }),
   useAgentsQuery: () => ({
-    data: state.agents,
-    isFetching: false,
-    error: null,
-    dataUpdatedAt: 0,
-    refetch: async () => ({}),
+    data: state.agentRead === 'pending' ? undefined : state.agents,
+    isSuccess: !['pending', 'failed'].includes(state.agentRead),
+    isFetching: ['pending', 'refreshing'].includes(state.agentRead),
+    fetchStatus: ['pending', 'refreshing'].includes(state.agentRead)
+      ? 'fetching'
+      : 'idle',
+    isPlaceholderData: state.agentRead === 'placeholder',
+    catalogState:
+      state.agentRead === 'reconciling' ? 'reconciling' : state.catalogState,
+    error:
+      state.agentRead === 'failed' ? new Error('Agents unavailable') : null,
+    dataUpdatedAt: state.agentRead === 'pending' ? 0 : state.agentUpdatedAt,
+    refetch: state.retryAgents,
   }),
   // The error shape is the real one: no data, not loading, not success.
   useProjectRunLocationsQuery: () => ({
@@ -327,6 +376,18 @@ vi.mock('../components/session/SessionModelPicker', () => ({
   ),
 }));
 const firstView = vi.hoisted(() => ({ painted: vi.fn() }));
+vi.mock('../components/chat-start/ChatSetupHelper', async (importOriginal) => {
+  const { ChatSetupHelper } =
+    await importOriginal<
+      typeof import('../components/chat-start/ChatSetupHelper')
+    >();
+  return {
+    ChatSetupHelper: (props: Parameters<typeof ChatSetupHelper>[0]) => {
+      if (state.setupFails) throw new Error('The setup guidance is broken');
+      return <ChatSetupHelper {...props} />;
+    },
+  };
+});
 vi.mock('../app-shell/after-home-paint', async (importOriginal) => {
   const actual =
     await importOriginal<typeof import('../app-shell/after-home-paint')>();
@@ -345,7 +406,18 @@ vi.mock('../contexts/NavigationContext', () => ({
     activeChat: state.activeChat,
     selectedProject: null,
     selectedProjectLayout: null,
-    setDockState: vi.fn(),
+    setDockState: state.setDockState,
+    navigate: state.navigate,
+  }),
+  useNavigationActions: () => ({ navigate: vi.fn() }),
+}));
+// Whether this person may sign the engine in: no answer, which is not a no.
+vi.mock('@kontourai/station-sdk/engine-accounts', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  useEngineAccountsQuery: () => ({
+    data: undefined,
+    error: null,
+    refetch: async () => ({}),
   }),
 }));
 vi.mock('../contexts/ActiveChatsContext', () => ({
@@ -357,6 +429,9 @@ const {
   reloadHeldHomeDraftsForTests,
   resetHeldHomeDraftsForTests,
 } = await import('../components/home/HomeStartComposer');
+const { default: WaitingStarts } = await import(
+  '../components/home/WaitingStarts'
+);
 const { NewChatModal } = await import('../components/modals/NewChatModal');
 
 const CLAUDE = {
@@ -368,6 +443,14 @@ const CLAUDE = {
     { id: 'opus', name: 'Opus' },
     { id: 'sonnet', name: 'Sonnet' },
   ],
+} as unknown as AgentData;
+const MUSE = {
+  slug: 'muse',
+  name: 'Muse Code',
+  available: false,
+  unavailableReason:
+    "Agent 'muse' has no authored Agent definition, so Station cannot start new sessions.",
+  unavailableFix: { kind: 'unknown' },
 } as unknown as AgentData;
 const CODEX = {
   slug: 'codex',
@@ -397,6 +480,7 @@ beforeAll(() => {
 beforeEach(() => {
   // Two Agents are ready, and the person settled on one long ago.
   state.config = { newChatDefault: { agent: 'claude', reason: 'chosen' } };
+  state.inventory = [];
   state.dockOpen = false;
   state.dockMaximized = false;
   state.requestAuthority.epoch = 0;
@@ -413,6 +497,9 @@ beforeEach(() => {
   sessionStorage.clear();
   deviceSettingsStore.set('chatDockProjectSlug', null);
   state.agents = [CLAUDE, CODEX];
+  state.agentRead = 'ready';
+  state.agentUpdatedAt = Date.now();
+  state.retryAgents.mockClear();
   state.projects = [STATION];
   state.projectsLoading = false;
   state.projectsError = false;
@@ -421,12 +508,18 @@ beforeEach(() => {
   state.approvalDefault = undefined;
   state.runLocations = undefined;
   state.peers = [];
+  stationResolver.current = null;
   state.chatDefaults = {};
+  state.catalogState = undefined;
   state.liveChatDefaults = false;
   state.device = undefined;
   state.environments = [];
   state.featurePreviews = [{ id: 'visual-skills', enabled: true }];
   resetHeldHomeDraftsForTests();
+  resetWaitingStartsForTests();
+  closeWindowForTests();
+  state.setDockState.mockClear();
+  state.navigate.mockClear();
 });
 // Every dock listener a test adds, removed even when the test fails, so a
 // later test's "no dock" is real.
@@ -457,7 +550,11 @@ function rememberProject(slug: string) {
 function renderHomeUnder(namespace: string) {
   return render(
     <AuthorityPersistenceContext.Provider
-      value={{ status: 'verified', namespace, observation: null }}
+      value={{
+        status: 'verified',
+        namespace,
+        observation: observed(namespace),
+      }}
     >
       <div data-testid="home">
         <HomeStartComposer />
@@ -465,6 +562,14 @@ function renderHomeUnder(namespace: string) {
     </AuthorityPersistenceContext.Provider>,
   );
 }
+
+/** One person for each namespace, on one Station. */
+const observed = (person: string): AuthorityObservation => ({
+  schemaVersion: 'station.authority-observation/v1',
+  environmentId: 'home',
+  principal: { kind: 'human', id: person },
+  grant: { kind: 'operator' },
+});
 
 /** Picks `slug` (a context value) in `root`'s project chip. */
 async function pickProject(root: HTMLElement, slug: string) {
@@ -485,9 +590,11 @@ function renderBoth(
     only?: 'home' | 'dock';
     automatic?: boolean;
     dockActive?: boolean;
+    noEngine?: boolean;
   } = {},
 ) {
   const dockSelect = vi.fn();
+  const remoteStart = vi.fn();
   const starts: CustomEvent[] = [];
   // A dock that takes the intent, as ChatDock does.
   const listener = (event: Event) => {
@@ -495,13 +602,21 @@ function renderBoth(
     starts.push(event as CustomEvent);
   };
   window.addEventListener('station:open-new-chat', listener);
-  const view = render(
+  const tree = () => (
     <AuthorityPersistenceContext.Provider
-      value={{ status: 'verified', namespace: 'ns-1', observation: null }}
+      value={{
+        status: 'verified',
+        namespace: 'ns-1',
+        observation: observed('ns-1'),
+      }}
     >
       {options.only !== 'dock' && (
         <div data-testid="home">
-          <HomeStartComposer projectSlug={projectSlug} />
+          <HomeStartComposer
+            projectSlug={projectSlug}
+            firstSession={options.noEngine}
+            chooseEngineFirst={options.noEngine}
+          />
         </div>
       )}
       {options.only !== 'home' && (
@@ -531,16 +646,21 @@ function renderBoth(
               )
             }
             onSelect={dockSelect}
+            onConversationStarted={options.noEngine ? remoteStart : undefined}
             onFirstSend={state.firstSend}
             onClose={vi.fn()}
           />
         </div>
       )}
-    </AuthorityPersistenceContext.Provider>,
+    </AuthorityPersistenceContext.Provider>
   );
+  const view = render(tree());
   return {
     view,
+    /** Reads `state` again, as a new answer from Station does. */
+    rerender: () => view.rerender(tree()),
     dockSelect,
+    remoteStart,
     starts,
     home: () => within(screen.getByTestId('home')),
     dock: () => screen.getByRole('region', { name: 'New chat' }),
@@ -578,6 +698,23 @@ function HomeWithDockToggle() {
       <HomeStartComposer />
     </>
   );
+}
+
+function useDraftMic(words: {
+  finish: (text: string) => void;
+}): speech.UseSTTResult {
+  const [transcript, setTranscript] = useState<string | null>('');
+  return {
+    supported: true,
+    state: transcript === null ? 'listening' : 'idle',
+    transcript: transcript ?? '',
+    startListening: () => {
+      words.finish = setTranscript;
+      setTranscript(null);
+    },
+    stopListening: vi.fn(),
+    cancelListening: vi.fn(),
+  };
 }
 
 test('opening directly into a chat leaves no pending Home mic and closing the dock restores dictation', async () => {
@@ -716,7 +853,11 @@ test('visiting Fleet keeps a hidden Home draft without replacing an active chat'
   state.activeChat = 'chat-1';
   const home = render(
     <AuthorityPersistenceContext.Provider
-      value={{ status: 'verified', namespace: 'ns-1', observation: null }}
+      value={{
+        status: 'verified',
+        namespace: 'ns-1',
+        observation: observed('ns-1'),
+      }}
     >
       <HomeWithDockToggle />
     </AuthorityPersistenceContext.Provider>,
@@ -835,23 +976,327 @@ test('Home yields to a New chat draft opened in an empty dock, and returns when 
 test('a draft can choose an unavailable profile to configure another execution Station', async () => {
   state.agents = [{ ...CLAUDE, available: false }];
   const { dock, dockSelect } = renderBoth();
+  // It is the saved default, so both boxes name it and say what it needs.
+  expect(agentChip(dock()).getAttribute('aria-label')).toMatch(
+    /^Agent: Claude.*, needs setup/,
+  );
   fireEvent.click(agentChip(dock()));
-  const row = await screen.findByRole('button', { name: /Claude/ });
-  expect((row as HTMLButtonElement).disabled).toBe(false);
-  fireEvent.click(row);
+  await screen.findByRole('textbox', { name: 'Search agents' });
+  const row = document.querySelector<HTMLButtonElement>(
+    'button[data-agent-slug="claude"]',
+  );
+  expect(row?.disabled).toBe(false);
+  fireEvent.click(row!);
   expect(agentChip(dock()).textContent).toContain('Claude');
   expect(dockSelect).not.toHaveBeenCalled();
 });
 
+test.each(['home', 'dock'] as const)(
+  'on %s the remote model choice replaces local setup without starting the draft',
+  async (surface) => {
+    state.agents = [
+      {
+        ...CLAUDE,
+        available: false,
+        definitionFingerprint: 'profile-v1',
+        unavailableFix: { kind: 'model-connection' },
+      },
+    ];
+    state.environments = [
+      {
+        profile: {
+          id: 'ssh-1',
+          environmentId: 'lab',
+          name: 'Workshop',
+          verifiedProjectPath: true,
+        },
+        state: { phase: 'connected' },
+      },
+    ];
+    sdk.setClientCredentialResolver(() => ({
+      origin: state.requestScope.apiBase,
+      requestAuthority: state.requestScope,
+    }));
+    vi.stubGlobal('fetch', async (url: string) => {
+      expect(url).toBe(
+        'http://station.test/api/orchestration/delegations/options',
+      );
+      return Response.json({
+        success: true,
+        data: {
+          environment: { id: 'lab' },
+          targets: [
+            {
+              id: 'claude',
+              definitionFingerprint: 'profile-v1',
+              engineId: 'claude',
+              ready: true,
+              executionReady: true,
+              executionDefault: true,
+              models: [
+                { id: 'opus', name: 'Opus' },
+                { id: 'sonnet', name: 'Sonnet' },
+              ],
+            },
+          ],
+        },
+      });
+    });
+    try {
+      const ui = renderBoth(undefined, { only: surface });
+      const root = surface === 'home' ? screen.getByTestId('home') : ui.dock();
+      const field = within(formOf(root)).getByRole<HTMLTextAreaElement>(
+        'textbox',
+        { name: 'What would you like done?' },
+      );
+      fireEvent.change(field, { target: { value: 'Keep this draft' } });
+      fireEvent.click(agentChip(root));
+      // The menu also offers a separate Connect Claude action.
+      const agentRow = await waitFor(() => {
+        const rows = document.querySelectorAll<HTMLButtonElement>(
+          'button[data-agent-slug="claude"]',
+        );
+        expect(rows).toHaveLength(1);
+        return rows[0];
+      });
+      fireEvent.click(agentRow);
+      const close = screen.queryByRole('button', { name: 'Close settings' });
+      if (close) fireEvent.click(close);
+      const setup = await within(root).findByRole(
+        'region',
+        { name: 'Set up an engine' },
+        { timeout: 15000 },
+      );
+      fireEvent.click(
+        await within(formOf(root)).findByRole('button', {
+          name: /Runs on .*Choose where/,
+        }),
+      );
+      fireEvent.click(await screen.findByRole('button', { name: /Workshop/ }));
+      await waitFor(() => expect(setup.isConnected).toBe(false));
+      await waitFor(() =>
+        expect(
+          within(formOf(root))
+            .getByTestId('run-setup-trigger')
+            .getAttribute('aria-label'),
+        ).toContain('Claude · Choose a model'),
+      );
+      expect(
+        within(root).queryByRole('region', { name: 'Set up an engine' }),
+      ).toBeNull();
+      expect(
+        within(formOf(root)).getByRole<HTMLButtonElement>('button', {
+          name: 'Start',
+        }).disabled,
+      ).toBe(true);
+      expect(field.value).toBe('Keep this draft');
+      expect(ui.starts).toHaveLength(0);
+      expect(ui.dockSelect).not.toHaveBeenCalled();
+    } finally {
+      vi.unstubAllGlobals();
+      sdk.setClientCredentialResolver(undefined);
+    }
+  },
+);
+
+describe('a first chat with no engine here', () => {
+  const receiver = {
+    environmentId: 'receiver',
+    label: 'Workshop',
+    apiBase: 'https://receiver.test',
+    scope: 'orchestration:operate',
+    readiness: { status: 'online', checkedAt: 1 },
+  };
+  beforeEach(() => {
+    state.config = {};
+    state.agents = [
+      {
+        ...CLAUDE,
+        available: false,
+        definitionFingerprint: 'profile-v1',
+        unavailableFix: { kind: 'model-connection' },
+      },
+    ];
+    state.featurePreviews = [{ id: 'paired-station-chats', enabled: true }];
+    state.peers = [receiver];
+  });
+
+  test.each(['home', 'dock'] as const)(
+    'on %s a connected Station waits for a choice and a matching remote model before Start',
+    async (surface) => {
+      const connection = {
+        ...conversationConnection('relay'),
+        requestScope: state.requestScope,
+        targetApiBase:
+          'http://station.test/api/environments/peers/receiver/chat-api',
+      };
+      stationResolver.current = {
+        ready: true,
+        remoteEnabled: true,
+        scope: state.requestScope,
+        otherStations: () => [],
+        resolve: async () => ({ connection, release: () => {} }),
+      };
+      sdk.setClientCredentialResolver(() => ({
+        origin: state.requestScope.apiBase,
+        requestAuthority: state.requestScope,
+      }));
+      let resolveModels!: (response: Response) => void;
+      const models = new Promise<Response>((resolve) => {
+        resolveModels = resolve;
+      });
+      const read = vi.fn(async (url: string) => {
+        if (url.startsWith(`${connection.targetApiBase}/api/projects`))
+          return Response.json({ success: true, data: [] });
+        expect(url).toBe(
+          'http://station.test/api/orchestration/delegations/options',
+        );
+        return models;
+      });
+      vi.stubGlobal('fetch', read);
+      try {
+        if (surface === 'dock') publishHomeEngineAsk('choose');
+        const ui = renderBoth(undefined, { only: surface, noEngine: true });
+        const root =
+          surface === 'home' ? screen.getByTestId('home') : ui.dock();
+        const form = within(formOf(root));
+        const button = () =>
+          form.getByRole<HTMLButtonElement>('button', { name: 'Start' });
+        const field = form.getByRole<HTMLTextAreaElement>('textbox', {
+          name: 'What would you like done?',
+        });
+        fireEvent.change(field, { target: { value: 'Keep this draft' } });
+        const offer = await form.findByRole('button', { name: 'Use Workshop' });
+        expect(
+          form.getByRole('button', { name: 'Choose an engine' }),
+        ).toBeTruthy();
+        expect(form.getByTestId('run-setup-trigger')).toBeTruthy();
+        expect(button().disabled).toBe(true);
+        expect(read).not.toHaveBeenCalled();
+        fireEvent.click(offer);
+        const search = await screen.findByRole('textbox', {
+          name: 'Search agents',
+        });
+        fireEvent.keyDown(search, { key: 'Enter' });
+        await form.findByRole('button', { name: /Runs on Workshop/ });
+        await form.findByText('Checking models on Workshop…');
+        if (surface === 'dock')
+          fireEvent.click(
+            await within(root).findByRole('button', {
+              name: 'start without a project',
+            }),
+          );
+        expect(button().disabled).toBe(true);
+        expect(field.value).toBe('Keep this draft');
+        resolveModels(
+          Response.json({
+            success: true,
+            data: {
+              environment: { id: 'receiver' },
+              targets: [
+                {
+                  id: 'claude',
+                  definitionFingerprint: 'profile-v1',
+                  engineId: 'claude',
+                  ready: true,
+                  executionReady: true,
+                  executionDefault: true,
+                  models: [{ id: 'opus', name: 'Opus' }],
+                },
+              ],
+            },
+          }),
+        );
+        await waitFor(() => expect(button().disabled).toBe(false));
+        expect(ui.starts).toHaveLength(0);
+        expect(ui.remoteStart).not.toHaveBeenCalled();
+        expect(field.value).toBe('Keep this draft');
+        fireEvent.click(button());
+        if (surface === 'home') {
+          expect(ui.starts.at(-1)?.detail).toMatchObject({
+            initialPrompt: 'Keep this draft',
+            selection: {
+              agentSlug: 'claude',
+              model: {
+                environmentId: 'receiver',
+                executionAgentId: 'claude',
+                modelId: 'opus',
+              },
+            },
+          });
+        } else {
+          expect(ui.remoteStart).toHaveBeenCalledWith(
+            expect.objectContaining({ slug: 'claude' }),
+            expect.objectContaining({
+              connection,
+              model: 'opus',
+              text: 'Keep this draft',
+            }),
+          );
+        }
+        expect(ui.dockSelect).not.toHaveBeenCalled();
+      } finally {
+        vi.unstubAllGlobals();
+        sdk.setClientCredentialResolver(undefined);
+      }
+    },
+  );
+  test('the last check catches a disconnect and keeps the draft here', async () => {
+    publishHomeEngineAsk('choose');
+    const ui = renderBoth(undefined, { only: 'dock', noEngine: true });
+    const form = within(formOf(ui.dock()));
+    const field = form.getByRole<HTMLTextAreaElement>('textbox', {
+      name: 'What would you like done?',
+    });
+    fireEvent.change(field, { target: { value: 'Stay here' } });
+    const offer = await form.findByRole('button', { name: 'Use Workshop' });
+    state.peers = [];
+    fireEvent.click(offer);
+    await within(ui.dock()).findByText(/Workshop isn’t connected/);
+    expect(field.value).toBe('Stay here');
+    expect(screen.queryByRole('textbox', { name: 'Search agents' })).toBeNull();
+    expect(ui.remoteStart).not.toHaveBeenCalled();
+  });
+  test('only connected Stations with permission are offered, behind the preview', async () => {
+    state.peers = [
+      receiver,
+      { ...receiver, environmentId: 'second', label: 'Library' },
+      {
+        ...receiver,
+        environmentId: 'away',
+        label: 'Garage',
+        readiness: { status: 'recovering' },
+      },
+      {
+        ...receiver,
+        environmentId: 'read',
+        label: 'Office',
+        scope: 'orchestration:read',
+      },
+    ];
+    const ui = renderBoth(undefined, { only: 'home', noEngine: true });
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Use another Station' }),
+    );
+    const list = within(
+      await screen.findByRole('dialog', { name: 'Where this work runs' }),
+    );
+    expect(list.queryByRole('button', { name: /Garage|Office/ })).toBeNull();
+    expect(list.getByRole('button', { name: /Workshop/ })).toBeTruthy();
+    const library = list.getByRole('button', { name: /Library/ });
+    state.peers = [receiver];
+    fireEvent.click(library);
+    await screen.findByText(/Library isn’t connected/);
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Use Workshop' })).toBeTruthy();
+    state.featurePreviews = [];
+    ui.rerender();
+    expect(screen.queryByRole('button', { name: 'Use Workshop' })).toBeNull();
+    expect(screen.getByText('Choose an engine above to start')).toBeTruthy();
+  });
+});
+
 describe('an Agent that is not set up is never selected for you', () => {
-  const MUSE = {
-    slug: 'muse',
-    name: 'Muse Code',
-    available: false,
-    unavailableReason:
-      "Agent 'muse' has no authored Agent definition, so Station cannot start new sessions.",
-    unavailableFix: { kind: 'unknown' },
-  } as unknown as AgentData;
   const remember = (slug: string) =>
     localStorage.setItem(
       'station.newChat.lastAgentByContext',
@@ -862,21 +1307,19 @@ describe('an Agent that is not set up is never selected for you', () => {
       localStorage.getItem('station.newChat.lastAgentByContext') ?? '{}',
     )[JSON.stringify(['ns-1', '__global__'])];
 
-  test('a remembered Agent that cannot start yields to one that can, with no setup panel', async () => {
+  test('the Agent used last stays while it cannot start, with what it needs, also beside one that can', async () => {
     state.agents = [MUSE, CLAUDE];
     remember('muse');
-    const { dock, home } = renderBoth();
-    expect(agentChip(dock()).textContent).toContain('Claude');
-    expect(agentChip(screen.getByTestId('home')).textContent).toContain(
-      'Claude',
-    );
-    expect(
-      within(dock()).queryByRole('region', { name: 'Set up an engine' }),
-    ).toBeNull();
-    expect(
-      home().queryByRole('region', { name: 'Set up an engine' }),
-    ).toBeNull();
-  });
+    const { dock } = renderBoth();
+    for (const box of [screen.getByTestId('home'), dock()]) {
+      expect(agentChip(box).textContent).toContain('Muse Code');
+      await within(box).findByRole(
+        'region',
+        { name: 'Set up an engine' },
+        { timeout: 15_000 },
+      );
+    }
+  }, 30_000);
 
   test('picking an Agent that cannot start shows it in this tab but does not remember it', async () => {
     state.agents = [CLAUDE, MUSE];
@@ -973,12 +1416,499 @@ describe('an Agent that is not set up is never selected for you', () => {
     expect(asked.at(-1)).toBeUndefined();
   });
 
-  test('a stale default for new chats is passed over: no missing-Agent alert, and Start still prepares one', async () => {
-    // #5401: the Station default names an Agent this Station no longer has,
-    // and nothing can start. It must read as "nothing chosen", as with no
-    // record at all, not as a missing Agent that blocks Start.
+  const MUSE_AWAY = "Muse Code isn't available right now.";
+  const typeIn = (box: HTMLElement, value: string) => {
+    const field = within(formOf(box)).getByRole<HTMLTextAreaElement>(
+      'textbox',
+      { name: 'What would you like done?' },
+    );
+    fireEvent.change(field, { target: { value } });
+    return field;
+  };
+  const startOf = (box: HTMLElement) =>
+    within(formOf(box)).getByRole<HTMLButtonElement>('button', {
+      name: 'Start',
+    });
+  /** Muse Code is ready, and this is how the person came to count on it. */
+  const settle = {
+    picked: async (box: HTMLElement) => {
+      fireEvent.click(agentChip(box));
+      const menu = await screen.findByRole(
+        'dialog',
+        { name: 'Choose agent' },
+        { timeout: 15_000 },
+      );
+      fireEvent.click(
+        menu.querySelector<HTMLButtonElement>('[data-agent-slug="muse"]')!,
+      );
+      await flushHistory();
+    },
+    'used last': async () => {},
+    'the saved default': async () => {},
+  };
+
+  describe.each(['home', 'dock'] as const)(
+    'in the %s box, a message goes to no other Agent than the one it names',
+    (surface) => {
+      test.each(
+        (['picked', 'used last', 'the saved default'] as const).flatMap((by) =>
+          (['cannot start', 'is not in the list'] as const).map(
+            (fault) => [by, fault] as const,
+          ),
+        ),
+      )(
+        'the one %s %s: it stays named, Start asks, and nothing is sent',
+        async (by, fault) => {
+          state.agents = [CODEX, CLAUDE, { ...MUSE, available: true }];
+          state.config =
+            by === 'the saved default'
+              ? { newChatDefault: { agent: 'muse', reason: 'chosen' } }
+              : {};
+          if (by === 'used last') remember('muse');
+          const ui = renderBoth(undefined, { only: surface });
+          const box = () =>
+            surface === 'home' ? screen.getByTestId('home') : ui.dock();
+          const sent = () => ui.starts.length + ui.dockSelect.mock.calls.length;
+          try {
+            await settle[by](box());
+            expect(agentChip(box()).textContent).toContain('Muse Code');
+            expect(box().textContent).not.toContain(MUSE_AWAY);
+
+            state.agents = fault === 'cannot start' ? [CLAUDE, MUSE] : [CLAUDE];
+            ui.rerender();
+            expect(
+              within(box()).getByText(
+                by === 'the saved default' && fault === 'is not in the list'
+                  ? "Muse Code isn't available any more."
+                  : MUSE_AWAY,
+              ),
+            ).toBeTruthy();
+            expect(agentChip(box()).textContent).toContain('Muse Code');
+
+            const field = typeIn(box(), 'Tidy the notes');
+            expect(startOf(box()).disabled).toBe(false);
+            fireEvent.click(startOf(box()));
+            const menu = await screen.findByRole(
+              'dialog',
+              { name: 'Choose agent' },
+              { timeout: 15_000 },
+            );
+            expect(within(menu).getByText('Who should do this?')).toBeTruthy();
+            expect(
+              within(menu).getByText('Your message is kept.'),
+            ).toBeTruthy();
+            expect(sent()).toBe(0);
+            expect(field.value).toBe('Tidy the notes');
+
+            // The only one that can do it stands first: two presses in all.
+            const [first] =
+              menu.querySelectorAll<HTMLButtonElement>('[data-agent-slug]');
+            expect(first.dataset.agentSlug).toBe('claude');
+            fireEvent.click(first);
+            await flushHistory();
+            expect(agentChip(box()).textContent).toContain('Claude');
+            expect(box().textContent).not.toContain("isn't available");
+            expect(sent()).toBe(0);
+            fireEvent.click(startOf(box()));
+            await waitFor(() => expect(sent()).toBe(1));
+            if (surface === 'home')
+              expect(ui.starts[0].detail.selection.agentSlug).toBe('claude');
+            else expect(ui.dockSelect.mock.calls[0][0].slug).toBe('claude');
+          } finally {
+            ui.cleanupListener();
+          }
+        },
+        30_000,
+      );
+
+      test('the line goes by itself once the Agent is back', () => {
+        state.config = {};
+        remember('muse');
+        state.agents = [CLAUDE];
+        const ui = renderBoth(undefined, { only: surface });
+        const box = () =>
+          surface === 'home' ? screen.getByTestId('home') : ui.dock();
+        expect(within(box()).getByText(MUSE_AWAY)).toBeTruthy();
+        state.agents = [CLAUDE, { ...MUSE, available: true }];
+        ui.rerender();
+        expect(box().textContent).not.toContain(MUSE_AWAY);
+        expect(agentChip(box()).textContent).toContain('Muse Code');
+        ui.cleanupListener();
+      });
+
+      test('while Station updates its Agents nobody is unavailable: the name stays and Start waits', () => {
+        state.config = {};
+        remember('muse');
+        state.agents = [CLAUDE];
+        state.catalogState = 'reconciling';
+        const ui = renderBoth(undefined, { only: surface });
+        const box = () =>
+          surface === 'home' ? screen.getByTestId('home') : ui.dock();
+        const field = typeIn(box(), 'Tidy the notes');
+        expect(agentChip(box()).textContent).toContain('Muse Code');
+        expect(box().textContent).not.toContain('available right now');
+        fireEvent.keyDown(field, { key: 'Enter' });
+        expect(ui.starts.length + ui.dockSelect.mock.calls.length).toBe(0);
+        expect(
+          screen.queryByRole('dialog', { name: 'Choose agent' }),
+        ).toBeNull();
+        ui.cleanupListener();
+      });
+
+      test('a message keeps the Agent it was begun for; an empty box takes the saved default', () => {
+        state.config = {
+          newChatDefault: { agent: 'claude', reason: 'chosen' },
+        };
+        remember('muse');
+        state.agents = [CLAUDE, { ...MUSE, available: true }];
+        const ui = renderBoth(undefined, { only: surface });
+        const box = () =>
+          surface === 'home' ? screen.getByTestId('home') : ui.dock();
+        typeIn(box(), 'Tidy the notes');
+        state.agents = [CLAUDE];
+        ui.rerender();
+        expect(agentChip(box()).textContent).toContain('Muse Code');
+        expect(within(box()).getByText(MUSE_AWAY)).toBeTruthy();
+
+        typeIn(box(), '');
+        expect(agentChip(box()).textContent).toContain('Claude');
+        expect(box().textContent).not.toContain('available right now');
+        ui.cleanupListener();
+      });
+    },
+  );
+
+  test('in a Project, the Agent used last there counts the same', () => {
+    rememberProject('station');
+    state.config = {};
+    state.chatDefaults = {
+      station: { lastAgent: 'muse', approvalMode: {}, model: { lastUsed: [] } },
+    };
+    state.agents = [CLAUDE, MUSE];
+    const ui = renderBoth();
+    for (const box of [screen.getByTestId('home'), ui.dock()]) {
+      expect(agentChip(box).textContent).toContain('Muse Code');
+      expect(within(box).getByText(MUSE_AWAY)).toBeTruthy();
+    }
+    ui.cleanupListener();
+  });
+
+  test('in a Project, one picked in this tab stays when the list loses it', async () => {
+    // Nothing else remembers a pick made in a Project.
+    rememberProject('station');
+    state.config = {};
+    state.agents = [CLAUDE, { ...MUSE, available: true }];
+    const ui = renderBoth(undefined, { only: 'dock' });
+    await settle.picked(ui.dock());
+    state.agents = [CLAUDE];
+    ui.rerender();
+    expect(agentChip(ui.dock()).textContent).toContain('Muse Code');
+    expect(within(ui.dock()).getByText(MUSE_AWAY)).toBeTruthy();
+    typeIn(ui.dock(), 'Tidy the notes');
+    fireEvent.click(startOf(ui.dock()));
+    await screen.findByRole('dialog', { name: 'Choose agent' });
+    expect(ui.dockSelect).not.toHaveBeenCalled();
+    ui.cleanupListener();
+  }, 30_000);
+
+  test('a start without a box sends nothing when the Agent used last is not there', async () => {
+    state.config = {};
+    remember('muse');
+    state.agents = [CLAUDE];
+    const ui = renderBoth(undefined, { only: 'dock', automatic: true });
+    const field = await within(ui.dock()).findByRole<HTMLTextAreaElement>(
+      'textbox',
+      { name: 'What would you like done?' },
+    );
+    expect(field.value).toBe('Keep this message');
+    expect(within(ui.dock()).getByText(MUSE_AWAY)).toBeTruthy();
+    expect(ui.dockSelect).not.toHaveBeenCalled();
+    ui.cleanupListener();
+  });
+
+  test('when only the sign-in is missing, the box says that and nothing else', async () => {
+    state.config = { newChatDefault: { agent: 'claude', reason: 'chosen' } };
+    state.agentConnections = [
+      {
+        id: 'claude',
+        kind: 'agent',
+        type: 'claude',
+        name: 'Claude Code',
+        enabled: true,
+        config: { signInNeeded: true },
+        status: 'missing_prerequisites',
+        prerequisites: [],
+        capabilities: ['agent-runtime'],
+      },
+    ];
+    state.agents = [
+      {
+        ...CLAUDE,
+        available: false,
+        unavailableReason: 'Claude Code is not signed in.',
+        execution: { agentConnectionId: 'claude' },
+      },
+      CODEX,
+    ];
+    const ui = renderBoth();
+    for (const box of [screen.getByTestId('home'), ui.dock()]) {
+      await within(box).findByText(
+        'Claude Code needs you to sign in.',
+        undefined,
+        { timeout: 15_000 },
+      );
+      expect(
+        within(box).getByRole('button', { name: 'Sign in to Claude Code' }),
+      ).toBeTruthy();
+      expect(box.textContent).not.toContain('available right now');
+      expect(
+        within(box).queryByRole('region', { name: 'Set up an engine' }),
+      ).toBeNull();
+      expect(
+        within(box).queryByRole('status', { name: 'Loading setup options' }),
+      ).toBeNull();
+    }
+    ui.cleanupListener();
+  }, 30_000);
+
+  test('a saved default that cannot start stays in both boxes with what it needs, and nothing goes to the Agent that can', async () => {
+    state.config = { newChatDefault: { agent: 'muse', reason: 'chosen' } };
+    state.agents = [CLAUDE, MUSE];
+    const { dock, home, starts, dockSelect, cleanupListener } = renderBoth();
+    try {
+      for (const box of [screen.getByTestId('home'), dock()]) {
+        expect(agentChip(box).textContent).toContain('Muse Code');
+        await within(box).findByRole(
+          'region',
+          { name: 'Set up an engine' },
+          { timeout: 15_000 },
+        );
+      }
+      const form = home().getByRole('form', { name: 'Start work' });
+      const field = within(form).getByRole('textbox', {
+        name: 'What would you like done?',
+      });
+      fireEvent.change(field, { target: { value: 'Tidy the notes' } });
+      fireEvent.keyDown(field, { key: 'Enter' });
+      expect(starts).toHaveLength(0);
+      expect(dockSelect).not.toHaveBeenCalled();
+    } finally {
+      cleanupListener();
+    }
+  }, 30_000);
+
+  const updating = {
+    ...CLAUDE,
+    available: false,
+    unavailableReason: 'Station is updating its agents.',
+    unavailableFix: { kind: 'none' },
+  } as unknown as AgentData;
+  const looking = (box: HTMLElement) =>
+    within(box).queryByRole('status', {
+      name: 'Checking Claude Code…',
+    });
+
+  const missing = /no longer available|isn’t here|isn't available/;
+  test('the remembered Agent waits for a slow list and survives a failed read and a Station restart', () => {
+    state.config = {};
+    remember('codex');
+    state.agents = [];
+    state.agentRead = 'pending';
+    const ui = renderBoth();
+    try {
+      const boxes = [screen.getByTestId('home'), ui.dock()];
+      const field = within(formOf(boxes[0])).getByRole<HTMLTextAreaElement>(
+        'textbox',
+        { name: 'What would you like done?' },
+      );
+      fireEvent.change(field, { target: { value: 'Keep my draft' } });
+      const quiet = () => {
+        expect(screen.queryAllByText(missing)).toHaveLength(0);
+        expect(remembered()).toBe('codex');
+        expect(field.value).toBe('Keep my draft');
+        for (const box of boxes)
+          expect(
+            within(box).queryByRole('status', { name: 'Checking Codex…' }),
+          ).toBeTruthy();
+      };
+      quiet();
+      state.agentRead = 'failed';
+      ui.rerender();
+      expect(screen.queryAllByText(missing)).toHaveLength(0);
+      for (const box of boxes) {
+        expect(within(box).queryByRole('alert')).toBeNull();
+        fireEvent.click(
+          within(formOf(box)).getByRole('button', {
+            name: 'Retry loading agents',
+          }),
+        );
+      }
+      expect(state.retryAgents).toHaveBeenCalledTimes(2);
+      act(() => publishStationReachability(false));
+      quiet();
+      expect(screen.queryAllByRole('alert')).toHaveLength(0);
+      act(() => publishStationReachability(true));
+      for (const read of [
+        'placeholder',
+        'refreshing',
+        'reconciling',
+      ] as const) {
+        state.agentRead = read;
+        ui.rerender();
+        quiet();
+      }
+      act(() => publishStationReachability(false));
+      state.agentRead = 'ready';
+      ui.rerender();
+      quiet();
+      act(() => publishStationReachability(true));
+      quiet();
+      state.agentRead = 'refreshing';
+      ui.rerender();
+      quiet();
+      state.agents = [CLAUDE, CODEX];
+      state.agentUpdatedAt++;
+      state.agentRead = 'ready';
+      ui.rerender();
+      expect(screen.queryAllByText(missing)).toHaveLength(0);
+      for (const box of boxes)
+        expect(agentChip(box).textContent).toContain('Codex');
+      expect(field.value).toBe('Keep my draft');
+    } finally {
+      act(() => publishStationReachability(true));
+      ui.cleanupListener();
+    }
+  });
+
+  test('an Agent is only called gone by a list from now, in one sentence, and stays named', () => {
+    state.config = {};
+    remember('writer');
+    // As a window opens with the list it had before.
+    state.agentUpdatedAt = performance.timeOrigin - 1;
+    const ui = renderBoth();
+    const boxes = [screen.getByTestId('home'), ui.dock()];
+    const said = () =>
+      boxes.map((box) => within(box).queryAllByText(missing).length);
+    try {
+      expect(said()).toEqual([0, 0]);
+      state.agentUpdatedAt = Date.now();
+      ui.rerender();
+      for (const box of boxes)
+        expect(
+          within(box).getByText(
+            "The agent you used last isn't available right now.",
+          ),
+        ).toBeTruthy();
+      expect(said()).toEqual([1, 1]);
+      // Read again, it is still gone: nothing flickers.
+      state.agentRead = 'refreshing';
+      ui.rerender();
+      expect(said()).toEqual([1, 1]);
+      state.agentRead = 'ready';
+      state.agents = [
+        ...state.agents,
+        { ...CODEX, slug: 'writer', name: 'Writer' } as typeof CODEX,
+      ];
+      ui.rerender();
+      expect(said()).toEqual([0, 0]);
+      for (const box of boxes)
+        expect(agentChip(box).textContent).toContain('Writer');
+    } finally {
+      ui.cleanupListener();
+    }
+  });
+
+  test('while Station updates its Agents, both boxes say what they look at and start nothing, until the default is back', async () => {
+    state.config = { newChatDefault: { agent: 'claude', reason: 'chosen' } };
+    state.agents = [updating, MUSE];
+    const ui = renderBoth();
+    try {
+      const boxes = () => [screen.getByTestId('home'), ui.dock()];
+      const form = () => ui.home().getByRole('form', { name: 'Start work' });
+      const field = within(form()).getByRole('textbox', {
+        name: 'What would you like done?',
+      });
+      fireEvent.change(field, { target: { value: 'Tidy the notes' } });
+      for (const box of boxes()) {
+        expect(looking(box)).toBeTruthy();
+        expect(box.textContent).not.toContain('Muse Code');
+        expect(
+          within(box).queryByRole('region', { name: 'Set up an engine' }),
+        ).toBeNull();
+      }
+      fireEvent.keyDown(field, { key: 'Enter' });
+      expect(ui.starts).toHaveLength(0);
+
+      state.agents = [CLAUDE, MUSE];
+      ui.rerender();
+      for (const box of boxes()) {
+        expect(looking(box)).toBeNull();
+        expect(agentChip(box).textContent).toContain('Claude');
+      }
+      // Enter counted: it goes now, once, to the one it was pressed for.
+      await waitFor(() => expect(ui.starts).toHaveLength(1));
+      expect(ui.starts[0].detail.selection.agentSlug).toBe('claude');
+      expect(ui.dockSelect).not.toHaveBeenCalled();
+    } finally {
+      ui.cleanupListener();
+    }
+  });
+
+  test('an Agent that is ready can still be picked while the saved default is on its way, stays picked, and is never taken by itself', async () => {
+    state.config = { newChatDefault: { agent: 'claude', reason: 'chosen' } };
+    state.agents = [updating, CODEX];
+    const ui = renderBoth();
+    for (const box of [screen.getByTestId('home'), ui.dock()]) {
+      expect(looking(box)).toBeNull();
+      expect(agentChip(box).textContent).toContain('Claude');
+      expect(box.textContent).not.toContain('Codex');
+    }
+
+    fireEvent.click(agentChip(ui.dock()));
+    const search = await screen.findByRole('textbox', {
+      name: 'Search agents',
+    });
+    fireEvent.change(search, { target: { value: 'claude' } });
+    expect(looking(ui.dock())).toBeNull();
+    fireEvent.change(search, { target: { value: '' } });
+    fireEvent.click(
+      document.querySelector<HTMLButtonElement>(
+        'button[data-agent-slug="codex"]',
+      )!,
+    );
+    const boxes = () => [screen.getByTestId('home'), ui.dock()];
+    for (const box of boxes())
+      expect(agentChip(box).textContent).toContain('Codex');
+
+    // The default is back: the person's pick stays.
+    state.agents = [CLAUDE, CODEX];
+    ui.rerender();
+    for (const box of boxes())
+      expect(agentChip(box).textContent).toContain('Codex');
+    ui.cleanupListener();
+  });
+
+  test('a start that would use the saved default by itself opens the draft instead, with the message kept', async () => {
+    state.config = { newChatDefault: { agent: 'muse', reason: 'chosen' } };
+    state.agents = [CLAUDE, MUSE];
+    const ui = renderBoth(undefined, { only: 'dock', automatic: true });
+    const field = await within(ui.dock()).findByRole<HTMLTextAreaElement>(
+      'textbox',
+      {
+        name: 'What would you like done?',
+      },
+    );
+    expect(field.value).toBe('Keep this message');
+    expect(agentChip(ui.dock()).textContent).toContain('Muse Code');
+    expect(ui.dockSelect).not.toHaveBeenCalled();
+  });
+
+  test('a stale default that Station recorded by itself is passed over: nothing is missing, and Start still prepares one', async () => {
+    // #5401: it names an Agent this Station no longer has, and nothing can
+    // start. It must read as "nothing chosen", as with no record at all, not
+    // as a missing Agent that blocks Start.
     state.config = {
-      newChatDefault: { agent: 'deleted-agent', reason: 'chosen' },
+      newChatDefault: { agent: 'deleted-agent', reason: 'first-signed-in' },
     };
     state.agents = [MUSE];
     const { home, starts, cleanupListener } = renderBoth();
@@ -990,9 +1920,7 @@ describe('an Agent that is not set up is never selected for you', () => {
         }),
         { target: { value: 'Tidy the notes' } },
       );
-      expect(
-        home().queryByText(/Your previous Agent is no longer available/),
-      ).toBeNull();
+      expect(home().queryByText(missing)).toBeNull();
       const start = within(form).getByRole('button', { name: 'Start' });
       await waitFor(() => expect(start.hasAttribute('disabled')).toBe(false));
       fireEvent.click(start);
@@ -1017,6 +1945,58 @@ describe('an Agent that is not set up is never selected for you', () => {
       within(card).getByRole('button', { name: 'Set up an engine' }),
     ).toBeTruthy();
   }, 30_000);
+
+  test.each(['home', 'dock'] as const)(
+    'setup guidance that fails in the %s offers Retry, which brings it back',
+    async (surface) => {
+      const report = vi.spyOn(console, 'error').mockImplementation(() => {});
+      state.setupFails = true;
+      try {
+        state.agents = [
+          surface === 'dock'
+            ? MUSE
+            : {
+                ...CLAUDE,
+                available: false,
+                unavailableReason: 'Connect a Model',
+                unavailableFix: { kind: 'model-connection' },
+              },
+        ];
+        renderBoth(undefined, { only: surface });
+        if (surface === 'home') {
+          fireEvent.click(agentChip(document.body));
+          await screen.findAllByRole('button', { name: /Claude/ });
+          fireEvent.click(
+            document.querySelector<HTMLButtonElement>(
+              'button[data-agent-slug="claude"]',
+            )!,
+          );
+        }
+        expect(
+          await screen.findByText(
+            "Couldn't open the setup options.",
+            {},
+            { timeout: 15_000 },
+          ),
+        ).toBeTruthy();
+        expect(screen.queryByText(/Trying again/)).toBeNull();
+        state.setupFails = false;
+        fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+        expect(
+          await screen.findByRole('button', {
+            name: surface === 'dock' ? 'Set up an engine' : /^Connect Claude/,
+          }),
+        ).toBeTruthy();
+        expect(
+          screen.queryByText("Couldn't open the setup options."),
+        ).toBeNull();
+      } finally {
+        state.setupFails = false;
+        report.mockRestore();
+      }
+    },
+    30_000,
+  );
 });
 
 describe('a Project’s new-chat defaults preselect the composer', () => {
@@ -1348,14 +2328,14 @@ describe('a Project’s new-chat defaults preselect the composer', () => {
         { id: 'sonnet', name: 'Sonnet' },
       ]),
     ];
-    state.chatDefaults = { station: lastUsed('last-used', 'retired-model') };
+    state.chatDefaults = { station: lastUsed('last-used', 'claude-opus-4-1') };
     const ui = renderBoth();
     const dock = ui.dock();
     const model = await within(setupOf(dock)).findByRole('button', {
       name: 'Agent & model: Claude, Opus',
     });
     expect(model.getAttribute('title')).toBe(
-      'Your last model in this project (retired-model) is no longer offered, so this chat starts on the Agent default model.',
+      'Your last model in this project (Claude Opus 4.1) is no longer offered, so this chat starts on the Agent default model.',
     );
     startInDock(dock);
     expect(ui.dockSelect.mock.calls[0][4]).toBe('opus');
@@ -1363,7 +2343,167 @@ describe('a Project’s new-chat defaults preselect the composer', () => {
   });
 });
 
+describe('a first job for somebody new', () => {
+  beforeEach(() => {
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        observe() {}
+        unobserve() {}
+        disconnect() {}
+      },
+    );
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+  const newcomer = {
+    workItems: [],
+    unreadPending: false,
+  } as unknown as Newcomer;
+  const mine = [
+    { id: 'mine', kind: 'orchestration' },
+  ] as unknown as Newcomer['workItems'];
+  const home = (extra: Partial<Newcomer> = {}) => (
+    <AuthorityPersistenceContext.Provider
+      value={{ status: 'verified', namespace: 'ns-1', observation: null }}
+    >
+      <div data-testid="home">
+        <HomeStartComposer compact newcomer={{ ...newcomer, ...extra }} />
+      </div>
+    </AuthorityPersistenceContext.Provider>
+  );
+  const field = () =>
+    screen.getByRole('textbox', {
+      name: 'What would you like done?',
+    }) as HTMLTextAreaElement;
+  const job = (text: string) =>
+    screen.findByRole('button', { name: `Try: ${text}` }, { timeout: 15_000 });
+  const noJob = () =>
+    expect(screen.queryByRole('button', { name: /^Try: / })).toBeNull();
+  /** The agent has been looked for, so Start answers to the message. */
+  const settled = async () => {
+    fireEvent.change(field(), { target: { value: 'A' } });
+    await waitFor(() =>
+      expect(
+        (screen.getByRole('button', { name: 'Start' }) as HTMLButtonElement)
+          .disabled,
+      ).toBe(false),
+    );
+    fireEvent.change(field(), { target: { value: '' } });
+  };
+
+  test('at rest the box says in the Agent’s place that it cannot start, and leads to the sentence', async () => {
+    state.config = { newChatDefault: { agent: 'muse', reason: 'chosen' } };
+    state.agents = [CLAUDE, MUSE];
+    render(home());
+    const form = screen.getByRole('form', { name: 'Start work' });
+    const words = { name: "Muse Code isn't available" };
+    fireEvent.click(await screen.findByRole('button', words));
+    expect(form.hasAttribute('data-open')).toBe(true);
+    expect(
+      screen.getByText("Muse Code isn't available right now."),
+    ).toBeTruthy();
+    // The Agent has its place back, and a phone gets no keyboard for this.
+    expect(screen.queryByRole('button', words)).toBeNull();
+    expect(form.contains(document.activeElement)).toBe(true);
+    expect(document.activeElement?.tagName).toBe('BUTTON');
+    noJob();
+  });
+
+  test('fills the box, leaves the cursor at the end and starts nothing', async () => {
+    const started = vi.fn();
+    window.addEventListener('station:open-new-chat', started);
+    render(home());
+    const text = 'Plan a small app for this weekend';
+    fireEvent.click(await job(text));
+    expect(field().value).toBe(text);
+    expect(document.activeElement).toBe(field());
+    expect(field().selectionStart).toBe(text.length);
+    expect(started).not.toHaveBeenCalled();
+    noJob();
+    // Right takes it only from an empty box, and Tab never does.
+    fireEvent.change(field(), { target: { value: '' } });
+    await job(text);
+    fireEvent.keyDown(field(), { key: 'Tab' });
+    expect(field().value).toBe('');
+    fireEvent.keyDown(field(), { key: 'ArrowRight' });
+    expect(field().value).toBe(text);
+    fireEvent.change(field(), { target: { value: 'My own' } });
+    fireEvent.keyDown(field(), { key: 'ArrowRight' });
+    expect(field().value).toBe('My own');
+    window.removeEventListener('station:open-new-chat', started);
+  });
+
+  test('fits the Project whose folder the chat runs in', async () => {
+    render(home());
+    await job('Plan a small app for this weekend');
+    await pickProject(screen.getByTestId('home'), 'station');
+    await job('Explain what this project does');
+  });
+
+  test('is gone with the first chat of their own', async () => {
+    const { rerender } = render(home({ unreadPending: true }));
+    await settled();
+    await act(() => new Promise((resolve) => setTimeout(resolve, 200)));
+    // Whether there is one is not known yet.
+    noJob();
+    const task = { id: 'task', kind: 'task' } as Newcomer['workItems'][number];
+    const nightly = { ...mine[0], id: 'nightly' };
+    rerender(
+      home({
+        workItems: [task, nightly],
+        workFacts: new Map([['nightly', { startedByAutomation: true }]]),
+      }),
+    );
+    // Neither a Task nor an automation's chat is one.
+    await job('Plan a small app for this weekend');
+    rerender(home({ workItems: mine }));
+    noJob();
+    // An older one is only in the inventory.
+    rerender(home());
+    await job('Plan a small app for this weekend');
+    state.inventory = [{ id: 'long ago' }];
+    rerender(home());
+    noJob();
+  });
+
+  test('says nothing while no agent can start', async () => {
+    state.agents = [];
+    render(home());
+    await act(() => new Promise((resolve) => setTimeout(resolve, 200)));
+    noJob();
+  });
+});
+
 describe('Home and the dock start the same way', () => {
+  test('editing a nonempty Home message does not repeat setup selection', async () => {
+    const selection = vi.spyOn(selectionHooks, 'useStartSelection');
+    try {
+      render(<HomeStartComposer />);
+      const startButton = () =>
+        screen.getByRole('button', { name: 'Start' }) as HTMLButtonElement;
+      const input = screen.getByRole('textbox', {
+        name: 'What would you like done?',
+      }) as HTMLTextAreaElement;
+      fireEvent.change(input, { target: { value: 'A' } });
+      await waitFor(() => expect(startButton().disabled).toBe(false));
+      expect(selection).toHaveBeenCalled();
+      selection.mockClear();
+      for (const letter of ' draft!!') {
+        fireEvent.change(input, { target: { value: input.value + letter } });
+      }
+      expect(input.value).toBe('A draft!!');
+      const repeated = selection.mock.calls.length;
+      fireEvent.change(input, { target: { value: '' } });
+      expect(startButton().disabled).toBe(true);
+      expect(selection.mock.calls.length).toBeGreaterThan(repeated);
+      expect(repeated).toBe(0);
+    } finally {
+      selection.mockRestore();
+    }
+  });
+
   test('startup permissions show the saved account default and name its source before Start', async () => {
     state.agents = [
       {
@@ -1588,9 +2728,9 @@ describe('Home and the dock start the same way', () => {
     async (surface) => {
       state.peers = [
         {
-          environmentId: 'env-brian-media',
-          apiBase: 'https://brian-media.example.ts.net',
-          label: 'brian-media',
+          environmentId: 'env-attic-media',
+          apiBase: 'https://attic-media.example.ts.net',
+          label: 'attic-media',
           scope: 'orchestration:read orchestration:operate',
         },
       ];
@@ -1611,7 +2751,7 @@ describe('Home and the dock start the same way', () => {
         name: 'Where this work runs',
       });
       expect(
-        within(menu).getByRole('button', { name: /brian-media/ }),
+        within(menu).getByRole('button', { name: /attic-media/ }),
       ).toBeTruthy();
       const manage = within(menu).getByRole('button', { name: 'Manage fleet' });
       if (surface === 'home') {
@@ -1766,7 +2906,7 @@ describe('Home and the dock start the same way', () => {
         within(formOf(home)).getByRole('button', { name: 'Start' }),
       );
       expect(
-        screen.getByText('Station is offline. Your message is kept.'),
+        await screen.findByText('Starts when Station is ready'),
       ).toBeTruthy();
       expect(screen.queryByRole('dialog', { name: 'Choose agent' })).toBeNull();
       act(() => publishStationReachability(true));
@@ -1896,6 +3036,99 @@ describe('Home and the dock start the same way', () => {
     );
     ui.cleanupListener();
   }, 30_000);
+
+  describe('the list of Agents changes while somebody is typing', () => {
+    const NEW = { ...CODEX, slug: 'muse', name: 'Muse' } as AgentData;
+    /** Home, a message half written, and what Start hands over. */
+    const typing = async () => {
+      const client = new QueryClient();
+      const wrapper = ({ children }: { children: React.ReactNode }) => (
+        <QueryClientProvider client={client}>{children}</QueryClientProvider>
+      );
+      const home = () => (
+        <AuthorityPersistenceContext.Provider
+          value={{ status: 'verified', namespace: 'ns-1', observation: null }}
+        >
+          <div data-testid="home">
+            <HomeStartComposer />
+          </div>
+        </AuthorityPersistenceContext.Provider>
+      );
+      const taken: CustomEvent[] = [];
+      window.addEventListener('station:open-new-chat', (event) => {
+        event.preventDefault();
+        taken.push(event as CustomEvent);
+      });
+      const view = renderView(home(), { wrapper });
+      const form = () => within(formOf(screen.getByTestId('home')));
+      const field = form().getByRole('textbox', {
+        name: 'What would you like done?',
+      }) as HTMLTextAreaElement;
+      return {
+        field,
+        taken,
+        /** Closed, so that reading it takes the focus from nobody. */
+        shown: () =>
+          form().getByTestId('run-setup-trigger').getAttribute('aria-label'),
+        write: () => {
+          field.focus();
+          fireEvent.change(field, { target: { value: 'Keep typing' } });
+        },
+        list: (agents: AgentData[]) => {
+          state.agents = agents;
+          view.rerender(home());
+        },
+        start: async () => {
+          const button = form().getByRole('button', {
+            name: 'Start',
+          }) as HTMLButtonElement;
+          await waitFor(() => expect(button.disabled).toBe(false));
+          fireEvent.click(button);
+        },
+      };
+    };
+
+    test('nothing chosen: the text and the cursor stay, and Start goes to the Agent that is shown', async () => {
+      state.config = {};
+      state.agents = [CLAUDE];
+      const box = await typing();
+      expect(box.shown()).toMatch(/^Claude · Opus/);
+      box.write();
+      box.list([CODEX]);
+      await waitFor(() => expect(box.shown()).toMatch(/^Codex · /));
+      expect(box.field.isConnected).toBe(true);
+      expect(document.activeElement).toBe(box.field);
+      expect(box.field.value).toBe('Keep typing');
+      await box.start();
+      expect(box.taken).toHaveLength(1);
+      expect(box.taken[0]?.detail).toMatchObject({
+        initialPrompt: 'Keep typing',
+        selection: { agentSlug: 'codex' },
+      });
+    });
+
+    test('an Agent the person chose stays chosen when others come and go', async () => {
+      const box = await typing();
+      const home = screen.getByTestId('home');
+      fireEvent.click(agentChip(home));
+      const menu = await screen.findByRole(
+        'dialog',
+        { name: 'Choose agent' },
+        { timeout: 15_000 },
+      );
+      fireEvent.click(menu.querySelector('button[data-agent-slug="codex"]')!);
+      await waitFor(() => expect(box.shown()).toMatch(/^Codex · /));
+      box.write();
+      // The settled default is still there, first, and a new one joins.
+      box.list([CLAUDE, NEW, CODEX]);
+      expect(box.shown()).toMatch(/^Codex · /);
+      box.list([NEW, CODEX]);
+      expect(box.shown()).toMatch(/^Codex · /);
+      expect(box.field.value).toBe('Keep typing');
+      await box.start();
+      expect(box.taken.at(-1)?.detail.selection.agentSlug).toBe('codex');
+    });
+  });
 
   test('a Model chosen in the dock is remembered and is what Home names next', async () => {
     const ui = renderBoth();
@@ -2139,16 +3372,23 @@ describe('Home and the dock start the same way', () => {
   }, 30_000);
 
   // #3350 item 1, on Home: the dock names a project the list has not loaded.
-  test('Home holds its chips and Start while the bound project list loads', () => {
+  test('Home holds its chips while the bound project list loads, and Start waits for it', async () => {
     rememberProject('station');
     state.projectsLoading = true;
-    render(
+    const started = vi.fn((event: Event) => event.preventDefault());
+    window.addEventListener('station:open-new-chat', started);
+    const home = () => (
       <AuthorityPersistenceContext.Provider
-        value={{ status: 'verified', namespace: 'ns-1', observation: null }}
+        value={{
+          status: 'verified',
+          namespace: 'ns-1',
+          observation: observed('ns-1'),
+        }}
       >
         <HomeStartComposer />
-      </AuthorityPersistenceContext.Provider>,
+      </AuthorityPersistenceContext.Provider>
     );
+    const view = render(home());
     const form = screen.getByRole('form', { name: 'Start work' });
     fireEvent.change(
       within(form).getByRole('textbox', { name: 'What would you like done?' }),
@@ -2160,10 +3400,20 @@ describe('Home and the dock start the same way', () => {
         name: 'Checking which project the chat starts in',
       }),
     ).toBeTruthy();
+    // The press counts, but nothing starts in a Project nobody has read yet.
+    fireEvent.click(within(form).getByRole('button', { name: 'Start' }));
     expect(
-      (within(form).getByRole('button', { name: 'Start' }) as HTMLButtonElement)
-        .disabled,
-    ).toBe(true);
+      within(form).getByRole('button', { name: 'Starting…' }),
+    ).toBeTruthy();
+    expect(started).not.toHaveBeenCalled();
+    state.projectsLoading = false;
+    view.rerender(
+      <QueryClientProvider client={new QueryClient()}>
+        {home()}
+      </QueryClientProvider>,
+    );
+    await waitFor(() => expect(started).toHaveBeenCalledOnce());
+    window.removeEventListener('station:open-new-chat', started);
   });
 
   test('a setup action on Home hands the draft to the dock with the prompt and choices', async () => {
@@ -2183,7 +3433,11 @@ describe('Home and the dock start the same way', () => {
     window.addEventListener('station:open-new-chat', listener);
     render(
       <AuthorityPersistenceContext.Provider
-        value={{ status: 'verified', namespace: 'ns-1', observation: null }}
+        value={{
+          status: 'verified',
+          namespace: 'ns-1',
+          observation: observed('ns-1'),
+        }}
       >
         <HomeStartComposer />
       </AuthorityPersistenceContext.Provider>,
@@ -2216,7 +3470,9 @@ describe('Home and the dock start the same way', () => {
     });
     expect(handoff.detail.startWithDefault).not.toBe(true);
     // Visible: the draft says where it went, and Home no longer holds it.
-    expect(screen.getByText(/moved to the chat dock/)).toBeTruthy();
+    expect(
+      screen.getByText(/moved to the chat dock/).closest('[role="status"]'),
+    ).toBeTruthy();
     expect(
       (
         within(form).getByRole('textbox', {
@@ -2363,7 +3619,11 @@ describe('Home and the dock start the same way', () => {
     });
     render(
       <AuthorityPersistenceContext.Provider
-        value={{ status: 'verified', namespace: 'ns-1', observation: null }}
+        value={{
+          status: 'verified',
+          namespace: 'ns-1',
+          observation: observed('ns-1'),
+        }}
       >
         <HomeStartComposer />
       </AuthorityPersistenceContext.Provider>,
@@ -2381,11 +3641,14 @@ describe('Home and the dock start the same way', () => {
     const startButton = within(form).getByRole('button', {
       name: 'Start',
     }) as HTMLButtonElement;
-    expect(startButton.disabled).toBe(true);
+    // The press waits for the read that failed, and says so.
     fireEvent.click(startButton);
     expect(
-      taken.filter((event) => event.detail.selection?.context === '__global__'),
-    ).toEqual([]);
+      await within(form).findByText('Starts when Station is ready', undefined, {
+        timeout: 3_000,
+      }),
+    ).toBeTruthy();
+    expect(taken).toEqual([]);
   });
 
   // Review HIGH-1/HIGH-2: Home's draft is never lost.
@@ -2470,12 +3733,11 @@ describe('Home and the dock start the same way', () => {
         ['Dock request', formOf(ui.dock())],
       ] as const;
       for (const [text, form] of surfaces) {
-        fireEvent.change(
-          within(form).getByRole('textbox', {
-            name: 'What would you like done?',
-          }),
-          { target: { value: text } },
-        );
+        const field = within(form).getByRole('textbox', {
+          name: 'What would you like done?',
+        });
+        fireEvent.change(field, { target: { value: 'Earlier draft' } });
+        fireEvent.change(field, { target: { value: text } });
         await copyLinkFrom(form);
         await waitFor(() => expect(copied).toHaveLength(1));
         const url = new URL(copied.pop()!);
@@ -2500,7 +3762,11 @@ describe('Home and the dock start the same way', () => {
       const before = stored();
       render(
         <AuthorityPersistenceContext.Provider
-          value={{ status: 'verified', namespace: 'ns-1', observation: null }}
+          value={{
+            status: 'verified',
+            namespace: 'ns-1',
+            observation: observed('ns-1'),
+          }}
         >
           <NewChatModal
             startSurface
@@ -2645,7 +3911,9 @@ describe('Home and the dock start the same way', () => {
       fireEvent.change(field(), { target: { value: 'Keep this' } });
       await handOffSkills();
       expect(field().value).toBe('');
-      expect(screen.getByText(/moved to the chat dock/)).toBeTruthy();
+      expect(
+        screen.getByText(/moved to the chat dock/).closest('[role="status"]'),
+      ).toBeTruthy();
       act(() => taken.at(-1)!.detail.onClosed('dismissed'));
       expect(field().value).toBe('Keep this');
       window.removeEventListener('station:open-new-chat', dock);
@@ -2764,17 +4032,22 @@ describe('Home and the dock start the same way', () => {
             ).toBeTruthy(),
           );
           if (timing === 'late') {
-            expect(field().value).toBe('');
+            // What was typed before Home was left is there again (its writer's).
+            expect(field().value).toBe(sameAuthority ? 'A_NEW_UNSENT' : '');
             act(() => returnA('dismissed', 'A_DOCK_EDITED'));
           }
           console.info(
             `[Home authority reproduction] ${target}/${timing}: accepted A handoff; ${timing === 'before' ? 'A held before remount' : 'A callback delivered after target mount'}; target form and Agent ready`,
           );
-          if (sameAuthority) {
-            expect(field().value).toBe('A_DOCK_EDITED');
+          // Neither text of A is lost: the later one is in the box.
+          const bothOfA = () => {
+            expect(field().value).toBe('A_NEW_UNSENT');
             expect(
-              screen.queryByRole('group', { name: 'Earlier draft' }),
-            ).toBeNull();
+              screen.getByRole('group', { name: 'Earlier draft' }).textContent,
+            ).toContain('A_DOCK_EDITED');
+          };
+          if (sameAuthority) {
+            bothOfA();
             console.info(
               `[Home authority reproduction] same-authority/${timing}: preserved A_DOCK_EDITED`,
             );
@@ -2785,7 +4058,7 @@ describe('Home and the dock start the same way', () => {
             screen.queryByRole('group', { name: 'Earlier draft' }),
           ).toBeNull();
           expect(
-            screen.queryByText(/A_PRIVATE_ORIGINAL|A_DOCK_EDITED/),
+            screen.queryByText(/A_PRIVATE_ORIGINAL|A_DOCK_EDITED|A_NEW_UNSENT/),
           ).toBeNull();
           expect(taken).toHaveLength(1);
           fireEvent.change(field(), { target: { value: 'B_ONLY_NEW' } });
@@ -2797,7 +4070,7 @@ describe('Home and the dock start the same way', () => {
           mounted = undefined;
           activate('authority-A');
           mounted = renderHome('authority-A');
-          expect(field().value).toBe('A_DOCK_EDITED');
+          bothOfA();
         } finally {
           mounted?.unmount();
           window.removeEventListener('station:open-new-chat', accept);
@@ -2885,6 +4158,33 @@ describe('Home and the dock start the same way', () => {
       expect(field().value).toBe('');
       await handOffSkills();
       expect(field().value).toBe('Draft A');
+    });
+
+    test('a draft returned while a chat hides Home waits behind the newer message', async () => {
+      const { taken, closed } = dismissingDock();
+      state.activeChat = 'chat-1';
+      render(<HomeWithDockToggle />);
+      fireEvent.change(field(), { target: { value: 'Earlier' } });
+      await handOffSkills();
+      fireEvent.change(field(), { target: { value: 'New' } });
+      fireEvent.change(field(), { target: { value: 'New work' } });
+      const toggle = screen.getByRole('button', { name: 'Toggle dock' });
+      fireEvent.click(toggle);
+      expect(screen.queryByRole('form', { name: 'Start work' })).toBeNull();
+      const draft = taken.at(-1)!;
+      closed.add(draft);
+      act(() => draft.detail.onClosed('dismissed', 'Earlier, edited in dock'));
+      expect(screen.queryByRole('form', { name: 'Start work' })).toBeNull();
+      fireEvent.click(toggle);
+      expect(field().value).toBe('New work');
+      const restore = () =>
+        fireEvent.click(
+          screen.getByRole('button', { name: 'Restore your earlier draft' }),
+        );
+      restore();
+      expect(field().value).toBe('Earlier, edited in dock');
+      restore();
+      expect(field().value).toBe('New work');
     });
 
     // Review round 3 M1: a dismissed Start whose field moved on keeps the
@@ -3213,18 +4513,58 @@ describe('Home and the dock start the same way', () => {
     // Only the text that was sent leaves the field: words typed while the
     // start was pending stay.
     test('text typed while a start is pending survives the start', async () => {
-      const taken: CustomEvent[] = [];
-      window.addEventListener('station:open-new-chat', (event) => {
-        event.preventDefault();
-        taken.push(event as CustomEvent);
-      });
+      const { taken } = dismissingDock();
       renderHome();
       fireEvent.change(field(), { target: { value: 'First' } });
       await waitFor(() => expect(startButton().disabled).toBe(false));
+      fireEvent.change(field(), { target: { value: 'First, ready to send' } });
       fireEvent.click(startButton());
+      expect(taken.at(-1)!.detail.initialPrompt).toBe('First, ready to send');
       fireEvent.change(field(), { target: { value: 'First, and then more' } });
+      fireEvent.change(field(), {
+        target: { value: 'First, and then more while waiting' },
+      });
       act(() => taken.at(-1)!.detail.onClosed('started'));
-      expect(field().value).toBe('First, and then more');
+      expect(field().value).toBe('First, and then more while waiting');
+    });
+
+    test('late dictation joins the latest edit before send and while a start is pending', async () => {
+      const { taken } = dismissingDock();
+      const words = {
+        finish: (_text: string) => {
+          throw new Error('Dictation has not started');
+        },
+      };
+      const mic = vi
+        .spyOn(speech, 'useOptionalSTT')
+        .mockImplementation(useDraftMic.bind(null, words));
+      try {
+        renderHome();
+        const dictate = () =>
+          screen.findByRole('button', { name: 'Dictate message' });
+        fireEvent.change(field(), { target: { value: 'Review' } });
+        fireEvent.click(await dictate());
+        expect(
+          screen.getByRole('button', { name: 'Discard recording' }),
+        ).toBeTruthy();
+        fireEvent.change(field(), { target: { value: 'Review the latest' } });
+        act(() => words.finish('changes'));
+        expect(field().value).toBe('Review the latest changes');
+        fireEvent.click(startButton());
+        expect(taken.at(-1)!.detail.initialPrompt).toBe(
+          'Review the latest changes',
+        );
+        fireEvent.click(await dictate());
+        expect(
+          screen.getByRole('button', { name: 'Discard recording' }),
+        ).toBeTruthy();
+        fireEvent.change(field(), { target: { value: 'Next, check' } });
+        act(() => words.finish('the tests'));
+        act(() => taken.at(-1)!.detail.onClosed('started'));
+        expect(field().value).toBe('Next, check the tests');
+      } finally {
+        mic.mockRestore();
+      }
     });
 
     // Second review F3: what comes back is the dock's edited text, not the
@@ -3269,7 +4609,11 @@ test("the dock's draft reports its text as it changes, so a dismissal can return
   const onDraftChange = vi.fn();
   render(
     <AuthorityPersistenceContext.Provider
-      value={{ status: 'verified', namespace: 'ns-1', observation: null }}
+      value={{
+        status: 'verified',
+        namespace: 'ns-1',
+        observation: observed('ns-1'),
+      }}
     >
       <NewChatModal
         projectIconBySlug={new Map()}
@@ -3339,7 +4683,11 @@ test('the phone project sheet traps Tab and Escape returns to the project button
   try {
     render(
       <AuthorityPersistenceContext.Provider
-        value={{ status: 'verified', namespace: 'ns-1', observation: null }}
+        value={{
+          status: 'verified',
+          namespace: 'ns-1',
+          observation: observed('ns-1'),
+        }}
       >
         <NewChatModal
           projectIconBySlug={new Map()}
@@ -3427,7 +4775,11 @@ describe("the dock's New chat is a draft, not a dialog", () => {
       const [open, setOpen] = useState(false);
       return (
         <AuthorityPersistenceContext.Provider
-          value={{ status: 'verified', namespace: 'ns-1', observation: null }}
+          value={{
+            status: 'verified',
+            namespace: 'ns-1',
+            observation: observed('ns-1'),
+          }}
         >
           <button type="button" onClick={() => setOpen(true)}>
             Open draft
@@ -3488,7 +4840,11 @@ describe("the dock's New chat is a draft, not a dialog", () => {
       setInView = setHistoryActive;
       return (
         <AuthorityPersistenceContext.Provider
-          value={{ status: 'verified', namespace: 'ns-1', observation: null }}
+          value={{
+            status: 'verified',
+            namespace: 'ns-1',
+            observation: observed('ns-1'),
+          }}
         >
           <NewChatModal
             projectIconBySlug={new Map()}
@@ -3528,7 +4884,11 @@ describe("the dock's New chat is a draft, not a dialog", () => {
       const [open, setOpen] = useState(false);
       return (
         <AuthorityPersistenceContext.Provider
-          value={{ status: 'verified', namespace: 'ns-1', observation: null }}
+          value={{
+            status: 'verified',
+            namespace: 'ns-1',
+            observation: observed('ns-1'),
+          }}
         >
           <button type="button" onClick={() => setOpen(true)}>
             Open draft
@@ -3595,7 +4955,11 @@ describe("the dock's New chat is a draft, not a dialog", () => {
   test('a refused drop says why, and the next drag clears it', async () => {
     render(
       <AuthorityPersistenceContext.Provider
-        value={{ status: 'verified', namespace: 'ns-1', observation: null }}
+        value={{
+          status: 'verified',
+          namespace: 'ns-1',
+          observation: observed('ns-1'),
+        }}
       >
         <NewChatModal
           projectIconBySlug={new Map()}
@@ -3972,7 +5336,7 @@ test('start setup names the requested effort on the trigger and the Model row', 
   const trigger = screen.getByTestId('run-setup-trigger');
   expect(
     trigger.querySelector('.composer-run-control__label')?.textContent,
-  ).toBe('Opus · High');
+  ).toBe('Claude Code · Opus · High');
   fireEvent.click(trigger);
   expect(
     screen.getByRole('button', {
@@ -4008,4 +5372,827 @@ test('start setup names the known Agent when its model is not reported', () => {
       name: 'Agent & model: Claude, Not reported',
     }).textContent,
   ).toContain('Not reported');
+});
+
+describe('a Start pressed before Station is ready goes on without its page', () => {
+  const WAITS = 'Starts when Station is ready';
+  type Shown = { home: boolean; namespace?: string };
+  /** The app: Home or another page, and what goes on behind either. */
+  function App({ home, namespace = 'ns-1' }: Shown) {
+    return (
+      <AuthorityPersistenceContext.Provider
+        value={{
+          status: 'verified',
+          namespace,
+          observation: observed(namespace),
+        }}
+      >
+        {home ? <HomeStartComposer /> : <h1>Tasks</h1>}
+        <WaitingStarts />
+      </AuthorityPersistenceContext.Provider>
+    );
+  }
+  function open() {
+    // A Project whose list has not been read: Station is not ready.
+    rememberProject('station');
+    state.projectsLoading = true;
+    const taken: Array<Partial<NewChatIntent & BackgroundStart>> = [];
+    const listener = (event: Event) => {
+      event.preventDefault();
+      taken.push((event as CustomEvent<NewChatIntent>).detail);
+    };
+    window.addEventListener('station:open-new-chat', listener);
+    stops.push(onBackgroundStart((detail) => void taken.push(detail)));
+    const client = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+    const app = (shown: Shown) => (
+      <QueryClientProvider client={client}>
+        <App {...shown} />
+      </QueryClientProvider>
+    );
+    const view = renderView(app({ home: true }));
+    return {
+      taken,
+      show: (shown: Shown) => view.rerender(app(shown)),
+      /** Everything Station had to say arrives. */
+      answer: (shown: Shown) => {
+        state.projectsLoading = false;
+        view.rerender(app(shown));
+      },
+    };
+  }
+  const field = () =>
+    screen.getByRole<HTMLTextAreaElement>('textbox', {
+      name: 'What would you like done?',
+    });
+  function press(text = 'List the free berths') {
+    fireEvent.change(field(), { target: { value: text } });
+    fireEvent.paste(field(), {
+      clipboardData: {
+        files: [new File(['plan'], 'berths.txt', { type: 'text/plain' })],
+        items: [],
+      },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Start' }));
+  }
+  const stops: Array<() => void> = [];
+  afterEach(() => {
+    for (const stop of stops.splice(0)) stop();
+  });
+  // The part that goes on without the page is loaded after the first view.
+  beforeAll(async () => {
+    rememberProject('station');
+    state.agents = [CLAUDE, CODEX];
+    open();
+    fireEvent.change(field(), { target: { value: 'Warm up' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Start' }));
+    await screen.findByText(WAITS, undefined, { timeout: 15_000 });
+    cleanup();
+    for (const stop of stops.splice(0)) stop();
+  }, 20_000);
+  const settle = () => act(() => new Promise((done) => setTimeout(done, 50)));
+
+  test('it starts once, with its files, and moves nothing', async () => {
+    const app = open();
+    press();
+    app.show({ home: false });
+    await settle();
+    expect(app.taken).toHaveLength(0);
+    app.answer({ home: false });
+    // Its code is loaded now, for the first time.
+    await waitFor(() => expect(app.taken).toHaveLength(1), { timeout: 10_000 });
+    const [intent] = app.taken;
+    expect(intent.startWithDefault).toBeUndefined();
+    expect(intent.start?.selection).toMatchObject({
+      agent: { slug: 'claude' },
+      initialMessage: 'List the free berths',
+      sendInitialMessage: true,
+    });
+    expect(
+      intent.start?.selection.initialFiles?.map(({ name }) => name),
+    ).toEqual(['berths.txt']);
+    // Nobody can start it again while the dock opens the chat.
+    app.show({ home: true });
+    await settle();
+    expect(field().value).toBe('');
+    act(() => intent.sender?.onOpened?.());
+    await settle();
+    expect(app.taken).toHaveLength(1);
+    expect(state.setDockState).not.toHaveBeenCalled();
+    expect(state.navigate).not.toHaveBeenCalled();
+    expect(field().value).toBe('');
+    expect(JSON.stringify({ ...localStorage })).not.toContain('free berths');
+  });
+
+  test('back on Home before that, the box still waits, with Cancel', async () => {
+    const app = open();
+    press();
+    app.show({ home: false });
+    await settle();
+    app.show({ home: true });
+    expect(
+      await screen.findByText(WAITS, undefined, { timeout: 2_000 }),
+    ).toBeTruthy();
+    expect(field().value).toBe('List the free berths');
+    expect(screen.getByText('berths.txt')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    app.answer({ home: true });
+    app.show({ home: false });
+    await settle();
+    expect(app.taken).toHaveLength(0);
+  });
+
+  test('back on Home, Station’s answer starts it once and shows the chat', async () => {
+    const app = open();
+    press();
+    app.show({ home: false });
+    await settle();
+    app.show({ home: true });
+    await settle();
+    app.answer({ home: true });
+    await waitFor(() => expect(app.taken).toHaveLength(1));
+    expect(app.taken[0].startWithDefault).toBe(true);
+    await settle();
+    expect(app.taken).toHaveLength(1);
+  });
+
+  test('another chat opened over Home keeps its place', async () => {
+    const app = open();
+    press();
+    await settle();
+    state.dockOpen = true;
+    state.activeChat = 'chat-7';
+    app.answer({ home: true });
+    await waitFor(() => expect(app.taken).toHaveLength(1));
+    expect(app.taken[0].start).toBeTruthy();
+    expect(state.setDockState).not.toHaveBeenCalled();
+    act(() => app.taken[0].sender?.onOpened?.());
+    state.dockOpen = false;
+    app.show({ home: true });
+    expect(field().value).toBe('');
+  });
+
+  test('a start that no chat came of is on Home again, and says so', async () => {
+    const app = open();
+    press();
+    app.show({ home: false });
+    app.answer({ home: false });
+    await waitFor(() => expect(app.taken).toHaveLength(1));
+    // Ready the moment the page was left: still no chat in front of them.
+    expect(app.taken[0].start).toBeTruthy();
+    act(() => app.taken[0].sender?.onResult('not-sent'));
+    await settle();
+    app.show({ home: true });
+    await waitFor(() => expect(field().value).toBe('List the free berths'));
+    expect(screen.getByText('berths.txt')).toBeTruthy();
+    await settle();
+    expect(app.taken).toHaveLength(1);
+  });
+
+  test('another Station gets neither the start nor the message', async () => {
+    const app = open();
+    press();
+    app.show({ home: false });
+    await settle();
+    app.answer({ home: false, namespace: 'ns-2' });
+    await settle();
+    app.show({ home: true, namespace: 'ns-2' });
+    await settle();
+    expect(app.taken).toHaveLength(0);
+    expect(field().value).toBe('');
+    app.show({ home: false });
+    app.show({ home: true });
+    await waitFor(() => expect(field().value).toBe('List the free berths'));
+    expect(screen.getByText('Not started. Your message is kept.')).toBeTruthy();
+    expect(app.taken).toHaveLength(0);
+  });
+
+  test('after a reload it still goes where it was pressed for', async () => {
+    const app = open();
+    state.projectsLoading = false;
+    app.show({ home: true });
+    const form = formOf(document.body);
+    fireEvent.click(agentChip(document.body));
+    const menu = await screen.findByRole(
+      'dialog',
+      { name: 'Choose agent' },
+      { timeout: 15_000 },
+    );
+    fireEvent.click(
+      menu.querySelector<HTMLButtonElement>('button[data-agent-slug="codex"]')!,
+    );
+    act(() => publishStationReachability(false));
+    press();
+    await settle();
+    expect(form.textContent).toContain('GPT 5.4');
+    // The next window remembers no choice but the one with the message.
+    cleanup();
+    resetWaitingStartsForTests();
+    closeWindowForTests();
+    resetStartChoicesForTests();
+    act(() => publishStationReachability(true));
+    for (const key of Object.keys(localStorage))
+      if (!key.startsWith('station-start-text:')) localStorage.removeItem(key);
+    const taken: NewChatIntent[] = [];
+    const listener = (event: Event) => {
+      event.preventDefault();
+      taken.push((event as CustomEvent<NewChatIntent>).detail);
+    };
+    window.addEventListener('station:open-new-chat', listener);
+    renderHomeUnder('ns-1');
+    await waitFor(() => expect(field().value).toBe('List the free berths'));
+    await waitFor(() =>
+      expect(projectChip(document.body).textContent).toContain('Station'),
+    );
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Start without it' }),
+    );
+    await waitFor(() => expect(taken).toHaveLength(1));
+    expect(taken[0].selection).toMatchObject({
+      context: 'station',
+      agentSlug: 'codex',
+    });
+  });
+
+  /** After an outage Station reads its lists again. */
+  const listReadAgain = () => {
+    state.agentUpdatedAt = Date.now() + 1;
+  };
+
+  test('the Agent it was pressed for is gone: no other one gets the message', async () => {
+    const app = open();
+    state.projectsLoading = false;
+    app.show({ home: true });
+    act(() => publishStationReachability(false));
+    press();
+    state.agents = [CODEX];
+    listReadAgain();
+    act(() => publishStationReachability(true));
+    app.show({ home: true });
+    // Back at once, so the list may still open by itself.
+    expect(
+      await screen.findByRole('dialog', { name: 'Choose agent' }),
+    ).toBeTruthy();
+    expect(screen.getByText(/^Claude isn't available any more/)).toBeTruthy();
+    await settle();
+    expect(app.taken).toHaveLength(0);
+    expect(field().value).toBe('List the free berths');
+  });
+
+  test('after a longer wait no list opens by itself: the box says who is missing', async () => {
+    const app = open();
+    state.projectsLoading = false;
+    app.show({ home: true });
+    act(() => publishStationReachability(false));
+    press();
+    await settle();
+    const now = vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 5_000);
+    try {
+      state.agents = [CODEX];
+      listReadAgain();
+      act(() => publishStationReachability(true));
+      app.show({ home: true });
+      await screen.findByText(/^Claude isn't available any more/);
+      await settle();
+      expect(screen.queryByRole('dialog', { name: 'Choose agent' })).toBeNull();
+      expect(app.taken).toHaveLength(0);
+      expect(field().value).toBe('List the free berths');
+    } finally {
+      now.mockRestore();
+    }
+    // The next press asks.
+    fireEvent.click(screen.getByRole('button', { name: 'Start' }));
+    expect(
+      await screen.findByRole('dialog', { name: 'Choose agent' }),
+    ).toBeTruthy();
+    expect(app.taken).toHaveLength(0);
+  });
+
+  test('no Agent is left at all: one sentence says it, on the box', async () => {
+    const app = open();
+    state.projectsLoading = false;
+    app.show({ home: true });
+    act(() => publishStationReachability(false));
+    press();
+    state.agents = [];
+    listReadAgain();
+    act(() => publishStationReachability(true));
+    app.show({ home: true });
+    const said = await screen.findAllByText(/^Claude isn't available any more/);
+    expect(said).toHaveLength(1);
+    expect(screen.queryByText(/previous Agent is no longer/)).toBeNull();
+    await settle();
+    expect(app.taken).toHaveLength(0);
+  });
+
+  test('a second window leaves a waiting message to the first', async () => {
+    open();
+    press();
+    await settle();
+    cleanup();
+    resetWaitingStartsForTests();
+    const key = Object.keys(localStorage).find((name) =>
+      name.startsWith('station-start-text:v1:'),
+    );
+    if (!key) throw new Error('The first window kept nothing.');
+    closeWindowForTests();
+    const other = new BroadcastChannel('station-start-text');
+    onTestFinished(() => other.close());
+    const asked = vi.fn();
+    other.onmessage = ({ data }) => {
+      if (data.here) return;
+      asked(data.key);
+      other.postMessage({ key: data.key, here: true });
+    };
+    const app = open();
+    app.answer({ home: true });
+    await waitFor(() => expect(asked).toHaveBeenCalled());
+    await act(() => new Promise((done) => setTimeout(done, 500)));
+    expect(field().value).toBe('');
+    expect(app.taken).toHaveLength(0);
+    expect(localStorage.getItem(key)).toBeTruthy();
+  });
+
+  test('a closed window ends the wait and keeps the message', async () => {
+    open();
+    press();
+    await settle();
+    const kept = { ...localStorage };
+    cleanup();
+    // The next window: nothing of this page is left but its storage.
+    resetWaitingStartsForTests();
+    closeWindowForTests();
+    localStorage.clear();
+    for (const [key, value] of Object.entries(kept))
+      localStorage.setItem(key, value as string);
+    const app = open();
+    app.answer({ home: true });
+    await waitFor(() => expect(field().value).toBe('List the free berths'));
+    // The file did not outlive its window, so nothing starts without it.
+    const gone = 'Not started. “berths.txt” is no longer attached.';
+    expect(await screen.findByText(gone)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Start' }));
+    fireEvent.change(field(), { target: { value: 'List every berth' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Start' }));
+    await settle();
+    expect(app.taken).toHaveLength(0);
+    expect(screen.getByText(gone)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Start without it' }));
+    await waitFor(() => expect(app.taken).toHaveLength(1));
+    expect(app.taken[0].initialPrompt).toBe('List every berth');
+    await settle();
+    expect(app.taken).toHaveLength(1);
+  });
+});
+
+describe('what is typed to start a chat survives a reload', () => {
+  const field = (root: HTMLElement = document.body) =>
+    within(root).getByRole<HTMLTextAreaElement>('textbox', {
+      name: 'What would you like done?',
+    });
+  const write = (value: string, root?: HTMLElement) =>
+    fireEvent.change(field(root), { target: { value } });
+  /** Longer than the pause after which it is written down. */
+  const pause = () => act(() => new Promise((done) => setTimeout(done, 450)));
+  /** The window is loaded again: only its storage is left. */
+  const reload = async () => {
+    await pause();
+    cleanup();
+    resetWaitingStartsForTests();
+    closeWindowForTests();
+    resetStartChoicesForTests();
+  };
+  const kept = () =>
+    Object.keys(localStorage).filter((key) =>
+      key.startsWith('station-start-text:v1:'),
+    );
+  const under = (namespace: string | null, box: React.ReactNode) => (
+    <AuthorityPersistenceContext.Provider
+      value={{
+        status: namespace ? 'verified' : 'unavailable',
+        namespace,
+        observation: namespace ? observed(namespace) : null,
+      }}
+    >
+      {box}
+    </AuthorityPersistenceContext.Provider>
+  );
+  const newChat = (onSelect = vi.fn()) => (
+    <NewChatModal
+      startSurface
+      agents={state.agents as AgentData[]}
+      projects={state.projects as ProjectMetadata[]}
+      projectBindable
+      projectIconBySlug={new Map()}
+      onSelect={onSelect}
+      onClose={vi.fn()}
+    />
+  );
+  const boxes = [
+    ['Home', () => <HomeStartComposer />],
+    ['New chat', () => newChat()],
+  ] as const;
+  // Loaded after the first view, for the first time here.
+  const slow = { timeout: 10_000 };
+
+  test.each(boxes)(
+    '%s: the text is there again, without a word',
+    async (_name, box) => {
+      render(under('ns-1', box()));
+      write('List the free berths');
+      await waitFor(() => expect(kept()).toHaveLength(1), slow);
+      write('List the free berths for Saturday');
+      await reload();
+      render(under('ns-1', box()));
+      await waitFor(
+        () => expect(field().value).toBe('List the free berths for Saturday'),
+        slow,
+      );
+      await pause();
+      expect(screen.queryByText(/Not started|no longer/)).toBeNull();
+      expect(kept()).toHaveLength(1);
+      // Deleted by hand: nothing comes back.
+      write('');
+      await reload();
+      expect(kept()).toHaveLength(0);
+    },
+  );
+
+  test.each(boxes)(
+    '%s: somebody else finds an empty box, the writer finds the text',
+    async (_name, box) => {
+      render(under('ns-1', box()));
+      write('Only for me');
+      await waitFor(() => expect(kept()).toHaveLength(1), slow);
+      await reload();
+      render(under('ns-2', box()));
+      await pause();
+      expect(field().value).toBe('');
+      await reload();
+      render(under('ns-1', box()));
+      await waitFor(() => expect(field().value).toBe('Only for me'), slow);
+    },
+  );
+
+  test.each([
+    ['at once', async () => {}],
+    ['after a while', pause],
+  ])(
+    'signing in as somebody else without a reload empties the box, too (%s)',
+    async (_, meanwhile) => {
+      const view = render(under('ns-1', <HomeStartComposer />));
+      write('Only for me');
+      fireEvent.paste(field(), {
+        clipboardData: { files: [new File(['a'], 'plan.md')], items: [] },
+      });
+      await waitFor(() => expect(kept()).toHaveLength(1), slow);
+      const show = (namespace: string | null) =>
+        view.rerender(
+          <QueryClientProvider client={new QueryClient()}>
+            {under(namespace, <HomeStartComposer />)}
+          </QueryClientProvider>,
+        );
+      show(null);
+      await meanwhile();
+      show('ns-2');
+      await waitFor(() => expect(field().value).toBe(''));
+      await pause();
+      expect(field().value).toBe('');
+      expect(screen.queryByText('plan.md')).toBeNull();
+      // Nothing of it was written down for the next person.
+      expect(kept()).toHaveLength(1);
+      show('ns-1');
+      await waitFor(() => expect(field().value).toBe('Only for me'), slow);
+      expect(screen.getByText('plan.md')).toBeTruthy();
+    },
+  );
+
+  test('once its chat has started, a reload brings nothing back', async () => {
+    const ui = renderBoth(undefined, { only: 'home' });
+    write('Start this');
+    await waitFor(() => expect(kept()).toHaveLength(1), slow);
+    fireEvent.click(screen.getByRole('button', { name: 'Start' }));
+    act(() => ui.starts.at(-1)!.detail.onClosed('started'));
+    await reload();
+    expect(kept()).toHaveLength(0);
+    ui.cleanupListener();
+  });
+
+  test('a file that is gone is named, and only that', async () => {
+    render(under('ns-1', <HomeStartComposer />));
+    write('Check the plan');
+    fireEvent.paste(field(), {
+      clipboardData: { files: [new File(['a'], 'plan.md')], items: [] },
+    });
+    await waitFor(() => expect(kept()).toHaveLength(1), slow);
+    await reload();
+    render(under('ns-1', <HomeStartComposer />));
+    expect(
+      await screen.findByText(
+        '“plan.md” is no longer attached.',
+        undefined,
+        slow,
+      ),
+    ).toBeTruthy();
+    expect(field().value).toBe('Check the plan');
+  });
+
+  test('another window gets the last text only, and no older one after it', async () => {
+    // Three windows, closed one after the other.
+    for (const text of ['Monday', 'Tuesday', 'Wednesday']) {
+      sessionStorage.clear();
+      render(under('ns-1', <HomeStartComposer />));
+      await pause();
+      write(text);
+      await pause();
+      cleanup();
+      resetWaitingStartsForTests();
+      closeWindowForTests();
+    }
+    expect(kept().length).toBeGreaterThan(0);
+    sessionStorage.clear();
+    const ui = renderBoth(undefined, { only: 'home' });
+    await waitFor(() => expect(field().value).toBe('Wednesday'), slow);
+    fireEvent.click(screen.getByRole('button', { name: 'Start' }));
+    act(() => ui.starts.at(-1)!.detail.onClosed('started'));
+    ui.cleanupListener();
+    // Home again in this window, and in a new one.
+    cleanup();
+    render(under('ns-1', <HomeStartComposer />));
+    await pause();
+    expect(field().value).toBe('');
+    await reload();
+    sessionStorage.clear();
+    render(under('ns-1', <HomeStartComposer />));
+    await pause();
+    expect(field().value).toBe('');
+  });
+
+  test.each([
+    ['a day', 25, 'another window', '', 1],
+    ['a day', 25, 'the same tab', 'Written long ago', 1],
+    ['a week', 24 * 8, 'another window', '', 0],
+  ])(
+    'older than %s (%i hours), in %s',
+    async (_age, hours, window_, shown, left) => {
+      render(under('ns-1', <HomeStartComposer />));
+      write('Written long ago');
+      await waitFor(() => expect(kept()).toHaveLength(1), slow);
+      await reload();
+      const [key] = kept();
+      const old = JSON.parse(localStorage.getItem(key!)!);
+      localStorage.setItem(
+        key!,
+        JSON.stringify({ ...old, at: Date.now() - hours * 3_600_000 }),
+      );
+      if (window_ === 'another window') sessionStorage.clear();
+      render(under('ns-1', <HomeStartComposer />));
+      await pause();
+      expect(field().value).toBe(shown);
+      expect(kept()).toHaveLength(left);
+    },
+  );
+
+  test('a window that dies while it takes a text over leaves it there', async () => {
+    render(under('ns-1', <HomeStartComposer />));
+    write('Still there');
+    await waitFor(() => expect(kept()).toHaveLength(1), slow);
+    await reload();
+    // At every moment of taking it over, the text is in the storage.
+    render(under('ns-1', <HomeStartComposer />));
+    for (let look = 0; look < 25 && field().value === ''; look += 1) {
+      expect(
+        kept().map((key) => JSON.parse(localStorage.getItem(key)!).text),
+      ).toEqual(['Still there']);
+      await act(() => new Promise((done) => setTimeout(done, 20)));
+    }
+    expect(field().value).toBe('Still there');
+  });
+
+  test('two windows that take the same text at once: one of them gets it', async () => {
+    render(under('ns-1', <HomeStartComposer />));
+    write('Only once');
+    await waitFor(() => expect(kept()).toHaveLength(1), slow);
+    await reload();
+    sessionStorage.clear();
+    const [key] = kept();
+    const before = JSON.parse(localStorage.getItem(key!)!).by;
+    render(under('ns-1', <HomeStartComposer />));
+    // The other one writes its name right after ours.
+    await waitFor(
+      () => {
+        const now = JSON.parse(localStorage.getItem(key!)!);
+        expect(now.by).not.toBe(before);
+        localStorage.setItem(
+          key!,
+          JSON.stringify({ ...now, by: 'the other window' }),
+        );
+      },
+      { interval: 5, timeout: 2_000 },
+    );
+    await pause();
+    expect(field().value).toBe('');
+    expect(JSON.parse(localStorage.getItem(key!)!).by).toBe('the other window');
+  });
+
+  test.each(boxes)(
+    '%s: a text the device has no room for says so until it fits',
+    async (_name, box) => {
+      const setItem = Storage.prototype.setItem;
+      const full = vi
+        .spyOn(Storage.prototype, 'setItem')
+        .mockImplementation(function (this: Storage, key, value) {
+          if (value.length > 50_000)
+            throw new DOMException('no room', 'QuotaExceededError');
+          setItem.call(this, key, value);
+        });
+      try {
+        render(under('ns-1', box()));
+        write('a line of the log '.repeat(4_000));
+        await screen.findByText(/A reload would lose this text/, {}, slow);
+        expect(kept()).toHaveLength(0);
+        write('Only the last line');
+        await waitFor(() => expect(kept()).toHaveLength(1), slow);
+        await waitFor(() =>
+          expect(screen.queryByText(/A reload would lose/)).toBeNull(),
+        );
+      } finally {
+        full.mockRestore();
+      }
+    },
+  );
+
+  test.each(boxes)(
+    '%s: a box that is built twice while the page loads has the text',
+    async (_name, box) => {
+      render(under('ns-1', box()));
+      write('List the free berths');
+      await waitFor(() => expect(kept()).toHaveLength(1), slow);
+      await reload();
+      // The first one goes at different moments: with and without the text.
+      for (const shown of [false, true, true]) {
+        const { unmount } = render(under('ns-1', box()));
+        if (shown)
+          await waitFor(
+            () => expect(field().value).toBe('List the free berths'),
+            slow,
+          );
+        unmount();
+      }
+      render(under('ns-1', box()));
+      await waitFor(
+        () => expect(field().value).toBe('List the free berths'),
+        slow,
+      );
+      await pause();
+      expect(kept()).toHaveLength(1);
+    },
+  );
+
+  test('two boxes at once: the second one has the text when the first one goes', async () => {
+    render(under('ns-1', newChat()));
+    write('List the free berths');
+    await waitFor(() => expect(kept()).toHaveLength(1), slow);
+    await reload();
+    const first = render(under('ns-1', newChat()));
+    await waitFor(
+      () => expect(field(first.container).value).toBe('List the free berths'),
+      slow,
+    );
+    const second = render(under('ns-1', newChat()));
+    await pause();
+    expect(field(second.container).value).toBe('');
+    first.unmount();
+    await waitFor(
+      () => expect(field(second.container).value).toBe('List the free berths'),
+      slow,
+    );
+    expect(kept()).toHaveLength(1);
+  });
+
+  test('a text written for no Project is found on a Project’s page, not the other way round', async () => {
+    const dock = (slug?: string) => (
+      <NewChatModal
+        startSurface
+        activeProjectSlug={slug}
+        agents={state.agents as AgentData[]}
+        projects={state.projects as ProjectMetadata[]}
+        projectBindable
+        projectIconBySlug={new Map()}
+        onSelect={vi.fn()}
+        onClose={vi.fn()}
+      />
+    );
+    const project = (state.projects as ProjectMetadata[])[0].slug;
+    render(under('ns-1', dock()));
+    write('Written for no Project');
+    await waitFor(() => expect(kept()).toHaveLength(1), slow);
+    await reload();
+    render(under('ns-1', dock(project)));
+    await waitFor(
+      () => expect(field().value).toBe('Written for no Project'),
+      slow,
+    );
+    await pause();
+    expect(kept()).toHaveLength(1);
+    expect(screen.getByText('No project')).toBeTruthy();
+    // It was only shown there: back outside the Project it is where it was.
+    await reload();
+    render(under('ns-1', dock()));
+    await waitFor(
+      () => expect(field().value).toBe('Written for no Project'),
+      slow,
+    );
+    expect(kept()).toHaveLength(1);
+    // Deleted on the Project's page, it is gone in both.
+    await reload();
+    render(under('ns-1', dock(project)));
+    await waitFor(
+      () => expect(field().value).toBe('Written for no Project'),
+      slow,
+    );
+    write('');
+    await pause();
+    expect(kept()).toHaveLength(0);
+  });
+
+  test('a window that said it goes away has its text back without asking around', async () => {
+    render(under('ns-1', <HomeStartComposer />));
+    write('Typed right before the reload');
+    window.dispatchEvent(new Event('pagehide'));
+    const [key] = kept();
+    const left = localStorage.getItem(key)!;
+    cleanup();
+    // A real page is gone by now: it writes nothing more.
+    localStorage.setItem(key, left);
+    resetWaitingStartsForTests();
+    closeWindowForTests();
+    const asked = vi.fn();
+    const other = new BroadcastChannel('station-start-text');
+    other.onmessage = asked;
+    render(under('ns-1', <HomeStartComposer />));
+    await waitFor(
+      () => expect(field().value).toBe('Typed right before the reload'),
+      slow,
+    );
+    await pause();
+    other.close();
+    expect(asked).not.toHaveBeenCalled();
+    // It has the text again: another window that asks gets an answer.
+    expect(JSON.parse(localStorage.getItem(kept()[0])!).left).toBeUndefined();
+  });
+
+  test('tabs that are loaded again together get their own text back', async () => {
+    render(under('ns-1', <HomeStartComposer />));
+    write('First tab');
+    await waitFor(() => expect(kept()).toHaveLength(1), slow);
+    const first = { ...sessionStorage };
+    await reload();
+    sessionStorage.clear();
+    // The second tab: the first one is still there and answers.
+    const [key] = kept();
+    const other = new BroadcastChannel('station-start-text');
+    other.onmessage = ({ data }) => {
+      if (!data.here && data.key === key)
+        other.postMessage({ key, here: true });
+    };
+    render(under('ns-1', <HomeStartComposer />));
+    await pause();
+    expect(field().value).toBe('');
+    write('Second tab');
+    await waitFor(() => expect(kept()).toHaveLength(2), slow);
+    await reload();
+    // Both are loaded again, and nobody answers for either.
+    other.close();
+    sessionStorage.clear();
+    for (const [name, value] of Object.entries(first))
+      sessionStorage.setItem(name, String(value));
+    render(under('ns-1', <HomeStartComposer />));
+    await waitFor(() => expect(field().value).toBe('First tab'), slow);
+    expect(kept()).toHaveLength(2);
+  });
+
+  test('going to another page and back keeps text and files', async () => {
+    const page = (home: boolean) =>
+      under('ns-1', home ? <HomeStartComposer /> : <h1>Tasks</h1>);
+    const client = new QueryClient();
+    const view = renderView(
+      <QueryClientProvider client={client}>{page(true)}</QueryClientProvider>,
+    );
+    write('Check the plan');
+    fireEvent.paste(field(), {
+      clipboardData: { files: [new File(['a'], 'plan.md')], items: [] },
+    });
+    await waitFor(() => expect(kept()).toHaveLength(1), slow);
+    const show = (home: boolean) =>
+      view.rerender(
+        <QueryClientProvider client={client}>{page(home)}</QueryClientProvider>,
+      );
+    show(false);
+    show(true);
+    await waitFor(() => expect(field().value).toBe('Check the plan'), slow);
+    expect(screen.getByText('plan.md')).toBeTruthy();
+    expect(screen.queryByText(/no longer attached/)).toBeNull();
+  });
 });

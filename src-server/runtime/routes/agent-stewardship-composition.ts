@@ -144,10 +144,8 @@ async function notifyOffer(
     urgency: 'attention',
     target: {
       kind: 'path',
-      path:
-        offer.to.principalId === LOCAL_OPERATOR_PRINCIPAL_ID
-          ? `/projects/${project}/settings#section-agents`
-          : `/projects/${project}`,
+      // The agent stands in the Project's room, with Accept in its profile.
+      path: `/projects/${project}?section=room`,
     },
     interrupt: 'default',
   };

@@ -10,6 +10,7 @@ import {
   type TestInfo,
 } from '@playwright/test';
 import { build } from 'esbuild';
+import { contrastRatio } from './helpers/color-contrast';
 import { agentConnectionFixture } from './helpers/connection-fixtures';
 import { foregroundProviderAmbiguityRefusal } from './helpers/execution-receipt';
 import { rejectUnexpectedFixtureRequest, test } from './helpers/fixture-audit';
@@ -36,7 +37,7 @@ import {
 } from './helpers/station-shell-fixtures';
 
 /**
- * The phone chat's Chat Settings dialog keeps Done reachable, and a
+ * Chat Details keeps its close control reachable, and a
  * backgrounded task's settle uses the shared child-work disclosure, through the real
  * dock at a phone and a desktop width. Child-work settles arrive through the
  * mock orchestration SSE seam (`emitMockOrchestrationEvent`), the same path
@@ -47,7 +48,7 @@ import {
 const SESSION_ID = 'session-1';
 const CONVERSATION_ID = 'conv-1';
 const PHONE = { width: 390, height: 844 } as const;
-const DESKTOP = { width: 1280, height: 800 } as const;
+const DESKTOP = { width: 1440, height: 900 } as const;
 
 async function seedChat(page: Page, several = false) {
   const preferences: AccountPreferencesView = {
@@ -68,8 +69,7 @@ async function seedChat(page: Page, several = false) {
     route.fulfill({ status: 204 }),
   );
   await page.addInitScript(() => {
-    // Developer tools add the Event replay section, which is what makes the
-    // panel taller than a phone screen.
+    // These journeys also exercise the developer-only Event replay entry.
     localStorage.setItem(
       'station-device-settings-v1',
       JSON.stringify({ version: 2, values: { developerToolsEnabled: true } }),
@@ -179,6 +179,9 @@ async function seedChat(page: Page, several = false) {
         success: true,
         data: (several ? [1, 2] : [1]).map((index) => ({
           threadId: `session-${index}`,
+          // A real Station always names the row's chat; without it the open
+          // chat is listed twice.
+          conversationId: `conv-${index}`,
           provider: 'codex',
           status: 'running',
           lifecycleState: 'running',
@@ -217,27 +220,39 @@ async function openChat(page: Page, viewport: { width: number }) {
   await (await layoutsReady).finished();
 }
 
-async function openChatSettings(page: Page): Promise<Locator> {
-  const phoneActions = page.getByRole('button', {
-    name: 'Chat actions',
+/** Details' redesigned sheet is part of the Chat workspace preview. */
+async function enableChatWorkspace(page: Page) {
+  const data = [
+    { id: 'chat-workspace', label: 'Chat workspace', enabled: true },
+  ];
+  await page.route('**/api/feature-previews', (route) =>
+    route.request().method() === 'GET'
+      ? route.fulfill({ json: { success: true, data } })
+      : rejectUnexpectedFixtureRequest(route),
+  );
+}
+
+async function openChatDetails(
+  page: Page,
+): Promise<{ panel: Locator; close: string }> {
+  // The chat header's More holds Details: a menu on a desktop, a sheet on a
+  // phone. Details is a sheet, or, beside a wide Chats page, the inspector.
+  await page.getByRole('button', { name: 'More', exact: true }).click();
+  await page.getByRole('menuitem', { name: /^Details\b/ }).click();
+  const dialog = page.getByRole('dialog', { name: 'Details', exact: true });
+  const inline = page.getByRole('complementary', {
+    name: 'Details',
     exact: true,
   });
-  // A phone's Chat actions sheet has the row; a desktop bar has the gear.
-  if (await phoneActions.isVisible()) {
-    await phoneActions.click();
-    await page.getByRole('menuitem', { name: 'Chat settings' }).click();
-  } else
-    await page
-      .getByRole('button', { name: 'Chat settings', exact: true })
-      .click();
-  const dialog = page.getByRole('dialog', { name: 'Chat settings' });
-  await expect(dialog).toBeVisible();
-  await dialog.evaluate((element) =>
-    Promise.all(
-      element.getAnimations({ subtree: true }).map((a) => a.finished),
+  await expect(dialog.or(inline)).toBeVisible();
+  const sheet = await dialog.isVisible();
+  const panel = sheet ? dialog : inline;
+  await panel.evaluate((element) =>
+    Promise.allSettled(
+      element.getAnimations().map((animation) => animation.finished),
     ),
   );
-  return dialog;
+  return { panel, close: sheet ? 'Close details' : 'Close inspector' };
 }
 
 /** The settle shape a Claude backgrounded Bash reports (its summary quotes the title); child-work events are engine-agnostic. */
@@ -288,12 +303,13 @@ for (const [label, viewport] of [
       await seedChat(page);
     });
 
-    test('Done stays visible and hittable while the settings panel is scrolled anywhere', async ({
+    test('Details keeps its close button reachable while scrolled', async ({
       page,
     }, testInfo) => {
+      await enableChatWorkspace(page);
       await openChat(page, viewport);
-      const dialog = await openChatSettings(page);
-      const done = dialog.getByRole('button', { name: 'Done' });
+      const { panel: dialog, close } = await openChatDetails(page);
+      const done = dialog.getByRole('button', { name: close });
 
       const hittable = async () => {
         const box = await done.boundingBox();
@@ -309,38 +325,43 @@ for (const [label, viewport] of [
         const topmost = await page.evaluate(
           ([x, y]) => {
             const hit = document.elementFromPoint(x, y);
-            return hit?.closest('button')?.textContent ?? null;
+            return hit?.closest('button')?.getAttribute('aria-label') ?? null;
           },
           [box!.x + box!.width / 2, box!.y + box!.height / 2] as const,
         );
-        expect(topmost).toBe('Done');
+        expect(topmost).toBe(close);
       };
 
-      const scroller = await dialog.evaluate((element) => ({
-        scrollHeight: element.scrollHeight,
-        clientHeight: element.clientHeight,
-      }));
-      if (label === 'phone') {
-        // Reachability: on a phone the panel must overflow, or "Done is
-        // visible without scrolling" would be true of the old layout too.
-        expect(scroller.scrollHeight).toBeGreaterThan(scroller.clientHeight);
+      // Details opens short: every section starts folded, and unfolding
+      // them all gives the scroll this checks.
+      for (const section of ['Setup', 'Usage', 'Work']) {
+        const toggle = dialog.getByRole('button', {
+          name: section,
+          exact: true,
+        });
+        await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+        await toggle.click();
+        await expect(toggle).toHaveAttribute('aria-expanded', 'true');
       }
-      await hittable();
-      await evidence(page, `chat-settings-${label}-top.png`, testInfo);
-
-      await dialog.evaluate((element) => element.scrollTo(0, 99_999));
-      await hittable();
-      await evidence(page, `chat-settings-${label}-bottom.png`, testInfo);
-
-      // The import control is a styled button, not the native file chrome.
+      const setup = dialog.getByRole('button', { name: 'Setup', exact: true });
+      await setup.click();
+      await expect(setup).toHaveAttribute('aria-expanded', 'false');
+      await setup.click();
       await expect(
-        dialog.getByRole('button', { name: 'Import replay file…' }),
-      ).toBeVisible();
-      await expect(dialog.locator('input[type="file"]')).toHaveCSS(
-        'clip',
-        'rect(0px, 0px, 0px, 0px)',
-      );
+        dialog.getByRole('link', {
+          name: 'More chat options in Settings › Chat',
+        }),
+      ).toHaveAttribute('href', '/settings?view=chat');
+      await hittable();
+      await evidence(page, `chat-details-${label}-top.png`, testInfo);
 
+      await dialog
+        .getByRole('button', { name: 'Work', exact: true })
+        .scrollIntoViewIfNeeded();
+      await hittable();
+      await evidence(page, `chat-details-${label}-bottom.png`, testInfo);
+      const bounds = await dialog.boundingBox();
+      expect(bounds?.width).toBeLessThanOrEqual(viewport.width);
       await done.click();
       await expect(dialog).toBeHidden();
     });
@@ -413,42 +434,26 @@ for (const [label, viewport] of [
 }
 
 for (const theme of ['light', 'dark'] as const) {
-  test(`Done hover keeps readable contrast (${theme})`, async ({
+  test(`Details close hover keeps readable contrast (${theme})`, async ({
     page,
   }, testInfo) => {
     await page.setViewportSize(PHONE);
     await seedChat(page);
+    await enableChatWorkspace(page);
     await page.emulateMedia({ colorScheme: theme });
     await openChat(page, PHONE);
     await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
-    const dialog = await openChatSettings(page);
-    const done = dialog.getByRole('button', { name: 'Done', exact: true });
+    const { panel: dialog, close } = await openChatDetails(page);
+    const done = dialog.getByRole('button', { name: close, exact: true });
     await done.hover();
-    const contrast = await done.evaluate((element) => {
-      const style = getComputedStyle(element);
-      const luminance = (color: string) => {
-        const channels = color
-          .match(/[\d.]+/g)!
-          .slice(0, 3)
-          .map(Number)
-          .map((value) => {
-            const channel = value / 255;
-            return channel <= 0.04045
-              ? channel / 12.92
-              : ((channel + 0.055) / 1.055) ** 2.4;
-          });
-        return (
-          channels[0] * 0.2126 + channels[1] * 0.7152 + channels[2] * 0.0722
-        );
-      };
-      const foreground = luminance(style.color);
-      const background = luminance(style.backgroundColor);
-      return (
-        (Math.max(foreground, background) + 0.05) /
-        (Math.min(foreground, background) + 0.05)
-      );
-    });
-    expect(contrast).toBeGreaterThanOrEqual(4.5);
+    // The hover colours fade in: read them once the button's own
+    // transitions settle (or are replaced), not mid-fade.
+    await done.evaluate((element) =>
+      Promise.allSettled(
+        element.getAnimations().map((animation) => animation.finished),
+      ),
+    );
+    expect(await contrastRatio(done)).toBeGreaterThanOrEqual(4.5);
     await evidence(page, `chat-settings-${theme}-hover.png`, testInfo);
     await done.click();
     await expect(dialog).toBeHidden();
@@ -944,10 +949,9 @@ test('replay working chat selection focuses its transcript', async ({
       });
     },
   );
-  const settings = await openChatSettings(page);
-  await settings
-    .getByRole('button', { name: 'Step through this chat' })
-    .click();
+  const actions = page.getByRole('button', { name: /^More dock actions/ });
+  await actions.click();
+  await page.getByRole('menuitem', { name: 'Event replay' }).click();
   const transport = page.getByTestId('replay-transport');
   await expect(transport).toBeVisible();
   await transport.getByText('Replay controls · 0 / 3', { exact: true }).click();
@@ -971,7 +975,7 @@ test('replay working chat selection focuses its transcript', async ({
   ).toBeFocused();
 });
 
-async function seedProviderRefusalChat(page: Page) {
+async function seedChatWithCallerAccess(page: Page) {
   await seedChat(page);
   await page.route(`**/api/conversations/${CONVERSATION_ID}/open`, (request) =>
     request.request().method() !== 'GET'
@@ -1022,7 +1026,7 @@ for (const viewport of [PHONE, DESKTOP]) {
     page,
   }, testInfo) => {
     await page.setViewportSize(viewport);
-    await seedProviderRefusalChat(page);
+    await seedChatWithCallerAccess(page);
     const route = '**/api/orchestration/chat/**/continue';
     const requests: string[] = [];
     const mockRefusal = (request: import('@playwright/test').Route) => {
@@ -1058,7 +1062,7 @@ for (const viewport of [PHONE, DESKTOP]) {
       await expectProviderSentenceSpacing(reason.locator('p'));
     }
     await expect(
-      transcript.getByRole('button', { name: 'Retry', exact: true }),
+      transcript.getByRole('button', { name: 'Send now', exact: true }),
     ).toHaveCount(0);
     await expect(
       transcript.getByText('May have reached the agent'),
@@ -1091,7 +1095,7 @@ for (const viewport of [PHONE, DESKTOP]) {
     page,
   }, testInfo) => {
     await page.setViewportSize(viewport);
-    await seedProviderRefusalChat(page);
+    await seedChatWithCallerAccess(page);
     await page.route('**/api/agents', (route) =>
       route.fulfill({
         json: {
@@ -1142,7 +1146,7 @@ test.describe('first provider refusal on a cold page', () => {
     page,
   }) => {
     await page.setViewportSize(PHONE);
-    await seedProviderRefusalChat(page);
+    await seedChatWithCallerAccess(page);
     const refusal = (route: import('@playwright/test').Route) =>
       route.fulfill(
         foregroundProviderAmbiguityRefusal('Private fixture diagnostic'),
@@ -1279,3 +1283,218 @@ test.describe('foldable chat workspace', () => {
     await expect(draft).toHaveValue(`${text.slice(0, -1)}!y`);
   });
 });
+
+async function seedChangedFile(page: Page) {
+  // The answer's checkpoint names its changed files, as the transcript's
+  // own changed-files row reads them.
+  await page.route(
+    `**/api/orchestration/sessions/${SESSION_ID}/checkpoints**`,
+    (route) => {
+      if (route.request().method() !== 'GET')
+        return rejectUnexpectedFixtureRequest(route);
+      return route.fulfill({
+        json: {
+          success: true,
+          data: [
+            {
+              turnId: 'turn-0',
+              changedFiles: {
+                status: 'available',
+                files: [{ path: 'tests/capture/fonts.ts', status: 'added' }],
+              },
+            },
+          ],
+        },
+      });
+    },
+  );
+}
+
+test.describe('Escape while phone Details is loading', () => {
+  test.use({
+    viewport: PHONE,
+    hasTouch: true,
+    isMobile: true,
+    serviceWorkers: 'block',
+  });
+
+  for (const [where, name] of [
+    ['dock', 'Chat actions'],
+    ['dock', 'More'],
+    ['chats', 'More'],
+    ['chats', 'Open turn patch'],
+  ] as const) {
+    test(`returns to ${name} in the ${where} before the file arrives`, async ({
+      page,
+    }) => {
+      const patch = name === 'Open turn patch';
+      if (patch) {
+        await seedChatWithCallerAccess(page);
+        await seedChangedFile(page);
+      } else {
+        await seedChat(page);
+      }
+      if (name !== 'Chat actions') await enableChatWorkspace(page);
+
+      const chat = encodeURIComponent(CONVERSATION_ID);
+      await page.goto(
+        where === 'chats'
+          ? `/chats/${chat}`
+          : `/?dock=open&maximize=true&chat=${chat}`,
+      );
+      await waitForMockOrchestrationSse(page);
+      if (patch) {
+        await page
+          .getByRole('log', { name: 'Conversation transcript' })
+          .getByText('1 changed file', { exact: true })
+          .tap();
+      }
+      // Keep the actual chunk pending through Escape and the focus assertion.
+      const chunk =
+        where === 'chats'
+          ? /\/ChatCodingInspectorPanel(?:-[^/]+\.js|\.tsx)(?:\?.*)?$/
+          : /\/SessionContextSheet(?:-[^/]+\.js|\.tsx)(?:\?.*)?$/;
+      let release!: () => void;
+      const held = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      let requested = false;
+      await page.route(chunk, async (route) => {
+        requested = true;
+        await held;
+        await route.continue();
+      });
+      const trigger = page.getByRole('button', { name, exact: true });
+      const dialog = page.getByRole('dialog', { name: 'Details', exact: true });
+      try {
+        await trigger.tap();
+        if (!patch)
+          await page.getByRole('menuitem', { name: /^Details\b/ }).tap();
+        await expect.poll(() => requested).toBe(true);
+        await expect(
+          dialog.getByRole('button', {
+            name: where === 'chats' ? 'Close inspector' : 'Close details',
+          }),
+        ).toBeVisible();
+        await page.keyboard.press('Escape');
+        await expect(dialog).toHaveCount(0);
+        await expect(trigger).toBeFocused();
+        const arrived = page.waitForResponse(chunk);
+        release();
+        const response = await arrived;
+        expect(response.ok()).toBe(true);
+        expect(await response.finished()).toBeNull();
+        // Join the same module load and let React commit any late retry.
+        await page.evaluate(async (url) => {
+          await import(/* @vite-ignore */ url);
+          await new Promise((resolve) =>
+            requestAnimationFrame(() => requestAnimationFrame(resolve)),
+          );
+        }, response.url());
+        await expect(dialog).toHaveCount(0);
+        await expect(trigger).toBeFocused();
+      } finally {
+        release();
+      }
+    });
+  }
+});
+
+test('Details’ Work lists the files an answer changed, with only Chat workspace on', async ({
+  page,
+}) => {
+  await page.setViewportSize(PHONE);
+  await seedChat(page);
+  await enableChatWorkspace(page);
+  await seedChangedFile(page);
+  await openChat(page, PHONE);
+  // The transcript already shows them on the answer.
+  await expect(
+    page
+      .getByRole('log', { name: 'Conversation transcript' })
+      .getByText('1 changed file'),
+  ).toBeVisible();
+  const { panel } = await openChatDetails(page);
+  await panel.getByRole('button', { name: 'Work', exact: true }).click();
+  await expect(panel.getByText('tests/capture/fonts.ts')).toBeVisible();
+});
+
+test('without Chat workspace, Details keeps the copy actions reachable without unfolding Work', async ({
+  page,
+}) => {
+  await page.setViewportSize(PHONE);
+  await seedChat(page);
+  await openChat(page, PHONE);
+  // Without the preview the chat's menus carry no copy rows; the card does.
+  await page.getByRole('button', { name: 'Chat actions', exact: true }).click();
+  await page.getByRole('menuitem', { name: /^Details\b/ }).click();
+  const dialog = page.getByRole('dialog', { name: 'Details', exact: true });
+  await expect(dialog).toBeVisible();
+  await expect(
+    dialog.getByRole('button', { name: 'Work', exact: true }),
+  ).toHaveAttribute('aria-expanded', 'false');
+  for (const name of ['Copy chat ID', 'Copy session ID']) {
+    const copy = dialog.getByRole('button', { name, exact: true });
+    await copy.scrollIntoViewIfNeeded();
+    await expect(copy).toBeVisible();
+    expect((await copy.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  }
+});
+
+// Guard: Details keeps every section and the blocks that always show in
+// them, in each place it opens and with Chat workspace on or off (the owner
+// replaced the card for everyone). Dropping one fails here by name.
+for (const [where, preview] of [
+  ['dock', true],
+  ['chats', true],
+  ['dock', false],
+] as const) {
+  test(`Details keeps every section in the ${where} with the preview ${preview ? 'on' : 'off'}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize(PHONE);
+    await seedChat(page);
+    if (preview) await enableChatWorkspace(page);
+    const chat = encodeURIComponent(CONVERSATION_ID);
+    await page.goto(
+      where === 'chats'
+        ? `/chats/${chat}`
+        : `/?dock=open&maximize=true&chat=${chat}`,
+    );
+    await waitForMockOrchestrationSse(page);
+    await page
+      .getByRole('button', {
+        name: preview ? 'More' : 'Chat actions',
+        exact: true,
+      })
+      .click();
+    await page.getByRole('menuitem', { name: /^Details\b/ }).click();
+    const details = page.getByRole('dialog', { name: 'Details', exact: true });
+    await expect(details).toBeVisible();
+    await expect(
+      details.getByRole('region', { name: 'Now running' }),
+    ).toBeVisible();
+    // Background tasks is a line only while tasks run (owner, 2026-12-23),
+    // which the dock's unit tests pin; Chat inventory is always one.
+    await expect(
+      details.getByText('Chat inventory', { exact: true }),
+    ).toBeVisible();
+    const blocks = {
+      Setup: [details.getByRole('button', { name: 'Change model' })],
+      Usage: [details.getByRole('region', { name: 'Context' })],
+      Work: [details.getByRole('region', { name: 'Delegated' })],
+    };
+    for (const [section, inside] of Object.entries(blocks)) {
+      const toggle = details.getByRole('button', {
+        name: section,
+        exact: true,
+      });
+      await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+      await toggle.click();
+      for (const block of inside) await expect(block).toBeVisible();
+    }
+    await expect(
+      details.getByRole('button', { name: 'Customize' }),
+    ).toBeVisible();
+  });
+}

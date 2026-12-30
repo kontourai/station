@@ -365,15 +365,17 @@ describe('setup import routes', () => {
   test('a file name with control or direction characters is not offered', async () => {
     const { codex, post } = await realImportApp();
     const prompts = join(codex, 'prompts');
-    writeFileSync(join(prompts, 'ctl\u0007name.md'), 'Bell.');
-    writeFileSync(join(prompts, 'evil\u202Edm.txt.md'), 'Reversed.');
+    // Windows itself refuses a name with a control character.
+    const names = ['evil\u202Edm.txt.md'];
+    if (process.platform !== 'win32') names.push('ctl\u0007name.md');
+    for (const name of names) writeFileSync(join(prompts, name), 'Unsafe.');
     writeFileSync(join(prompts, 'plain.md'), 'Plain.');
 
     const preview = await post('/previews', { sourceId: 'codex-prompts' });
     expect(
       preview.entries.map((entry: { name: string }) => entry.name),
     ).toEqual(['plain.md']);
-    expect(preview.excluded['unsafe-name']).toBe(2);
+    expect(preview.excluded['unsafe-name']).toBe(names.length);
   });
 
   /** Preview, bind the given targets, and apply, the way the dialog does. */

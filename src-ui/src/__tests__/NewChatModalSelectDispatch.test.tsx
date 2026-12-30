@@ -138,6 +138,7 @@ const selectionModelState = {
   agentConnections: [] as unknown[],
   recommendedAgent: AGENT as AgentData | undefined,
   loading: false,
+  stillAnswering: [] as Array<{ id: string; name: string; noAnswer: boolean }>,
   refreshSetup: undefined as (() => Promise<void>) | undefined,
 };
 
@@ -169,6 +170,13 @@ vi.mock('@kontourai/station-sdk/engine-accounts', async (importOriginal) => ({
       ],
     };
   },
+}));
+
+// The line itself is covered in `EngineSignInLine.test.tsx`.
+vi.mock('../components/engine-sign-in/EngineSignInLine', () => ({
+  EngineSignInLine: ({ engineName }: { engineName: string }) => (
+    <span>{engineName} needs you to sign in.</span>
+  ),
 }));
 
 // Undefined except where a test needs the task launcher's authority scope.
@@ -273,6 +281,7 @@ vi.mock('../hooks/useExecutionStationCatalog', async (importOriginal) => ({
   useExecutionStations: () => ({
     enabled: true,
     settled: true,
+    peers: { dataUpdatedAt: 0 },
     stations: [
       { id: 'current', name: 'This Station' },
       { id: 'peer-kontour', name: 'Kontour' },
@@ -316,6 +325,10 @@ vi.mock('../hooks/useNewChatSelectionModel', () => ({
     agentConnections: selectionModelState.agentConnections,
     modelConnections: [],
     defaultSelection: { agent: selectionModelState.recommendedAgent },
+    agentsRead: true,
+    selectedContextResolved: true,
+    onStation: (slug: string) =>
+      selectionModelState.agents.some((agent) => agent.slug === slug),
     runtimeLoading: selectionModelState.loading,
     modelsLoading: selectionModelState.loading,
     refreshSetup: selectionModelState.refreshSetup,
@@ -325,6 +338,7 @@ vi.mock('../hooks/useNewChatSelectionModel', () => ({
     setModelChoices: vi.fn(),
     modelsForAgent: () => selectionModelState.models,
     executionModelsForAgent: () => selectionModelState.models,
+    stillAnsweringFor: () => selectionModelState.stillAnswering,
     modelChoiceKey: (agent: AgentData) => agent.slug,
     defaultEffectiveModelForAgent: () => ({
       id: undefined,
@@ -373,6 +387,7 @@ afterEach(() => {
   experienceInventory.current = { experiences: [], diagnostics: [] };
   featurePreviews.current = [{ id: 'visual-skills', enabled: true }];
   selectionModelState.isGlobal = true;
+  selectionModelState.stillAnswering = [];
   selectionModelState.selectedProject = undefined;
   selectionModelState.agents = [AGENT];
   selectionModelState.scopedAgents = null;
@@ -421,6 +436,83 @@ function clickAgent(slug: string) {
   fireEvent.click(row);
   return row;
 }
+
+const SETUP = 'Set up an engine';
+const SETUP_LOADS = 'Loading setup options';
+
+test('the box says first of all that the Agent’s engine needs a sign-in', async () => {
+  const codex = {
+    id: 'codex',
+    name: 'Codex',
+    enabled: true,
+    config: { signInNeeded: true },
+    prerequisites: [],
+  };
+  // As Station answers while its engine is signed out: it can't start.
+  const signedOut = {
+    ...AUTHORED_CODEX,
+    available: false,
+    unavailableReason: 'Codex is not signed in.',
+  };
+  selectionModelState.agents = [signedOut];
+  selectionModelState.recommendedAgent = signedOut;
+  selectionModelState.agentConnections = [codex];
+  const box = () => (
+    <NewChatModal
+      startSurface
+      projectIconBySlug={new Map()}
+      agents={selectionModelState.agents}
+      projects={[]}
+      draftContext={{
+        title: 'Prepared request',
+        description: 'From the plugin primer',
+        framing: 'verbatim',
+        items: [
+          {
+            id: 'composer-draft',
+            label: 'Request',
+            detail: 'Build a plugin',
+            messageLine: 'Build a plugin that lists my tasks.',
+          },
+        ],
+      }}
+      onSelect={vi.fn()}
+      onClose={vi.fn()}
+    />
+  );
+  const needs = 'Codex needs you to sign in.';
+  const context = /With no message, Start puts this context/;
+  // The engine refused a login it had: Station lets the Agent try again.
+  selectionModelState.agents = [AUTHORED_CODEX];
+  selectionModelState.recommendedAgent = AUTHORED_CODEX;
+  selectionModelState.agentConnections = [
+    { ...codex, config: { signInRefused: true } },
+  ];
+  render(box());
+  expect(await screen.findByText(needs)).toBeTruthy();
+  cleanup();
+  selectionModelState.agents = [signedOut];
+  selectionModelState.recommendedAgent = signedOut;
+  selectionModelState.agentConnections = [codex];
+  render(box());
+  expect(await screen.findByText(needs)).toBeTruthy();
+  expect(screen.queryByText(context)).toBeNull();
+  // One way to fix it, not two.
+  expect(screen.queryByRole('region', { name: SETUP })).toBeNull();
+  expect(screen.queryByRole('status', { name: SETUP_LOADS })).toBeNull();
+  cleanup();
+  // It can't start for another reason: the card says which.
+  selectionModelState.agentConnections = [{ ...codex, config: {} }];
+  render(box());
+  expect(await screen.findByRole('region', { name: SETUP })).toBeTruthy();
+  expect(screen.queryByText(needs)).toBeNull();
+  cleanup();
+  selectionModelState.agents = [AUTHORED_CODEX];
+  selectionModelState.recommendedAgent = AUTHORED_CODEX;
+  render(box());
+  expect(await screen.findByText(context)).toBeTruthy();
+  expect(screen.queryByText(needs)).toBeNull();
+});
 
 describe('NewChatModal select dispatch invariant (#3013)', () => {
   test('global context dispatches', () => {
@@ -567,6 +659,24 @@ describe('NewChatModal select dispatch invariant (#3013)', () => {
     expect(
       document.querySelector('.new-chat-modal__model-picker-backdrop'),
     ).toBeNull();
+  });
+
+  test('an Agent whose engine is still asked for its models keeps its model control', () => {
+    selectionModelState.agents = [AGENT];
+    const trigger = () =>
+      document.querySelector<HTMLButtonElement>(
+        '.new-chat-modal__model-trigger',
+      );
+    selectionModelState.stillAnswering = [
+      { id: 'codex', name: 'Codex', noAnswer: false },
+    ];
+    renderModal();
+    expect(trigger()?.disabled).toBe(false);
+    cleanup();
+    // Everybody has answered and there is none: nothing to open.
+    selectionModelState.stillAnswering = [];
+    renderModal();
+    expect(trigger()?.disabled ?? true).toBe(true);
   });
 
   test('Enable refuses a missing Station account before creating an Agent', () => {
@@ -1512,6 +1622,7 @@ describe('the start composer in the dock', () => {
   ])(
     'a remote start hands its task and Station on, keeping the latest draft (%s)',
     async (latest, expected) => {
+      expect(launcher.props).toBeNull();
       const fingerprint = 'b'.repeat(64);
       const profile: AgentData = {
         slug: agentId('reviewer'),
@@ -1538,24 +1649,27 @@ describe('the start composer in the dock', () => {
             modelId: 'remote-model',
             executionAgentId: agentId('reviewer'),
             expectedDefinitionFingerprint: fingerprint,
-            environmentId: 'env-brian-media',
+            environmentId: 'env-attic-media',
             providerOptions: {},
           },
         },
       });
-      await screen.findByRole('dialog', { name: 'Run on a Station' });
+      await waitFor(() => {
+        screen.getByRole('dialog', { name: 'Run on a Station' });
+        expect(launcher.props).not.toBeNull();
+      });
       expect(onSelect).not.toHaveBeenCalled();
       const props = launcher.props!;
-      expect(props.initialEnvironmentId).toBe('env-brian-media');
+      expect(props.initialEnvironmentId).toBe('env-attic-media');
       act(() => props.onDraftChange?.(latest));
       const task = { sessionId: 'session:remote' };
       act(() =>
         props.onDelegated(task, 'Reviewer', {
-          stationName: 'brian-media',
+          stationName: 'attic-media',
           prompt: 'submitted draft',
         }),
       );
-      expect(onTaskStarted).toHaveBeenCalledWith(task, 'brian-media');
+      expect(onTaskStarted).toHaveBeenCalledWith(task, 'attic-media');
       expect(
         screen.queryByRole('dialog', { name: 'Run on a Station' }),
       ).toBeNull();
@@ -1621,6 +1735,8 @@ describe('the start composer in the dock', () => {
         remoteEnabled: true,
         // Only this Station is saved: the peer is reached through it.
         savedStationCount: 1,
+        scope: undefined,
+        otherStations: () => [],
         resolve: async () => ({
           connection: startConnection,
           release: () => {},
@@ -1649,7 +1765,7 @@ describe('the start composer in the dock', () => {
       await screen.findByText(/Choose a project on the selected Station/);
       fireEvent.click(
         await screen.findByRole('button', {
-          name: /Project: Choose a project/,
+          name: 'Project: Choose a project on Kontour',
         }),
       );
       fireEvent.click(
@@ -1809,7 +1925,7 @@ describe('the start composer in the dock', () => {
           message().value,
       ).toBe('From Home');
       expect(
-        screen.getByText(/The Agent you chose is not ready here/),
+        await screen.findByText("Downed isn't available right now."),
       ).toBeTruthy();
       expect(onSelect).not.toHaveBeenCalled();
     });
@@ -2004,7 +2120,9 @@ describe('the start composer in the dock', () => {
       }),
     ).toBeTruthy();
     expect(screen.queryByRole('button', { name: /^Agent:/ })).toBeNull();
-    expect(startButton().disabled).toBe(true);
+    // The press is kept, and starts nothing in a Project nobody has read yet.
+    fireEvent.click(startButton());
+    await new Promise((resolve) => setTimeout(resolve, 20));
     expect(onSelect).not.toHaveBeenCalled();
   });
 
@@ -2276,6 +2394,25 @@ describe('the start composer in the dock', () => {
     ).toBeTruthy();
     expect(message().value).toBe('From Home');
     expect(onSelect).not.toHaveBeenCalled();
+  });
+
+  test('a chip Model that is not listed yet starts while its provider is still answering', async () => {
+    selectionModelState.models = [{ id: 'other-model' }];
+    selectionModelState.stillAnswering = [
+      { id: 'proxy', name: 'Proxy', noAnswer: false },
+    ];
+    const onSelect = start(vi.fn(), {
+      initialPrompt: 'From Home',
+      startSelection: {
+        context: '__global__',
+        agentSlug: 'assistant',
+        model: { modelId: 'proxy-model', providerOptions: {} },
+      },
+    });
+    await waitFor(() => expect(startButton().disabled).toBe(false));
+    fireEvent.click(startButton());
+    await waitFor(() => expect(onSelect).toHaveBeenCalledTimes(1));
+    expect(screen.queryByText(/no longer available/)).toBeNull();
   });
 
   test('Start on a chip Model the catalog still lists starts', async () => {

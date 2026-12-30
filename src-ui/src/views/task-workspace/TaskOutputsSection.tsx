@@ -14,14 +14,18 @@ import {
   useTaskOutputsQuery,
 } from '@kontourai/station-sdk/task-outputs';
 import { randomCorrelationId } from '@kontourai/station-shared/random-id';
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import {
+  type ReactNode,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react';
 import { ActionRow } from '../../components/ActionRow';
 import { Button } from '../../components/Button';
-import {
-  ResponsiveDialogSurface,
-  ResponsiveSurfaceActions,
-} from '../../components/ResponsiveDialogSurface';
-import { Empty, SkeletonBlock } from '../../components/state';
+import { Dialog } from '../../components/Dialog';
+import { AttachedNotice, Empty, SkeletonBlock } from '../../components/state';
 import {
   useApiBase,
   useHostRequestAuthorityScope,
@@ -30,8 +34,12 @@ import { useNavigationActions } from '../../contexts/NavigationContext';
 import { useSurfaceVisibilityFlags } from '../../hooks/useSurfaceVisibilityFlags';
 import { useUnsavedGuard } from '../../hooks/useUnsavedGuard';
 import { userFacingErrorMessage } from '../../utils/errorText';
+import { fileKindLabel } from '../../utils/filePreviewKind';
 import { formatBytes } from '../../utils/formatBytes';
-import { formatDateTime } from '../../utils/relativeTime';
+import {
+  formatDateTime,
+  relativeTimeAgoFromIso,
+} from '../../utils/relativeTime';
 import { sha256Hex } from '../../utils/sha256';
 
 export interface TaskOutputPromotion {
@@ -64,15 +72,12 @@ export function TaskOutputsSection({
   >();
   const [confirming, setConfirming] = useState<TaskOutputRecord | null>(null);
   const [confirmation, setConfirmation] = useState('');
+  const [deleteError, setDeleteError] = useState('');
+  const confirmationHint = useId();
   const attempted = useRef<string | null>(null);
   const deleteTrigger = useRef<HTMLElement | null>(null);
   const heading = useRef<HTMLHeadingElement | null>(null);
   const confirmationInput = useRef<HTMLInputElement | null>(null);
-
-  useEffect(() => {
-    if (confirming)
-      requestAnimationFrame(() => confirmationInput.current?.focus());
-  }, [confirming]);
 
   useEffect(() => {
     if (!promotion || attempted.current === promotion.operationId) return;
@@ -107,22 +112,22 @@ export function TaskOutputsSection({
     );
   }, [create, outputs, promotion, task.id, onPromotionSettled]);
 
-  function closeConfirmation(returnFocus: boolean) {
+  function closeConfirmation() {
     setConfirming(null);
     setConfirmation('');
-    if (returnFocus)
-      requestAnimationFrame(() => deleteTrigger.current?.focus());
+    setDeleteError('');
   }
 
   function deleteOutput() {
     if (!confirming || remove.isPending || confirmation !== confirming.title)
       return;
     const output = confirming;
+    setDeleteError('');
     remove.mutate(
       { taskId: task.id, outputId: output.id },
       {
         onSuccess: async () => {
-          closeConfirmation(false);
+          closeConfirmation();
           setFeedback({
             kind: 'success',
             message: `Deleted output “${output.title}”.`,
@@ -131,10 +136,9 @@ export function TaskOutputsSection({
           requestAnimationFrame(() => heading.current?.focus());
         },
         onError: (error) =>
-          setFeedback({
-            kind: 'error',
-            message: `Couldn’t delete “${output.title}”: ${message(error, 'Try again.')}`,
-          }),
+          setDeleteError(
+            `Couldn’t delete “${output.title}”: ${message(error, 'Try again.')}`,
+          ),
       },
     );
   }
@@ -197,7 +201,6 @@ export function TaskOutputsSection({
               onDelete={(trigger) => {
                 deleteTrigger.current = trigger;
                 setFeedback(undefined);
-                setConfirmation('');
                 setConfirming(output);
               }}
             />
@@ -211,23 +214,44 @@ export function TaskOutputsSection({
         />
       )}
       {confirming ? (
-        <ResponsiveDialogSurface
-          layer="dialog"
+        <Dialog
           role="alertdialog"
-          ariaLabelledBy="delete-output-title"
-          panelClassName="task-outputs__confirmation"
-          onClose={() => !remove.isPending && closeConfirmation(true)}
+          ariaDescribedBy={confirmationHint}
+          title={`Delete “${confirming.title}”?`}
+          size="sm"
+          panelClassName="station-dialog--danger"
+          onClose={closeConfirmation}
+          dismissible={!remove.isPending}
           initialFocusRef={confirmationInput}
+          initialFocusPolicy="always"
           returnFocusTarget={deleteTrigger.current}
+          footer={
+            <>
+              <Button
+                variant="secondary"
+                onClick={closeConfirmation}
+                disabled={remove.isPending}
+                aria-label={`Cancel deleting ${confirming.title}`}
+              >
+                Cancel
+              </Button>
+              <Button
+                variant="danger"
+                onClick={deleteOutput}
+                pending={remove.isPending}
+                pendingLabel="Deleting…"
+                disabled={confirmation !== confirming.title}
+                aria-label={`Delete ${confirming.title}`}
+              >
+                Delete output
+              </Button>
+            </>
+          }
         >
-          <h4 id="delete-output-title">Delete “{confirming.title}”?</h4>
-          <p>
-            This removes this immutable output from the Task. Type its exact
-            title to confirm.
-          </p>
           <label>
-            Output title
+            <span className="editor-label">Output title</span>
             <input
+              className="editor-input"
               ref={confirmationInput}
               value={confirmation}
               onChange={(event) => setConfirmation(event.target.value)}
@@ -235,26 +259,20 @@ export function TaskOutputsSection({
               disabled={remove.isPending}
             />
           </label>
-          <ResponsiveSurfaceActions className="task-outputs__confirmation-actions">
-            <Button
-              onClick={() => closeConfirmation(true)}
-              disabled={remove.isPending}
-              aria-label={`Cancel deleting ${confirming.title}`}
+          <div id={confirmationHint}>
+            <AttachedNotice
+              className="task-outputs__confirmation"
+              notice={
+                deleteError ? { tone: 'warning', text: deleteError } : null
+              }
             >
-              Cancel
-            </Button>
-            <Button
-              variant="danger"
-              onClick={deleteOutput}
-              pending={remove.isPending}
-              pendingLabel="Deleting…"
-              disabled={confirmation !== confirming.title}
-              aria-label={`Delete ${confirming.title}`}
-            >
-              Delete output
-            </Button>
-          </ResponsiveSurfaceActions>
-        </ResponsiveDialogSurface>
+              <p className="station-dialog__message">
+                This removes this immutable output from the Task. Type its exact
+                title to confirm.
+              </p>
+            </AttachedNotice>
+          </div>
+        </Dialog>
       ) : null}
     </section>
   );
@@ -265,9 +283,7 @@ export function TaskOutputRow({
   taskCreatedAt,
   output,
   onDelete,
-  compact = false,
 }: {
-  compact?: boolean;
   taskId: string;
   output: TaskOutputRecord;
   taskCreatedAt: string;
@@ -277,30 +293,22 @@ export function TaskOutputRow({
   // Listed only where the host serves Task review (graduated 2026-12-21).
   const reviewEnabled = useSurfaceVisibilityFlags().has('task-review');
   const { updateParams } = useNavigationActions();
-  const [contentReady, setContentReady] = useState(false);
   const [reviewDirty, setReviewDirty] = useState(false);
   const { guard, DiscardModal } = useUnsavedGuard(reviewDirty);
   const deleteRef = useRef<HTMLButtonElement | null>(null);
   const scope = useHostRequestAuthorityScope();
   return (
-    <li className="task-outputs__item">
+    <li className="task-outputs__item" data-row-menu="">
       <div className="task-outputs__summary">
         <strong>{output.title}</strong>
-        <span>{output.materialization.mediaType}</span>
-        <span>{bytes(output.materialization.byteLength)}</span>
-        {!compact && (
-          <>
-            <span title={output.materialization.digest}>
-              {output.materialization.digest}
-            </span>
-            <span>
-              {output.source.kind === 'workspace-file'
-                ? output.source.relativePath
-                : output.materialization.fileName}
-            </span>
-          </>
-        )}
-        <time dateTime={output.createdAt}>{time(output.createdAt)}</time>
+        <span>
+          {[
+            fileKindLabel(output.materialization.mediaType, 'File'),
+            relativeTimeAgoFromIso(output.createdAt),
+          ]
+            .filter(Boolean)
+            .join(' · ')}
+        </span>
       </div>
       <ActionRow
         className="task-outputs__actions"
@@ -310,7 +318,6 @@ export function TaskOutputRow({
             size="sm"
             onClick={() =>
               guard(() => {
-                setContentReady(false);
                 setReviewDirty(false);
                 setShowContent((value) => !value);
               })
@@ -343,6 +350,7 @@ export function TaskOutputRow({
                   if (deleteRef.current) onDelete?.(deleteRef.current);
                 })
               }
+              data-danger=""
               aria-label={`Delete output ${output.title}`}
             >
               Delete
@@ -362,33 +370,55 @@ export function TaskOutputRow({
             : []
         }
       />
+      <TaskOutputFacts output={output} />
       {showContent ? (
-        <>
-          <TaskOutputContent
+        <TaskOutputContent taskId={taskId} output={output}>
+          <TaskOutputFeedback
+            key={JSON.stringify([
+              scope?.apiBase,
+              scope?.authorityKey,
+              taskId,
+              taskCreatedAt,
+              output.id,
+              output.materialization.digest,
+            ])}
             taskId={taskId}
+            taskCreatedAt={taskCreatedAt}
             output={output}
-            onReady={setContentReady}
+            onDirty={setReviewDirty}
           />
-          {contentReady ? (
-            <TaskOutputFeedback
-              key={JSON.stringify([
-                scope?.apiBase,
-                scope?.authorityKey,
-                taskId,
-                taskCreatedAt,
-                output.id,
-                output.materialization.digest,
-              ])}
-              taskId={taskId}
-              taskCreatedAt={taskCreatedAt}
-              output={output}
-              onDirty={setReviewDirty}
-            />
-          ) : null}
-        </>
+        </TaskOutputContent>
       ) : null}
       <DiscardModal />
     </li>
+  );
+}
+
+/** Exact, for whoever needs it: the row says what it is and how old. */
+function TaskOutputFacts({ output }: { output: TaskOutputRecord }) {
+  const { mediaType, byteLength, digest, fileName } = output.materialization;
+  return (
+    <details className="task-outputs__facts">
+      <summary aria-label={`Details of ${output.title}`}>Details</summary>
+      <dl>
+        <dt>File</dt>
+        <dd>
+          {output.source.kind === 'workspace-file'
+            ? output.source.relativePath
+            : fileName}
+        </dd>
+        <dt>Type</dt>
+        <dd>{mediaType}</dd>
+        <dt>Size</dt>
+        <dd>{bytes(byteLength)}</dd>
+        <dt>Kept</dt>
+        <dd>
+          <time dateTime={output.createdAt}>{time(output.createdAt)}</time>
+        </dd>
+        <dt>Fingerprint</dt>
+        <dd>{digest}</dd>
+      </dl>
+    </details>
   );
 }
 
@@ -482,7 +512,7 @@ function TaskOutputFeedback({
     }
   };
   return (
-    <div className="task-outputs__feedback">
+    <div className="task-outputs__review">
       <Button
         size="sm"
         onClick={() => setOpen((value) => !value)}
@@ -556,11 +586,12 @@ function TaskOutputFeedback({
 function TaskOutputContent({
   taskId,
   output,
-  onReady,
+  children,
 }: {
   taskId: string;
   output: TaskOutputRecord;
-  onReady(ready: boolean): void;
+  /** Beside Download, once exactly this version was read. */
+  children: ReactNode;
 }) {
   const { apiBase } = useApiBase();
   const scope = useHostRequestAuthorityScope();
@@ -582,7 +613,6 @@ function TaskOutputContent({
   useEffect(() => {
     let active = true;
     setState({ kind: 'loading' });
-    onReady(false);
     if (!scope?.isCurrent()) {
       setState({
         kind: 'error',
@@ -609,7 +639,6 @@ function TaskOutputContent({
           );
         if (active && scope.isCurrent()) {
           setState({ kind: 'ready', ...content });
-          onReady(true);
         }
       })
       .catch((error) => {
@@ -629,7 +658,6 @@ function TaskOutputContent({
     output.materialization.byteLength,
     taskId,
     scope,
-    onReady,
   ]);
   const safePng =
     state.kind === 'ready' &&
@@ -666,6 +694,18 @@ function TaskOutputContent({
     return <SkeletonBlock count={1} label="Loading output content" />;
   if (state.kind === 'error')
     return <p role="alert">Output content is unavailable: {state.message}</p>;
+  const handle = (
+    <div className="task-outputs__handle">
+      <Button
+        size="sm"
+        onClick={download}
+        aria-label={`Download output ${output.title}`}
+      >
+        Download
+      </Button>
+      {children}
+    </div>
+  );
   if (safePng && safePngUrl)
     return (
       <section
@@ -673,13 +713,7 @@ function TaskOutputContent({
         aria-label={`Preview of output ${output.title}`}
       >
         <img src={safePngUrl} alt={output.title} />
-        <Button
-          size="sm"
-          onClick={download}
-          aria-label={`Download output ${output.title}`}
-        >
-          Download
-        </Button>
+        {handle}
       </section>
     );
   if (!canPreview || state.mediaType !== output.materialization.mediaType)
@@ -688,13 +722,7 @@ function TaskOutputContent({
         <p>
           This output is download-only. Station never executes or inlines it.
         </p>
-        <Button
-          size="sm"
-          onClick={download}
-          aria-label={`Download output ${output.title}`}
-        >
-          Download
-        </Button>
+        {handle}
       </div>
     );
   const bounded = state.bytes.slice(0, 256 * 1024);
@@ -709,13 +737,7 @@ function TaskOutputContent({
           Preview limited to the first 256 KiB. Download for the full output.
         </p>
       ) : null}
-      <Button
-        size="sm"
-        onClick={download}
-        aria-label={`Download output ${output.title}`}
-      >
-        Download
-      </Button>
+      {handle}
     </section>
   );
 }

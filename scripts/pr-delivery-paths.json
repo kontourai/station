@@ -13,6 +13,7 @@
     "scripts/lib/release-tag.mjs",
     "scripts/build-portable-server-archive.mjs",
     "scripts/lib/bounded-capture.mjs",
+    "scripts/lib/download-build-input.mjs",
     "scripts/lib/portable-server-archive.mjs",
     "scripts/smoke-install-prebuilt-archive.sh",
     "packaging/portable-server/**",
@@ -72,6 +73,7 @@
     "scripts/lib/free-ports.mjs",
     "scripts/lib/git-environment.mjs",
     "scripts/lib/module-entry.mjs",
+    "scripts/lib/download-build-input.mjs",
     "scripts/lib/portable-server-archive.mjs",
     "scripts/lib/portable-smoke-diagnostics.mjs",
     "scripts/lib/portable-smoke-ports.mjs",
@@ -99,6 +101,7 @@
     "packages/contracts/src/native-push.ts",
     "scripts/run-agent-activity-android-unit-tests.mjs",
     "scripts/lib/desktop-node-runtime.mjs",
+    "scripts/lib/download-build-input.mjs",
     "scripts/lib/portable-server-archive.mjs",
     "scripts/prepare-desktop-rust-resources.mjs",
     "config/portable-server-node-runtime.json"
@@ -130,6 +133,7 @@
     "scripts/lib/native-release-config.mjs",
     "esbuild.config.mjs",
     "scripts/lib/server-bundle-ascii.mjs",
+    "scripts/lib/download-build-input.mjs",
     "scripts/lib/desktop-node-runtime.mjs",
     "scripts/prepare-desktop-rust-resources.mjs"
   ],

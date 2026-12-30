@@ -39,7 +39,11 @@ export function PickerApprovals({
       {open && (
         <LazyBoundary
           load={loadSheet}
-          pending={null}
+          opens={{
+            title: 'Approval mode',
+            closeLabel: 'Close mode picker',
+            anchor: trigger.current,
+          }}
           componentProps={{
             triggerRef: trigger,
             effectiveMode: control.displayedMode,

@@ -1756,7 +1756,22 @@ describe('native release workflow topology', () => {
     expect(() =>
       readFileSync(resolve(root, '.github/workflows/update-manifest.yml')),
     ).toThrow();
-    expect(release).toContain('npm run build:native-client');
+    expect(release).not.toContain('npm run build:native-client');
+    for (const name of ['android', 'ios-simulator']) {
+      const commands =
+        workflowJob(release, name)
+          .steps?.map((step) => step.run ?? '')
+          .join('\n') ?? '';
+      const build = `npx tauri ${name === 'android' ? 'android' : 'ios'} build`;
+      expect(commands.split(build)).toHaveLength(2);
+      expect(commands.indexOf('test ! -e dist-ui')).toBeGreaterThan(-1);
+      expect(commands.indexOf('test ! -e dist-ui')).toBeLessThan(
+        commands.indexOf(build),
+      );
+      expect(commands.indexOf('test -s dist-ui/index.html')).toBeGreaterThan(
+        commands.indexOf(build),
+      );
+    }
     expect(release).not.toContain(
       'npm run build:sdk && npm run build:connect && npm run build:desktop:resources',
     );

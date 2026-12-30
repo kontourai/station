@@ -548,19 +548,26 @@ test('real editor upload, portable file roundtrip, scoped library and inline tru
     // A transient failure keeps a saved scene. A refusal clears it, including
     // the copy that would otherwise show up on the next account's first paint.
     const appearanceUrl = 'http://station.test/api/me/appearance';
-    await page.route(appearanceUrl, (route) =>
-      route.fulfill({ status: 503, json: { success: false } }),
-    );
-    const offline = page.waitForResponse(appearanceUrl);
-    await page.reload();
-    expect((await offline).status()).toBe(503);
+    const reloadWithFailure = async (status: 503 | 403) => {
+      await page.route(appearanceUrl, (route) =>
+        route.fulfill({ status, json: { success: false } }),
+      );
+      // The previous document can still receive a successful response.
+      // Check the first read issued by the new document, even if it fails.
+      const read = page
+        .waitForEvent('framenavigated', (frame) => frame === page.mainFrame())
+        .then(() =>
+          page.waitForRequest(
+            (request) =>
+              request.url() === appearanceUrl && request.method() === 'GET',
+          ),
+        );
+      const [request] = await Promise.all([read, page.reload()]);
+      expect((await request.response())?.status()).toBe(status);
+    };
+    await reloadWithFailure(503);
     await scene.waitFor();
-    await page.route(appearanceUrl, (route) =>
-      route.fulfill({ status: 403, json: { success: false } }),
-    );
-    const refusal = page.waitForResponse(appearanceUrl);
-    await page.reload();
-    expect((await refusal).status()).toBe(403);
+    await reloadWithFailure(403);
     await page.waitForFunction(
       () => localStorage.getItem('station-custom-appearance-v1') === null,
     );

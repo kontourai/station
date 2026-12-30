@@ -1,0 +1,19 @@
+{
+  "revision": "e70aa1596a9b427bae0288cfb69443066559b63a",
+
+  "notes": [
+    {"path":"docs/guides/keyboard-shortcuts.md","note":"Added that the chat palette opens while writing in a message box. Read against shouldIgnoreShortcut and its two tests.","inputs":["docs/guides/keyboard-shortcuts.md","src-ui/src/__tests__/KeyboardShortcutsContext.test.ts","src-ui/src/contexts/KeyboardShortcutsContext.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Search chats now also works from a page's own message box, as it did from a chat's. Checked the citing pages: who owns the registry, the developer shortcut, the editing chords and the plugin rules are unchanged; the shortcuts guide now says where the chat palette opens from.","inputs":["src-ui/src/contexts/KeyboardShortcutsContext.tsx"]},
+
+    {"path":"docs/design/developer-surface.md","note":"Search chats now also works from a page's own message box, as it did from a chat's. Checked the citing pages: who owns the registry, the developer shortcut, the editing chords and the plugin rules are unchanged; the shortcuts guide now says where the chat palette opens from.","inputs":["src-ui/src/contexts/KeyboardShortcutsContext.tsx"]},
+
+    {"path":"docs/guides/keyboard-shortcuts.md","note":"Search chats now also works from a page's own message box, as it did from a chat's. Checked the citing pages: who owns the registry, the developer shortcut, the editing chords and the plugin rules are unchanged; the shortcuts guide now says where the chat palette opens from.","inputs":["src-ui/src/contexts/KeyboardShortcutsContext.tsx"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Only its two desktop tests with Chat workspace changed: they hide the panel from the top bar and move Chat from its menu. Checked the citing pages: the phone journeys they describe are the unchanged tests of this file.","inputs":["tests/mobile-chat-composer.spec.ts"]},
+
+    {"path":"docs/guides/visual-assistance.md","note":"Only its two desktop tests with Chat workspace changed: they hide the panel from the top bar and move Chat from its menu. Checked the citing pages: the phone journeys they describe are the unchanged tests of this file.","inputs":["tests/mobile-chat-composer.spec.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Only its two desktop tests with Chat workspace changed: they hide the panel from the top bar and move Chat from its menu. Checked the citing pages: the phone journeys they describe are the unchanged tests of this file.","inputs":["tests/mobile-chat-composer.spec.ts"]}
+  ]
+}

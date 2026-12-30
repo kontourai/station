@@ -24,7 +24,9 @@ export function useCopyToClipboardToast(
   return useCallback(
     async (text: string) => {
       const copied = await copyToClipboard(text);
-      showToast?.(copied ? COPY_TOAST_SUCCESS : COPY_TOAST_FAILURE);
+      showToast?.(copied ? COPY_TOAST_SUCCESS : COPY_TOAST_FAILURE, {
+        tone: copied ? 'success' : 'error',
+      });
       return copied;
     },
     [showToast],

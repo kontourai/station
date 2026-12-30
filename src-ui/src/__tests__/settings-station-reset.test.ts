@@ -36,7 +36,7 @@ describe('buildStationResetPlan', () => {
     // recognise the rows they are about to lose.
     expect(plan.labels).toEqual([
       'Terminal shell',
-      'Default agent instructions',
+      "Instructions for Station's own agents",
     ]);
   });
 
@@ -150,6 +150,11 @@ describe('buildStationResetPlan', () => {
       // System. #3851: the Automatic server download select SystemSection
       // renders; clearing it (`null`) restores `after-24h`.
       'serverUpdateDownloadPolicy',
+      // Your own monitoring: destinations and credential references are Station settings.
+      'otelTelemetryEndpoint',
+      'otelTelemetryKeyRef',
+      'productTelemetryEndpoint',
+      'productTelemetryKeyRef',
       // Station host
       'terminalShell',
       // #3994: terminal history retention. A reset clears each to its
@@ -181,11 +186,6 @@ describe('buildStationResetPlan', () => {
       'registryUrl',
       'disableDefaultSkillRegistries',
       'distributionProfile',
-      // Telemetry destinations and credential references are Station settings.
-      'productTelemetryEndpoint',
-      'productTelemetryKeyRef',
-      'otelTelemetryEndpoint',
-      'otelTelemetryKeyRef',
       // Permissions
       'defaultApprovalMode',
       'approvalGuardian',
@@ -196,14 +196,10 @@ describe('buildStationResetPlan', () => {
       'region',
       'systemPrompt',
       'templateVariables',
-      'defaultMaxTurns',
-      'defaultMaxOutputTokens',
       'defaultWorkspaceIsolation',
       // #4389: where chats without a project run (private folder or home).
       'noProjectChatFolder',
       'workspaceCheckpoints',
-      'checkoutStaleAfterCommits',
-      'checkoutStaleAfterDays',
       // #3188: resume a usage-limit stop at the provider's reset.
       'usageLimitAutoResume',
       'claudeArtifactsEnabled',

@@ -22,13 +22,8 @@ import { formatBytes } from '../../utils/formatBytes';
 import { projectWorktreesQueryKey } from '../../utils/projectWorktreesQueryKey';
 import { relativeTimeAgoFromIso } from '../../utils/relativeTime';
 import { WORK_STATUS_WORDS } from '../../utils/work-status-words';
+import { worktreePreservationLabel } from '../../utils/worktree-preservation';
 import './ProjectKeptWorktrees.css';
-
-const PRESERVATION_LABEL = {
-  submodules: 'Kept for submodules',
-  'unsafe-config': 'Kept because of Git settings',
-  'status-unavailable': 'Kept because changes could not be checked',
-};
 
 const FOLDER_STATE_LABEL = {
   present: null,
@@ -338,7 +333,10 @@ export function ProjectKeptWorktrees({
         const preservation =
           row.folderState === 'present' &&
           row.cleanupPreservedReason &&
-          PRESERVATION_LABEL[row.cleanupPreservedReason];
+          worktreePreservationLabel({
+            reason: row.cleanupPreservedReason,
+            unsaved: row.cleanupUnsaved,
+          });
         const describedBy =
           descriptionId &&
           [

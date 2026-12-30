@@ -275,8 +275,9 @@ detached checkout at the exact commit that no other session shares.
 
 ## Review a published commit on a paired Station
 
-To reproduce the paired path with Muse on `PATH`, run
-`npm run test:e2e:smoke-live -- --spec=tests/portable-receiver-live-proof.spec.ts`.
+To reproduce the paired path with the real Muse, run
+`npm run test:e2e:smoke-live -- --spec=tests/portable-receiver-live-proof.spec.ts`,
+with `STATION_TEST_MUSE_BINARY` naming the `muse` program by its full path.
 The suite starts two isolated Stations and uses Muse's keyless echo provider.
 
 1. A publishes one branch in a local Git bundle. B clones it before A

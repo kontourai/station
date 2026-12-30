@@ -626,10 +626,10 @@ async function mountedBrief(fault: BriefFault = 'none') {
       startInPreview: true,
     }),
   );
-  expect(screen.queryByRole('textbox', { name: 'Task brief' })).toBeNull();
-  fireEvent.click(screen.getByRole('button', { name: 'Edit brief' }));
+  expect(screen.queryByRole('textbox', { name: 'Plan' })).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Edit plan' }));
   const editor = screen.getByRole<HTMLTextAreaElement>('textbox', {
-    name: 'Task brief',
+    name: 'Plan',
   });
   if (fault === 'hidden') editor.parentElement!.hidden = true;
   window.__stationInteractiveWorkspacePerformanceDriver = async (command) => {
@@ -684,7 +684,8 @@ test('observes a mounted Brief autosave before the input driver returns and wait
     measurements: [{ iteration: 0 }],
   });
   expect(editor.value).toBe('base0');
-  expect(screen.getByRole('status').textContent).toBe('Saved');
+  // The brief has a second, silent status line for a failed load.
+  expect(screen.getByText('Saved').getAttribute('role')).toBe('status');
 });
 
 test.each<BriefFault>([

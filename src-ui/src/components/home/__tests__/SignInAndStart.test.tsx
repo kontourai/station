@@ -38,11 +38,18 @@ import {
   resetRecordNewChatDefaultForTests,
 } from '../../../hooks/useRecordNewChatDefault';
 import { resetStartChoicesForTests } from '../../../hooks/useStartSelection';
+import { resetWaitingStartsForTests } from '../../../lib/waiting-start';
 import { resetEngineState } from './fakeSignInEngine';
 
 /** The fake engine, and what Station has read of it (shared with the dock's integration test). */
-const { engine, useEngineVersion, withOpenCode, connections, agents } =
-  await vi.hoisted(() => import('./fakeSignInEngine'));
+const {
+  engine,
+  useEngineVersion,
+  withCodex,
+  withOpenCode,
+  connections,
+  agents,
+} = await vi.hoisted(() => import('./fakeSignInEngine'));
 
 vi.mock('../../../contexts/AccountPreferencesContext', () => ({
   useAccountPreferences: () => ({
@@ -75,10 +82,12 @@ vi.mock('../../../hooks/useSystemStatus', () => ({
   useSystemStatus: () => ({ data: { externalEngines: [] } }),
   useEngineRecheck: () => async () => ({ observed: false }),
 }));
+/** A chat that is opened in the dock takes the place of Home's box. */
+const inDock = vi.hoisted(() => ({ chat: null as string | null }));
 vi.mock('../../../contexts/NavigationContext', () => ({
   useNavigation: () => ({
-    isDockOpen: false,
-    activeChat: null,
+    isDockOpen: inDock.chat !== null,
+    activeChat: inDock.chat,
     selectedProject: null,
     selectedProjectLayout: null,
     setDockState: vi.fn(),
@@ -401,6 +410,7 @@ vi.mock('@kontourai/station-sdk', () => ({
     useEngineVersion();
     return {
       data: agents(),
+      catalogState: withCodex.onlyAgent ? 'reconciling' : undefined,
       isFetching: false,
       isSuccess: true,
       isError: false,
@@ -648,6 +658,7 @@ beforeAll(() => {
 });
 beforeEach(() => {
   resetEngineState();
+  inDock.chat = null;
   nothingInstalled.on = false;
   project.worktreeBase = undefined;
   project.workspaceAvailable = false;
@@ -661,6 +672,8 @@ beforeEach(() => {
   resetStartChoicesForTests();
   resetRecordNewChatDefaultForTests();
   resetHeldHomeDraftsForTests();
+  // A previous Home can leave an unsent message in this tab on unmount.
+  resetWaitingStartsForTests();
   localStorage.clear();
   sessionStorage.clear();
 });
@@ -724,12 +737,74 @@ describe('Sign in and start', () => {
     expect(intents).toHaveLength(0);
   });
 
+  test.each([
+    ['nothing saved', {}, 'Checking which Agent will start'],
+    [
+      'Claude Code saved',
+      { newChatDefault: { agent: 'claude', reason: 'chosen' } },
+      'Checking Claude Code…',
+    ],
+  ])(
+    'no engine is offered for sign-in before every Agent is back, then the right one (%s)',
+    async (_saved, config, checking) => {
+      engine.state.config = config;
+      // Codex comes back first; Claude Code is the one to sign in to.
+      withCodex.on = true;
+      withCodex.onlyAgent = true;
+      renderHome();
+      fireEvent.change(message(), { target: { value: DRAFT } });
+      const form = screen.getByRole('form', { name: 'Start work' });
+      expect(
+        await within(form).findByRole('status', { name: checking }),
+      ).toBeTruthy();
+      expect(
+        within(form).queryByRole('button', { name: 'Sign in and start' }),
+      ).toBeNull();
+      expect(form.textContent).not.toContain('Codex');
+
+      withCodex.onlyAgent = false;
+      act(() => engine.emit());
+      await within(form).findByRole('button', { name: 'Sign in and start' });
+      expect(form.textContent).toContain('Claude Code');
+      expect(form.textContent).not.toContain('Codex');
+      expect(within(form).queryByRole('status', { name: checking })).toBeNull();
+      expect(engine.state.starts).toBe(0);
+      expect(intents).toHaveLength(0);
+    },
+  );
+
+  test('a Start pressed too early goes to no Agent that needs a sign-in, also behind another chat', async () => {
+    withCodex.on = true;
+    withCodex.onlyAgent = true;
+    renderHome();
+    fireEvent.change(message(), { target: { value: DRAFT } });
+    fireEvent.submit(screen.getByRole('form', { name: 'Start work' }));
+    inDock.chat = 'chat-7';
+    act(() => engine.emit());
+    // Its answer comes while the person is in that chat.
+    withCodex.onlyAgent = false;
+    act(() => engine.emit());
+    await act(() => new Promise<void>((done) => setTimeout(done, 300)));
+    expect(intents).toHaveLength(0);
+    expect(engine.state.starts).toBe(0);
+    inDock.chat = null;
+    act(() => engine.emit());
+    expect((message() as HTMLTextAreaElement).value).toBe(DRAFT);
+    await screen.findByRole('button', { name: 'Sign in and start' });
+  });
+
   test('with nothing typed there is nothing to sign in and start', async () => {
     renderHome();
     const button = await screen.findByRole('button', {
       name: 'Sign in and start',
     });
+    expect((message() as HTMLTextAreaElement).value).toBe('');
     expect((button as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.submit(screen.getByRole('form', { name: 'Start work' }));
+    expect(screen.queryByRole('dialog', { name: /Sign in to/ })).toBeNull();
+    expect(newChatDefaultReservedForTests()).toBe(false);
+    expect(engine.state.starts).toBe(0);
+    expect(intents).toHaveLength(0);
   });
 
   test('signs in from the held message and sends it on the engine just signed in, now the default', async () => {
@@ -776,7 +851,7 @@ describe('Sign in and start', () => {
     ]);
   });
 
-  test('waits for Station to see the sign-in before it sends, then sends once', async () => {
+  test('waits for Station to see the sign-in and sends the latest visible edit once', async () => {
     renderHome();
     fireEvent.change(message(), { target: { value: DRAFT } });
     fireEvent.click(
@@ -801,7 +876,16 @@ describe('Sign in and start', () => {
     );
     expect(intents).toHaveLength(0);
     expect((message() as HTMLTextAreaElement).value).toBe(DRAFT);
+    // The sheet has closed, but the engine is not ready. Home still owns
+    // the text until it hands a message to the dock.
+    const draft = message() as HTMLTextAreaElement;
+    expect(draft.readOnly).toBe(false);
+    expect(draft.disabled).toBe(false);
+    const edited = DRAFT + ' and include the HTTP status';
+    fireEvent.change(draft, { target: { value: edited } });
+    expect(draft.value).toBe(edited);
     await waitFor(() => expect(intents).toHaveLength(1), { timeout: 15_000 });
+    expect(intents[0].detail.initialPrompt).toBe(edited);
     expect(intents[0].detail.selection).toMatchObject({ agentSlug: 'claude' });
     // One message, sent once.
     await act(() => new Promise<void>((resolve) => setTimeout(resolve, 100)));
@@ -1547,21 +1631,23 @@ describe('Every step is bound to the attempt and what was asked for', () => {
       renderHome();
       fireEvent.change(message(), { target: { value: DRAFT } });
       if (enabled) {
-        fireEvent.change(
-          await screen.findByRole('combobox', { name: 'Workspace' }),
-          {
-            target: { value: 'shared' },
-          },
+        fireEvent.click(
+          await screen.findByRole('button', {
+            name: 'Workspace, Separate copy',
+          }),
+        );
+        fireEvent.click(
+          await screen.findByRole('menuitemradio', {
+            name: 'The folder',
+            checked: false,
+          }),
         );
         expect(
-          screen.getByRole('option', {
-            name: 'The folder',
-            selected: true,
-          }),
+          screen.getByRole('button', { name: 'Workspace, The folder' }),
         ).toBeTruthy();
       } else {
         expect(
-          screen.queryByRole('combobox', { name: 'Workspace' }),
+          screen.queryByRole('button', { name: /^Workspace,/ }),
         ).toBeNull();
       }
       fireEvent.click(

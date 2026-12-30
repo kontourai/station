@@ -1,0 +1,7 @@
+{
+  "revision": "20933180452bcdfd2a73fd1e8571572272c0fe9c",
+
+  "notes": [
+    {"path":"docs/design/task-room-agent-requests.md","note":"Checked fold defaults, explicit show and hide, and Kept answer identity against the mounted room and Task tests. The presentation uses the reauthorized answer. No new execution or room permission is created.","inputs":["docs/design/task-room-agent-requests.md","src-ui/src/__tests__/ProjectTaskRoomConversation.test.tsx","src-ui/src/__tests__/TaskRoomPage.test.tsx","src-ui/src/__tests__/TaskWorkspaceView.test.tsx","src-ui/src/workspace-panes/ProjectTaskRoomConversation.tsx","src-ui/src/views/task-workspace/InspectAnswerEvidence.tsx","src-ui/src/views/task-workspace/TaskTurnReferenceView.tsx","tests/task-answer-support.spec.ts"]}
+  ]
+}

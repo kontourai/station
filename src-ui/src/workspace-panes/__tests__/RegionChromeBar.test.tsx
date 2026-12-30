@@ -17,9 +17,18 @@ import {
   screen,
   within,
 } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import {
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  test,
+  vi,
+} from 'vitest';
 import type { DockShellChrome } from '../../hooks/useDockShellChrome';
 import { RegionChromeBar, type RegionChromeTab } from '../RegionChromeBar';
+import { warmRegionTabs } from './warmRegionTabs';
 
 const SHORTCUT_DISPLAY: Record<string, string> = {
   'dock.toggle': '⌘D',
@@ -55,6 +64,7 @@ function chromeStub(overrides: Partial<DockShellChrome> = {}): DockShellChrome {
     liveDragHeight: null,
     setLiveDragHeight: noop,
     isCollapsedDragPreview: false,
+    isClosedWithoutBar: false,
     toolbarHeight: 46,
     collapsedHeight: 38,
     isMobile: false,
@@ -147,6 +157,7 @@ const controlNames = () =>
     (button) => button.getAttribute('aria-label') ?? button.textContent ?? '',
   );
 
+beforeAll(warmRegionTabs, 90_000);
 beforeEach(() => {
   handlers.onSelectTab.mockClear();
   handlers.onCloseTab.mockClear();
@@ -479,7 +490,7 @@ describe('the region bar control set', () => {
       chrome: chromeStub({ isDockOpen: false }),
     });
     expect(screen.queryByRole('tablist')).toBeNull();
-    expect(screen.getByLabelText('Show Chat')).toBeTruthy();
+    expect(screen.getByRole('button', { name: /^Show/ })).toBeTruthy();
     unmount();
 
     const coarse = renderBar({
@@ -513,10 +524,41 @@ describe('the region bar control set', () => {
   });
 });
 
+describe('the closed dock without a bar is one button', () => {
+  test('closed at the bottom it offers opening and nothing else', () => {
+    const { container } = renderBar({
+      chrome: chromeStub({ isDockOpen: false, isClosedWithoutBar: true }),
+    });
+    expect(screen.getAllByRole('button')).toHaveLength(1);
+    expect(container.querySelector('.chat-dock__header')).toBeNull();
+  });
+
+  test('it names the pane it holds when that is not Chat', () => {
+    renderBar({
+      chrome: chromeStub({ isDockOpen: false, isClosedWithoutBar: true }),
+      selected: 'workspace-agents',
+    });
+    expect(screen.getByRole('button', { name: 'Show Agents' })).toBeTruthy();
+  });
+
+  test('a drag starts on it, and the element stays while the bar takes over', () => {
+    const chrome = chromeStub({
+      isDockOpen: false,
+      isClosedWithoutBar: true,
+      onHeaderDragPointerDown: vi.fn(),
+    });
+    const { container } = renderBar({ chrome });
+    const surface = container.querySelector('.region-chrome')!;
+    fireEvent.pointerDown(screen.getByRole('button', { name: /^Show/ }));
+    expect(chrome.onHeaderDragPointerDown).toHaveBeenCalledOnce();
+    expect(surface.hasAttribute('data-dock-drag-surface')).toBe(true);
+  });
+});
+
 describe('the tab strip writes the model', () => {
   test('a tab click selects; the pressed tab is the selected pane', () => {
     renderBar({ selected: 'workspace-agents' });
-    const strip = screen.getByRole('tablist', { name: 'Region panes' });
+    const strip = screen.getByRole('tablist', { name: 'Tabs of this panel' });
     expect(
       within(strip)
         .getAllByRole('tab')
@@ -813,7 +855,7 @@ describe('the region controls (from ChatDockHeader, #795 / #1385)', () => {
 
     const collapsed = chromeStub({ isDockOpen: false, dockSnap: 'full' });
     renderBar({ chrome: collapsed });
-    fireEvent.click(screen.getByLabelText('Show Chat'));
+    fireEvent.click(screen.getByRole('button', { name: /^Show/ }));
     expect(collapsed.setRegionOpen).toHaveBeenCalledWith(true);
     expect(collapsed.applyDockSnap).not.toHaveBeenCalled();
   });
@@ -973,8 +1015,11 @@ describe('the bar’s own click surface', () => {
     expect(chrome.applyDockSnap).not.toHaveBeenCalled();
   });
 
-  test('a collapsed bar expands to Half from its surface', () => {
-    const chrome = chromeStub({ isDockOpen: false });
+  test('a collapsed bar at the side expands to Half from its surface', () => {
+    const chrome = chromeStub({
+      isDockOpen: false,
+      effectiveDockSlotPlacement: 'right',
+    });
     const { container } = renderBar({ chrome });
     fireEvent.click(container.querySelector('.chat-dock__title') as Element);
     expect(chrome.applyDockSnap).toHaveBeenCalledWith('half');

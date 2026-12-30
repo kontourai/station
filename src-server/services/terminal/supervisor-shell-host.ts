@@ -186,6 +186,14 @@ class WorkloadProcess implements HostedShellProcess {
     }
   }
 
+  /** Ended once more: the host confirms that only when nothing is left. */
+  isGone(): Promise<boolean> {
+    return this.terminate().then(
+      () => true,
+      () => false,
+    );
+  }
+
   /** Output is read from `journal`; this reports none. */
   onData(): () => void {
     return () => {};

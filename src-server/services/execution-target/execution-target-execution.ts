@@ -59,6 +59,7 @@ import {
   FullAccessNotGrantedError,
   isFullAccessGrant,
 } from '../../security/coding-authority.js';
+import { raceWithSignal } from '../../utils/bounded-async.js';
 import { errorMessage } from '../../utils/error-message.js';
 import { createLogger } from '../../utils/logger.js';
 import { canonicalPath } from '../../utils/path-containment.js';
@@ -73,6 +74,7 @@ import {
 } from '../orchestration/delegation-tool-policy.js';
 import type { DispatchCwdAdmission } from '../orchestration/dispatch-cwd-admission.js';
 import type { StartOwnerAttribution } from '../orchestration/session-owner-attribution.js';
+import { SomebodyElsesPartError } from '../orchestration/somebody-elses-part.js';
 import { ConversationTurnQueuedError } from '../orchestration/thread-inbox.js';
 import {
   foregroundTurnSubmissionDigest,
@@ -97,6 +99,11 @@ import {
   type ExecutionTargetResolverDependencies,
   resolveExecutionTarget,
 } from './execution-target-resolver.js';
+import {
+  boundStart,
+  remainingStartMs,
+  startDeadline,
+} from './start-deadline.js';
 
 export { ContinuationWorkspaceError };
 
@@ -517,6 +524,12 @@ export interface ExecutionTargetExecutionDependencies
   extends ExecutionTargetResolverDependencies {
   /** Private local owner: native prompt history supplies its own authorized lineage. */
   nativeMemoryOwnsTranscript?: boolean;
+  /** Whether the Station's owner would write in a chat with somebody else's part. */
+  ownerWritesInSomebodyElses?: (
+    access: EnvironmentAccess,
+    conversationId: string,
+    userId: string,
+  ) => boolean;
   /** Request-bound authorization for shared personal conversations; never caller input. */
   canContinueConversation?: (
     access: EnvironmentAccess,
@@ -839,8 +852,6 @@ async function refuseUngrantedCarriedPick(
   if (fullAccess) throw new FullAccessNotGrantedError();
 }
 
-/** Below the 30 seconds after which the web app's proxy gives a request up. */
-const AGENTS_WAIT_MS = 25_000;
 const AGENTS_LOOK_MS = 200;
 
 /**
@@ -853,19 +864,22 @@ async function resolveOnceAgentsAreRead<T>(
   resolve: () => Promise<T>,
   signal: AbortSignal | undefined,
 ): Promise<T> {
-  const giveUpAt = performance.now() + AGENTS_WAIT_MS;
+  const giveUpAt = startDeadline();
   for (;;) {
     signal?.throwIfAborted();
     try {
-      return await resolve();
+      // The very first read can itself be waiting on shared discovery.
+      // Abandon this start without cancelling discovery for other callers.
+      const resolved = await raceWithSignal(resolve(), signal);
+      signal?.throwIfAborted();
+      return resolved;
     } catch (error) {
-      if (
-        !(error instanceof AgentCatalogRefreshingError) ||
-        performance.now() >= giveUpAt
-      )
-        throw error;
+      if (!(error instanceof AgentCatalogRefreshingError)) throw error;
+      const left = remainingStartMs(giveUpAt);
+      if (!left) throw error;
+      await sleep(Math.min(AGENTS_LOOK_MS, left), undefined, { signal });
+      if (!remainingStartMs(giveUpAt)) throw error;
     }
-    await sleep(AGENTS_LOOK_MS, undefined, { signal });
   }
 }
 
@@ -876,7 +890,9 @@ async function resolveOnceAgentsAreRead<T>(
  * provider-specific response. Streaming/history continue through the normal
  * orchestration session APIs using `sessionId`.
  */
-export async function executeForegroundMessage(
+export const executeForegroundMessage = boundStart(startForegroundMessage);
+
+async function startForegroundMessage(
   input: ForegroundMessageInput,
   deps: ExecutionTargetExecutionDependencies,
   context?: ForegroundMessageContext,
@@ -1001,6 +1017,16 @@ export async function executeForegroundMessage(
   // Ownership, Environment and workspace are immutable conversation facts.
   // Check them before any handoff reservation so an unauthorized request is
   // strictly read-only.
+  if (
+    binding &&
+    input.userId !== undefined &&
+    deps.ownerWritesInSomebodyElses?.(
+      resolved.access,
+      conversationId,
+      input.userId,
+    )
+  )
+    throw new SomebodyElsesPartError();
   if (
     binding &&
     (binding.environmentId !== resolved.access.environmentId ||
@@ -1891,7 +1917,9 @@ export async function executeForegroundMessage(
       // SDK, and caller to observe rather than retry.
       if (worktree && !mayHaveStartedForegroundSession(error)) {
         try {
-          await (deps.finalizeWorktree ?? defaultWorktreeFinalizer)({
+          const settled = await (
+            deps.finalizeWorktree ?? defaultWorktreeFinalizer
+          )({
             // A start that never persisted cannot be preserved safely: no
             // session event will own or reconcile it. Override preservation
             // only for this compensating transaction.
@@ -1902,6 +1930,11 @@ export async function executeForegroundMessage(
             },
             terminalState: 'cancelled',
           });
+          // No chat will ever name this copy, so its place is said here.
+          if (settled === 'preserved')
+            throw new Error(
+              'it was kept because it may hold work that is not saved anywhere else',
+            );
         } catch (cleanupError) {
           const cleanupMessage = errorMessage(cleanupError);
           const message = `LEAKED WORKTREE: session start failed and compensating cleanup failed; manual cleanup is required for path=${worktree.path} branch=${worktree.branch} repo=${worktree.repoPath}: ${cleanupMessage}`;

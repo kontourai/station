@@ -431,7 +431,9 @@ export function createBrowserRoutes(deps: BrowserRoutesDeps) {
           code:
             error.failure === 'sandbox-unavailable'
               ? 'browser-sandbox-unavailable'
-              : 'browser-host-failed',
+              : error.failure === 'mac-sandbox-blocked'
+                ? 'browser-mac-sandbox-blocked'
+                : 'browser-host-failed',
         },
         503,
       );

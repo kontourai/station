@@ -901,7 +901,11 @@ describe.skipIf(process.platform === 'win32')('Task tracker follow-ups', () => {
     type Submit = {
       conversationId: string;
       clientTurnId: string;
-      payload: { message: string; actor: { userId: string } };
+      payload: {
+        message: string;
+        actor: { userId: string; ownerAttribution?: string };
+        clientOrigin: { actor: { kind: string } };
+      };
     };
     let submits: Submit[];
     let lead: {
@@ -1068,6 +1072,11 @@ describe.skipIf(process.platform === 'win32')('Task tracker follow-ups', () => {
       expect(submits[0].payload.message).toContain(
         '- Check run 120612876932 on github:acme/widgets#14804 by github-actions (ci) at 2026-10-23T19:29:36Z: FAILURE\n> Check: lint',
       );
+      // Its name comes from a branch Station doesn't know the owner of.
+      expect(submits[0]!.payload.clientOrigin.actor.kind).toBe('unknown');
+      expect(submits[0]!.payload.actor.ownerAttribution).toBe(
+        'unattributed-agent',
+      );
       expect(state(open, 'check_run', '120612876932')).toBe('sent');
       // Passing checks never wake.
       expect(state(open, 'check_run', '120578852247')).toBe('none');
@@ -1081,6 +1090,9 @@ describe.skipIf(process.platform === 'win32')('Task tracker follow-ups', () => {
       answerFirstPoll();
       await wakePoll();
       expect(submits).toHaveLength(1);
+      // Only a member is quoted: Station's own message.
+      expect(submits[0]!.payload.clientOrigin.actor.kind).toBe('internal');
+      expect(submits[0]!.payload.actor.ownerAttribution).toBeUndefined();
       expect(submits[0].payload.message).not.toContain('Check run');
       expect(submits[0].payload.message).toContain('Review comment 4363072349');
       const current = graph.readTask(task.id)!;

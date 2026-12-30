@@ -31,6 +31,7 @@ import {
 } from '../../security/managed-engine-limits.js';
 import { ACPManager } from '../../services/acp/acp-bridge.js';
 import { engineLaunchFactsFor } from '../../services/acp/acp-engine-descriptors.js';
+import { onEngineAccountChanged } from '../../services/acp/engine-auth-status.js';
 import {
   EngineCredentials,
   registerEngineCredentials,
@@ -64,6 +65,7 @@ import { scanPluginCommandSkills } from '../../services/plugins/plugin-command-s
 import { FileTreeService } from '../../services/projects/file-tree-service.js';
 import { LayoutService } from '../../services/projects/layout-service.js';
 import { ProjectManifestStore } from '../../services/projects/project-manifest-store.js';
+import { ProjectPlaces } from '../../services/projects/project-places.js';
 import { ProjectService } from '../../services/projects/project-service.js';
 import { stationShortNames } from '../../services/projects/project-short-names.js';
 import { ProposedChangeService } from '../../services/projects/proposed-change-service.js';
@@ -73,6 +75,7 @@ import {
 } from '../../services/secrets/secret-binding-administration.js';
 import type { EnvironmentSecurityService } from '../../services/ssh/environment-security-service.js';
 import { SshEnvironmentService } from '../../services/ssh/ssh-environment-service.js';
+import { errorMessage } from '../../utils/error-message.js';
 import { NovaSonicProvider } from '../../voice/providers/nova-sonic.js';
 import { VoiceSessionService } from '../../voice/voice-session.js';
 import {
@@ -341,6 +344,9 @@ export function createRuntimeServiceBundle(
         tasks: context.tasks,
         report: (message, meta) => context.logger.warn(message, meta),
       }),
+      new ProjectPlaces(context.projectHomeDir, () =>
+        storageAdapter.listProjects(),
+      ),
     );
 
   const providerService =
@@ -461,6 +467,18 @@ export function createRuntimeServiceBundle(
         ?.enabled !== false,
   );
 
+  const engineChecks = new FileConnectionSmokeEvidenceStore(
+    context.projectHomeDir,
+  );
+  onEngineAccountChanged((connectionId) => {
+    engineChecks.forget(connectionId).catch((error: unknown) => {
+      context.logger.warn('An old engine check could not be removed', {
+        connectionId,
+        error: errorMessage(error),
+      });
+    });
+  });
+
   connectionService = factories.createConnectionService
     ? factories.createConnectionService(
         providerService,
@@ -513,7 +531,7 @@ export function createRuntimeServiceBundle(
         (updates) => context.configLoader.updateAppConfig(updates),
         context.orchestrationEventStore.createCredentialApplicationFactory(),
         runtimeAuthHealthMonitor,
-        new FileConnectionSmokeEvidenceStore(context.projectHomeDir),
+        engineChecks,
         [
           providerService,
           context.configLoader,

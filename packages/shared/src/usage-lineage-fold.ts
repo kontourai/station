@@ -33,12 +33,14 @@ export interface EngineUsageAggregate {
   reportedCosts?: EngineReportedCostTotal[];
   /** The latest model the engine's Sessions configured. */
   lastModelId?: string;
+  lastContextPercentage?: number;
 }
 
 /** A conversation's usage: the Session fold's shape, plus each engine's. */
 export interface LineageUsageAggregate extends SessionUsageAggregate {
   /** In the order the engines first ran; absent for a Session's own fold. */
   engines?: EngineUsageAggregate[];
+  contextAwaiting?: { provider: string };
 }
 
 const TOKEN_FIGURES = CONVERSATION_ENGINE_TOKEN_FIGURES;
@@ -121,10 +123,14 @@ export function foldLineageUsageEvents(
   // resume of an older thread), so runs are ordered by their newest Session.
   folds.sort((a, b) => a.newestSession - b.newestSession);
   for (const { provider, usage } of folds) {
-    if (usage.lastModelId)
-      engines.get(provider)!.lastModelId = usage.lastModelId;
+    const engine = engines.get(provider)!;
+    if (usage.lastModelId) engine.lastModelId = usage.lastModelId;
+    const percentage = contextPercentage(usage);
+    if (percentage === undefined) delete engine.lastContextPercentage;
+    else engine.lastContextPercentage = percentage;
   }
   const aggregate = latestFigures(folds);
+  applyContextReset(aggregate, sessions);
   for (const engine of perEngine) addEngineToConversation(aggregate, engine);
   const counted = perEngine.filter(reportsEngineTokens);
   if (counted.length === 1)
@@ -134,6 +140,81 @@ export function foldLineageUsageEvents(
     }
   aggregate.engines = perEngine;
   return aggregate;
+}
+
+function contextPercentage(usage: SessionUsageAggregate): number | undefined {
+  if (
+    usage.contextTokens !== undefined &&
+    usage.contextWindowTokens !== undefined
+  )
+    return Math.min(
+      100,
+      Math.round((usage.contextTokens / usage.contextWindowTokens) * 10_000) /
+        100,
+    );
+  return usage.contextPercent;
+}
+
+function startsWithFreshContext(
+  events: readonly CanonicalRuntimeEvent[],
+): boolean {
+  return events.some((event) => {
+    if (
+      event.method !== 'session.started' &&
+      event.method !== 'session.configured'
+    )
+      return false;
+    const boundary = event.metadata?.contextBoundary;
+    return (
+      typeof boundary === 'object' &&
+      boundary !== null &&
+      'policy' in boundary &&
+      (boundary.policy === 'empty-next-cold-start' ||
+        boundary.policy === 'continue-from-history' ||
+        boundary.policy === 'summary-next-cold-start' ||
+        boundary.policy === 'task-state-next-cold-start')
+    );
+  });
+}
+
+function applyContextReset(
+  aggregate: LineageUsageAggregate,
+  sessions: readonly (readonly CanonicalRuntimeEvent[])[],
+): void {
+  const newest = sessions.at(-1);
+  const provider = newest && sessionProvider(newest);
+  if (!newest || !provider) return;
+  const fresh = startsWithFreshContext(newest);
+  const reported = newest.some(
+    (event) => event.method === 'token-usage.updated',
+  );
+  let boundary = fresh ? sessions.length - 1 : undefined;
+  let precedingProvider: string | undefined;
+  for (let i = sessions.length - 2; i >= 0; i--) {
+    const events = sessions[i]!;
+    const previous = sessionProvider(events);
+    if (!previous) continue;
+    precedingProvider ??= previous;
+    if (previous !== provider || boundary !== undefined) break;
+    if (startsWithFreshContext(events)) boundary = i;
+  }
+  if (boundary !== undefined) {
+    // Keep the usage totals from the full lineage. Occupancy starts anew at
+    // a context boundary even when the provider and its counters continue.
+    const context = foldUsageEvents(sessions.slice(boundary).flat());
+    aggregate.contextTokens = context.contextTokens;
+    aggregate.contextWindowTokens = context.contextWindowTokens;
+    aggregate.contextPercent = context.contextPercent;
+  }
+  if (
+    !reported &&
+    (fresh || (precedingProvider && precedingProvider !== provider))
+  ) {
+    aggregate.contextAwaiting = { provider };
+    delete aggregate.contextTokens;
+    delete aggregate.contextWindowTokens;
+    delete aggregate.contextPercent;
+  }
 }
 
 interface UsageRun {

@@ -15,18 +15,103 @@ import { activeChatsStore } from '../../contexts/active-chats-store';
 import { useNavigation } from '../../contexts/NavigationContext';
 import { useProjects } from '../../contexts/ProjectsContext';
 import { useSurfaceVisibilityFlags } from '../../hooks/useSurfaceVisibilityFlags';
+import { stationViewReadQueryOptions } from '../../lib/queryDefaults';
 import {
   setTaskProposalDeclined,
   taskProposalDeclined,
+  useTaskProposalAcceptance,
 } from '../../lib/task-proposal-answer';
 import { describeStationFailure } from '../../utils/stationFailure';
+import {
+  CREATE_TASK_LABEL,
+  describeTaskProposalFailure,
+} from '../../utils/stationFailure.taskProposal';
 import { Button } from '../Button';
 import { TrackerBrand } from '../icons/TrackerBrand';
 import { LazyTaskMarkdown } from '../LazyTaskMarkdown';
-import { ErrorState } from '../state';
-import { LiveStatusGlyph } from '../status/LiveStatusGlyph';
-import { TaskProposalDetails } from './TaskProposalDetails';
-import './TaskShaping.css';
+import { AttachedNotice, ErrorState } from '../state';
+import {
+  CreatedTaskProposal,
+  TaskProposalDetails,
+} from './TaskProposalDetails';
+
+function useProposalLinks(sessionId: string, turnId: string) {
+  const relations = useSessionRelationsQuery(sessionId);
+  const queryClient = useQueryClient();
+  const { remembered, remember } = useTaskProposalAcceptance(sessionId, turnId);
+  // Keep the mutation result until a newer read supersedes the pre-create links.
+  const [created, setCreated] = useState<{ id: string; updatedAt: number }>();
+  const [conflictAt, setConflictAt] = useState<number>();
+  const otherProject = conflictAt !== undefined;
+  // Two devices may accept before the first has finished saving the brief.
+  // Only a fresh read after a conflict may open that still-unmarked link.
+  const refreshed =
+    otherProject && !relations.error && relations.dataUpdatedAt !== conflictAt;
+  const priorId = relations.data?.links.find(
+    (link) =>
+      link.sourceType === 'task' &&
+      link.targetType === 'session' &&
+      link.targetId === sessionId &&
+      link.source === 'user' &&
+      link.relationType === 'spawned_session' &&
+      link.metadata?.shapingTurnId === turnId &&
+      (link.metadata?.proposalBriefSaved === true || refreshed),
+  )?.sourceId;
+  const taskId =
+    priorId ??
+    (created?.updatedAt === relations.dataUpdatedAt ? created?.id : undefined);
+  useEffect(() => {
+    if (relations.data && !relations.error) remember(taskId);
+  }, [relations.data, relations.error, remember, taskId]);
+
+  // The query already retries before reporting failure. Give a slow reconnect
+  // one more chance without locking the unanswered card again.
+  const retried = useRef(false);
+  const { error, refetch } = relations;
+  useEffect(() => {
+    if (
+      !error ||
+      otherProject ||
+      retried.current ||
+      !stationViewReadQueryOptions.retry(0, error)
+    )
+      return;
+    const timer = setTimeout(() => {
+      retried.current = true;
+      void refetch();
+    }, 5000);
+    return () => clearTimeout(timer);
+  }, [error, otherProject, refetch]);
+
+  return {
+    relations,
+    otherProject,
+    async checkOtherProject() {
+      setConflictAt(relations.dataUpdatedAt);
+      // Only the current reader's links can supply a destination.
+      await queryClient.cancelQueries({
+        queryKey: taskQueries.sessionRelations(sessionId).queryKey,
+        exact: true,
+      });
+      await refetch();
+    },
+    waiting: !relations.data && !error && !relations.errorUpdatedAt,
+    remembered: !relations.data && remembered,
+    taskId,
+    accepted(id: string) {
+      remember(id);
+      const queryKey = taskQueries.sessionRelations(sessionId).queryKey;
+      // A retry begun before the click can still be returning the old empty list.
+      const current = queryClient.getQueryState(queryKey);
+      if (current?.fetchStatus === 'fetching')
+        void queryClient.cancelQueries({ queryKey, exact: true });
+      setCreated({
+        id,
+        updatedAt: current?.dataUpdatedAt ?? relations.dataUpdatedAt,
+      });
+    },
+  };
+}
 
 export function TaskProposalCard({
   proposal,
@@ -44,7 +129,15 @@ export function TaskProposalCard({
   const create = useCreateTaskMutation();
   // The host lists this graduated entry only where it serves issue import.
   const importEnabled = useSurfaceVisibilityFlags().has('github-issue-import');
-  const relations = useSessionRelationsQuery(sessionId);
+  const {
+    relations,
+    waiting,
+    taskId,
+    remembered,
+    accepted,
+    otherProject,
+    checkOtherProject,
+  } = useProposalLinks(sessionId, turnId);
   const proposed = proposalGitHubIssueRef(proposal.goal);
   const original = relations.data?.shapingIssueRef;
   const issueRef = importEnabled && projectId ? (original ?? proposed) : null;
@@ -53,27 +146,13 @@ export function TaskProposalCard({
   const choiceKey = JSON.stringify([sessionId, turnId, issueRef, proposed]);
   const linkIssue =
     choice?.key === choiceKey ? choice.link : mismatch ? undefined : true;
-  const needsSource =
-    importEnabled &&
-    !!projectId &&
-    (!relations.data || !!relations.error || linkIssue === undefined);
+  const needsSource = waiting || linkIssue === undefined;
   const queryClient = useQueryClient();
   const { navigate } = useNavigation();
   const { projects } = useProjects();
   const [selectedProject, setSelectedProject] = useState(projectId ?? '');
-  const [acceptedId, setAcceptedId] = useState<string>();
-  const priorId = relations.data?.links.find(
-    (link) =>
-      link.sourceType === 'task' &&
-      link.targetType === 'session' &&
-      link.targetId === sessionId &&
-      link.source === 'user' &&
-      link.relationType === 'spawned_session' &&
-      link.metadata?.shapingTurnId === turnId &&
-      link.metadata?.proposalBriefSaved === true,
-  )?.sourceId;
-  const taskId = acceptedId ?? priorId;
   const [failure, setFailure] = useState<string>();
+  const [tries, setTries] = useState(0);
   const [declined, setDeclined] = useState(() =>
     taskProposalDeclined(sessionId, turnId),
   );
@@ -94,6 +173,7 @@ export function TaskProposalCard({
     if (create.isPending || taskId) return;
     if (!selectedProject || needsSource) return;
     setFailure(undefined);
+    setTries((count) => count + 1);
     const brief = taskProposalBrief(proposal);
     if (brief.length > 12_000) {
       setFailure(
@@ -114,7 +194,7 @@ export function TaskProposalCard({
           : {}),
       });
       answered.current = true;
-      setAcceptedId(task.id);
+      accepted(task.id);
       for (const [key, chat] of Object.entries(
         activeChatsStore.getSnapshot(),
       )) {
@@ -134,6 +214,13 @@ export function TaskProposalCard({
         refetchType: 'all',
       });
     } catch (error) {
+      if (
+        error instanceof StationHttpError &&
+        error.code === 'task_proposal_other_project'
+      ) {
+        await checkOtherProject();
+        return;
+      }
       if (
         error instanceof StationHttpError &&
         error.code === 'work_item_has_open_task'
@@ -161,43 +248,51 @@ export function TaskProposalCard({
           'string'
           ? (error.details as { taskId: string }).taskId
           : undefined;
-      if (createdTaskId) setAcceptedId(createdTaskId);
-      setFailure(
-        error instanceof StationHttpError && error.status === 409
-          ? "This proposal no longer matches the agent's answer. Ask the agent for a fresh proposal."
-          : error instanceof StationHttpError &&
-              (error.code === 'task-document-full' ||
-                error.code === 'revision-history-full')
-            ? // The server's own words carry its capacity figure (#4007);
-              // retrying cannot help, so no retry is promised.
-              error.message
-            : 'Task creation or brief saving did not finish. Your proposal is kept. Retry Create Task to finish saving; an existing Task will be reused.',
-      );
+      if (createdTaskId) accepted(createdTaskId);
+      setFailure(describeTaskProposalFailure(error));
     }
   }
-  if (taskId)
+  if (otherProject && !taskId)
     return (
-      <section
-        className="task-proposal task-proposal--created"
-        aria-label="Task proposal"
-      >
-        <p className="task-proposal__answer" role="status">
-          <LiveStatusGlyph kind="done" />
-          <span>
-            Task created: <strong>{proposal.title}</strong>
-          </span>
-        </p>
-        <Button
-          ref={next}
-          variant="secondary"
-          size="sm"
-          onClick={() => navigate(`/tasks/${encodeURIComponent(taskId)}`)}
-        >
-          Open Task
-        </Button>
-        {failure && <ErrorState variant="compact" title={failure} />}
-      </section>
+      <p className="task-proposal" role="status">
+        This proposal was accepted in another Project. Ask for a new proposal to
+        create a separate Task.
+      </p>
     );
+  if (taskId || remembered) {
+    const failed = !taskId && !!relations.error;
+    return (
+      <AttachedNotice
+        className="task-proposal__link-notice"
+        notice={
+          failed
+            ? {
+                tone: 'warning',
+                text: 'Couldn’t check the Task link',
+                action: {
+                  label: 'Retry',
+                  onClick: () => void relations.refetch(),
+                  pending: relations.isFetching,
+                },
+              }
+            : null
+        }
+      >
+        <CreatedTaskProposal
+          title={proposal.title}
+          buttonRef={next}
+          failed={failed}
+          onOpen={
+            taskId
+              ? () => navigate(`/tasks/${encodeURIComponent(taskId)}`)
+              : undefined
+          }
+        >
+          {failure && <ErrorState variant="compact" title={failure} />}
+        </CreatedTaskProposal>
+      </AttachedNotice>
+    );
+  }
   if (declined)
     return (
       <section
@@ -256,14 +351,6 @@ export function TaskProposalCard({
           )}
         </div>
       )}
-      {importEnabled && projectId && !!relations.error && (
-        <ErrorState
-          variant="compact"
-          title="Couldn’t check the original issue"
-          onRetry={() => void relations.refetch()}
-          retrying={relations.isFetching}
-        />
-      )}
       {!projectId && (
         <label>
           Project
@@ -281,17 +368,33 @@ export function TaskProposalCard({
           </select>
         </label>
       )}
-      {failure && <ErrorState variant="compact" title={failure} />}
       <div className="task-proposal__foot">
-        <span className="task-proposal__note">
+        <AttachedNotice
+          className="task-proposal__note"
+          notice={
+            failure
+              ? { tone: 'warning', text: failure, attempt: tries }
+              : importEnabled && projectId && relations.error
+                ? {
+                    tone: 'warning',
+                    text: 'Couldn’t check the original issue',
+                    action: {
+                      label: 'Retry',
+                      onClick: () => void relations.refetch(),
+                      pending: relations.isFetching,
+                    },
+                  }
+                : null
+          }
+        >
           {projectId && projectId === selectedProject
             ? 'This chat goes on and is linked to the Task.'
             : 'This chat goes on.'}
-        </span>
+        </AttachedNotice>
         <div className="task-proposal__actions">
           <Button
             ref={next}
-            disabled={create.isPending}
+            disabled={waiting || create.isPending}
             onClick={() => decline(true)}
           >
             Not now
@@ -303,7 +406,7 @@ export function TaskProposalCard({
             pendingLabel="Creating Task…"
             onClick={() => void accept()}
           >
-            Create Task
+            {CREATE_TASK_LABEL}
           </Button>
         </div>
       </div>

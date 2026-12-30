@@ -327,7 +327,6 @@ export function useChatDockOverlays({
     ],
   );
 
-  const [isHistoryOpen, setIsHistoryOpen] = useState(false);
   // Persisted via the device-settings store (station#settings-revamp
   // slice 2 — previously its own raw `station.inbox.open` localStorage key).
   const { inboxOpen: isInboxOpen } = useDeviceSettings();
@@ -394,8 +393,6 @@ export function useChatDockOverlays({
     () => setDeviceSetting('inboxOpen', !isInboxOpen),
     [isInboxOpen, setDeviceSetting],
   );
-  const openInboxHistory = useCallback(() => setIsHistoryOpen(true), []);
-  const closeHistory = useCallback(() => setIsHistoryOpen(false), []);
 
   return {
     importedSessionId,
@@ -418,9 +415,6 @@ export function useChatDockOverlays({
     reportNewChatDraft,
     newChatDraftHasContent,
     setShowNewChatModal,
-    isHistoryOpen,
-    openInboxHistory,
-    closeHistory,
     isInboxOpen,
     inboxPresence,
     toggleInbox,

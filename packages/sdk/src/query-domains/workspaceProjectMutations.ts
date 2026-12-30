@@ -132,6 +132,8 @@ export function useCreateProjectMutation(requestScope?: ApiRequestScope) {
       description?: string;
       icon?: string;
       workingDirectory?: string;
+      /** Without a folder of its own: where Station makes one. */
+      parentDirectory?: string;
       /** Retained acquisition reverified by Station before Project creation. */
       repositoryAcquisitionId?: string;
       /** Operator-only durable creation identity; reuse after uncertain responses. */
@@ -139,6 +141,8 @@ export function useCreateProjectMutation(requestScope?: ApiRequestScope) {
       starterLayoutId?: string | null;
       /** Per-Project override of the Station's workspace isolation. */
       defaultWorkspaceIsolation?: 'shared' | 'worktree';
+      /** `false`: Station copies no chats of other tools from the folder. */
+      copyEngineChats?: boolean;
     }) => {
       const apiBase = scope?.apiBase ?? (await _getApiBase());
       return createProjectRaw(

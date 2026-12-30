@@ -15,6 +15,7 @@ import {
   within,
 } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { rightClickItems } from '../../../../__tests__/helpers/overflow-menu';
 import { navigationStore } from '../../../../contexts/navigation-store';
 import { ReviewCommentsRail } from '../ReviewCommentsRail';
 import { ReviewDocumentView } from '../ReviewDocumentView';
@@ -95,6 +96,16 @@ describe('review components', () => {
       'value',
       '',
     );
+  });
+  it('a right-click on a thread starts with Reply and lists its own ⋯', async () => {
+    const { container } = render(
+      <ReviewThreadCard thread={threads[0]} {...actions()} />,
+    );
+    const names = (
+      await rightClickItems(container.querySelector('.review-thread__body')!)
+    ).map(({ name }) => name);
+    expect(names.slice(0, 2)).toEqual(['Reply', 'Resolve thread 1']);
+    expect(names).toContain('Copy link');
   });
   it('selects a Screen from the item list without losing a filtered reply draft', () => {
     render(<ReviewGallery />);
@@ -976,6 +987,8 @@ it('shows queued and unconfirmed delivery distinctly and retries failed sends', 
     screen.getAllByText('May have reached the agent').length,
   ).toBeGreaterThan(0);
   expect(screen.queryByText('Queued')).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Send now' })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
   rerender(
     <ReviewThreadCard
       thread={thread('failed', 8, ['comment', 'sent', 'send-failed'])}
@@ -985,10 +998,14 @@ it('shows queued and unconfirmed delivery distinctly and retries failed sends', 
   const failure = screen.getAllByText('Not sent')[0]!;
   expect(failure.closest('header')).toBeTruthy();
   expect(screen.queryByText('Delivery failed')).toBeNull();
-  const retry = screen.getByRole('button', { name: 'Retry' });
-  expect(retry.parentElement?.querySelector('button')).toBe(retry);
-  fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
-  await waitFor(() => expect(send).toHaveBeenCalledWith(['failed'], 'send'));
+  const sendNow = screen.getByRole('button', { name: 'Send now' });
+  expect(sendNow.closest('header')).toBe(failure.closest('header'));
+  expect(sendNow.parentElement?.querySelector('button')).toBe(sendNow);
+  expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
+  fireEvent.click(sendNow);
+  await waitFor(() =>
+    expect(send).toHaveBeenCalledExactlyOnceWith(['failed'], 'send'),
+  );
   rerender(
     <ReviewThreadCard
       thread={{
@@ -998,6 +1015,7 @@ it('shows queued and unconfirmed delivery distinctly and retries failed sends', 
       {...props}
     />,
   );
+  expect(screen.queryByRole('button', { name: 'Send now' })).toBeNull();
   expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
   expect(
     screen

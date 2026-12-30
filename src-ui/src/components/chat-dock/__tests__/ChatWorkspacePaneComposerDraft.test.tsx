@@ -18,6 +18,7 @@
  * resolvers are table-tested in `chat-dock-utils.test.ts`; these tests pin
  * that the pane hands their results to the right surfaces.
  */
+
 import { agentId } from '@kontourai/station-contracts/agent-identity';
 import type { ConversationOpenResolution } from '@kontourai/station-contracts/orchestration';
 import {
@@ -38,6 +39,7 @@ import {
 } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, beforeAll, describe, expect, test, vi } from 'vitest';
+import { findDialogWithControl } from '../../../__tests__/fixtures/dialog-with-control';
 import { flushHistoryTraversals as flushHistory } from '../../../__tests__/fixtures/history-traversals';
 import { ActiveChatsProvider } from '../../../contexts/ActiveChatsContext';
 import { activeChatsStore } from '../../../contexts/active-chats-store';
@@ -69,6 +71,7 @@ import {
   type ProjectChatComposerDraft,
   requestProjectChat,
 } from '../../../lib/projectChatEvents';
+import { setPageChat } from '../../../workspace-panes/page-chat';
 import { conversationConnection } from '../../conversation/__tests__/fixtures';
 import { registerDialogHistory } from '../../dialog-history';
 import { displayableProjectIcon } from '../../icons/ProjectIcon';
@@ -483,6 +486,7 @@ afterEach(async () => {
   activeChatsStore.removeChat('chat-a');
   activeChatsStore.removeChat('chat-b');
   activeChatsStore.removeChat('late-saved-tab');
+  activeChatsStore.removeChat('background-chat');
   openConversationAction.mockReset().mockResolvedValue(null);
   sessionGoals.enabled = false;
   sessionGoals.reads.length = 0;
@@ -560,6 +564,17 @@ function CaptureRegionModel() {
   return null;
 }
 
+/** The region shells are mounted, as in the app: without one, nothing opens. */
+function mountRegionShells() {
+  act(() => {
+    regionModel!.registerRegionSurfaceHost();
+  });
+}
+
+/** The imported conversation really took the reading surface from the chat. */
+const importedReaderOpen = () =>
+  waitFor(() => expect(screen.queryByTestId('active-chat-body')).toBeNull());
+
 let relations: PaneRelationsValue | undefined;
 function CaptureRelations() {
   relations = usePaneRelations();
@@ -617,7 +632,7 @@ test('a remote start from the picker closes it, refreshes sessions, and names it
   act(() =>
     props.onTaskStarted(
       { sessionId: 'session:remote', activityThreadId: 'activity:local' },
-      'brian-media',
+      'attic-media',
     ),
   );
 
@@ -631,7 +646,7 @@ test('a remote start from the picker closes it, refreshes sessions, and names it
   });
   const toast = toastStore
     .getSnapshot()
-    .find((entry) => entry.message === 'Task started on brian-media.');
+    .find((entry) => entry.message === 'Task started on attic-media.');
   expect(toast?.sessionId).toBe('activity:local');
   expect(toast?.actions?.map((action) => action.label)).toEqual(['Open task']);
 });
@@ -722,29 +737,7 @@ test('a fullscreen pane bound to another Project leaves the draft alone', async 
 
 test('the dock passes a background-only session into its mobile work badge', async () => {
   dockProbe.mobile = true;
-  dockProbe.sessions = [
-    {
-      id: 'background-chat',
-      agentSlug: 'assistant',
-      agentName: 'Assistant',
-      title: 'Background research',
-      projectSlug: 'pulse',
-      status: 'idle',
-      source: 'manual',
-      input: '',
-      attachments: [],
-      queuedMessages: [],
-      inputHistory: [],
-      messages: [],
-      createdAt: Date.now(),
-      updatedAt: Date.now(),
-      conversationActivity: {
-        conversationId: 'background-chat',
-        asOfSequence: 4,
-        runningChildWork: { count: 1, producers: ['engine-subagent'] },
-      },
-    },
-  ];
+  openChatWithBackgroundWork('background-chat');
   renderPane('pulse');
   expect(
     (await screen.findByTestId('mobile-dock-work-badge')).textContent,
@@ -757,16 +750,7 @@ test('the dock passes a background-only session into its mobile work badge', asy
 
 test('the dock tells its phone bar when the working chat is the one on screen', async () => {
   dockProbe.mobile = true;
-  dockProbe.sessions = [
-    {
-      ...chatSession('chat-a'),
-      conversationActivity: {
-        conversationId: 'chat-a',
-        asOfSequence: 4,
-        runningChildWork: { count: 1, producers: ['engine-subagent'] },
-      },
-    },
-  ];
+  openChatWithBackgroundWork('chat-a');
   navigationStore.navigate('/', { dock: 'open', chat: 'chat-a' });
   renderDockedPane();
   await waitFor(() =>
@@ -789,6 +773,27 @@ test('the dock hands its phone bar the Agent and model line, not the connection 
     ),
   );
 });
+
+/** An open chat whose turn is over while a helper it started still works. */
+function openChatWithBackgroundWork(id: string) {
+  const conversationActivity = {
+    conversationId: id,
+    asOfSequence: 4,
+    runningChildWork: { count: 1, producers: ['engine-subagent'] },
+  };
+  dockProbe.sessions = [{ ...chatSession(id), conversationActivity }];
+  // The bar counts what the chat list counts, and the list reads the store.
+  activeChatsStore.initChat(id, {
+    agentSlug: 'assistant',
+    agentName: 'Assistant',
+    title: 'Background research',
+    projectSlug: 'pulse',
+  } as Parameters<typeof activeChatsStore.initChat>[1]);
+  activeChatsStore.updateChat(id, {
+    conversationId: id,
+    conversationActivity,
+  } as Parameters<typeof activeChatsStore.updateChat>[1]);
+}
 
 function chatSession(id: string): Record<string, any> {
   return {
@@ -840,8 +845,9 @@ test('file drops follow the pane’s attachment owner: none without an active ch
 
   // An imported conversation takes over the reading surface; the chat behind
   // it still exists, but nothing on screen can hold an attachment.
+  mountRegionShells();
   act(() => showSurface!('chat', { session: 'imported-thread' }));
-  await act(async () => {});
+  await importedReaderOpen();
   expect(
     dragFileOverPane(),
     'an imported conversation’s pane took a file',
@@ -931,6 +937,15 @@ test('a dock bound to another Project refuses Open terminal and names that Proje
   expect(regionModel!.readRegions().bottom.panes).not.toContain(
     'coding:terminal',
   );
+});
+
+test('a chat that is the page offers its own Project’s Terminal, whatever the dock was on', async () => {
+  openForeignChatInPulseBoundDock();
+  act(() => setPageChat({ id: 'chat-a', projectSlug: 'other' }));
+  const open = await screen.findByRole('button', { name: 'Open terminal' });
+  expect((open as HTMLButtonElement).disabled).toBe(false);
+  act(() => setPageChat(null));
+  expect((open as HTMLButtonElement).disabled).toBe(true);
 });
 
 test('a changed future Project binding preserves the active chat and supplies the next draft', async () => {
@@ -1038,6 +1053,58 @@ test('the open pane records the chat on screen as viewed (#4266)', async () => {
   expect(acknowledgeCalls.at(-1)).toEqual({ id: 'chat-a', visible: true });
 });
 
+test.each([
+  { where: 'page', stays: 'chat' },
+  { where: 'dock', stays: 'list' },
+] as const)(
+  'a $where that gets narrow beside its list keeps the $stays',
+  async ({ where }) => {
+    dockProbe.chatWorkspace = true;
+    let width = 1000;
+    const measured = new Set<() => void>();
+    const observerBefore = globalThis.ResizeObserver;
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(private readonly callback: () => void) {
+          measured.add(callback);
+        }
+        observe() {}
+        unobserve() {}
+        disconnect() {
+          measured.delete(this.callback);
+        }
+      },
+    );
+    const clientWidth = vi
+      .spyOn(Element.prototype, 'clientWidth', 'get')
+      .mockImplementation(() => width);
+    try {
+      openChatA();
+      act(() => deviceSettingsStore.set('inboxOpen', true));
+      navigationStore.navigate('/', { chat: 'chat-a', dock: 'open' });
+      if (where === 'page') renderPane('pulse');
+      else renderDockedPane();
+      await screen.findByTestId('active-chat-body');
+      // A panel opened beside it.
+      width = 480;
+      act(() => {
+        for (const measure of [...measured]) measure();
+      });
+      await act(async () => {
+        await vi.dynamicImportSettled();
+      });
+      expect(screen.queryByRole('region', { name: 'Chats' }) !== null).toBe(
+        where === 'dock',
+      );
+    } finally {
+      clientWidth.mockRestore();
+      vi.stubGlobal('ResizeObserver', observerBefore);
+      dockProbe.chatWorkspace = false;
+    }
+  },
+);
+
 test('a phone opens its dock at the inbox without adding a modal layer', async () => {
   dockProbe.mobile = true;
   openChatA();
@@ -1112,8 +1179,9 @@ test.each([
       await togglePhoneInbox();
       await screen.findByRole('region', { name: 'Chats' });
     } else if (destination === 'imported reader') {
+      mountRegionShells();
       act(() => showSurface!('chat', { session: 'imported-thread' }));
-      await act(async () => {});
+      await importedReaderOpen();
     } else {
       act(() =>
         navigationStore.navigate(
@@ -1162,6 +1230,7 @@ test('closing a linked phone reader after a fragment does not replay the opening
     },
   });
   try {
+    mountRegionShells();
     act(() =>
       navigationStore.navigate(
         '/',
@@ -1169,6 +1238,7 @@ test('closing a linked phone reader after a fragment does not replay the opening
         { transcriptChatLink: true },
       ),
     );
+    await importedReaderOpen();
     await waitFor(() =>
       expect(slide).toHaveBeenCalledWith('var(--k-space-2) 0'),
     );
@@ -1206,6 +1276,7 @@ test('Back to Chats on a linked fragment leaves Chats visible through the first 
   navigationStore.navigate('/', { chat: 'chat-a', dock: 'open' });
   renderDockedPane();
   await screen.findByRole('textbox', { name: 'Chat composer' });
+  mountRegionShells();
   act(() =>
     navigationStore.navigate(
       '/',
@@ -1213,6 +1284,7 @@ test('Back to Chats on a linked fragment leaves Chats visible through the first 
       { transcriptChatLink: true },
     ),
   );
+  await importedReaderOpen();
   const linkedUrl = window.location.href;
   act(() => {
     window.location.hash = 'anything';
@@ -2462,6 +2534,7 @@ test.each([false, true])(
       }),
     );
     try {
+      dockProbe.mobile = true;
       navigationStore.setLayout('pulse', 'workbench');
       navigationStore.setActiveChat('chat-a');
       // Entering Pulse's workspace chose Pulse for new chats.
@@ -2477,16 +2550,14 @@ test.each([false, true])(
           },
         ),
       );
-      fireEvent.click(
-        screen.getByRole('button', { name: 'More dock actions' }),
+      // Without a list beside the chat (a phone here), finding one is a dialog.
+      fireEvent.keyDown(document, { key: 'o', ctrlKey: true });
+      const { control: otherChat } = await findDialogWithControl(
+        'Open chat',
+        'button',
+        /Other Project conversation/,
       );
-      fireEvent.click(
-        await screen.findByRole('menuitem', { name: /^Open chat/ }),
-      );
-      await screen.findByRole('dialog', { name: 'Open chat' });
-      fireEvent.click(
-        screen.getByRole('button', { name: /Other Project conversation/ }),
-      );
+      fireEvent.click(otherChat);
       if (deferred) {
         await waitFor(() => expect(resolveOpen).toBeDefined());
         fireEvent.keyDown(document, { key: 'Escape' });
@@ -3306,121 +3377,6 @@ test('a Project-requested draft over the dock’s own draft dismisses as a reque
   expect(screen.queryByRole('region', { name: 'New chat picker' })).toBeNull();
 });
 
-test('opening conversation history replaces the dock’s own draft', async () => {
-  deviceSettingsStore.set('chatDockProjectSlug', 'pulse');
-  navigationStore.navigate('/', { dock: 'open' });
-  renderDockedPane();
-  await act(async () => {});
-  await screen.findByRole('region', { name: 'New chat picker' });
-
-  fireEvent.click(
-    within(screen.getByRole('complementary', { name: 'Chats' })).getByRole(
-      'button',
-      { name: 'Browse all conversations' },
-    ),
-  );
-  await waitFor(() =>
-    expect(
-      screen.queryByRole('region', { name: 'New chat picker' }),
-    ).toBeNull(),
-  );
-  // History holds the pane; the dock's own draft does not come back under it.
-  await act(async () => {});
-  expect(screen.queryByRole('region', { name: 'New chat picker' })).toBeNull();
-  expect(createChatSession).not.toHaveBeenCalled();
-});
-
-test('History opens the saved title and selects that chat from an empty dock', async () => {
-  const conversation: ConversationListItem = {
-    id: 'saved-conversation',
-    source: 'runtime',
-    agentSlug: agentId('assistant'),
-    title: 'Saved conversation',
-    createdAt: '2026-12-06T12:00:00.000Z',
-    updatedAt: '2026-12-06T12:01:00.000Z',
-    messageCount: 1,
-    mutable: true,
-    answerability: { answerable: true },
-  };
-  const resolution: ConversationOpenResolution = {
-    status: 'resolved',
-    conversation,
-    currentSessionId: conversation.id,
-    transcript: { available: true, owner: 'runtime', messageCount: 1 },
-    canContinue: true,
-    answerability: { answerable: true },
-    recoveryActions: [],
-  };
-  const fetchBefore = globalThis.fetch;
-  let replyToOpen: ((response: Response) => void) | undefined;
-  const openResponse = new Promise<Response>((resolve) => {
-    replyToOpen = resolve;
-  });
-  vi.stubGlobal(
-    'fetch',
-    vi.fn((input: RequestInfo | URL, init?: RequestInit) =>
-      String(input).endsWith('/api/conversations/saved-conversation/open')
-        ? openResponse
-        : fetchBefore(input, init),
-    ),
-  );
-  openConversationAction.mockImplementationOnce(async (...args) => {
-    const tabId = 'late-saved-tab';
-    dockProbe.sessions.push({
-      ...chatSession(tabId),
-      conversationId: conversation.id,
-      title: 'New chat',
-    });
-    activeChatsStore.initChat(tabId, {
-      agentSlug: conversation.agentSlug,
-      agentName: 'Assistant',
-      title: 'New chat',
-      conversationId: conversation.id,
-    });
-    args[8]?.initialized(tabId);
-    return tabId;
-  });
-  updateChat.mockImplementation((id, patch) =>
-    activeChatsStore.updateChat(id, patch),
-  );
-  try {
-    deviceSettingsStore.set('chatDockProjectSlug', 'pulse');
-    navigationStore.navigate('/', { dock: 'open' });
-    renderDockedPane();
-    await screen.findByRole('region', { name: 'New chat picker' });
-    act(() =>
-      paneQueryClient!.setQueryData(conversationQueries.inventory().queryKey, {
-        pages: [{ items: [conversation], hasMore: false }],
-        pageParams: [undefined],
-      }),
-    );
-    fireEvent.click(
-      within(
-        await screen.findByRole('complementary', { name: 'Chats' }),
-      ).getByRole('button', { name: 'Browse all conversations' }),
-    );
-    const saved = await screen.findByRole('button', {
-      name: 'Open conversation Saved conversation',
-    });
-    fireEvent.click(saved);
-    expect(saved.isConnected).toBe(true);
-    expect(
-      screen.queryByRole('region', { name: 'New chat picker' }),
-    ).toBeNull();
-
-    replyToOpen!(Response.json({ success: true, data: resolution }));
-    await waitFor(() => {
-      expect(activeChatsStore.getSnapshot()['late-saved-tab']?.title).toBe(
-        'Saved conversation',
-      );
-      expect(navigationStore.getSnapshot().activeChat).toBe(conversation.id);
-      expect(saved.isConnected).toBe(false);
-    });
-  } finally {
-    vi.stubGlobal('fetch', fetchBefore);
-  }
-});
-
 // Customize's "Ask Station to set something up" opens a draft carrying its
 // request and asks to fill only an empty one (`fillOnlyIfEmpty`). The pane that
 // takes it decides from its own draft, text and attachments both: an empty
@@ -4219,19 +4175,6 @@ describe('side chats', () => {
       // The same as an ordinary chat: the tab goes, no request deletes anything.
       expect(sideChats.deleted).toEqual([]);
 
-      // The dock's own list of every conversation, read after the Close: the
-      // parent is one row and its side chat is still listed under it, not gone
-      // and not a row of its own.
-      const rail = await screen.findByRole('complementary', { name: 'Chats' });
-      fireEvent.click(
-        within(rail).getByRole('button', { name: 'Browse all conversations' }),
-      );
-      expect(await screen.findByText('Side chats')).toBeTruthy();
-      const listed = screen.getAllByRole('button', {
-        name: 'Fork of Pulse chat',
-      });
-      // One entry, under its parent's row: the side chat has no top-level row.
-      expect(listed).toHaveLength(1);
       expect(openConversationAction).not.toHaveBeenCalled();
     });
   });
@@ -4279,38 +4222,53 @@ test.each([
   },
 );
 
-describe('Session goals in Chat settings with the Chat workspace preview off (#6294)', () => {
-  async function openChatSettings(chat: Record<string, unknown>) {
+describe('Session goals in Details with the Chat workspace preview off (#6294)', () => {
+  // Details' Setup draws the Goal block for an engine that offers goals.
+  async function openDetails(chat: Record<string, unknown>) {
     sessionGoals.enabled = true;
-    dockProbe.sessions = [{ ...chatSession('chat-a'), ...chat }];
+    dockProbe.sessions = [
+      { ...chatSession('chat-a'), provider: 'codex', ...chat },
+    ];
     activeChatsStore.initChat('chat-a', {
       agentSlug: 'assistant',
       agentName: 'Assistant',
       title: 'Pulse chat',
       projectSlug: 'pulse',
+      provider: 'codex',
       ...chat,
     } as Parameters<typeof activeChatsStore.initChat>[1]);
     navigationStore.navigate('/', { dock: 'open', chat: 'chat-a' });
     renderDockedPane();
     await screen.findByTestId('active-chat-body');
-    fireEvent.click(screen.getByRole('button', { name: 'Chat settings' }));
-    return within(await screen.findByRole('dialog', { name: 'Chat settings' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Open chat details' }));
+    const { dialog, control: setup } = await findDialogWithControl(
+      'Details',
+      'button',
+      'Setup',
+    );
+    // Details opens short: the goal is in Setup, unfolded as a person does.
+    if (setup.getAttribute('aria-expanded') === 'false') fireEvent.click(setup);
+    return within(dialog);
   }
 
-  test("this Station's chat reaches its exact Session goal from Chat settings", async () => {
-    const settings = await openChatSettings({
+  test("this Station's chat reaches its exact Session goal from Details", async () => {
+    const details = await openDetails({
       currentSessionId: 'host-session',
     });
-    expect(settings.getByRole('region', { name: 'Session goal' })).toBeTruthy();
+    expect(
+      await details.findByRole('region', { name: 'Session goal' }),
+    ).toBeTruthy();
     expect(new Set(sessionGoals.reads)).toEqual(new Set(['host-session']));
   });
 
   test("a chat another Station owns never asks this host for its Session's goal", async () => {
-    const settings = await openChatSettings({
+    const details = await openDetails({
       currentSessionId: 'peer-session',
       stationBinding: conversationConnection('relay').binding,
     });
-    expect(settings.queryByRole('region', { name: 'Session goal' })).toBeNull();
+    // Setup has drawn its rows, so the Goal block had its chance to read.
+    expect(await details.findByText('Model')).toBeTruthy();
+    expect(details.queryByRole('region', { name: 'Session goal' })).toBeNull();
     expect(sessionGoals.reads).toEqual([]);
   });
 });

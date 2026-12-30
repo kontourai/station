@@ -76,6 +76,36 @@ export function isTerminalConnectionStatus(status: number): boolean {
 export const AUTH_RATE_LIMITED_ERROR_CODE = 'authentication_rate_limited';
 
 /**
+ * The SSE event a Station stream sends just before it ends on purpose, so
+ * that its caller is decided afresh (a sign-in that can only be checked by
+ * asking again). The client reconnects from the same resume position after
+ * `afterMs` and treats the end as no failure. `data` is `{ "afterMs": n }`.
+ */
+export const SSE_PLANNED_RECONNECT_EVENT = 'station:reconnect';
+
+/** The longest wait a planned reconnect may ask for. */
+export const SSE_PLANNED_RECONNECT_MAX_DELAY_MS = 10_000;
+
+/**
+ * The delay a planned reconnect frame asks for, bounded to
+ * `0..SSE_PLANNED_RECONNECT_MAX_DELAY_MS`; anything unreadable is 0.
+ */
+export function plannedReconnectDelayMs(data: string): number {
+  let afterMs: unknown;
+  try {
+    afterMs = (JSON.parse(data) as { afterMs?: unknown } | null)?.afterMs;
+  } catch {
+    return 0;
+  }
+  return typeof afterMs === 'number' && Number.isFinite(afterMs)
+    ? Math.min(
+        Math.max(Math.floor(afterMs), 0),
+        SSE_PLANNED_RECONNECT_MAX_DELAY_MS,
+      )
+    : 0;
+}
+
+/**
  * The response header a Station runtime puts on every JSON body it writes
  * itself, success or refusal (#2842): its HTTP app's answers, and the
  * refusals it writes outside that app (the virtual application ingress and the

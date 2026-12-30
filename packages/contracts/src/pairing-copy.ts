@@ -6,6 +6,8 @@ import {
 export { formatMatchNumber } from './match-number-display.js';
 
 export const pairingApprovalCopy = {
+  operatorDevice:
+    'This device will be yours. It acts as you, the Station owner, with the access you approve here.',
   mismatchTitle: 'Number didn\u2019t match',
   mismatchMessage: (deviceName: string) =>
     `The request from ${deviceName} was turned down. If it\u2019s your device, ask for access again on it. It will show a new number.`,

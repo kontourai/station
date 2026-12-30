@@ -2,6 +2,7 @@ import { useApplyCredentialProfileMutation } from '@kontourai/station-sdk';
 import { useEngineAccountsQuery } from '@kontourai/station-sdk/engine-accounts';
 import { useState } from 'react';
 import { useEngineRecovery } from './useEngineRecovery';
+import { useSettledWrite } from './useSettledWrite';
 
 /** Both the engine and its subscription ask before a potentially billable turn. */
 export function useEngineAccountSwitch(id: string) {
@@ -11,13 +12,39 @@ export function useEngineAccountSwitch(id: string) {
     scope ?? { apiBase: '', authorityKey: '' },
     !!scope,
   );
-  const apply = useApplyCredentialProfileMutation({ requestScope: scope });
+  const application = useApplyCredentialProfileMutation({
+    requestScope: scope,
+  });
   const [choice, setChoice] = useState<{
     id: string;
     ref: string;
     apiBase: string;
     authorityKey: string;
   }>();
+  // Each try sends a message that can cost money, so it is only looked up.
+  const write = useSettledWrite({
+    write: (input: { ref: string; label: string; from?: string | null }) =>
+      application.mutateAsync({ id, ref: input.ref, confirmed: true }),
+    isCurrent: () => scope?.isCurrent() ?? false,
+    readBack: async ({ ref, from }) => {
+      const now = await recovery.refetch();
+      const application = now.data?.application;
+      if (now.isError || !application) return 'unknown';
+      if (application.activeProfileRef === ref) return 'applied';
+      if (application.pendingProfileRef) return 'absent';
+      return application.activeProfileRef === from ? 'not-applied' : 'absent';
+    },
+    what: ({ label }) => `The account ${label}`,
+    verb: 'switched to',
+    onSaved: () => {
+      if (scope?.isCurrent()) void accounts.refetch();
+    },
+  });
+  const apply = {
+    state: write.state,
+    isPending: write.pending,
+    ref: application.variables?.ref,
+  };
   const known =
     scope && !accounts.isError ? (accounts.data?.accounts ?? []) : [];
   const active = accounts.data?.activeProfileRef;
@@ -50,14 +77,11 @@ export function useEngineAccountSwitch(id: string) {
   const confirm = () => {
     setChoice(undefined);
     if (!scope?.isCurrent() || !selected?.ref || apply.isPending) return;
-    apply.mutate(
-      { id, ref: selected.ref, confirmed: true },
-      {
-        onSuccess: () => {
-          if (scope.isCurrent()) void accounts.refetch();
-        },
-      },
-    );
+    void write.run({
+      ref: selected.ref,
+      label: selected.label,
+      from: recovery.data?.application?.activeProfileRef,
+    });
   };
   return {
     scope,

@@ -25,7 +25,9 @@ import {
 } from '../../services/automation/github-poll.js';
 import type { ReactiveWatchService } from '../../services/automation/reactive-watch-service.js';
 import type { FeaturePreviewSelector } from '../../services/feature-previews/feature-preview-registry.js';
+import { isOperatorOwner } from '../../services/identity/operator-owner.js';
 import {
+  operatorRoleRefusal,
   stationControlRefusal,
   stationControlRefusalBody,
 } from '../../tools/station-control-policy.js';
@@ -96,6 +98,21 @@ export function createReactiveWatchRoutes(deps: ReactiveWatchRoutesDeps) {
       return c.json(
         stationControlRefusalBody(
           stationControlRefusal('station_control_caller_required'),
+        ),
+        403,
+        NO_STORE,
+      );
+    }
+    // Station asks GitHub with its owner's sign-in, about any repository. So
+    // only a chat that acts for the owner may wait, and not for a turn sent
+    // from a device with limited access. Decided here and not as the tools'
+    // role in the policy table: there the operator role also needs a bound
+    // caller, which would take them from the owner's own Codex chats.
+    const principal = authority.caller.principal;
+    if (!principal.elevationEligible || !isOperatorOwner(principal.id)) {
+      return c.json(
+        stationControlRefusalBody(
+          operatorRoleRefusal(principal, isOperatorOwner),
         ),
         403,
         NO_STORE,

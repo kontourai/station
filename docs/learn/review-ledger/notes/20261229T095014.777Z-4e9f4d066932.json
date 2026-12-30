@@ -1,0 +1,7 @@
+{
+  "revision": "0b8c14b8726c36f6ec67551cca507277db73ae35",
+
+  "notes": [
+    {"path":"scripts/__tests__/fixtures/changed-verification/README.md","note":"Checked the new push-gateway pin parity cases in changed-verification.test.ts. They do not use the fixture files, the representative narrow-diff demo, or its 120-second liveness limit, so this README stays accurate.","inputs":["scripts/__tests__/fixtures/changed-verification/README.md","scripts/__tests__/changed-verification.test.ts"]}
+  ]
+}

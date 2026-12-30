@@ -127,6 +127,7 @@ export function resolveChatWorkspaceGeometry(
     foldSidebar,
     spanDock: center < MIN_CENTER_WIDTH,
     workspaceWidth,
+    pageWidth: workspaceWidth - leftWidth - rightWidth,
     leftWidthLimit,
     rightWidthLimit: widthLimit(sideBudget - leftWidth),
   };

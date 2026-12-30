@@ -1,0 +1,11 @@
+{
+  "revision": "c38b979ba37cdb68cc4a2e23f9e1bfef4d718504",
+
+  "notes": [
+    {"path":"docs/design/shared-task-channels.md","note":"One row says where the panels' buttons are and how to switch the closed panel's bar. Checked the pages that link here: they point to other rows and stay correct.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"One row says where the panels' buttons are and how to switch the closed panel's bar. Checked the pages that link here: they point to other rows and stay correct.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"One row says where the panels' buttons are and how to switch the closed panel's bar. Checked the pages that link here: they point to other rows and stay correct.","inputs":["docs/user/settings.md"]}
+  ]
+}

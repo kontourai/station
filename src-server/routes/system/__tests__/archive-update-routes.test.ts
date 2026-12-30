@@ -28,6 +28,7 @@ import {
 } from '../../../__test-utils__/orchestration-gate-test-harness.js';
 import { readJson as json } from '../../../__test-utils__/read-json.js';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
+import { LOCAL_OPERATOR_PRINCIPAL_ID } from '../../../services/identity/principal-resolver.js';
 import { EventBus } from '../../../services/orchestration/event-bus.js';
 import { OrchestrationService } from '../../../services/orchestration/orchestration-service.js';
 
@@ -1692,7 +1693,7 @@ describe('the update state, apply-when-idle and running-turns routes (#3851)', (
     const start = (threadId: string) =>
       service.startSessionInternal(
         { type: 'start-session', input: { threadId, provider: 'claude' } },
-        { userId: 'owner' },
+        { userId: LOCAL_OPERATOR_PRINCIPAL_ID },
         {
           resourceAdmissionIntent: 'delegated_background',
           ephemeralSessionVisibility: true,

@@ -1,8 +1,8 @@
 import type { HomeWorkItem } from './home-view-model';
 
 /**
- * #2312: a Draft untouched for longer than this is collapsed under
- * "N older drafts" in every Drafts group. Presentation only — nothing is
+ * #2312: a Draft untouched for longer than this counts as an older one in the
+ * Sessions list's Drafts. Presentation only — nothing is
  * deleted, and the server remains the source of the Draft fact itself.
  */
 const DRAFT_AGE_OUT_MS = 24 * 60 * 60 * 1000;
@@ -25,11 +25,6 @@ export function splitDraftsByAge<T extends { updatedAt: number }>(
     else recent.push(draft);
   }
   return { recent, older };
-}
-
-/** "1 older draft" / "3 older drafts". */
-export function olderDraftsLabel(count: number): string {
-  return `${count} older ${count === 1 ? 'draft' : 'drafts'}`;
 }
 
 /**

@@ -52,6 +52,7 @@ import { useCoarsePointer } from '../hooks/useCoarsePointer';
 import { useDeveloperFeatures } from '../hooks/useDeveloperFeatures';
 import { useIsMobile } from '../hooks/useIsMobile';
 import { useFleetVisible } from '../hooks/useSecondStation';
+import { useIsStationMember } from '../hooks/useStationPolicyReadOnly';
 import { useSurfaceVisibilityFlags } from '../hooks/useSurfaceVisibilityFlags';
 import { useLocale } from '../i18n/LocaleContext';
 import { copyToClipboard } from '../lib/clipboard';
@@ -66,6 +67,10 @@ import {
 import { hasLocalStationForProfile } from '../platform/client-origin-surface';
 import { usePlatformProfile } from '../platform/PlatformProfileContext';
 import { isApprovalLivePending } from '../utils/attention';
+import {
+  stationSectionLabel,
+  stationSectionPath,
+} from '../views/station/station-sections';
 import { useResolvedWorkspacePaneCatalog } from '../workspace-panes/resolvedWorkspacePaneCatalog';
 import { presentWorkspacePaneCatalogEntry } from '../workspace-panes/workspacePaneAvailabilityPresentation';
 import {
@@ -98,6 +103,7 @@ import {
   type PaletteGroup,
   parsePaletteQuery,
   rankCommands,
+  THIS_CHAT_GROUP,
 } from './command-palette-utils';
 import { useStationRoutesPreview } from './connections/useStationRoutes';
 import { Dialog } from './Dialog';
@@ -111,7 +117,9 @@ import {
 } from './icons/Glyph';
 import { LayoutIcon } from './icons/LayoutIcon';
 import { ProjectIcon } from './icons/ProjectIcon';
-import { LazyBoundary } from './LazyBoundary';
+import { Keycap } from './Keycap';
+import { LazyBoundary, MissingPart } from './LazyBoundary';
+import { useInboxSearchCommands } from './notifications/inbox-search-commands';
 import {
   type InstalledPluginCommandSource,
   projectPluginPaletteCommands,
@@ -119,11 +127,18 @@ import {
 import { destinationIcon } from './project-sidebar/destination-icons';
 import { useSidebarPillRegions } from './project-sidebar/pill-region-open';
 import { sidebarLayoutPaneId } from './project-sidebar/pill-region-placement';
-import { Empty, ErrorState, SkeletonBlock } from './state';
+import { Empty, SkeletonBlock } from './state';
 
 /** `dock.session1` … `dock.session9` — the ⌘1–⌘9 chat-switch bindings. */
 const SESSION_SWITCH_SHORTCUT = /^dock\.session[1-9]$/;
 const NO_MESSAGE_MATCHES: never[] = [];
+
+import {
+  readThisChatCommands,
+  runThisChatCommand,
+  subscribeThisChatCommands,
+} from './chat-dock/thisChatCommands';
+
 const NO_COMMANDS: PaletteCommand[] = [];
 /**
  * The shortcut-backed commands that lead the Actions (`navigation-22` 4): New
@@ -163,12 +178,13 @@ export function WorkspaceSearchBoundary({
       load={load}
       componentProps={props}
       pending={frame(<SkeletonBlock count={1} label="Opening search" />)}
-      unavailable={(retry) =>
+      unavailable={(action) =>
         frame(
-          <ErrorState
+          <MissingPart
             title="Search unavailable"
             description="Couldn't load search."
-            action={<Button onClick={retry}>Retry search</Button>}
+            retryLabel="Retry search"
+            action={action}
           />,
         )
       }
@@ -469,9 +485,11 @@ export default function CommandPalette({
     }
     return resolved;
   }, [isDockOpen, activeChat, activeConversation, openChats]);
+  // Running an app's command is the Station owner's: a member isn't offered it.
+  const isMember = useIsStationMember();
   const pluginPaletteCommands = useMemo(
     () =>
-      projectPluginPaletteCommands(plugins, {
+      projectPluginPaletteCommands(isMember ? [] : plugins, {
         activeChatId,
         hasProject: Boolean(selectedProject),
         // No global "current session"/"current task" concept reaches the
@@ -487,7 +505,7 @@ export default function CommandPalette({
         ),
         occupiedCommandIds: new Set(),
       }),
-    [plugins, activeChatId, selectedProject, surfaceVisibilityFlags],
+    [isMember, plugins, activeChatId, selectedProject, surfaceVisibilityFlags],
   );
   const pluginGenerationByName = useMemo(
     () => new Map(plugins.map((plugin) => [plugin.name, plugin])),
@@ -796,6 +814,15 @@ export default function CommandPalette({
       },
     });
 
+    list.push({
+      id: 'nav:station-devices',
+      label: stationSectionLabel('devices'),
+      group: GO_TO_GROUP,
+      kind: 'Station',
+      keywords: ['devices', 'devices with access', 'phone', 'who has access'],
+      run: () => navigate(stationSectionPath('devices')),
+    });
+
     // Navigation (static)
     for (const destination of APP_DESTINATION_REGISTRY.getPalette(
       surfaceVisibilityFlags,
@@ -1100,13 +1127,37 @@ export default function CommandPalette({
 
     return list;
   }, [searchesMessages, messageMatches]);
-  const commands = useMemo(
-    () =>
-      messageCommands.length > 0
-        ? [...registryCommands, ...messageCommands]
-        : registryCommands,
-    [registryCommands, messageCommands],
+  const inboxCommands = useInboxSearchCommands();
+  const thisChat = useSyncExternalStore(
+    subscribeThisChatCommands,
+    readThisChatCommands,
+    readThisChatCommands,
   );
+  const commands = useMemo(() => {
+    const local: PaletteCommand[] =
+      thisChat?.rows.map((row) => ({
+        id: `this-chat:${row.key}`,
+        group: THIS_CHAT_GROUP,
+        label: row.label,
+        detail: row.disabledReason ?? row.hint,
+        disabled: row.disabled,
+        canExecute: row.disabled ? () => false : undefined,
+        shortcut: row.key === 'fresh-context' ? '/fresh' : row.shortcut,
+        keywords:
+          row.key === 'fresh-context'
+            ? ['fresh', 'reset', 'forget']
+            : undefined,
+        run: () => runThisChatCommand(thisChat.identity.key, row.key),
+      })) ?? [];
+    // Order (chat list, wave 2): this chat, the registry, the inbox, then
+    // the messages.
+    return [
+      ...local,
+      ...registryCommands,
+      ...inboxCommands,
+      ...messageCommands,
+    ];
+  }, [thisChat, registryCommands, inboxCommands, messageCommands]);
 
   // A leading `>` narrows the search to the Actions.
   const searched = useMemo(
@@ -1166,7 +1217,11 @@ export default function CommandPalette({
       (legacySearch?.query === query && !legacySearch.isFetching));
   const groups = useMemo<PaletteGroup[]>(() => {
     if (isEmptyQuery) return emptyQueryGroups(commands);
-    if (!chatWorkspace || actionsOnly) {
+    if (
+      actionsOnly ||
+      (!chatWorkspace &&
+        !listed.some((command) => command.group === THIS_CHAT_GROUP))
+    ) {
       return [
         {
           label: actionsOnly ? ACTIONS_GROUP : '',
@@ -1184,7 +1239,9 @@ export default function CommandPalette({
     const byLabel = new Map<string, PaletteGroup>();
     for (const command of listed) {
       const label =
-        command.id.startsWith('settings:') || command.group === ACTIONS_GROUP
+        command.id.startsWith('settings:') ||
+        command.group === ACTIONS_GROUP ||
+        command.group === THIS_CHAT_GROUP
           ? command.group
           : '';
       const group = byLabel.get(label);
@@ -1372,9 +1429,7 @@ export default function CommandPalette({
                 setActiveIndex(0);
               }}
             />
-            {showKeyboardHints && (
-              <kbd className="command-palette__key">esc</kbd>
-            )}
+            {showKeyboardHints && <Keycap>esc</Keycap>}
           </div>
         </div>
 
@@ -1534,9 +1589,7 @@ export default function CommandPalette({
                           )}
                         </span>
                         {cmd.shortcut && showKeyboardHints ? (
-                          <kbd className="command-palette__key">
-                            {cmd.shortcut}
-                          </kbd>
+                          <Keycap>{cmd.shortcut}</Keycap>
                         ) : cmd.kind ? (
                           <span className="command-palette__option-group">
                             {cmd.kind}

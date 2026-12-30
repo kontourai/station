@@ -93,6 +93,7 @@ async function setup() {
     mayReadRoot: async (_request, root) =>
       state.allowRead && root.readPolicy?.ownerId === OWNER,
     review,
+    cleanDeleted: async () => true,
     // Stands in for the host's reading of the authenticated request.
     reviewerKind: (request) =>
       request.headers.get('x-test-kind') === 'human' ? 'human' : 'agent',
@@ -508,10 +509,24 @@ test('a body cannot name the reviewer or its kind', async () => {
 test('keeping the existing memory rejects the new claim, withholds it from recall, and settles the old one', async () => {
   const h = await contradiction();
   const [item] = (await h.json(await h.get('/memory/queue'))).items;
-  await h.post(`/memory/queue/${item.itemId}/decision`, {
+  const decision = await h.post(`/memory/queue/${item.itemId}/decision`, {
     outcome: 'reject',
     rationale: 'Still on Postgres.',
   });
+  expect(await h.json(decision)).toMatchObject({
+    outcome: 'reject',
+    promoted: true,
+  });
+  const [kept] = (await h.json(await h.get('/memory/queue'))).items;
+  expect(kept).toMatchObject({
+    status: 'decided',
+    decision: { outcome: 'reject' },
+    proposed: { value: 'MySQL', proposalId: item.proposed.proposalId },
+  });
+  const preview = await h.get(
+    `/memory/proposals/${kept.proposed.proposalId}/deletion`,
+  );
+  expect(await h.json(preview)).toMatchObject({ revision: expect.any(String) });
   const recall = await h.json(await h.get('/memory/recall'));
   expect(recall.entries.map((e: any) => e.value).sort()).toEqual([
     'Postgres',
@@ -1074,6 +1089,7 @@ test('a private draft reaches a fresh chat only after review, and an approved co
       createMemoryRoutes({
         ...access,
         authority: () => ({ scope: owner, assertCurrent: () => {} }),
+        cleanDeleted: async () => true,
         reviewerKind: () => 'human',
       }),
     );

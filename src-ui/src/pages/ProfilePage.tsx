@@ -1,5 +1,6 @@
+import { appSignInWait } from '@kontourai/station-contracts/auth';
 import { MS_PER_DAY } from '@kontourai/station-contracts/time';
-import { AuthStatusBadge, useQueryClient } from '@kontourai/station-sdk';
+import { useQueryClient } from '@kontourai/station-sdk';
 import {
   applyReturnFocus,
   captureReturnFocus,
@@ -20,6 +21,7 @@ import { UserDetailModal } from '../components/modals/UserDetailModal';
 import { InsightsDashboard } from '../components/monitoring/InsightsDashboard';
 import { MyAccessPanel } from '../components/profile/MyAccessPanel';
 import { StationPeoplePanel } from '../components/profile/StationPeoplePanel';
+import { SignInBadge } from '../components/SignInBadge';
 import {
   describeReadFailure,
   describeWriteFailure,
@@ -90,14 +92,6 @@ function ProfileUsageGraph({
       {points.length === 0 ? (
         <Empty
           variant="compact"
-          icon={
-            <div className="profile-usage-graph__usage-bars" aria-hidden="true">
-              <span />
-              <span />
-              <span />
-              <span />
-            </div>
-          }
           label="Daily activity not recorded in the last 14 days"
         />
       ) : (
@@ -288,7 +282,9 @@ function LegacyProfile() {
   };
 
   const achievementLinks = pluginRegistry.getLinks('achievements');
-  const userName = user?.name || user?.alias || 'User';
+  const userName =
+    appSignInWait({ status, provider }) ??
+    (user?.name || user?.alias || 'User');
   const totalMessages = usageStats?.lifetime.totalMessages || 0;
   const [showUserLookup, setShowUserLookup] = useState(false);
   const [rebuilding, setRebuilding] = useState(false);
@@ -396,13 +392,18 @@ function LegacyProfile() {
               )}
               <div className="profile-card">
                 <div className="profile-card__edit-btn">
-                  <AuthStatusBadge expanded />
+                  <SignInBadge />
                 </div>
                 <div className="profile-hero-content">
                   <UserIcon size={72} className="profile-card__avatar" />
                   <div className="profile-hero-info">
                     <div>
-                      <div className="profile-card__info">
+                      <div
+                        className="profile-card__info"
+                        data-app-sign-in={
+                          (provider && provider !== 'none') || undefined
+                        }
+                      >
                         <div className="profile-card__name-row">
                           {/* The page title is the frame's; this is the card's own
                         heading, one level down. Classes unchanged, so the

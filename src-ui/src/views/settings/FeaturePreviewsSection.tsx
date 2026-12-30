@@ -5,6 +5,7 @@ import {
 import { useRef, useState } from 'react';
 import { Button } from '../../components/Button';
 import { LazyBoundary } from '../../components/LazyBoundary';
+import { SettledOutcome } from '../../components/SettledOutcome';
 import {
   Empty,
   ErrorState,
@@ -13,11 +14,7 @@ import {
   SkeletonList,
 } from '../../components/state';
 import { Toggle } from '../../components/Toggle';
-import { WriteOutcome } from '../../components/WriteOutcome';
-import {
-  useConfirmedWrite,
-  type WriteState,
-} from '../../hooks/useConfirmedWrite';
+import { useSettledWrite, type WriteState } from '../../hooks/useSettledWrite';
 import { COORDINATOR_PRODUCT_NAME } from '../../lib/productNames';
 import { describeStationFailure } from '../../utils/stationFailure';
 import { SettingsPageRow as PageRow } from './SettingsPageRow';
@@ -27,7 +24,7 @@ import { SettingsSection } from './SettingsSection';
  * One preview's row, its switch and the truth about its save. A save that
  * timed out may have landed, so the Station's own setting is read again
  * before anything says otherwise. A read that merely lacks the change
- * proves nothing (it can be stale), so it stays Couldn't confirm; only a
+ * proves nothing (it can be stale), so Station goes on looking; only a
  * read that shows the setting this switch asked for confirms it. Saved shows
  * only while the switch itself shows the saved value.
  */
@@ -42,6 +39,7 @@ export function PreviewRow({
     id: string;
     label: string;
     description: string;
+    unavailable?: string;
     enabled: boolean;
   };
   title: string;
@@ -55,7 +53,7 @@ export function PreviewRow({
   const update = useUpdateFeaturePreviewMutation();
   const wasEnabled = useRef(preview.enabled);
   const wanted = useRef(preview.enabled);
-  const save = useConfirmedWrite<boolean, unknown>({
+  const save = useSettledWrite<boolean, unknown>({
     write: (enabled) => {
       wasEnabled.current = preview.enabled;
       wanted.current = enabled;
@@ -78,11 +76,14 @@ export function PreviewRow({
     },
   });
   const { state } = save;
+  // Off and unable to work here: nothing to turn on. On: it can be turned off.
+  const { unavailable } = preview;
+  const reasonId = unavailable ? `${preview.id}-unavailable` : undefined;
   // Saved only once the switch shows the saved value; until then Station is
   // still reading it back.
   const shown: WriteState =
     state.kind === 'saved' && preview.enabled !== wanted.current
-      ? { kind: 'checking' }
+      ? { kind: 'saving' }
       : state;
   // Keep an in-flight write and its outcome visible when the refreshed
   // catalog drops this switch from the enabled list.
@@ -91,19 +92,24 @@ export function PreviewRow({
     <PageRow
       title={title}
       description={preview.description}
+      notice={unavailable ? { tone: 'info', text: unavailable } : undefined}
+      noticeId={reasonId}
       outcome={
         shown.kind === 'idle' ? undefined : (
-          <WriteOutcome
+          <SettledOutcome
             state={shown}
-            onCheck={() => void save.check()}
-            onRetry={() => void save.retry()}
+            onRetry={
+              unavailable && wanted.current
+                ? undefined
+                : () => void save.retry()
+            }
           />
         )
       }
       control={
         enableLabel ? (
           <Button
-            disabled={save.pending || preview.enabled}
+            disabled={save.pending || preview.enabled || Boolean(unavailable)}
             onClick={() => void save.run(true)}
           >
             {enableLabel}
@@ -111,7 +117,10 @@ export function PreviewRow({
         ) : (
           <Toggle
             checked={preview.enabled}
-            disabled={save.pending}
+            disabled={
+              save.pending || (Boolean(unavailable) && !preview.enabled)
+            }
+            describedBy={reasonId}
             label={`Enable ${preview.label}`}
             onChange={(enabled) => void save.run(enabled)}
           />
@@ -202,6 +211,7 @@ export function FeaturePreviewsSection() {
         ) : (
           <>
             <HeldReadNote
+              alone
               since={previews.dataUpdatedAt}
               failed={Boolean(previews.error)}
               retrying={previews.isFetching}

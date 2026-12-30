@@ -112,7 +112,7 @@ export function ChatWorkspaceLists({
     <LazyBoundary
       load={loadChatPalette}
       shareAcrossMounts
-      pending={null}
+      opens={{ title: 'Chats', closeLabel: 'Close' }}
       componentProps={{
         id: paletteId,
         anchor,

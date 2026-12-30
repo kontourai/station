@@ -1,0 +1,7 @@
+{
+  "revision": "0b8c14b8726c36f6ec67551cca507277db73ae35",
+
+  "notes": [
+    {"path":"docs/guides/testing.md","note":"Checked the changed-test selection section against the two new supplemental edges from root package.json and deploy/push-gateway/package.json to deploy/push-gateway/test/apns-token.test.ts. The guide already says the hand-maintained manifest keeps edges the derivations cannot see, hosted planning retains explicit targets beside unresolved lanes, and a changed manifest should name explicit readers instead of reaching related discovery. Both escalations remain and no related query was added. changed-verification.test.ts passed 232/232 on 0b8c14b872; the original manifest failed the four positive cases.","inputs":["docs/guides/testing.md","scripts/__tests__/changed-verification.test.ts","scripts/test-impact-manifest.mjs"]}
+  ]
+}

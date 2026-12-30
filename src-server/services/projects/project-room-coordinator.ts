@@ -98,6 +98,8 @@ export interface ProjectRoomCoordinatorPorts {
     },
     key: string,
     authorize: () => boolean,
+    /** The person who pressed Start. */
+    startedBy: string,
   ): Promise<{ id: string; createdAt: string }>;
   dispatchTask(input: {
     taskId: string;
@@ -584,6 +586,7 @@ export class ProjectRoomCoordinator {
           },
           row.rowId,
           authorize,
+          starter,
         );
         taskId = task.id;
       } catch (error) {

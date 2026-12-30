@@ -1,7 +1,6 @@
 import {
   createContext,
   createElement,
-  lazy,
   type ReactNode,
   Suspense,
   useContext,
@@ -13,10 +12,17 @@ import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { useAuthorityPersistence } from '../../contexts/AuthorityPersistenceContext';
 import { useSurfaceVisibilityFlags } from '../../hooks/useSurfaceVisibilityFlags';
 import type { SnoozeMap } from '../../utils/activity-snooze-store';
+import type { InboxPins } from '../../utils/inbox-pin-store';
 import type { HomeWorkItem } from '../../views/home/home-view-model';
 import type { WorkFacts, WorkFactsById } from '../../views/home/work-facts';
+import { latePart } from '../LazyBoundary';
 
 const EMPTY_SETTLED: Readonly<Record<string, string>> = Object.freeze({});
+/** What it takes to tell what a row's snooze and pin are kept under. */
+export type PersonalWork = Pick<
+  HomeWorkItem,
+  'id' | 'kind' | 'conversationId' | 'environmentId' | 'controlMode'
+>;
 export interface WorkState {
   snoozes?: {
     apply(
@@ -26,10 +32,28 @@ export interface WorkState {
       facts?: WorkFactsById,
     ): void;
     change(
-      item: HomeWorkItem,
+      item: PersonalWork,
       until: number | null,
       facts?: WorkFacts,
     ): boolean;
+    /** Whether the Station keeps this row's snooze for all of their devices. */
+    keeps(item: PersonalWork, facts?: WorkFacts): boolean;
+    /** Whether the person ever put this row off, also when that is over. */
+    wasSnoozed(item: PersonalWork, facts?: WorkFacts): boolean;
+    /** Moves what this device kept for these rows to the Station. */
+    takeOver(items: readonly PersonalWork[], facts?: WorkFactsById): void;
+  };
+  /** The person's pins on the Station; absent where only the device has them. */
+  pins?: {
+    /** Puts the Station's answer for its own rows in place of the device's. */
+    apply(
+      local: InboxPins,
+      items: readonly PersonalWork[],
+      facts?: WorkFactsById,
+    ): void;
+    /** False for a row whose pin stays on this device. */
+    change(item: PersonalWork, pinned: boolean, facts?: WorkFacts): boolean;
+    takeOver(items: readonly PersonalWork[], facts?: WorkFactsById): void;
   };
   taskInboxScope?: string;
   supported: boolean;
@@ -73,7 +97,8 @@ const inactive: WorkState = {
   scopeKey: null,
 };
 const WorkStateContext = createContext(inactive);
-const LiveWorkState = lazy(() => import('./LiveConversationWorkState'));
+// Without its file the app around it goes on; only settling and hiding wait.
+const LiveWorkState = latePart(() => import('./LiveConversationWorkState'));
 
 export function ConversationWorkStateProvider({
   children,

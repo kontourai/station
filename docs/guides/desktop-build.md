@@ -68,6 +68,12 @@ Updating has three separate steps:
    free space on the volume where Station is installed, then choose **Retry
    install**. **Copy details** copies the full diagnostic.
 
+   On Windows the setup program runs from a new folder that no other account
+   can replace. It lies beside the download, or in your user folder when others
+   can change that place, and a later start removes it. When neither place is
+   safe, nothing is installed, and the app names the folder and the steps that
+   make it safe.
+
 The Updates panel and Settings show check failures with the updater's own
 text; the sidebar control does not announce routine check failures. The
 desktop package includes the built-in Station server, so installing
@@ -302,13 +308,37 @@ ancestor, without changing any previously planned Node dependency resolution.
 This reduces duplicate runtime trees while preserving required and peer versions,
 including npm aliases. Windows staging rejects dependency paths that would exceed
 Win32 file or directory limits beneath a 45-character installation root; shallow
-WiX/NSIS source aliases alone do not protect installed paths. The NSIS preinstall
+WiX/NSIS source aliases alone do not protect installed paths. There is one alias
+per `node_modules` directory: the Tauri CLI passes the whole list to WiX in the
+`TAURI_CONFIG` environment variable. In tests with neutral packages the MSI check
+failed with 32,766 characters and passed with 32,000. The Windows build therefore stops
+when `TAURI_CONFIG` is longer than 16,000. The NSIS preinstall
 hook enforces the maximum installation-root length computed from all staged
-resource destinations before its runtime cleanup. Longer custom roots
+resource destinations before its runtime cleanup. Staging also refuses
+a source path of more than 259 characters as Tauri passes it on, so a checkout in
+a very deep directory has to move. Longer custom roots
 must be shortened. This does not require changing the machine's long-path policy.
 Windows Nightly uses Tauri's per-user NSIS installer. The in-app updater
 passes `/UPDATE` to skip the uninstaller. The installer still downloads in
-full and checks disk space for a complete replacement. After installing the
+full and checks disk space for a complete replacement. Before it deletes
+anything, it waits up to 40 seconds for Station's own server to end, because
+Windows cannot replace a running program. If the server is still there, it says
+"Station is still finishing its work. Wait a moment, then press Retry. Nothing
+was changed." If somebody opened the app again, it says "Station is open again.
+Close it, then press Retry. Nothing was changed." Cancel stops before anything
+is deleted; a silent update does the same and exits with code 5. If the app's
+updater started the installer, it then tries to open the installed version,
+without the arguments the app had and without checking that it opened.
+
+This is a check before the files are replaced, not a lock during it. Somebody
+who opens the app after the check can still make the update stop half-way: the
+bundler's own check for a running app comes after the hook has removed the old
+server files. The check also can't tell a running program from one that Windows
+doesn't let the installer write to. It covers only these two programs: another
+program that holds a file in `node_modules` open is still noticed only while
+files are being replaced.
+
+After installing the
 new private Node, it checks the previous build's dependency digest. A changed
 or missing digest triggers replacement without a scan. For a matching digest,
 the new Node verifies paths and contents against the installer's SHA-256 digest. A match leaves `node_modules`

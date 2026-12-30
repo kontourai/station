@@ -16,7 +16,7 @@ import {
 } from 'node:fs';
 import { createRequire } from 'node:module';
 import { hostname, tmpdir } from 'node:os';
-import { dirname, join, resolve, sep } from 'node:path';
+import { dirname, join, relative, resolve, sep } from 'node:path';
 import { setImmediate as yieldToEventLoop } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
@@ -49,6 +49,8 @@ import {
   waitForSuiteSettlement,
 } from '../lib/owned-process.mjs';
 import { STATION_SERVER_EXTERNALS } from '../lib/server-build-config.mjs';
+import { stageWindowsRuntimeInstaller } from '../lib/windows-runtime-installer.mjs';
+import { mergeJsonPatch } from '../tauri-context.mjs';
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const temporaryRoots: string[] = [];
@@ -1189,6 +1191,11 @@ describe('server build package portability', () => {
     );
     expect(runningCheck).toBeGreaterThanOrEqual(0);
     expect(runningCheck).toBeLessThan(firstDestructive);
+    // Station's server outlives the app, and Windows refuses to replace the
+    // program it runs in. The wait for it must also come first.
+    const serverWait = hooks.search(/^ {2}!insertmacro StationWaitForServer$/m);
+    expect(serverWait).toBeGreaterThan(runningCheck);
+    expect(serverWait).toBeLessThan(firstDestructive);
     for (const target of Object.values(windowsConfig.bundle.resources)) {
       expect(hooks).toMatch(
         new RegExp(`^ {2}RMDir \\/r "\\$INSTDIR\\\\${target}"$`, 'm'),
@@ -1844,15 +1851,16 @@ describe('server build package portability', () => {
       windowsWixResourceRoot: resourceRoot,
     });
     expect(
-      finalizeWindowsDesktopResourcePaths({ projectRoot }).maxInstallRootLength,
+      finalizeWindowsDesktopResourcePaths({ projectRoot, bundlerRoot: 'D:' })
+        .maxInstallRootLength,
     ).toBe(70);
     expect(
       readFileSync(join(resourceRoot, 'installer-path-budget.nsh'), 'utf8'),
     ).toBe('!define STATION_WINDOWS_MAX_INSTALL_ROOT 70\n');
     writeFileSync(join(schemas, 'x'.repeat(206)), 'too deep');
-    expect(() => finalizeWindowsDesktopResourcePaths({ projectRoot })).toThrow(
-      /Windows installer path exceeds/,
-    );
+    expect(() =>
+      finalizeWindowsDesktopResourcePaths({ projectRoot, bundlerRoot: 'D:' }),
+    ).toThrow(/Windows installer path exceeds/);
     expect(existsSync(join(resourceRoot, 'installer-path-budget.nsh'))).toBe(
       false,
     );
@@ -1885,27 +1893,198 @@ describe('server build package portability', () => {
       config.bundle.resources['../dist-desktop-runtime/node_modules'],
     ).toBeNull();
 
-    const deepTarget = [
-      'node_modules',
-      packageName,
-      'node_modules',
-      packageName,
-    ].join('/');
+    const deepTarget = ['node_modules', packageName, 'node_modules'].join('/');
     const [aliasSource] =
       Object.entries(config.bundle.resources).find(
         ([, target]) => target === deepTarget,
       ) ?? [];
-    expect(aliasSource).toMatch(/wix-resources\/package-0001$/);
+    expect(aliasSource).toMatch(/wix-resources\/modules-0001$/);
     expect(
-      readFileSync(join(wixRoot, 'package-0001', 'runtime.js'), 'utf8'),
+      readFileSync(
+        join(wixRoot, 'modules-0001', packageName, 'runtime.js'),
+        'utf8',
+      ),
     ).toBe('export default true;');
 
     // This is the failing pre-fix shape: WiX receives the whole nested source
     // path. The generated map instead gives it a single shallow alias.
-    const legacyWixSource = `${outputRoot}/${deepTarget}/runtime.js`;
-    const shallowWixSource = `E:/station/src-desktop/${aliasSource}/runtime.js`;
+    const legacyWixSource = `${outputRoot}/${deepTarget}/${packageName}/runtime.js`;
+    const shallowWixSource = `E:/station/src-desktop/${aliasSource}/${packageName}/runtime.js`;
     expect(legacyWixSource.length).toBeGreaterThan(260);
-    expect(shallowWixSource.length).toBeLessThanOrEqual(260);
+    expect(shallowWixSource.length).toBeLessThanOrEqual(259);
+  });
+
+  it('refuses a bundler source path of 260 characters, with the package name counted', () => {
+    const root = makeTempDir('station-desktop-wix-source-');
+    const projectRoot = join(root, 'project');
+    const name = `@station-fixture/${'long-package-name-'.repeat(3)}runtime`;
+    const packageRoot = join(projectRoot, 'node_modules', name);
+    mkdirSync(packageRoot, { recursive: true });
+    writeFileSync(
+      join(packageRoot, 'package.json'),
+      JSON.stringify({ name, version: '1.0.0' }),
+    );
+    const configRoot = join(projectRoot, 'src-desktop');
+    mkdirSync(configRoot);
+    writeFileSync(
+      join(configRoot, 'tauri.windows.conf.json'),
+      JSON.stringify({ bundle: { resources: {} } }),
+    );
+    // GitHub's checkout, and the path as Tauri writes it for WiX.
+    const bundlerRoot = 'D:\\a\\station\\station\\src-desktop';
+    const prefix = `${bundlerRoot}\\..\\${WINDOWS_DESKTOP_RUNTIME_RESOURCE_DIR}\\modules-0000\\${name}\\`;
+    const stage = (length: number) => {
+      const file = 'x'.repeat(length - prefix.length);
+      writeFileSync(join(packageRoot, file), 'payload');
+      stageDesktopServerRuntime({
+        projectRoot,
+        outputRoot: join(projectRoot, 'dist-desktop-runtime'),
+        packages: [name],
+        platform: 'win32',
+        windowsWixResourceRoot: join(
+          projectRoot,
+          WINDOWS_DESKTOP_RUNTIME_RESOURCE_DIR,
+        ),
+      });
+      return finalizeWindowsDesktopResourcePaths({ projectRoot, bundlerRoot });
+    };
+    expect(stage(259).maxSourceLength).toBe(259);
+    expect(() => stage(260)).toThrow(
+      /source path has 260 characters, more than 259/,
+    );
+  });
+
+  it('lists each node_modules directory once, installs every file and keeps the Tauri overrides short', async () => {
+    const root = makeTempDir('station-desktop-wix-list-');
+    const projectRoot = join(root, 'project');
+    const packages: string[] = [];
+    const addPackage = (
+      path: string,
+      name: string,
+      version: string,
+      dependencies: Record<string, string> = {},
+    ) => {
+      const directory = join(projectRoot, 'node_modules', path);
+      mkdirSync(join(directory, 'lib'), { recursive: true });
+      writeFileSync(
+        join(directory, 'package.json'),
+        JSON.stringify({ name, version, dependencies }),
+      );
+      writeFileSync(join(directory, 'lib', 'main.js'), `${name}@${version}`);
+    };
+    // As many packages as Station's runtime has at the top level.
+    for (let index = 0; index < 430; index += 1) {
+      const name = `${index % 3 === 0 ? '@station-fixture/' : ''}runtime-package-${index}`;
+      packages.push(name);
+      addPackage(name, name, '1.0.0');
+    }
+    addPackage('@station-fixture/owner', '@station-fixture/owner', '1.0.0', {
+      'runtime-package-1': '2.0.0',
+      '@station-fixture/runtime-package-3': '2.0.0',
+    });
+    for (const name of [
+      'runtime-package-1',
+      '@station-fixture/runtime-package-3',
+    ])
+      addPackage(`@station-fixture/owner/node_modules/${name}`, name, '2.0.0');
+    packages.push('@station-fixture/owner');
+    const outputRoot = join(projectRoot, 'dist-desktop-runtime');
+    const wixRoot = join(projectRoot, WINDOWS_DESKTOP_RUNTIME_RESOURCE_DIR);
+    const configRoot = join(projectRoot, 'src-desktop');
+    mkdirSync(configRoot);
+    stageDesktopServerRuntime({
+      projectRoot,
+      outputRoot,
+      packages,
+      platform: 'win32',
+      arch: 'x64',
+      windowsWixResourceRoot: wixRoot,
+    });
+    const configPath = join(wixRoot, WINDOWS_DESKTOP_RUNTIME_TAURI_CONFIG);
+    const overlay = JSON.parse(readFileSync(configPath, 'utf8'));
+    const listed = Object.entries(
+      overlay.bundle.resources as Record<string, string | null>,
+    ).filter((entry): entry is [string, string] => entry[1] !== null);
+    expect(listed.map(([, target]) => target).sort()).toEqual([
+      'node_modules',
+      'node_modules/@station-fixture/owner/node_modules',
+    ]);
+
+    // The installer receives each runtime file exactly once, with its bytes.
+    const filesBelow = (directory: string) =>
+      readdirSync(directory, { recursive: true, withFileTypes: true })
+        .filter((entry) => entry.isFile())
+        .map((entry) => join(entry.parentPath, entry.name));
+    const installed = listed
+      .flatMap(([source, target]) => {
+        const alias = resolve(configRoot, source);
+        return filesBelow(alias).map((file) => [
+          join(target, relative(alias, file)),
+          readFileSync(file, 'utf8'),
+        ]);
+      })
+      .sort();
+    const runtime = filesBelow(join(outputRoot, 'node_modules'))
+      .map((file) => [relative(outputRoot, file), readFileSync(file, 'utf8')])
+      .sort();
+    expect(runtime).toHaveLength((packages.length + 2) * 2);
+    expect(installed).toEqual(runtime);
+
+    // Nightly lists the deep directory again. The staged list comes last and
+    // still removes it. The Tauri CLI keeps the nulls in what it hands on.
+    const nightly = JSON.parse(
+      readFileSync(
+        new URL('../../src-desktop/tauri.nightly.conf.json', import.meta.url),
+        'utf8',
+      ),
+    );
+    const handedOn = {
+      ...nightly,
+      build: { ...nightly.build, ...overlay.build },
+      bundle: {
+        ...nightly.bundle,
+        resources: { ...nightly.bundle.resources, ...overlay.bundle.resources },
+      },
+    };
+    const platform = JSON.parse(
+      readFileSync(
+        new URL('../../src-desktop/tauri.windows.conf.json', import.meta.url),
+        'utf8',
+      ),
+    );
+    const merged = mergeJsonPatch(platform, handedOn);
+    expect(merged.bundle.resources).toEqual({
+      '../dist-desktop-runtime/dist-server': 'dist-server',
+      '../dist-desktop-runtime/examples': 'examples',
+      '../schemas': 'schemas',
+      ...Object.fromEntries(listed),
+    });
+    expect(merged.build.beforeBuildCommand).toBe('');
+    expect(merged.bundle.windows).toEqual(platform.bundle.windows);
+    const limit = readFileSync(
+      new URL('../../src-desktop/build.rs', import.meta.url),
+      'utf8',
+    ).match(/LONGEST_WINDOWS_TAURI_CONFIG: usize = ([\d_]+);/)?.[1];
+    expect(JSON.stringify(handedOn).length).toBeLessThan(
+      Number(limit?.replaceAll('_', '')) / 2,
+    );
+
+    // The Nightly NSIS block takes the same directories out of the list.
+    await stageWindowsRuntimeInstaller(projectRoot, outputRoot, wixRoot);
+    const header = readFileSync(
+      join(wixRoot, 'installer-path-budget.nsh'),
+      'utf8',
+    );
+    for (const [source, target] of listed)
+      expect(header).toContain(
+        [
+          `  SetOutPath "$INSTDIR\\${target.replaceAll('/', '\\')}"`,
+          `  File /r "${resolve(configRoot, source)}\\*"`,
+        ].join('\n'),
+      );
+    expect(
+      JSON.parse(readFileSync(configPath, 'utf8')).bundle.resources,
+    ).toEqual({ '../dist-desktop-runtime/node_modules': null });
   });
 
   async function buildProbe(release: string) {

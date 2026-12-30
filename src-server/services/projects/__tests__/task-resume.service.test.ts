@@ -19,6 +19,7 @@ import {
 } from '@kontourai/station-contracts/task-resume';
 import type { WorktreeSessionMetadata } from '@kontourai/station-contracts/workspace-isolation';
 import { describe, expect, test } from 'vitest';
+import { TEST_AUTHOR } from '../../../__test-utils__/task-change-author.js';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { composeTaskDispatcher } from '../task-dispatch-composition.js';
 import {
@@ -87,6 +88,7 @@ async function endedTask(
   const outcome = await dispatcher.dispatch(task.id, {
     ownerUserId: 'human:local:earlier-owner',
     fullAccessGrant: null,
+    author: TEST_AUTHOR,
   });
   expect(outcome.kind).toBe('dispatched');
   // A seeded dispatch leaves the Task ready with its lead attached.
@@ -238,6 +240,7 @@ describe('resume (#4554 slice 2)', () => {
     await composeTaskDispatcher(graph).dispatch(task.id, {
       ownerUserId: 'human:local:earlier-owner',
       fullAccessGrant: null,
+      author: TEST_AUTHOR,
     });
     await graph.updateTaskStatus(task.id, 'in_progress');
     await graph.setCloseOnMerge(task.id, true);
@@ -501,6 +504,7 @@ describe('exactly once (#4554)', () => {
     const outcome = await composeTaskDispatcher(restarted).dispatch(done.id, {
       ownerUserId: OPERATOR,
       fullAccessGrant: null,
+      author: TEST_AUTHOR,
     });
     expect(outcome.kind).toBe('dispatched');
     const after = await restarted.resumeTask(input(done));

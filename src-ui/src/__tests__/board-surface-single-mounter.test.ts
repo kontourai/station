@@ -92,7 +92,7 @@ describe('the Board surface has exactly one mounter reachable from the shell', (
     const mountSites: string[] = [];
     const contractImporters: string[] = [];
     for (const file of sourceFiles(SRC)) {
-      const path = relative(SRC, file);
+      const path = relative(SRC, file).replaceAll('\\', '/');
       const source = readFileSync(file, 'utf8');
       if (importsBoardPaneRootValue(source)) importers.push(path);
       if (/<ConsoleBoardPane[\s/>]/.test(source)) mountSites.push(path);

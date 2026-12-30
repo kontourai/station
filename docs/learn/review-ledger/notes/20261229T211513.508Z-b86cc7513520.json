@@ -1,0 +1,13 @@
+{
+  "revision": "253e2aa9f9c4cca028dc7331e7771fb794ca993e",
+
+  "notes": [
+    {"path":".veritas/README.md","note":"The statics run still executes every compiler after Veritas readiness. Only simultaneous compiler count changes. Governance checks, proofs and failure handling stay required.","inputs":[".veritas/README.md","scripts/typecheck-aggregate.mjs"]},
+
+    {"path":"docs/guides/code-quality.md","note":"Checked the memory and code quality guidance. One compiler runs at a time in fast-checks statics. The other lanes and the quality gate retain their slot limits and scope.","inputs":["docs/guides/code-quality.md","scripts/typecheck-aggregate.mjs"]},
+
+    {"path":"docs/guides/development.md","note":"The hosted static step keeps all 16 TypeScript projects and the same deadlines. Scheduling one compiler at a time does not change focused evidence or landing requirements.","inputs":["docs/guides/development.md","scripts/typecheck-aggregate.mjs"]},
+
+    {"path":"docs/guides/testing.md","note":"Verified that the statics scope still runs the full catalog after the Connect build. The focused test records every launch after a failing server check and confirms one active compiler. The Linux aggregate passed all 16 projects. This does not establish the cause of the hosted shutdown.","inputs":["docs/guides/testing.md","scripts/typecheck-aggregate.mjs"]}
+  ]
+}

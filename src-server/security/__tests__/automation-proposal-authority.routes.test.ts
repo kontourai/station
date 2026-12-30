@@ -126,8 +126,12 @@ function quietLogger(): Logger {
 const facts = {
   /** The operator gate answers for the person's request. */
   operator: true,
+  /** Why a rule may not write into the chat it names. */
+  chatRefusal: undefined as 'chat-missing' | 'chat-not-owners' | undefined,
   /** Conversations the person may not send to. */
   mayNotSend: new Set<string>(),
+  /** Of those, where they may still decline. */
+  mayEnd: new Set<string>(),
   /** Runs on each operator check: before the claim, then inside each lock. */
   onOperatorCheck: undefined as (() => void) | undefined,
   /** The `automation-steps` preview (#5869). */
@@ -225,6 +229,9 @@ function compose() {
     scope,
     orchestration: {
       canUserReadConversation: () => true,
+      ownerWritesInSomebodyElses: () => false,
+      canUserEndSession: (threadId) =>
+        !facts.mayNotSend.has(threadId) || facts.mayEnd.has(threadId),
       canUserMutateSession: (threadId) => !facts.mayNotSend.has(threadId),
       currentConversationSessionId: (conversationId) => conversationId,
       readUsageLimitRecovery: async () => undefined,
@@ -264,6 +271,7 @@ function compose() {
           facts.newItemsEnabled ? enabled() : disabled(),
       },
       steppedEngine: async () => facts.steppedEngine,
+      ruleChatRefusal: () => facts.chatRefusal,
       agentDefinition: async (slug) => {
         const agent = AGENTS.get(slug);
         return agent
@@ -389,7 +397,9 @@ beforeEach(() => {
   __resetStationControlMcpTokensForTests();
   refusals.length = 0;
   facts.operator = true;
+  facts.chatRefusal = undefined;
   facts.mayNotSend.clear();
+  facts.mayEnd.clear();
   facts.onOperatorCheck = undefined;
   facts.stepsEnabled = false;
   facts.newItemsEnabled = false;
@@ -787,6 +797,12 @@ describe('an agent proposes; nothing exists until a person confirms', () => {
       ).status,
     ).toBe(404);
     expect(configured().sources).toHaveLength(before);
+    // Declining ends it, so it stays theirs where they may only end things.
+    const decline = () =>
+      person('POST', answer(conversationId, source.body.data.id, 'decline'));
+    expect((await decline()).status).toBe(404);
+    facts.mayEnd.add(conversationId);
+    expect((await decline()).body).toMatchObject({ data: { declined: true } });
   });
 });
 
@@ -1270,6 +1286,105 @@ describe('Confirm rechecks what the proposing chat may do now (review P1)', () =
         ({ id }) => id === response.body.data.createdId,
       ),
     ).toMatchObject({ enabled: false });
+  });
+});
+
+describe('a rule that writes in a chat writes only in the owner’s own', () => {
+  /** A live source that lets this chat's Agent write, and a rule for it. */
+  const setUp = async () => {
+    const sessionId = nextSession();
+    const conversationId = `conv-${sessionId}`;
+    const source = await agent('bound', sessionId, 'POST', SOURCES, {
+      ...SOURCE,
+      grants: [{ ...SOURCE.grants[0], actions: ['post-to-thread'] }],
+    });
+    const confirmed = await person(
+      'POST',
+      answer(conversationId, source.body.data.id, 'confirm'),
+      { enable: true },
+    );
+    const propose = () =>
+      agent(
+        'bound',
+        sessionId,
+        'POST',
+        RULES,
+        rule(
+          { sourceId: confirmed.body.data.createdId },
+          {
+            action: action({
+              kind: 'post-to-thread',
+              threadId: conversationId,
+            }),
+          },
+        ),
+      );
+    return { sessionId, conversationId, propose };
+  };
+  const NOT_YOURS =
+    'This chat is not yours. A rule can only write in your own chats.';
+
+  test('an agent cannot propose one for a chat that is somebody else’s', async () => {
+    const { conversationId, propose } = await setUp();
+    facts.chatRefusal = 'chat-not-owners';
+    const before = configured();
+    const refused = await propose();
+    expect(refused.status).toBe(403);
+    expect(refused.body).toMatchObject({
+      code: 'automation_proposal_exceeds_authority',
+      error: NOT_YOURS,
+    });
+    const rules = eventStore
+      .automationProposalStore()
+      .recentProposals(conversationId, 10)
+      .filter(({ kind }) => kind === 'rule');
+    expect(rules).toEqual([]);
+    expect(configured()).toEqual(before);
+  });
+
+  test('allowing one after the chat changed hands creates nothing, also inside the lock', async () => {
+    const { conversationId, propose } = await setUp();
+    const proposed = await propose();
+    expect(proposed.status, JSON.stringify(proposed.body)).toBe(200);
+    const id = proposed.body.data.id;
+    const before = configured();
+    const allow = () =>
+      person('POST', answer(conversationId, id, 'confirm'), { enable: true });
+
+    facts.chatRefusal = 'chat-not-owners';
+    expect(await allow()).toMatchObject({
+      status: 403,
+      body: { error: NOT_YOURS },
+    });
+    expect(configured()).toEqual(before);
+
+    // It changes hands between Confirm's first look and the store's write.
+    facts.chatRefusal = undefined;
+    let checks = 0;
+    facts.onOperatorCheck = () => {
+      checks += 1;
+      if (checks === 2) facts.chatRefusal = 'chat-not-owners';
+    };
+    expect(await allow()).toMatchObject({
+      status: 403,
+      body: { error: NOT_YOURS },
+    });
+    expect(checks).toBeGreaterThanOrEqual(2);
+    expect(configured()).toEqual(before);
+    expect(eventStore.automationProposalStore().proposal(id)?.state).toBe(
+      'open',
+    );
+
+    // The control: the owner's own chat.
+    facts.onOperatorCheck = undefined;
+    facts.chatRefusal = undefined;
+    const allowed = await allow();
+    expect(allowed.body.data).toMatchObject({ enabled: true });
+    expect(
+      configured().rules.find(
+        ({ id: ruleId }) => ruleId === allowed.body.data.createdId,
+      ),
+    ).toMatchObject({ mode: 'live', action: { threadId: conversationId } });
   });
 });
 

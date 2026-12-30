@@ -12,6 +12,7 @@ import {
   fetchTaskRoomAttachment,
   uploadTaskRoomAttachments,
 } from '../../../../packages/sdk/src/client/project-task-rooms.js';
+import { TEST_AUTHOR } from '../../../__test-utils__/task-change-author.js';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { attachmentBlobRefFor } from '../../../services/orchestration/attachment-blob-store.js';
 import { EventStore } from '../../../services/orchestration/event-store.js';
@@ -414,6 +415,7 @@ function transferFixture() {
       const store = new EventStore(database);
       const runtime = new ProjectTaskRoomRuntime({
         taskGraph: graph,
+        authorOf: () => TEST_AUTHOR,
         projectForId: (id) => ({ id, slug: id }),
         attachments: new TaskRoomAttachments(join(root, 'files')),
         history: (authority) => store.createProjectTaskRoomHistory(authority),

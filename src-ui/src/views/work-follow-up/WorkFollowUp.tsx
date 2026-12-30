@@ -47,22 +47,18 @@ const tones = {
   watching: 'active',
   done: 'positive',
 } as const;
-export default function WorkFollowUp({ slug, task }: WorkScope) {
+export default function WorkFollowUp({ slug }: WorkScope) {
   const id = useId();
   const scope = useHostRequestAuthorityScope();
   const { namespace } = useAuthorityPersistence();
-  const [group, setGroup] = useState<WorkGrouping>(() =>
-    task
-      ? 'task'
-      : (lastWorkGroup(namespace, slug) ?? (slug ? 'task' : 'status')),
+  const [group, setGroup] = useState<WorkGrouping>(
+    () => lastWorkGroup(namespace, slug) ?? (slug ? 'task' : 'status'),
   );
-  const [view, setView] = useState<WorkView>(
-    slug || task ? 'all' : 'attention',
-  );
+  const [view, setView] = useState<WorkView>(slug ? 'all' : 'attention');
   const [query, search] = useState('');
   const [limit, more] = useState(40);
   const [graph, setGraph] = useState(false);
-  const [selected, choose] = useState<string>();
+  const [key, choose] = useState<string>();
 
   const [notice, setNotice] = useState('');
   const back = useRef<HTMLButtonElement>(null);
@@ -91,14 +87,6 @@ export default function WorkFollowUp({ slug, task }: WorkScope) {
         : [];
     return buildWorkGroups(items, external, group, view, query, now);
   }, [items, board, issues.data, issues.error, group, view, query, now]);
-  const anchor =
-    task &&
-    items.find(
-      (i) =>
-        i.task?.taskId === task.taskId &&
-        i.task.taskCreatedAt === task.taskCreatedAt,
-    );
-  const key = selected ?? anchor?.key;
   const row = useMemo(() => {
     if (!key) return;
     for (const group of groups) {
@@ -169,12 +157,12 @@ export default function WorkFollowUp({ slug, task }: WorkScope) {
     return (
       <ErrorState
         variant="compact"
-        title="Work map unavailable"
+        title="Follow-ups unavailable"
         description={errorText(map.error)}
         action={<Button onClick={() => void map.refetch()}>Retry</Button>}
       />
     );
-  if (!map.data) return <SkeletonList count={3} label="Loading work map" />;
+  if (!map.data) return <SkeletonList count={3} label="Loading follow-ups" />;
   let remaining = limit;
   const rows = (r: WorkRow) => {
     const { item, signal, pull } = r;
@@ -212,7 +200,7 @@ export default function WorkFollowUp({ slug, task }: WorkScope) {
     );
   };
   return (
-    <section className="work-map" aria-label="Work map">
+    <section className="work-map" aria-label="Follow-ups">
       <div className="work-actions">
         <label htmlFor={`${id}show`}>
           Show
@@ -240,7 +228,7 @@ export default function WorkFollowUp({ slug, task }: WorkScope) {
               const g = e.target.value as WorkGrouping;
               setGroup(g);
               reset();
-              if (!task) rememberWorkGroup(namespace, slug, g);
+              rememberWorkGroup(namespace, slug, g);
             }}
           >
             {Object.entries(groupings).map(([k, v]) => (
@@ -271,9 +259,8 @@ export default function WorkFollowUp({ slug, task }: WorkScope) {
         >
           Refresh
         </Button>
-        {anchor && <Button onClick={() => jump(anchor)}>This Task</Button>}
       </div>
-      {!task && !slug && <WorkPreferences settings={map.data.settings} />}
+      {!slug && <WorkPreferences settings={map.data.settings} />}
       {board && issues.isLoading && (
         <SkeletonList count={1} label="Loading project board" />
       )}

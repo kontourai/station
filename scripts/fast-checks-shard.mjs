@@ -22,6 +22,7 @@ import {
 } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import {
+  balanceHeavyFiles,
   describeFastChecksFiles,
   digestText,
   FAST_CHECKS_PLAN_BUDGET_MS,
@@ -312,6 +313,22 @@ async function planCommand({ out }, { cwd, env, report, planShards, now }) {
     throw new Error(
       `computed fast-checks plan is invalid: ${errors.join('; ')}`,
     );
+  const heavy = plan.groups.find(
+    (group) => group.resourceGroup === 'process-heavy',
+  );
+  if (
+    heavy &&
+    plan.shardCount > 1 &&
+    env.STATION_FAST_CHECKS_ADAPTIVE_SHARDS === 'true'
+  ) {
+    const { seconds } = JSON.parse(
+      readFileSync(
+        new URL('./lib/fast-checks-timings.json', import.meta.url),
+        'utf8',
+      ),
+    );
+    heavy.files = balanceHeavyFiles(heavy.files, plan.shardCount, seconds);
+  }
   writeJson(resolve(cwd, out), plan);
   if (env.GITHUB_OUTPUT)
     appendFileSync(

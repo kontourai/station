@@ -122,7 +122,11 @@ vi.mock('../components/scheduler/AgentPicker', async (importOriginal) => {
       agentCatalog.useRealPicker ? (
         <actual.AgentPicker {...props} />
       ) : (
-        <input aria-label="Agent" value={props.value} readOnly />
+        <input
+          aria-label="Agent"
+          value={props.value}
+          onChange={(event) => props.onChange(event.target.value)}
+        />
       ),
   };
 });
@@ -717,6 +721,26 @@ describe('JobFormModal schedule compatibility', () => {
     expect(document.activeElement).toBe(field);
     expect(screen.queryByText('Name taken')).toBeNull();
     expect(field.getAttribute('aria-invalid')).toBeNull();
+  });
+
+  test("an automation for a chat with a part of somebody else's says why it was not made, and asks for no check", async () => {
+    const words =
+      'Somebody else started all or part of this chat, so you can’t write in it. Start a new one instead.';
+    addMutate.mockImplementation((_: unknown, options: any) =>
+      options.onError(
+        new StationHttpError(403, words, { code: 'chat-part-somebody-elses' }),
+      ),
+    );
+    render(
+      <JobFormModal
+        prefill={{ name: 'Daily report', prompt: 'Duplicate' }}
+        onClose={vi.fn()}
+      />,
+    );
+    submitNew();
+    expect((await screen.findByRole('alert')).textContent).toContain(words);
+    expect(screen.queryByRole('button', { name: /Retry|Check/ })).toBeNull();
+    expect(screen.queryByText(/try again/i)).toBeNull();
   });
 
   test('focus stays in the dialog while Create is pending, and a taken name moves it to the Name field', async () => {
@@ -2164,6 +2188,53 @@ describe('Run in: external engines only where the host runs chat automations', (
     expect(editMutate.mock.lastCall?.[0]).toMatchObject({
       target: 'check',
       changes: { target: { kind: 'dedicated' } },
+    });
+  });
+
+  describe('one that starts its chat in a Project', () => {
+    const inProject = {
+      name: 'check',
+      provider: 'built-in',
+      cron: '0 8 * * *',
+      prompt: 'Check',
+      enabled: true,
+      target: {
+        kind: 'dedicated' as const,
+        agent: 'claude',
+        workspace: { kind: 'project' as const, projectSlug: 'site' },
+        conversationId: 'conversation-1',
+      },
+    };
+    const edit = (change: () => void) => {
+      hostCapability.conversationTarget = true;
+      render(<JobFormModal onClose={vi.fn()} job={inProject} />);
+      change();
+      fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+      return editMutate.mock.lastCall?.[0].changes;
+    };
+
+    test('keeps its Project and its chat when only its words change', () => {
+      const changes = edit(() =>
+        fireEvent.change(screen.getByLabelText('What should it do?'), {
+          target: { value: 'Check again' },
+        }),
+      );
+      expect(changes ?? {}).not.toHaveProperty('target');
+    });
+
+    test('keeps its Project with another agent', () => {
+      const { workspace } = inProject.target;
+      agentCatalog.agents = ['claude', 'reviewer'].map(
+        (slug) => ({ slug, name: slug }) as EnrichedAgentProjection,
+      );
+      const changes = edit(() =>
+        fireEvent.change(screen.getByLabelText('Agent'), {
+          target: { value: 'reviewer' },
+        }),
+      );
+      expect(changes).toEqual({
+        target: { kind: 'dedicated', agent: 'reviewer', workspace },
+      });
     });
   });
 

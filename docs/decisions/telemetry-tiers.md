@@ -185,12 +185,20 @@ Owner decision (2026-11-04): a source identifies a **product**, not a channel.
 It lists the channels it admits, and the ping's own channel selects among them,
 so one baked-in URL (`/v1/lite/station` for Kontour) serves every release ring.
 The publisher still comes only from the source mapping. Kontour's hosted
-receiver is a Cloudflare Worker that keeps the open day's salt in Durable Object
-storage so an evicted object does not re-key networks mid-day. Discarding a
-closed day's salt and contributor hashes removes them from live storage only:
-the platform's point-in-time recovery can restore the object for 30 days, and
-restoring it is forbidden by policy. See the
-[Worker receiver](../../deploy/telemetry-worker/README.md#state-and-lifecycle).
+receiver is a Cloudflare Worker. Its first version kept the open day's salt and
+contributor hashes in Durable Object storage; the next decision ends that.
+
+Owner decision (2026-12-26): **Kontour's Worker keeps no form of the client
+address**, coded or not, and no key. The address is only the key of Cloudflare's own rate
+limiters, for a minute; the receiver object is never told it. Limits on reports a
+day and feedback an hour are one for everybody together. The price is accepted: it
+counts daily reports instead of distinct daily networks, for the private and the
+public view, invented reports are easier, and somebody can use up the shared limit
+for the others. What follows
+about network keys, contributor-days and network-days describes the Node
+receiver. The decision takes effect when the Worker is deployed; coded addresses
+an earlier version stored stay in the platform's storage history for 30 more
+days. See [the receiver](../../deploy/telemetry-worker/README.md#state-and-lifecycle).
 
 Owner decision (2026-10-17): Kontour's analytics view is **exact and operator-only**.
 `/v1/operator/lite/daily` and `/weekly` require the private `sto_` key and expose
@@ -310,7 +318,7 @@ remain separate from local source/tests and from this decision's acceptance.
 
 Settings renders each status publisher's saved choice, with Off always
 available. Effective resolution is shown separately, including DO_NOT_TRACK
-and Full awaiting acknowledgement. The current combined Don't share action saves
+and Full awaiting acknowledgement. The combined Off action saved
 both built-in destinations Off without acknowledging Detailed. The legacy
 disclosure path retains its write-Off-before-acknowledge repair; acknowledging
 alone must not turn a pending saved Full choice into consent after an Off decision.
@@ -349,21 +357,13 @@ rejects the new revision, and this foundation has no legacy wire fallback.
 
 ### Choices while Do Not Track is active
 
-DNT itself never changes saved choices. While it is active, the disclosure
-leads with the fact that nothing is sent and that Full still needs confirmation
-after DNT is removed. It offers visible **Don't share**, **Anonymous usage counts**, and **Detailed
-usage to help improve Station** radio choices and a save action named **Save your
-choice:** followed by the selected choice's name.
-Saving writes only that operator tier, without a disclosure acknowledgement.
-Saving Lite preserves a saved-Lite user's choice. Saving Full leaves Full
-pending: removing DNT shows the unacknowledged dialog again, and no Full event
-is admitted until the person allows it. Every successful Save closes the dialog
-and records a local, host-bound decision for the current disclosure revision,
-without acknowledging it. It stays closed across reloads while DNT is active.
-After DNT is removed, only saved Full re-prompts for confirmation; saved Off or
-Lite does not, since the choice is already saved. A new disclosure revision
-re-prompts. This decision record is separate from the timed “Not now” snooze;
-the service and acknowledgement route also refuse acknowledgement under DNT.
+DNT itself never changes saved choices. While it is active, Home does not ask and
+Settings says that nothing is sent and that the choice applies when it is turned
+off. A choice saved then writes only that receiver's tier, without a disclosure
+acknowledgement. A saved Full choice stays pending: after DNT is removed, Settings
+says that only the daily report is sent until Full is confirmed, and no Full event
+is admitted before that. The service and the acknowledgement route also refuse
+acknowledgement under DNT.
 
 Known residual: operator and `access:manage` callers can submit full tier maps
 without compare-and-swap. Serialized per-publisher merging preserves omitted
@@ -385,14 +385,47 @@ tier-lowering reasons. DNT permits neither path.
 
 ### Usage sharing presentation
 
-A card under the Home composer presents Anonymous usage counts (the default), Don't share, and Detailed usage to help improve Station, with the setting now in force selected (nothing is selected while the two destinations differ). It covers Kontour and a configured additional endpoint together; plugin destinations remain outside first-run. It is the first card of Home's one slot, ahead of the offer to import Codex prompts and the tip about apps. On a Home with nothing in it yet it is shown once per browser for each Station, even when a notice was already printed to the log. On any other Home it is shown only while a choice for the current wording is outstanding. A caller that cannot confirm a choice, such as a QR-paired phone, is not shown it.
+Rewritten on 2026-12-26 by owner decision; it replaces the card that preselected a
+choice and came back after a week.
 
-Nothing is sent until the person confirms a choice (#5702): a shown notice, closing a prompt and a headless start no longer authorize a send, and a day with no observed activity sends nothing. A report covers only days after the one on which sharing was turned on (decided 2026-12-24); until then the first report could cover the day before the answer. Anonymous counts need a per-publisher confirmation receipt for the saved choice. Save choice is that act: on Home's card the host, under one per-home lock, writes a journal that records the tier and every receipt before and after, stages the receipts under it with every send closed, writes the preference (which writes the confirmation), and only then completes the choice; if the preference cannot be written the receipts and the preference are put back from the journal, and an interrupted choice is undone on the next start. The journal holds the daily count and Full product usage; built-in feedback and plugin telemetry are governed by their own consent. Off stays blocked throughout. Closing the card with its × is not consent: it records no notice, writes no choice and sends nothing. It stores only, in that browser, that the card was closed for that wording, and it reveals the next card. While the choice is unconfirmed the card comes back once, on the first Home visit at least seven days after it was closed; closed again, it stays closed until the wording changes. Home keeps no other reminder; Privacy & sharing shows that it is waiting for a choice. Until a choice is confirmed for a destination, no anonymous counts are sent to it, whether the choice is saved here, in Privacy & sharing or with `station telemetry confirm`. Detailed usage already confirmed for a destination does not wait for that confirmation. The card says what is true for each destination, and one with no address is ignored. The choice and its receipts are one result on the host: if the preference cannot be saved, the receipts are put back and nothing changes. If they cannot be put back, nothing is sent until they are, on the next choice or the next start, and the card says so. Merely viewing the card or Privacy & sharing records nothing. A Station started from a terminal prints how to confirm and does not confirm: the card does not claim otherwise. The two-action dialog component, which no screen opens on this tree, preselects anonymous usage counts beside the Lite inventory; **Share anonymous counts** and **Turn off** are equal actions, Detailed has its own disclosure and confirmation, and closing or selecting **Not now** defers the question without saving a choice or enabling traffic. Amended while building: the first-run dialog's close and Not now recorded the shown notice, so a dismissal let the default start sending; a dismissal is no longer consent.
+Home asks one question, and only while a receiver has an address and nobody has
+answered for it. Nothing is marked beforehand: **Send nothing** and **Send the daily
+report** have the same weight. The question takes no focus, waits while somebody is
+typing, and is not shown under Do Not Track or a managed off, or to a caller that
+could not answer. An answer is written only for the receivers it named. Closing it
+with × is no answer: nothing is chosen and nothing is sent. The host records only
+that the question was closed (a notice, on which no send rests), so it does not come
+back by itself, on that device or another one. The choice stays in Settings.
 
-DNT explains that nothing is shared and that the choice applies if it is disabled;
-existing notice-write and acknowledgement restrictions still apply.
+Nothing is sent until the person confirms a choice (#5702): a shown or closed
+question and a headless start never authorize a send, and a day with no observed
+activity sends nothing. A report covers only days after the one on which it was
+turned on (decided 2026-12-24). A saved choice is the confirmation; the host records
+it per receiver. A Station started from a terminal prints how to choose and does not
+confirm.
 
-Detailed begins with a readable summary. The complete field definitions remain
+**The word "anonymous" (2026-12-26).** The daily report has no name, account or code
+that links days, but the receiver sees a network address, as every website does. So
+the word was too much. It is gone from the app, the command line (`daily`) and the
+guides, and `LITE_DISCLOSURE_WORDING_REVISION` joined the consent's revision. A yes
+from under the earlier words is taken back out of the settings when Station starts,
+nothing is sent on it, and the question is open once more. This includes Detailed,
+whose explanation used the same word (`FULL_DISCLOSURE_WORDING_REVISION` 3). A no
+stands and is not asked about again; a choice in the environment stands. The fields
+that are sent and every wire revision stay as they were.
+
+Settings → Privacy & sharing says who gets what, one row for each receiver, and has
+one choice for each. Each sentence there is held to the list of fields it was written
+for by a test, so a new field turns it red. Detailed is shown only for a receiver
+that takes it.
+
+Clients older than this could save a choice and its receipts in one request. The host
+still takes it under one per-home lock and a journal, and undoes an interrupted one on
+the next start.
+
+Detailed begins with one sentence for each event: what is sent of it and what is not
+(`DETAILED_EVENT_WORDS`). An event without a sentence is not sent, and the sentences
+are part of the acknowledged revision, not of the one receivers check. The complete field definitions remain
 under collapsed Technical details and acknowledgement binds the same server
 revision. Saving Detailed acknowledges the current destination and revision before
 saving the preference. The config route admits a new Kontour Full preference only

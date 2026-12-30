@@ -7,6 +7,7 @@ import { afterEach } from 'vitest';
 import { createAuthRoutes } from '../routes/system/auth.js';
 import { createOrchestrationRequestPrincipalResolver } from '../runtime/bootstrap/orchestration-request-principal.js';
 import { configureRuntimeHttp } from '../runtime/bootstrap/runtime-http.js';
+import { headerMayNameStation } from '../runtime/bootstrap/station-connection-gate.js';
 import { configureRuntimePublicRoutes } from '../runtime/routes/runtime-routes.js';
 import { EventBus } from '../services/orchestration/event-bus.js';
 import { EnvironmentSecurityService } from '../services/ssh/environment-security-service.js';
@@ -84,6 +85,12 @@ export async function peerChatRuntime(retainedHomeDir?: string) {
   } as Parameters<typeof configureRuntimeHttp>[0]);
   const principal = createOrchestrationRequestPrincipalResolver({
     environmentSecurityService: security,
+    // As the runtime composes it; this Station signs in no accounts.
+    stationMayNameItself: (request) =>
+      headerMayNameStation(request, {
+        identifyDevice: (credential) => security.identifyDevice(credential),
+        accountSignedIn: () => false,
+      }),
   });
   app.route(
     '/api/auth',

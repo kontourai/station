@@ -61,7 +61,11 @@ export function AcpSessionModeChip({
             onClose: () => setIsSheetOpen(false),
             onSelect: onChange,
           }}
-          pending={null}
+          opens={{
+            title: 'Session mode',
+            closeLabel: 'Close session mode picker',
+            anchor: triggerRef.current,
+          }}
         />
       )}
     </>

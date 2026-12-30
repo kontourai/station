@@ -98,6 +98,7 @@ import {
   MessageGlyph,
   PeopleGlyph,
   PhoneGlyph,
+  PlugGlyph,
   PlusGlyph,
   ShieldGlyph,
   TargetGlyph,
@@ -2030,7 +2031,7 @@ function shownCount(count: number | undefined): number | undefined {
   return count !== undefined && count > 0 ? count : undefined;
 }
 
-/** A glyph per built-in drill-in; anything else draws the generic pane mark. */
+/** A glyph per built-in drill-in; null for a pane an app brings along. */
 function railGlyph(descriptorId: string, label: string): ReactNode {
   switch (descriptorId) {
     case WORKSPACE_CODING_DIFF_PANE_DESCRIPTOR_ID:
@@ -2064,11 +2065,7 @@ function railGlyph(descriptorId: string, label: string): ReactNode {
     case WORKSPACE_PULL_REQUEST_PANE_DESCRIPTOR_ID:
       return <BranchGlyph />;
     default:
-      return (
-        <span className="coding-workbench__rail-initials" aria-hidden="true">
-          {label.trim().slice(0, 2).toLocaleUpperCase()}
-        </span>
-      );
+      return null;
   }
 }
 
@@ -2115,8 +2112,12 @@ function CodingViewRail({
             ? label
             : `${label}, ${count} changed ${count === 1 ? 'file' : 'files'}`;
         const panelId = pressed?.[instance.instanceId];
-        const siblings = instances.filter(
-          (pane) => pane.descriptorId === instance.descriptorId,
+        const own = railGlyph(instance.descriptorId, label);
+        // Panes under one picture are numbered, or nobody tells them apart.
+        const siblings = instances.filter((pane) =>
+          own === null
+            ? railGlyph(pane.descriptorId, paneLabel(pane)) === null
+            : pane.descriptorId === instance.descriptorId,
         );
         const ordinal =
           siblings.length > 1
@@ -2151,7 +2152,7 @@ function CodingViewRail({
                 onOpenView(instance, activatedByKeyboard(event))
               }
             >
-              {railGlyph(instance.descriptorId, label)}
+              {own ?? <PlugGlyph />}
               {ordinal === undefined ? null : (
                 <span
                   className="coding-workbench__rail-ordinal"

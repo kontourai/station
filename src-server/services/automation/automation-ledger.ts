@@ -91,6 +91,7 @@ import {
   type AutomationStepAnswerResult,
   type AutomationStepChoice,
   type AutomationSuppressionReason,
+  type AutomationUnknownResult,
   automationStepQuestionKey,
   isGitHubNewItemEventType,
 } from '@kontourai/station-contracts/automation';
@@ -293,6 +294,13 @@ const START_FAILURES: Readonly<Record<string, AutomationStartFailure>> = {
   task_not_canceled: 'task-not-canceled',
   'step-wait-limit': 'step-wait-limit',
   untrusted_marks_unavailable: 'untrusted-marks-unavailable',
+  isolated_repair_not_started: 'repair-not-started',
+};
+
+/** An intent's recorded reason that its result is unknown, as shown. */
+const UNKNOWN_RESULTS: Readonly<Record<string, AutomationUnknownResult>> = {
+  isolated_repair_unconfirmed: 'repair-result-unknown',
+  isolated_repair_owner_ended: 'repair-result-unknown',
 };
 
 /**
@@ -957,11 +965,14 @@ function deliveryEffect(
     | AutomationRefusalReason
     | AutomationSuppressionReason
     | AutomationStartFailure
+    | AutomationUnknownResult
     | null;
 } {
   // A failed start says why when its reason is one a person can act on.
   if (state === 'failed')
     return { outcome: state, reason: START_FAILURES[reason ?? ''] ?? null };
+  if (state === 'indeterminate')
+    return { outcome: state, reason: UNKNOWN_RESULTS[reason ?? ''] ?? null };
   if (state !== 'refused') return { outcome: state, reason: null };
   if ((AUTOMATION_SUPPRESSION_REASONS as readonly unknown[]).includes(reason))
     return {

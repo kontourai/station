@@ -9,6 +9,7 @@ import {
   useMutation,
 } from '@tanstack/react-query';
 import {
+  act,
   fireEvent,
   render as renderUI,
   screen,
@@ -38,6 +39,7 @@ const copy = vi.fn();
 vi.mock('../hooks/useCopyToClipboardToast', () => ({
   useCopyToClipboardToast: () => copy,
 }));
+let capabilitiesFetching = false;
 const createRootMutate = vi.fn();
 type ValidateRoot = ReturnType<
   typeof useValidateKnowledgeRootMutation
@@ -72,9 +74,6 @@ vi.mock('../contexts/NavigationContext', () => ({
   useNavigation: () => ({ navigate: navigateMock }),
 }));
 
-vi.mock('../views/settings/MemoryErasurePreview', () => ({
-  MemoryErasurePreview: () => null,
-}));
 vi.mock('../views/settings/MemoryReview', () => ({
   MemoryReview: () => null,
 }));
@@ -83,6 +82,7 @@ vi.mock('@kontourai/station-sdk', () => ({
   useDeleteKnowledgeRootMutation: () => ({ isPending: false }),
   useKnowledgeSourceCapabilitiesQuery: () => ({
     data: { canManageSources: true, canCheckHostPaths: true },
+    isFetching: capabilitiesFetching,
   }),
   useFileSystemBrowseQuery: () => ({ data: undefined }),
   useKnowledgeRootsQuery: () => rootsQueryResult,
@@ -200,6 +200,7 @@ describe('KnowledgeStoreSection', () => {
   });
 
   beforeEach(() => {
+    capabilitiesFetching = false;
     createRootMutate.mockReset();
     validateRootMutateAsync.mockReset();
     createRootIsPending = false;
@@ -246,6 +247,46 @@ describe('KnowledgeStoreSection', () => {
     expect(connect.hasAttribute('disabled')).toBe(true);
     fireEvent.click(connect);
     expect(createRootMutate).not.toHaveBeenCalled();
+  });
+
+  test('connecting a folder keeps its form until it is done, then closes it', async () => {
+    validateRootMutateAsync.mockResolvedValue({
+      ok: true,
+      folderIdentity: 'folder-1',
+    });
+    const view = render(<KnowledgeStoreSection />);
+    fireEvent.click(screen.getByRole('button', { name: 'Connect folder' }));
+    fireEvent.change(screen.getByLabelText('Folder on this Station'), {
+      target: { value: '/home/notes' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Check folder' }));
+    await screen.findByText('Folder found. Ready to connect.');
+    const connect = screen.getByRole('button', { name: 'Connect read only' });
+    expect(document.activeElement).toBe(connect);
+    fireEvent.click(connect);
+
+    // Registering a source refreshes what this connection may manage.
+    capabilitiesFetching = true;
+    view.rerender(
+      <QueryClientProvider client={new QueryClient()}>
+        <KnowledgeStoreSection />
+      </QueryClientProvider>,
+    );
+    expect(screen.getByLabelText('Folder on this Station')).toHaveProperty(
+      'value',
+      '/home/notes',
+    );
+    act(() => createRootMutate.mock.calls[0][1].onSuccess());
+    capabilitiesFetching = false;
+    view.rerender(
+      <QueryClientProvider client={new QueryClient()}>
+        <KnowledgeStoreSection />
+      </QueryClientProvider>,
+    );
+    expect(screen.queryByLabelText('Folder on this Station')).toBeNull();
+    await waitFor(() =>
+      expect(document.activeElement?.textContent).toBe('Connect folder'),
+    );
   });
 
   test('shows a loading skeleton while roots are fetching', () => {
@@ -312,9 +353,8 @@ describe('KnowledgeStoreSection', () => {
     render(<KnowledgeStoreSection />);
 
     expect(
-      screen.getByText("Couldn't create your knowledge store"),
+      screen.getByText(/^Your knowledge store wasn’t created\./),
     ).toBeTruthy();
-    expect(screen.getByText('Try again in a moment.')).toBeTruthy();
     expect(
       screen.queryByText('Unknown adapterId: kit-missing-store'),
     ).toBeNull();
@@ -324,8 +364,12 @@ describe('KnowledgeStoreSection', () => {
     render(<KnowledgeStoreSection />);
 
     expect(screen.getByText('Personal knowledge is off')).toBeTruthy();
-    expect(screen.getByText(/^Optional\./)).toBeTruthy();
-    expect(screen.getByText(/Nothing is imported automatically/)).toBeTruthy();
+    expect(
+      screen.getByText('Notes your agents can look up in any Project.'),
+    ).toBeTruthy();
+    expect(
+      screen.getByText(/Nothing is added until you choose it/),
+    ).toBeTruthy();
 
     fireEvent.click(
       screen.getByRole('button', { name: 'Create recommended store' }),
@@ -366,7 +410,7 @@ describe('KnowledgeStoreSection', () => {
   test('Obsidian connect flow: renders the adapter reason verbatim on validation failure and never enables Connect', async () => {
     validateRootMutateAsync.mockResolvedValue({
       ok: false,
-      reason: 'storeRoot is an empty directory with no .obsidian/ vault marker',
+      reason: 'This folder is empty. Choose your Obsidian vault.',
     });
 
     render(<KnowledgeStoreSection />);
@@ -383,13 +427,11 @@ describe('KnowledgeStoreSection', () => {
       target: { value: '/tmp/empty-dir' },
     });
 
-    fireEvent.click(screen.getByRole('button', { name: 'Validate' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Check folder' }));
 
     await waitFor(() => {
       expect(
-        screen.getByText(
-          'storeRoot is an empty directory with no .obsidian/ vault marker',
-        ),
+        screen.getByText('This folder is empty. Choose your Obsidian vault.'),
       ).toBeTruthy();
     });
 
@@ -421,7 +463,7 @@ describe('KnowledgeStoreSection', () => {
     fireEvent.change(screen.getByLabelText('Obsidian vault path'), {
       target: { value: '/home/user/vaults/notes' },
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Validate' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Check folder' }));
 
     await waitFor(() => {
       expect(

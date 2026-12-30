@@ -79,7 +79,7 @@ describe('coding multi-repo discovery (real git, no mocks)', () => {
     expect(byName['repo-a'].branch).toBe('main');
     expect(byName['repo-b'].branch).toBe('develop');
     expect(byName['repo-c'].branch).toBe('feature');
-    expect(byName['repo-c'].relativePath).toBe(join('group', 'repo-c'));
+    expect(byName['repo-c'].relativePath).toBe('group/repo-c');
   });
 
   test('discovery stops at its root bound on an over-broad workspace', async () => {

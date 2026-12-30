@@ -29,28 +29,27 @@ import {
   within,
 } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { CommandPaletteHost } from '../components/CommandPaletteHost';
 import { ChatWorkspacePane } from '../components/chat-dock/ChatDock';
 import { DockShell } from '../components/chat-dock/DockShell';
-import {
-  closeSessionInventoryOccurrence,
-  openSessionInventoryOccurrence,
-} from '../components/chat-dock/sessionInventoryOccurrence';
+import { readThisChatCommands } from '../components/chat-dock/thisChatCommands';
 import { KeyboardShortcutsProvider } from '../contexts/KeyboardShortcutsContext';
 import { NavigationProvider } from '../contexts/NavigationContext';
 import { navigationStore } from '../contexts/navigation-store';
-import {
-  getCustomAppearanceSnapshot,
-  publishPresentation,
-} from '../lib/custom-appearance/presentation';
 import { deviceSettingsStore } from '../lib/device-settings-store';
 import type { ChatSession } from '../types';
 import type { HomeWorkItem } from '../views/home/home-view-model';
+import { findDialogWithControl } from './fixtures/dialog-with-control';
 
 const fixture = vi.hoisted(() => ({
   session: null as unknown,
   git: undefined as unknown,
+  // What the dock asked its view model and handed the changed-files panel.
+  sessionProjectName: 'Demo project' as string | undefined,
+  frameProps: undefined as unknown,
   inbox: [] as unknown[],
   backgroundRunning: 0,
+  backgroundFinished: 0,
   chatWorkspace: false,
   surfaceWidth: 0,
   // Width taken from the transcript's column by something beside it in the
@@ -61,6 +60,7 @@ const fixture = vi.hoisted(() => ({
   // What Station answers about the chat's worktree, what a discard would
   // lose, and every discard asked for.
   worktree: { settlement: null, worktree: null } as Record<string, unknown>,
+  branchChanges: undefined as string | undefined,
   worktreeInspection: undefined as unknown,
   discards: [] as unknown[],
   // What Station answers the next discard with, when it refuses it.
@@ -76,15 +76,74 @@ const fixture = vi.hoisted(() => ({
   cwd: '/work/demo',
   cwdManaged: false,
   realExit: false,
+  // What the dock handed the composer hook: its local chat commands.
+  chatInputOptions: undefined as
+    | {
+        chatDetailsCommands?: {
+          canStartFresh: boolean;
+          run: (command: string) => 'handled' | 'refused' | false;
+        };
+      }
+    | undefined,
+  openModelForExecution: vi.fn(),
+  showToast: vi.fn(),
+  // What the durable outbound queue reports, when a test sets it; otherwise
+  // the real snapshot, which jsdom cannot read and so reports unavailable.
+  // The Station's chats the dock can find a dialog's source chat in.
+  derivedSessions: [] as unknown[],
+  outboundQueue: undefined as
+    | { status: 'pending' | 'ready' | 'error'; turns: never[] }
+    | undefined,
+  // The dock's answer opener, as the transcript (and its Basis chips) see it.
+  openAnswerDetails: null as
+    | ((
+        target: { chatStoreId?: string; sessionId: string; turnId: string },
+        trigger: HTMLElement,
+      ) => boolean)
+    | null,
+  // Every whole-chat inventory read Work asked for, and whether it ran.
+  inventoryReads: [] as Array<{
+    sessionId?: string;
+    enabled?: boolean;
+    // Details Work's own read, told from Usage's tool-call outcomes (main's).
+    work: boolean;
+  }>,
   // #6067: the Station tools in chats preview, and the chat's Session
   // summary as Station returns it.
   stationToolsPreview: false,
   orchestrationSession: null as unknown,
 }));
 
+vi.mock('@kontourai/station-sdk/session-inventory', async (importOriginal) => {
+  const actual =
+    await importOriginal<
+      typeof import('@kontourai/station-sdk/session-inventory')
+    >();
+  return {
+    ...actual,
+    useSessionInventoryQuery: (
+      scope: { kind: string; sessionId?: string },
+      options?: { enabled?: boolean },
+    ) => {
+      if (scope.kind === 'whole-session')
+        fixture.inventoryReads.push({
+          sessionId: scope.sessionId,
+          enabled: options?.enabled,
+          work: Boolean(new Error().stack?.includes('ChatDetailsWork')),
+        });
+      return actual.useSessionInventoryQuery(
+        scope as Parameters<typeof actual.useSessionInventoryQuery>[0],
+        { ...options, enabled: false } as Parameters<
+          typeof actual.useSessionInventoryQuery
+        >[1],
+      );
+    },
+  };
+});
+
 vi.mock('@kontourai/station-connect', () => ({
   useConnections: () => ({
-    activeConnection: { id: 'test', name: 'Test Station' },
+    activeConnection: { id: 'test', name: 'Test Station', endpoints: [] },
     captureCredentialEvidence: () => undefined,
   }),
 }));
@@ -100,6 +159,7 @@ vi.mock('@kontourai/station-connect', () => ({
 const showSurfaceStub = vi.hoisted(() => vi.fn());
 vi.mock('../contexts/useShowSurface', () => ({
   useShowSurface: () => showSurfaceStub,
+  useShowSurfacePage: () => showSurfaceStub,
 }));
 
 vi.mock('../contexts/ApiBaseContext', () => ({
@@ -135,6 +195,17 @@ vi.mock(
       ...fixture.worktree,
       ...(options?.inspect ? { inspection: fixture.worktreeInspection } : {}),
     }),
+    getWorktreeBranchChanges: async (
+      _apiBase: string,
+      _sessionId: string,
+      branch: string,
+    ) => {
+      if (fixture.branchChanges === undefined) throw new Error('gone');
+      return {
+        baseBranch: 'main',
+        diff: `${branch}: ${fixture.branchChanges}`,
+      };
+    },
     discardSessionWorktree: async (
       _apiBase: string,
       sessionId: string,
@@ -158,6 +229,11 @@ vi.mock(
   }),
 );
 
+vi.mock('../components/coding-layout/DiffPanel', () => ({
+  useWorkingTreeLineCounts: () => undefined,
+  ObservedDiffPanel: ({ diff }: { diff: string }) => <pre>{diff}</pre>,
+}));
+
 vi.mock('../contexts/AgentsContext', () => ({
   useAgents: () => [],
   useAgentsLoaded: () => true,
@@ -165,6 +241,7 @@ vi.mock('../contexts/AgentsContext', () => ({
 
 vi.mock('../contexts/ConfigContext', () => ({
   useConfig: () => ({ defaultChatFontSize: 14, defaultModel: undefined }),
+  useConfigSettled: () => true,
   CONFIG_DEFAULTS: { defaultChatFontSize: 14 },
 }));
 
@@ -189,7 +266,7 @@ vi.mock('../contexts/ProjectsContext', () => ({
 }));
 
 vi.mock('../contexts/ToastContext', () => ({
-  useToast: () => ({ showToast: vi.fn() }),
+  useToast: () => ({ showToast: fixture.showToast }),
 }));
 
 vi.mock('../contexts/ActiveChatsContext', () => ({
@@ -205,9 +282,15 @@ vi.mock('../contexts/ActiveChatsContext', () => ({
     addEphemeralMessage: vi.fn(),
     clearEphemeralMessages: vi.fn(),
   }),
+  // The boundary dialogs read the chat's busy turn; this window holds none.
+  useActiveChatSelector: <T,>(
+    _sessionId: string,
+    selector: (state: null) => T,
+  ): T => selector(null),
 }));
 
-vi.mock('../contexts/open-chats-store', () => ({
+vi.mock('../contexts/open-chats-store', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../contexts/open-chats-store')>()),
   openChatsStore: {
     getState: () => ({}),
     subscribe: () => () => {},
@@ -229,6 +312,19 @@ vi.mock('../hooks/useActiveProject', () => ({
   useActiveProject: () => ({ projectSlug: undefined }),
 }));
 
+vi.mock('../hooks/useChatAgentCounts', () => ({
+  useChatAgentCounts: () => ({
+    running: fixture.backgroundRunning,
+    waiting: 0,
+    finished: fixture.backgroundFinished,
+    label: [
+      fixture.backgroundRunning && fixture.backgroundRunning + ' running',
+      fixture.backgroundFinished && fixture.backgroundFinished + ' finished',
+    ]
+      .filter(Boolean)
+      .join(' · '),
+  }),
+}));
 vi.mock('../hooks/useBackgroundTasks', () => ({
   useChatBackgroundTasksLimited: () => false,
   useChatBackgroundTasksRunningCount: () => fixture.backgroundRunning,
@@ -239,41 +335,58 @@ vi.mock('../hooks/useChatDockActions', () => ({
 }));
 
 vi.mock('../hooks/useChatInput', () => ({
-  useChatInput: () => ({
-    input: '',
-    attachments: [],
-    textareaRef: { current: null },
-    currentModel: undefined,
-    canModelSelect: false,
-    modelQuery: null,
-    commandQuery: null,
-    slashCommands: [],
-    handleInputChange: vi.fn(),
-    handleSend: vi.fn(async () => {}),
-    handleCancel: vi.fn(),
-    handleClearInput: vi.fn(),
-    handleAddAttachments: vi.fn(),
-    handleRemoveAttachment: vi.fn(),
-    handleClearAttachments: vi.fn(),
-    handleModelSelect: vi.fn(),
-    handleModelReset: vi.fn(),
-    handleModelClose: vi.fn(),
-    handleModelOpen: vi.fn(),
-    handleModelRuntimeOptionChange: vi.fn(),
-    handleApprovalModeChange: vi.fn(),
-    handleCommandSelect: vi.fn(async () => {}),
-    handleCommandClose: vi.fn(),
-    handleHistoryUp: vi.fn(),
-    handleHistoryDown: vi.fn(),
-    updateFromInput: vi.fn(),
-    closeAll: vi.fn(),
-    setAttachmentError: vi.fn(),
-    selectAttachmentFiles: vi.fn(async () => {}),
-  }),
+  useChatInput: (options: typeof fixture.chatInputOptions) => {
+    fixture.chatInputOptions = options;
+    return chatInputStub();
+  },
 }));
 
+const chatInputStub = () => ({
+  openModelForExecution: fixture.openModelForExecution,
+  input: '',
+  attachments: [],
+  textareaRef: { current: null },
+  currentModel: undefined,
+  canModelSelect: false,
+  modelQuery: null,
+  commandQuery: null,
+  slashCommands: [],
+  handleInputChange: vi.fn(),
+  handleSend: vi.fn(async () => {}),
+  handleCancel: vi.fn(),
+  handleClearInput: vi.fn(),
+  handleAddAttachments: vi.fn(),
+  handleRemoveAttachment: vi.fn(),
+  handleClearAttachments: vi.fn(),
+  handleModelSelect: vi.fn(),
+  handleModelReset: vi.fn(),
+  handleModelClose: vi.fn(),
+  handleModelOpen: vi.fn(),
+  handleModelRuntimeOptionChange: vi.fn(),
+  handleApprovalModeChange: vi.fn(),
+  handleCommandSelect: vi.fn(async () => {}),
+  handleCommandClose: vi.fn(),
+  handleHistoryUp: vi.fn(),
+  handleHistoryDown: vi.fn(),
+  updateFromInput: vi.fn(),
+  closeAll: vi.fn(),
+  setAttachmentError: vi.fn(),
+  selectAttachmentFiles: vi.fn(async () => {}),
+});
+
+vi.mock('../hooks/useOutboundQueueSnapshot', async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import('../hooks/useOutboundQueueSnapshot')>();
+  return {
+    ...actual,
+    useOutboundQueueSnapshot: (enabled: boolean) => {
+      const real = actual.useOutboundQueueSnapshot(enabled);
+      return fixture.outboundQueue ?? real;
+    },
+  };
+});
 vi.mock('../hooks/useDerivedSessions', () => ({
-  useDerivedSessions: () => [],
+  useDerivedSessions: () => fixture.derivedSessions,
 }));
 
 // Exits are instant here unless a test asks for the real hook
@@ -290,29 +403,50 @@ vi.mock('../hooks/useExitTransition', async (importOriginal) => {
   };
 });
 
+vi.mock(
+  '../components/chat-dock/ActiveWorkContextFrame',
+  async (importOriginal) => {
+    const actual =
+      await importOriginal<
+        typeof import('../components/chat-dock/ActiveWorkContextFrame')
+      >();
+    return {
+      ...actual,
+      ActiveWorkContextFrame: (
+        props: Parameters<typeof actual.ActiveWorkContextFrame>[0],
+      ) => {
+        fixture.frameProps = props;
+        return <actual.ActiveWorkContextFrame {...props} />;
+      },
+    };
+  },
+);
+
 vi.mock('../hooks/orchestration/ensureOrchestrationEventStream', () => ({
   ensureOrchestrationEventStream: () => {},
 }));
 
 vi.mock('../components/chat-dock/useChatDockViewModel', () => ({
-  useChatDockViewModel: () => ({
-    activeSession: fixture.session,
-    activeChatAgent: undefined,
-    activeChatModelLabel: undefined,
-    activeSessionForHook: null,
-    activeOrchestrationSession: fixture.orchestrationSession,
-    activeOrchestrationSessionRead: 'present',
-    gitStatus: fixture.git,
-    sessionProjectName: 'Demo project',
-    sessionDisplayCwd: fixture.cwd,
-    sessionCwdManaged: fixture.cwdManaged,
-    sessionCodingLayout: undefined,
-    dockProjectSlug: undefined,
-    mobileProjectName: undefined,
-    availableModels: [],
-    modelSupportsAttachments: false,
-    fileAttachmentsSupported: false,
-  }),
+  useChatDockViewModel: () => {
+    return {
+      activeSession: fixture.session,
+      activeChatAgent: undefined,
+      activeChatModelLabel: undefined,
+      activeSessionForHook: null,
+      activeOrchestrationSession: fixture.orchestrationSession,
+      activeOrchestrationSessionRead: 'present',
+      gitStatus: fixture.git,
+      sessionProjectName: fixture.sessionProjectName,
+      sessionDisplayCwd: fixture.cwd,
+      sessionCwdManaged: fixture.cwdManaged,
+      sessionCodingLayout: undefined,
+      dockProjectSlug: undefined,
+      mobileProjectName: undefined,
+      availableModels: [],
+      modelSupportsAttachments: false,
+      fileAttachmentsSupported: false,
+    };
+  },
 }));
 
 // The inbox's rows for this harness: one row for the active chat, so the
@@ -341,35 +475,46 @@ vi.mock('../components/chat/ShareIntakeController', () => ({
 // nothing async to chase.
 // The transcript and the context meter are other owners' surfaces and need
 // providers this fragment does not mount; neither is under test here.
-vi.mock('../components/chat-dock/ChatDockContentArea', () => ({
-  ChatDockContentArea: () => (
-    <div className="chat-dock__content-area" data-testid="transcript" />
-  ),
-}));
-vi.mock('../components/conversation-stats/ConversationStats', () => ({
-  ContextPercentage: () => null,
-}));
-
-// The inventory's lazily loaded entry, reduced to the one decision under test:
-// which presentation the REAL resolver picks from the props the dock's host
-// handed it. The chunk itself is another lane's surface.
-vi.mock('../components/chat-dock/SessionInventoryEntryPoint', async () => {
-  const { resolveSessionInventoryCompactHost } = await import(
-    '../components/chat-dock/sessionInventoryCompactHost'
+// The stand-in reports whether the Chat details intent is provided: the
+// answer menus, Basis chip and context ring treat its presence as the preview
+// being on.
+vi.mock('../components/chat-dock/ChatDockContentArea', async () => {
+  const { useContext } = await import('react');
+  const { ChatDetailsIntentContext } = await import(
+    '../components/chat-dock/chatDetailsIntent'
   );
+  const { AnswerDetailsContext } = await import(
+    '../components/chat-dock/answerDetails'
+  );
+  const Capture = () => {
+    fixture.openAnswerDetails = useContext(AnswerDetailsContext);
+    return null;
+  };
   return {
-    SessionInventoryEntryPoint: (props: {
-      isMobile: boolean;
-      dockMode: 'bottom' | 'right';
-      fullscreen: boolean;
-    }) => (
+    ChatDockContentArea: () => (
       <div
-        data-testid="inventory-entry"
-        data-host={resolveSessionInventoryCompactHost(props)}
-      />
+        className="chat-dock__content-area"
+        data-testid="transcript"
+        data-details-intent={
+          useContext(ChatDetailsIntentContext) ? 'provided' : 'absent'
+        }
+      >
+        <Capture />
+      </div>
     ),
   };
 });
+// The side chat row needs the chat's own point read to say it is not a side
+// chat; that read is another owner's, so it answers `none` here.
+vi.mock(
+  '../components/chat-dock/useSideChatRelation',
+  async (importOriginal) => ({
+    ...(await importOriginal<
+      typeof import('../components/chat-dock/useSideChatRelation')
+    >()),
+    useSideChatRelation: () => ({ state: 'none' }),
+  }),
+);
 
 vi.mock(
   '../components/pull-requests/useConversationPullRequestLinks',
@@ -383,28 +528,6 @@ vi.mock(
       useConversationPullRequestLinks: (conversationId: string) => {
         fixture.cardRowRenders += 1;
         return actual.useConversationPullRequestLinks(conversationId);
-      },
-    };
-  },
-);
-
-// The card's module stands as itself unless a test holds its chunk back.
-vi.mock(
-  '../components/chat-dock/SessionContextCard',
-  async (importOriginal) => {
-    const actual =
-      await importOriginal<
-        typeof import('../components/chat-dock/SessionContextCard')
-      >();
-    const never = new Promise<never>(() => {});
-    return {
-      ...actual,
-      SessionContextCard: (
-        props: Parameters<typeof actual.SessionContextCard>[0],
-      ) => {
-        if (fixture.cardChunk === 'loading') throw never;
-        if (fixture.cardChunk === 'failed') throw new Error('chunk failed');
-        return <actual.SessionContextCard {...props} />;
       },
     };
   },
@@ -458,6 +581,8 @@ const SESSION: ChatSession = {
   status: 'idle',
   projectSlug: 'demo',
 } as unknown as ChatSession;
+
+const MANAGED = '/station/acp-workspaces/managed-thread';
 
 const GIT = {
   isRepo: true,
@@ -513,14 +638,6 @@ class SurfaceResizeObserver {
   unobserve() {}
 }
 
-/** Resize the conversation surface the way a dock resize does. */
-async function resizeSurface(width: number) {
-  fixture.surfaceWidth = width;
-  await act(async () => {
-    for (const callback of [...surfaceObservers]) callback();
-  });
-}
-
 beforeEach(() => {
   window.localStorage.clear();
   // The dock's project binding is a device setting held in a module store
@@ -539,8 +656,11 @@ beforeEach(() => {
   });
   fixture.session = SESSION;
   fixture.git = GIT;
+  fixture.sessionProjectName = 'Demo project';
+  fixture.frameProps = undefined;
   fixture.inbox = [inboxRow({})];
   fixture.backgroundRunning = 2;
+  fixture.backgroundFinished = 0;
   fixture.chatWorkspace = false;
   fixture.surfaceWidth = 1200;
   fixture.besideTranscript = 0;
@@ -551,6 +671,14 @@ beforeEach(() => {
   fixture.cwd = '/work/demo';
   fixture.cwdManaged = false;
   fixture.realExit = false;
+  fixture.chatInputOptions = undefined;
+  fixture.outboundQueue = undefined;
+  fixture.derivedSessions = [];
+  fixture.openModelForExecution.mockClear();
+  fixture.showToast.mockClear();
+  fixture.inventoryReads = [];
+  fixture.openAnswerDetails = null;
+  deviceSettingsStore.reset('developerToolsEnabled');
   fixture.stationToolsPreview = false;
   fixture.orchestrationSession = null;
   // The one layout fact the fit reads: the transcript column's width. The
@@ -558,7 +686,7 @@ beforeEach(() => {
   // the column is the surface less anything beside the transcript in it.
   HTMLElement.prototype.getBoundingClientRect = function (this: HTMLElement) {
     const rect = realRect.call(this);
-    const surface = fixture.surfaceWidth - (card() ? 280 : 0);
+    const surface = fixture.surfaceWidth;
     const width = this.classList.contains('chat-dock__conversation-surface')
       ? surface
       : this.classList.contains('chat-dock__content-area') ||
@@ -591,12 +719,14 @@ afterEach(() => {
 
 function renderDock(
   client = new QueryClient({ defaultOptions: { queries: { retry: false } } }),
+  withPalette = false,
 ) {
   render(
     <QueryClientProvider client={client}>
       <KeyboardShortcutsProvider>
         <NavigationProvider>
           <DockedChat />
+          {withPalette && <CommandPaletteHost />}
         </NavigationProvider>
       </KeyboardShortcutsProvider>
     </QueryClientProvider>,
@@ -607,83 +737,68 @@ function renderDock(
 }
 
 const card = () =>
-  document.querySelector<HTMLElement>('aside.session-context-card');
-const branchBadge = () => document.querySelector('.git-tooltip-anchor');
-/**
- * The background-task count on the More trigger: a number badge, or — while
- * the inbox toggle beside it wears the working count — a dot, so the bar
- * never shows two numbers side by side. Either way the trigger names it.
- */
-const moreBadge = () =>
-  document.querySelector(
-    '.chat-dock__more .chat-dock__more-badge, .chat-dock__more .action-overflow__status-dot',
+  document.querySelector<HTMLElement>(
+    '[role=dialog] .session-context-card--sheet',
   );
-const expectMoreCarriesRunning = (count: number) => {
-  expect(moreBadge()).not.toBeNull();
-  expect(
-    screen.getByRole('button', {
-      name: new RegExp(
-        `^More dock actions — .*${count} background tasks running`,
-      ),
-    }),
-  ).toBeTruthy();
-};
-// The header no longer repeats the chat's branch or project at all: the card
-// (or, folded, the chip's sheet) is where they live. Kept as a probe so the
-// tests below fail if either comes back to the bar.
-const mismatchLabel = () =>
-  document.querySelector('.chat-dock__project-session-name');
-const chip = () => screen.queryByRole('button', { name: /^This chat/ });
+const chip = () => screen.queryByRole('button', { name: /^Details/ });
 
-describe('session context card visibility follows the dock body width', () => {
-  test('one landscape spans the reader and the inline details card', async () => {
-    fixture.surfaceWidth = 1200;
-    const previous = getCustomAppearanceSnapshot();
-    try {
-      publishPresentation({
-        ...previous,
-        active: {
-          version: 1,
-          name: 'Valley',
-          css: '',
-          palette: {},
-          visual: { landscape: 0.65 },
-        },
-      });
+/**
+ * Details opens short, its sections folded and their blocks unmounted until
+ * opened; a test that checks a section's rows unfolds it first.
+ */
+async function unfoldDetails(
+  sections: readonly ('Setup' | 'Usage' | 'Work')[] = [
+    'Setup',
+    'Usage',
+    'Work',
+  ],
+) {
+  const dialog = await screen.findByRole('dialog', { name: 'Details' });
+  for (const name of sections) {
+    const toggle = within(dialog).getByRole('button', { name });
+    if (toggle.getAttribute('aria-expanded') === 'false')
+      fireEvent.click(toggle);
+  }
+}
+
+async function renderDetailsDock(
+  client?: QueryClient,
+  open?: readonly ('Setup' | 'Usage' | 'Work')[],
+) {
+  renderDock(client);
+  // Chat workspace's header lists Details in its chat menu; main's header
+  // has the Details chip.
+  if (fixture.chatWorkspace) {
+    fireEvent.click(await screen.findByRole('button', { name: /^More$/ }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Details' }));
+  } else {
+    fireEvent.click(await screen.findByRole('button', { name: /^Details/ }));
+  }
+  await screen.findByRole('dialog', { name: 'Details' });
+  await unfoldDetails(open);
+}
+
+describe('Details opens from the dock', () => {
+  test.each([600, 1200])(
+    'there is one sheet and no inline Details at %ipx',
+    async (width) => {
+      fixture.surfaceWidth = width;
       renderDock();
-      await waitFor(() => expect(card()).not.toBeNull());
-      const row = card()!.parentElement!;
-      expect(row.classList.contains('chat-dock__workspace')).toBe(true);
-      await waitFor(() =>
-        expect(
-          row.querySelector(':scope > .workspace-landscape'),
-        ).not.toBeNull(),
+      expect(document.querySelector('aside.session-context-card')).toBeNull();
+      expect(screen.queryByRole('dialog', { name: 'Details' })).toBeNull();
+      fireEvent.click(await screen.findByRole('button', { name: /^Details/ }));
+      // The loading dialog has the same name. Wait for the checkout controls.
+      const { dialog } = await sheetWithBranch();
+      expect(dialog.textContent).toContain('feature/parser');
+      expect(dialog.textContent).toContain('Demo project');
+      expect(dialog.textContent).toContain('Agents');
+      expect(screen.getAllByRole('dialog', { name: 'Details' })).toHaveLength(
+        1,
       );
-      expect(row.querySelectorAll('.workspace-landscape')).toHaveLength(1);
-      act(() => publishPresentation(previous));
-      expect(row.querySelector('.workspace-landscape')).toBeNull();
-    } finally {
-      act(() => publishPresentation(previous));
-    }
-  });
+    },
+  );
 
-  test('a wide dock shows the card and hides the header items it repeats', async () => {
-    fixture.surfaceWidth = 1200;
-    renderDock();
-    await waitFor(() => expect(card()).not.toBeNull());
-    expect(branchBadge()).toBeNull();
-    expect(moreBadge()).toBeNull();
-    expect(mismatchLabel()).toBeNull();
-    expect(chip()).toBeNull();
-    const aside = card()!;
-    expect(aside.textContent).toContain('feature/parser');
-    expect(aside.textContent).toContain('2 changed files');
-    expect(aside.textContent).toContain('Background tasks — 2 running');
-    expect(aside.textContent).toContain('1 pending message');
-    expect(aside.textContent).toContain('Demo project');
-  });
-
-  test('the card counts what the pending list lists: this window’s follow-ups, its outbox and what Station holds', async () => {
+  test('pending messages are the message box’s to count, so Details leaves them out', async () => {
     fixture.authority = AUTHORITY;
     fixture.session = {
       ...SESSION,
@@ -727,240 +842,126 @@ describe('session context card visibility follows the dock body width', () => {
         held('done', 'sent'),
       ],
     );
-    renderDock(client);
+    await renderDetailsDock(client);
     await waitFor(() => expect(card()).not.toBeNull());
-    // 1 local + 2 Station-held + 1 outbox: the list's "4 pending".
-    expect(card()!.textContent).toContain('4 pending messages');
-  });
-
-  test('a narrow dock folds the card behind a chip; the bar keeps only the running count', async () => {
-    // 919px: one short of the 640px transcript floor plus the 280px card.
-    fixture.surfaceWidth = 919;
-    renderDock();
-    await waitFor(() => expect(chip()).not.toBeNull());
-    expect(card()).toBeNull();
-    // The branch is the chip's sheet's, not a header badge.
-    expect(branchBadge()).toBeNull();
-    expect(mismatchLabel()).toBeNull();
-    expectMoreCarriesRunning(2);
-  });
-
-  test.each([
-    ['still loading', 'loading'],
-    ['failed to load', 'failed'],
-  ] as const)(
-    'while the card chunk is %s the More trigger keeps the running count',
-    async (_, state) => {
-      fixture.cardChunk = state;
-      fixture.surfaceWidth = 1200;
-      renderDock();
-      if (state === 'failed')
-        await screen.findByText("Couldn't load this part of Station.");
-      else
-        await act(async () => {
-          await new Promise((resolve) => setTimeout(resolve, 50));
-        });
-      expect(card()).toBeNull();
-      expectMoreCarriesRunning(2);
-      expect(branchBadge()).toBeNull();
-    },
-  );
-
-  test('a card that unmounts stops counting as present, so a regrow with its chunk held back keeps the running count', async () => {
-    fixture.surfaceWidth = 1200;
-    renderDock();
-    await waitFor(() => expect(card()).not.toBeNull());
-    expect(moreBadge()).toBeNull();
-    // Shrink: the card folds away (and unmounts).
-    await resizeSurface(600);
-    await waitFor(() => expect(card()).toBeNull());
-    expectMoreCarriesRunning(2);
-    // Grow again while the card's chunk is held back: the card is wanted but
-    // not on screen, so the header must still carry the facts.
-    fixture.cardChunk = 'loading';
-    await resizeSurface(1200);
-    await act(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 50));
-    });
-    expect(chip()).toBeNull();
-    expect(card()).toBeNull();
-    expectMoreCarriesRunning(2);
-  });
-
-  test('the threshold is the transcript floor plus the card column', async () => {
-    fixture.surfaceWidth = 920;
-    renderDock();
-    await waitFor(() => expect(card()).not.toBeNull());
-  });
-
-  test('#3882: a column opening beside the transcript (Chat inventory) folds the card though the surface keeps its width', async () => {
-    fixture.surfaceWidth = 1200;
-    renderDock();
-    await waitFor(() => expect(card()).not.toBeNull());
-    // The inventory aside takes 352px beside the transcript: 1200px less it
-    // is 848px, less than the 920px the transcript floor and the card need
-    // together, though the surface itself is unchanged.
-    fixture.besideTranscript = 352;
-    await resizeSurface(1200);
-    await waitFor(() => expect(card()).toBeNull());
-    expect(chip()).not.toBeNull();
-    // The branch is the chip's sheet's, not a header badge.
-    expect(branchBadge()).toBeNull();
-    // Closing it gives the room back.
-    fixture.besideTranscript = 0;
-    await resizeSurface(1200);
-    await waitFor(() => expect(card()).not.toBeNull());
-    expect(chip()).toBeNull();
-  });
-});
-
-describe('the Activity row speaks the status ladder', () => {
-  test.each([
-    ['Running', 'Working'],
-    ['Needs attention', 'Needs you'],
-    ['Failed', 'Failed'],
-    ['Completed', 'Idle'],
-  ] as const)('%s reads %s', async (lifecycleLabel, word) => {
-    fixture.inbox = [inboxRow({ lifecycleLabel })];
-    renderDock();
-    await waitFor(() => expect(card()).not.toBeNull());
-    const status = card()!.querySelector('.session-context-card__status');
-    expect(status?.textContent).toBe(word);
+    // 1 local + 2 Station-held + 1 outbox: the message box's "4 pending"
+    // (QueuedMessages' own tests count it). Details no longer repeats it
+    // (owner, 2026-12-23): the Agents line names only the agents.
+    expect(
+      await within(card()!).findByRole('button', {
+        name: 'Agents — 2 running',
+      }),
+    ).toBeTruthy();
+    expect(card()!.textContent).not.toMatch(/pending/);
   });
 
   test('the folded chip carries the same ladder word', async () => {
     fixture.surfaceWidth = 600;
     fixture.inbox = [inboxRow({ lifecycleLabel: 'Needs attention' })];
-    renderDock();
+    await renderDetailsDock();
     await waitFor(() => expect(chip()).not.toBeNull());
     expect(chip()!.textContent).toBe('Needs you');
   });
 
-  test('with no inbox row yet the card names no state', async () => {
-    fixture.inbox = [];
-    renderDock();
-    await waitFor(() => expect(card()).not.toBeNull());
-    expect(card()!.querySelector('.session-context-card__status')).toBeNull();
-  });
-});
+  // The chat's state is the list's and the message box's (owner,
+  // 2026-12-23): Details says when the chat started, never its state, with
+  // or without an inbox row.
+  test.each([
+    ['an inbox row', true],
+    ['no inbox row yet', false],
+  ])(
+    'with %s, Details leaves the chat’s state to the list',
+    async (_label, row) => {
+      if (!row) fixture.inbox = [];
+      await renderDetailsDock();
+      await waitFor(() => expect(card()).not.toBeNull());
+      // The top block has loaded: its folder line is there.
+      await waitFor(() =>
+        expect(card()!.textContent).toContain('Demo project'),
+      );
+      expect(card()!.textContent).not.toContain('Working');
+    },
+  );
 
-describe('each row opens the existing surface', () => {
-  test('Branch opens the Active work changed files panel', async () => {
-    renderDock();
-    await waitFor(() => expect(card()).not.toBeNull());
+  // #2510: with the menu row gone, finished tasks still need a way in on a
+  // phone, so the line stays while any are listed.
+  test('finished agents keep the Agents line, and it opens them', async () => {
+    fixture.backgroundRunning = 0;
+    fixture.backgroundFinished = 3;
+    await renderDetailsDock();
+    showSurfaceStub.mockClear();
     fireEvent.click(
-      screen.getByRole('button', {
-        name: /^Branch feature\/parser\s*2 changed files/,
+      await within(card()!).findByRole('button', {
+        name: 'Agents — 3 finished',
       }),
+    );
+    expect(showSurfaceStub).toHaveBeenCalledWith('workspace-agents');
+  });
+
+  test('with nothing running, Details draws no Agents line', async () => {
+    fixture.backgroundRunning = 0;
+    await renderDetailsDock();
+    await waitFor(() => expect(card()!.textContent).toContain('Demo project'));
+    expect(card()!.textContent).not.toContain('Agents');
+    expect(card()!.textContent).not.toContain('None running');
+  });
+
+  // Main's Branch row opened the changed files; in Details the branch is a
+  // fact of the top block and its changed files are their own button.
+  test('the changed files button opens the Active work changed files panel', async () => {
+    await renderDetailsDock();
+    await waitFor(() =>
+      expect(card()!.textContent).toContain('feature/parser'),
+    );
+    fireEvent.click(
+      await within(card()!).findByRole('button', { name: /^2 changed files/ }),
     );
     expect(
       await screen.findByRole('complementary', { name: 'Active work files' }),
     ).not.toBeNull();
   });
 
-  test('Activity opens Background tasks', async () => {
-    renderDock();
+  test('Activity opens Agents', async () => {
+    await renderDetailsDock();
     await waitFor(() => expect(card()).not.toBeNull());
     showSurfaceStub.mockClear();
     fireEvent.click(
-      screen.getByRole('button', { name: /Background tasks — 2 running/ }),
+      within(card()!).getByRole('button', { name: /^Agents — 2 running/ }),
     );
     // A desktop dock places the Agents pane (#2050) rather than the sheet.
     expect(showSurfaceStub).toHaveBeenCalledWith('workspace-agents');
   });
 
-  test('Workspace opens the session project', async () => {
-    renderDock();
-    await waitFor(() => expect(card()).not.toBeNull());
+  // Main's Workspace row opened the project; in Details the folder line's
+  // own action does.
+  test('the folder line opens the session project', async () => {
+    await renderDetailsDock();
+    await waitFor(() => expect(card()!.textContent).toContain('Demo project'));
     fireEvent.click(
-      screen.getByRole('button', { name: /^Workspace Demo project/ }),
+      await within(card()!).findByRole('button', {
+        name: /^Open (project|in Coding)$/,
+      }),
     );
     await waitFor(() =>
       expect(navigationStore.getSnapshot().pathname).toMatch(/demo/),
     );
   });
-});
 
-describe('the card and its chip trade places without a snap', () => {
-  test('a folding card plays its exit while the chip enters, then leaves the tree', async () => {
-    fixture.realExit = true;
-    fixture.surfaceWidth = 1200;
-    renderDock();
-    await waitFor(() => expect(card()).not.toBeNull());
-    expect(card()!.classList.contains('session-context-card--exiting')).toBe(
-      false,
-    );
-
-    await resizeSurface(600);
-    // Still mounted, leaving: inert and out of the accessibility tree.
-    expect(card()?.classList.contains('session-context-card--exiting')).toBe(
-      true,
-    );
-    expect(card()!.getAttribute('aria-hidden')).toBe('true');
-    expect(chip()).not.toBeNull();
-    // Gone once its exit has played.
-    await waitFor(() => expect(card()).toBeNull());
-  });
-
-  test('the chip fades and transfers focus to the card’s Chat inventory button', async () => {
-    fixture.realExit = true;
-    fixture.surfaceWidth = 600;
-    fixture.authority = AUTHORITY;
-    renderDock();
-    await waitFor(() => expect(chip()).not.toBeNull());
-    chip()?.focus();
-    expect(document.activeElement).toBe(chip());
-
-    await resizeSurface(1200);
-    await waitFor(() => expect(card()).not.toBeNull());
-    // The leaving chip is hidden from assistive tech, so query it directly.
-    const leaving = document.querySelector('.session-context-chip');
-    expect(leaving?.classList.contains('session-context-chip--exiting')).toBe(
-      true,
-    );
-    expect(leaving?.getAttribute('tabindex')).toBe('-1');
+  // Main's Workspace row; in Details it is the top block's one folder line.
+  const folderRow = async () => {
+    await renderDetailsDock();
     await waitFor(() =>
-      expect(document.querySelector('.session-context-chip')).toBeNull(),
+      expect(card()!.querySelector('.chat-inspector__folder')).not.toBeNull(),
     );
-    expect(document.activeElement).toBe(
-      within(card()!).getByRole('button', { name: 'Chat inventory' }),
-    );
-  });
+    return card()!.querySelector<HTMLElement>('.chat-inspector__folder')!;
+  };
 
-  test('a regrow mounts the card in the same commit the chip starts leaving: one width change, no gap', async () => {
-    fixture.realExit = true;
-    fixture.surfaceWidth = 1200;
-    renderDock();
-    await waitFor(() => expect(card()).not.toBeNull());
-    await resizeSurface(600);
-    await waitFor(() => expect(card()).toBeNull());
-
-    // Its chunk is loaded now, so the regrow's own commit carries the card,
-    // while the chip is still playing its exit. A synchronous act: no promise
-    // (a lazy that suspends again) gets to settle before the check.
-    fixture.surfaceWidth = 1200;
-    act(() => {
-      for (const callback of [...surfaceObservers]) callback();
-    });
-    expect(card()).not.toBeNull();
-    expect(
-      document
-        .querySelector('.session-context-chip')
-        ?.classList.contains('session-context-chip--exiting'),
-    ).toBe(true);
-  });
-});
-
-describe('a folder Station made for the chat is named, not printed', () => {
-  const MANAGED = `/home/me/.station/runtime/acp-workspaces/session/${'ab12'.repeat(16)}`;
-
-  test('the Workspace row says "Chat workspace" and keeps the hash path out of the text', async () => {
+  test('a folder Station made reads "Private folder" and keeps the hash path out of the text', async () => {
     fixture.cwd = MANAGED;
     fixture.cwdManaged = true;
-    renderDock();
-    await waitFor(() => expect(card()).not.toBeNull());
-    const row = card()!.querySelector('.session-context-card__row')!;
-    expect(row.textContent).toContain('Chat workspace');
+    const row = await folderRow();
+    expect(row.textContent).toContain('Demo project');
+    expect(row.textContent).toContain('Private folder');
     expect(row.textContent).not.toContain('acp-workspaces');
     // The path is still there for whoever needs it, as the label's tooltip.
     expect(row.querySelector(`[title="${MANAGED}"]`)).not.toBeNull();
@@ -970,13 +971,89 @@ describe('a folder Station made for the chat is named, not printed', () => {
     // The UI does not match the path itself: only the server's flag names it.
     fixture.cwd = MANAGED;
     fixture.cwdManaged = false;
-    renderDock();
-    await waitFor(() => expect(card()).not.toBeNull());
-    const row = card()!.querySelector('.session-context-card__row')!;
-    expect(row.textContent).not.toContain('Chat workspace');
+    const row = await folderRow();
+    expect(row.textContent).not.toContain('Private folder');
     expect(row.textContent).toContain(MANAGED);
   });
+
+  test('a chat without a Project says so, its folder Station made is "Private folder"', async () => {
+    fixture.sessionProjectName = undefined;
+    fixture.session = { ...SESSION, projectSlug: undefined };
+    fixture.cwd = MANAGED;
+    fixture.cwdManaged = true;
+    const row = await folderRow();
+    expect(row.textContent).toContain('No project');
+    expect(row.textContent).toContain('Private folder');
+    expect(row.textContent).not.toContain('acp-workspaces');
+  });
 });
+
+// What can be changed stands in Setup: the chat's approval mode and effort,
+// each once; a mode nothing recorded leaves its row out.
+describe('Setup names the chat’s approvals and effort', () => {
+  test.each([false, true])(
+    'with Chat workspace %s, a chat with a mode and an effort shows both in Setup',
+    async (workspace) => {
+      fixture.chatWorkspace = workspace;
+      fixture.authority = AUTHORITY;
+      fixture.session = {
+        ...SESSION,
+        lastAppliedApprovalMode: 'ask',
+      } as unknown as ChatSession;
+      fixture.orchestrationSession = {
+        threadId: 'thread-1',
+        provider: 'codex',
+        effectiveModelOptions: { effort: 'high' },
+      };
+      await renderDetailsDock(undefined, ['Setup']);
+      const setup = await within(card()!).findByRole('region', {
+        name: 'Setup',
+      });
+      const row = async (label: string) =>
+        (await within(setup).findByText(label, { exact: true })).closest(
+          '.page-row',
+        ) as HTMLElement;
+      expect((await row('Approvals')).textContent).toContain('Ask first');
+      expect((await row('Effort')).textContent).toContain('High');
+    },
+  );
+
+  test('a chat with no recorded mode has no Approvals row', async () => {
+    fixture.authority = AUTHORITY;
+    await renderDetailsDock(undefined, ['Setup']);
+    const setup = await within(card()!).findByRole('region', {
+      name: 'Setup',
+    });
+    await within(setup).findByText('Model');
+    expect(within(setup).queryByText('Approvals')).toBeNull();
+  });
+});
+
+// Release 08, 2026-12-24: with the preview off, a chat in a separate copy
+// showed the Project's branch ("main, working tree is clean").
+describe('a chat in a separate copy, with the preview off', () => {
+  test('Details shows the copy’s branch and changed files, and the list opens them from the copy', async () => {
+    fixture.chatWorkspace = false;
+    fixture.cwd = '/work/demo-worktrees/thread-1';
+    fixture.git = { ...GIT, branch: 'station/session/thread-1' };
+    await renderDetailsDock();
+    await waitFor(() =>
+      expect(card()!.textContent).toContain('station/session/thread-1'),
+    );
+    fireEvent.click(
+      await within(card()!).findByRole('button', { name: /^2 changed files/ }),
+    );
+    const panel = await screen.findByRole('complementary', {
+      name: 'Active work files',
+    });
+    expect(
+      within(panel).getByRole('button', { name: 'Changed file src/parser.ts' }),
+    ).toBeTruthy();
+  });
+});
+
+const sheetWithBranch = () =>
+  findDialogWithControl('Details', 'button', /^2 changed files/);
 
 describe('the chip opens the rows as a sheet', () => {
   test('opens and closes; Escape returns focus to the chip', async () => {
@@ -984,12 +1061,12 @@ describe('the chip opens the rows as a sheet', () => {
     renderDock();
     await waitFor(() => expect(chip()).not.toBeNull());
     fireEvent.click(chip()!);
-    const dialog = await screen.findByRole('dialog', { name: 'This chat' });
+    const { dialog } = await sheetWithBranch();
     expect(dialog.textContent).toContain('feature/parser');
     expect(chip()!.getAttribute('aria-expanded')).toBe('true');
     fireEvent.keyDown(dialog, { key: 'Escape' });
     await waitFor(() =>
-      expect(screen.queryByRole('dialog', { name: 'This chat' })).toBeNull(),
+      expect(screen.queryByRole('dialog', { name: 'Details' })).toBeNull(),
     );
     expect(chip()!.getAttribute('aria-expanded')).toBe('false');
     await waitFor(() => expect(document.activeElement).toBe(chip()));
@@ -1000,14 +1077,10 @@ describe('the chip opens the rows as a sheet', () => {
     renderDock();
     await waitFor(() => expect(chip()).not.toBeNull());
     fireEvent.click(chip()!);
-    await screen.findByRole('dialog', { name: 'This chat' });
-    fireEvent.click(
-      screen.getByRole('button', {
-        name: /^Branch feature\/parser\s*2 changed files/,
-      }),
-    );
+    const { control: branch } = await sheetWithBranch();
+    fireEvent.click(branch);
     await waitFor(() =>
-      expect(screen.queryByRole('dialog', { name: 'This chat' })).toBeNull(),
+      expect(screen.queryByRole('dialog', { name: 'Details' })).toBeNull(),
     );
     expect(
       await screen.findByRole('complementary', { name: 'Active work files' }),
@@ -1022,18 +1095,19 @@ const AUTHORITY = {
 };
 
 /**
- * The per-answer Basis chip's own admission call: it names the chat and the
- * authority, not a host, so it is admitted only when exactly ONE host is
- * registered for that chat (`matches.length === 1`).
+ * The per-answer Basis chip's call into the dock, through the opener the dock
+ * provides around its transcript in every preview state.
  */
-function admitBasisOccurrence() {
-  return openSessionInventoryOccurrence({
-    authorityKey: AUTHORITY.authorityKey,
-    activeSessionId: 'chat-1',
-    executionSessionId: 'thread-1',
-    executionRead: 'present',
-    trigger: null,
+function admitBasisAnswer(chatStoreId = 'chat-1') {
+  let admitted = false;
+  act(() => {
+    admitted =
+      fixture.openAnswerDetails?.(
+        { chatStoreId, sessionId: 'thread-1', turnId: 'answer-turn' },
+        document.body,
+      ) ?? false;
   });
+  return admitted;
 }
 
 function stubPhone() {
@@ -1051,59 +1125,48 @@ function stubPhone() {
 }
 
 describe('one inventory host per chat', () => {
-  afterEach(() => closeSessionInventoryOccurrence());
-
   test.each([
     ['desktop', false],
     ['phone', true],
   ] as const)(
-    'on a %s exactly one host registers, so an answer can open Chat inventory',
+    'on a %s an exact answer opens one Details sheet to This answer',
     async (_, phone) => {
       if (phone) stubPhone();
       fixture.authority = AUTHORITY;
       renderDock();
-      await waitFor(() => expect(admitBasisOccurrence()).toBe(true));
-      // The admitted occurrence renders through that one host, which hands the
-      // entry the phone/desktop presentation it was mounted for.
-      const entry = await screen.findByTestId('inventory-entry');
-      // One host, so one presentation: a second host under the same id would
-      // render the occurrence twice, and one under another id would make the
-      // admission above refuse.
-      expect(screen.getAllByTestId('inventory-entry')).toHaveLength(1);
-      if (phone) expect(entry.dataset.host).toBe('full-fallback');
-      else expect(entry.dataset.host).not.toBe('full-fallback');
-      // And the card's footer is pressable once that host exists.
-      if (!phone) {
-        await waitFor(() =>
-          expect(
-            within(card()!).getByRole('button', { name: 'Chat inventory' }),
-          ).toHaveProperty('disabled', false),
-        );
-      }
+      await waitFor(() => expect(fixture.openAnswerDetails).not.toBeNull());
+      expect(admitBasisAnswer()).toBe(true);
+      const { dialog: details, control: scope } = await findDialogWithControl(
+        'Details',
+        'button',
+        'This answer',
+      );
+      expect(scope.getAttribute('aria-pressed')).toBe('true');
+      expect(screen.getAllByRole('dialog', { name: 'Details' })).toHaveLength(
+        1,
+      );
+      // Main's inventory footer opened a second host; Details' Chat
+      // inventory line opens Work in this same sheet, so there is still one.
+      fireEvent.click(
+        within(details).getByRole('button', { name: 'Chat inventory' }),
+      );
+      expect(screen.getAllByRole('dialog', { name: 'Details' })).toHaveLength(
+        1,
+      );
+      expect(
+        within(details)
+          .getByRole('button', { name: 'Work' })
+          .getAttribute('aria-expanded'),
+      ).toBe('true');
     },
   );
-});
 
-describe('the card is not re-rendered by dock renders that change none of its facts', () => {
-  test('a dock re-render leaves the card alone', async () => {
+  test('another chat’s answer is refused, so its chip opens the Basis pane instead', async () => {
     fixture.authority = AUTHORITY;
     renderDock();
-    await waitFor(() =>
-      expect(
-        within(card()!).getByRole('button', { name: 'Chat inventory' }),
-      ).toHaveProperty('disabled', false),
-    );
-    await act(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 50));
-    });
-    const before = fixture.cardRowRenders;
-    // A route param the card does not read: the dock re-renders.
-    for (const n of [1, 2, 3]) {
-      await act(async () => {
-        navigationStore.navigate('/', { dock: 'open', probe: String(n) });
-      });
-    }
-    expect(fixture.cardRowRenders).toBe(before);
+    await waitFor(() => expect(fixture.openAnswerDetails).not.toBeNull());
+    expect(admitBasisAnswer('chat-other')).toBe(false);
+    expect(screen.queryByRole('dialog', { name: 'Details' })).toBeNull();
   });
 });
 
@@ -1137,49 +1200,21 @@ describe('the card owns what it shows, so the More menu drops it', () => {
       'Changed files (2)',
       'Task context',
       'History',
-      'Background tasks — 2 running',
-      'Chat inventory',
+      // The retired Chat settings panel's Summarize keeps a home here.
+      'Summarize chat',
+      'Agents — 2 running',
       'Browse turns',
+      'Copy chat ID',
+      'Copy session ID',
+      'Copy folder path',
     ]);
-  });
-
-  test("beside the transcript: Copy and Background tasks are the card's, not the menu's", async () => {
-    fixture.surfaceWidth = 1200;
-    renderDock();
-    await waitFor(() => expect(card()).not.toBeNull());
-    expect(
-      within(card()!).getByRole('button', { name: 'Copy chat ID' }),
-    ).toBeTruthy();
-    const rows = menuRows();
-    expect(rows).not.toContain('Copy chat ID');
-    expect(rows.some((row) => row.startsWith('Background tasks'))).toBe(false);
-  });
-
-  test('folded behind the chip: Copy leaves the menu, Background tasks stays with its count', async () => {
-    fixture.surfaceWidth = 919;
-    renderDock();
-    await waitFor(() => expect(chip()).not.toBeNull());
-    const rows = menuRows();
-    expect(rows).not.toContain('Copy chat ID');
-    expect(rows.some((row) => row.startsWith('Background tasks'))).toBe(true);
-    expectMoreCarriesRunning(2);
-  });
-
-  test('a card chunk that failed to load leaves every row in the menu', async () => {
-    fixture.cardChunk = 'failed';
-    fixture.surfaceWidth = 1200;
-    renderDock();
-    await screen.findByText("Couldn't load this part of Station.");
-    const rows = menuRows();
-    expect(rows).toContain('Copy chat ID');
-    expect(rows.some((row) => row.startsWith('Background tasks'))).toBe(true);
   });
 });
 
 describe('the Chat inventory footer', () => {
   test('is absent while no host has registered (no authority yet), never a standing loading label', async () => {
     fixture.authority = undefined;
-    renderDock();
+    await renderDetailsDock();
     await waitFor(() => expect(card()).not.toBeNull());
     await act(async () => {
       await new Promise((resolve) => setTimeout(resolve, 50));
@@ -1187,19 +1222,79 @@ describe('the Chat inventory footer', () => {
     expect(card()!.textContent).not.toContain('Chat inventory');
   });
 
-  test('appears, pressable, once the host registers', async () => {
+  test('Work opens in Details once the chat is readable', async () => {
     fixture.authority = AUTHORITY;
+    await renderDetailsDock();
+    const work = await within(card()!).findByRole('region', { name: 'Work' });
+    expect(
+      await within(work).findByRole('button', { name: 'Whole chat' }),
+    ).toBeTruthy();
+    expect(
+      within(work).queryByRole('button', { name: 'Chat inventory' }),
+    ).toBeNull();
+  });
+});
+
+describe('Details’ first line', () => {
+  // The chat's state is the list's and the message box's (owner, 2026-12-23);
+  // Details says the time the chat's row says (chat list, wave 2).
+  test.each(['Completed', 'Failed'] as const)(
+    'a %s chat: Details shows the row’s own time and no state word',
+    async (lifecycleLabel) => {
+      fixture.chatWorkspace = true;
+      const updatedAt = Date.parse('2026-09-01T08:00:00.000Z');
+      fixture.inbox = [inboxRow({ lifecycleLabel, updatedAt })];
+      await renderDetailsDock();
+      const summary = card()!.querySelector('.session-context-card__summary');
+      expect(summary?.querySelector('time')?.getAttribute('datetime')).toBe(
+        new Date(updatedAt).toISOString(),
+      );
+      expect(summary?.textContent).not.toContain(lifecycleLabel);
+    },
+  );
+});
+
+describe('what the retired surfaces held, at their new places', () => {
+  // The coordinator's list (2026-12-28): each row of the old This chat card,
+  // Chat settings panel and statistics window is found where it lives now.
+  test('a delegated chat’s Details names where it came from on its From line', async () => {
+    fixture.orchestrationSession = {
+      threadId: 'thread-1',
+      provider: 'codex',
+      inputOrigin: { kind: 'delegation', taskId: 'thread-1' },
+    };
+    await renderDetailsDock();
+    await waitFor(() =>
+      expect(card()!.textContent).toContain('Driven from a delegated task'),
+    );
+    expect(card()!.textContent).toContain('From');
+  });
+
+  test('on a phone the Chat actions sheet keeps Details, the copies, Summarize and Event replay', async () => {
+    stubPhone();
+    fixture.authority = AUTHORITY;
+    deviceSettingsStore.set('developerToolsEnabled', true);
     renderDock();
-    const footer = await within(card()!).findByRole('button', {
-      name: 'Chat inventory',
-    });
-    expect(footer).toHaveProperty('disabled', false);
-    expect(card()!.contains(footer)).toBe(true);
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Chat actions' }),
+    );
+    expect(
+      await screen.findByRole('menuitem', { name: /^Details(?: — |$)/ }),
+    ).toBeTruthy();
+    for (const name of [
+      'Copy chat ID',
+      'Copy folder path',
+      'Summarize chat',
+      'Event replay',
+    ])
+      expect(await screen.findByRole('menuitem', { name })).toBeTruthy();
   });
 });
 
 describe('linked pull requests', () => {
-  test('a linked pull request shows its row, which opens Chat details', async () => {
+  // Main's card row opened the chat's details; Details is that place now,
+  // so the pull request is a row of Work › Checks, and the row opens it.
+  test('a linked pull request is a row of Work › Checks, which opens it', async () => {
     fixture.authority = AUTHORITY;
     fixture.pullRequests = [
       {
@@ -1213,25 +1308,97 @@ describe('linked pull requests', () => {
           state: 'current',
           title: 'Parser fix',
           pullRequestState: 'OPEN',
+          url: 'https://github.com/acme/parser/pull/42',
         },
       },
     ];
-    renderDock();
-    const row = await screen.findByRole('button', {
-      name: /^Pull requests\s*#42/,
+    await renderDetailsDock(undefined, ['Work']);
+    const checks = await within(card()!).findByRole('region', {
+      name: 'Checks',
     });
-    expect(row.textContent).toContain('#42');
+    const row = await within(checks).findByRole('link', {
+      name: /^Open pull request #42 · Parser fix/,
+    });
+    expect(row.getAttribute('href')).toBe(
+      'https://github.com/acme/parser/pull/42',
+    );
     expect(row.textContent).toContain('Parser fix');
-    showSurfaceStub.mockClear();
-    fireEvent.click(row);
-    expect(showSurfaceStub).toHaveBeenCalledWith('chat', {
-      session: 'thread-1',
+  });
+
+  // #4834: a GitLab link is merge request !n; a list over both kinds names
+  // both (chat list, wave 2), in Work › Checks.
+  const link = (provider: 'github' | 'gitlab', ref: string, title: string) => ({
+    provider,
+    host: `${provider}.com`,
+    repository: { owner: 'acme', name: 'parser' },
+    ref,
+    source: 'explicit',
+    observedAt: new Date().toISOString(),
+    status: { state: 'current', title, pullRequestState: 'OPEN' },
+  });
+
+  test('a linked GitLab merge request reads !n in Work › Checks, never #n', async () => {
+    fixture.authority = AUTHORITY;
+    fixture.pullRequests = [link('gitlab', '42', 'Parser fix')];
+    await renderDetailsDock(undefined, ['Work']);
+    const checks = await within(card()!).findByRole('region', {
+      name: 'Checks',
     });
+    await waitFor(() => expect(checks.textContent).toContain('!42'));
+    expect(checks.textContent).not.toContain('#42');
+  });
+
+  test('GitHub and GitLab links together list #41 and !42 in Work › Checks', async () => {
+    fixture.authority = AUTHORITY;
+    fixture.pullRequests = [
+      link('github', '41', 'Lexer fix'),
+      link('gitlab', '42', 'Parser fix'),
+    ];
+    await renderDetailsDock(undefined, ['Work']);
+    const checks = await within(card()!).findByRole('region', {
+      name: 'Checks',
+    });
+    await waitFor(() => {
+      expect(checks.textContent).toContain('#41');
+      expect(checks.textContent).toContain('!42');
+    });
+  });
+
+  test('with Chat workspace a linked pull request is listed once, under Work › Checks', async () => {
+    fixture.chatWorkspace = true;
+    fixture.authority = AUTHORITY;
+    fixture.pullRequests = [
+      {
+        provider: 'github',
+        host: 'github.com',
+        repository: { owner: 'acme', name: 'parser' },
+        ref: '42',
+        source: 'explicit',
+        observedAt: new Date().toISOString(),
+        status: {
+          state: 'current',
+          title: 'Parser fix',
+          pullRequestState: 'MERGED',
+        },
+      },
+    ];
+    await renderDetailsDock(undefined, ['Work']);
+    const details = screen.getByRole('dialog', { name: 'Details' });
+    const checks = await within(details).findByRole('region', {
+      name: 'Checks',
+    });
+    await within(checks).findByText('Parser fix');
+    expect(within(checks).getAllByText(/^Merged/).length).toBeGreaterThan(0);
+    // No second Pull requests row beside it: one list, not two.
+    expect(
+      within(details).queryByRole('button', { name: /^Pull requests/ }),
+    ).toBeNull();
+    expect(details.textContent?.match(/Parser fix/g)).toHaveLength(1);
   });
 
   test('nothing linked adds no row', async () => {
     fixture.authority = AUTHORITY;
-    renderDock();
+    await renderDetailsDock();
     await waitFor(() => expect(card()).not.toBeNull());
     await act(async () => {
       await new Promise((resolve) => setTimeout(resolve, 50));
@@ -1243,6 +1410,12 @@ describe('linked pull requests', () => {
 // #5990: a chat in a worktree Project keeps its worktree until a person
 // discards it, here.
 describe('the chat’s own worktree', () => {
+  /** Nothing to decide: no grey button that can't do anything. */
+  function expectOnlyClose(dialog: HTMLElement) {
+    const close = within(dialog).getByRole('button', { name: 'Close' });
+    expect(within(close.parentElement!).getAllByRole('button').length).toBe(1);
+  }
+
   const kept = {
     settlement: null,
     worktree: {
@@ -1270,19 +1443,64 @@ describe('the chat’s own worktree', () => {
     fixture.discardRefusal = undefined;
   });
   const worktreeRow = async () => {
-    renderDock();
+    await renderDetailsDock();
     await waitFor(() => expect(card()!.textContent).toContain('Worktree'));
     return within(card()!);
   };
 
   test('a chat with no worktree of its own has no row', async () => {
     fixture.authority = AUTHORITY;
-    renderDock();
+    await renderDetailsDock();
     await waitFor(() => expect(card()).not.toBeNull());
     await act(async () => {
       await new Promise((resolve) => setTimeout(resolve, 50));
     });
     expect(card()!.textContent).not.toContain('Worktree');
+  });
+
+  test('a removed copy says where its commits are and shows their changes', async () => {
+    const own = `station/session/thread-1-${'a'.repeat(32)}`;
+    const settled = (branchesLeft: object[], more?: number) => ({
+      ...kept,
+      settlement: {
+        state: 'settled',
+        outcome: 'cleaned-up-without-decision',
+        evidence: {
+          branchesLeft,
+          ...(more ? { moreBranchesLeft: more } : {}),
+        },
+      },
+    });
+    fixture.authority = AUTHORITY;
+    fixture.worktree = settled(
+      [
+        { branch: own, commits: 12 },
+        { branch: `${own}-1`, commits: 1 },
+      ],
+      undefined,
+    );
+    const row = await worktreeRow();
+    expect(card()!.textContent).toContain('13 commits are on 2 branches');
+    expect(card()!.textContent).not.toContain('station/session');
+    fireEvent.click(row.getByRole('button', { name: 'Show changes' }));
+    const dialog = await screen.findByRole('dialog', {
+      name: 'Where the commits are',
+    });
+    fireEvent.click(within(dialog).getByText(`${own}-1`));
+    await screen.findByRole('dialog', { name: 'Changes on this branch' });
+    // Here is the whole name, with a press to copy it.
+    expect(within(dialog).getByText(`${own}-1`)).toBeTruthy();
+    within(dialog).getByRole('button', { name: 'Copy the branch name' });
+    await within(dialog).findByText('Could not read the changes');
+    fixture.branchChanges = 'parser';
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Retry' }));
+    await within(dialog).findByText('Against main');
+    await within(dialog).findByText(`${own}-1: parser`);
+    fixture.branchChanges = undefined;
+    fireEvent.click(
+      within(dialog).getByRole('button', { name: 'All branches' }),
+    );
+    expect(within(dialog).getByText(/12 commits/)).toBeTruthy();
   });
 
   test('Details explains why a leave-folder discard kept its branch', async () => {
@@ -1295,7 +1513,7 @@ describe('the chat’s own worktree', () => {
         evidence: { leftFolder: true, branchKept: 'moved' },
       },
     };
-    renderDock();
+    await renderDetailsDock();
     const result = await screen.findByText(
       'Discarded. Its branch changed and was kept.',
     );
@@ -1347,9 +1565,13 @@ describe('the chat’s own worktree', () => {
     // The chat header loads lazily.
     fireEvent.click(await screen.findByRole('button', { name: 'More' }));
     fireEvent.click(screen.getByRole('menuitem', { name: 'Details' }));
-    const details = await screen.findByRole('dialog', { name: 'This chat' });
-
-    const setup = within(details).getByRole('button', { name: 'Setup' });
+    const { dialog: details, control: setup } = await findDialogWithControl(
+      'Details',
+      'button',
+      'Setup',
+    );
+    // Details opens short: Setup is unfolded to reach the worktree's action.
+    if (setup.getAttribute('aria-expanded') === 'false') fireEvent.click(setup);
     fireEvent.click(
       await within(details).findByRole('button', { name: 'Discard worktree' }),
     );
@@ -1387,7 +1609,7 @@ describe('the chat’s own worktree', () => {
     fireEvent.click(row.getByRole('button', { name: 'Discard worktree' }));
     const dialog = await screen.findByRole('alertdialog');
     await within(dialog).findByText(
-      'Nothing is lost: every commit is on main, and the folder holds nothing else.',
+      'Station could not check whether something in it is saved nowhere else.',
     );
     fireEvent.click(
       within(dialog).getByRole('button', { name: 'Discard worktree' }),
@@ -1397,6 +1619,79 @@ describe('the chat’s own worktree', () => {
       (fixture.discards[0] as { request: object }).request,
     ).not.toHaveProperty('acceptUncommittedLoss');
   });
+
+  test('a copy kept for its work says what is saved nowhere else', async () => {
+    fixture.authority = AUTHORITY;
+    fixture.worktree = {
+      ...kept,
+      preserved: { reason: 'unsaved-work', unsaved: { files: 1, commits: 0 } },
+    };
+    await worktreeRow();
+    expect(card()!.textContent).toContain('1 file isn’t saved anywhere else');
+    expect(card()!.textContent).not.toContain('Kept for this chat');
+  });
+
+  test('a discard says in the same words what it loses, with the names behind a click', async () => {
+    fixture.authority = AUTHORITY;
+    fixture.worktree = kept;
+    fixture.worktreeInspection = {
+      ...present,
+      ignoredFiles: 4,
+      unsaved: {
+        files: 3,
+        commits: 1,
+        ignored: 1,
+        names: ['app/.env', 'notes.md'],
+        buildFolders: ['out', 'build', 'app/dist', 'app/out', 'obj'],
+      },
+    };
+    const row = await worktreeRow();
+    fireEvent.click(row.getByRole('button', { name: 'Discard worktree' }));
+    const dialog = await screen.findByRole('alertdialog');
+    await within(dialog).findByText(
+      '.env, 2 more files and 1 commit aren’t saved anywhere else',
+    );
+    expect(dialog.textContent).toContain('Discarding deletes them.');
+    expect(dialog.textContent).not.toContain('files Git ignores');
+    within(dialog).getByText('Also deleted: out, build, app/dist and 2 more');
+    const names = within(dialog).getByText('Show the files').closest('details');
+    expect(names?.open).toBe(false);
+    expect(
+      [...(names?.querySelectorAll('li') ?? [])].map((li) => li.textContent),
+    ).toEqual(['app/.env', 'notes.md', 'And 1 more']);
+  });
+
+  test.each([
+    [undefined, ['Nothing is lost: everything in it is saved elsewhere.']],
+    [
+      ['out', 'build'],
+      ['Also deleted: out, build', 'Everything else in it is saved elsewhere.'],
+    ],
+  ])(
+    'a discard of a copy without work names its build folders (%s)',
+    async (buildFolders, lines) => {
+      fixture.authority = AUTHORITY;
+      fixture.worktree = kept;
+      fixture.worktreeInspection = {
+        ...present,
+        uncommittedChanges: false,
+        unsaved: {
+          files: 0,
+          commits: 0,
+          ...(buildFolders && { buildFolders }),
+        },
+      };
+      const row = await worktreeRow();
+      fireEvent.click(row.getByRole('button', { name: 'Discard worktree' }));
+      const dialog = await screen.findByRole('alertdialog');
+      await within(dialog).findByText(lines[0]);
+      expect(
+        [...dialog.querySelectorAll('.worktree-discard__losses li')].map(
+          (li) => li.textContent,
+        ),
+      ).toEqual(lines);
+    },
+  );
 
   // Git does not call an ignored file a change, and removes it with the
   // folder: a local settings file or a database is a loss all the same.
@@ -1447,7 +1742,12 @@ describe('the chat’s own worktree', () => {
       expect(request).toHaveProperty('expectedHead', present.head);
       expect(request).not.toHaveProperty('acceptUncommittedLoss');
       await waitFor(() => {
-        const workspace = within(card()!).getByText('Workspace').closest('li')!;
+        // The discarded worktree's own Workspace row (the top block's folder
+        // line also names "Workspace", for screen readers).
+        const workspace = within(card()!)
+          .getAllByText('Workspace')
+          .map((label) => label.closest('li'))
+          .find((row) => row?.textContent?.includes('Worktree discarded'))!;
         expect(within(workspace).getByText('Worktree discarded')).toBeTruthy();
         expect(workspace.querySelector('time[datetime]')).toBeTruthy();
         expect(workspace.textContent).not.toContain('/work/demo');
@@ -1477,12 +1777,9 @@ describe('the chat’s own worktree', () => {
     await within(dialog).findByText(
       /A folder is still at this worktree’s path/,
     );
+    within(dialog).getByText('This worktree can’t be discarded yet');
     within(dialog).getByText('/work/demo-worktrees/thread-1');
-    const discardButton = within(dialog).getByRole('button', {
-      name: 'Discard worktree',
-    }) as HTMLButtonElement;
-    expect(discardButton.disabled).toBe(true);
-    fireEvent.click(discardButton);
+    expectOnlyClose(dialog);
     expect(fixture.discards).toHaveLength(0);
   });
 
@@ -1514,9 +1811,7 @@ describe('the chat’s own worktree', () => {
       fireEvent.click(row.getByRole('button', { name: 'Discard worktree' }));
       const dialog = await screen.findByRole('alertdialog');
       await within(dialog).findByText(message);
-      expect(
-        within(dialog).getByRole('button', { name: 'Discard worktree' }),
-      ).toHaveProperty('disabled', true);
+      expectOnlyClose(dialog);
       expect(dialog.textContent).not.toContain(
         'The folder or its branch is already gone.',
       );
@@ -1545,15 +1840,14 @@ describe('the chat’s own worktree', () => {
       };
       const row = await worktreeRow();
       fireEvent.click(row.getByRole('button', { name: 'Discard worktree' }));
-      const dialog = within(await screen.findByRole('alertdialog'));
+      const shown = await screen.findByRole('alertdialog');
+      const dialog = within(shown);
       await dialog.findByText(blockedDetail);
       expect(dialog.getByText('Lock reason')).toBeTruthy();
       const reason = dialog.getByText('<strong>External drive</strong>');
       expect(reason.tagName).toBe('BDI');
       expect(reason.querySelector('strong')).toBeNull();
-      expect(
-        dialog.getByRole('button', { name: 'Discard worktree' }),
-      ).toHaveProperty('disabled', true);
+      expectOnlyClose(shown);
       expect(fixture.discards).toHaveLength(0);
     },
   );
@@ -1567,12 +1861,11 @@ describe('the chat’s own worktree', () => {
     };
     const row = await worktreeRow();
     fireEvent.click(row.getByRole('button', { name: 'Discard worktree' }));
-    const dialog = within(await screen.findByRole('alertdialog'));
+    const shown = await screen.findByRole('alertdialog');
+    const dialog = within(shown);
     await dialog.findByText('Git could not read this worktree’s branch.');
     expect(dialog.queryByText(/Station removes/)).toBeNull();
-    expect(
-      dialog.getByRole('button', { name: 'Discard worktree' }),
-    ).toHaveProperty('disabled', true);
+    expectOnlyClose(shown);
   });
 
   test.each([
@@ -1686,7 +1979,9 @@ describe('the chat’s own worktree', () => {
             : /Station.*leaves the folder/),
       });
       expect(document.activeElement).toBe(
-        within(dialog).getByRole('button', { name: 'Cancel' }),
+        within(dialog).getByRole('button', {
+          name: blocked ? 'Close' : 'Cancel',
+        }),
       );
       if (outcome === 'branch-gone') {
         expect(
@@ -1710,14 +2005,16 @@ describe('the chat’s own worktree', () => {
         expect(dialog.textContent).not.toContain('Station removes');
         expect(dialog.textContent).not.toContain('Something else is at');
       }
-      expect(
-        within(dialog).getByRole('button', {
-          name:
-            outcome === 'branch-gone'
-              ? 'Leave folder and finish'
-              : 'Leave folder, discard branch',
-        }),
-      ).toHaveProperty('disabled', Boolean(blocked));
+      if (blocked) expectOnlyClose(dialog);
+      else
+        expect(
+          within(dialog).getByRole('button', {
+            name:
+              outcome === 'branch-gone'
+                ? 'Leave folder and finish'
+                : 'Leave folder, discard branch',
+          }),
+        ).toHaveProperty('disabled', false);
     },
   );
 
@@ -1737,13 +2034,8 @@ describe('the chat’s own worktree', () => {
     );
     expect(dialog.querySelector('.worktree-discard__losses')).toBeNull();
     expect(dialog.textContent).not.toContain('Discarding can remove commits');
-    expect(
-      (
-        within(dialog).getByRole('button', {
-          name: 'Discard worktree',
-        }) as HTMLButtonElement
-      ).disabled,
-    ).toBe(true);
+    within(dialog).getByText('This worktree is already gone');
+    expectOnlyClose(dialog);
   });
 
   // "Try again in a moment" hid the one thing a person could do. Git fails
@@ -1837,7 +2129,8 @@ describe('the chat’s own worktree', () => {
     );
     const row = await worktreeRow();
     fireEvent.click(row.getByRole('button', { name: 'Discard worktree' }));
-    const dialog = within(await screen.findByRole('alertdialog'));
+    const shown = await screen.findByRole('alertdialog');
+    const dialog = within(shown);
     const discard = await dialog.findByRole('button', {
       name: 'Discard worktree and changes',
     });
@@ -1851,18 +2144,19 @@ describe('the chat’s own worktree', () => {
 
     expect((await dialog.findByRole('alert')).textContent).toBe(detail);
     await waitFor(() => {
-      expect(
-        dialog.getByRole('button', { name: 'Discard worktree' }),
-      ).toHaveProperty('disabled', true);
+      expectOnlyClose(shown);
       expect(dialog.getAllByText(detail)).toHaveLength(1);
     });
+    // The button that had the focus is gone.
+    expect(document.activeElement).toBe(
+      dialog.getByRole('button', { name: 'Close' }),
+    );
   });
 
   test.each([false, true])(
     'the header menu omits the discarded folder path (phone: %s)',
     async (phone) => {
       if (phone) stubPhone();
-      else fixture.cardChunk = 'failed';
       fixture.authority = AUTHORITY;
       fixture.worktree = kept;
       fixture.cwd = kept.worktree.path;
@@ -1870,8 +2164,6 @@ describe('the chat’s own worktree', () => {
         defaultOptions: { queries: { retry: false } },
       });
       renderDock(client);
-      if (!phone)
-        await screen.findByText("Couldn't load this part of Station.");
       const menuButton = await screen.findByRole('button', {
         name: phone ? 'Chat actions' : /^More dock actions/,
       });
@@ -1911,11 +2203,7 @@ describe('the chat’s own worktree', () => {
     await within(dialog).findByText(
       'A turn is running here. Wait for it to finish.',
     );
-    const discardButton = within(dialog).getByRole('button', {
-      name: /^Discard worktree/,
-    }) as HTMLButtonElement;
-    expect(discardButton.disabled).toBe(true);
-    fireEvent.click(discardButton);
+    expectOnlyClose(dialog);
     expect(fixture.discards).toHaveLength(0);
   });
 });
@@ -1929,7 +2217,7 @@ describe('on a phone', () => {
     const actions = await screen.findByRole('button', { name: 'Chat actions' });
     fireEvent.click(actions);
     fireEvent.click(
-      await screen.findByRole('menuitem', { name: 'This chat — Working' }),
+      await screen.findByRole('menuitem', { name: 'Details — Working' }),
     );
     return actions;
   }
@@ -1945,16 +2233,16 @@ describe('on a phone', () => {
   test('the actions sheet row opens a bottom sheet; closing it returns to ⋯', async () => {
     renderDock();
     const actions = await openFromActions();
-    const dialog = await screen.findByRole('dialog', { name: 'This chat' });
+    const { dialog } = await sheetWithBranch();
     expect(
       dialog.closest('.responsive-surface-overlay')?.hasAttribute('data-sheet'),
     ).toBe(true);
     // The branch is a labelled row here, not a bare line in the actions sheet.
-    expect(dialog.textContent).toContain('Branch');
+    await waitFor(() => expect(dialog.textContent).toContain('Branch'));
     expect(dialog.textContent).toContain('feature/parser');
-    fireEvent.click(screen.getByRole('button', { name: 'Close chat context' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Close details' }));
     await waitFor(() =>
-      expect(screen.queryByRole('dialog', { name: 'This chat' })).toBeNull(),
+      expect(screen.queryByRole('dialog', { name: 'Details' })).toBeNull(),
     );
     await waitFor(() => expect(document.activeElement).toBe(actions));
   });
@@ -1962,14 +2250,10 @@ describe('on a phone', () => {
   test('a row in the sheet closes it before opening its surface', async () => {
     renderDock();
     await openFromActions();
-    await screen.findByRole('dialog', { name: 'This chat' });
-    fireEvent.click(
-      screen.getByRole('button', {
-        name: /^Branch feature\/parser\s*2 changed files/,
-      }),
-    );
+    const { control: branch } = await sheetWithBranch();
+    fireEvent.click(branch);
     await waitFor(() =>
-      expect(screen.queryByRole('dialog', { name: 'This chat' })).toBeNull(),
+      expect(screen.queryByRole('dialog', { name: 'Details' })).toBeNull(),
     );
     expect(
       await screen.findByRole('dialog', { name: 'Active work files' }),
@@ -1977,9 +2261,462 @@ describe('on a phone', () => {
   });
 });
 
+/** A chat bound to another Station, read here through a relay. */
+const RELAY_BINDING: Partial<ChatSession> = {
+  stationBinding: {
+    version: 1,
+    environmentId: 'peer',
+    stationName: 'Peer Station',
+    affinity: {
+      kind: 'peer',
+      sourceEnvironmentId: 'host',
+      sourceConnectionId: 'host-route',
+      principalNamespace: 'peer-principal',
+    },
+  },
+} as Partial<ChatSession>;
+const REPLAY: Partial<ChatSession> = {
+  replay: { sourceThreadId: 'thread-1', tapeEventCount: 1 },
+} as Partial<ChatSession>;
+
+/** A chat of this Station this window may read but not change. */
+const readOnly: ChatSession['conversationOpenState'] = {
+  status: 'resolved',
+  conversation: {
+    id: 'conversation-1',
+    source: 'runtime',
+    agentSlug: SESSION.agentSlug,
+    title: 'Fix the parser',
+    createdAt: '2026-12-20T12:00:00Z',
+    updatedAt: '2026-12-20T12:00:00Z',
+    messageCount: 0,
+    mutable: false,
+    answerability: { answerable: true },
+  },
+  currentSessionId: 'thread-1',
+  transcript: { available: true, owner: 'runtime', messageCount: 0 },
+  canContinue: false,
+  answerability: { answerable: true },
+  recoveryActions: [],
+};
+
+describe('This chat in the command palette', () => {
+  test.each<[string, Partial<ChatSession>, boolean]>([
+    ['writable host', {}, true],
+    ['read-only host', { conversationOpenState: readOnly }, false],
+    [
+      'relay',
+      {
+        stationBinding: {
+          version: 1,
+          environmentId: 'peer',
+          stationName: 'Peer Station',
+          affinity: {
+            kind: 'peer',
+            sourceEnvironmentId: 'host',
+            sourceConnectionId: 'host-route',
+            principalNamespace: 'peer-principal',
+          },
+        },
+      },
+      false,
+    ],
+    [
+      'replay',
+      { replay: { sourceThreadId: 'thread-1', tapeEventCount: 1 } },
+      false,
+    ],
+  ])(
+    'publishes only the visible Rename action for a %s',
+    async (_label, session, writable) => {
+      fixture.chatWorkspace = true;
+      fixture.authority = AUTHORITY;
+      fixture.session = { ...SESSION, ...session };
+      renderDock(undefined, true);
+      const more = await screen.findByRole('button', {
+        name: /^More$/,
+      });
+      fireEvent.click(more);
+      const menu = screen.getByRole('menu', { name: 'More' });
+      expect(
+        Boolean(within(menu).queryByRole('menuitem', { name: /^Rename$/ })),
+      ).toBe(writable);
+      fireEvent.keyDown(menu, { key: 'Escape' });
+      await waitFor(() =>
+        expect(screen.queryByRole('menu', { name: 'More' })).toBeNull(),
+      );
+      act(() => window.dispatchEvent(new CustomEvent('open-command-palette')));
+      const palette = await screen.findByRole('dialog', {
+        name: 'Command palette',
+      });
+      const details = await within(palette).findByRole('option', {
+        name: /^Details/,
+      });
+      expect(details.closest('ul')?.parentElement?.textContent).toContain(
+        'This chat',
+      );
+      if (!writable)
+        expect(
+          within(palette).queryByRole('option', {
+            name: /^New chat from latest answer/,
+          }),
+        ).toBeNull();
+      // An empty query lists only the group's leading rows; Rename is found
+      // by searching, inside This chat rather than another group's Rename.
+      fireEvent.change(
+        within(palette).getByRole('combobox', {
+          name: 'Search commands, projects and chats',
+        }),
+        { target: { value: 'Rename' } },
+      );
+      const thisChatGroup = () =>
+        within(palette)
+          .queryAllByText('This chat')
+          .find((label) =>
+            label.classList.contains('command-palette__group-label'),
+          )?.parentElement;
+      // The search has applied once Details, which it does not match, leaves.
+      await waitFor(() =>
+        expect(
+          within(palette).queryByRole('option', { name: /^Details/ }),
+        ).toBeNull(),
+      );
+      expect(
+        Boolean(
+          thisChatGroup() &&
+            within(thisChatGroup()!).queryByRole('option', {
+              name: /^Rename/,
+            }),
+        ),
+      ).toBe(writable);
+    },
+  );
+
+  test('closes a previously visible command after the captured authority expires', async () => {
+    let current = true;
+    fixture.chatWorkspace = true;
+    fixture.authority = { ...AUTHORITY, isCurrent: () => current };
+    renderDock(undefined, true);
+    act(() => window.dispatchEvent(new CustomEvent('open-command-palette')));
+    const palette = await screen.findByRole('dialog', {
+      name: 'Command palette',
+    });
+    const details = await within(palette).findByRole('option', {
+      name: /^Details/,
+    });
+    current = false;
+    fireEvent.click(details);
+    await waitFor(() =>
+      expect(
+        screen.queryByRole('dialog', { name: 'Command palette' }),
+      ).toBeNull(),
+    );
+    expect(screen.queryByRole('dialog', { name: 'Details' })).toBeNull();
+  });
+});
+
+describe('Chat workspace owns only what it adds', () => {
+  const transcript = () => screen.getByTestId('transcript');
+  const openDockMore = async () => {
+    fireEvent.click(
+      await screen.findByRole('button', { name: /^More dock actions/ }),
+    );
+    return screen.getByRole('menu', { name: 'More dock actions' });
+  };
+
+  test.each([
+    [false, 'absent'],
+    [true, 'provided'],
+  ])(
+    'Chat workspace %s: the answer menus, Basis chip and context ring see the Details intent %s',
+    async (workspace, intent) => {
+      fixture.chatWorkspace = workspace;
+      fixture.authority = AUTHORITY;
+      renderDock();
+      await waitFor(() =>
+        expect(transcript().getAttribute('data-details-intent')).toBe(intent),
+      );
+    },
+  );
+
+  test.each([false, true])(
+    // Details is everyone's home for the chat's inventory (main's reader is
+    // retired in every layout), so Work reads it either way, and one Setup
+    // serves everyone (owner, 2026-12-22); the composer's local commands
+    // come only with the preview.
+    'Chat workspace %s: the composer’s local commands come only with it; Setup and Work’s inventory read are everyone’s',
+    async (workspace) => {
+      fixture.chatWorkspace = workspace;
+      fixture.authority = AUTHORITY;
+      await renderDetailsDock();
+      const details = screen.getByRole('dialog', { name: 'Details' });
+      const workReads = () =>
+        fixture.inventoryReads.some((read) => read.work && read.enabled);
+      await waitFor(() => expect(workReads()).toBe(true));
+      expect(Boolean(fixture.chatInputOptions?.chatDetailsCommands)).toBe(
+        workspace,
+      );
+      // One Setup either way: its rows name the model the chat runs on.
+      const setup = within(details).getByRole('region', { name: 'Setup' });
+      expect(await within(setup).findByText('Model')).toBeTruthy();
+    },
+  );
+
+  // A sheet row closes the sheet before opening its surface; Setup's
+  // buttons follow the same rule, so focus never lands behind the sheet.
+  test('with the workspace preview, Setup’s Change model closes the Details sheet before opening the model picker', async () => {
+    fixture.chatWorkspace = true;
+    fixture.authority = AUTHORITY;
+    await renderDetailsDock();
+    const details = screen.getByRole('dialog', { name: 'Details' });
+    fireEvent.click(
+      await within(details).findByRole('button', { name: 'Change model' }),
+    );
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog', { name: 'Details' })).toBeNull(),
+    );
+    expect(fixture.openModelForExecution).toHaveBeenCalledOnce();
+  });
+
+  test('without Chat workspace the More menu keeps Summarize and Event replay', async () => {
+    fixture.authority = AUTHORITY;
+    deviceSettingsStore.set('developerToolsEnabled', true);
+    renderDock();
+    const menu = await openDockMore();
+    within(menu).getByRole('menuitem', { name: 'Summarize chat' });
+    within(menu).getByRole('menuitem', { name: 'Event replay' });
+  });
+
+  test('without Chat workspace a chat this window cannot change has no Summarize row', async () => {
+    fixture.authority = AUTHORITY;
+    fixture.session = { ...SESSION, conversationOpenState: readOnly };
+    renderDock();
+    const menu = await openDockMore();
+    expect(
+      within(menu).queryByRole('menuitem', { name: 'Summarize chat' }),
+    ).toBeNull();
+  });
+
+  test('without Chat workspace the phone sheet keeps Summarize and Event replay', async () => {
+    stubPhone();
+    fixture.authority = AUTHORITY;
+    deviceSettingsStore.set('developerToolsEnabled', true);
+    renderDock();
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Chat actions' }),
+    );
+    await screen.findByRole('menuitem', { name: 'Summarize chat' });
+    screen.getByRole('menuitem', { name: 'Event replay' });
+  });
+
+  // The row is the composer's Switch agent moved to the chat menu: it is held
+  // for the same reasons, failing closed while the queue can't be read.
+  test.each([
+    [
+      'a queued follow-up',
+      ['and then run the tests'],
+      { status: 'ready', turns: [] },
+      'Send or discard queued messages first.',
+    ],
+    [
+      'an unreadable queue',
+      [],
+      undefined,
+      'Queued message state is unavailable. Try again.',
+    ],
+    ['nothing queued', [], { status: 'ready', turns: [] }, undefined],
+  ] as const)(
+    'with the workspace preview and %s, the chat menu’s Switch agent is held for the handoff’s reason or opens the Switch agent dialog, never the model picker',
+    async (_label, queuedMessages, outboundQueue, held) => {
+      fixture.chatWorkspace = true;
+      fixture.authority = AUTHORITY;
+      fixture.session = { ...SESSION, queuedMessages: [...queuedMessages] };
+      fixture.outboundQueue = outboundQueue && { ...outboundQueue, turns: [] };
+      fixture.derivedSessions = [fixture.session];
+      renderDock();
+      fireEvent.click(await screen.findByRole('button', { name: /^More$/ }));
+      const row = within(screen.getByRole('menu', { name: 'More' })).getByRole(
+        'menuitem',
+        { name: /^Switch agent/ },
+      );
+      fireEvent.click(row);
+      expect(fixture.openModelForExecution).not.toHaveBeenCalled();
+      if (held) {
+        expect(row.getAttribute('aria-disabled')).toBe('true');
+        expect(row.textContent).toContain(held);
+        expect(
+          screen.queryByRole('dialog', { name: /Switch agent/ }),
+        ).toBeNull();
+      } else {
+        // The boundary dialogs load as their own chunk.
+        await act(async () => {
+          await vi.dynamicImportSettled();
+        });
+        expect(
+          await screen.findByRole('dialog', { name: /Switch agent/ }),
+        ).toBeTruthy();
+      }
+    },
+  );
+
+  test.each([
+    [
+      'a replay',
+      { replay: { sourceThreadId: 'thread-1', tapeEventCount: 1 } },
+      'A replay can’t start fresh context.',
+    ],
+  ])(
+    '/fresh in %s is refused out loud, not a silent clear',
+    async (_label, session, reason) => {
+      fixture.chatWorkspace = true;
+      fixture.authority = AUTHORITY;
+      fixture.session = { ...SESSION, ...session };
+      renderDock();
+      await waitFor(() =>
+        expect(fixture.chatInputOptions?.chatDetailsCommands).toBeDefined(),
+      );
+      const commands = fixture.chatInputOptions!.chatDetailsCommands!;
+      expect(commands.canStartFresh).toBe(false);
+      let outcome: string | false = false;
+      act(() => {
+        outcome = commands.run('/fresh');
+      });
+      expect(outcome).toBe('refused');
+      expect(fixture.showToast).toHaveBeenCalledWith(reason, {
+        tone: 'error',
+      });
+    },
+  );
+});
+
+describe('the dock wires Work and This chat from the rendered menu', () => {
+  test.each<[string, Partial<ChatSession>, boolean]>([
+    ['writable host', {}, true],
+    // Reading needs only this Station's own record, not the right to write.
+    ['read-only host', { conversationOpenState: readOnly }, true],
+    ['relay', RELAY_BINDING, false],
+    ['replay', REPLAY, false],
+  ])(
+    'a %s chat’s Details Work reads host inventory only for this Station’s own recorded chat, never a relay or a replay',
+    async (_label, session, reads) => {
+      fixture.chatWorkspace = true;
+      fixture.authority = AUTHORITY;
+      fixture.session = { ...SESSION, ...session };
+      await renderDetailsDock();
+      const details = screen.getByRole('dialog', { name: 'Details' });
+      await within(details).findByRole('heading', { name: 'Work' });
+      await waitFor(() =>
+        expect(fixture.inventoryReads.length).toBeGreaterThan(0),
+      );
+      expect(fixture.inventoryReads.some((read) => read.enabled)).toBe(reads);
+    },
+  );
+
+  // O-SQ3: the palette's This chat rows are the rows the chat menu renders,
+  // plus palette-only rows; nothing the menu filtered out.
+  test.each<[string, Partial<ChatSession>]>([
+    ['writable host', {}],
+    ['read-only host', { conversationOpenState: readOnly }],
+    ['relay', RELAY_BINDING],
+    ['replay', REPLAY],
+  ])(
+    'a %s chat publishes exactly the chat menu’s rows',
+    async (_label, session) => {
+      fixture.chatWorkspace = true;
+      fixture.authority = AUTHORITY;
+      fixture.session = { ...SESSION, ...session };
+      deviceSettingsStore.set('developerToolsEnabled', true);
+      renderDock();
+      fireEvent.click(await screen.findByRole('button', { name: /^More$/ }));
+      const menu = screen.getByRole('menu', { name: 'More' });
+      await vi.dynamicImportSettled();
+      // A switch (a panel beside the chat) is the menu's own; the palette
+      // runs commands, so it lists none.
+      const rendered = Array.from(menu.querySelectorAll('[role^="menuitem"]'))
+        .filter((row) => !row.querySelector('.action-overflow__switch'))
+        .map((row) => {
+          const copy = row.cloneNode(true) as Element;
+          for (const hidden of copy.querySelectorAll('[aria-hidden="true"]'))
+            hidden.remove();
+          return (
+            row.getAttribute('aria-label') ??
+            copy.textContent ??
+            ''
+          ).trim();
+        });
+      const published = (readThisChatCommands()?.rows ?? []).filter(
+        (row) => (row as { surface?: string }).surface !== 'palette',
+      );
+      expect(published.map((row) => row.label).sort()).toEqual(rendered.sort());
+    },
+  );
+});
+
+describe('the Details gear and the lists it opens', () => {
+  const PR = {
+    provider: 'github',
+    host: 'github.com',
+    repository: { owner: 'acme', name: 'parser' },
+    ref: '42',
+    source: 'explicit',
+    observedAt: new Date().toISOString(),
+    status: {
+      state: 'current',
+      title: 'Parser fix',
+      pullRequestState: 'OPEN',
+    },
+  };
+
+  async function openDetails(workspace: boolean) {
+    if (workspace) {
+      fireEvent.click(await screen.findByRole('button', { name: /^More$/ }));
+      fireEvent.click(screen.getByRole('menuitem', { name: 'Details' }));
+    } else {
+      fireEvent.click(
+        await screen.findByRole('button', { name: 'Open chat details' }),
+      );
+    }
+    return screen.findByRole('dialog', { name: 'Details' });
+  }
+
+  test('with no chat in the dock the header draws no Details gear', async () => {
+    fixture.session = null;
+    renderDock();
+    await screen.findByRole('button', { name: /^More dock actions/ });
+    expect(
+      screen.queryByRole('button', { name: 'Open chat details' }),
+    ).toBeNull();
+  });
+
+  test('with a chat the gear opens its Details', async () => {
+    fixture.authority = AUTHORITY;
+    renderDock();
+    expect(await openDetails(false)).toBeTruthy();
+  });
+
+  test.each([false, true])(
+    'Chat workspace %s: a linked pull request is listed once in Details',
+    async (workspace) => {
+      fixture.chatWorkspace = workspace;
+      fixture.authority = AUTHORITY;
+      fixture.pullRequests = [PR];
+      renderDock();
+      const sheet = await openDetails(workspace);
+      // The pull request is Work's; Details opens with Work folded.
+      await unfoldDetails(['Work']);
+      await within(sheet).findAllByText(/Parser fix/);
+      // Both lists have had their read: the shared links query has settled.
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 50));
+      });
+      expect(sheet.textContent?.match(/Parser fix/g)).toHaveLength(1);
+    },
+  );
+});
+
 /**
  * #6067: what Station tools the chat has, as its Session summary recorded
- * them, in the card beside the transcript and in the phone's sheet.
+ * them, in Details' Setup on a computer and in the phone's sheet.
  */
 describe('the chat’s Station tools', () => {
   const DELIVERED = {
@@ -1999,7 +2736,7 @@ describe('the chat’s Station tools', () => {
 
   test('a chat with them shows the count, lists them on expand and links to the Agent', async () => {
     withStationTools(DELIVERED);
-    renderDock();
+    await renderDetailsDock(undefined, ['Setup']);
     await waitFor(() => expect(stationRow(card() ?? document)).not.toBeNull());
     const row = stationRow(card()!)!;
     const toggle = within(row).getByRole('button', { name: '3 tools' });
@@ -2022,7 +2759,7 @@ describe('the chat’s Station tools', () => {
 
   test('a chat without them says so and why', async () => {
     withStationTools({ tools: [], reason: 'agent-started' });
-    renderDock();
+    await renderDetailsDock(undefined, ['Setup']);
     await waitFor(() => expect(stationRow(card() ?? document)).not.toBeNull());
     const row = stationRow(card()!)!;
     expect(row.textContent).toContain('Not in this chat');
@@ -2035,8 +2772,9 @@ describe('the chat’s Station tools', () => {
   test('with the preview off nothing new shows, whatever the Session recorded', async () => {
     withStationTools(DELIVERED);
     fixture.stationToolsPreview = false;
-    renderDock();
-    await waitFor(() => expect(card()).not.toBeNull());
+    await renderDetailsDock(undefined, ['Setup']);
+    // Setup has drawn its rows: the model it runs on is among them.
+    await waitFor(() => expect(card()!.textContent).toContain('Change model'));
     expect(stationRow(card()!)).toBeNull();
     expect(card()!.textContent).not.toContain('Station tools');
   });
@@ -2047,7 +2785,7 @@ describe('the chat’s Station tools', () => {
       ...SESSION,
       stationBindingInvalid: true,
     } as unknown as ChatSession;
-    renderDock();
+    await renderDetailsDock(undefined, ['Setup']);
     await waitFor(() => expect(stationRow(card() ?? document)).not.toBeNull());
     expect(
       within(stationRow(card()!)!).queryByRole('button', {
@@ -2071,17 +2809,22 @@ describe('the chat’s Station tools', () => {
         await screen.findByRole('button', { name: 'Chat actions' }),
       );
       fireEvent.click(
-        await screen.findByRole('menuitem', { name: 'This chat — Working' }),
+        await screen.findByRole('menuitem', { name: 'Details — Working' }),
       );
-      const dialog = await screen.findByRole('dialog', { name: 'This chat' });
+      const { dialog } = await findDialogWithControl(
+        'Details',
+        'button',
+        'Setup',
+      );
+      await unfoldDetails(['Setup']);
+      await waitFor(() => expect(stationRow(dialog)).not.toBeNull());
       const row = stationRow(dialog);
-      expect(row).not.toBeNull();
       expect(row!.textContent).toContain(text);
       fireEvent.click(
         within(row!).getByRole('button', { name: 'Agent’s tools' }),
       );
       await waitFor(() =>
-        expect(screen.queryByRole('dialog', { name: 'This chat' })).toBeNull(),
+        expect(screen.queryByRole('dialog', { name: 'Details' })).toBeNull(),
       );
       expect(window.location.pathname).toBe('/agents/codex/tools');
     });

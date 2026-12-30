@@ -168,6 +168,8 @@ fn launch(target: &Destination, folder: &Path) -> Result<(), &'static str> {
     #[cfg(not(target_os = "macos"))]
     let mut command = Command::new(&target.program);
     crate::apply_no_window(&mut command);
+    #[cfg(windows)]
+    crate::desktop_update::give_own_temp(&mut command);
     let mut child = command
         .arg(folder)
         .stdin(Stdio::null())

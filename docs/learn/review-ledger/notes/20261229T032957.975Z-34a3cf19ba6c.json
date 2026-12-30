@@ -1,0 +1,33 @@
+{
+  "revision": "471a9265727954e3d0359d2be7cb539591721813",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Traced the dock's Open chat list and Chat settings through their existing owners. The tests wait for a conversation or Done before checking route and Session goal ownership. No module responsibilities moved.","inputs":["docs/architecture/module-map.md","src-ui/src/components/chat-dock/__tests__/ChatWorkspacePaneComposerDraft.test.tsx"]},
+
+    {"path":"docs/architecture/modules/workspace-surfaces.md","note":"Checked command palette permission search through the active chat's Approval mode picker. The test now selects the loaded Auto radio. Search destinations and the owning command are unchanged.","inputs":["docs/architecture/modules/workspace-surfaces.md","src-ui/src/__tests__/CommandPalette.test.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked the remote start mock begins empty and receives its exact Station and draft, and that the phone Details menu reaches Mark done. Both tests now wait for the real controls or handoff. Delivery and resolution behavior are unchanged.","inputs":["docs/design/chat-composer.md","src-ui/src/__tests__/NewChatModalSelectDispatch.test.tsx","src-ui/src/__tests__/conversation-resolution.test.tsx"]},
+
+    {"path":"docs/design/placement.md","note":"Followed the region toggle through the loading panel to the chooser. Escape, backdrop and Shift+Tab return to the toggle and Tab advances past it. Placement and pane ownership stay the same.","inputs":["docs/design/placement.md","src-ui/src/components/header/__tests__/RegionToolbarControls.test.tsx"]},
+
+    {"path":"docs/design/station-connection.md","note":"Verified Chat settings reaches Done on both Stations before the tests check that the host reads only its own Session goal. The Open chat test selects a live row. Routing and authority are unchanged.","inputs":["docs/design/station-connection.md","src-ui/src/components/chat-dock/__tests__/ChatWorkspacePaneComposerDraft.test.tsx"]},
+
+    {"path":"docs/guides/local-speech.md","note":"Checked that the dictation setup test waits for Record before using Transcribe with. Consent, microphone access, the download and the editable draft keep their original checks.","inputs":["docs/guides/local-speech.md","src-ui/src/__tests__/DictationSetup.test.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Checked the loading dialog handoff through a menu, the SDK chat picker and a replacement dialog. The original opener is inherited when focus falls to body. A different focused control or explicit target wins even on immediate Escape. Cancellation still clears the saved target.","inputs":["docs/guides/responsive-ui.md","src-ui/src/components/ResponsiveDialogSurface.tsx"]},
+
+    {"path":"docs/guides/testing.md","note":"Verified the real loading threshold, cancellation, replacement and immediate Escape in focused tests. The loading window keeps its name through delivery and tests distinguish live controls from the placeholder. Import recovery and retry limits are unchanged.","inputs":["docs/guides/testing.md","src-ui/src/__tests__/LazyBoundary.browser.test.tsx","src-ui/src/components/LazyBoundary.tsx"]},
+
+    {"path":"docs/guides/theming.md","note":"Checked focus transfer between the loading surface and the next control. The change preserves the existing focus ring tokens, theme selection, colors and surface geometry.","inputs":["docs/guides/theming.md","src-ui/src/components/ResponsiveDialogSurface.tsx"]},
+
+    {"path":"docs/patterns/backend.md","note":"Traced the browser focus cleanup to its local frame scheduling. It changes no request payload, service authority, persistence or server-side handler.","inputs":["docs/patterns/backend.md","src-ui/src/components/ResponsiveDialogSurface.tsx"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Checked that shared dialog cleanup yields the return to its replacement when focus moved. The surface still owns geometry and keyboard behavior. No caller style override was added.","inputs":["docs/patterns/frontend.md","src-ui/src/components/ResponsiveDialogSurface.tsx"]},
+
+    {"path":"docs/user/appearance.md","note":"Checked the phone and desktop This chat rows against the live branch, Setup and Agent’s tools controls. The tests still assert sheet placement and dismissal. Scene and chat details styling are unchanged.","inputs":["docs/user/appearance.md","src-ui/src/__tests__/SessionContextCard.dock.test.tsx"]},
+
+    {"path":"examples/product-workshop/README.md","note":"Verified the remote task launcher test waits for its own props and the current draft. The visual skill entry point in New chat and its message workflow are unchanged.","inputs":["examples/product-workshop/README.md","src-ui/src/__tests__/NewChatModalSelectDispatch.test.tsx"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Verified keyboard focus through loading, menu dismissal and the SDK picker. The shared surface keeps the existing geometry and target sizing responsibilities. No change to touch layout or visual tokens.","inputs":["src-ui/AGENTS.md","src-ui/src/components/ResponsiveDialogSurface.tsx"]}
+  ]
+}

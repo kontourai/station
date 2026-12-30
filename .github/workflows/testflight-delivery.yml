@@ -5,6 +5,10 @@ name: "Release: TestFlight delivery"
 # workflow never resolves main or a tag itself.
 on:
   workflow_call:
+    outputs:
+      started:
+        description: Whether the package job reached its first step.
+        value: ${{ jobs.deliver.outputs.started }}
     inputs:
       channel:
         required: true
@@ -118,7 +122,12 @@ jobs:
       NATIVE_APP_UPDATE_ACTION_URL: ${{ inputs.update_action_url }}
       NATIVE_APP_UPDATE_ACTION_KIND: ${{ inputs.update_action_kind }}
       NATIVE_APP_UPDATE_ACTION_ORIGINS: ${{ inputs.update_action_origins }}
+    outputs:
+      started: ${{ steps.started.outputs.started }}
     steps:
+      - id: started
+        name: Record build start
+        run: echo 'started=true' >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         timeout-minutes: 5
         env:
@@ -215,7 +224,7 @@ jobs:
             test -n "$APPLE_NOTIFICATION_SERVICE_PROVISIONING_PROFILE_BASE64" || { echo "Missing required protected channel value: APPLE_NOTIFICATION_SERVICE_PROVISIONING_PROFILE_BASE64" >&2; exit 1; }
           fi
           [[ "$TESTFLIGHT_INTERNAL_GROUP_ID" =~ ^[A-Za-z0-9-]+$ ]]
-      - run: STATION_BUILD_BRANCH="$AUTHORITY_REF" npm run build:native-client
+      - run: test ! -e dist-ui && STATION_BUILD_BRANCH="$AUTHORITY_REF" node scripts/write-native-client-build-manifest.mjs
       - name: Generate the exact channel identity overlay
         run: |
           mkdir -p provider-receipts
@@ -493,6 +502,7 @@ jobs:
           NOTIFICATION_SERVICE: ${{ steps.live_activity.outputs.notification_enabled }}
           APS_ENVIRONMENT: ${{ steps.live_activity.outputs.aps_environment }}
         run: |
+          test -s dist-ui/index.html
           ipa=$(find src-desktop/gen/apple/build -type f -name '*.ipa' -print)
           test "$(printf '%s\n' "$ipa" | sed '/^$/d' | wc -l | tr -d ' ')" = 1
           verification_dir="$RUNNER_TEMP/station-ios-ipa"
@@ -603,8 +613,8 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: station-${{ inputs.channel }}-ios-staged-${{ inputs.bundle_version }}
-          # A rerun of a lost macOS build rebuilds a staged IPA nothing has used yet.
-          overwrite: ${{ inputs.delivery == 'build' }}
+          # A same-attempt replacement must never overwrite a staged IPA.
+          overwrite: ${{ inputs.delivery == 'build' && github.run_attempt != '1' }}
           path: |
             release-assets
             provider-receipts

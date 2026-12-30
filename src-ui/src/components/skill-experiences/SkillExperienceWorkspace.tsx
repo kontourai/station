@@ -59,6 +59,7 @@ function SessionWorkspace({
         key={session.id}
         load={loadSkillExperiencePanel}
         componentProps={{ session, threadId, view, mode }}
+        surface={{ id: 'skill', label: 'this skill' }}
         pending={null}
       />
       <SkillQuestionContext.Provider value={guided ? stage : null}>

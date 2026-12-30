@@ -280,7 +280,7 @@ test('a newer proposal disables the old card and an action-time replacement is n
     },
   };
   fireEvent.click(preview);
-  await screen.findByText('Appearance proposal could not be updated');
+  await screen.findByText('Appearance not updated.');
   expect(keepBar.options).toBeUndefined();
   expect(writes).toHaveLength(0);
   expect(
@@ -296,7 +296,7 @@ test('a failed Keep reloads the saved server appearance and clears the optimisti
   fireEvent.click(await previewButton());
   await waitFor(() => expect(keepBar.options).toBeDefined());
   await act(async () => keepBar.options!.onKeep());
-  await screen.findByText('Appearance proposal could not be updated');
+  await screen.findByText('Appearance not updated.');
   expect(getCustomAppearanceSnapshot().active?.name).toBe('Saved elsewhere');
   expect(getCustomAppearanceSnapshot().previewing).toBeNull();
   expect(

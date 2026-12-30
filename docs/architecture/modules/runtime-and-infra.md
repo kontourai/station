@@ -222,7 +222,8 @@ serves a launcher-run service's supervised update (#2675 D): it omits the
 store registry's external paths, records symbolic links as links instead of
 refusing them, and has larger default caps. Neither restore accepts the
 other's backup; the traversal and caps below describe `home backup`. Update
-snapshots preserve real acquisition checkout directories as external working
+snapshots preserve real acquisition checkout directories, and the separate
+copies beside them (`checkout-N-worktrees`), as external working
 copies, using the service's bounded UUID/attempt layout independently of receipt
 metadata. Adjacent acquisition receipts, import originals, setup outcomes and
 creation requests remain state; Room databases join the SQLite checkpoint list.
@@ -485,10 +486,11 @@ result) or, with no tool first, its next `UserPromptSubmit`; Codex through a
 `turn/steer` into the running turn or, between turns or when refused, an extra
 input item of the next `turn/start`. Both adapters also publish a
 `runtime.warning` the transcript shows at once. Orchestration's first-turn composition adds the
-Project brief and memory index a Session's start recorded
+Project brief recorded at Session start
 ([`project-session-context-source.ts`](../../../src-server/services/projects/project-session-context-source.ts),
-read once at start; its receipt
-rides `turn.started` for every engine), the
+with a receipt on `turn.started` for every engine). Station adds the memory index only when the chat belongs to the Station
+owner, nobody else sent the start and nobody else can read the answers.
+The first turn also includes the
 budget statement for adapters declaring `workloadScope: 'engine-process'`
 (omitted, with the chat-images line, when the Session's `session.started`
 records that its engine resumed an existing native transcript, which already

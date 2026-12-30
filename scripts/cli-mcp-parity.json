@@ -5,10 +5,30 @@
       "missing": 6677,
       "want": "station conversation hide|unhide and a tool, for the third-party Sessions Mark done hides in the app"
     },
-    "engine-install-terminal": {
-      "route": "POST /acp/registry/:id/install-terminal",
+    "conversation-delete": {
+      "route": "POST /api/orchestration/commands",
       "exempt": "person-only",
-      "reason": "A person confirms the exact reviewed installer and operates its owned terminal; chat only opens the existing setup pane."
+      "reason": "Deleting a chat cannot be undone, so a person asks for it in the app after a question that names what goes and what stays; the route refuses the CLI, a tool and another Station."
+    },
+    "copied-chats-delete": {
+      "route": "DELETE /api/orchestration/copied-chats",
+      "exempt": "person-only",
+      "reason": "Deleting the chats Station copied from other tools cannot be undone, so the operator asks for it in the app after a question; the route refuses the CLI, a tool and another Station."
+    },
+    "engine-install-terminal": {
+      "route": "POST /acp/installation",
+      "exempt": "person-only",
+      "reason": "A person confirms the exact reviewed installer and follows it in its own terminal; chat only opens the existing setup pane."
+    },
+    "engine-installation-check": {
+      "route": "POST /acp/installation/check",
+      "exempt": "person-only",
+      "reason": "Asked from the installer a person follows, when Station can't tell whether it has ended."
+    },
+    "engine-installation-clear": {
+      "route": "POST /acp/installation/clear",
+      "exempt": "person-only",
+      "reason": "A person says that an installer has ended which Station can't see any more."
     },
     "engine-recommended-setup": {
       "route": "POST /acp/connections/:id/recommended-setup",
@@ -24,6 +44,11 @@
       "route": "PUT /api/orchestration/external-history/settings",
       "exempt": "person-only",
       "reason": "Whether Station may read each coding tool's local history is the owner's consent, given in Settings; the route refuses a request that may be an agent's."
+    },
+    "github-tool-fetch": {
+      "route": "POST /api/github-tool",
+      "exempt": "person-only",
+      "reason": "A person lets Station fetch GitHub's own tool where a repository list needs it; in a terminal they install it as they like."
     },
     "host-endpoint-check": {
       "route": "POST /api/pairing/endpoint-check",
@@ -483,6 +508,10 @@
     "environment peers": {
       "exempt": "person-only",
       "reason": "Pairing offers, device access approval, peer credentials (/api/pairing/*)."
+    },
+    "environment people": {
+      "exempt": "person-only",
+      "reason": "Who can connect, their access tokens and Tailscale sign-ins; keeping or revoking a waiting token, or answering \"Is <sign-in> you?\", answers for the owner (/api/pairing/people/*, /api/pairing/logins/owner). Station's own agent tools can't do either, and no agent tool is offered for it."
     },
     "environment remove": {
       "tools": ["remove_ssh_environment"]
@@ -1463,6 +1492,10 @@
     "create_ssh_environment": {
       "cli": ["environment add"]
     },
+    "declare_file": {
+      "exempt": "agent-self",
+      "reason": "Needs the caller's active engine turn, like declare_pull_request."
+    },
     "declare_pull_request": {
       "exempt": "agent-self",
       "reason": "Needs the caller's active engine turn (issue #3427 out of scope)."
@@ -1743,7 +1776,7 @@
     },
     "list_project_library": {
       "exempt": "agent-self",
-      "reason": "The caller's own Project Library (route uses authority.caller's recorded Project). People use the Project page's Files & connections."
+      "reason": "The caller's own Project Library (route uses authority.caller's recorded Project). People use the Library on the Project page's Files tab."
     },
     "list_project_notes": {
       "exempt": "agent-self",

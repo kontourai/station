@@ -26,9 +26,9 @@ import {
   recaptureLoginShellPath,
   resolveAugmentedPath,
 } from '../../providers/auth/cli-auth.js';
+import { forgetCliProbes } from '../../providers/auth/shared-cli-probe.js';
 import { listProviders } from '../../providers/registries/registry.js';
 import type { RuntimeContext } from '../../runtime/types.js';
-import { isOperatorInPersonNotAgent } from '../../security/coding-authority.js';
 import {
   managedCapabilityRefusalBody,
   managedRegistryLimits,
@@ -37,6 +37,7 @@ import {
   assertEngineAllowedByManagedPolicy,
   managedEngineRefusalBody,
 } from '../../security/managed-engine-limits.js';
+import { isOperatorActingInPerson } from '../../security/narrowed-operator-device.js';
 import { stationControlRequestAuthority } from '../../security/station-control-request-authority.js';
 import { listValidatedACPRegistryEntries } from '../../services/acp/acp-engine-descriptors.js';
 import { ACPProviderRouteValidationError } from '../../services/acp/acp-process.js';
@@ -929,7 +930,7 @@ export function createACPRoutes(
       authority?.kind === 'caller' &&
       authority.caller.principal?.elevationEligible === true &&
       authority.caller.principal.id === LOCAL_OPERATOR_PRINCIPAL_ID;
-    if (!ownerAgent && !isOperatorInPersonNotAgent(c.req.raw))
+    if (!ownerAgent && !isOperatorActingInPerson(c.req.raw))
       return c.json(
         {
           success: false,
@@ -962,13 +963,22 @@ export function createACPRoutes(
     const allConnections = await installedACPConnections(ctx.configLoader);
     const status = ctx.acpBridge.getStatus();
     const builtIns = builtInAcpEntries();
-    const connections = allConnections.map((cfg) => ({
-      ...connectionStatusView(cfg, status),
-      ...builtInConnectionPresentation(cfg, builtIns),
-      ...(acpApprovalControl(cfg.command) === 'requests'
-        ? { stationApprovalRequests: true as const }
-        : {}),
-    }));
+    const operator =
+      isOperatorActingInPerson(c.req.raw) &&
+      stationControlRequestAuthority(c.req.raw)?.kind !== 'caller';
+    const connections = allConnections.map((cfg) => {
+      const failure = ctx.acpBridge.lastChatStartFailure?.(cfg.id);
+      return {
+        ...connectionStatusView(cfg, status),
+        ...(failure
+          ? { lastChatStartFailure: operator ? failure : { at: failure.at } }
+          : {}),
+        ...builtInConnectionPresentation(cfg, builtIns),
+        ...(acpApprovalControl(cfg.command) === 'requests'
+          ? { stationApprovalRequests: true as const }
+          : {}),
+      };
+    });
     return c.json({ success: true, data: connections });
   });
 
@@ -992,7 +1002,7 @@ export function createACPRoutes(
     return c.json({ success: true, data });
   });
 
-  // Retry check for a saved connection, registered or not, whether or not
+  // Connect again for a saved connection, registered or not, whether or not
   // the bridge holds a probe for it (after a restart it does not hold
   // unregistered ones): the same probe-then-register as a repeated add, from
   // the saved config, so it chooses no command.
@@ -1212,6 +1222,8 @@ export function createACPRoutes(
     // The check has given up (its deadline passed or its caller left) while a
     // read was stuck: nothing is left to look for.
     throwIfAborted(signal);
+    // This look must run each program itself, not read an answer from before.
+    forgetCliProbes();
     beginLook();
     // Without a current PATH the look would search the one held from before
     // the install, and its miss would not be the engine's.
@@ -1770,7 +1782,7 @@ export function createACPRoutes(
     if (!connection || persisted) {
       // A saved connection can outlive its probe (failed first contact or a
       // restart). Recover through the same serialized probe/register path as
-      // Retry check, preserving the saved command and authored Agent.
+      // Connect again, preserving the saved command and authored Agent.
       return configurationMutationResponse(
         await captureConfigurationMutation(
           ctx.applyAgentConfigurationMutation,
@@ -1843,7 +1855,7 @@ export function createACPRoutes(
       c.json(
         {
           success: false,
-          // Retry check's own words; the engine's name, never the protocol.
+          // Connect again's own words; the engine's name, never the protocol.
           error: `Could not check ${connection.name || id}.`,
           ...(phase ? { phase } : {}),
           ...(detail ? { detail: sanitizeFreeText(detail) } : {}),

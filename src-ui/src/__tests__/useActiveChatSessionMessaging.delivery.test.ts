@@ -90,6 +90,7 @@ import {
   useCancelMessage,
   useSendMessage,
 } from '../hooks/useActiveChatSessionMessaging';
+import { discardMessage } from '../lib/messageDeliveryActions';
 import {
   _resetOutboundQueueStorage,
   _setOutboundQueueStorage,
@@ -144,9 +145,8 @@ const peerConnection: StationConnection = {
   ),
 };
 
-function memoryStorage() {
+function memoryStorage(values = new Map<string, unknown>()) {
   noteCurrentStation(hostStation);
-  const values = new Map<string, unknown>();
   _setOutboundQueueStorage({
     getItem: async (key) => values.get(key),
     setItem: async (key, next) => {
@@ -187,6 +187,49 @@ describe('useSendMessage: durable before the request', () => {
     noteCurrentStation(undefined);
     activeChatsStore.removeChat(chat);
     activeChatsStore.removeChat('peer-stop-tab');
+  });
+
+  it('keeps text after a reload refusal and sends it under a new key only when asked', async () => {
+    const error = new ChatHttpError(
+      new StationHttpError(400, 'configuration changed', {
+        code: 'agent_configuration_changed',
+        kind: 'conflict',
+        failurePhase: 'refused',
+      }),
+      true,
+    );
+    sendExecutionMessageMock.mockRejectedValueOnce(error);
+    const { result } = renderHook(() => useSendMessage('http://api.test'));
+    const content = 'Keep my message';
+    await act(async () => {
+      await result.current(chat, 'codex', undefined, content);
+    });
+    const state = activeChatsStore.getSnapshot()[chat]!;
+    expect(state.input).toBe(content);
+    expect(
+      state.messages?.find((entry) => entry.role === 'user'),
+    ).toMatchObject({
+      content,
+      deliveryNotice: {
+        state: 'not-sent',
+        code: 'agent_configuration_changed',
+        canRetry: false,
+        description:
+          "Your agents changed just now, so this wasn't sent. Send it again.",
+      },
+    });
+    expect(await outboundDispatch.snapshot()).toEqual([]);
+    expect(sendExecutionMessageMock).toHaveBeenCalledOnce();
+    sendExecutionMessageMock.mockResolvedValueOnce(receipt());
+    await act(async () => {
+      await result.current(chat, 'codex', undefined, content);
+    });
+    expect(sendExecutionMessageMock).toHaveBeenCalledTimes(2);
+    const keys = sendExecutionMessageMock.mock.calls.map(
+      ([, body]) => body.clientTurnId,
+    );
+    expect(keys).toEqual([expect.any(String), expect.any(String)]);
+    expect(keys[1]).not.toBe(keys[0]);
   });
 
   it.each(['refused', 'failed', 'indeterminate', undefined] as const)(
@@ -242,6 +285,45 @@ describe('useSendMessage: durable before the request', () => {
           expect.objectContaining({ status: 'may-have-started' }),
         ]);
       }
+    },
+  );
+
+  it.each([
+    [
+      'chat-part-somebody-elses',
+      'Somebody else started all or part of this chat, so you can’t write in it. Start a new one instead.',
+    ],
+    ['another-code', 'Try again in a moment.'],
+  ])(
+    'a send refused with %s says at the message what is true',
+    async (code, words) => {
+      const elses = code === 'chat-part-somebody-elses';
+      sendExecutionMessageMock.mockRejectedValueOnce(
+        new ChatHttpError(
+          new StationHttpError(400, elses ? words : 'Something', { code }),
+          true,
+        ),
+      );
+      const { result } = renderHook(() => useSendMessage('http://api.test'));
+      await act(async () => {
+        await result
+          .current(chat, 'codex', undefined, 'Keep these words')
+          ?.catch(() => undefined);
+      });
+      const state = activeChatsStore.getSnapshot()[chat]!;
+      const message = state.messages?.find((entry) => entry.role === 'user');
+      expect(message?.content).toBe('Keep these words');
+      expect(message?.deliveryNotice).toMatchObject({
+        state: 'not-sent',
+        description: words,
+      });
+      // The same request is refused again, so nothing offers it again; a
+      // refusal that may pass keeps its Retry.
+      expect(message?.action?.label).toBe(elses ? undefined : 'Retry');
+      expect(message?.deliveryNotice?.diagnostic).toBe(
+        elses ? '' : 'another-code: Something',
+      );
+      expect(state.status).toBe(elses ? 'idle' : 'error');
     },
   );
 
@@ -608,7 +690,7 @@ describe('useSendMessage: durable before the request', () => {
     ).toBe('delivered');
   });
 
-  it("no answer: the notice's Discard asks first, then withdraws the row awaiting Station's lookup", async () => {
+  it("no answer: one message says so, and its Discard withdraws the row awaiting Station's lookup", async () => {
     sendExecutionMessageMock.mockRejectedValueOnce(
       new TypeError('Failed to fetch'),
     );
@@ -619,19 +701,12 @@ describe('useSendMessage: durable before the request', () => {
     const body = sendExecutionMessageMock.mock.calls[0]?.[1] as {
       clientTurnId: string;
     };
-    const notice = activeChatsStore
-      .getSnapshot()
-      [chat]?.ephemeralMessages?.find(
-        (message) => message.action?.label === 'Discard…',
-      );
-    expect(notice?.content).toContain(
-      "Send wasn't confirmed — queued to retry automatically",
-    );
-    // The message may already have reached Station: the shared confirmation
-    // states the risk before the handler runs.
-    expect(notice?.action?.confirm).toBe('unconfirmed-discard');
+    // The bubble's own note speaks for it; nothing else in the chat does.
+    expect(
+      activeChatsStore.getSnapshot()[chat]?.ephemeralMessages ?? [],
+    ).toEqual([]);
     await act(async () => {
-      await notice!.action!.handler();
+      await discardMessage(chat, body.clientTurnId, 'unconfirmed');
     });
     expect(activeChatsStore.getSnapshot()[chat]?.error).toBeUndefined();
     expect(await outboundDispatch.snapshot()).toEqual([]);
@@ -673,7 +748,7 @@ describe('useSendMessage: durable before the request', () => {
         ),
     ],
   ] as const)(
-    "the notice's Discard still withdraws a %s row, after %s answered that Station never received it",
+    'Discard still withdraws a %s row, after %s answered that Station never received it',
     async (status, _asker, stationAnswersNotReceived) => {
       sendExecutionMessageMock.mockRejectedValueOnce(
         new TypeError('Failed to fetch'),
@@ -686,21 +761,13 @@ describe('useSendMessage: durable before the request', () => {
         clientTurnId: string;
       };
       // No longer awaiting the lookup: an ordinary unsent message that has
-      // not gone yet. Its chat notice, with its Discard, is still shown.
+      // not gone yet.
       await stationAnswersNotReceived(body.clientTurnId);
       expect(await outboundDispatch.snapshot()).toEqual([
         expect.objectContaining({ clientTurnId: body.clientTurnId, status }),
       ]);
-      const notice = activeChatsStore
-        .getSnapshot()
-        [chat]?.ephemeralMessages?.find(
-          (message) => message.action?.label === 'Discard…',
-        );
       await act(async () => {
-        await notice!.action!.handler();
-      });
-      expect(activeChatsStore.getSnapshot()[chat]).toMatchObject({
-        status: 'idle',
+        await discardMessage(chat, body.clientTurnId, 'not-sent');
       });
       expect(activeChatsStore.getSnapshot()[chat]?.error).toBeUndefined();
       expect(await outboundDispatch.snapshot()).toEqual([]);
@@ -793,17 +860,7 @@ describe('useSendMessage: durable before the request', () => {
         (message) => message.clientId === body.clientTurnId,
       ),
     ).toHaveLength(1);
-    expect(
-      state?.ephemeralMessages?.some(
-        (message) => message.action?.label === 'Retry',
-      ),
-    ).toBe(false);
-    expect(
-      state?.ephemeralMessages?.find((message) => message.queuedRetry),
-    ).toMatchObject({
-      content: "Send wasn't confirmed — queued to retry automatically",
-      action: { label: 'Discard…', confirm: 'unconfirmed-discard' },
-    });
+    expect(state?.ephemeralMessages ?? []).toEqual([]);
   });
 
   it("no answer at all: the row is released for Station's lookup under the SAME key, never resent blind", async () => {
@@ -2015,10 +2072,6 @@ describe('useSendMessage: durable before the request', () => {
       expect(state?.status).toBe(
         !delivered ? 'queued' : witness === 'lookup' ? 'idle' : 'sending',
       );
-      expect(
-        state?.ephemeralMessages?.some((message) => message.queuedRetry) ??
-          false,
-      ).toBe(!delivered);
       if (delivered) {
         expect(await outboundDispatch.snapshot()).toEqual([]);
         expect((await outboundDispatch.retiredKeys()).accepted).toContain(
@@ -2560,55 +2613,88 @@ describe('useSendMessage: a composed message leaves the composer alone', () => {
     ).toEqual(['kept-key', 'kept-key']);
   });
 
-  it('through the outbox flush: a refused replay stays in the outbox and the composer keeps its newer draft and staged files', async () => {
-    await outboundDispatch.enqueue({
-      clientTurnId: 'flushed-key',
-      sessionId: chat,
-      agentSlug: 'codex',
-      content: 'sent while offline',
-    });
-    sendExecutionMessageMock.mockRejectedValueOnce(
-      new ChatHttpError(400, 'Refused'),
-    );
-    const { result } = renderHook(() => useSendMessage('http://api.test'));
-    await act(async () => {
-      // The flush hook's transport (useOutboundQueueFlush), with the queue's
-      // own claim.
-      await outboundDispatch.flush(async (turn, claim) => {
-        const outcome = await result.current(
-          turn.sessionId,
-          turn.agentSlug,
-          turn.conversationId,
-          turn.content,
-          turn.attachments,
-          turn.ambientContext,
-          turn.clientTurnId,
-          { skipInMemoryQueueOnBusy: true, dispatch: claim },
-        );
-        return outcome && typeof outcome === 'object' && 'kind' in outcome
-          ? outcome
-          : { kind: 'not-invoked' as const };
-      });
-    });
-    expect(sendExecutionMessageMock).toHaveBeenCalledTimes(1);
-    const body = sendExecutionMessageMock.mock.calls[0]?.[1];
-    expect(body).toMatchObject({
-      message: 'sent while offline',
-      clientTurnId: 'flushed-key',
-    });
-    expect(body).not.toHaveProperty('attachmentRefs');
-    // The row still holds the message; the composer was never part of it.
-    expect(await outboundDispatch.snapshot()).toEqual([
-      expect.objectContaining({
+  it.each([
+    ['unclassified', undefined],
+    ['agent_configuration_changed', 'conflict'],
+    ['agent_start_cancelled', 'cancelled'],
+    ['provider_model_unavailable', 'model_unavailable'],
+  ] as const)(
+    'outbox flush: %s keeps the queued message separate from the newer draft and files',
+    async (code, kind) => {
+      const stored = new Map<string, unknown>();
+      memoryStorage(stored);
+      await outboundDispatch.enqueue({
         clientTurnId: 'flushed-key',
+        sessionId: chat,
+        agentSlug: 'codex',
         content: 'sent while offline',
-      }),
-    ]);
-    const state = activeChatsStore.getSnapshot()[chat];
-    expect(state?.input).toBe('my unsent draft');
-    expect(state?.attachments).toEqual([draftFile]);
-    expect(state?.attachmentStages).toEqual([draftStage]);
-  });
+      });
+      sendExecutionMessageMock.mockRejectedValueOnce(
+        kind
+          ? new ChatHttpError(
+              new StationHttpError(400, 'Refused', {
+                code,
+                kind,
+                failurePhase: 'refused',
+              }),
+              true,
+            )
+          : new ChatHttpError(400, 'Refused'),
+      );
+      const { result } = renderHook(() => useSendMessage('http://api.test'));
+      await act(async () => {
+        // The flush hook's transport (useOutboundQueueFlush), with the queue's
+        // own claim.
+        await outboundDispatch.flush(async (turn, claim) => {
+          const outcome = await result.current(
+            turn.sessionId,
+            turn.agentSlug,
+            turn.conversationId,
+            turn.content,
+            turn.attachments,
+            turn.ambientContext,
+            turn.clientTurnId,
+            { skipInMemoryQueueOnBusy: true, dispatch: claim },
+          );
+          return outcome && typeof outcome === 'object' && 'kind' in outcome
+            ? outcome
+            : { kind: 'not-invoked' as const };
+        });
+      });
+      expect(sendExecutionMessageMock).toHaveBeenCalledTimes(1);
+      const body = sendExecutionMessageMock.mock.calls[0]?.[1];
+      expect(body).toMatchObject({
+        message: 'sent while offline',
+        clientTurnId: 'flushed-key',
+      });
+      expect(body).not.toHaveProperty('attachmentRefs');
+      // The row still holds the message; the composer was never part of it.
+      expect(await outboundDispatch.snapshot()).toEqual([
+        expect.objectContaining({
+          clientTurnId: 'flushed-key',
+          content: 'sent while offline',
+        }),
+      ]);
+      if (kind) {
+        // Reopen the saved queue without the previous renderer's live claims.
+        memoryStorage(stored);
+        expect((await outboundDispatch.snapshot())[0]).toMatchObject({
+          status: 'failed',
+          refusalCode: code,
+        });
+        await expect(outboundDispatch.retry('flushed-key')).rejects.toThrow(
+          'Send it again as a new message',
+        );
+        const replay = vi.fn(async () => ({ kind: 'not-invoked' as const }));
+        await outboundDispatch.flush(replay);
+        expect(replay).not.toHaveBeenCalled();
+      }
+      const state = activeChatsStore.getSnapshot()[chat];
+      expect(state?.input).toBe('my unsent draft');
+      expect(state?.attachments).toEqual([draftFile]);
+      expect(state?.attachmentStages).toEqual([draftStage]);
+    },
+  );
 
   it('a Retry of a refused Continue keeps the composer out', async () => {
     sendExecutionMessageMock.mockRejectedValueOnce(

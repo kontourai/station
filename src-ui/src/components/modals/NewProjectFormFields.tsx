@@ -1,10 +1,12 @@
 import type { ProjectIconCandidate } from '@kontourai/station-contracts/project';
 import { type ReactNode, type RefObject, useId } from 'react';
-import type { ProjectNameConflict } from '../../hooks/useNewProjectSubmit';
 import { ProjectIcon } from '../icons/ProjectIcon';
 import { PathAutocomplete } from '../PathAutocomplete';
 import { ProjectIconPicker } from '../project-icon/ProjectIconPicker';
-import { NameTaken } from '../state/NameTaken';
+import {
+  AttachedNotice,
+  type AttachedNoticeMessage,
+} from '../state/AttachedNotice';
 
 export { EnvironmentPicker as NewProjectEnvironmentPicker } from '../EnvironmentPicker';
 
@@ -88,19 +90,19 @@ interface IdentityFieldProps {
   iconDisabled: boolean;
   name: string;
   derivedName: string;
-  /** The name is still taken from the folder or URL, not typed. */
-  derived?: boolean;
-  /** The duplicate name a REFRESHED project list supported, and a free one. */
-  nameConflict?: ProjectNameConflict | null | undefined;
-  /** The same suspicion from the possibly-stale cache: a warning, not a veto. */
-  nameAdvisory?: string | undefined;
+  /** Why this name can't be used, in the place of the line under it. */
+  nameNotice?: AttachedNoticeMessage | null;
+  /** A Project has this name for certain: this is the field to change. */
+  nameRefused?: boolean;
   showIconChoices: boolean;
   iconCandidatesFetching: boolean;
   onIconChange: (icon: string, disabled?: boolean) => void;
   onNameChange: (name: string) => void;
   onToggleIconChoices: () => void;
   /** What the name is taken from, or how to change the icon. */
-  hint: string;
+  hint?: string;
+  /** Stands in the hint's place. */
+  children?: ReactNode;
 }
 
 export function NewProjectIdentityField({
@@ -109,19 +111,20 @@ export function NewProjectIdentityField({
   iconDisabled,
   name,
   derivedName,
-  derived = false,
-  nameConflict,
-  nameAdvisory,
+  nameNotice = null,
+  nameRefused = false,
   showIconChoices,
   iconCandidatesFetching,
   onIconChange,
   onNameChange,
   onToggleIconChoices,
   hint,
+  children,
   inputRef,
 }: IdentityFieldProps) {
   const iconLabelId = useId();
   const iconPreviewId = useId();
+  const nameNoticeId = useId();
   return (
     <div className="editor-field">
       <label className="editor-label" htmlFor="new-project-name">
@@ -149,35 +152,19 @@ export function NewProjectIdentityField({
         <input
           ref={inputRef}
           id="new-project-name"
-          className={`editor-input new-project-modal__name-input${
-            derived ? ' new-project-modal__name-input--derived' : ''
-          }`}
+          className="editor-input new-project-modal__name-input"
           type="text"
           value={name}
           required
-          aria-invalid={nameConflict ? true : undefined}
-          aria-describedby={nameConflict ? 'new-project-name-error' : undefined}
+          aria-invalid={nameRefused ? true : undefined}
+          aria-describedby={nameNotice ? nameNoticeId : undefined}
           onChange={(event) => onNameChange(event.target.value)}
         />
       </div>
-      {nameConflict ? (
-        <NameTaken
-          id="new-project-name-error"
-          suggestedName={nameConflict.suggestedName}
-          onUse={onNameChange}
-        />
-      ) : (
-        nameAdvisory && (
-          <p
-            className="new-project-modal__field-advisory"
-            id="new-project-name-advisory"
-            role="status"
-          >
-            {nameAdvisory}
-          </p>
-        )
-      )}
-      <p className="editor-field-hint">{hint}</p>
+      <AttachedNotice notice={nameNotice} id={nameNoticeId}>
+        {hint && <p className="editor-field-hint">{hint}</p>}
+        {children}
+      </AttachedNotice>
       {showIconChoices && (
         <ProjectIconPicker
           idPrefix="new-project-icon"

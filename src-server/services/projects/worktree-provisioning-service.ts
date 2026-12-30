@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { existsSync, lstatSync, realpathSync, type Stats } from 'node:fs';
-import { mkdir, readdir } from 'node:fs/promises';
+import { readdir, writeFile } from 'node:fs/promises';
 import {
   basename,
   dirname,
@@ -18,13 +18,16 @@ import {
 } from '@kontourai/station-contracts/session-lifecycle';
 import type {
   WorkspaceIsolationConfig,
+  WorktreeBranchLeft,
   WorktreeBranchOperation,
   WorktreeCleanupPolicy,
+  WorktreeCleanupPreservation,
   WorktreeCleanupPreservedReason,
   WorktreeIsolationPolicy,
   WorktreeOutputSettlementEvidence,
   WorktreeSessionMetadata,
   WorktreeTaskOwner,
+  WorktreeUnsavedWork,
 } from '@kontourai/station-contracts/workspace-isolation';
 import {
   worktreeCleanupTotal,
@@ -53,11 +56,24 @@ import {
   RepositoryConfigRefusedError,
   requireLiveRepository,
 } from './git-read-repository.js';
+import { copiesFolderOf, makeCopiesFolder } from './project-places.js';
 import { usesJj } from './version-control.js';
+import type { NamedFiles } from './worktree-ignored-work.js';
 import {
   parseWorktreeList,
   type WorktreeListEntry,
 } from './worktree-list-porcelain.js';
+import {
+  commitsOnlyHere,
+  describeUnsaved,
+  hasUnfinishedOperation,
+  leftRefs,
+  looseCommits,
+  namedRefs,
+  SEE_EVERYTHING,
+  stagedFiles,
+  unsavedFiles,
+} from './worktree-unsaved-work.js';
 
 const logger = createLogger({ name: 'worktree-provisioning' });
 
@@ -431,6 +447,39 @@ async function registeredWorktreeRecords(
   return matched;
 }
 
+/**
+ * Runs a removal while Git's record of the folder names it in full. Station
+ * reads the repository through a checked view of it, and from there Git for
+ * Windows follows a relative name (`worktree.useRelativePaths`) to nowhere. A
+ * record that is still there afterwards says what it said before.
+ */
+async function withFullRecord<T>(
+  commonDir: string,
+  folder: string,
+  remove: () => Promise<T>,
+): Promise<T> {
+  if (process.platform !== 'win32') return remove();
+  const short: Array<{ file: string; said: Buffer }> = [];
+  // Without a record Git says itself what is wrong.
+  const records = await registeredWorktreeRecords(commonDir, folder).catch(
+    () => [],
+  );
+  for (const record of records) {
+    const file = join(record, 'gitdir');
+    const said = await readSmallRegularFile(file, 8192);
+    if (said && !isAbsolute(said.toString('utf8').trimEnd()))
+      short.push({ file, said });
+  }
+  try {
+    for (const { file } of short)
+      await writeFile(file, `${join(folder, '.git').replaceAll('\\', '/')}\n`);
+    return await remove();
+  } finally {
+    for (const { file, said } of short)
+      if (lstatOrMissing(file)?.isFile()) await writeFile(file, said);
+  }
+}
+
 export async function registeredWorktreeContainsSubmodules(
   commonDir: string,
   folder: string,
@@ -617,13 +666,48 @@ export type TaskWorktreeFinalization =
       detail?: string;
     };
 
+interface SessionDiscardRequest {
+  metadata: WorktreeSessionMetadata;
+  sessionId: string;
+  expectedHead?: string;
+  acceptUncommittedLoss: boolean;
+  leaveFolder?: boolean;
+  folderAlreadyMissing?: boolean;
+}
+
+interface TaskFinalizationRequest {
+  metadata: WorktreeSessionMetadata;
+  taskId: string;
+  terminalState: WorktreeTerminalState;
+  /** Whether a Session in this directory has a running turn. */
+  isWorkspaceBusy?: (path: string) => boolean;
+}
+
+const TASK_KEPT_DETAIL = {
+  submodules: 'Git still holds submodule repositories for the worktree.',
+  'unsafe-config': undefined,
+  'status-unavailable': 'Station could not check the worktree for changes.',
+  'unsaved-work': undefined,
+  'unfinished-operation':
+    'A Git merge, pick or rebase in the worktree is not finished.',
+  'other-branch': undefined,
+  'agent-failed': undefined,
+} satisfies Record<WorktreeCleanupPreservedReason, string | undefined>;
+
 interface WorktreeCleanupRequest {
   metadata: WorktreeSessionMetadata;
   terminalState: WorktreeTerminalState;
   /** Required by lifecycle cleanup; binds hostile metadata to its owner. */
   sessionId?: string;
-  onPreserved?: (reason: WorktreeCleanupPreservedReason) => void;
+  onPreserved?: (
+    reason: WorktreeCleanupPreservedReason,
+    unsaved?: WorktreeUnsavedWork,
+  ) => void;
+  /** The folder is gone; these branches still have commits of it. */
+  onBranchesLeft?: (branches: WorktreeBranchLeft[]) => void;
 }
+
+type LooseCommits = Awaited<ReturnType<typeof looseCommits>>;
 
 type GitCommandResult = {
   stdout: string;
@@ -643,6 +727,10 @@ export interface GitCommandRunner {
       env?: NodeJS.ProcessEnv;
       /** Stop the command when it runs longer than this. */
       timeoutMs?: number;
+      /** Written to Git's standard input. */
+      input?: string;
+      /** Stop and refuse when Git answers more than this. */
+      maxOutputBytes?: number;
     },
   ): Promise<GitCommandResult>;
 }
@@ -654,6 +742,14 @@ export interface GitCommandRunner {
  * command cannot hold a Task's or a repository's queue forever.
  */
 const DEFAULT_GIT_COMMAND_TIMEOUT_MS = 300_000;
+/** More commits without a branch than this are not named: the copy stays. */
+const MAX_LOOSE_BRANCHES = 20;
+const MAX_BRANCH_NUMBER = 1000;
+/** As much of a patch as the workspace's own changes may have. */
+const MAX_CHANGES_BYTES = 4 * 1024 * 1024;
+
+/** Git answered more than the caller can use, and was stopped. */
+export class GitOutputTooLargeError extends Error {}
 
 const GIT_SUBCOMMANDS = new Set([
   'branch',
@@ -747,7 +843,7 @@ export function assertWorktreeMetadataSessionBinding(
  */
 export function defaultTaskWorktreePath(repoRoot: string, taskId: string) {
   return join(
-    defaultWorktreeBaseDir(repoRoot),
+    copiesFolderOf(repoRoot),
     worktreeSessionSegment(taskWorktreeOwnerKey(taskId)),
   );
 }
@@ -974,17 +1070,7 @@ function resolveWorktreeBaseDir(repoRoot: string, policyBaseDir?: string) {
   // The default branch cannot carry a tilde — it is derived from `repoRoot`,
   // itself already expanded upstream — but expanding both is simpler than a
   // conditional and cannot drift if the default ever changes.
-  return resolve(
-    expandTilde(policyBaseDir ?? defaultWorktreeBaseDir(repoRoot)),
-  );
-}
-
-/**
- * Where Station puts a repository's session worktrees unless a policy says
- * otherwise: a `<repo>-worktrees` folder beside it.
- */
-function defaultWorktreeBaseDir(repoRoot: string): string {
-  return join(dirname(repoRoot), `${basename(repoRoot)}-worktrees`);
+  return resolve(expandTilde(policyBaseDir ?? copiesFolderOf(repoRoot)));
 }
 
 function assertContainedPath(
@@ -1082,6 +1168,8 @@ export class SpawnGitCommandRunner implements GitCommandRunner {
       allowAnyCode?: boolean;
       env?: NodeJS.ProcessEnv;
       timeoutMs?: number;
+      input?: string;
+      maxOutputBytes?: number;
     } = {},
   ): Promise<GitCommandResult> {
     const allowCodes = options.allowCodes ?? [0];
@@ -1089,8 +1177,15 @@ export class SpawnGitCommandRunner implements GitCommandRunner {
       const child = spawnGit(args, {
         cwd: options.cwd,
         env: { ...options.env, LC_ALL: 'C' },
-        stdio: ['ignore', 'pipe', 'pipe'],
+        stdio: [
+          options.input === undefined ? 'ignore' : 'pipe',
+          'pipe',
+          'pipe',
+        ],
       });
+      // Git may answer and close before it has read everything.
+      child.stdin?.on('error', () => {});
+      child.stdin?.end(options.input);
       // Git can unlink an initializing worktree on SIGTERM.
       const timer =
         options.timeoutMs === undefined
@@ -1109,8 +1204,14 @@ export class SpawnGitCommandRunner implements GitCommandRunner {
       const childStderr = child.stderr as NonNullable<typeof child.stderr>;
       childStdout.setEncoding('utf8');
       childStderr.setEncoding('utf8');
-      childStdout.on('data', (chunk) => {
-        stdout += chunk;
+      let answered = 0;
+      childStdout.on('data', (chunk: string) => {
+        answered += Buffer.byteLength(chunk);
+        if (options.maxOutputBytes && answered > options.maxOutputBytes) {
+          stdout = '';
+          child.kill('SIGKILL');
+          reject(new GitOutputTooLargeError('Git answered too much.'));
+        } else stdout += chunk;
       });
       childStderr.on('data', (chunk) => {
         stderr += chunk;
@@ -1153,6 +1254,7 @@ export class WorktreeProvisioningService {
    */
   private readonly repositoryQueue = createKeyedSerialQueue();
   private readonly git: GitCommandRunner;
+  private readonly namedFiles: (folder: string) => NamedFiles;
   private readonly ownRepository: (
     folder: string,
     projectRoot: string,
@@ -1173,8 +1275,14 @@ export class WorktreeProvisioningService {
       options: { newWorktree?: true },
     ) => Promise<LiveRepository> = requireLiveRepository,
     /** #4507: see {@link DEFAULT_GIT_COMMAND_TIMEOUT_MS}. */
-    options: { commandTimeoutMs?: number } = {},
+    options: {
+      commandTimeoutMs?: number;
+      /** The files that a folder's chats named; see `files-named-in-chats.ts`. */
+      namedFiles?: (folder: string) => NamedFiles;
+    } = {},
   ) {
+    this.namedFiles =
+      options.namedFiles ?? (() => ({ names: [], kept: new Set() }));
     const timeoutMs =
       options.commandTimeoutMs ?? DEFAULT_GIT_COMMAND_TIMEOUT_MS;
     this.git = {
@@ -1391,6 +1499,23 @@ export class WorktreeProvisioningService {
     });
     let result: GitCommandResult;
     try {
+      // Its record goes, and with it the only trace of commits on no branch.
+      const [recordDir] = await registeredWorktreeRecords(commonDir, folder);
+      if (recordDir && lstatOrMissing(join(recordDir, 'reftable')))
+        throw new Error(
+          'Git keeps the history of the previous Task worktree in a format Station can’t read (reftable). Save its commits, run git worktree prune, then dispatch again.',
+        );
+      // Without a log its record holds no commit that could go with it.
+      if (
+        recordDir &&
+        entry.branch &&
+        lstatOrMissing(join(recordDir, 'logs', 'HEAD'))?.size
+      )
+        await this.nameLooseCommits(
+          repository,
+          entry.branch,
+          await looseCommits(this.git.run, repository, recordDir, entry.branch),
+        );
       if (entry.listedPath) {
         // This is a new snapshot. Refuse an ambiguous or moved registration,
         // and never ask Git to remove a checkout at the temporary spelling.
@@ -1459,13 +1584,19 @@ export class WorktreeProvisioningService {
    * test; being on a remote is. Anything else keeps the worktree and branch
    * and says why.
    */
-  async finalizeForTask(request: {
-    metadata: WorktreeSessionMetadata;
-    taskId: string;
-    terminalState: WorktreeTerminalState;
-    /** Whether a Session in this directory has a running turn. */
-    isWorkspaceBusy?: (path: string) => boolean;
-  }): Promise<TaskWorktreeFinalization> {
+  async finalizeForTask(
+    request: TaskFinalizationRequest,
+  ): Promise<TaskWorktreeFinalization> {
+    // One removal at a time in a repository: two copies on the same commit
+    // would each take the other's branch as the place where it is safe.
+    return this.inRepositoryQueue(request.metadata.repoPath, () =>
+      this.finalizeForTaskNow(request),
+    );
+  }
+
+  private async finalizeForTaskNow(
+    request: TaskFinalizationRequest,
+  ): Promise<TaskWorktreeFinalization> {
     const { metadata } = request;
     assertWorktreeMetadataTaskBinding(metadata, request.taskId);
     // Gone already (removed by hand, or its repository moved): nothing to
@@ -1486,29 +1617,16 @@ export class WorktreeProvisioningService {
     // non-forced `worktree remove` run clean filters, and the repository's
     // own config (a member-writable file) may name one. A config that
     // defines such a program keeps the worktree; nothing is run.
-    const opened = await this.openCheckedForFinalization(metadata);
-    if ('kept' in opened) return opened.kept;
-    const { repository, worktree } = opened;
+    const opened = await this.openOwnRepository(metadata);
+    if ('refused' in opened)
+      return {
+        outcome: 'kept',
+        reason: 'unsafe-config',
+        detail: opened.refused.detail,
+      };
+    const { repository } = opened;
     try {
-      const repo = ['-C', repository.top, ...repository.repoArgs];
       const env = repository.env;
-      const changes = await this.git.run(
-        [
-          '-C',
-          worktree.top,
-          ...worktree.repoArgs,
-          'status',
-          '--porcelain',
-          '--untracked-files=all',
-        ],
-        { env: worktree.env },
-      );
-      if (changes.stdout.trim())
-        return {
-          outcome: 'kept',
-          reason: 'uncommitted',
-          detail: 'The worktree has uncommitted or untracked changes.',
-        };
       const head = await this.ownBranchTip(repository, metadata.branch);
       if (head.kind !== 'tip')
         return {
@@ -1518,35 +1636,75 @@ export class WorktreeProvisioningService {
             head.kind === 'refused' ? head.detail : BRANCH_UNREADABLE.detail,
         };
       const tip = head.commit;
-      const unique = await this.git.run(
-        [
-          ...repo,
-          'rev-list',
-          '--max-count=1',
-          tip,
-          '--not',
-          '--remotes',
-          // `--exclude` patterns for `--branches` are branch names without
-          // `refs/heads/`; a prefixed one excludes nothing, and the Task's
-          // own branch would then count as another branch reaching its
-          // commits.
-          `--exclude=${metadata.branch}`,
-          '--branches',
-        ],
-        { env },
-      );
-      if (unique.stdout.trim())
+      const look = await this.lookForUnsavedWork(repository, metadata, {
+        thorough: true,
+      });
+      if ('kept' in look)
+        return {
+          outcome: 'kept',
+          reason:
+            look.kept === 'unsafe-config'
+              ? 'unsafe-config'
+              : look.kept === 'unfinished-operation'
+                ? 'uncommitted'
+                : 'failed',
+          detail: look.detail ?? TASK_KEPT_DETAIL[look.kept],
+        };
+      if (look.unsaved.files > 0)
+        return {
+          outcome: 'kept',
+          reason: 'uncommitted',
+          detail:
+            look.changed > 0
+              ? 'The worktree has uncommitted or untracked changes.'
+              : look.unsaved.repositories
+                ? `The worktree has a Git repository of its own in ${look.unsaved.names?.[0]}.`
+                : `The worktree has files Git ignores that are nowhere else, such as ${look.unsaved.names?.[0]}.`,
+        };
+      // A finished Task still shows its changes, so its folder stays while the
+      // work is only here. Whether the branch goes is asked again below.
+      if (
+        (await commitsOnlyHere(this.git.run, repository, {
+          branch: metadata.branch,
+          commits: [tip, ...look.loose.shown],
+        })) > 0
+      )
         return {
           outcome: 'kept',
           reason: 'unpushed',
           detail: `Branch ${metadata.branch} has commits no remote or other branch has.`,
         };
+      await this.nameLooseCommits(repository, metadata.branch, look.loose);
+      const last = await this.ownBranchTip(repository, metadata.branch);
+      if (
+        last.kind !== 'tip' ||
+        last.commit !== tip ||
+        !(await this.nothingLeftToSave(repository, metadata))
+      )
+        return {
+          outcome: 'kept',
+          reason: 'uncommitted',
+          detail: 'The worktree gained changes while it was being finalized.',
+        };
       // Without `--force`, so git itself refuses a worktree that gained a
       // change after the checks above (a turn starting, a terminal write):
       // the change is kept, never deleted.
-      const removed = await this.git.run(
-        [...repo, 'worktree', 'remove', metadata.path],
-        { allowCodes: [0, 128], env },
+      const removed = await withFullRecord(
+        repository.commonDir,
+        metadata.path,
+        () =>
+          this.git.run(
+            [
+              '-C',
+              repository.top,
+              ...SEE_EVERYTHING,
+              ...repository.repoArgs,
+              'worktree',
+              'remove',
+              metadata.path,
+            ],
+            { allowCodes: [0, 128], env },
+          ),
       );
       if (removed.code !== 0) {
         if (gitRefusedDirtyWorktree(removed.stderr))
@@ -1559,10 +1717,11 @@ export class WorktreeProvisioningService {
           `git worktree remove failed: ${removed.stderr.trim() || removed.stdout.trim()}`,
         );
       }
-      const branch = await this.deleteOwnBranch(repository, metadata, tip);
+      const branch = await this.deleteMergedBranch(repository, metadata, tip);
       if ('failure' in branch)
         return { outcome: 'kept', reason: 'failed', detail: branch.failure };
-      if (!branch.removed)
+      // Its commits stay on it: only the base branch having them removes it.
+      if (!branch.removed && branch.kept !== 'own-commits')
         return {
           outcome: 'kept',
           reason:
@@ -1583,7 +1742,6 @@ export class WorktreeProvisioningService {
                     : 'The worktree was removed. Its branch was kept because another folder has it checked out.',
         };
     } finally {
-      await worktree.dispose();
       await repository.dispose();
     }
     worktreeCleanupTotal.add(1, {
@@ -1762,7 +1920,7 @@ export class WorktreeProvisioningService {
   private async resolveBaseBranch(
     metadata: WorktreeSessionMetadata,
   ): Promise<
-    | { kind: 'branch'; name: string; tip: string }
+    | { kind: 'branch'; name: string; ref: string; tip: string }
     | { kind: 'unresolvable' }
     | { kind: 'detached' }
   > {
@@ -1770,7 +1928,13 @@ export class WorktreeProvisioningService {
     const named = ref.startsWith('refs/')
       ? undefined
       : await this.refTip(metadata, `refs/heads/${ref}`);
-    if (named) return { kind: 'branch', name: ref, tip: named };
+    if (named)
+      return {
+        kind: 'branch',
+        name: ref,
+        ref: `refs/heads/${ref}`,
+        tip: named,
+      };
     const fullName = ref.startsWith('refs/')
       ? ref
       : await this.symbolicFullName(metadata, ref);
@@ -1778,7 +1942,7 @@ export class WorktreeProvisioningService {
     if (branch) {
       const tip = await this.refTip(metadata, fullName);
       return tip
-        ? { kind: 'branch', name: branch, tip }
+        ? { kind: 'branch', name: branch, ref: fullName, tip }
         : { kind: 'unresolvable' };
     }
     // `HEAD`, `@` or (on a case-insensitive filesystem) `head` while the
@@ -1844,14 +2008,17 @@ export class WorktreeProvisioningService {
    * removed the worktree, a branch that moved or is checked out elsewhere is
    * kept and the result says why.
    */
-  async discardSessionWorktree(request: {
-    metadata: WorktreeSessionMetadata;
-    sessionId: string;
-    expectedHead?: string;
-    acceptUncommittedLoss: boolean;
-    leaveFolder?: boolean;
-    folderAlreadyMissing?: boolean;
-  }): Promise<SessionWorktreeDiscard> {
+  async discardSessionWorktree(
+    request: SessionDiscardRequest,
+  ): Promise<SessionWorktreeDiscard> {
+    return this.inRepositoryQueue(request.metadata.repoPath, () =>
+      this.discardSessionWorktreeNow(request),
+    );
+  }
+
+  private async discardSessionWorktreeNow(
+    request: SessionDiscardRequest,
+  ): Promise<SessionWorktreeDiscard> {
     const { metadata } = request;
     assertWorktreeMetadataSessionBinding(metadata, request.sessionId, true);
     const { shape } = await this.sessionWorktreeLocation(metadata);
@@ -1915,6 +2082,16 @@ export class WorktreeProvisioningService {
         if (operation) return { kind: 'refused', reason: operation };
       }
       if (removeWorktree) {
+        // Its record goes, and with it the only trace of commits on no branch.
+        // The person was told that none of them is lost.
+        try {
+          await this.keepLooseCommits(repository, metadata);
+        } catch (error) {
+          logger.warn('Could not keep the commits of a discarded worktree', {
+            error: errorMessage(error),
+          });
+          return { kind: 'refused', reason: 'status-unavailable' };
+        }
         const result = await this.removeOwnWorktree(
           repository,
           metadata,
@@ -2035,6 +2212,385 @@ export class WorktreeProvisioningService {
     }
   }
 
+  /**
+   * What would be gone with a copy: see `worktree-unsaved-work.ts`. `kept`
+   * when Station can't tell, or when a Git operation in it isn't finished.
+   */
+  private async lookForUnsavedWork(
+    repository: LiveRepository,
+    metadata: WorktreeSessionMetadata,
+    { thorough = false }: { thorough?: boolean } = {},
+  ): Promise<
+    | { unsaved: WorktreeUnsavedWork; changed: number; loose: LooseCommits }
+    | { kept: WorktreeCleanupPreservedReason; detail?: string }
+  > {
+    try {
+      const records = await registeredWorktreeRecords(
+        repository.commonDir,
+        metadata.path,
+      );
+      if (records.some(recordContainsSubmodules)) return { kept: 'submodules' };
+      const [recordDir] = records;
+      if (!recordDir || records.length > 1)
+        throw new Error('Git has more than one record of this worktree.');
+      if (await hasUnfinishedOperation(recordDir))
+        return { kept: 'unfinished-operation' };
+      const git = this.git.run;
+      let changed: string[];
+      let ignored: string[] = [];
+      let repositories: string[] = [];
+      let buildFolders: string[] = [];
+      if (lstatOrMissing(metadata.path)) {
+        const worktree = await this.ownRepository(
+          metadata.path,
+          metadata.path,
+          {},
+        );
+        try {
+          ({ changed, ignored, repositories, buildFolders } =
+            await unsavedFiles(git, worktree, repository.top, {
+              thorough,
+              named: this.namedFiles(metadata.path),
+            }));
+        } finally {
+          await worktree.dispose();
+        }
+      } else changed = await stagedFiles(git, repository, recordDir);
+      return {
+        unsaved: describeUnsaved({
+          changed,
+          ignored,
+          repositories,
+          buildFolders,
+          commits: 0,
+        }),
+        changed: changed.length,
+        loose: await looseCommits(git, repository, recordDir, metadata.branch),
+      };
+    } catch (error) {
+      if (error instanceof RepositoryConfigRefusedError)
+        return {
+          kept: 'unsafe-config',
+          detail: unsafeConfigDetail(error.keys),
+        };
+      logger.warn('Could not read what only a worktree has', {
+        error: errorMessage(error),
+      });
+      return { kept: 'status-unavailable' };
+    }
+  }
+
+  /** Makes all these references at a commit in one step, or, if a name is taken, none. */
+  private async makeRefs(
+    repository: LiveRepository,
+    refs: readonly string[],
+    commit: string,
+  ): Promise<boolean> {
+    const made = await this.git.run(
+      [
+        '--git-dir',
+        repository.commonDir,
+        'update-ref',
+        '-m',
+        'station: commit of a removed copy',
+        '--stdin',
+      ],
+      {
+        allowCodes: [0, 1, 128],
+        // Otherwise a pointer to nothing would make what it points to.
+        input: refs
+          .map((ref) => `option no-deref\ncreate ${ref} ${commit}\n`)
+          .join(''),
+      },
+    );
+    if (made.code === 0) return true;
+    // Also taken: a name that is a folder of other names.
+    if (
+      !/(?:reference|symref) already exists|exists; cannot create/.test(
+        made.stderr,
+      )
+    )
+      throw new Error(`Git could not name a commit: ${made.stderr.trim()}`);
+    return false;
+  }
+
+  /** Keeps a commit out of sight, in the branch's {@link leftRefs}. */
+  private async keepCommit(
+    repository: LiveRepository,
+    branch: string,
+    commit: string,
+  ): Promise<string> {
+    const ref = `${leftRefs(branch)}/${commit}`;
+    if (!(await this.makeRefs(repository, [ref], commit))) {
+      const refs = await this.refsUnder(repository, leftRefs(branch));
+      if (refs.get(ref) !== commit)
+        throw new Error('Another commit is kept under this name.');
+    }
+    return ref;
+  }
+
+  /** Whether `commit` is `tip` or one before it. */
+  private async has(
+    repository: LiveRepository,
+    tip: string,
+    commit: string,
+  ): Promise<boolean> {
+    const answer = await this.git.run(
+      [
+        '-C',
+        repository.top,
+        ...repository.repoArgs,
+        'merge-base',
+        '--is-ancestor',
+        commit,
+        tip,
+      ],
+      {
+        allowAnyCode: true,
+        env: { ...repository.env, GIT_NO_REPLACE_OBJECTS: '1' },
+      },
+    );
+    return answer.code === 0;
+  }
+
+  /** Before a discard: every commit of the copy that no branch has. */
+  private async keepLooseCommits(
+    repository: LiveRepository,
+    metadata: WorktreeSessionMetadata,
+  ): Promise<void> {
+    const { branch } = metadata;
+    for (const recordDir of await registeredWorktreeRecords(
+      repository.commonDir,
+      metadata.path,
+    )) {
+      if (lstatOrMissing(join(recordDir, 'reftable')))
+        throw new Error('Station cannot read this history (reftable).');
+      // Without a log the record holds no commit that could go with it.
+      if (!lstatOrMissing(join(recordDir, 'logs', 'HEAD'))?.size) continue;
+      const { shown, rest } = await looseCommits(
+        this.git.run,
+        repository,
+        recordDir,
+        branch,
+      );
+      for (const commit of [...shown, ...rest])
+        await this.keepCommit(repository, branch, commit);
+    }
+  }
+
+  /** The references below `root` that name a commit themselves. */
+  private async refsUnder(
+    repository: LiveRepository,
+    root: string,
+  ): Promise<Map<string, string>> {
+    const listed = await this.git.run(
+      [
+        '-C',
+        repository.top,
+        ...repository.repoArgs,
+        'for-each-ref',
+        '--format=%(objectname) %(refname) %(symref)',
+        `${root}/`,
+      ],
+      { env: { ...repository.env, GIT_NO_REPLACE_OBJECTS: '1' } },
+    );
+    return new Map(
+      listed.stdout.split('\n').flatMap((line) => {
+        const [commit, ref, target] = line.split(' ');
+        return commit && ref && !target ? [[ref, commit] as const] : [];
+      }),
+    );
+  }
+
+  /**
+   * The numbered branches next to `branch` that Station made and that are
+   * still there: their name, where they are now and the commit they are for.
+   */
+  private async numberedBranches(
+    repository: LiveRepository,
+    branch: string,
+  ): Promise<Array<{ name: string; tip: string; made: string }>> {
+    const marks = namedRefs(branch);
+    const found: Array<{ name: string; tip: string; made: string }> = [];
+    for (const [ref, made] of await this.refsUnder(repository, marks)) {
+      const name = `${branch}-${ref.slice(marks.length + 1)}`;
+      const tip = await this.ownBranchTip(repository, name);
+      if (tip.kind !== 'tip') continue;
+      // Renamed since, its name can be somebody else's by now.
+      if (await this.has(repository, tip.commit, made))
+        found.push({ name, tip: tip.commit, made });
+    }
+    return found;
+  }
+
+  /**
+   * Gives every commit that no branch has a name before the folder goes: all
+   * of them one nobody sees, and what was made on no branch also a branch next
+   * to the copy's. Git refuses a taken name, so nothing is replaced.
+   */
+  private async nameLooseCommits(
+    repository: LiveRepository,
+    branch: string,
+    { shown, rest }: LooseCommits,
+  ): Promise<void> {
+    if (shown.length > MAX_LOOSE_BRANCHES)
+      throw new Error('There are too many commits without a branch.');
+    for (const commit of [...rest, ...shown])
+      await this.keepCommit(repository, branch, commit);
+    let number = 0;
+    for (const commit of shown) {
+      // Another Station may have been faster with the same commit.
+      const named = await this.numberedBranches(repository, branch);
+      if (named.some(({ made }) => made === commit)) continue;
+      do {
+        number += 1;
+        if (number > MAX_BRANCH_NUMBER)
+          throw new Error('There is no free name for a commit.');
+      } while (
+        // The mark says that this branch is Station's, however it goes on.
+        !(await this.makeRefs(
+          repository,
+          [`refs/heads/${branch}-${number}`, `${namedRefs(branch)}/${number}`],
+          commit,
+        ))
+      );
+    }
+  }
+
+  /**
+   * The branches of a removed folder that have commits the base branch lacks:
+   * its own, and those with its name and a number, also from an earlier try.
+   */
+  private async branchesLeft(
+    repository: LiveRepository,
+    metadata: WorktreeSessionMetadata,
+  ): Promise<WorktreeBranchLeft[]> {
+    const repo = ['-C', repository.top, ...repository.repoArgs];
+    const env = { ...repository.env, GIT_NO_REPLACE_OBJECTS: '1' };
+    const own = await this.ownBranchTip(repository, metadata.branch);
+    const base = await this.resolveBaseBranch(metadata).catch(() => undefined);
+    const left: WorktreeBranchLeft[] = [];
+    for (const [branch, tip] of [
+      ...(own.kind === 'tip' ? [[metadata.branch, own.commit] as const] : []),
+      ...(await this.numberedBranches(repository, metadata.branch)).map(
+        ({ name, tip }) => [name, tip] as const,
+      ),
+    ]) {
+      const counted =
+        base?.kind === 'branch'
+          ? await this.git.run(
+              [...repo, 'rev-list', '--count', tip, '--not', base.tip],
+              { allowAnyCode: true, env },
+            )
+          : undefined;
+      const commits = counted?.code === 0 ? counted.stdout.trim() : '';
+      if (commits === '0') continue;
+      const made = await this.git.run(
+        [...repo, 'show', '--no-patch', '--format=%cI', tip],
+        { allowAnyCode: true, env },
+      );
+      left.push({
+        branch,
+        ...(/^\d+$/.test(commits) ? { commits: Number(commits) } : {}),
+        ...(/^\d{4}-/.test(made.stdout) ? { at: made.stdout.trim() } : {}),
+      });
+    }
+    return left;
+  }
+
+  /**
+   * The last look directly before a folder goes. Git itself doesn't mind
+   * ignored files, what the index hides, or commits without a branch.
+   */
+  private async nothingLeftToSave(
+    repository: LiveRepository,
+    metadata: WorktreeSessionMetadata,
+  ): Promise<boolean> {
+    const look = await this.lookForUnsavedWork(repository, metadata);
+    return (
+      'unsaved' in look &&
+      look.unsaved.files === 0 &&
+      look.loose.shown.length + look.loose.rest.length === 0
+    );
+  }
+
+  /** What a branch has over the base branch, or undefined without a base. */
+  async readBranchChanges(
+    metadata: WorktreeSessionMetadata,
+    branch: string,
+    /** Where the copy's own branch was when its folder went. */
+    head: string | undefined,
+  ): Promise<{ baseBranch: string; diff: string } | undefined> {
+    const opened = await this.openOwnRepository(metadata);
+    if ('refused' in opened) return undefined;
+    const { repository } = opened;
+    try {
+      const base = await this.resolveBaseBranch(metadata);
+      if (base.kind !== 'branch') return undefined;
+      // Exactly this branch, not what a tag or a pointer of its name leads to.
+      const tip = await this.ownBranchTip(repository, branch);
+      if (tip.kind !== 'tip') return undefined;
+      // Renamed since, its name can be somebody else's by now.
+      const still =
+        branch === metadata.branch
+          ? head !== undefined && (await this.has(repository, tip.commit, head))
+          : // Of this very commit: the name can move between two reads.
+            (await this.numberedBranches(repository, metadata.branch)).some(
+              (one) => one.name === branch && one.tip === tip.commit,
+            );
+      if (!still) return undefined;
+      const diff = await this.git.run(
+        [
+          '-C',
+          repository.top,
+          ...repository.repoArgs,
+          'diff',
+          '--no-color',
+          `${base.tip}...${tip.commit}`,
+          '--',
+        ],
+        {
+          maxOutputBytes: MAX_CHANGES_BYTES,
+          env: { ...repository.env, GIT_NO_REPLACE_OBJECTS: '1' },
+        },
+      );
+      return { baseBranch: base.name, diff: diff.stdout };
+    } finally {
+      await repository.dispose();
+    }
+  }
+
+  /** What a discard of this copy would lose, or undefined when unknown. */
+  async readUnsavedWork(
+    metadata: WorktreeSessionMetadata,
+  ): Promise<WorktreeUnsavedWork | undefined> {
+    const opened = await this.openOwnRepository(metadata);
+    if ('refused' in opened) return undefined;
+    const { repository } = opened;
+    try {
+      const head = await this.ownBranchTip(repository, metadata.branch);
+      const look = await this.lookForUnsavedWork(repository, metadata, {
+        thorough: true,
+      });
+      if (!('unsaved' in look)) return undefined;
+      // Those on no branch stay out of sight after a discard, so none is lost.
+      const commits = await commitsOnlyHere(this.git.run, repository, {
+        branch: metadata.branch,
+        commits: head.kind === 'tip' ? [head.commit] : [],
+        staying: [
+          ...look.loose.shown,
+          ...look.loose.rest,
+          ...(
+            await this.refsUnder(repository, leftRefs(metadata.branch))
+          ).values(),
+        ],
+      });
+      return { ...look.unsaved, commits };
+    } finally {
+      await repository.dispose();
+    }
+  }
+
   /** #4771: the branch's tip, refusing a branch that is a symbolic ref. */
   private async ownBranchTip(
     repository: LiveRepository,
@@ -2057,8 +2613,21 @@ export class WorktreeProvisioningService {
       GIT_NO_REPLACE_OBJECTS: '1',
     };
     const ref = `refs/heads/${branch}`;
+    // `rev-parse` also finds a tag that is called like the branch's full name,
+    // so the commit comes from the one question that takes the name exactly.
+    const exact = await this.git.run(
+      [...repo, 'show-ref', '--verify', '--hash', ref],
+      { allowCodes: [0, 1, 128], env },
+    );
+    const at = exact.code === 0 ? exact.stdout.trim() : undefined;
     const tip = await this.git.run(
-      [...repo, 'rev-parse', '--verify', '--quiet', `${ref}^{commit}`],
+      [
+        ...repo,
+        'rev-parse',
+        '--verify',
+        '--quiet',
+        `${at && FULL_COMMIT.test(at) ? at : ref}^{commit}`,
+      ],
       { allowCodes: [0, 1, 128], env },
     );
     // A symbolic ref would make every check below, and the deletion, reach
@@ -2076,7 +2645,7 @@ export class WorktreeProvisioningService {
     if (symbolic.code !== 1) return BRANCH_UNREADABLE;
     const commit = tip.stdout.trim();
     if (tip.code === 0 && FULL_COMMIT.test(commit))
-      return { kind: 'tip', commit };
+      return at === commit ? { kind: 'tip', commit } : { kind: 'missing' };
     if (tip.code !== 1) return BRANCH_UNREADABLE;
     // Peeling also returns 1 when an existing ref points at a missing object.
     const direct = await this.git.run(
@@ -2105,7 +2674,8 @@ export class WorktreeProvisioningService {
         'status',
         '--porcelain',
         '--untracked-files=all',
-        '--ignored=traditional',
+        // `traditional` would list every file of installed packages.
+        '--ignored=matching',
       ],
       { env: { ...worktree.env, GIT_NO_REPLACE_OBJECTS: '1' } },
     );
@@ -2125,6 +2695,8 @@ export class WorktreeProvisioningService {
     metadata: WorktreeSessionMetadata,
     acceptUncommittedLoss: boolean,
     mustStayMissing = false,
+    /** Asked as the very last thing: false refuses the removal. */
+    stillClean?: () => Promise<boolean>,
   ): Promise<
     | {
         kind: 'removed';
@@ -2170,21 +2742,25 @@ export class WorktreeProvisioningService {
       if (status.dirty && !acceptUncommittedLoss) return UNCOMMITTED_REFUSAL;
     }
     const remove = (force: boolean) =>
-      this.git.run(
-        [
-          '-C',
-          repository.top,
-          ...repository.repoArgs,
-          'worktree',
-          'remove',
-          ...(force ? ['--force'] : []),
-          metadata.path,
-        ],
-        {
-          allowAnyCode: true,
-          env: { ...repository.env, GIT_NO_REPLACE_OBJECTS: '1' },
-        },
+      withFullRecord(repository.commonDir, metadata.path, () =>
+        this.git.run(
+          [
+            '-C',
+            repository.top,
+            ...SEE_EVERYTHING,
+            ...repository.repoArgs,
+            'worktree',
+            'remove',
+            ...(force ? ['--force'] : []),
+            metadata.path,
+          ],
+          {
+            allowAnyCode: true,
+            env: { ...repository.env, GIT_NO_REPLACE_OBJECTS: '1' },
+          },
+        ),
       );
+    if (stillClean && !(await stillClean())) return UNCOMMITTED_REFUSAL;
     // Git checks populated submodules before checking for uncommitted files.
     // Without that check, --force would remove even a manually populated submodule.
     // Git has no missing-only removal. Recheck with no await before launching it.
@@ -2247,6 +2823,8 @@ export class WorktreeProvisioningService {
     repository: LiveRepository,
     metadata: WorktreeSessionMetadata,
     tip: string,
+    /** Deletes only while this branch is still exactly there. */
+    base?: { ref: string; tip: string },
   ): Promise<
     | { removed: true }
     | { removed: false; kept: BranchKept; beforeDelete?: true }
@@ -2258,8 +2836,26 @@ export class WorktreeProvisioningService {
     const before = await inUse();
     if (before) return { removed: false, kept: before, beforeDelete: true };
     const deleted = await this.git.run(
-      [...gitDir, 'update-ref', '--no-deref', '-d', ref, tip],
-      { allowCodes: [0, 1, 128] },
+      base
+        ? [...gitDir, 'update-ref', '--stdin']
+        : [...gitDir, 'update-ref', '--no-deref', '-d', ref, tip],
+      {
+        allowCodes: [0, 1, 128],
+        ...(base
+          ? {
+              input: [
+                'start',
+                'option no-deref',
+                `verify ${base.ref} ${base.tip}`,
+                'option no-deref',
+                `delete ${ref} ${tip}`,
+                'prepare',
+                'commit',
+                '',
+              ].join('\n'),
+            }
+          : {}),
+      },
     );
     if (deleted.code !== 0) {
       const current = await this.ownBranchTip(
@@ -2271,6 +2867,9 @@ export class WorktreeProvisioningService {
       if (
         /is at [a-f0-9]+ but expected [a-f0-9]+$/.test(deleted.stderr.trimEnd())
       )
+        return { removed: false, kept: 'moved' };
+      // The base branch went meanwhile: nobody knows any more what it has.
+      if (base && /unable to resolve reference/.test(deleted.stderr))
         return { removed: false, kept: 'moved' };
       return {
         removed: false,
@@ -2311,6 +2910,94 @@ export class WorktreeProvisioningService {
     if (remaining.kind === 'refused') throw new Error(remaining.detail);
     if (remaining.kind === 'missing') return { removed: true };
     return { removed: false, kept: 'recreated' };
+  }
+
+  /**
+   * Deletes the copy's branch only if its base branch has every commit of it.
+   * Git checks both branches and deletes in one step, so nobody can move the
+   * base, or delete it, in between. In doubt the branch stays: it is small.
+   */
+  private async deleteMergedBranch(
+    repository: LiveRepository,
+    metadata: WorktreeSessionMetadata,
+    tip: string,
+  ) {
+    const kept = { removed: false as const, kept: 'own-commits' as const };
+    const base = await this.resolveBaseBranch(metadata);
+    if (base.kind !== 'branch' || !base.ref.startsWith('refs/heads/'))
+      return kept;
+    if (base.ref === `refs/heads/${metadata.branch}`) return kept;
+    const alias = await this.git.run(
+      ['--git-dir', repository.commonDir, 'symbolic-ref', '-q', base.ref],
+      { allowCodes: [0, 1, 128] },
+    );
+    if (alias.code !== 1) return kept;
+    const merged = await this.git.run(
+      [
+        '-C',
+        repository.top,
+        ...repository.repoArgs,
+        'merge-base',
+        '--is-ancestor',
+        tip,
+        base.tip,
+      ],
+      {
+        allowAnyCode: true,
+        env: { ...repository.env, GIT_NO_REPLACE_OBJECTS: '1' },
+      },
+    );
+    if (merged.code !== 0) return kept;
+    // Git's check looks through a base that just became a pointer, even one to
+    // the branch it deletes. So the commit has a name of its own until the
+    // base is seen to have it still, and keeps it if anything is odd.
+    const safety = await this.keepCommit(repository, metadata.branch, tip);
+    const deleted = await this.deleteOwnBranch(repository, metadata, tip, base);
+    const pointer = await this.git.run(
+      ['--git-dir', repository.commonDir, 'symbolic-ref', '-q', base.ref],
+      { allowAnyCode: true },
+    );
+    const now = await this.git.run(
+      [
+        '--git-dir',
+        repository.commonDir,
+        'show-ref',
+        '--verify',
+        '--hash',
+        base.ref,
+      ],
+      { allowAnyCode: true },
+    );
+    if (pointer.code === 1 && now.stdout.trim() === base.tip) {
+      await this.git.run(
+        [
+          '--git-dir',
+          repository.commonDir,
+          'update-ref',
+          '--no-deref',
+          '-d',
+          safety,
+          tip,
+        ],
+        { allowAnyCode: true },
+      );
+      return deleted;
+    }
+    if (!deleted.removed) return deleted;
+    // Back under its own name, if nobody has taken that meanwhile.
+    await this.git.run(
+      [
+        '--git-dir',
+        repository.commonDir,
+        'update-ref',
+        '--no-deref',
+        `refs/heads/${metadata.branch}`,
+        tip,
+        '',
+      ],
+      { allowAnyCode: true },
+    );
+    return kept;
   }
 
   private async branchUse(
@@ -2491,6 +3178,7 @@ export class WorktreeProvisioningService {
   }
 
   async discardUnstarted(metadata: WorktreeSessionMetadata): Promise<void> {
+    let kept: WorktreeCleanupPreservation | undefined;
     await this.cleanup({
       metadata: {
         ...metadata,
@@ -2498,7 +3186,21 @@ export class WorktreeProvisioningService {
         preserveOnFailure: false,
       },
       terminalState: 'cancelled',
+      onPreserved: (reason, unsaved) => {
+        kept = { reason, ...(unsaved ? { unsaved } : {}) };
+      },
     });
+    // No Session stands for this copy, so no list shows it.
+    if (kept)
+      logger.warn(
+        `LEAKED WORKTREE: kept the worktree of a start that failed at ${metadata.path}`,
+        {
+          worktreePath: metadata.path,
+          worktreeBranch: metadata.branch,
+          worktreeRepoPath: metadata.repoPath,
+          ...kept,
+        },
+      );
   }
 
   async preserve(request: WorktreeCleanupRequest): Promise<'preserved'> {
@@ -2520,29 +3222,50 @@ export class WorktreeProvisioningService {
     return await this.cleanup(request);
   }
 
+  /** One removal at a time in a repository; see {@link finalizeForTask}. */
   async cleanup(
     request: WorktreeCleanupRequest,
   ): Promise<'removed' | 'preserved'> {
-    if (request.sessionId) {
-      assertWorktreeMetadataSessionBinding(request.metadata, request.sessionId);
-    }
+    return await this.inRepositoryQueue(request.metadata.repoPath, () =>
+      this.cleanupNow(request),
+    );
+  }
+
+  private async cleanupNow(
+    request: WorktreeCleanupRequest,
+  ): Promise<'removed' | 'preserved'> {
+    const { metadata } = request;
+    if (request.sessionId)
+      assertWorktreeMetadataSessionBinding(metadata, request.sessionId);
     const policy = cleanupPolicyForTerminalState(
-      request.metadata,
+      metadata,
       request.terminalState,
     );
     if (policy === 'preserve') {
+      // A copy kept because its agent failed: a person decides about it, so
+      // they hear what is in it. Any other kept copy is its chat's own.
+      if (metadata.cleanupPolicy === 'cleanup' && request.onPreserved) {
+        const unsaved = await this.readUnsavedWork(metadata).catch(
+          () => undefined,
+        );
+        if (unsaved && unsaved.files + unsaved.commits > 0)
+          request.onPreserved('unsaved-work', unsaved);
+        else request.onPreserved('agent-failed');
+      }
       return await this.preserve(request);
     }
 
     try {
-      const { metadata } = request;
       const problem = await this.sessionWorktreeRemovalProblem(metadata);
       if (problem) throw new Error(problem);
       const checkouts = await this.branchCheckouts(metadata);
-      if (!checkouts.registered)
+      if (!checkouts.registered) {
+        if (checkouts.atPath)
+          request.onPreserved?.(await this.awayFromBranch(metadata));
         throw new Error(
           'Worktree cleanup target is not registered to its session branch',
         );
+      }
       const opened = await this.openOwnRepository(metadata);
       if ('refused' in opened) {
         request.onPreserved?.('unsafe-config');
@@ -2552,32 +3275,62 @@ export class WorktreeProvisioningService {
       try {
         const head = await this.ownBranchTip(repository, metadata.branch);
         if (head.kind === 'refused') throw new Error(head.detail);
+        const tip = head.kind === 'tip' ? head.commit : undefined;
+        const before = await this.lookForUnsavedWork(repository, metadata, {
+          thorough: true,
+        });
+        if ('kept' in before) {
+          request.onPreserved?.(before.kept);
+          return await this.preserve(request);
+        }
+        const { unsaved } = before;
+        if (unsaved.files > 0) {
+          request.onPreserved?.('unsaved-work', unsaved);
+          return await this.preserve(request);
+        }
+        await this.nameLooseCommits(repository, metadata.branch, before.loose);
+        // Never forced: what arrives after that look makes Git refuse.
         const removed = await this.removeOwnWorktree(
           repository,
           metadata,
-          true,
+          false,
+          false,
+          () => this.nothingLeftToSave(repository, metadata),
         );
         if (removed.kind === 'refused') {
+          const { reason } = removed;
+          if (reason === 'uncommitted-changes') {
+            const after = await this.lookForUnsavedWork(repository, metadata);
+            request.onPreserved?.(
+              'unsaved-work',
+              'unsaved' in after && after.unsaved.files > 0
+                ? after.unsaved
+                : { files: 1, commits: 0 },
+            );
+            return await this.preserve(request);
+          }
           if (
-            removed.reason === 'submodules' ||
-            removed.reason === 'unsafe-config' ||
-            removed.reason === 'status-unavailable'
+            reason === 'submodules' ||
+            reason === 'unsafe-config' ||
+            reason === 'status-unavailable'
           ) {
-            request.onPreserved?.(removed.reason);
+            request.onPreserved?.(reason);
             return await this.preserve(request);
           }
           throw new Error(
-            removed.detail ?? `Worktree cleanup refused (${removed.reason}).`,
+            removed.detail ?? `Worktree cleanup refused (${reason}).`,
           );
         }
-        if (head.kind === 'tip') {
-          const branch = await this.deleteOwnBranch(
+        if (tip) {
+          const branch = await this.deleteMergedBranch(
             repository,
             metadata,
-            head.commit,
+            tip,
           );
           if ('failure' in branch) throw new Error(branch.failure);
         }
+        const left = await this.branchesLeft(repository, metadata);
+        if (left.length > 0) request.onBranchesLeft?.(left);
       } finally {
         await repository.dispose();
       }
@@ -2595,6 +3348,17 @@ export class WorktreeProvisioningService {
       });
       throw error;
     }
+  }
+
+  /** Why a copy isn't on its branch: Git is in the middle of something? */
+  private async awayFromBranch(
+    metadata: WorktreeSessionMetadata,
+  ): Promise<'unfinished-operation' | 'other-branch'> {
+    const location = await this.sessionWorktreeLocation(metadata);
+    return location.shape === 'directory' &&
+      (await hasUnfinishedOperation(location.gitDir).catch(() => false))
+      ? 'unfinished-operation'
+      : 'other-branch';
   }
 
   /**
@@ -3009,7 +3773,7 @@ export class WorktreeProvisioningService {
           });
       }
 
-      await mkdir(worktreeBaseDir, { recursive: true });
+      await makeCopiesFolder(worktreeBaseDir);
       // The checks above took several git calls; what they checked must
       // still be there when the checkout starts.
       if (!(await repository.unchanged())) {

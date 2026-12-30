@@ -178,3 +178,38 @@ test('while the scheduler cannot be read the list still answers', async () => {
   expect(response.status).toBe(200);
   expect(await response.json()).toMatchObject({ data: { items: [] } });
 });
+
+test('automations that stand still are one thing that needs whoever can help, while it is true', async () => {
+  let since: string | undefined = '2026-12-27T08:00:00.000Z';
+  const app = createAttentionRoutes(
+    new AttentionProjectionService(
+      { list: async () => [] },
+      { listSessionReadModel: async () => [] } as never,
+      {} as never,
+    ),
+    {
+      viewerAutomationsStandStillSince: (c) =>
+        c.req.header('x-person') === 'ada' ? since : undefined,
+    },
+  );
+  const read = async (person: string) =>
+    (
+      (await (
+        await app.request('/', { headers: { 'x-person': person } })
+      ).json()) as { data: { items: unknown[]; needsYouCount: number } }
+    ).data;
+  expect(await read('ada')).toMatchObject({
+    needsYouCount: 1,
+    items: [
+      {
+        kind: 'notice',
+        title: "Automations aren't running",
+        updatedAt: since,
+        openHref: '/automations',
+      },
+    ],
+  });
+  expect(await read('ben')).toMatchObject({ needsYouCount: 0, items: [] });
+  since = undefined;
+  expect(await read('ada')).toMatchObject({ needsYouCount: 0, items: [] });
+});

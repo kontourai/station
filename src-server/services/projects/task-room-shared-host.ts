@@ -17,6 +17,7 @@ interface Host
     | 'owners'
     | 'access'
     | 'readBrief'
+    | 'planGiven'
     | 'review'
   > {
   room: ProjectTaskRoomRuntime;

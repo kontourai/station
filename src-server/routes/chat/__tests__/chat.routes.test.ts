@@ -664,7 +664,6 @@ describe('Chat Routes', () => {
         },
         appConfig: {
           systemPrompt: 'Global system prompt',
-          defaultMaxTurns: 9,
         },
         replaceTemplateVariables: (text: string) => text,
         framework: { createModel, createTempAgent },
@@ -713,6 +712,78 @@ describe('Chat Routes', () => {
       );
     },
   );
+
+  // A caller writes under a conversation id only if it may change that chat,
+  // decided before anything is prepared, stored or started; the refusal is
+  // the not-found of a chat that does not exist. A caller never names who a
+  // chat belongs to.
+  test('a conversation the caller may not change is not found, and nothing is prepared or started', async () => {
+    const asked: string[] = [];
+    const ctx = {
+      acpBridge: { hasAgent: () => false },
+      storageAdapter: { getProject: vi.fn() },
+      providerService: {
+        getLaunchabilityRevision: () => 0,
+        listProviderConnections: vi.fn(() => []),
+      },
+      configLoader: {
+        getProjectHomeDir: () => '/tmp/station-test-home',
+        getLaunchabilityRevision: () => 0,
+      },
+      appConfig: {},
+      replaceTemplateVariables: (text: string) => text,
+      framework: { createModel: vi.fn(), createTempAgent: vi.fn() },
+      modelCatalog: undefined,
+      activeAgents: new Map(),
+      getAgentConfigurationRevision: () => 0,
+      logger: { error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn() },
+      agentSpecs: new Map(),
+      memoryAdapters: new Map(),
+      mayWriteChatConversation: async ({
+        conversationId,
+      }: {
+        conversationId: string;
+      }) => {
+        asked.push(conversationId);
+        return conversationId !== 'someone-elses-chat';
+      },
+    };
+    const app = createChatRoutes(ctx as any);
+    const before = vi.mocked(prepareChatRequest).mock.calls.length;
+    const refused = await app.request('/missing/chat', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        input: 'ping',
+        options: { conversationId: 'someone-elses-chat' },
+      }),
+    });
+    expect(refused.status).toBe(404);
+    expect(await json(refused)).toEqual({
+      success: false,
+      error: 'Conversation not found',
+    });
+    expect(asked).toEqual(['someone-elses-chat']);
+    expect(vi.mocked(prepareChatRequest).mock.calls.length).toBe(before);
+
+    // Control: a chat the caller may change goes on (here to the unknown
+    // Agent's own not-found), and a caller's own `userId` is dropped.
+    const allowed = await app.request('/missing/chat', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        input: 'ping',
+        options: { conversationId: 'my-chat', userId: 'human:local:operator' },
+      }),
+    });
+    expect(await json(allowed)).toEqual({
+      success: false,
+      error: 'Agent not found',
+    });
+    expect(
+      vi.mocked(prepareChatRequest).mock.calls.at(-1)?.[0].options,
+    ).not.toHaveProperty('userId');
+  });
 
   test('returns 404 for unknown Agents and strips forged host-action provenance from direct chat options', async () => {
     const app = createChatRoutes({
@@ -1196,7 +1267,7 @@ describe('Chat Routes', () => {
         },
       } as any);
 
-      const response = await app.request('/default/chat', {
+      const response = await app.request('/station/chat', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ input: 'ping' }),
@@ -1246,7 +1317,7 @@ describe('Chat Routes', () => {
           execution: { modelConnectionId: 'ollama-local' },
         })),
       },
-      appConfig: { defaultMaxTurns: 9 },
+      appConfig: {},
       replaceTemplateVariables: (text: string) => text,
       framework: { createModel, createTempAgent },
       modelCatalog: undefined,
@@ -1660,7 +1731,7 @@ describe('Chat Routes: the managed engine allow list (#4515)', () => {
           },
         ]),
       },
-      appConfig: { defaultMaxTurns: 9 },
+      appConfig: {},
       replaceTemplateVariables: (text: string) => text,
       framework: { createModel, createTempAgent },
       modelCatalog: undefined,
@@ -1765,4 +1836,231 @@ describe('Chat Routes: the managed engine allow list (#4515)', () => {
     expect(JSON.stringify(body)).not.toContain('policy');
     expect(streamPrimaryAgentChat).not.toHaveBeenCalled();
   });
+});
+
+describe('a message arriving during an Agent reload', () => {
+  const reload = [
+    'same',
+    'changed',
+    'deleted',
+    'revoked',
+    'unclear',
+    'stop',
+    'timeout',
+  ];
+  const lookup = [
+    'same',
+    'adopted',
+    'explicit',
+    'prior adoption',
+    'changed',
+    'approval changed',
+    'revoked',
+    'still checking',
+    'stop',
+    'timeout',
+  ];
+  test.each([
+    ...reload.map((outcome) => ({ phase: 'reload', outcome })),
+    ...lookup.map((outcome) => ({ phase: 'first lookup', outcome })),
+    { phase: 'tool wait', outcome: 'revoked' },
+  ])(
+    'waits before preparation during $phase: $outcome',
+    async ({ phase, outcome }) => {
+      const assistant = phase === 'first lookup';
+      const key = assistant ? 'default' : 'writer';
+      const slug = assistant ? 'station' : 'writer';
+      const adopted =
+        assistant &&
+        [
+          'adopted',
+          'explicit',
+          'prior adoption',
+          'changed',
+          'approval changed',
+          'revoked',
+        ].includes(outcome);
+      const adoption = { connectionId: 'codex' };
+      let resume!: () => void;
+      const writer = new Promise<void>((resolve) => {
+        resume = resolve;
+      });
+      let reading = true;
+      let entered!: () => void;
+      const waiting = new Promise<void>((resolve) => {
+        entered = resolve;
+      });
+      const signal = new AbortController();
+      const agentSpecs = new Map(
+        assistant ? [] : [[key, { name: 'Writer', prompt: 'before' }]],
+      );
+      const activeAgents = new Map([[key, { id: 'old' }]]);
+      const app = createChatRoutes({
+        configLoader: { getLaunchabilityRevision: () => 0 },
+        providerService: {
+          getLaunchabilityRevision: () => 0,
+          listProviderConnections: () => [],
+        },
+        getAgentConfigurationRevision: () =>
+          reading ? (phase === 'reload' ? null : 0) : 2,
+        waitForAgentTools:
+          phase === 'tool wait'
+            ? () => {
+                entered();
+                return writer;
+              }
+            : undefined,
+        assistantEngineState: () => ({
+          undecided: reading || outcome === 'still checking',
+          choice: !reading && adopted ? 'codex' : undefined,
+          bound: !reading && adopted ? 'codex' : undefined,
+          adoption:
+            outcome === 'prior adoption' ||
+            (!reading && adopted && outcome !== 'explicit')
+              ? adoption
+              : undefined,
+          settings: {
+            defaultModel: '',
+            systemPrompt:
+              !reading && outcome === 'changed' ? 'after' : 'before',
+            defaultApprovalMode:
+              !reading && outcome === 'approval changed' ? 'never' : 'ask',
+          },
+        }),
+        settleBuiltinEngine: () => {
+          if (!assistant)
+            throw new Error('An unrelated Agent waited for the Assistant');
+          entered();
+          return writer;
+        },
+        mayWriteChatConversation: async () => {
+          if (reading) return true;
+          if (outcome === 'unclear') return { unclear: ['chat-1.json'] };
+          return outcome !== 'revoked';
+        },
+        agentConfigurationReload: () => {
+          if (phase !== 'reload') return undefined;
+          entered();
+          return reading ? writer : undefined;
+        },
+        activeAgents,
+        agentSpecs,
+        agentTools: new Map(),
+        memoryAdapters: new Map(),
+        logger: {
+          error: vi.fn(),
+          warn: vi.fn(),
+          info: vi.fn(),
+          debug: vi.fn(),
+        },
+      } as unknown as RuntimeContext);
+      streamPrimaryAgentChat
+        .mockClear()
+        .mockReturnValue(new Response('stream'));
+      vi.mocked(prepareChatRequest).mockClear();
+      if (outcome === 'timeout') vi.useFakeTimers();
+      try {
+        const response = app.request(`/${slug}/chat`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            input: 'Hello',
+            options: { conversationId: 'chat-1' },
+          }),
+          signal: signal.signal,
+        });
+        expect(
+          await Promise.race([
+            waiting.then(() => 'waiting'),
+            Promise.resolve(response).then(() => 'answered'),
+          ]),
+        ).toBe('waiting');
+        expect(prepareChatRequest).not.toHaveBeenCalled();
+        if (outcome === 'stop') signal.abort();
+        if (outcome === 'timeout') await vi.advanceTimersByTimeAsync(20_000);
+        if (outcome === 'stop' || outcome === 'timeout') {
+          const refused = await response;
+          expect(refused.ok).toBe(false);
+          if (outcome === 'timeout') {
+            expect(refused.status).toBe(409);
+            expect(await json(refused)).toMatchObject({
+              code: 'agents_refreshing',
+              error:
+                "Your agents aren't ready yet. This message wasn't sent. Try again shortly.",
+            });
+          }
+        }
+        reading = false;
+        if (adopted) activeAgents.delete(key);
+        else activeAgents.set(key, { id: 'current' });
+        if (outcome === 'deleted') {
+          agentSpecs.delete(key);
+          activeAgents.delete(key);
+        } else if (!assistant) {
+          agentSpecs.set(key, {
+            name: 'Writer',
+            prompt: outcome === 'changed' ? 'after' : 'before',
+          });
+        }
+        resume();
+        const result = await response;
+        if (outcome === 'same') {
+          expect(result.status).toBe(200);
+          expect(streamPrimaryAgentChat).toHaveBeenCalledOnce();
+          expect(streamPrimaryAgentChat).toHaveBeenCalledWith(
+            expect.objectContaining({ agent: activeAgents.get(key) }),
+          );
+        } else {
+          if (outcome === 'revoked') expect(result.status).toBe(404);
+          if (outcome === 'unclear') {
+            expect(result.status).toBe(409);
+            expect(await json(result)).toMatchObject({
+              success: false,
+              code: 'chat-owner-unreadable',
+              error: expect.stringContaining('chat-1.json'),
+            });
+          }
+          if (outcome === 'adopted') {
+            expect(result.status).toBe(409);
+            expect(await json(result)).toEqual({
+              success: false,
+              error: expect.stringContaining(
+                "POST /api/orchestration/chat with the current Environment and Agent 'station'",
+              ),
+            });
+          }
+          if (outcome === 'still checking') {
+            expect(result.status).toBe(409);
+            expect(await json(result)).toMatchObject({
+              code: 'agents_refreshing',
+              error:
+                "Your agents aren't ready yet. This message wasn't sent. Try again shortly.",
+            });
+          }
+          if (
+            [
+              'deleted',
+              'changed',
+              'explicit',
+              'prior adoption',
+              'approval changed',
+            ].includes(outcome)
+          ) {
+            expect(result.status).toBe(409);
+            expect(await json(result)).toMatchObject({
+              code: 'agent_configuration_changed',
+              error:
+                "Your agents changed just now, so this wasn't sent. Send it again.",
+            });
+          }
+          expect(prepareChatRequest).not.toHaveBeenCalled();
+          expect(streamPrimaryAgentChat).not.toHaveBeenCalled();
+        }
+      } finally {
+        reading = false;
+        resume();
+        vi.useRealTimers();
+      }
+    },
+  );
 });

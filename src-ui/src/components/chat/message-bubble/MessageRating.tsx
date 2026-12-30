@@ -3,13 +3,12 @@ import {
   useFeedbackRatingsQuery,
   useSaveFeedbackRatingMutation,
 } from '@kontourai/station-sdk';
-import { useCallback, useEffect, useState } from 'react';
+import { type ReactNode, useCallback, useEffect, useState } from 'react';
 import { isComposingKeyEvent } from '../../../lib/isComposingKeyEvent';
 import { requestTroubleshoot } from '../../../lib/troubleshootEvents';
 import { errorText } from '../../../utils/errorText';
-import { Button } from '../../Button';
 import { LazyBoundary } from '../../LazyBoundary';
-import { ErrorState } from '../../state';
+import { AttachedNotice, ErrorState } from '../../state';
 
 const loadRatedLearningAction = () =>
   import('../../../views/learning-review/LearningRecordActions').then(
@@ -60,6 +59,8 @@ interface MessageRatingProps {
   turnId?: string;
   sessionId?: string;
   projectSlug?: string;
+  /** The row's own words. A refused rating stands in their place. */
+  children?: ReactNode;
 }
 
 export function MessageRating({
@@ -70,6 +71,7 @@ export function MessageRating({
   turnId,
   sessionId,
   projectSlug,
+  children,
 }: MessageRatingProps) {
   const [saveError, setSaveError] = useState<unknown>();
   const [rating, setRating] = useState<RatingValue>(null);
@@ -136,6 +138,16 @@ export function MessageRating({
     ],
   );
 
+  // What is stored may differ from what this device last read, so look again.
+  const { refetch } = ratingsQuery;
+  const failed = useCallback(
+    (error: unknown) => {
+      setSaveError(error);
+      void refetch();
+    },
+    [refetch],
+  );
+
   const handleRate = useCallback(
     async (value: RatingValue) => {
       setSaveError(undefined);
@@ -147,7 +159,7 @@ export function MessageRating({
         try {
           await submitRating(newRating);
         } catch (error) {
-          setSaveError(error);
+          failed(error);
           setRating(previousRating);
         }
       } else {
@@ -156,12 +168,12 @@ export function MessageRating({
         try {
           await submitRating(newRating);
         } catch (error) {
-          setSaveError(error);
+          failed(error);
           setRating(previousRating);
         }
       }
     },
-    [rating, submitRating],
+    [failed, rating, submitRating],
   );
 
   const handleReasonSubmit = useCallback(async () => {
@@ -170,16 +182,17 @@ export function MessageRating({
       return;
     }
     const reason = reasonText.trim();
+    setSaveError(undefined);
     try {
       await submitRating(rating, reason);
       setSavedReason(reason);
     } catch (error) {
-      setSaveError(error);
+      failed(error);
       return;
     }
     setShowReasonInput(false);
     setReasonText('');
-  }, [rating, reasonText, submitRating]);
+  }, [failed, rating, reasonText, submitRating]);
 
   return (
     <>
@@ -251,16 +264,27 @@ export function MessageRating({
           </button>
         )}
       </span>
-      {saveError && (
+      {children && (
+        <AttachedNotice
+          className="message-action-bar__line"
+          notice={
+            saveError
+              ? {
+                  tone: 'warning',
+                  text: 'Rating not saved.',
+                  detail: errorText(saveError),
+                }
+              : null
+          }
+        >
+          {children}
+        </AttachedNotice>
+      )}
+      {!children && saveError && (
         <ErrorState
           variant="compact"
           title="Rating not saved"
           description={errorText(saveError)}
-          action={
-            <Button size="sm" onClick={() => void ratingsQuery.refetch()}>
-              Refresh ratings
-            </Button>
-          }
         />
       )}
       {turnId &&

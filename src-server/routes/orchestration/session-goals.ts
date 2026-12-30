@@ -3,6 +3,7 @@ import type { SessionReadAuthority } from '@kontourai/station-contracts/tenancy'
 import { type Context, Hono } from 'hono';
 import type { ProviderAdapterShape } from '../../providers/adapter-shape.js';
 import { readBoundedRequestBody } from '../../security/bounded-request-body.js';
+import { isNarrowedDeviceRequest } from '../../security/narrowed-operator-device.js';
 import { getRuntimeAuthenticatedRequestPrincipal } from '../../security/runtime-request-security.js';
 import { stationControlRequestAuthority } from '../../security/station-control-request-authority.js';
 import type { OrchestrationService } from '../../services/orchestration/orchestration-service.js';
@@ -12,7 +13,7 @@ import { isNonPersonCaller } from '../plugins/plugin-person-approval.js';
 export function createSessionGoalRoutes(deps: {
   orchestration: Pick<
     OrchestrationService,
-    'canUserReadSession' | 'canUserMutateSession'
+    'canUserReadSession' | 'canUserMutateSession' | 'canUserEndSession'
   > & {
     liveSessionGoalAdapter(
       id: string,
@@ -31,17 +32,20 @@ export function createSessionGoalRoutes(deps: {
     !isNonPersonCaller(request);
   const unavailable = (c: Context) =>
     c.json({ success: false, error: 'Session goals unavailable' }, 404);
-  const access = (request: Request, id: string) => {
+  const access = (request: Request, id: string, ending = false) => {
     const authority = deps.authority(request);
     return {
       current: () => deps.current(request),
       canRead: () => deps.orchestration.canUserReadSession(id, authority),
       canControl: () =>
         person(request) &&
-        deps.orchestration.canUserMutateSession(
+        deps.orchestration[
+          ending ? 'canUserEndSession' : 'canUserMutateSession'
+        ](
           id,
           authority.userId,
           authority.tenantExecutionContext,
+          isNarrowedDeviceRequest(request),
         ),
     };
   };
@@ -72,7 +76,13 @@ export function createSessionGoalRoutes(deps: {
     if (!command)
       return c.json({ success: false, error: 'Invalid goal command' }, 400);
     const id = c.req.param('threadId');
-    const data = await goals.control(id, command, access(c.req.raw, id));
+    const ending =
+      command.operation === 'pause' || command.operation === 'clear';
+    const data = await goals.control(
+      id,
+      command,
+      access(c.req.raw, id, ending),
+    );
     return data ? c.json({ success: true, data }) : unavailable(c);
   });
   return app;

@@ -136,6 +136,11 @@
     font-size: var(--st-title);
   }
 
+  /* The buttons start at the left here, and so does what they say. */
+  .page__header .page__actions > .settled-outcome {
+    inset-inline: 0 auto;
+  }
+
   .page__actions:has(> .action-overflow__trigger--primary),
   .page__actions > .action-overflow__trigger--primary {
     width: 100%;
@@ -269,4 +274,12 @@
 }
 .page-frame--workspace .page__header-text {
   min-width: 0;
+}
+/* A Task's title and its controls are two rows on a phone. Their place is kept
+   while the Task loads, so the page below does not drop when they arrive. */
+@media (max-width: 768px), (max-height: 540px) and (pointer: coarse) {
+  .page-frame--workspace .page__header {
+    align-items: flex-start;
+    min-block-size: calc(2 * var(--st-touch) + var(--k-space-1));
+  }
 }

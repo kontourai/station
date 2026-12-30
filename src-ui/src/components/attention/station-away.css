@@ -1,0 +1,29 @@
+.while-away {
+  position: relative;
+}
+
+/* The buttons keep their room; only the words in it are seen. */
+.while-away[data-away] > :not(.while-away__note) {
+  visibility: hidden;
+}
+
+.while-away__note {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-end: 0;
+  display: grid;
+  align-content: center;
+  /* One line where there is room beside the buttons' own. */
+  inline-size: max-content;
+  max-inline-size: max(100%, 100cqi - 5rem);
+  color: var(--k-text-muted);
+  font-size: var(--k-text-sm);
+  line-height: var(--k-leading-tight);
+  text-align: end;
+  text-wrap: balance;
+}
+
+/* In an answer's box the words keep the distance its text has. */
+.input-reply .while-away__note {
+  padding-inline-end: var(--k-space-2);
+}

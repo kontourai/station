@@ -46,7 +46,7 @@ const CLEANED = [
   'components/modals/NewProjectModal.css',
   'components/voice/VoiceOrb.css',
   'components/voice/VoicePill.css',
-  'pages/NotificationsPage.css',
+  'pages/inbox/InboxPage.css',
   'views/PluginManagementView.css',
   'views/ProjectPage.css',
   'views/ProjectSettingsView.css',

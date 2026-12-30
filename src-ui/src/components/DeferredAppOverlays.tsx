@@ -4,14 +4,16 @@
  * native host retains pending tray, notification and activity clicks
  * until their listeners subscribe.
  */
+import { AfterFirstView } from '../app-shell/AfterFirstView';
 import { usePlatformProfile } from '../platform/PlatformProfileContext';
-import { LazyBoundary } from './LazyBoundary';
+import { LazyBoundary, noCard } from './LazyBoundary';
 import { NotificationStationOpener } from './notifications/NotificationStationOpener';
 import { RemoteSessionReaderHost } from './remote-session/RemoteSessionReaderHost';
 import { ReportProblemHost } from './report-problem/ReportProblemHost';
 import { SchedulerJobDialogHost } from './scheduler/SchedulerJobDialogHost';
 import { TroubleshootHost } from './troubleshoot/TroubleshootHost';
 
+const loadWaitingStarts = () => import('./home/WaitingStarts');
 const loadNativeAppListeners = () => import('./NativeAppListeners');
 
 export default function DeferredAppOverlays() {
@@ -23,12 +25,16 @@ export default function DeferredAppOverlays() {
       <SchedulerJobDialogHost />
       <RemoteSessionReaderHost />
       <NotificationStationOpener />
-      {isTauri && (
+      <AfterFirstView>
         <LazyBoundary
-          load={loadNativeAppListeners}
+          load={loadWaitingStarts}
+          unavailable={noCard}
           componentProps={{}}
           pending={null}
         />
+      </AfterFirstView>
+      {isTauri && (
+        <LazyBoundary load={loadNativeAppListeners} componentProps={{}} quiet />
       )}
     </>
   );

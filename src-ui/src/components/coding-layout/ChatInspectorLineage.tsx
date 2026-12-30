@@ -10,6 +10,8 @@ import {
 } from '@kontourai/station-sdk';
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
+import { useModelName } from '../../contexts/ModelNameContext';
+import { modelIdLabels } from '../../utils/modelCapabilities';
 import { Button } from '../Button';
 import { ChoiceMenu } from '../ChoiceMenu';
 import { foldTranscriptChildren } from '../chat/transcriptChildProjection';
@@ -47,8 +49,15 @@ export function InspectorLineage({
   label,
   lineage,
   history,
+  elsewhere = false,
 }: {
   label: string;
+  /**
+   * Details lists delegated work under Delegated and engine history under
+   * Usage; its Lineage keeps only what those cannot show (parent, side
+   * chats, model switches).
+   */
+  elsewhere?: boolean;
   lineage?: {
     parent?: string;
     children: readonly string[];
@@ -58,9 +67,12 @@ export function InspectorLineage({
   history: ReturnType<typeof useChatInspectorLineage>;
 }) {
   const events = history.data?.events;
-  const work = [...foldTranscriptChildren(events).values()].filter(
-    ({ item }) => childWorkKindOf(item) === 'agent',
-  );
+  const modelName = useModelName();
+  const work = elsewhere
+    ? []
+    : [...foldTranscriptChildren(events).values()].filter(
+        ({ item }) => childWorkKindOf(item) === 'agent',
+      );
   const turns = new Map<string, string>();
   const modelSwitches =
     events?.flatMap(({ event }) => {
@@ -73,9 +85,14 @@ export function InspectorLineage({
         ? [{ before: previous, model, event }]
         : [];
     }) ?? [];
+  const nameOf = modelIdLabels(
+    modelSwitches.flatMap(({ before, model }) => [before, model]),
+    modelName,
+  );
   const hasSessions =
-    (history.data?.sessionLineage?.length ?? 0) > 1 ||
-    !!history.data?.handoffs?.length;
+    !elsewhere &&
+    ((history.data?.sessionLineage?.length ?? 0) > 1 ||
+      !!history.data?.handoffs?.length);
 
   if (
     !history.isLoading &&
@@ -103,11 +120,11 @@ export function InspectorLineage({
           </Button>
         </div>
       )}
-      <EngineHistory history={history} />
+      {!elsewhere && <EngineHistory history={history} />}
       <ul className="chat-inspector__list">
         {modelSwitches.map(({ before, model, event }) => (
-          <li key={event.eventId}>
-            {before} → {model}
+          <li key={event.eventId} title={`${before} → ${model}`}>
+            {nameOf(before)} → {nameOf(model)}
           </li>
         ))}
         {work.map(({ item }) => (
@@ -166,6 +183,13 @@ function SessionHistory({
 }) {
   const [page, setPage] = useState(0);
   const handoffs = data.handoffs ?? [];
+  const modelName = useModelName();
+  const nameOf = modelIdLabels(
+    handoffs.flatMap(({ targetModelId }) =>
+      targetModelId ? [targetModelId] : [],
+    ),
+    modelName,
+  );
   // Older hosts supply handoffs without the full session list. Keep the
   // original session visible without guessing its engine from today's pick.
   const sessions: NonNullable<typeof data.sessionLineage> =
@@ -213,10 +237,9 @@ function SessionHistory({
             const provider = session.provider ?? handoff?.targetProvider;
             const engine =
               provider && (engineDisplayLabel(provider) ?? provider);
-            const agent =
-              session.agentDisplayName ??
-              session.agentSlug ??
-              handoff?.targetAgentId;
+            // Only the recorded display name: an Agent's slug is internal,
+            // and a session without one shows the gap.
+            const agent = session.agentDisplayName;
             const current = session.sessionId === data.currentSessionId;
             return (
               <li
@@ -230,10 +253,15 @@ function SessionHistory({
                   fallback={<EngineGlyph />}
                 />
                 <div>
-                  <strong>{engine || 'Unknown engine'}</strong>
-                  {current && <span> · Current</span>}
-                  <div>
-                    {[agent !== engine && agent, handoff?.targetModelId]
+                  <p>
+                    <strong>{engine || 'Unknown engine'}</strong>
+                    {current && ' · Current'}
+                  </p>
+                  <div title={handoff?.targetModelId}>
+                    {[
+                      agent !== engine && agent,
+                      handoff?.targetModelId && nameOf(handoff.targetModelId),
+                    ]
                       .filter(Boolean)
                       .join(' · ')}
                   </div>

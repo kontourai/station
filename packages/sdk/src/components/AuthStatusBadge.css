@@ -37,6 +37,33 @@
   color: var(--text-secondary, #9ca3af);
 }
 
+.auth-badge--waiting {
+  gap: var(--k-space-2, 8px);
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  color: var(--text-secondary, #9ca3af);
+  cursor: default;
+}
+
+/* An app's name can be long: it gives way, never the button beside it. */
+.auth-badge__waiting {
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.auth-badge__again {
+  flex: none;
+  padding: 0;
+  border: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
 .auth-badge__dot {
   width: 6px;
   height: 6px;

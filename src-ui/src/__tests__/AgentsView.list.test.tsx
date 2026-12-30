@@ -62,7 +62,9 @@ vi.mock('@kontourai/station-sdk', () => ({
       },
     ],
   }),
-  useIntegrationsQuery: () => ({}),
+  useIntegrationsQuery: () => ({
+    data: [{ id: 'calendar', displayName: 'Calendar', enabled: false }],
+  }),
 }));
 vi.mock('@kontourai/station-sdk/engine-accounts', () => ({
   useEngineAccountsQuery: () => ({}),
@@ -142,8 +144,15 @@ test('lists your agents first, each with what it runs on', () => {
       .getAllByRole('link')
       .map((link) => link.textContent),
   ).toEqual(['A reviewer', 'Writer']);
+  const route = within(yourAgents)
+    .getByRole('link', { name: 'Writer' })
+    .closest('.page-row') as HTMLElement;
+  for (const label of ['Station', 'Fixture provider', 'Fixture model'])
+    expect(within(route).getByText(label)).toBeTruthy();
   expect(
-    within(yourAgents).getByText('Station · Fixture provider · Fixture model'),
+    within(route)
+      .getByText('Fixture model')
+      .querySelector('.brand-icon:not([data-brand-key]) svg'),
   ).toBeTruthy();
   expect(
     within(readyMade)
@@ -191,8 +200,11 @@ test('Runs on shows the external engine without an ignored legacy model', () => 
     .getByRole('link', { name: 'Writer' })
     .closest('.page-row') as HTMLElement;
   expect(
-    within(row).getByText(/Fixture Claude · Claude subscription/),
+    within(row)
+      .getByText('Fixture Claude')
+      .querySelector('[data-brand-key="claude"]'),
   ).toBeTruthy();
+  expect(within(row).getByText('Claude subscription')).toBeTruthy();
   expect(within(row).queryByText(/Inactive legacy model/)).toBeNull();
 });
 
@@ -225,4 +237,67 @@ test('restores a hidden refresh warning when the retained Agents read changes', 
   rerender(ui());
   expect(screen.getByText("Couldn't refresh agents")).toBeTruthy();
   expect(screen.queryByRole('button', showAgain)).toBeNull();
+});
+
+test('keeps supplied app artwork and shows an explicit brand only once per row', () => {
+  renderList([
+    {
+      ...writer,
+      engineId: 'acp',
+      engineDisplayName: 'Local editor',
+      icon: '✍️',
+      engineIcon: '🔧',
+    },
+    {
+      ...writer,
+      slug: agentId('checker'),
+      name: 'Checker',
+      engineId: 'claude',
+      icon: 'brand:claude',
+      execution: {
+        agentConnectionId: engineConnectionId('fixture-claude'),
+        modelId: 'claude-sonnet-4-6',
+      },
+    },
+  ]);
+  const row = screen
+    .getByRole('link', { name: 'Writer' })
+    .closest('.page-row') as HTMLElement;
+  expect(within(row).getByText('✍️')).toBeTruthy();
+  expect(within(row).getByText('Local editor').textContent).toContain('🔧');
+  const checker = screen
+    .getByRole('link', { name: 'Checker' })
+    .closest('.page-row') as HTMLElement;
+  expect(checker.querySelectorAll('[data-brand-key="claude"]')).toHaveLength(1);
+  expect(
+    checker.querySelector('.page-row__icon [data-brand-key="claude"]'),
+  ).toBeTruthy();
+});
+
+test('uses the short description unless there are issues and never substitutes instructions', () => {
+  renderList([
+    { ...writer, description: '  Reviews changes.  ' },
+    {
+      slug: agentId('reviewer'),
+      name: 'Reviewer',
+      description: 'Hidden while blocked',
+      available: false,
+      unavailableReason: 'Connect the engine.',
+      toolsConfig: { mcpServers: ['calendar'] },
+    },
+    {
+      slug: agentId('planner'),
+      name: 'Planner',
+      description: ' ',
+      prompt: 'Private instructions',
+    },
+  ]);
+  expect(screen.getByText('Reviews changes.').textContent).toBe(
+    'Reviews changes.',
+  );
+  expect(
+    screen.queryByText(/Hidden while blocked|Private instructions/),
+  ).toBeNull();
+  expect(screen.getByText('Connect the engine.')).toBeTruthy();
+  expect(screen.getByText('Calendar is turned off')).toBeTruthy();
 });

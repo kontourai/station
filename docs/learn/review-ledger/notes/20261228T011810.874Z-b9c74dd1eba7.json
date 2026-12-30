@@ -1,0 +1,13 @@
+{
+  "revision": "ca600ed65f169109496f4d76248d76f06d15eaa6",
+
+  "notes": [
+    {"path":"docs/design/motion.md","note":"Searched this page for the gallery capture and for scrolling: what it says about motion and reduced motion is unchanged. The capture now moves one line of a Project's repositories to the middle of the phone's page before it measures it; no picture, name or viewport changes.","inputs":["docs/design/motion.md","tests/screenshots.spec.ts"]},
+
+    {"path":"docs/guides/testing.md","note":"Read the passages on the gallery: how it is started, its baseline and its workflows are as described. The capture now moves one line of a Project's repositories to the middle of the phone's page before it measures it; no picture, name or viewport changes.","inputs":["docs/guides/testing.md","tests/screenshots.spec.ts"]},
+
+    {"path":"docs/reference/shared.md","note":"Read the passages on dialogs and on the Gallery's seed: both hold. The capture now moves one line of a Project's repositories to the middle of the phone's page before it measures it; no picture, name or viewport changes.","inputs":["docs/reference/shared.md","tests/screenshots.spec.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Read the passage on the gallery's pictures: this change doesn't touch them. The capture now moves one line of a Project's repositories to the middle of the phone's page before it measures it; no picture, name or viewport changes. The passage still names pictures the gallery no longer takes since the Privacy page; the sentence is corrected in the next change.","inputs":["docs/reference/usage-telemetry.md","tests/screenshots.spec.ts"]}
+  ]
+}

@@ -1,0 +1,21 @@
+{
+  "revision": "8142f635bb10db560e66cd8daa19924f8da9092d",
+
+  "notes": [
+    {"path":"docs/guides/testing.md","note":"Read the rewritten section on Tool: Browser specs against browser-specs.yml and browser-specs-by-hand.mjs: the command, three Linux machines, giving way, the results, seven days of artifacts, what is left out, 35 minutes for a part. The ten files and ten minutes come from the trials of 27 December.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"docs/guides/code-quality.md","note":"Only the section on browser specs started by hand was rewritten. The sections the citing pages link are unchanged.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"docs/strategy/daily-driver-qualification.md","note":"Only the section on browser specs started by hand was rewritten. The sections the citing pages link are unchanged.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"scripts/AGENTS.md","note":"Only the section on browser specs started by hand was rewritten. The sections the citing pages link are unchanged.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"scripts/README.md","note":"Only the section on browser specs started by hand was rewritten. The sections the citing pages link are unchanged.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"src-server/AGENTS.md","note":"Only the section on browser specs started by hand was rewritten. The sections the citing pages link are unchanged.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Only the section on browser specs started by hand was rewritten. The sections the citing pages link are unchanged.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"tests/AGENTS.md","note":"Only the section on browser specs started by hand was rewritten. The sections the citing pages link are unchanged.","inputs":["docs/guides/testing.md"]}
+  ]
+}

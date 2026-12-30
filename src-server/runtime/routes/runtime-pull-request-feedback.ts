@@ -218,7 +218,7 @@ export interface PullRequestFeedbackRuntimeDeps {
   };
   access: Omit<
     PullRequestFeedbackRouteAccess,
-    'enabled' | 'isPerson' | 'mayContinue'
+    'enabled' | 'isPerson' | 'mayContinue' | 'mayEnd'
   >;
   logger: {
     warn(message: string, meta?: Record<string, unknown>): void;
@@ -758,6 +758,8 @@ export function composePullRequestFeedbackRuntime(
     isPerson: requestIsPerson,
     mayContinue: (conversationId: string, userId: string) =>
       inbox.mayContinue(conversationId, userId),
+    mayEnd: (conversationId: string, userId: string) =>
+      inbox.mayEnd(conversationId, userId),
   };
   // Assigned below; delivery settles notices after each run through it.
   let attentionSources: () => PullRequestFeedbackAttentionSource[] = () => [];
@@ -959,6 +961,7 @@ export function composePullRequestFeedbackRuntime(
     session,
     mayContinue: (conversationId, userId) =>
       inbox.mayContinue(conversationId, userId),
+    mayEnd: (conversationId, userId) => inbox.mayEnd(conversationId, userId),
     title: (conversationId) =>
       eventStore.conversationTitle(lineage(conversationId)),
     headReview: (prKey) => headReview.view(prKey),

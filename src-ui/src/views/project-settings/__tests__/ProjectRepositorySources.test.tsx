@@ -18,6 +18,11 @@ import {
 } from '@testing-library/react';
 import { afterEach, expect, test, vi } from 'vitest';
 import { stationQueryDefaults } from '../../../lib/queryDefaults';
+
+vi.mock('../../../contexts/NavigationContext', () => ({
+  useNavigation: () => ({ navigate: vi.fn() }),
+}));
+
 import { ProjectRepositorySources } from '../ProjectRepositorySources';
 
 const clients: QueryClient[] = [];
@@ -235,6 +240,11 @@ test('repository links lead the cards, chat placement is plain, and access belon
   ).toBeTruthy();
   fireEvent.click(within(station).getByText('Checkout and access details'));
   await within(station).findByText('checkout-owner');
+  expect(
+    within(station)
+      .getByRole('link', { name: 'Manage the GitHub sign-in' })
+      .getAttribute('href'),
+  ).toBe('/customize/engines');
   expect(within(station).getByText('Signed in')).toBeTruthy();
   expect(
     within(station).getByRole('region', {

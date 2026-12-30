@@ -24,7 +24,7 @@ import { beforeEach, describe, expect, test, vi } from 'vitest';
  * at any other mutation — reject instead of approve, a diff-comment delete,
  * a hand-rolled `useMutation` — fails here.
  *
- * It drives the real `NotificationsPage`, not `AttentionCard` in isolation:
+ * It drives the real `InboxPage`, not `AttentionCard` in isolation:
  * the item has to survive the page's pending filter and its section
  * rendering to reach a button at all.
  */
@@ -45,7 +45,12 @@ vi.mock('../contexts/ProjectsContext', () => ({
   useProjects: () => ({ projects: [] }),
 }));
 
-vi.mock('@kontourai/station-sdk', () => ({
+// What is running has its own tests (`WorkingNow.test.tsx`).
+vi.mock('../views/home/useHomeViewModel', () => ({
+  useHomeViewModel: () => ({ workItems: [], workFacts: new Map() }),
+}));
+vi.mock('@kontourai/station-sdk', async (original) => ({
+  ...(await original<typeof import('@kontourai/station-sdk')>()),
   // The page's For you section (#4799): this reader has no mentions.
   usePersonNotificationsQuery: () => ({
     data: [],
@@ -54,7 +59,13 @@ vi.mock('@kontourai/station-sdk', () => ({
   }),
   useMarkPersonNotificationReadMutation: () => ({ mutateAsync: vi.fn() }),
   useNotificationsQuery: () => ({ data: [], error: null, isLoading: false }),
-  useAttentionQuery: () => ({ data: attention, isLoading: false }),
+  useAttentionQuery: () => ({
+    data: attention,
+    isLoading: false,
+    refetch: vi.fn(async () => undefined),
+  }),
+  useSchedulerJobs: () => ({ data: [], isPending: false, isLoading: false }),
+  useConversationInventoryQuery: () => ({ data: [] }),
   useDevicePresentation: () => undefined,
   useFeaturePreviewsQuery: () => ({ data: snoozePreviews }),
   useSnoozeAttentionItemMutation: () => ({
@@ -125,7 +136,7 @@ vi.mock('../contexts/NavigationContext', () => ({
 }));
 
 import { ACKNOWLEDGE_ATTENTION_ACTION } from '../components/attention/notificationRowActions';
-import { NotificationsPage } from '../pages/NotificationsPage';
+import { InboxPage } from '../pages/inbox/InboxPage';
 
 const now = '2026-09-13T12:00:00.000Z';
 
@@ -137,12 +148,12 @@ function proposedChangeItem(): ProposedChangeAttentionItem {
     body: 'modify from claude',
     createdAt: now,
     updatedAt: now,
-    projectSlug: 'campfit',
+    projectSlug: 'orchard',
     path: 'src/index.ts',
     contentKind: 'code',
     sourceRuntime: 'claude',
-    openHref: '/projects/campfit/layouts/review?change=change-1',
-    source: { proposedChangeId: 'change-1', projectSlug: 'campfit' },
+    openHref: '/projects/orchard/layouts/review?change=change-1',
+    source: { proposedChangeId: 'change-1', projectSlug: 'orchard' },
   };
 }
 
@@ -154,12 +165,12 @@ function gateReviewItem(): GateReviewAttentionItem {
     body: '2 awaiting a decision · flow:build#7',
     createdAt: now,
     updatedAt: now,
-    projectSlug: 'campfit',
+    projectSlug: 'orchard',
     pendingDecisions: 2,
-    openHref: '/projects/campfit/layouts/review?review=review-session-1',
+    openHref: '/projects/orchard/layouts/review?review=review-session-1',
     source: {
       reviewSessionRef: 'review-session-1',
-      projectSlug: 'campfit',
+      projectSlug: 'orchard',
       workflowSubjectRef: 'flow:build#7',
     },
   };
@@ -168,7 +179,7 @@ function gateReviewItem(): GateReviewAttentionItem {
 function renderPage() {
   return render(
     <QueryClientProvider client={new QueryClient()}>
-      <NotificationsPage />
+      <InboxPage onNavigate={vi.fn()} />
     </QueryClientProvider>,
   );
 }
@@ -236,7 +247,7 @@ describe('deciding review work from the attention inbox', () => {
       within(row)
         .getByRole('link', { name: 'Open review' })
         .getAttribute('href'),
-    ).toBe('/projects/campfit/layouts/review?review=review-session-1');
+    ).toBe('/projects/orchard/layouts/review?review=review-session-1');
     // The Review page makes no mutation for these sessions either; an
     // Approve-shaped button here would claim an authority this surface and
     // that one both lack.
@@ -279,7 +290,7 @@ describe('deciding review work from the attention inbox', () => {
       unavailableSources: [
         {
           source: 'gate-reviews',
-          projectSlug: 'campfit',
+          projectSlug: 'orchard',
           reason: 'workspace-unreadable',
         },
       ],
@@ -287,7 +298,7 @@ describe('deciding review work from the attention inbox', () => {
     renderPage();
 
     const alert = screen.getByRole('alert');
-    expect(alert.textContent).toContain('campfit (workspace-unreadable)');
+    expect(alert.textContent).toContain('orchard (workspace-unreadable)');
     expect(alert.textContent).toContain('may be incomplete');
     expect(screen.queryByText('Nothing needs you')).toBeNull();
   });
@@ -306,6 +317,6 @@ describe('deciding review work from the attention inbox', () => {
       within(attentionRow('src/index.ts'))
         .getByRole('link', { name: 'Open in review' })
         .getAttribute('href'),
-    ).toBe('/projects/campfit/layouts/review?change=change-1');
+    ).toBe('/projects/orchard/layouts/review?change=change-1');
   });
 });

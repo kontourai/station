@@ -50,6 +50,7 @@ vi.mock('../hooks/useActiveChatSessions', () => ({
 vi.mock('../hooks/useKeyboardShortcut', () => ({
   useKeyboardShortcut: vi.fn(),
   useShortcutDisplay: () => '⌘,',
+  useShortcutDisplayLookup: () => () => '⌘,',
 }));
 vi.mock('../utils/execution', () => ({
   resolveAgentExecution: () => ({ provider: 'station-agent' }),

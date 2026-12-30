@@ -3,7 +3,8 @@
 [Daily-driver baseline](../../.github/workflows/daily-driver.yml) runs weekly
 on Tuesdays at 05:17 UTC. Run it manually in Actions to check one revision.
 The workflow retains the three qualification reports, first-run measurement
-and completed review screenshots for 30 days. It also checks the
+and completed review screenshots for 30 days. It also checks a clean first
+start, the
 [combined-preview journey](../guides/testing.md#combined-preview-journey),
 mobile navigation, the left panel, skill import, monitoring, automation saves,
 plugin recovery, connection setup, browser pairing, access decisions, history, held messages,
@@ -29,6 +30,11 @@ short and ten-minute recordings made by macOS speech synthesis. It requires
 the download and both transcription records, so a skipped test fails the job.
 A separate [packaged WebView check](../guides/native-shell-verification.md#what-can-run-today)
 also verifies that an install key survives restart and is removed afterward.
+
+Started by hand with **Check only the packaged macOS app's start**, the workflow
+runs none of these. It opens the
+[packaged app's Home and late pages](../guides/native-shell-verification.md#the-packaged-apps-start)
+instead.
 
 For a billable OpenAI Realtime check, configure `STATION_REALTIME_SMOKE_KEY`
 and select `live_voice` when running the workflow on main. Only that step

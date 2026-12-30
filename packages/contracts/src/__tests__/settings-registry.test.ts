@@ -318,10 +318,6 @@ describe('APP_SETTINGS_REGISTRY completeness', () => {
         // Confirmed against `requestChatLogRead` in runtime-routes.ts
         // (`=== true`) — absent is off.
         'chatServerLogApproval',
-        // Confirmed against `resolveProjectCheckoutStaleThresholds`, which
-        // falls through to 50 commits and 3 days.
-        'checkoutStaleAfterCommits',
-        'checkoutStaleAfterDays',
         // Confirmed against `claudeArtifactsSpawnEnv` (`=== true`) in
         // claude-adapter.ts — absent is off.
         'claudeArtifactsEnabled',
@@ -367,7 +363,6 @@ describe('APP_SETTINGS_REGISTRY completeness', () => {
         // (`=== true`) — absent is off.
         'conversationRetention',
         'defaultChatFontSize',
-        'defaultMaxTurns',
         // #2144 slice 2: confirmed against `resolveWorkspaceIsolationMode`
         // — every reader falls through to 'shared'.
         'defaultWorkspaceIsolation',
@@ -400,6 +395,8 @@ describe('APP_SETTINGS_REGISTRY completeness', () => {
         // station-runtime.ts (`=== true`) — absent is off.
         'stationDefaultTools',
         'surfaceTrustFromVeritasEvidence',
+        // An absent shared prompt adds no instructions to the agent's own.
+        'systemPrompt',
         'telemetryEnabled',
         'telemetryTier',
         // #3994: confirmed against `resolveTerminalRetention`, which falls

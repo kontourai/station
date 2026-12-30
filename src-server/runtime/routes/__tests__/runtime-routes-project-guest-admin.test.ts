@@ -34,6 +34,7 @@
  * No paid models, no mail: invitations are single-use links (`email:
  * null`), acceptance travels the real `accept-invitation` route.
  */
+
 import crypto from 'node:crypto';
 import {
   existsSync,
@@ -45,9 +46,16 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve, sep } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import { S3Client } from '@aws-sdk/client-s3';
+import { PUBLIC_DEVICE_PAIRING_UI_BOOTSTRAP_PATH } from '@kontourai/station-contracts';
 import { engineConnectionId } from '@kontourai/station-contracts/agent-identity';
-import type { DevicePairingAccessRequestResponse } from '@kontourai/station-contracts/environment-security';
+import { UNKNOWN_CLIENT_ORIGIN } from '@kontourai/station-contracts/client-origin';
+import {
+  type DevicePairingAccessRequestResponse,
+  STATION_CALLER_HEADER,
+} from '@kontourai/station-contracts/environment-security';
+import { SSE_PLANNED_RECONNECT_EVENT } from '@kontourai/station-contracts/http';
 import type { AccountSharingSettingView } from '@kontourai/station-contracts/local-accounts';
 import { humanPrincipal } from '@kontourai/station-contracts/principal';
 import type { ProjectMembershipScope } from '@kontourai/station-contracts/project-membership';
@@ -56,15 +64,22 @@ import { resolveStationRoot } from '@kontourai/station-shared/runtime-path-resol
 import { Hono } from 'hono';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import {
+  accountConflict,
+  otherPersonsDevice,
+} from '../../../../tests/helpers/account-replies.js';
+import {
   createGateTestRegistry,
   GateTestAdapter,
 } from '../../../__test-utils__/orchestration-gate-test-harness.js';
 import { readJson } from '../../../__test-utils__/read-json.js';
 import { SoftwareAuthenticator } from '../../../__test-utils__/software-authenticator.js';
 import { readStreamUntil } from '../../../__test-utils__/sse-helpers.js';
+import { removeTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { FileStorageAdapter } from '../../../domain/file-storage-adapter.js';
 import { KnowledgeStoreProvider } from '../../../knowledge-store/knowledge-store-provider.js';
+import { EXTERNAL_SURFACE_CAPABILITY_TABLE } from '../../../security/pairing-route-scopes.js';
 import { resolveStationBrowserOrigins } from '../../../security/station-browser-origins.js';
+import { LaunchabilityRevision } from '../../../services/connections/launchability-revision.js';
 import { ConsentChannelService } from '../../../services/consent/consent-channel.js';
 import { FeaturePreviewRegistry } from '../../../services/feature-previews/feature-preview-registry.js';
 import { createApplicationSessionRuntime } from '../../../services/identity/application-session-runtime.js';
@@ -74,6 +89,7 @@ import { loadLocalAccounts } from '../../../services/identity/local-account-runt
 import { OperatorPasskeyEnrollmentService } from '../../../services/identity/operator-passkey-enrollment.js';
 import { LazyOperatorPasskeyRegistry } from '../../../services/identity/operator-passkey-registry.js';
 import { OperatorSessionService } from '../../../services/identity/operator-sessions.js';
+import { LOCAL_OPERATOR_PRINCIPAL_ID } from '../../../services/identity/principal-resolver.js';
 import { EventBus } from '../../../services/orchestration/event-bus.js';
 import { EventStore } from '../../../services/orchestration/event-store.js';
 import { OrchestrationService } from '../../../services/orchestration/orchestration-service.js';
@@ -95,6 +111,8 @@ import {
   INTERNAL_API_TOKEN_HEADER,
   INTERNAL_INGRESS_IDENTITY_HEADER,
 } from '../../../utils/internal-api-token.js';
+import { STATION_OWNER_ONLY_SIGNED_IN } from '../../bootstrap/account-bound-device-gate.js';
+import { PLANNED_STREAM_LIFETIME_MS } from '../../bootstrap/planned-stream-end.js';
 import { createConsentApp } from '../../consent/consent-listener.js';
 import {
   configureRuntimeRoutes as configureRuntimeRoutesProduction,
@@ -121,6 +139,31 @@ vi.mock('../runtime-route-support.js', async (importOriginal) => {
     createRuntimeSystemRouteDeps: () => runtimeSupportStub,
   };
 });
+
+// The gate for other people closes most addresses before their route. Held
+// open here, the routes show what they refuse by themselves.
+const personGate = vi.hoisted(() => ({ open: false }));
+vi.mock(
+  '../../bootstrap/account-bound-device-gate.js',
+  async (importOriginal) => {
+    const actual =
+      await importOriginal<
+        typeof import('../../bootstrap/account-bound-device-gate.js')
+      >();
+    return {
+      ...actual,
+      installPersonGate: (
+        app: Parameters<typeof actual.installPersonGate>[0],
+        deps: Parameters<typeof actual.installPersonGate>[1],
+      ) =>
+        actual.installPersonGate(app, {
+          ...deps,
+          personHeldToProjects: async (request) =>
+            !personGate.open && (await deps.personHeldToProjects(request)),
+        }),
+    };
+  },
+);
 
 function deepCallable(): unknown {
   return new Proxy(() => undefined, {
@@ -316,6 +359,7 @@ describe('project guest administration over the production composition', () => {
   const agentClosers: (() => Promise<void>)[] = [];
   const fixtureClosers: (() => void | Promise<void>)[] = [];
   afterEach(async () => {
+    personGate.open = false;
     for (const close of roomClosers.splice(0)) await close();
     for (const close of agentClosers.splice(0)) await close();
     for (const close of fixtureClosers.splice(0).reverse()) await close();
@@ -327,8 +371,7 @@ describe('project guest administration over the production composition', () => {
     else process.env.ALLOWED_ORIGINS = ambientOrigins;
     vi.restoreAllMocks();
     vi.unstubAllEnvs();
-    for (const directory of directories.splice(0))
-      rmSync(directory, { recursive: true, force: true });
+    removeTempDirs(directories.splice(0));
   });
 
   /** Makes a stream give up asking quickly; the schedule has its own tests. */
@@ -396,9 +439,11 @@ describe('project guest administration over the production composition', () => {
     const knowledgeStoreProvider = new KnowledgeStoreProvider(storage);
     const manifests = new ProjectManifestStore(homeDir, storage);
     const projectService = new ProjectService(storage, manifests);
+    // Under the Station's own id, as in production: a member and the owner
+    // then share one room and one list of shared Tasks.
     const membership = createProjectMembershipRuntime(
       homeDir,
-      STATION_ID,
+      security.devicePairing.environmentId(),
       storage,
     );
     fixtureClosers.push(() => membership.close());
@@ -498,6 +543,20 @@ describe('project guest administration over the production composition', () => {
     const graph = new TaskGraphService(homeDir, {
       resolveProjectWorkspace: () => undefined,
     });
+    const roomConnection = (id: string) =>
+      id === engineConnectionId('claude')
+        ? {
+            id,
+            name: 'Claude',
+            kind: 'agent',
+            type: 'claude',
+            enabled: true,
+            status: 'ready',
+            capabilities: ['agent-runtime'],
+            config: { provider: 'claude' },
+            prerequisites: [],
+          }
+        : null;
     const context = deepStub({
       projectMembership: membership.service,
       projectSharedTasks:
@@ -562,20 +621,21 @@ describe('project guest administration over the production composition', () => {
         ? {
             orchestrationService: sessions,
             getLiveAppConfig: () => ({}),
-            providerService: { listProviderConnections: () => [] },
+            providerService: Object.assign(new LaunchabilityRevision(), {
+              listProviderConnections: () => [],
+            }),
             connectionService: {
+              endWith: (end: () => void) => {
+                fixtureClosers.push(end);
+              },
               checkGatedModelConnectionIds: () => new Map(),
-              getConnection: async () => ({
-                id: 'claude',
-                name: 'Claude',
-                kind: 'agent',
-                type: 'claude',
-                enabled: true,
-                status: 'ready',
-                capabilities: ['agent-runtime'],
-                config: { provider: 'claude' },
-                prerequisites: [],
-              }),
+              getConnection: async (id: string) => roomConnection(id),
+              readConnection: async (id: string) => {
+                const connection = roomConnection(id);
+                return connection
+                  ? { status: 'found', connection }
+                  : { status: 'absent' };
+              },
             },
           }
         : {}),
@@ -679,7 +739,8 @@ describe('project guest administration over the production composition', () => {
           ).id,
           kind: 'account',
         },
-        { matchNumber: pending.matchNumber, mayDeny: true },
+        // The approver ticks everything the device asks for.
+        { matchNumber: pending.matchNumber, mayDeny: true, scope },
       );
       return pairing.exchange({
         offerId: offer.offerId,
@@ -687,6 +748,40 @@ describe('project guest administration over the production composition', () => {
         requestId: pending.requestId,
       });
     };
+    /** Pair one of the owner's own devices: it is tied to nobody else. */
+    const pairOwnDevice = (name: string, scope: string) => {
+      const pairing = security.devicePairing;
+      const offer = pairing.createOffer({ endpoint: ORIGIN, scope });
+      const pending = pairing.requestPairing({
+        offerId: offer.offerId,
+        proof: offer.challenge,
+        deviceName: name,
+        requesterPosition: 'unproven',
+        source: 'same-origin',
+      });
+      pairing.confirmRequest(
+        pending.requestId,
+        { ...operatorApproval },
+        undefined,
+        // The approver ticks everything the device asks for.
+        { matchNumber: pending.matchNumber, mayDeny: true, scope },
+      );
+      return pairing.exchange({
+        offerId: offer.offerId,
+        proof: offer.challenge,
+        requestId: pending.requestId,
+      });
+    };
+    const ownDeviceHeaders =
+      (credential: string) =>
+      (extra?: RequestInit): RequestInit => ({
+        ...extra,
+        headers: {
+          ...(extra?.headers ?? {}),
+          Authorization: `Bearer ${credential}`,
+          Origin: ORIGIN,
+        },
+      });
     const guestHeaders =
       (credential: string, accountCookie = 'fixture_account=guest') =>
       (extra?: RequestInit) => ({
@@ -699,6 +794,22 @@ describe('project guest administration over the production composition', () => {
           Origin: ORIGIN,
         },
       });
+
+    /**
+     * A person signed in to their account on one of the owner's devices. With
+     * the owner's own proof the same request would be the owner's.
+     */
+    let sharedDevice: ReturnType<typeof pairOwnDevice> | undefined;
+    const signedInHeaders = (account: 'guest' | 'peer') => {
+      sharedDevice ??= pairOwnDevice('Shared browser', GUEST_GRANT);
+      return guestHeaders(
+        sharedDevice.credential,
+        `fixture_account=${account}`,
+      );
+    };
+    /** The owner at the computer, with that person signed in alongside. */
+    const ownerAlongsideHeaders = (account: 'guest' | 'peer') =>
+      guestHeaders(operatorCredential, `fixture_account=${account}`);
 
     /**
      * Owner (local operator console) enables sharing and invites the
@@ -786,9 +897,19 @@ describe('project guest administration over the production composition', () => {
       ownerHeaders,
       operatorHeaders,
       pairAccountBound,
+      pairOwnDevice,
+      ownDeviceHeaders,
       guestHeaders,
+      signedInHeaders,
+      ownerAlongsideHeaders,
       shareWithGuestAdmin,
     };
+  }
+
+  /** The gate's answer to somebody signed in on one of the owner's devices. */
+  async function expectOwnerOnly(response: Response, label: string) {
+    expect(response.status, label).toBe(403);
+    expect(await response.json(), label).toEqual(STATION_OWNER_ONLY_SIGNED_IN);
   }
 
   test('real local accounts read only individually shared children through exact Device leaves', async () => {
@@ -981,7 +1102,7 @@ describe('project guest administration over the production composition', () => {
     const sharedId = people[0]!.clientInstanceId;
     const exchangeFor = async (
       cookie: string | undefined,
-      bindAccount: boolean,
+      answer: 'account' | 'mine',
     ) => {
       const headers = {
         ...serveHeaders,
@@ -998,7 +1119,7 @@ describe('project guest administration over the production composition', () => {
             deviceName: 'Replacement browser',
             showsMatchNumber: true,
             clientInstanceId: sharedId,
-            ...(bindAccount ? { requireAccountBinding: true } : {}),
+            ...(answer === 'account' ? { requireAccountBinding: true } : {}),
           }),
         },
         serveEnv,
@@ -1015,7 +1136,9 @@ describe('project guest administration over the production composition', () => {
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             matchNumber: offer.matchNumber,
-            ...(bindAccount ? { bindAccountIdentity: true } : {}),
+            ...(answer === 'account'
+              ? { bindAccountIdentity: true }
+              : { bindVerifiedIdentity: false }),
           }),
         }),
       );
@@ -1058,7 +1181,7 @@ describe('project guest administration over the production composition', () => {
         serveEnv,
       );
     expect((await aliceProject()).status).toBe(200);
-    const bobCollision = await exchangeFor(bob.cookie, true);
+    const bobCollision = await exchangeFor(bob.cookie, 'account');
     expect(bobCollision.device.principalBinding).toMatchObject({
       kind: 'account',
       subject: bob.authenticated.session.subject,
@@ -1068,7 +1191,7 @@ describe('project guest administration over the production composition', () => {
       'Bob must not revoke Alice',
     ).toBeTruthy();
     expect((await aliceProject()).status).toBe(200);
-    const unbound = await exchangeFor(undefined, false);
+    const unbound = await exchangeFor(undefined, 'mine');
     expect(
       h.security.devicePairing.identifyDevice(alice.paired.credential),
     ).toBeTruthy();
@@ -1076,7 +1199,7 @@ describe('project guest administration over the production composition', () => {
       h.security.devicePairing.identifyDevice(bobCollision.credential),
     ).toBeTruthy();
     const aliceOld = alice.paired;
-    alice.paired = await exchangeFor(alice.cookie, true);
+    alice.paired = await exchangeFor(alice.cookie, 'account');
     expect(
       h.security.devicePairing.identifyDevice(aliceOld.credential),
     ).toBeFalsy();
@@ -1287,7 +1410,9 @@ describe('project guest administration over the production composition', () => {
         Cookie: people[1]!.cookie,
       },
     });
-    expect(mismatch.status).toBe(403);
+    expect({ status: mismatch.status, body: await mismatch.json() }).toEqual(
+      otherPersonsDevice,
+    );
     const denied = await h.request(`/api/tasks/${parent.id}/children`, {
       method: 'POST',
       headers: {
@@ -1315,33 +1440,54 @@ describe('project guest administration over the production composition', () => {
         })
       ).status,
     ).toBe(403);
-    const operatorAccountEdit = await h.request(
-      `/api/tasks/${parent.id}/children`,
-      h.operatorHeaders({
-        method: 'POST',
-        headers: {
-          ...serveHeaders,
-          Cookie: people[0]!.cookie,
-          Origin: ORIGIN,
-          'Content-Type': 'application/json',
+    // One of Station's own accounts signed in on a device that isn't tied to
+    // it: here the two conflict, and nothing is written. Beside the owner's
+    // own proof the request is the owner's.
+    const sharedDevice = h.pairOwnDevice('Shared browser', GUEST_GRANT);
+    const editAs = (credential: string, operationId: string, login = {}) =>
+      h.request(
+        `/api/tasks/${parent.id}/children`,
+        {
+          method: 'POST',
+          headers: {
+            ...login,
+            Authorization: `Bearer ${credential}`,
+            Cookie: people[0]!.cookie,
+            Origin: ORIGIN,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            operationId,
+            parent: { taskId: parent.id, taskCreatedAt: parent.createdAt },
+            task: { projectId: project.id, title: 'Operator-authorized child' },
+          }),
         },
-        body: JSON.stringify({
-          operationId: 'account-with-independent-operator',
-          parent: { taskId: parent.id, taskCreatedAt: parent.createdAt },
-          task: { projectId: project.id, title: 'Operator-authorized child' },
-        }),
-      }),
-      serveEnv,
+        serveEnv,
+      );
+    const memberEdit = await editAs(
+      sharedDevice.credential,
+      'member-on-the-owners-device',
+    );
+    expect(memberEdit.status).toBe(403);
+    expect(await memberEdit.json()).toEqual({
+      error: { code: 'account_identity_conflict' },
+      details: { accountSignOutHelps: true },
+    });
+    const operatorAccountEdit = await editAs(
+      h.operatorCredential,
+      'account-with-independent-operator',
+      serveHeaders,
     );
     const sdk = await import('@kontourai/station-sdk/client');
     const deviceUnauthorized = vi.fn();
     const accountUnauthorized = vi.fn();
     sdk.setClientCredentialResolver(() => ({
       origin: ORIGIN,
-      credential: h.operatorCredential,
+      credential: sharedDevice.credential,
       onUnauthorized: deviceUnauthorized,
       onAccountUnauthorized: accountUnauthorized,
     }));
+    // One person's Tailscale login with another person's sign-in.
     const transport = vi
       .spyOn(globalThis, 'fetch')
       .mockImplementationOnce(async (input, init) => {
@@ -1361,8 +1507,7 @@ describe('project guest administration over the production composition', () => {
         deviceUnauthorized: deviceUnauthorized.mock.calls.length,
         accountUnauthorized: accountUnauthorized.mock.calls.length,
       }).toEqual({
-        status: 403,
-        body: { error: { code: 'account_identity_conflict' } },
+        ...accountConflict,
         deviceUnauthorized: 0,
         accountUnauthorized: 0,
       });
@@ -1373,7 +1518,7 @@ describe('project guest administration over the production composition', () => {
     expect(
       operatorAccountEdit.status,
       await operatorAccountEdit.clone().text(),
-    ).toBe(403);
+    ).toBe(200);
     // The local UI is an allowed Station origin but is not the auth origin.
     // Hostile and missing Origins must not consume the account session.
     for (const origin of ['https://attacker.example.test', undefined]) {
@@ -1460,16 +1605,266 @@ describe('project guest administration over the production composition', () => {
     });
     expect((await read(0)).status).toBe(404);
     vi.restoreAllMocks();
-    await h.localAccounts.service.revokeSessionReference(
-      people[0]!.authenticated.session.sessionId,
-      new AbortController().signal,
-    );
+    // An open stream asks the sign-in again on every frame: once this
+    // session is signed out, the next record ends it unseen.
+    const streamAbort = new AbortController();
+    const live = await h.request('/events', {
+      headers: {
+        Authorization: `Bearer ${people[0]!.paired.credential}`,
+        Cookie: people[0]!.cookie,
+      },
+      signal: streamAbort.signal,
+    });
+    expect(live.status).toBe(200);
+    const liveReader = live.body!.getReader();
+    const liveDecoder = new TextDecoder();
+    let liveText = '';
+    const liveUntil = async (marker: string) => {
+      const deadline = Date.now() + 8_000;
+      while (!liveText.includes(marker)) {
+        const chunk = await Promise.race([
+          liveReader.read().catch(() => ({ done: true as const })),
+          new Promise<'timeout'>((resolve) =>
+            setTimeout(
+              () => resolve('timeout'),
+              Math.max(0, deadline - Date.now()),
+            ),
+          ),
+        ]);
+        if (chunk === 'timeout')
+          throw new Error(
+            `neither ${marker} nor an end; received ${JSON.stringify(liveText.slice(-300))}`,
+          );
+        if (chunk.done) return { ended: true, seen: liveText };
+        liveText += liveDecoder.decode(chunk.value, { stream: true });
+      }
+      return { ended: false, seen: liveText };
+    };
+    try {
+      await liveUntil('data:');
+      h.eventBus.emit(SERVER_EVENTS.CONFIG_CHANGED, {
+        source: 'config',
+        marker: 'before-sign-out',
+      });
+      expect((await liveUntil('before-sign-out')).ended, 'control').toBe(false);
+      // "Cannot tell" (the sign-in store not answering for a moment) holds
+      // the next record back and keeps the stream open; once the store
+      // answers again the record arrives.
+      const prepare = DatabaseSync.prototype.prepare;
+      let locked = true;
+      const lock = vi
+        .spyOn(DatabaseSync.prototype, 'prepare')
+        .mockImplementation(function (this: DatabaseSync, sql: string) {
+          if (locked && /FROM session s JOIN user u/.test(sql))
+            throw Object.assign(new Error('database is locked'), {
+              errcode: 5,
+            });
+          return prepare.call(this, sql);
+        });
+      try {
+        h.eventBus.emit(SERVER_EVENTS.CONFIG_CHANGED, {
+          source: 'config',
+          marker: 'while-locked',
+        });
+        const pending = liveUntil('while-locked');
+        expect(
+          await Promise.race([
+            pending.then(() => 'delivered'),
+            new Promise((resolve) => setTimeout(() => resolve('held'), 1_000)),
+          ]),
+          'held while it cannot tell',
+        ).toBe('held');
+        locked = false;
+        expect((await pending).ended, 'still open, then delivered').toBe(false);
+      } finally {
+        lock.mockRestore();
+      }
+      // Signed out while the store again cannot be read: the record waiting
+      // for an answer is never delivered, and the stream ends once the
+      // store answers that the session has ended.
+      locked = true;
+      const lockAgain = vi
+        .spyOn(DatabaseSync.prototype, 'prepare')
+        .mockImplementation(function (this: DatabaseSync, sql: string) {
+          if (locked && /FROM session s JOIN user u/.test(sql))
+            throw Object.assign(new Error('database is locked'), {
+              errcode: 5,
+            });
+          return prepare.call(this, sql);
+        });
+      let afterSignOut: { ended: boolean; seen: string };
+      try {
+        h.eventBus.emit(SERVER_EVENTS.CONFIG_CHANGED, {
+          source: 'config',
+          marker: 'after-sign-out',
+        });
+        const waiting = liveUntil('after-sign-out');
+        await h.localAccounts.service.revokeSessionReference(
+          people[0]!.authenticated.session.sessionId,
+          new AbortController().signal,
+        );
+        locked = false;
+        afterSignOut = await waiting;
+      } finally {
+        lockAgain.mockRestore();
+      }
+      expect(afterSignOut.ended, 'ended once signed out').toBe(true);
+      expect(afterSignOut.seen).not.toContain('after-sign-out');
+    } finally {
+      streamAbort.abort();
+      await liveReader.cancel().catch(() => {});
+    }
     expect((await read(0)).status).not.toBe(200);
     expect(
       (await serveRequest(url, people[0]!.paired.credential, people[0]!.cookie))
         .status,
     ).not.toBe(200);
   });
+
+  // A Tailscale login, the device's own credential and an account, all in one
+  // request. Every account locks the owner's device this way, their own too.
+  // A Station of its own for each: Station takes three sign-ins in ten seconds.
+  test.each([
+    ['the owner’s own', 'owners.own'],
+    ['somebody else’s', 'somebody.else'],
+  ])(
+    'an account signed in on the owner’s device over Tailscale is signed out from exactly there, and the device is the owner’s again: %s',
+    async (_whose, username) => {
+      const h = await setup(false, true);
+      const project = await h.projectService.createProject({
+        name: 'Kept private',
+        slug: 'kept-private',
+      });
+      const enabled = await h.membership.service.enable(
+        project.slug,
+        project.id,
+        {
+          current: async () => ({
+            principal: humanPrincipal('fixture', 'operator', 'Operator'),
+            verifiedEmails: [],
+          }),
+          operator: async () => {},
+        },
+      );
+      const account = async (path: string, body: object, token?: string) => {
+        const answer = await h.localAccounts.service.handle(
+          new Request(`${ORIGIN}/api/account-auth${path}`, {
+            method: 'POST',
+            headers: {
+              Origin: ORIGIN,
+              'Content-Type': 'application/json',
+              ...(token ? { 'x-station-invitation': token } : {}),
+            },
+            body: JSON.stringify(body),
+          }),
+          path,
+        );
+        expect(answer.status, await answer.clone().text()).toBe(200);
+        return answer.headers
+          .getSetCookie()
+          .map((value) => value.split(';')[0])
+          .join('; ');
+      };
+      const env = {
+        incoming: { socket: { remoteAddress: '127.0.0.1' } },
+      } as never;
+      const device = h.pairOwnDevice('Owner phone', GUEST_GRANT);
+      const headers = (cookie?: string) => ({
+        [INTERNAL_API_TOKEN_HEADER]: getInternalApiToken(),
+        [INTERNAL_INGRESS_IDENTITY_HEADER]: Buffer.from(
+          JSON.stringify({
+            provider: 'tailscale-serve',
+            login: 'owner@example.test',
+          }),
+        ).toString('base64url'),
+        Authorization: `Bearer ${device.credential}`,
+        ...(cookie ? { Cookie: cookie } : {}),
+      });
+      const observe = (cookie?: string) =>
+        h.request('/api/auth/authority', { headers: headers(cookie) }, env);
+      const before = await observe();
+      expect(before.status, await before.clone().text()).toBe(200);
+      const owner = await before.json();
+
+      const invitation = await h.membership.service.invite(
+        enabled.scope,
+        {
+          email: null,
+          role: 'viewer',
+          expiresAt: new Date(Date.now() + 3600000).toISOString(),
+        },
+        {
+          current: async () => ({
+            principal: humanPrincipal('fixture', 'operator', 'Operator'),
+            verifiedEmails: [],
+          }),
+          operator: async () => {},
+        },
+      );
+      const password = 'A password for this test 12345';
+      await account(
+        '/sign-up/username',
+        { username, password, name: username },
+        invitation.token,
+      );
+      const here = await account('/sign-in/username', { username, password });
+      const elsewhere = await account('/sign-in/username', {
+        username,
+        password,
+      });
+
+      const locked = await observe(here);
+      expect(locked.status).toBe(401);
+      expect(locked.headers.get('X-Station-Authentication-Failure')).toBe(
+        'account',
+      );
+      expect(await locked.json()).toEqual({
+        error: { code: 'account_identity_conflict' },
+        details: { accountSignOutHelps: true },
+      });
+      // Whose it is, for whoever carries the sign-in.
+      const whose = await h.request(
+        '/api/account-auth/session',
+        { headers: headers(here) },
+        env,
+      );
+      expect(whose.status, await whose.clone().text()).toBe(200);
+      expect(await whose.json()).toMatchObject({
+        data: { principal: { display: username } },
+      });
+
+      const out = await h.request(
+        '/api/account-auth/sign-out',
+        {
+          method: 'POST',
+          headers: {
+            ...headers(here),
+            Origin: ORIGIN,
+            'Content-Type': 'application/json',
+          },
+          body: '{}',
+        },
+        env,
+      );
+      expect(out.status, await out.clone().text()).toBe(200);
+      expect(out.headers.getSetCookie().join(';')).toMatch(
+        /session_token=.*Max-Age=0/i,
+      );
+      const after = await observe();
+      expect(after.status).toBe(200);
+      expect(await after.json()).toEqual(owner);
+
+      // It ended this sign-in, not the same person's on another browser.
+      const session = async (cookie: string) =>
+        (
+          await h.request('/api/account-auth/session', {
+            headers: { Cookie: cookie },
+          })
+        ).status;
+      expect(await session(here)).toBe(401);
+      expect(await session(elsewhere)).toBe(200);
+    },
+  );
 
   test('production Task relationship mount writes with ordinary operator authority and refuses account snapshots', async () => {
     const h = await setup();
@@ -1511,7 +1906,7 @@ describe('project guest administration over the production composition', () => {
       (
         await h.request(
           path,
-          h.ownerHeaders({
+          h.signedInHeaders('guest')({
             ...post,
             body: JSON.stringify({ ...input, operationId: 'denied-account' }),
           }),
@@ -1521,6 +1916,16 @@ describe('project guest administration over the production composition', () => {
     expect(readFileSync(join(h.homeDir, 'task-graph.json'), 'utf8')).toBe(
       before,
     );
+    // The same account signed in beside the owner's own proof changes nothing
+    // for the owner.
+    const alongside = await h.request(
+      path,
+      h.ownerAlongsideHeaders('guest')({
+        ...post,
+        body: JSON.stringify({ ...input, operationId: 'owner-alongside' }),
+      }),
+    );
+    expect(alongside.status, await alongside.clone().text()).toBe(200);
   });
 
   test('read markers: an account-bound member reads and marks their own Project room markers through the production gate (#3075)', async () => {
@@ -1822,6 +2227,212 @@ describe('project guest administration over the production composition', () => {
     ).toBe(403);
   });
 
+  // An open room stream asks, before each frame, whether its member is
+  // still who it opened as and still a member: the owner's next message
+  // never reaches a member removed from the Project, a member whose phone
+  // was removed, or a phone the record now names as somebody else's.
+  test.each([
+    'removed from the Project',
+    'their phone removed',
+    'their phone answered as someone else’s',
+  ] as const)(
+    'Project Room live: an open stream ends with revoked once its member is %s',
+    async (change) => {
+      const h = await setup();
+      const { project, scope, credential, guest } = await h.shareWithGuestAdmin(
+        'live-change',
+        'Live Change',
+      );
+      const projectBase = '/api/projects/live-change';
+      const post = (
+        headers: (init?: RequestInit) => RequestInit,
+        path: string,
+        value: unknown,
+      ) =>
+        h.request(
+          path,
+          headers({
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(value),
+          }),
+        );
+      const opened = await post(guest, `${projectBase}/room/init`, {
+        expectedProjectId: project.id,
+      });
+      expect(opened.status, await opened.clone().text()).toBe(200);
+      const roomId = (await readJson<{ data: { roomId: string } }>(opened)).data
+        .roomId;
+      const ownerActor = (
+        await readJson<{ data: { actor: { id: string } } }>(
+          await h.request(`${projectBase}/room`, h.ownerHeaders()),
+        )
+      ).data.actor.id;
+      const say = async (text: string) => {
+        const sent = await post(
+          h.ownerHeaders,
+          `${projectBase}/room/messages`,
+          {
+            expectedRoomId: roomId,
+            expectedProjectId: project.id,
+            expectedActorId: ownerActor,
+            intentId: crypto.randomUUID(),
+            text,
+          },
+        );
+        expect(sent.status, await sent.clone().text()).toBe(200);
+      };
+      const live = await h.request(
+        `${projectBase}/rooms/live?channel=${roomId}&client=${crypto.randomUUID()}`,
+        guest(),
+      );
+      expect(live.status).toBe(200);
+      const reader = live.body!.getReader();
+      const decoder = new TextDecoder();
+      let text = '';
+      const until = async (marker: string) => {
+        const deadline = Date.now() + 8_000;
+        while (!text.includes(marker)) {
+          const chunk = await Promise.race([
+            reader.read().catch(() => ({ done: true as const })),
+            new Promise<'timeout'>((resolve) =>
+              setTimeout(
+                () => resolve('timeout'),
+                Math.max(0, deadline - Date.now()),
+              ),
+            ),
+          ]);
+          if (chunk === 'timeout')
+            throw new Error(
+              `Missing ${marker}; received ${JSON.stringify(text.slice(-400))}`,
+            );
+          if (chunk.done) break;
+          text += decoder.decode(chunk.value, { stream: true });
+        }
+        const seen = text;
+        text = '';
+        return seen;
+      };
+      const restore: Array<() => void> = [];
+      try {
+        await until('event: subscribed');
+        await say('Before the change');
+        expect(await until('Before the change'), 'control').toContain(
+          'Before the change',
+        );
+        const pairing = h.security.devicePairing;
+        const deviceId = pairing.identifyDevice(credential)!.id;
+        if (change === 'removed from the Project') {
+          const guestId = deploymentAccountPrincipal(
+            PROVIDER_ISSUER,
+            GUEST_SUBJECT,
+            'Guest Person',
+          ).id;
+          const member = (
+            await readJson<{
+              data: {
+                members: { principal: { id: string }; revision: number }[];
+              };
+            }>(await h.request(`${projectBase}/access`, h.ownerHeaders()))
+          ).data.members.find((entry) => entry.principal.id === guestId)!;
+          const removed = await post(
+            h.ownerHeaders,
+            `${projectBase}/access/members`,
+            {
+              scope,
+              principalId: guestId,
+              revision: member.revision,
+              role: 'viewer',
+              status: 'revoked',
+            },
+          );
+          expect(removed.status, await removed.clone().text()).toBe(200);
+        } else if (change === 'their phone removed') {
+          pairing.revokeDevice(deviceId, 'operator-credential');
+        } else {
+          // No answer moves a member's phone to another person yet, so the
+          // record says it directly: the phone is now another account's.
+          const identify = pairing.identifyDevice.bind(pairing);
+          const spy = vi
+            .spyOn(pairing, 'identifyDevice')
+            .mockImplementation((candidate) => {
+              const device = identify(candidate);
+              if (!device || device.id !== deviceId) return device;
+              return {
+                ...device,
+                principalBinding: {
+                  ...device.principalBinding!,
+                  subject: 'someone-else',
+                },
+              } as typeof device;
+            });
+          restore.push(() => spy.mockRestore());
+        }
+        await say('After the change');
+        const after = await until('event: revoked');
+        expect(after, 'ended for the member').toContain('event: revoked');
+        expect(after, 'the owner’s next message').not.toContain(
+          'After the change',
+        );
+      } finally {
+        for (const undo of restore) undo();
+        await reader.cancel().catch(() => {});
+      }
+    },
+  );
+
+  // This fixture's sign-in provider cannot re-read a session live, so a
+  // stream of its member asks it nothing per frame: it ends itself within
+  // five minutes instead, announced, and the next connection asks afresh.
+  // The operator's credential is asked per frame and is never bounded.
+  test('a stream of a member whose sign-in cannot be re-read ends itself within five minutes, announced; the operator’s stays', async () => {
+    vi.useFakeTimers({
+      toFake: ['setTimeout', 'clearTimeout'],
+      shouldAdvanceTime: true,
+    });
+    try {
+      const h = await setup();
+      const { guest } = await h.shareWithGuestAdmin('bounded', 'Bounded');
+      const open = async (init: RequestInit) => {
+        const response = await h.request('/events', init);
+        expect(response.status).toBe(200);
+        const reader = response.body!.getReader();
+        const decoder = new TextDecoder();
+        let text = '';
+        const until = async (marker: string) => {
+          while (!text.includes(marker)) {
+            const chunk = await reader.read();
+            if (chunk.done) return { ended: true, text };
+            text += decoder.decode(chunk.value, { stream: true });
+          }
+          return { ended: false, text };
+        };
+        await until('data:');
+        return { until, cancel: () => reader.cancel().catch(() => {}) };
+      };
+      const member = await open(guest());
+      const operator = await open(h.operatorHeaders());
+      try {
+        await vi.advanceTimersByTimeAsync(PLANNED_STREAM_LIFETIME_MS);
+        const ended = await member.until('never-sent');
+        expect(ended.ended, 'the member’s stream ended').toBe(true);
+        expect(ended.text).toContain(`event: ${SSE_PLANNED_RECONNECT_EVENT}`);
+        h.eventBus.emit(SERVER_EVENTS.CONFIG_CHANGED, {
+          source: 'config',
+          marker: 'operator-still-here',
+        });
+        const still = await operator.until('operator-still-here');
+        expect(still.ended, 'the operator’s stream stays').toBe(false);
+        expect(still.text).not.toContain(SSE_PLANNED_RECONNECT_EVENT);
+      } finally {
+        await member.cancel();
+        await operator.cancel();
+      }
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   describe.each(['/rooms/live', '/room/events'] as const)(
     'Project Room stream %s, for somebody signed in with an account',
     (kind) => {
@@ -1913,41 +2524,47 @@ describe('project guest administration over the production composition', () => {
         };
       }
       const news = kind === '/rooms/live' ? 'event: append' : '"lastSeq":1';
-      const PEOPLE = ['member', 'owner'] as const;
 
-      test.each(PEOPLE)(
-        'goes on when the sign-in service of the %s answers again in time',
-        async (who) => {
-          const w = await watch(who);
-          w.silence(true);
-          await w.post('written meanwhile');
-          // real-time: a negative assertion inside the first pauses.
-          await new Promise((resolve) => setTimeout(resolve, 400));
-          expect(w.seen.ended).toBe(false);
-          expect(w.seen.text).not.toContain(news);
-          w.silence(false);
-          await vi.waitFor(() => expect(w.seen.text).toContain(news), {
-            timeout: 5_000,
-          });
-          expect(w.seen.text).not.toContain('revoked');
-          expect(w.seen.ended).toBe(false);
-          await w.stop();
-        },
-      );
+      test('goes on when the sign-in service of the member answers again in time', async () => {
+        const w = await watch('member');
+        w.silence(true);
+        await w.post('written meanwhile');
+        // real-time: a negative assertion inside the first pauses.
+        await new Promise((resolve) => setTimeout(resolve, 400));
+        expect(w.seen.ended).toBe(false);
+        expect(w.seen.text).not.toContain(news);
+        w.silence(false);
+        await vi.waitFor(() => expect(w.seen.text).toContain(news), {
+          timeout: 5_000,
+        });
+        expect(w.seen.text).not.toContain('revoked');
+        expect(w.seen.ended).toBe(false);
+        await w.stop();
+      });
 
-      test.each(PEOPLE)(
-        'closes without a word when the sign-in service of the %s stays silent, and reconnecting is an outage',
-        async (who) => {
-          giveUpSoon();
-          const w = await watch(who);
-          w.silence(true);
-          await w.post('written meanwhile');
-          await w.reading;
-          expect(w.seen.text).not.toContain('revoked');
-          expect(w.seen.text).not.toContain(news);
-          expect((await w.connect()).status).toBe(503);
-        },
-      );
+      test('closes without a word when the sign-in service of the member stays silent, and reconnecting is an outage', async () => {
+        giveUpSoon();
+        const w = await watch('member');
+        w.silence(true);
+        await w.post('written meanwhile');
+        await w.reading;
+        expect(w.seen.text).not.toContain('revoked');
+        expect(w.seen.text).not.toContain(news);
+        expect((await w.connect()).status).toBe(503);
+      });
+
+      test('the owner at the computer reads on while the sign-in service of their account is silent', async () => {
+        giveUpSoon();
+        const w = await watch('owner');
+        w.silence(true);
+        await w.post('written meanwhile');
+        await vi.waitFor(() => expect(w.seen.text).toContain(news), {
+          timeout: 5_000,
+        });
+        expect(w.seen.ended).toBe(false);
+        expect((await w.connect()).status).toBe(200);
+        await w.stop();
+      });
     },
   );
 
@@ -2181,6 +2798,62 @@ describe('project guest administration over the production composition', () => {
     ).toHaveLength(1);
   });
 
+  // The owner at their own computer stays the owner with an account signed
+  // in alongside (the operator credential is the operator, whatever account
+  // cookie comes with it): they open a channel, write in it and ask an Agent.
+  test('the owner with an account signed in opens a channel, writes in it and asks an Agent there', async () => {
+    const h = await setup(true);
+    const { project } = await h.shareWithGuestAdmin('owner-room', 'Owner Room');
+    const root = join(h.homeDir, 'owner-room-workspace');
+    mkdirSync(root);
+    await h.projectService.updateProject('owner-room', {
+      workingDirectory: root,
+    });
+    const base = '/api/projects/owner-room/room';
+    const post = (value: unknown) =>
+      h.ownerHeaders({
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(value),
+      });
+    const opened = await h.request(
+      `${base}/init`,
+      post({ expectedProjectId: project.id }),
+    );
+    expect(opened.status, await opened.clone().text()).toBe(200);
+    const view = (
+      await readJson<{
+        data: {
+          roomId: string;
+          actor: { id: string };
+          capabilities: { execute: boolean };
+        };
+      }>(await h.request(base, h.ownerHeaders()))
+    ).data;
+    expect(view.capabilities.execute).toBe(true);
+    const guard = {
+      expectedProjectId: project.id,
+      expectedRoomId: view.roomId,
+      expectedActorId: view.actor.id,
+    };
+    const written = await h.request(
+      `${base}/messages`,
+      post({ ...guard, intentId: crypto.randomUUID(), text: 'From the owner' }),
+    );
+    expect(written.status, await written.clone().text()).toBe(200);
+    const asked = await h.request(
+      `${base}/agents`,
+      post({
+        ...guard,
+        intentId: crypto.randomUUID(),
+        agentId: 'room-agent',
+        text: 'The owner asks the room Agent',
+      }),
+    );
+    expect(asked.status, await asked.clone().text()).toBe(200);
+    expect(h.start).toHaveBeenCalledTimes(1);
+  });
+
   test('mounted Room Agent uses canonical orchestration, owner reads and selected answer publication without exposing private coordinates', async (testContext) => {
     const started = performance.now();
     const phases: Array<{ phase: string; ms: number }> = [];
@@ -2216,7 +2889,7 @@ describe('project guest administration over the production composition', () => {
     )!;
     const taskShare = h.membership.sharedTasks.share({
       scope: {
-        stationId: STATION_ID,
+        stationId: h.security.devicePairing.environmentId(),
         localProjectId: project.id,
         localProjectSlug: project.slug,
         portableProjectId: portable.id,
@@ -2230,39 +2903,15 @@ describe('project guest administration over the production composition', () => {
     await h.projectService.updateProject('agent-room', {
       workingDirectory: root,
     });
-    const compute = h.pairAccountBound('room-compute', GUEST_GRANT);
-    const promoted = await h.request(
-      `/api/pairing/devices/${h.security.devicePairing.identifyDevice(compute.credential)!.id}/scope`,
-      h.operatorHeaders({
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          scope: [...GUEST_GRANT.split(' '), 'coding:exec'],
-        }),
-      }),
+    // One of the owner's own devices, which may run commands here.
+    const compute = h.pairOwnDevice(
+      'room-compute',
+      `${GUEST_GRANT} coding:exec`,
     );
-    expect(promoted.status, await promoted.clone().text()).toBe(200);
-    const person = deploymentAccountPrincipal(
-      PROVIDER_ISSUER,
-      GUEST_SUBJECT,
-      'Guest Person',
-    );
-    const group = await h.request(
-      `/api/pairing/people/${encodeURIComponent(person.id)}/group`,
-      h.operatorHeaders({
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ group: 'admin' }),
-      }),
-    );
-    expect(group.status, await group.clone().text()).toBe(200);
-    expect(h.security.resolveGrantedScope(compute.credential)).toContain(
-      'coding:exec',
-    );
-    const guest = h.guestHeaders(compute.credential);
+    const device = h.ownDeviceHeaders(compute.credential);
     const base = '/api/projects/agent-room/room';
     const post = (value: unknown) =>
-      guest({
+      device({
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(value),
@@ -2278,7 +2927,7 @@ describe('project guest administration over the production composition', () => {
           actor: { id: string };
           capabilities: { execute: boolean };
         };
-      }>(await h.request(base, guest()))
+      }>(await h.request(base, device()))
     ).data;
     expect(view.capabilities.execute).toBe(true);
     const guard = {
@@ -2335,7 +2984,7 @@ describe('project guest administration over the production composition', () => {
     // reconcile below. Await the Room's own commit notification rather than
     // polling reconcile under vitest's 1 s waitFor default: one reconcile
     // request alone can outlast that on a loaded CI runner.
-    const roomEvents = await h.request(`${base}/events`, guest());
+    const roomEvents = await h.request(`${base}/events`, device());
     h.adapter.events.push({
       ...events,
       eventId: crypto.randomUUID(),
@@ -2369,7 +3018,7 @@ describe('project guest administration over the production composition', () => {
     phase('publication:complete');
     const history = (
       await readJson<{ data: { messages: { text: string }[] } }>(
-        await h.request(`${base}/messages`, guest()),
+        await h.request(`${base}/messages`, device()),
       )
     ).data;
     expect(history.messages.map((m) => m.text)).toEqual([
@@ -2478,7 +3127,7 @@ describe('project guest administration over the production composition', () => {
     expect(h.start).toHaveBeenCalledTimes(2);
     expect(h.send).toHaveBeenCalledTimes(2);
 
-    const afterRevocation = await h.request(`${base}/messages`, guest());
+    const afterRevocation = await h.request(`${base}/messages`, device());
     expect(
       (
         await readJson<{ data: { messages: { text: string }[] } }>(
@@ -2498,6 +3147,295 @@ describe('project guest administration over the production composition', () => {
         )
       ).status,
     ).not.toBe(200);
+  });
+
+  test('a member never runs an Agent in a channel, whatever their role and device allow', async () => {
+    const h = await setup(true);
+    const { project } = await h.shareWithGuestAdmin('agent-room', 'Agent Room');
+    const root = join(h.homeDir, 'room-workspace');
+    mkdirSync(root);
+    await h.projectService.updateProject('agent-room', {
+      workingDirectory: root,
+    });
+    const compute = h.pairAccountBound('room-compute', GUEST_GRANT);
+    const promoted = await h.request(
+      `/api/pairing/devices/${h.security.devicePairing.identifyDevice(compute.credential)!.id}/scope`,
+      h.operatorHeaders({
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          scope: [...GUEST_GRANT.split(' '), 'coding:exec'],
+        }),
+      }),
+    );
+    expect(promoted.status, await promoted.clone().text()).toBe(200);
+    const person = deploymentAccountPrincipal(
+      PROVIDER_ISSUER,
+      GUEST_SUBJECT,
+      'Guest Person',
+    );
+    const group = await h.request(
+      `/api/pairing/people/${encodeURIComponent(person.id)}/group`,
+      h.operatorHeaders({
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ group: 'admin' }),
+      }),
+    );
+    expect(group.status, await group.clone().text()).toBe(200);
+    expect(h.security.resolveGrantedScope(compute.credential)).toContain(
+      'coding:exec',
+    );
+    const guest = h.guestHeaders(compute.credential);
+    const base = '/api/projects/agent-room/room';
+    const json = (value: unknown): RequestInit => ({
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(value),
+    });
+    type View = {
+      data: {
+        roomId: string;
+        actor: { id: string };
+        capabilities: Record<string, boolean>;
+      };
+    };
+    expect(
+      (
+        await h.request(
+          `${base}/init`,
+          guest(json({ expectedProjectId: project.id })),
+        )
+      ).status,
+    ).toBe(200);
+    const member = (await readJson<View>(await h.request(base, guest()))).data;
+    expect(member.capabilities).toEqual({
+      view: true,
+      discuss: true,
+      edit: true,
+      execute: false,
+    });
+    const memberGuard = {
+      expectedProjectId: project.id,
+      expectedRoomId: member.roomId,
+      expectedActorId: member.actor.id,
+    };
+    const ask = (guard: object) => ({
+      ...guard,
+      intentId: crypto.randomUUID(),
+      agentId: 'room-agent',
+      text: 'Answer this room request',
+    });
+    const refused = await h.request(
+      `${base}/agents`,
+      guest(json(ask(memberGuard))),
+    );
+    expect(refused.status, await refused.clone().text()).toBe(403);
+    expect(h.start).not.toHaveBeenCalled();
+
+    // What they write that names an Agent is a message like any other.
+    const text = '@Room Agent which limit is right?';
+    const said = await h.request(
+      `${base}/messages`,
+      guest(json({ ...memberGuard, intentId: crypto.randomUUID(), text })),
+    );
+    expect(said.status, await said.clone().text()).toBe(200);
+    expect(h.start).not.toHaveBeenCalled();
+    const seen = await readJson<{ data: { messages: { text: string }[] } }>(
+      await h.request(`${base}/messages`, h.operatorHeaders()),
+    );
+    expect(seen.data.messages.map((message) => message.text)).toEqual([text]);
+
+    // The owner notices nothing, and nobody else touches the owner's run.
+    const owner = (
+      await readJson<View>(await h.request(base, h.operatorHeaders()))
+    ).data;
+    expect(owner.capabilities.execute).toBe(true);
+    const ran = await h.request(
+      `${base}/agents`,
+      h.operatorHeaders(
+        json(ask({ ...memberGuard, expectedActorId: owner.actor.id })),
+      ),
+    );
+    expect(ran.status, await ran.clone().text()).toBe(200);
+    expect(h.start).toHaveBeenCalledTimes(1);
+    const { requestId } = (await readJson<{ data: { requestId: string } }>(ran))
+      .data;
+    for (const operation of ['cancel', 'reconcile']) {
+      const touched = await h.request(
+        `${base}/agents/${requestId}/${operation}`,
+        guest(json(memberGuard)),
+      );
+      expect(touched.status, operation).toBe(403);
+    }
+    expect(h.start).toHaveBeenCalledTimes(1);
+  });
+
+  test('a member can’t go on with a conversation that their earlier channel run left behind', async () => {
+    // Before only the owner ran Agents in channels, a member's request made a
+    // conversation of their own: owned by them, on the owner's engine and folder.
+    const h = await setup(true);
+    await h.shareWithGuestAdmin('agent-room', 'Agent Room');
+    const root = join(h.homeDir, 'room-workspace');
+    mkdirSync(root);
+    await h.projectService.updateProject('agent-room', {
+      workingDirectory: root,
+    });
+    const compute = h.pairAccountBound('room-compute', GUEST_GRANT);
+    const promoted = await h.request(
+      `/api/pairing/devices/${h.security.devicePairing.identifyDevice(compute.credential)!.id}/scope`,
+      h.operatorHeaders({
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          scope: [...GUEST_GRANT.split(' '), 'coding:exec'],
+        }),
+      }),
+    );
+    expect(promoted.status, await promoted.clone().text()).toBe(200);
+    const person = deploymentAccountPrincipal(
+      PROVIDER_ISSUER,
+      GUEST_SUBJECT,
+      'Guest Person',
+    );
+    const group = await h.request(
+      `/api/pairing/people/${encodeURIComponent(person.id)}/group`,
+      h.operatorHeaders({
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ group: 'admin' }),
+      }),
+    );
+    expect(group.status, await group.clone().text()).toBe(200);
+    expect(h.security.resolveGrantedScope(compute.credential)).toContain(
+      'coding:exec',
+    );
+    const metadata = (userId: string) => ({
+      userId,
+      agentSlug: 'room-agent',
+      executionAgentId: 'room-agent',
+      connectionId: 'claude',
+      projectSlug: 'agent-room',
+    });
+    // As such a run left it in the store: it can't be started like that now.
+    const leftBehind = () => {
+      const threadId = crypto.randomUUID();
+      const at = '2026-01-01T00:00:00.000Z';
+      h.agentEvents!.upsertSession({
+        provider: 'claude',
+        threadId,
+        status: 'ready',
+        cwd: root,
+        createdAt: at,
+        updatedAt: at,
+      });
+      h.agentEvents!.appendEvent({
+        eventId: `${threadId}-start`,
+        provider: 'claude',
+        threadId,
+        createdAt: at,
+        method: 'session.started',
+        sessionId: threadId,
+        metadata: metadata(person.id),
+      });
+      return threadId;
+    };
+    const start = async (userId: string) => {
+      const threadId = crypto.randomUUID();
+      const outcome = await h.sessions!.startSessionInternal(
+        {
+          type: 'start-session',
+          input: {
+            threadId,
+            provider: 'claude',
+            cwd: root,
+            persistSession: true,
+            metadata: metadata(userId),
+          },
+        },
+        { userId, clientOrigin: UNKNOWN_CLIENT_ORIGIN, fullAccessGrant: null },
+        { commandId: crypto.randomUUID() },
+      );
+      return { threadId, outcome };
+    };
+    const json = (body: unknown): RequestInit => ({
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+    const send = (threadId: string, userId: string) =>
+      h
+        .sessions!.dispatchWithReceipt(
+          {
+            type: 'sendTurn',
+            input: { threadId, input: 'And the next one?' },
+          },
+          { userId, clientOrigin: UNKNOWN_CLIENT_ORIGIN },
+        )
+        .then(
+          () => 'sent',
+          (error: { code?: string; message: string }) =>
+            error.code ?? error.message,
+        );
+
+    // Nobody else starts one any more, and nothing reaches the engine.
+    expect((await start(person.id)).outcome).toMatchObject({
+      status: 'rejected',
+      code: 'engine_owner_only',
+    });
+    const theirs = leftBehind();
+    const refused = await h.request(
+      `/api/orchestration/chat/${theirs}/continue`,
+      h.guestHeaders(compute.credential)(
+        json({
+          message: 'And the next one?',
+          clientTurnId: crypto.randomUUID(),
+        }),
+      ),
+    );
+    expect(
+      [403, 404],
+      `${refused.status} ${await refused.clone().text()}`,
+    ).toContain(refused.status);
+    // Whatever route it came by, the send itself is refused as well.
+    expect(await send(theirs, person.id)).toBe('engine_owner_only');
+    expect(h.start).not.toHaveBeenCalled();
+    expect(h.send).not.toHaveBeenCalled();
+
+    // The same message goes through for the owner's own, so it was refused for
+    // who asks and not for what it is.
+    const own = await start('human:local:operator');
+    expect(own.outcome.status, JSON.stringify(own.outcome)).toBe('accepted');
+    expect(await send(own.threadId, 'human:local:operator')).toBe('sent');
+    expect(h.send).toHaveBeenCalledTimes(1);
+  });
+
+  // Only the Station's owner creates a Project: a person, a Project admin
+  // included, reads their Project list and makes none.
+  test('a Project admin lists their Projects but creates none; the owner creates one', async () => {
+    const h = await setup();
+    const { guest } = await h.shareWithGuestAdmin('demo', 'Demo');
+    const before = (await h.projectService.listProjects()).length;
+    const listed = await h.request('/api/projects', guest());
+    expect(listed.status, await listed.clone().text()).toBe(200);
+    const create = (name: string) => ({
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name }),
+    });
+    const refused = await h.request(
+      '/api/projects',
+      guest(create('Made by a guest')),
+    );
+    // An account-bound device is refused by its own gate already.
+    expect(refused.status).toBe(403);
+    expect((await h.projectService.listProjects()).length).toBe(before);
+    const made = await h.request(
+      '/api/projects',
+      h.ownerHeaders(create('Made by the owner')),
+    );
+    expect(made.status, await made.clone().text()).toBeLessThan(300);
+    expect((await h.projectService.listProjects()).length).toBe(before + 1);
   });
 
   test('baseline: project read 200, then admin GET access 200 and the four exact POST leaves 200', async () => {
@@ -2565,6 +3503,186 @@ describe('project guest administration over the production composition', () => {
     );
     // Self-demotion admin -> contributor still acknowledges.
     expect(changed.status, await changed.clone().text()).toBe(200);
+  });
+
+  test('somebody removed from a Project gets nothing of it on their approved browser and cannot return with an old link', async () => {
+    const h = await setup();
+    const left = await h.shareWithGuestAdmin('left', 'Left Project');
+    const kept = await h.shareWithGuestAdmin('kept', 'Kept Project');
+    // One browser, approved once, for both Projects.
+    const guest = left.guest;
+    const post = (
+      headers: typeof guest | typeof h.ownerHeaders,
+      path: string,
+      value: unknown,
+    ) =>
+      h.request(
+        path,
+        headers({
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(value),
+        }),
+      );
+    const access = '/api/projects/left/access';
+    const invite = async (
+      headers: typeof guest | typeof h.ownerHeaders,
+      role: string,
+      email: string | null = null,
+    ) => {
+      const response = await post(headers, `${access}/invitations`, {
+        scope: left.scope,
+        email,
+        role,
+        expiresAt: new Date(Date.now() + 3600_000).toISOString(),
+      });
+      expect(response.status, await response.clone().text()).toBe(200);
+      return (
+        await readJson<{
+          data: { token: string; invitation: { id: string } };
+        }>(response)
+      ).data;
+    };
+    const accept = (token: string) =>
+      post(guest, '/api/account-auth/accept-invitation', { token });
+    const administration = async () =>
+      (
+        await readJson<{
+          data: {
+            members: {
+              principal: { id: string };
+              revision: number;
+              role: string;
+              status: string;
+            }[];
+            invitations: { id: string; status: string }[];
+          };
+        }>(await h.request(access, h.ownerHeaders()))
+      ).data;
+    const guestId = deploymentAccountPrincipal(
+      PROVIDER_ISSUER,
+      GUEST_SUBJECT,
+      'Guest Person',
+    ).id;
+    const membership = async () =>
+      (await administration()).members.find(
+        ({ principal }) => principal.id === guestId,
+      )!;
+    const remove = async (extra: object = {}) =>
+      post(h.ownerHeaders, `${access}/members`, {
+        scope: left.scope,
+        principalId: guestId,
+        revision: (await membership()).revision,
+        role: 'viewer',
+        status: 'revoked',
+        ...extra,
+      });
+    const opened = await post(guest, '/api/projects/left/room/init', {
+      expectedProjectId: left.project.id,
+    });
+    expect(opened.status, await opened.clone().text()).toBe(200);
+    const { roomId: room, actor } = (
+      await readJson<{ data: { roomId: string; actor: { id: string } } }>(
+        await h.request('/api/projects/left/room', guest()),
+      )
+    ).data;
+    const say = (text: string) =>
+      post(guest, '/api/projects/left/room/messages', {
+        expectedRoomId: room,
+        expectedProjectId: left.project.id,
+        expectedActorId: actor.id,
+        intentId: crypto.randomUUID(),
+        text,
+      });
+    const said = await say('Before the removal');
+    expect(said.status, await said.clone().text()).toBe(200);
+    const reads = [
+      '/api/projects/left',
+      '/api/projects/left/access',
+      '/api/projects/left/room',
+      '/api/projects/left/room/members',
+      `/api/projects/left/rooms/live?channel=${room}&client=${crypto.randomUUID()}`,
+    ];
+    const statuses = async () => {
+      const seen: Record<string, number> = {};
+      for (const path of reads) {
+        const response = await h.request(path, guest());
+        seen[path] = response.status;
+        await response.body?.cancel();
+      }
+      return seen;
+    };
+    for (const [path, status] of Object.entries(await statuses()))
+      expect(status, path).toBe(200);
+
+    const old = await invite(h.ownerHeaders, 'admin');
+    const sentByGuest = await invite(guest, 'viewer', 'friend@example.test');
+    const somebodyElse = await invite(
+      h.ownerHeaders,
+      'viewer',
+      'tom@example.test',
+    );
+    const removed = await remove();
+    expect(removed.status, await removed.clone().text()).toBe(200);
+
+    const refused = await accept(old.token);
+    expect(refused.status).toBe(409);
+    // The code of any used or expired link: it does not say why.
+    expect(await readJson(refused)).toEqual({
+      error: { code: 'project_access_invitation_invalid' },
+    });
+    expect((await membership()).status).toBe('revoked');
+    for (const [path, status] of Object.entries(await statuses()))
+      expect([403, 404], `${path}: ${status}`).toContain(status);
+    expect([403, 404]).toContain((await say('After the removal')).status);
+    const history = await h.request(
+      '/api/projects/left/room/messages',
+      h.ownerHeaders(),
+    );
+    expect(history.status, await history.clone().text()).toBe(200);
+    const heard = await history.text();
+    expect(heard).toContain('Before the removal');
+    expect(heard).not.toContain('After the removal');
+
+    // The same browser still opens the other Project, and only that one.
+    const other = await h.request('/api/projects/kept', guest());
+    expect(other.status, await other.clone().text()).toBe(200);
+    const listed = await h.request('/api/projects', guest());
+    expect(
+      (await readJson<{ data: { slug: string }[] }>(listed)).data.map(
+        ({ slug }) => slug,
+      ),
+    ).toEqual([kept.project.slug]);
+
+    // A new invitation works again, with the role it names.
+    const fresh = await invite(h.ownerHeaders, 'viewer');
+    const back = await accept(fresh.token);
+    expect(back.status, await back.clone().text()).toBe(200);
+    expect(await membership()).toMatchObject({
+      role: 'viewer',
+      status: 'active',
+    });
+
+    // The owner may close what is still open in the same step.
+    const onlyWithRemoval = await remove({
+      status: 'active',
+      cancelInvitations: true,
+    });
+    expect(onlyWithRemoval.status).toBe(409);
+    const closed = await remove({ cancelInvitations: true });
+    expect(closed.status, await closed.clone().text()).toBe(200);
+    const { invitations } = await administration();
+    const status = (id: string) =>
+      invitations.find((invitation) => invitation.id === id)?.status;
+    expect({
+      old: status(old.invitation.id),
+      sentByGuest: status(sentByGuest.invitation.id),
+      somebodyElse: status(somebodyElse.invitation.id),
+    }).toEqual({
+      old: 'revoked',
+      sentByGuest: 'revoked',
+      somebodyElse: 'pending',
+    });
   });
 
   // #3586: characterizes `accountMemberCaller` over the real composition.
@@ -2871,27 +3989,15 @@ describe('project guest administration over the production composition', () => {
     });
   });
 
-  test('plugin command admission hides unreadable Projects and Tasks from authenticated people', async () => {
+  test('an app’s command is the owner’s; its route hides unreadable Projects and Tasks from people', async () => {
     const h = await setup();
     const { project } = await h.shareWithGuestAdmin('demo', 'Demo');
     const task = await h.graph.createTask({
       projectId: project.id,
       title: 'Private task',
     });
-    // The account session supplies the person while the operator credential
-    // supplies transport authority; account-bound Devices intentionally cannot
-    // reach this plugin route.
-    const account = (subject: 'guest' | 'peer') => (extra?: RequestInit) =>
-      h.operatorHeaders({
-        ...extra,
-        headers: {
-          ...extra?.headers,
-          Cookie: `fixture_account=${subject}`,
-          Origin: ORIGIN,
-        },
-      });
-    const guest = account('guest');
-    const peer = account('peer');
+    const guest = h.signedInHeaders('guest');
+    const peer = h.signedInHeaders('peer');
     const pluginDir = join(h.homeDir, 'plugins', 'demo');
     mkdirSync(pluginDir, { recursive: true });
     writeFileSync(
@@ -2922,7 +4028,7 @@ describe('project guest administration over the production composition', () => {
     if (!artifact) throw new Error('plugin artifact missing');
     let sequence = 0;
     const admit = async (
-      caller: typeof guest,
+      caller: (extra?: RequestInit) => RequestInit,
       requirement: 'project' | 'task',
       context: Record<string, string>,
     ) => {
@@ -2945,6 +4051,19 @@ describe('project guest administration over the production composition', () => {
       );
       return { status: response.status, body: await response.json() };
     };
+    // Running an app's command is the owner's: the gate answers everybody
+    // else alike, whatever the Project or Task.
+    for (const [caller, context] of [
+      [guest, { taskId: task.id }],
+      [peer, { taskId: task.id }],
+      [peer, { taskId: 'unknown' }],
+    ] as const)
+      expect(await admit(caller, 'task', context)).toEqual({
+        status: 403,
+        body: STATION_OWNER_ONLY_SIGNED_IN,
+      });
+    // What the route behind the gate decides by itself.
+    personGate.open = true;
     for (const [requirement, context, absent] of [
       ['project', { projectSlug: 'demo' }, { projectSlug: 'unknown' }],
       [
@@ -2962,10 +4081,11 @@ describe('project guest administration over the production composition', () => {
       const allowed = await admit(guest, requirement, context);
       expect(allowed.status, JSON.stringify(allowed.body)).toBe(200);
     }
-    const operator = await admit(h.operatorHeaders, 'task', {
-      taskId: task.id,
-    });
-    expect(operator.status, JSON.stringify(operator.body)).toBe(200);
+    personGate.open = false;
+    for (const caller of [h.operatorHeaders, h.ownerAlongsideHeaders('peer')]) {
+      const operator = await admit(caller, 'task', { taskId: task.id });
+      expect(operator.status, JSON.stringify(operator.body)).toBe(200);
+    }
   });
 
   test('account-bound pairing exchange refuses a provider session revoked after approval', async () => {
@@ -3417,7 +4537,7 @@ describe('project guest administration over the production composition', () => {
     ).toBe(200);
   });
 
-  test('access refusal rechecks enable route scope after account revalidation', async () => {
+  test('access refusal rechecks enable route scope once the request is under way', async () => {
     const h = await setup();
     const project = await h.projectService.createProject({
       name: 'Race',
@@ -3448,6 +4568,8 @@ describe('project guest administration over the production composition', () => {
     const authenticate = h.authentication.service.authenticate.bind(
       h.authentication.service,
     );
+    // Home possession is the owner's own proof, so the account signed in
+    // alongside is asked about once, on arrival, and not again.
     let calls = 0;
     const spy = vi
       .spyOn(h.authentication.service, 'authenticate')
@@ -3455,7 +4577,7 @@ describe('project guest administration over the production composition', () => {
         const result = await authenticate(request);
         if (
           new URL(request.url).pathname === '/api/projects/race/access' &&
-          ++calls === 3
+          ++calls === 1
         )
           pairing.setDeviceScope(
             device.device.id,
@@ -3470,7 +4592,7 @@ describe('project guest administration over the production composition', () => {
     } finally {
       spy.mockRestore();
     }
-    expect(calls).toBe(3);
+    expect(calls).toBe(1);
     expect(response.status).toBe(403);
     expect((await readJson<{ details: unknown }>(response)).details).toEqual({
       sharing: 'undisclosed',
@@ -3661,69 +4783,65 @@ describe('project guest administration over the production composition', () => {
     expect(transfer.status).toBe(403);
   });
 
-  test('the account-bound device gate refuses workspace search', async () => {
+  test('a member’s own device may search, and reaches nothing beside it', async () => {
     const h = await setup();
     const { guest } = await h.shareWithGuestAdmin('bound-search', 'Search');
-    const response = await h.request(
-      '/api/search',
-      guest({
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ query: 'release' }),
-      }),
-    );
-    expect(response.status).toBe(403);
-    expect(await response.json()).toEqual({
-      error: { code: 'account_bound_device_route_forbidden' },
-    });
+    const post = (path: string, body: unknown) =>
+      h.request(
+        path,
+        guest({
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body),
+        }),
+      );
+    // The search itself answers (what it may show a member is proven in
+    // runtime-routes-device-session-chat-principal.test.ts): this request is
+    // refused by its own schema, not by a gate.
+    expect((await post('/api/search', { query: 'release' })).status).toBe(400);
+    for (const path of ['/api/search/read-message', '/api/search/anything']) {
+      const beside = await post(path, { query: 'release' });
+      expect(beside.status, path).toBe(403);
+      expect(await beside.json(), path).toEqual({
+        error: { code: 'account_bound_device_route_forbidden' },
+      });
+    }
   });
 
   test('an account member cannot cancel or retry repository acquisition', async () => {
     const h = await setup();
     await h.shareWithGuestAdmin('member-clone', 'Clone');
     for (const action of ['cancel', 'retry']) {
-      const response = await h.request(
-        '/api/projects/repository-acquisitions/22222222-2222-4222-8222-222222222222/' +
-          action,
-        {
-          method: 'POST',
-          headers: {
-            Authorization: `Bearer ${h.operatorCredential}`,
-            Cookie: 'fixture_account=guest',
-            Origin: ORIGIN,
-          },
-        },
-      );
-      expect(response.status).toBe(404);
+      const ask = (headers: (extra?: RequestInit) => RequestInit) =>
+        h.request(
+          '/api/projects/repository-acquisitions/22222222-2222-4222-8222-222222222222/' +
+            action,
+          headers({ method: 'POST' }),
+        );
+      const member = h.signedInHeaders('guest');
+      await expectOwnerOnly(await ask(member), action);
+      personGate.open = true;
+      expect((await ask(member)).status, action).toBe(404);
+      personGate.open = false;
+      expect(
+        (await ask(h.ownerAlongsideHeaders('guest'))).status,
+        `${action} by the owner`,
+      ).toBe(200);
     }
   });
 
-  // Epic #2323 S2 (owner decision: any Project member may author a plugin).
-  // Two layers, each proven on its own:
-  // - the ACCOUNT-BOUND device surface (#488) keeps its route allowlist, which
-  //   does not include the scaffold, so a bound kiosk is refused there;
-  // - behind it, the Project guard bans member mutations except this one
-  //   exact leaf, so a member session (a deployment-account session over a
-  //   non-bound credential, the shape `ownerHeaders` uses) may scaffold into
-  //   the Project's empty folder and nothing else.
-  test('plugin scaffold: a member may scaffold an empty Project folder and nothing else; a non-member writes nothing', async () => {
+  // Authoring a plugin writes to the owner's computer, so for now it is the
+  // owner's: other people are stopped at the gate, on a device tied to their
+  // account and signed in on one of the owner's. Behind the gate the rule of
+  // Epic #2323 S2 stays proven: the Project guard bans member mutations except
+  // this one exact leaf, into the Project's empty folder and nothing else.
+  test('plugin scaffold: closed to everybody but the owner; its route lets a member scaffold an empty Project folder and nothing else', async () => {
     const h = await setup();
     const { guest } = await h.shareWithGuestAdmin('authoring', 'Authoring');
     const folder = h.projectService.getProject('authoring').workingDirectory!;
     expect(folder).toBeTruthy();
-    const person =
-      (cookie: string) =>
-      (extra?: RequestInit): RequestInit => ({
-        ...extra,
-        headers: {
-          ...((extra?.headers as Record<string, string>) ?? {}),
-          Authorization: `Bearer ${h.operatorCredential}`,
-          Cookie: cookie,
-          Origin: ORIGIN,
-        },
-      });
-    const member = person('fixture_account=guest');
-    const outsider = person('fixture_account=peer');
+    const member = h.signedInHeaders('guest');
+    const outsider = h.signedInHeaders('peer');
     const scaffold = (
       headers: (extra?: RequestInit) => RequestInit,
       name: string,
@@ -3744,6 +4862,19 @@ describe('project guest administration over the production composition', () => {
     expect(await readJson(byKiosk)).toEqual({
       error: { code: 'account_bound_device_route_forbidden' },
     });
+
+    for (const [name, person] of [
+      ['member', member],
+      ['outsider', outsider],
+    ] as const) {
+      await expectOwnerOnly(await scaffold(person, 'at-the-gate'), name);
+      await expectOwnerOnly(
+        await h.request('/api/projects/authoring/plugin-scaffold', person()),
+        `${name}, eligibility`,
+      );
+    }
+    expect(existsSync(join(folder, 'plugin.json'))).toBe(false);
+    personGate.open = true;
 
     // A signed-in account that is not a member: the Project does not exist
     // for it, and nothing is written.
@@ -3813,6 +4944,20 @@ describe('project guest administration over the production composition', () => {
     expect(
       JSON.parse(readFileSync(join(folder, 'plugin.json'), 'utf8')).name,
     ).toBe('member-plugin');
+    personGate.open = false;
+
+    // The owner authors a plugin, also with the member signed in alongside.
+    const own = await h.projectService.createProject({
+      name: 'Own',
+      slug: 'own',
+    });
+    const byOwner = await scaffold(
+      h.ownerAlongsideHeaders('guest'),
+      'owner-plugin',
+      '/api/projects/own/plugin-scaffold',
+    );
+    expect(byOwner.status, await byOwner.clone().text()).toBe(201);
+    expect(existsSync(join(own.workingDirectory!, 'plugin.json'))).toBe(true);
   });
 
   test('the member scaffold exemption matches exactly one leaf', () => {
@@ -3847,61 +4992,42 @@ describe('project guest administration over the production composition', () => {
       slug: 'private',
     });
     const folder = other.workingDirectory!;
-    const response = await h.request('/api/projects/private/plugin-scaffold', {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${h.operatorCredential}`,
-        Cookie: 'fixture_account=guest',
-        Origin: ORIGIN,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({ name: 'intruder' }),
-    });
-    expect(response.status).toBe(404);
+    const member = h.signedInHeaders('guest');
+    const scaffold = () =>
+      h.request(
+        '/api/projects/private/plugin-scaffold',
+        member({
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ name: 'intruder' }),
+        }),
+      );
+    await expectOwnerOnly(await scaffold(), 'at the gate');
+    personGate.open = true;
+    expect((await scaffold()).status).toBe(404);
     expect(existsSync(join(folder, 'plugin.json'))).toBe(false);
     // I4: nor may they ask whether that Project's folder is empty.
     const eligibility = await h.request(
       '/api/projects/private/plugin-scaffold',
-      {
-        headers: {
-          Authorization: `Bearer ${h.operatorCredential}`,
-          Cookie: 'fixture_account=guest',
-          Origin: ORIGIN,
-        },
-      },
+      member(),
     );
     expect(eligibility.status).toBe(404);
     expect(await eligibility.text()).not.toContain('eligible');
   });
-  // Epic #2323 S3 (owner decision: any Project member may preview a plugin
-  // draft). The Project read guard bans member mutations; starting a draft
-  // lease is the one exact POST it lets a member through, because the lease
-  // writes only host-owned storage. A non-member is refused before any draft
-  // handler runs, so nothing is leased, watched, or built for them.
-  //
-  // The person is presented here as a deployment-account session over a
-  // non-account-bound credential (the same shape `ownerHeaders` uses). An
-  // ACCOUNT-BOUND device is a separate, stricter surface (#488): its route
-  // allowlist does not include draft preview at all, and this slice does not
-  // widen it — asserted last.
-  test('plugin draft preview: a member may lease and read; a non-member is refused and starts nothing', async () => {
+  // A draft preview builds and runs code on the owner's computer, so for now
+  // it is the owner's: other people are stopped at the gate. Behind the gate
+  // the rule of Epic #2323 S3 stays proven: the Project read guard bans member
+  // mutations and starting a draft lease is the one exact POST it lets a
+  // member through. A non-member is refused before any draft handler runs, so
+  // nothing is leased, watched, or built for them. A device tied to an account
+  // (#488) is refused by its own list — asserted last.
+  test('plugin draft preview: closed to everybody but the owner; its route lets a member lease and read, and starts nothing for a non-member', async () => {
     const h = await setup();
     const folder = join(directories[directories.length - 1], 'draft-folder');
     mkdirSync(folder);
     const { guest } = await h.shareWithGuestAdmin('drafts', 'Drafts', folder);
-    const person =
-      (cookie: string) =>
-      (extra?: RequestInit): RequestInit => ({
-        ...extra,
-        headers: {
-          ...(extra?.headers ?? {}),
-          Authorization: `Bearer ${h.operatorCredential}`,
-          Cookie: cookie,
-          Origin: ORIGIN,
-        },
-      });
-    const member = person('fixture_account=guest');
-    const outsider = person('fixture_account=peer');
+    const member = h.signedInHeaders('guest');
+    const outsider = h.signedInHeaders('peer');
 
     for (const [method, path] of [
       ['POST', '/api/projects/drafts/plugin-draft/lease'],
@@ -3911,14 +5037,28 @@ describe('project guest administration over the production composition', () => {
         `/api/projects/drafts/plugin-draft/generations/1/${'0'.repeat(32)}/bundle.js`,
       ],
     ] as const) {
+      for (const person of [member, outsider])
+        await expectOwnerOnly(
+          await h.request(path, person({ method })),
+          `${method} ${path}`,
+        );
+      personGate.open = true;
       const refused = await h.request(path, outsider({ method }));
+      personGate.open = false;
       expect(refused.status, `${method} ${path}`).toBe(404);
       expect(await refused.text()).not.toContain('plugin-draft');
     }
-    // The outsider's lease never reached the draft service.
-    const idle = await h.request('/api/projects/drafts/plugin-draft', member());
-    expect(idle.status, await idle.clone().text()).toBe(200);
-    expect((await readJson<{ state: string }>(idle)).state).toBe('idle');
+    // Neither lease reached the draft service, and the owner reads it, also
+    // with the member signed in alongside.
+    personGate.open = true;
+    for (const reader of [member, h.ownerAlongsideHeaders('guest')]) {
+      const idle = await h.request(
+        '/api/projects/drafts/plugin-draft',
+        reader(),
+      );
+      expect(idle.status, await idle.clone().text()).toBe(200);
+      expect((await readJson<{ state: string }>(idle)).state).toBe('idle');
+    }
 
     const leased = await h.request(
       '/api/projects/drafts/plugin-draft/lease',
@@ -3942,6 +5082,7 @@ describe('project guest administration over the production composition', () => {
       }),
     );
     expect(rename.status).toBe(403);
+    personGate.open = false;
 
     // The restricted account-bound device surface is unchanged.
     const bound = await h.request('/api/projects/drafts/plugin-draft', guest());
@@ -3988,14 +5129,9 @@ describe('project guest administration over the production composition', () => {
       GUEST_SUBJECT,
       'Guest Person',
     ).id;
-    const ownerId = deploymentAccountPrincipal(
-      PROVIDER_ISSUER,
-      'owner-person',
-      'Owner Person',
-    ).id;
     for (const [threadId, userId] of [
       ['guest-thread', guestId],
-      ['owner-thread', ownerId],
+      ['owner-thread', LOCAL_OPERATOR_PRINCIPAL_ID],
     ]) {
       h.agentEvents!.appendEvent({
         eventId: `${threadId}-start`,
@@ -4009,17 +5145,12 @@ describe('project guest administration over the production composition', () => {
     }
     const member = await h.request(
       '/api/orchestration/events?includeGeneral=1',
-      {
-        headers: {
-          Authorization: `Bearer ${h.operatorCredential}`,
-          Cookie: 'fixture_account=guest',
-          Origin: ORIGIN,
-        },
-      },
+      h.signedInHeaders('guest')(),
     );
+    // The owner, with the same member signed in alongside.
     const owner = await h.request(
       '/api/orchestration/events?includeGeneral=1',
-      h.ownerHeaders(),
+      h.ownerAlongsideHeaders('guest')(),
     );
     expect(member.status).toBe(200);
     expect(owner.status).toBe(200);
@@ -4097,15 +5228,8 @@ describe('project guest administration over the production composition', () => {
   test('plugin draft revision events reach Project members only', async () => {
     const h = await setup();
     await h.shareWithGuestAdmin('drafts', 'Drafts');
-    const person = (cookie: string): RequestInit => ({
-      headers: {
-        Authorization: `Bearer ${h.operatorCredential}`,
-        Cookie: cookie,
-        Origin: ORIGIN,
-      },
-    });
-    const subscribe = async (cookie: string) => {
-      const res = await h.request('/events', person(cookie));
+    const subscribe = async (headers: (extra?: RequestInit) => RequestInit) => {
+      const res = await h.request('/events', headers());
       // Never read an SSE body to its end here: it does not end.
       expect(res.status).toBe(200);
       return res;
@@ -4114,8 +5238,10 @@ describe('project guest administration over the production composition', () => {
     const read = (res: Response) =>
       readStreamUntil(res.body!, (text) => text.includes('"marker":"after"'));
 
-    const member = await subscribe('fixture_account=guest');
-    const outsider = await subscribe('fixture_account=peer');
+    const member = await subscribe(h.signedInHeaders('guest'));
+    const outsider = await subscribe(h.signedInHeaders('peer'));
+    // The owner, with somebody signed in alongside who is no member.
+    const owner = await subscribe(h.ownerAlongsideHeaders('peer'));
     await settle();
     h.eventBus.emit(SERVER_EVENTS.PLUGIN_DRAFTS_REBUILT, {
       projectSlug: 'drafts',
@@ -4133,11 +5259,13 @@ describe('project guest administration over the production composition', () => {
     });
     await settle();
     h.eventBus.emit(SERVER_EVENTS.CONFIG_CHANGED, { marker: 'after' });
-    const [memberStream, outsiderStream] = await Promise.all([
+    const [memberStream, outsiderStream, ownerStream] = await Promise.all([
       read(member),
       read(outsider),
+      read(owner),
     ]);
     expect(memberStream).toContain('draft_member_probe');
+    expect(ownerStream).toContain('draft_member_probe');
     expect(outsiderStream).toContain('"marker":"after"');
     expect(outsiderStream).not.toContain('plugin-drafts:rebuilt');
     expect(outsiderStream).not.toContain('draft_member_probe');
@@ -4150,7 +5278,7 @@ describe('project guest administration over the production composition', () => {
     const failing = vi
       .spyOn(h.membership.service, 'requireProjectRead')
       .mockRejectedValue(new Error('membership store unreadable'));
-    const second = await subscribe('fixture_account=guest');
+    const second = await subscribe(h.signedInHeaders('guest'));
     await settle();
     h.eventBus.emit(SERVER_EVENTS.PLUGIN_DRAFTS_REBUILT, {
       projectSlug: 'drafts',
@@ -5644,6 +6772,226 @@ describe('project guest administration over the production composition', () => {
     expect(JSON.parse(readFileSync(file, 'utf8')).pending).toMatchObject({
       choice: { enabled: true, publicOrigin: 'http://localhost:4322' },
       ready: true,
+    });
+  });
+
+  // A person signed in on one of the owner's devices reads none of the
+  // owner's chats, and saying the call is another Station's changes nothing:
+  // a live chat of the owner's, the owner's own view as the control, then
+  // the person's, with and without the header.
+  test('a person signed in on the owner’s device sees none of the owner’s chats, with or without saying it is a Station', async () => {
+    const h = await setup(true);
+    await h.shareWithGuestAdmin('demo', 'Demo');
+    const root = join(h.homeDir, 'owner-chat');
+    mkdirSync(root);
+    const threadId = crypto.randomUUID();
+    const outcome = await h.sessions!.startSessionInternal(
+      {
+        type: 'start-session',
+        input: {
+          threadId,
+          provider: 'claude',
+          cwd: root,
+          persistSession: true,
+          metadata: {
+            userId: LOCAL_OPERATOR_PRINCIPAL_ID,
+            agentSlug: 'claude',
+            connectionId: 'claude',
+          },
+        },
+      },
+      {
+        userId: LOCAL_OPERATOR_PRINCIPAL_ID,
+        clientOrigin: UNKNOWN_CLIENT_ORIGIN,
+        fullAccessGrant: null,
+      },
+      { commandId: crypto.randomUUID() },
+    );
+    expect(outcome.status, JSON.stringify(outcome)).toBe('accepted');
+    const paths = [
+      '/api/orchestration/sessions',
+      '/api/orchestration/sessions/read-model',
+      `/api/orchestration/sessions/${threadId}/event-window`,
+    ];
+    // The control: where the owner's own view shows the chat. Only there does
+    // the person's answer say anything about its content.
+    const shown: string[] = [];
+    for (const path of paths) {
+      const owner = await h.request(path, h.operatorHeaders());
+      const text = await owner.text();
+      if (owner.status === 200 && text.includes(threadId)) shown.push(path);
+    }
+    expect(shown, 'where the owner sees the chat').toContain(
+      `/api/orchestration/sessions/${threadId}/event-window`,
+    );
+    const person = h.signedInHeaders('guest');
+    for (const path of shown) {
+      const plain = await h.request(path, person());
+      const named = await h.request(
+        path,
+        person({ headers: { [STATION_CALLER_HEADER]: 'station' } }),
+      );
+      const [plainText, namedText] = [await plain.text(), await named.text()];
+      expect(plainText, `person ${path}`).not.toContain(threadId);
+      expect(namedText, `person with the header ${path}`).not.toContain(
+        threadId,
+      );
+      expect(named.status, `${path} ${plain.status} -> ${named.status}`).toBe(
+        plain.status,
+      );
+    }
+  });
+
+  // What is open to anybody without a sign-in is open to a person signed in
+  // on a device too, with the same answer. The route table decides what is
+  // public; this walks every public address in it.
+  test('every public address answers a person signed in on a device as it answers anybody', async () => {
+    const h = await setup();
+    const person = h.signedInHeaders('peer');
+    // Public, but deliberately not the same answer for a signed-in caller.
+    const answersByCaller = (id: string): string | undefined =>
+      id === 'public:account-auth-get' || id === 'public:account-auth-post'
+        ? 'the account’s own pages answer for the signed-in account'
+        : id.startsWith('native-enrollment:') ||
+            id.startsWith('public:relay-enrollment-') ||
+            id.startsWith('public:host-enrollment-')
+          ? 'refuses every credential, the owner’s too'
+          : id === 'public:pairing-request' ||
+              id === 'public:pairing-access-request'
+            ? 'offers the signed-in account for binding'
+            : id === 'public:pairing-ui-bootstrap'
+              ? 'the one-time link decides (the next test)'
+              : undefined;
+    const shape = async (response: Response) => {
+      const text = await response.text();
+      try {
+        const parsed = JSON.parse(text) as unknown;
+        return parsed && typeof parsed === 'object' && !Array.isArray(parsed)
+          ? Object.keys(parsed).sort()
+          : typeof parsed;
+      } catch {
+        return response.headers.get('content-type');
+      }
+    };
+    let walked = 0;
+    for (const rule of EXTERNAL_SURFACE_CAPABILITY_TABLE) {
+      if (rule.transport !== 'http' || rule.capability !== 'public') continue;
+      if (answersByCaller(rule.id)) continue;
+      const path = rule.prefix.replace(/:[A-Za-z]+/g, 'unknown');
+      const init = (): RequestInit => ({
+        method: rule.method,
+        headers: {
+          Origin: ORIGIN,
+          ...(rule.method === 'POST'
+            ? { 'Content-Type': 'application/json' }
+            : {}),
+        },
+        ...(rule.method === 'POST' ? { body: '{}' } : {}),
+      });
+      const anybody = await h.request(path, init());
+      const signedIn = await h.request(path, person(init()));
+      const label = `${rule.method} ${path}`;
+      expect(signedIn.status, label).toBe(anybody.status);
+      expect(await shape(signedIn), label).toEqual(await shape(anybody));
+      walked += 1;
+    }
+    // The greeting and liveness among them, with both their methods.
+    expect(walked).toBeGreaterThanOrEqual(20);
+    const greeting = await h.request(
+      '/.well-known/station/v1',
+      person({ headers: { Origin: ORIGIN } }),
+    );
+    expect(greeting.status).toBe(200);
+    expect(await greeting.json()).toMatchObject({ schemaVersion: 1 });
+  });
+
+  // The one-time link is the proof (minted on the computer, single use): it
+  // opens Station for whoever holds it, whatever account the browser has
+  // signed in. Without a valid link a signed-in person is answered as
+  // anybody, with no device record.
+  describe('a start link with an account signed in in the browser', () => {
+    const LINK = 'start-link-for-the-owner';
+    const atTheComputer = {
+      incoming: { socket: { remoteAddress: '127.0.0.1' } },
+    } as never;
+    const redeem = (
+      h: Awaited<ReturnType<typeof setup>>,
+      cookie: string,
+      env?: never,
+    ) =>
+      h.app.request(
+        `${ORIGIN}${PUBLIC_DEVICE_PAIRING_UI_BOOTSTRAP_PATH}`,
+        {
+          method: 'POST',
+          headers: {
+            Origin: ORIGIN,
+            'Content-Type': 'application/json',
+            Cookie: cookie,
+          },
+          body: JSON.stringify({ token: LINK }),
+        },
+        env,
+      );
+    const mintedCookie = (response: Response) => {
+      const match =
+        /((?:__Host-)?station-device(?:-[a-f0-9]{16})?)=([^;]+)/.exec(
+          response.headers.get('set-cookie') ?? '',
+        );
+      if (!match) throw new Error('No device session was set.');
+      return `${match[1]}=${match[2]}`;
+    };
+    /** An address only the owner reaches, asked with the account alongside. */
+    const ownerOnly = (
+      h: Awaited<ReturnType<typeof setup>>,
+      deviceCookie: string,
+    ) =>
+      h.request('/api/skills', {
+        headers: {
+          Origin: ORIGIN,
+          Cookie: `${deviceCookie}; fixture_account=peer`,
+        },
+      });
+    const ambient = process.env.STATION_UI_BOOTSTRAP_TOKEN;
+    beforeEach(() => {
+      process.env.STATION_UI_BOOTSTRAP_TOKEN = LINK;
+    });
+    afterEach(() => {
+      if (ambient === undefined) delete process.env.STATION_UI_BOOTSTRAP_TOKEN;
+      else process.env.STATION_UI_BOOTSTRAP_TOKEN = ambient;
+    });
+
+    test('at the computer, with somebody else’s account signed in, it gives the owner’s session', async () => {
+      const h = await setup();
+      const opened = await redeem(h, 'fixture_account=peer', atTheComputer);
+      expect(opened.status, await opened.clone().text()).toBe(200);
+      expect((await ownerOnly(h, mintedCookie(opened))).status).not.toBe(403);
+    });
+
+    test('at the computer, with an expired device session and an account signed in, it gives the owner’s session', async () => {
+      const h = await setup();
+      const opened = await redeem(
+        h,
+        '__Host-station-device=no-longer-valid; fixture_account=peer',
+        atTheComputer,
+      );
+      expect(opened.status, await opened.clone().text()).toBe(200);
+      expect((await ownerOnly(h, mintedCookie(opened))).status).not.toBe(403);
+    });
+
+    test('on another machine with an account signed in, it opens a device that is that person’s, and a spent link answers them as anybody', async () => {
+      const h = await setup();
+      const opened = await redeem(h, 'fixture_account=peer');
+      expect(opened.status, await opened.clone().text()).toBe(200);
+      const device = mintedCookie(opened);
+      await expectOwnerOnly(await ownerOnly(h, device), 'that person’s device');
+      // The link is spent: with the account signed in, no device record.
+      const spent = await redeem(h, `${device}; fixture_account=peer`);
+      expect(spent.status).toBe(403);
+      expect(await spent.json()).toEqual({ error: 'ui_bootstrap_forbidden' });
+      // The device's own session without an account still gets its record.
+      const own = await redeem(h, device);
+      expect(own.status, await own.clone().text()).toBe(200);
+      expect(await own.json()).toMatchObject({ device: expect.any(Object) });
     });
   });
 });

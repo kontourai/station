@@ -568,6 +568,14 @@ export const APP_DESTINATION_REGISTRY = createDestinationRegistry([
     view: { type: 'apps', tab: 'discover' },
   },
   {
+    id: 'all-work',
+    route: '/tasks',
+    label: () => 'All Tasks',
+    keywords: ['tasks', 'projects', 'needs you'],
+    palette: { order: 58 },
+    view: { type: 'all-work' },
+  },
+  {
     id: 'notifications',
     route: INBOX_PATH,
     label: () => 'Inbox',

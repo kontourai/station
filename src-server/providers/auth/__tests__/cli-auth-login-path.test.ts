@@ -77,6 +77,8 @@ describe('login-shell PATH fallback', () => {
     existsSyncMock.mockReset().mockImplementation(() => false);
     execFileMock.mockReset();
     vi.unstubAllEnvs();
+    // Test runs keep Station's search to the PATH; here the rest of it is the point.
+    vi.stubEnv('STATION_DISABLE_LOGIN_PATH_RESOLVE', '0');
   });
 
   afterEach(() => {
@@ -393,6 +395,8 @@ describe('detect-only readiness on a POSIX host', () => {
     existsSyncMock.mockReset().mockImplementation(() => false);
     execFileMock.mockReset();
     vi.unstubAllEnvs();
+    // Test runs keep Station's search to the PATH; here the rest of it is the point.
+    vi.stubEnv('STATION_DISABLE_LOGIN_PATH_RESOLVE', '0');
   });
 
   afterEach(() => {
@@ -453,4 +457,38 @@ describe('detect-only readiness on a POSIX host', () => {
     await buildCliRuntimePrerequisites(input);
     expect(execFileMock).toHaveBeenCalled();
   });
+});
+
+test('the saved Path of Windows is read with its own reg, by its fixed place and with only what it needs', async () => {
+  vi.resetModules();
+  platformMock.mockReturnValue('win32');
+  vi.stubEnv('SystemRoot', 'C:\\Windows');
+  vi.stubEnv('STATION_FIXTURE_TOKEN', 'fixture-secret');
+  execFileMock.mockReset().mockImplementation((_file, _args, _opts, done) => {
+    done(null, { stdout: '    Path    REG_SZ    C:\\Saved\r\n', stderr: '' });
+  });
+  try {
+    vi.stubEnv('PATH', 'C:\\Process');
+    vi.stubEnv('STATION_DISABLE_LOGIN_PATH_RESOLVE', '0');
+    const { recaptureLoginShellPath, resolveAugmentedPath } = await import(
+      '../cli-auth.js'
+    );
+    const refreshed = await recaptureLoginShellPath(undefined, { fresh: true });
+    expect(refreshed).toBe(true);
+    expect(await resolveAugmentedPath()).toContain('C:\\Saved');
+    const asked = execFileMock.mock.calls.filter(([, args]) =>
+      args.includes('query'),
+    );
+    expect(asked.length).toBeGreaterThan(0);
+    for (const [file, , { env }] of asked) {
+      expect(file).toBe('C:\\Windows\\System32\\reg.exe');
+      expect(env.SystemRoot).toBe('C:\\Windows');
+      expect(env).not.toHaveProperty('STATION_FIXTURE_TOKEN');
+      expect(env).not.toHaveProperty('PATH');
+    }
+  } finally {
+    execFileMock.mockReset();
+    platformMock.mockReturnValue('darwin');
+    vi.unstubAllEnvs();
+  }
 });

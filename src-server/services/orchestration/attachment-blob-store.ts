@@ -200,6 +200,11 @@ export class AttachmentBlobStore {
     };
   }
 
+  /** Whether a number of days is set after which files go by themselves. */
+  get removesByAge(): boolean {
+    return this.retention.maxAgeDays !== undefined;
+  }
+
   get directory(): string {
     return this.rootDir;
   }

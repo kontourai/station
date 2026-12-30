@@ -1,0 +1,7 @@
+{
+  "revision": "20933180452bcdfd2a73fd1e8571572272c0fe9c",
+
+  "notes": [
+    {"path":"README.md","note":"Checked the actual Task tabs, enabled review region, and exact kept-answer launcher. The evidence drawer lives in Details. Overview offers answer-specific inspection. Neither saving an answer nor a completed review passes a gate.","inputs":["README.md","src-ui/src/views/task-workspace/TaskRoomVerification.tsx"]}
+  ]
+}

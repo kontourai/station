@@ -389,6 +389,17 @@ export interface ReactiveWatchServiceOptions {
    */
   observePullRequest?: ReactiveWatchPullRequestObserver;
   /**
+   * Whether the chat of a watch may still hear of it. Asked before GitHub is
+   * read for it and again right before a wake is handed over. A watch refused
+   * here ends: nothing is read for it any more and its place is free. Throws
+   * when Station cannot tell; then nothing is handed over and nothing ends.
+   */
+  mayWake?: (watch: {
+    sessionId: string;
+    conversationId: string;
+    ownerUserId: string;
+  }) => boolean;
+  /**
    * Durable wake delivery sink (e.g. `ThreadInboxDelivery.submit`). A watch
    * transitions to `terminal` ONLY after `deliverWake` returns
    * `{ status: 'accepted' }`.
@@ -412,6 +423,7 @@ export class ReactiveWatchService {
   private readonly preview?: FeaturePreviewSelector;
   private readonly observePullRequest?: ReactiveWatchPullRequestObserver;
   private readonly deliverWakeFn?: ReactiveWatchServiceOptions['deliverWake'];
+  private readonly mayWake?: ReactiveWatchServiceOptions['mayWake'];
   private readonly onWake?: ReactiveWatchServiceOptions['onWake'];
   private closed = false;
 
@@ -433,6 +445,7 @@ export class ReactiveWatchService {
     this.preview = options.preview;
     this.observePullRequest = options.observePullRequest;
     this.deliverWakeFn = options.deliverWake;
+    this.mayWake = options.mayWake;
     this.onWake = options.onWake;
   }
 
@@ -481,9 +494,12 @@ export class ReactiveWatchService {
         };
       }
       const watch = this.db
-        .prepare('SELECT state FROM reactive_watches WHERE watch_id = ?')
-        .get(wake.watch_id) as { state: string } | undefined;
-      if (!watch || watch.state === 'cancelled') {
+        .prepare('SELECT * FROM reactive_watches WHERE watch_id = ?')
+        .get(wake.watch_id) as WatchRow | undefined;
+      const allowed = watch && this.wakeAllowed(watch);
+      if (allowed === 'unknown')
+        throw new Error('Station cannot tell whose chat this is.');
+      if (!watch || watch.state === 'cancelled' || allowed === 'no') {
         return {
           reasonCode: 'reactive_watch_cancelled',
           reason: 'This reactive watch was cancelled.',
@@ -682,6 +698,8 @@ export class ReactiveWatchService {
     for (const row of rows) {
       if (this.closed || !this.isEnabled()) break;
       if (!sameGitHubRepository(repo, row.repository)) continue;
+      // Known: an event that comes while Station cannot tell is not kept.
+      if (this.wakeAllowed(row) !== 'yes') continue;
 
       // If this watch already has an undelivered terminal wake in the durable
       // outbox, retry that wake rather than creating a second match.
@@ -808,13 +826,43 @@ export class ReactiveWatchService {
     return delivered;
   }
 
+  /**
+   * Whether this watch may wake its chat now. `no` ends it; `unknown` (Station
+   * cannot read whose chat it is) hands nothing over and ends nothing.
+   */
+  private wakeAllowed(row: WatchRow): 'yes' | 'no' | 'unknown' {
+    try {
+      if (
+        !this.mayWake ||
+        this.mayWake({
+          sessionId: row.session_id,
+          conversationId: row.conversation_id,
+          ownerUserId: row.owner_user_id,
+        })
+      )
+        return 'yes';
+    } catch {
+      return 'unknown';
+    }
+    this.db
+      .prepare(
+        `UPDATE reactive_watches
+            SET state = 'cancelled', updated_at_ms = ?, terminal_reason = 'chat_not_owners'
+          WHERE watch_id = ? AND state = 'armed'`,
+      )
+      .run(this.now(), row.watch_id);
+    return 'no';
+  }
+
   private async deliverWakeRow(
     wakeRow: WakeRow,
   ): Promise<ReactiveWatchWakePayload | undefined> {
     const watchRow = this.db
       .prepare('SELECT * FROM reactive_watches WHERE watch_id = ?')
       .get(wakeRow.watch_id) as WatchRow | undefined;
-    if (!watchRow || watchRow.state === 'cancelled') {
+    const allowed = watchRow && this.wakeAllowed(watchRow);
+    if (allowed === 'unknown') return undefined;
+    if (!watchRow || watchRow.state === 'cancelled' || allowed === 'no') {
       const ts = this.now();
       this.db
         .prepare(

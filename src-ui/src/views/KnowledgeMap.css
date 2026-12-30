@@ -8,15 +8,15 @@
   flex-basis: auto;
 }
 .knowledge-search-panel .page-section__actions {
-  gap: var(--k-space-1);
+  --actions-gap: var(--k-space-1);
 }
-.knowledge-search-panel .page-section__actions > .button,
 .knowledge-map-panel .button,
 .knowledge-map-panel .editor-input {
   min-block-size: 44px;
 }
 .knowledge-search-panel .page-section__actions > .button {
-  min-inline-size: 44px;
+  min-block-size: max(var(--touch-target-min, 0px), var(--st-control-h));
+  min-inline-size: max(var(--touch-target-min, 0px), var(--st-control-h));
   padding-inline: var(--k-space-2);
 }
 .knowledge-source-fields[hidden] {

@@ -11,7 +11,7 @@ import {
   utimesSync,
   writeFileSync,
 } from 'node:fs';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import {
   LAUNCHER_STOP_BUDGET_MS,
@@ -143,7 +143,7 @@ function finished(install: LauncherInstall) {
 }
 
 function currentVersion(install: LauncherInstall): string {
-  return readlinkSync(join(install.installRoot, 'current')).split('/').at(-1)!;
+  return basename(readlinkSync(join(install.installRoot, 'current')));
 }
 
 describe('the fixed service launcher (#2675 D)', { timeout: 90_000 }, () => {
@@ -324,7 +324,11 @@ describe('the fixed service launcher (#2675 D)', { timeout: 90_000 }, () => {
     );
     expect(update.status).toBe('committed');
     expect(fixtureLog(install)).toContain('1.1.0 trial-slow');
-    expect(currentVersion(install)).toBe('1.1.0');
+    // `current` moves right after the commit is recorded.
+    await waitFor(
+      'current to follow',
+      () => currentVersion(install) === '1.1.0',
+    );
   });
 
   it('goes back from a trial that moves on for too long in all, and says so', async () => {
@@ -348,6 +352,7 @@ describe('the fixed service launcher (#2675 D)', { timeout: 90_000 }, () => {
     expect(update).toMatchObject({
       status: 'rolled-back',
       reason: 'prepared-timeout',
+      restored: 'yes',
       lastStart: expect.stringContaining('still starting after'),
     });
     expect(currentVersion(install)).toBe('1.0.0');
@@ -368,6 +373,7 @@ describe('the fixed service launcher (#2675 D)', { timeout: 90_000 }, () => {
       status: 'rolled-back',
       reason: 'prepared-timeout',
     });
+    expect(update.lastStart).toBeUndefined();
     expect(currentVersion(install)).toBe('1.0.0');
   });
 
@@ -953,7 +959,7 @@ describe('an update keeps moving when its pieces fail (#2675 D review F1, F4-F7)
     expect(lstatSync(alias).isSymbolicLink()).toBe(true);
     expect(readlinkSync(alias)).toBe(generation);
     expect(readlinkSync(join(repo, 'node_modules', '.bin', 'pkg'))).toBe(
-      '../pkg/cli.js',
+      join('..', 'pkg', 'cli.js'),
     );
     expect(existsSync(join(install.home, 'config', 'trial-wrote.json'))).toBe(
       false,
@@ -1406,7 +1412,7 @@ describe('the Windows switch of `current` is install.ps1’s (#2675 W3)', () => 
   function observe(installRoot: string) {
     const read = (name: string) => {
       try {
-        return readlinkSync(join(installRoot, name)).split(/[\\/]/).at(-1);
+        return basename(readlinkSync(join(installRoot, name)));
       } catch {
         return null;
       }

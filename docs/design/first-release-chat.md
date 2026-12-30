@@ -71,7 +71,7 @@ On a phone: A pushed screen titled "‹ Chat" with the same tabs. Meters and bar
 3. **"This chat used": Tokens, Turns and Tool calls, then a thin bar: New input, Output, Reused from cache.** The figures are backed. Cache write is counted inside New input, and the legend says so: 18.2K uncached plus 96.4K cache write is 114.6K. With 41.8K output and 1.24M cache read, the total is 1.40M. If an engine reports no cache figures, "Reused from cache" reads "Not reported". _(layout; slice 4.2)_
 4. **"By agent": ranked bars for this chat, subagents and delegated tasks. A task not added to the total is a grey bar labelled "own chat".** The usage tree already exists. The earlier by-model bars were removed because the by-model breakdown is empty for outside-engine chats today. _(layout; slice 4.2)_
 5. **A chart and table toggle.** Every chart has a table twin. _(new screen state; slice 4.2)_
-6. **Cost is visible alongside the usage figures. "More" keeps averages collapsed.** All costs estimated from API prices carry an `est.` label and follow the device’s **Show estimated costs** setting. For a subscription, More explains that API pricing determines the estimate. _(layout; slice 4.2)_
+6. **Cost is visible alongside the usage figures. "More" keeps averages collapsed.** All costs estimated from API prices carry an `est.` label and follow the person’s **Estimated costs** choice under **Under each answer**. For a subscription, More explains that API pricing determines the estimate. _(layout; slice 4.2)_
 7. **Removed from this surface: "Engine MCP servers" (now in Setup), the context breakdown for outside engines, and every helper subtitle.** Outside engines do not report the breakdown. _(layout; slice 4.2)_
 
 ### `chat-02b` Usage tab, hovering a bar
@@ -207,7 +207,7 @@ On a phone: The same picker as a bottom sheet.
 On a phone: The same rows in a bottom sheet titled "Your message". Long-press opens it.
 
 1. **The hover row shows Copy, Edit (promoted) and ⋯.** Today "Edit and resend" sits inside the ⋯ menu. _(layout; slice 4.9)_
-2. **The menu: Edit and resend, New chat from here, Add to Task, Rewind chat to here…, Restore files to here…, Copy text.** The first two undo items carry sub-lines. Rewind: "Agent forgets everything after this. You still see it." Restore: "Changes files only. The agent remembers." "Discard unsent message" appears only on an unsent message. _(copy; slice 4.9)_
+2. **The menu: Edit and resend, New chat from here, Add to Task, Rewind chat to here…, Restore files to here…, Copy text.** The first two undo items carry sub-lines. Rewind: "Agent forgets everything after this. You still see it." Restore: "Changes files only. The agent remembers." An unsent text message can offer "Edit" in the menu. "Discard" stays at the message. "Send now" appears there when a retry is available. _(copy; slice 4.9)_
 
 ### `chat-13` An answer: actions
 
@@ -381,7 +381,7 @@ On a phone: Same content in one column.
 | Attach to Task and Add to Task | Simplify | Was two labels. Now "Add to Task". |
 | Rewind conversation to here | Simplify | Was "Rewind conversation to here". Now "Rewind chat to here…", with a sub-line. |
 | Restore workspace to here… | Simplify | Was "Restore workspace to here…". Now "Restore files to here…", with a sub-line. |
-| Discard unsent message | Keep | Danger item in the menu of an unsent message. |
+| Send now, Discard | Keep | At the unsent message. Send now requires a retry option. Edit is in the menu for eligible text. |
 | Copy answer | Keep | Visible. |
 | Regenerate | Keep | In the answer menu. |
 | Answer details | Simplify | Was "Answer details". Now "About this answer", merged with Basis. |

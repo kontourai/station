@@ -18,6 +18,7 @@ import {
   type StationControlSessionProjectFacts,
   stationControlSessionScope,
 } from '../../tools/station-control-policy.js';
+import { callerActsForRecordedOwner } from '../../tools/station-control-shared.js';
 import {
   canonicalPath,
   isCanonicalPathWithin,
@@ -138,6 +139,7 @@ export interface StationControlDispatchScope {
       readonly principal?: {
         readonly id: string;
         readonly elevationEligible: boolean;
+        readonly narrowed?: true;
       };
     },
   ): string | undefined;
@@ -427,7 +429,7 @@ export function createStationControlDispatchScope(
     ownProjectSlug(caller) {
       const own = stationControlSessionScope(caller);
       if (own.kind !== 'project') return undefined;
-      const ownerId = caller.principal?.elevationEligible
+      const ownerId = callerActsForRecordedOwner(caller.principal)
         ? caller.principal.id
         : undefined;
       try {

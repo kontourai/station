@@ -1,0 +1,7 @@
+{
+  "revision": "d4789869533e84350a7e222f92a50ccef48ae08c",
+
+  "notes": [
+    {"path":"docs/user/native-recovery.md","note":"The shell's change since the last look: the function that shortens a computer's name for the device's own name is now compiled for phones too, as the function calling it already was. Searched this page for device names: it describes recovery steps, which are unchanged.","inputs":["docs/user/native-recovery.md","src-desktop/src/lib.rs","packages/cli/src/cli.ts"]}
+  ]
+}

@@ -9,6 +9,7 @@ import { act, fireEvent, screen } from '@testing-library/react';
 import { Profiler } from 'react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { AuthorityPersistenceContext } from '../contexts/AuthorityPersistenceContext';
+import { KeyboardShortcutsProvider } from '../contexts/KeyboardShortcutsContext';
 import { deviceSettingsStore } from '../lib/device-settings-store';
 import type { HomeWorkItem } from '../views/home/home-view-model';
 import { renderWithIsolatedConnections } from './renderWithIsolatedConnections';
@@ -72,19 +73,20 @@ function renderPanel() {
           observation: null,
         }}
       >
-        <Profiler id="inbox" onRender={() => renderLog.events.push('commit')}>
-          <ChatDockInboxPanel
-            items={ITEMS}
-            activeChatSessionId={null}
-            openChatSessionIds={NO_OPEN_CHATS}
-            onFocusChat={() => {}}
-            onOpenConversation={async () => true}
-            onOpenSession={() => {}}
-            onCloseChat={() => {}}
-            onOpenHistory={() => {}}
-            now={NOW}
-          />
-        </Profiler>
+        <KeyboardShortcutsProvider>
+          <Profiler id="inbox" onRender={() => renderLog.events.push('commit')}>
+            <ChatDockInboxPanel
+              items={ITEMS}
+              activeChatSessionId={null}
+              openChatSessionIds={NO_OPEN_CHATS}
+              onFocusChat={() => {}}
+              onOpenConversation={async () => true}
+              onOpenSession={() => {}}
+              onCloseChat={() => {}}
+              now={NOW}
+            />
+          </Profiler>
+        </KeyboardShortcutsProvider>
       </AuthorityPersistenceContext.Provider>
     </QueryClientProvider>,
   );

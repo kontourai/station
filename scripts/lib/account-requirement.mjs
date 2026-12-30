@@ -4,9 +4,8 @@
  * Until #2318 lets CI borrow the owner's Station, CI disables them VISIBLY:
  * they are skipped before they start, listed under one heading in the step
  * summary and the run's report, never counted as PASS, and never allowed to
- * turn the job red on their own. Outside CI they run as before, except a spec
- * that sends real turns: a machine that happens to be signed in is not a
- * request to use the account, so that one waits to be asked.
+ * turn the job red on their own. Browser suites also require an explicit
+ * request for one account spec before sharing the host login.
  *
  * Each check declares the requirement where its own metadata lives (an E2E
  * manifest entry's `requiresAccount`, a core-loop journey's option, the image
@@ -48,6 +47,7 @@ export function partitionAccountDependentSpecs(
   specs,
   manifest,
   env = process.env,
+  disabledReason = undefined,
 ) {
   const requirements = new Map(
     manifest
@@ -61,26 +61,52 @@ export function partitionAccountDependentSpecs(
   for (const path of specs) {
     const entry = requirements.get(path);
     const waits = entry?.sendsRealTurns === true && !asked;
-    if (!entry || (!absent && !waits)) runnable.push(path);
+    if (!entry || (!absent && !waits && !disabledReason)) runnable.push(path);
     else
       disabled.push({
         path,
         requires: entry.requiresAccount,
-        reason: absent ? ACCOUNT_DISABLED_REASON : REAL_TURNS_NOT_ASKED_REASON,
+        reason: absent
+          ? ACCOUNT_DISABLED_REASON
+          : (disabledReason ?? REAL_TURNS_NOT_ASKED_REASON),
       });
   }
   return { runnable, disabled };
 }
 
+// Core-loop boots one Station for every selected journey. Only one named
+// engine journey can have that Station to itself.
+export const CORE_LOOP_ACCOUNT_JOURNEYS = Object.freeze([
+  '1-multi-turn-continuity',
+  '3-project-deep-link-reload',
+]);
+
+export function coreLoopAccountAccess(selected, env = process.env) {
+  const account = selected.find((id) =>
+    CORE_LOOP_ACCOUNT_JOURNEYS.includes(id),
+  );
+  if (!account) return false;
+  if (selected.length !== 1 || env.STATION_E2E_HOST_SPEC !== account)
+    throw new Error(
+      `Run this journey alone with STATION_E2E_HOST_SPEC=${account} to allow host sign-in.`,
+    );
+  if (env.STATION_CI_ACCOUNTS !== 'present')
+    throw new Error('A real engine turn requires STATION_CI_ACCOUNTS=present.');
+  return true;
+}
+
 /** Markdown section naming every disabled check; empty when none were. */
-export function renderAccountDisabledMarkdown(entries) {
+export function renderAccountDisabledMarkdown(
+  entries,
+  reason = ACCOUNT_DISABLED_REASON,
+) {
   if (!entries.length) return '';
   const clean = (value) =>
     String(value).replaceAll('|', '\\|').replaceAll('\n', ' ');
   return [
-    `### ${ACCOUNT_DISABLED_HEADING}`,
+    `### ${reason === ACCOUNT_DISABLED_REASON ? ACCOUNT_DISABLED_HEADING : 'Account checks not selected'}`,
     '',
-    `Not run and not counted as passing: ${ACCOUNT_DISABLED_REASON}. They still run on a host with the account.`,
+    `Not run and not counted as passing: ${reason}.`,
     '',
     '| Check | Requires |',
     '| --- | --- |',

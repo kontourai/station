@@ -102,7 +102,7 @@ describe('TurnProvenanceCard', () => {
     const summary = screen.getByRole('button');
     // the product name people know, not Station's internal slug.
     expect(summary.textContent).toContain('Claude Code');
-    expect(summary.textContent).toContain('claude-opus-5');
+    expect(summary.textContent).toContain('Claude Opus 5');
     // The engine's own reported total, not a rebuilt in/out sentence — see
     // headlineUsageText's docblock for why total wins over a breakdown here.
     expect(summary.textContent).toContain('24 tokens');
@@ -178,7 +178,7 @@ describe('TurnProvenanceCard', () => {
     );
 
     expect(screen.getByRole('button').textContent).toContain(
-      'Claude Code · sonnet-9-20260701',
+      'Claude Code · Sonnet 9 20260701',
     );
     expand();
     // Both are shown, separately labelled — the disagreement is the point.

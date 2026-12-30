@@ -1,4 +1,6 @@
 name: "Tool: Browser specs"
+# Never the typed names: this line is public before the plan has read them.
+run-name: "Browser specs of ${{ inputs.branch }}, ${{ inputs.specs && 'selected' || 'all' }} (${{ github.run_number }})"
 
 # Browser specs of a branch, started by hand:
 #
@@ -14,20 +16,27 @@ on:
   workflow_dispatch:
     inputs:
       branch:
-        description: A branch of this repository
+        description: A branch of this repository. Pull requests go first, so the run may wait 20 minutes or not run.
         required: true
         type: string
       specs:
-        description: Spec names, separated by spaces (empty means all)
+        description: Spec names, separated by spaces; empty means all. Those about access, sign-in or devices are left out. The log shows what you type.
         type: string
         default: ''
+      short:
+        description: Use a separate Linux runner for named specs in at most two parts
+        type: boolean
+        default: false
 
 permissions:
   contents: read
 
-# One run at a time, so never more machines than `max-parallel` below.
+env:
+  BROWSER_QUEUE: ${{ inputs.short && 'short' || 'ordinary' }}
+
+# One run per queue. Ordinary runs still share the focused tests queue.
 concurrency:
-  group: browser-specs-by-hand
+  group: ${{ inputs.short && 'browser-specs-short' || 'browser-specs-by-hand' }}
   cancel-in-progress: false
   queue: max
 
@@ -98,7 +107,7 @@ jobs:
       options: --ipc=host --init
     strategy:
       fail-fast: false
-      max-parallel: 3
+      max-parallel: ${{ inputs.short && 1 || 3 }}
       matrix:
         include: ${{ fromJSON(needs.choose.outputs.parts) }}
     defaults:
@@ -131,15 +140,18 @@ jobs:
         run: node .main/scripts/browser-specs-by-hand.mjs gave-way --specs="$SPECS" --out=part
       - name: Setup pinned pnpm
         uses: kontourai/station/.github/actions/setup-verified-pnpm@382b4af65e5f8bc5e3d62bd64ef1eba8653af50f
+      # Local lab children omit HOME. Trust only these two mounts in this job's container.
       - name: Trust both checkouts inside the container
-        run: git config --global --add safe.directory '*'
+        run: |
+          git config --system --add safe.directory "$GITHUB_WORKSPACE"
+          git config --system --add safe.directory "$GITHUB_WORKSPACE/.main"
       - run: bash .main/scripts/install-ci-ubuntu-packages.sh build-essential python3
       - run: npm run dependencies:ci
       - run: npm run build:connect && npm run build:sdk
-      # The report says what was red; a red spec must not hide the others.
+      # A red spec makes its part red. The steps after it and the other parts
+      # still run, so the report has every file.
       - id: specs
         name: Run the specs
-        continue-on-error: true
         # Twice what a part is planned for: one that hangs blocks the next run.
         timeout-minutes: 20
         env:
@@ -184,4 +196,5 @@ jobs:
           LEFT: ${{ needs.choose.outputs.left }}
           SHA: ${{ needs.choose.outputs.sha }}
           GAVE_WAY: ${{ needs.choose.outputs.gave-way }}
+          RUN: ${{ needs.run.result }}
         run: node .main/scripts/browser-specs-by-hand.mjs report --from=parts

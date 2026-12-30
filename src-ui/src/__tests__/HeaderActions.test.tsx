@@ -61,6 +61,8 @@ vi.mock('@kontourai/station-connect', async (importOriginal) => ({
   usePendingPairingApproval: () => pendingApprovalRecord,
 }));
 
+vi.mock('../hooks/useSavedCopies', () => ({ useSavedCopies: () => false }));
+
 vi.mock('@kontourai/station-sdk', async (original) => ({
   ...(await original<typeof import('@kontourai/station-sdk')>()),
   // #4519: the connected Station has no managed policy.
@@ -113,6 +115,7 @@ vi.mock('../components/header/OverflowMenu', () => ({
 }));
 
 import { HeaderActions } from '../components/header/HeaderActions';
+import { BANNER_IDS, bannerStore } from '../contexts/banner-store';
 import { KeyboardShortcutsProvider } from '../contexts/KeyboardShortcutsContext';
 import {
   consumePendingConnectionsModal,
@@ -386,6 +389,35 @@ describe('HeaderActions attention badge', () => {
     ).toBeTruthy();
   });
 
+  test.each([
+    ['approval', 'calm', 'count-pill--attention', 'Inbox, 1 needs you'],
+    [
+      'session-failed',
+      'red, and says so,',
+      'count-pill--danger',
+      'Inbox, 1 needs you, including a failure',
+    ],
+  ])('with a waiting %s the number is %s', (kind, _look, look, name) => {
+    pendingCount = 3;
+    const time = '2026-12-27T08:00:00.000Z';
+    attentionItems = [
+      {
+        id: `${kind}:one`,
+        kind,
+        title: 'One entry',
+        createdAt: time,
+        updatedAt: time,
+        source: { threadId: 'one', notificationId: 'one' },
+        actions: [],
+      } as unknown as AttentionItem,
+    ];
+    renderHeader();
+    expect(
+      screen.getByRole('button', { name }).querySelector('.count-pill')
+        ?.className,
+    ).toBe(`count-pill ${look}`);
+  });
+
   test('does not render a badge when no session needs attention', () => {
     renderHeader();
 
@@ -499,6 +531,36 @@ describe('HeaderActions — self-describing connection surface', () => {
     expect(screen.getByTestId('connection-status').dataset.state).toBe(
       'connected',
     );
+  });
+
+  test('a Station notice is named on the button and marked again on its Review row', async () => {
+    const button = renderConnButton();
+    try {
+      act(() => {
+        bannerStore.present({
+          id: BANNER_IDS.homeRecovery,
+          priority: 80,
+          tone: 'warning',
+          message: 'Home could not be loaded.',
+        });
+      });
+      expect
+        .soft(button.getAttribute('aria-label'))
+        .toBe('Default, needs a look, Station menu');
+      const mark = button.querySelector('.app-toolbar__conn-notice path');
+      expect(mark).not.toBeNull();
+      fireEvent.click(button);
+      const review = await screen.findByRole('button', {
+        name: 'Review 1 Station notice',
+      });
+      expect(review.querySelector('path')?.getAttribute('d')).toBe(
+        mark?.getAttribute('d'),
+      );
+    } finally {
+      act(() => bannerStore.dismiss(BANNER_IDS.homeRecovery));
+    }
+    expect(button.getAttribute('aria-label')).toBe('Default, Station menu');
+    expect(screen.queryByText('Review 1 Station notice')).toBeNull();
   });
 
   test('a second known Station keeps the active saved profile visible in the compact chip', () => {
@@ -936,4 +998,31 @@ describe('HeaderActions — connection state precedence', () => {
     // supervised local server that was stopped, not a device with no Station.
     expect(button.title).toBe('No Station, Station menu');
   });
+});
+
+test('the search stands between the Station button and the bell', () => {
+  render(
+    <HeaderActions
+      search={<button type="button">Search</button>}
+      showHelp={false}
+      showNotifications={false}
+      showOverflow={false}
+      userInitials="ST"
+      onCloseHelp={vi.fn()}
+      onCloseNotifications={vi.fn()}
+      onCloseOverflow={vi.fn()}
+      onOpenConnections={vi.fn()}
+      onOpenStation={vi.fn()}
+      onOpenProfile={vi.fn()}
+      onOpenHelp={vi.fn()}
+      onOpenNotifications={vi.fn()}
+      onToggleOverflow={vi.fn()}
+      onViewAllNotifications={vi.fn()}
+    />,
+    { wrapper: KeyboardShortcutsProvider },
+  );
+  const [station, search, bell] = screen.getAllByRole('button');
+  expect(station).toBe(screen.getByTestId('app-toolbar-connection'));
+  expect(search.textContent).toBe('Search');
+  expect(bell.getAttribute('aria-label')).toMatch(/^Inbox/);
 });

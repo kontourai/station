@@ -611,6 +611,7 @@ export function AppearanceLibrary({
               {themes.map((theme) => (
                 <article
                   className="appearance-studio__card content-stack"
+                  data-row-menu=""
                   key={theme.id}
                 >
                   <ThemeThumbnail appearance={theme.appearance} mode={mode} />

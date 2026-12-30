@@ -7,7 +7,7 @@ import { useIsMobile } from '../../hooks/useIsMobile';
 import { usePlatformProfile } from '../../platform/PlatformProfileContext';
 import type { NavigationView } from '../../types';
 import { activatable } from '../../utils/activatable';
-import { MenuGlyph, RefreshGlyph, SidebarGlyph } from '../icons/Glyph';
+import { MenuGlyph, SidebarGlyph } from '../icons/Glyph';
 import { LazyBoundary } from '../LazyBoundary';
 import { useShowsTrail } from '../page-frame/top-bar-trail';
 import { CommandPaletteEntry } from './CommandPaletteEntry';
@@ -44,7 +44,7 @@ export function Header({ currentView, onNavigate }: HeaderProps) {
   const isMobile = useIsMobile();
   const { projectSidebarCollapsed } = useDeviceSettings();
   const { foldSidebar } = useChatWorkspacePreview();
-  const { projects } = useProjects();
+  const { projects, isConfirmedLoaded } = useProjects();
   const { productName: configuredProductName, isMobile: isMobileShell } =
     usePlatformProfile();
   const productName = configuredProductName ?? 'Station';
@@ -66,14 +66,24 @@ export function Header({ currentView, onNavigate }: HeaderProps) {
     toggleOverflow,
     userInitials,
   } = useHeaderViewModel({ currentView, onNavigate });
-  useShowsTrail(breadcrumb !== null);
   const projectSlug = breadcrumb?.projectSlug;
   const projectName = projectSlug
-    ? (projects.find((project) => project.slug === projectSlug)?.name ??
-      projectSlug)
+    ? projects.find((project) => project.slug === projectSlug)?.name
     : undefined;
+  // A Project's slug is no name. Until the list answers, the trail keeps its
+  // place unseen; a Project that isn't in it has no part in the trail.
+  const awaitingName =
+    projectSlug !== undefined && !projectName && !isConfirmedLoaded;
+  const showsTrail =
+    !!breadcrumb &&
+    (!projectSlug ||
+      !!projectName ||
+      awaitingName ||
+      !!breadcrumb.paneDescriptorId);
+  useShowsTrail(showsTrail);
 
-  const breadcrumbName = projectName ?? breadcrumb?.section;
+  const trailName = projectName ?? (awaitingName ? projectSlug : undefined);
+  const breadcrumbName = trailName ?? breadcrumb?.section;
 
   return (
     <header className="app-toolbar" data-tauri-drag-region>
@@ -136,17 +146,16 @@ export function Header({ currentView, onNavigate }: HeaderProps) {
           aria-hidden="true"
           onClick={goHome}
         >
-          {productName}
+          {isMobile && breadcrumb?.namesPage ? breadcrumb.section : productName}
         </span>
       </div>
 
       {!isMobile && !isMobileShell && (
-        // Graduated with Navigation history: not needed for the first view,
-        // so it loads after it, in a held place of the same size.
-        <AfterFirstView fallback={<HistoryPlace />}>
+        <AfterFirstView before={<HistoryPlace />}>
           <LazyBoundary
             load={loadNavigationHistoryControls}
             pending={<HistoryPlace />}
+            quiet
             componentProps={{}}
           />
         </AfterFirstView>
@@ -155,8 +164,9 @@ export function Header({ currentView, onNavigate }: HeaderProps) {
       {/* Breadcrumb — always show where you are: project/layout for project
           views, the section name (clickable up to its root) for standalone
           views. */}
-      {breadcrumb && (
+      {breadcrumb && showsTrail && (
         <div
+          style={awaitingName ? { visibility: 'hidden' } : undefined}
           className={
             breadcrumb.paneDescriptorId
               ? 'app-toolbar__breadcrumb app-toolbar__breadcrumb--pane'
@@ -167,27 +177,21 @@ export function Header({ currentView, onNavigate }: HeaderProps) {
         >
           <LazyBoundary
             load={loadHeaderBreadcrumb}
-            componentProps={{ breadcrumb, projectName, onNavigate }}
+            componentProps={{
+              breadcrumb,
+              projectName: trailName,
+              onNavigate,
+            }}
             pending={
               <span className="app-toolbar__breadcrumb-current">
                 {breadcrumbName}
               </span>
             }
+            // The name stays; its links come back by themselves.
             unavailable={() => (
-              <>
-                <span className="app-toolbar__breadcrumb-current">
-                  {breadcrumbName}
-                </span>
-                <button
-                  type="button"
-                  className="app-toolbar__icon-btn"
-                  aria-label="Reload to show this location"
-                  title="Reload to show this location"
-                  onClick={() => window.location.reload()}
-                >
-                  <RefreshGlyph />
-                </button>
-              </>
+              <span className="app-toolbar__breadcrumb-current">
+                {breadcrumbName}
+              </span>
             )}
             shareAcrossMounts
           />
@@ -196,9 +200,8 @@ export function Header({ currentView, onNavigate }: HeaderProps) {
 
       <div className="app-toolbar__spacer" />
 
-      <CommandPaletteEntry />
-
       <HeaderActions
+        search={<CommandPaletteEntry />}
         currentView={currentView}
         showHelp={showHelp}
         helpOpener={helpOpener}

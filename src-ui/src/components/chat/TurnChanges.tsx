@@ -19,10 +19,14 @@ export function TurnChanges({
   sessionId,
   turnId,
   hasChanges,
+  canMutate = true,
+  redesigned = false,
 }: {
   sessionId: string;
   turnId: string;
   hasChanges: boolean;
+  canMutate?: boolean;
+  redesigned?: boolean;
 }) {
   const host = useApiBase();
   const hostScope = useHostRequestAuthorityScope();
@@ -31,11 +35,13 @@ export function TurnChanges({
   const apiBase = target?.apiBase ?? host.apiBase;
   const scope = target ? target.requestScope : hostScope;
   const allowed =
+    canMutate &&
     !!scope?.isCurrent() &&
     hasChanges &&
     target?.record?.readOnly !== true &&
     (!target?.station ||
-      target.station.capabilities.checkpointRestore.state === 'allowed');
+      (target.station.isCurrent() &&
+        target.station.capabilities.checkpointRestore.state === 'allowed'));
   const enabled = allowed;
   const [expanded, setExpanded] = useState(false);
   const patch =
@@ -84,10 +90,18 @@ export function TurnChanges({
             sessionId={sessionId}
             turnId={turnId}
             undoTurn
+            canMutate={canMutate}
+            redesigned={redesigned}
           />
         </>
       )}
-      <CheckpointRestoreButton sessionId={sessionId} turnId={turnId} />
+      {!redesigned && canMutate && (
+        <CheckpointRestoreButton
+          sessionId={sessionId}
+          turnId={turnId}
+          canMutate={canMutate}
+        />
+      )}
     </>
   );
 }

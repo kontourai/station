@@ -8,6 +8,7 @@ import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { isAbsolute, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { reportDataFolderWaitOnStderr } from '@kontourai/station-shared/data-folder-wait';
 import {
   type ClaimHostOwnerResult,
   claimHostOwner,
@@ -22,8 +23,16 @@ import {
   lookupProcessBirthFingerprint,
   resolveOwnProcessIdentity,
 } from '@kontourai/station-shared/process-identity';
+import {
+  askWhoseDataFolder,
+  changedOthersNotWrittenDown,
+  refuseDriveWithoutRights,
+  StationDriveNotPrivateError,
+  StationHomeNotYoursError,
+} from '@kontourai/station-shared/station-home-folder';
 import { reportStationHomeProgressOnStderr } from '@kontourai/station-shared/station-home-progress';
 import {
+  closeMarkedStationHomeSync,
   ensureStationHomeSchemaSync,
   StationHomeResetRequiredError,
   StationHomeSchemaDowngradeError,
@@ -42,7 +51,11 @@ import {
   StationUpdateLauncherBusyError,
   settleStationHomeUpdateWhenReleased,
 } from '@kontourai/station-shared/station-home-update-settle';
-import { lockHome } from '@kontourai/station-supervisor/home-lock';
+import {
+  homeIsLocked,
+  lockHome,
+} from '@kontourai/station-supervisor/home-lock';
+import { PROFILE_STORE_BUSY_CODE } from '../../packages/cli/src/commands/profile-store.js';
 import { quarantineLegacyServiceManifest } from './legacy-service-manifest-quarantine.js';
 
 type Operation =
@@ -71,6 +84,12 @@ const OPERATIONS = new Set<Operation>([
   'profileLockIdentity',
   'readUpdateChoices',
   'settleUpdate',
+]);
+const BEFORE_A_START: ReadonlySet<string> = new Set<Operation>([
+  'ensureHomeSchema',
+  'ensureHomeSchemaAndIdentity',
+  'prepareRuntime',
+  'prepareDesktopRuntime',
 ]);
 const CONFIG_KEYS = new Set([
   'port',
@@ -220,6 +239,24 @@ function input(operation: Operation): Record<string, unknown> {
   return parsed;
 }
 
+class OthersFilesChangedError extends Error {
+  readonly code = 'STATION_OTHERS_FILES_CHANGED';
+  constructor() {
+    super(
+      "another account's files changed, and that could not be written down",
+    );
+  }
+}
+
+/**
+ * The Station that starts next can't know it. Said once: the folder is closed
+ * now, so the next start changes nothing and goes on.
+ */
+function sayWhatIsNotWrittenDown(stationHome: string): void {
+  if (changedOthersNotWrittenDown(stationHome))
+    throw new OthersFilesChangedError();
+}
+
 function redactedCode(
   error: unknown,
 ):
@@ -230,14 +267,22 @@ function redactedCode(
   | 'UPDATE_SERVICE_RUNNING'
   | 'UPDATE_ALREADY_SETTLED'
   | 'SUPERVISOR_IDENTITY_UNAVAILABLE'
+  | 'PROFILE_STORE_BUSY'
+  | 'STATION_DRIVE_NOT_PRIVATE'
+  | 'STATION_HOME_NOT_YOURS'
+  | 'STATION_OTHERS_FILES_CHANGED'
   | 'OPERATION_FAILED' {
+  if (error instanceof OthersFilesChangedError) return error.code;
   if (
-    error &&
-    typeof error === 'object' &&
-    'code' in error &&
-    error.code === 'SUPERVISOR_IDENTITY_UNAVAILABLE'
+    error instanceof StationDriveNotPrivateError ||
+    error instanceof StationHomeNotYoursError
   )
-    return 'SUPERVISOR_IDENTITY_UNAVAILABLE';
+    return error.code;
+  if (error && typeof error === 'object' && 'code' in error) {
+    if (error.code === 'SUPERVISOR_IDENTITY_UNAVAILABLE')
+      return 'SUPERVISOR_IDENTITY_UNAVAILABLE';
+    if (error.code === PROFILE_STORE_BUSY_CODE) return 'PROFILE_STORE_BUSY';
+  }
   if (
     error instanceof StationHomeResetRequiredError ||
     error instanceof StationHomeSchemaDowngradeError
@@ -430,6 +475,19 @@ export async function runInstanceRegistryBridge(): Promise<void> {
   const inputValue = input(operation as Operation);
   const stationHome =
     operation === 'profileLockIdentity' ? undefined : home(inputValue.home);
+  // The app has no window yet, and shows a notice while this takes long.
+  if (BEFORE_A_START.has(operation)) reportDataFolderWaitOnStderr();
+  // The desktop app writes there through this door, before the server starts.
+  if (stationHome) {
+    askWhoseDataFolder(stationHome);
+    refuseDriveWithoutRights(stationHome);
+    closeMarkedStationHomeSync(stationHome, {
+      // Only a start closes everything, which can take a while in a big folder;
+      // the app waits longer for these (`DATA_FOLDER_LOOK_LIMIT` in lib.rs).
+      running: !BEFORE_A_START.has(operation) || homeIsLocked(stationHome),
+    });
+    if (BEFORE_A_START.has(operation)) sayWhatIsNotWrittenDown(stationHome);
+  }
   if (
     operation === 'ensureHomeSchema' ||
     operation === 'ensureHomeSchemaAndIdentity'
@@ -437,6 +495,8 @@ export async function runInstanceRegistryBridge(): Promise<void> {
     // First: ensuring the schema can migrate the home.
     refuseUnsettledHome(stationHome!);
     ensureStationHomeSchemaSync(stationHome!);
+    // It closes a new home as well.
+    sayWhatIsNotWrittenDown(stationHome!);
     if (operation === 'ensureHomeSchemaAndIdentity') {
       const birth = desktopParentBirth();
       if (!birth)

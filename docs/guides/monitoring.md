@@ -764,7 +764,10 @@ confirmation and requires reviewing the new generation.
 
 POST `/<recipientId>/read` on the same API takes a UTC `from`/`to` window,
 optional `pageSize` (1–100), and cursor plus snapshot for later pages. It refuses
-until source confirmation exists. The reader first checks an unauthenticated
+until source confirmation exists. Before each connection Station resolves the
+source name and connects only to the public address it checked. If any answer
+is private, loopback or link-local, Station sends nothing and returns
+`403 recipient_source_private_address`. The reader first checks an unauthenticated
 Station handshake over the approved HTTPS origin; an identity mismatch sends no
 credential. Only then does Core send the private narrow credential and delivery
 proof to that source's export leaf. Redirects and HTTP fallback are refused.
@@ -941,15 +944,13 @@ table to page through five groups at a time. On phones each value has its own
 label. **View receipts** opens individual records with separate reported costs
 and published-rate estimates. Open **Rate source** for tariff and route details.
 A reported amount comes from a usage record. An estimate needs token counts and
-matching rates. **Show estimates** controls visibility on this device. No engine
+matching rates. **Show estimates** controls whether estimates appear. No engine
 supplies a subscription fee allocation in this view. For actual charges, check
 the provider account.
 
-Monitoring → Usage switches between daily, model, provider, project and Agent
-views for this Station. Use **New view** to save your period, measure,
-grouping, engine split, project filter and chart or table choice as a tab on
-this device. Each person has separate tabs for each Station, and re-pairing
-preserves them.
+Monitoring → Usage shows daily, model, provider, project and Agent views. Choose a period, then use
+**Show**, **Over**, **Split by** and **Filter** to adjust the current view.
+Switching tabs keeps the period and resets the other filters.
 
 Open **Delegated runs** in Profile, the
 Account preview’s Usage page or Monitoring → Usage. Choose **Group by** to
@@ -972,12 +973,14 @@ provider allowance read. Muse Code uses its native account read. The plan
 describes the account today. Recorded costs and estimates describe usage in
 the selected period.
 
-Use **Show estimates** in Monitoring → Usage or **Show estimated costs** in
-Settings → This device → Chat to hide estimated amounts on this device. Engine
-account activity, Profile insights, and Project Usage share this setting. Estimated amounts are marked **est.**
-Reported amounts keep their original currency or unit. Open the Station
-capsule in the header to see the same provider allowance readings as Usage
-account meters.
+Use **Show estimates** in Monitoring → Usage or open **Settings → Chat →
+Under each answer**, choose **Customize** and change **Estimated costs**.
+This choice follows your account on this Station. Without a personal account,
+it stays on this device. Engine account activity, Profile insights and Project
+Usage share this setting. Estimated amounts are marked **est.**
+Reported amounts keep their original currency or unit. When the header
+allowance preview is on, open the Station capsule to see the same provider
+allowance readings as Usage account meters.
 
 Developer → System → Performance polls host CPU and memory diagnostics every
 five seconds while mounted. The CPU probe keeps its shared cache and sampling
@@ -1246,7 +1249,7 @@ for capture provenance, current-authority checks and measurement limits.
 **Breakdown** is closed. Expand it to see this chat, its subagents and
 delegated tasks, with each task’s figures and whether they count toward
 the total. A measured zero stays visible. If the only cost is an estimate
-and you turn off **Show estimated costs**, the total says **Estimates hidden**.
+and you turn off **Estimated costs**, the total says **Estimates hidden**.
 
 Station reads the [conversation usage tree](../reference/session-api.md#conversation-usage-tree-get-conversationsconversationidusage-tree)
 and applies [these counting rules](../../packages/shared/src/thread-usage-tree.ts).
@@ -1967,7 +1970,8 @@ contract a producer implements:
    [API reference](../reference/api.md#telemetry-ingest) gives the remedy).
 5. **Rotation.** Create a new token, point the producer at it, then revoke the
    old one with `station telemetry producers revoke <name>`. Revocation and
-   expiry take effect on the next request.
+   expiry take effect on the next request. A token made from a paired device
+   also ends when that device is removed or given another owner.
 
 Session, conversation, trace, tool-call and event ids, the agent slug and the
 engine a producer reports are stored as `producer:<token name>:<value>`, so a
@@ -1984,7 +1988,11 @@ nothing and is refused on every other route.
 ### Consuming Events
 
 **Live stream:** `GET /monitoring/events` without a time bound streams current
-events. It does not provide the canonical orchestration stream's durable replay
+events. Station rechecks the caller's identity and access before each row and
+ends the stream if either changes. Only the operator in person may select
+another person's rows with `userId` or `x-user-id`. An agent reads its Session
+owner's rows. Members see no Station-wide Agent roster or metrics.
+The stream does not provide the canonical orchestration stream's durable replay
 contract. The Monitoring view subscribes through its own context and filters
 its projection.
 

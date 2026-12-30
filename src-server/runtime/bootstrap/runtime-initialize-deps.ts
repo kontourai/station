@@ -82,8 +82,10 @@ interface RuntimeInitializationContext {
     // #3586: the voice WebSocket refuses account-bound devices and tokens.
     | 'identifyDevice'
     | 'canSharePersonalConversation'
+    | 'accessState'
     | 'personalConversationOwnerIds'
     | 'deviceHoldsFullAccess'
+    | 'onlyOwnersSoFar'
     // #3429: this Station's Environment, which a continued attached
     // conversation records as its execution binding.
     | 'readExistingRecord'
@@ -91,6 +93,9 @@ interface RuntimeInitializationContext {
     | 'verifyOperatorCredential'
     | 'credentialLocality'
     | 'credentialHasOwnerStanding'
+    // RD-2: every stored-owner comparison asks the operator's devices.
+    | 'isOperatorOwnedPrincipalId'
+    | 'devicePairing'
   >;
   timers: NodeJS.Timeout[];
   configLoader: {
@@ -134,6 +139,8 @@ interface RuntimeInitializationContext {
   stationAgentPromptPolicy?: InitializeRuntimeDeps['stationAgentPromptPolicy'];
   /** #5062/#5065: the Project brief and memory every new Session starts from. */
   projectSessionContext?: ProjectSessionContextSource;
+  personMayReadProject?: (principalId: string, projectSlug: string) => boolean;
+  taskReadByOthers?: (taskId: string) => boolean;
   projectCoordinatorEffort?: (projectSlug: string) => string | undefined;
   durableAgentEnabled?: () => boolean;
   credentialProfileRecoveryAdapter?: CredentialProfileRecoveryAdapter;
@@ -192,7 +199,6 @@ interface RuntimeInitializationContext {
   guardDefaultAgentTools?: (tools: any[]) => any[];
   agentLeftOut?: (slug: string, error: unknown) => void;
   replaceTemplateVariables: (text: string, agentName?: string) => string;
-  checkBedrockCredentials: () => Promise<boolean>;
   createDefaultSkillRegistryProvider: () => Promise<unknown>;
   runStartupMigrations: (projectHomeDir: string) => Promise<void>;
   startHealthChecks: () => Promise<void>;
@@ -250,6 +256,8 @@ export function createRuntimeInitializationDeps(
     stationDefaultToolsEnabled: context.stationDefaultToolsEnabled,
     stationAgentPromptPolicy: context.stationAgentPromptPolicy,
     projectSessionContext: context.projectSessionContext,
+    personMayReadProject: context.personMayReadProject,
+    taskReadByOthers: context.taskReadByOthers,
     projectCoordinatorEffort: context.projectCoordinatorEffort,
     durableAgentEnabled: context.durableAgentEnabled,
     credentialProfileRecoveryAdapter: context.credentialProfileRecoveryAdapter,
@@ -293,7 +301,6 @@ export function createRuntimeInitializationDeps(
     guardDefaultAgentTools: context.guardDefaultAgentTools,
     agentLeftOut: context.agentLeftOut,
     replaceTemplateVariables: context.replaceTemplateVariables,
-    checkBedrockCredentials: context.checkBedrockCredentials,
     createDefaultSkillRegistryProvider:
       context.createDefaultSkillRegistryProvider,
     runStartupMigrations: context.runStartupMigrations,

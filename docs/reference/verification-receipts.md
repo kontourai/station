@@ -582,6 +582,10 @@ Its captured Git filename list is bounded to 16 MiB; a missing before revision,
 invalid range, checkout failure, or overflow fails closed instead of reporting
 docs-only.
 
+On main, `PR: CI` and `PR: Windows` start the range earlier than `before` when an
+earlier landing is still unproven
+([main landings](../guides/testing.md#landing-without-the-merge-queue)).
+
 Within `PR: CI` and container smoke, heavy jobs own lane-specific concurrency
 groups only after classification. A docs-only push runs their classifier and
 the independent secret scan without entering or cancelling their heavy lanes.

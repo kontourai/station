@@ -38,7 +38,23 @@ export type SessionOutputsPage = {
   partial: boolean;
 };
 
-export type SessionOutputInspection =
+/**
+ * What became of a delivered file in the chat's folder. The content shown is
+ * always the delivered one: from the chat's copy unless it is still the `same`.
+ */
+export type SessionOutputFolderFile =
+  | 'same'
+  | 'changed'
+  | 'gone'
+  /** The folder can't be read right now. */
+  | 'unreadable';
+
+export type SessionOutputInspection = {
+  /** Absent for a pull request. */
+  folderFile?: SessionOutputFolderFile;
+  /** The chat's copy, for `GET /api/attachments/:ref`. */
+  keptRef?: string;
+} & (
   | {
       version: typeof SESSION_OUTPUTS_V1;
       item: SessionOutputItem;
@@ -58,4 +74,5 @@ export type SessionOutputInspection =
       data: string;
       width: number;
       height: number;
-    };
+    }
+);

@@ -3,7 +3,6 @@ import {
   PAIRING_SCOPE_ORCHESTRATION_OPERATE,
   PAIRING_SCOPE_ORCHESTRATION_READ,
 } from '@kontourai/station-contracts/environment-security';
-import { humanPrincipal } from '@kontourai/station-contracts/principal';
 import { type Context, Hono } from 'hono';
 import { z } from 'zod';
 import { readBoundedRequestBody } from '../../security/bounded-request-body.js';
@@ -106,12 +105,12 @@ export function createLinkedConversationHistoryRoutes(deps: Dependencies) {
       const ingress = identifyIngress(c);
       if (ingress && ingress.provider !== 'tailscale-serve')
         return unavailable();
-      const expected = owner
-        ? { id: LOCAL_OPERATOR_PRINCIPAL_ID }
-        : ingress
-          ? humanPrincipal(ingress.provider, ingress.subject, ingress.subject)
-          : humanPrincipal('device', device.id, device.id);
-      if (envelope.principal.id !== expected.id) return unavailable();
+      // RD-2: a device with no person binding is the operator's, with or
+      // without owner standing, so its requests resolve to the operator on
+      // either route. Its older chats under a Tailscale login are the only
+      // missing side of that view.
+      if (envelope.principal.id !== LOCAL_OPERATOR_PRINCIPAL_ID)
+        return unavailable();
       const evidence = {
         deviceId: device.id,
         deviceName: device.name,
@@ -153,7 +152,7 @@ export function createLinkedConversationHistoryRoutes(deps: Dependencies) {
           link.decision.revision !== parsed.data.revision
         )
           return reject();
-        const reader = new LinkedHistoryReader(deps.store, link, owner);
+        const reader = new LinkedHistoryReader(deps.store, link, true);
         const { conversation, session, cursor } = parsed.data;
         if (conversation) {
           output = reader.text(conversation, session);

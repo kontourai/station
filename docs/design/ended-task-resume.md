@@ -442,7 +442,7 @@ Choices and differences from the sections above:
   canonical Task read (`canonicalTaskSourceMayRead`), Project execution
   (`canUseTaskSource(..., execute = true)`), and the request's own scope for
   `POST /api/tasks/:taskId/dispatch`. The operator in person includes the
-  operator's own paired devices (#3994); ordinary account members are not in
+  operator's own paired devices with owner-device standing (#3994); ordinary account members are not in
   person. Membership lives in its own store, so this is a recheck, not a
   transaction across stores.
 - **Which Tasks.** "A GitHub `workItemRef`" is a canonical GitHub ref the

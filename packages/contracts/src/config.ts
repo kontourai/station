@@ -50,8 +50,6 @@ export interface AppConfig {
   invokeModel: string;
   structureModel: string;
   runtime?: 'voltagent' | 'strands';
-  defaultMaxTurns?: number;
-  defaultMaxOutputTokens?: number;
   systemPrompt?: string;
   templateVariables?: TemplateVariable[];
   defaultChatFontSize?: number;
@@ -101,17 +99,6 @@ export interface AppConfig {
    * Station states no posture" — it is NOT a fourth posture.
    */
   defaultApprovalMode?: ApprovalMode;
-  /**
-   * A Project's checkout reads as stale at this many commits behind its
-   * upstream (`resolveProjectCheckoutStaleThresholds` in
-   * `@kontourai/station-contracts/project-checkout-freshness`). Absent: 50.
-   */
-  checkoutStaleAfterCommits?: number;
-  /**
-   * ...or once it has lacked an upstream commit, or gone without a fetch,
-   * for this many days. Absent: 3.
-   */
-  checkoutStaleAfterDays?: number;
   logLevel?: 'trace' | 'debug' | 'info' | 'warn' | 'error';
   /**
    * When a Station service run by the fixed launcher downloads an available
@@ -182,6 +169,8 @@ export interface AppConfig {
    * start, and nothing computes that without launching a process.
    */
   defaultTerminalShell?: string;
+  /** Host-reported reason for refusing new Docker repairs. Never persisted. */
+  isolatedGitHubRepairsUnavailable?: string;
   /**
    * HTTP address of the local device helper Station lists simulators and
    * emulators through (`http://127.0.0.1:<high port>`). Resolution follows
@@ -891,34 +880,13 @@ export interface LanListenerStatus {
  * loader from the provenance builder would work today and would be a cycle
  * the first time the loader wants provenance.
  *
- * Why the comparison exists at all: the loader's seeding is invisible to
- * every later reader. `config/app.json` after a boot with no `systemPrompt`
- * is byte-identical to one where somebody typed the default prompt in, so
- * provenance reported `source: 'file'` for a value nobody chose — and
- * "Reset Station settings", whose plan is built from exactly that
- * distinction, named the prompt among the values it would clear, cleared
- * it, and then saw it re-seeded and named again on the next read. A reset
- * that can never reach "nothing is stored" is the label-versus-derivation
- * defect in miniature.
- *
- * A value that is byte-equal to the seed is therefore reported as
- * `'default'`. That is lossy in exactly one direction: an operator who types
- * the factory prompt back in character-for-character is told it is the
- * default, which is true of the value even though it understates the
- * deliberateness. The opposite error — claiming a decision that was never
- * made — is the one worth avoiding.
+ * A stored list containing only the factory template variable is a default.
+ * Otherwise Reset Station settings would offer to remove a value that nobody
+ * chose. Empty strings are already treated as absent by the resolver.
  */
 
 export const APP_CONFIG_SEED = {
-  systemPrompt: [
-    'You are {{AGENT_NAME}}, a helpful AI assistant.',
-    '',
-    'Be concise and direct. When you lack information, say so rather than guessing.',
-    '',
-    '## Environment',
-    'Date: {{date}}',
-    'Time: {{time}}',
-  ].join('\n'),
+  systemPrompt: '',
   templateVariables: [
     { key: 'AGENT_NAME', type: 'static' as const, value: 'Station' },
   ],
@@ -927,11 +895,24 @@ export const APP_CONFIG_SEED = {
   structureModel: '',
 } as const;
 
+/** Shared by the server and CLI when creating config/app.json. */
+export function newHomeAppConfig(): AppConfig {
+  return {
+    ...APP_CONFIG_SEED,
+    templateVariables: APP_CONFIG_SEED.templateVariables.map((entry) => ({
+      ...entry,
+    })),
+    // Existing files without this compatibility record must stay that way.
+    firstRun: { status: 'pending' },
+    attachedSessionsOutsideProjects: false,
+  };
+}
+
 /**
  * Keys whose loaded value the loader may have written itself, paired with
  * the seed to compare against. Read by `buildAppConfigProvenance`.
  *
- * `defaultModel`, `invokeModel` and `structureModel` seed to `''`, which
+ * `systemPrompt` and the three model keys seed to `''`, which
  * provenance already treats as the absence of a decision, so they never
  * reach the seeded branch today. They are listed for forward compatibility:
  * the day one of them seeds a real model id, the comparison is already in
@@ -952,8 +933,7 @@ export const SEEDED_APP_CONFIG_KEYS = [
  * reordered (by a hand edit or another serializer) is still the seed, so a
  * managed default still fills it (#4517). An operator's list that merely CONTAINS
  * the seeded `AGENT_NAME` entry alongside their own is not equal and is
- * correctly reported as a decision — the loader appends rather than
- * replaces, so "seed plus their entries" is a file they shaped.
+ * correctly reported as a decision.
  */
 export function isSeededAppConfigValue(
   key: (typeof SEEDED_APP_CONFIG_KEYS)[number],

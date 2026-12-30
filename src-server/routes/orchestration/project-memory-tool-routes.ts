@@ -41,6 +41,22 @@ export interface ProjectMemoryToolRoutesDeps {
   projectOfSession(sessionId: string): string | undefined;
   /** How the Session's author line reads (its Agent or engine). */
   authorLabel(sessionId: string): string;
+  /**
+   * Whether whoever the Session belongs to may read this Project's memory
+   * (`chatOwnerMayReadProjectMemory`): a Session of anyone else is refused
+   * every leaf. Absent: no Session may.
+   */
+  sessionOwnerMayReadMemory?(sessionId: string, projectSlug: string): boolean;
+  /**
+   * The same question about the person a call acts for, as Station recorded
+   * it for the Session; the call itself can't name one. An Agent that nobody
+   * is known to act through reads, but writes and forgets nothing. Absent: no
+   * call may.
+   */
+  actingPersonMayChangeMemory?(
+    principalId: string | undefined,
+    projectSlug: string,
+  ): boolean;
 }
 
 export function createProjectMemoryToolRoutes(
@@ -50,6 +66,7 @@ export function createProjectMemoryToolRoutes(
 
   function admit(
     c: Context,
+    change = false,
   ):
     | { ok: true; projectSlug: string; author: ProjectMemoryNoteAuthor }
     | { ok: false; response: Response } {
@@ -89,6 +106,39 @@ export function createProjectMemoryToolRoutes(
               'This session is not in a Project, so it has no Project memory.',
           },
           409,
+          NO_STORE,
+        ),
+      };
+    if (deps.sessionOwnerMayReadMemory?.(sessionId, projectSlug) !== true)
+      return {
+        ok: false,
+        response: c.json(
+          {
+            success: false,
+            code: 'restricted',
+            error: "Only this Project's owner can see its memory.",
+          },
+          403,
+          NO_STORE,
+        ),
+      };
+    if (
+      change &&
+      deps.actingPersonMayChangeMemory?.(
+        authority.caller.principal?.id,
+        projectSlug,
+      ) !== true
+    )
+      return {
+        ok: false,
+        response: c.json(
+          {
+            success: false,
+            code: 'acting_person_required',
+            error:
+              'This chat acts for nobody Station knows, so it can read this Project’s memory but not change it. Tell the person what you would have saved.',
+          },
+          403,
           NO_STORE,
         ),
       };
@@ -155,7 +205,7 @@ export function createProjectMemoryToolRoutes(
   });
 
   app.post('/station-control/project-memory', async (c) => {
-    const admitted = admit(c);
+    const admitted = admit(c, true);
     if (!admitted.ok) return admitted.response;
     const body = await readBoundedRequestBody(c.req.raw, 32 * 1024);
     if (body.status !== 'ok')
@@ -204,7 +254,7 @@ export function createProjectMemoryToolRoutes(
   });
 
   app.delete('/station-control/project-memory/:id', async (c) => {
-    const admitted = admit(c);
+    const admitted = admit(c, true);
     if (!admitted.ok) return admitted.response;
     const id = c.req.param('id');
     if (

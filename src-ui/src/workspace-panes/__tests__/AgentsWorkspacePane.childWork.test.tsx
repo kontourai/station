@@ -8,7 +8,6 @@
  * `AgentsWorkspacePane.streamRefresh.test.tsx`.
  */
 
-import { agentId } from '@kontourai/station-contracts/agent-identity';
 import type { ChildWorkItem } from '@kontourai/station-contracts/child-work';
 import type { OrchestrationSessionSummary } from '@kontourai/station-contracts/orchestration';
 import {
@@ -18,14 +17,12 @@ import {
   screen,
   within,
 } from '@testing-library/react';
-import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import {
   ChatWorkspacePreviewContext,
   DEFAULT_CHAT_WORKSPACE_PREVIEW,
 } from '../../app-shell/chat-workspace-preview';
 import { conversationConnection } from '../../components/conversation/__tests__/fixtures';
-import { CheckGlyph, WarningGlyph } from '../../components/icons/Glyph';
 import { stationPartitionKey } from '../../connections/station-state';
 import type { SessionIconAgent } from '../../utils/sessionDisplay';
 
@@ -148,88 +145,32 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
-const selected = (name: string) =>
-  screen.getByRole('tab', { name }).getAttribute('aria-selected');
-const chooseAll = () =>
-  fireEvent.click(screen.getByRole('tab', { name: 'All chats' }));
 /** Any per-row Stop: a child row's is named for its work, a card's is "Stop". */
 const stopButtons = () => screen.queryAllByRole('button', { name: /^Stop\b/ });
 
-test('with no chat open the pane shows All, with no scope to choose', () => {
+test('without a chat the pane offers a way to get started', () => {
   render(<AgentsWorkspacePane />);
   // No "This chat" to offer: no tabs at all, rather than a disabled one.
   expect(screen.queryByRole('tablist')).toBeNull();
   expect(screen.queryByRole('tab', { name: 'This chat' })).toBeNull();
   expect(screen.queryByRole('tabpanel')).toBeNull();
-  expect(screen.getByText('No agent work yet')).toBeTruthy();
-});
-
-test('the chosen scope persists across mounts', () => {
-  openChat('claude');
-  const first = render(<AgentsWorkspacePane />);
-  expect(selected('This chat')).toBe('true');
-  expect(selected('All chats')).toBe('false');
-  chooseAll();
-  expect(selected('All chats')).toBe('true');
-  first.unmount();
-  render(<AgentsWorkspacePane />);
-  expect(selected('All chats')).toBe('true');
-});
-
-test('the scope is a tab strip over its list, and arrow keys switch it', () => {
-  openChat('claude');
-  render(<AgentsWorkspacePane />);
-  const strip = screen.getByRole('tablist', {
-    name: 'Show agent work from',
-  });
-  expect(strip.classList.contains('page__tabs--fill')).toBe(true);
-  const chat = screen.getByRole('tab', { name: 'This chat' });
-  // The list is the selected tab's panel.
-  const panel = screen.getByRole('tabpanel');
-  expect(panel.getAttribute('aria-labelledby')).toBe(chat.id);
-  expect(chat.getAttribute('aria-controls')).toBe(panel.id);
-  expect(screen.getByText('No subagents running')).toBeTruthy();
-
-  fireEvent.keyDown(chat, { key: 'ArrowRight' });
-  const all = screen.getByRole('tab', { name: 'All chats' });
-  expect(all.getAttribute('aria-selected')).toBe('true');
-  expect(document.activeElement).toBe(all);
-  expect(screen.getByRole('tabpanel').getAttribute('aria-labelledby')).toBe(
-    all.id,
-  );
-  expect(screen.queryByText('No subagents running')).toBeNull();
-
-  fireEvent.keyDown(all, { key: 'ArrowLeft' });
-  expect(selected('This chat')).toBe('true');
-  expect(screen.getByText('No subagents running')).toBeTruthy();
-});
-
-test('"This chat" names the chat it lists; "All chats" does not', () => {
-  openChat('claude');
-  const { container } = render(<AgentsWorkspacePane />);
-  const name = container.querySelector('.agents-pane__scope-chat');
-  expect(name?.textContent).toBe('Morning triage');
-  expect(name?.getAttribute('title')).toBe('Morning triage');
-  // Inside the list it names, not beside the tabs.
-  expect(screen.getByRole('tabpanel').contains(name)).toBe(true);
-  chooseAll();
-  expect(container.querySelector('.agents-pane__scope-chat')).toBeNull();
+  expect(screen.getByText('Nothing here yet')).toBeTruthy();
 });
 
 test('an engine that may not report subagents is not an engine reporting none', () => {
   // ACP reports per connection (Kiro does, others do not): with nothing
-  // from the server, the pane says so instead of "No subagents running".
+  // from the server, the pane says so instead of "No agents yet".
   openChat('acp');
   render(<AgentsWorkspacePane />);
   expect(
     screen.getByText('Subagents are not shown for this engine'),
   ).toBeTruthy();
-  expect(screen.queryByText('No subagents running')).toBeNull();
+  expect(screen.queryByText('No agents yet')).toBeNull();
   cleanup();
   activeChatsStore.removeChat(CHAT);
   openChat('claude');
   render(<AgentsWorkspacePane />);
-  expect(screen.getByText('No subagents running')).toBeTruthy();
+  expect(screen.getByText('No agents yet')).toBeTruthy();
   expect(
     screen.queryByText('Subagents are not shown for this engine'),
   ).toBeNull();
@@ -279,75 +220,13 @@ test('a server refusal is shown in the server’s words, and a later report retr
     },
   ]);
   render(<AgentsWorkspacePane />);
-  expect(screen.getByText('No subagents running')).toBeTruthy();
+  expect(screen.getByText('No agents yet')).toBeTruthy();
   expect(
     screen.queryByText('Subagents are not shown for this engine'),
   ).toBeNull();
 });
 
-test('a delegate from the session read model shows in All with its provenance and opens its session', () => {
-  // `surface: 'cli'` is what the CLI declares since #2459 (packages/cli);
-  // here it is a read-model fixture, not a live observation.
-  agents = [
-    {
-      name: 'Release reviewer',
-      slug: 'reviewer',
-      icon: '🦉',
-      engineId: 'claude',
-    },
-  ];
-  sessionsResult = {
-    data: [
-      {
-        threadId: 'delegate-cli',
-        assignedAgentSlug: agentId('reviewer'),
-        provider: 'codex',
-        turnOrigin: {
-          latest: {
-            version: 1,
-            actor: { kind: 'operator' },
-            reported: { version: 1, surface: 'cli', build: null },
-          },
-          hasOtherOrigins: false,
-        },
-        childWork: {
-          asChild: {
-            producer: 'station-delegate',
-            reporterThreadId: 'delegate-cli',
-            childId: 'delegate-cli',
-            status: 'running',
-            title: 'Nightly audit',
-            result: { handle: { kind: 'session', threadId: 'delegate-cli' } },
-            controls: { stop: 'delegate-interrupt' },
-          },
-        },
-      },
-    ],
-  };
-  render(<AgentsWorkspacePane />);
-  expect(screen.getByText('Working: 1 agent')).toBeTruthy();
-  expect(
-    screen.getByRole('img', { name: 'Release reviewer · Codex' }),
-  ).toBeTruthy();
-  expect(screen.getByText('🦉')).toBeTruthy();
-  expect(screen.getByText('Nightly audit')).toBeTruthy();
-  expect(
-    screen.getByText('Recorded origin: CLI (reported) · Via Fixture Station'),
-  ).toBeTruthy();
-  expect(
-    screen.getByRole('button', { name: 'Stop Nightly audit' }),
-  ).toBeTruthy();
-  // The row itself opens the delegate's session.
-  expect(screen.queryByRole('button', { name: 'Open chat' })).toBeNull();
-  fireEvent.click(
-    screen.getByRole('button', { name: /^Open .*Nightly audit/ }),
-  );
-  expect(showSurface).toHaveBeenCalledWith('chat', {
-    session: 'delegate-cli',
-  });
-});
-
-test('per chat, delegates are the background-tasks store’s cards — live, as the badge and sheet select them — not the read model’s history', () => {
+test('the chat combines live delegates and its own earlier results', () => {
   openChat('claude');
   // An old delegate of this chat the read model still lists.
   sessionsResult = {
@@ -401,19 +280,17 @@ test('per chat, delegates are the background-tasks store’s cards — live, as 
     'Audit the dependencies',
   ]);
   expect(
-    screen.getByRole('heading', { name: 'Working · 1 agent' }),
+    screen.getByRole('list', { name: 'Active agents in this chat' }),
   ).toBeTruthy();
   expect(screen.getByText('Audit the dependencies')).toBeTruthy();
-  // A tap opens the delegate over the chat that started it.
+  // A tap opens the delegate in its own chat.
   fireEvent.click(
     screen.getByRole('button', { name: /^Open Audit the dependencies/ }),
   );
   expect(showSurface).toHaveBeenCalledWith('chat', {
-    session: CHAT,
-    childSessionId: 'del-1',
-    childTitle: 'Audit the dependencies',
+    session: 'del-1',
   });
-  expect(screen.queryByText('Last week’s audit')).toBeNull();
+  expect(screen.getByText('Last week’s audit')).toBeTruthy();
 
   for (const enabled of [false, true]) {
     cleanup();
@@ -429,16 +306,18 @@ test('per chat, delegates are the background-tasks store’s cards — live, as 
       screen.getByRole('list', { name: 'Running background tasks' }),
     );
     expect(panel.getByText('Audit the dependencies')).toBeTruthy();
+    expect(panel.queryByRole('button', { name: 'Open chat' })).toBeNull();
+    expect(panel.getByRole('listitem').classList.contains('agent-line')).toBe(
+      true,
+    );
     expect(panel.queryByText('Last week’s audit')).toBeNull();
     fireEvent.click(
       panel.getByRole('button', {
-        name: enabled ? 'Open chat' : 'Open Audit the dependencies',
+        name: /^Open.*Audit the dependencies/,
       }),
     );
     expect(showSurface).toHaveBeenCalledWith('chat', {
-      session: CHAT,
-      childSessionId: 'del-1',
-      childTitle: 'Audit the dependencies',
+      session: 'del-1',
     });
   }
 
@@ -462,9 +341,9 @@ test('per chat, delegates are the background-tasks store’s cards — live, as 
     ).finished.map((entry) => [entry.title, entry.state]),
   ).toEqual([['Audit the dependencies', 'completed']]);
   expect(
-    screen.getByRole('heading', { name: 'Finished · 1 agent' }),
+    screen.getByRole('list', { name: 'Finished agents in this chat' }),
   ).toBeTruthy();
-  expect(screen.getByText('Run finished')).toBeTruthy();
+  expect(screen.getAllByText('Run finished')).toHaveLength(2);
   // Delegate rows do not need the bounded subagent-history qualifier.
   expect(screen.queryByText('subagents: recent history')).toBeNull();
 });
@@ -511,23 +390,18 @@ test('#2457: a live Claude child with its cell wired shows exactly ONE Stop — 
   const { container } = render(<AgentsWorkspacePane />);
   // Per chat: ONE row, the contract's, with ONE Stop.
   expect(
-    screen.getByRole('heading', { name: 'Working · 1 agent' }),
+    screen.getByRole('list', { name: 'Active agents in this chat' }),
   ).toBeTruthy();
   expect(screen.getAllByText('Investigate flaky test')).toHaveLength(1);
   expect(stopButtons()).toHaveLength(1);
   expect(stopButtons()[0]?.getAttribute('aria-label')).toBe(
     'Stop Investigate flaky test',
   );
-  expect(container.querySelectorAll('.child-work-row')).toHaveLength(1);
+  expect(container.querySelectorAll('.agent-line')).toHaveLength(1);
   // The TaskRow bridge retired itself: no provider card row at all.
   expect(
     container.querySelectorAll('.background-tasks-sheet__row'),
   ).toHaveLength(0);
-
-  // All: the same single row and Stop.
-  chooseAll();
-  expect(screen.getAllByText('Investigate flaky test')).toHaveLength(1);
-  expect(stopButtons()).toHaveLength(1);
 });
 
 test.each([false, true])(
@@ -563,11 +437,12 @@ test.each([false, true])(
       screen.getByRole('list', { name: 'Running background tasks' }),
     );
     const row = list.getByRole('listitem');
+    expect(row.classList.contains('agent-line')).toBe(true);
     expect(within(row).getByText('Review the patch')).toBeTruthy();
     expect(within(row).getByText('Working')).toBeTruthy();
     fireEvent.click(
       within(row).getByRole('button', {
-        name: enabled ? 'Open chat' : /^Open .*Review the patch/,
+        name: /^Open.*Review the patch/,
       }),
     );
     expect(showSurface).toHaveBeenCalledWith('chat', {
@@ -610,7 +485,7 @@ test('a Codex child with no stop seam gets no Stop per chat', () => {
   });
   render(<AgentsWorkspacePane />);
   expect(
-    screen.getByRole('heading', { name: 'Working · 1 agent' }),
+    screen.getByRole('list', { name: 'Active agents in this chat' }),
   ).toBeTruthy();
   expect(screen.getAllByText('Survey the repo')).toHaveLength(1);
   expect(stopButtons()).toHaveLength(0);
@@ -644,13 +519,14 @@ test('a settle the chat registry has not caught up with shows the child once, fi
   render(<AgentsWorkspacePane />);
   expect(screen.queryByRole('heading', { name: /^Running/ })).toBeNull();
   expect(
-    screen.getByRole('heading', { name: 'Finished · 1 agent' }),
+    screen.getByRole('list', { name: 'Finished agents in this chat' }),
   ).toBeTruthy();
   expect(screen.getAllByText('Investigate flaky test')).toHaveLength(1);
   expect(stopButtons()).toHaveLength(0);
 });
 
 test('a reconnect snapshot shows retained finished subagents without a window-local time claim', () => {
+  activeChat = 'exec-x';
   childWorkGlobalStore.reconcileSnapshot(API, [
     {
       threadId: 'exec-x',
@@ -674,7 +550,7 @@ test('a reconnect snapshot shows retained finished subagents without a window-lo
     },
   ]);
   render(<AgentsWorkspacePane />);
-  expect(screen.getByText('Finished: 1 agent')).toBeTruthy();
+
   expect(screen.getByText('Lost child')).toBeTruthy();
   expect(screen.queryByText('subagents: recent history')).toBeNull();
   expect(
@@ -683,18 +559,19 @@ test('a reconnect snapshot shows retained finished subagents without a window-lo
   expect(screen.getByText('No result')).toBeTruthy();
 });
 
-test('All does not read an unanswered session list as "no agent work"', () => {
+test('The pane does not read an unanswered session list as "no agent work"', () => {
+  activeChat = 'exec-x';
   sessionsResult = { data: undefined };
   render(<AgentsWorkspacePane />);
   expect(screen.getByText('Loading agent work')).toBeTruthy();
-  expect(screen.queryByText('No agent work yet')).toBeNull();
+  expect(screen.queryByText('No agents yet')).toBeNull();
   cleanup();
 
   const refetch = vi.fn();
   sessionsResult = { data: undefined, isError: true, refetch };
   render(<AgentsWorkspacePane />);
   expect(screen.getByText("Couldn't load agent work")).toBeTruthy();
-  expect(screen.queryByText('No agent work yet')).toBeNull();
+  expect(screen.queryByText('No agents yet')).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
   expect(refetch).toHaveBeenCalled();
   cleanup();
@@ -718,10 +595,11 @@ test('All does not read an unanswered session list as "no agent work"', () => {
   });
   render(<AgentsWorkspacePane />);
   expect(screen.getByText('Still here')).toBeTruthy();
-  expect(screen.getByText(/Couldn't load delegated tasks/)).toBeTruthy();
+  expect(screen.getByText(/Couldn't load agent work/)).toBeTruthy();
 });
 
-test('All shows only this Station’s subagents — another Station’s stream feeds its own partition', () => {
+test('The pane shows only this Station’s subagents — another Station’s stream feeds its own partition', () => {
+  activeChat = 'exec-elsewhere';
   childWorkGlobalStore.ingest('http://other-station.test', {
     provider: 'codex',
     threadId: 'exec-elsewhere',
@@ -740,10 +618,11 @@ test('All shows only this Station’s subagents — another Station’s stream f
   });
   render(<AgentsWorkspacePane />);
   expect(screen.queryByText('Another Station’s work')).toBeNull();
-  expect(screen.getByText('No agent work yet')).toBeTruthy();
+  expect(screen.getByText('No agents yet')).toBeTruthy();
 });
 
 test('a failed refresh behind a cached list says the list may be stale', () => {
+  activeChat = 'root';
   const refetch = vi.fn();
   sessionsResult = {
     data: [
@@ -756,6 +635,7 @@ test('a failed refresh behind a cached list says the list may be stale', () => {
             childId: 'delegate-cached',
             status: 'running',
             title: 'Cached delegate',
+            parent: { taskId: 'root' },
           },
         },
       },
@@ -765,7 +645,7 @@ test('a failed refresh behind a cached list says the list may be stale', () => {
   };
   render(<AgentsWorkspacePane />);
   expect(screen.getByText('Cached delegate')).toBeTruthy();
-  expect(screen.getByText(/may be out of date/)).toBeTruthy();
+  expect(screen.getByText(/Could not refresh agent work/)).toBeTruthy();
   refetch.mockClear();
   fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
   expect(refetch).toHaveBeenCalled();
@@ -775,7 +655,7 @@ test('a failed refresh behind a cached list says the list may be stale', () => {
   sessionsResult = { data: [], isError: true, refetch };
   render(<AgentsWorkspacePane />);
   expect(screen.getByText('Could not refresh agent work')).toBeTruthy();
-  expect(screen.queryByText('No agent work yet')).toBeNull();
+  expect(screen.queryByText('No agents yet')).toBeNull();
 });
 
 test('a continuation session’s server refusal counts for its conversation’s chat', () => {
@@ -869,528 +749,11 @@ vi.mock('../../hooks/useActiveStationName', () => ({
   useActiveStationName: () => 'Fixture Station',
 }));
 
-/**
- * The owner's case (2026-11-16): "This chat" listed long-running tool calls
- * that "All" did not, so All showed FEWER rows than one chat. Two chats, each
- * with tool calls, an engine subagent and a delegate, as the stream folds
- * them.
- */
-const OTHER_CHAT = 'chat-release';
-
-function seedTwoChats() {
-  openChat('claude');
-  activeChatsStore.initChat(OTHER_CHAT, {
-    agentSlug: 'agent',
-    agentName: 'Agent',
-    title: 'Release prep',
-  });
-  activeChatsStore.updateChat(OTHER_CHAT, {
-    orchestrationProvider: 'claude',
-    currentSessionId: 'exec-2',
-    projectName: 'station',
-  });
-  const tool = (
-    threadId: string,
-    toolCallId: string,
-    description: string,
-    createdAt = '2026-09-24T00:00:00.000Z',
-  ) =>
-    backgroundTasksStore.ingest(
-      {
-        provider: 'claude',
-        threadId,
-        createdAt,
-        method: 'tool.started',
-        turnId: 't-1',
-        itemId: toolCallId,
-        toolCallId,
-        toolName: 'Bash',
-        arguments: { description, command: 'npm run gate:for -- src' },
-      },
-      API,
-    );
-  tool(CHAT, 'call-gate', 'Run gate:for on paths to edit');
-  tool(CHAT, 'call-find', 'Find callers of key');
-  backgroundTasksStore.ingest(
-    {
-      provider: 'claude',
-      threadId: CHAT,
-      createdAt: '2026-09-24T00:00:02.000Z',
-      method: 'tool.completed',
-      turnId: 't-1',
-      itemId: 'call-find',
-      toolCallId: 'call-find',
-      toolName: 'Bash',
-      status: 'success',
-    },
-    API,
-  );
-  tool(OTHER_CHAT, 'call-telemetry', 'Run telemetry tests after change');
-  childWorkGlobalStore.ingest(API, {
-    provider: 'claude',
-    threadId: 'exec-1',
-    createdAt: '2026-09-24T00:00:00.000Z',
-    method: 'child-work.updated',
-    delta: {
-      kind: 'snapshot',
-      producer: 'engine-subagent',
-      reporterThreadId: 'exec-1',
-      running: [
-        {
-          producer: 'engine-subagent',
-          reporterThreadId: 'exec-1',
-          childId: 'sub-1',
-          status: 'running',
-          title: 'Inventory event-row readers for retention and replay',
-          kindLabel: 'general-purpose',
-          model: { id: 'claude-opus-5-5', source: 'subagent-reply' },
-          latestTool: 'Read',
-        },
-      ],
-    },
-  });
-  backgroundTasksStore.ingest(
-    {
-      provider: 'codex',
-      threadId: 'del-release',
-      createdAt: '2026-09-24T00:00:00.000Z',
-      method: 'session.started',
-      sessionId: 'del-release',
-      metadata: { taskId: 'del-release', parentTaskId: OTHER_CHAT },
-    },
-    API,
-  );
-  backgroundTasksStore.ingest(
-    {
-      provider: 'codex',
-      threadId: 'del-release',
-      createdAt: '2026-09-24T00:00:01.000Z',
-      method: 'turn.started',
-      turnId: 't-1',
-      prompt: 'Draft the release notes',
-    },
-    API,
-  );
-}
-
 const rowTitles = (root: ParentNode) =>
-  [
-    ...root.querySelectorAll(
-      '.background-tasks-sheet__title, .child-work-row__title',
-    ),
-  ].map((node) => node.textContent);
-
-test('All chats lists every row each chat lists, grouped by chat with the current chat first', () => {
-  seedTwoChats();
-  try {
-    const { container } = render(<AgentsWorkspacePane />);
-    const thisChat = rowTitles(container);
-    expect(thisChat).toEqual(
-      expect.arrayContaining([
-        'Run gate:for on paths to edit',
-        'Find callers of key',
-        'Inventory event-row readers for retention and replay',
-      ]),
-    );
-    chooseAll();
-    const all = rowTitles(container);
-    for (const title of thisChat) expect(all).toContain(title);
-    expect(all).toContain('Run telemetry tests after change');
-    expect(all).toContain('Draft the release notes');
-    // Never fewer: each row once, every chat's rows.
-    expect(all).toHaveLength(new Set(all).size);
-    expect(all.length).toBeGreaterThan(thisChat.length);
-
-    // Groups by chat: this chat first, then the other with its project.
-    const titles = [
-      ...container.querySelectorAll('.agents-pane__group-heading'),
-    ].map((node) => node.textContent);
-    expect(titles).toEqual(['Morning triage', 'Release prep']);
-    const groups = container.querySelectorAll('.agents-pane__group');
-    expect(
-      groups[0]?.querySelector('.agents-pane__group-meta')?.textContent,
-    ).toBe('This chat · 2 running · 1 finished');
-    expect(
-      groups[1]?.querySelector('.agents-pane__group-meta')?.textContent,
-    ).toBe('station · 2 running');
-    expect(rowTitles(groups[1] as Element)).toEqual([
-      'Run telemetry tests after change',
-      'Draft the release notes',
-    ]);
-
-    // A group's title opens its chat (the caret beside it only folds).
-    fireEvent.click(screen.getByRole('button', { name: /^Open Release prep/ }));
-    expect(showSurface).toHaveBeenCalledWith('chat', { session: OTHER_CHAT });
-  } finally {
-    activeChatsStore.removeChat(OTHER_CHAT);
-  }
-});
-
-// A delegate whose latest reply stopped at the output limit finished, but the
-// list that announces outcomes must not count it among the whole ones.
-test('All chats names a cut-off child apart from the finished ones, in the row, the summary and its group', () => {
-  seedTwoChats();
-  try {
-    const settle = (childId: string, cutOff: boolean) =>
-      childWorkGlobalStore.ingest(API, {
-        provider: 'claude',
-        threadId: 'exec-1',
-        createdAt: '2026-09-24T00:05:00.000Z',
-        method: 'child-work.updated',
-        delta: {
-          kind: 'settle',
-          producer: 'engine-subagent',
-          reporterThreadId: 'exec-1',
-          childId,
-          status: 'completed',
-          identity: { ...(cutOff ? { cutOff: true as const } : {}) },
-        },
-      });
-    settle('sub-1', true);
-    const { container } = render(<AgentsWorkspacePane />);
-    chooseAll();
-    const row = [...container.querySelectorAll('.child-work-row')].find(
-      (node) =>
-        node
-          .querySelector('.child-work-row__title')
-          ?.textContent?.startsWith('Inventory event-row readers'),
-    );
-    const status = row?.querySelector('.child-work-row__status');
-    expect(status?.textContent).toContain('Cut off');
-    expect(status?.querySelector('svg')?.outerHTML).toBe(
-      renderToStaticMarkup(<WarningGlyph />),
-    );
-    expect(status?.querySelector('svg')?.outerHTML).not.toBe(
-      renderToStaticMarkup(<CheckGlyph />),
-    );
-    expect(
-      container.querySelector('.agents-pane__summary')?.textContent,
-    ).toContain('Finished: 1 agent · 1 tool · 1 cut off');
-    // The cut-off child is named apart in its group, not counted as finished:
-    // the one finished there is the tool call.
-    expect(
-      [...container.querySelectorAll('.agents-pane__group-meta')].map(
-        (node) => node.textContent,
-      ),
-    ).toEqual([
-      'This chat · 1 running · 1 finished · 1 cut off',
-      'station · 2 running',
-    ]);
-  } finally {
-    activeChatsStore.removeChat(OTHER_CHAT);
-  }
-});
-
-test('a collapsed chat group stays collapsed for this viewer', () => {
-  seedTwoChats();
-  try {
-    localStorage.setItem('station.agents-pane.scope', 'all');
-    const first = render(<AgentsWorkspacePane />);
-    const toggle = screen.getByRole('button', {
-      name: 'Collapse Release prep',
-      expanded: true,
-    });
-    fireEvent.click(toggle);
-    expect(toggle.getAttribute('aria-expanded')).toBe('false');
-    expect(screen.queryByText('Run telemetry tests after change')).toBeNull();
-    expect(screen.getByText('Run gate:for on paths to edit')).toBeTruthy();
-    first.unmount();
-    render(<AgentsWorkspacePane />);
-    expect(
-      screen
-        .getByRole('button', { name: 'Expand Release prep', expanded: false })
-        .getAttribute('aria-expanded'),
-    ).toBe('false');
-    expect(screen.queryByText('Run telemetry tests after change')).toBeNull();
-  } finally {
-    activeChatsStore.removeChat(OTHER_CHAT);
-  }
-});
-
-test('section counts name what they count, and a tool card and a subagent row say Working alike', () => {
-  seedTwoChats();
-  try {
-    const { container } = render(<AgentsWorkspacePane />);
-    expect(
-      screen.getByRole('heading', { name: 'Working · 1 agent · 1 tool' }),
-    ).toBeTruthy();
-    expect(
-      screen.getByRole('heading', { name: 'Finished · 1 tool' }),
-    ).toBeTruthy();
-    const pill = (text: string) =>
-      [...container.querySelectorAll('.work-status')].filter(
-        (node) => node.textContent === text,
-      );
-    const running = pill('Working');
-    expect(running).toHaveLength(1);
-    expect(running[0]?.classList.contains('status-pill--active')).toBe(true);
-    // ...and the subagent row the same word in its status column.
-    const subagent = [...container.querySelectorAll('.child-work-row')].find(
-      (node) =>
-        node.querySelector('.child-work-row__title')?.textContent ===
-        'Inventory event-row readers for retention and replay',
-    );
-    const status = subagent?.querySelector('.child-work-row__status');
-    expect(status?.getAttribute('data-status')).toBe('running');
-    expect(status?.firstChild?.textContent).toBe('Working');
-    const [completed] = pill('Idle');
-    expect(completed?.classList.contains('status-pill--neutral')).toBe(true);
-  } finally {
-    activeChatsStore.removeChat(OTHER_CHAT);
-  }
-});
-
-const allRowTitles = (container: HTMLElement) => {
-  chooseAll();
-  return rowTitles(container);
-};
-
-test('All chats lists a tool call that spawned a subagent once, as the subagent', () => {
-  openChat('claude');
-  backgroundTasksStore.ingest(
-    {
-      provider: 'claude',
-      threadId: CHAT,
-      createdAt: '2026-09-24T00:00:00.000Z',
-      method: 'tool.started',
-      turnId: 't-1',
-      itemId: 'call-spawn',
-      toolCallId: 'call-spawn',
-      toolName: 'Task',
-      arguments: { description: 'Spawn the survey' },
-    },
-    API,
+  Array.from(
+    root.querySelectorAll('.agent-line strong'),
+    (el) => el.textContent,
   );
-  childWorkGlobalStore.ingest(API, {
-    provider: 'claude',
-    threadId: 'exec-1',
-    createdAt: '2026-09-24T00:00:01.000Z',
-    method: 'child-work.updated',
-    delta: {
-      kind: 'upsert',
-      item: {
-        producer: 'engine-subagent',
-        reporterThreadId: 'exec-1',
-        childId: 'sub-spawned',
-        status: 'running',
-        title: 'Survey the repository',
-        parent: { toolCallId: 'call-spawn' },
-      },
-    },
-  });
-  const { container } = render(<AgentsWorkspacePane />);
-  const titles = allRowTitles(container);
-  expect(titles).toContain('Survey the repository');
-  expect(titles).not.toContain('Spawn the survey');
-  expect(titles).toHaveLength(1);
-});
-
-test('All chats lists a delegate the read model and the store both hold once', () => {
-  openChat('claude');
-  sessionsResult = {
-    data: [
-      {
-        threadId: 'del-both',
-        childWork: {
-          asChild: {
-            producer: 'station-delegate',
-            reporterThreadId: 'del-both',
-            childId: 'del-both',
-            status: 'running',
-            parent: { taskId: CHAT },
-            title: 'Audit the dependencies',
-          },
-        },
-      },
-    ],
-  };
-  backgroundTasksStore.ingest(
-    {
-      provider: 'codex',
-      threadId: 'del-both',
-      createdAt: '2026-09-24T00:00:00.000Z',
-      method: 'session.started',
-      sessionId: 'del-both',
-      metadata: { taskId: 'del-both', parentTaskId: CHAT },
-    },
-    API,
-  );
-  backgroundTasksStore.ingest(
-    {
-      provider: 'codex',
-      threadId: 'del-both',
-      createdAt: '2026-09-24T00:00:01.000Z',
-      method: 'turn.started',
-      turnId: 't-1',
-      prompt: 'Audit the dependencies',
-    },
-    API,
-  );
-  const { container } = render(<AgentsWorkspacePane />);
-  // Per chat: the store's card.
-  expect(rowTitles(container)).toEqual(['Audit the dependencies']);
-  expect(allRowTitles(container)).toEqual(['Audit the dependencies']);
-});
-
-test('a group opens its chat by the chat’s id, even when its first row is a subagent', () => {
-  openChat('claude');
-  activeChatsStore.updateChat(CHAT, { conversationId: 'conv-2459' });
-  // Only a subagent reported by the chat's execution session.
-  childWorkGlobalStore.ingest(API, {
-    provider: 'claude',
-    threadId: 'exec-1',
-    createdAt: '2026-09-24T00:00:01.000Z',
-    method: 'child-work.updated',
-    delta: {
-      kind: 'upsert',
-      item: {
-        producer: 'engine-subagent',
-        reporterThreadId: 'exec-1',
-        childId: 'sub-only',
-        status: 'running',
-        title: 'Survey the repository',
-      },
-    },
-  });
-  localStorage.setItem('station.agents-pane.scope', 'all');
-  render(<AgentsWorkspacePane />);
-  fireEvent.click(screen.getByRole('button', { name: /^Open Morning triage/ }));
-  expect(showSurface).toHaveBeenCalledWith('chat', { session: 'conv-2459' });
-});
-
-test('a closed chat stays one group: its tool cards and its subagents share a key', () => {
-  openChat('claude');
-  // The session row names a project only by slug: the group shows none
-  // rather than a slug beside other groups' names.
-  sessionsResult = {
-    data: [
-      { threadId: 'exec-1', conversationId: 'conv-x', projectSlug: 'dev' },
-    ],
-  };
-  backgroundTasksStore.ingest(
-    {
-      provider: 'claude',
-      threadId: CHAT,
-      createdAt: '2026-09-24T00:00:00.000Z',
-      method: 'tool.started',
-      turnId: 't-1',
-      itemId: 'call-long',
-      toolCallId: 'call-long',
-      toolName: 'Bash',
-      arguments: { description: 'Run the long build' },
-    },
-    API,
-  );
-  childWorkGlobalStore.ingest(API, {
-    provider: 'claude',
-    threadId: 'exec-1',
-    createdAt: '2026-09-24T00:00:01.000Z',
-    method: 'child-work.updated',
-    delta: {
-      kind: 'upsert',
-      item: {
-        producer: 'engine-subagent',
-        reporterThreadId: 'exec-1',
-        childId: 'sub-1',
-        status: 'running',
-        title: 'Survey the repository',
-      },
-    },
-  });
-  backgroundTasksStore.bindProviderReporter(API, 'exec-1', CHAT);
-  activeChatsStore.removeChat(CHAT);
-  activeChat = null;
-  const { container } = render(<AgentsWorkspacePane />);
-  const groups = container.querySelectorAll('.agents-pane__group');
-  expect(groups).toHaveLength(1);
-  expect(rowTitles(groups[0] as Element)).toEqual([
-    'Run the long build',
-    'Survey the repository',
-  ]);
-  expect(
-    groups[0]?.querySelector('.agents-pane__group-meta')?.textContent,
-  ).toBe('2 running');
-});
-
-test('group controls have distinct names and the chat title is a heading', () => {
-  seedTwoChats();
-  try {
-    localStorage.setItem('station.agents-pane.scope', 'all');
-    render(<AgentsWorkspacePane />);
-    expect(
-      screen.getByRole('heading', { level: 3, name: /Release prep/ }),
-    ).toBeTruthy();
-    const toggle = screen.getByRole('button', {
-      name: 'Collapse Release prep',
-    });
-    fireEvent.click(toggle);
-    expect(
-      screen.getByRole('button', { name: 'Expand Release prep' }),
-    ).toBeTruthy();
-    expect(
-      screen.getByRole('button', { name: /^Open Release prep/ }),
-    ).toBeTruthy();
-  } finally {
-    activeChatsStore.removeChat(OTHER_CHAT);
-  }
-});
-
-test('All chats notes the tool-call window only when tool calls are listed', () => {
-  sessionsResult = {
-    data: [
-      {
-        threadId: 'delegate-cli',
-        childWork: {
-          asChild: {
-            producer: 'station-delegate',
-            reporterThreadId: 'delegate-cli',
-            childId: 'delegate-cli',
-            status: 'running',
-            title: 'Nightly audit',
-          },
-        },
-      },
-    ],
-  };
-  render(<AgentsWorkspacePane />);
-  expect(screen.getByText('Nightly audit')).toBeTruthy();
-  expect(
-    screen.queryByText('Tool calls are listed from when this window opened.'),
-  ).toBeNull();
-});
-
-test('a chat known only from its session row shows its title but not its project slug', () => {
-  sessionsResult = {
-    data: [
-      { threadId: 'exec-9', displayTitle: 'Old chat', projectSlug: 'dev' },
-    ],
-  };
-  childWorkGlobalStore.ingest(API, {
-    provider: 'claude',
-    threadId: 'exec-9',
-    createdAt: '2026-09-24T00:00:01.000Z',
-    method: 'child-work.updated',
-    delta: {
-      kind: 'upsert',
-      item: {
-        producer: 'engine-subagent',
-        reporterThreadId: 'exec-9',
-        childId: 'sub-9',
-        status: 'running',
-        title: 'Survey the repository',
-      },
-    },
-  });
-  const { container } = render(<AgentsWorkspacePane />);
-  const group = container.querySelector('.agents-pane__group');
-  expect(group?.querySelector('.agents-pane__group-heading')?.textContent).toBe(
-    'Old chat',
-  );
-  expect(group?.querySelector('.agents-pane__group-meta')?.textContent).toBe(
-    '1 running',
-  );
-});
-
 const reportedChild = (overrides: Partial<ChildWorkItem>): ChildWorkItem => ({
   producer: 'engine-subagent',
   reporterThreadId: 'exec-1',
@@ -1402,7 +765,7 @@ const reportedChild = (overrides: Partial<ChildWorkItem>): ChildWorkItem => ({
 
 /**
  * The bug: a chat opened after its subagents started (a reload, a phone
- * joining late) saw "3 running" on its pill and "No subagents running" here,
+ * joining late) saw "3 running" on its pill and "No agents yet" here,
  * because only the pill read the session's own `childWork.children` report.
  */
 test('a subagent only the session read model reports is listed under This chat', () => {
@@ -1434,10 +797,10 @@ test('a subagent only the session read model reports is listed under This chat',
   // The live registry never saw any of them.
   expect(childWorkGlobalStore.getPartition(API).registry.items).toEqual({});
   const { container } = render(<AgentsWorkspacePane />);
-  expect(selected('This chat')).toBe('true');
-  expect(screen.queryByText('No subagents running')).toBeNull();
+  expect(screen.queryByRole('tab')).toBeNull();
+  expect(screen.queryByText('No agents yet')).toBeNull();
   expect(
-    screen.getByRole('heading', { name: 'Working · 2 agents' }),
+    screen.getByRole('list', { name: 'Active agents in this chat' }),
   ).toBeTruthy();
   expect(rowTitles(container)).toEqual(
     expect.arrayContaining([
@@ -1485,7 +848,8 @@ test('with a peer Station the pane reads that Station, and its rows cannot stop 
       ],
     },
   });
-  render(<AgentsWorkspacePane station={station} />);
+  sessionsResult = { data: [{ threadId: 'exec-1', provider: 'claude' }] };
+  render(<AgentsWorkspacePane chatId="exec-1" station={station} />);
   // The session list is that Station's, and its own dock owns the stream.
   expect(sessionsQueryArgs).toHaveBeenCalledWith({ readTarget: station });
   expect(ensureStream).not.toHaveBeenCalled();

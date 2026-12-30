@@ -190,8 +190,6 @@
 
     "src-ui/src/views/settings/ModelPickerPreferencesRow.tsx",
 
-    "src-ui/src/views/settings/UsageDisclosureRow.tsx",
-
     "src-ui/src/views/project-settings/RoomCoordinatorSection.tsx",
 
     "src-ui/src/views/project-page/ProjectRoomCoordinator.tsx",
@@ -400,7 +398,9 @@
 
     "src-ui/src/views/settings/SystemSection.tsx",
 
-    "src-ui/src/views/project-settings/WorkspaceSection.tsx"
+    "src-ui/src/views/project-settings/WorkspaceSection.tsx",
+
+    "src-ui/src/views/settings/privacy/UsageNumbersSection.tsx"
   ],
 
   "checks": [

@@ -518,6 +518,46 @@ describe('API host discovery lifecycle', () => {
     expect(resolver).toHaveBeenCalledTimes(asked + 3);
     expect(entry.service.destroy).not.toHaveBeenCalled();
   });
+  it('looks at once after Station changed its own address, and anew when the network changed', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+    let origin: string | undefined;
+    const discovery = new LanDiscovery();
+    const looks: { mayRepeat?: boolean; changed?: boolean }[] = [];
+    let hold: Promise<void> | undefined;
+    discovery.setAppOriginResolver(async (look) => {
+      looks.push(look);
+      await hold;
+      return origin;
+    });
+    const provider = host(discovery, '127.0.0.1');
+    await provider.start();
+    await discovery.configure({ lanDiscoveryEnabled: true });
+    expect(doubles.entries).toHaveLength(0);
+    origin = 'https://station.example.ts.net:8460';
+    looks.length = 0;
+    discovery.appOriginChanged();
+    await vi.waitFor(() =>
+      expect(doubles.entries.at(-1)?.config?.txt.appOrigin).toBe(origin),
+    );
+    // The change itself and the rebuilt announcement both ask anew.
+    expect(looks).toEqual([{ changed: true }, {}]);
+    // Afterwards it only looks again.
+    looks.length = 0;
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(looks).toEqual([{ mayRepeat: true }]);
+    // Changed while a look is running: the next turn asks anew.
+    let release = () => {};
+    hold = new Promise((resolve) => {
+      release = resolve;
+    });
+    await vi.advanceTimersByTimeAsync(5000);
+    discovery.appOriginChanged();
+    looks.length = 0;
+    release();
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(looks).toEqual([{ changed: true }]);
+    await provider.stop();
+  });
   it('does not publish an app address that arrives after discovery was turned off', async () => {
     let answer!: (origin: AppOriginObservation) => void;
     const resolver = vi.fn(

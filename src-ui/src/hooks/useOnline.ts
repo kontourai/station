@@ -1,21 +1,36 @@
 import { onlineManager } from '@tanstack/react-query';
 import { useEffect, useRef, useSyncExternalStore } from 'react';
+import {
+  doesStationAnswer,
+  subscribeStationAnswers,
+} from '../lib/stationOnline';
 
 const subscribe = (listener: () => void) => onlineManager.subscribe(listener);
 
-// React Query's manager starts online and follows the browser's events;
-// `navigator.onLine` also covers a page that loaded while offline.
-const online = () =>
-  onlineManager.isOnline() &&
-  (typeof navigator === 'undefined' || navigator.onLine !== false);
+const online = () => onlineManager.isOnline();
 
 /**
- * Whether this browser has a network, live. The one answer for "Offline":
+ * False only where this device has no network and the Station in use doesn't
+ * answer (`stationOnline.ts`), live. The one answer for "Offline":
  * a list that says it is held, a refresh that is waiting for a connection,
  * and a reload that would only land on the offline reader all read it here.
  */
 export function useOnline(): boolean {
   return useSyncExternalStore(subscribe, online, () => true);
+}
+
+/**
+ * False while the Station button says "Offline", for either cause: this device
+ * has no network, or the Station can't be reached. What is on screen can't be
+ * fresh then, and asking again can't help.
+ */
+export function useStationAnswers(): boolean {
+  const answers = useSyncExternalStore(
+    subscribeStationAnswers,
+    doesStationAnswer,
+    () => true,
+  );
+  return useOnline() && answers;
 }
 
 /**

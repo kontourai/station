@@ -31,8 +31,8 @@ import {
 } from '../../services/projects/project-room-coordinator.js';
 import { openProjectRoomCoordinatorStore } from '../../services/projects/project-room-coordinator-store.js';
 import type { ProjectRoomStore } from '../../services/projects/project-room-store.js';
-import type { TaskDispatcher } from '../../services/projects/task-dispatcher.js';
-import type { TaskGraphService } from '../../services/projects/task-graph-service.js';
+import type { AuthoredTaskDispatcher } from '../../services/projects/task-dispatcher.js';
+import type { AuthoredTaskGraph } from '../../services/projects/task-graph-service.js';
 import { readStoredScheduledTurnTerminal } from '../../services/scheduling/scheduled-conversation-runs.js';
 import type { Logger } from '../../utils/logger.js';
 
@@ -48,8 +48,8 @@ export interface ProjectRoomCoordinatorRuntimeDeps {
   currentScope(slug: string): ProjectMembershipScope | undefined;
   mayStart(userId: string, localProjectId: string): boolean;
   agentName(agentId: string): Promise<string | undefined>;
-  taskGraph: Pick<TaskGraphService, 'createTaskIdempotent' | 'readTaskView'>;
-  dispatcher: TaskDispatcher;
+  taskGraph: Pick<AuthoredTaskGraph, 'by' | 'readTaskView'>;
+  dispatcher: AuthoredTaskDispatcher;
   inbox: Pick<ThreadInboxDelivery, 'submit' | 'entry'>;
   eventStore: Pick<
     EventStore,
@@ -170,17 +170,21 @@ export function composeProjectRoomCoordinatorRuntime(
     agentLabel: deps.agentName,
     currentScope: deps.currentScope,
     mayStart: deps.mayStart,
-    createTask: (input, key, authorize) =>
-      deps.taskGraph.createTaskIdempotent(
-        { ...input, createdBy: 'project-room-coordinator' },
-        'project-room-coordinator',
-        key,
-        undefined,
-        authorize,
-      ),
+    // A person pressed Start on what the lead proposed.
+    createTask: (input, key, authorize, startedBy) =>
+      deps.taskGraph
+        .by({ kind: 'person', person: { id: startedBy } })
+        .createTaskIdempotent(
+          { ...input, createdBy: 'project-room-coordinator' },
+          'project-room-coordinator',
+          key,
+          undefined,
+          authorize,
+        ),
     dispatchTask: ({ taskId, agentId, ownerUserId }) =>
       deps.dispatcher.dispatch(taskId, {
         agentId,
+        author: { kind: 'person', person: { id: ownerUserId } },
         sourceSurface: 'project-room-coordinator',
         // Started by a person's Start, never with full access.
         fullAccessGrant: null,

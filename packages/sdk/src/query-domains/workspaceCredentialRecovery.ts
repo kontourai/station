@@ -6,6 +6,7 @@ import type {
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { _getApiBase } from '../api';
 import { apiErrorMessage } from '../api-core';
+import { envelopeError } from '../client/api-error-message';
 import { type ApiRequestScope, authenticatedFetch } from '../client/http';
 import {
   captureConnectionReadTarget,
@@ -97,8 +98,10 @@ function useCredentialRecoveryMutation<
         requestScope,
       );
       const result = await response.json();
+      // Keeps the status and whether anything was stored: a refusal must not
+      // look like an answer that got lost.
       if (!result.success)
-        throw new Error(apiErrorMessage(result, failureMessage));
+        throw envelopeError(response, result, failureMessage);
       return result.data as TResult;
     },
     onSuccess: (data, variables) => {

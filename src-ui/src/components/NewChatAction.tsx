@@ -11,6 +11,8 @@ type NewChatActionProps = Omit<
   children?: string;
   title?: string;
   iconOnly?: boolean;
+  /** A shorter word for a narrow host, which shows one of the two. */
+  shortLabel?: string;
 };
 
 /** Shared creation action for dock, inbox, mobile and Coding chrome. */
@@ -18,6 +20,7 @@ export function NewChatAction({
   className = '',
   children = 'New chat',
   iconOnly = false,
+  shortLabel,
   title,
   ...props
 }: NewChatActionProps) {
@@ -45,6 +48,7 @@ export function NewChatAction({
     >
       <NewChatGlyph />
       <span>{children}</span>
+      {shortLabel && <span data-short="">{shortLabel}</span>}
     </Button>
   );
 }

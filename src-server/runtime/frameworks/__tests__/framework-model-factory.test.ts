@@ -61,7 +61,7 @@ function bedrockOptions(config: Record<string, unknown>) {
     },
     modelId: 'anthropic.claude-3',
     spec: { guardrails: undefined, region: undefined },
-    appConfig: { defaultMaxOutputTokens: 1024, region: undefined },
+    appConfig: { region: undefined },
   };
 }
 

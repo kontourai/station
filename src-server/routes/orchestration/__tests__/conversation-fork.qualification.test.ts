@@ -12,6 +12,7 @@ import {
   continuityRegistry,
   TerminalHandoffAdapter,
 } from '../../../__test-utils__/scripted-continuity-adapter.js';
+import { testUsesOwnerIds } from '../../../__test-utils__/station-owner.js';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { FileMemoryAdapter } from '../../../adapters/file/memory-adapter.js';
 import {
@@ -35,6 +36,8 @@ import {
 } from '../../chat/conversations.js';
 
 const OWNER = 'fork-qualification-owner';
+// The test's user stands for the Station's owner.
+testUsesOwnerIds(OWNER);
 const ENVIRONMENT = 'fork-qualification-station';
 const PARENT = 'owned-file-parent';
 const PARENT_AGENT = agentId('source-agent');

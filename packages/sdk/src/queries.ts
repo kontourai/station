@@ -348,12 +348,14 @@ export {
   useCodingFilesQuery,
   useCodingFolderQuery,
   useConversationContextBoundaryStatusQuery,
+  useConversationDeletionPreviews,
   useConversationInventoryQuery,
   useConversationsQuery,
   useConversationUsageTreeQuery,
   useCreateCodingFileMutation,
   useDelegateOrchestrationTaskMutation,
   useDelegationOptionsQuery,
+  useDeleteChatMutation,
   useDeleteCodingFileMutation,
   useDeleteConversationMutation,
   useDeleteSessionSummaryMutation,
@@ -384,6 +386,7 @@ export {
   useStopProviderTaskMutation,
   useTerminalProcessesQuery,
   useTerminalProcessQuery,
+  type VoiceSessionGrant,
 } from './query-domains/chatRuntime';
 export {
   customAppearanceKey,
@@ -560,6 +563,8 @@ export {
   useAddLayoutFromPluginMutation,
   useAddProjectLayoutFromPluginMutation,
   useAskToAddPluginMutation,
+  useConfirmInterruptedPluginChangeMutation,
+  useDeletePluginFilesPutAsideMutation,
   useDismissPluginLifecycleProposalMutation,
   usePluginAgentEnginesCapability,
   usePluginChangelogQuery,
@@ -715,6 +720,7 @@ export {
   useSchedulerProviders,
   useSchedulerStats,
   useSchedulerStatus,
+  useTakeOverJob,
   useToggleJob,
 } from './query-domains/scheduler';
 export type {
@@ -779,10 +785,12 @@ export {
   useSshEnvironmentsQuery,
 } from './query-domains/sshEnvironments';
 export {
+  answerLoginOwner,
   fetchOwnAccessTokens,
   fetchStationPeople,
   isOperatorCredentialRequired,
   isStationAccessUnavailable,
+  keepStationPersonToken,
   mintOwnAccessToken,
   mintStationPersonToken,
   OWN_ACCESS_TOKENS_QUERY_KEY,
@@ -794,6 +802,8 @@ export {
   type StationGroupChange,
   StationStepUpRequiredError,
   setStationPersonGroup,
+  useAnswerLoginOwnerMutation,
+  useKeepStationPersonTokenMutation,
   useMintOwnAccessTokenMutation,
   useMintStationPersonTokenMutation,
   useOwnAccessTokensQuery,

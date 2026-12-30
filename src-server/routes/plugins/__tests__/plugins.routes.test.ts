@@ -17,6 +17,7 @@ import {
   assertSafeContextText,
   ContextSafetyError,
 } from '../../../services/orchestration/context-safety.js';
+import { withdrawPluginFolder } from '../../../services/plugins/plugin-folder-change.js';
 import { PluginIncarnationError } from '../../../services/plugins/plugin-incarnation.js';
 import { hasGrant } from '../../../services/plugins/plugin-permissions.js';
 
@@ -46,7 +47,9 @@ const STRIPE_SHAPED_FIXTURE = [
 ].join('_');
 const AWS_SHAPED_FIXTURE = ['AK', 'IA', 'ABCDEFGHIJKLMNOP'].join('');
 
-const replacePluginProviders = vi.hoisted(() => vi.fn());
+const replacePluginProviders = vi.hoisted(() =>
+  vi.fn(async () => new Set<string>()),
+);
 const replacePluginProvidersForSource = vi.hoisted(() => vi.fn());
 const replacePluginProvidersForSourceGeneration = vi.hoisted(() =>
   vi.fn(async () => 'activated' as const),
@@ -334,6 +337,30 @@ const lstatFixture = vi.hoisted(
   },
 );
 
+// This fixture's filesystem has a plugins folder in every path. Moving, keeping
+// and deleting plugin folders has its own suites on real folders.
+vi.mock('../../../services/plugins/plugin-folder-change.js', () => {
+  const open = (_pluginsDir: string, plugin: string) => ({
+    plugin,
+    directory: `/tmp/changes/${plugin}`,
+    incoming: `/tmp/changes/${plugin}/incoming`,
+  });
+  return {
+    openPluginFolderChange: vi.fn(open),
+    replacedPluginFolder: vi.fn(() => '/tmp/changes/aside'),
+    withdrawPluginFolder: vi.fn(),
+    replacePluginFolder: vi.fn(),
+    completePluginFolder: vi.fn(),
+    returnPluginFolder: vi.fn(),
+    undoPluginFolderChange: vi.fn(),
+    pluginContributionsAfter: vi.fn(() => 'write'),
+    endPluginFolderChange: vi.fn(),
+    leavePluginFolderChange: vi.fn(),
+    unfinishedPluginFolderChanges: vi.fn(() => []),
+    pluginFilesPutAside: vi.fn(() => undefined),
+    deletePluginFilesPutAside: vi.fn(),
+  };
+});
 vi.mock('node:fs', async (importOriginal) => {
   const actual = await importOriginal<typeof import('node:fs')>();
   const manifestDescriptor = 4;
@@ -649,6 +676,7 @@ describe('Plugin Routes', () => {
     vi.mocked(cp).mockClear();
     postUpdateManifest.text = null;
     vi.mocked(rmSync).mockClear();
+    vi.mocked(withdrawPluginFolder).mockClear();
     vi.mocked(existsSync).mockImplementation((p) => {
       if (
         typeof p === 'string' &&
@@ -689,7 +717,7 @@ describe('Plugin Routes', () => {
     expect(body).toEqual({ success: true, loaded: 0 });
     expect(replacePluginProviders).toHaveBeenCalledWith(
       [],
-      expect.any(Function),
+      expect.objectContaining({ isCurrent: expect.any(Function) }),
     );
   });
 
@@ -1831,12 +1859,15 @@ describe('Plugin Routes', () => {
     expect(response.status, JSON.stringify(await json(response.clone()))).toBe(
       200,
     );
-    expect(vi.mocked(rmSync)).toHaveBeenCalledWith(
-      '/tmp/project/plugins/actual-plugin',
-      { recursive: true, force: true },
-    );
+    // Only the folder of the app the alias stands for is taken out.
+    expect(vi.mocked(withdrawPluginFolder).mock.calls).toEqual([
+      [
+        '/tmp/project/plugins',
+        expect.objectContaining({ plugin: 'actual-plugin' }),
+      ],
+    ]);
     expect(vi.mocked(rmSync)).not.toHaveBeenCalledWith(
-      '/tmp/project/plugins/demo',
+      expect.stringMatching(/\/plugins\/(actual-plugin|demo)$/),
       expect.anything(),
     );
     // The route's job here is to drop the alias, and nothing asserted that:

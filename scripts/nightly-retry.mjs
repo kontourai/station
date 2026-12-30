@@ -20,6 +20,7 @@ import {
   jobsFromPages,
   neverStarted,
 } from './nightly-finalize-runner-loss.mjs';
+import { macAllocationJob } from './nightly-macos.mjs';
 
 /** The job that runs this script; its own row is still in progress. */
 export const RETRY_JOB_NAME = '5 · Decide on a retry';
@@ -27,7 +28,7 @@ export const RETRY_JOB_NAME = '5 · Decide on a retry';
 const STAGE = '2 · Stage native builds / ';
 // The server waits for the native stage, so a rerun of the stage repeats it.
 const SERVER_ARCHIVE =
-  /^3 · Portable server Nightly [^/]*\/ Build \/ Build and smoke /;
+  /^3 · Portable server Nightly [^/]*\/ Build [^/]+ \/ Build and smoke /;
 const fine = new Set(['success', 'skipped', 'neutral']);
 
 const names = (jobs) =>
@@ -75,6 +76,22 @@ export function decideNightlyRetry({ jobs, attempt, paused }) {
   if (paused)
     return no(
       `Not retried: retries are paused. GitHub never started ${names(lost)}.`,
+    );
+  // Repeating failed jobs would also replay the signing chain after a
+  // later attempt got a machine. Only staging itself retries Mac allocation.
+  if (lost.some((job) => macAllocationJob(job.name)))
+    return no('Not retried: macOS allocation is handled during staging.');
+  if (
+    lost.some(
+      ({ name }) =>
+        name.startsWith(STAGE + 'Build iOS') ||
+        name === STAGE + 'Check iOS allocation' ||
+        (name.startsWith('3 · Portable server Nightly ') &&
+          name.includes('darwin-')),
+    )
+  )
+    return no(
+      'Not retried: Apple build allocation is handled in this attempt.',
     );
   return {
     retry: true,

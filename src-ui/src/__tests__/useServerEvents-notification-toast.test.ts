@@ -9,6 +9,7 @@ import { act, renderHook } from '@testing-library/react';
 import { createElement, type ReactNode } from 'react';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 import { deviceSettingsStore } from '../lib/device-settings-store';
+import { publishSnoozedChats } from '../utils/snoozed-chats';
 
 const host = vi.hoisted(() => ({ current: true }));
 type StreamOptions = Parameters<typeof fetchSSE>[1];
@@ -84,7 +85,7 @@ describe('handleNotificationDeliveredToast (station#1100 review fix, HIGH)', () 
       ...featureSettings,
       notificationSounds: {
         ...featureSettings.notificationSounds,
-        'job-failure': 'bell',
+        tone: 'pulse',
       },
     });
     handleNotificationDeliveredToast({
@@ -109,7 +110,8 @@ describe('handleNotificationDeliveredToast (station#1100 review fix, HIGH)', () 
     await vi.waitFor(() =>
       expect(playDeliveredNotificationSound).toHaveBeenCalledWith(
         'job-failure',
-        expect.objectContaining({ 'job-failure': 'bell' }),
+        expect.objectContaining({ tone: 'pulse' }),
+        undefined,
       ),
     );
   });
@@ -129,7 +131,7 @@ describe('handleNotificationDeliveredToast (station#1100 review fix, HIGH)', () 
   // these: it toasts a background chat and stays quiet for the chat in front
   // of the user. The server record must not add a second toast.
   test.each(['turn-completed', 'turn-failed', 'turn-stopped'])(
-    'a turn-completion %s delivery is not toasted but still chimes',
+    'a turn-completion %s delivery skips the toast and delegates sound policy',
     async (category) => {
       handleNotificationDeliveredToast({
         source: 'turn-completion',
@@ -144,10 +146,42 @@ describe('handleNotificationDeliveredToast (station#1100 review fix, HIGH)', () 
         expect(playDeliveredNotificationSound).toHaveBeenCalledWith(
           category,
           expect.any(Object),
+          undefined,
         ),
       );
     },
   );
+
+  test('a snoozed chat finishes without a sound, and still chimes when it fails', async () => {
+    const release = publishSnoozedChats(
+      new Map([['thread-1', Date.now() + 60_000]]),
+    );
+    const ended = (category: string, urgency: 'done' | 'failed') =>
+      handleNotificationDeliveredToast({
+        source: 'turn-completion',
+        category,
+        title: 'Your agent finished',
+        metadata: {
+          sessionId: 'thread-1',
+          envelope: {
+            v: 1,
+            source: { kind: 'system', subsystem: 'turn-completion' },
+            audience: { kind: 'session-readers', sessionId: 'thread-1' },
+            urgency,
+            interrupt: 'default',
+          },
+        },
+      });
+    ended('turn-completed', 'done');
+    ended('turn-failed', 'failed');
+    await vi.waitFor(() =>
+      expect(playDeliveredNotificationSound).toHaveBeenCalled(),
+    );
+    expect(
+      playDeliveredNotificationSound.mock.calls.map(([category]) => category),
+    ).toEqual(['turn-failed']);
+    release();
+  });
 
   // The skip is keyed on the writer, not the category name: another
   // producer's record in a turn category still toasts.

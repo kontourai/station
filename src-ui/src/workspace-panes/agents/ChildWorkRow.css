@@ -108,9 +108,6 @@
 .child-work-row__status:is([data-status="failed"], [data-status="unresolved"]) {
   color: var(--k-negative, var(--error-text));
 }
-.child-work-row__status[data-status="cut-off"] {
-  color: var(--k-caution);
-}
 .child-work-row__status-label {
   display: inline-flex;
   align-items: center;
@@ -145,10 +142,23 @@
   white-space: nowrap;
 }
 
+/* Stop and the disclosure share the same column, even on a narrow sheet. */
+.child-work-row:has(> .child-work-row__stop) .child-work-row__main {
+  padding-inline-end: var(--k-space-2);
+}
+
+.child-work-row:has(> .child-work-row__stop) .child-work-row__chevron {
+  display: none;
+}
+
+.child-work-row__text > .station-run-label {
+  font-size: var(--k-text-sm);
+}
+
 .child-work-row__chevron {
   display: inline-flex;
   flex-shrink: 0;
-  width: 16px;
+  width: var(--touch-target-min, 44px);
   justify-content: center;
   color: var(--text-tertiary);
   font-size: var(--k-text-sm);
@@ -203,10 +213,10 @@
 
 /* The composer's stop, quieter: a list of three running subagents should not
    read as three alarms. Full danger fill on hover and focus, as the composer. */
-.child-work-row__stop .chat-input__stop-btn {
+:is(.child-work-row__stop, .agent-line) .chat-input__stop-btn {
   display: flex;
-  width: var(--touch-target-min, 40px);
-  height: var(--touch-target-min, 40px);
+  width: var(--agent-action, var(--touch-target-min, 44px));
+  height: var(--agent-action, var(--touch-target-min, 44px));
   align-items: center;
   justify-content: center;
   padding: 0;
@@ -216,15 +226,16 @@
   color: var(--k-negative);
   cursor: pointer;
 }
-.child-work-row__stop .chat-input__stop-btn svg {
+:is(.child-work-row__stop, .agent-line) .chat-input__stop-btn svg {
   fill: currentColor;
 }
-.child-work-row__stop
+:is(.child-work-row__stop, .agent-line)
   .chat-input__stop-btn:is(:hover, :focus-visible):not(:disabled) {
   background: var(--k-negative);
   color: var(--k-status-contrast);
 }
-.child-work-row__stop .chat-input__stop-btn:disabled {
+:is(.child-work-row__stop, .agent-line)
+  .chat-input__stop-btn:is(:disabled, [aria-disabled="true"]) {
   opacity: 0.55;
   cursor: default;
 }

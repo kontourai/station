@@ -976,6 +976,8 @@ const COMPOSITION_EDGES = Object.freeze([
  * cannot see.
  */
 export const REPO_SCAN_SUITES = Object.freeze([
+  // Reads every tracked test file for a look for an installed engine.
+  'scripts/__tests__/no-installed-engines.test.ts',
   // Walks src-ui/src, packages/connect/src/react and packages/sdk/src/components
   // for hardcoded current-device nouns in UI copy (#6687).
   'scripts/__tests__/current-device-noun-copy.test.ts',
@@ -1061,17 +1063,29 @@ export const REPO_SCAN_SUITES = Object.freeze([
   // registrations that must reach a command-effect withdrawal (#1419), the
   // same tree reserved-plugin-identities.test.ts walks.
   'src-server/routes/plugins/__tests__/plugin-command-effect-withdrawal-sites.test.ts',
+  'src-server/runtime/bootstrap/__tests__/person-query-names.test.ts',
   'src-server/runtime/conversation/__tests__/ui-block-provenance-writer-inventory.test.ts',
+  'src-server/security/__tests__/account-reads.scan.test.ts',
   // Walks src-server for who may decide or carry the person-authorship mark
   // and pins a classification for every turn-producing file (#4827).
+  // Walks src-server for operator checks outside the shared narrowed-device
+  // check and pins the reviewed uses (RD-1).
+  'src-server/security/__tests__/operator-standing-checks.scan.test.ts',
   'src-server/security/__tests__/person-authorship-ingress.test.ts',
   'src-server/security/__tests__/svg-response-tripwire.test.ts',
   'src-server/services/__tests__/store-async-lock-cutover.scan.test.ts',
   'src-server/services/devices/__tests__/device-host-resolver.test.ts',
   'src-server/services/infra/__tests__/resource-posture.test.ts',
   'src-server/services/notifications/__tests__/notification-service.scan.test.ts',
+  // Reads every store of the folder for a table that nobody decided about when a
+  // chat is deleted; a new store has no import edge to this suite.
+  'src-server/services/orchestration/__tests__/conversation-deletion-tables.scan.test.ts',
   // Greps src-server for provider engine starts outside the reviewed list (#6819).
   'src-server/services/orchestration/__tests__/engine-start-seam.test.ts',
+  // Walks src-server for every way to an engine and to a turn; a new one has no
+  // import edge to this suite.
+  'src-server/services/orchestration/__tests__/what-station-starts-by-itself.test.ts',
+  'src-server/services/orchestration/__tests__/internal-starts.test.ts',
   'src-server/services/orchestration/__tests__/orchestration-service.scan.test.ts',
   'src-server/services/orchestration/__tests__/orchestration-source-invariants.test.ts',
   'src-server/services/plugins/__tests__/reserved-plugin-identities.test.ts',
@@ -1092,15 +1106,23 @@ export const REPO_SCAN_SUITES = Object.freeze([
   // new stylesheet has no import edge to this suite.
   'src-ui/src/__tests__/has-invalidation-scope.test.ts',
   'src-ui/src/__tests__/home-surface-single-mounter.test.ts',
+  // Walks src-ui/src for a style that clears an identicon's tile and leaves its
+  // initials white; a new stylesheet has no import edge to this suite.
+  'src-ui/src/__tests__/identicon-contrast.test.ts',
   'src-ui/src/__tests__/keepPreviousDataConsumers.test.ts',
   // Walks src-ui/src for every dialog `panelClassName` and checks its computed
   // overlay surface in Chromium; a new skin has no import edge to this suite.
   'src-ui/src/__tests__/menu-overlay-surface.chromium.test.tsx',
   // Walks src-ui/src for font sizes under the 12px floor (#4403).
   'src-ui/src/__tests__/minimum-text-size.test.ts',
+  'src-ui/src/__tests__/oneWayToReload.test.ts',
   'src-ui/src/__tests__/package-css-fork.test.ts',
   'src-ui/src/__tests__/placement-vocabulary.test.ts',
   'src-ui/src/__tests__/plain-language-policy.test.ts',
+  // #4834: walks src-ui/src and packages/contracts/src for a pull request
+  // reference formatted outside pullRequestWording; a new surface has no
+  // import edge to this suite.
+  'src-ui/src/__tests__/pull-request-reference-wording.test.ts',
   'src-ui/src/__tests__/project-query-scope-tripwire.test.ts',
   'src-ui/src/__tests__/raw-local-storage-policy.test.ts',
   'src-ui/src/__tests__/region-surface-boundary.test.ts',
@@ -1449,6 +1471,16 @@ export const TEST_IMPACT_MANIFEST = Object.freeze([
     tests: ['scripts/__tests__/public-doc-contract-examples.test.ts'],
     reason: 'public npm-command example authority',
   },
+  // #7121 bumped root's signing libraries and left the standalone gateway's
+  // pins behind; the parity suite reads both manifests by path and first
+  // failed in main qualification. Supplemental, so both manifests keep their
+  // escalation: either can change more than these pins.
+  ...['package.json', 'deploy/push-gateway/package.json'].map((pattern) => ({
+    pattern,
+    supplemental: true,
+    tests: ['deploy/push-gateway/test/apns-token.test.ts'],
+    reason: 'push-gateway signing-library pin parity reads both manifests',
+  })),
   {
     pattern: 'src-server/openapi/spec.ts',
     tests: ['scripts/__tests__/public-doc-contract-examples.test.ts'],
@@ -1565,6 +1597,7 @@ export const TEST_IMPACT_MANIFEST = Object.freeze([
     tests: [
       'scripts/__tests__/install-script-generated.test.ts',
       'scripts/__tests__/install-script.test.ts',
+      'scripts/__tests__/install-private-folder.test.ts',
       'scripts/__tests__/ecosystem-manifest.test.ts',
     ],
     reason: 'installer is run by its tests, not imported',
@@ -1578,10 +1611,21 @@ export const TEST_IMPACT_MANIFEST = Object.freeze([
     tests: [
       'scripts/__tests__/install-ps1.test.ts',
       'scripts/__tests__/install-ps1-full.test.ts',
+      'scripts/__tests__/install-private-folder.test.ts',
       'scripts/__tests__/install-script-generated.test.ts',
       'scripts/__tests__/release-manifest-vectors.test.ts',
     ],
     reason: 'Windows installer is run and read by its tests, not imported',
+  },
+  {
+    // Embedded in install.ps1 and compiled into the desktop app.
+    pattern: 'packages/shared/src/installer/private-folder.ps1',
+    supplemental: true,
+    tests: [
+      'scripts/__tests__/install-private-folder.test.ts',
+      'scripts/__tests__/install-script-generated.test.ts',
+    ],
+    reason: 'the working folder of installs and updates on Windows',
   },
   {
     pattern: 'config/channel-ports.json',

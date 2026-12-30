@@ -86,7 +86,9 @@ export async function expectRegionTabs(
   titles: readonly string[],
   selected: string,
 ): Promise<void> {
-  const strip = page.getByRole('tablist', { name: 'Region panes' });
+  const strip = page.getByRole('tablist', {
+    name: /^Tabs of (this|the \w+) panel$/,
+  });
   await expect(
     strip.getByRole('tab'),
     `the region must hold ${titles.join(' and ')}, in that tab order`,
@@ -264,7 +266,9 @@ export async function moveTabToRegion(
   surfaceTitle: string,
   regionLabel: 'Left' | 'Bottom' | 'Right' | 'Main',
 ): Promise<void> {
-  const strip = page.getByRole('tablist', { name: 'Region panes' });
+  const strip = page.getByRole('tablist', {
+    name: /^Tabs of (this|the \w+) panel$/,
+  });
   await strip
     .getByRole('tab', { name: surfaceTitle, exact: true })
     .click({ button: 'right' });
@@ -296,7 +300,7 @@ export async function moveLonePaneToRegion(
   // one.
   await expect(
     surfaceDockShell(page, surfaceTitle).getByRole('tablist', {
-      name: 'Region panes',
+      name: /^Tabs of (this|the \w+) panel$/,
     }),
     `${surfaceTitle}'s region renders a tab strip, so it is not alone there and this is not the lone pane's route`,
   ).toHaveCount(0);

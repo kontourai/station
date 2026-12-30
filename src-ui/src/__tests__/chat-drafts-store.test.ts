@@ -13,18 +13,28 @@ const image = (name: string): FileAttachment => ({
   data: 'abc',
 });
 
+const OWNER = 'env=home|person=human:local:operator';
+const GUEST = 'env=home|person=human:account:sam';
+
 describe('chatDraftsStore', () => {
   beforeEach(() => {
     localStorage.clear();
-    portableDraftsStore.clear();
+    chatDraftsStore.setPerson(undefined);
+    chatDraftsStore.setPerson(OWNER);
     vi.restoreAllMocks();
   });
 
-  const openTab = async () => {
+  /** What is stored for the person of these tests. */
+  const own = (
+    stored = localStorage.getItem('station:chat-drafts:v1') ?? '{}',
+  ) => JSON.parse(stored).people[OWNER];
+
+  const openTab = async (person: string | null = OWNER) => {
     vi.resetModules();
     const { chatDraftsStore: chat } = await import(
       '../contexts/chat-drafts-store'
     );
+    if (person) chat.setPerson(person);
     const { portableDraftsStore: prompts } = await import(
       '../contexts/portable-drafts-store'
     );
@@ -32,25 +42,18 @@ describe('chatDraftsStore', () => {
   };
 
   test('autosave keeps a prompt saved by another tab before the first prompt read', async () => {
-    vi.resetModules();
-    const { chatDraftsStore: reader } = await import(
-      '../contexts/chat-drafts-store'
-    );
+    const { chat: reader } = await openTab();
     const saved = await portableDraftsStore.stash(
       'Review',
       'Check this chart',
       [image('chart.png')],
     );
     reader.set('another', 'Still editing');
-    const stored = JSON.parse(
-      localStorage.getItem('station:chat-drafts:v1') ?? '{}',
-    );
+    const stored = own();
     expect(stored.sessions.another.text).toBe('Still editing');
     expect(stored.portable).toEqual([saved]);
 
-    const { portableDraftsStore: unopened } = await import(
-      '../contexts/portable-drafts-store'
-    );
+    const { prompts: unopened } = await openTab();
     expect(unopened.getSnapshot()).toEqual([saved]);
     expect(unopened.getSnapshot()[0].attachments).toEqual([image('chart.png')]);
   });
@@ -159,10 +162,7 @@ describe('chatDraftsStore', () => {
       'same-session',
       'B follow-up',
     );
-    vi.resetModules();
-    const { chatDraftsStore: reloaded } = await import(
-      '../contexts/chat-drafts-store'
-    );
+    const { chat: reloaded } = await openTab();
     expect(reloaded.get('session-a')).toBe('unsent message');
     expect(
       reloaded.getActivityDraft('https://station-a.example', 'same-session'),
@@ -174,10 +174,7 @@ describe('chatDraftsStore', () => {
 
     reloaded.clear('session-a');
     reloaded.clearActivityDraft('https://station-a.example', 'same-session');
-    vi.resetModules();
-    const { chatDraftsStore: afterSend } = await import(
-      '../contexts/chat-drafts-store'
-    );
+    const { chat: afterSend } = await openTab();
     expect(afterSend.get('session-a')).toBe('');
     expect(
       afterSend.getActivityDraft('https://station-a.example', 'same-session'),
@@ -198,7 +195,7 @@ describe('chatDraftsStore', () => {
   });
 
   test.each([1, 0, -60_000])(
-    'keeps the latest edits across reload at the twenty draft limit (clock step %i ms)',
+    'keeps every draft across reload, however many (clock step %i ms)',
     async (step) => {
       const { chat, prompts } = await openTab();
       const clock = vi.spyOn(Date, 'now').mockReturnValue(200_000);
@@ -223,13 +220,13 @@ describe('chatDraftsStore', () => {
         clock.mockRestore();
       }
       for (const tab of [{ chat, prompts }, await openTab()]) {
-        expect(Object.keys(tab.chat.getSnapshot())).toHaveLength(20);
+        expect(Object.keys(tab.chat.getSnapshot())).toHaveLength(22);
         for (const [id, expected] of [
           ['second', 'second'],
           ['first', 'first'],
           ['draft-0', 'revised'],
-          ['draft-1', ''],
-          ['draft-2', ''],
+          ['draft-1', 'draft-1'],
+          ['draft-2', 'draft-2'],
         ] as const) {
           expect.soft(tab.chat.get(id)).toBe(expected);
           expect
@@ -237,18 +234,77 @@ describe('chatDraftsStore', () => {
             .toBe(expected);
         }
         const saved = tab.prompts.getSnapshot();
-        expect(saved).toHaveLength(20);
+        expect(saved).toHaveLength(22);
         expect
           .soft(saved.slice(0, 2).map((draft) => draft.name))
           .toEqual(['second', 'first']);
-        expect.soft(saved.at(-1)?.name).toBe('draft-2');
+        expect.soft(saved.at(-1)?.name).toBe('draft-0');
       }
     },
   );
 
-  test('truncates each draft to twenty thousand characters', () => {
-    chatDraftsStore.set('session-a', 'x'.repeat(20_100));
-    expect(chatDraftsStore.get('session-a')).toHaveLength(20_000);
+  const long = `${'x'.repeat(200_000)} the last words`;
+
+  test('a long text comes back whole after a reload, also as a saved draft', async () => {
+    chatDraftsStore.set('session-a', long);
+    chatDraftsStore.setActivityDraft('station-a', 'thread', long);
+    await portableDraftsStore.stash('Log', long, []);
+    const tab = await openTab();
+    expect(tab.chat.get('session-a')).toBe(long);
+    expect(tab.chat.getActivityDraft('station-a', 'thread')).toBe(long);
+    expect(tab.prompts.getSnapshot()[0].text).toBe(long);
+  });
+
+  test('a text without room says so, and leaves the other drafts alone', async () => {
+    chatDraftsStore.set('other', 'still here');
+    const setItem = Storage.prototype.setItem;
+    const full = vi
+      .spyOn(Storage.prototype, 'setItem')
+      .mockImplementation(function (this: Storage, key, value) {
+        if (value.length > 100_000)
+          throw new DOMException('no room', 'QuotaExceededError');
+        setItem.call(this, key, value);
+      });
+    try {
+      chatDraftsStore.set('session-a', long);
+      expect(chatDraftsStore.get('session-a')).toBe(long);
+      expect(chatDraftsStore.hasNoRoom('session-a')).toBe(true);
+      expect(chatDraftsStore.hasNoRoom('other')).toBe(false);
+      await expect(portableDraftsStore.stash('Log', long, [])).rejects.toThrow(
+        'Draft storage unavailable',
+      );
+      expect((await openTab()).chat.get('other')).toBe('still here');
+      chatDraftsStore.set('session-a', 'short again');
+      expect(chatDraftsStore.hasNoRoom('session-a')).toBe(false);
+    } finally {
+      full.mockRestore();
+    }
+  });
+
+  test('deleting a saved draft makes room for the text that had none', async () => {
+    await portableDraftsStore.stash('Old log', 'y'.repeat(150_000), []);
+    const setItem = Storage.prototype.setItem;
+    const full = vi
+      .spyOn(Storage.prototype, 'setItem')
+      .mockImplementation(function (this: Storage, key, value) {
+        if (value.length > 250_000)
+          throw new DOMException('no room', 'QuotaExceededError');
+        setItem.call(this, key, value);
+      });
+    try {
+      chatDraftsStore.set('session-a', long);
+      expect(chatDraftsStore.hasNoRoom('session-a')).toBe(true);
+      const [old] = portableDraftsStore.getSnapshot();
+      portableDraftsStore.remove(old.id);
+      expect(portableDraftsStore.getSnapshot()).toEqual([]);
+      expect(chatDraftsStore.hasNoRoom('session-a')).toBe(false);
+      expect((await openTab()).chat.get('session-a')).toBe(long);
+      // Its room is taken now: it can't come back, and nothing else goes.
+      expect(() => portableDraftsStore.putBack(old, 0)).toThrow();
+      expect((await openTab()).chat.get('session-a')).toBe(long);
+    } finally {
+      full.mockRestore();
+    }
   });
 
   test('persists text before image encoding and classifies an encoding failure', async () => {
@@ -272,7 +328,7 @@ describe('chatDraftsStore', () => {
       },
     );
 
-    const firstWrite = JSON.parse(writes[0]);
+    const firstWrite = own(writes[0]);
     expect(firstWrite.portable[0]).toMatchObject({
       text: 'words survive',
       attachments: [],
@@ -310,23 +366,29 @@ describe('chatDraftsStore', () => {
       'station:chat-drafts:v1',
       JSON.stringify({
         sessions: {},
-        portable: [
-          {
-            id: 'p1',
-            name: 'old build',
-            text: 'kept',
-            createdAt: 1,
-            attachments: [image('good.png'), { name: 'bad.png' }, 'x', null],
-            droppedImageNames: ['a.png', 5],
-            unreadableImageNames: [{}],
+        people: {
+          [OWNER]: {
+            portable: [
+              {
+                id: 'p1',
+                name: 'old build',
+                text: 'kept',
+                createdAt: 1,
+                attachments: [
+                  image('good.png'),
+                  { name: 'bad.png' },
+                  'x',
+                  null,
+                ],
+                droppedImageNames: ['a.png', 5],
+                unreadableImageNames: [{}],
+              },
+            ],
           },
-        ],
+        },
       }),
     );
-    vi.resetModules();
-    const { portableDraftsStore: reloaded } = await import(
-      '../contexts/portable-drafts-store'
-    );
+    const { prompts: reloaded } = await openTab();
     const [draft] = reloaded.getSnapshot();
     expect(draft?.text).toBe('kept');
     expect(draft?.attachments).toEqual([image('good.png')]);
@@ -362,17 +424,17 @@ describe('chatDraftsStore', () => {
       }
       // An unrelated automatic write must not flush a rejected prompt.
       chatDraftsStore.set('ordinary', 'other text');
-      expect(JSON.parse(localStorage.getItem(key)!).portable).toEqual(before);
+      expect(own().portable).toEqual(before);
       await save();
       const reloaded = await openTab();
       const saved = reloaded.prompts.getSnapshot();
-      expect(saved).toHaveLength(20);
+      expect(saved).toHaveLength(before.length + 1);
       expect(saved[0]).toMatchObject({
         name: 'Review',
         text: 'words',
         attachments,
       });
-      expect(saved.slice(1)).toEqual(before.slice(0, 19));
+      expect(saved.slice(1)).toEqual(before);
       expect(reloaded.chat.get('ordinary')).toBe('other text');
     },
   );
@@ -388,6 +450,218 @@ describe('chatDraftsStore', () => {
     ]) {
       expect(draft).not.toHaveProperty(key);
     }
+  });
+
+  test('drafts belong to the person who wrote them', async () => {
+    chatDraftsStore.set('shared', 'words of one');
+    chatDraftsStore.setActivityDraft('station-a', 'thread', 'and more');
+    await portableDraftsStore.stash('Mine', 'saved by one', []);
+
+    chatDraftsStore.setPerson(GUEST);
+    expect(chatDraftsStore.getSnapshot()).toEqual({});
+    expect(chatDraftsStore.getActivityDraft('station-a', 'thread')).toBe('');
+    expect(portableDraftsStore.getSnapshot()).toEqual([]);
+    chatDraftsStore.set('shared', 'words of the other');
+
+    for (const [person, text, saved] of [
+      [OWNER, 'words of one', 1],
+      [GUEST, 'words of the other', 0],
+    ] as const) {
+      const tab = await openTab(person);
+      expect(tab.chat.get('shared')).toBe(text);
+      expect(tab.prompts.getSnapshot()).toHaveLength(saved);
+    }
+  });
+
+  test('nobody confirmed: nothing is offered or stored, and what is typed waits', async () => {
+    chatDraftsStore.set('chat', 'written before');
+    const tab = await openTab(null);
+    expect(tab.chat.get('chat')).toBe('');
+    const stored = localStorage.getItem('station:chat-drafts:v1');
+    tab.chat.set('chat', 'typed meanwhile');
+    expect(localStorage.getItem('station:chat-drafts:v1')).toBe(stored);
+    tab.chat.setPerson(OWNER);
+    expect(tab.chat.get('chat')).toBe('typed meanwhile');
+    // The earlier text of the same box is not lost either.
+    expect(tab.prompts.getSnapshot().map(({ text }) => text)).toEqual([
+      'written before',
+    ]);
+    // Not known again, and then somebody else: theirs is empty.
+    tab.chat.setPerson(undefined);
+    tab.chat.set('chat', 'typed without a name');
+    tab.chat.setPerson(GUEST);
+    expect(tab.chat.get('chat')).toBe('');
+  });
+
+  test('drafts without a name are the Station owner’s to look through', async () => {
+    const legacy = {
+      sessions: { chat: { text: 'an unsent text', updatedAt: 2 } },
+      activitySessions: {},
+      portable: [
+        {
+          id: 'p1',
+          name: 'A prompt',
+          text: 'a saved text',
+          createdAt: 1,
+          attachments: [],
+          droppedImageNames: [],
+          unreadableImageNames: [],
+        },
+      ],
+    };
+    localStorage.setItem('station:chat-drafts:v1', JSON.stringify(legacy));
+    const guest = await openTab(GUEST);
+    expect(guest.prompts.getSnapshot()).toEqual([]);
+    guest.chat.set('other', 'a word');
+
+    const owner = await openTab(OWNER);
+    expect(owner.chat.getSnapshot()).toEqual({});
+    expect(
+      owner.prompts
+        .getSnapshot()
+        .map(({ text, fromBefore }) => [text, fromBefore]),
+    ).toEqual([
+      ['a saved text', true],
+      ['an unsent text', true],
+    ]);
+    // The chat it stood in says where it is now, until it is taken out.
+    expect(owner.chat.hasTextFromBefore('chat')).toBe(true);
+    expect(guest.chat.hasTextFromBefore('chat')).toBe(false);
+    const [saved, unsent] = owner.prompts.getSnapshot();
+    owner.prompts.remove(saved.id);
+    owner.prompts.remove(unsent.id);
+    expect(owner.chat.hasTextFromBefore('chat')).toBe(false);
+    owner.prompts.putBack(unsent, 0);
+    // Put back it is a saved draft like any other, and can be deleted again.
+    const [again] = (await openTab(OWNER)).prompts.getSnapshot();
+    expect(again.text).toBe('an unsent text');
+    expect(again.fromBefore).toBeUndefined();
+    owner.prompts.remove(again.id);
+    expect((await openTab(OWNER)).prompts.getSnapshot()).toEqual([]);
+    expect((await openTab(GUEST)).chat.get('other')).toBe('a word');
+  });
+
+  test('an unsent text goes with its chat when that is deleted here', async () => {
+    chatDraftsStore.set('window-1', 'in the chat', 'conversation');
+    chatDraftsStore.set('window-1', 'in the chat, later');
+    chatDraftsStore.set('window-2', 'in another one', 'other');
+    chatDraftsStore.set('window-3', 'in no chat yet');
+    chatDraftsStore.clearChat('conversation');
+    expect(Object.keys((await openTab()).chat.getSnapshot())).toEqual([
+      'window-2',
+      'window-3',
+    ]);
+  });
+
+  test('quotes of a refused Station go from every draft, the words stay', async () => {
+    const { forgetChatQuotes } = await import('../lib/forgetChatQuotes');
+    const quote = (origin: string) => ({ origin, unreadable: true });
+    localStorage.setItem(
+      'station:chat-drafts:v1',
+      JSON.stringify({
+        sessions: { a: { text: 'words', updatedAt: 1, quotes: [quote('x')] } },
+        activitySessions: {},
+        portable: [],
+        people: {
+          [GUEST]: {
+            sessions: {
+              b: { text: '', updatedAt: 1, quotes: [quote('x')] },
+              c: { text: 'mine', updatedAt: 1 },
+            },
+            activitySessions: {},
+            portable: [
+              { id: 'p', text: 'saved', attachments: [], quotes: [quote('x')] },
+            ],
+          },
+        },
+      }),
+    );
+    forgetChatQuotes('https://station.example');
+    const stored = JSON.parse(localStorage.getItem('station:chat-drafts:v1')!);
+    expect(stored.sessions.a).toMatchObject({ text: 'words', quotes: [] });
+    expect(Object.keys(stored.people[GUEST].sessions)).toEqual(['c']);
+    expect(stored.people[GUEST].portable[0]).toMatchObject({
+      text: 'saved',
+      quotes: [],
+    });
+  });
+
+  describe('forgetting a Station that refused this browser', () => {
+    const A = 'http://station-a.test';
+    const B = 'http://station-b.test';
+    const terminal = (origin: string, excerpt: string) => ({
+      version: 1 as const,
+      kind: 'terminal' as const,
+      origin,
+      cwd: '/work',
+      excerpt,
+    });
+    const excerpt = (origin: string, id: string) => ({
+      version: 2 as const,
+      kind: 'citation' as const,
+      id,
+      origin,
+      source: 'answer' as const,
+      sessionId: 'session-a',
+      turnId: 'turn-a',
+      messageId: 'answer-a',
+      revision: 'a'.repeat(64),
+      text: `answer of ${id}`,
+      prefix: 'before ',
+      suffix: ' after',
+      start: 7,
+    });
+    const at = (id: string) => `@[q:1|${id}] `;
+    const forget = () => import('../lib/forgetChatQuotes');
+
+    test('its quotes go with their places, the words and other Stations’ quotes stay', async () => {
+      const { forgetChatQuotes, hasChatQuotesFrom } = await forget();
+      chatDraftsStore.addQuote('words', terminal(A, 'output of A'));
+      chatDraftsStore.addQuote('words', terminal(B, 'output of B'));
+      chatDraftsStore.addQuote('words', excerpt(A, 'aaaaaa'));
+      chatDraftsStore.addQuote('words', excerpt(B, 'bbbbbb'));
+      chatDraftsStore.set(
+        'words',
+        `Compare ${at('aaaaaa')}with ${at('bbbbbb')}please`,
+      );
+      chatDraftsStore.set('only', at('cccccc'));
+      chatDraftsStore.addQuote('only', excerpt(A, 'cccccc'));
+      await portableDraftsStore.stash(
+        'Saved',
+        `See ${at('dddddd')}now`,
+        [],
+        undefined,
+        [excerpt(A, 'dddddd')],
+      );
+      await portableDraftsStore.stash('Only', at('eeeeee'), [], undefined, [
+        excerpt(A, 'eeeeee'),
+      ]);
+      expect([hasChatQuotesFrom(A), hasChatQuotesFrom(B)]).toEqual([
+        true,
+        true,
+      ]);
+
+      // Whoever is signed in now, everybody's drafts are looked through.
+      chatDraftsStore.setPerson(GUEST);
+      expect(hasChatQuotesFrom(A)).toBe(true);
+      forgetChatQuotes(A);
+      expect([hasChatQuotesFrom(A), hasChatQuotesFrom(B)]).toEqual([
+        false,
+        true,
+      ]);
+
+      const { chat, prompts } = await openTab();
+      expect(chat.get('words')).toBe(`Compare with ${at('bbbbbb')}please`);
+      expect(chat.getQuotes('words')).toEqual([
+        terminal(B, 'output of B'),
+        excerpt(B, 'bbbbbb'),
+      ]);
+      expect(chat.hasDraft('only')).toBe(false);
+      expect(prompts.getSnapshot().map(({ text }) => text)).toEqual([
+        'See now',
+      ]);
+      expect(localStorage.getItem('station:chat-drafts:v1')).not.toContain(A);
+    });
   });
 });
 
@@ -407,6 +681,7 @@ describe('forgetChatQuotes', () => {
     const { chatDraftsStore: chat } = await import(
       '../contexts/chat-drafts-store'
     );
+    chat.setPerson(OWNER);
     const { forgetChatQuotes } = await import('../lib/forgetChatQuotes');
     const A = 'http://station-a.test';
     const B = 'http://station-b.test';
@@ -433,6 +708,7 @@ describe('forgetChatQuotes', () => {
     const { chatDraftsStore: reopened } = await import(
       '../contexts/chat-drafts-store'
     );
+    reopened.setPerson(OWNER);
     expect(reopened.get('chat-1')).toBe('my own words');
     expect(reopened.getQuotes('chat-1')).toHaveLength(1);
     expect(reopened.hasDraft('chat-2')).toBe(false);
@@ -443,6 +719,7 @@ describe('forgetChatQuotes', () => {
     const { chatDraftsStore: chat } = await import(
       '../contexts/chat-drafts-store'
     );
+    chat.setPerson(OWNER);
     const { forgetChatQuotes } = await import('../lib/forgetChatQuotes');
     const B = 'http://station-b.test';
     chat.set('chat-1', 'saved before');
@@ -472,19 +749,21 @@ describe('forgetChatQuotes', () => {
     const { chatDraftsStore: chat } = await import(
       '../contexts/chat-drafts-store'
     );
+    chat.setPerson(OWNER);
     chat.set('chat-3', 'words');
     chat.addQuote('chat-3', terminalQuote('http://a.test', 'a'));
     // Corrupt the stored quote so its origin cannot be parsed.
     const raw = JSON.parse(
       localStorage.getItem('station:chat-drafts:v1') || '{}',
     );
-    raw.sessions['chat-3'].quotes = [{ garbage: true }];
+    raw.people[OWNER].sessions['chat-3'].quotes = [{ garbage: true }];
     localStorage.setItem('station:chat-drafts:v1', JSON.stringify(raw));
 
     vi.resetModules();
     const { chatDraftsStore: reopened } = await import(
       '../contexts/chat-drafts-store'
     );
+    reopened.setPerson(OWNER);
     const { forgetChatQuotes: forget } = await import(
       '../lib/forgetChatQuotes'
     );
@@ -497,6 +776,9 @@ describe('forgetChatQuotes', () => {
     vi.resetModules();
     const { portableDraftsStore: saved } = await import(
       '../contexts/portable-drafts-store'
+    );
+    (await import('../contexts/chat-drafts-store')).chatDraftsStore.setPerson(
+      OWNER,
     );
     const { forgetChatQuotes, hasChatQuotesFrom } = await import(
       '../lib/forgetChatQuotes'
@@ -545,6 +827,9 @@ describe('forgetChatQuotes', () => {
     const { portableDraftsStore: reopened } = await import(
       '../contexts/portable-drafts-store'
     );
+    (await import('../contexts/chat-drafts-store')).chatDraftsStore.setPerson(
+      OWNER,
+    );
     expect(reopened.getSnapshot()).toMatchObject(left);
   });
 
@@ -569,6 +854,7 @@ describe('forgetChatQuotes', () => {
     const { chatDraftsStore: chat } = await import(
       '../contexts/chat-drafts-store'
     );
+    chat.setPerson(OWNER);
     const { portableDraftsStore: saved } = await import(
       '../contexts/portable-drafts-store'
     );
@@ -607,6 +893,9 @@ describe('forgetChatQuotes', () => {
     vi.resetModules();
     const { portableDraftsStore: saved } = await import(
       '../contexts/portable-drafts-store'
+    );
+    (await import('../contexts/chat-drafts-store')).chatDraftsStore.setPerson(
+      OWNER,
     );
     const { forgetChatQuotes, hasChatQuotesFrom } = await import(
       '../lib/forgetChatQuotes'

@@ -14,6 +14,7 @@ import {
   STATICS_JOB,
 } from '../nightly-source-gate-receipt.mjs';
 import { FAST_SCOPE_STATICS, FAST_STATIC_COMMANDS } from '../run-ci-fast.mjs';
+import { typecheckConcurrency } from '../typecheck-aggregate.mjs';
 
 const exec = promisify(execFile);
 const makeTempDir = trackTempDirs();
@@ -125,6 +126,40 @@ describe('findSourceGateReceipt on real listings', () => {
         reason: `merge-group-run:${id}/attempt:1`,
       });
     }
+  });
+
+  it('binds both parallel jobs to one successful source attempt', async () => {
+    const split = (change: (jobs: Json[], smoke: Json) => void) =>
+      source((_run, jobs, statics, _listing, page) => {
+        const smoke = structuredClone(statics);
+        smoke.name = 'fast-checks journeys';
+        smoke.id += 1;
+        const step = (job: Json, name: string) =>
+          job.steps.find((s: Json) => s.name === name);
+        step(statics, RECEIPT_STEPS[1]).conclusion = 'skipped';
+        step(smoke, RECEIPT_STEPS[0]).conclusion = 'skipped';
+        jobs.push(smoke);
+        change(jobs, smoke);
+        page.total_count = jobs.length;
+      });
+    expect((await decide(split(() => {}))).accepted).toBe(true);
+    for (const change of [
+      (jobs: Json[]) => jobs.pop(),
+      (jobs: Json[], smoke: Json) => jobs.push(smoke),
+      (_jobs: Json[], smoke: Json) => {
+        smoke.run_attempt++;
+      },
+      (_jobs: Json[], smoke: Json) => {
+        smoke.head_sha = 'b'.repeat(40);
+      },
+      (_jobs: Json[], smoke: Json) => {
+        smoke.conclusion = 'failure';
+      },
+      (_jobs: Json[], smoke: Json) => {
+        smoke.steps = [];
+      },
+    ])
+      expect((await decide(split(change))).accepted).toBe(false);
   });
 
   it('reads exactly the workflow-scoped merge_group listing and that attempt’s jobs', async () => {
@@ -587,6 +622,14 @@ describe('the Nightly source gate workflow', () => {
       expect(steps.indexOf(step)).toBeGreaterThan(receiptIndex);
   });
 
+  it('runs one compiler at a time when Nightly has no source receipt', () => {
+    const typecheck = checks.find(
+      (step) => step.run === 'node scripts/typecheck-aggregate.mjs',
+    );
+    expect(typecheck?.env?.STATION_TYPECHECK_SLOTS).toBe('1');
+    expect(typecheckConcurrency({ env: typecheck?.env })).toBe(1);
+  });
+
   it('skips exactly its own checks, and only on accepted=true', () => {
     for (const step of steps)
       expect(step.if, step.name ?? step.run).toBe(
@@ -606,17 +649,16 @@ describe('the Nightly source gate workflow', () => {
     expect(ci.on).toHaveProperty('merge_group');
     expect(ci.on).toHaveProperty('push', { branches: ['main'] });
     const statics = ci.jobs['fast-checks-statics'];
-    expect(statics.name).toBe(STATICS_JOB);
+    expect(statics.name?.replace(`\${{ matrix.part }}`, 'statics')).toBe(
+      STATICS_JOB,
+    );
     const ciSteps = statics.steps ?? [];
     const named = (name: string) => ciSteps.find((step) => step.name === name);
     const [lane, journeys] = RECEIPT_STEPS.map(named);
     expect(lane?.run).toBe('npm run ci:fast');
     expect(lane?.env?.STATION_CI_FAST_SCOPE).toBe(FAST_SCOPE_STATICS);
-    // The slot count is how many `tsc` lanes run at once, not what is checked
-    // or on which tree, so the two jobs need not agree on it. The merge queue's
-    // statics job runs 2 (#5884: four lanes overlapping `veritas:readiness`
-    // appear to starve its 4 vCPU runner on large diffs); Nightly's gate runs
-    // the aggregate alone and keeps its own value.
+    // Statics caps the aggregate at one compiler even when its runner
+    // offers two slots. Both paths still check the same projects.
     expect(lane?.env?.STATION_TYPECHECK_SLOTS).toBe('2');
     expect(journeys?.run).toBe('npm run test:e2e:pr-smoke');
     expect(journeys?.env).toMatchObject({

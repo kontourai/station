@@ -275,36 +275,34 @@ export function PathAutocomplete({
       isDirectory: boolean;
     }> = [];
     const seen = new Set<string>();
-    const hasExactParentMatch =
-      !endsWithSlash &&
-      !!prefix &&
-      (data?.entries ?? []).some(
-        (entry) => entry.isDirectory && entry.name.toLowerCase() === prefix,
-      );
+    const entries = data?.entries ?? [];
+    const named = getPathLabel(normalizedValue);
+    const exactEntry =
+      endsWithSlash || !prefix
+        ? undefined
+        : (entries.find((entry) => entry.isDirectory && entry.name === named) ??
+          entries.find(
+            (entry) => entry.isDirectory && entry.name.toLowerCase() === prefix,
+          ));
 
-    if (hasExactParentMatch) {
+    if (exactEntry) {
       const exactPath = normalizedValue;
       if (exactPath && !seen.has(exactPath)) {
         seen.add(exactPath);
-        const exactEntry = (data?.entries ?? []).find(
-          (entry) => entry.isDirectory && entry.name.toLowerCase() === prefix,
-        );
         items.push({
           path: exactPath,
           label: getPathLabel(exactPath),
-          badge: gitTags
-            ? exactEntry?.isGitRepository
-              ? 'Git'
-              : ''
-            : 'folder',
+          badge: gitTags ? (exactEntry.isGitRepository ? 'Git' : '') : 'folder',
           variant: 'exact',
           isDirectory: true,
         });
       }
     }
 
-    for (const entry of data?.entries ?? []) {
+    for (const entry of entries) {
       if (!includeFiles && !entry.isDirectory) continue;
+      // Listed above as it was typed; `~/work` and its full path are one folder.
+      if (entry === exactEntry) continue;
       // Prefix match (not substring): typing "de" must surface `dev`/`Desktop`
       // but never `.codex`/`.claude`, which only *contain* "de".
       if (prefix && !entry.name.toLowerCase().startsWith(prefix)) continue;

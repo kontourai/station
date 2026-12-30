@@ -23,6 +23,7 @@
  *  - `viewers-desk` b-project, audience: role `viewer` only        -> hidden
  *  - `elsewhere`   a-project, audience: members holding `view`     -> hidden
  */
+import { randomUUID } from 'node:crypto';
 import {
   existsSync,
   mkdirSync,
@@ -39,7 +40,9 @@ import {
   DEPLOYMENT_AUTHENTICATION_VERSION,
   type DeploymentAuthenticationProvider,
 } from '@kontourai/station-contracts/deployment-authentication';
+import { STATION_CONNECTION_REFUSED_CODE } from '@kontourai/station-contracts/environment-security';
 import type { AgentConnectionView } from '@kontourai/station-contracts/tool';
+import { UNIFIED_SEARCH_V1 } from '@kontourai/station-contracts/unified-search';
 import { Hono } from 'hono';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { awaitSessionAttachmentSettled } from '../../../__test-utils__/session-runtime-barriers.js';
@@ -54,6 +57,7 @@ import {
   wireApprovalInboxNotifications,
 } from '../../../services/approvals/approval-inbox.js';
 import { ApprovalRegistry } from '../../../services/approvals/approval-registry.js';
+import { LaunchabilityRevision } from '../../../services/connections/launchability-revision.js';
 import { FeaturePreviewRegistry } from '../../../services/feature-previews/feature-preview-registry.js';
 import {
   DeploymentAuthenticationService,
@@ -68,12 +72,14 @@ import { ProjectManifestStore } from '../../../services/projects/project-manifes
 import { createProjectMembershipRuntime } from '../../../services/projects/project-membership-runtime.js';
 import { ProjectService } from '../../../services/projects/project-service.js';
 import { TaskGraphService } from '../../../services/projects/task-graph-service.js';
+import { createRuntimeSearch } from '../../../services/search/runtime-search.js';
 import {
   __resetStationControlStdioEntryForTests,
   api,
   withStationControlCallerContext,
 } from '../../../tools/station-control-shared.js';
 import { createLogger } from '../../../utils/logger.js';
+import { STATION_OWNER_ONLY_SIGNED_IN } from '../../bootstrap/account-bound-device-gate.js';
 import {
   agentCatalogForCaller,
   installAgentAudienceGate,
@@ -104,6 +110,31 @@ vi.mock('../runtime-route-support.js', async (importOriginal) => {
   };
 });
 
+// The gate for other people closes most addresses before their route. Held
+// open here, the gates and routes behind it show what they decide themselves.
+const personGate = vi.hoisted(() => ({ open: false }));
+vi.mock(
+  '../../bootstrap/account-bound-device-gate.js',
+  async (importOriginal) => {
+    const actual =
+      await importOriginal<
+        typeof import('../../bootstrap/account-bound-device-gate.js')
+      >();
+    return {
+      ...actual,
+      installPersonGate: (
+        app: Parameters<typeof actual.installPersonGate>[0],
+        deps: Parameters<typeof actual.installPersonGate>[1],
+      ) =>
+        actual.installPersonGate(app, {
+          ...deps,
+          personHeldToProjects: async (request) =>
+            !personGate.open && (await deps.personHeldToProjects(request)),
+        }),
+    };
+  },
+);
+
 /** Answers every unlisted member with an inert, non-thenable proxy. */
 function deepStub<T extends object>(overrides: T): T {
   return new Proxy(overrides, {
@@ -118,6 +149,40 @@ function deepStub<T extends object>(overrides: T): T {
 }
 
 const OPERATOR_CREDENTIAL = 'test-only-operator-credential-agent-audience';
+/**
+ * A phone paired without a person binding (the owner's, by default). A
+ * member reaches Station signed in to their account on it: a device with a
+ * valid account session is that account's person. The operator's credential
+ * with an account signed in stays the operator.
+ */
+const PHONE_CREDENTIAL = 'test-only-phone-credential-agent-audience';
+const PHONE = {
+  id: 'audience-phone',
+  name: 'Phone',
+  kind: 'device',
+  credentialKind: 'device',
+  scope: 'orchestration:read orchestration:operate',
+  revokedAt: null,
+  createdAt: '2026-12-01T00:00:00.000Z',
+} as const;
+/** Another Station, connected to hand work over to this one. */
+const STATION_CREDENTIAL = 'test-only-station-credential-agent-audience';
+const CONNECTED_STATION = {
+  ...PHONE,
+  id: 'audience-station',
+  name: 'Office',
+  kind: 'delegation',
+} as const;
+const knownCredential = (credential: string) =>
+  credential === OPERATOR_CREDENTIAL ||
+  credential === PHONE_CREDENTIAL ||
+  credential === STATION_CREDENTIAL;
+const phoneFor = (credential: string) =>
+  credential === PHONE_CREDENTIAL
+    ? PHONE
+    : credential === STATION_CREDENTIAL
+      ? CONNECTED_STATION
+      : undefined;
 const ISSUER = 'https://id.example.test';
 const B_REF = deploymentAccountPrincipal(ISSUER, 'bob', 'Bob');
 const A_REF = {
@@ -176,13 +241,18 @@ describe('configureRuntimeRoutes: an Agent is listed and usable only by its audi
   const closers: Array<() => Promise<void> | void> = [];
 
   afterEach(async () => {
+    personGate.open = false;
     __resetStationControlMcpTokensForTests();
     __resetStationControlStdioEntryForTests();
     delete process.env.STATION_API_BASE;
     for (const close of closers.splice(0)) await close();
   });
 
-  async function setup(memberRole: 'contributor' | 'admin' = 'contributor') {
+  async function setup(
+    memberRole: 'viewer' | 'contributor' | 'admin' = 'contributor',
+    /** Everybody may read every chat, which gives nobody the right to change one. */
+    chatsAreShared = false,
+  ) {
     __resetStationServerSelfAttestationForTests();
     const home = realpathSync(makeTempDir('station-agent-audience-'));
     ensureStationHomeSchemaSync(home);
@@ -209,6 +279,14 @@ describe('configureRuntimeRoutes: an Agent is listed and usable only by its audi
       eventBus: new EventBus(),
       adapterRegistry: { register() {}, get: () => undefined, list: () => [] },
       logger: { debug() {}, warn() {} },
+      ...(chatsAreShared
+        ? {
+            personalConversationAccess: {
+              canRead: () => true,
+              ownerIds: (id: string) => [id],
+            },
+          }
+        : {}),
     });
     orchestration.initialize();
     closers.push(async () => {
@@ -354,6 +432,17 @@ describe('configureRuntimeRoutes: an Agent is listed and usable only by its audi
       home,
       createLogger({ name: 'agent-audience-test' }),
     );
+    const tasks = new TaskGraphService(home, {
+      projectService: { getProject: () => bProject },
+    });
+    const runtimeSearch = createRuntimeSearch({
+      stationId: 'environment-local',
+      tasks,
+      transcripts: orchestration,
+    });
+    closers.unshift(async () => {
+      await runtimeSearch.close();
+    });
     const context = deepStub({
       approvalRegistry,
       featurePreviews,
@@ -380,11 +469,21 @@ describe('configureRuntimeRoutes: an Agent is listed and usable only by its audi
       activeAgents: new Map(),
       agentService,
       getAgentConfigurationRevision: () => 1,
+      commitAgentConfigurationRead: <T>(
+        _revision: number,
+        read: () => Promise<T>,
+      ) => read(),
       getVoltAgent: () => ({ getAgents: async () => [] }),
       applyAgentConfigurationMutation: undefined,
       getLiveAppConfig: () => ({}),
-      providerService: deepStub({ listProviderConnections: () => [] }),
+      providerService: Object.assign(new LaunchabilityRevision(), {
+        listProviderConnections: () => [],
+      }),
       connectionService: deepStub({
+        endWith: (dispose: () => void) => {
+          closers.unshift(dispose);
+        },
+        accountsInUse: async () => new Map<string, string | undefined>(),
         checkGatedModelConnectionIds: () => new Set<string>(),
         listRuntimeConnections: async (): Promise<AgentConnectionView[]> => [
           {
@@ -418,25 +517,22 @@ describe('configureRuntimeRoutes: an Agent is listed and usable only by its audi
       orchestrationEventStore: store,
       orchestrationService: orchestration,
       storageAdapter: storage,
-      taskGraphService: new TaskGraphService(home, {
-        projectService: { getProject: () => bProject },
-      }),
+      taskGraphService: tasks,
+      runtimeSearch,
       projectService: projects,
       environmentSecurityService: deepStub({
-        verifyCredential: (credential: string) =>
-          credential === OPERATOR_CREDENTIAL,
-        authorizeCredential: (credential: string) =>
-          credential === OPERATOR_CREDENTIAL,
+        verifyCredential: knownCredential,
+        authorizeCredential: knownCredential,
         verifyOperatorCredential: (credential: string) =>
           credential === OPERATOR_CREDENTIAL,
         resolveGrantedScope: (credential: string) =>
-          credential === OPERATOR_CREDENTIAL
+          knownCredential(credential)
             ? 'orchestration:read orchestration:operate'
             : undefined,
-        identifyDevice: () => undefined,
+        identifyDevice: phoneFor,
         canSharePersonalConversation: () => false,
         personalConversationOwnerIds: (id: string) => [id],
-        devicePairing: deepStub({}),
+        devicePairing: deepStub({ identifyDevice: phoneFor }),
       }),
     });
     Reflect.set(context as object, 'buildRuntimeContext', () => context);
@@ -468,6 +564,12 @@ describe('configureRuntimeRoutes: an Agent is listed and usable only by its audi
       configLoader,
       mcpProbe,
       featurePreviews,
+      context,
+      tasks,
+      membership,
+      projects,
+      asOperatorAuthority,
+      asBAuthority,
     };
   }
 
@@ -498,7 +600,8 @@ describe('configureRuntimeRoutes: an Agent is listed and usable only by its audi
       ...init,
       headers: {
         ...(init.headers as Record<string, string> | undefined),
-        authorization: `Bearer ${OPERATOR_CREDENTIAL}`,
+        // Signed in on the phone: the account's person.
+        authorization: `Bearer ${PHONE_CREDENTIAL}`,
         cookie,
       },
     });
@@ -526,6 +629,9 @@ describe('configureRuntimeRoutes: an Agent is listed and usable only by its audi
       body: await response.json().catch(() => null),
     };
   }
+
+  /** The gate's answer to somebody signed in on one of the owner's devices. */
+  const ownerOnly = [403, STATION_OWNER_ONLY_SIGNED_IN];
 
   const slugs = (body: any): string[] =>
     ((body?.data ?? []) as { slug: string }[]).map((agent) => agent.slug);
@@ -564,23 +670,36 @@ describe('configureRuntimeRoutes: an Agent is listed and usable only by its audi
         name: 'Station',
         engineId: 'station',
       });
+      const draft = (expectedActor: string, name: string): RequestInit => ({
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          projectId: bProject.id,
+          expectedActor,
+          draft: {
+            name,
+            prompt: 'Help this Project',
+            engineId,
+            tools: { mcpServers: [], available: [] },
+          },
+        }),
+      });
+      const authored = '/api/tool-library/projects/b-project/agents';
+      // An Agent runs on the owner's computer and account, so making one is
+      // the owner's for now, a Project admin's request included.
+      const atTheGate = await asAccount(
+        base,
+        authored,
+        draft(B_REF.id, 'Project helper'),
+      );
+      expect([atTheGate.status, atTheGate.body]).toEqual(ownerOnly);
+      expect((await asAccount(base, authored)).body.data).toEqual([]);
+      // What the route behind the gate does for a Project admin.
+      personGate.open = true;
       const saved = await asAccount(
         base,
-        '/api/tool-library/projects/b-project/agents',
-        {
-          method: 'POST',
-          headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({
-            projectId: bProject.id,
-            expectedActor: B_REF.id,
-            draft: {
-              name: 'Project helper',
-              prompt: 'Help this Project',
-              engineId,
-              tools: { mcpServers: [], available: [] },
-            },
-          }),
-        },
+        authored,
+        draft(B_REF.id, 'Project helper'),
       );
       expect(saved.status).toBe(200);
       const persisted = JSON.parse(
@@ -644,6 +763,13 @@ describe('configureRuntimeRoutes: an Agent is listed and usable only by its audi
       ).toBe(403);
       const after = await asAccount(base, '/api/tool-library/access');
       expect(after.body.data.projects).toEqual([]);
+      personGate.open = false;
+      const byOwner = await asOperator(
+        base,
+        authored,
+        draft(LOCAL_OPERATOR_PRINCIPAL_ID, 'Owner helper'),
+      );
+      expect(byOwner.status, JSON.stringify(byOwner.body)).toBe(200);
     },
   );
 
@@ -729,17 +855,19 @@ describe('configureRuntimeRoutes: an Agent is listed and usable only by its audi
         '/api/orchestration/chat',
         '/api/orchestration/chat/with-private-memory',
       ]) {
-        const chat = await asAccount(
-          base,
-          path,
-          json({
-            target: { environment: { kind: 'current' }, agent: slug },
-            message: 'hello',
-            ...(path.endsWith('/with-private-memory')
-              ? { initialChatMemoryMode: 'temporary' }
-              : {}),
-          }),
-        );
+        const ownersOnly = path.endsWith('/with-private-memory');
+        const body = json({
+          target: { environment: { kind: 'current' }, agent: slug },
+          message: 'hello',
+          ...(ownersOnly ? { initialChatMemoryMode: 'temporary' } : {}),
+        });
+        if (ownersOnly) {
+          const atTheGate = await asAccount(base, path, body);
+          expect([atTheGate.status, atTheGate.body]).toEqual(ownerOnly);
+          personGate.open = true;
+        }
+        const chat = await asAccount(base, path, body);
+        personGate.open = false;
         expect([path, slug, chat.status, chat.body?.error]).toEqual([
           path,
           slug,
@@ -831,6 +959,100 @@ describe('configureRuntimeRoutes: an Agent is listed and usable only by its audi
       success: false,
       code: 'station_control_caller_required',
     });
+  });
+
+  // What a connected Station may call is decided by its own gate, closed by
+  // default (`station-connection-calls.ts`). It is nobody's member, and this
+  // gate must not read that as "no Agent for you": handed-over work, the Agent
+  // list and chats from there would all end in "Agent not found".
+  test('a connected Station reaches the routes for handed-over work and chats like the operator; a call that acts for nobody gets no Agent', async () => {
+    const { base } = await setup();
+    const as = async (
+      credential: string,
+      path: string,
+      body?: unknown,
+    ): Promise<{ status: number; body: any }> => {
+      const response = await fetch(`${base}${path}`, {
+        method: body ? 'POST' : 'GET',
+        headers: {
+          authorization: `Bearer ${credential}`,
+          'content-type': 'application/json',
+        },
+        ...(body ? { body: JSON.stringify(body) } : {}),
+      });
+      return {
+        status: response.status,
+        body: await response.json().catch(() => null),
+      };
+    };
+    const refusals = [
+      'Agent not found',
+      'member_agent_turns_unavailable',
+      'member_agent_catalog_read_only',
+    ];
+    const target = {
+      environment: { kind: 'current' },
+      agent: 'concierge',
+    };
+    const handovers = [
+      ['/api/orchestration/delegations', { target, prompt: 'hello' }],
+      [
+        '/api/orchestration/delegations/unknown/continue',
+        { message: 'and then?' },
+      ],
+      ['/api/orchestration/chat', { target, message: 'hello' }],
+      ['/api/orchestration/chat/unknown/continue', { message: 'and then?' }],
+    ] as const;
+    for (const [path, body] of handovers) {
+      const sent = { ...body, clientTurnId: randomUUID() };
+      const station = await as(STATION_CREDENTIAL, path, sent);
+      // Whatever the route behind the gate answers, it is the route's.
+      expect(
+        refusals,
+        `${path}: ${JSON.stringify(station.body)}`,
+      ).not.toContain(station.body?.error);
+      expect(refusals, path).not.toContain(station.body?.code);
+      expect(station.body?.code, path).not.toBe(
+        STATION_CONNECTION_REFUSED_CODE,
+      );
+    }
+    expect(slugs((await as(STATION_CREDENTIAL, '/api/agents')).body)).toContain(
+      'concierge',
+    );
+    expect((await as(STATION_CREDENTIAL, '/api/agents/concierge')).status).toBe(
+      200,
+    );
+
+    // Nothing it isn't listed for: changing an Agent, or running it directly.
+    for (const [path, body] of [
+      ['/agents', { slug: 'mine', name: 'Mine' }],
+      ['/agents/concierge/invoke', { input: 'hello' }],
+      ['/api/orchestration/chat/with-private-memory', { target }],
+    ] as const) {
+      const refused = await as(STATION_CREDENTIAL, path, body);
+      expect([refused.status, refused.body?.code], path).toEqual([
+        403,
+        STATION_CONNECTION_REFUSED_CODE,
+      ]);
+    }
+
+    // A real nobody: a tool call whose session has no recorded owner.
+    for (const [path, body] of handovers) {
+      const nobody = await asTool('ownerless-session', path, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ ...body, clientTurnId: randomUUID() }),
+      });
+      expect(nobody.body?.success, path).toBe(false);
+      expect(
+        nobody.body?.error === 'Agent not found' ||
+          nobody.body?.code !== undefined,
+        `${path}: ${JSON.stringify(nobody.body)}`,
+      ).toBe(true);
+    }
+    expect((await asTool('ownerless-session', '/agents')).body.data).toEqual(
+      [],
+    );
   });
 
   test('revoking the membership hides the Agent on the next request', async () => {
@@ -1073,6 +1295,34 @@ describe('configureRuntimeRoutes: an Agent is listed and usable only by its audi
     expect(JSON.stringify(read.body)).not.toContain('ops-only');
   });
 
+  // Teams and stewardship sit behind the Project's admin role: a person who
+  // is the Project's admin saves a team, a contributor does not.
+  test.each([
+    ['admin', 200],
+    ['contributor', 403],
+  ] as const)(
+    'a Project %s, signed in on a phone, saves a team: %s',
+    async (role, status) => {
+      const h = await setup(role);
+      const saved = await asAccount(
+        h.base,
+        '/api/tool-library/projects/b-project/teams',
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            projectId: h.bProject.id,
+            expectedActor: B_REF.id,
+            expectedRevision: 0,
+            name: 'Triage',
+            members: [{ id: 'concierge', revision: 'a'.repeat(64) }],
+          }),
+        },
+      );
+      expect(saved.status, JSON.stringify(saved.body)).toBe(status);
+    },
+  );
+
   test('the operator’s own requests are unchanged: every Agent, through the Agent routes', async () => {
     const { base } = await setup();
     const listed = await asOperator(base, '/agents');
@@ -1148,6 +1398,118 @@ describe('configureRuntimeRoutes: an Agent is listed and usable only by its audi
     }
   });
 
+  test('a member’s direct tool call on an admitted Agent is refused and runs nothing; the operator’s reaches the tool', async () => {
+    const h = await setup();
+    // The Agent is live with one tool, so a refusal is the gate's and not
+    // the route's own "not found".
+    const execute = vi.fn(async () => ({
+      content: [{ type: 'text', text: 'looked up' }],
+    }));
+    const live = h.context as unknown as {
+      activeAgents: Map<string, unknown>;
+      agentTools: Map<string, unknown[]>;
+    };
+    live.activeAgents.set('concierge', { id: 'concierge' });
+    live.agentTools.set('concierge', [
+      { name: 'lookup', description: 'Look up', execute },
+    ]);
+    const call = (): RequestInit => ({
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ query: 'x' }),
+    });
+    const refused = await asAccount(
+      h.base,
+      '/agents/concierge/tools/lookup',
+      call(),
+    );
+    expect([refused.status, refused.body?.code]).toEqual([
+      403,
+      'member_agent_turns_unavailable',
+    ]);
+    expect(execute).not.toHaveBeenCalled();
+    // The same call by the operator gets past the gate to the tool, so the
+    // refusal above is the member rule and not a broken route.
+    const reached = await asOperator(
+      h.base,
+      '/agents/concierge/tools/lookup',
+      call(),
+    );
+    expect([reached.status, reached.body]).toMatchObject([
+      200,
+      { success: true },
+    ]);
+    expect(execute).toHaveBeenCalledTimes(1);
+  });
+
+  // The owner's own phone, signed in to an account: it is that account's
+  // person, so an owner-only address is refused; signing out of the account
+  // here is the way out, and the refusal says so.
+  test('an owner-only address refused on the owner’s phone signed in to an account says to sign out here', async () => {
+    const { base } = await setup();
+    const refused = await asAccount(base, '/api/coding/files?projectSlug=b');
+    expect(refused.status).toBe(403);
+    expect(refused.body).toEqual({
+      success: false,
+      code: 'station_owner_only',
+      error:
+        "You're signed in to an account on this device. Sign out of it here to use Station as its owner.",
+      details: { accountSignOutHelps: true },
+    });
+    // The same phone without the account is the owner's.
+    const owner = await asAccount(
+      base,
+      '/api/coding/files?projectSlug=b',
+      {},
+      '',
+    );
+    expect(owner.body?.code).not.toBe('station_owner_only');
+  });
+
+  // Only the Station's owner creates a Project. A person signed in on a
+  // device that isn't tied to them (here the phone with their account) reads
+  // their Project list and makes none.
+  test('a person lists their Projects but creates none', async () => {
+    const h = await setup();
+    const listed = await asAccount(h.base, '/api/projects');
+    expect(listed.status).toBe(200);
+    const refused = await asAccount(h.base, '/api/projects', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ name: 'Made by a person' }),
+    });
+    expect([refused.status, refused.body?.code]).toEqual([
+      403,
+      'station_owner_only',
+    ]);
+  });
+
+  // The public device-access request answers a signed-in person exactly as
+  // it answers somebody with no credential: a request the owner answers,
+  // nothing more.
+  test('a signed-in person gets no more from the public device-access request than somebody signed out', async () => {
+    const { base } = await setup();
+    const path = '/.well-known/station/v1/pairing/access-request';
+    const body = JSON.stringify({ deviceName: 'Phone' });
+    const init = {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', origin: base },
+      body,
+    };
+    const signedIn = await asAccount(base, path, init);
+    const anonymous = await fetch(`${base}${path}`, init);
+    const anonymousBody = await anonymous.json().catch(() => null);
+    const shape = (value: unknown) =>
+      value && typeof value === 'object'
+        ? Object.keys(value as object).sort()
+        : value;
+    expect(signedIn.status).not.toBe(403);
+    expect([signedIn.status, shape(signedIn.body)]).toEqual([
+      anonymous.status,
+      shape(anonymousBody),
+    ]);
+  });
+
   const send = (method: string, body?: unknown): RequestInit => ({
     method,
     headers: { 'content-type': 'application/json' },
@@ -1172,11 +1534,26 @@ describe('configureRuntimeRoutes: an Agent is listed and usable only by its audi
 
   test('a member cannot create, materialize, edit or delete an Agent: 403 on the collection and admitted Agents, the uniform not-found on hidden ones', async () => {
     const { base, home } = await setup();
-    for (const [path, body] of [
+    const collection = [
       ['/agents', CREATE],
       ['/agents/', CREATE],
       ['/agents/materialize-engine', { engineId: 'claude' }],
-    ] as const) {
+    ] as const;
+    // All of it is the owner's, whether the Agent is hidden, admitted or none.
+    for (const [method, path, body] of [
+      ...collection.map(([path, body]) => ['POST', path, body] as const),
+      ...['concierge', ...HIDDEN].flatMap(addressedMutations),
+    ]) {
+      const refused = await asAccount(base, path, send(method, body));
+      expect([method, path, refused.status, refused.body]).toEqual([
+        method,
+        path,
+        ...ownerOnly,
+      ]);
+    }
+    // What the Agent gate behind that one answers by itself.
+    personGate.open = true;
+    for (const [path, body] of collection) {
       const refused = await asAccount(base, path, send('POST', body));
       expect([path, refused.status, refused.body?.code]).toEqual([
         path,
@@ -1241,7 +1618,13 @@ describe('configureRuntimeRoutes: an Agent is listed and usable only by its audi
 
   test('a member’s /api/boot carries only member views; the operator’s boot carries the operator catalog', async () => {
     const { base } = await setup();
+    // It carries the Station's own settings too, so it is the owner's; the app
+    // starts a member without it. Behind the gate it stays free of others'.
+    const atTheGate = await asAccount(base, '/api/boot');
+    expect([atTheGate.status, atTheGate.body]).toEqual(ownerOnly);
+    personGate.open = true;
     const boot = await asAccount(base, '/api/boot');
+    personGate.open = false;
     expect(boot.status).toBe(200);
     expect(boot.body.sections.agents).toEqual({
       data: { success: true, data: [memberConcierge] },
@@ -1290,7 +1673,10 @@ describe('configureRuntimeRoutes: an Agent is listed and usable only by its audi
     };
     expect(listed.body.data).toEqual([memberB]);
 
+    // Closed at the gate (the test above); this is what is behind it.
+    personGate.open = true;
     const boot = await asAccount(base, '/api/boot');
+    personGate.open = false;
     expect(boot.status).toBe(200);
     expect(boot.body.sections.projects).toEqual({
       data: { success: true, data: [memberB] },
@@ -1315,30 +1701,180 @@ describe('configureRuntimeRoutes: an Agent is listed and usable only by its audi
     ).toBe(true);
   });
 
+  // Deleting a Project takes several steps, its members last. When one before
+  // that has to be tried again, they stay on record for as long as that takes.
+  test('a deleted Project hides nothing else from its members while it is cleaned up', async () => {
+    const { base, tasks, membership, projects, ...as } = await setup();
+    const harbor = await projects.createProject({
+      name: 'Harbor',
+      slug: 'harbor',
+    });
+    const { scope } = await membership.service.enable(
+      'harbor',
+      harbor.id,
+      as.asOperatorAuthority,
+    );
+    const { token } = await membership.service.invite(
+      scope,
+      {
+        email: null,
+        role: 'contributor',
+        expiresAt: new Date(Date.now() + 3600_000).toISOString(),
+      },
+      as.asOperatorAuthority,
+    );
+    await membership.service.accept(token, as.asBAuthority);
+    const task = await tasks.createTask({
+      projectId: harbor.id,
+      title: 'Paint the winter buoys',
+    });
+    membership.sharedTasks.share({
+      scope,
+      taskId: task.id,
+      taskCreatedAt: task.createdAt,
+      sharedBy: A_REF.id,
+    });
+    // Closed at the gate for a member; this is what is behind it.
+    const behindTheGate = async (path: string) => {
+      personGate.open = true;
+      try {
+        return await asAccount(base, path);
+      } finally {
+        personGate.open = false;
+      }
+    };
+    const pages = async () => {
+      const answers = {
+        projects: await asAccount(base, '/api/projects'),
+        boot: await behindTheGate('/api/boot'),
+        inbox: await behindTheGate('/api/attention'),
+        project: await asAccount(base, '/api/projects/harbor'),
+        search: await asAccount(base, '/api/search', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({
+            version: UNIFIED_SEARCH_V1,
+            query: 'winter',
+            filters: { kinds: ['task'] },
+          }),
+        }),
+      };
+      expect(
+        Object.entries(answers).map(([page, { status }]) => [page, status]),
+      ).toEqual(Object.keys(answers).map((page) => [page, 200]));
+      return Object.fromEntries(
+        Object.entries(answers).map(([page, { body }]) => [
+          page,
+          JSON.stringify(body),
+        ]),
+      );
+    };
+    const before = await pages();
+    expect(before.projects).toContain('B shared');
+    expect(before.boot).toContain('B shared');
+
+    // The step that forgets the members doesn't run: one before it hangs.
+    vi.spyOn(membership.service, 'deleteProject').mockReturnValue(false);
+    const deleted = await asOperator(base, '/api/projects/b-project', {
+      method: 'DELETE',
+    });
+    // A refusal says why.
+    expect(deleted.status, JSON.stringify(deleted.body)).toBe(200);
+    expect(deleted.body.success).toBe(true);
+    expect(
+      membership.service
+        .admissionsForResolvedPrincipal(B_REF.id)
+        .map(({ scope: { localProjectSlug } }) => localProjectSlug)
+        .sort(),
+    ).toEqual(['b-project', 'harbor']);
+
+    const after = await pages();
+    // Agents are a list of their own: one of that Project still names it.
+    const { agents: _agents, ...sections } = JSON.parse(after.boot!).sections;
+    for (const [page, text] of Object.entries({
+      ...after,
+      boot: JSON.stringify(sections),
+    }))
+      expect(text, page).not.toMatch(/b-project|B shared/);
+    for (const page of ['projects', 'boot', 'project'])
+      expect(after[page], page).toContain('Harbor');
+    expect(after.search).toContain('Paint the winter buoys');
+  });
+
+  test('no board outside Projects is a member’s to read or change, their own chat’s included; the operator’s calls pass', async () => {
+    const { base, tasks } = await setup('viewer', true);
+    const task = await tasks.createTask({
+      projectId: 'b-project',
+      title: 'Shared plan',
+    });
+    const pin = (reference: object) =>
+      send('POST', {
+        reference,
+        name: 'note',
+        block: { type: 'card', title: 'Note', body: 'Kept' },
+      });
+    const boards = {
+      'the owner’s chat': { kind: 'session', id: 'a-agent' },
+      'their own chat': { kind: 'session', id: 'b-agent' },
+      'a Task they only view': {
+        kind: 'task',
+        id: task.id,
+        projectId: task.projectId,
+      },
+    };
+    const statuses: Record<string, number[]> = {};
+    for (const [name, reference] of Object.entries(boards)) {
+      const query = new URLSearchParams(reference as Record<string, string>);
+      statuses[name] = [
+        (await asAccount(base, `/api/board?${query}`)).status,
+        (await asAccount(base, '/api/board/pin', pin(reference))).status,
+        (await asOperator(base, '/api/board/pin', pin(reference))).status,
+      ];
+    }
+    expect(statuses).toEqual({
+      'the owner’s chat': [403, 403, 200],
+      'their own chat': [403, 403, 200],
+      'a Task they only view': [403, 403, 200],
+    });
+  });
+
   test('a member cannot answer a pending approval through the registry route or a respond command; the operator still can', async () => {
     const { base, approvalRegistry } = await setup();
     const pending = approvalRegistry.register('operator-approval', 60_000);
-    for (const [method, path, body] of [
-      ['POST', '/tool-approval/operator-approval', { approved: true }],
-      [
-        'POST',
-        '/api/orchestration/commands',
-        {
-          type: 'respondToRequest',
-          threadId: 'a-agent',
-          requestId: 'r1',
-          decision: 'accept',
-        },
-      ],
-    ] as const) {
-      const refused = await asAccount(base, path, send(method, body));
-      expect([method, path, refused.status, refused.body?.code]).toEqual([
-        method,
-        path,
-        403,
-        'member_agent_turns_unavailable',
-      ]);
-    }
+    // The route answers a member exactly as for an approval that does not
+    // exist: this one names no chat, so it is the Station owner's alone.
+    const refused = await asAccount(
+      base,
+      '/tool-approval/operator-approval',
+      send('POST', { approved: true }),
+    );
+    const unknown = await asAccount(
+      base,
+      '/tool-approval/no-such-approval',
+      send('POST', { approved: true }),
+    );
+    expect([refused.status, refused.body]).toEqual([
+      404,
+      { success: false, error: 'Approval request not found' },
+    ]);
+    expect([unknown.status, unknown.body]).toEqual([
+      refused.status,
+      refused.body,
+    ]);
+    const command = await asAccount(
+      base,
+      '/api/orchestration/commands',
+      send('POST', {
+        type: 'respondToRequest',
+        threadId: 'a-agent',
+        requestId: 'r1',
+        decision: 'accept',
+      }),
+    );
+    expect([command.status, command.body?.code]).toEqual([
+      403,
+      'member_agent_turns_unavailable',
+    ]);
     // The operator's tool call is still waiting on the operator.
     expect(approvalRegistry.has('operator-approval')).toBe(true);
     // Any other command is not an approval answer and keeps its own rules.
@@ -1355,6 +1891,30 @@ describe('configureRuntimeRoutes: an Agent is listed and usable only by its audi
       send('POST', { approved: true }),
     );
     expect([answered.status, answered.body]).toEqual([200, { success: true }]);
+    await expect(pending).resolves.toBe(true);
+  });
+
+  // The operator's own proof is the operator, whatever account is signed in
+  // alongside; an account signed in on a phone is that account's person.
+  test('the owner at the computer with an account signed in answers an approval; a guest’s account on the owner’s phone cannot', async () => {
+    const { base, approvalRegistry } = await setup();
+    const pending = approvalRegistry.register('owner-approval', 60_000);
+    const guest = await asAccount(
+      base,
+      '/tool-approval/owner-approval',
+      send('POST', { approved: true }),
+    );
+    expect(guest.status).toBe(404);
+    expect(approvalRegistry.has('owner-approval')).toBe(true);
+    const owner = await fetch(`${base}/tool-approval/owner-approval`, {
+      ...send('POST', { approved: true }),
+      headers: {
+        'content-type': 'application/json',
+        authorization: `Bearer ${OPERATOR_CREDENTIAL}`,
+        cookie: ACCOUNT_COOKIE,
+      },
+    });
+    expect(owner.status, await owner.clone().text()).toBe(200);
     await expect(pending).resolves.toBe(true);
   });
 
@@ -1381,6 +1941,29 @@ describe('configureRuntimeRoutes: an Agent is listed and usable only by its audi
       await ordinary('Ordinary to dismiss'),
     ];
 
+    // The Station's notifications are the owner's; a member has their
+    // mentions. Nothing changes at the gate.
+    for (const [method, path] of [
+      ['POST', `/notifications/${acted.id}/action/ack`],
+      ['DELETE', `/notifications/${dismissed.id}`],
+      ['POST', `/notifications/${approval.id}/action/accept`],
+      ['DELETE', `/notifications/${approval.id}`],
+      ['DELETE', '/notifications'],
+    ] as const) {
+      const refused = await asAccount(base, path, send(method));
+      expect([path, refused.status, refused.body]).toEqual([
+        path,
+        ...ownerOnly,
+      ]);
+    }
+    expect(Object.keys(await rows()).sort()).toEqual([
+      'Approval needed',
+      'Ordinary to act on',
+      'Ordinary to dismiss',
+    ]);
+
+    // What the routes behind the gate decide by themselves.
+    personGate.open = true;
     const action = await asAccount(
       base,
       `/notifications/${acted.id}/action/ack`,
@@ -1418,6 +2001,7 @@ describe('configureRuntimeRoutes: an Agent is listed and usable only by its audi
     expect(after['Approval needed']?.status).toBe('delivered');
     expect(approvalRegistry.has('live-approval')).toBe(true);
 
+    personGate.open = false;
     // The operator still answers it through the inbox.
     const answered = await asOperator(
       base,

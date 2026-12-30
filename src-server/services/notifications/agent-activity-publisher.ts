@@ -39,7 +39,8 @@
  * `/v1/apns/channels` (queued in the registration file, so a restart still
  * deletes it). Coalescing, the per-phone send interval, backoff, alert
  * bookkeeping and the per-principal read are shared with Android. A 410
- * `unregistered` clears the registration; a 410 `channel-gone` or 403
+ * `unregistered` clears the push-to-start token but preserves any alert
+ * token. A 410 `channel-gone` or 403
  * `channel-unauthorized` forgets the activity, and the next flush starts a
  * new one.
  */
@@ -53,7 +54,12 @@ import type { NativePushSealedData } from '@kontourai/station-contracts/native-p
 import type { OrchestrationSessionSummary } from '@kontourai/station-contracts/orchestration';
 import type { CanonicalRuntimeEvent } from '@kontourai/station-contracts/runtime-events';
 import { SERVER_EVENTS } from '@kontourai/station-contracts/runtime-events';
-import { sessionAttentionDisposition } from '@kontourai/station-contracts/session-attention';
+import {
+  isRecordedInterruption,
+  sessionAttentionDisposition,
+  sessionAttentionKind,
+} from '@kontourai/station-contracts/session-attention';
+import { isInputRequestEvent } from '@kontourai/station-shared/input-request';
 import { errorMessage } from '../../utils/error-message.js';
 import { KeyedCoalescingWorker } from '../infra/keyed-coalescing-worker.js';
 import type { EventBus } from '../orchestration/event-bus.js';
@@ -263,6 +269,19 @@ export function agentActivityRowFromSummary(
       ? { lifecycleState: summary.lifecycleState }
       : {}),
     status: summary.status,
+    ...(isRecordedInterruption(summary)
+      ? {
+          transitionReason: summary.transitionReason,
+          transitionSource: summary.transitionSource,
+          ...(summary.interruptedWork
+            ? { interruptedWork: summary.interruptedWork }
+            : {}),
+          threadId: summary.threadId,
+          ...(summary.currentSessionId
+            ? { currentSessionId: summary.currentSessionId }
+            : {}),
+        }
+      : {}),
     ...(summary.turnObservationLost
       ? { turnObservationLost: true as const }
       : {}),
@@ -278,6 +297,9 @@ export function agentActivityRowFromSummary(
       : {}),
     isLoaded: summary.isLoaded,
     ...(summary.draft !== undefined ? { draft: summary.draft } : {}),
+    ...(sessionAttentionKind(summary) === 'answer'
+      ? { asksQuestion: true as const }
+      : {}),
     ...(summary.lastEventAt ? { lastEventAt: summary.lastEventAt } : {}),
     ...(summary.lastTurnCutOff ? { cutOff: true as const } : {}),
   };
@@ -373,10 +395,23 @@ function phaseEntryFromEvents(
   if (phase === 'waiting_for_approval' || phase === 'waiting_for_input') {
     const wantInput = phase === 'waiting_for_input';
     const open = [...collectOpenRequests([...events]).values()].filter(
-      (request) => (request.requestType === 'input') === wantInput,
+      (request) => isInputRequestEvent(request) === wantInput,
     );
     event = latestOf(open, ['request.opened']);
     if (event?.method === 'request.opened') key = `request:${event.requestId}`;
+    else if (wantInput) {
+      // No open question: recovery's own record, so a later restart does not
+      // raise the same interruption again.
+      event = latestOf(
+        events.filter(
+          (candidate) =>
+            candidate.method === 'session.state-changed' &&
+            candidate.interruptedTurnBoundary !== undefined,
+        ),
+        ['session.state-changed'],
+      );
+      if (event) key = `event:${event.eventId}`;
+    }
   } else if (phase === 'running' || phase === 'starting') {
     event = latestOf(events, ['turn.started']);
     if (event) key = `turn:${event.turnId ?? event.eventId}`;
@@ -483,6 +518,11 @@ export interface AgentActivityDevicePairing {
     registration: NativePushRegistration;
   }>;
   clearNativePush(deviceId: string, expectedToken?: string): unknown;
+  clearNativePushIosToken(
+    deviceId: string,
+    sent: NativePushIosRegistration,
+    field: 'token' | 'alertToken',
+  ): unknown;
   recordNativePushAlerts(
     deviceId: string,
     registrationId: string,
@@ -558,6 +598,12 @@ export interface AgentActivityPublisherOptions {
    * absent.
    */
   sendFloor?: NativePushSendFloor;
+  /**
+   * Whether a phone also gets notifications as pushes of their own. Those
+   * ring; its card is then sent without an alert, so one event rings once,
+   * whether or not the card can be seen. Absent: every card alerts.
+   */
+  getsNotificationPushes?: (registration: NativePushRegistration) => boolean;
   /** Hosted mode or an invalid gateway URL: do not even subscribe. */
   enabled?: boolean;
   fetchImpl?: typeof fetch;
@@ -614,7 +660,8 @@ type ChannelToDelete = Omit<NativePushChannelDelete, 'deleteAt'>;
 
 interface DeviceState {
   registrationId: string;
-  token: string;
+  /** Absent while an alerts-only iPhone can still have channel cleanup due. */
+  token: string | undefined;
   /** Content key of the last card this device accepted. */
   cardKey?: string;
   deliveredActive?: boolean;
@@ -802,6 +849,14 @@ export function wireAgentActivityPublisher(
           (row.finishReleased === true && row.finishRelease?.key !== entryKey))
           ? { quietFinish: true as const }
           : {}),
+        ...(phase === 'waiting_for_input' && isRecordedInterruption(row)
+          ? {
+              interrupted: row.interruptedWork ?? ('unknown' as const),
+            }
+          : {}),
+        ...(phase === 'waiting_for_input' && row.asksQuestion
+          ? { asksQuestion: true as const }
+          : {}),
         ...(phase === 'completed' && row.cutOff === true
           ? { cutOff: true as const }
           : {}),
@@ -826,7 +881,9 @@ export function wireAgentActivityPublisher(
       current.token === registration.token
     )
       return current;
-    // A new token or registration has seen nothing yet.
+    // Losing the card token also clears card retries and rollover wakes.
+    // The absent token stays stable across alert rotations, so a pending
+    // channel deletion keeps its backoff.
     const fresh: DeviceState = {
       registrationId: registration.registrationId,
       token: registration.token,
@@ -1270,20 +1327,6 @@ export function wireAgentActivityPublisher(
     }
   }
 
-  function clearDeadRegistration(
-    deviceId: string,
-    registration: NativePushRegistration,
-  ) {
-    devices.delete(deviceId);
-    try {
-      devicePairing.clearNativePush(deviceId, registration.token);
-    } catch (error) {
-      logger.warn('agent-activity: failed to clear a dead registration', {
-        error: errorMessage(error),
-      });
-    }
-  }
-
   /** False when the registration is gone or was re-registered. */
   function persistLiveActivity(
     deviceId: string,
@@ -1392,6 +1435,7 @@ export function wireAgentActivityPublisher(
       const routed = { registrationId, sealed, alert: step.alert, timestamp };
       let body: ReturnType<typeof buildLiveActivityGatewayRequest>;
       if (step.event === 'start') {
+        if (registration.token === undefined) break;
         // No channel: the gateway creates the activity's channel itself.
         body = buildLiveActivityGatewayRequest({
           ...topic,
@@ -1433,11 +1477,22 @@ export function wireAgentActivityPublisher(
         key,
       );
       if (outcome === 'unregistered') {
-        // At a start the gateway has already deleted the channel it made.
-        // Clearing the registration retires whatever else it still held (a
-        // live activity, channels queued by a rollover's end) into a
-        // tombstone, which this flush drains.
-        clearDeadRegistration(deviceId, registration);
+        // Only a start addresses the phone token. The gateway has already
+        // deleted the channel it made. Ordinary alerts use a different token.
+        if (step.event === 'start' && registration.token !== undefined) {
+          devices.delete(deviceId);
+          try {
+            devicePairing.clearNativePushIosToken(
+              deviceId,
+              registration,
+              'token',
+            );
+          } catch {
+            logger.warn(
+              'agent-activity: could not clear a rejected Live Activity token',
+            );
+          }
+        } else backOff(state, at);
         return;
       }
       if (outcome === 'channel-gone' && step.event !== 'start') {
@@ -1751,7 +1806,11 @@ export function wireAgentActivityPublisher(
     // read, so one bad device record never stalls every other phone.
     const failedDevices = new Set<string>();
     for (const { deviceId, registration } of targets) {
-      if (registration.stationKey !== key.thumbprint) continue;
+      if (
+        registration.stationKey !== key.thumbprint ||
+        registration.token === undefined
+      )
+        continue;
       let reader: AgentActivitySessionReader | null;
       try {
         reader = options.sessionReaderFor(deviceId);
@@ -1831,10 +1890,22 @@ export function wireAgentActivityPublisher(
         // channel. Not recoverable here without the previous key.
         devices.delete(deviceId);
         try {
-          devicePairing.clearNativePush(deviceId, registration.token);
+          // Passing undefined to clearNativePush would remove any replacement.
+          if (
+            registration.platform === 'ios' &&
+            registration.token === undefined
+          )
+            devicePairing.clearNativePushIosToken(
+              deviceId,
+              registration,
+              'alertToken',
+            );
+          else devicePairing.clearNativePush(deviceId, registration.token);
         } catch {}
         continue;
       }
+      // drainAllChannelDeletes still handles this phone without reading sessions.
+      if (registration.token === undefined) continue;
       const principalId = principalOf.get(deviceId);
       if (
         failedDevices.has(deviceId) ||
@@ -1882,9 +1953,17 @@ export function wireAgentActivityPublisher(
       }
       const state = stateFor(deviceId, registration);
       const alerted = alreadyAlerted(registration, state);
-      const pendingAlerts = card.alertables.filter(
+      let pendingAlerts = card.alertables.filter(
         (entry) => !alerted.has(entry.id),
       );
+      if (options.getsNotificationPushes?.(registration)) {
+        // Theirs to announce, also should this phone lose its token later.
+        state.alerted = [
+          ...state.alerted,
+          ...pendingAlerts.map((entry) => entry.id),
+        ].slice(-ALERTED_MEMORY);
+        pendingAlerts = [];
+      }
       let steps: LiveActivityStep[] | undefined;
       let pending: boolean;
       if (registration.platform === 'ios') {

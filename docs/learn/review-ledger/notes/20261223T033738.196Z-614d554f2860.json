@@ -1,0 +1,43 @@
+{
+  "revision": "1bf8a027a5e332d66e552fc9b950699234feac08",
+
+  "notes": [
+    {"path":"deploy/public-ingress/README.md","note":"Checked each citing page: an access:devices administrator without operator standing may no longer rescope an unbound device to owner-device standing. The threat model states the rule; other pages describe pairing, scopes and offers that are unchanged.","inputs":["src-server/services/ssh/device-pairing-service.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked each citing page: an access:devices administrator without operator standing may no longer rescope an unbound device to owner-device standing. The threat model states the rule; other pages describe pairing, scopes and offers that are unchanged.","inputs":["src-server/services/ssh/device-pairing-service.ts"]},
+
+    {"path":"docs/architecture/modules/identity-and-access.md","note":"Checked each citing page: an access:devices administrator without operator standing may no longer rescope an unbound device to owner-device standing. The threat model states the rule; other pages describe pairing, scopes and offers that are unchanged.","inputs":["src-server/services/ssh/device-pairing-service.ts"]},
+
+    {"path":"docs/architecture/modules/knowledge.md","note":"Checked each citing page: an access:devices administrator without operator standing may no longer rescope an unbound device to owner-device standing. The threat model states the rule; other pages describe pairing, scopes and offers that are unchanged.","inputs":["src-server/services/ssh/device-pairing-service.ts"]},
+
+    {"path":"docs/design/channel-home-authority.md","note":"Checked each citing page: an access:devices administrator without operator standing may no longer rescope an unbound device to owner-device standing. The threat model states the rule; other pages describe pairing, scopes and offers that are unchanged.","inputs":["src-server/services/ssh/device-pairing-service.ts"]},
+
+    {"path":"docs/design/local-host-trust.md","note":"Checked each citing page: an access:devices administrator without operator standing may no longer rescope an unbound device to owner-device standing. The threat model states the rule; other pages describe pairing, scopes and offers that are unchanged.","inputs":["src-server/services/ssh/device-pairing-service.ts"]},
+
+    {"path":"docs/design/notification-delivery.md","note":"Checked each citing page: an access:devices administrator without operator standing may no longer rescope an unbound device to owner-device standing. The threat model states the rule; other pages describe pairing, scopes and offers that are unchanged.","inputs":["src-server/services/ssh/device-pairing-service.ts"]},
+
+    {"path":"docs/design/operator-device-access.md","note":"Checked each citing page: an access:devices administrator without operator standing may no longer rescope an unbound device to owner-device standing. The threat model states the rule; other pages describe pairing, scopes and offers that are unchanged.","inputs":["src-server/services/ssh/device-pairing-service.ts"]},
+
+    {"path":"docs/design/project-membership.md","note":"Checked each citing page: an access:devices administrator without operator standing may no longer rescope an unbound device to owner-device standing. The threat model states the rule; other pages describe pairing, scopes and offers that are unchanged.","inputs":["src-server/services/ssh/device-pairing-service.ts"]},
+
+    {"path":"docs/guides/deployment.md","note":"Checked each citing page: an access:devices administrator without operator standing may no longer rescope an unbound device to owner-device standing. The threat model states the rule; other pages describe pairing, scopes and offers that are unchanged.","inputs":["src-server/services/ssh/device-pairing-service.ts"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"Checked each citing page: an access:devices administrator without operator standing may no longer rescope an unbound device to owner-device standing. The threat model states the rule; other pages describe pairing, scopes and offers that are unchanged.","inputs":["src-server/services/ssh/device-pairing-service.ts"]},
+
+    {"path":"docs/guides/operator-passkeys.md","note":"Checked each citing page: an access:devices administrator without operator standing may no longer rescope an unbound device to owner-device standing. The threat model states the rule; other pages describe pairing, scopes and offers that are unchanged.","inputs":["src-server/services/ssh/device-pairing-service.ts"]},
+
+    {"path":"docs/guides/web-push-notifications.md","note":"Checked each citing page: an access:devices administrator without operator standing may no longer rescope an unbound device to owner-device standing. The threat model states the rule; other pages describe pairing, scopes and offers that are unchanged.","inputs":["src-server/services/ssh/device-pairing-service.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked each citing page: an access:devices administrator without operator standing may no longer rescope an unbound device to owner-device standing. The threat model states the rule; other pages describe pairing, scopes and offers that are unchanged.","inputs":["src-server/services/ssh/device-pairing-service.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Checked each citing page: an access:devices administrator without operator standing may no longer rescope an unbound device to owner-device standing. The threat model states the rule; other pages describe pairing, scopes and offers that are unchanged.","inputs":["src-server/services/ssh/device-pairing-service.ts"]},
+
+    {"path":"docs/reference/connect.md","note":"Checked each citing page: an access:devices administrator without operator standing may no longer rescope an unbound device to owner-device standing. The threat model states the rule; other pages describe pairing, scopes and offers that are unchanged.","inputs":["src-server/services/ssh/device-pairing-service.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Checked each citing page: an access:devices administrator without operator standing may no longer rescope an unbound device to owner-device standing. The threat model states the rule; other pages describe pairing, scopes and offers that are unchanged.","inputs":["src-server/services/ssh/device-pairing-service.ts"]},
+
+    {"path":"docs/reference/env-vars.md","note":"Checked each citing page: an access:devices administrator without operator standing may no longer rescope an unbound device to owner-device standing. The threat model states the rule; other pages describe pairing, scopes and offers that are unchanged.","inputs":["src-server/services/ssh/device-pairing-service.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Checked each citing page: an access:devices administrator without operator standing may no longer rescope an unbound device to owner-device standing. The threat model states the rule; other pages describe pairing, scopes and offers that are unchanged.","inputs":["src-server/services/ssh/device-pairing-service.ts"]}
+  ]
+}

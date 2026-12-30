@@ -25,6 +25,7 @@ import {
   STATION_CONFINEMENT_RECORD_METADATA_KEY,
 } from '@kontourai/station-contracts/execution-confinement';
 import type { InputRequestForm } from '@kontourai/station-contracts/input-request';
+import type { EngineCopyStays } from '@kontourai/station-contracts/orchestration';
 import type {
   CapabilityDeliveryChannelReport,
   CapabilityUndelivered,
@@ -41,6 +42,7 @@ import {
   modelSelectionReceipt,
   NATIVE_RESUME_BINDING_METADATA_KEY,
   NATIVE_RESUME_IDENTITY_METADATA_KEY,
+  READ_BY_OTHERS_METADATA_KEY,
   readApprovalMode,
   SESSION_CAPABILITY_DELIVERY_METADATA_KEY,
   SYSTEM_PROMPT_CAPABILITY_ID,
@@ -170,6 +172,7 @@ import { errorMessage } from '../../utils/error-message.js';
 import { resolveHomeDir } from '../../utils/paths.js';
 import type {
   BuiltinProviderAdapterMetadata,
+  OwnNativeSession,
   ProviderAdapterShape,
   ProviderAdoptionHooks,
   ProviderDiscardSessionRecovery,
@@ -265,7 +268,11 @@ import {
   SHUTDOWN_KILL_CONFIRM_MS,
   SHUTDOWN_LATE_GRACE_MS,
 } from './claude-code-spawn.js';
-import { claudeInstructionFilesSettings } from './claude-instruction-files.js';
+import {
+  claudeInstructionFilesSettings,
+  claudePersonalInstructionFiles,
+  claudeWithoutPersonalSkills,
+} from './claude-instruction-files.js';
 import {
   type ClaudeToolServerSkip,
   resolveClaudeMcpServers,
@@ -278,6 +285,10 @@ import {
   KeyedCatalogSingleFlight,
 } from './claude-model-catalog-cache.js';
 import { CLAUDE_DEFAULT_MODEL, CLAUDE_KNOWN_MODELS } from './claude-models.js';
+import {
+  claudeNativeSessionStays,
+  deleteClaudeNativeSession,
+} from './claude-native-session-delete.js';
 import {
   claudeResumeSessionId,
   claudeSourceResumeCursor,
@@ -452,6 +463,9 @@ const CLAUDE_AUTH_STATUS_MIN_VERSION = '2.1.41';
  * (mise/npx) can be orphaned.
  */
 const CLAUDE_AUTH_STATUS_TIMEOUT_MS = 8_000;
+/** As every engine's program has (`runReadinessProbe`): a slow one counts. */
+const CLAUDE_VERSION_TIMEOUT_MS = 30_000;
+const SILENCE_SHARED_MS = 2_000;
 const CLAUDE_AUTH_STATUS_MAX_BUFFER = 64 * 1024;
 /**
  * Readiness is polled: a definitive answer is reused this long, and a failed
@@ -690,6 +704,8 @@ type ClaudeLaunchTarget = 'installed' | 'bundled';
 type InstalledVersionObservation =
   | { kind: 'version'; version: string }
   | { kind: 'ran-without-version' }
+  /** Nothing was said in time, which is not a program that can't run. */
+  | { kind: 'silent' }
   | { kind: 'unreadable' };
 
 /**
@@ -2641,6 +2657,28 @@ export class ClaudeAdapter implements ProviderAdapterShape {
     return registered;
   }
 
+  async nativeSessionStays(
+    nativeSessionId: string,
+    own: OwnNativeSession,
+  ): Promise<EngineCopyStays | undefined> {
+    return claudeNativeSessionStays(
+      await loadClaudeAgentSdk(),
+      nativeSessionId,
+      own,
+    );
+  }
+
+  async deleteNativeSession(
+    nativeSessionId: string,
+    own: OwnNativeSession,
+  ): Promise<'deleted' | 'not-found' | 'not-ours'> {
+    return deleteClaudeNativeSession(
+      await loadClaudeAgentSdk(),
+      nativeSessionId,
+      own,
+    );
+  }
+
   async discardSession(
     threadId: string,
     recovery?: ProviderDiscardSessionRecovery,
@@ -4078,7 +4116,9 @@ export class ClaudeAdapter implements ProviderAdapterShape {
     recordClaudeSteer(record, steerUuid, turnId);
     this.moveWorkForUnreadSteer(record);
     this.publish({
-      eventId: crypto.randomUUID(),
+      // The id the message has in Claude Code's own file, so that deleting the
+      // chat can tell it from one typed there (`sentMessageIds`).
+      eventId: steerUuid,
       provider: this.provider,
       threadId,
       createdAt: new Date().toISOString(),
@@ -4589,11 +4629,19 @@ export class ClaudeAdapter implements ProviderAdapterShape {
             : await this.resolveConnectionEnv(),
           true,
         );
-        return detectClaudeAuthState(
+        const ask = this.claudeAuthStatusProbe(executable, connectionEnv);
+        let silent = false;
+        const state = await detectClaudeAuthState(
           { ...process.env, ...connectionEnv },
           undefined,
-          this.claudeAuthStatusProbe(executable, connectionEnv),
+          ask &&
+            (async () => {
+              const result = await ask();
+              silent = result?.timedOut === true;
+              return result;
+            }),
         );
+        return state === 'unknown' && silent ? 'silent' : state;
       },
       installStep: 'Install the Claude CLI and ensure `claude` is on PATH.',
       authStep:
@@ -5149,17 +5197,21 @@ export class ClaudeAdapter implements ProviderAdapterShape {
     const modelOptions = claudeAppliedModelOptions(input.modelOptions);
     // AGENTS.md beside CLAUDE.md, unless the user chose otherwise in the
     // config home this spawn reads (claude-instruction-files.ts).
-    const instructionFiles = claudeInstructionFilesSettings(
-      // A relative CLAUDE_CONFIG_DIR is resolved by the engine against the cwd
-      // it is spawned in (the SDK's default is this process's cwd).
-      claudeSpawnConfigHome(
-        appHomeEnv,
-        connectionEnv,
-        augmentedEnv,
-        input.cwd ?? process.cwd(),
-      ),
-      { managedRoot: this.options.managedSettingsRoot },
+    // A relative CLAUDE_CONFIG_DIR is resolved by the engine against the cwd
+    // it is spawned in (the SDK's default is this process's cwd).
+    const configHome = claudeSpawnConfigHome(
+      appHomeEnv,
+      connectionEnv,
+      augmentedEnv,
+      input.cwd ?? process.cwd(),
     );
+    const instructionFiles = claudeInstructionFilesSettings(configHome, {
+      managedRoot: this.options.managedSettingsRoot,
+    });
+    // Others read this session's answers: the owner's personal instructions,
+    // skills and subagents and Claude's memory of the folder stay out. Their settings stay, since
+    // what they forbid and their hooks protect them here too.
+    const readByOthers = input.metadata?.[READ_BY_OTHERS_METADATA_KEY] === true;
     if (!instructionFiles.settings)
       (this.options.logger ?? console).debug?.(
         `[claude] AGENTS.md loading left to the engine's setting: ${instructionFiles.reason}`,
@@ -5406,6 +5458,7 @@ export class ClaudeAdapter implements ProviderAdapterShape {
         // After every caller/ambient layer: the Station setting owns this
         // key (see `claudeArtifactsSpawnEnv`).
         ...artifactsEnv,
+        ...(readByOthers ? { CLAUDE_CODE_DISABLE_AUTO_MEMORY: '1' } : {}),
         TMPDIR: sessionTmpDir ?? ensureEngineSpawnTmpDir(),
       }),
       // #2932: the SDK reads stdout from the process this returns, after
@@ -5972,7 +6025,8 @@ export class ClaudeAdapter implements ProviderAdapterShape {
       settings:
         modelOptions.fastMode !== undefined ||
         modelOptions.autoMode !== undefined ||
-        instructionFiles.settings
+        instructionFiles.settings ||
+        readByOthers
           ? {
               ...(modelOptions.fastMode !== undefined
                 ? { fastMode: modelOptions.fastMode }
@@ -5981,6 +6035,15 @@ export class ClaudeAdapter implements ProviderAdapterShape {
                 ? { disableAutoMode: 'disable' as const }
                 : {}),
               ...instructionFiles.settings,
+              ...(readByOthers
+                ? {
+                    ...claudeWithoutPersonalSkills(configHome),
+                    claudeMdExcludes: claudePersonalInstructionFiles(
+                      configHome,
+                      input.cwd ?? process.cwd(),
+                    ),
+                  }
+                : {}),
             }
           : undefined,
     };
@@ -6704,7 +6767,7 @@ export class ClaudeAdapter implements ProviderAdapterShape {
       // (review D1). Only a missing BUNDLED version leaves the installed CLI
       // in place -- Station's own manifest being unreadable must not
       // silently become a downgrade of a CLI that demonstrably runs.
-      if (observed.kind === 'unreadable') {
+      if (observed.kind === 'unreadable' || observed.kind === 'silent') {
         return {
           ...base,
           launch: 'bundled',
@@ -6767,6 +6830,7 @@ export class ClaudeAdapter implements ProviderAdapterShape {
       executable,
       CLAUDE_VERSION_ARGS,
     );
+    if (result?.timedOut) return { kind: 'silent' };
     if (!result || result.code !== 0) return { kind: 'unreadable' };
     const version = parseClaudeCodeVersion(
       `${result.stdout}\n${result.stderr}`,
@@ -6888,7 +6952,7 @@ export class ClaudeAdapter implements ProviderAdapterShape {
    * The caller's `AbortSignal` is deliberately NOT forwarded: the probe is
    * shared, so one caller abandoning readiness must not abort the observation
    * another caller is awaiting. The cost is that an aborted inspection leaves
-   * the probe child running until `runCliCommand`'s own timeout (10s) retires
+   * the probe child running until its own timeout (30s) retires
    * it — bounded, but not immediate.
    */
   private versionProbe(
@@ -6902,12 +6966,21 @@ export class ClaudeAdapter implements ProviderAdapterShape {
     const key = `${command}\u0000${args.join('\u0000')}`;
     const cached = this.versionProbes.get(key);
     if (cached) return cached;
-    const probe = (this.options.runCommand ?? runCliCommand)(
-      command,
-      args,
-    ).then(
+    const run =
+      this.options.runCommand ??
+      ((program: string, given: string[]) =>
+        runCliCommand(program, given, undefined, undefined, {
+          timeoutMs: CLAUDE_VERSION_TIMEOUT_MS,
+        }));
+    const probe = run(command, args).then(
       (result) => {
-        if (!result || result.code !== 0) this.versionProbes.delete(key);
+        // The next reader of the same check shares the silence it waited for.
+        if (result?.timedOut)
+          setTimeout(
+            () => this.versionProbes.delete(key),
+            SILENCE_SHARED_MS,
+          ).unref?.();
+        else if (!result || result.code !== 0) this.versionProbes.delete(key);
         return result;
       },
       (error) => {

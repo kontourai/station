@@ -21,8 +21,8 @@ import {
   useWorkItemsQuery,
 } from '@kontourai/station-sdk';
 import { StationHttpError } from '@kontourai/station-sdk/client';
-import type { FormEvent } from 'react';
 import { useEffect, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { Button } from '../../components/Button';
 import { Count } from '../../components/Count';
 import { PlusGlyph } from '../../components/icons/Glyph';
@@ -46,14 +46,15 @@ import { toastStore } from '../../contexts/ToastContext';
 import { useShowSurface } from '../../contexts/useShowSurface';
 import { useIsMobile } from '../../hooks/useIsMobile';
 import { useSurfaceVisibilityFlags } from '../../hooks/useSurfaceVisibilityFlags';
+import { useUnsavedGuard } from '../../hooks/useUnsavedGuard';
 import { isStationReadAccessRefusal } from '../../lib/queryDefaults';
 import { browserStarterWorkOperationStore } from '../../lib/starter-work-operation-store';
-import { requestTaskShaping } from '../../lib/task-shaping';
 import { openSessionFromSummary } from '../../utils/openSession';
 import { absoluteTime } from '../../utils/relativeTime';
 import { FlowFleetDispatch } from './FlowFleetDispatch';
 import { GitHubIssueImport } from './GitHubIssueImport';
 import { IssueTrackerButton } from './IssueTrackerButton';
+import { NewTaskForm, type TaskDraft } from './NewTaskForm';
 import { ProviderItemDetail, TaskDetailPane } from './ProjectTaskDetail';
 import { TaskBoardControl } from './TaskBoardControls';
 import { ProjectPullRequestRollup } from './TaskPullRequestRollup';
@@ -203,7 +204,7 @@ export function ProjectTasksSection({
   onFilterChange?: (enabled: boolean) => void;
   onPresentationChange?: (presentation: 'list' | 'board') => void;
 }) {
-  const { navigate } = useNavigation();
+  const { navigate, updateParams } = useNavigation();
   const showSurface = useShowSurface();
   const openPullRequest = useTaskPullRequestOpen(projectId);
   const phone = useIsMobile();
@@ -258,12 +259,26 @@ export function ProjectTasksSection({
   const [pendingTaskIds, setPendingTaskIds] = useState<ReadonlySet<string>>(
     () => new Set(),
   );
-  const [title, setTitle] = useState('');
+  const [draft, setDraft] = useState<TaskDraft>({ title: '', plan: '' });
+  const [newTask, setNewTask] = useState(false);
+  const requested = params.get('compose') === 'task';
+  const creating = newTask || requested;
+  const starter = starterId === 'start-task' && !creating;
+  const { guard, DiscardModal } = useUnsavedGuard(
+    Boolean(draft.title || draft.plan || draft.agentId),
+  );
+  function resetDraft() {
+    setDraft({ title: '', plan: '' });
+    setNewTask(false);
+    if (requested) updateParams({ compose: null });
+  }
   const [selectedTaskId, setSelectedTaskId] = useState('');
   const [selectedProviderItemId, setSelectedProviderItemId] = useState('');
   const createTaskMutation = useCreateTaskMutation();
   const dispatchTaskMutation = useDispatchTaskMutation();
   const launchStarterMutation = useLaunchStartTaskStarterMutation();
+  const [creatingTask, setCreatingTask] = useState(false);
+  const [savedTask, setSavedTask] = useState<string>();
   const startFromWorkItemMutation = useStartTaskFromWorkItemMutation();
   const [startFromWorkItemError, setStartFromWorkItemError] = useState('');
   const starterOperationId = useRef<string | null>(null);
@@ -341,14 +356,23 @@ export function ProjectTasksSection({
     }
   }
 
-  async function createTask(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const nextTitle = title.trim();
-    if (!nextTitle) return;
+  async function createTask() {
+    if (creatingTask) return;
+    setCreatingTask(true);
+    try {
+      await saveTask();
+    } finally {
+      setCreatingTask(false);
+    }
+  }
+
+  async function saveTask() {
+    const agentId = draft.agentId ?? agents?.[0];
     const createInput = {
       projectId: slug,
-      title: nextTitle,
-      agentId: agents?.[0],
+      title: draft.title.trim(),
+      ...(draft.plan.trim() && { description: draft.plan.trim() }),
+      agentId,
       createdBy: 'user',
       workspaceBinding: {
         workingDirectory: projectWorkingDirectory,
@@ -358,7 +382,7 @@ export function ProjectTasksSection({
         sourceSurface: 'ui',
       },
     };
-    if (starterId === 'start-task') {
+    if (starter) {
       setStarterLaunchProblem(null);
       setStarterLaunchReason('');
       const reservation = await starterWorkOperations.reserve(slug);
@@ -379,7 +403,7 @@ export function ProjectTasksSection({
           operationId,
           task: createInput,
           dispatch: {
-            agentId: agents?.[0],
+            agentId,
             runtimeConfig: projectWorkingDirectory
               ? { cwd: projectWorkingDirectory }
               : undefined,
@@ -395,15 +419,14 @@ export function ProjectTasksSection({
         setStarterLaunchReason(launched.reason);
         return;
       }
-      setTitle('');
+      flushSync(resetDraft);
       const cleared = await starterWorkOperations.clear(slug, operationId);
       if (cleared.state === 'cleared') {
         starterOperationId.current = null;
       } else {
         toastStore.show(
           'The Task was created, but this device could not clear its retry state. Reopening Starter Work may return to the same Task.',
-          undefined,
-          12_000,
+          { tone: 'warning', duration: 12_000 },
         );
       }
       selectLocalTask(launched.task.id);
@@ -435,11 +458,18 @@ export function ProjectTasksSection({
       navigate(`/tasks/${encodeURIComponent(launched.task.id)}`);
       return;
     }
-    const task = await createTaskMutation.mutateAsync(createInput);
-    setTitle('');
+    let task: TaskRecord;
+    try {
+      task = await createTaskMutation.mutateAsync(createInput);
+    } catch (error) {
+      toastStore.show(describeWriteFailure(error, 'create the Task'));
+      return;
+    }
+    // The mutation refreshes the Task lists. A fresh form focuses the next title.
+    setDraft({ title: '', plan: '' });
+    setSavedTask(task.id);
     selectLocalTask(task.id);
-    await invalidateTasks(task.id);
-    navigate(`/tasks/${encodeURIComponent(task.id)}`);
+    if (needsYou) onFilterChange?.(false);
   }
 
   function dispatchInput(task: TaskRecord & { agentId: string }) {
@@ -507,6 +537,7 @@ export function ProjectTasksSection({
         } catch (error) {
           toastStore.show(
             taskDispatchErrorMessage(error, taskWorktreeDispatchFailure(error)),
+            { tone: 'error' },
           );
         } finally {
           setPendingTaskIds((ids) => {
@@ -562,12 +593,13 @@ export function ProjectTasksSection({
       return;
     }
     if (result.existing)
-      toastStore.show('This item already has an open Task. Opening it.');
+      toastStore.show('This item already has an open Task. Opening it.', {
+        tone: 'info',
+      });
     else if (!result.briefSaved)
       toastStore.show(
         'The Task was created, but the item’s description could not be copied into it. Open the item to read it.',
-        undefined,
-        12_000,
+        { tone: 'warning', duration: 12_000 },
       );
     if (githubIssueImport) setImportProject(undefined);
     await invalidateTasks(result.task.id);
@@ -642,15 +674,21 @@ export function ProjectTasksSection({
                 Import issue
               </Button>
             )}
-            {(starterId !== 'start-task' ||
-              starterLaunchProblem === 'retry-state-corrupt') && (
+            {(!starter || starterLaunchProblem === 'retry-state-corrupt') && (
               <Button
                 className="project-tasks-section__new"
-                variant={starterId === 'start-task' ? 'secondary' : 'primary'}
-                aria-label={phone ? 'New task' : undefined}
-                onClick={() => requestTaskShaping({ projectSlug: slug })}
+                variant={creating ? 'secondary' : 'primary'}
+                disabled={creatingTask}
+                aria-label={phone && !creating ? 'New task' : undefined}
+                onClick={() => {
+                  if (creating) guard(resetDraft);
+                  else {
+                    setStarterLaunchProblem(null);
+                    setNewTask(true);
+                  }
+                }}
               >
-                {phone ? <PlusGlyph /> : 'New task'}
+                {creating ? 'Cancel' : phone ? <PlusGlyph /> : 'New task'}
               </Button>
             )}
           </div>
@@ -687,31 +725,25 @@ export function ProjectTasksSection({
         <ProjectPullRequestRollup entries={board.pullRequests.entries} />
       )}
 
-      {starterId === 'start-task' && (
-        <form className="project-page__task-form" onSubmit={createTask}>
-          <input
-            className="project-page__task-input"
-            value={title}
-            onChange={(event) => setTitle(event.target.value)}
-            placeholder="What should the agent work on?"
-            aria-label="Task title"
-          />
-          <Button
-            type="submit"
-            variant="primary"
-            disabled={
-              !title.trim() ||
-              createTaskMutation.isPending ||
-              launchStarterMutation.isPending
-            }
-          >
-            Add task
-          </Button>
-        </form>
+      <DiscardModal />
+      {(starter || creating) && (
+        <NewTaskForm
+          key={savedTask}
+          slug={slug}
+          agents={(agents ?? []).map((id) => ({
+            slug: id,
+            name: agentSummaries.find((agent) => agent.slug === id)?.name ?? id,
+          }))}
+          draft={draft}
+          onChange={setDraft}
+          onCreate={createTask}
+          pending={creatingTask}
+          starter={starter}
+        />
       )}
       {/*
         station#3965: these six sentences are what a person reads after
-        pressing "Add task", and every one of them used to name the mechanism
+        pressing "Create", and every one of them used to name the mechanism
         instead of the outcome — "Starter correlation is NOT_VERIFIED",
         "dispatch is indeterminate", "retry state is corrupt". Each now leads
         with what happened to the reader's work, says plainly what we could
@@ -805,6 +837,7 @@ export function ProjectTasksSection({
               delivery={board.delivery}
               selectedLane={selectedLane}
               list={presentation === 'list'}
+              filtered={needsYou}
               projectBranch={
                 gitStatus?.isRepo ? branchName(gitStatus) : undefined
               }

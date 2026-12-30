@@ -183,7 +183,7 @@ describe('inbox rows for enveloped notifications (#2587)', () => {
       }),
     );
     await screen.findByText('off');
-    await screen.findByText('Agent notifications from this project muted');
+    await screen.findByText('Agent notifications from this project are muted.');
     expect(fetchPreferences).toHaveBeenCalledTimes(2);
     expect(patchPreferences).toHaveBeenCalledWith(
       { perProject: { 'proj-1': 'off' } },

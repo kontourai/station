@@ -19,6 +19,8 @@ import {
 export type { ACPConnectionRegistryEntry, ACPPublicRegistrySourceStatus };
 
 export interface ACPConnectionInfo {
+  /** Independent of the availability check. The operator can read the diagnosis. */
+  lastChatStartFailure?: { at: string; detail?: string };
   id: string;
   registryId?: string;
   installerId?: string;
@@ -264,7 +266,7 @@ export async function fetchUnregisteredACPConnections(): Promise<
 }
 
 /**
- * Retry check: re-probe a saved connection from its saved config and
+ * Connect again: re-probe a saved connection from its saved config and
  * register it when it connects. Answers its status (`probing` while a first
  * start continues on the server).
  */

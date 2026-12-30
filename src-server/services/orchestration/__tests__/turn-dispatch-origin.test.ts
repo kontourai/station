@@ -16,6 +16,7 @@ import type {
   ProviderSendTurnInput,
   ProviderTurnStartResult,
 } from '../../../providers/adapter-shape.js';
+import { LOCAL_OPERATOR_PRINCIPAL_ID } from '../../identity/principal-resolver.js';
 import { EventBus } from '../event-bus.js';
 import { EventStore } from '../event-store.js';
 import { OrchestrationService } from '../orchestration-service.js';
@@ -27,6 +28,8 @@ import { OrchestrationService } from '../orchestration-service.js';
  * the send, which is the case a late-only stamp would miss.
  */
 const makeTempDir = trackTempDirs();
+/** The person at their own Station: a coding engine starts for its owner. */
+const OWNER = { userId: LOCAL_OPERATOR_PRINCIPAL_ID };
 
 class EarlyStartAdapter extends GateTestAdapter {
   /** What the engine itself claims; Station must not believe it. */
@@ -81,10 +84,13 @@ async function boot() {
     dispatchOrigin?: TurnDispatchOrigin,
   ) => {
     const threadId = `thread-${randomUUID()}`;
-    await service.dispatch({
-      type: 'startSession',
-      input: { threadId, provider: 'claude' },
-    });
+    await service.dispatch(
+      {
+        type: 'startSession',
+        input: { threadId, provider: 'claude', metadata: { ...OWNER } },
+      },
+      OWNER,
+    );
     const accepted = (await service.dispatch(
       {
         type: 'sendTurn',

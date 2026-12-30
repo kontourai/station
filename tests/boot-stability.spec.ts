@@ -51,7 +51,7 @@ const ROUTES: {
   {
     name: 'home',
     path: '/',
-    ready: (page) => page.getByRole('heading', { name: 'Recent work' }),
+    ready: (page) => page.getByRole('heading', { name: 'Your projects' }),
   },
   {
     name: 'settings',
@@ -164,13 +164,16 @@ async function measureReopen(
     ? scaleBootDelays(REALISTIC_BOOT_DELAYS, 4)
     : REALISTIC_BOOT_DELAYS;
   await stageBootReads(page, [...(options.lateReads ?? []), ...delays]);
-  if (options.lateChunks) await delayAppChunks(page, options.lateChunks);
+  const delayed =
+    options.lateChunks && (await delayAppChunks(page, options.lateChunks));
   const stopFilmstrip = FILMSTRIP
     ? await startBootFilmstrip(page, info, label)
     : undefined;
   await page.goto(route.path);
   const report = await readBootStability(page);
   await expect(route.ready(page)).toBeVisible();
+  // A file with another name would be measured on time.
+  if (delayed) expect(delayed, 'files held back').not.toEqual([]);
   const filmstrip = await stopFilmstrip?.();
   const body = JSON.stringify({ label, filmstrip, ...report }, null, 1);
   writeFileSync(info.outputPath(`boot-${label}.json`), body);
@@ -316,7 +319,8 @@ test.describe('late side panels', () => {
     page,
   }, info) => {
     const report = await reopen(page, info, 'conversation', 1440, 'light', {
-      lateChunks: { name: /^ChatDock-/, delayMs: 800 },
+      // The file that holds Chat (`scripts/vite-start-packs.ts`).
+      lateChunks: { name: /^start-chat-/, delayMs: 800 },
     });
     // Until Chat's code arrives the region bar shows its own controls, whose
     // Expand button was 32px tall beside 28px neighbours: the header was 4px

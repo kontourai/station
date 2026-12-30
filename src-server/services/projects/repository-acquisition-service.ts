@@ -1,6 +1,15 @@
 import type { ChildProcess } from 'node:child_process';
 import { type Dir, mkdirSync } from 'node:fs';
-import { lstat, mkdtemp, opendir, realpath, rm } from 'node:fs/promises';
+import {
+  lstat,
+  mkdir,
+  mkdtemp,
+  opendir,
+  realpath,
+  rename,
+  rm,
+  rmdir,
+} from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { basename, isAbsolute, join, resolve } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
@@ -15,7 +24,9 @@ import { acquireFileMutationLockAsync } from '@kontourai/station-shared/lifecycl
 import { z } from 'zod/v3';
 import {
   execGit,
+  GitCloneIncomplete,
   isLocalGitSource,
+  readGitPresence,
   spawnCancellableGit,
 } from '../../utils/git-exec.js';
 import { createLogger } from '../../utils/logger.js';
@@ -25,6 +36,8 @@ import { JsonFileStore } from '../infra/json-store.js';
 import { readCheckoutRemotes } from './checkout-remote-reader.js';
 import { requireProjectRepository } from './git-read-repository.js';
 import { checkRepositoryConfig } from './git-repository-config.js';
+import { ProjectPlaceError, ProjectPlaces } from './project-places.js';
+import { stationsGitHubToolFor } from './stations-github-tool.js';
 
 const logger = createLogger({ name: 'repository-acquisitions' });
 const requestIdSchema = z.string().uuid();
@@ -42,6 +55,8 @@ export const repositoryAcquisitionRequestSchema = z
     sourceUrl: z.string().trim().min(1).max(2048),
     sourceRef: z.string().min(1).max(256).optional(),
     subdirectory: z.string().min(1).max(1024).optional(),
+    projectName: z.string().min(1).max(512).optional(),
+    parentDirectory: z.string().min(1).max(4096).optional(),
   })
   .strict();
 
@@ -59,9 +74,18 @@ const recordSchema = z
       .optional(),
     canonicalRemote: z.string().min(1).optional(),
     error: z.string().max(256).optional(),
+    cause: z.enum(['git-missing', 'github-sign-in']).optional(),
     interrupted: z.literal(true).optional(),
     cleanup: z.literal('pending').optional(),
     updatedAt: z.string().datetime(),
+  })
+  .strict();
+
+const placingSchema = z
+  .object({
+    attempt: z.number().int().positive(),
+    folder: z.string().refine(isAbsolute),
+    commit: z.string().regex(/^[a-f0-9]{40,64}$/),
   })
   .strict();
 
@@ -198,6 +222,18 @@ async function workingDirectory(
   return directory;
 }
 
+const attemptFolderName = (id: string, attempt: number) =>
+  `.station-clone-${id}-${attempt}`;
+
+/** `harbor-map` for `git@host:owner/harbor-map.git`. */
+function repositoryName(sourceUrl: string): string {
+  const last = sourceUrl
+    .replace(/[\\/]+$/, '')
+    .split(/[\\/:]/)
+    .pop();
+  return last?.replace(/\.git$/i, '') || 'repository';
+}
+
 /** Domain receipt owns clone outcome; Activity may project it but cannot replace it. */
 export class RepositoryAcquisitionService {
   private readonly root: string;
@@ -211,8 +247,44 @@ export class RepositoryAcquisitionService {
     private readonly projects: () => readonly {
       workingDirectory?: string;
     }[] = () => [],
+    private readonly places = new ProjectPlaces(homeDir, projects),
   ) {
     this.root = join(homeDir, 'repository-acquisitions');
+  }
+
+  /**
+   * Where an attempt clones to. Its own name, so that only what this attempt
+   * made is ever removed; a finished clone gets another one. Earlier clones
+   * lie beside their receipt.
+   */
+  private isAttemptFolder(id: string, attempt: number, path: string) {
+    return (
+      path === join(this.root, id, `checkout-${attempt}`) ||
+      (isAbsolute(path) && basename(path) === attemptFolderName(id, attempt))
+    );
+  }
+
+  /**
+   * Makes the empty folder an attempt clones to. What is made here is this
+   * attempt's, and its receipt lets it be removed again. A folder that was
+   * there before is not, so the attempt takes the next number instead.
+   */
+  private async makeAttemptFolder(parent: string, id: string, first: number) {
+    for (let attempt = first; ; attempt += 1) {
+      const checkoutPath = join(parent, attemptFolderName(id, attempt));
+      try {
+        await mkdir(checkoutPath);
+        return { attempt, checkoutPath };
+      } catch (error) {
+        if (
+          (error as NodeJS.ErrnoException).code !== 'EEXIST' ||
+          attempt - first >= 100
+        )
+          throw new RepositoryAcquisitionInputError(
+            new ProjectPlaceError('not-writable').message,
+          );
+      }
+    }
   }
 
   private store(id: string) {
@@ -289,6 +361,63 @@ export class RepositoryAcquisitionService {
     return { ...record, workingDirectory: source.workingDirectory };
   }
 
+  /** Where a finished clone was about to go, for when Station stops there. */
+  private placing(id: string) {
+    z.string().uuid().parse(id);
+    return new JsonFileStore<z.infer<typeof placingSchema> | null>(
+      join(this.root, id, 'placing.json'),
+      null,
+      { onCorruption: 'throw', durableAtomicWrite: true, maxReadBytes: 8192 },
+    );
+  }
+
+  /**
+   * Station stopped after a finished clone got its place and before that was
+   * noted: the clone is good, and the person may have opened it already. So it
+   * is finished here, never removed and never cloned again beside it.
+   */
+  private async finishPlacing(
+    record: RepositoryAcquisition,
+  ): Promise<RepositoryAcquisition | undefined> {
+    const placing = placingSchema
+      .nullable()
+      .parse(this.placing(record.request.requestId).read());
+    if (placing?.attempt !== record.attempt) return undefined;
+    const { folder, commit } = placing;
+    const moved = await lstat(record.checkoutPath).then(
+      () => false,
+      (error: unknown) => {
+        if (missingPath(error)) return true;
+        throw error;
+      },
+    );
+    if (!moved) {
+      // Only the name was claimed, by an empty folder.
+      if (process.platform !== 'win32') await rmdir(folder).catch(() => {});
+      return undefined;
+    }
+    const placed = { ...record, checkoutPath: folder };
+    const selectedDirectory = await workingDirectory(placed);
+    const remotes = await readCheckoutRemotes(folder, { env: OFFLINE_GIT_ENV });
+    if (
+      !record.canonicalRemote ||
+      !remotes.ok ||
+      !remotes.remotes.some(
+        (remote) =>
+          remote.name === 'origin' &&
+          normalizeGitOrigin(remote.url) === record.canonicalRemote,
+      )
+    )
+      return undefined;
+    return {
+      ...placed,
+      phase: 'ready',
+      workingDirectory: selectedDirectory,
+      resolvedCommit: commit,
+      updatedAt: new Date().toISOString(),
+    };
+  }
+
   private cancellation(id: string) {
     z.string().uuid().parse(id);
     return new JsonFileStore<{ cancelledAt: string } | null>(
@@ -355,15 +484,26 @@ export class RepositoryAcquisitionService {
 
   /** Both callers hold operation.mutation for the checkout's whole attempt. */
   private async removeOwnedCheckout(
-    id: string,
-    attempt: number,
+    {
+      request: { requestId: id },
+      attempt,
+      checkoutPath,
+    }: RepositoryAcquisition,
     assertCurrent: () => void,
   ): Promise<boolean> {
     requestIdSchema.parse(id);
-    if (!Number.isSafeInteger(attempt) || attempt < 1) return false;
+    if (
+      !Number.isSafeInteger(attempt) ||
+      attempt < 1 ||
+      !this.isAttemptFolder(id, attempt, checkoutPath)
+    )
+      return false;
     const rootReal = await realpath(this.root);
     const directory = join(rootReal, id);
-    const checkout = join(directory, `checkout-${attempt}`);
+    const elsewhere = basename(checkoutPath) === attemptFolderName(id, attempt);
+    const checkout = elsewhere
+      ? checkoutPath
+      : join(directory, `checkout-${attempt}`);
     const requestDir = await lstat(directory);
     if (
       !isOwnedRequestDirectory(requestDir, await realpath(directory), directory)
@@ -375,11 +515,7 @@ export class RepositoryAcquisitionService {
       throw error;
     });
     if (!checkoutDir) return true;
-    if (
-      checkoutDir.isSymbolicLink() ||
-      !checkoutDir.isDirectory() ||
-      !/^checkout-\d+$/.test(basename(checkout))
-    )
+    if (checkoutDir.isSymbolicLink() || !checkoutDir.isDirectory())
       return false;
 
     const release = await acquireFileMutationLockAsync(
@@ -436,11 +572,9 @@ export class RepositoryAcquisitionService {
     assertCurrent: () => void,
   ): Promise<void> {
     const id = record.request.requestId;
-    const removed = await this.removeOwnedCheckout(
-      id,
-      record.attempt,
-      assertCurrent,
-    ).catch(() => false);
+    const removed = await this.removeOwnedCheckout(record, assertCurrent).catch(
+      () => false,
+    );
     assertCurrent();
     if (!removed)
       logger.warn('Repository acquisition checkout cleanup is pending', {
@@ -489,8 +623,11 @@ export class RepositoryAcquisitionService {
         try {
           let record = this.get(id);
           if (record?.phase === 'acquiring') {
+            const placed = await this.finishPlacing(record).catch(
+              () => undefined,
+            );
             record = await this.publish(
-              {
+              placed ?? {
                 ...record,
                 phase: 'failed',
                 interrupted: true,
@@ -554,7 +691,9 @@ export class RepositoryAcquisitionService {
     validateSource(record.request);
     if (
       record.request.requestId !== id ||
-      record.checkoutPath !== join(this.root, id, `checkout-${record.attempt}`)
+      !(record.phase === 'ready'
+        ? isAbsolute(record.checkoutPath)
+        : this.isAttemptFolder(id, record.attempt, record.checkoutPath))
     ) {
       throw new Error(
         'Repository acquisition receipt does not match its owned directory.',
@@ -725,8 +864,19 @@ export class RepositoryAcquisitionService {
         (previous.phase === 'ready' || previous.phase === 'cancelled' || !retry)
       )
         return previous;
-      const attempt = (previous?.attempt ?? 0) + 1;
-      const checkoutPath = join(directory, `checkout-${attempt}`);
+      const parent = await this.places
+        .prepareParent(request.parentDirectory)
+        .catch((error: unknown) => {
+          throw error instanceof ProjectPlaceError
+            ? new RepositoryAcquisitionInputError(error.message)
+            : error;
+        });
+      assertCurrent();
+      const { attempt, checkoutPath } = await this.makeAttemptFolder(
+        parent,
+        request.requestId,
+        (previous?.attempt ?? 0) + 1,
+      );
       const canonicalRemote = normalizeGitOrigin(request.sourceUrl);
       const acquiring: RepositoryAcquisition = {
         schemaVersion: 1,
@@ -737,9 +887,26 @@ export class RepositoryAcquisitionService {
         ...(canonicalRemote ? { canonicalRemote } : {}),
         updatedAt: new Date().toISOString(),
       };
-      const admitted = await this.publish(acquiring, assertCurrent);
-      if (admitted.phase === 'cancelled') return admitted;
+      // Until the receipt names the folder, nothing else would remove it.
+      const forget = () => rmdir(checkoutPath).catch(() => {});
+      const admitted = await this.publish(acquiring, assertCurrent).catch(
+        async (error: unknown) => {
+          if (this.get(request.requestId)?.checkoutPath !== checkoutPath)
+            await forget();
+          throw error;
+        },
+      );
+      if (admitted.phase === 'cancelled') {
+        await forget();
+        return admitted;
+      }
       let ready: RepositoryAcquisition;
+      let visible: string | undefined;
+      // Back under the name its receipt has, which is the one that is removed.
+      const takeBack = async () => {
+        if (visible) await rename(visible, checkoutPath).catch(() => {});
+        visible = undefined;
+      };
       try {
         const args = [
           '-c',
@@ -752,6 +919,8 @@ export class RepositoryAcquisitionService {
         ];
         if (request.sourceRef) args.push('--branch', request.sourceRef);
         args.push('--', request.sourceUrl, checkoutPath);
+        const githubTool = await stationsGitHubToolFor(request.sourceUrl);
+        assertCurrent();
         const controller = new AbortController();
         const { child, completed } = spawnCancellableGit(
           args,
@@ -761,6 +930,7 @@ export class RepositoryAcquisitionService {
             timeout: 120000,
             hardening: {
               allowFileProtocol: isLocalGitSource(request.sourceUrl),
+              ...(githubTool ? { githubTool } : {}),
             },
           },
           controller.signal,
@@ -805,38 +975,81 @@ export class RepositoryAcquisitionService {
         );
         assertCurrent();
         if (!config.ok) throw new Error('Checkout configuration was refused.');
-        await execGit(['checkout', '--detach', commit, '--'], {
+        const offline = {
           assertCurrent,
           cwd: checkoutPath,
           timeout: 30000,
           // Acquisition materializes bytes; installed filters require separate setup consent.
           env: { ...OFFLINE_GIT_ENV },
-        });
+        };
+        // The clone is on the branch that was asked for, or the default one,
+        // which follows the remote's; a tag is on none. Its files are taken by
+        // commit, so it stays there, whatever the branch is called.
+        await execGit(['reset', '--hard', commit], offline);
         assertCurrent();
-        const selectedDirectory = await workingDirectory(acquiring);
+        await workingDirectory(acquiring);
         assertCurrent();
+        visible = await this.places.moveIn(
+          checkoutPath,
+          request.projectName ?? repositoryName(request.sourceUrl),
+          (folder) =>
+            this.placing(request.requestId).write({ attempt, folder, commit }),
+        );
+        const placed = { ...acquiring, checkoutPath: visible };
+        const selectedDirectory = await workingDirectory(placed);
+        if (request.parentDirectory)
+          this.places.remember(request.parentDirectory);
         ready = {
-          ...acquiring,
+          ...placed,
           phase: 'ready',
           workingDirectory: selectedDirectory,
           resolvedCommit: commit,
           canonicalRemote,
           updatedAt: new Date().toISOString(),
         };
-      } catch {
+      } catch (failure) {
+        await takeBack();
         // Keep the started-effect receipt uncertain until an authorized explicit retry.
         assertCurrent();
+        // The address is not at fault when there is no git to ask it with.
+        const gitMissing = (await readGitPresence()) === 'not_installed';
+        assertCurrent();
+        const cause = gitMissing
+          ? ('git-missing' as const)
+          : failure instanceof GitCloneIncomplete &&
+              failure.noSignInFor === 'github.com'
+            ? ('github-sign-in' as const)
+            : undefined;
         const failed: RepositoryAcquisition = {
           ...acquiring,
           phase: 'failed',
-          error:
-            'Repository acquisition failed. Check source access and the requested branch or tag, then try again.',
+          error: gitMissing
+            ? "Git isn't installed on the Station computer. Install it, then try again."
+            : cause
+              ? 'This repository needs a GitHub sign-in on the Station computer.'
+              : "Git couldn't copy this repository. Check the address, this computer's access to it, and the branch or tag, then try again.",
+          ...(cause ? { cause } : {}),
           updatedAt: new Date().toISOString(),
+          cleanup: 'pending',
         };
-        return await this.publish(failed, assertCurrent);
+        // Half a clone is no use to anybody, and it lies where people look.
+        await this.cleanCheckout(
+          await this.publish(failed, assertCurrent),
+          assertCurrent,
+        );
+        return this.get(request.requestId) ?? failed;
       }
       // A publication failure must preserve uncertainty about the completed clone.
-      return await this.publish(ready, assertCurrent);
+      try {
+        const published = await this.publish(ready, assertCurrent);
+        // Cancelled while it got its place.
+        if (published.phase === 'cancelled') await takeBack();
+        return published;
+      } catch (error) {
+        // Unless the receipt was written after all, it doesn't know the folder.
+        if (this.get(request.requestId)?.phase !== 'ready') await takeBack();
+        throw error;
+      }
     } finally {
       await release();
     }

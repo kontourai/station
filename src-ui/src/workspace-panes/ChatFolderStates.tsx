@@ -35,6 +35,17 @@ export function ChatFolderUnknown({
   );
 }
 
+/** In place of a tool whose chat runs on another computer. */
+export function ChatElsewhere() {
+  return (
+    <Empty
+      variant="compact"
+      label="This chat runs on another computer"
+      description="Its files are there too. To work with files here, open a chat that runs on this Station."
+    />
+  );
+}
+
 /**
  * In place of a tool whose chat worked in a separate copy that was removed.
  * Never the main folder instead: it is not where this chat worked. A disk that

@@ -228,7 +228,7 @@ describe('chatModelLabel (#3309)', () => {
   });
 
   test('an id the catalog has never heard of is prettified, never shown raw', () => {
-    expect(chatModelLabel('claude-opus-5[1m]', [])).toBe('Opus 5 (1M)');
+    expect(chatModelLabel('claude-opus-5[1m]', [])).toBe('Claude Opus 5 (1M)');
   });
 
   test('no reported model is null — not "Model not reported" in an identity row', () => {

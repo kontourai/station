@@ -27,6 +27,22 @@ import type { AcpSessionListing } from './acp-session-listing.js';
  * (`providers/adapters/acp-adapter.ts`), not by this class.
  */
 export class ACPManager {
+  // Availability probes and real chat launches are independent. Keep
+  // diagnostics out of getStatus(), which also feeds public events.
+  private readonly chatStartFailures = new Map<
+    string,
+    { at: string; detail: string }
+  >();
+
+  recordChatStart(id: string, failure?: { at: string; detail: string }): void {
+    if (failure) this.chatStartFailures.set(id, failure);
+    else this.chatStartFailures.delete(id);
+  }
+
+  lastChatStartFailure(id: string) {
+    return this.chatStartFailures.get(id);
+  }
+
   private probes = new Map<string, ACPProbe>();
   private configs = new Map<string, ACPConnectionConfig>();
   private periodicProbesStarted = false;
@@ -121,7 +137,7 @@ export class ACPManager {
   /**
    * The person signed this engine in: contact it now, and register a saved
    * one that never answered before, so its Agent is there without anybody
-   * pressing Retry check.
+   * pressing Connect again.
    */
   async contactAfterSignIn(config: ACPConnectionConfig): Promise<void> {
     const known = this.probes.get(config.id);
@@ -205,6 +221,7 @@ export class ACPManager {
   }
 
   async removeConnection(id: string): Promise<void> {
+    this.chatStartFailures.delete(id);
     this.continuing.delete(id);
     await removeACPManagerConnection({
       id,

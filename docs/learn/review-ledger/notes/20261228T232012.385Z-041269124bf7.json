@@ -1,0 +1,19 @@
+{
+  "revision": "67f461758f1e478102b3fb6a8fb63e69aabf4482",
+
+  "notes": [
+    {"path":"docs/guides/connections.md","note":"The Connections tests provide readiness, account and installation reads when Engines opens. The setup actions, provider checks and explicit confirmation steps are unchanged. The scripted GitHub account is signed out.","inputs":["docs/guides/connections.md","tests/connections-crud.spec.ts"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Reviewed Connections, guided setup and first launch coverage. The desktop breadcrumb and phone page both return to Engines. Tool titles include status. Only the delayed installer cases block service workers to hold the script. Restricted devices still show Copy command. These are browser fixtures and provide no live vendor qualification.","inputs":["docs/guides/e2e-coverage-matrix.md","tests/connections-crud.spec.ts"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"The provider detail and Engines walkthrough retains its scripted local provider and empty inventory. The new tool reads belong to the Connections tests and leave the capture and its caption unchanged.","inputs":["docs/learn/walkthroughs.md","tests/connections-crud.spec.ts"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Reviewed the mock routes for Engines and Git status. They do not enable a live connection or supply agent smoke evidence. The isolated runner still requires a single enabled engine.","inputs":["docs/reference/agent-smoke-confidence.md","tests/connections-crud.spec.ts"]},
+
+    {"path":"tests/AGENTS.md","note":"The shared connection helper now includes three explicit tool reads. Both consumers require GET, preserve the fixture audit and reject unexpected requests. The existing engine identity helpers retain their signatures.","inputs":["tests/AGENTS.md","tests/helpers/connection-fixtures.ts"]},
+
+    {"path":"docs/learn/media/connections-models.png","note":"Checked the saved image and its digest. The local provider detail still shows Ready, Retry check and its last check. The scripted Git and GitHub reads on the Engines page do not change the provider in this dated image.","inputs":["docs/learn/media/connections-models.png","tests/connections-crud.spec.ts"]},
+
+    {"path":"docs/learn/media/connections-tour.webm","note":"Checked the recording and its digest. It moves from Providers through the example provider to an empty Engines inventory. The new Station tool fixtures apply to separate tests. The tour ends before installation or sign-in.","inputs":["docs/learn/media/connections-tour.webm","tests/connections-crud.spec.ts"]}
+  ]
+}

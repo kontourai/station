@@ -87,7 +87,9 @@ after an ordinary tap inside it; Android offers it from the first long-press.
 
 **Open beside** reads the same page in a right-region tab for the current
 Station when that region is available. **Pin to Board** retains the page
-reference in the Session or Task Board. Reading a pin still requires access
+reference in the Session or Task Board. Changing a Session Board requires
+permission to change the chat. Changing a Task Board requires `edit` in its
+Project. Reading a pin still requires access
 to the page's Session. The `html-reply:` widget name prefix is reserved for
 these pins. **Keep in Task** copies the page bytes to the existing
 immutable Task output store and serves them as a download. These writes

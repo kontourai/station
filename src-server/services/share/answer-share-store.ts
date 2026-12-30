@@ -569,6 +569,39 @@ export class AnswerShareStore {
   }
 
   /**
+   * Ends every share of these Sessions' answers and drops its label. The
+   * tombstone stays, so a holder still hears that the share was withdrawn.
+   * Safe to repeat.
+   */
+  async forget(sessionIds: readonly string[]): Promise<void> {
+    const now = new Date(this.#now()).toISOString();
+    await this.#mutate((document) => {
+      const going = (share: StoredAnswerShare) =>
+        sessionIds.includes(share.sessionId) &&
+        (share.revokedAt === null || share.label !== null);
+      return {
+        result: undefined,
+        ...(document.shares.some(going)
+          ? {
+              next: {
+                schemaVersion: SCHEMA_VERSION,
+                shares: document.shares.map((share) =>
+                  going(share)
+                    ? {
+                        ...share,
+                        label: null,
+                        revokedAt: share.revokedAt ?? now,
+                      }
+                    : share,
+                ),
+              },
+            }
+          : {}),
+      };
+    });
+  }
+
+  /**
    * Serializes each complete state transition across Station processes. The
    * fresh read deliberately belongs inside this critical section: reading
    * before acquiring it would let a later mint overwrite a completed

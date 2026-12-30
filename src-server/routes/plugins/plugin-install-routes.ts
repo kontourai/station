@@ -5,6 +5,7 @@ import type {
   PluginComponent,
   PluginManifest,
 } from '@kontourai/station-contracts/plugin';
+import { isCanonicalPluginId } from '@kontourai/station-contracts/plugin';
 import type { ServerEventName } from '@kontourai/station-contracts/runtime-events';
 import { type Context, Hono } from 'hono';
 import type { ContentfulStatusCode } from 'hono/utils/http-status';
@@ -28,10 +29,21 @@ import { readPluginCatalogInstallationAsync } from '../../services/plugins/plugi
 import { settlePluginCommandEffectsForResponse } from '../../services/plugins/plugin-command-effects.js';
 import { scanPluginPromptFileSafety } from '../../services/plugins/plugin-command-skill-source.js';
 import {
+  computePluginContentDigest,
   findPluginContentLockCycleError,
   pluginContentLockCycleMessage,
 } from '../../services/plugins/plugin-content-integrity.js';
-import { resolveInstalledPluginRoot } from '../../services/plugins/plugin-incarnation.js';
+import {
+  type PluginFilesPutAside,
+  pluginFilesPutAside,
+  unfinishedPluginFolderChanges,
+} from '../../services/plugins/plugin-folder-change.js';
+import {
+  PluginChangeUnfinishedError,
+  PluginDataMissingError,
+  PluginFilesChangedError,
+  resolveInstalledPluginRoot,
+} from '../../services/plugins/plugin-incarnation.js';
 import { readPluginInstallAttributions } from '../../services/plugins/plugin-install-attribution.js';
 import {
   derivePluginConsentBasis,
@@ -42,6 +54,7 @@ import {
   capturePluginRegistryAcquisition,
   installPluginFromSource,
   type PluginInstallTransactionDeps,
+  pluginRemovalRevision,
   previewInstalledPluginRecovery,
   readPluginAgentDeclaredExecution,
   recoverInstalledPlugin,
@@ -66,6 +79,7 @@ import {
   requiredPermissionsForManifest,
 } from '../../services/plugins/plugin-permissions.js';
 import { listRetainedPluginBackups } from '../../services/plugins/plugin-recovery-inventory.js';
+import { logRefusedPluginChange } from '../../services/plugins/plugin-refusal-log.js';
 import { pluginInstallationGeneration } from '../../services/plugins/plugin-runtime-artifact.js';
 import {
   detectPluginConflicts,
@@ -106,6 +120,7 @@ import { capturePluginConfigurationMutation } from './plugin-configuration-activ
 import { pluginInstallTrustErrorResponse } from './plugin-install-trust-errors.js';
 import {
   attributeStationPluginInstall,
+  isStationPluginOperator,
   stationPluginOperatorOnly,
 } from './plugin-operator-authority.js';
 import { recordProposalCompletion } from './plugin-proposal-routes.js';
@@ -316,6 +331,41 @@ export function registerPluginInstallRoutes(
     return c.json(history);
   });
 
+  /**
+   * What a person's decision about a plugin is about, beside the list: a client
+   * from before these facts refuses a rejected row with a field it does not
+   * know, and with it the whole list.
+   */
+  type DecisionFacts = {
+    removal?: string;
+    changeUnconfirmed?: string;
+    dataFolder?: string;
+    installBlocked?: true;
+    filesPutAside?: PluginFilesPutAside;
+  };
+  const decisionFactsFor = (
+    name: string,
+    operator: boolean,
+  ): DecisionFacts | undefined => {
+    if (!isCanonicalPluginId(name)) return undefined;
+    const removal = pluginRemovalRevision(deps.packageMcpJournal, name);
+    const current = deps.packageMcpJournal?.currentInstallation(name);
+    if (!removal || current?.state !== 'observed') return undefined;
+    const hold = deps.packageMcpJournal!.retirementHold(current.installation);
+    const asks =
+      hold?.state === 'unproven' || hold?.state === 'possibly-running';
+    return {
+      removal,
+      ...(asks
+        ? {
+            changeUnconfirmed: hold.id,
+            // A path on this computer is the operator's to see.
+            ...(operator ? { dataFolder: projectHomeDir } : {}),
+          }
+        : {}),
+    };
+  };
+
   app.get('/', async (c) => {
     // #2067: resolve the caller first. An unattributable caller is refused
     // before the inventory scan below, not after it.
@@ -378,8 +428,18 @@ export function registerPluginInstallRoutes(
         }
       }
       const plugins = [];
+      const facts: Record<string, DecisionFacts> = {};
+      const operator = isStationPluginOperator(c.req.raw);
+      const unfinished = new Set(
+        unfinishedPluginFolderChanges(pluginsDir).map(({ plugin }) => plugin),
+      );
       const installAttribution = readPluginInstallAttributions(projectHomeDir);
       for (const entry of readEntries().values()) {
+        // Before the row is read, never after: if another Station replaces the
+        // plugin in between, the row's removal is refused instead of applied.
+        const fact = decisionFactsFor(entry.directoryName, operator);
+        if (fact) facts[entry.directoryName] = fact;
+        if (unfinished.has(entry.directoryName)) continue;
         if (entry.state === 'rejected') {
           plugins.push(rejectedInstalledPluginRecord(entry));
           continue;
@@ -390,7 +450,7 @@ export function registerPluginInstallRoutes(
             entry.directoryName,
             deps.packageMcpJournal,
           );
-          if (!catalog) throw new Error('Selected installation is unavailable');
+          if (!catalog) throw new PluginFilesChangedError();
           const manifest = catalog.manifest;
           const observation = gitObservations.get(entry.directoryName);
           const git =
@@ -417,6 +477,10 @@ export function registerPluginInstallRoutes(
             description: manifest.description,
             installationReadiness: catalog.readiness,
             ...(catalog.activationInFlight ? { activationInFlight: true } : {}),
+            ...(catalog.changeInterrupted ? { changeInterrupted: true } : {}),
+            ...(catalog.changeUnconfirmed
+              ? { changeUnconfirmed: catalog.changeUnconfirmed }
+              : {}),
             // The persisted receipt of the generation this observation bound;
             // a legacy or journal-less installation has no verified claim.
             registryTrust: pluginRegistryTrust(
@@ -479,6 +543,8 @@ export function registerPluginInstallRoutes(
           });
         } catch (error) {
           if (error instanceof PluginGrantsUnavailableError) throw error;
+          if (fact && error instanceof PluginDataMissingError)
+            fact.installBlocked = true;
           plugins.push(
             rejectedInstalledPluginRecord({
               state: 'rejected',
@@ -488,6 +554,23 @@ export function registerPluginInstallRoutes(
           );
         }
       }
+      // Also when nothing is in its place: without a row nobody would know.
+      for (const plugin of unfinished)
+        plugins.push(
+          rejectedInstalledPluginRecord({
+            state: 'rejected',
+            directoryName: plugin,
+            rejection: describePluginManifestRejection(
+              new PluginChangeUnfinishedError(),
+            ),
+          }),
+        );
+      // A path on this computer is the operator's to see.
+      if (operator)
+        for (const { name } of plugins) {
+          const filesPutAside = pluginFilesPutAside(pluginsDir, name);
+          if (filesPutAside) facts[name] = { ...facts[name], filesPutAside };
+        }
       let visible: Set<string>;
       try {
         visible = new Set(projectVisible(plugins.map((plugin) => plugin.name)));
@@ -509,8 +592,16 @@ export function registerPluginInstallRoutes(
           503,
         );
       }
+      const listed = plugins.filter((plugin) => visible.has(plugin.name));
+      const decided = listed.flatMap(({ name }) =>
+        Object.hasOwn(facts, name) ? [[name, facts[name]] as const] : [],
+      );
+      // Absent, not empty: a person who may not see any learns of none.
       return c.json({
-        plugins: plugins.filter((plugin) => visible.has(plugin.name)),
+        plugins: listed,
+        ...(decided.length > 0
+          ? { decisionFacts: Object.fromEntries(decided) }
+          : {}),
       });
     } catch (error) {
       if (error instanceof PluginGrantsUnavailableError)
@@ -773,7 +864,24 @@ export function registerPluginInstallRoutes(
           );
         }
         const conflicts = [
-          ...detectPluginConflicts(manifest, agentsDir, pluginsDir, logger),
+          ...detectPluginConflicts(
+            manifest,
+            agentsDir,
+            pluginsDir,
+            logger,
+            (plugin) =>
+              deps.packageMcpJournal?.currentInstallation(plugin).state ===
+                'observed' || existsSync(join(pluginsDir, plugin)),
+            (plugin) => {
+              const current =
+                deps.packageMcpJournal?.currentInstallation(plugin);
+              return (
+                current?.state === 'observed' &&
+                computePluginContentDigest(pluginsDir, plugin) !==
+                  current.installation.contentDigest
+              );
+            },
+          ),
           ...detectWorkspacePaneCatalogConflicts(manifest, projectHomeDir),
         ];
         const components: PluginComponent[] = [];
@@ -1351,6 +1459,7 @@ export function registerPluginInstallRoutes(
           409,
         );
       }
+      logRefusedPluginChange(logger, 'install', error, deps.packageMcpJournal);
       logger.error('Plugin install failed', { error: errorMessage(error) });
       return c.json({ success: false, error: errorMessage(error) }, 500);
     }

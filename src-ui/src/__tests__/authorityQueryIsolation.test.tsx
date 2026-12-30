@@ -31,6 +31,7 @@ import type { AuthorityObservation } from '@kontourai/station-contracts/authorit
 import { useUserLookup } from '@kontourai/station-sdk';
 import { StationHttpError } from '@kontourai/station-sdk/client';
 import {
+  focusManager,
   onlineManager,
   QueryClient,
   QueryClientProvider,
@@ -53,6 +54,10 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 // under test is the real one.
 import { _getApiBase } from '../../../packages/sdk/src/api-core';
 import {
+  phoneObservation,
+  waitingDeviceReply,
+} from '../../../tests/helpers/waiting-device';
+import {
   ApiBaseProvider,
   useHostRequestAuthorityScope,
 } from '../contexts/ApiBaseContext';
@@ -73,6 +78,7 @@ import {
   transcriptWindowCacheKey,
   writeTranscriptWindow,
 } from '../hooks/orchestration/transcriptWindowCache';
+import { publishStationReachability } from '../hooks/useOwnFailure';
 import { confirmedPerson } from '../lib/accessDoubt';
 import {
   AUTHORITY_CACHE_KEY_PREFIX,
@@ -1973,6 +1979,164 @@ describe('authority query isolation (real provider tree, mocked wire)', () => {
     );
     expect(persistKeys).toEqual([authorityPersistenceKey(NS_A)]);
     unmount();
+  });
+
+  function waitingDeviceClock() {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+    const intervals = vi.spyOn(window, 'setInterval');
+    return {
+      // Verification can finish before the waiting probe's import resolves.
+      async waitForStart() {
+        await vi.waitFor(() =>
+          expect(intervals).toHaveBeenCalledWith(expect.any(Function), 5000),
+        );
+        intervals.mockClear();
+      },
+      restore() {
+        intervals.mockRestore();
+        vi.useRealTimers();
+      },
+    };
+  }
+
+  it.each(['human:local:operator', 'human:tailscale-serve:ben@example.test'])(
+    'an open waiting page reads Projects as %s without focus or a reload, then stops checking',
+    async (principal) => {
+      let confirmed = false;
+      stubFetch(async (url) => {
+        if (!url.endsWith('/api/projects'))
+          return new Response(null, { status: 404 });
+        return confirmed
+          ? listResponse([{ slug: 'notes', name: 'Notes' }])
+          : Response.json(waitingDeviceReply.body, {
+              status: waitingDeviceReply.status,
+            });
+      });
+      const harness = createHarness();
+      harness.mountReloadProbe = true;
+      harness.observationPlan.set('default', async () =>
+        phoneObservation(confirmed ? principal : undefined),
+      );
+      const clock = waitingDeviceClock();
+      const tick = async () =>
+        act(async () => {
+          await vi.advanceTimersByTimeAsync(5000);
+        });
+      const { unmount } = renderTree(harness);
+      const projects = () =>
+        screen.getByTestId('reload-probe').getAttribute('data-reload');
+      try {
+        await waitFor(() => expect(projects()).toBe('error'));
+        await clock.waitForStart();
+        const client = harness.activeClient;
+        const reads = harness.observationCalls.length;
+        const visibility = vi
+          .spyOn(document, 'hidden', 'get')
+          .mockReturnValue(true);
+        await tick();
+        visibility.mockRestore();
+        act(() => publishStationReachability(false));
+        await tick();
+        expect(harness.observationCalls).toHaveLength(reads);
+        act(() => publishStationReachability(true));
+        await clock.waitForStart();
+        await tick();
+        expect(harness.observationCalls).toHaveLength(reads + 1);
+        expect(harness.activeClient).toBe(client);
+        confirmed = true;
+        await tick();
+        await waitFor(() => expect(projects()).toContain('Notes'));
+        expect(probe().getAttribute('data-namespace')).toBe(
+          buildAuthorityNamespace(phoneObservation(principal)),
+        );
+        const settled = harness.observationCalls.length;
+        await tick();
+        expect(harness.observationCalls).toHaveLength(settled);
+      } finally {
+        unmount();
+        publishStationReachability(true);
+        clock.restore();
+      }
+    },
+  );
+
+  it('a waiting page stops checking when the credential is refused', async () => {
+    const harness = createHarness();
+    let signedOut = false;
+    harness.observationPlan.set('default', async () => {
+      if (signedOut) throw UNAUTHORIZED;
+      return phoneObservation();
+    });
+    const clock = waitingDeviceClock();
+    const { unmount } = renderTree(harness);
+    try {
+      await waitFor(() =>
+        expect(probe().getAttribute('data-status')).toBe('verified'),
+      );
+      await clock.waitForStart();
+      signedOut = true;
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(5000);
+      });
+      await waitFor(() =>
+        expect(probe().getAttribute('data-refused')).toBe('true'),
+      );
+      expect(probe().getAttribute('data-namespace')).toBe('');
+      expect(probe().getAttribute('data-status')).toBe('unavailable');
+      expect(
+        (Probe as unknown as { reobserve?: () => void }).reobserve,
+      ).toBeUndefined();
+      const reads = harness.observationCalls.length;
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(15000);
+      });
+      expect(harness.observationCalls).toHaveLength(reads);
+    } finally {
+      unmount();
+      clock.restore();
+    }
+  });
+
+  it('returning to the same phone after confirmation reads Projects under the owner', async () => {
+    let confirmed = false;
+    stubFetch(async (url) => {
+      if (!url.endsWith('/api/projects'))
+        return new Response(null, { status: 404 });
+      return confirmed
+        ? listResponse([{ slug: 'notes', name: 'Notes' }])
+        : Response.json(waitingDeviceReply.body, {
+            status: waitingDeviceReply.status,
+          });
+    });
+    const harness = createHarness();
+    harness.observationPlan.set('default', async () => OBS_DEFAULT);
+    harness.mountReloadProbe = true;
+    const { unmount } = renderTree(harness);
+    const { id, url } = await addHome('homea');
+    harness.observationPlan.set(url, async () =>
+      phoneObservation(confirmed ? 'human:local:operator' : undefined),
+    );
+    await switchTo(id);
+    const projects = () =>
+      screen.getByTestId('reload-probe').getAttribute('data-reload');
+    await waitFor(() =>
+      expect(probe().getAttribute('data-namespace')).toBe(
+        buildAuthorityNamespace(phoneObservation()),
+      ),
+    );
+    await waitFor(() => expect(projects()).toBe('error'));
+    try {
+      focusManager.setFocused(false);
+      confirmed = true;
+      await act(async () => focusManager.setFocused(true));
+      await waitFor(() => expect(projects()).toContain('Notes'));
+      expect(probe().getAttribute('data-namespace')).toBe(
+        buildAuthorityNamespace(phoneObservation('human:local:operator')),
+      );
+    } finally {
+      unmount();
+      focusManager.setFocused(undefined);
+    }
   });
 
   it('a real scoped Project read restores across a fresh activation without refetch (stable data identity)', async () => {

@@ -22,8 +22,17 @@ const CONFIRMED_PREFIX = '["env=';
 
 type Observation = NonNullable<AuthorityPersistenceContextValue['observation']>;
 
-function personKey({ environmentId, principal }: Observation): string {
+/** The one name of a person at a Station, for every unsent text. */
+export function personKey({ environmentId, principal }: Observation): string {
   return `env=${environmentId}|person=${principal.id}`;
+}
+
+/** The person this Station confirmed, and the Station; else undefined. */
+export function useConfirmedPerson(): string | undefined {
+  const { status, observation } = useAuthorityPersistence();
+  return status === 'verified' && observation
+    ? personKey(observation)
+    : undefined;
 }
 
 /**

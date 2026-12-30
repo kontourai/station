@@ -1,0 +1,11 @@
+{
+  "revision": "10367aa8802e0daf8290bbc0d4901aff4fdf870a",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"TerminalSessions still owns project and binding scope. The installer now ignores reports from a disposed terminal service. No module or route moved.","inputs":["docs/architecture/module-map.md","src-server/services/terminal/terminal-sessions.ts"]},
+
+    {"path":"docs/design/terminal.md","note":"The supervisor retains its PTY while a core detaches. The retiring installation observer no longer treats losing that view as proof of process exit. Interactive terminal behavior and journal ownership stay the same.","inputs":["docs/design/terminal.md","src-server/services/terminal/terminal-sessions.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked the guided setup contract against the restart test. A running installer is rediscovered with a new number. The old Stop request is rejected and the new one ends the same process.","inputs":["docs/reference/api.md","src-server/services/terminal/terminal-sessions.ts"]}
+  ]
+}

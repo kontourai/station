@@ -85,25 +85,6 @@ export function SystemServices({ apiBase }: { apiBase: string }) {
             )}
           </section>
           <section className="system-tab__card">
-            <h2>Developer services</h2>
-            {status.developerServices?.length ? (
-              <ul className="system-services__list">
-                {status.developerServices.map((service) => (
-                  <li key={service.id}>
-                    <strong>{service.name}</strong>
-                    <span>{service.state.replaceAll('_', ' ')}</span>
-                    <small>{service.detail}</small>
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <Empty
-                variant="compact"
-                label="Developer service observations not reported"
-              />
-            )}
-          </section>
-          <section className="system-tab__card">
             <h2>Engine connection status</h2>
             {status.acp?.connections.length ? (
               <ul className="system-services__list">

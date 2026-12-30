@@ -44,7 +44,6 @@ import {
 import {
   CLIENT_PROTOCOL_HEADER_CAPABILITY,
   PAIRING_SCOPE_ACCESS_MANAGE,
-  PAIRING_SCOPE_APPROVAL_FULL_ACCESS,
   pairingScopeIncludes,
 } from '@kontourai/station-contracts/environment-security';
 import {
@@ -82,6 +81,7 @@ import type { CredentialMintKind } from '../../security/runtime-request-security
 import { sleep } from '../../utils/sleep.js';
 import { principalForDeviceBinding } from '../access/device-binding-principal.js';
 import { StationGroupsService } from '../access/station-groups-service.js';
+import { isOperatorPrincipal } from '../identity/principal-kinds.js';
 import { DevicePairingService } from './device-pairing-service.js';
 import {
   identityToRestore,
@@ -260,6 +260,9 @@ function isPeerEnrollmentMutation({
  * The private record never belongs in an HTTP response; use getPublicHandshake
  * for remote discovery and verifyCredential at the authorization boundary.
  */
+/** Whether whoever work is for may still start something here. */
+export type AccessState = 'stands' | 'waits' | 'ended';
+
 export class EnvironmentSecurityService {
   readonly #homeDir: string;
   readonly #securityDir: string;
@@ -308,12 +311,12 @@ export class EnvironmentSecurityService {
   #capScope = (device: PairedDevice): string => {
     if (!device.principalBinding || device.kind === 'delegation')
       return device.scope;
-    return capScopeToGroup(
-      device.scope,
-      this.#groups.groupOf(
-        principalForDeviceBinding(device.principalBinding).id,
-      ),
-    );
+    const { id } = principalForDeviceBinding(device.principalBinding);
+    // A login the operator answered "It's mine" for is in no group: neither is
+    // a token that still carries it.
+    if (this.#devicePairingService?.isOperatorOwnedPrincipalId(id))
+      return device.scope;
+    return capScopeToGroup(device.scope, this.#groups.groupOf(id));
   };
 
   /**
@@ -353,6 +356,11 @@ export class EnvironmentSecurityService {
     return this.#groups.assignments();
   }
 
+  /** See `StationGroupsService.knownAssignments`. */
+  knownGroupAssignments() {
+    return this.#groups.knownAssignments();
+  }
+
   /** #3557: puts a person in a group (operator only; the route checks). */
   async assignGroup(
     principalId: string,
@@ -360,13 +368,21 @@ export class EnvironmentSecurityService {
     expectedGroup?: StationGroup,
     assertCurrent?: () => void,
   ): Promise<void> {
-    await this.#groups.assign(principalId, group, expectedGroup, assertCurrent);
+    await this.#groups.assign(
+      principalId,
+      group,
+      expectedGroup,
+      assertCurrent,
+      (id) => this.devicePairing.noteWhoIsHere(id),
+    );
   }
 
   async initialize(): Promise<EnvironmentSecurityRecord> {
     await this.#ensureSecurityDirectory();
+    let newHome = false;
     const record = await this.#withExclusiveLock(async () => {
       const recordExists = existsSync(this.#recordPath);
+      newHome = !recordExists;
       const current = recordExists
         ? this.#readRecord()
         : createRecord(identityToRestore(this.#homeDir));
@@ -379,6 +395,7 @@ export class EnvironmentSecurityService {
     this.#devicePairingService ??= new DevicePairingService({
       homeDir: this.#homeDir,
       environmentId: record.environmentId,
+      newHome,
       now: this.#now,
       capScope: this.#capScope,
       ownerDeviceStanding: !this.#hosted,
@@ -402,7 +419,8 @@ export class EnvironmentSecurityService {
   }
 
   async rotateCredential(): Promise<EnvironmentSecurityRecord> {
-    await this.#ensureSecurityDirectory();
+    // Without an identity there is nothing to change, so nothing is created.
+    this.#assertExistingSecurityDirectory();
     return this.#withExclusiveLock(async () => {
       const current = this.#readRecord();
       const rotated = createRecord(current.environmentId);
@@ -412,7 +430,7 @@ export class EnvironmentSecurityService {
   }
 
   async resetEnvironment(): Promise<EnvironmentSecurityRecord> {
-    await this.#ensureSecurityDirectory();
+    this.#assertExistingSecurityDirectory();
     return this.#withExclusiveLock(async () => {
       // A reset is explicit, but still refuses to overwrite corrupt state.
       const current = this.#readRecord();
@@ -473,14 +491,20 @@ export class EnvironmentSecurityService {
    * Web Push subscription routes require this — not verifyCredential — to
    * enforce that only a paired device can subscribe.
    */
-  /** #1796: whether a paired device still holds `approval:full-access`. */
+  /**
+   * #1796: whether a paired device may still give full access, as
+   * `mayGrantFullAccess` answers when it is chosen
+   * (`DevicePairingService.deviceMayGiveFullAccess`).
+   */
   deviceHoldsFullAccess(deviceId: string): boolean {
     return (
-      this.#devicePairingService?.deviceHoldsScope(
-        deviceId,
-        PAIRING_SCOPE_APPROVAL_FULL_ACCESS,
-      ) ?? false
+      this.#devicePairingService?.deviceMayGiveFullAccess(deviceId) ?? false
     );
+  }
+
+  /** `DevicePairingService.onlyOwnersSoFar`. */
+  onlyOwnersSoFar(): boolean {
+    return this.#devicePairingService?.onlyOwnersSoFar() ?? false;
   }
 
   /**
@@ -490,18 +514,54 @@ export class EnvironmentSecurityService {
    * requires, read from the route table rather than restated here. One tied
    * to an account also needs it current: enabled, and not signed out
    * everywhere at or after `since` (when the message was queued).
+   *
+   * `null`: it waits for the owner's answer. So does everything left behind
+   * under a login while this computer's own isn't known; whoever writes
+   * `inPerson` goes on meanwhile.
    */
-  deviceMaySendChat(credentialId: string, since?: number): boolean {
+  deviceMaySendChat(
+    credentialId: string,
+    since?: number,
+    inPerson = false,
+  ): boolean | null {
     const required = requiredPairingScope('POST', '/api/orchestration/chat');
-    return (
-      required !== undefined &&
-      (this.#devicePairingService?.credentialHoldsScope(
-        credentialId,
-        required,
-        since,
-      ) ??
-        false)
-    );
+    const pairing = this.#devicePairingService;
+    if (!required || !pairing) return false;
+    const access = pairing.credentialScopeAccess(credentialId, required, since);
+    if (access !== true) return access;
+    if (!inPerson && pairing.waitsForOwnLogin(credentialId)) return null;
+    if (pairing.deviceOwner(credentialId)?.kind !== 'unconfirmed') return true;
+    // A pending answer holds the entry. Once somebody else is named,
+    // the message the device queued as the operator cannot be sent.
+    return pairing.isOpenPrincipalId(`human:device:${credentialId}`)
+      ? null
+      : false;
+  }
+
+  /**
+   * Whether the connected Station or device a recorded principal id names may
+   * still start something here, by the question a queued message is asked:
+   * nothing goes on by itself that couldn't be sent. `waits`: nobody can say
+   * yet, because the owner hasn't answered for it or the list of devices was
+   * lost. A guest account ends when the owner disables its sign-in, and a login
+   * that is somebody else's when nothing of theirs has access any more.
+   * `undefined`: a login nobody has answered for, or a current account.
+   */
+  accessState(principalId: string): AccessState | undefined {
+    const id = /^(?:station|human:device):(.+)$/u.exec(principalId)?.[1];
+    const pairing = this.#devicePairingService;
+    if (!pairing) return undefined;
+    if (id === undefined) {
+      if (pairing.isDisabledAccount(principalId)) return 'ended';
+      const required = requiredPairingScope('POST', '/api/orchestration/chat');
+      return required && pairing.anothersLoginAccess(principalId, required);
+    }
+    const may = this.deviceMaySendChat(id);
+    if (may !== false) return may ? 'stands' : 'waits';
+    return pairing.deviceListLost &&
+      !pairing.listDevices().some((device) => device.id === id)
+      ? 'waits'
+      : 'ended';
   }
 
   canSharePersonalConversation(requesterId: string, ownerId: string): boolean {
@@ -580,6 +640,19 @@ export class EnvironmentSecurityService {
   credentialHasOwnerStanding(candidate: string): boolean {
     return (
       this.#devicePairingService?.credentialHasOwnerStanding(candidate) ?? false
+    );
+  }
+
+  /** See `DevicePairingService.scopeGivesOwnerStanding`. */
+  scopeGivesOwnerStanding(scope: string): boolean {
+    return this.#devicePairingService?.scopeGivesOwnerStanding(scope) ?? false;
+  }
+
+  /** See `DevicePairingService.isOperatorOwnedPrincipalId`. */
+  isOperatorOwnedPrincipalId(principalId: string): boolean {
+    return (
+      this.#devicePairingService?.isOperatorOwnedPrincipalId(principalId) ??
+      isOperatorPrincipal(principalId)
     );
   }
 

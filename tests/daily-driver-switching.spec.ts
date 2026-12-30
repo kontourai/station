@@ -6,6 +6,7 @@ import {
   CONVERSATION_HANDOFF_CARRIED_FIELDS,
   CONVERSATION_HANDOFF_DISCLOSURE_LABELS,
   CONVERSATION_HANDOFF_RESET_FIELDS,
+  type ConversationInboxEntry,
 } from '@kontourai/station-contracts/orchestration';
 import { buildThreadUsageTree } from '@kontourai/station-shared/thread-usage-tree';
 import { expect, type Page, type TestInfo } from '@playwright/test';
@@ -206,7 +207,7 @@ test.describe('daily-driver mid-conversation switching (station#3307)', () => {
       },
     ]);
     await openChat(page, SWITCH_CONVERSATION);
-    const textarea = page.locator('textarea[placeholder*="Type a message"]');
+    const textarea = page.locator('textarea[placeholder*="Write a message"]');
     await expect(textarea).toBeVisible({ timeout: 15_000 });
     const transcript = transcriptLocator(page);
 
@@ -365,7 +366,7 @@ test.describe('daily-driver mid-conversation switching (station#3307)', () => {
       },
     ]);
     await openChat(page, SWITCH_CONVERSATION);
-    const textarea = page.locator('textarea[placeholder*="Type a message"]');
+    const textarea = page.locator('textarea[placeholder*="Write a message"]');
     const deliverReceipt = () =>
       page.evaluate(() =>
         (window as Window & { deliverReceipt?: () => void }).deliverReceipt?.(),
@@ -539,7 +540,7 @@ test.describe('daily-driver mid-conversation switching (station#3307)', () => {
       return shell;
     };
     const composer = (page: Page) =>
-      page.locator('textarea[placeholder*="Type a message"]');
+      page.locator('textarea[placeholder*="Write a message"]');
 
     async function picture(page: Page, testInfo: TestInfo, name: string) {
       const directory = process.env.STATION_UI_EVIDENCE_DIR;
@@ -605,11 +606,11 @@ test.describe('daily-driver mid-conversation switching (station#3307)', () => {
       await expect(said).toHaveCount(0);
       await send(2, 'And on Saturday?', SONNET);
       await expect(said).toHaveText([
-        'Asked for Opus 5.6, Sonnet 5.6 answered',
+        'Asked for Claude Opus 5.6, Claude Sonnet 5.6 answered',
       ]);
       await send(3, 'And on Sunday?', SONNET);
       await expect(said).toHaveText([
-        'Asked for Opus 5.6, Sonnet 5.6 answered',
+        'Asked for Claude Opus 5.6, Claude Sonnet 5.6 answered',
       ]);
       await picture(page, testInfo, 'answered');
     });
@@ -644,13 +645,147 @@ test.describe('daily-driver mid-conversation switching (station#3307)', () => {
       );
       await openChat(page, SWITCH_CONVERSATION);
       const gone = page.getByText(
-        'Opus 4.1 is no longer offered. Using Sonnet 5.6.',
+        'Claude Opus 4.1 is no longer offered. Using Claude Sonnet 5.6.',
       );
       await expect(gone).toBeVisible({ timeout: 15_000 });
       await picture(page, testInfo, 'gone');
       await page.reload();
       await expect(gone).toBeVisible({ timeout: 15_000 });
     });
+  });
+
+  test('a queue held on a gone model says so, keeps new messages behind it, and goes on with one pick', async ({
+    page,
+  }, testInfo) => {
+    const entry = (
+      key: string,
+      message: string,
+      patch: Partial<ConversationInboxEntry>,
+    ): ConversationInboxEntry => ({
+      conversationId: SWITCH_CONVERSATION,
+      clientTurnId: key,
+      kind: 'follow-up',
+      ownedByCaller: true,
+      state: 'queued',
+      message,
+      createdAt: '2026-08-18T12:00:02.000Z',
+      updatedAt: '2026-08-18T12:00:02.000Z',
+      ...patch,
+    });
+    const gone = 'claude-opus-4-1';
+    let queue = [
+      entry('one', 'List the tide times for Friday.', {
+        position: 1,
+        model: gone,
+        heldModel: gone,
+      }),
+      entry('two', 'Then compare them with Saturday.', {
+        position: 2,
+        model: gone,
+      }),
+      entry('three', 'Write both up for the harbour notice.', {
+        position: 3,
+        model: 'claude-haiku-5-5',
+      }),
+    ];
+    const answers: unknown[] = [];
+    await seedDailyDriverShell(page, {
+      agents: [
+        {
+          ...SHELL_AGENTS[0]!,
+          defaultModel: 'claude-sonnet-5-6',
+          models: [
+            { id: 'claude-sonnet-5-6', name: 'Claude Sonnet 5.6' },
+            { id: 'claude-haiku-5-5', name: 'Claude Haiku 5.5' },
+          ],
+        },
+        SHELL_AGENTS[1]!,
+      ],
+      conversations: SHELL_CONVERSATIONS,
+      queued: (id) => (id === SWITCH_CONVERSATION ? queue : []),
+      extraRoutes: async (path, route) => {
+        if (
+          route.request().method() !== 'POST' ||
+          !path.endsWith(`/conversations/${SWITCH_CONVERSATION}/inbox`)
+        )
+          return false;
+        answers.push(route.request().postDataJSON());
+        queue = [];
+        await route.fulfill({ json: { success: true } });
+        return true;
+      },
+    });
+    await seedDailyDriverChats(page, [
+      {
+        conversationId: SWITCH_CONVERSATION,
+        agentSlug: 'claude',
+        connectionId: 'claude',
+        title: 'Harbour tides',
+      },
+    ]);
+    await openChat(page, SWITCH_CONVERSATION);
+    // The chat's status says it, and leads to the same list as the count in
+    // the message box.
+    const status = page.getByRole('button', {
+      name: '3 messages waiting. Opus 4.1 is no longer offered. Choose a model',
+    });
+    const count = page.getByRole('button', { name: 'Waiting · 3' });
+    const list = page.getByRole('dialog', { name: 'Waiting messages' });
+    const question = list.getByRole('group', {
+      name: 'Opus 4.1 is no longer offered. Which model should answer?',
+    });
+    const all = list.getByRole('button', { name: 'Use for all 3' });
+    await expect(status).toBeVisible({ timeout: 15_000 });
+    const directory = process.env.STATION_UI_EVIDENCE_DIR;
+    if (directory) mkdirSync(directory, { recursive: true });
+    const shot = async (file: string) => {
+      const image = await page.screenshot({
+        path: testInfo.outputPath(file),
+        animations: 'disabled',
+      });
+      if (directory) writeFileSync(join(directory, file), image);
+    };
+    for (const width of [1440, 390])
+      for (const theme of ['dark', 'light'] as const) {
+        await page.setViewportSize({ width, height: width < 769 ? 844 : 900 });
+        await page.emulateMedia({ colorScheme: theme });
+        const box = page.locator('.chat-input__capsule').last();
+        const place = await box.boundingBox();
+        await expect(status).toBeInViewport({ ratio: 1 });
+        await shot(`held-${width}-${theme}.png`);
+        for (const way of [status, count]) {
+          await way.click();
+          await expect(question).toBeVisible();
+          await expect(all).toBeInViewport({ ratio: 1 });
+          await expect(list.getByRole('radio').first()).toBeChecked();
+          if (way === status) await shot(`held-list-${width}-${theme}.png`);
+          await page.keyboard.press('Escape');
+          await expect(list).toHaveCount(0);
+        }
+        // Looking changes nothing, and the box to write in never moved.
+        expect(await box.boundingBox()).toEqual(place);
+        expect(answers).toEqual([]);
+      }
+    await page.reload();
+    await status.click({ timeout: 15_000 });
+    for (const control of [
+      all,
+      list.getByRole('button', { name: 'Only the first' }),
+    ])
+      expect((await control.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    await list.getByRole('radio', { name: 'Haiku 5.5' }).click();
+    await all.click();
+    await expect(list).toHaveCount(0);
+    await expect(status).toHaveCount(0);
+    expect(answers).toEqual([
+      {
+        kind: 'choose-model',
+        key: 'one',
+        held: gone,
+        model: 'claude-haiku-5-5',
+        all: true,
+      },
+    ]);
   });
 
   test.describe('first-use Fork', () => {
@@ -696,7 +831,7 @@ test.describe('daily-driver mid-conversation switching (station#3307)', () => {
           forkRequests.push(request.url());
       });
       await openChat(page, FORK_CONVERSATION);
-      const textarea = page.locator('textarea[placeholder*="Type a message"]');
+      const textarea = page.locator('textarea[placeholder*="Write a message"]');
       await closeRunSetup(page);
       await textarea.fill('Parent branch prompt.');
       await closeRunSetup(page);
@@ -811,7 +946,7 @@ test.describe('daily-driver mid-conversation switching (station#3307)', () => {
       },
     ]);
     await openChat(page, FORK_CONVERSATION);
-    const textarea = page.locator('textarea[placeholder*="Type a message"]');
+    const textarea = page.locator('textarea[placeholder*="Write a message"]');
     await closeRunSetup(page);
     await textarea.fill('Parent branch prompt.');
     await closeRunSetup(page);
@@ -945,7 +1080,7 @@ test.describe('daily-driver mid-conversation switching (station#3307)', () => {
       },
     ]);
     await openChat(page, FORK_CONVERSATION);
-    const textarea = page.locator('textarea[placeholder*="Type a message"]');
+    const textarea = page.locator('textarea[placeholder*="Write a message"]');
     await closeRunSetup(page);
     await textarea.fill('Cross-engine parent.');
     await closeRunSetup(page);
@@ -1245,8 +1380,30 @@ test.describe('daily-driver mid-conversation switching (station#3307)', () => {
       conversations: SHELL_CONVERSATIONS.map((conversation) => ({
         ...conversation,
       })),
+      // With Chat workspace, Details' Work reads the chat's inventory; this
+      // journey is about Setup, so Work shows its unavailable state.
+      workspaceInventoryUnavailable: true,
       extraRoutes: async (path, route) => {
         const method = route.request().method();
+        // Setup's Account row, for an operator (`engineAccountUsageSchema`).
+        if (
+          path === '/api/connections/agent/claude/account-usage' &&
+          method === 'GET'
+        ) {
+          await route.fulfill({
+            json: {
+              success: true,
+              data: {
+                status: 'ok',
+                fetchedAt: '2026-12-05T10:00:00.000Z',
+                planLabel: 'Team',
+                windows: [{ id: 'weekly', label: 'Weekly', usedPercent: 27 }],
+                exhausted: false,
+              },
+            },
+          });
+          return true;
+        }
         if (
           path ===
             `/api/orchestration/conversations/${HANDOFF_CONVERSATION}/usage-tree` &&
@@ -1367,7 +1524,7 @@ test.describe('daily-driver mid-conversation switching (station#3307)', () => {
       },
     ]);
     await openChat(page, HANDOFF_CONVERSATION);
-    const composer = page.getByPlaceholder(/^Type a message/);
+    const composer = page.getByPlaceholder(/^Write a message/);
     await composer.fill('Review the migration plan.');
     await composer.press('Enter');
     await expect.poll(() => shell.executionRequests.length).toBe(1);
@@ -1420,7 +1577,11 @@ test.describe('daily-driver mid-conversation switching (station#3307)', () => {
       .getByRole('button', { name: 'Close turn browser' })
       .click();
 
-    await more.click();
+    // With Chat workspace, New chat from here is the answer's own row (N-14);
+    // the chat menu keeps only the palette's "New chat from latest answer".
+    const answer = page.getByRole('button', { name: 'More answer actions' });
+    await answer.last().hover();
+    await answer.last().click();
     await page.getByRole('menuitem', { name: 'New chat from here' }).click();
     const fork = page.getByRole('dialog', { name: 'Fork from here' });
     await expect(fork).toBeVisible();
@@ -1450,14 +1611,15 @@ test.describe('daily-driver mid-conversation switching (station#3307)', () => {
     await (await openMenuItem('Reopen')).click();
     await more.click();
     await page.getByRole('menuitem', { name: 'Details' }).click();
-    const details = page.getByRole('dialog', { name: 'This chat' });
+    const details = page.getByRole('dialog', { name: 'Details' });
     const setup = details.getByRole('button', { name: 'Setup', exact: true });
-    await expect(setup).toHaveAttribute('aria-expanded', 'true');
-    await setup.press('Space');
+    // Details opens short; unfolding Setup is remembered on this device.
     await expect(setup).toHaveAttribute('aria-expanded', 'false');
     await expect(
-      details.getByText('Agent and model', { exact: true }),
+      details.getByRole('button', { name: 'Change model' }),
     ).toBeHidden();
+    await setup.press('Space');
+    await expect(setup).toHaveAttribute('aria-expanded', 'true');
     await expect(
       details.getByRole('button', { name: 'Usage', exact: true }),
     ).toBeVisible();
@@ -1466,9 +1628,9 @@ test.describe('daily-driver mid-conversation switching (station#3307)', () => {
     ).toBeVisible();
     await reloadWithResolution();
     await (await openMenuItem('Details')).click();
-    await expect(setup).toHaveAttribute('aria-expanded', 'false');
-    await setup.click();
-    await details.getByRole('button', { name: 'Switch agent…' }).click();
+    await expect(setup).toHaveAttribute('aria-expanded', 'true');
+    // Setup's Model row opens the model picker (Runs on › Model).
+    await details.getByRole('button', { name: 'Change model' }).click();
     const picker = modelPicker(page);
     await expect(
       picker.getByRole('button', { name: 'Claude Runtime' }),
@@ -1482,9 +1644,13 @@ test.describe('daily-driver mid-conversation switching (station#3307)', () => {
     });
     await expect(modelTrigger).toBeFocused();
 
+    // With Chat workspace, the chat menu's Switch agent opens the Switch
+    // agent dialog; the composer's model control opens the picker below.
     await (await openMenuItem('Switch agent…')).click();
-    await expect(picker).toBeVisible();
-    await picker.press('Escape');
+    const switchAgent = page.getByRole('dialog', { name: /Switch agent/ });
+    await expect(switchAgent).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(switchAgent).toBeHidden();
 
     const chooseCodex = async () => {
       await picker
@@ -1587,7 +1753,7 @@ test.describe('daily-driver mid-conversation switching (station#3307)', () => {
         },
       ]);
       await openChat(page, RESEND_CONVERSATION);
-      const textarea = page.locator('textarea[placeholder*="Type a message"]');
+      const textarea = page.locator('textarea[placeholder*="Write a message"]');
       const transcript = transcriptLocator(page);
       await textarea.fill('First prompt.');
       await textarea.press('Enter');

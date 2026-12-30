@@ -19,12 +19,20 @@ import { seedDeveloperPreview } from './helpers/developer-previews';
 import { foregroundMessageReceiptEnvelope } from './helpers/execution-receipt';
 import { rejectUnexpectedFixtureRequest, test } from './helpers/fixture-audit';
 import {
+  LAZY_BOUNDARY_ERROR_SELECTOR,
+  ROUTE_PENDING_STATUS_NAME,
+  SETTLED_ERROR_STATE_SELECTOR,
+  waitForRouteViewTarget,
+} from './helpers/route-view-readiness';
+import {
   SHELL_FIXTURE_ENVIRONMENT_ID,
   shellAuthorityObservation,
 } from './helpers/station-shell-fixtures';
 import { MIN_TOUCH_TARGET_PX } from './helpers/touch-target';
 
 const stamp = '2026-12-08T12:00:00.000Z';
+/** The bell with the fixture's approval, question and failed chat. */
+const BELL_3 = 'Inbox, 3 need you, including a failure';
 const longFailureTitle =
   'Investigate the intermittent deploy verification failure in the staging release pipeline';
 const longFailureReason =
@@ -171,7 +179,7 @@ async function fixture(
       },
     }),
   );
-  await page.route('**/api/attention', (route) =>
+  await page.route('**/api/attention*', (route) =>
     route.fulfill({
       json: {
         success: true,
@@ -408,9 +416,41 @@ function holdFixtureResponse() {
   return { promise, release };
 }
 
+const STARTUP = '.station-startup-frame';
+
+/**
+ * Opens an address and waits until the app has started and drawn it. The start
+ * is no part of what these cases check, and takes longer than one expectation
+ * may on a busy computer. An error the page draws ends the wait at once.
+ */
+async function openPage(
+  page: Page,
+  address: string,
+  target = page.locator('.inbox-page'),
+) {
+  await page.goto(address);
+  await waitForRouteViewTarget(
+    {
+      viewName: address,
+      target,
+      failures: [
+        page.getByRole('main').locator(SETTLED_ERROR_STATE_SELECTOR),
+        page.locator(LAZY_BOUNDARY_ERROR_SELECTOR),
+      ],
+      pending: [
+        page.locator(STARTUP),
+        page.getByRole('status', { name: ROUTE_PENDING_STATUS_NAME }),
+      ],
+    },
+    // A share of the case's own time, so this wait can say what it saw.
+    test.info().timeout / 2,
+  );
+  await page.locator(STARTUP).waitFor({ state: 'detached' });
+}
+
 async function capture(page: Page, testInfo: TestInfo, name: string) {
   const directory = process.env.STATION_INBOX_SCREENSHOT_DIR;
-  await expect(page.locator('.station-startup-frame')).toHaveCount(0);
+  await expect(page.locator(STARTUP)).toHaveCount(0);
   await page.screenshot({
     path: testInfo.outputPath(`${name}.png`),
     animations: 'disabled',
@@ -422,58 +462,6 @@ async function capture(page: Page, testInfo: TestInfo, name: string) {
       join(directory, `${name}.png`),
     );
   }
-}
-
-/** The Inbox page: a list of notifications beside the one it shows. */
-function inboxPage(page: Page) {
-  return page.locator('.notification-inbox');
-}
-
-function inboxTab(page: Page, name: string | RegExp) {
-  return page
-    .getByRole('tablist', { name: 'Notification views' })
-    .getByRole(
-      'tab',
-      typeof name === 'string' ? { name, exact: true } : { name },
-    );
-}
-
-/** A row in the Inbox list, named by its title. */
-function inboxRow(page: Page, title: string | RegExp) {
-  return inboxPage(page).getByRole(
-    'button',
-    typeof title === 'string' ? { name: title, exact: true } : { name: title },
-  );
-}
-
-function inboxDetails(page: Page) {
-  return page.getByRole('region', { name: 'Notification details' });
-}
-
-/** Opens a row's details; a phone shows them in place of the list. */
-async function openInboxRow(page: Page, title: string | RegExp) {
-  await inboxRow(page, title).click();
-  const details = inboxDetails(page);
-  await expect(details).toBeVisible();
-  // A phone slides the details sheet in; measure only after it settles.
-  await details.evaluate((node) =>
-    Promise.all(
-      document
-        .getAnimations()
-        .filter((animation) => {
-          const target = (animation.effect as KeyframeEffect | null)?.target;
-          return target instanceof Element && target.contains(node);
-        })
-        .map((animation) => animation.finished),
-    ),
-  );
-  return details;
-}
-
-/** Returns to the list from a row's details on a phone; a no-op when wide. */
-async function backToInboxList(page: Page) {
-  const back = page.getByRole('button', { name: /Back to list/ });
-  if (await back.isVisible()) await back.click();
 }
 
 async function viewportWidth(locator: Locator) {
@@ -497,23 +485,17 @@ for (const width of [1440, 390]) {
         const { decisions, replies } = await fixture(page, {
           settleApproval: true,
         });
-        await page.goto('/notifications?category=approval-request');
+        await openPage(page, '/notifications?category=approval-request');
         await expect(page).toHaveURL(/\/inbox$/);
-        const inbox = inboxPage(page);
+        const inbox = page.locator('.inbox-page');
         await expect(
-          page.getByRole('heading', { name: 'Notifications', level: 1 }),
+          page.getByRole('heading', { name: 'Inbox', level: 1 }),
         ).toBeVisible();
-        // Needs attention counts the two requests and the failed update.
-        await expect(inboxTab(page, /^Needs attention\s*3$/)).toHaveAttribute(
-          'aria-selected',
-          'true',
-        );
-        await expect(inboxRow(page, 'Check the report changes')).toHaveCount(1);
-        let details = await openInboxRow(page, 'Check the report changes');
-        await expect(details.getByText(command)).toBeVisible();
-        await backToInboxList(page);
-        details = await openInboxRow(page, 'Which report should I compare?');
-        const replyInput = details.getByRole('textbox', { name: 'Message' });
+        await expect(
+          inbox.getByRole('heading', { name: 'Needs you 3' }),
+        ).toBeVisible();
+        await expect(inbox.getByText(command)).toBeVisible();
+        const replyInput = inbox.getByRole('textbox', { name: 'Message' });
         await expect(replyInput).toBeEnabled();
         await expect(
           inbox.getByRole('button', { name: /^Agent & model/ }),
@@ -531,32 +513,37 @@ for (const width of [1440, 390]) {
             document.documentElement.style.removeProperty('--st-font-scale'),
           );
         }
-        await backToInboxList(page);
-        await inboxTab(page, 'All').click();
-        details = await openInboxRow(page, 'Report outline');
         await expect(
-          details.getByRole('link', { name: 'Open chat' }),
-        ).toBeVisible();
-        await backToInboxList(page);
-        await inboxTab(page, /^Needs attention/).click();
-        await page
-          .getByRole('button', { name: 'Filters', exact: true })
-          .click();
+          inbox.getByText('Check the report changes', { exact: true }),
+        ).toHaveCount(1);
         await expect(
-          inbox.getByRole('button', { name: 'Project, All projects' }),
+          inbox
+            .locator('.finished-row')
+            .filter({ hasText: 'Report outline' })
+            .getByRole('link'),
         ).toBeVisible();
-        await page
-          .getByRole('button', { name: 'Filters', exact: true })
-          .click();
+        const filter = inbox.getByRole('button', { name: /^Project/ });
+        await filter.click();
+        await expect(
+          page.getByRole('menuitemradio', { name: 'All projects' }),
+        ).toBeChecked();
+        await page.keyboard.press('Escape');
+        await expect(filter).toBeFocused();
+        const failure = inbox
+          .locator('.need-row')
+          .filter({ hasText: 'Weekly summary' });
+        await expect(
+          failure.getByRole('button', { name: 'See why: Weekly summary' }),
+        ).toBeVisible();
         const geometry = await viewportWidth(inbox);
         expect(geometry.scroll).toBeLessThanOrEqual(geometry.client + 1);
         await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
         await capture(page, testInfo, `inbox-${width}-${theme}`);
 
-        await page.getByRole('button', { name: 'Inbox, 2 need you' }).click();
+        await page.getByRole('button', { name: BELL_3 }).click();
         const bell = page.locator('.notification-history');
         await expect(
-          bell.getByRole('heading', { name: 'Needs you · 2' }),
+          bell.getByRole('heading', { name: 'Needs you · 3' }),
         ).toBeVisible();
         await expect(bell.getByText(command)).toBeVisible();
         const bellReply = bell.getByRole('textbox', { name: 'Message' });
@@ -567,7 +554,7 @@ for (const width of [1440, 390]) {
         ).toBeVisible();
         if (width === 390) {
           await expect(
-            page.getByRole('dialog', { name: 'Needs you · 2' }),
+            page.getByRole('dialog', { name: 'Needs you · 3' }),
           ).toBeVisible();
           const approval = bell
             .locator('article')
@@ -613,10 +600,12 @@ for (const width of [1440, 390]) {
         await bell.getByRole('button', { name: 'Allow once' }).click();
         await settledRead;
         await expect(
-          bell.getByRole('heading', { name: 'Needs you · 1' }),
+          bell.getByRole('heading', { name: 'Needs you · 2' }),
         ).toBeVisible();
         await expect(
-          page.getByRole('button', { name: 'Inbox, 1 needs you' }),
+          page.getByRole('button', {
+            name: 'Inbox, 2 need you, including a failure',
+          }),
         ).toBeAttached();
         const decided = requests.nth(approvalIndex);
         await expect(decided.getByText('Allowed once.')).toBeVisible();
@@ -627,14 +616,14 @@ for (const width of [1440, 390]) {
         await expect(
           bell.getByRole('button', { name: 'Allow once' }),
         ).toHaveCount(0);
-        // The page keeps one row for the failed update.
+        const pageNeeds = inbox.getByRole('region', {
+          name: /^Needs you/,
+          includeHidden: true,
+        });
+        await expect(pageNeeds.getByText('Weekly summary')).toHaveCount(1);
         await expect(
-          inbox.getByRole('button', {
-            name: 'Weekly summary',
-            exact: true,
-            includeHidden: true,
-          }),
-        ).toHaveCount(1);
+          pageNeeds.getByText('Check the report changes', { exact: true }),
+        ).toHaveCount(0);
         await capture(page, testInfo, `bell-confirmed-${width}-${theme}`);
         expect(decisions).toEqual([
           expect.objectContaining({
@@ -657,7 +646,11 @@ for (const width of [1440, 390]) {
         await expect(page).toHaveURL(/\/inbox$/);
         await bell.getByRole('button', { name: 'Close inbox' }).click();
         await expect(bell).toHaveCount(0);
-        await page.getByRole('button', { name: 'Inbox, 1 needs you' }).click();
+        await page
+          .getByRole('button', {
+            name: 'Inbox, 2 need you, including a failure',
+          })
+          .click();
         await expect(bell.getByText('Answer sent.')).toBeVisible();
         await expect(bell.getByText('Weekly summary')).toHaveCount(1);
         await expect(
@@ -668,6 +661,8 @@ for (const width of [1440, 390]) {
           bell.getByText('Check the report changes', { exact: true }),
         ).toHaveCount(0);
         await bell.getByRole('button', { name: 'Close inbox' }).click();
+        // A phone has the settings in the top bar's own menu.
+        if (width === 390) return;
         await page
           .getByRole('button', { name: 'Notification settings' })
           .click();
@@ -682,10 +677,8 @@ for (const width of [1440, 390]) {
         page,
       }, testInfo) => {
         await fixture(page, { empty: true });
-        await page.goto('/inbox');
-        await expect(
-          inboxPage(page).getByText('Nothing needs your attention'),
-        ).toBeVisible();
+        await openPage(page, '/inbox');
+        await expect(page.getByText('Nothing needs you')).toBeVisible();
         await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
         await capture(page, testInfo, `inbox-empty-${width}-${theme}`);
         await page.getByRole('button', { name: 'Inbox', exact: true }).click();
@@ -733,59 +726,45 @@ for (const width of [1440, 390]) {
               },
             }),
         );
-        await page.goto('/inbox');
-        await inboxTab(page, 'All').click();
-        const updates = await openInboxRow(page, 'Weekly summary');
+        await openPage(page, '/inbox');
+        const needs = page.getByRole('region', { name: 'Needs you 1' });
+        const finished = page.getByRole('region', { name: /^Finished/ });
         await expect(
-          updates.getByRole('button', {
-            name: 'Sign in to Codex',
-            exact: true,
-          }),
+          needs.getByRole('button', { name: 'Sign in to Codex', exact: true }),
         ).toBeVisible();
-        await backToInboxList(page);
-        const delivery = await openInboxRow(page, 'Report outline');
-        await expect(
-          delivery.getByText('Last message may not have arrived'),
-        ).toBeVisible();
-        const check = delivery.getByRole('button', {
-          name: 'Check delivery in Report outline',
-        });
-        await check.scrollIntoViewIfNeeded();
-        await expect(check).toBeInViewport();
+        // Station finds out by itself, so the line has nothing to press.
+        const settling = finished.getByText(
+          'Making sure your last message arrived…',
+        );
+        await settling.scrollIntoViewIfNeeded();
+        await expect(settling).toBeInViewport();
         await capture(page, testInfo, `inbox-updates-${width}-${theme}`);
-        await backToInboxList(page);
 
-        await inboxPage(page)
-          .getByRole('button', { name: 'Mark all done' })
-          .click();
+        await finished.getByRole('button', { name: 'Mark all done' }).click();
+        await expect(finished.getByText('Report outline')).toHaveCount(0);
         const notices = page.getByTestId('toast-stack');
-        await expect(notices.getByText('2 updates marked done')).toBeVisible();
+        await expect(notices.getByText('Marking 1 update done…')).toBeVisible();
         const undo = notices.getByRole('button', { name: 'Undo', exact: true });
-        if (width === 390) {
-          await page
-            .getByRole('button', { name: 'Notification settings' })
-            .click({ trial: true });
-        }
+        // The offer covers nothing that can be pressed.
+        await needs
+          .getByRole('button', { name: 'Sign in to Codex', exact: true })
+          .click({ trial: true });
+        // Its time stops while the pointer is on it, however slow the rest is.
+        await notices.getByText('Marking 1 update done…').hover();
         await capture(page, testInfo, `inbox-undo-${width}-${theme}`);
         await undo.click();
-        await expect(
-          (await openInboxRow(page, 'Weekly summary')).getByRole('button', {
-            name: 'Sign in to Codex',
-            exact: true,
-          }),
-        ).toBeVisible();
+        await expect(finished.getByText('Report outline')).toBeVisible();
 
-        await page.getByRole('button', { name: 'Inbox', exact: true }).click();
+        await page.getByRole('button', { name: /^Inbox, 1 needs you/ }).click();
         const bell = page.locator('.notification-history');
-        await bell.getByRole('button', { name: 'Mark updates done' }).click();
+        await bell.getByRole('button', { name: 'Mark these done' }).click();
         await expect(
-          bell.getByText('Marked done', { exact: true }),
-        ).toHaveCount(2);
+          bell.getByText('Marking done…', { exact: true }),
+        ).toHaveCount(1);
+        await bell.getByText('Marking done…', { exact: true }).hover();
         await capture(page, testInfo, `bell-undo-${width}-${theme}`);
-        await bell
-          .getByRole('button', { name: 'Undo', exact: true })
-          .first()
-          .click();
+        await bell.getByRole('button', { name: 'Undo', exact: true }).click();
+        await expect(bell.getByText('Report outline')).toBeVisible();
         await expect(
           bell.getByRole('button', { name: 'Sign in to Codex', exact: true }),
         ).toBeVisible();
@@ -795,8 +774,8 @@ for (const width of [1440, 390]) {
         page,
       }, testInfo) => {
         await fixture(page, { command: longCommand });
-        await page.goto('/inbox');
-        const inbox = await openInboxRow(page, 'Check the report changes');
+        await openPage(page, '/inbox');
+        const inbox = page.locator('.inbox-page');
         await expect(
           inbox.getByRole('button', { name: 'Show all', exact: true }),
         ).toBeInViewport();
@@ -804,8 +783,7 @@ for (const width of [1440, 390]) {
           inbox.getByRole('button', { name: 'Allow once' }),
         ).toBeDisabled();
         await capture(page, testInfo, `inbox-clamped-${width}-${theme}`);
-        await backToInboxList(page);
-        await page.getByRole('button', { name: 'Inbox, 2 need you' }).click();
+        await page.getByRole('button', { name: BELL_3 }).click();
         const bell = page.locator('.notification-history');
         await expect(
           bell.getByRole('button', { name: 'Show all', exact: true }),
@@ -823,8 +801,9 @@ for (const width of [1440, 390]) {
           empty: true,
           additionalItems: [pausedFeedback(true)],
         });
-        await page.goto('/inbox');
-        const updates = await openInboxRow(page, 'Report checks paused');
+        await openPage(page, '/inbox');
+        const updates = page.getByRole('region', { name: 'Needs you 1' });
+        await expect(updates.getByText('Report checks paused')).toBeVisible();
         await expect(
           updates.getByRole('button', { name: 'Send again' }),
         ).toBeVisible();
@@ -851,8 +830,8 @@ for (const width of [1440, 390]) {
             empty: true,
             additionalItems: [pausedFeedback(false)],
           });
-          await page.goto('/inbox');
-          const updates = await openInboxRow(page, 'Shared checks paused');
+          await openPage(page, '/inbox');
+          const updates = page.getByRole('region', { name: 'Needs you 1' });
           await expect(
             updates.getByRole('link', { name: 'Open chat' }),
           ).toHaveAttribute('href', '/?chat=reader-chat');
@@ -887,15 +866,11 @@ for (const width of [1440, 390]) {
               : route.fulfill({ json: { success: true, data: [] } });
           },
         );
-        await page.goto('/inbox');
-        const inbox = inboxPage(page);
+        await openPage(page, '/inbox');
+        const inbox = page.locator('.inbox-page');
         const bell = page.locator('.notification-history');
-        // Activity waits on the held notifications read.
-        await inboxTab(page, 'Activity').click();
         try {
-          await expect(
-            inbox.getByRole('status', { name: 'Loading list' }),
-          ).toBeVisible();
+          await expect(inbox.getByLabel('Loading finished work')).toBeVisible();
           await capture(page, testInfo, `inbox-loading-${width}-${theme}`);
           await page
             .getByRole('button', { name: 'Inbox', exact: true })
@@ -913,15 +888,19 @@ for (const width of [1440, 390]) {
         await expect(bellRetry).toBeVisible();
         await capture(page, testInfo, `bell-failure-${width}-${theme}`);
         await bell.getByRole('button', { name: 'Close inbox' }).click();
-        await expect(inbox.getByText("Couldn't load activity")).toBeVisible();
+        await expect(inbox.getByText("Couldn't load the inbox")).toBeVisible();
         await expect(
           inbox.getByRole('button', { name: 'Retry' }),
         ).toBeVisible();
-        await expect(inbox.getByText('No activity yet')).toHaveCount(0);
+        await expect(inbox.getByText('Finished work lands here.')).toHaveCount(
+          0,
+        );
         await capture(page, testInfo, `inbox-failure-${width}-${theme}`);
         failed = false;
         await inbox.getByRole('button', { name: 'Retry' }).click();
-        await expect(inbox.getByText('No activity yet')).toBeVisible();
+        await expect(
+          inbox.getByText('Finished work lands here.'),
+        ).toBeVisible();
       });
 
       test('captures filtered empty, Snoozed, and the bell overflow count', async ({
@@ -943,26 +922,28 @@ for (const width of [1440, 390]) {
             },
           ],
         });
-        await page.goto('/inbox');
+        await openPage(page, '/inbox');
         await page.getByRole('button', { name: 'Inbox, 5 need you' }).click();
         const bell = page.locator('.notification-history');
         await expect(bell.getByText('Showing 3 of 5')).toBeInViewport();
         await capture(page, testInfo, `bell-overflow-${width}-${theme}`);
         await bell.getByRole('button', { name: 'Close inbox' }).click();
-        const search = inboxPage(page).getByRole('textbox', {
-          name: 'Search notifications…',
-        });
-        await search.fill('Unmatched report title');
+        await openPage(page, '/inbox?project=sample');
         await expect(
-          inboxPage(page).getByText(
-            'Nothing in notifications matches “Unmatched report title”',
-          ),
+          page.getByText('Nothing in this project needs you'),
+        ).toBeVisible();
+        await expect(
+          page.getByRole('button', { name: 'Show all', exact: true }),
         ).toBeVisible();
         await capture(page, testInfo, `inbox-filtered-empty-${width}-${theme}`);
-        await search.fill('');
+        await page
+          .getByRole('button', { name: 'Show all', exact: true })
+          .click();
 
-        // Snoozed requests are listed apart, below the list, each with Wake now.
-        const snoozed = page.getByRole('region', { name: 'Snoozed · 2' });
+        const snoozed = page
+          .locator('.inbox-page__folded')
+          .filter({ hasText: 'snoozed' });
+        await page.getByRole('button', { name: '2 snoozed' }).click();
         await expect(
           snoozed.getByRole('button', { name: 'Wake now' }),
         ).toHaveCount(2);
@@ -1011,13 +992,11 @@ for (const width of [1440, 390]) {
         }
         await expect(page.getByText(/Couldn't wake it/)).toBeVisible();
         await weekly.getByRole('button', { name: 'Wake now' }).click();
-        const remaining = page.getByRole('region', { name: 'Snoozed · 1' });
         await expect(
-          remaining.getByText('Review monthly digest'),
+          page.getByRole('button', { name: '1 snoozed' }),
         ).toBeVisible();
-        await expect(remaining.getByText('Review weekly digest')).toHaveCount(
-          0,
-        );
+        await expect(snoozed.getByText('Review monthly digest')).toBeVisible();
+        await expect(snoozed.getByText('Review weekly digest')).toHaveCount(0);
         expect(attempts).toBe(2);
       });
     });
@@ -1027,7 +1006,7 @@ for (const width of [1440, 390]) {
 test.describe('phone Inbox swipe actions', () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
 
-  test('Snooze and Mark done stay separated inside a short update', async ({
+  test('Snooze and Mark done stay separated inside a finished row', async ({
     page,
   }) => {
     const title = 'Weekly report available';
@@ -1048,10 +1027,8 @@ test.describe('phone Inbox swipe actions', () => {
         },
       ],
     });
-    await page.goto('/inbox');
-    await page.getByRole('tab', { name: /^Activity/ }).tap();
-    await page.getByRole('button', { name: title }).tap();
-    const detail = page.getByRole('region', { name: 'Notification details' });
+    await openPage(page, '/inbox');
+    const detail = page.getByRole('region', { name: /^Finished/ });
     const heading = detail.getByText(title);
     await heading.tap({ trial: true });
     const box = await heading.boundingBox();
@@ -1087,8 +1064,10 @@ test.describe('phone Inbox swipe actions', () => {
           .map((animation) => animation.finished),
       );
     });
+    // The row's own words have moved aside; the actions stand in their place.
     const row = await detail
-      .locator('.notification-history__row')
+      .locator('.swipe-row')
+      .filter({ hasText: title })
       .boundingBox();
     const first = await snooze.boundingBox();
     const second = await done.boundingBox();
@@ -1109,7 +1088,7 @@ test.describe('phone Inbox swipe actions', () => {
   });
 });
 
-test('phone: a snoozed approval link focuses its row, wakes the request and keeps its copy out of Updates', async ({
+test('phone: a snoozed approval link focuses its row, wakes the request and keeps its copy out of Finished', async ({
   page,
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
@@ -1146,29 +1125,27 @@ test('phone: a snoozed approval link focuses its row, wakes the request and keep
   });
 
   const link = '/inbox?approval=digest-5';
-  await page.goto(link);
-  // The snoozed request is listed apart, below the list, and focused.
+  await openPage(page, link);
   const row = page
-    .getByRole('region', { name: 'Snoozed · 1' })
+    .locator('.inbox-page__folded')
     .getByRole('listitem')
     .filter({ hasText: title });
   await expect(row).toBeFocused();
   await expect(row.getByRole('button', { name: 'Wake now' })).toBeEnabled();
   await expect(page.getByText(copyTitle, { exact: true })).toHaveCount(0);
 
-  // All lists the update, never the snoozed request or its stored copy.
-  await inboxTab(page, 'All').click();
-  await expect(inboxRow(page, 'Report outline')).toBeVisible();
+  // Without the link the entry waits behind its line, and is nowhere else.
+  await openPage(page, '/inbox');
+  await expect(page.getByText('Report outline')).toBeVisible();
+  await expect(page.getByRole('button', { name: '1 snoozed' })).toBeVisible();
   await expect(page.getByText(copyTitle, { exact: true })).toHaveCount(0);
-  await expect(inboxRow(page, title)).toHaveCount(0);
+  await expect(page.getByText(title, { exact: true })).toHaveCount(0);
 
-  await page.goto(link);
+  await openPage(page, link);
   await expect(row).toBeFocused();
   await row.getByRole('button', { name: 'Wake now' }).click();
-  // Awake, it is the linked request again.
-  await expect(
-    inboxDetails(page).getByText(title, { exact: true }),
-  ).toBeVisible();
+  const awake = page.getByTestId('attention-item').filter({ hasText: title });
+  await expect(awake).toBeFocused();
   await expect(page.getByText(copyTitle, { exact: true })).toHaveCount(0);
 });
 
@@ -1201,15 +1178,14 @@ test('phone: a cold live approval link focuses the matching row after startup', 
     ],
   });
 
-  // An old link's tab and query no longer hide the request it names.
-  await page.goto('/inbox?tab=snoozed&approval=digest-5&q=unrelated');
+  await openPage(page, '/inbox?approval=digest-5');
   await expect(
-    inboxDetails(page).getByText(title, { exact: true }),
-  ).toBeVisible();
+    page.getByTestId('attention-item').filter({ hasText: title }),
+  ).toBeFocused();
   await expect(page.getByText('Stored live approval')).toHaveCount(0);
 });
 
-test('phone: an expired approval stays out of Updates and its Snoozed link reports unavailability during a partial read', async ({
+test('phone: an expired approval stays out of Finished and its link reports unavailability during a partial read', async ({
   page,
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
@@ -1227,7 +1203,7 @@ test('phone: an expired approval stays out of Updates and its Snoozed link repor
     empty: true,
     additionalNotifications: [expiredApproval, doneUpdate],
   });
-  await page.route('**/api/attention', (route) => {
+  await page.route('**/api/attention*', (route) => {
     if (route.request().method() !== 'GET')
       return rejectUnexpectedFixtureRequest(route);
     return route.fulfill({
@@ -1249,10 +1225,9 @@ test('phone: an expired approval stays out of Updates and its Snoozed link repor
     });
   });
 
-  await page.goto('/inbox');
-  const inbox = inboxPage(page);
-  await inboxTab(page, 'All').click();
-  await expect(inboxRow(page, 'Report outline')).toBeVisible();
+  await openPage(page, '/inbox');
+  const inbox = page.locator('.inbox-page');
+  await expect(inbox.getByText('Report outline')).toBeVisible();
   await expect(inbox.getByText(expiredApproval.title)).toHaveCount(0);
 
   const trigger = page.getByRole('button', { name: 'Inbox', exact: true });
@@ -1264,13 +1239,13 @@ test('phone: an expired approval stays out of Updates and its Snoozed link repor
   await expect(bell.getByText('Report outline')).toBeVisible();
   await expect(bell.getByText(expiredApproval.title)).toHaveCount(0);
 
-  await page.goto('/inbox?approval=expired-approval');
+  await openPage(page, '/inbox?approval=expired-approval');
   await expect(
     inbox.getByText('That approval request is no longer available.'),
   ).toBeVisible();
-  await expect(
-    inbox.getByText(/sample \(Review sessions unreadable\)/),
-  ).toBeVisible();
+  await expect(inbox.getByRole('alert')).toContainText(
+    'sample (Review sessions unreadable)',
+  );
   await expect(inbox.getByText(expiredApproval.title)).toHaveCount(0);
   await expect(inbox.getByRole('button', { name: 'Allow once' })).toHaveCount(
     0,
@@ -1316,7 +1291,7 @@ test('the closed bell counts from attention and an expired mirror never controls
     if (request.url().endsWith('/notifications?inbox=1'))
       inboxReads.push(request.url());
   });
-  await page.goto('/automations');
+  await openPage(page, '/automations', page.getByRole('banner'));
   await expect(page.locator('.notification-history')).toHaveCount(0);
   const badge = page.getByRole('button', { name: 'Inbox, 1 needs you' });
   await expect(badge).toBeVisible();
@@ -1357,7 +1332,7 @@ test('the first bell open suppresses a request that disappeared before the store
     ],
   });
 
-  await page.goto('/automations');
+  await openPage(page, '/automations', page.getByRole('banner'));
   await expect(page.getByRole('button', { name: /^Inbox,/ })).toBeVisible();
   items.splice(0, 1);
   const bell = page.getByRole('button', { name: 'Inbox', exact: true });
@@ -1377,8 +1352,10 @@ test('phone: a clipped exact command must be expanded before Allow once', async 
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   const { decisions } = await fixture(page, { command: longCommand });
-  await page.goto('/inbox');
-  const approval = await openInboxRow(page, 'Check the report changes');
+  await openPage(page, '/inbox');
+  const approval = page
+    .locator('.inbox-page article')
+    .filter({ hasText: 'Check the report changes' });
   await expect(
     approval.getByRole('button', { name: 'Allow once' }),
   ).toBeDisabled();
@@ -1399,11 +1376,10 @@ test('the Inbox question row sends one exact answer and stays on the page', asyn
   page,
 }) => {
   const { replies } = await fixture(page);
-  await page.goto('/inbox');
-  const question = await openInboxRow(page, 'Which report should I compare?');
-  const reply = question.getByRole('textbox', { name: 'Message' });
+  await openPage(page, '/inbox');
+  const reply = page.getByRole('textbox', { name: 'Message' });
   await reply.fill('Compare the weekly report.');
-  await question.getByRole('button', { name: 'Send answer' }).click();
+  await page.getByRole('button', { name: 'Send answer' }).click();
   await expect(page.getByText('Answer sent.')).toBeVisible();
   expect(replies).toEqual([
     expect.objectContaining({
@@ -1414,15 +1390,19 @@ test('the Inbox question row sends one exact answer and stays on the page', asyn
   await expect(page).toHaveURL(/\/inbox$/);
 });
 
-test('a split Inbox answer replaces Snooze and Send with the receipt while the read is stale', async ({
+test('an answer beside the lists replaces Snooze and Send with the receipt while the read is stale', async ({
   page,
 }) => {
+  await page.setViewportSize({ width: 2560, height: 1200 });
   const { replies } = await fixture(page);
-  await page.goto('/inbox');
+  await openPage(page, '/inbox');
   await page
-    .getByRole('button', { name: 'Which report should I compare?' })
+    .getByRole('article')
+    .filter({ hasText: 'Which report should I compare?' })
+    .getByRole('button', { name: 'More actions' })
     .click();
-  const detail = page.getByRole('region', { name: 'Notification details' });
+  await page.getByRole('menuitem', { name: 'Show beside the list' }).click();
+  const detail = page.getByRole('region', { name: 'Selected entry' });
   const more = detail.getByRole('button', { name: 'More actions' });
   await more.click();
   await expect(
@@ -1445,25 +1425,19 @@ test('phone: a long failure title and cause stay inside the Inbox and bell', asy
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await fixture(page, { longFailure: true });
-  await page.goto('/inbox');
-  for (const surface of ['page', '.notification-history']) {
-    let row: Locator;
-    if (surface === 'page') {
-      row = await openInboxRow(page, longFailureTitle);
-    } else {
-      await backToInboxList(page);
-      await page.getByRole('button', { name: 'Inbox, 2 need you' }).click();
-      row = page
-        .locator(surface)
-        .locator('.notification-history__item')
-        .filter({ hasText: longFailureTitle });
+  await openPage(page, '/inbox');
+  for (const surface of ['.inbox-page', '.notification-history']) {
+    if (surface === '.notification-history') {
+      await page.getByRole('button', { name: BELL_3 }).click();
     }
+    const view = page.locator(surface);
+    const row = view.locator('.need-row').filter({ hasText: longFailureTitle });
     await expect(row.getByText(longFailureTitle)).toBeVisible();
-    const cause = row.getByTestId('attention-cause');
-    await expect(cause).toContainText('ECONNREFUSED');
-    expect(
-      await cause.evaluate((node) => node.scrollHeight > node.clientHeight),
-    ).toBe(true);
+    await expect(row).toContainText('ECONNREFUSED');
+    const seeWhy = (await row
+      .getByRole('button', { name: /^See why/ })
+      .boundingBox())!;
+    expect(seeWhy.x + seeWhy.width).toBeLessThanOrEqual(391);
     const rowWidth = await viewportWidth(row);
     expect(rowWidth.scroll).toBeLessThanOrEqual(rowWidth.client + 2);
     const box = (await row.boundingBox())!;
@@ -1472,43 +1446,26 @@ test('phone: a long failure title and cause stay inside the Inbox and bell', asy
 });
 
 for (const width of [1440, 390]) {
-  test(`at ${width}px both Inbox surfaces align approval and question actions and place update metadata first`, async ({
+  test(`at ${width}px both Inbox surfaces align approval and question actions`, async ({
     page,
   }) => {
     await page.setViewportSize({ width, height: 900 });
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await fixture(page);
-    await page.goto('/inbox');
-    // The page shows one request at a time beside its list.
-    const inbox = await openInboxRow(page, 'Check the report changes');
-    const pageAllow = inbox.getByRole('button', { name: 'Allow once' });
-    await pageAllow.waitFor();
-    const pageAction = (await pageAllow.boundingBox())!;
-    {
-      const deny = inbox.getByRole('button', { name: 'Deny' });
-      const open = (await inbox
-        .getByRole('link', { name: 'Open chat' })
-        .boundingBox())!;
-      const details = (await inbox
-        .getByRole('button', { name: 'Details', exact: true })
-        .boundingBox())!;
-      await expect
-        .soft(deny, 'Deny keeps its danger tone on the page')
-        .toHaveClass(/button--danger/);
-      expect
-        .soft(Math.abs(details.y - open.y), 'Details and Open chat share a row')
-        .toBeLessThan(6);
-      expect
-        .soft(open.x, 'decision buttons sit to the right of the links')
-        .toBeLessThan((await deny.boundingBox())!.x);
-    }
-    await backToInboxList(page);
+    await openPage(page, '/inbox');
+    const inbox = page.locator('.inbox-page');
+    await inbox.getByRole('button', { name: 'Allow once' }).waitFor();
+    const pageAction = (await inbox
+      .getByRole('button', { name: 'Allow once' })
+      .boundingBox())!;
     const bell = page.locator('.notification-history');
-    for (const view of [bell]) {
-      await page.getByRole('button', { name: 'Inbox, 2 need you' }).click();
-      await expect(
-        bell.getByRole('textbox', { name: 'Message' }),
-      ).toBeEnabled();
+    for (const view of [inbox, bell]) {
+      if (view === bell) {
+        await page.getByRole('button', { name: BELL_3 }).click();
+        await expect(
+          bell.getByRole('textbox', { name: 'Message' }),
+        ).toBeEnabled();
+      }
       const approval = view
         .locator('article')
         .filter({ hasText: 'Check the report changes' });
@@ -1562,55 +1519,14 @@ for (const width of [1440, 390]) {
         .boundingBox())!;
       expect
         .soft(
-          Math.abs(questionLink.x - detailsBox.x),
+          Math.abs(questionLink.x - openBox.x),
           'both rows start their links at the same inset',
         )
         .toBeLessThan(4);
-      const update = view
-        .locator('.notification-history__item')
-        .filter({ hasText: 'Weekly summary' });
-      const label = (await update
-        .getByText('Failed', { exact: true })
-        .boundingBox())!;
-      const updateTitle = update.getByText('Weekly summary', { exact: true });
-      const title = (await updateTitle.boundingBox())!;
-      const approvalMenu = (await approval
-        .getByRole('button', { name: 'More actions' })
-        .boundingBox())!;
-      const approvalTitle = approval.getByText('Check the report changes', {
-        exact: true,
-      });
-      const font = (node: Element) => {
-        const { fontSize, fontWeight } = getComputedStyle(node);
-        return { fontSize, fontWeight };
-      };
-      expect
-        .soft(
-          await updateTitle.evaluate(font),
-          'update and approval titles share size and weight',
-        )
-        .toEqual(await approvalTitle.evaluate(font));
-      const menu = (await update
-        .getByRole('button', { name: 'More actions' })
-        .boundingBox())!;
-      expect
-        .soft(label.y, 'status appears above the update title')
-        .toBeLessThan(title.y);
-      expect
-        .soft(menu.y, 'menu appears above the update title')
-        .toBeLessThan(title.y);
-      expect
-        .soft(
-          Math.abs(
-            menu.x + menu.width / 2 - approvalMenu.x - approvalMenu.width / 2,
-          ),
-          'update and approval menus share their right inset',
-        )
-        .toBeLessThanOrEqual(2);
     }
     const openInbox = bell.getByRole('link', { name: 'Open inbox' });
     // On a phone the sheet puts this link under the pointer that opened it.
-    await bell.getByRole('heading', { name: 'Needs you · 2' }).hover();
+    await bell.getByRole('heading', { name: 'Needs you · 3' }).hover();
     expect
       .soft(
         await openInbox.evaluate(
@@ -1654,25 +1570,18 @@ test('Inbox and bell offer one scoped Send again for a paused pull request write
       json: { success: true, data: { conversationId: 'writer-chat' } },
     });
   });
-  await page.goto('/inbox');
+  await openPage(page, '/inbox');
   const menu = page.getByRole('menu', { name: 'More actions', exact: true });
-  for (const surface of ['page', '.notification-history']) {
-    // The page shows one update at a time; the bell lists them together.
-    const onPage = surface === 'page';
-    if (!onPage)
-      await page.getByRole('button', { name: 'Inbox', exact: true }).click();
+  for (const surface of ['.inbox-page', '.notification-history']) {
+    if (surface === '.notification-history')
+      await page.getByRole('button', { name: 'Inbox, 2 need you' }).click();
     const view = page.locator(surface);
-    const writer = onPage
-      ? inboxDetails(page)
-      : view
-          .locator('.notification-history__item')
-          .filter({ hasText: 'Report checks paused' });
-    const reader = onPage
-      ? inboxDetails(page)
-      : view
-          .locator('.notification-history__item')
-          .filter({ hasText: 'Shared checks paused' });
-    if (onPage) await openInboxRow(page, 'Report checks paused');
+    const writer = view
+      .locator('.notification-history__item')
+      .filter({ hasText: 'Report checks paused' });
+    const reader = view
+      .locator('.notification-history__item')
+      .filter({ hasText: 'Shared checks paused' });
     const sendAgain = writer.getByRole('button', { name: 'Send again' });
     await expect(sendAgain).toBeVisible();
     await expect(writer.getByRole('link', { name: 'Open chat' })).toHaveCount(
@@ -1687,10 +1596,6 @@ test('Inbox and bell offer one scoped Send again for a paused pull request write
     ).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(menu).toBeHidden();
-    if (onPage) {
-      await backToInboxList(page);
-      await openInboxRow(page, 'Shared checks paused');
-    }
     await expect(
       reader.getByRole('link', { name: 'Open chat' }),
     ).toHaveAttribute('href', '/?chat=reader-chat');
@@ -1704,12 +1609,10 @@ test('Inbox and bell offer one scoped Send again for a paused pull request write
     ).toHaveCount(0);
     await page.keyboard.press('Escape');
     await expect(menu).toBeHidden();
-    if (onPage) {
-      await backToInboxList(page);
-      await openInboxRow(page, 'Report checks paused');
-    }
     await sendAgain.click();
-    await expect.poll(() => sent.length).toBe(onPage ? 1 : 2);
+    await expect
+      .poll(() => sent.length)
+      .toBe(surface === '.inbox-page' ? 1 : 2);
   }
   expect(sent).toEqual([
     { identity: feedbackPullRequest },

@@ -224,9 +224,11 @@ describe('DEVICE_SETTINGS_REGISTRY completeness', () => {
         'sttProvider',
         'ttsProvider',
         'chatDockAutoHide',
+        'closedPanelBar',
         'chatDockHeight',
         'chatDockWidth',
         'chatInboxWidth',
+        'chatMap',
 
         'diffStyle',
         'diffWrap',
@@ -236,6 +238,7 @@ describe('DEVICE_SETTINGS_REGISTRY completeness', () => {
         'inboxSections',
         'chatRowDetails',
         'chatDetailsCollapsed',
+        'chatUsageView',
         'projectSidebarCollapsed',
         'projectSidebarWidth',
         'deviceFoldBentView',
@@ -245,7 +248,6 @@ describe('DEVICE_SETTINGS_REGISTRY completeness', () => {
         'shortcutOverrides',
         'modelPickerPreferences',
         // station#settings-revamp slice 4:
-        'showEstimatedCosts',
         'replySignature',
         'chatFontSize',
         'dockSlotPlacement',
@@ -276,8 +278,6 @@ describe('DEVICE_SETTINGS_REGISTRY completeness', () => {
         'chatDockProjectSlug',
         // #928 D — which surface occupies which region on this device.
         'regionArrangement',
-        // #2144 slice 6 — whether deleting a conversation asks first.
-        'confirmConversationDelete',
         // #3051 — the Coding layout's panels, per session.
         'layoutPanels',
         'chatReturnBehavior',
@@ -334,6 +334,8 @@ describe('DEVICE_SETTINGS_REGISTRY completeness', () => {
     expect(byKey.get('sttProvider')).toBe('');
     expect(byKey.get('ttsProvider')).toBe('');
     expect(byKey.get('chatDockAutoHide')).toBe(false);
+    // A closed bottom panel keeps its bar until somebody takes it away.
+    expect(byKey.get('closedPanelBar')).toBe(true);
     expect(byKey.get('chatDockHeight')).toBe(320);
     expect(byKey.get('chatDockWidth')).toBe(400);
     expect(byKey.get('diffStyle')).toBe('unified');
@@ -341,7 +343,7 @@ describe('DEVICE_SETTINGS_REGISTRY completeness', () => {
     expect(byKey.get('inboxOpen')).toBe(true);
     expect(byKey.get('inboxSections')).toEqual({
       snoozed: false,
-      earlier: false,
+      earlier: true,
     });
     expect(byKey.get('sidebarSections')).toEqual({
       openChatsCollapsed: false,

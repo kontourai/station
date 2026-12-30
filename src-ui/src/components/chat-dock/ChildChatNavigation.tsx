@@ -1,4 +1,5 @@
 import { parseEngineId } from '@kontourai/station-contracts/agent-identity';
+import { resolveEngineCapabilityMatrix } from '@kontourai/station-contracts/engine-capability-matrix';
 import { engineDisplayLabel } from '@kontourai/station-contracts/engine-display';
 import { useOrchestrationSessionsQuery } from '@kontourai/station-sdk';
 import {
@@ -23,7 +24,9 @@ import {
   childWorkResultText,
   childWorkStatusLabel,
   childWorkSummaryLabel,
+  formatChildWorkElapsed,
 } from '../../utils/child-work-display';
+import { parseEpochMs } from '../../utils/parseEpochMs';
 import { Button } from '../Button';
 import type { ChildInstructionDrafts } from '../chat/ChildWorkInstructionPanel';
 import type { ChildTranscriptInstructions } from '../chat/childInstructionTimeline';
@@ -34,6 +37,7 @@ import { ArrowLeftGlyph } from '../icons/Glyph';
 import { LazyBoundary } from '../LazyBoundary';
 import { SkeletonBlock } from '../state';
 import {
+  type AskParent,
   ChildChatContext,
   type ChildChatController,
   ChildChatCoveredContext,
@@ -63,10 +67,17 @@ export function ChildChatNavigation({
   onInitialChildConsumed,
   onSearchChats,
   dockOutlet = false,
+  openDelegate,
   writableParent,
 }: {
+  openDelegate?: (threadId: string) => void;
   dockOutlet?: boolean;
-  writableParent?: { threadId: string; apiBase: string; authorityKey: string };
+  writableParent?: {
+    ask?: AskParent;
+    threadId: string;
+    apiBase: string;
+    authorityKey: string;
+  };
   rootKey: string;
   title: string;
   children: ReactNode;
@@ -110,6 +121,17 @@ export function ChildChatNavigation({
     requestAnimationFrame(() => applyReturnFocus(focus));
   };
   const push = (target: ChildChatTarget) => {
+    if (
+      target.delegated &&
+      openDelegate &&
+      !target.connection.record &&
+      (!target.connection.station ||
+        target.connection.station.routeKind === 'host') &&
+      target.connection.requestScope?.isCurrent() === true
+    ) {
+      openDelegate(target.threadId);
+      return;
+    }
     onBeforeChildOpen?.();
     setState((current) => ({
       root: root.current,
@@ -258,6 +280,11 @@ export function ChildChatNavigation({
                 entry={entry}
                 drafts={drafts}
                 index={index}
+                parent={{
+                  open: () => pop(index),
+                  title: index === 0 ? title : entries[index - 1].title,
+                  ask: writableParent?.ask,
+                }}
                 mayInstruct={
                   index === 0 &&
                   !entry.connection.record &&
@@ -312,12 +339,14 @@ function ChildHistoryLayer({ close }: { close: () => void }) {
 function LiveChildReader({
   entry,
   index,
+  parent: parentActions,
   mayInstruct,
   drafts,
 }: {
   drafts: ChildInstructionDrafts;
   entry: ChildChatTarget;
   index: number;
+  parent: { title: string; open: () => void; ask?: AskParent };
   mayInstruct: boolean;
 }) {
   const read = useCallback(
@@ -377,9 +406,18 @@ function LiveChildReader({
   }, [running, sessions.isSuccess, observed]);
   const revision = JSON.stringify(item ?? parent?.childWork?.asChild ?? null);
   const engine = parseEngineId(entry.engineId ?? parent?.provider);
+  const control = resolveEngineCapabilityMatrix(null, {
+    engineId: engine ?? undefined,
+  }).subagentControl;
   const identity = [engine && engineDisplayLabel(engine), item?.model?.id]
     .filter(Boolean)
     .join(' · ');
+  const start = parseEpochMs(item?.startedAt);
+  const end = parseEpochMs(item?.endedAt);
+  const duration =
+    start !== undefined && end !== undefined && end >= start
+      ? end - start
+      : item?.usage?.durationMs;
   const result =
     item && !running && childWorkResultText(item, item.title ?? entry.title);
   return entry.childId ? (
@@ -412,9 +450,15 @@ function LiveChildReader({
           childId={entry.childId}
           turnId={item.controls?.steer?.turnId}
           running={running}
-          statusLabel={childWorkStatusLabel(item)}
+          statusLabel={
+            item.status === 'completed' &&
+            !item.cutOff &&
+            duration !== undefined
+              ? 'Completed in ' + formatChildWorkElapsed(duration)
+              : childWorkStatusLabel(item)
+          }
           name={item.title || entry.title}
-          historyAvailable={!!item.transcript}
+          historyAvailable={!!item.transcript || !!item.controls?.steer}
           composer={{
             run: {
               engineId: engine ?? undefined,
@@ -430,6 +474,16 @@ function LiveChildReader({
                   text: result,
                 }
               : undefined,
+            parent: {
+              ...parentActions,
+              ask:
+                mayInstruct &&
+                control.state === 'wired' &&
+                control.askThroughParent &&
+                !item.controls?.steer
+                  ? parentActions.ask
+                  : undefined,
+            },
             canContinue: mayInstruct,
             drafts,
             onInstructions: setInstructions,
@@ -438,6 +492,9 @@ function LiveChildReader({
       ) : (
         <div className="child-chat-pane__record">
           {identity && `${identity} · `}View only
+          <Button size="sm" variant="secondary" onClick={parentActions.open}>
+            Open parent
+          </Button>
         </div>
       )}
     </>

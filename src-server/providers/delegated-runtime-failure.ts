@@ -5,7 +5,7 @@ import {
 
 export const ACP_TRANSPORT_CLOSED_CODE = 'acp-transport-closed';
 export const ACP_TRANSPORT_CLOSED_GUIDANCE =
-  'The ACP connection closed during the turn. Check that the engine is running, then continue explicitly. The provider outcome is unknown.';
+  "The engine stopped before it finished, and Station can't tell what it completed. Check its work, then continue.";
 
 const ACP_FAILURE_GUIDANCE: Readonly<Record<string, string>> = {
   [ACP_TRANSPORT_CLOSED_CODE]: ACP_TRANSPORT_CLOSED_GUIDANCE,

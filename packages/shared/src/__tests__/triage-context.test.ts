@@ -33,6 +33,10 @@ import {
   TroubleshootSeedError,
   validateTroubleshootContext,
 } from '../triage-context.js';
+import {
+  assertWindowsPathsTrusted,
+  runWindowsTrustCommand,
+} from '../windows-path-trust.js';
 
 const makeTempDir = trackTempDirs();
 function tempRoot(): string {
@@ -403,6 +407,10 @@ describe('createTriageRunDirectory', () => {
       root,
     );
     expect(existsSync(runDir)).toBe(true);
+    // Does nothing elsewhere.
+    assertWindowsPathsTrusted(runWindowsTrustCommand, [
+      { kind: 'directory', path: runDir },
+    ]);
     expect(() =>
       createTriageRunDirectory('5b5b5b5b-5b5b-4b5b-8b5b-5b5b5b5b5b5b', root),
     ).toThrow('reuse');
@@ -412,9 +420,13 @@ describe('createTriageRunDirectory', () => {
     symlinkSync(outside, join(other, 'cache'));
     expect(() =>
       createTriageRunDirectory('6c6c6c6c-6c6c-4c6c-8c6c-6c6c6c6c6c6c', other),
-    ).toThrow('real directory');
+    ).toThrow(
+      // Windows refuses any link in the path, before that question.
+      process.platform === 'win32' ? 'reparse point' : 'real directory',
+    );
     expect(readdirSync(outside)).toEqual([]);
-  });
+    // Windows starts PowerShell for every folder.
+  }, 60_000);
 
   test.skipIf(process.platform === 'win32')(
     'tightens an owned group-writable cache left by a permissive umask instead of refusing',

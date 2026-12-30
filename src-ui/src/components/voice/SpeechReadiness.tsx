@@ -4,13 +4,16 @@ import { Button } from '../Button';
 import { DisclosureToggle } from '../DisclosureToggle';
 import { PageGroupList } from '../PageGroup';
 import { PageRow } from '../PageRow';
+import { writeWords } from '../SettledOutcome';
 import { ErrorState, Skeleton } from '../state';
+import { useWriteNotice } from '../writeNotice';
 import {
   SPEECH_COMPONENTS,
   type SpeechTool,
   useSpeechTools,
 } from './speechTools';
 
+const START_WORDS = writeWords('Started', 'Starting', 'Start');
 const size = (bytes: number) => `${(bytes / 1048576).toFixed(1)} MiB`;
 
 function statusText(tool: SpeechTool) {
@@ -32,19 +35,22 @@ function statusText(tool: SpeechTool) {
  * Voice settings and the microphone's setup all render this. Reading the
  * status starts nothing; only the download button does.
  */
-export function SpeechReadiness({
-  scope,
-  station,
-  detailed = false,
-}: {
+interface Props {
   scope: ApiRequestScope;
   station: string;
   /** Lists the components without a disclosure, on the management page. */
   detailed?: boolean;
-}) {
+}
+
+export function SpeechReadiness(props: Props) {
+  return <StationSpeech key={props.scope.authorityKey} {...props} />;
+}
+
+function StationSpeech({ scope, station, detailed = false }: Props) {
   const tools = useSpeechTools(scope);
   const [open, setOpen] = useState(false);
   const listId = useId();
+  const notice = useWriteNotice(tools.outcome, START_WORDS);
   const { readiness } = tools;
   const again = (
     <Button disabled={tools.checking} onClick={tools.check}>
@@ -120,16 +126,10 @@ export function SpeechReadiness({
   return (
     <>
       {detailed && list}
-      {tools.unconfirmed && readiness.status !== 'ready' && (
-        <ErrorState
-          variant="compact"
-          title="Couldn’t confirm the download"
-          description="Check the status before trying again."
-        />
-      )}
       <PageRow
         label={summary.label}
         description={summary.description}
+        notice={'missing' in readiness ? notice : null}
         status={
           readiness.status === 'installing' ? (
             <span role="status">
@@ -143,9 +143,7 @@ export function SpeechReadiness({
               disabled={tools.starting || tools.checking}
               onClick={() => tools.download(readiness.missing)}
             >
-              {tools.starting
-                ? 'Starting download…'
-                : `${readiness.status === 'failed' ? 'Retry' : 'Download'} ${size(readiness.bytes)} on ${station}`}
+              {`${readiness.status === 'failed' ? 'Retry' : 'Download'} ${size(readiness.bytes)} on ${station}`}
             </Button>
           ) : readiness.status === 'installing' ? undefined : (
             again

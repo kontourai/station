@@ -9,6 +9,8 @@ import {
   FAST_CHECKS_PROVISIONAL_STEP,
   HEAVY_DEFERRED_STEP,
   HEAVY_RAN_STEP,
+  LANDING_PROOF_CONTEXT,
+  LANDING_PROOF_STEP,
   reconcileSourceVerification,
 } from '../source-verification-policy.mjs';
 
@@ -91,6 +93,9 @@ function fixture() {
     jobs: new Map<number, Job[]>([[10, structuredClone(jobs)]]),
     posts: [] as Array<{ state: string }>,
     postPaths: [] as string[],
+    /** The second status, kept apart so each contract reads its own. */
+    landings: [] as Array<{ state: string; description: string }>,
+    postError: '',
     comparison: { status: 'ahead', merge_base_commit: { sha: base } },
     comparisons: new Map<
       string,
@@ -121,8 +126,16 @@ function fixture() {
       const json = (value: unknown) =>
         new Response(JSON.stringify(value), { status: 200 });
       if (options.method === 'POST') {
+        const body = JSON.parse(String(options.body));
+        if (body.context === state.postError)
+          return new Response('', { status: 403 });
+        if (body.context === LANDING_PROOF_CONTEXT) {
+          expect(path).toBe(`statuses/${head}`);
+          state.landings.push(body);
+          return json({});
+        }
         state.postPaths.push(path);
-        state.posts.push(JSON.parse(String(options.body)));
+        state.posts.push(body);
         return json({});
       }
       if (state.error && path.includes(state.error))
@@ -437,6 +450,238 @@ describe('source verification reconciler API boundary', () => {
     expect((await execute()).state).toBe('success');
   });
 
+  // `Landing proof` is what a head needs without the merge queue. Whatever
+  // is missing, skipped, shortened, foreign or old keeps it from success,
+  // even where `Source verification policy` accepts the head for the queue.
+  describe('landing proof', () => {
+    function landingFixture() {
+      const value = platformFixture();
+      const { state } = value;
+      state.jobs
+        .get(10)!
+        .find((job) => job.name === 'Fast checks execution')!.steps = [
+        { name: HEAVY_RAN_STEP, conclusion: 'success' },
+        { name: LANDING_PROOF_STEP, conclusion: 'success' },
+      ];
+      return {
+        ...value,
+        landing: async (eventName?: string) => {
+          state.landings.length = 0;
+          await value.execute(eventName);
+          expect(state.landings).toHaveLength(1);
+          return state.landings[0];
+        },
+      };
+    }
+    const steps = (state: ReturnType<typeof fixture>['state'], id = 10) =>
+      state.jobs.get(id)!.find((job) => job.name === 'Fast checks execution')!
+        .steps as Array<{ name: string; conclusion: string }>;
+
+    test('is green only next to a complete run and both platforms', async () => {
+      const { state, landing } = landingFixture();
+      expect(await landing()).toEqual({
+        context: LANDING_PROOF_CONTEXT,
+        state: 'success',
+        description: 'Every landing check passed on this head',
+      });
+      expect(state.posts.at(-1)?.state).toBe('success');
+    });
+
+    test.each<
+      [string, (state: ReturnType<typeof fixture>['state']) => void, string]
+    >([
+      [
+        'a run from before the landing checks',
+        (state) => steps(state).pop(),
+        'success',
+      ],
+      [
+        'a run that judged itself incomplete',
+        (state) => {
+          steps(state)[1].conclusion = 'skipped';
+        },
+        'success',
+      ],
+      [
+        'a Windows run that could shorten its floor',
+        (state) => {
+          state.jobs.get(124)![0].steps = [
+            { name: 'Classify duplicate PR feedback', conclusion: 'success' },
+          ];
+        },
+        'success',
+      ],
+      [
+        'a Windows run without a step inventory',
+        (state) => {
+          state.jobs.get(124)![0].steps = undefined;
+        },
+        'success',
+      ],
+      [
+        'a skipped Windows floor',
+        (state) => {
+          state.jobs.get(124)![0].conclusion = 'skipped';
+        },
+        'pending',
+      ],
+      [
+        'an iPhone build skipped without the classifier saying why',
+        (state) => {
+          state.jobs.get(125)![0].conclusion = 'skipped';
+        },
+        'pending',
+      ],
+      [
+        'no platform runs while the setting leaves them out',
+        (state) => {
+          state.platforms = [];
+          state.heavyMode = 'every-push';
+        },
+        'success',
+      ],
+      [
+        'a release pull request without its platforms',
+        (state) => {
+          state.platforms = [];
+          for (const pr of [state.owners[0], state.runs[0].pull_requests[0]])
+            pr.head.ref = 'changeset-release/main';
+          Object.assign(state.owners[0], {
+            user: { login: 'station-automation[bot]' },
+          });
+        },
+        'success',
+      ],
+      [
+        'a second pull request on the same commit without a proof',
+        (state) => {
+          state.owners.push({
+            ...structuredClone(owner),
+            number: 43,
+            head: { ...owner.head, ref: 'other' },
+          });
+        },
+        'pending',
+      ],
+      [
+        'a deferred run',
+        (state) => {
+          state.jobs
+            .get(10)!
+            .find((job) => job.name === 'Fast checks execution')!.steps = [
+            { name: HEAVY_DEFERRED_STEP, conclusion: 'success' },
+            { name: HEAVY_RAN_STEP, conclusion: 'skipped' },
+          ];
+        },
+        'pending',
+      ],
+    ])('stays pending for %s', async (_name, change, source) => {
+      const { state, landing } = landingFixture();
+      change(state);
+      expect((await landing()).state).toBe('pending');
+      expect(state.posts.at(-1)?.state).toBe(source);
+    });
+
+    test('says so when the plan deferred tests', async () => {
+      const { state, landing } = landingFixture();
+      steps(state).push({
+        name: FAST_CHECKS_PROVISIONAL_STEP,
+        conclusion: 'success',
+      });
+      const { state: verdict, description } = await landing();
+      expect(verdict).toBe('success');
+      expect(description).toContain('provisional');
+      // GitHub stores this text; ci-merge-group-verdict.mjs reuses only it.
+      expect(description).toBe(
+        'Every landing check passed on this head (provisional: ci-fast/test-full deferred to full qualification)',
+      );
+      // GitHub refuses a longer status description.
+      expect(description.length).toBeLessThanOrEqual(140);
+    });
+
+    test('accepts an iPhone build that the trusted classifier excluded', async () => {
+      const { state, landing } = landingFixture();
+      const [ios] = state.jobs.get(125)!;
+      ios.conclusion = 'skipped';
+      state.jobs.get(125)!.push({
+        ...ios,
+        id: 126,
+        name: 'classify',
+        conclusion: 'success',
+        steps: [
+          {
+            name: 'Confirm no native iOS inputs',
+            status: 'completed',
+            conclusion: 'success',
+          },
+        ],
+      });
+      expect((await landing()).state).toBe('success');
+    });
+
+    test('never lets a fork head land by its own run', async () => {
+      const { state, landing } = landingFixture();
+      for (const pr of [state.owners[0], state.runs[0].pull_requests[0]])
+        pr.head.repo.id = 2;
+      for (const run of state.platforms) run.pull_requests[0].head.repo.id = 2;
+      state.jobs
+        .get(10)!
+        .find((job) => job.name === 'Fork pull-request smoke')!.conclusion =
+        'success';
+      expect(await landing()).toMatchObject({
+        state: 'pending',
+        description: expect.stringContaining('maintainer branch'),
+      });
+      expect(state.posts.at(-1)?.state).toBe('success');
+    });
+
+    test('turns red with the platform that failed', async () => {
+      const { state, landing } = landingFixture();
+      state.jobs.get(124)![0].conclusion = 'failure';
+      expect((await landing()).state).toBe('failure');
+    });
+
+    test('a newer incomplete run takes the proof back', async () => {
+      const { state, landing, newer } = landingFixture();
+      newer('success');
+      expect((await landing()).state).toBe('pending');
+      state.jobs
+        .get(11)!
+        .find((job) => job.name === 'Fast checks execution')!.steps = [
+        { name: LANDING_PROOF_STEP, conclusion: 'success' },
+      ];
+      expect((await landing()).state).toBe('success');
+    });
+
+    test('gives a merge-group head none', async () => {
+      const { state, execute } = landingFixture();
+      state.owners = [];
+      state.runs[0].event = 'merge_group';
+      state.runs[0].head_branch = 'gh-readonly-queue/main/pr-42';
+      expect((await execute('merge_group')).state).toBe('success');
+      expect(state.landings).toEqual([]);
+    });
+
+    test.each([
+      ['evidence that moves', 'moveMain'],
+      ['evidence that cannot be read', 'error'],
+    ])('replaces an older green after %s', async (_name, problem) => {
+      const { state, execute } = landingFixture();
+      if (problem === 'moveMain') state.moveMain = true;
+      else state.error = 'attempts';
+      await execute().catch(() => undefined);
+      expect(state.landings.at(-1)?.state).toBe('pending');
+      expect(state.posts.at(-1)?.state).toBe('pending');
+    });
+
+    test('publishes no source success when the landing status was refused', async () => {
+      const { state, execute } = landingFixture();
+      state.postError = LANDING_PROOF_CONTEXT;
+      await expect(execute()).rejects.toThrow('403');
+      expect(state.posts).toEqual([]);
+    });
+  });
+
   // STATION_PR_HEAVY_CHECKS: only a run that ran the heavy checks verifies.
   test.each([
     [
@@ -522,6 +767,26 @@ describe('source verification reconciler API boundary', () => {
     expect(state.posts).not.toContainEqual(
       expect.objectContaining({ state: 'success' }),
     );
+  });
+  test('a failed journeys leg overrides an apparently green aggregate', async () => {
+    const { state, execute } = fixture();
+    state.jobs.get(10)?.push({
+      id: 41,
+      name: 'fast-checks journeys',
+      status: 'completed',
+      conclusion: 'failure',
+    });
+    expect((await execute()).state).toBe('failure');
+  });
+  test('recognises a skipped statics matrix before its display name expands', async () => {
+    const { state, execute, newer } = fixture();
+    newer('skipped');
+    const row = state.jobs
+      .get(11)
+      ?.find((job) => job.name === 'fast-checks statics');
+    if (!row) throw new Error('missing statics fixture');
+    row.name = `fast-checks \${{ matrix.part }}`;
+    expect((await execute()).state).toBe('success');
   });
   test('publishes exact source success, ignoring a later completed metadata suite with literal skipped name', async () => {
     const { state, execute, newer } = fixture();

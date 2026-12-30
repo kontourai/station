@@ -1,3 +1,4 @@
+import { pullRequestWording } from '@kontourai/station-contracts/conversation-pull-request-links';
 import { getConversationPullRequestLinks } from '@kontourai/station-sdk/conversation-pull-request-links';
 import { useQuery } from '@tanstack/react-query';
 import { isValidElement, type ReactNode } from 'react';
@@ -261,10 +262,11 @@ export function chipFor(
         <BranchGlyph className="chat-link-chip__icon" />
       ),
       // A compact label drops the host, so only a host whose mark it earns
-      // may have one: on any other host `o/r#1` would hide where it goes.
+      // may have one: on any other host `o/r#1` would hide where it goes. The
+      // forge numbers it its own way: `o/r#1` on GitHub, `o/r!1` on GitLab.
       label:
         raw && forge
-          ? `${target.key.owner}/${target.key.repository}#${target.key.ref}`
+          ? `${target.key.owner}/${target.key.repository}${pullRequestWording({ provider: forge, ref: target.key.ref }).reference}`
           : null,
       title: target.url,
       modifier: 'pull-request',

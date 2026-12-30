@@ -20,6 +20,9 @@ applicable grant, delegation uses the existing workspace floor.
 
 - The operator sets grants in person. Agent credentials can read grants within
   their authorized scope. Only the operator can create, change, or revoke them.
+  If the device paired through Tailscale, confirm that the login is yours
+  before creating a grant from that device. Removing the device leaves
+  grants it made in place. Revoke those separately.
 - A grant can cover the Station, a Project, or one parent conversation. Project
   is the default. The narrowest matching scope wins.
 - Targets are explicit lists of Agents, models, and Projects. The default lists

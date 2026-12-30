@@ -12,13 +12,7 @@
  * must refuse agent-originated credentials itself.
  */
 import { createHash } from 'node:crypto';
-import {
-  mkdirSync,
-  mkdtempSync,
-  readFileSync,
-  rmSync,
-  writeFileSync,
-} from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
@@ -33,6 +27,7 @@ import {
 import { Hono } from 'hono';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { SyntheticLiveSurfaceProducer } from '../../../__test-utils__/synthetic-live-surface-producer.js';
+import { removeTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { authorizeBrowserSurfaceAction } from '../../../services/browser/browser-live-surfaces.js';
 import { FeaturePreviewRegistry } from '../../../services/feature-previews/feature-preview-registry.js';
 import { LOCAL_OPERATOR_PRINCIPAL_ID } from '../../../services/identity/principal-resolver.js';
@@ -114,8 +109,7 @@ describe('live surface routes in the runtime composition', () => {
     vi.restoreAllMocks();
     if (originalRegistry === undefined) delete process.env[REGISTRY_ENV];
     else process.env[REGISTRY_ENV] = originalRegistry;
-    for (const directory of directories.splice(0))
-      rmSync(directory, { recursive: true, force: true });
+    removeTempDirs(directories.splice(0));
   });
 
   function pair(

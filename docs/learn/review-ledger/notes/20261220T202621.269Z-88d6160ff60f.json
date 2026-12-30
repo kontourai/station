@@ -1,0 +1,7 @@
+{
+  "revision": "b5d92810a277fdb35feb843d584dc96f81bddf28",
+
+  "notes": [
+    {"path":"docs/guides/monitoring.md","note":"Rechecked against the test changes: fixtures that modelled another person with an unbound device now pair a person-bound device; this page's claims are unaffected.","inputs":["src-server/runtime/routes/__tests__/runtime-routes-device-session-chat-principal.test.ts"]}
+  ]
+}

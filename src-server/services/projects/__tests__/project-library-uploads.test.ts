@@ -14,6 +14,7 @@ import { afterEach, expect, test, vi } from 'vitest';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import * as pinned from '../project-library-directory.js';
 import {
+  namesWindowsDevice,
   ProjectLibraryPathError,
   ProjectLibraryPermissionError,
   ProjectLibraryUnavailableError,
@@ -161,36 +162,50 @@ test.each(['writeFile', 'sync', 'close'] as const)(
   },
 );
 
-test('a changed upload folder leaves no temporary files beside the independent file', async () => {
-  const homeDir = makeTempDir('library-exclusive-open-');
-  const library = new ProjectLibraryUploads({ homeDir });
-  const folder = library.folderFor('project');
-  const parent = join(folder, 'notes');
-  const parked = join(folder, 'parked');
-  const separate = join(homeDir, 'separate');
-  await library.write(
-    'project',
-    'notes/report.txt',
-    Buffer.from('Library report'),
-  );
-  await mkdir(separate);
-  await writeFile(join(separate, 'report.txt'), 'Independent report');
-  beforeExclusiveOpen = async () => {
-    await rename(parent, parked);
-    await symlink(separate, parent, 'dir');
-  };
-  await expect(
-    library.write('project', 'notes/report.txt', Buffer.from('New contents')),
-  ).rejects.toThrow('Library path');
-  expect(await readdir(separate)).toEqual(['report.txt']);
-  expect(await readFile(join(separate, 'report.txt'), 'utf8')).toBe(
-    'Independent report',
-  );
-  expect(await readFile(join(parked, 'report.txt'), 'utf8')).toBe(
-    'Library report',
-  );
-  expect(await readdir(parked)).toEqual(['report.txt']);
+test('a Project can be deleted before anybody has put a file into a Library', async () => {
+  const homeDir = makeTempDir('station-library-unused-');
+  const uploads = new ProjectLibraryUploads({ homeDir });
+  const deleteProject = vi.fn(async () => {});
+  await uploads.removeProject('never-used', deleteProject);
+  expect(deleteProject).toHaveBeenCalledOnce();
+  expect(await readdir(homeDir)).toEqual([]);
 });
+
+// Windows refuses to move a folder that is in use
+// (project-library-directory.windows.test.ts).
+test.skipIf(process.platform === 'win32')(
+  'a changed upload folder leaves no temporary files beside the independent file',
+  async () => {
+    const homeDir = makeTempDir('library-exclusive-open-');
+    const library = new ProjectLibraryUploads({ homeDir });
+    const folder = library.folderFor('project');
+    const parent = join(folder, 'notes');
+    const parked = join(folder, 'parked');
+    const separate = join(homeDir, 'separate');
+    await library.write(
+      'project',
+      'notes/report.txt',
+      Buffer.from('Library report'),
+    );
+    await mkdir(separate);
+    await writeFile(join(separate, 'report.txt'), 'Independent report');
+    beforeExclusiveOpen = async () => {
+      await rename(parent, parked);
+      await symlink(separate, parent, 'dir');
+    };
+    await expect(
+      library.write('project', 'notes/report.txt', Buffer.from('New contents')),
+    ).rejects.toThrow('Library path');
+    expect(await readdir(separate)).toEqual(['report.txt']);
+    expect(await readFile(join(separate, 'report.txt'), 'utf8')).toBe(
+      'Independent report',
+    );
+    expect(await readFile(join(parked, 'report.txt'), 'utf8')).toBe(
+      'Library report',
+    );
+    expect(await readdir(parked)).toEqual(['report.txt']);
+  },
+);
 
 test.skipIf(process.platform === 'win32')(
   'staging follows the held Library directory during a folder move and is cleared on refusal',
@@ -241,17 +256,20 @@ test.skipIf(process.platform === 'win32')(
   },
 );
 
-test('an upload whose parent disappears during exclusive open returns a Library refusal', async () => {
-  const homeDir = makeTempDir('library-missing-parent-');
-  const library = new ProjectLibraryUploads({ homeDir });
-  const folder = library.folderFor('project');
-  beforeExclusiveOpen = () =>
-    rename(join(folder, 'notes'), join(folder, 'parked'));
-  await expect(
-    library.write('project', 'notes/report.txt', Buffer.from('Draft')),
-  ).rejects.toBeInstanceOf(ProjectLibraryPathError);
-  expect(await readdir(join(folder, 'parked'))).toEqual([]);
-});
+test.skipIf(process.platform === 'win32')(
+  'an upload whose parent disappears during exclusive open returns a Library refusal',
+  async () => {
+    const homeDir = makeTempDir('library-missing-parent-');
+    const library = new ProjectLibraryUploads({ homeDir });
+    const folder = library.folderFor('project');
+    beforeExclusiveOpen = () =>
+      rename(join(folder, 'notes'), join(folder, 'parked'));
+    await expect(
+      library.write('project', 'notes/report.txt', Buffer.from('Draft')),
+    ).rejects.toBeInstanceOf(ProjectLibraryPathError);
+    expect(await readdir(join(folder, 'parked'))).toEqual([]);
+  },
+);
 
 test.each(['EINVAL', 'EACCES', 'ENOTEMPTY'] as const)(
   'an upload interrupted by %s returns a Library refusal',
@@ -391,21 +409,73 @@ test('a read refuses an outside file whose Library name is unlinked after it is 
   expect(await readFile(outside, 'utf8')).toBe('Outside bytes');
 });
 
-test('a read refuses bytes whose Library name now names another file', async () => {
-  const homeDir = makeTempDir('library-replaced-name-');
+// Windows never lets this happen: see the next test.
+test.skipIf(process.platform === 'win32')(
+  'a read refuses bytes whose Library name now names another file',
+  async () => {
+    const homeDir = makeTempDir('library-replaced-name-');
+    const library = new ProjectLibraryUploads({ homeDir });
+    const folder = library.folderFor('project');
+    await library.write('project', 'notes/report.txt', Buffer.from('Original'));
+    afterFirstRead = async () => {
+      await writeFile(join(folder, 'notes', 'other.txt'), 'Replacement');
+      await rename(
+        join(folder, 'notes', 'other.txt'),
+        join(folder, 'notes', 'report.txt'),
+      );
+    };
+    await expect(
+      library.read('project', 'notes/report.txt'),
+    ).rejects.toBeInstanceOf(ProjectLibraryPathError);
+    afterFirstRead = undefined;
+    expect(
+      (await library.read('project', 'notes/report.txt')).bytes.toString(
+        'utf8',
+      ),
+    ).toBe('Replacement');
+  },
+);
+
+test.runIf(process.platform === 'win32')(
+  'Windows keeps another file from replacing one while it is read',
+  async () => {
+    const homeDir = makeTempDir('library-replace-refused-');
+    const library = new ProjectLibraryUploads({ homeDir });
+    const folder = library.folderFor('project');
+    await library.write('project', 'notes/report.txt', Buffer.from('Original'));
+    const other = join(folder, 'notes', 'other.txt');
+    await writeFile(other, 'Replacement');
+    let refusal: unknown;
+    afterFirstRead = async () => {
+      refusal = await rename(other, join(folder, 'notes', 'report.txt')).then(
+        () => 'replaced',
+        (error: NodeJS.ErrnoException) => error.code,
+      );
+    };
+    const { bytes } = await library.read('project', 'notes/report.txt');
+    expect(refusal).toBe('EPERM');
+    expect(bytes.toString('utf8')).toBe('Original');
+  },
+);
+
+test('a read refuses bytes whose file was moved aside for another one', async () => {
+  const homeDir = makeTempDir('library-moved-aside-');
   const library = new ProjectLibraryUploads({ homeDir });
   const folder = library.folderFor('project');
   await library.write('project', 'notes/report.txt', Buffer.from('Original'));
+  const report = join(folder, 'notes', 'report.txt');
+  await writeFile(join(folder, 'notes', 'other.txt'), 'Replacement');
+  let swapped = false;
   afterFirstRead = async () => {
-    await writeFile(join(folder, 'notes', 'other.txt'), 'Replacement');
-    await rename(
-      join(folder, 'notes', 'other.txt'),
-      join(folder, 'notes', 'report.txt'),
-    );
+    await rename(report, join(folder, 'notes', 'old.txt'));
+    await rename(join(folder, 'notes', 'other.txt'), report);
+    swapped = true;
   };
   await expect(
     library.read('project', 'notes/report.txt'),
   ).rejects.toBeInstanceOf(ProjectLibraryPathError);
+  // The refusal is Station's, not one of the two moves failing.
+  expect(swapped).toBe(true);
   afterFirstRead = undefined;
   expect(
     (await library.read('project', 'notes/report.txt')).bytes.toString('utf8'),
@@ -510,4 +580,21 @@ test('on a volume whose timestamps are too coarse to bind names, reads and listi
   expect(
     (await library.read('project', 'notes/report.txt')).bytes.toString('utf8'),
   ).toBe('Report');
+});
+
+test.each([
+  ['CON', true],
+  ['con.txt', true],
+  ['nul .txt', true],
+  ['notes/Aux.md', true],
+  ['com1/note.txt', true],
+  ['LPT\u00b2', true],
+  ['CONIN$', true],
+  ['console.txt', false],
+  ['com10.txt', false],
+  ['com.txt', false],
+  ['notes/my con.txt', false],
+  ['null.txt', false],
+])('%s is a Windows device: %s', (path, device) => {
+  expect(namesWindowsDevice(path)).toBe(device);
 });

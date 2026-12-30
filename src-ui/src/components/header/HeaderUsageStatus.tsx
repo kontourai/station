@@ -30,7 +30,7 @@ function ObservedUsageStatus(props: {
       key={scope.authorityKey}
       load={loadUsageStatus}
       componentProps={{ scope, ...props }}
-      pending={null}
+      quiet
     />
   );
 }

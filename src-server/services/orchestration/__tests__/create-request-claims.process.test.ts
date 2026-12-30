@@ -6,6 +6,7 @@ import { agentId } from '@kontourai/station-contracts/agent-identity';
 import { environmentId } from '@kontourai/station-contracts/execution-target';
 import { sessionReadAuthorityFromRequest } from '@kontourai/station-contracts/tenancy';
 import { afterEach, expect, test, vi } from 'vitest';
+import { gitPath } from '../../../__test-utils__/git-path.js';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { execGit } from '../../../utils/git-exec.js';
 import { WorktreeProvisioningService } from '../../projects/worktree-provisioning-service.js';
@@ -108,7 +109,7 @@ test.each(
             adoptUnstartedWorktree: canAdopt ? true : undefined,
           });
           expect(adopted).not.toBeNull();
-          expect(worktrees).toContain(`worktree ${adopted?.path}`);
+          expect(worktrees).toContain(`worktree ${gitPath(adopted!.path)}`);
           expect(await git('worktree', 'list', '--porcelain')).toBe(worktrees);
         }
         return {

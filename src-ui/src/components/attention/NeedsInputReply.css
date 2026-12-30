@@ -34,3 +34,29 @@
 .input-reply .chat-input[data-phone-compact] .chat-controls-row {
   justify-content: flex-end;
 }
+
+/* A reply is only ever sent, so its button has its place from the start; a
+   chat's box shows it with the first letter, and hides the empty group. The
+   repeated classes outrank that rule (control-surfaces.css). */
+.attention-answer.input-reply.input-reply
+  .chat-input[data-phone-compact]
+  .chat-controls-row
+  > .chat-input__send-group.chat-input__send-group {
+  display: flex;
+}
+.input-reply .chat-input__submit-controls[data-concealed] {
+  display: flex;
+}
+
+/* While it is empty: the ordinary button, disabled. A chat's box has a round
+   one there, which is told by its place. */
+.input-reply
+  .chat-input
+  .chat-input__send-btn--inactive.chat-input__send-btn[data-submit-action] {
+  background: var(--st-surface);
+  /* An edge that takes no room, so the button keeps its size once it is on. */
+  outline: 1px solid var(--st-line-strong);
+  outline-offset: -1px;
+  color: var(--st-text);
+  opacity: 0.5;
+}

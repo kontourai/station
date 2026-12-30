@@ -6,7 +6,7 @@ import {
   childWorkKindOf,
 } from '@kontourai/station-contracts/child-work';
 import { engineDisplayLabel } from '@kontourai/station-contracts/engine-display';
-import { type ReactNode, useId, useState } from 'react';
+import { useId, useState } from 'react';
 import { useModelName } from '../../contexts/ModelNameContext';
 import { useElapsedClock } from '../../hooks/useElapsedClock';
 import {
@@ -18,8 +18,8 @@ import {
   childWorkUsageClauses,
   formatChildWorkElapsed,
 } from '../../utils/child-work-display';
+import { markdownPreviewLine } from '../../utils/markdownPreviewLine';
 import { parseEpochMs } from '../../utils/parseEpochMs';
-import type { SessionIconAgent } from '../../utils/sessionDisplay';
 import { Button } from '../Button';
 import {
   childChatTarget,
@@ -30,8 +30,8 @@ import {
   ArrowDownGlyph,
   ArrowRightGlyph,
   CheckGlyph,
+  InfoGlyph,
   TerminalGlyph,
-  WarningGlyph,
 } from '../icons/Glyph';
 import { StationRunLabel } from '../StationRunLabel';
 import { LiveStatusGlyph, workStatusGlyph } from '../status/LiveStatusGlyph';
@@ -41,66 +41,16 @@ import { LazyChildWorkInstructionPanel } from './LazyChildWorkInstructionPanel';
 import { LazyMarkdown } from './LazyMarkdown';
 import './SubagentTranscriptCard.css';
 
-const LIST_ITEM = /^(?:[-*+]|\d+[.)])\s+/;
-
-/** One Markdown line as the plain text it renders: no block markers, code
- * spans, emphasis or link syntax. */
-function plainMarkdownLine(line: string): string {
-  // A code fence line renders as no text.
-  if (/^(?:`{3,}|~{3,})/.test(line.trim())) return '';
-  return line
-    .trim()
-    .replace(/^(?:#{1,6}\s+|>\s*)+/, '')
-    .replace(LIST_ITEM, '')
-    .replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1')
-    .replace(/(`+)([^`]*?)\1/g, '$2')
-    .replace(/`/g, '')
-    .replace(/(\*\*|__)(.+?)\1/g, '$2')
-    .replace(/(^|[^\w*])[*_]([^*_\s][^*_]*?)[*_](?=[^\w*]|$)/g, '$1$2')
-    .trim();
-}
-
-/**
- * The collapsed card's one line of the result (#4266): Markdown stripped, so
- * a cut never leaves a stray backtick, and a first line that introduces a
- * list ("Found three issues:") followed by the list's first item.
- */
-export function subagentSummaryPreview(markdown: string): string {
-  const lines = markdown.split(/\r?\n/);
-  const firstIndex = lines.findIndex((line) => plainMarkdownLine(line));
-  if (firstIndex < 0) return '';
-  const first = plainMarkdownLine(lines[firstIndex]!);
-  if (!first.endsWith(':')) return first;
-  const item = lines
-    .slice(firstIndex + 1)
-    .find((line) => LIST_ITEM.test(line.trim()) && plainMarkdownLine(line));
-  return item ? `${first} ${plainMarkdownLine(item)}` : first;
-}
-
 export function DelegatedWorkCard({
   item,
   provider,
   stationName,
   command,
-  title: displayTitle,
-  agent,
-  runningActivity,
-  observedElapsedMs,
-  actions,
-  onOpen,
-  openUnavailable,
 }: {
   item: ChildWorkItem;
   provider?: string;
   stationName?: string;
   command?: string;
-  title?: string;
-  agent?: SessionIconAgent;
-  runningActivity?: ReactNode;
-  observedElapsedMs?: number;
-  actions?: ReactNode;
-  onOpen?: (trigger: HTMLButtonElement) => void;
-  openUnavailable?: boolean;
 }) {
   const modelName = useModelName();
   const workKind = childWorkKindOf(item);
@@ -113,15 +63,12 @@ export function DelegatedWorkCard({
   const running = item.status === 'running';
   const startedAtMs = parseEpochMs(item.startedAt);
   const endedAtMs = parseEpochMs(item.endedAt);
-  const now = useElapsedClock(
-    running && startedAtMs !== undefined && observedElapsedMs === undefined,
-  );
+  const now = useElapsedClock(running && startedAtMs !== undefined);
 
   // Running: the live clock from the reported start. Settled: the reported
   // start and end, else the engine's own duration. Nothing reported: absent.
   const elapsedMs =
-    observedElapsedMs ??
-    (startedAtMs === undefined
+    startedAtMs === undefined
       ? running
         ? undefined
         : item.usage?.durationMs
@@ -129,11 +76,10 @@ export function DelegatedWorkCard({
         ? now - startedAtMs
         : endedAtMs !== undefined
           ? endedAtMs - startedAtMs
-          : item.usage?.durationMs);
+          : item.usage?.durationMs;
 
   const kindLabel = childWorkKindLabel(item);
   const title =
-    displayTitle ??
     item.title ??
     kindLabel ??
     (isAgent ? 'Subagent' : workKind === 'monitor' ? 'Monitor' : 'Command');
@@ -146,7 +92,7 @@ export function DelegatedWorkCard({
       ? item.progress
       : undefined
     : summary
-      ? subagentSummaryPreview(summary) || undefined
+      ? markdownPreviewLine(summary) || undefined
       : undefined;
   const usage = childWorkUsageClauses(item.usage);
   const cutOff = childWorkCutOff(item);
@@ -178,7 +124,7 @@ export function DelegatedWorkCard({
         >
           <span className="subagent-card__glyph">
             {isAgent ? (
-              <ChildWorkIdentity provider={provider} agent={agent} />
+              <ChildWorkIdentity provider={provider} />
             ) : (
               <span className="subagent-card__command-glyph" aria-hidden="true">
                 <TerminalGlyph />
@@ -201,7 +147,7 @@ export function DelegatedWorkCard({
                 ) : status === 'completed' ? (
                   <CheckGlyph />
                 ) : status === 'interrupted' ? (
-                  <WarningGlyph />
+                  <InfoGlyph />
                 ) : (
                   <span className="subagent-card__hollow" aria-hidden="true" />
                 )}
@@ -241,12 +187,10 @@ export function DelegatedWorkCard({
               </span>
             )}
             {running && isAgent ? (
-              (runningActivity ?? (
-                <ChildWorkActivity
-                  tool={item.latestTool}
-                  progress={item.progress}
-                />
-              ))
+              <ChildWorkActivity
+                tool={item.latestTool}
+                progress={item.progress}
+              />
             ) : !expanded && preview ? (
               <span className="subagent-card__preview">
                 {isAgent &&
@@ -274,32 +218,26 @@ export function DelegatedWorkCard({
             </span>
           </span>
         </button>
-        {(hasChat || actions) && (
+        {hasChat && (
           <div className="subagent-card__controls">
-            {hasChat && (
-              <Button
-                size="sm"
-                className="tap-target"
-                variant="secondary"
-                aria-describedby={titleId}
-                disabled={
-                  openUnavailable || (!onOpen && (!openChild || !connection))
+            <Button
+              size="sm"
+              className="tap-target"
+              variant="secondary"
+              aria-describedby={titleId}
+              disabled={!openChild || !connection}
+              onClick={(event) => {
+                if (connection && openChild) {
+                  openChild({
+                    ...childChatTarget(item, connection),
+                    title,
+                    returnFocus: event.currentTarget,
+                  });
                 }
-                onClick={(event) => {
-                  if (onOpen) onOpen(event.currentTarget);
-                  else if (connection && openChild) {
-                    openChild({
-                      ...childChatTarget(item, connection),
-                      title,
-                      returnFocus: event.currentTarget,
-                    });
-                  }
-                }}
-              >
-                Open chat
-              </Button>
-            )}
-            {actions}
+              }}
+            >
+              Open chat
+            </Button>
           </div>
         )}
       </div>

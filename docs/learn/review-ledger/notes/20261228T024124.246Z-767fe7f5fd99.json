@@ -1,0 +1,7 @@
+{
+  "revision": "04489c55b3ebc8148ea32eb7c32c409f1cc470de",
+
+  "notes": [
+    {"path":"docs/guides/documentation.md","note":"Only corpus.json changed (purpose and tagline). Read the passages on the public promise, the GitHub description and the corpus.json contract: they describe the comparison without quoting the words, so they stay correct.","inputs":["docs/guides/documentation.md","corpus.json"]}
+  ]
+}

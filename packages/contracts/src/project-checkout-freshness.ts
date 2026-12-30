@@ -13,10 +13,10 @@
 export const PROJECT_CHECKOUT_FRESHNESS_VERSION =
   'station.project-checkout-freshness/v1';
 
-/** `AppConfig.checkoutStaleAfterCommits` when unset. */
-export const DEFAULT_CHECKOUT_STALE_AFTER_COMMITS = 50;
-/** `AppConfig.checkoutStaleAfterDays` when unset. */
-export const DEFAULT_CHECKOUT_STALE_AFTER_DAYS = 3;
+export const PROJECT_CHECKOUT_STALE_THRESHOLDS = Object.freeze({
+  commits: 50,
+  days: 3,
+});
 
 export interface ProjectCheckoutStaleThresholds {
   /** Stale at this many commits behind, or more. */
@@ -136,28 +136,4 @@ export function projectCheckoutStaleReasons(
   if (facts.behind > 0 && olderThanDays(facts.behindSince)) reasons.push('age');
   if (olderThanDays(facts.upstreamFetchedAt)) reasons.push('fetch-age');
   return reasons;
-}
-
-/**
- * The thresholds in force: the configured values when they are positive
- * integers, else the defaults.
- */
-export function resolveProjectCheckoutStaleThresholds(config: {
-  checkoutStaleAfterCommits?: number;
-  checkoutStaleAfterDays?: number;
-}): ProjectCheckoutStaleThresholds {
-  const positive = (value: number | undefined, fallback: number) =>
-    typeof value === 'number' && Number.isInteger(value) && value >= 1
-      ? value
-      : fallback;
-  return {
-    commits: positive(
-      config.checkoutStaleAfterCommits,
-      DEFAULT_CHECKOUT_STALE_AFTER_COMMITS,
-    ),
-    days: positive(
-      config.checkoutStaleAfterDays,
-      DEFAULT_CHECKOUT_STALE_AFTER_DAYS,
-    ),
-  };
 }

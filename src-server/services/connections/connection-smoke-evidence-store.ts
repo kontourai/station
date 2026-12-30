@@ -73,6 +73,8 @@ export interface StoredConnectionSmokeResult {
 export interface ConnectionSmokeEvidenceStore {
   get(connectionId: string): StoredConnectionSmokeResult | null;
   record(result: StoredConnectionSmokeResult): Promise<void>;
+  /** The account changed, so what was checked with the old one says nothing. */
+  forget(connectionId: string): Promise<void>;
 }
 
 export class MemoryConnectionSmokeEvidenceStore
@@ -90,6 +92,11 @@ export class MemoryConnectionSmokeEvidenceStore
   // wired in.
   record(result: StoredConnectionSmokeResult): Promise<void> {
     this.results.set(result.connectionId, result);
+    return Promise.resolve();
+  }
+
+  forget(connectionId: string): Promise<void> {
+    this.results.delete(connectionId);
     return Promise.resolve();
   }
 }
@@ -136,6 +143,17 @@ export class FileConnectionSmokeEvidenceStore
     validateResult(result.connectionId, result);
     const persistedResult = jsonClone(result);
     validateResult(result.connectionId, persistedResult);
+    await this.replace(persistedResult.connectionId, persistedResult);
+  }
+
+  async forget(connectionId: string): Promise<void> {
+    if (this.get(connectionId)) await this.replace(connectionId);
+  }
+
+  private async replace(
+    connectionId: string,
+    persistedResult?: StoredConnectionSmokeResult,
+  ): Promise<void> {
     mkdirSync(dirname(this.filePath), { recursive: true });
     const release = await this.acquireMutationLock(`${this.filePath}.mutation`);
     try {
@@ -147,10 +165,9 @@ export class FileConnectionSmokeEvidenceStore
         evidenceVersion: CONNECTION_SMOKE_STORE_VERSION,
         results: [
           ...current.results.filter(
-            (candidate) =>
-              candidate.connectionId !== persistedResult.connectionId,
+            (candidate) => candidate.connectionId !== connectionId,
           ),
-          persistedResult,
+          ...(persistedResult ? [persistedResult] : []),
         ],
       };
       validateDocument(next);

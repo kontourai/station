@@ -19,10 +19,12 @@ import { Hono } from 'hono';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { __resetStationServerSelfAttestationForTests } from '../../../security/station-server-scope.js';
+import { ApprovalRegistry } from '../../../services/approvals/approval-registry.js';
 import { LOCAL_OPERATOR_PRINCIPAL_ID } from '../../../services/identity/principal-resolver.js';
 import { EventBus } from '../../../services/orchestration/event-bus.js';
 import { EventStore } from '../../../services/orchestration/event-store.js';
 import { OrchestrationService } from '../../../services/orchestration/orchestration-service.js';
+import { ProposedChangeService } from '../../../services/projects/proposed-change-service.js';
 import { TaskGraphService } from '../../../services/projects/task-graph-service.js';
 import { ConversationPullRequestLinkStore } from '../../../services/pull-requests/conversation-pull-request-link-store.js';
 import {
@@ -116,6 +118,11 @@ describe('pull request feedback reaches Needs you through the production composi
       () => new Promise<void>((resolve) => server.close(() => resolve())),
     );
     const port = await listening;
+    const proposedChanges = new ProposedChangeService(homeDir);
+    const approvalRegistry = new ApprovalRegistry(
+      { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() },
+      { eventBus: bus },
+    );
     const context = deepStub({
       featurePreviews: {
         // configureRuntimeRoutes subscribes to preview changes at setup.
@@ -161,7 +168,8 @@ describe('pull request feedback reaches Needs you through the production composi
         projectService: projectService as never,
       }),
       storageAdapter: deepStub({}),
-      proposedChangeService: deepStub({ list: () => [] }),
+      proposedChangeService: proposedChanges,
+      approvalRegistry,
       environmentSecurityService: deepStub({
         verifyCredential: authorized,
         authorizeCredential: authorized,
@@ -176,6 +184,8 @@ describe('pull request feedback reaches Needs you through the production composi
         devicePairing: deepStub({
           listRequests: () => [],
           listDevices: () => [],
+          tokensWaitingForOwner: () => [],
+          openLogins: () => [],
           environmentId: () => 'environment-test',
         }),
       }),
@@ -322,7 +332,16 @@ describe('pull request feedback reaches Needs you through the production composi
         (notification) => notification.source === 'pull-request-feedback',
       );
     };
-    return { as, feedbackItems, notices, pausedOnDelivery, configured };
+    return {
+      as,
+      feedbackItems,
+      notices,
+      pausedOnDelivery,
+      configured,
+      orchestration,
+      proposedChanges,
+      approvalRegistry,
+    };
   }
 
   test('a pause is both a Needs-you item and one notification; the operator may change it', async () => {
@@ -401,5 +420,87 @@ describe('pull request feedback reaches Needs you through the production composi
         'expired',
       ]),
     );
+  });
+
+  // Earlier versions stored some chats without their owner, or under the
+  // computer's login name. Nobody may read those, so a question or a proposed
+  // change still waiting in one would otherwise wait where no one sees it.
+  test('what waits in a chat without a usable owner is the Station owner’s to see and answer', async () => {
+    const e = await setup();
+    const chats = {
+      'older-chat': undefined,
+      'login-name-chat': 'pat',
+      'member-chat': 'human:tailscale-serve:member@example.test',
+    };
+    for (const [threadId, ownerUserId] of Object.entries(chats)) {
+      e.orchestration.seedSessionRecord({
+        threadId,
+        provider: 'task-dispatch',
+        status: 'ready',
+        ...(ownerUserId ? { ownerUserId } : {}),
+      } as never);
+      void e.approvalRegistry.register(`approval-${threadId}`, {
+        timeoutMs: 60_000,
+        metadata: {
+          source: 'runtime',
+          title: 'Run a command',
+          conversationId: threadId,
+        },
+      });
+      await e.proposedChanges.create({
+        id: `change-${threadId}`,
+        sessionId: threadId,
+        projectId: 'widgets',
+        path: `src/${threadId}.ts`,
+        changeType: 'modify',
+        contentKind: 'text',
+        sourceRuntime: 'codex',
+      });
+    }
+    const waiting = async () => {
+      const read = await e.as(OPERATOR, 'GET', '/api/attention');
+      expect(read.status, JSON.stringify(read.json)).toBe(200);
+      return (read.json.data.items as Array<Record<string, any>>)
+        .filter((item) => item.kind === 'approval')
+        .map((item) => item.sessionId)
+        .sort();
+    };
+    // The first read starts what the list is read with, which can take longer
+    // than one try of the wait below. That wait is only for the approvals.
+    await waiting();
+    await vi.waitFor(async () =>
+      expect(await waiting()).toEqual(['login-name-chat', 'older-chat']),
+    );
+    const changes = await e.as(OPERATOR, 'GET', '/api/proposed-changes');
+    expect(
+      (changes.json.data as Array<{ id: string }>).map(({ id }) => id).sort(),
+    ).toEqual(['change-login-name-chat', 'change-older-chat']);
+
+    for (const chat of ['older-chat', 'login-name-chat']) {
+      const answered = await e.as(
+        OPERATOR,
+        'POST',
+        `/tool-approval/approval-${chat}`,
+        { approved: true },
+      );
+      expect(answered.status, JSON.stringify(answered.json)).toBe(200);
+      expect(e.approvalRegistry.has(`approval-${chat}`)).toBe(false);
+      const decided = await e.as(
+        OPERATOR,
+        'POST',
+        `/api/proposed-changes/change-${chat}/reject`,
+        {},
+      );
+      expect(decided.status, JSON.stringify(decided.json)).toBe(200);
+    }
+    // A member's chat stays theirs, also for the owner.
+    const others = await e.as(
+      OPERATOR,
+      'POST',
+      '/tool-approval/approval-member-chat',
+      { approved: true },
+    );
+    expect(others.status).not.toBe(200);
+    expect(e.approvalRegistry.has('approval-member-chat')).toBe(true);
   });
 });

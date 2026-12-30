@@ -1,6 +1,12 @@
-import { spawnSync } from 'node:child_process';
-import { copyFileSync, mkdirSync, readFileSync } from 'node:fs';
+import {
+  copyFileSync,
+  mkdirSync,
+  readFileSync,
+  realpathSync,
+  writeFileSync,
+} from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
+import { load } from 'js-yaml';
 import { describe, expect, it, vi } from 'vitest';
 import { trackTempDirs } from '../../src-server/__test-utils__/temp-dirs.js';
 import { e2eManifest } from '../../tests/e2e-manifest.mjs';
@@ -13,6 +19,7 @@ import {
 } from '../browser-specs-by-hand.mjs';
 import BrowserSpecsReporter from '../browser-specs-reporter.mjs';
 import { isPrivateInEither, isPrivateSpec } from '../e2e-public-failures.mjs';
+import { spawnSync } from './helpers/test-process.js';
 
 const makeTempDir = trackTempDirs();
 const SCRIPT = resolve('scripts/browser-specs-by-hand.mjs');
@@ -78,6 +85,9 @@ describe('the plan', () => {
     );
     expect(stderr).toBe('');
     expect(stdout).toContain('Part 1, product: tests/schedule.spec.ts');
+    expect(stdout).toContain(
+      '::notice title=Browser specs::1 to run: schedule.spec.ts. 0 left out.',
+    );
     expect(status).toBe(0);
   });
 
@@ -92,6 +102,27 @@ describe('the plan', () => {
     });
   });
 
+  it('gives delivery recovery its own Station in either request order', () => {
+    const recovery = 'tests/message-delivery-recovery.spec.ts';
+    const model = 'tests/agents-new-model-turn.spec.ts';
+    const chat = 'tests/chat-multi-turn-context.spec.ts';
+    const entries = readManifest(
+      readFileSync('tests/e2e-manifest.mjs', 'utf8'),
+    );
+    for (const names of [
+      [model, recovery, chat],
+      [recovery, model, chat],
+    ]) {
+      const plan = planParts(names, entries, (path: string) =>
+        readFileSync(path, 'utf8'),
+      );
+      expect(plan.left).toBe(0);
+      expect(plan.parts.map(({ specs }) => specs).sort()).toEqual(
+        [recovery, [model, chat].join(' ')].sort(),
+      );
+    }
+  });
+
   it('takes a name in any form, once, and only counts what it leaves out', () => {
     const plan = planParts(
       ['gamma', 'tests/gamma.spec.ts', './tests/two-computers', 'login-page'],
@@ -102,6 +133,56 @@ describe('the plan', () => {
       'tests/gamma.spec.ts',
     ]);
     expect(plan.left).toBe(2);
+  });
+
+  it('limits the short queue after public filtering and splitting, before emitting a matrix', () => {
+    const root = makeTempDir('browser-short-');
+    mkdirSync(join(root, 'tests'));
+    writeFileSync(
+      join(root, 'tests/e2e-manifest.mjs'),
+      manifest
+        .map(
+          ({ path, bucket, surface }) =>
+            `{path: '${path}', bucket: '${bucket}', surface: '${surface}'}`,
+        )
+        .join(',\n'),
+    );
+    for (const entry of manifest)
+      writeFileSync(join(root, entry.path), read(entry.path));
+    function plan(specs: string, short = true) {
+      const output = join(root, 'output');
+      writeFileSync(output, '');
+      const result = spawnSync(
+        process.execPath,
+        [SCRIPT, 'plan', `--root=${root}`, `--specs=${specs}`],
+        {
+          encoding: 'utf8',
+          windowsHide: true,
+          env: {
+            ...process.env,
+            GITHUB_OUTPUT: output,
+            BROWSER_QUEUE: short ? 'short' : 'ordinary',
+          },
+        },
+      );
+      return {
+        status: result.status,
+        error: result.stderr,
+        output: readFileSync(output, 'utf8'),
+      };
+    }
+    const two = plan('alpha beta alpha login-page two-computers');
+    expect(two.status, two.error).toBe(0);
+    expect(two.output).toContain('"part":2');
+    expect(two.output).toContain('left=2');
+    expect(two.output).not.toMatch(/login-page|two-computers/);
+    const large = plan('alpha beta gamma');
+    expect(large.status).toBe(1);
+    expect(large.error).toContain('at most two parts');
+    expect(large.output).toBe('');
+    expect(plan('')).toMatchObject({ status: 1, output: '' });
+    expect(plan('login-page')).toMatchObject({ status: 1, output: '' });
+    expect(plan('alpha beta gamma', false).output).toContain('"part":3');
   });
 
   it('refuses an unknown name by its place, without repeating it', () => {
@@ -163,7 +244,7 @@ describe('the result', () => {
   };
 
   it('names each file with its first failure, and what did not finish', () => {
-    const { red, text } = renderReport(
+    const { red, text, note } = renderReport(
       specResults(asked, results()),
       2,
       'a'.repeat(40),
@@ -177,6 +258,9 @@ describe('the result', () => {
       '| alpha.spec.ts | passed | 2 of 2 |  |',
     ]);
     expect(text).toContain('2 not run here');
+    expect(note).toBe(
+      '1 of 4 files failed: beta.spec.ts. 1 of 4 files did not finish: delta.spec.ts.',
+    );
   });
 
   it('is green only when every asked file has passed or was skipped', () => {
@@ -240,6 +324,82 @@ describe('the result', () => {
     );
     expect(status).toBe(1);
     expect(stdout).toContain('| alpha.spec.ts | did not finish |');
+    expect(stdout).toContain(
+      '::error title=Browser specs::1 of 1 files did not finish: alpha.spec.ts.',
+    );
+  });
+
+  it('stays red when a part ended with an error although no file failed', () => {
+    const from = makeTempDir('browser-specs-by-hand-green-');
+    writeFileSync(
+      join(from, 'results.json'),
+      JSON.stringify(specResults(['tests/alpha.spec.ts'], results())),
+    );
+    const report = (RUN: string) =>
+      spawnSync(process.execPath, [SCRIPT, 'report', `--from=${from}`], {
+        encoding: 'utf8',
+        windowsHide: true,
+        env: {
+          ...process.env,
+          GITHUB_STEP_SUMMARY: '',
+          PARTS: JSON.stringify([{ specs: 'tests/alpha.spec.ts' }]),
+          LEFT: '0',
+          SHA: 'b'.repeat(40),
+          RUN,
+        },
+      });
+    expect(report('success').status).toBe(0);
+    const ended = report('failure');
+    expect(ended.status).toBe(1);
+    expect(ended.stdout).toContain('| alpha.spec.ts | passed | 2 of 2 |');
+    expect(ended.stdout).toContain(
+      'The table shows no failed file, but a part ended with an error.',
+    );
+  });
+
+  it('names the red files of a part on the page, and nothing in a green one', () => {
+    const root = makeTempDir('browser-specs-by-hand-part-');
+    mkdirSync(join(root, 'tests'));
+    copyFileSync(
+      'tests/e2e-manifest.mjs',
+      join(root, 'tests/e2e-manifest.mjs'),
+    );
+    writeFileSync(join(root, 'results.ndjson'), results());
+    const collect = (specs: string) =>
+      spawnSync(
+        process.execPath,
+        [
+          SCRIPT,
+          'collect',
+          `--root=${root}`,
+          `--specs=${specs}`,
+          `--results=${join(root, 'results.ndjson')}`,
+          `--out=${join(root, 'part')}`,
+        ],
+        { encoding: 'utf8', windowsHide: true },
+      );
+    const kept = () =>
+      JSON.parse(readFileSync(join(root, 'part/results.json'), 'utf8')).map(
+        ({ path }: { path: string }) => path,
+      );
+    const red = collect('tests/alpha.spec.ts tests/beta.spec.ts');
+    expect(red.stderr).toBe('');
+    expect(red.stdout).toContain(
+      '::error title=Red in this part::1 of 2 files failed: beta.spec.ts.',
+    );
+    expect(red.status).toBe(1);
+    expect(kept()).toEqual(['tests/alpha.spec.ts', 'tests/beta.spec.ts']);
+    // The runner may have ended well and the reporter written nothing.
+    const incomplete = collect('tests/alpha.spec.ts tests/delta.spec.ts');
+    expect(incomplete.stdout).toContain(
+      '1 of 2 files did not finish: delta.spec.ts.',
+    );
+    expect(incomplete.status).toBe(1);
+    expect(kept()).toEqual(['tests/alpha.spec.ts', 'tests/delta.spec.ts']);
+    const green = collect('tests/alpha.spec.ts');
+    expect(green.stdout).toBe('');
+    expect(green.status).toBe(0);
+    expect(kept()).toEqual(['tests/alpha.spec.ts']);
   });
 });
 
@@ -262,6 +422,105 @@ describe('giving way', () => {
       ...running(1),
     ];
     expect(waitingJobs(first, first, now)).toBe(2);
+  });
+
+  function turn(
+    event: string,
+    taken: number,
+    short: boolean,
+    jobs: ReturnType<typeof job>[] = [],
+  ) {
+    const root = makeTempDir('browser-turn-');
+    const stub = join(root, 'actions.cjs');
+    writeFileSync(
+      stub,
+      `
+      const {event, taken, priorityJobs, now} = JSON.parse(process.env.FIXTURE);
+      Date.now = () => now;
+      global.fetch = async (url) => {
+        const {pathname, searchParams} = new URL(url);
+        const page = Number(searchParams.get('page') ?? 1);
+        const reply = (field, entries) => ({
+          ok: true,
+          json: async () => ({
+            [field]: entries.slice((page - 1) * 100, page * 100),
+            total_count: entries.length,
+          }),
+        });
+        if (searchParams.has('status')) {
+          const runs = searchParams.get('status') === 'queued'
+            ? [] : [{id:2, event:'push'}, {id:3, event:'workflow_dispatch'}];
+          const status = priorityJobs.length ? 'in_progress' : 'queued';
+          if (searchParams.get('status') === status) runs.push({id:1, event});
+          return reply('workflow_runs', runs);
+        }
+        if (pathname.endsWith('/1/jobs'))
+          return reply('jobs', priorityJobs);
+        // The last occupied place is on the second page of another run.
+        const jobs = pathname.endsWith('/2/jobs')
+          ? [...Array(86).fill({status:'completed'}), ...Array(taken).fill({status:'in_progress'})]
+          : [{status:'in_progress'}];
+        return reply('jobs', jobs);
+      };
+    `,
+    );
+    const output = join(root, 'turn');
+    writeFileSync(output, '');
+    const result = spawnSync(
+      process.execPath,
+      [
+        '--require',
+        stub,
+        SCRIPT,
+        'wait',
+        short ? '--minutes=5' : '--minutes=0',
+      ],
+      {
+        timeout: 5000,
+        windowsHide: true,
+        encoding: 'utf8',
+        env: {
+          ...process.env,
+          GITHUB_TOKEN: '',
+          GITHUB_API_URL: 'https://example.invalid',
+          GITHUB_REPOSITORY: 'example/example',
+          GITHUB_RUN_ID: '3',
+          GITHUB_OUTPUT: output,
+          BROWSER_QUEUE: short ? 'short' : 'ordinary',
+          FIXTURE: JSON.stringify({ event, taken, priorityJobs: jobs, now }),
+        },
+      },
+    );
+    expect(result.stderr).toBe('');
+    return [result.status, readFileSync(output, 'utf8').trim()];
+  }
+
+  it.each([
+    { state: 'no jobs yet', jobs: [] },
+    { state: 'a running job', jobs: running(1) },
+    {
+      state: 'a Linux job queued for one minute',
+      jobs: [job('queued', 'ubuntu-24.04', '2026-12-26T11:59:00Z')],
+    },
+  ])('only the short queue yields to a merge group with $state', ({ jobs }) => {
+    expect(turn('merge_group', 0, true, jobs)).toEqual([1, 'gave-way=true']);
+    expect(turn('merge_group', 0, false, jobs)).toEqual([0, '']);
+  });
+
+  it.each(['merge_group', 'pull_request'])(
+    'both queues yield to a waiting Linux job for %s',
+    (event) => {
+      const waiting = [job('queued', 'ubuntu-24.04', '2026-12-26T11:58:59Z')];
+      expect(turn(event, 0, true, waiting)).toEqual([1, 'gave-way=true']);
+      expect(turn(event, 0, false, waiting)).toEqual([1, 'gave-way=true']);
+    },
+  );
+
+  it('keeps five places free on the short queue and allows a fresh PR', () => {
+    const fresh = [job('queued', 'ubuntu-24.04', '2026-12-26T11:59:50Z')];
+    expect(turn('pull_request', 14, true, fresh)).toEqual([0, '']);
+    expect(turn('push', 15, true)).toEqual([1, 'gave-way=true']);
+    expect(turn('push', 15, false)).toEqual([0, '']);
   });
 
   it('goes ahead while a job waits for a Mac and places are free', () => {
@@ -311,5 +570,75 @@ it('gives the branch no secret, no write access and no cache', () => {
   expect(workflow).toMatch(/^on:\n {2}workflow_dispatch:\n/m);
   expect(workflow).not.toMatch(/secrets\.|: write|actions\/cache|[^-]cache: /);
   expect(workflow).toContain("if: github.ref == 'refs/heads/main'");
-  expect(workflow).toContain('max-parallel: 3');
+  // The title is public before the plan has left out the private names.
+  const title = /^run-name: .*$/m.exec(workflow)?.[0];
+  expect(title).toContain("inputs.specs && 'selected' || 'all'");
+  expect(title?.match(/inputs\.specs/g)).toHaveLength(1);
+  // A part with a red spec is red itself.
+  expect(workflow.match(/continue-on-error/g)).toHaveLength(1);
+  expect(workflow).toMatch(
+    /download-artifact[^\n]*\n[^\n]*\n {8}continue-on-error/,
+  );
 });
+
+it.skipIf(process.platform === 'win32')(
+  'lab builds without HOME trust only the two browser container checkouts',
+  () => {
+    const workflow = load(
+      readFileSync('.github/workflows/browser-specs.yml', 'utf8'),
+    ) as {
+      jobs: {
+        run: { container: { image: string }; steps: { run?: string }[] };
+      };
+    };
+    const { container, steps } = workflow.jobs.run;
+    expect(container.image).toContain('playwright');
+    const trust = steps.findIndex((step) =>
+      step.run?.includes('safe.directory'),
+    );
+    expect(trust).toBeGreaterThan(-1);
+    expect(trust).toBeLessThan(
+      steps.findIndex((step) => step.run === 'npm run dependencies:ci'),
+    );
+    const commands = steps[trust].run?.trim() ?? '';
+    expect(commands).toBe(
+      [
+        'git config --system --add safe.directory "$GITHUB_WORKSPACE"',
+        'git config --system --add safe.directory "$GITHUB_WORKSPACE/.main"',
+      ].join('\n'),
+    );
+
+    const root = realpathSync(makeTempDir('browser-git-'));
+    const workspace = join(root, 'mounted checkout');
+    // Redirect both config scopes to the fixture, even if the caller is root.
+    const env = {
+      PATH: process.env.PATH,
+      LC_ALL: 'C',
+      GIT_CONFIG_SYSTEM: join(root, 'gitconfig'),
+      GIT_CONFIG_GLOBAL: '/dev/null',
+      GIT_TEST_ASSUME_DIFFERENT_OWNER: '1',
+    };
+    const git = (...args: string[]) =>
+      spawnSync('git', args, { cwd: root, env, encoding: 'utf8' });
+    const top = (dir: string) => git('-C', dir, 'rev-parse', '--show-toplevel');
+    const main = join(workspace, '.main');
+    const other = join(root, 'other');
+    for (const dir of [workspace, main, other]) {
+      const init = git('init', '--quiet', '--template=', dir);
+      expect(init.status, init.stderr).toBe(0);
+      expect(top(dir).stderr).toContain('dubious ownership');
+    }
+    const applied = spawnSync('bash', ['-ec', commands], {
+      cwd: workspace,
+      env: { ...env, GITHUB_WORKSPACE: workspace },
+      encoding: 'utf8',
+    });
+    expect(applied.status, applied.stderr).toBe(0);
+    for (const dir of [workspace, main]) {
+      const result = top(dir);
+      expect(result.status, result.stderr).toBe(0);
+      expect(result.stdout.trim()).toBe(dir);
+    }
+    expect(top(other).stderr).toContain('dubious ownership');
+  },
+);

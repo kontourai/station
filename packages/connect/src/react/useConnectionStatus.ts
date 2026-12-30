@@ -70,7 +70,10 @@ interface RegistryEntry {
 
 function listenForResume(entry: RegistryEntry) {
   if (typeof window === 'undefined') return;
-  const onOnline = () => entry.coordinator.trigger();
+  // The browser's word alone proves nothing: a Station on this computer or
+  // behind a VPN may still answer. It only starts a check at once, so that an
+  // outage is known after the usual misses and not at the next regular check.
+  const onNetworkChange = () => entry.coordinator.trigger();
   let lastResumeProbeAt = Number.NEGATIVE_INFINITY;
   const resumeSuppressionMs = 250;
   const scheduleResumeProbe = () => {
@@ -87,12 +90,14 @@ function listenForResume(entry: RegistryEntry) {
   // three as a supervisor kick so a suspended retry timer never makes a
   // just-resumed phone wait for its next backoff interval.
   const onResume = scheduleResumeProbe;
-  window.addEventListener('online', onOnline);
+  window.addEventListener('online', onNetworkChange);
+  window.addEventListener('offline', onNetworkChange);
   window.addEventListener('focus', onResume);
   window.addEventListener('pageshow', onResume);
   document.addEventListener('visibilitychange', onVisible);
   return () => {
-    window.removeEventListener('online', onOnline);
+    window.removeEventListener('online', onNetworkChange);
+    window.removeEventListener('offline', onNetworkChange);
     window.removeEventListener('focus', onResume);
     window.removeEventListener('pageshow', onResume);
     document.removeEventListener('visibilitychange', onVisible);

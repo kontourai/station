@@ -61,6 +61,7 @@ import {
 } from '@kontourai/station-shared/station-home-lifecycle';
 import { Hono } from 'hono';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { TEST_AUTHOR } from '../../__test-utils__/task-change-author.js';
 import { trackTempDirs } from '../../__test-utils__/temp-dirs.js';
 import { adoptNativeEngineConnection } from '../../domain/agent-registry.js';
 import { ConfigLoader } from '../../domain/config-loader.js';
@@ -78,6 +79,10 @@ import { listProviders } from '../../providers/registries/registry.js';
 import * as chatTitleGeneration from '../../routes/chat/chat-title-generation.js';
 import type { AccountSharingRuntimeState } from '../../routes/system/account-sharing-routes.js';
 import {
+  credentialAuthorizedForScope,
+  PAIRING_WS_SCOPES,
+} from '../../security/pairing-route-scopes.js';
+import {
   principalKey,
   UnattendedGrantStore,
 } from '../../services/agents/unattended-grant-store.js';
@@ -93,6 +98,7 @@ import type { LoadedLocalAccounts } from '../../services/identity/local-account-
 import { EventStore } from '../../services/orchestration/event-store.js';
 import type { RegistryTrustPolicyAuthority } from '../../services/plugins/registry-trust-policy.js';
 import type { ProjectMembershipService } from '../../services/projects/project-membership-service.js';
+import type { ChangeAuthor } from '../../services/projects/task-change-author.js';
 import { TaskGraphService } from '../../services/projects/task-graph-service.js';
 import { WorktreeProvisioningService } from '../../services/projects/worktree-provisioning-service.js';
 import { openRelayEnrollmentJournal } from '../../services/relay/relay-enrollment-journal.js';
@@ -135,7 +141,10 @@ async function saveCodexBoundToolsSetting(home: string): Promise<void> {
 
 const routeMocks = vi.hoisted(() => {
   const servicePairs: Array<{
-    schedulerService: { stop: ReturnType<typeof vi.fn> };
+    schedulerService: {
+      countRunning: () => number;
+      stop: ReturnType<typeof vi.fn>;
+    };
     notificationService: { shutdown: ReturnType<typeof vi.fn> };
   }> = [];
   const taskDispatches: Array<Promise<unknown>> = [];
@@ -175,7 +184,10 @@ const routeMocks = vi.hoisted(() => {
       );
       taskDispatches.push(dispatch);
       const services = {
-        schedulerService: { stop: vi.fn(async () => {}) },
+        schedulerService: {
+          countRunning: () => 0,
+          stop: vi.fn(async () => {}),
+        },
         notificationService: { shutdown: vi.fn() },
         kitLifecycleReady: routeMocks.kitLifecycleReady,
       };
@@ -337,6 +349,23 @@ const storeIntegrityVerification = vi.hoisted(() => {
 vi.mock('../bootstrap/store-integrity-verification.js', () => ({
   startStoreIntegrityVerification: storeIntegrityVerification.start,
 }));
+
+/** A person added Amazon Bedrock before this start; nothing adds it by itself. */
+function addBedrockConnection(home: string) {
+  writeFileSync(
+    join(home, 'config', 'providers.json'),
+    JSON.stringify([
+      {
+        id: 'cloud',
+        type: 'bedrock',
+        name: 'Amazon Bedrock',
+        enabled: true,
+        capabilities: ['llm'],
+        config: { region: 'eu-west-1' },
+      },
+    ]),
+  );
+}
 
 /**
  * station#1586 (item 6, fix round M2): boot fires the engine prerequisite
@@ -1180,6 +1209,35 @@ describe('StationRuntime.initialize() — cold boot with a custom agent (#208)',
     }
   });
 
+  // A history's entry names its Station, so settling needs the identity. The
+  // stale claims do not, and must not wait for it or fall with it.
+  it('settles the history of the Tasks once Station has read its identity', async () => {
+    home = await createSchemaHome('station-task-history-startup-');
+    const settle = vi.spyOn(
+      TaskGraphService.prototype,
+      'settleRecordedChanges',
+    );
+    const reconcile = vi.spyOn(
+      TaskGraphService.prototype,
+      'reconcileStaleAssignmentClaims',
+    );
+    try {
+      runtime = new StationRuntime({
+        projectHomeDir: home,
+        port: TEST_PORT,
+        host: '127.0.0.1',
+      });
+      await vi.waitFor(() => expect(reconcile).toHaveBeenCalledTimes(1));
+      expect(settle).not.toHaveBeenCalled();
+      await runtime.initialize();
+      expect(settle).toHaveBeenCalledTimes(1);
+      await expect(settle.mock.results[0]!.value).resolves.toBeUndefined();
+    } finally {
+      settle.mockRestore();
+      reconcile.mockRestore();
+    }
+  });
+
   it('joins deferred Task worktree retries before stopping orchestration and claim updates before closing the home', async () => {
     home = await createSchemaHome('station-task-writer-shutdown-');
     const finalization = deferred<void>();
@@ -1287,6 +1345,7 @@ describe('StationRuntime.initialize() — cold boot with a custom agent (#208)',
         stopEventConsumption(): void;
       };
       orchestrationEventStore: EventStore;
+      sessionExitFinalizations: Set<Promise<void>>;
     };
     const orchestra = subject.orchestrationService;
     const store = subject.orchestrationEventStore;
@@ -1355,8 +1414,26 @@ describe('StationRuntime.initialize() — cold boot with a custom agent (#208)',
       );
       expect(existsSync(metadata.path)).toBe(true);
 
+      const pending = [...subject.sessionExitFinalizations];
+      expect(pending).toHaveLength(1);
       finish.resolve();
-      await shutdown;
+      try {
+        await shutdown;
+      } catch (error) {
+        // Real Git can outlast the shared shutdown budget. Only that deadline
+        // may leave the home open until the same finalizer finishes.
+        if (!(error instanceof AggregateError)) throw error;
+        expect(error.errors).toEqual([
+          new Error(
+            'Station shutdown timed out waiting for Session exit finalizations; the Station home lease remains held.',
+          ),
+        ]);
+        expect(() => acquireStationHomeMaintenanceLease(home)).toThrow(
+          StationHomeActiveError,
+        );
+        await Promise.all(pending);
+        await runtime.shutdown();
+      }
       expect(existsSync(metadata.path)).toBe(false);
       const maintenance = acquireStationHomeMaintenanceLease(home);
       const reopened = new EventStore(getOrchestrationDatabasePath(home));
@@ -1445,12 +1522,24 @@ describe('StationRuntime.initialize() — cold boot with a custom agent (#208)',
     const subject = runtime as unknown as {
       appConfig: { titleModel?: string };
       orchestrationEventStore: EventStore;
+      orchestrationService: {
+        sessionRecordedOwnerId(threadId: string): string | undefined;
+        shutdown(): Promise<void>;
+      };
     };
     subject.appConfig = {
       ...subject.appConfig,
       titleModel: 'test-title-model',
     };
     const store = subject.orchestrationEventStore;
+    // Orchestration events come from the orchestration service, which the
+    // runtime holds before any event is published. This runtime is not
+    // initialized, so it holds one that answers the chat's recorded owner
+    // from the same store, as the service does.
+    subject.orchestrationService = {
+      sessionRecordedOwnerId: (id) => store.findSessionOwnerUserId(id),
+      shutdown: async () => {},
+    };
     const candidate = vi.spyOn(store, 'conversationTitleGenerationCandidate');
     const write = vi.spyOn(store, 'recordGeneratedConversationTitle');
     const threadId = 'claude:title-shutdown';
@@ -1647,7 +1736,7 @@ describe('StationRuntime.initialize() — cold boot with a custom agent (#208)',
     }
   });
 
-  it('resolves the built-in engine binding at boot without model discovery or commands', async () => {
+  it('opens before it finds the built-in engine, without model discovery or commands', async () => {
     // Either can start the engine's program: Claude's catalog probe spawns
     // Claude Code and loads the Agent SDK. The binding reads readiness, which
     // prerequisites decide, so a boot must not pay for either.
@@ -1698,14 +1787,24 @@ describe('StationRuntime.initialize() — cold boot with a custom agent (#208)',
       },
       'resolveBuiltinEngineBinding',
     );
+    const events: string[] = [];
+    runtime.eventBus.subscribe((frame) => {
+      events.push(frame.event);
+    });
 
     try {
       await expect(runtime.initialize()).resolves.toBeUndefined();
 
-      // The seam was reached with Claude ready: it is the binding boot chose.
+      // Boot chose nothing. Once open, Station finds Claude and says so.
       expect(resolveBinding).toHaveBeenCalled();
-      await expect(resolveBinding.mock.results[0]?.value).resolves.toEqual(
-        expect.objectContaining({ connectionId: 'claude' }),
+      await expect(resolveBinding.mock.results[0]?.value).resolves.toBeNull();
+      await runtime.settleBuiltinEngine();
+      expect(runtime.builtinEngineUndecided()).toBe(false);
+      expect(
+        JSON.parse(readFileSync(join(home, 'config', 'app.json'), 'utf8')),
+      ).toMatchObject({ builtinAgentEngineConnectionId: 'claude' });
+      expect(events).toEqual(
+        expect.arrayContaining(['agents:changed', 'config:changed']),
       );
       expect(listModelCatalog).not.toHaveBeenCalled();
       expect(getCommands).not.toHaveBeenCalled();
@@ -2104,6 +2203,7 @@ describe('StationRuntime.initialize() — cold boot with a custom agent (#208)',
         region: 'eu-west-1',
       }),
     );
+    addBedrockConnection(home);
 
     const port = TEST_PORT;
     runtime = new StationRuntime({
@@ -2118,16 +2218,6 @@ describe('StationRuntime.initialize() — cold boot with a custom agent (#208)',
       BedrockAdapter.prototype,
       'configureLaunchability',
     );
-    // Not `mockResolvedValueOnce`: the startup-migration connection listing
-    // (archive#954) now runs `connectionService.listRuntimeConnections()`
-    // during boot, which evaluates every registered adapter's readiness —
-    // including Bedrock's, which calls this same `checkBedrockCredentials`
-    // internally (`bedrock-adapter.ts`). That's a real, additional call
-    // ahead of the provider-connection-seeding step this mock originally
-    // targeted; a `-Once` value would be consumed there instead, starving
-    // seeding and breaking `custom-writer`'s own Bedrock model resolution.
-    // The test's intent — "Bedrock credentials are available for this cold
-    // boot" — holds regardless of how many times it's checked.
     vi.mocked(checkBedrockCredentials).mockResolvedValue(true);
 
     // Anchor assertion: cold boot must not throw / reject.
@@ -2179,7 +2269,7 @@ describe('StationRuntime.initialize() — cold boot with a custom agent (#208)',
       expect.anything(),
       '127.0.0.1',
       expect.objectContaining({
-        verifyCredential: expect.any(Function),
+        redeemTicket: expect.any(Function),
         limiter: expect.anything(),
         browserOrigins: stationBrowserOriginsFor(port).browserOrigins,
       }),
@@ -2281,7 +2371,7 @@ describe('StationRuntime.initialize() — cold boot with a custom agent (#208)',
           },
         );
 
-        const graph = Reflect.get(runtime, 'taskGraphService') as {
+        type Changes = {
           createTask(
             input: object,
             clientOrigin?: undefined,
@@ -2289,6 +2379,9 @@ describe('StationRuntime.initialize() — cold boot with a custom agent (#208)',
             authorize?: undefined,
             options?: { workItemProvenance?: 'project-board' },
           ): Promise<{ id: string; createdAt: string }>;
+        };
+        const graph = Reflect.get(runtime, 'taskGraphService') as {
+          by(author: ChangeAuthor): Changes;
           readTaskView(id: string): { workItemObservedAt?: string } | null;
           sameProject(a: string, b: string): boolean;
         };
@@ -2307,7 +2400,7 @@ describe('StationRuntime.initialize() — cold boot with a custom agent (#208)',
         expect(graph.sameProject(project.slug, project.id)).toBe(true);
         expect(graph.sameProject(project.slug, 'another-project')).toBe(false);
         // As a board-checked `POST /api/tasks` records it (#4003 review F4).
-        const task = await graph.createTask(
+        const task = await graph.by(TEST_AUTHOR).createTask(
           {
             projectId: project.slug,
             title: 'Unjam the widgets',
@@ -2349,6 +2442,7 @@ describe('StationRuntime.initialize() — cold boot with a custom agent (#208)',
         };
         await expect(
           dispatcher.dispatch(task.id, {
+            author: TEST_AUTHOR,
             agentId: 'tracker-agent',
             ownerUserId: 'human:local:operator',
             fullAccessGrant: null,
@@ -2415,6 +2509,7 @@ describe('StationRuntime.initialize() — cold boot with a custom agent (#208)',
         region: 'eu-west-1',
       }),
     );
+    addBedrockConnection(home);
 
     runtime = new StationRuntime({
       projectHomeDir: home,
@@ -2440,25 +2535,6 @@ describe('StationRuntime.initialize() — cold boot with a custom agent (#208)',
     // both real agent builders still receive the resulting (empty) tool list.
     vi.spyOn(MCPManager, 'loadAgentTools').mockResolvedValue([]);
 
-    // ACP readiness is intentionally detached from initialize(). Observe its
-    // real reload instead of invoking a hook during the mutation it owns.
-    let resolveAcpReload!: () => void;
-    let rejectAcpReload!: (error: unknown) => void;
-    const acpReload = new Promise<void>((resolve, reject) => {
-      resolveAcpReload = resolve;
-      rejectAcpReload = reject;
-    });
-    const reloadDefaultAgent = runtime.reloadDefaultAgent.bind(runtime);
-    vi.spyOn(runtime, 'reloadDefaultAgent').mockImplementation(async () => {
-      try {
-        await reloadDefaultAgent();
-        resolveAcpReload();
-      } catch (error) {
-        rejectAcpReload(error);
-        throw error;
-      }
-    });
-
     await expect(runtime.initialize()).resolves.toBeUndefined();
     expect(runtime.listAgents()).toEqual(
       expect.arrayContaining(['default', 'custom-writer']),
@@ -2483,7 +2559,8 @@ describe('StationRuntime.initialize() — cold boot with a custom agent (#208)',
       'operator',
     );
 
-    await acpReload;
+    // With no connected ACP engine, startup skips the default agent reload.
+    // Let any configuration work from boot settle before invoking the hooks.
     const configuration = runtime as unknown as {
       agentConfigurationMutationQueue: Promise<void>;
       getStableAgentConfigurationRevision(): number | null;
@@ -2541,8 +2618,7 @@ describe('StationRuntime.initialize() — cold boot with a custom agent (#208)',
   });
 
   // #3586 security review: through the real runtime composition, (1) the
-  // voice listener's credential check refuses account-bound devices and
-  // personal tokens, and (2) loading local accounts installs the account
+  // voice scope check refuses account-bound devices and personal tokens, and (2) loading local accounts installs the account
   // directory on device pairing, and shutdown removes it.
   it('voice refuses account-bound devices and tokens; local accounts install and remove the account directory', async () => {
     home = await createSchemaHome('station-coldstart-account-tokens-');
@@ -2613,10 +2689,15 @@ describe('StationRuntime.initialize() — cold boot with a custom agent (#208)',
         requestId: request.requestId,
       }).credential;
     };
-    const voice = vi.mocked(attachVoiceWebSocket).mock.calls.at(-1)?.[3];
-    expect(voice).toBeDefined();
-    await expect(voice!.verifyCredential(pair(false))).resolves.toBe(true);
-    await expect(voice!.verifyCredential(pair(true))).resolves.toBe(false);
+    // What a voice session's request asks before it hands out a ticket.
+    const mayUseVoice = (credential: string) =>
+      credentialAuthorizedForScope(
+        security,
+        PAIRING_WS_SCOPES.voice,
+        credential,
+      );
+    await expect(mayUseVoice(pair(false))).resolves.toBe(true);
+    await expect(mayUseVoice(pair(true))).resolves.toBe(false);
 
     await runtime.shutdown();
     runtime = undefined;
@@ -3020,7 +3101,7 @@ describe('StationRuntime.initialize() — cold boot with a custom agent (#208)',
       expect.anything(),
       '127.0.0.1',
       expect.objectContaining({
-        verifyCredential: expect.any(Function),
+        redeemTicket: expect.any(Function),
         browserOrigins: stationBrowserOriginsFor(port).browserOrigins,
       }),
     );
@@ -3350,6 +3431,7 @@ describe('StationRuntime.initialize() — cold boot with a custom agent (#208)',
     const notificationFailure = new Error('notification cleanup failed');
     const services = {
       schedulerService: {
+        countRunning: () => 0,
         stop: vi
           .fn()
           .mockRejectedValueOnce(schedulerFailure)

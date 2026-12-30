@@ -85,3 +85,24 @@ export function windowsPowerShell7Path(
   }
   return 'pwsh.exe';
 }
+
+/**
+ * The output of a program that ended well, whoever else still holds it.
+ *
+ * On Windows a process that another thread starts at the same moment can
+ * inherit the program's output and keep it open. Node then waits until the
+ * limit and reports a timeout, although the program has long ended and the
+ * error carries all it wrote. `options` therefore needs a `timeout`; without
+ * one Node waits for good.
+ *
+ * The caller checks the text as one whole answer, so half of one stays none.
+ */
+export function outputDespiteHolder(exec, command, args, options) {
+  try {
+    return exec(command, args, options);
+  } catch (error) {
+    if (error?.code === 'ETIMEDOUT' && error.status === 0)
+      return String(error.stdout ?? '');
+    throw error;
+  }
+}

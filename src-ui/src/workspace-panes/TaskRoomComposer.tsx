@@ -18,8 +18,6 @@ import {
 import { randomCorrelationId } from '@kontourai/station-shared/random-id';
 import { applyReturnFocus } from '@kontourai/station-shared/return-focus';
 import {
-  lazy,
-  Suspense,
   useCallback,
   useEffect,
   useId,
@@ -34,6 +32,7 @@ import {
   DocumentGlyph,
   WarningGlyph,
 } from '../components/icons/Glyph';
+import { inItsPlace, latePart } from '../components/LazyBoundary';
 import { ConfirmModal } from '../components/modals/ConfirmModal';
 import { RoomComposer } from '../components/room/RoomComposer';
 import {
@@ -53,6 +52,7 @@ import { useTaskRoomAttachments } from '../hooks/useTaskRoomAttachments';
 import { useUnsavedGuard } from '../hooks/useUnsavedGuard';
 import { whenSendingAllowed, whoIsHere } from '../lib/accessDoubt';
 import { draftAwaitsPerson, usePersonalDraftKey } from '../lib/personalDraft';
+import { mayTakeWork, waitLabel } from '../utils/readiness-wait';
 import { describeStationFailure } from '../utils/stationFailure';
 import { useConfirmTerminalStatus } from '../views/task-workspace/useConfirmTerminalStatus';
 import { useProjectTaskRoomContext } from './ProjectTaskRoomContext';
@@ -77,10 +77,17 @@ import { pause, untilAnswered } from './until-answered';
 import { READING_MS, useSavedRequest } from './useSavedRequest';
 import './TaskRoomComposer.css';
 
-const TaskTeamInvitation = lazy(() => import('./TaskTeamInvitation'));
+const TaskTeamInvitation = latePart(
+  () => import('./TaskTeamInvitation'),
+  inItsPlace('the team', <SkeletonBlock label="Loading team" />),
+);
 
-const TaskReferenceMenu = lazy(
+const TaskReferenceMenu = latePart(
   () => import('../components/task-references/TaskReferenceMenu'),
+  inItsPlace(
+    'Task references',
+    <SkeletonBlock label="Loading Task references" />,
+  ),
 );
 
 export interface TaskAgentIntent {
@@ -196,10 +203,14 @@ function startsWithSelectedPerson(value: string, person?: string) {
 }
 
 /** The ready Agents a text typed by hand (`@name …`) could mean. */
-function agentsNamedBy<T extends { id: string; name: string; ready: boolean }>(
-  value: string,
-  targets: readonly T[] = [],
-) {
+function agentsNamedBy<
+  T extends {
+    id: string;
+    name: string;
+    ready: boolean;
+    readiness?: 'checking' | 'no-answer';
+  },
+>(value: string, targets: readonly T[] = []) {
   const typed = /^@([^\s]+)\s+([\s\S]*)$/.exec(value.trimStart());
   if (!typed) return undefined;
   const name = typed[1].toLowerCase();
@@ -207,7 +218,7 @@ function agentsNamedBy<T extends { id: string; name: string; ready: boolean }>(
     prompt: typed[2],
     agents: targets.filter(
       (target) =>
-        target.ready &&
+        mayTakeWork(target) &&
         (target.id.toLowerCase() === name ||
           target.name.toLowerCase() === name),
     ),
@@ -304,6 +315,7 @@ export function TaskRoomComposer({
   readable,
   agentIntent,
   onAgentIntentHandled,
+  done,
 }: {
   taskId: string;
   taskCreatedAt: string;
@@ -313,6 +325,7 @@ export function TaskRoomComposer({
   /** An Agent profile asked to invite or address its Agent here. */
   agentIntent?: TaskAgentIntent;
   onAgentIntentHandled?(): void;
+  done?: boolean;
 }) {
   const scope = useHostRequestAuthorityScope();
   const compact = useIsMobile();
@@ -793,8 +806,8 @@ export function TaskRoomComposer({
       name: target.name,
       agent: true,
       handle: target.id,
-      description: target.description,
-      ready: target.ready,
+      description: waitLabel(target) ?? target.description,
+      ready: mayTakeWork(target),
       unavailableReason: target.unavailableReason,
     })),
     ...(room?.live?.participants ?? [])
@@ -1093,7 +1106,7 @@ export function TaskRoomComposer({
       }
       if (selectedRecipient) {
         const currentRecipient = targets?.find(
-          (target) => target.id === selectedRecipient.id && target.ready,
+          (target) => target.id === selectedRecipient.id && mayTakeWork(target),
         );
         if (!currentRecipient) {
           setNotice(
@@ -1405,7 +1418,8 @@ export function TaskRoomComposer({
                   saved.recipient &&
                   agents &&
                   !agents.some(
-                    (agent) => agent.id === saved.recipient?.id && agent.ready,
+                    (agent) =>
+                      agent.id === saved.recipient?.id && mayTakeWork(agent),
                   )
                 ) {
                   setNotice(
@@ -1516,7 +1530,11 @@ export function TaskRoomComposer({
       <RoomComposer
         id={`${id}-message`}
         label="Message the Task"
-        placeholder="Message the Task…"
+        placeholder={
+          done
+            ? 'This Task is done. You can still leave a note.'
+            : 'Message the Task…'
+        }
         value={sending && !connectionChanged ? writing.next : draft}
         textareaRef={textarea}
         disabled={!writable || boxLocked || !scope}
@@ -1567,7 +1585,10 @@ export function TaskRoomComposer({
           owner,
         }}
         inputProps={{
-          'aria-controls': mention.open ? `${id}-agents` : undefined,
+          'aria-controls':
+            mention.open && mention.filtered.length
+              ? `${id}-agents`
+              : undefined,
           'aria-activedescendant':
             mention.open && mention.filtered.length
               ? `${id}-agents-option-${mention.selected}`
@@ -1676,31 +1697,25 @@ export function TaskRoomComposer({
               </fieldset>
             )}
             {showReferences && (
-              <Suspense
-                fallback={<SkeletonBlock label="Loading Task references" />}
-              >
-                <TaskReferenceMenu
-                  key={owner}
-                  disabled={locked}
-                  onDiscard={() => setShowDiscardRecovery(true)}
-                  taskId={taskId}
-                  taskCreatedAt={taskCreatedAt}
-                  projectSlug={projectSlug}
-                  context={
-                    !requests.isError ? requests.data?.context : undefined
-                  }
-                  draft={draft}
-                  onAdd={(request) => {
-                    if (!scope?.isCurrent() || currentOwner.current !== owner)
-                      return;
-                    setDraftOwner(owner);
-                    setDraft((current) =>
-                      current ? `${current}\n\n${request}` : request,
-                    );
-                    textarea.current?.focus();
-                  }}
-                />
-              </Suspense>
+              <TaskReferenceMenu
+                key={owner}
+                disabled={locked}
+                onDiscard={() => setShowDiscardRecovery(true)}
+                taskId={taskId}
+                taskCreatedAt={taskCreatedAt}
+                projectSlug={projectSlug}
+                context={!requests.isError ? requests.data?.context : undefined}
+                draft={draft}
+                onAdd={(request) => {
+                  if (!scope?.isCurrent() || currentOwner.current !== owner)
+                    return;
+                  setDraftOwner(owner);
+                  setDraft((current) =>
+                    current ? `${current}\n\n${request}` : request,
+                  );
+                  textarea.current?.focus();
+                }}
+              />
             )}
             {asksAgent && (
               <label className="task-room-brief-choice">
@@ -1773,21 +1788,19 @@ export function TaskRoomComposer({
         }
       />
       {canInvite && scope && teamOwner === owner && (
-        <Suspense fallback={<SkeletonBlock label="Loading team" />}>
-          <TaskTeamInvitation
-            key={owner}
-            scope={scope}
-            projectSlug={projectSlug}
-            taskId={taskId}
-            taskCreatedAt={taskCreatedAt}
-            invitee={invitee}
-            onClose={() => setTeamOwner(undefined)}
-            onPosted={() => {
-              setTeamOwner(undefined);
-              setNotice('Invitation posted. Request work separately.');
-            }}
-          />
-        </Suspense>
+        <TaskTeamInvitation
+          key={owner}
+          scope={scope}
+          projectSlug={projectSlug}
+          taskId={taskId}
+          taskCreatedAt={taskCreatedAt}
+          invitee={invitee}
+          onClose={() => setTeamOwner(undefined)}
+          onPosted={() => {
+            setTeamOwner(undefined);
+            setNotice('Invitation posted. Request work separately.');
+          }}
+        />
       )}
       {connectionChanged ? (
         <p role="alert">

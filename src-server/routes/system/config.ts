@@ -8,6 +8,7 @@ import { lanListenersFor } from '../../services/connections/lan-listener.js';
  * Config Routes - app configuration management
  */
 
+import os from 'node:os';
 import { normalize } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import { parseEngineConnectionId } from '@kontourai/station-contracts/agent-identity';
@@ -32,6 +33,7 @@ import {
   PAIRING_SCOPE_INFERENCE_INVOKE,
   pairingScopeIncludes,
 } from '@kontourai/station-contracts/environment-security';
+import { DOCKER_REPAIRS_ON_WINDOWS } from '@kontourai/station-contracts/isolated-repair';
 import {
   TELEMETRY_FEEDBACK_REASONS,
   type TelemetryFeedbackReason,
@@ -212,7 +214,7 @@ const STATION_SAFETY_KEYS = [
   // Background GitHub reads with the host's gh login that can wake agents.
   'pullRequestAgentFeedback',
   'taskTrackerFollowUps',
-  // Collects private memories, which cannot be deleted yet.
+  // Controls collection and recall of private memories.
   'privateMemory',
   // Opens local-network discovery for the desktop app.
   'desktopNearbyDiscovery',
@@ -488,6 +490,10 @@ export function createConfigRoutes(
 ) {
   const app = new Hono();
   const logLevelEdits = new LogLevelEditService(configLoader);
+  const repairAvailability =
+    os.platform() === 'win32'
+      ? { isolatedGitHubRepairsUnavailable: DOCKER_REPAIRS_ON_WINDOWS }
+      : {};
 
   app.get('/app/log-level', async (c) => {
     try {
@@ -643,6 +649,7 @@ export function createConfigRoutes(
         success: true,
         data: {
           ...projectPublicAppConfig(config),
+          ...repairAvailability,
           ...(delegationGrants?.length ? { delegationGrants } : {}),
           projectParallelWriterPolicies:
             config.projectParallelWriterPolicies ?? {},
@@ -1596,6 +1603,14 @@ export function createConfigRoutes(
           ) {
             throw new Error(STATION_SAFETY_OWNER_REQUIRED);
           }
+          // A full Settings save can echo an existing choice from another OS.
+          // Compare under the config lock before any part of a mixed write lands.
+          if (
+            repairAvailability.isolatedGitHubRepairsUnavailable &&
+            accepted.isolatedGitHubRepairs === true &&
+            current.isolatedGitHubRepairs !== true
+          )
+            throw new Error('DOCKER_REPAIRS_ON_WINDOWS');
           for (const publisher of lowerings) {
             try {
               await onTelemetryTierLowering?.(
@@ -1740,7 +1755,7 @@ export function createConfigRoutes(
       return c.json(
         {
           success: true,
-          data: publicUpdated,
+          data: { ...publicUpdated, ...repairAvailability },
           ...(ignored.length > 0 ? { ignoredKeys: ignored } : {}),
           ...configurationActivationPayload(mutation.activation),
         },
@@ -1840,6 +1855,19 @@ export function createConfigRoutes(
           409,
         );
       }
+      if (
+        error instanceof Error &&
+        error.message === 'DOCKER_REPAIRS_ON_WINDOWS'
+      )
+        return c.json(
+          {
+            success: false,
+            code: 'docker_repairs_on_windows',
+            error: DOCKER_REPAIRS_ON_WINDOWS,
+            persisted: false,
+          },
+          409,
+        );
       if (error instanceof EngineLaunchWriteRefused) return error.response;
       if (error instanceof ManagedSettingLockedError) {
         logRefusal('managed_setting_locked');

@@ -486,6 +486,35 @@ and supervisor unit tests use injected boundaries. Neither their passing result
 nor the existence of the shell lane establishes a completed native run here.
 Mobile background renewal and packaged-platform acceptance remain separate.
 
+### The packaged app's start
+
+The browser specs load the interface over HTTP. The app reads it from its own
+bundle, so this lane opens the packaged macOS app:
+
+```sh
+npm run test:tauri-shell -- --build --lane=packaged-start
+```
+
+It waits for Home, opens Automations, Settings, a Project and its files, and
+fails when a part says that it did not load. It then pauses the app's server
+for eight seconds while a Project opens: the page must show something all along
+and be complete afterwards without a press. Pictures and `result.json` land in
+`.kontourai/tauri-shell-e2e/packaged-start/`. The times in it are a hint only.
+
+`STATION_TAURI_E2E_OLDER_BINARY` names the packaged app of an older version. It
+then runs first and shares what the WebView keeps, as before an update.
+
+GitHub's Mac runs the lane when you start it by hand in the
+[daily-driver workflow](../../.github/workflows/daily-driver.yml), with an older
+version first if you want one:
+
+```sh
+gh workflow run daily-driver.yml --ref <branch> -f only_packaged_start=true -f older_ref=<full commit>
+```
+
+The app is an unsigned debug build. A signed release and the updater need their
+own check.
+
 ### A Station already running on this computer
 
 To watch the desktop app adopt a local Station over the pinned listener
@@ -942,7 +971,13 @@ The Windows Nightly builder runs `scripts/verify-windows-installer-space.ps1`
 after NSIS is available. Its isolated native installers compile the actual
 hook, refuse a payload larger than the volume's available space while keeping
 the previous runtime sentinel byte-identical, and accept a small payload that
-replaces that runtime. The proof directory retains scripts, installers, and a
+replaces that runtime. They also update while a program runs from the
+installation, silently and with stand-ins for the bundler's app check and for
+opening the app again. In one case the program ends after 5 seconds and the
+update goes on; in the other it stays, and the installer exits with code 5
+before the hook deletes the previous server file. They do not cover a reopened
+app, Retry or Cancel in a window, really opening the app again, the length of
+the 40-second wait, or a comparison of the whole folder. The proof directory retains scripts, installers, and a
 receipt bound to the hook hash. This proves the hook's refusal and success
 branches, not the signed release artifact or in-app update/relaunch journey.
 Those still require an installed old-to-new update with retained connection
@@ -1147,6 +1182,13 @@ The journey uses an owned same-interface multicast advertisement separately
 from the remote host's supported Tailscale HTTPS ingress; a tailnet peer is not
 evidence of multicast reachability. Its [remote fixture](../../tests/tauri-shell/nearby-remote-host.ts)
 preserves existing Serve mappings and requires explicit operator approval.
+For `--lane=native-nearby-discovery`, set `STATION_NEARBY_INTERFACE` to the
+local IPv4 address and supply `STATION_NEARBY_REMOTE_ORIGIN`,
+`STATION_NEARBY_REMOTE_PROJECT`, `STATION_NEARBY_REMOTE_TRAFFIC` and
+`STATION_NEARBY_REMOTE_SSH` for the remote fixture. The last setting is the
+SSH destination (`user@host`) used to read the traffic file. Batch SSH must
+already work from the isolated Windows runner. It does not forward
+`SSH_AUTH_SOCK` or copy a user's SSH files.
 Send `{"action":"observe"}` first. Read the number in the requester's
 `nearby-pending-access.png` capture. Omit the grouping space when approving
 the observed request with

@@ -6,13 +6,14 @@ import {
   useSnoozeNotificationMutation,
   useUnsnoozeAttentionItemMutation,
 } from '@kontourai/station-sdk';
+import { useQueryClient } from '@tanstack/react-query';
 import { useRef } from 'react';
 import { useApiBase } from '../../contexts/ApiBaseContext';
 import { toastStore } from '../../contexts/ToastContext';
 import { errorText } from '../../utils/errorText';
 import { wakeTime } from '../../utils/relativeTime';
+import type { AnchoredMenuAction } from '../AnchoredMenuActions';
 import { snoozeChoices } from '../inbox-row/snooze-presets';
-import type { RowMenuItem } from './RowMenu';
 
 /** When a snooze ends, in the snooze list's own form (`wakeTime`). */
 export function formatSnoozeUntil(iso: string, now = new Date()): string {
@@ -48,6 +49,10 @@ export function useInboxSnooze() {
   const snoozeAttention = useSnoozeAttentionItemMutation(apiBase);
   const unsnoozeAttention = useUnsnoozeAttentionItemMutation(apiBase);
   const wakingInstanceKey = useRef<string>(undefined);
+  const cache = useQueryClient();
+  // Home and the chat list read the same record.
+  const changed = () =>
+    void cache.invalidateQueries({ queryKey: ['conversation-work-state'] });
   const snoozeStored = useSnoozeNotificationMutation();
   const failed = (error: unknown) =>
     toastStore.show(
@@ -67,7 +72,8 @@ export function useInboxSnooze() {
           {
             onError: failed,
             onSettled: () => settled(),
-            onSuccess: (result) =>
+            onSuccess: (result) => {
+              changed();
               toastStore.upsert({
                 message: `Snoozed until ${formatSnoozeUntil(result?.snoozedUntil ?? until.toISOString())}`,
                 duration: 6000,
@@ -75,17 +81,22 @@ export function useInboxSnooze() {
                 actions: [
                   {
                     label: 'Undo',
-                    onClick: () => unsnoozeAttention.mutateAsync(item.id),
+                    onClick: () =>
+                      unsnoozeAttention.mutateAsync(item.id).then(changed),
                   },
                 ],
-              }),
+              });
+            },
           },
         ),
       ),
     unsnooze: (item: AttentionItem, onSuccess?: () => void) => {
       wakingInstanceKey.current = requestInstanceKey(item);
       unsnoozeAttention.mutate(item.id, {
-        onSuccess,
+        onSuccess: () => {
+          changed();
+          onSuccess?.();
+        },
         onError: (error) =>
           toastStore.show(
             `Couldn't wake it: ${errorText(error)}`,
@@ -111,6 +122,7 @@ export function useInboxSnooze() {
             onSuccess: () =>
               toastStore.show(
                 `Snoozed until ${formatSnoozeUntil(until.toISOString())}`,
+                { tone: 'success' },
               ),
           },
         ),
@@ -126,7 +138,7 @@ export function useInboxSnooze() {
 export function snoozeMenuItems(
   onSnooze: (until: Date) => void,
   disabled = false,
-): RowMenuItem[] {
+): AnchoredMenuAction[] {
   return snoozeChoices(Date.now()).map((choice) => ({
     id: `snooze-${choice.label}`,
     group: 'Snooze until',

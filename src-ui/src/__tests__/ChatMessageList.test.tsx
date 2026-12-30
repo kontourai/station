@@ -1483,7 +1483,9 @@ describe('ChatMessageList', () => {
 
       expect(writeText).toHaveBeenCalledWith('the answer');
       await waitFor(() =>
-        expect(showToastMock).toHaveBeenCalledWith(COPY_TOAST_SUCCESS),
+        expect(showToastMock).toHaveBeenCalledWith(COPY_TOAST_SUCCESS, {
+          tone: 'success',
+        }),
       );
     });
 
@@ -1494,9 +1496,13 @@ describe('ChatMessageList', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Copy answer' }));
 
       await waitFor(() =>
-        expect(showToastMock).toHaveBeenCalledWith(COPY_TOAST_FAILURE),
+        expect(showToastMock).toHaveBeenCalledWith(COPY_TOAST_FAILURE, {
+          tone: 'error',
+        }),
       );
-      expect(showToastMock).not.toHaveBeenCalledWith(COPY_TOAST_SUCCESS);
+      expect(showToastMock).not.toHaveBeenCalledWith(COPY_TOAST_SUCCESS, {
+        tone: 'success',
+      });
     });
 
     test('an insecure origin with no clipboard API toasts the failure and does not throw', async () => {
@@ -1506,9 +1512,13 @@ describe('ChatMessageList', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Copy answer' }));
 
       await waitFor(() =>
-        expect(showToastMock).toHaveBeenCalledWith(COPY_TOAST_FAILURE),
+        expect(showToastMock).toHaveBeenCalledWith(COPY_TOAST_FAILURE, {
+          tone: 'error',
+        }),
       );
-      expect(showToastMock).not.toHaveBeenCalledWith(COPY_TOAST_SUCCESS);
+      expect(showToastMock).not.toHaveBeenCalledWith(COPY_TOAST_SUCCESS, {
+        tone: 'success',
+      });
     });
   });
 });

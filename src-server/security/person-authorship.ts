@@ -102,6 +102,23 @@ export function agentAttributableRequest(
   );
 }
 
+/**
+ * For an act only a person does, in Station's own window, on a route that many
+ * kinds of person credential reach: nothing an agent may have sent
+ * ({@link agentAttributableRequest}), and sent by the web, desktop or mobile
+ * client. The CLI, which an agent's shell can run under the operator's
+ * account, is refused. As above, the client's report only narrows.
+ */
+export function personInStationClientRequest(
+  request: Request,
+  inboundDeviceKind?: 'device' | 'delegation',
+): boolean {
+  return (
+    !agentAttributableRequest(request, inboundDeviceKind) &&
+    isPersonComposerSurface(resolveClientOriginForRequest(request).reported)
+  );
+}
+
 function isPersonComposerSurface(reported: ClientReportedOrigin): boolean {
   return PERSON_COMPOSER_SURFACES.includes(reported.surface);
 }

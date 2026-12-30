@@ -1,8 +1,9 @@
 # Pull request guides
 
-A guide is an AI-written reading tour of a pull request, shared by everyone
-using the same Station server. It explains the change in stops, with code
-excerpts, files, questions, and occasional **Look closely** decisions.
+A guide is an AI-written reading tour of a pull request. On a personal
+Station, you need the Station owner's access to open pull requests and
+their guides. Each guide explains the change in stops, with code excerpts,
+files, questions, and occasional **Look closely** decisions.
 
 In **Settings → Agent runs**, enable **Review guides** and choose a **Review
 guide model**. An empty model uses the server's structure model. The configured

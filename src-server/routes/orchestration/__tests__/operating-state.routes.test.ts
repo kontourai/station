@@ -5,6 +5,7 @@ import {
 } from '@kontourai/station-contracts/tenancy';
 import { Hono } from 'hono';
 import { describe, expect, test, vi } from 'vitest';
+import { TEST_AUTHOR } from '../../../__test-utils__/task-change-author.js';
 
 vi.mock('../../../capabilities/station-intent-bindings.js', async (actual) => ({
   ...(await actual<
@@ -61,6 +62,7 @@ function createApp(
   parent.route(
     '/api/projects/:slug/operating-state',
     createOperatingStateRoutes(service, {
+      changeAuthorForRequest: () => TEST_AUTHOR,
       getWorkspacePath,
       intentBindingDeps: {
         orchestrationService: { readSession },
@@ -110,6 +112,7 @@ describe('operating-state routes', () => {
     parent.route(
       '/api/projects/:slug/operating-state',
       createOperatingStateRoutes(service, {
+        changeAuthorForRequest: () => TEST_AUTHOR,
         getWorkspacePath: () => undefined,
         intentBindingDeps: {} as any,
       }),

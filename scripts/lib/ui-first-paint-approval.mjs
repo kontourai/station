@@ -140,6 +140,19 @@ export function commentApprovedHead(comments, maintainers, pullHead) {
   });
 }
 
+/** Whether a designated maintainer approved growth for exactly this head. */
+export function firstPaintHeadApproved({
+  reviews,
+  comments,
+  maintainers,
+  head,
+}) {
+  return (
+    approvedHead(reviews, maintainers, head) ||
+    commentApprovedHead(comments, maintainers, head)
+  );
+}
+
 function eligiblePull(pull, number, repository) {
   return (
     pull.number === number &&

@@ -244,6 +244,43 @@ export async function revokeStationPersonToken(
   await requireCompletedWrite(response);
 }
 
+/**
+ * `POST /api/pairing/people/:principalId/tokens/:tokenId/keep`: the operator
+ * answers for a token Station can't tell the maker of
+ * (`PersonalAccessToken.waiting`), so that it works again.
+ */
+export async function keepStationPersonToken(
+  principalId: string,
+  tokenId: string,
+  apiBase?: string,
+): Promise<void> {
+  const base = await resolveApiBase(apiBase);
+  await requireCompletedWrite(
+    await authenticatedFetch(
+      `${base}${personPath(principalId)}/tokens/${encodeURIComponent(tokenId)}/keep`,
+      { method: 'POST' },
+    ),
+  );
+}
+
+/**
+ * `POST /api/pairing/logins/owner`: whether a Tailscale login is the owner's.
+ * It settles everything that came under it, and can be answered again.
+ */
+export async function answerLoginOwner(
+  login: string,
+  isMine: boolean,
+  apiBase?: string,
+): Promise<void> {
+  const base = await resolveApiBase(apiBase);
+  await requireCompletedWrite(
+    await authenticatedFetch(
+      `${base}/api/pairing/logins/owner`,
+      json('POST', { login, decision: isMine ? 'mine' : 'keep' }),
+    ),
+  );
+}
+
 /** `GET /api/access/tokens`: the calling person's own tokens. */
 export async function fetchOwnAccessTokens(
   apiBase?: string,
@@ -333,7 +370,24 @@ export function useRevokeStationPersonTokenMutation(apiBase?: string) {
   return useApiMutation(
     (input: { principalId: string; tokenId: string }) =>
       revokeStationPersonToken(input.principalId, input.tokenId, apiBase),
-    { invalidateKeys: [[...STATION_PEOPLE_QUERY_KEY]] },
+    { invalidateKeys: [[...STATION_PEOPLE_QUERY_KEY], ['attention']] },
+  );
+}
+
+export function useKeepStationPersonTokenMutation(apiBase?: string) {
+  return useApiMutation(
+    (input: { principalId: string; tokenId: string }) =>
+      keepStationPersonToken(input.principalId, input.tokenId, apiBase),
+    { invalidateKeys: [[...STATION_PEOPLE_QUERY_KEY], ['attention']] },
+  );
+}
+
+export function useAnswerLoginOwnerMutation(apiBase?: string) {
+  return useApiMutation(
+    (input: { login: string; isMine: boolean }) =>
+      answerLoginOwner(input.login, input.isMine, apiBase),
+    // Chats, automations, tokens and devices can all be the owner's now.
+    { invalidateKeys: [[]] },
   );
 }
 

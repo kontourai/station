@@ -4,14 +4,17 @@ import type { TaskRelationshipRouteAdapters } from '../../routes/orchestration/t
 import type { EventStore } from '../../services/orchestration/event-store.js';
 import type { OrchestrationService } from '../../services/orchestration/orchestration-service.js';
 import type {
+  AuthoredTaskGraph,
   NewTaskChat,
-  TaskGraphService,
 } from '../../services/projects/task-graph-service.js';
 import type { TaskRelationshipAuthority } from '../../services/projects/task-relationship-state.js';
 
+/** Why: it names another Project or none, or it changed while it was read. */
+type LeftOut = 'project' | 'changed';
+
 /** Compose request-local preparation with owner reads repeated under the graph lock. */
 export function createTaskRelationshipAuthority(deps: {
-  graph: TaskGraphService;
+  graph: AuthoredTaskGraph;
   projects(): readonly Pick<ProjectConfig, 'id' | 'slug' | 'createdAt'>[];
   sessions: Pick<
     OrchestrationService,
@@ -22,8 +25,13 @@ export function createTaskRelationshipAuthority(deps: {
   >;
   events?: Pick<
     EventStore,
-    'conversationSessions' | 'conversationForSession' | 'latestEventByMethods'
+    | 'conversationSessions'
+    | 'conversationForSession'
+    | 'latestEventByMethods'
+    | 'readSessionProjectNames'
   >;
+  /** Notes a chat of a Task that is left out for somebody who may open it. */
+  warn?(message: string, details: Record<string, unknown>): void;
   readAuthority(request: Request): SessionReadAuthority;
   current(request: Request): boolean;
   mayRead(request: Request, taskId: string): boolean;
@@ -42,14 +50,66 @@ export function createTaskRelationshipAuthority(deps: {
       .filter((p) => p.id === identity || p.slug === identity);
     return matches.length === 1 ? matches[0] : undefined;
   };
+  // A list that drops a chat without a word looks like a Task without work.
+  // The list is read every few seconds, so each one is noted once.
+  const noted = new Set<string>();
+  const noteLeftOut =
+    (taskId: string, conversationId: string) => (reason: LeftOut) => {
+      const key = JSON.stringify([taskId, conversationId, reason]);
+      if (noted.has(key) || noted.size >= 1_000) return;
+      noted.add(key);
+      deps.warn?.(
+        'A chat is left out of its Task for a reader who may open it',
+        {
+          taskId,
+          conversationId,
+          reason,
+        },
+      );
+    };
+  /**
+   * Whether everything a Session ever said about its Project names this one,
+   * and it did name it. A Session that also ran in another Project holds that
+   * Project's messages. That also keeps out a chat followed from a terminal
+   * whose folder was given to this Project after it had counted for another.
+   */
+  const ownedBy = (
+    sessionId: string,
+    project: Pick<ProjectConfig, 'id' | 'createdAt'>,
+  ) => {
+    const names = deps.events!.readSessionProjectNames(sessionId) ?? [];
+    const last = names.at(-1);
+    // The newest word on a followed chat can be that it has no Project, or that
+    // several fit. One it names after that counts again.
+    if (!last?.projectSlug && !last?.localProjectId) return false;
+    return (
+      names.some(({ projectSlug }) => projectSlug !== undefined) &&
+      names.every(({ projectSlug, localProjectId, firstSaidAt }) => {
+        if (projectSlug === undefined && localProjectId === undefined)
+          return true;
+        if (localProjectId !== undefined && localProjectId !== project.id)
+          return false;
+        // Older than the Project: it named one that had the address before.
+        if (!(Date.parse(firstSaidAt) >= Date.parse(project.createdAt)))
+          return false;
+        if (projectSlug === undefined) return true;
+        const owner = canonical(projectSlug);
+        return (
+          owner?.id === project.id && owner.createdAt === project.createdAt
+        );
+      })
+    );
+  };
   /**
    * Whether a chat may be shown as a Task's: this reader can open it and all
    * of it belongs to the Task's Project. The answer is asked again each time.
+   * `leftOut` hears why not, when the reader could open it.
    */
   const readableChat = async (
     id: string,
     project: Pick<ProjectConfig, 'id' | 'slug' | 'createdAt'>,
     reader: SessionReadAuthority,
+    leftOut: (reason: LeftOut) => void = () => {},
   ): Promise<(() => boolean) | undefined> => {
     const opened = await deps.sessions.resolveConversationOpen(id, reader);
     if (
@@ -65,8 +125,10 @@ export function createTaskRelationshipAuthority(deps: {
       !conversationProject ||
       conversationProject.id !== project.id ||
       conversationProject.createdAt !== project.createdAt
-    )
+    ) {
+      leftOut('project');
       return undefined;
+    }
     const child = deps.sessions.currentConversationSessionId(id);
     if (!deps.events) return undefined;
     const links = deps.events.conversationSessions(id);
@@ -77,7 +139,10 @@ export function createTaskRelationshipAuthority(deps: {
       opened.currentSessionId !== child &&
       tail?.sessionId === child &&
       tail.predecessorSessionId === opened.currentSessionId;
-    if (opened.currentSessionId !== child && !reservedChild) return undefined;
+    if (opened.currentSessionId !== child && !reservedChild) {
+      leftOut('changed');
+      return undefined;
+    }
     const lineage = JSON.stringify(links);
     const ownership = () => {
       if (
@@ -90,37 +155,23 @@ export function createTaskRelationshipAuthority(deps: {
         .map((link) => link.sessionId);
       if (!ids.length) ids.push(id);
       return ids.every((sessionId) => {
-        const event = deps.events!.latestEventByMethods(sessionId, [
-          'session.started',
-          'session.configured',
-        ]);
-        if (reservedChild && sessionId === child) return !event;
-        const payload = event?.payload;
-        if (
-          !payload ||
-          (payload.method !== 'session.started' &&
-            payload.method !== 'session.configured')
-        )
-          return false;
-        const metadata = payload.metadata;
-        if (Date.parse(payload.createdAt) < Date.parse(project.createdAt))
-          return false;
-        if (
-          metadata?.localProjectId !== undefined &&
-          metadata.localProjectId !== project.id
-        )
-          return false;
-        const ref = metadata?.projectSlug;
-        const owner = typeof ref === 'string' ? canonical(ref) : undefined;
-        return (
-          owner?.id === project.id && owner.createdAt === project.createdAt
-        );
+        if (reservedChild && sessionId === child)
+          return !deps.events!.latestEventByMethods(sessionId, [
+            'session.started',
+            'session.configured',
+          ]);
+        return ownedBy(sessionId, project);
       });
+    };
+    const owned = () => {
+      const all = ownership();
+      if (!all) leftOut('project');
+      return all;
     };
     return () =>
       deps.sessions.currentConversationSessionId(id) === child &&
       JSON.stringify(deps.events!.conversationSessions(id)) === lineage &&
-      ownership() &&
+      owned() &&
       (reservedChild
         ? links.every(
             (link) =>
@@ -204,7 +255,8 @@ export function createTaskRelationshipAuthority(deps: {
       if (conversationId) candidates.add(conversationId);
       else if (
         request.method === 'GET' &&
-        new URL(request.url).pathname.endsWith('/work-chats')
+        // The history names a linked chat where this list would open it.
+        /\/(?:work-chats|history)$/.test(new URL(request.url).pathname)
       ) {
         // Discovery only: collect stored targets without authorizing any of them.
         deps.graph.listTaskWorkChats(
@@ -219,7 +271,15 @@ export function createTaskRelationshipAuthority(deps: {
         );
       }
       for (const id of candidates) {
-        const readable = await readableChat(id, project, reader);
+        const readable = await readableChat(
+          id,
+          project,
+          reader,
+          // Only a chat known to be this Task's, not one somebody tries to add.
+          target?.conversationIds.includes(id)
+            ? noteLeftOut(taskId, id)
+            : undefined,
+        );
         if (readable) chats.set(id, readable);
       }
       return current() ? access : undefined;

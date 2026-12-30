@@ -46,6 +46,7 @@ import { Header } from './components/header/Header';
 import { LazyBoundary } from './components/LazyBoundary';
 import { NativeContextMenuGuard } from './components/NativeContextMenuGuard';
 import { ConnectionBannerSource } from './components/notifications/ConnectionBannerSource';
+import { DataFolderBannerSource } from './components/notifications/DataFolderBannerSource';
 import { HomeRecoveryBannerSource } from './components/notifications/HomeRecoveryBannerSource';
 import {
   SetupReturnNotice,
@@ -97,6 +98,11 @@ const loadShortcutsCheatsheet = () =>
     default: module.ShortcutsCheatsheet,
   }));
 
+const loadHomeWaitingDeviceNotice = () =>
+  import('./views/home/HomeWaitingDeviceNotice').then((module) => ({
+    default: module.HomeWaitingDeviceNotice,
+  }));
+
 const loadHomeRouteHostFailure = () =>
   import('./app-shell/HomeRouteHostFailure');
 
@@ -108,6 +114,11 @@ const loadChatWorkspaceGeometry = () =>
 
 const loadStationLaunchChecks = () =>
   import('./components/StationLaunchChecks');
+// After first view and not on demand: once Station is away it cannot serve this.
+const loadStationEvidence = () =>
+  import('./components/StationEvidenceSource').then((module) => ({
+    default: module.StationEvidenceSource,
+  }));
 
 const loadOutboundQueueFlushMount = () =>
   import('./hooks/OutboundQueueFlushMount').then((module) => ({
@@ -131,6 +142,7 @@ import { useNotificationOsAlerts } from './hooks/useNotificationOsAlerts';
 import { usePushNotifications } from './hooks/usePushNotifications';
 import { useQueryCacheReconnectSync } from './hooks/useQueryCacheReconnectSync';
 import { useServerEventsListener } from './hooks/useServerEventsListener';
+import { useDeviceWaitsForOwner } from './hooks/useStationPolicyReadOnly';
 import { useTurnNotificationReads } from './hooks/useTurnNotificationReads';
 import { checkServerHealth, probeServerConnection } from './lib/serverHealth';
 import type { NavigationView } from './types';
@@ -236,6 +248,14 @@ function App({
     ...DEFAULT_CHAT_WORKSPACE_PREVIEW,
     enabled: chatWorkspaceEnabled,
   };
+  // A page folds its own columns by the room the side panels leave it.
+  const pageWorkspace = useMemo(
+    () => ({
+      ...chatWorkspace,
+      workspaceWidth: chatWorkspace.pageWidth ?? chatWorkspace.workspaceWidth,
+    }),
+    [chatWorkspace],
+  );
   const {
     available: availableDockSlotPlacements,
     effective: effectiveDockSlotPlacement,
@@ -259,6 +279,7 @@ function App({
     isPending: projectsLoading,
     isError: projectsError,
   } = useScopedProjectsQuery();
+  const awaitingOwner = useDeviceWaitsForOwner();
   const appConfig = useConfig();
   const { settings: featureSettings } = useFeatureSettings();
   const pushNotifications = usePushNotifications({
@@ -394,7 +415,7 @@ function App({
   const projectSelectApplied = useRef(false);
   useEffect(() => {
     if (projectSelectApplied.current) return;
-    if (!requestedProject) return;
+    if (awaitingOwner || !requestedProject) return;
     if (projectsLoading) return;
 
     if (!matchedRequestedProject) {
@@ -417,6 +438,7 @@ function App({
       navigate(`/projects/${matchedRequestedProject.slug}`);
     }
   }, [
+    awaitingOwner,
     requestedProject,
     matchedRequestedProject,
     projectsLoading,
@@ -574,13 +596,18 @@ function App({
   // not lost; the answer that mounts a layout's own Chat removes it in the same
   // commit. A phone folds its dock with the page and waits as before.
   const dockHeldChat = useRef(false);
+  // Every page has its panels. Where the page shows Chat itself (Chats, Usage,
+  // a Chat layout) they hold everything but Chat. A device with one panel at a
+  // time shows only a pane the reader asks to open over the page.
+  const pageOwnsChat =
+    displayCurrentView.type === 'chats' || isChatWorkspaceLayout;
   const showAmbientChatDock =
     !isPanePopOut &&
-    displayCurrentView.type !== 'chats' &&
     (displayCurrentView.type !== 'layout' ||
-      (selectedLayoutUnknown
-        ? dockHeldChat.current && !isMobileViewport
-        : !isChatWorkspaceLayout));
+      !selectedLayoutUnknown ||
+      (dockHeldChat.current && !isMobileViewport)) &&
+    (!pageOwnsChat ||
+      (chatWorkspace.enabled && availableDockSlotPlacements.length > 1));
   useEffect(() => {
     dockHeldChat.current =
       showAmbientChatDock && layoutChatPlacement === 'none';
@@ -597,7 +624,9 @@ function App({
       isDockMaximized: renderedDockState
         ? renderedDockState.maximized
         : isDockMaximized,
-      isDockOwnedView: isDockOwnedViewType(displayCurrentView.type),
+      isDockOwnedView:
+        isDockOwnedViewType(displayCurrentView.type) ||
+        Boolean(regionModel?.phoneLayer),
     });
   const isMobileDockFullscreen =
     isAmbientMobileDockFullscreen ||
@@ -612,7 +641,7 @@ function App({
   }, [firstProjectSlug, queryClient]);
 
   const handleSettingsSaved = () => {
-    showToast('Settings saved successfully');
+    showToast('Settings saved successfully', { tone: 'success' });
   };
 
   // Keyboard shortcuts
@@ -762,7 +791,14 @@ function App({
   // shell through `MainRegionSurface`, which is where a null or `home`
   // occupant lands.
   const renderHomeRoute = () =>
-    homeSurface.status === 'pending' && !homeSurfaceSettled ? (
+    awaitingOwner ? (
+      <LazyBoundary
+        load={loadHomeWaitingDeviceNotice}
+        pending={null}
+        surface={{ id: 'waiting-device', label: 'what this device waits for' }}
+        componentProps={{}}
+      />
+    ) : homeSurface.status === 'pending' && !homeSurfaceSettled ? (
       <HomeRoutePendingSkeleton />
     ) : homeSurface.status === 'host-unavailable' ? (
       <HomeRouteHostUnavailable
@@ -800,20 +836,16 @@ function App({
               <FocusReporter />
               <LazyBoundary
                 load={loadStationLaunchChecks}
-                pending={null}
+                quiet
                 componentProps={{ apiBase: API_BASE }}
               />
             </AfterFirstView>
             <LazyBoundary
               load={loadOutboundQueueFlushMount}
-              pending={null}
+              quiet
               componentProps={{ apiBase: API_BASE }}
             />
-            <LazyBoundary
-              load={loadServerEvents}
-              pending={null}
-              componentProps={{}}
-            />
+            <LazyBoundary load={loadServerEvents} quiet componentProps={{}} />
             <div
               ref={workspaceRoot}
               className={
@@ -860,8 +892,17 @@ function App({
                       onNavigate={navigateToView}
                     />
                   )}
+                  <AfterFirstView>
+                    <LazyBoundary
+                      load={loadStationEvidence}
+                      componentProps={{}}
+                      pending={null}
+                      unavailable={() => null}
+                    />
+                  </AfterFirstView>
                   <ConnectionBannerSource />
                   <HomeRecoveryBannerSource />
+                  <DataFolderBannerSource />
                   <StationDetailsHost />
 
                   {showShortcutsCheatsheet && (
@@ -871,7 +912,10 @@ function App({
                         isOpen: true,
                         onClose: () => setShowShortcutsCheatsheet(false),
                       }}
-                      pending={null}
+                      opens={{
+                        title: 'Keyboard shortcuts',
+                        closeLabel: 'Close keyboard shortcuts',
+                      }}
                     />
                   )}
 
@@ -921,7 +965,11 @@ function App({
                           renderHome={renderHomeRoute}
                         />
                       ) : (
-                        routedView
+                        <ChatWorkspacePreviewContext.Provider
+                          value={pageWorkspace}
+                        >
+                          {routedView}
+                        </ChatWorkspacePreviewContext.Provider>
                       )}
                     </div>
                   </main>
@@ -930,14 +978,16 @@ function App({
                 the outlet when the full-screen dock hides it. */}
                   <DetailFooterSlot hidden={isAmbientMobileDockFullscreen} />
 
-                  {showAmbientChatDock && <RegionShells />}
+                  {!isPanePopOut && (showAmbientChatDock || pageOwnsChat) && (
+                    <RegionShells requestedOnly={!showAmbientChatDock} />
+                  )}
                   {!isPanePopOut && (
                     <>
                       <CommandPaletteHost />
                       <LazyBoundary
                         load={loadDeferredAppOverlays}
                         componentProps={{}}
-                        pending={null}
+                        quiet
                       />
                     </>
                   )}
@@ -953,7 +1003,7 @@ function App({
                     <LazyBoundary
                       load={loadVoicePill}
                       componentProps={{}}
-                      pending={null}
+                      quiet
                     />
                   )}
                 </div>
@@ -963,7 +1013,7 @@ function App({
               <LazyBoundary
                 load={loadChatWorkspaceGeometry}
                 shareAcrossMounts
-                pending={null}
+                quiet
                 componentProps={{
                   root: workspaceRoot,
                   book: mainFold?.axis === 'vertical' ? mainFold : null,
@@ -1004,6 +1054,7 @@ function HomeRouteHostUnavailable({
     <LazyBoundary
       load={loadHomeRouteHostFailure}
       componentProps={{ reason, host, address }}
+      surface={{ id: 'connection-details', label: 'the connection details' }}
       pending={null}
     />
   );

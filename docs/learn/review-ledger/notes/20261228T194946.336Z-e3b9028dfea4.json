@@ -1,0 +1,181 @@
+{
+  "revision": "c77fcdbf3e58b65044297826ffd2a766a49950d0",
+
+  "notes": [
+    {"path":"docs/README.md","note":"The Browser workspace and device links still lead to the same guides. Only the pane now keeps its unsubmitted address across panel moves.","inputs":["src-ui/src/workspace-panes/BrowserPreviewWorkspacePane.tsx","src-ui/src/workspace-panes/browser-pane/BrowserPane.tsx"]},
+
+    {"path":"docs/adr/0017-browser-preview-host.md","note":"The pane keeps typed text by pane and owner. Browser process selection and adapter ownership stay with the host.","inputs":["src-ui/src/workspace-panes/browser-pane/BrowserPane.tsx","src-ui/src/workspace-panes/BrowserPreviewWorkspacePane.tsx"]},
+
+    {"path":"docs/adr/0018-sse-is-the-realtime-transport-because-resume-rides-last-event-id.md","note":"The address draft is local to the panel. Event delivery, resume identifiers and frame transport are unchanged.","inputs":["src-ui/src/workspace-panes/browser-pane/BrowserPane.tsx","src-ui/src/workspace-panes/BrowserPreviewWorkspacePane.tsx"]},
+
+    {"path":"docs/adr/0019-host-the-browser-pane-server-side-behind-a-host-adapter.md","note":"Traced paneKey into BrowserPane. Keeping the draft in memory adds no host, session or adapter.","inputs":["src-ui/src/workspace-panes/browser-pane/BrowserPane.tsx","src-ui/src/workspace-panes/BrowserPreviewWorkspacePane.tsx"]},
+
+    {"path":"docs/architecture/abstraction-review.md","note":"The shortcut guide adds the message-box behavior of the Chat toggle. Registration and command ownership remain with the shortcut context.","inputs":["docs/guides/keyboard-shortcuts.md"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked the Chat and Browser pane callers, keyboard dispatch and the panel host. The existing shell, browser service and shortcut owners remain responsible.","inputs":["src-ui/src/contexts/KeyboardShortcutsContext.tsx","src-ui/src/workspace-panes/BrowserPreviewWorkspacePane.tsx","src-ui/src/workspace-panes/browser-pane/BrowserPane.tsx","src-ui/src/components/chat-dock/__tests__/ChatWorkspacePaneComposerDraft.test.tsx"]},
+
+    {"path":"docs/architecture/modules/workspace-surfaces.md","note":"App can mount panel hosts beside page Chat and over a phone chat. The page still uses its route outlet and the shell owns panel placement.","inputs":["src-ui/src/App.tsx"]},
+
+    {"path":"docs/conformance/tool-policy-delivery.md","note":"The added chat flow cases cover panel tabs, focus and list visibility. They make no change to tool authorization or evidence of provider policy delivery.","inputs":["tests/orchestration-chat-flow.spec.ts"]},
+
+    {"path":"docs/decisions/browser-viewport-is-shared-fit-is-per-viewer.md","note":"The retained Browser address is scoped to pane, principal, Station, Project and session where present. It changes neither the shared viewport nor the viewer's fit.","inputs":["src-ui/src/workspace-panes/browser-pane/BrowserPane.tsx","src-ui/src/workspace-panes/browser-pane/__tests__/BrowserPane.test.tsx"]},
+
+    {"path":"docs/design/browser-preview-host-spike.md","note":"Reviewed the Browser pane address handling against the historical host experiment. The experiment and its host selection results are unchanged.","inputs":["src-ui/src/workspace-panes/browser-pane/BrowserPane.tsx","src-ui/src/workspace-panes/BrowserPreviewWorkspacePane.tsx"]},
+
+    {"path":"docs/design/browser-preview-pane-mvp.md","note":"Browser drafts survive a panel move in memory. The original preview scope and boundaries for loading pages remain historical.","inputs":["src-ui/src/workspace-panes/browser-pane/BrowserPane.tsx","src-ui/src/workspace-panes/BrowserPreviewWorkspacePane.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked the page chat’s project slug, pending and remote guards, held terminal binding and composer focus. A panel uses the open local chat’s Project. The existing message transport and draft ownership remain in place.","inputs":["docs/design/chat-composer.md","src-ui/src/components/chat-dock/ChatDock.tsx","src-ui/src/index.css","packages/contracts/src/device-settings.ts"]},
+
+    {"path":"docs/design/developer-surface.md","note":"App and shortcut changes concern panel hosts and Chat focus. They leave Developer navigation and the shortcut editor’s registration model in place.","inputs":["src-ui/src/App.tsx","src-ui/src/contexts/KeyboardShortcutsContext.tsx"]},
+
+    {"path":"docs/design/mcp-ui-host.md","note":"The frame test registers its mounted region host. The panel availability check adds no permission to an MCP frame or its messages.","inputs":["src-ui/src/__tests__/MCPToolUIFrame.test.tsx"]},
+
+    {"path":"docs/design/motion.md","note":"Checked the collapsed dock dimensions and the reserved space for the working glyph. The status orbit keeps its existing motion rules. Grayscale captures with reduced motion distinguish the three marks.","inputs":["src-ui/src/tokens.css","src-ui/src/components/status/live-status.css","src-ui/src/index.css"]},
+
+    {"path":"docs/design/pane-relationships.md","note":"Checked host registration on open and replacement, related tabs and the phone Back path. Their controls still use the shared region model. A missing host refuses the dock request.","inputs":["src-ui/src/contexts/RegionModelContext.tsx","src-ui/src/workspace-panes/RegionPaneHost.tsx","src-ui/src/components/chat-dock/ChatDock.tsx","src-ui/src/workspace-panes/__tests__/RelatedPaneStrip.up.test.tsx","src-ui/src/workspace-panes/__tests__/relatedPanesHost.test.tsx","src-ui/src/contexts/__tests__/PaneRelations-file-preview.test.tsx"]},
+
+    {"path":"docs/design/placement.md","note":"Traced the page and region hosts, project chooser, terminal binding, phone layer and the desktop tab bar. Corrected the closed bar default, status priority, move controls and unavailable host behavior. Chromium exercised focus, end clearance, named controls and Back with sample pane content.","inputs":["docs/design/placement.md","packages/contracts/src/device-settings.ts","src-ui/src/app-shell/RegionShells.tsx","src-ui/src/App.tsx","src-ui/src/components/chat-dock/ChatDock.tsx","src-ui/src/components/header/__tests__/RegionToolbarControls.test.tsx","src-ui/src/components/header/RegionToolbarControls.tsx","src-ui/src/components/header/useRegionSurfaceMenu.ts","src-ui/src/contexts/__tests__/RegionModelContext-deep-link.test.tsx","src-ui/src/contexts/__tests__/RegionModelContext-phone-layer-guard.test.tsx","src-ui/src/contexts/__tests__/RegionModelContext-phone-layer-reload-id.test.tsx","src-ui/src/contexts/__tests__/RegionModelContext-phone-layer.test.tsx","src-ui/src/contexts/RegionModelContext.tsx","src-ui/src/contexts/useShowSurface.ts","src-ui/src/hooks/useDockShellChrome.ts","src-ui/src/index.css","src-ui/src/regions/region-surface-panes.ts","src-ui/src/workspace-panes/__tests__/RegionChromeBar.test.tsx","src-ui/src/workspace-panes/__tests__/RegionEmptyChooser.test.tsx","src-ui/src/workspace-panes/__tests__/RegionPaneHost.layoutPane.test.tsx","src-ui/src/workspace-panes/__tests__/RegionPaneHost.openInRegion.test.tsx","src-ui/src/workspace-panes/__tests__/RegionPaneHost.project.test.tsx","src-ui/src/workspace-panes/__tests__/RegionPaneHost.tabs.test.tsx","src-ui/src/workspace-panes/RegionChooserPanel.tsx","src-ui/src/workspace-panes/RegionChromeBar.tsx","src-ui/src/workspace-panes/RegionEmptyChooser.tsx","src-ui/src/workspace-panes/RegionPaneHost.tsx","src-ui/src/workspace-panes/useDockProject.ts"]},
+
+    {"path":"docs/design/session-tape-replay.md","note":"The CSS change sizes the collapsed bottom dock and divider. It does not affect recorded session events, replay or rollback.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"The change to the reserved bottom row concerns shell layout. It leaves settings registration, filtering and persistence ownership intact.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/design/settings-launch-triage.md","note":"Verified the closed panel bar is a boolean device preference enabled by default. Auto-hide remains a separate preference for the chat panel.","inputs":["packages/contracts/src/device-settings.ts"]},
+
+    {"path":"docs/design/shell-plugins-distributions.md","note":"The built-in Chat reports its page Project and panel status. Plugin overrides, availability handling and the shell distribution model have no new contract.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/station-connection.md","note":"The composer draft fixture supplies a region host. Page chat panels ignore pending and remote project bindings. Connection authority and delivery still belong to the conversation.","inputs":["src-ui/src/components/chat-dock/__tests__/ChatWorkspacePaneComposerDraft.test.tsx"]},
+
+    {"path":"docs/glossary.md","note":"A Browser pane retains an address draft for the current viewer. The meanings of Station, Project and Browser session stay the same.","inputs":["src-ui/src/workspace-panes/BrowserPreviewWorkspacePane.tsx","src-ui/src/workspace-panes/browser-pane/BrowserPane.tsx"]},
+
+    {"path":"docs/guides/browser-workspace.md","note":"Traced typing, submission and clearing a Browser address through the pane key. Enter still opens the page under the existing access and navigation rules. A retained draft is local to the panel.","inputs":["src-ui/src/workspace-panes/browser-pane/BrowserPane.tsx","src-ui/src/workspace-panes/BrowserPreviewWorkspacePane.tsx"]},
+
+    {"path":"docs/guides/connections.md","note":"The changed divider and collapsed row height leave connection setup, account consent and connection failures untouched.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"The Project architecture check now queries the panel tab list by its accessible name. Its assertion about the legacy one-pane strip and coverage scope remain the same.","inputs":["tests/project-architecture.spec.ts"]},
+
+    {"path":"docs/guides/keyboard-shortcuts.md","note":"Checked Chat palette handling in a message box, focus on reveal, the second toggle in the dock and list restoration. Browser address drafts do not change device or browser shortcuts.","inputs":["docs/guides/keyboard-shortcuts.md","src-ui/src/__tests__/KeyboardShortcutsContext.test.ts","src-ui/src/contexts/KeyboardShortcutsContext.tsx","src-ui/src/workspace-panes/browser-pane/BrowserPane.tsx","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/knowledge.md","note":"The shell reserves the correct collapsed bar height. Knowledge search, capture and record permissions have no changed controls or requests.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/guides/mobile-device-workspace.md","note":"The browser pane now holds unsubmitted address text across panel moves. The device host, session controls and the device screenshot action remain separate.","inputs":["src-ui/src/workspace-panes/browser-pane/BrowserPane.tsx","src-ui/src/workspace-panes/BrowserPreviewWorkspacePane.tsx"]},
+
+    {"path":"docs/guides/plugins.md","note":"The dock gives a page chat its own panel Project. It leaves plugin installation, access checks and SDK entry points alone.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Checked collapsed strip size, corner clearance, status priority, touch sizing and toolbar controls. Chromium hit tests reached the final page button with the bar, corner button and open panel.","inputs":["docs/guides/responsive-ui.md","docs/ui/responsive-action-surfaces.txt","src-ui/src/components/chat-dock/ChatDock.tsx","src-ui/src/index.css","src-ui/src/tokens.css","src-ui/src/components/status/live-status.css","src-ui/src/__tests__/menu-dismiss-backdrop.hit-test.test.tsx","src-ui/src/components/control-surfaces.css"]},
+
+    {"path":"docs/guides/starter-work.md","note":"The device preference defaults to a visible bottom bar. It does not change starter Project creation or template settings.","inputs":["packages/contracts/src/device-settings.ts","src-ui/src/index.css"]},
+
+    {"path":"docs/guides/testing.md","note":"The orchestration helper finds either panel tab list by accessible name. The browser fixture and live evidence requirements are unchanged.","inputs":["tests/helpers/orchestration.ts"]},
+
+    {"path":"docs/guides/theming.md","note":"The touch-size token affects only the closed dock. The panel notice and folded menu keep the existing style roles. Reviewed keyboard focus in both themes.","inputs":["docs/ui/responsive-action-surfaces.txt","src-ui/src/index.css","src-ui/src/tokens.css"]},
+
+    {"path":"docs/guides/web-push-notifications.md","note":"The route shell can render an explicitly requested phone pane over Chat. This changes no push registration, permission or notification handling.","inputs":["src-ui/src/App.tsx"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Reviewed the saved walkthroughs as historical illustrations. The new dock sizing can change the surrounding chrome while the pictured actions keep their meaning.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/patterns/backend.md","note":"The responsive inventory and closed dock token concern UI controls. They introduce no new server route or backend pattern.","inputs":["docs/ui/responsive-action-surfaces.txt","src-ui/src/index.css","src-ui/src/tokens.css"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Checked the folded menu, panel notice and collapsed height against the responsive control inventory. The toolbar and panel host remain the owners.","inputs":["docs/ui/responsive-action-surfaces.txt","src-ui/src/index.css","src-ui/src/tokens.css"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"The shared style change is limited to shell geometry. It adds no new chat dispatch to the smoke procedure.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/reference/api.md","note":"Reviewed ChatDock’s project selection and presentation of status. No endpoint, payload or grant changes were introduced by the panel work.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reference/config.md","note":"The Chat page supplies the local project to its panels. This leaves server configuration and data paths unchanged.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"The bottom row now reserves its drawn height. This does not change Task room actions or extend the recorded collaboration evidence.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/reference/settings-deep-links.md","note":"The settings registry adds the closed panel bar under Chat with the chat-workspace condition. Existing setting identifiers and the deep link mechanism remain stable.","inputs":["src-server/generated/settings-registry.json"]},
+
+    {"path":"docs/reviews/workspace-map-20261015/README.md","note":"The empty panel can ask for a Project in its tab. The dated workspace map remains evidence of the earlier implementation.","inputs":["src-ui/src/workspace-panes/RegionEmptyChooser.tsx"]},
+
+    {"path":"docs/testing/browser-smoke.md","note":"The orchestration spec exercises panel and draft navigation. Its additions leave the smoke contract and its browser prerequisites in place.","inputs":["tests/orchestration-chat-flow.spec.ts"]},
+
+    {"path":"docs/user/appearance.md","note":"The new touch token names a closed panel height. It changes neither the accepted appearance nor the controls for themes and text size.","inputs":["src-ui/src/tokens.css"]},
+
+    {"path":"docs/user/concepts.md","note":"Tools beside a page conversation use its local Project. The concepts of Chat, Project and tracked Task continue to describe the same work.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked the top-right panel toggles and the local Project binding in Chats. A running terminal stays in its original folder and the other Project is named.","inputs":["docs/user/getting-started.md","src-ui/src/index.css","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/personal-boards.md","note":"The shared Chat dock now reports the page Project to panels. Personal board layout selection and Project layout tabs still use their existing owners.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"Checked the device-scoped closed bar default and its Chat workspace condition against the settings catalog. The choice affects only the local desktop layout.","inputs":["packages/contracts/src/device-settings.ts"]},
+
+    {"path":"examples/knowledge-library/README.md","note":"The dock height and divider changes leave the Knowledge Library example’s list, detail and keyboard return path intact.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"examples/related-reports/README.md","note":"The related pane test now registers a visible host. Report links and their related-pane return path keep the same example API.","inputs":["src-ui/src/workspace-panes/__tests__/relatedPanesHost.test.tsx"]},
+
+    {"path":"examples/related-terminal/README.md","note":"The related terminal test registers its host. The terminal remains bound to its original Project, with the existing related-pane actions.","inputs":["src-ui/src/workspace-panes/__tests__/relatedPanesHost.test.tsx"]},
+
+    {"path":"src-desktop/icons/README.md","note":"The shared stylesheet changes are confined to dock layout. They do not change the desktop application icon or favicon choices.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/project-with-task.png","note":"Project and Task content remains the subject of the saved walkthrough. The collapsed bar can differ at the bottom of the page. Reviewed the existing screenshot. No new capture or live acceptance.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/shared-task-document.png","note":"Project and Task content remains the subject of the saved walkthrough. The collapsed bar can differ at the bottom of the page. Reviewed the existing screenshot. No new capture or live acceptance.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/connections-models.png","note":"The provider settings and models remain visible in this saved view. The dock border change does not change the selection steps. Reviewed the existing screenshot. No new capture or live acceptance.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/inspect-request.png","note":"The Inbox request and review controls remain the subject of the recorded example. The surrounding panel strip can look different. Reviewed the existing screenshot. No new capture or live acceptance.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/inspect-request.webm","note":"The Inbox request and review controls remain the subject of the recorded example. The surrounding panel strip can look different. Reviewed a saved video frame only. No new capture or live acceptance.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/connections-tour.webm","note":"The saved tour shows provider setup. The dock sizing change does not affect those actions. Reviewed a saved video frame only. No new capture or live acceptance.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/repository-knowledge.png","note":"The Knowledge Library example still shows record selection and detail at this width. The lower dock chrome can differ. Reviewed the existing screenshot. No new capture or live acceptance.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/repository-knowledge-narrow.png","note":"The Knowledge Library example still shows record selection and detail at this width. The lower dock chrome can differ. Reviewed the existing screenshot. No new capture or live acceptance.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/oauth-mcp-sign-in-comparison.png","note":"The example compares account access and the sign-in or source picker controls. None uses the collapsed dock selectors. Reviewed the existing screenshot. No new capture or live acceptance.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/oauth-mcp-picker-comparison.png","note":"The example compares account access and the sign-in or source picker controls. None uses the collapsed dock selectors. Reviewed the existing screenshot. No new capture or live acceptance.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/operator-s3-paired-before-sign-in.png","note":"The example shows the original paired-device access state. The sign-in and access review surfaces do not use the dock header styles. Reviewed the existing screenshot. No new capture or live acceptance.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/operator-s3-consent-sign-in.png","note":"The example shows the original paired-device access state. The sign-in and access review surfaces do not use the dock header styles. Reviewed the existing screenshot. No new capture or live acceptance.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/operator-s3-paired-after-sign-in.png","note":"The example shows the original paired-device access state. The sign-in and access review surfaces do not use the dock header styles. Reviewed the existing screenshot. No new capture or live acceptance.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/operator-s3-other-browser-refused.png","note":"The example shows the original paired-device access state. The sign-in and access review surfaces do not use the dock header styles. Reviewed the existing screenshot. No new capture or live acceptance.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/operator-s4-before-sign-in.png","note":"The example shows the original paired-device access state. The sign-in and access review surfaces do not use the dock header styles. Reviewed the existing screenshot. No new capture or live acceptance.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/operator-s4-after-sign-in.png","note":"The example shows the original paired-device access state. The sign-in and access review surfaces do not use the dock header styles. Reviewed the existing screenshot. No new capture or live acceptance.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/operator-s4-step-up-review.png","note":"The example shows the original paired-device access state. The sign-in and access review surfaces do not use the dock header styles. Reviewed the existing screenshot. No new capture or live acceptance.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/operator-s4-after-step-up.png","note":"The example shows the original paired-device access state. The sign-in and access review surfaces do not use the dock header styles. Reviewed the existing screenshot. No new capture or live acceptance.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/agent-efficiency-learning-390-light.png","note":"The controlled agent efficiency example uses its own cards and disclosure controls. The shared dock height and divider do not govern the pictured state. Reviewed the existing screenshot. No new capture or live acceptance.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/agent-efficiency-learning-390-dark.png","note":"The controlled agent efficiency example uses its own cards and disclosure controls. The shared dock height and divider do not govern the pictured state. Reviewed the existing screenshot. No new capture or live acceptance.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/agent-efficiency-learning-1440-light.png","note":"The controlled agent efficiency example uses its own cards and disclosure controls. The shared dock height and divider do not govern the pictured state. Reviewed the existing screenshot. No new capture or live acceptance.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/agent-efficiency-learning-1440-dark.png","note":"The controlled agent efficiency example uses its own cards and disclosure controls. The shared dock height and divider do not govern the pictured state. Reviewed the existing screenshot. No new capture or live acceptance.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/agent-efficiency-working-configuration.png","note":"The controlled agent efficiency example uses its own cards and disclosure controls. The shared dock height and divider do not govern the pictured state. Reviewed the existing screenshot. No new capture or live acceptance.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/agent-efficiency-compaction.png","note":"The controlled agent efficiency example uses its own cards and disclosure controls. The shared dock height and divider do not govern the pictured state. Reviewed the existing screenshot. No new capture or live acceptance.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/agent-efficiency-supervision.png","note":"The controlled agent efficiency example uses its own cards and disclosure controls. The shared dock height and divider do not govern the pictured state. Reviewed the existing screenshot. No new capture or live acceptance.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/agent-efficiency-usage.png","note":"The controlled agent efficiency example uses its own cards and disclosure controls. The shared dock height and divider do not govern the pictured state. Reviewed the existing screenshot. No new capture or live acceptance.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/updates-after-390-dark.png","note":"The update sheet or dialog has its own layout. The change to the collapsed dock leaves the illustrated update and release notes controls intact. Reviewed the existing screenshot. No new capture or live acceptance.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/updates-after-1440-light.png","note":"The update sheet or dialog has its own layout. The change to the collapsed dock leaves the illustrated update and release notes controls intact. Reviewed the existing screenshot. No new capture or live acceptance.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/updates-history-after-390-dark.png","note":"The update sheet or dialog has its own layout. The change to the collapsed dock leaves the illustrated update and release notes controls intact. Reviewed the existing screenshot. No new capture or live acceptance.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/updates-notes-after-390-light.png","note":"The update sheet or dialog has its own layout. The change to the collapsed dock leaves the illustrated update and release notes controls intact. Reviewed the existing screenshot. No new capture or live acceptance.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/child-tool-text-before-390-dark.png","note":"The child tool text comparison remains historical evidence of the transcript change. The surrounding Chat header and panel chrome can now differ. Reviewed the existing screenshot. No new capture or live acceptance.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/child-tool-text-after-390-dark.png","note":"The child tool text comparison remains historical evidence of the transcript change. The surrounding Chat header and panel chrome can now differ. Reviewed the existing screenshot. No new capture or live acceptance.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/child-tool-text-before-1440-light.png","note":"The child tool text comparison remains historical evidence of the transcript change. The surrounding Chat header and panel chrome can now differ. Reviewed the existing screenshot. No new capture or live acceptance.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/child-tool-text-after-1440-light.png","note":"The child tool text comparison remains historical evidence of the transcript change. The surrounding Chat header and panel chrome can now differ. Reviewed the existing screenshot. No new capture or live acceptance.","inputs":["src-ui/src/index.css"]}
+  ]
+}

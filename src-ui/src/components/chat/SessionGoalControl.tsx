@@ -10,6 +10,7 @@ import {
 import { Field, Input } from '@kontourai/ui/react';
 import { useEffect, useId, useRef, useState } from 'react';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
+import { useSurfaceVisibilityFlags } from '../../hooks/useSurfaceVisibilityFlags';
 import { ActionRow } from '../ActionRow';
 import { Button } from '../Button';
 import { StatusChip } from '../StatusChip';
@@ -45,10 +46,14 @@ const goalStatusLabel = {
 export function SessionGoalControl({
   sessionId,
   inInspector,
+  canMutate = true,
 }: {
   sessionId: string;
   inInspector?: boolean;
+  /** A read-only chat shows its goal with no actions. */
+  canMutate?: boolean;
 }) {
+  const flags = useSurfaceVisibilityFlags();
   const scope = useHostRequestAuthorityScope();
   if (!scope || !sessionId) return null;
   return (
@@ -57,6 +62,8 @@ export function SessionGoalControl({
       sessionId={sessionId}
       scope={scope}
       inInspector={inInspector}
+      canMutate={canMutate}
+      redesigned={flags.has('chat-workspace')}
     />
   );
 }
@@ -65,9 +72,14 @@ function GoalSurface({
   sessionId,
   scope,
   inInspector,
+  canMutate,
+  redesigned,
 }: {
   sessionId: string;
   inInspector?: boolean;
+  canMutate: boolean;
+  /** Chat workspace's words; without it, main's. */
+  redesigned: boolean;
   scope: NonNullable<ReturnType<typeof useHostRequestAuthorityScope>>;
 }) {
   const query = useSessionGoalQuery(sessionId, scope);
@@ -106,6 +118,7 @@ function GoalSurface({
       editRef.current.focus();
   });
   const submit = async (command: SessionGoalCommand) => {
+    if (!canMutate || !scope.isCurrent()) return;
     setMessage('');
     try {
       const result = await mutation.mutateAsync(command);
@@ -144,8 +157,9 @@ function GoalSurface({
     notation: 'compact',
     maximumFractionDigits: 1,
   });
-  const canSet =
+  const settable =
     data?.state === 'available' && data.capability.operations.includes('set');
+  const canSet = canMutate && settable;
   const saveBlocked = mutation.isPending || !canSet;
   const refresh = {
     key: 'refresh',
@@ -153,17 +167,26 @@ function GoalSurface({
     disabled: query.isFetching || mutation.isPending,
     onSelect: () => void query.refetch(),
   };
+  // With Chat workspace, an engine that can't set a goal and has none
+  // draws nothing.
+  if (redesigned && data?.state === 'available' && !goal && !settable)
+    return null;
+  const title = redesigned ? 'Goal' : 'Session goal';
   return (
     <section
       ref={sectionRef}
       className="chat-settings__section session-goal content-stack"
-      aria-label="Session goal"
+      aria-label={title}
     >
       <div className="session-goal__head">
-        <h4>Session goal</h4>
+        <h4>{title}</h4>
         {data?.state === 'available' && (
           <StatusChip>
-            {goal ? goalStatusLabel[goal.status] : 'No goal'}
+            {goal
+              ? goalStatusLabel[goal.status]
+              : redesigned
+                ? 'None'
+                : 'No goal'}
           </StatusChip>
         )}
       </div>
@@ -223,7 +246,7 @@ function GoalSurface({
                 disabled={!objective.trim()}
                 aria-disabled={saveBlocked || undefined}
               >
-                Save paused goal
+                {redesigned ? 'Save goal' : 'Save paused goal'}
               </Button>
             }
             secondary={
@@ -300,13 +323,14 @@ function GoalSurface({
                   setEditing(data.capability);
                 }}
               >
-                {goal ? 'Edit goal' : 'Set goal'}
+                {goal ? (redesigned ? 'Edit' : 'Edit goal') : 'Set goal'}
               </Button>
             )
           }
           overflow={[
             refresh,
-            ...(data?.state === 'available' &&
+            ...(canMutate &&
+            data?.state === 'available' &&
             goal &&
             data.capability.operations.includes('pause') &&
             goal.status !== 'paused'
@@ -319,7 +343,8 @@ function GoalSurface({
                   },
                 ]
               : []),
-            ...(data?.state === 'available' &&
+            ...(canMutate &&
+            data?.state === 'available' &&
             goal &&
             data.capability.operations.includes('clear')
               ? [

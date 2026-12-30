@@ -1,5 +1,9 @@
 import type { AutomationTaskStepsProjection } from '@kontourai/station-contracts/automation';
 import {
+  LOCAL_OPERATOR_PROVIDER,
+  LOCAL_OPERATOR_SUBJECT,
+} from '@kontourai/station-contracts/principal';
+import {
   isLiveTaskRecord,
   TASK_MEMORY_LIMITS,
   type TaskMemoryAuthor,
@@ -7,8 +11,10 @@ import {
   type TaskRecordKind,
   type TaskSummaryRevision,
   taskMemoryRefusalMessage,
+  taskQuestionTarget,
   taskSummaryRefusal,
 } from '@kontourai/station-contracts/task-memory';
+import type { OrchestrationSessionSummary } from '@kontourai/station-sdk';
 import {
   TaskSummaryConflictError,
   taskMemoryQueryKey,
@@ -19,20 +25,28 @@ import {
 } from '@kontourai/station-sdk';
 import { StationHttpError } from '@kontourai/station-sdk/client';
 import {
+  createContext,
   type FormEvent,
   type ReactNode,
+  useContext,
   useEffect,
   useId,
+  useMemo,
   useRef,
   useState,
 } from 'react';
 import { Button } from '../../components/Button';
-import { Empty, ErrorState, SkeletonList } from '../../components/state';
+import { sessionAgentLabel } from '../../components/session-detail/sessionDetailPresentation';
+import {
+  AttachedNotice,
+  Empty,
+  ErrorState,
+  SkeletonList,
+} from '../../components/state';
 import { useNavigation } from '../../contexts/NavigationContext';
 import { useUnsavedGuard } from '../../hooks/useUnsavedGuard';
 import { errorText } from '../../utils/errorText';
 import { absoluteTime, relativeTime } from '../../utils/relativeTime';
-import { taskQuestionTarget } from '../home/work-facts';
 import { AutomationStepChoices } from './AutomationStepChoices';
 
 const LIVE_SECTIONS: ReadonlyArray<{
@@ -61,7 +75,9 @@ export function TaskMemoryPanel({
   taskId,
   target,
   automationSteps,
-}: {
+  sessions,
+  agents,
+}: MemoryAuthors & {
   taskId: string;
   target?: { createdAt: string; question: string };
   /**
@@ -86,95 +102,165 @@ export function TaskMemoryPanel({
             taskQuestionTarget(target.createdAt, record) === target.question,
         )
       : undefined;
+  // Answering adds one version to the question the link names.
+  const answered =
+    target &&
+    records.find(
+      (record) =>
+        record.kind === 'question' &&
+        record.state === 'answered' &&
+        taskQuestionTarget(target.createdAt, {
+          key: record.key,
+          version: record.version - 1,
+        }) === target.question,
+    );
+  const gone =
+    target !== undefined &&
+    memory.data !== undefined &&
+    !memory.isFetching &&
+    !memory.error &&
+    !selected;
   const history = records.filter((record) => !isLiveTaskRecord(record));
+  const authors = useMemo(() => ({ sessions, agents }), [sessions, agents]);
   return (
-    <section
-      className="task-workspace__section task-memory"
-      aria-labelledby={titleId}
-      data-testid="task-memory-panel"
-    >
-      <div className="task-workspace__section-heading">
-        <div>
-          <h3 id={titleId} className="task-workspace__section-title">
-            Task memory
-          </h3>
-          <p>
-            What this Task's Sessions and people decided, asked and ruled out.
-            Every earlier version is kept.
-          </p>
-        </div>
-      </div>
-      {memory.isLoading ? (
-        <SkeletonList count={2} label="Reading the Task memory" />
-      ) : memory.error || !memory.data ? (
-        <ErrorState
-          variant="compact"
-          title="Couldn’t read the Task memory"
-          description={errorText(memory.error)}
-          action={<Button onClick={() => void memory.refetch()}>Retry</Button>}
-        />
-      ) : (
-        <>
-          {target && !memory.isFetching && !selected && (
-            <p role="status">
-              That question changed or closed. Check the current questions
-              below.
-            </p>
-          )}
-          <TaskSummaryBlock taskId={taskId} summary={memory.data.summary} />
-          <div className="task-memory__sections">
-            {LIVE_SECTIONS.map((section) => (
-              <TaskRecordList
-                key={section.kind}
-                selected={selected}
-                taskId={taskId}
-                automationSteps={automationSteps}
-                supportsAnswerVersionCheck={
-                  memory.data?.supportsAnswerVersionCheck === true
-                }
-                title={section.title}
-                empty={section.empty}
-                records={records
-                  .filter(
-                    (record) =>
-                      record.kind === section.kind && isLiveTaskRecord(record),
-                  )
-                  .reverse()}
-              />
-            ))}
+    <AuthorNames value={authors}>
+      <section
+        className="task-workspace__section task-memory"
+        aria-labelledby={titleId}
+        data-testid="task-memory-panel"
+      >
+        <div className="task-workspace__section-heading">
+          <div>
+            <h3 id={titleId} className="task-workspace__section-title">
+              Task memory
+            </h3>
+            <AttachedNotice
+              className="task-memory__told"
+              notice={
+                !gone
+                  ? null
+                  : answered
+                    ? {
+                        tone: 'success',
+                        text: 'This question is answered.',
+                        detail: answered.answer && (
+                          <span className="task-memory__said">
+                            <span>{`“${answered.answer}”`}</span>
+                            <AuthorLabel author={answered.author} />
+                          </span>
+                        ),
+                      }
+                    : {
+                        tone: 'info',
+                        text: 'That question changed or closed.',
+                        detail: 'Check the current questions below.',
+                      }
+              }
+            >
+              <p>
+                What agents and people decided, asked and ruled out in this
+                Task. Every earlier version is kept.
+              </p>
+            </AttachedNotice>
           </div>
-          {history.length ? (
-            <details className="task-memory__history">
-              <summary>Answered and retired ({history.length})</summary>
-              <ul className="task-memory__entries">
-                {[...history].reverse().map((record) => (
-                  <TaskRecordItem
-                    key={`${record.kind}:${record.key}`}
-                    record={record}
-                  />
-                ))}
-              </ul>
-            </details>
-          ) : null}
-        </>
-      )}
-    </section>
+        </div>
+        {memory.isLoading ? (
+          <SkeletonList count={2} label="Reading the Task memory" />
+        ) : memory.error || !memory.data ? (
+          <ErrorState
+            variant="compact"
+            title="Couldn’t read the Task memory"
+            description={errorText(memory.error)}
+            action={
+              <Button onClick={() => void memory.refetch()}>Retry</Button>
+            }
+          />
+        ) : (
+          <>
+            <TaskSummaryBlock taskId={taskId} summary={memory.data.summary} />
+            <div className="task-memory__sections">
+              {LIVE_SECTIONS.map((section) => (
+                <TaskRecordList
+                  key={section.kind}
+                  selected={selected}
+                  taskId={taskId}
+                  automationSteps={automationSteps}
+                  supportsAnswerVersionCheck={
+                    memory.data?.supportsAnswerVersionCheck === true
+                  }
+                  title={section.title}
+                  empty={section.empty}
+                  records={records
+                    .filter(
+                      (record) =>
+                        record.kind === section.kind &&
+                        isLiveTaskRecord(record),
+                    )
+                    .reverse()}
+                />
+              ))}
+            </div>
+            {history.length ? (
+              <details className="task-memory__history">
+                <summary>Answered and retired ({history.length})</summary>
+                <ul className="task-memory__entries">
+                  {[...history].reverse().map((record) => (
+                    <TaskRecordItem
+                      key={`${record.kind}:${record.key}`}
+                      record={record}
+                    />
+                  ))}
+                </ul>
+              </details>
+            ) : null}
+          </>
+        )}
+      </section>
+    </AuthorNames>
   );
 }
 
-function AuthorLabel({ author }: { author: TaskMemoryAuthor }) {
+/** What names an entry's author; without it, only what kind of author it is. */
+interface MemoryAuthors {
+  sessions?: ReadonlyMap<string, OrchestrationSessionSummary>;
+  agents?: readonly { slug: string; name?: string }[];
+}
+const STATION_OWNER = `human:${LOCAL_OPERATOR_PROVIDER}:${LOCAL_OPERATOR_SUBJECT}`;
+const AuthorNames = createContext<MemoryAuthors>({});
+
+function AuthorLabel({
+  author,
+  inSentence = false,
+}: {
+  author: TaskMemoryAuthor;
+  inSentence?: boolean;
+}) {
   const { updateParams } = useNavigation();
+  const { sessions, agents = [] } = useContext(AuthorNames);
   if (author.kind === 'person')
-    return <span className="task-memory__author">{author.principalId}</span>;
+    return (
+      <span className="task-memory__author" title={author.principalId}>
+        {author.principalId === STATION_OWNER
+          ? `${inSentence ? 'the ' : ''}Station owner`
+          : inSentence
+            ? 'a person'
+            : 'A person'}
+      </span>
+    );
   const { sessionId } = author;
+  const session = sessions?.get(sessionId);
   return (
     <button
       type="button"
       className="task-memory__author task-memory__session-link"
-      title={`Open Session ${sessionId}`}
+      title="Open its chat"
       onClick={() => updateParams({ chat: sessionId })}
     >
-      Session {sessionId.length > 12 ? `${sessionId.slice(0, 12)}…` : sessionId}
+      {session
+        ? sessionAgentLabel(session, agents)
+        : inSentence
+          ? 'an agent'
+          : 'An agent'}
     </button>
   );
 }
@@ -438,7 +524,7 @@ function TaskRecordItem({
       {record.answer ? (
         <p className="task-memory__answer">Answer: {record.answer}</p>
       ) : null}
-      {record.keepInBrief && <p>Kept for new Task sessions</p>}
+      {record.keepInBrief && <p>Kept for new chats in this Task</p>}
       {record.reason ? (
         <p className="task-memory__answer">Retired: {record.reason}</p>
       ) : null}
@@ -451,7 +537,10 @@ function TaskRecordItem({
         {/* An answer's version is the answerer's: an agent may answer
             (#4003 accepted gap F11a), so the panel says who did. */}
         {record.state === 'answered' ? <span>answered by</span> : null}
-        <AuthorLabel author={record.author} />
+        <AuthorLabel
+          author={record.author}
+          inSentence={record.state === 'answered'}
+        />
         <When at={record.createdAt} />
       </p>
       {children}
@@ -477,9 +566,10 @@ function AnswerForm({
   const { DiscardModal } = useUnsavedGuard(Boolean(text));
   if (text === undefined)
     return (
-      <div className="task-memory__actions">
+      <div className="task-memory__actions task-memory__ask">
         <Button
           size="sm"
+          variant="primary"
           onClick={() => {
             setExpectedVersion(record.version);
             setKeepInBrief(false);
@@ -529,7 +619,8 @@ function AnswerForm({
         />
       </label>
       <p className="task-memory__hint" aria-live="polite">
-        {text.length}/{TASK_MEMORY_LIMITS.recordTextChars}
+        {text.length >= TASK_MEMORY_LIMITS.recordTextChars - 100 &&
+          `${text.length}/${TASK_MEMORY_LIMITS.recordTextChars}`}
       </p>
       <label>
         <input

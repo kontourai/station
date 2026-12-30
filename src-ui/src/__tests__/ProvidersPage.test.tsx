@@ -492,6 +492,27 @@ describe('Providers: keys and local models', () => {
     expect(screen.queryAllByRole('meter')).toHaveLength(0);
   });
 
+  test('two hubs on one computer are told apart by name and port', async () => {
+    const hub = (id: string, name: string, port: number) =>
+      keyProvider({
+        id,
+        name,
+        config: {
+          baseUrl: `http://localhost:${port}`,
+          apiKeyConfigured: true,
+          isProxy: true,
+        },
+      });
+    state.models = [hub('a', 'Hub', 8317), hub('b', 'Hub 2', 4000)];
+    await renderPage();
+
+    const rowOf = (name: string) =>
+      screen.getByRole('link', { name }).closest('.page-row') as HTMLElement;
+    expect(rowOf('Hub').textContent).toContain('localhost:8317 · 1 key');
+    expect(rowOf('Hub 2').textContent).toContain('localhost:4000 · 1 key');
+    expect(rowOf('Hub 2').querySelector('.hub-icon svg')).toBeTruthy();
+  });
+
   test('a provider added as a proxy is tagged Proxy before anything uses it', async () => {
     state.models = [
       keyProvider({

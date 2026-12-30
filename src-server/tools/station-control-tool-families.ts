@@ -211,6 +211,7 @@ export const STATION_TOOL_FAMILY_MEMBERS = {
     'connect_ssh_environment',
     'continue_task',
     'create_ssh_environment',
+    'declare_file',
     'declare_pull_request',
     'delegate_task',
     'disconnect_ssh_environment',

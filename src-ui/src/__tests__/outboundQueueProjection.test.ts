@@ -383,55 +383,6 @@ describe('outboundQueueProjection (station#1224 restart hydration)', () => {
     expect(activeChatsStore.getSnapshot()['session-1']?.status).toBe('queued');
   });
 
-  it('drops the queued-retry notice once Station accepted the message, while its row still waits on the running turn', () => {
-    activeChatsStore.initChat('session-1', {
-      agentSlug: 'assistant',
-      agentName: 'Assistant',
-      title: 'Chat',
-    });
-    const pending = turn('turn-1', 'session-1', 'unconfirmed');
-    projectOutboundQueueEntries([pending]);
-    activeChatsStore.addEphemeralMessage('session-1', {
-      role: 'system',
-      endsWhen: 'retry-settled',
-      content: "Send wasn't confirmed — queued to retry automatically",
-      queuedRetry: true,
-    });
-    activeChatsStore.addEphemeralMessage('session-1', {
-      role: 'system',
-      endsWhen: 'dismissed',
-      content: 'Stop requested.',
-    });
-
-    // Still waiting: the notice explains the queued message and stays.
-    projectOutboundQueueEntries([pending]);
-    expect(
-      activeChatsStore
-        .getSnapshot()
-        ['session-1']?.ephemeralMessages?.some((m) => m.queuedRetry),
-    ).toBe(true);
-
-    // Station accepted it and its turn is running. The row stays until the
-    // turn ends, but nothing is waiting any more, so the notice is stale.
-    const accepted = {
-      ...pending,
-      status: 'accepted' as const,
-      providerTurnId: 'provider-turn-1',
-    };
-    activeChatsStore.updateChat('session-1', { status: 'sending' });
-    projectOutboundQueueEntries([accepted]);
-    const chat = activeChatsStore.getSnapshot()['session-1'];
-    expect(chat?.outboundQueuedTurns).toMatchObject([
-      { clientTurnId: 'turn-1', status: 'accepted' },
-    ]);
-    expect(chat?.ephemeralMessages?.some((m) => m.queuedRetry)).toBe(false);
-    // Only the queued-retry notice goes; other notices survive.
-    expect(chat?.ephemeralMessages?.map((m) => m.content)).toEqual([
-      'Stop requested.',
-    ]);
-    expect(chat?.status).toBe('sending');
-  });
-
   it('reports an outbox outage only on a chat that holds an outbox message and has no turn in flight', () => {
     for (const id of ['holder', 'streaming', 'bystander', 'failed-elsewhere'])
       activeChatsStore.initChat(id, {
@@ -562,13 +513,6 @@ describe('outboundQueueProjection (station#1224 restart hydration)', () => {
     activeChatsStore.updateChat('session-b', {
       status: 'queued',
       ephemeralMessages: [
-        {
-          id: 'retry',
-          role: 'system',
-          content: 'Queued to retry automatically',
-          timestamp: 1,
-          queuedRetry: true,
-        },
         {
           id: 'interrupted',
           role: 'system',

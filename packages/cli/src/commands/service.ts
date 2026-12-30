@@ -19,6 +19,7 @@ import {
   spawnedStationRoot,
 } from '@kontourai/station-shared/runtime-path-resolver';
 import { readServiceUpdateProgress } from '@kontourai/station-shared/service-launcher-protocol';
+import { askWhoseDataFolder } from '@kontourai/station-shared/station-home-folder';
 import { ensureStationHomeSchemaSync } from '@kontourai/station-shared/station-home-schema';
 import {
   describeStationHomeUpdateRecovery,
@@ -54,6 +55,7 @@ import {
   stop,
 } from './lifecycle.js';
 import type { LifecycleCodeRoot } from './lifecycle-code-root.js';
+import { assertServiceAction } from './service-actions.js';
 import {
   LAUNCHER_STOP_BUDGET_MS,
   resolveServiceCodeLocation,
@@ -1539,25 +1541,11 @@ export async function runServiceCommand(
   if (platform !== 'darwin' && platform !== 'linux' && platform !== 'win32') {
     throw new Error(`Station user services are unsupported on ${platform}`);
   }
-  if (
-    ![
-      'install',
-      'start',
-      'status',
-      'stop',
-      'uninstall',
-      'run',
-      'recover',
-      'update-home',
-    ].includes(action ?? '')
-  ) {
-    throw new Error(
-      'Usage: station service <install|start|status|stop|uninstall|run|recover> [flags]',
-    );
-  }
+  assertServiceAction(action);
   if (lifecycle.homeSource === '--temp-home') {
     throw new Error('--temp-home cannot be used with service commands');
   }
+  if (action !== 'status') askWhoseDataFolder(lifecycle.baseDir);
   if (action === 'update-home') {
     // The launcher's home snapshot (#2675 D). It touches no service backend.
     runServiceUpdateHome(args.slice(1), lifecycle.baseDir);

@@ -153,6 +153,31 @@ describe('Station-owned delivery evidence', () => {
     ).toEqual({ accepted: ['collision'], discarded: [] });
   });
 
+  it('hands a message Station lists itself over to it, and only one nothing sends any more', async () => {
+    const { storage } = memoryStorage(
+      (['failed', 'pending', 'invoking'] as const).map((status) => ({
+        ...turn(status),
+        station: stationA,
+        status,
+        attempts: 1,
+        createdAt: Date.now(),
+      })) as QueuedOutboundTurn[],
+    );
+    _setOutboundQueueStorage(storage);
+    const keys = ['failed', 'pending', 'invoking', 'unknown'];
+    await outboundDispatch.handOver(keys, stationB);
+    expect(await outboundDispatch.snapshot()).toHaveLength(3);
+    await outboundDispatch.handOver(keys, stationA);
+    expect(
+      (await outboundDispatch.snapshot()).map(({ status }) => status),
+    ).toEqual(['pending', 'invoking']);
+    // Not accepted: the chat would show it as started.
+    expect(await outboundDispatch.retiredKeys(stationA)).toEqual({
+      accepted: [],
+      discarded: ['failed'],
+    });
+  });
+
   it('does not remove another supervisor’s held messages', async () => {
     await outboundDispatch.syncHeld([{ ...turn('same'), station: stationA }], {
       station: stationA,

@@ -2,9 +2,8 @@
 
 The `fast-checks-statics` job runs `npm run test:e2e:pr-smoke` for
 same-repository runtime changes and viable merge-group candidates. Metadata
-edits do not repeat browser verification. On PRs only, the base classifier
-defers changes confined to documentation, changesets and UI or shared test
-sources until the queue. Unknown inputs or a classifier error run the smoke. With `STATION_PR_HEAVY_CHECKS=when-armed`
+edits do not repeat browser verification. Every heavy run executes the full
+smoke, on pull requests too. With `STATION_PR_HEAVY_CHECKS=when-armed`
 an unarmed pull request skips the smoke until it is armed, and the source
 policy keeps that head pending
 ([heavy checks when armed](../guides/testing.md#heavy-checks-when-armed)). On full runs,
@@ -28,7 +27,7 @@ specs cover these journeys:
 | `orchestration-chat-flow` | Canonical events drive transcript, tool activity, and approval UI after a saved Coding link opens Chats or the Project dock. An earlier turn's late end leaves the streaming answer whole, live and after reload. A declared Project view restores Basis by canonical Project ID. |
 | `cross-runtime-chat-switching` | Deterministic provider continuity and mobile layout containment, including the required 320/390/412-pixel Inbox observations |
 | `pr-smoke-live-chat-send` | A real orchestration HTTP dispatch and rendered reply from a local Ollama-compatible fixture server |
-| `chat-inventory-drilldown-mobile` | At 390x844, a real chat started from Home opens the phone dock on its own; the header keeps Chat list (back), Chat actions, New chat and Restore chat size in one row of 44px targets at 320 and 390 pixels; Chat inventory opens from the Chat actions sheet and the chat's authored input is drilled into, read back through the exact input read, and measured for overflow, chip width, and 44px targets; the reader carries one "Chat inventory" title, at 390 and 1440, with its header clear of its content (#4176) |
+| `chat-inventory-drilldown-mobile` | At 390x844, a real chat started from Home opens the phone dock on its own; the header keeps Chat list (back), Chat actions, New chat and Restore chat size in one row of 44px targets at 320 and 390 pixels; Details opens from the Chat actions sheet and the chat's authored input is drilled into from Work, read back through the exact input read, and measured for overflow, chip width, and 44px targets; the sheet carries one "Details" title, at 390 and 1440, with its header clear of its content (#4176) |
 | `terminal-mobile-keyboard` | In Pixel 7 emulation, Files → Add a pane → Terminal opens a real shell. It accepts IME text commits and Send and Backspace with no key code, executes the edited command, and redraws when shown again after switching shells. A long touch selects a word and the terminal menu offers Add to chat (#3994). |
 
 `notifications-inbox` runs in the same lane when one of the files it covers
@@ -43,6 +42,12 @@ show and mend an engine's expired sign-in. It starts a Station of its own with a
 stand-in Claude Code program, so it reaches no provider, account or keychain.
 `first-start` does the same for Home's first run, with a stand-in installer: from
 nothing installed to the first answer.
+
+`home-placeholder` is listed the same way, for the files that draw Home's start
+and those that load Station's own code. It holds the placeholder to the place of
+what replaces it, and keeps a start file back to see that the start waits for it
+and then opens. Its Search cases also use page fixtures to distinguish a
+Station update from an unrelated page returned for a missing script.
 
 A spec that needs a signed-in account (`requiresAccount`) cannot be in either
 list. The manifest check refuses it, so a changed file never starts real turns.
