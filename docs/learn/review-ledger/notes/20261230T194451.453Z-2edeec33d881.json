@@ -1,0 +1,7 @@
+{
+  "revision": "41e30176f953a19235d298a1775215f613e74ad9",
+
+  "notes": [
+    {"path":"docs/user/automations.md","note":"Checked Next 7 days and Next up against ScheduleNextDays, the scheduler’s weekly forecasts and the projection tests. Reusing the formatter preserves the reader’s calendar through both daylight saving transitions, including both runs in a repeated hour. The seven-day window and the phone’s three-run limit are unchanged.","inputs":["src-ui/src/views/schedule/nextSevenDays.ts"]}
+  ]
+}
