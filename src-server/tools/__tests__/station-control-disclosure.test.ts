@@ -1,7 +1,10 @@
 import { Client, InMemoryTransport } from '@modelcontextprotocol/client';
 import { afterEach, expect, test } from 'vitest';
 import { StationControlDisclosure } from '../station-control-disclosure.js';
-import { createSelectedStationControlMcpServer } from '../station-control-mcp-server.js';
+import {
+  createSelectedStationControlMcpServer,
+  stationControlToolCatalog,
+} from '../station-control-mcp-server.js';
 import { withStationControlCallerContext } from '../station-control-shared.js';
 
 const closes: Array<() => Promise<void>> = [];
@@ -94,6 +97,8 @@ test('a real MCP connection lists only the index until loading a family; loading
 });
 
 test('loaded families stay within the authored allowlist and assurance, and another incarnation starts unloaded', async () => {
+  const catalog = stationControlToolCatalog();
+  expect(catalog.map((tool) => tool.name)).toContain('create_agent');
   const first = await connection(
     new StationControlDisclosure(() => true),
     'bearer-exposed',
@@ -117,6 +122,7 @@ test('loaded families stay within the authored allowlist and assurance, and anot
     'list_tool_families',
     'load_tool_family',
   ]);
+  expect(stationControlToolCatalog()).toEqual(catalog);
   const unknown = await asCaller(() =>
     first.callTool({
       name: 'load_tool_family',

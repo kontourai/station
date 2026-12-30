@@ -318,7 +318,9 @@ export class TerminalJournal {
       return true;
     };
     if (!this.options.persist || start >= oldest - 1) {
-      for (let index = this.tailStart; index < this.tail.length; index++)
+      // Tail sequences are contiguous, even when a size replaces dropped output.
+      const firstIndex = this.tailStart + Math.max(0, start - oldest + 1);
+      for (let index = firstIndex; index < this.tail.length; index++)
         if (!take(this.tail[index]!)) break;
     } else {
       outer: for (const segment of this.segments) {

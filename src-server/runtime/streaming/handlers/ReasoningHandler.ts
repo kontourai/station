@@ -141,16 +141,25 @@ export class ReasoningHandler implements StreamHandler {
     this.hasEmittedContent = false;
   }
 
-  /**
-   * Handle text-delta event
-   * Process character by character to detect <thinking> tags
-   */
   private async *handleTextDelta(
     chunk: StreamChunk,
   ): AsyncGenerator<StreamChunk> {
     if (chunk.type === 'text-delta') {
       const text = chunk.text || '';
       const id = chunk.id || '0';
+      if (!text) return;
+
+      // Legacy recovery needs the original character frames. Otherwise a
+      // tag-free delta can skip splitting and rejoining the same content.
+      if (
+        this.config.preserveInputChunks !== false &&
+        !this.partialTag &&
+        !text.includes('<')
+      ) {
+        if (this.inThinking) yield* this.emitReasoningContent(text, id);
+        else yield* this.emitTextContent(text, id);
+        return;
+      }
 
       for (const char of text) {
         yield* this.processCharacter(char, id);

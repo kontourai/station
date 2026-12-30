@@ -1,0 +1,17 @@
+{
+  "revision": "4ac6ae59c91ba47cd8bc7a04ca6991fa3b12ae29",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Reviewed Home and both Inbox hosts through buildHomeWorkItems, buildWorkFacts and the lane grouping code. Indexing the same visible Task links keeps shared chats separate, preserves unclaimed delegated roots and skips remote rows. Session authority, running counts, controls, layout and public contracts are unchanged. Focused Home and desktop and mobile Inbox tests passed. No device or live provider check.","inputs":["src-ui/src/views/home/work-facts.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Reviewed Home and both Inbox hosts through buildHomeWorkItems, buildWorkFacts and the lane grouping code. Indexing the same visible Task links keeps shared chats separate, preserves unclaimed delegated roots and skips remote rows. Session authority, running counts, controls, layout and public contracts are unchanged. Focused Home and desktop and mobile Inbox tests passed. No device or live provider check.","inputs":["src-ui/src/views/home/work-facts.ts"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Reviewed Home and both Inbox hosts through buildHomeWorkItems, buildWorkFacts and the lane grouping code. Indexing the same visible Task links keeps shared chats separate, preserves unclaimed delegated roots and skips remote rows. Session authority, running counts, controls, layout and public contracts are unchanged. Focused Home and desktop and mobile Inbox tests passed. No device or live provider check.","inputs":["src-ui/src/views/home/work-facts.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Reviewed Home and both Inbox hosts through buildHomeWorkItems, buildWorkFacts and the lane grouping code. Indexing the same visible Task links keeps shared chats separate, preserves unclaimed delegated roots and skips remote rows. Session authority, running counts, controls, layout and public contracts are unchanged. Focused Home and desktop and mobile Inbox tests passed. No device or live provider check.","inputs":["src-ui/src/views/home/work-facts.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Reviewed Home and both Inbox hosts through buildHomeWorkItems, buildWorkFacts and the lane grouping code. Indexing the same visible Task links keeps shared chats separate, preserves unclaimed delegated roots and skips remote rows. Session authority, running counts, controls, layout and public contracts are unchanged. Focused Home and desktop and mobile Inbox tests passed. No device or live provider check.","inputs":["src-ui/src/views/home/work-facts.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Reviewed Home and both Inbox hosts through buildHomeWorkItems, buildWorkFacts and the lane grouping code. Indexing the same visible Task links keeps shared chats separate, preserves unclaimed delegated roots and skips remote rows. Session authority, running counts, controls, layout and public contracts are unchanged. Focused Home and desktop and mobile Inbox tests passed. No device or live provider check.","inputs":["src-ui/src/views/home/work-facts.ts"]}
+  ]
+}

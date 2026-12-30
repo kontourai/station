@@ -865,12 +865,11 @@ export class WorkerProjectionReader extends SessionListingReader {
 
   rankHistory(query: HistoryQuery) {
     const page = this.listConversationHistoryPage(query);
-    const lineage = this.conversationLineageForThreads(
-      page.records.map((row) => row.threadId),
-    );
+    const ids = page.records.map((row) => row.threadId);
+    const lineage = this.conversationLineageForThreads(ids);
     return {
       revision: inventoryRevision(this.db),
-      stamp: this.historyStamp(page.records.map((row) => row.threadId)),
+      stamp: this.historyStamp(ids, lineage),
       page,
       lineage,
     };
@@ -883,15 +882,18 @@ export class WorkerProjectionReader extends SessionListingReader {
    * the resume cursor, and counts sessions so one added or removed elsewhere
    * still restarts the read.
    */
-  historyStamp(ids: readonly string[]): string {
-    const rows: unknown[] = [];
-    for (
-      let offset = 0;
-      offset < ids.length;
-      offset += EVENT_STORE_BATCH_CHUNK_SIZE
-    ) {
-      const chunk = ids.slice(offset, offset + EVENT_STORE_BATCH_CHUNK_SIZE);
-      rows.push(
+  historyStamp(
+    ids: readonly string[],
+    lineage = this.conversationLineageForThreads(ids),
+  ): string {
+    // Earlier Sessions can supply the title, counts and creation date even
+    // when the winning Session stays visible. Check their scope too.
+    const members = new Set(ids);
+    for (const { sessionIds } of lineage.values())
+      for (const id of sessionIds) members.add(id);
+    const rows = this.fetchInChunks(
+      [...members].sort(),
+      (chunk, placeholders) =>
         this.db
           .prepare(
             `SELECT h.thread_id, h.owner_user_id, h.tenant_id, h.agent_slug,
@@ -903,12 +905,11 @@ export class WorkerProjectionReader extends SessionListingReader {
                      ORDER BY e.sequence DESC LIMIT 1) AS configured
              FROM orchestration_conversation_history h
              LEFT JOIN provider_session_state s ON s.thread_id = h.thread_id
-             WHERE h.thread_id IN (${chunk.map(() => '?').join(', ')})
+             WHERE h.thread_id IN (${placeholders})
              ORDER BY h.thread_id`,
           )
           .all(...chunk),
-      );
-    }
+    );
     const sessions = this.db
       .prepare(
         'SELECT COUNT(*) AS count FROM orchestration_conversation_sessions',
@@ -917,9 +918,7 @@ export class WorkerProjectionReader extends SessionListingReader {
     return JSON.stringify([
       sessions,
       rows,
-      [...this.conversationLineageForThreads(ids)].sort(([a], [b]) =>
-        a < b ? -1 : 1,
-      ),
+      [...lineage].sort(([a], [b]) => (a < b ? -1 : 1)),
     ]);
   }
 

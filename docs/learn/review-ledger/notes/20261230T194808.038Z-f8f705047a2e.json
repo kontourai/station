@@ -1,0 +1,11 @@
+{
+  "revision": "0271064a31e3a09c6be004e05698108cbd5f4473",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"For #7144, reviewed the handler assertions against the documented projection modes. They check input boundaries, IDs, buffered tool ordering, disabled thinking and Unicode code points in legacy replay. These are handler tests and make no crash recovery or provider performance claim.","inputs":["src-server/runtime/streaming/__tests__/ReasoningHandler.test.ts"]},
+
+    {"path":"packages/agent-runtime/CONTEXT.md","note":"For #7144, reviewed the handler assertions against the documented projection modes. They check input boundaries, IDs, buffered tool ordering, disabled thinking and Unicode code points in legacy replay. These are handler tests and make no crash recovery or provider performance claim.","inputs":["src-server/runtime/streaming/__tests__/ReasoningHandler.test.ts"]},
+
+    {"path":"packages/agent-runtime/README.md","note":"For #7144, reviewed the handler assertions against the documented projection modes. They check input boundaries, IDs, buffered tool ordering, disabled thinking and Unicode code points in legacy replay. These are handler tests and make no crash recovery or provider performance claim.","inputs":["src-server/runtime/streaming/__tests__/ReasoningHandler.test.ts"]}
+  ]
+}
