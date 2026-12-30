@@ -2373,18 +2373,17 @@ export class TaskGraphService {
   }
 
   /** Content equality reuses validation, never a filesystem or authorization decision. */
-  private loadStoreForRead(): TaskGraphStoreData {
+  private loadStoreForRead<T>(select: (data: TaskGraphStoreData) => T): T {
     let source: string | undefined;
-    let hit = false;
+    let hit: { snapshot: T } | undefined;
     let cloneFailed = false;
     try {
       const value = this.store.read((text) => {
         source = text;
         if (this.readCache?.text === text) {
           try {
-            const snapshot = structuredClone(this.readCache.data);
-            hit = true;
-            return snapshot;
+            hit = { snapshot: structuredClone(select(this.readCache.data)) };
+            return this.readCache.data;
           } catch {
             cloneFailed = true;
           }
@@ -2392,7 +2391,7 @@ export class TaskGraphService {
         this.readCache = undefined;
         return JSON.parse(text);
       });
-      if (hit) return value;
+      if (hit) return hit.snapshot;
       const data = validateTaskGraphStoreData(value, this.storePath);
       this.readCache = undefined;
       if (
@@ -2406,7 +2405,7 @@ export class TaskGraphService {
           // Valid JSON can exceed structuredClone's stack limit. Retention is optional.
         }
       }
-      return data;
+      return select(data);
     } catch (error) {
       this.readCache = undefined;
       throw error;
@@ -2746,12 +2745,12 @@ export class TaskGraphService {
   }
 
   private readStore(): TaskGraphStoreData {
-    return this.loadStoreForRead();
+    return this.loadStoreForRead((data) => data);
   }
 
   /** Read-only task lookup used by capability descriptors. */
   private readStoreView(): TaskGraphStoreData {
-    return this.loadStoreForRead();
+    return this.loadStoreForRead((data) => data);
   }
 
   listTasks(projectId?: string): TaskRecord[] {
@@ -2831,7 +2830,9 @@ export class TaskGraphService {
   }
 
   readTask(taskId: string): TaskRecord | null {
-    return this.readStore().tasks.find((task) => task.id === taskId) ?? null;
+    return this.loadStoreForRead(
+      (data) => data.tasks.find((task) => task.id === taskId) ?? null,
+    );
   }
 
   /**
