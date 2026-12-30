@@ -1,3 +1,4 @@
+import { statSync } from 'node:fs';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { expect, test, vi } from 'vitest';
@@ -121,12 +122,10 @@ test('a busy index build leaves interruptions readable and retries on reopen', (
       .spyOn(DatabaseSync.prototype, 'exec')
       .mockImplementation(function (this: DatabaseSync, sql) {
         if (
-          sql.includes(
-            'CREATE INDEX IF NOT EXISTS scheduler_logs_interrupted_sequence',
-          )
+          sql === 'BEGIN IMMEDIATE' &&
+          this.prepare('PRAGMA busy_timeout').get()?.timeout === 0
         ) {
           writer = this;
-          expect(this.prepare('PRAGMA busy_timeout').get()?.timeout).toBe(0);
           exec.call(db, 'BEGIN IMMEDIATE');
         }
         return exec.call(this, sql);
@@ -159,6 +158,47 @@ test('a busy index build leaves interruptions readable and retries on reopen', (
       reopened.close();
     }
   } finally {
+    db.close();
+  }
+});
+
+test('opening a large unindexed ledger skips the build and still reads interruptions', () => {
+  const directory = makeTempDir('scheduler-large-index-');
+  createSchedulerLedger({ directory }).close();
+  const path = join(directory, 'scheduler.sqlite');
+  const db = new DatabaseSync(path);
+  const reader = new DatabaseSync(path, { readOnly: true });
+  const budget = 24 * 1024 * 1024;
+  try {
+    // Pin a reader so the opening checkpoint cannot move the large allocation
+    // from the WAL to the main file before the size check.
+    db.exec('DROP INDEX scheduler_logs_interrupted_sequence');
+    reader.exec('BEGIN; SELECT 1 FROM scheduler_logs');
+    db.prepare(
+      "INSERT INTO scheduler_ledger_meta(key, value) VALUES ('padding', zeroblob(?))",
+    ).run(budget);
+    db.prepare(
+      "INSERT INTO scheduler_logs(id, job_name, data) VALUES ('cut-1', 'daily', ?)",
+    ).run(interruptedLog('cut-1'));
+    const ledger = createSchedulerLedger({ directory });
+    try {
+      expect(statSync(path).size).toBeLessThan(budget);
+      expect(
+        db
+          .prepare(
+            "SELECT 1 FROM sqlite_schema WHERE name = 'scheduler_logs_interrupted_sequence'",
+          )
+          .get(),
+      ).toBeUndefined();
+      expect(ledger.interruptedRuns()).toMatchObject({
+        kind: 'available',
+        value: [{ id: 'cut-1' }],
+      });
+    } finally {
+      ledger.close();
+    }
+  } finally {
+    reader.close();
     db.close();
   }
 });
