@@ -7347,11 +7347,11 @@ describe('EventStore', () => {
       );
       const plan = capturedPlan(store, lookup);
       expect(plan).toContain(
-        'idx_events_client_turn (thread_id=? AND <expr>=?)',
+        'idx_events_delivery_turn_v1 (thread_id=? AND <expr>=?)',
       );
       expect(plan).not.toContain('TEMP B-TREE');
     };
-    checkLookup('delivery', undefined);
+    checkLookup('scheduler:run', undefined);
 
     // Recreate a pre-index store. Insert retries out of sequence order, and
     // a broken payload that must neither block index creation nor match.
@@ -7359,13 +7359,13 @@ describe('EventStore', () => {
     store.close();
     const legacy = new DatabaseSync(path);
     try {
-      legacy.exec('DROP INDEX idx_events_client_turn');
+      legacy.exec('DROP INDEX idx_events_delivery_turn_v1');
       const insert = legacy.prepare(
         `INSERT INTO orchestration_events
            (id, provider, thread_id, turn_id, method, payload, created_at, sequence, global_sequence)
          VALUES (?, 'codex', ?, ?, ?, ?, '2026-12-01T00:00:00Z', ?, ?)`,
       );
-      const keyed = JSON.stringify({ clientTurnId: 'delivery' });
+      const keyed = JSON.stringify({ clientTurnId: 'scheduler:run' });
       insert.run('bad', 'chat', 'bad', 'turn.started', '{', 1, 1);
       insert.run('other', 'other', 'other', 'turn.started', keyed, 1, 2);
       insert.run('end', 'chat', 'end', 'turn.completed', keyed, 2, 3);
@@ -7375,9 +7375,51 @@ describe('EventStore', () => {
       legacy.close();
     }
     store = new EventStore(path);
-    checkLookup('delivery', 'first');
-    checkLookup('missing', undefined);
-    expect(store.turnStartedByClientTurn('other', 'delivery')).toBe('other');
+    checkLookup('scheduler:run', 'first');
+    checkLookup('continue-interrupted:missing', undefined);
+    expect(store.turnStartedByClientTurn('other', 'scheduler:run')).toBe(
+      'other',
+    );
+
+    for (const key of [
+      'standing-agent:a:scheduler:b',
+      'continue-interrupted:c',
+      'tr-d',
+      'legacy',
+      undefined,
+    ]) {
+      store.appendEvent({
+        eventId: `start-${key}`,
+        provider: 'codex',
+        threadId: 'chat',
+        method: 'turn.started',
+        turnId: `turn-${key}`,
+        clientTurnId: key,
+        createdAt: '2026-12-01T00:00:01Z',
+      });
+    }
+    checkLookup(
+      'standing-agent:a:scheduler:b',
+      'turn-standing-agent:a:scheduler:b',
+    );
+    checkLookup('continue-interrupted:c', 'turn-continue-interrupted:c');
+    checkLookup('tr-d', 'turn-tr-d');
+    expect(store.turnStartedByClientTurn('chat', 'legacy')).toBe('turn-legacy');
+    // Three pre-upgrade delivery starts (including the retry and the other
+    // Session) and three new ones. Neither ordinary nor unkeyed sends belong.
+    const inspect = new DatabaseSync(path);
+    try {
+      inspect.exec('ANALYZE idx_events_delivery_turn_v1');
+      expect(
+        inspect
+          .prepare(
+            "SELECT stat FROM sqlite_stat1 WHERE idx = 'idx_events_delivery_turn_v1'",
+          )
+          .get(),
+      ).toMatchObject({ stat: expect.stringMatching(/^6 /) });
+    } finally {
+      inspect.close();
+    }
   });
 
   test('refuses a persisted malformed request identity while upgrading an old event table (station#1867)', () => {
