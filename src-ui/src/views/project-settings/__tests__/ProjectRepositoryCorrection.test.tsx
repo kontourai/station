@@ -184,7 +184,11 @@ test.each(['older', 'changed'] as const)(
     await waitFor(() => expect(reads).toHaveLength(1));
     if (mode === 'changed') await screen.findByText(/Couldn’t check the other/);
     await waitFor(() =>
-      expect(screen.queryByText('Checking for other repositories…')).toBeNull(),
+      expect(
+        screen.queryByRole('status', {
+          name: 'Checking for other repositories',
+        }),
+      ).toBeNull(),
     );
     expect(screen.queryByLabelText('Repository for this Project')).toBeNull();
     expect(calls).toEqual([]);

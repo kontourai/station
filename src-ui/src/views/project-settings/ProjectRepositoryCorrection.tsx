@@ -134,7 +134,7 @@ export function ProjectRepositoryCorrection({
       />
     );
   if (options.isPending)
-    return <SkeletonBlock count={1} label="Checking for other repositories…" />;
+    return <SkeletonBlock count={1} label="Checking for other repositories" />;
   if (!options.data.length) return null;
   const selected = options.data.includes(choice) ? choice : '';
   const busy = save.isPending || save.isSuccess || options.isFetching;
