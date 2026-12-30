@@ -1,0 +1,21 @@
+{
+  "revision": "e7d6bb64daa2322daf4181d598494f0f1e2d71f0",
+
+  "notes": [
+    {"path":"docs/design/shell-skeletons.md","note":"The failed status message still directs readers to retry above Advanced storage. The shorter text leaves the single-page layout, storage target and recovery actions unchanged.","inputs":["docs/design/shell-skeletons.md","src-ui/src/views/KnowledgeConnectionView.tsx"]},
+
+    {"path":"docs/guides/knowledge.md","note":"The shorter consent text still names the destination and the past messages and searches it receives. It keeps the warning about already sent text visible. The local index cleanup and provider retention explanation remain available in the tip.","inputs":["docs/guides/knowledge.md","src-ui/src/views/KnowledgeConnectionView.tsx","src-ui/src/views/settings/PastChats.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Checked the responsive dialog and action inventories against the retired Project scan dialog. The document viewer and shared dialog contracts remain in place. The inventory change removes only the deleted consumer.","inputs":["docs/guides/responsive-ui.md","docs/ui/responsive-action-surfaces.txt","docs/ui/responsive-surfaces.json"]},
+
+    {"path":"docs/guides/theming.md","note":"Checked the responsive dialog and action inventories against the retired Project scan dialog. The document viewer and shared dialog contracts remain in place. The inventory change removes only the deleted consumer.","inputs":["docs/guides/theming.md","docs/ui/responsive-action-surfaces.txt","docs/ui/responsive-surfaces.json"]},
+
+    {"path":"docs/patterns/backend.md","note":"Checked the responsive dialog and action inventories against the retired Project scan dialog. The document viewer and shared dialog contracts remain in place. The inventory change removes only the deleted consumer.","inputs":["docs/patterns/backend.md","docs/ui/responsive-action-surfaces.txt","docs/ui/responsive-surfaces.json"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Checked the responsive dialog and action inventories against the retired Project scan dialog. The document viewer and shared dialog contracts remain in place. The inventory change removes only the deleted consumer.","inputs":["docs/patterns/frontend.md","docs/ui/responsive-action-surfaces.txt","docs/ui/responsive-surfaces.json"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"The shorter consent text still names the destination and the past messages and searches it receives. It keeps the warning about already sent text visible. The local index cleanup and provider retention explanation remain available in the tip.","inputs":["docs/design/settings-architecture.md","src-ui/src/views/settings/PastChats.tsx"]},
+
+    {"path":"docs/design/settings-launch-triage.md","note":"The shorter consent text still names the destination and the past messages and searches it receives. It keeps the warning about already sent text visible. The local index cleanup and provider retention explanation remain available in the tip.","inputs":["docs/design/settings-launch-triage.md","src-ui/src/views/settings/PastChats.tsx"]}
+  ]
+}
