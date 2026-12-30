@@ -24,6 +24,7 @@ const data = vi.hoisted(() => ({
   previews: new Set<string>(),
   error: null as Error | null,
   refetch: vi.fn(),
+  refetchRequests: vi.fn(),
   navigate: vi.fn(),
   setLayout: vi.fn(),
 }));
@@ -37,11 +38,13 @@ vi.mock('@kontourai/station-sdk', async (load) => ({
   useAttentionQuery: () => ({
     data: data.attention,
     error: data.attentionError,
-    refetch: data.refetch,
+    dataUpdatedAt: new Date(2026, 11, 5, 9, 42).getTime(),
+    refetch: data.refetchRequests,
   }),
   useTasksQuery: () => ({
     data: data.tasks,
     error: data.error,
+    dataUpdatedAt: new Date(2026, 11, 5, 10, 15).getTime(),
     refetch: data.refetch,
   }),
   useOrchestrationSessionsQuery: () => ({ data: sessions }),
@@ -261,17 +264,28 @@ test('a refresh that fails keeps the list and says so once, under it', () => {
   data.error = new Error('offline');
   data.attention = { items: [] };
   data.attentionError = new Error('offline');
-  data.refetch.mockClear();
-  render(<AllWorkPage />);
-  const row = screen.getByRole('link');
+  const { rerender } = render(<AllWorkPage />);
+  const row = screen.getByRole('link', { name: /Review costs/ });
   const refresh = screen.getByRole('button', { name: 'Refresh' });
-  expect(screen.getAllByText("Couldn't refresh")).toHaveLength(1);
+  // One note for both failures, dated by the older answer.
+  const age = screen.getByText(/^As of \S/);
+  const clock = new Intl.DateTimeFormat(undefined, {
+    hour: 'numeric',
+    minute: '2-digit',
+  });
+  expect(age.textContent).toContain(clock.format(new Date(2026, 11, 5, 9, 42)));
+  expect(age.closest('[role="status"]')?.contains(refresh)).toBe(true);
   expect(
     row.compareDocumentPosition(refresh) & Node.DOCUMENT_POSITION_FOLLOWING,
   ).toBeTruthy();
   fireEvent.click(refresh);
-  // Tasks and requests; nothing else had failed.
-  expect(data.refetch).toHaveBeenCalledTimes(2);
+  expect(data.refetch).toHaveBeenCalledOnce();
+  expect(data.refetchRequests).toHaveBeenCalledOnce();
+  data.error = null;
+  data.attentionError = null;
+  rerender(<AllWorkPage />);
+  expect(screen.queryByText(/^As of /)).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Refresh' })).toBeNull();
 });
 
 test('300 Tasks are searched before paging, including older finished Tasks', () => {

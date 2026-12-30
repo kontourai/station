@@ -5,6 +5,7 @@ import { resolveCssImports } from '../../../tests/helpers/css-cascade-fixture';
 import {
   fixtureRequestScope,
   scrollBrowserFixture,
+  serveStationFonts,
 } from './scroll-browser-fixture';
 
 /** The real board; only what it reads and writes at the Station is given. */
@@ -65,15 +66,24 @@ export async function openBoard(width: number, list = false) {
       hasTouch: width < 1000,
       reducedMotion: 'reduce',
     },
+    serveStationFonts,
   );
-  await view.page.addStyleTag({
-    content: resolveCssImports(resolve('src-ui/src/index.css')),
-  });
-  await view.page.evaluate(
-    (asList) =>
-      (window as unknown as { show(list: boolean): void }).show(asList),
-    list,
-  );
+  try {
+    await view.page.addStyleTag({
+      content: resolveCssImports(resolve('src-ui/src/index.css')),
+    });
+    // Both the refusal and the action beside it determine what fits.
+    await view.page.evaluate(async (asList) => {
+      for (const font of ['400 13px "DM Sans"', '500 12px "Hanken Grotesk"'])
+        if (!(await document.fonts.load(font)).length) throw Error(font);
+      (window as unknown as { show(list: boolean): void }).show(asList);
+    }, list);
+    await view.page.locator('.task-card').first().waitFor();
+    await view.page.evaluate(() => document.fonts.ready);
+  } catch (error) {
+    await view.browser.close();
+    throw error;
+  }
   const move = async (title: string) => {
     const card = view.page.locator('.task-card').filter({ hasText: title });
     await card.waitFor();
@@ -125,6 +135,13 @@ for (const [width, list, refusal] of [
             );
         const before = await stand();
         await move(title);
+        expect(
+          await card.locator(NOTICE).getByRole('status').textContent(),
+        ).toBe(
+          refusal
+            ? 'Not moved: now In progress.'
+            : 'Not moved: still starting.',
+        );
         expect(await stand(), title).toEqual(before);
         const seen = await card.locator(NOTICE).evaluate((strip) => {
           const over = strip.getBoundingClientRect();
