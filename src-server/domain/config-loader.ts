@@ -774,9 +774,12 @@ export class ConfigLoader {
     );
   }
 
-  async listAgents(composition?: PluginActivationComposition) {
+  async listAgents(
+    composition?: PluginActivationComposition,
+    slugFilter?: string,
+  ) {
     await this.ensureHomeSchema();
-    const agents = await listAgentConfigs(this.projectHomeDir);
+    const agents = await listAgentConfigs(this.projectHomeDir, slugFilter);
     return agents.filter(
       (agent) =>
         this.admittedPluginAgentBinding(agent.slug, composition) !== null,
@@ -970,7 +973,8 @@ export class ConfigLoader {
         if (property === 'loadAgent')
           return (slug: string) => owner.loadAgent(slug, composition);
         if (property === 'listAgents')
-          return () => owner.listAgents(composition);
+          return (_composition: unknown, slugFilter?: string) =>
+            owner.listAgents(composition, slugFilter);
         if (property === 'readAgentCatalog')
           return () => owner.readAgentCatalog(composition);
         if (property === 'loadIntegration')
