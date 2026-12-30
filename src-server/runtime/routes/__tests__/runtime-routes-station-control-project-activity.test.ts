@@ -622,7 +622,10 @@ describe('station-control Project activity, digest and read anchor (#3413)', () 
         identifyDevice: () => undefined,
         canSharePersonalConversation: () => false,
         personalConversationOwnerIds: (id: string) => [id],
-        devicePairing: deepStub({ listDevices: () => [] }),
+        devicePairing: deepStub({
+          listDevices: () => [],
+          environmentId: () => 'here',
+        }),
       }),
     });
     Reflect.set(context as object, 'buildRuntimeContext', () => context);
@@ -2552,6 +2555,32 @@ describe('station-control Project activity, digest and read anchor (#3413)', () 
       expect(text(listed.body)).toContain('a-store-chat');
       expect(text(listed.body)).not.toContain('carol-store-chat');
       expect(text(listed.body)).not.toContain('CAROL-SECRET');
+    });
+
+    test('the current Station stamp admits local chats, never a peer, in discovery and personal review', async () => {
+      const { startSession, appendTurn, personRequest, p1 } = await world();
+      for (const environmentId of ['here', 'away']) {
+        const id = `stamped-${environmentId}`;
+        startSession(id, A, p1, { metadata: { environmentId } });
+        appendTurn(id, 1, { end: 'completed', prompt: 'Check the inbox' });
+      }
+      const engine = await connect(delegated('a-caller'));
+      const { body } = await engine.call('list_conversations', { limit: 50 });
+      expect(body.data.map((row: { id: string }) => row.id)).toContain(
+        'stamped-here',
+      );
+      expect(text(body)).not.toContain('stamped-away');
+      const page = await personRequest(
+        '/api/conversations?view=review&limit=50',
+      );
+      expect(page.body.data.items.map((row: { id: string }) => row.id)).toEqual(
+        expect.arrayContaining(['stamped-here', 'a-caller']),
+      );
+      expect(text(page.body)).not.toContain('stamped-away');
+      const share = await personRequest(
+        '/api/conversations/work-state?share=stamped-away&destination=stamped-here',
+      );
+      expect(share.body).toMatchObject({ data: { allowed: false } });
     });
 
     test('personal review returns only open private chat titles and refuses Station Control callers', async () => {

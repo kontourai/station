@@ -80,6 +80,7 @@ type Settlement = Parameters<typeof createConversationWorkStateRoutes>[0];
 /** Only the caller's inventory. Transcript and settlement admission are independent observations. */
 export function createConversationDiscovery(deps: {
   read: ConversationReferenceReadDeps;
+  localEnvironmentId(): string;
   memory(): Pick<FileMemoryAdapter, 'queryConversations'> | undefined;
   sessions: Pick<
     OrchestrationService,
@@ -106,11 +107,14 @@ export function createConversationDiscovery(deps: {
   return async (c: Context) => {
     c.header('Cache-Control', 'private, no-store');
     const request = c.req.raw;
+    const local = deps.localEnvironmentId();
     const control = stationControlRequestAuthority(request);
     const caller = control?.kind === 'caller' ? control.caller : undefined;
     const authority = deps.read.authorityFor(request);
     const current = () =>
-      !request.signal.aborted && deps.inbox.current(request);
+      !request.signal.aborted &&
+      deps.inbox.current(request) &&
+      deps.localEnvironmentId() === local;
     const denied = () =>
       c.json(
         {
@@ -199,7 +203,9 @@ export function createConversationDiscovery(deps: {
         if (!current()) return denied();
         for (const item of page.items) {
           if (
-            item.environmentId ||
+            // Local starts also carry their Station ID. Older local records
+            // have no stamp. A peer's ID never resolves against this Inbox.
+            (item.environmentId && item.environmentId !== local) ||
             !matches(item.id) ||
             !deps.sessions.canUserReadConversation(item.id, authority) ||
             (review &&

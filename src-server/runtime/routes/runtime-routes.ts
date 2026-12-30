@@ -18689,8 +18689,13 @@ export function configureRuntimeRoutes(
         return false;
       return conversationLineageIds(id).every((thread) => {
         const session = events.readSessionByThread(thread);
+        const environment =
+          service.firstStartedMetadataOfThread(thread)?.environmentId;
         return (
           session &&
+          (environment === undefined ||
+            environment ===
+              context.environmentSecurityService.devicePairing.environmentId()) &&
           (session.controlMode ?? 'station-owned') === 'station-owned' &&
           !events.readProjectTaskRoomExecutionBinding(thread) &&
           !events.readAutomationRuleSessionStart(thread)
@@ -18973,6 +18978,8 @@ export function configureRuntimeRoutes(
           }
         : undefined,
       createConversationDiscovery({
+        localEnvironmentId: () =>
+          context.environmentSecurityService.devicePairing.environmentId(),
         read: conversationReadDeps,
         sessions: context.orchestrationService,
         memory: () =>
