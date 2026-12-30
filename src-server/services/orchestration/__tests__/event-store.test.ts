@@ -7340,6 +7340,46 @@ describe('EventStore', () => {
     }
   });
 
+  test('seeks the earliest start by session and client key on new and upgraded stores', () => {
+    const checkLookup = (key: string, expected: string | undefined) => {
+      const [lookup] = capturePreparedStatements(store, () =>
+        expect(store.turnStartedByClientTurn('chat', key)).toBe(expected),
+      );
+      const plan = capturedPlan(store, lookup);
+      expect(plan).toContain(
+        'idx_events_client_turn (thread_id=? AND <expr>=?)',
+      );
+      expect(plan).not.toContain('TEMP B-TREE');
+    };
+    checkLookup('delivery', undefined);
+
+    // Recreate a pre-index store. Insert retries out of sequence order, and
+    // a broken payload that must neither block index creation nor match.
+    const path = join(dir, 'orchestration.sqlite');
+    store.close();
+    const legacy = new DatabaseSync(path);
+    try {
+      legacy.exec('DROP INDEX idx_events_client_turn');
+      const insert = legacy.prepare(
+        `INSERT INTO orchestration_events
+           (id, provider, thread_id, turn_id, method, payload, created_at, sequence, global_sequence)
+         VALUES (?, 'codex', ?, ?, ?, ?, '2026-12-01T00:00:00Z', ?, ?)`,
+      );
+      const keyed = JSON.stringify({ clientTurnId: 'delivery' });
+      insert.run('bad', 'chat', 'bad', 'turn.started', '{', 1, 1);
+      insert.run('other', 'other', 'other', 'turn.started', keyed, 1, 2);
+      insert.run('end', 'chat', 'end', 'turn.completed', keyed, 2, 3);
+      insert.run('retry', 'chat', 'retry', 'turn.started', keyed, 4, 5);
+      insert.run('first', 'chat', 'first', 'turn.started', keyed, 3, 4);
+    } finally {
+      legacy.close();
+    }
+    store = new EventStore(path);
+    checkLookup('delivery', 'first');
+    checkLookup('missing', undefined);
+    expect(store.turnStartedByClientTurn('other', 'delivery')).toBe('other');
+  });
+
   test('refuses a persisted malformed request identity while upgrading an old event table (station#1867)', () => {
     const legacyDbPath = join(dir, 'legacy-malformed-request.sqlite');
     const legacyDb = new DatabaseSync(legacyDbPath);
