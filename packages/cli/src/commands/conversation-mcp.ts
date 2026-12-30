@@ -5,8 +5,7 @@ import {
   fetchAgentCatalog,
   getSessionDigest,
   interruptTurn,
-  listAgentConversationPage,
-  listConversationInventory,
+  listConversationDiscovery,
   listProjectViews,
   listSessionActivity,
   readConversation,
@@ -93,42 +92,29 @@ function catalog({ base, access }: ConversationTarget) {
 
   register(
     'list_conversations',
-    'Recent chats across agents. For all recorded chats, page list_sessions and deduplicate conversationId. For additional file history, use list_agents then page each agentSlug with source=store. The default agent filter (runtime) can omit chats without an agent binding.',
+    'List visible chat titles. Start without an agent. Repeat with next. Report partial coverage. Use read_conversation by id for details. This connection cannot settle chats.',
     {
       limit,
       cursor,
+      agent: id.optional(),
       agentSlug: id.optional(),
       source: z.enum(['runtime', 'store']).optional(),
+      inboxState: z.enum(['open', 'settled']).optional(),
     },
-    async ({ agentSlug, source, ...query }, opts) => {
-      if (source && !agentSlug)
-        throw new ProtocolError(-32602, 'source requires agentSlug');
-      const page = agentSlug
-        ? await listAgentConversationPage(base, agentSlug, {
-            ...query,
-            source: source ?? 'runtime',
-            ...opts,
-          })
-        : await listConversationInventory(base, { ...query, ...opts });
+    async ({ agentSlug, agent = agentSlug, ...query }, opts) => {
+      if (agentSlug && agent !== agentSlug)
+        throw new ProtocolError(-32602, 'Pass one agent filter');
+      const page = await listConversationDiscovery(
+        base,
+        { agent, ...query },
+        opts,
+      );
       return {
-        hasMore: page.hasMore,
-        nextCursor: page.nextCursor,
-        items: page.items.map((row) =>
-          z
-            .object({
-              id: z.string(),
-              title: z.string().nullish(),
-              agentSlug: z
-                .string()
-                .optional()
-                .transform((value) => value ?? agentSlug),
-              projectSlug: z.string().nullish(),
-              updatedAt: z.string().optional(),
-              source: z.string().optional(),
-              hasActiveTurn: z.boolean().optional(),
-            })
-            .parse(row),
-        ),
+        ...page,
+        items: page.items.map((item) => ({ ...item, canSettle: false })),
+        ...(page.nextCursor
+          ? { next: { ...query, agent, cursor: page.nextCursor } }
+          : {}),
       };
     },
   );
@@ -455,7 +441,18 @@ export async function serveConversationMcp(targets: ConversationTarget[]) {
     try {
       if (!(await conversationEnabled(target.base, signal)))
         return failure(disabled);
-      return response(await tool.run(multiple ? input : args, signal));
+      const result = await tool.run(multiple ? input : args, signal);
+      if (
+        multiple &&
+        name === 'list_conversations' &&
+        result &&
+        typeof result === 'object' &&
+        'next' in result &&
+        result.next &&
+        typeof result.next === 'object'
+      )
+        return response({ ...result, next: { ...result.next, stationId } });
+      return response(result);
     } catch (error) {
       if (error instanceof ProtocolError) throw error;
       const status =

@@ -1,9 +1,14 @@
+import type { OrchestrationSessionSummary } from '@kontourai/station-contracts/orchestration';
+import type { ChatSession } from '../../types';
 import {
   modelIdentityLabel,
   modelOptionLabel,
   type SelectableModel,
   shortModelLabel,
 } from '../../utils/modelCapabilities';
+import { modelProviderDisplayLabel } from '../../utils/modelProviderDisplay';
+import { sessionProjectLabel } from '../../utils/sessionDisplay';
+import { NO_PROJECT_LABEL } from '../modals/new-chat-modal-utils';
 
 interface WorkingDirectoryParts {
   parentPath: string;
@@ -217,59 +222,48 @@ export function chatIdentityLine(
   return [agentName, model].filter(Boolean).join(' · ');
 }
 
-/** The minimal shape every project-name lookup below needs. */
-interface ProjectNameLookup {
-  slug: string;
-  name: string;
+// The open resolution and tab describe the conversation. The page and the
+// dock's destination for a future chat have no say in its Project.
+export function chatProjectLabel(
+  session: ChatSession,
+  projectName: string | null,
+  execution: OrchestrationSessionSummary | null,
+  read: 'pending' | 'error' | 'present' | 'absent',
+): string {
+  const reported = execution && sessionProjectLabel(execution);
+  if (
+    execution &&
+    reported &&
+    (execution.projectAttribution || execution.delegation?.projectSlug)
+  )
+    return reported;
+  const recorded = session.conversationOpenState?.conversation;
+  const slug = recorded ? recorded.projectSlug : session.projectSlug;
+  if (slug) return slug === session.projectSlug ? projectName || slug : slug;
+  if (recorded || session.executionScope === 'global') return NO_PROJECT_LABEL;
+  if (reported) return reported;
+  if (read === 'pending') return 'Loading project…';
+  if (read === 'error' || session.executionScope === 'project')
+    return 'Project unavailable';
+  return NO_PROJECT_LABEL;
 }
 
-interface DockProjectNameInput {
-  /** The project CHAT-SCOPE filter (or a full-screen placement's own immutable project) — wins unconditionally. */
-  scopedProjectSlug: string | null | undefined;
-  /** The dock's own bound project (DockShell-owned, station#4525) — read only when no scope is active. */
-  dockProjectSlug: string | null | undefined;
-  sessionProjectSlug: string | null | undefined;
-  sessionProjectName: string | null | undefined;
-  projects: ProjectNameLookup[];
-}
-
-/**
- * station#4525 review MED-1 (owner design ruling): the badge always names
- * the dock's BOUND project (the owner's persistent-context design,
- * unchanged) — it never suppresses or substitutes the active session's own
- * directory, git, and layout-link facts for that. (Named without the
- * layout directory's path token: this file has no Coding dependency, and
- * the literal token anchors coding-composition-inventory-gate's semantic
- * scan — the same false-positive class PR #4527 fixed in Tabs.tsx.)
- * Those facts are truth about
- * the chat actually ON SCREEN and always derive from the active session,
- * unconditionally (station#1146 / review HIGH-2: a badge-gated fact row is
- * the exact defect station#1146 already fixed once, reintroduced).
- *
- * When the two diverge — an existing chat from a different project is open
- * while the dock is bound elsewhere — the header would otherwise imply the
- * visible transcript belongs to the badge's project. This is the muted
- * lead-in label the facts row shows in that case (e.g. "ProjectB ·
- * ~/dev/foo"); `null` on a genuine match, so the row renders exactly as it
- * did before this fix.
- *
- * WHAT #1536 G6 CHANGED, and what it did not: the ruling above stands for the
- * git and layout-link facts, and for the directory whenever a session has
- * one. `resolveDockProjectContextDirectory` adds one step BELOW those — the
- * bound project's own directory — reached only when no session reports one,
- * and refused outright when the session on screen belongs to a different
- * project. So the ruling's subject (never substituting the badge's facts for
- * the visible session's) is intact; the case it did not face is "no session at
- * all", where the row used to print "Home folder" beside a project whose
- * directory is set.
- */
-export function resolveSessionProjectMismatchLabel(
-  input: Omit<DockProjectNameInput, 'projects'>,
-): string | null {
-  if (input.scopedProjectSlug) return null;
-  if (!input.sessionProjectSlug) return null;
-  if (input.sessionProjectSlug === input.dockProjectSlug) return null;
-  return input.sessionProjectName || input.sessionProjectSlug;
+// An external engine's connection name is not its upstream model provider.
+// Only use a catalog route when the selected model identifies exactly one.
+export function chatModelProvider(
+  models: readonly SelectableModel[] = [],
+  modelId: string | undefined,
+  providerId?: string,
+) {
+  if (!modelId) return;
+  const matches = models.filter(
+    (model) =>
+      (model.id === modelId || model.originalId === modelId) &&
+      (!providerId || model.providerId === providerId),
+  );
+  if (matches.length !== 1) return;
+  const route = matches[0].catalogRoute;
+  return route && modelProviderDisplayLabel(route.providerId);
 }
 
 /** New chat follows the project shown in its dock; an explicit fork wins. */

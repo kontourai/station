@@ -1652,6 +1652,50 @@ describe('terminal_run (#3994)', () => {
 });
 
 describe("Station's own tools (#3418)", () => {
+  test('chat labels require an observed Station result, independent of requested limit', () => {
+    const toolName = 'mcp__station-control__list_conversations';
+    const result = {
+      content: [
+        {
+          type: 'text',
+          text: JSON.stringify({
+            success: true,
+            data: [{ id: 'a' }, { id: 'b' }],
+            hasMore: true,
+          }),
+        },
+      ],
+    };
+    const label = (part: Partial<ToolCallLike>) =>
+      classifyFirstRun([
+        toolCall({ toolName, args: { limit: 50 }, result, ...part }),
+      ]).summary;
+    expect(label({})).toBe('Checked 2 chats');
+    expect(label({ state: 'error' })).not.toContain('Checked');
+    expect(label({ result: '{"success":true,"data":[{' })).not.toContain(
+      'Checked',
+    );
+    expect(label({ toolName: 'other/list_conversations' })).not.toContain(
+      'Checked',
+    );
+    const refused = {
+      toolName: 'read_conversation',
+      server: 'station-control',
+      state: 'error',
+      result: JSON.stringify({
+        success: false,
+        code: 'conversation_out_of_scope',
+        error: 'Outside this Project',
+      }),
+    };
+    expect(label(refused)).toBe('Read access needed');
+    expect(label({ ...refused, error: 'Tool failed' })).toBe(
+      'Read access needed',
+    );
+    expect(label({ ...refused, server: 'elsewhere' })).not.toBe(
+      'Read access needed',
+    );
+  });
   test('a call reads as its plain-language phrase in the tense its phase has earned', () => {
     const sessionTitle = (id: string) =>
       id === 'thread-7' ? 'Fix login' : undefined;

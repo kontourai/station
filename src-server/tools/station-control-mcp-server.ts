@@ -269,7 +269,7 @@ export class StationControlToolRegistry {
   }
 
   /** Whether this server offers `name` at all. */
-  private offers(name: string): boolean {
+  offers(name: string): boolean {
     if (this.allowedTools && !this.allowedTools.includes(name)) return false;
     if (this.listableFor === undefined) return true;
     const policy = stationControlToolPolicy(name);
@@ -448,7 +448,11 @@ export function createSelectedStationControlMcpServer(
   }
   registerDeviceTools(registry);
   registerComputerTools(registry);
-  registerAgentTools(registry);
+  registerAgentTools(registry, {
+    read: registry.offers('read_conversation'),
+    settle: registry.offers('settle_conversation'),
+    bound: listableFor === 'bound',
+  });
   registerWorkDiscoveryTools(registry);
   registerBoardTools(registry);
   registerPersonalBoardTools(registry);

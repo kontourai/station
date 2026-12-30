@@ -171,6 +171,8 @@ export interface EnrichedAgentProjection {
       | 'none';
     target?: string;
   };
+  /** Last provider refusals on this connection, by model. Never a launch gate. */
+  routeFailures?: import('./connection-recovery.js').ModelRouteFailure[];
   /**
    * The engine refused the last message on this login. The Agent stays
    * available: only another message can tell whether the person has signed in

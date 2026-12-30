@@ -640,6 +640,7 @@ import {
   agentBoundModelConnectionId,
   createChatRoutes,
 } from '../../routes/chat/chat.js';
+import { createConversationDiscovery } from '../../routes/chat/conversation-discovery.js';
 import { createConversationMessageReader } from '../../routes/chat/conversation-message-reader.js';
 import {
   conversationReferenceReadDeps,
@@ -1140,6 +1141,7 @@ import {
   PERSONAL_OWNER_ACKNOWLEDGEMENT_KEY,
 } from '../../services/orchestration/conversation-acknowledgement-store.js';
 import { eachDespiteFailures } from '../../services/orchestration/conversation-deletion-ports.js';
+import { reviewInboxConversation } from '../../services/orchestration/conversation-inbox-review.js';
 import {
   createSenderReopen,
   wireConversationResolutionReopen,
@@ -15959,6 +15961,30 @@ export function configureRuntimeRoutes(
       ),
     ];
   };
+  const conversationBusy = (conversationId: string) => {
+    const events = context.orchestrationEventStore;
+    // State that cannot be read is not "nothing going on".
+    if (!events || !settleSessionReaders) return true;
+    const lineage = conversationLineageIds(conversationId);
+    return (
+      // A turn running, or a message queued for the chat.
+      lineage.some((id) => context.orchestrationService.hasActiveTurn(id)) ||
+      threadInbox?.mustQueue(conversationId) === true ||
+      // An approval or a question still open.
+      lineage.some((id) => events.listUnresolvedRequestEvents(id).length) ||
+      // Delegated children and other work the chat still owns.
+      lineage.some(
+        (id) =>
+          context.orchestrationService.readFinishedAlertHold(id).length > 0,
+      ) ||
+      // The Session's own state: running, waiting on the person, or
+      // stopped on a turn that failed.
+      ['busy', 'awaiting'].includes(
+        settleSessionReaders.session(conversationId).state,
+      ) ||
+      settleSessionReaders.lastTurnFailed(conversationId)
+    );
+  };
   const settleWhenMerged = createSettleWhenMerged({
     enabled: settleWhenMergedEnabled,
     person: PERSONAL_OWNER_ACKNOWLEDGEMENT_KEY,
@@ -15975,30 +16001,7 @@ export function configureRuntimeRoutes(
     // can read it.
     ownedByOperator: (conversationId) =>
       ownsConversation(LOCAL_OPERATOR_PRINCIPAL_ID, conversationId),
-    busy: (conversationId) => {
-      const events = context.orchestrationEventStore;
-      // State that cannot be read is not "nothing going on".
-      if (!events || !settleSessionReaders) return true;
-      const lineage = conversationLineageIds(conversationId);
-      return (
-        // A turn running, or a message queued for the chat.
-        lineage.some((id) => context.orchestrationService.hasActiveTurn(id)) ||
-        threadInbox?.mustQueue(conversationId) === true ||
-        // An approval or a question still open.
-        lineage.some((id) => events.listUnresolvedRequestEvents(id).length) ||
-        // Delegated children and other work the chat still owns.
-        lineage.some(
-          (id) =>
-            context.orchestrationService.readFinishedAlertHold(id).length > 0,
-        ) ||
-        // The Session's own state: running, waiting on the person, or
-        // stopped on a turn that failed.
-        ['busy', 'awaiting'].includes(
-          settleSessionReaders.session(conversationId).state,
-        ) ||
-        settleSessionReaders.lastTurnFailed(conversationId)
-      );
-    },
+    busy: conversationBusy,
     logger: context.logger,
   });
   context.app.route(
@@ -18637,60 +18640,139 @@ export function configureRuntimeRoutes(
     description:
       'Keep conversations open until you settle them. Resolution syncs across your devices; no provider work.',
   });
+  const conversationReadDeps = conversationReferenceReadDeps({
+    memoryAdapters: context.memoryAdapters,
+    sessions: context.orchestrationService,
+    eventStore: context.orchestrationEventStore,
+    deviceKind: (deviceId) =>
+      context.environmentSecurityService.devicePairing
+        .listDevices()
+        .find((device) => device.id === deviceId)?.kind,
+    authorityFor: conversationReadAuthorityForRequest,
+    scope: stationControlDispatchScope,
+    ...(automationChatHold ? { automationChatHold } : {}),
+    logger: context.logger,
+  });
+  const conversationInbox: Parameters<
+    typeof createConversationWorkStateRoutes
+  >[0] = {
+    store: conversationWorkStateStore,
+    preview: conversationResolutionPreview,
+    ...(isPersonalHost ? { tasks: personalTasks } : {}),
+    authorityFor: conversationReadAuthorityForRequest,
+    isOwnerDevice: ownerDevicePredicate(() =>
+      context.environmentSecurityService.devicePairing.listDevices(),
+    ),
+    // #6677: who may settle, and what is not done yet.
+    ...conversationSettleAdmission(context.orchestrationService),
+    canReview: (request) =>
+      isPersonalHost &&
+      !stationControlRequestAuthority(request) &&
+      Boolean(
+        context.orchestrationEventStore &&
+          settleSessionReaders &&
+          threadInbox &&
+          pullRequestFeedback,
+      ) &&
+      !automationChatHold?.peerStationRequest(request),
+    canReviewChat: (id, authority) => {
+      const events = context.orchestrationEventStore;
+      const service = context.orchestrationService;
+      if (
+        !events ||
+        !isPersonalHost ||
+        (conversationIdForResolution(id) ?? id) !== id ||
+        !service.canUserReadConversation(id, authority) ||
+        !ownsConversation(LOCAL_OPERATOR_PRINCIPAL_ID, id) ||
+        automationChatHold?.forConversation(id)
+      )
+        return false;
+      return conversationLineageIds(id).every((thread) => {
+        const session = events.readSessionByThread(thread);
+        return (
+          session &&
+          (session.controlMode ?? 'station-owned') === 'station-owned' &&
+          !events.readProjectTaskRoomExecutionBinding(thread) &&
+          !events.readAutomationRuleSessionStart(thread)
+        );
+      });
+    },
+    review: (id, checks, authority) => {
+      const events = context.orchestrationEventStore;
+      const service = context.orchestrationService;
+      if (
+        !events ||
+        (conversationIdForResolution(id) ?? id) !== id ||
+        !service.canUserReadConversation(id, authority)
+      )
+        return { reason: 'This chat is unavailable.' };
+      return reviewInboxConversation(id, checks, {
+        events,
+        lineage: conversationLineageIds,
+        current: (chat) => service.currentConversationSessionId(chat),
+        owns: (chat) => ownsConversation(LOCAL_OPERATOR_PRINCIPAL_ID, chat),
+        busy: conversationBusy,
+        hasWorktree: (thread) => {
+          const start = service.firstStartedMetadataOfThread(thread);
+          const isolation = start?.workspaceIsolation;
+          return Boolean(
+            start?.worktree ||
+              (isolation &&
+                typeof isolation === 'object' &&
+                'mode' in isolation &&
+                isolation.mode === 'worktree'),
+          );
+        },
+        output: (thread) => context.worktreeOutputSettlements?.()?.read(thread),
+        links: settleLinks,
+        merged: (key) => pullRequestFeedback?.recordedMerged(key) === true,
+      });
+    },
+    // #6067: a chat's default Station tools settle only that chat and the
+    // tasks it delegated.
+    defaultToolsCaller: (request) => {
+      const authority = stationControlRequestAuthority(request);
+      return authority?.kind === 'caller' && authority.caller.defaultSet
+        ? authority.caller
+        : undefined;
+    },
+    delegatedBy: (conversationId, caller) => {
+      const sessionIds = [
+        conversationId,
+        ...(context.orchestrationEventStore
+          ?.conversationSessions(conversationId)
+          .map((session) => session.sessionId) ?? []),
+      ];
+      return sessionIds.some((sessionId) => {
+        const delegation =
+          context.orchestrationService.firstStartedMetadataOfThread(sessionId)
+            ?.delegation as
+            | { parentSessionId?: unknown; parentConversationId?: unknown }
+            | undefined;
+        return (
+          delegation !== undefined &&
+          (delegation.parentSessionId === caller.sessionId ||
+            (caller.conversationId !== undefined &&
+              delegation.parentConversationId === caller.conversationId))
+        );
+      });
+    },
+    canReadSession: (id, authority) =>
+      context.orchestrationService.canUserReadSession(id, authority),
+    current: isRequestPrincipalCurrent,
+    // #5105: which chats the Station settled because their work merged.
+    // A preview file that cannot be read names none.
+    autoSettled: () => {
+      try {
+        return settleWhenMergedEnabled();
+      } catch {
+        return false;
+      }
+    },
+  };
   context.app.route(
     '/api/conversations',
-    createConversationWorkStateRoutes({
-      store: conversationWorkStateStore,
-      preview: conversationResolutionPreview,
-      ...(isPersonalHost ? { tasks: personalTasks } : {}),
-      authorityFor: conversationReadAuthorityForRequest,
-      isOwnerDevice: ownerDevicePredicate(() =>
-        context.environmentSecurityService.devicePairing.listDevices(),
-      ),
-      // #6677: who may settle, and what is not done yet.
-      ...conversationSettleAdmission(context.orchestrationService),
-      // #6067: a chat's default Station tools settle only that chat and the
-      // tasks it delegated.
-      defaultToolsCaller: (request) => {
-        const authority = stationControlRequestAuthority(request);
-        return authority?.kind === 'caller' && authority.caller.defaultSet
-          ? authority.caller
-          : undefined;
-      },
-      delegatedBy: (conversationId, caller) => {
-        const sessionIds = [
-          conversationId,
-          ...(context.orchestrationEventStore
-            ?.conversationSessions(conversationId)
-            .map((session) => session.sessionId) ?? []),
-        ];
-        return sessionIds.some((sessionId) => {
-          const delegation =
-            context.orchestrationService.firstStartedMetadataOfThread(sessionId)
-              ?.delegation as
-              | { parentSessionId?: unknown; parentConversationId?: unknown }
-              | undefined;
-          return (
-            delegation !== undefined &&
-            (delegation.parentSessionId === caller.sessionId ||
-              (caller.conversationId !== undefined &&
-                delegation.parentConversationId === caller.conversationId))
-          );
-        });
-      },
-      canReadSession: (id, authority) =>
-        context.orchestrationService.canUserReadSession(id, authority),
-      current: isRequestPrincipalCurrent,
-      // #5105: which chats the Station settled because their work merged.
-      // A preview file that cannot be read names none.
-      autoSettled: () => {
-        try {
-          return settleWhenMergedEnabled();
-        } catch {
-          return false;
-        }
-      },
-    }),
+    createConversationWorkStateRoutes(conversationInbox),
   );
   // #3075: one server-kept read marker per (person, conversation) for agent
   // conversations, Project rooms and Task rooms, in the read-marker store.
@@ -18890,6 +18972,14 @@ export function configureRuntimeRoutes(
             return dedicatedConversationOwnersFrom(jobs, ids);
           }
         : undefined,
+      createConversationDiscovery({
+        read: conversationReadDeps,
+        sessions: context.orchestrationService,
+        memory: () =>
+          context.memoryAdapters.values().next().value ??
+          context.createMemoryAdapter?.('default'),
+        inbox: conversationInbox,
+      }),
     ),
   );
   // `rename_session`'s own leaf (never the person's `PATCH`, which stamps
@@ -18906,19 +18996,6 @@ export function configureRuntimeRoutes(
       logger: context.logger,
     }),
   );
-  const conversationReadDeps = conversationReferenceReadDeps({
-    memoryAdapters: context.memoryAdapters,
-    sessions: context.orchestrationService,
-    eventStore: context.orchestrationEventStore,
-    deviceKind: (deviceId) =>
-      context.environmentSecurityService.devicePairing
-        .listDevices()
-        .find((device) => device.id === deviceId)?.kind,
-    authorityFor: conversationReadAuthorityForRequest,
-    scope: stationControlDispatchScope,
-    ...(automationChatHold ? { automationChatHold } : {}),
-    logger: context.logger,
-  });
   context.app.route(
     '/api/conversations',
     createConversationWorkSearchRoutes({

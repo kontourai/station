@@ -166,9 +166,12 @@ What a chat can do with the set follows your access, with these limits:
 - It reads nothing on another Station: `list_delegation_targets`,
   `list_delegated_tasks` and `get_task` refuse a saved Environment.
 
-Reads follow your access and do not ask, so a chat can read what you can
-read on this Station. On Claude Code that is every Project you can use; on
-Codex, OpenCode and other ACP engines it is the chat's own Project.
+The chat list can show your titles across Projects. Reading a transcript has
+its own rules. Header-token callers such as OpenCode ordinarily read chats
+in the same Project, or other chats without a Project if this chat has none.
+Host execution and other restrictions still apply. A bound caller such as
+Claude Code can reach more Projects. See [reading a referenced conversation](#reading-a-referenced-conversation)
+for the precise checks.
 
 An Agent that selects individual tools (`tools.available`) gets only the tools
 of the set that its list names; `station-control_*` names them all. The
@@ -375,15 +378,29 @@ bound operator caller is not limited to one owner's conversations, as with
 caller that is not bound also stays in its own Session's Project or the global
 space, as dispatch does.
 
-`list_conversations` accepts an Agent slug and an optional `inboxState` of
-`open` or `settled`. The filter uses the same person-scoped settlement record
-as the inbox. It applies to the returned inventory page of Station-owned
-conversations. Check `hasMore` even on an empty filtered page and pass
-`nextCursor` when available. For a full personal inbox sweep, page
-`source: "runtime"` and `source: "store"`, then deduplicate by conversation ID.
-Keep the same Agent, source and inbox filter on each page. The default
-listing returns a single compatibility page. Device-local snoozes and filters
-do not affect this result. Filtering requires the **Open and Settled inbox** preview.
+To find chats, start with `list_conversations` and `{}`. Station lists the
+owner's visible titles across agents on this Station, ten at a time. Use
+`agent` for one agent, `limit` for 1–50 rows, or `source` for just indexed
+history (`runtime`) or just personal file history (`store`). The default
+combines them, preferring the runtime entry for a mirrored chat. With
+**Open and Settled inbox** on, `inboxState` selects `open` or `settled`
+before paging. Device-local snoozes and filters have no effect.
+
+`currentChat` identifies the calling chat and its Project. Each row in
+`data` includes its own `projectSlug`, `canRead` and `canSettle`. Check
+`sources` and `coverage`. When `hasMore` is true, pass `next` as the next
+call's arguments. It keeps the filters and sets `cursor` to `nextCursor`.
+Report partial coverage if you stop early or a source is unavailable.
+Complete coverage applies only to visible titles matching the filters.
+
+For messages, use `read_conversation` with a readable row's `id` as
+`conversationId`. A title, an agent-written link, or a general request
+to clean up chats grants no access. If a read is needed and refused, ask
+the person to mention that chat via **@ → Chats** in a message. For a
+selection or a cleanup beyond the default tools' reach, the person can
+use **Review chats** in their personal Inbox with **Open and Settled inbox**
+on. Sharing context grants no right to send messages, run work or mark
+anything done. Each operation rechecks access.
 
 `settle_conversation` takes a `conversationId` and `settled` (`true` settles,
 `false` reopens) and writes the Session owner's own inbox record through the

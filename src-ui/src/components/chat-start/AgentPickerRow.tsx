@@ -10,11 +10,11 @@ import {
   ENGINE_DEFAULT_MODEL_LABEL,
   MODEL_NOT_REPORTED,
 } from '../../utils/modelCapabilities';
-import { waitLabel } from '../../utils/readiness-wait';
 import {
   type AgentFixRoute,
   AgentReadinessCell,
   agentFixLabel,
+  agentReadinessState,
 } from '../AgentReadinessCell';
 import { agentRunnability } from '../agent-runnability';
 import { engineChipLabel } from '../badges/EngineChip';
@@ -95,6 +95,7 @@ function AgentPickerRow({
   const devicePresentation = useDevicePresentation();
   const engine = agentEngineDescriptor(agent);
   const runnable = agentRunnability(agent).runnable;
+  const readiness = agentReadinessState(agent);
   // It may run on the engine listed right below: say what sets it apart.
   const description =
     agent.description ||
@@ -191,7 +192,9 @@ function AgentPickerRow({
               When shown it is the SHORT state (archive#4521), the Agents
               list's own word, never the server's paragraph, which stays on
               the row's title and assistive node. */}
-          {(runnable ? waitLabel(agent) : !agentFixLabel(agent)) && (
+          {(runnable
+            ? readiness.tone !== 'positive'
+            : !agentFixLabel(agent)) && (
             <AgentReadinessCell agent={agent} part="status" compact />
           )}
         </div>

@@ -78,29 +78,36 @@ beforeAll(async () => {
     // environment is "current".
     if (c.req.path === '/.well-known/station/v1')
       return c.json({ environmentId: 'environment-current' });
-    if (c.req.path === '/agents/inbox-test/conversations') {
-      if (c.req.query('source') === 'runtime') {
-        const data =
-          c.req.query('cursor') === 'older'
-            ? { items: [{ id: 'kept' }], hasMore: false }
-            : {
-                items: [{ id: 'finished' }],
-                hasMore: true,
-                nextCursor: 'older',
-              };
-        return c.json({ success: true, data });
-      }
-      return c.json({
-        success: true,
-        data: { items: [{ id: 'kept' }, { id: 'finished' }], hasMore: true },
-      });
-    }
-    if (c.req.path === '/api/conversations/work-state') {
+    if (c.req.path === '/api/conversations') {
+      if (
+        c.req.query('view') !== 'discovery' ||
+        c.req.query('agent') !== 'inbox-test'
+      )
+        return c.json(
+          { success: false, error: 'Unexpected discovery query' },
+          400,
+        );
+      const more = !c.req.query('cursor');
       return c.json({
         success: true,
         data: {
-          settled: { finished: '2026-11-29T00:00:00Z' },
-          hidden: {},
+          currentChat: null,
+          sources: ['runtime'],
+          coverage: more ? 'partial' : 'complete',
+          hasMore: more,
+          ...(more ? { nextCursor: 'older' } : {}),
+          items: [
+            {
+              id: c.req.query('inboxState') === 'settled' ? 'finished' : 'kept',
+              title: null,
+              agentSlug: 'inbox-test',
+              projectSlug: null,
+              updatedAt: '2026-11-29T00:00:00Z',
+              source: 'runtime',
+              canRead: true,
+              canSettle: true,
+            },
+          ],
         },
       });
     }
@@ -602,7 +609,44 @@ describe('the authority table routes are the routes the tools call', () => {
     }
   });
 
-  test('conversation inbox filters use person work state and preserve partial coverage', async () => {
+  test('chat discovery describes and reports only tools this caller was offered', async () => {
+    const options = claudeInProcessStationControlOptions(() => resolveRecord);
+    const instance = options.createInProcessStationControl(
+      'titles-only',
+      undefined,
+      ['list_conversations'],
+    );
+    const { transport, request } = memoryTransport();
+    await instance.connect(transport);
+    try {
+      await request(1, 'initialize', {
+        protocolVersion: '2025-06-18',
+        capabilities: {},
+        clientInfo: { name: 'engine', version: '1' },
+      });
+      const list = await request(2, 'tools/list');
+      expect(list.result.tools).toMatchObject([
+        {
+          name: 'list_conversations',
+          description: expect.stringContaining(
+            'No transcript tool. No settlement tool.',
+          ),
+        },
+      ]);
+      const response = await request(3, 'tools/call', {
+        name: 'list_conversations',
+        arguments: { agent: 'inbox-test' },
+      });
+      expect(JSON.parse(response.result.content[0].text)).toMatchObject({
+        success: true,
+        data: [{ id: 'kept', canRead: false, canSettle: false }],
+      });
+    } finally {
+      await instance.close();
+    }
+  });
+
+  test('chat discovery forwards filters, preserves coverage and returns exact continuations', async () => {
     const options = claudeInProcessStationControlOptions(() => resolveRecord);
     const instance = options.createInProcessStationControl('inbox-filter');
     const { transport, request } = memoryTransport();
@@ -621,40 +665,25 @@ describe('the authority table routes are the routes the tools call', () => {
           name: 'list_conversations',
           arguments: { agent: 'inbox-test', inboxState },
         });
-        // More exists but no cursor reaches it: the result says so rather
-        // than letting the filtered page pass for the whole inbox.
-        expect(JSON.parse(response.result.content[0].text)).toEqual({
+        const page = JSON.parse(response.result.content[0].text);
+        expect(page).toMatchObject({
+          success: true,
+          data: [{ id, canRead: true, canSettle: true }],
+          hasMore: true,
+          coverage: 'partial',
+          next: { agent: 'inbox-test', inboxState, cursor: 'older' },
+        });
+        const last = await request(index + 2, 'tools/call', {
+          name: 'list_conversations',
+          arguments: page.next,
+        });
+        expect(JSON.parse(last.result.content[0].text)).toMatchObject({
           success: true,
           data: [{ id }],
-          hasMore: true,
-          notice: expect.stringContaining('listing is incomplete'),
+          hasMore: false,
+          coverage: 'complete',
         });
       }
-
-      const filters = {
-        agent: 'inbox-test',
-        inboxState: 'open',
-        source: 'runtime',
-      };
-      const first = await request(4, 'tools/call', {
-        name: 'list_conversations',
-        arguments: filters,
-      });
-      expect(JSON.parse(first.result.content[0].text)).toEqual({
-        success: true,
-        data: [],
-        hasMore: true,
-        nextCursor: 'older',
-      });
-      const second = await request(5, 'tools/call', {
-        name: 'list_conversations',
-        arguments: { ...filters, cursor: 'older' },
-      });
-      expect(JSON.parse(second.result.content[0].text)).toEqual({
-        success: true,
-        data: [{ id: 'kept' }],
-        hasMore: false,
-      });
     } finally {
       await instance.close();
     }

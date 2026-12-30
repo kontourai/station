@@ -23,6 +23,7 @@ import {
 import '../NewChatAction.css';
 import './ChatDockHeader.css';
 import type { DockMoreAction } from './ChatDockHeaderMoreMenu';
+import { type ChatScope, ChatScopeLine } from './ChatScopeLine';
 import { ChatsBackMark } from './ChatsBackMark';
 import { dockChromeActions, dockSizeLabel } from './dockChromeActions';
 import { chatsBehind } from './inbox-toggle-label';
@@ -164,7 +165,7 @@ export interface ChatDockMobileHeaderProps {
   automationHeldReason?: string;
   /** The display name of the Automation that owns this chat. */
   automationLabel?: string;
-  sessionProjectMismatchLabel?: string | null;
+  scope?: ChatScope;
   agentIdentity: { name: string; slug: string; icon?: string } | null;
   projectScope?: { name: string; onClear: () => void };
   /** Chats that are working, the one on screen included. */
@@ -211,7 +212,7 @@ export function ChatDockMobileHeader({
   sentFromApp,
   automationHeldReason,
   automationLabel,
-  sessionProjectMismatchLabel,
+  scope,
   agentIdentity,
   projectScope,
   activeCount,
@@ -333,6 +334,33 @@ export function ChatDockMobileHeader({
     frontWorking: activeChatWorking,
     unread: unreadCount,
   });
+  const eyebrow = resumeTask ? (
+    <span className="chat-dock__mobile-eyebrow">
+      <StationRunLabel peerTask label={resumeTask} />
+    </span>
+  ) : agentIdentity || stationName ? (
+    <span className="chat-dock__mobile-eyebrow">
+      {stationName && <StationRunLabel label={stationName} />}
+      {stationName && agentIdentity && ' · '}
+      {!childTrail && reportedStart}
+      {automationLabel && (
+        <span title={`Automation: ${automationLabel}`}>
+          {'Automation'}
+          <span className="sr-only">: {automationLabel}</span>
+          {agentIdentity && ' · '}
+        </span>
+      )}
+      {automationHeldReason && (
+        <span title={automationHeldReason}>
+          {'Automation chat'}
+          <span className="sr-only">: {automationHeldReason}</span>
+          {agentIdentity && ' · '}
+        </span>
+      )}
+      {agentIdentity && (identityLine || agentIdentity.name)}
+      {sentFromApp && ` · Sent from ${sentFromApp}`}
+    </span>
+  ) : null;
   const header = (
     <div
       className={`chat-dock__header chat-dock__mobile-header${childTrail ? ' chat-dock__mobile-header--child' : ''}`}
@@ -447,40 +475,16 @@ export function ChatDockMobileHeader({
               Subagent of {sessionTitle}
             </span>
           )}
-          {resumeTask && (
-            <span className="chat-dock__mobile-eyebrow">
-              <StationRunLabel peerTask label={resumeTask} />
-            </span>
-          )}
-          {!resumeTask &&
-            !collapsedInbox &&
-            !(childTrail && currentChild) &&
+          {!collapsedInbox &&
+            !childTrail &&
             !inboxActive &&
-            (agentIdentity || stationName) && (
-              <span className="chat-dock__mobile-eyebrow">
-                {stationName && <StationRunLabel label={stationName} />}
-                {stationName && agentIdentity && ' · '}
-                {!childTrail && reportedStart}
-                {automationLabel && (
-                  <span title={`Automation: ${automationLabel}`}>
-                    {'Automation'}
-                    <span className="sr-only">: {automationLabel}</span>
-                    {agentIdentity && ' · '}
-                  </span>
-                )}
-                {automationHeldReason && (
-                  <span title={automationHeldReason}>
-                    {'Automation chat'}
-                    <span className="sr-only">: {automationHeldReason}</span>
-                    {agentIdentity && ' · '}
-                  </span>
-                )}
-                {agentIdentity && (identityLine || agentIdentity.name)}
-                {sessionProjectMismatchLabel &&
-                  ` · ${sessionProjectMismatchLabel}`}
-                {sentFromApp && ` · Sent from ${sentFromApp}`}
-              </span>
-            )}
+            (scope ? (
+              <ChatScopeLine scope={scope} collapsed={collapsed}>
+                {eyebrow}
+              </ChatScopeLine>
+            ) : (
+              eyebrow
+            ))}
         </span>
       </Identity>
       <div className="chat-dock__mobile-actions">

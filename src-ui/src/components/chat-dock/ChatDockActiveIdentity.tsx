@@ -19,6 +19,7 @@ import { AgentIcon } from '../icons/AgentIcon';
 import { LazyBoundary } from '../LazyBoundary';
 import { StationRunLabel } from '../StationRunLabel';
 import { AutomationOwnerTag } from './AutomationOwnerTag';
+import { type ChatScope, ChatScopeLine } from './ChatScopeLine';
 import { useChildChatTrail } from './ChildChatNavigationContext';
 import { SideChatBackLink, type SideChatParentLink } from './SideChatBackLink';
 
@@ -80,6 +81,7 @@ interface ChatDockActiveIdentityProps {
   modelLabel?: string | null;
   routeLabel?: string;
   stationName?: string;
+  scope?: ChatScope;
   inputOrigin?: OrchestrationInputOrigin;
   /** #5463: the app that sent this chat (`apps-06` change 4). */
   sentFromApp?: string;
@@ -111,13 +113,14 @@ export function DelegationStart({
   return reported ? `Started from ${reported}` : 'Driven from delegation';
 }
 
-/** One line: the conversation title, then the agent and engine, muted; the engine and then the agent step aside before the title truncates. */
+/** Keep the Project visible even when the title leaves no room for the Agent. */
 export function ChatDockActiveIdentity({
   session,
   agent,
   modelLabel,
   routeLabel,
   stationName,
+  scope,
   originLabel,
   originProvider,
   inputOrigin,
@@ -242,58 +245,61 @@ export function ChatDockActiveIdentity({
           className="chat-dock__active-identity-avatar"
         />
       )}
-      <div className="chat-dock__active-identity-text">
-        <span
-          className="chat-dock__active-identity-title"
-          // The agent, engine and delegation may have stepped aside for
-          // the title; its tooltip keeps them.
-          title={[session.title, contextTitle, delegationTitle]
-            .filter(Boolean)
-            .join('\n')}
-        >
-          {childTrail ?? session.title}
-        </span>
-        <span
-          className="chat-dock__active-identity-context"
-          title={contextTitle || undefined}
-        >
-          {parentChat && !childTrail && (
-            <SideChatBackLink parent={parentChat} />
-          )}
-          {automation && !childTrail && (
-            <AutomationOwnerTag automation={automation} link />
-          )}
-          {agentName && !originLabel && (
-            <strong className="chat-dock__active-identity-agent">
-              {agentName}
-            </strong>
-          )}
-          {engineLabel && (
-            <span
-              className={`chat-dock__active-identity-engine${originLabel ? ' chat-dock__active-identity-origin' : ''}`}
-            >
-              {originLabel && <AgentIcon agent={iconSubject} size={18} />}
-              {engineLabel}
-            </span>
-          )}
-        </span>
-        {sentFromApp && (
-          <span className="chat-dock__active-identity-engine">
-            Sent from {sentFromApp}
-          </span>
-        )}
-        {inputOrigin && (
+      <div className="chat-dock__identity-lines">
+        <div className="chat-dock__active-identity-text">
           <span
-            className="chat-dock__active-identity-engine"
-            title={delegationTitle ?? undefined}
+            className="chat-dock__active-identity-title"
+            // The agent, engine and delegation may have stepped aside for
+            // the title; its tooltip keeps them.
+            title={[session.title, contextTitle, delegationTitle]
+              .filter(Boolean)
+              .join('\n')}
           >
-            {reportedStartThreadId && !childTrail ? (
-              <DelegationStart threadId={reportedStartThreadId} />
-            ) : (
-              'Driven from delegation'
+            {childTrail ?? session.title}
+          </span>
+          <span
+            className="chat-dock__active-identity-context"
+            title={contextTitle || undefined}
+          >
+            {parentChat && !childTrail && (
+              <SideChatBackLink parent={parentChat} />
+            )}
+            {automation && !childTrail && (
+              <AutomationOwnerTag automation={automation} link />
+            )}
+            {agentName && !originLabel && (
+              <strong className="chat-dock__active-identity-agent">
+                {agentName}
+              </strong>
+            )}
+            {engineLabel && (
+              <span
+                className={`chat-dock__active-identity-engine${originLabel ? ' chat-dock__active-identity-origin' : ''}`}
+              >
+                {originLabel && <AgentIcon agent={iconSubject} size={18} />}
+                {engineLabel}
+              </span>
             )}
           </span>
-        )}
+          {sentFromApp && (
+            <span className="chat-dock__active-identity-engine">
+              Sent from {sentFromApp}
+            </span>
+          )}
+          {inputOrigin && (
+            <span
+              className="chat-dock__active-identity-engine"
+              title={delegationTitle ?? undefined}
+            >
+              {reportedStartThreadId && !childTrail ? (
+                <DelegationStart threadId={reportedStartThreadId} />
+              ) : (
+                'Driven from delegation'
+              )}
+            </span>
+          )}
+        </div>
+        {scope && !childTrail && <ChatScopeLine scope={scope} />}
       </div>
       {stationName && !childTrail && <StationRunLabel label={stationName} />}
       {onDetails && (

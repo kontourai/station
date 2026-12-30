@@ -2554,6 +2554,127 @@ describe('station-control Project activity, digest and read anchor (#3413)', () 
       expect(text(listed.body)).not.toContain('CAROL-SECRET');
     });
 
+    test('personal review returns only open private chat titles and refuses Station Control callers', async () => {
+      const { personRequest, asTool, tool } = await world();
+      const path = '/api/conversations?view=review&limit=2';
+      const read = async () => {
+        const names: string[] = [];
+        let cursor = '';
+        for (let i = 0; i < 30; i++) {
+          const page = await personRequest(path + cursor);
+          expect(page.status, text(page.body)).toBe(200);
+          expect(page.body.data.view).toBe('review');
+          for (const row of page.body.data.items) {
+            expect(
+              Object.keys(row).filter(
+                (key) =>
+                  !['id', 'title', 'updatedAt', 'projectSlug'].includes(key),
+              ),
+            ).toEqual([]);
+            names.push(row.id);
+          }
+          if (!page.body.data.hasMore) return names;
+          expect(page.body.data.items).toHaveLength(2);
+          expect(page.body.data.nextCursor).toBeTruthy();
+          cursor = `&cursor=${encodeURIComponent(page.body.data.nextCursor)}`;
+        }
+        throw new Error('Review pagination did not end');
+      };
+      const invalid = Buffer.from(JSON.stringify({ runtime: 'bad' })).toString(
+        'base64url',
+      );
+      expect((await personRequest(`${path}&cursor=${invalid}`)).status).toBe(
+        400,
+      );
+      const before = await read();
+      expect(before).toEqual(
+        expect.arrayContaining(['a-peer', 'a-other-project', 'a-caller']),
+      );
+      expect(new Set(before).size).toBe(before.length);
+      expect(before).not.toContain('a-store-chat');
+      expect(before).not.toContain('carol-p1');
+      expect(await asTool(bound('a-caller'), path)).toMatchObject({
+        success: false,
+      });
+      expect(
+        (
+          await tool(bound('a-caller'), 'settle_conversation', {
+            conversationId: 'a-other-project',
+            settled: true,
+          })
+        ).body,
+      ).toMatchObject({ success: true });
+      expect(await read()).toEqual(
+        before.filter((id) => id !== 'a-other-project'),
+      );
+      personReadsPreviewOn = false;
+      expect((await personRequest(path)).body).toMatchObject({
+        success: false,
+        code: 'feature_preview_disabled',
+      });
+    });
+
+    test('chat discovery pages only the owner’s summaries and separates transcript and Inbox access', async () => {
+      await world();
+      const engine = await connect(delegated('a-caller'));
+      const first = await engine.call('list_conversations', {});
+      expect(first.body, text(first)).toMatchObject({
+        success: true,
+        currentChat: { id: 'a-caller', projectSlug: 'project-1' },
+        sources: ['runtime', 'store'],
+      });
+      const seen = new Set<string>();
+      let query: Record<string, unknown> = { limit: 2 };
+      for (let page = 0; page < 50; page++) {
+        const { body } = await engine.call('list_conversations', query);
+        expect(text(body)).not.toMatch(
+          /CAROL-SECRET|carol-p1|carol-store-chat|messageCount|forkProvenance|workingDirectory|provider/,
+        );
+        for (const row of body.data) {
+          expect(seen.has(row.id)).toBe(false);
+          seen.add(row.id);
+          if (row.id === 'a-peer') expect(row.canRead).toBe(true);
+          if (row.id === 'a-other-project') expect(row.canRead).toBe(false);
+        }
+        if (!body.hasMore) {
+          expect(body.coverage).toBe('complete');
+          break;
+        }
+        expect(body.data).toHaveLength(2);
+        expect(body.coverage).toBe('partial');
+        expect(body.next).toEqual({ limit: 2, cursor: body.nextCursor });
+        query = body.next;
+      }
+      expect([...seen]).toEqual(
+        expect.arrayContaining([
+          'a-peer',
+          'a-caller',
+          'a-other-project',
+          'a-store-chat',
+        ]),
+      );
+      expect(
+        (
+          await engine.call('settle_conversation', {
+            conversationId: 'a-other-project',
+            settled: true,
+          })
+        ).body,
+      ).toMatchObject({ success: true });
+      expect(
+        (
+          await engine.call('list_conversations', {
+            inboxState: 'settled',
+            limit: 1,
+          })
+        ).body,
+      ).toMatchObject({
+        data: [{ id: 'a-other-project', canRead: false, canSettle: true }],
+        hasMore: false,
+        coverage: 'complete',
+      });
+    });
+
     test('read_conversation: its own Project’s conversation, not another Project’s or another person’s', async () => {
       await world();
       const engine = await connect(delegated('a-caller'));

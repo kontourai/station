@@ -15,6 +15,7 @@ import {
   profileCompatibilityReason,
   type SelectableModel,
 } from '../utils/modelCapabilities';
+import { modelRouteFailureLabel } from '../utils/modelRouteFailure';
 import {
   connectionMayStart,
   type StillAnswering,
@@ -128,8 +129,15 @@ export function useAgentModelCatalog({
         agent.execution?.agentConnectionId,
       );
       const models = bindingModels.length > 0 ? bindingModels : acpModelOptions;
+      const failures = new Map(
+        agent.routeFailures?.map(({ model, reason }) => [
+          model,
+          modelRouteFailureLabel(reason),
+        ]),
+      );
       return models.map((model) => ({
         ...model,
+        routeWarning: failures.get(model.id),
         providerId: connection?.id,
         providerName: connection?.name,
         providerType: connection?.type,

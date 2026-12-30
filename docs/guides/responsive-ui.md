@@ -1070,9 +1070,9 @@ the finger that started it is still on the list.
 The answer's **⋯** sheet lists the answer's actions itself (Provenance,
 Reasoning, Add to Task) below its summary row, instead of a second **⋯** whose
 popup covered the sheet title. Notifications open as a bottom sheet over a
-dimmed page, exposed as a dialog; desktop keeps the anchored popover. A phone
-Chats row's second line reads the engine mark, the engine's name and then the
-project, from the start of the row.
+dimmed page, exposed as a dialog; desktop keeps the anchored popover. Phone
+Chats rows keep the title visible. The Project can share a line with
+status, time and an optional Agent mark. Without a Project the title can move up.
 
 A short window with a fine pointer (a desktop browser emulating a phone held
 sideways) keeps the desktop shell, as `MOBILE_MEDIA_QUERY` decides. Its open

@@ -74,12 +74,33 @@ beforeEach(() => {
       if (path === '/api/feature-previews')
         return ok([{ id: 'conversation-mcp', enabled: fixture.enabled }]);
       calls.push({ path, body });
-      if (target.pathname === '/agents/helper/conversations')
+      if (target.pathname === '/api/conversations') {
+        if (target.searchParams.get('agent') === 'old')
+          return ok({
+            items: [{ id: 'old', privateField: 'omit' }],
+            hasMore: false,
+          });
         return ok({
-          items: [{ id: 'earlier', privateField: 'omit' }],
+          items: [
+            {
+              id: 'earlier',
+              title: 'Earlier',
+              projectSlug: null,
+              agentSlug: 'helper',
+              canRead: true,
+              canSettle: true,
+              updatedAt: '2026-12-30T00:00:00Z',
+              source: target.searchParams.get('source') ?? 'store',
+              privateField: 'omit',
+            },
+          ],
           hasMore: true,
+          coverage: 'partial',
+          currentChat: null,
+          sources: ['runtime', 'store'],
           nextCursor: 'next',
         });
+      }
       if (path.startsWith('/api/conversations/one/read'))
         return ok({
           conversationId: 'one',
@@ -219,31 +240,46 @@ test('read-only excludes direct writes, reads a page, and honors live withdrawal
   });
   expect(calls).toHaveLength(1);
 });
-test('older chats page independently by agent and source', async () => {
+test('chat discovery defaults to visible chats and carries explicit filters to the next call', async () => {
   await connect();
-  await expect(call('list_conversations', { source: 'store' })).rejects.toThrow(
-    /source requires agentSlug/,
-  );
-  for (const source of ['store', 'runtime']) {
-    const result = await call('list_conversations', {
-      agentSlug: 'helper',
-      source,
-      cursor: 'older+',
-      limit: 2,
+  for (const query of [
+    {},
+    { agentSlug: 'helper', source: 'runtime' },
+    { agent: 'helper', source: 'store' },
+    { source: 'store' },
+  ]) {
+    const result = await call('list_conversations', query);
+    const text = (result.content[0] as { text: string }).text;
+    const page = JSON.parse(text);
+    expect(page).toMatchObject({
+      hasMore: true,
+      nextCursor: 'next',
+      coverage: 'partial',
+      items: [
+        { id: 'earlier', agentSlug: 'helper', canRead: true, canSettle: false },
+      ],
     });
-    expect(result.content[0]).toEqual({
-      type: 'text',
-      text: JSON.stringify({
-        hasMore: true,
-        nextCursor: 'next',
-        items: [{ id: 'earlier', agentSlug: 'helper' }],
-      }),
+    expect(text).not.toContain('privateField');
+    expect(page.next).toEqual({
+      agent: query.agent ?? query.agentSlug,
+      source: query.source,
+      cursor: 'next',
     });
+    await call('list_conversations', page.next);
   }
   expect(calls.map((c) => c.path)).toEqual([
-    '/agents/helper/conversations?source=store&cursor=older%2B&limit=2',
-    '/agents/helper/conversations?source=runtime&cursor=older%2B&limit=2',
+    '/api/conversations?view=discovery',
+    '/api/conversations?view=discovery&cursor=next',
+    '/api/conversations?view=discovery&agent=helper&source=runtime',
+    '/api/conversations?view=discovery&agent=helper&source=runtime&cursor=next',
+    '/api/conversations?view=discovery&agent=helper&source=store',
+    '/api/conversations?view=discovery&agent=helper&source=store&cursor=next',
+    '/api/conversations?view=discovery&source=store',
+    '/api/conversations?view=discovery&source=store&cursor=next',
   ]);
+  const legacy = await call('list_conversations', { agent: 'old' });
+  expect(legacy.isError).toBe(true);
+  expect(JSON.stringify(legacy)).not.toContain('privateField');
 });
 test('control sends only typed chat commands and targets an observed turn', async () => {
   await connect('--access=control');

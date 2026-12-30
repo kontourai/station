@@ -25,6 +25,10 @@ import {
   type ToolPhrasePhase,
 } from '@kontourai/station-contracts/engine-tool-phrases';
 import {
+  stationControlRefusalView,
+  stationControlResult,
+} from '@kontourai/station-contracts/station-control-refusal';
+import {
   type StationToolPhase,
   stationToolOf,
   stationToolPhrase,
@@ -1112,6 +1116,9 @@ export function runningCallLabelParts(
 
 /** What a Station call's phrase may read beyond the call itself (#3418). */
 export interface StationCallNaming {
+  error?: unknown;
+  result?: unknown;
+  refusal?: unknown;
   /** The MCP server, when the engine reports it apart from a bare name. */
   server?: unknown;
   /** The engine's own display name for the tool (`MessagePart.toolTitle`),
@@ -1147,6 +1154,34 @@ export function callLabel(
     typeof phase === 'boolean' ? (phase ? 'running' : 'done') : phase;
   if (kind === 'station') {
     const tool = stationToolOfCall({ toolName, server: station?.server });
+    if (tool?.server === 'station-control') {
+      if (tool.tool === 'list_conversations' && resolved === 'done') {
+        const body = stationControlResult(station?.result);
+        if (
+          body &&
+          typeof body === 'object' &&
+          'success' in body &&
+          body.success === true &&
+          'data' in body &&
+          Array.isArray(body.data) &&
+          body.data.every((row) => typeof row?.id === 'string')
+        ) {
+          const count = body.data.length;
+          return `Checked ${count} ${count === 1 ? 'chat' : 'chats'}`;
+        }
+      }
+      if (
+        tool.tool === 'read_conversation' &&
+        (resolved === 'failed' || resolved === 'done')
+      ) {
+        const refusal =
+          stationControlRefusalView(station?.refusal) ??
+          stationControlRefusalView(stationControlResult(station?.error)) ??
+          stationControlRefusalView(stationControlResult(station?.result));
+        if (refusal?.code === 'conversation_out_of_scope')
+          return 'Read access needed';
+      }
+    }
     const phrase =
       tool &&
       stationToolPhrase(tool.tool, STATION_PHASE[resolved], {

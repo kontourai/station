@@ -14,15 +14,14 @@ export interface ResendAfterSignIn {
 export function ChatSignInNotice({
   engineName = 'The engine',
   signedInAgain,
-  refusedHere = true,
+  onDismiss,
   mayNotSignIn = false,
   onSignIn,
   resend,
 }: {
   engineName?: string;
   signedInAgain: boolean;
-  /** False where another chat found out. */
-  refusedHere?: boolean;
+  onDismiss: () => void;
   /** This device may not sign engines in: say who can, offer nothing. */
   mayNotSignIn?: boolean;
   onSignIn?: () => void;
@@ -36,7 +35,7 @@ export function ChatSignInNotice({
       <p>
         {signedInAgain
           ? `Signed in to ${engineName}. Your last message didn’t get an answer yet.`
-          : `${engineName}’s sign-in has expired.${refusedHere ? ' Your last message didn’t get an answer.' : ''}${mayNotSignIn ? ` ${SIGN_IN_ELSEWHERE}` : ''}`}
+          : `${engineName}’s sign-in has expired. Your last message didn’t get an answer.${mayNotSignIn ? ` ${SIGN_IN_ELSEWHERE}` : ''}`}
       </p>
       {signedInAgain
         ? resend && (
@@ -50,6 +49,9 @@ export function ChatSignInNotice({
               Sign in
             </Button>
           )}
+      <Button size="sm" variant="ghost" onClick={onDismiss}>
+        Dismiss
+      </Button>
     </div>
   );
 }

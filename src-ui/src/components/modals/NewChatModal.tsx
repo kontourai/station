@@ -79,7 +79,7 @@ import {
   initialStartupIsActive,
 } from '../../lib/startup-presentation';
 import { TASK_SHAPING_INSTRUCTION } from '../../lib/task-shaping';
-import { type ApprovalMode } from '../../utils/approvalMode';
+import { type ApprovalMode, approvalModeLabel } from '../../utils/approvalMode';
 import { userFacingErrorMessage } from '../../utils/errorText';
 import {
   type EffectiveModelSource,
@@ -104,6 +104,8 @@ import {
 import { agentRunnability } from '../agent-runnability';
 import { Button } from '../Button';
 import { FullAccessRefusalCard } from '../chat/FullAccessRefusalCard';
+import type { ChatScope } from '../chat-dock/ChatScopeLine';
+import { chatModelProvider } from '../chat-dock/chat-dock-utils';
 import {
   AgentPickerGroups,
   NO_AGENT_SETUP_HINT,
@@ -411,6 +413,8 @@ interface NewChatModalProps {
   onFirstSend?: (report: (result: 'verified' | 'refused') => void) => void;
   /** The dock already refused the bound start when it took the request. */
   startRefusal?: string;
+  onScopeChange?: (scope: ChatScope | undefined) => void;
+  projectsUnavailable?: boolean;
   /**
    * The draft's text as it changes, so a dismissal can hand it back, and
    * whether it holds attachments (a draft of files alone is still a draft).
@@ -484,6 +488,8 @@ export function NewChatModal({
   onFirstSend,
   startRefusal,
   onDraftChange,
+  onScopeChange,
+  projectsUnavailable,
   projectBindable = false,
   onProjectChosen,
   projectsLoaded = true,
@@ -2112,6 +2118,77 @@ export function NewChatModal({
                   .join(' · ')
               : undefined,
         };
+  // Report the composer's actual selection. A remote draft chooses its
+  // Project on the receiving Station and may still be waiting for a choice.
+  const draftProject = () => {
+    if (targetStart.active) {
+      if (targetStart.context === GLOBAL_CONTEXT) return NO_PROJECT_LABEL;
+      if (targetStart.connectionError || targetStart.projects.isError)
+        return 'Project unavailable';
+      if (targetStart.projects.isPending) return 'Loading project…';
+      if (!targetStart.context) return 'Choose a project';
+      return targetStart.project?.name ?? 'Project unavailable';
+    }
+    if (
+      contextPending ||
+      !selectedContextResolved ||
+      (!isGlobal && !projectsLoaded)
+    ) {
+      return projectsUnavailable ? 'Project unavailable' : 'Loading project…';
+    }
+    return isGlobal
+      ? NO_PROJECT_LABEL
+      : (selectedProject?.name ?? 'Project unavailable');
+  };
+  const scopeProject = draftProject();
+  const scopeStation =
+    targetStart.connection?.stationName ?? stationChoices.name;
+  const scopeAgent =
+    agentChip.status === 'ready'
+      ? (agentChip.agentName ?? draftAgent?.name)
+      : undefined;
+  const scopeModel = scopeAgent && mainModel.id ? draftModelLabel : undefined;
+  const scopeProvider =
+    scopeModel && draftModel
+      ? (chatModelProvider(
+          draftModel.offered,
+          mainModel.id,
+          mainModel.providerId,
+        ) ??
+        (!targetStart.active && mainModel.providerId
+          ? modelConnections.find(({ id }) => id === mainModel.providerId)?.name
+          : undefined))
+      : undefined;
+  const draftApproval =
+    draftAgent && scopeAgent && !targetStart.active
+      ? inheritedApproval(mainModel.executionAgentId ?? draftAgent.slug)
+      : undefined;
+  const scopeAccess = draftApproval?.supported
+    ? approvalPick
+      ? approvalModeLabel(approvalPick)
+      : draftApproval.resolved.source === 'project unavailable'
+        ? draftApproval.label
+        : approvalModeLabel(draftApproval.startMode)
+    : undefined;
+  useLayoutEffect(() => {
+    onScopeChange?.({
+      project: scopeProject,
+      station: scopeStation,
+      agent: scopeAgent,
+      model: scopeModel,
+      provider: scopeProvider,
+      access: scopeAccess ? `${scopeAccess} (requested)` : 'Set at start',
+    });
+    return () => onScopeChange?.(undefined);
+  }, [
+    onScopeChange,
+    scopeProject,
+    scopeStation,
+    scopeAgent,
+    scopeModel,
+    scopeProvider,
+    scopeAccess,
+  ]);
   const stationReachable = useStationReachable();
   const contextSelected = Boolean(
     draftContext?.items.some((item) =>

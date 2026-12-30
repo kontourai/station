@@ -1258,14 +1258,14 @@ The app launches the process. It opens no listening port. The server accepts
 an explicitly named, paired loopback or HTTPS profile and reads its credential from
 the OS keyring. Installed service profiles and inline credentials are refused.
 Leave the default `read-only` access for inspecting work. In a new chat,
-ask for recent Station conversations. Use `list_conversations` for recent
-chats including file-backed history and `list_sessions` to page through
-recorded Sessions across Projects. A recent list can report more items
-without a cursor. For all recorded chats, follow `list_sessions` pages until
-`nextCursor` is empty and collect distinct `conversationId` values. Filtering
-by Agent can miss chats without an Agent binding. For additional file history,
-use `list_agents` and page `list_conversations` for each `agentSlug` with
-`source` set to `store`. Keep each Agent’s cursor separate.
+ask for recent Station conversations. Start with `list_conversations` without
+an agent to list the paired identity's visible titles. It combines indexed
+chats and personal files. Filter by `agent` (also accepts `agentSlug`) or
+choose `source` of `runtime` or `store` for just that history. Check
+`coverage` and `sources`, and pass `next` as the next call's arguments while
+`hasMore` is true. Report any gaps. Each row in `items` includes `canRead`.
+Neither connection mode offers settlement. Use `list_sessions` to inspect
+individual recorded Sessions.
 Follow `prevCursor` from `read_conversation` for older
 messages. `search_conversations` reports source coverage. Other reads are
 `get_session_digest`, `wait_for_session`, `list_agents` and `list_projects`.

@@ -3114,6 +3114,30 @@ request state before making an explicit decision. Send `respondToRequest` with
 completing; the diagnostic deliberately does not answer it for you.
 
 
+## Review personal chats
+
+The **Open and Settled inbox** preview exposes `canReview` on
+`GET /api/conversations/work-state` for the personal owner. Station Control
+callers cannot use personal review. Page eligible open chat metadata with
+`GET /api/conversations?view=review&limit=40` and the returned `nextCursor`
+as `cursor`. Before copying text, the work-state read with repeated `share`
+IDs and a `destination` checks that every chat is still private and owned.
+Its `data.allowed` grants no transcript access. Reads still require their own permission.
+
+Repeat the `review` query parameter on the work-state read for up to ten
+conversation IDs. Include the active conversation as `currentChat` when
+present. Use `requirePullRequest=1` or `requireWorktree=1` to skip chats
+without that evidence. Each entry in `data.review` has an ID and either
+a reason or a revision with verified counts. The check reads recorded
+evidence without contacting a forge or changing a checkout.
+
+After the person confirms, `PUT /api/conversations/:id/work-state` with
+`{ settled: true, review: { currentChat, requirePullRequest, requireWorktree }, revision }`
+rechecks ownership, activity, evidence and the revision. Use null for
+no active chat and booleans for both requirements. Send the returned
+`data.at` in `{ settled: false, undoAt }` to reopen an unchanged settlement.
+A stale review or undo returns 409. Each chat has its own result.
+
 ## Review work in the attention inbox
 
 `GET /api/attention` returns `{success: true, data: {items, pendingCount, needsYouCount, needsYouCountByProject}}`.
