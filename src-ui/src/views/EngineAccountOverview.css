@@ -1,3 +1,14 @@
+.page-section:has(
+  > .page-section__body > .engine-account-overview:only-child:empty
+) {
+  & > .page-section__header {
+    border-bottom: 0;
+  }
+  & > .page-section__body {
+    display: none;
+  }
+}
+
 /* The body of the account card and of Activity. Their cards are PageSections. */
 .engine-account-overview {
   display: grid;

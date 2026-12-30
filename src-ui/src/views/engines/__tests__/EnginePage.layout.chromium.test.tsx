@@ -25,6 +25,7 @@ if (chromiumRequired() && !chromiumAvailable)
 const CSS = [
   '../../../index.css',
   '../../page-layout.css',
+  '../../EngineAccountOverview.css',
   '../EngineRunsThrough.css',
   '../EnginePage.css',
   '../EnginesPage.css',
@@ -50,7 +51,10 @@ const MARKUP = `
           </div>
         </div>
       </section>
-      <section class="page-section" id="account"><h2>Account</h2></section>
+      <section class="page-section" id="account">
+        <div class="page-section__header"><h2 class="page-section__title">Account</h2><div class="page-section__actions"><a class="inline-link engine-account-card__all" href="#accounts">All accounts</a></div></div>
+        <div class="page-section__body"><div class="engine-account-overview"></div></div>
+      </section>
       <section class="page-section" id="activity"><h2>Activity</h2></section>
       <section class="page-section" id="signin">
         <div class="page-section__header"><div class="page-section__heading"><p class="page-section__title">Sign-in</p></div></div>
@@ -90,6 +94,15 @@ async function measure(width: number, height: number) {
         (
           document.querySelector(selector) as HTMLElement
         ).getBoundingClientRect();
+      const account = document.querySelector(
+        '#account .engine-account-overview',
+      );
+      if (!account) throw new Error('Missing account card');
+      const emptyAccountHeight = box('#account .page-section__body').height;
+      const input = document.createElement('input');
+      account.append(input);
+      const accountInputHeight = input.getBoundingClientRect().height;
+      input.remove();
       const main = box('#main');
       const aside = box('#aside');
       const controls = Array.from(
@@ -99,6 +112,9 @@ async function measure(width: number, height: number) {
       const why = box('.engines-page__why');
       document.documentElement.style.removeProperty('--st-font-scale');
       return {
+        emptyAccountHeight,
+        accountInputHeight,
+        accountsLinkHeight: box('.engine-account-card__all').height,
         repairTarget: Math.min(why.width, why.height),
         sideBySide: aside.left >= main.right - 1 && aside.top < main.bottom,
         stacked: aside.top >= main.bottom - 1,
@@ -193,6 +209,8 @@ describe.skipIf(!chromiumAvailable)(
 
     test('the cards of a failing engine sit one column gap apart, and the Sign-in section draws no card of its own', async () => {
       const desktop = await measure(1440, 900);
+      expect(desktop.emptyAccountHeight).toBe(0);
+      expect(desktop.accountInputHeight).toBeGreaterThanOrEqual(44);
       expect(desktop.columnGap).toBeGreaterThan(0);
       for (const gap of desktop.cardGaps)
         expect(Math.abs(gap - desktop.columnGap)).toBeLessThanOrEqual(1);
@@ -222,6 +240,9 @@ describe.skipIf(!chromiumAvailable)(
 
     test('at 390px the columns stack with Details under, the selects stack, nothing scrolls sideways and Advanced is a 44px target', async () => {
       const phone = await measure(390, 844);
+      expect(phone.emptyAccountHeight).toBe(0);
+      expect(phone.accountInputHeight).toBeGreaterThanOrEqual(44);
+      expect(phone.accountsLinkHeight).toBeGreaterThanOrEqual(44);
       expect(phone.stacked).toBe(true);
       expect(phone.sideBySide).toBe(false);
       expect(phone.selectsStack).toBe(true);

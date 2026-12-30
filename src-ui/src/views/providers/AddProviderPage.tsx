@@ -416,7 +416,8 @@ function KeyStep({
   );
 
   // Each thing still missing, said once, beside the disabled button.
-  const addressEmpty = setup?.type === 'openai-compat' && !address.trim();
+  const addressEmpty =
+    (askAddress || setup?.type === 'openai-compat') && !address.trim();
   const missing = addressEmpty
     ? 'Enter the address first.'
     : keyRequired && !key.trim()
@@ -547,10 +548,10 @@ function KeyStep({
   // An address left empty is refused where it is typed, once the person has
   // been in the field, in words that say what goes there.
   const errorFor = (field: Refusal['field']) =>
-    refusal?.field === field
-      ? refusal.words
-      : field === 'address' && endpoint && addressTouched && addressEmpty
-        ? EMPTY_ADDRESS_WORDS
+    field === 'address' && askAddress && addressTouched && addressEmpty
+      ? EMPTY_ADDRESS_WORDS
+      : refusal?.field === field
+        ? refusal.words
         : undefined;
   // Field replaces the hint with its error. Both use the same description
   // id so the input always points to the message the person can see.
@@ -599,7 +600,7 @@ function KeyStep({
             id={addressId}
             type="text"
             value={address}
-            placeholder="e.g. http://localhost:8317"
+            placeholder={`e.g. ${setup.baseUrl ?? 'http://localhost:8317'}`}
             invalid={Boolean(errorFor('address'))}
             aria-describedby={
               endpoint || errorFor('address') ? addressNoteId : undefined

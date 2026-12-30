@@ -1,4 +1,4 @@
-import type { ComponentPropsWithoutRef } from 'react';
+import type { ComponentPropsWithRef } from 'react';
 import { CalendarGlyph } from './icons/Glyph';
 import './PickerField.css';
 
@@ -7,7 +7,7 @@ export function DateField({
   type = 'date',
   className = '',
   ...input
-}: Omit<ComponentPropsWithoutRef<'input'>, 'type'> & {
+}: Omit<ComponentPropsWithRef<'input'>, 'type'> & {
   type?: 'date' | 'datetime-local';
 }) {
   return (

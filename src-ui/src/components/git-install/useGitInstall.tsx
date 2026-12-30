@@ -236,7 +236,7 @@ export function useGitInstall({
     stopLabel: running ? 'Stop' : 'Stop waiting',
     stopping: running && !record?.unclear && record?.state === 'ending',
     /** Station can't tell, so a person may say that it's over. */
-    unclear: running && record?.unclear === true,
+    unclearNumber: running && record?.unclear ? record.number : undefined,
     notice: message(),
     press: () => {
       if (!plan) return;

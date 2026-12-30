@@ -131,13 +131,7 @@
   font-weight: 500;
 }
 .input-request-card
-  input:is(
-    [type="text"],
-    [type="email"],
-    [type="url"],
-    [type="date"],
-    [type="number"]
-  ) {
+  input:is([type="text"], [type="email"], [type="url"], [type="number"]) {
   width: 100%;
   min-height: 44px;
   color: var(--k-text);
