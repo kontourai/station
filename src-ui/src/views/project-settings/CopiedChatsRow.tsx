@@ -12,7 +12,7 @@ import { Button } from '../../components/Button';
 import { ConfirmModal } from '../../components/modals/ConfirmModal';
 import { PageCallout } from '../../components/PageCallout';
 import { PageRow } from '../../components/PageRow';
-import { ErrorState } from '../../components/state';
+import { ErrorState, SkeletonList } from '../../components/state';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { describeStationFailure } from '../../utils/stationFailure';
 
@@ -148,7 +148,7 @@ export function CopiedChatsRow({
         retrying={query.isFetching}
       />
     );
-  if (!chats) return <PageRow label="Checking copied chats…" />;
+  if (!chats) return <SkeletonList count={1} label="Checking copied chats" />;
   const count = chats.deletable;
   const label = count === 1 ? '1 copied chat' : `${count} copied chats`;
   const kept = retained(chats);

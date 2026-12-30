@@ -74,7 +74,7 @@ async function review() {
   return screen.findByRole('alertdialog');
 }
 
-async function confirm() {
+async function confirmDeletion() {
   const dialog = await review();
   const button = within(dialog).getByRole('button', { name: 'Delete 3 chats' });
   await waitFor(() => expect(button.hasAttribute('disabled')).toBe(false));
@@ -85,7 +85,11 @@ const poll = () => act(() => vi.advanceTimersByTimeAsync(2_100));
 
 test('a refreshed count and the Project name precede confirmation, with reasons for retained copies', async () => {
   render(row());
+  const loading = screen.getByRole('status', { name: 'Checking copied chats' });
+  expect(loading.getAttribute('aria-busy')).toBe('true');
+  expect(screen.queryByRole('button', { name: 'Delete…' })).toBeNull();
   await screen.findByText('3 copied chats');
+  expect(loading.isConnected).toBe(false);
   let respond!: (value: CopiedChats) => void;
   host.read.mockReturnValueOnce(
     new Promise<CopiedChats>((resolve) => {
@@ -119,7 +123,7 @@ test('a refreshed count and the Project name precede confirmation, with reasons 
 test('one confirmed deletion follows the job total through retries and a reduced final count', async () => {
   host.remove.mockResolvedValue(running);
   render(row());
-  await confirm();
+  await confirmDeletion();
   await screen.findByText('1 of 3');
   expect(host.remove).toHaveBeenCalledExactlyOnceWith(
     host.scope.apiBase,
@@ -158,7 +162,9 @@ test('one confirmed deletion follows the job total through retries and a reduced
 test('returning follows a running job and reports when copying stops it', async () => {
   host.read.mockResolvedValue(running);
   const view = render(row());
-  const status = await screen.findByRole('status');
+  const status = await screen.findByRole('status', {
+    name: 'Copied chat deletion',
+  });
   expect(status.textContent).toContain('1 of 3');
   host.read.mockResolvedValue({
     ...copies,
@@ -200,7 +206,7 @@ test('a copying refusal leaves the error in the question and cannot be replayed'
     new StationHttpError(409, 'Turn off copying chats from other tools first.'),
   );
   render(row());
-  await confirm();
+  await confirmDeletion();
   const dialog = screen.getByRole('alertdialog');
   expect((await within(dialog).findByRole('alert')).textContent).toBeTruthy();
   const retry = within(dialog).getByRole('button', { name: 'Delete 3 chats' });
@@ -215,7 +221,7 @@ test('a lost delete reply triggers a read and never repeats the deletion', async
     throw new TypeError('Failed to fetch');
   });
   render(row());
-  await confirm();
+  await confirmDeletion();
   await screen.findByText('1 of 3');
   await poll();
   expect(host.remove).toHaveBeenCalledTimes(1);
