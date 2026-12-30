@@ -318,9 +318,9 @@ test('restore pins operator approval to a dormant host, permission revision, byt
   expect(first.origin).toContain('Local copy');
   const elsewhere = join(source, '..', 'elsewhere');
   cpSync(out, elsewhere, { recursive: true });
-  await expect(restore(elsewhere, `--confirm=${first.confirm}`)).rejects.toThrow(
-    /changed/,
-  );
+  await expect(
+    restore(elsewhere, `--confirm=${first.confirm}`),
+  ).rejects.toThrow(/changed/);
   expect(requests).toEqual([]);
   preview.grantRevision = 'changed';
   await expect(restore(out, `--confirm=${first.confirm}`)).rejects.toThrow(
