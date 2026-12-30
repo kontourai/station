@@ -222,6 +222,10 @@ search Settings for **password** and open **Accounts and sign-in**.
    published work, including future publications. They find it on their Home,
    under **Shared with you**.
 
+If Station can’t restart itself, the sharing switch and sign-in address are
+locked. Start Station with `station start` or run it as a service, then
+return to **Accounts and sign-in**.
+
 If Station stops responding, Settings keeps your choice and checks for a
 connection. When the notice clears, select **Review change** to try again.
 If you closed the app during review, check the setting when you return. A
