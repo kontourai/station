@@ -7,6 +7,7 @@ import {
   sessionReadAuthorityFromRequest,
 } from '@kontourai/station-contracts/tenancy';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { registerHistoryTitle } from '../conversation-history-query.js';
 import { ConversationHistoryReadService } from '../conversation-history-read-service.js';
 import { ConversationTurnActivityProjection } from '../conversation-turn-activity.js';
 import { EventStore } from '../event-store.js';
@@ -588,6 +589,94 @@ describe('ConversationHistoryReadService', () => {
     expect(canReadSession).not.toHaveBeenCalledWith('unrelated-run', authority);
   });
 
+  test('a short page ranks complete lineages and skips unrelated old titles', async () => {
+    const root = seed('a-root');
+    const title = 'Review the release notes';
+    eventStore.appendEvent({
+      ...root,
+      eventId: 'first-turn',
+      method: 'turn.started',
+      turnId: 'first',
+      prompt: title,
+    });
+    eventStore.reserveNextConversationSession({
+      conversationId: root.threadId,
+      predecessorSessionId: root.threadId,
+      proposedSessionId: 'z-child',
+      createdAt: root.createdAt,
+    });
+    seed('z-child');
+    // Equal timestamps order by thread id. The root lies outside the
+    // candidate prefix along with this unrelated conversation.
+    for (const id of ['y', 'x', 'w']) seed(id);
+    const other = seed('b');
+    const unrelated = 'Inspect the unrelated backlog';
+    eventStore.appendEvent({
+      ...other,
+      eventId: 'other-turn',
+      method: 'turn.started',
+      turnId: 'other',
+      prompt: unrelated,
+    });
+
+    const database = (eventStore as unknown as { db: DatabaseSync }).db;
+    const inspected = new Set<unknown>();
+    registerHistoryTitle({
+      function(name, options, fn) {
+        database.function(name, options, (value) => {
+          inspected.add(value);
+          return fn(value);
+        });
+      },
+    });
+    const reader = new ConversationHistoryReadService(
+      readServiceOptions(eventStore),
+    );
+    const first = reader.readPage({ authority, limit: 1 });
+    expect(first.records).toMatchObject([
+      { threadId: 'z-child', title, messageCount: 1 },
+    ]);
+    expect(inspected.has(title)).toBe(true);
+    expect(inspected.has(unrelated)).toBe(false);
+
+    const rest = await reader.list({
+      authority,
+      limit: 4,
+      cursor: first.nextCursor,
+    });
+    expect(rest.items.map((item) => item.id)).toEqual(['y', 'x', 'w', 'b']);
+    expect(rest.hasMore).toBe(false);
+  });
+
+  test('a prefix filled by a single lineage still finds the next conversation', async () => {
+    seed('older');
+    const root = seed('z0');
+    let predecessorSessionId = root.threadId;
+    for (const child of ['z1', 'z2', 'z3', 'z4']) {
+      eventStore.reserveNextConversationSession({
+        conversationId: root.threadId,
+        predecessorSessionId,
+        proposedSessionId: child,
+        createdAt: root.createdAt,
+      });
+      seed(child);
+      predecessorSessionId = child;
+    }
+    const reader = new ConversationHistoryReadService(
+      readServiceOptions(eventStore),
+    );
+    const first = await reader.list({ authority, limit: 1 });
+    expect(first.items.map((item) => item.id)).toEqual(['z0']);
+    expect(first.hasMore).toBe(true);
+    const second = await reader.list({
+      authority,
+      limit: 1,
+      cursor: first.nextCursor,
+    });
+    expect(second.items.map((item) => item.id)).toEqual(['older']);
+    expect(second.hasMore).toBe(false);
+  });
+
   test('projects child Sessions into Environment-scoped conversation rows with the newest accepted model', async () => {
     eventStore.upsertSession({
       provider: 'claude',
@@ -706,8 +795,7 @@ describe('ConversationHistoryReadService', () => {
         String(sql).includes('appliedModel')
       )
         modelQueries.push(String(sql));
-      if (String(sql).includes('WITH ranked AS'))
-        historyQueries.push(String(sql));
+      if (String(sql).includes('AS row_rank')) historyQueries.push(String(sql));
       return prepare(sql);
     });
     const page = await reader.list({
@@ -740,7 +828,7 @@ describe('ConversationHistoryReadService', () => {
     expect(historyQueries).toHaveLength(1);
     const historyPlan = database
       .prepare(`EXPLAIN QUERY PLAN ${historyQueries[0]}`)
-      .all('owner-alpha', 11)
+      .all({ take: 11 }, 'owner-alpha')
       .map((row) => String(row.detail))
       .join('\n');
     expect(historyPlan).toContain(
