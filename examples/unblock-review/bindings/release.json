@@ -1,0 +1,7 @@
+{
+  "version": "1.0",
+  "packageDigest": "sha256:03068adb795f7d6f661ee5d0f49eceffc74863c188ab0e752f3172ad9ea442bc",
+  "project": "project-release",
+  "agents": { "coordinator": "release-lead", "reviewer": "maintainer" },
+  "overrides": {}
+}

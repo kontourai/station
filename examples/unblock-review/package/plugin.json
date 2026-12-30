@@ -1,0 +1,36 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "unblock-review",
+  "version": "1.0.0",
+  "author": { "name": "Example review team" },
+  "extensions": {
+    "io.kontourai.station": {
+      "schemaVersion": "1.0",
+      "review": {
+        "version": "1.0",
+        "id": "unblock",
+        "question": "What can I unblock?",
+        "skills": [
+          { "name": "coordinate" },
+          { "name": "release-review" },
+          { "name": "evidence-review" }
+        ],
+        "defaults": {
+          "order": "downstream-impact",
+          "coordinator": ["coordinate"],
+          "reviewer": ["release-review"],
+          "view": { "version": "1.0", "descriptorId": "pane:builtin:evidence:plan" },
+          "routine": "weekly"
+        },
+        "setup": {
+          "project": "Which Project should we review?",
+          "coordinator": "Who should explain the order?",
+          "reviewer": "Who should check the evidence?",
+          "order": "Which matters more, downstream impact or time waiting?",
+          "view": "Would you like to see the Project plan alongside chat?",
+          "routine": "Would a weekly review help?"
+        }
+      }
+    }
+  }
+}
