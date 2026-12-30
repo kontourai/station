@@ -1423,8 +1423,10 @@ kind of work and its status.
 
 When a delegation identifies a paired Station or an SSH destination, show
 that Station’s display name with a monitor icon. An unnamed destination gets
-a generic label. Keep internal IDs out of the label. A local dispatch record
-alone does not tell us which engine or model ran on the other Station.
+a generic label. Keep internal IDs out of the label. For a running task
+sent to a paired Station, show **View only** beside the destination.
+The row opens the local progress record. That record cannot stop the task
+or tell us which engine or model ran on the other Station.
 
 A writable Codex parent can receive a visible, addressed request when direct
 steering is unavailable.
