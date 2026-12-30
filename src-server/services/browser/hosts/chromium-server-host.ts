@@ -1534,9 +1534,8 @@ export class ChromiumServerHost implements BrowserHost {
       targetId = undefined;
     };
     try {
-      const readPreference = async (
-        preference: 'ip_handling_policy' | 'ip_handling_url',
-      ) => {
+      type Preference = 'ip_handling_policy' | 'ip_handling_url';
+      const openProbe = async (preference: Preference) => {
         const url = `chrome://prefs-internals/webrtc.${preference}`;
         running.creating++;
         try {
@@ -1548,11 +1547,20 @@ export class ChromiumServerHost implements BrowserHost {
         } finally {
           running.creating--;
         }
+        if (!checking) throw new Error('Preview policy probe expired');
         const { sessionId } = await transport.send<{ sessionId: string }>(
           'Target.attachToTarget',
           { targetId, flatten: true },
         );
+        if (!checking) throw new Error('Preview policy probe expired');
         this.linkDiagnosticTarget(targetId, sessionId);
+        return { preference, url, sessionId };
+      };
+      const readPreference = async ({
+        preference,
+        url,
+        sessionId,
+      }: Awaited<ReturnType<typeof openProbe>>) => {
         type Frame = {
           id: string;
           loaderId: string;
@@ -1675,18 +1683,28 @@ export class ChromiumServerHost implements BrowserHost {
         );
         return replaced ? undefined : result.result.value;
       };
+      // Creating the first renderer can consume the entire verification
+      // window on a cold launch. Bound that work separately. Both preference
+      // reads still share three seconds before any authored page may open.
+      const first = await withTimeout(
+        openProbe('ip_handling_policy'),
+        5_000,
+        'Preview policy target startup',
+      );
       const check = async () => {
-        const policy = await readPreference('ip_handling_policy');
+        const policy = await readPreference(first);
         if (!checking || policy?.policy !== 'disable_non_proxied_udp')
           return false;
         await closeProbe();
         if (!checking) return false;
-        const overrides = await readPreference('ip_handling_url');
+        const overrides = await readPreference(
+          await openProbe('ip_handling_url'),
+        );
         return overrides?.urlOverrides === false;
       };
       verified = await withTimeout(
         check(),
-        3000,
+        3_000,
         'Preview effective WebRTC policy',
       );
     } catch {

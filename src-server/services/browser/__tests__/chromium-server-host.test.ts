@@ -2054,11 +2054,6 @@ describe('effective preview WebRTC policy at browser startup', () => {
         if (document) return document;
         if (call.sessionId === 'S-T1' && call.method === 'Page.enable')
           await new Promise((resolve) => setTimeout(resolve, 700));
-        if (call.sessionId === 'S-T1' && call.method === 'Page.navigate')
-          setTimeout(
-            () => h.emit('Page.loadEventFired', {}, call.sessionId),
-            800,
-          );
         if (call.method === 'Runtime.callFunctionOn') {
           await new Promise((resolve) => setTimeout(resolve, 100));
           return {
@@ -2075,7 +2070,7 @@ describe('effective preview WebRTC policy at browser startup', () => {
       {
         beforeAttach: async () => {
           if (attaches++ === 0)
-            await new Promise((resolve) => setTimeout(resolve, 1700));
+            await new Promise((resolve) => setTimeout(resolve, 3_300));
         },
       },
       { requireRestrictedWebRtc: true },
@@ -2090,10 +2085,55 @@ describe('effective preview WebRTC policy at browser startup', () => {
         (error: unknown) => ({ error }),
       );
       await new Promise(setImmediate);
-      await vi.advanceTimersByTimeAsync(3001);
+      await vi.advanceTimersByTimeAsync(3_001);
+      expect(
+        h.calls.filter((call) => call.method === 'Target.createTarget'),
+      ).toHaveLength(1);
+      await vi.advanceTimersByTimeAsync(1_300);
+      expect(
+        h.calls.filter((call) => call.method === 'Runtime.callFunctionOn'),
+      ).toHaveLength(2);
       expect(await settled).toEqual({
         target: { targetId: 'T3', cdpSessionId: 'S-T3' },
       });
+    } finally {
+      await h.host.shutdown();
+      vi.useRealTimers();
+    }
+  });
+
+  test('an overdue first attachment closes the probe and cannot resume verification', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    const h = harness(
+      () => ({}),
+      {
+        beforeAttach: () =>
+          new Promise((resolve) => setTimeout(resolve, 5_100)),
+      },
+      { requireRestrictedWebRtc: true },
+    );
+    try {
+      const opening = h.host.openTarget({
+        profileDir: h.profileDir,
+        viewport: VIEWPORT,
+      });
+      const refused = expect(opening).rejects.toMatchObject({
+        code: 'webrtc-policy-unverified',
+      });
+      await new Promise(setImmediate);
+      await vi.advanceTimersByTimeAsync(5_001);
+      await refused;
+      expect(h.calls).toContainEqual({
+        method: 'Target.closeTarget',
+        params: { targetId: 'T1' },
+        sessionId: undefined,
+      });
+      expect(h.terminate).toHaveBeenCalledOnce();
+      await vi.advanceTimersByTimeAsync(100);
+      expect(h.calls.some((call) => call.method === 'Page.enable')).toBe(false);
+      expect(
+        h.calls.filter((call) => call.method === 'Target.createTarget'),
+      ).toHaveLength(1);
     } finally {
       await h.host.shutdown();
       vi.useRealTimers();
