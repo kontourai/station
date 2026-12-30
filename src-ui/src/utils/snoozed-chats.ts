@@ -5,11 +5,22 @@
  */
 let snoozedUntil: ReadonlyMap<string, number> = new Map();
 
+const listeners = new Set<() => void>();
+
+/** A new snooze can take a chat out of a banner still waiting for room. */
+export function subscribeSnoozedChats(listener: () => void): () => void {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
+}
+
 /** Replaces what is known; the returned release forgets it again. */
 export function publishSnoozedChats(
   next: ReadonlyMap<string, number>,
 ): () => void {
   snoozedUntil = next;
+  if (next.size) for (const listener of listeners) listener();
   return () => {
     if (snoozedUntil === next) snoozedUntil = new Map();
   };

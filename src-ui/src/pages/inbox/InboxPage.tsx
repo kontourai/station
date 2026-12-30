@@ -94,16 +94,18 @@ import { isPendingPairingRequest } from '../../utils/attention';
 import { useHomeViewModel } from '../../views/home/useHomeViewModel';
 import { type DetailEntry, InboxDetail } from './InboxDetail';
 import { EarlierFailures, ForYou, SnoozedEntries } from './InboxExtras';
-import { readRememberedProject, rememberProject } from './remembered-project';
+import {
+  ALL_PROJECTS,
+  NO_PROJECT,
+  readRememberedProject,
+  rememberProject,
+} from './remembered-project';
 import { useInboxColumns } from './useInboxColumns';
 import { useLinkedRequest } from './useLinkedRequest';
 import { WorkingNow } from './WorkingNow';
 import './InboxPage.css';
 
 type Authority = NonNullable<AttentionInboxController['authority']>;
-
-const ALL_PROJECTS = '';
-const NO_PROJECT = 'none';
 
 const readParams = () => new URLSearchParams(window.location.search);
 
@@ -235,17 +237,12 @@ function Inbox({
     window.addEventListener('popstate', sync);
     return () => window.removeEventListener('popstate', sync);
   }, []);
-  const remembered = readRememberedProject(namespace ?? undefined);
-  // The address wins: a link shows what it names. A Project that is gone must
-  // not keep the page empty for good.
+  // A link can show a Project even before the list has loaded.
   const project =
     params.get('project') ??
-    (remembered === NO_PROJECT ||
-    projects.some(({ slug }) => slug === remembered)
-      ? remembered
-      : ALL_PROJECTS);
+    readRememberedProject(namespace ?? undefined, projects);
   const showProject = (next: string) => {
-    rememberProject(namespace ?? undefined, next);
+    rememberProject(namespace ?? undefined, next, projects);
     writeProject(next);
     setParams(readParams());
   };

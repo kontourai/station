@@ -19,6 +19,10 @@ import {
 } from '@testing-library/react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import {
+  ChatWorkspacePreviewContext,
+  DEFAULT_CHAT_WORKSPACE_PREVIEW,
+} from '../../../app-shell/chat-workspace-preview';
 import { conversationConnection } from '../../../components/conversation/__tests__/fixtures';
 import { InfoGlyph } from '../../../components/icons/Glyph';
 import type { StationConnection } from '../../../connections/station-connection';
@@ -292,6 +296,66 @@ test('a transcript-file handle gets no button; a session handle opens that sessi
   fireEvent.click(open);
   expect(onOpenSession).toHaveBeenCalledWith('d-1');
 });
+
+test.each([false, true])(
+  'the Work inspector shows the destination and only reads host activity with Chat workspace %s',
+  (enabled) => {
+    const work = (
+      model: Partial<ChildWorkRowModel>,
+      station?: StationConnection,
+    ) => (
+      <ChatWorkspacePreviewContext.Provider
+        value={{ ...DEFAULT_CHAT_WORKSPACE_PREVIEW, enabled }}
+      >
+        <ul>
+          <ChildWorkRow
+            inChatPanel
+            stationName="Parent computer"
+            station={station}
+            row={row(
+              { producer: 'station-delegate', childId: 'shared-id' },
+              model,
+            )}
+            now={100_000}
+            showProvenance={false}
+            onOpenSession={onOpenSession}
+          />
+        </ul>
+      </ChatWorkspacePreviewContext.Provider>
+    );
+    const view = render(
+      work({ peerReceipt: true, remote: { kind: 'peer', name: 'Studio' } }),
+    );
+    expect(screen.getByText('Studio')).toBeTruthy();
+    expect(screen.queryByText('Parent computer')).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Stop / })).toBeNull();
+    view.rerender(work({ peerReceipt: true }));
+    expect(screen.getByText('Paired Station')).toBeTruthy();
+    for (const station of [
+      conversationConnection('relay'),
+      { ...conversationConnection('host'), isCurrent: () => false },
+    ]) {
+      view.rerender(work({ stop: 'delegate-interrupt' }, station));
+      const stop = screen.getByRole('button', { name: /to stop this work/ });
+      expect(stop).toHaveProperty('disabled', true);
+    }
+    expect(useOrchestrationSessionActivityQuery).not.toHaveBeenCalled();
+    view.rerender(
+      work({
+        remote: { kind: 'ssh', name: 'Build server' },
+        stop: 'delegate-interrupt',
+      }),
+    );
+    expect(screen.getByText('Build server')).toBeTruthy();
+    expect(screen.queryByText('Parent computer')).toBeNull();
+    expect(
+      screen.getByRole('button', { name: 'Stop Survey the repo' }),
+    ).toHaveProperty('disabled', false);
+    expect(useOrchestrationSessionActivityQuery.mock.calls[0]?.[0]).toBe(
+      'shared-id',
+    );
+  },
+);
 
 test('a collapsed delegate polls one bounded turn, shows its own tool, and clears it on a new turn', async () => {
   vi.useFakeTimers();

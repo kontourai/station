@@ -250,9 +250,25 @@ export function ChildWorkRow({
       disabled={unavailable}
     />
   );
-  const delegateActivity = running && isDelegate && (
-    <DelegateActivity threadId={item.childId} progress={item.progress} />
+  const stopAction = stopControl && (
+    <span className="child-work-row__stop">{stopControl}</span>
   );
+  const machine =
+    row.peerReceipt || row.remote?.kind === 'peer'
+      ? pairedStationName(row.remote?.name)
+      : row.remote?.kind === 'ssh'
+        ? row.remote.name || 'Another Station'
+        : undefined;
+  // The activity query reads this host. A peer receipt or a foreign chat
+  // cannot identify a local session, even if the thread IDs happen to match.
+  const delegateActivity =
+    running &&
+    isDelegate &&
+    (row.peerReceipt || unavailable ? (
+      <ChildWorkActivity progress={item.progress} />
+    ) : (
+      <DelegateActivity threadId={item.childId} progress={item.progress} />
+    ));
   const stopHint = noActiveTask && (
     <span className="child-work-row__hint" role="status">
       Nothing to stop yet — try again.
@@ -264,14 +280,14 @@ export function ChildWorkRow({
         <DelegatedWorkCard
           item={item}
           provider={row.provider}
-          stationName={owningStationName}
+          stationName={machine ?? owningStationName}
           title={row.title}
           agent={agent}
           runningActivity={delegateActivity || undefined}
           observedElapsedMs={elapsedMs}
           onOpen={open}
           openUnavailable={!openable}
-          actions={stopControl}
+          actions={stopAction}
         />
         {stopHint}
       </li>
@@ -292,12 +308,6 @@ export function ChildWorkRow({
       : isDelegate
         ? 'Delegated chat'
         : 'Sub-agent';
-    const machine =
-      row.remote?.kind === 'peer'
-        ? pairedStationName(row.remote.name)
-        : row.remote?.kind === 'ssh'
-          ? row.remote.name || 'Another Station'
-          : undefined;
     const state = row.attention ?? childWorkStatusLabel(item);
     const modelId = isDelegate ? delegateModel?.id : model?.id;
     const label = modelId && modelName(modelId);
@@ -515,6 +525,7 @@ export function ChildWorkRow({
               {identity}
             </span>
           )}
+          {machine && <StationRunLabel label={machine} />}
           {running && isDelegate ? (
             delegateActivity
           ) : running ? (
@@ -554,9 +565,7 @@ export function ChildWorkRow({
           </span>
         )}
       </button>
-      {stopControl && (
-        <span className="child-work-row__stop">{stopControl}</span>
-      )}
+      {stopAction}
       {stopHint}
       {expanded && !openable && (
         <div className="child-work-row__detail">
