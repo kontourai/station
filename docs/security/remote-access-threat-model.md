@@ -62,8 +62,8 @@ device, the owner's own included) may turn it on or confirm a network, and the
 managed policy without `remote` clients refuses it. It opens only on the
 network it was turned on for, identified by interface, subnet and gateway MAC
 address, so carrying the laptop to another network pauses it rather than
-exposing the Station there. Turning it, the preview or the network off closes
-the listener and ends its connections. Traffic on them is unencrypted, so any peer on that
+exposing the Station there. Turning off the setting or leaving that network
+closes the listener and ends its connections. Traffic on them is unencrypted, so any peer on that
 network can read requests and responses, including bearer credentials a paired
 device presents there; this is the exposure the switch's description names. A
 peer on them is classified by its socket address, which is never loopback:

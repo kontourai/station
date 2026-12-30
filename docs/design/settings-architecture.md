@@ -467,7 +467,7 @@ color theme, its flavor and its accent, and the signed-in person's own
 stored per person on the Station, which agents may only propose). The
 [background picker](../user/appearance.md#background) works with standard
 and custom themes. [Appearance studio](../user/appearance.md#appearance-studio)
-adds advanced styling, saved themes and portable files behind a preview. Settings'
+adds advanced styling, saved themes and portable theme files. Settings'
 Appearance topic keeps the mode
 toggle, the phone-only haptics row, the terminal screen reader mode row, and
 Theme and Accent color rows that link to the page. The footer replaces its

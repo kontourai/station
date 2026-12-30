@@ -315,11 +315,11 @@ connections from this Wi-Fi**, under Devices with access, changes it.
 Turning it on records the network (default-route interface, subnet and gateway
 MAC address) in `config/lan-listener-network.json`, owner-readable only;
 turning it off removes the file. `POST /config/lan-listener/network` (**Use
-this network**) records the current one, with the same authority, preview and
-policy refusals as turning it on, and `409` while the setting is off or when
-this computer has no usable network.
+this network**) records the current network. It requires the same local
+operator and managed policy checks as turning the listener on. It returns
+`409` while the setting is off or when this computer has no usable network.
 
-While the preview is on, the authorized config read also reports
+The authorized config read reports
 `lanListenerStatus`: `state` (`disabled`, `listening`, `paused`, `unavailable`
 or `not-needed`), `message`, and, while listening, `addresses` and `port`;
 `managedPolicy: true` when the policy refuses it. `paused` means this computer
@@ -1100,9 +1100,15 @@ IDs with configured values.
 
 ## Isolated repair profiles and retained runs
 
-The personal operator repair preview stores redacted-by-API metadata in private
+On Windows, the config response includes `isolatedGitHubRepairsUnavailable`
+with the host’s explanation. An operator request to turn repairs on returns
+`409` without applying any part of that update. A save can repeat a previously
+enabled value or turn it off. A client cannot replace the host’s explanation.
+
+On personal Stations, isolated GitHub repairs store metadata in private
 `<STATION_HOME>/security/repair-profiles.json` and run records/evidence under
-`<STATION_HOME>/automation/repairs/`. Profile files hold parsed Datum references,
+`<STATION_HOME>/automation/repairs/`. The API redacts profile metadata.
+Profile files hold parsed Datum references,
 never materialized provider/App secrets. Execution and publisher profiles have
 separate revisions and start disabled; source/rule enablement has its own
 configuration fingerprint. Use the [operator API](api.md#isolated-github-repair-preview)

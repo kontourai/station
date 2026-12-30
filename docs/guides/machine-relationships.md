@@ -81,7 +81,7 @@ follow the arrow from the device or Station you want to use.
   or launcher sign-in on the sender can do this too.
 
 You can also request task access from **Manage Station → Other Stations →
-Connect for tasks** without the Fleet preview.
+Connect for tasks** even before the Fleet page appears.
 
 On the sender, **Task access saved** means the Station has a credential.
 On the receiver, **Task access granted** means that incoming grant is active.
@@ -185,11 +185,9 @@ On the receiving Station, open **Fleet** and choose
 **Manage capacity**. Enter a whole number in **Simultaneous tasks** or
 clear the field for no limit. To pause new work, turn off **Accept new tasks
 and replies from connected Stations**. Choose **Save capacity** to apply
-the change. Existing turns can
-finish. An uncertain turn keeps its slot until
-Station knows how it ended. The setting survives restart and stays in force
-when the preview is off. Re-enable the preview to change it. This limit
-covers all offered Project folders on that Station. It does not limit local
+the change. Existing turns can finish. An uncertain turn keeps its slot until
+Station knows how it ended. The limit survives a restart and covers all
+offered Project folders on that Station. It does not limit local
 work or set a spending budget.
 
 ### Assign a ready Flow issue
@@ -310,8 +308,7 @@ sign-in. Existing relay chats keep their identity and pending delivery keys.
 Attachments use receiver staging and a separate upload grant. That grant
 covers only uploads.
 Full access, folder selection and local integrations are unavailable over relay.
-Turning the preview off retains readable text and drafts while stopping remote
-operations. Legacy chats require confirmed **Reconnect chat** before adoption.
+For a legacy chat, confirm **Reconnect chat** before using the relay.
 This does not grant portable Project execution or change Task placement consent.
 See [Station connections](../design/station-connection.md) and [starting work](../user/getting-started.md#start-your-first-chat)
 and the [bridge design](../design/chat-composer.md#paired-station-foreground-chats).
