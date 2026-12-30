@@ -312,8 +312,8 @@
       "lock": "pnpm-lock.yaml",
       "path": "node_modules/ssh2",
       "name": "ssh2",
-      "version": "1.17.0",
-      "integrity": "sha512-wPldCk3asibAjQ/kziWQQt1Wh3PgDFpC0XpwclzKcdT1vql6KeYxf5LIt4nlFkUeR8WuphYMKqUA56X4rjbfgQ==",
+      "version": "2.0.0",
+      "integrity": "sha512-Ha+KaFFB3eUkue711s80yOd+7dBmnQQQnkXIpoStT/Fa74IfQlhUV4HLT8Xf8wXVhjYnzGDSLSzpjlIpLlVRiQ==",
       "hooks": [{ "name": "install", "command": "node install.js" }],
       "decision": "deny",
       "owner": "station-security",
@@ -324,8 +324,8 @@
         "capability": "ssh2",
         "proof": "no-build-fallback"
       },
-      "purl": "pkg:npm/ssh2@1.17.0",
-      "reviewedAt": "2026-11-24",
+      "purl": "pkg:npm/ssh2@2.0.0",
+      "reviewedAt": "2026-12-24",
       "expiresAt": "2027-02-22",
       "recheck": "dependency refresh, advisory, or platform build change",
       "triggers": [

@@ -89,6 +89,7 @@ function fixture() {
     heavyMode: '',
     triggerId: 10,
     platforms: [] as Run[],
+    platformSummary: new Map<number, Run>(),
     runs: structuredClone([run]) as Run[],
     jobs: new Map<number, Job[]>([[10, structuredClone(jobs)]]),
     posts: [] as Array<{ state: string }>,
@@ -114,6 +115,7 @@ function fixture() {
     mainRefReads: 0,
     move: false,
     moveMain: false,
+    onSecondSnapshot: undefined as (() => void) | undefined,
     metadataWorkflow: readFileSync(
       new URL('../../.github/workflows/ci.yml', import.meta.url),
       'utf8',
@@ -152,7 +154,9 @@ function fixture() {
           );
           return json({
             total_count: selected.length,
-            workflow_runs: selected,
+            workflow_runs: selected.map(
+              (run) => state.platformSummary.get(run.id) ?? run,
+            ),
           });
         }
       }
@@ -166,6 +170,7 @@ function fixture() {
         return json({ id: 1 });
       if (path === 'git/ref/heads/main') {
         state.mainRefReads += 1;
+        if (state.mainRefReads === 2) state.onSecondSnapshot?.();
         if (state.moveMain && state.mainRefReads === 2)
           state.mainRef.object.sha = advanced;
         return json(state.mainRef);
@@ -476,6 +481,210 @@ describe('source verification reconciler API boundary', () => {
     const steps = (state: ReturnType<typeof fixture>['state'], id = 10) =>
       state.jobs.get(id)!.find((job) => job.name === 'Fast checks execution')!
         .steps as Array<{ name: string; conclusion: string }>;
+
+    // #7133, run 52703780375. GitHub reports the lost job as cancelled
+    // and the workflow as failed even though the replacement passed.
+    function recoveredMac(winner = 2) {
+      const value = landingFixture();
+      const { state } = value;
+      state.triggerId = 125;
+      const ios = state.platforms[1];
+      ios.conclusion = 'failure';
+      const workflow = load(
+        readFileSync(
+          new URL('../../.github/workflows/build-ios.yml', import.meta.url),
+          'utf8',
+        ),
+        { schema: JSON_SCHEMA },
+      ) as {
+        jobs: Record<string, { name?: string; steps: { name?: string }[] }>;
+      };
+      const rows = state.jobs.get(125)!;
+      const template = rows.pop()!;
+      function add(key: string, conclusion: string) {
+        const job = workflow.jobs[key];
+        const active = conclusion === 'success';
+        const steps = [];
+        if (active) {
+          for (const { name } of job.steps) {
+            if (!name) continue;
+            const skipped = [
+              'Confirm no native iOS inputs',
+              'Prepare unsigned Stable push extensions',
+              'Compile unsigned Stable push package',
+            ].includes(name);
+            steps.push({
+              name,
+              status: 'completed',
+              conclusion: skipped ? 'skipped' : 'success',
+            });
+          }
+        }
+        const row = {
+          ...template,
+          id: 200 + rows.length,
+          name: job.name ?? key,
+          conclusion,
+          labels: [
+            job.name?.startsWith('iOS build attempt')
+              ? 'macos-26'
+              : 'ubuntu-24.04',
+          ],
+          runner_id: active ? 42 : 0,
+          runner_name: active ? 'runner' : '',
+          steps,
+        };
+        rows.push(row);
+        return row;
+      }
+      add('queue-verdict', 'skipped');
+      const classifier = add('classify', 'success');
+      const first = add('build-ios-verification', 'cancelled');
+      const confirm = add('confirm-first', 'success');
+      const second = add('ios-second', winner === 2 ? 'success' : 'cancelled');
+      add('confirm-second', winner === 2 ? 'skipped' : 'success');
+      const third = add('ios-third', winner === 2 ? 'skipped' : 'success');
+      add('confirm-third', 'skipped');
+      const verdict = add('ios-verdict', 'success');
+      return {
+        ...value,
+        windows: state.platforms[0],
+        ios,
+        rows,
+        classifier,
+        first,
+        confirm,
+        second,
+        third,
+        verdict,
+      };
+    }
+
+    test.each([2, 3])(
+      'accepts a confirmed Mac recovery on try %i for both statuses',
+      async (winner) => {
+        const { state, landing } = recoveredMac(winner);
+        expect((await landing('workflow_run')).state).toBe('success');
+        expect(state.posts.at(-1)?.state).toBe('success');
+      },
+    );
+
+    test.each([
+      ['ios', { conclusion: 'cancelled' }],
+      ['ios', { conclusion: 'skipped' }],
+      ['ios', { status: 'in_progress' }],
+      ['ios', { run_attempt: 2 }],
+      ['windows', { conclusion: 'failure' }],
+      ['classifier', { conclusion: 'failure' }],
+      ['first', { conclusion: 'failure' }],
+      ['first', { conclusion: 'timed_out' }],
+      ['first', { conclusion: 'skipped' }],
+      ['first', { runner_id: 12 }],
+      ['first', { runner_id: undefined }],
+      ['first', { runner_name: 'mac' }],
+      ['first', { labels: ['ubuntu-24.04'] }],
+      ['first', { steps: [{ name: 'start' }] }],
+      ['first', { steps: undefined }],
+      ['first', { steps: null }],
+      ['third', { steps: null }],
+      ['third', { steps: undefined }],
+      ['confirm', { head_sha: advanced }],
+      ['confirm', { conclusion: 'skipped' }],
+      ['confirm', { steps: [] }],
+      ['second', { run_id: 999 }],
+      ['second', { conclusion: 'failure' }],
+      ['second', { runner_id: 0 }],
+      ['third', { name: 'confirm-first' }],
+      ['third', { conclusion: 'success' }],
+      ['verdict', { conclusion: 'skipped' }],
+      ['verdict', { steps: [] }],
+    ] as const)(
+      'withholds Mac recovery after changing %s to %j',
+      async (role, change) => {
+        const proof = recoveredMac();
+        Object.assign(proof[role], change);
+        expect((await proof.landing('workflow_run')).state).toBe('pending');
+        expect(proof.state.posts.at(-1)?.state).toBe('pending');
+      },
+    );
+
+    test.each([
+      'missing confirmation',
+      'additional failure',
+      'conflicting exclusion',
+      'failed build step',
+      'missing smoke step',
+      'skipped package check',
+      'duplicate confirmation step',
+      'cancelled run summary',
+      'stale run summary',
+      'replaced job between reads',
+      'newer incomplete run',
+      'tied conflicting run',
+    ])('withholds Mac recovery for %s', async (problem) => {
+      const { state, ios, rows, first, confirm, classifier, second, landing } =
+        recoveredMac();
+      if (problem === 'missing confirmation')
+        rows.splice(rows.indexOf(confirm), 1);
+      if (problem === 'additional failure')
+        rows.push({ ...first, id: 901, name: 'extra', conclusion: 'failure' });
+      if (problem === 'conflicting exclusion')
+        classifier.steps.at(-1)!.conclusion = 'success';
+      if (problem === 'failed build step')
+        second.steps[0].conclusion = 'failure';
+      if (problem === 'missing smoke step')
+        second.steps = second.steps.filter(
+          (s) => !s.name.includes('WKWebView'),
+        );
+      if (problem === 'skipped package check')
+        second.steps.find(
+          (step) => step.name === 'Verify and package simulator artifact',
+        )!.conclusion = 'skipped';
+      if (problem === 'duplicate confirmation step')
+        confirm.steps.push(confirm.steps[0]);
+      if (problem === 'cancelled run summary')
+        state.platformSummary.set(ios.id, { ...ios, conclusion: 'cancelled' });
+      if (problem === 'stale run summary')
+        state.platformSummary.set(ios.id, { ...ios, run_attempt: 2 });
+      if (problem === 'replaced job between reads') {
+        state.onSecondSnapshot = () => {
+          second.id = 902;
+        };
+      }
+      if (
+        problem === 'newer incomplete run' ||
+        problem === 'tied conflicting run'
+      ) {
+        state.platforms.push({
+          ...ios,
+          id: 120,
+          run_started_at:
+            problem === 'tied conflicting run'
+              ? ios.run_started_at
+              : '2026-10-16T13:00:00Z',
+          conclusion: 'cancelled',
+        });
+      }
+      expect((await landing('workflow_run')).state).toBe('pending');
+      expect(state.posts.at(-1)?.state).toBe('pending');
+    });
+
+    test('accepts recovery with explicit nulls for a missing runner on a fresh workflow attempt', async () => {
+      const { ios, first, second, rows, landing, state } = recoveredMac(3);
+      ios.run_attempt = 2;
+      for (const row of rows) Object.assign(row, { run_attempt: 2 });
+      for (const job of [first, second])
+        Object.assign(job, { runner_id: null, runner_name: null });
+      expect((await landing()).state).toBe('success');
+      expect(state.posts.at(-1)?.state).toBe('success');
+    });
+
+    test('a failed iOS verdict stays red even after a replacement Mac', async () => {
+      const { state, verdict, landing } = recoveredMac();
+      verdict.conclusion = 'failure';
+      expect((await landing('workflow_run')).state).toBe('failure');
+      expect(state.posts.at(-1)?.state).toBe('failure');
+    });
 
     test('is green only next to a complete run and both platforms', async () => {
       const { state, landing } = landingFixture();

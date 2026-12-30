@@ -39,7 +39,9 @@ See [the settings architecture](../design/settings-architecture.md#account-prefe
 - `highlight` is the control id — the row the page scrolls to and highlights.
 
 Without `highlight`, a page opens at its top. The browser's Back and Forward
-return to the place where you left a page.
+return to the place where you left a page. If you press a key or tap the
+page while a section is loading, its heading leaves your focus and scroll
+position alone when it appears.
 
 For example, `/settings?view=appearance&highlight=text-size` focuses the
 current size. The arrow keys change the size on this device.

@@ -1,0 +1,17 @@
+{
+  "revision": "cc046e1dcc649bbdab825b26b3186e871738efba",
+
+  "notes": [
+    {"path":"docs/guides/dependency-security.md","note":"Reviewed the security guide, privacy inventory and Play disclosures against the lock changes. The tar update stays under node-gyp and the older duplicate hashes resolution drops out. No importer, lifecycle approval, permission, data category or destination changes.","inputs":["pnpm-lock.yaml#/packages"]},
+
+    {"path":"docs/privacy-policy.md","note":"Reviewed the security guide, privacy inventory and Play disclosures against the lock changes. The tar update stays under node-gyp and the older duplicate hashes resolution drops out. No importer, lifecycle approval, permission, data category or destination changes.","inputs":["pnpm-lock.yaml#/packages"]},
+
+    {"path":"docs/reference/play-data-safety.md","note":"Reviewed the security guide, privacy inventory and Play disclosures against the lock changes. The tar update stays under node-gyp and the older duplicate hashes resolution drops out. No importer, lifecycle approval, permission, data category or destination changes.","inputs":["pnpm-lock.yaml#/packages"]},
+
+    {"path":"docs/guides/dependency-security.md","note":"Checked node-gyp using tar 8.2.3, Better Auth utilities resolving the existing hashes 2.5.1 and the Smithy credential and signature packages resolving existing core 3.43.3. No changes to the sign-in, cloud provider, analytics or file handling configuration. The documented scan and publication rules still apply.","inputs":["pnpm-lock.yaml#/snapshots"]},
+
+    {"path":"docs/privacy-policy.md","note":"Checked node-gyp using tar 8.2.3, Better Auth utilities resolving the existing hashes 2.5.1 and the Smithy credential and signature packages resolving existing core 3.43.3. No changes to the sign-in, cloud provider, analytics or file handling configuration. The documented scan and publication rules still apply.","inputs":["pnpm-lock.yaml#/snapshots"]},
+
+    {"path":"docs/reference/play-data-safety.md","note":"Checked node-gyp using tar 8.2.3, Better Auth utilities resolving the existing hashes 2.5.1 and the Smithy credential and signature packages resolving existing core 3.43.3. No changes to the sign-in, cloud provider, analytics or file handling configuration. The documented scan and publication rules still apply.","inputs":["pnpm-lock.yaml#/snapshots"]}
+  ]
+}

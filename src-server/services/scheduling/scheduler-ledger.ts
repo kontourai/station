@@ -62,7 +62,10 @@ import {
   explicitCorruption,
 } from '@kontourai/station-shared/sqlite-integrity';
 import { resolveHomeDir } from '../../utils/paths.js';
-import { applyWalJournalMode } from '../../utils/sqlite-wal.js';
+import {
+  applyWalJournalMode,
+  isSqliteContentionError,
+} from '../../utils/sqlite-wal.js';
 import { JsonFileStore } from '../infra/json-store.js';
 
 const require = createRequire(import.meta.url);
@@ -268,6 +271,15 @@ function interruptedRunFields(
 
 /** Interrupted runs looked after at a time, newest first. */
 const INTERRUPTED_RUNS_READ_LIMIT = 100;
+
+// Building the index parses every log under SQLite's writer lock. The
+// 20,000-run fixture fits in 16 MiB. Larger histories have no retention cap.
+const INTERRUPTED_INDEX_BUILD_MAX_BYTES = 24 * 1024 * 1024;
+
+// SQLite must match the read predicate to the partial index. Guard malformed
+// logs on both paths, including when building the index on an existing ledger.
+const INTERRUPTED_RUN_PREDICATE = `CASE WHEN json_valid(data)
+  THEN json_extract(data, '$.interrupted') END IS NOT NULL`;
 
 /** The occurrence a run row belongs to: its id without the attempt suffix. */
 export function runOccurrenceId(
@@ -1358,6 +1370,7 @@ class SqliteSchedulerLedger implements SchedulerLedger {
       this.removeImportedFiles();
       this.eraseEarlierLeftovers();
       this.db.exec(DELETED_TEXT_WATCH);
+      this.ensureInterruptedRunsIndex();
     } catch (error) {
       LIVE_OWNER_IDS.delete(this.owner.id);
       try {
@@ -2622,8 +2635,7 @@ class SqliteSchedulerLedger implements SchedulerLedger {
         this.db
           .prepare(
             `SELECT job_id, data FROM scheduler_logs
-              WHERE CASE WHEN json_valid(data)
-                THEN json_extract(data, '$.interrupted') END IS NOT NULL
+              WHERE ${INTERRUPTED_RUN_PREDICATE}
               ORDER BY sequence DESC LIMIT ?`,
           )
           .all(INTERRUPTED_RUNS_READ_LIMIT) as Array<{
@@ -5357,6 +5369,40 @@ class SqliteSchedulerLedger implements SchedulerLedger {
       this.db
         .prepare('INSERT INTO scheduler_ledger_meta(key, value) VALUES (?, ?)')
         .run('legacy-json-imported', new Date().toISOString());
+    });
+  }
+
+  // Run after all required migrations and imports. A competing writer can
+  // defer this optimization until the next open. The same read works without it.
+  private ensureInterruptedRunsIndex(): void {
+    this.withoutWaiting(() => {
+      try {
+        if (
+          this.db
+            .prepare(
+              "SELECT 1 FROM sqlite_schema WHERE type = 'index' AND name = 'scheduler_logs_interrupted_sequence'",
+            )
+            .get()
+        )
+          return;
+        this.transaction(() => {
+          // Check the same snapshot we will index, including pages in the WAL.
+          // Counting the whole ledger avoids scanning the logs to size them.
+          const fits = this.db
+            .prepare(
+              `SELECT 1 FROM pragma_page_count(), pragma_page_size()
+              WHERE page_count * page_size <= ?`,
+            )
+            .get(INTERRUPTED_INDEX_BUILD_MAX_BYTES);
+          if (!fits) return;
+          this.db.exec(
+            `CREATE INDEX IF NOT EXISTS scheduler_logs_interrupted_sequence
+               ON scheduler_logs(sequence) WHERE ${INTERRUPTED_RUN_PREDICATE}`,
+          );
+        });
+      } catch (error) {
+        if (!isSqliteContentionError(error)) throw error;
+      }
     });
   }
 

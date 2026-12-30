@@ -1478,6 +1478,17 @@ which of them GitHub requires.
 - The newest `PR: iOS build` run built, or the trusted classifier confirmed that
   no native input changed.
 
+GitHub can mark the iOS workflow as failed when a Mac request never
+reached a runner. For both pull request statuses, the publisher accepts
+a replacement only in that same workflow attempt. Each earlier Mac job
+must have been cancelled with no runner or steps, and its Linux check must
+have confirmed the loss. The second or third Mac must pass packaging and
+the simulator startup check, and `build-ios-verification` must pass.
+The publisher checks the full jobs response for the current attempt.
+Lost and unused jobs must have empty step lists. A missing or null list
+cannot establish that a job never started. A cancelled workflow,
+conflicting job records or a failed build still blocks landing. See [how the Mac retries work](mobile-release.md#pre-release-ci-verification-unsigned-debug-only--not-this-docs-flow).
+
 An empty test selection, no UI build input and no native input are results: the
 plan or classifier says so. A skipped, missing, deferred, cancelled or
 unmeasured part is not. When the plan defers tests to the full regression, the
