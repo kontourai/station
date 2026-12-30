@@ -218,7 +218,7 @@ Hono 4.13.28. No exception was added.
 | --- | --- |
 | [Better Auth phone numbers](https://github.com/advisories/GHSA-q747-mqgr-4gh7) | Station does not enable the phone number plugin. |
 | [axios signal cleanup](https://github.com/advisories/GHSA-6746-99mh-37fc) | Arrives through the SAP AI provider and the VoltAgent CLI. It also needs a separate prototype pollution flaw. |
-| [es-toolkit templates](https://github.com/advisories/GHSA-mc5p-3gj7-h877) | Mermaid 12 used es-toolkit. The learning guide now bundles Mermaid 13, which removes es-toolkit from the workspace lockfile. |
+| [es-toolkit templates](https://github.com/advisories/GHSA-mc5p-3gj7-h877) | Mermaid 12 used es-toolkit. With Mermaid 13, the workspace no longer installs es-toolkit. The version override remains in place. |
 | [domutils tree searches](https://github.com/advisories/GHSA-42h4-gpjh-8xhf) and three related advisories | Arrives through the HTML parsers in Traverse and Corpus, which read page content. |
 | [Hono on AWS Lambda](https://github.com/advisories/GHSA-fchq-xxfc-3c5m) | Station does not use the Lambda adapters. |
 
