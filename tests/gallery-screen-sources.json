@@ -153,6 +153,26 @@
     "station-overview-light-mobile": [
       "src-ui/src/views/station/StationOverview.tsx"
     ],
+    "update-journey-restart-dark-desktop": [
+      "src-ui/src/components/updates/UpdateJourney.tsx",
+      "src-ui/src/components/updates/UpdateJourney.css",
+      "src-ui/src/views/settings/CoreUpdateCheck.tsx"
+    ],
+    "update-journey-restart-light-desktop": [
+      "src-ui/src/components/updates/UpdateJourney.tsx",
+      "src-ui/src/components/updates/UpdateJourney.css",
+      "src-ui/src/views/settings/CoreUpdateCheck.tsx"
+    ],
+    "update-journey-compact-dark-mobile": [
+      "src-ui/src/components/updates/UpdateJourney.tsx",
+      "src-ui/src/components/updates/UpdateJourney.css",
+      "src-ui/src/views/settings/CoreUpdateCheck.tsx"
+    ],
+    "update-journey-compact-light-mobile": [
+      "src-ui/src/components/updates/UpdateJourney.tsx",
+      "src-ui/src/components/updates/UpdateJourney.css",
+      "src-ui/src/views/settings/CoreUpdateCheck.tsx"
+    ],
     "connect-request-waiting-dark-desktop": [
       "src-ui/src/components/OnboardingGate.tsx"
     ],
