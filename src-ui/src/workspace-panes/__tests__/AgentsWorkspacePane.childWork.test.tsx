@@ -306,10 +306,19 @@ test('the chat combines live delegates and its own earlier results', () => {
       screen.getByRole('list', { name: 'Running background tasks' }),
     );
     expect(panel.getByText('Audit the dependencies')).toBeTruthy();
+    expect(panel.queryByRole('button', { name: 'Open chat' })).toBeNull();
+    if (enabled) {
+      const details = panel.getByRole('button', {
+        name: 'Details for Audit the dependencies',
+      });
+      fireEvent.click(details);
+      expect(details.getAttribute('aria-expanded')).toBe('true');
+      expect(showSurface).not.toHaveBeenCalled();
+    }
     expect(panel.queryByText('Last week’s audit')).toBeNull();
     fireEvent.click(
       panel.getByRole('button', {
-        name: enabled ? 'Open chat' : /^Open Audit the dependencies/,
+        name: /^Open.*Audit the dependencies/,
       }),
     );
     expect(showSurface).toHaveBeenCalledWith('chat', {
@@ -437,7 +446,7 @@ test.each([false, true])(
     expect(within(row).getByText('Working')).toBeTruthy();
     fireEvent.click(
       within(row).getByRole('button', {
-        name: enabled ? 'Open chat' : /^Open .*Review the patch/,
+        name: /^Open.*Review the patch/,
       }),
     );
     expect(showSurface).toHaveBeenCalledWith('chat', {

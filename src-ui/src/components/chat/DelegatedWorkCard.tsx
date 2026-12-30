@@ -27,6 +27,7 @@ import {
   useChildChatNavigation,
 } from '../chat-dock/ChildChatNavigationContext';
 import { useOptionalConversationConnection } from '../conversation/ConversationConnectionContext';
+import { DisclosureToggle } from '../DisclosureToggle';
 import {
   ArrowDownGlyph,
   ArrowRightGlyph,
@@ -121,6 +122,10 @@ export function DelegatedWorkCard({
   // A cut-off child is not a finished one: it keeps its own styling.
   const statusKey = cutOff ? 'cut-off' : status;
 
+  // An inspector row already has its own Station-aware navigation.
+  // Only inline transcript cards need the separate child-chat action.
+  const openRow = openUnavailable ? undefined : onOpen;
+  const toggleDetails = () => setExpanded((current) => !current);
   const hasChat = Boolean(
     item.transcript ||
       item.result?.handle?.kind === 'session' ||
@@ -137,10 +142,13 @@ export function DelegatedWorkCard({
         <button
           type="button"
           className="subagent-card__main"
-          aria-expanded={expanded}
-          aria-controls={expanded ? detailId : undefined}
-          onClick={() => setExpanded((current) => !current)}
+          aria-expanded={openRow ? undefined : expanded}
+          aria-controls={!openRow && expanded ? detailId : undefined}
+          onClick={
+            openRow ? (event) => openRow(event.currentTarget) : toggleDetails
+          }
         >
+          {openRow && <span className="sr-only">Open </span>}
           <span className="subagent-card__glyph">
             {isAgent ? (
               <ChildWorkIdentity provider={provider} agent={agent} />
@@ -234,25 +242,35 @@ export function DelegatedWorkCard({
                 {formatChildWorkElapsed(elapsedMs)}
               </span>
             )}
-            <span className="subagent-card__chevron" aria-hidden="true">
-              {expanded ? <ArrowDownGlyph /> : <ArrowRightGlyph />}
-            </span>
+            {!openRow && (
+              <span className="subagent-card__chevron" aria-hidden="true">
+                {expanded ? <ArrowDownGlyph /> : <ArrowRightGlyph />}
+              </span>
+            )}
           </span>
         </button>
-        {(hasChat || actions) && (
+        {(openRow || (!onOpen && hasChat) || actions) && (
           <div className="subagent-card__controls">
-            {hasChat && (
+            {openRow && (
+              <DisclosureToggle
+                className="subagent-card__disclosure"
+                aria-label={`Details for ${title}`}
+                expanded={expanded}
+                controls={expanded ? detailId : undefined}
+                onToggle={toggleDetails}
+              >
+                <span className="sr-only">Details</span>
+              </DisclosureToggle>
+            )}
+            {!onOpen && hasChat && (
               <Button
                 size="sm"
                 className="tap-target"
                 variant="secondary"
                 aria-describedby={titleId}
-                disabled={
-                  openUnavailable || (!onOpen && (!openChild || !connection))
-                }
+                disabled={openUnavailable || !openChild || !connection}
                 onClick={(event) => {
-                  if (onOpen) onOpen(event.currentTarget);
-                  else if (connection && openChild) {
+                  if (connection && openChild) {
                     openChild({
                       ...childChatTarget(item, connection),
                       title,

@@ -1372,8 +1372,10 @@ phone header's second line) is the way back.
 
 The chat inspector's running child work uses the same
 [delegated work card](../../src-ui/src/components/chat/DelegatedWorkCard.tsx)
-as the transcript. **Open chat** is available from the collapsed card when
-the child has a chat the reader can open. The title opens the child's details.
+as the transcript. In the inspector, tap the row to open the child’s chat.
+The arrow reveals details in place, and Stop remains independent. When
+there’s no chat to open, the row expands instead. Inside the transcript,
+the title still expands details and **Open chat** opens the child.
 
 **Delegate rollup amendment (2026-12-22, #5780).** A card in the
 background-tasks store keeps the thread its event named: the execution

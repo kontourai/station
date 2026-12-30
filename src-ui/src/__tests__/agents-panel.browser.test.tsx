@@ -786,7 +786,10 @@ test.each(
       expect(
         await page.evaluate(() => Reflect.get(window, 'focusedChats')),
       ).toEqual([]);
-      await page.evaluate(() => Reflect.get(window, 'showInspector')());
+      await page.evaluate(() => {
+        Reflect.deleteProperty(window, 'opened');
+        Reflect.get(window, 'showInspector')();
+      });
       const inspector = page.getByRole('list', {
         name: 'Running background tasks',
       });
@@ -809,7 +812,7 @@ test.each(
                 ? '.subagent-card__elapsed'
                 : '.child-work-row__status small',
             );
-            if (!clock) throw new Error('Missing time for ' + title);
+            if (!clock) throw new Error(`Missing time for ${title}`);
             return clock.getBoundingClientRect().right;
           }),
         workspace,
@@ -821,6 +824,41 @@ test.each(
       expect((await stop.boundingBox())!.width).toBeGreaterThanOrEqual(44);
       if (mobile) await stop.tap({ trial: true });
       else await stop.click({ trial: true });
+      expect(
+        await inspector
+          .getByRole('button', { name: 'Open chat', exact: true })
+          .count(),
+      ).toBe(0);
+      if (workspace) {
+        const save = inspector.getByRole('button', {
+          name: /^Open .*Save map tiles/,
+        });
+        const tapHeight = await save.evaluate((button) => {
+          const header = button.parentElement;
+          if (!header) throw new Error('Missing work row');
+          return header.clientHeight - button.clientHeight;
+        });
+        expect(tapHeight).toBe(0);
+        const details = inspector.getByRole('button', {
+          name: 'Details for Review trail conditions',
+        });
+        expect((await details.boundingBox())!.width).toBeGreaterThanOrEqual(44);
+        if (mobile) await details.tap();
+        else await details.press('Enter');
+        expect(await details.getAttribute('aria-expanded')).toBe('true');
+        expect(
+          await page.evaluate(() => Reflect.get(window, 'opened')),
+        ).toBeUndefined();
+      }
+      const openWork = inspector.getByRole('button', {
+        name: /^Open .*Review trail conditions/,
+      });
+      if (mobile) await openWork.tap();
+      else await openWork.press('Enter');
+      expect(await page.evaluate(() => Reflect.get(window, 'opened'))).toEqual({
+        id: 'chat',
+        intent: { session: 'peer-delegation:1' },
+      });
       expect(errors).toEqual([]);
     } finally {
       await browser.close();
