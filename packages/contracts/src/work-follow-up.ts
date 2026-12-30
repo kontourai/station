@@ -269,7 +269,12 @@ export interface ProjectWorkTask extends TaskIdentity {
         reason: import('./isolated-repair.js').IsolatedRepairStop['reason'];
         at: string;
       }
-    | { kind: 'pull-request-checks'; at: string };
+    | {
+        kind: 'pull-request-checks';
+        at: string;
+        /** Unique, non-derived match to the Task's recorded watch label. */
+        pullRequest?: PullRequestLinkIdentity;
+      };
   /** Relative GET of the authoritative Task or its shared publication. */
   evidence: string;
   /** Last recorded supervision decision. Missing or stale is unknown. */
