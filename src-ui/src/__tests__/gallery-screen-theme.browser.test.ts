@@ -1,14 +1,14 @@
 import { readFileSync } from 'node:fs';
 import { type Browser, chromium, type Page } from '@playwright/test';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { engineCheckScreens } from '../../tests/helpers/engine-check-gallery';
-import { assertGalleryBrandMarks } from '../../tests/helpers/gallery-brand-marks';
+import { engineCheckScreens } from '../../../tests/helpers/engine-check-gallery';
+import { assertGalleryBrandMarks } from '../../../tests/helpers/gallery-brand-marks';
 import {
   assertScreenTheme,
   galleryScreenTheme,
   resetScreenMedia,
-} from '../../tests/helpers/gallery-screen-theme';
-import { hubSetupScreens } from '../../tests/helpers/hub-setup-gallery';
+} from '../../../tests/helpers/gallery-screen-theme';
+import { hubSetupScreens } from '../../../tests/helpers/hub-setup-gallery';
 
 // Every Gallery screen shares one page, so what a screen sets outlives it.
 // These run the capture's per-screen steps in a real Chromium against a page

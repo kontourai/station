@@ -1070,7 +1070,7 @@ export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
   'scripts/__tests__/gallery-ui-audit.browser.test.ts',
   // Launches one headless Chromium to check that no Gallery screen inherits
   // an earlier screen's theme.
-  'scripts/__tests__/gallery-screen-theme.browser.test.ts',
+  'src-ui/src/__tests__/gallery-screen-theme.browser.test.ts',
   // Launches one headless Chromium for the gallery error-surface probe's
   // fixture pages.
   'scripts/__tests__/gallery-app-error-state.browser.test.ts',
