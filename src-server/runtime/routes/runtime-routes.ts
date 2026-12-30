@@ -6287,6 +6287,7 @@ export function configureRuntimeRoutes(
             ?.pluginUninstalled(publisher, reason);
         },
         consentChannel: context.consentChannel,
+        layoutCatalog,
         packageMcpJournal,
         registryTrustPolicyAuthority: context.orchestrationEventStore
           ? createLocalRegistryTrustPolicyAuthority(
