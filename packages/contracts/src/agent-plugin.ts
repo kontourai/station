@@ -136,6 +136,42 @@ export interface PluginCommandContribution {
   intent: PluginCommandIntent;
 }
 
+/** Null omits the role. Inherit keeps the local Agent's policy, [] selects no Skills. */
+export type ReviewRoleV1 = null | 'inherit' | string[];
+
+export interface ReviewDefaultsV1 {
+  order: 'downstream-impact' | 'oldest-first';
+  coordinator: ReviewRoleV1;
+  reviewer: ReviewRoleV1;
+  /** An optional existing destination. Null keeps the review in chat. */
+  view: { version: '1.0'; descriptorId: string } | null;
+  routine: 'daily' | 'weekly' | null;
+}
+
+/** Inert author choices. The enclosing package owns publisher attribution and version. */
+export interface PluginReviewV1 {
+  version: '1.0';
+  id: string;
+  question: string;
+  skills: Array<{ name: string; requires?: string[] }>;
+  defaults: ReviewDefaultsV1;
+  setup?: Partial<
+    Record<
+      'project' | 'coordinator' | 'reviewer' | 'order' | 'view' | 'routine',
+      string
+    >
+  >;
+}
+
+/** Recipient-only. The digest pins the review and every bundled Skill together. */
+export interface ReviewBindingV1 {
+  version: '1.0';
+  packageDigest: string;
+  project: string;
+  agents: { coordinator?: string; reviewer?: string };
+  overrides: Partial<ReviewDefaultsV1>;
+}
+
 /** Generic candidate fields that could move to a future portable revision. */
 export interface StationPluginGenericOverlayV1 {
   permissions?: string[];
@@ -160,6 +196,7 @@ export interface StationAgentPluginExtensionV1
   capabilities?: string[];
   commands?: PluginCommandContribution[];
   experiences?: SkillExperienceContributionV1[];
+  review?: PluginReviewV1;
   links?: unknown;
   agents?: unknown[];
   workspacePanes?: unknown[];

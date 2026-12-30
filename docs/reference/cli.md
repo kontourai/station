@@ -210,7 +210,7 @@ Error: Unknown agents action: lst. Did you mean 'list'? Use 'list', 'get', 'crea
 
 $ station plugin bogus
 Unknown command: plugin bogus
-Valid plugin actions: install, preview, list, remove, info, update, registry, init, create, build, dev.
+Valid plugin actions: install, preview, list, recovery-backups, remove, info, recover, update, registry, init, create, build, dev, review, experience.
 Run `station --help` for the command list.
 ```
 
@@ -5433,6 +5433,27 @@ station plugin create my-provider --template=provider
 
 `station plugin dev` previews legacy layout tabs only; it does not render
 `workspacePanes`. Install the scaffold to see its Pane.
+
+### `plugin review`
+
+Inspect a [no-code review](agent-plugins.md#no-code-reviews) from a local
+Agent Plugin. Use a separate JSON binding to preview the exact changes.
+The ordinary report includes private local choices. Use `--manifest`
+to print only the portable manifest with those defaults. Write it to a
+copy, since redirecting to the source would truncate the input.
+
+```sh
+station plugin review ./package
+station plugin review ./package --binding=./mine.json
+station plugin review ./package --binding=./mine.json --manifest
+station plugin review ./package --binding=./mine.json --check-host --station=my-station
+```
+
+Only `--check-host` contacts Station. It needs a binding and uses the
+selected Station's authenticated catalogs. Required failures exit nonzero.
+Read `host.warnings` for optional view and schedule gaps. Inspection never
+installs, activates or invokes the review. Try the
+[worked example](../../examples/unblock-review/README.md).
 
 ### `plugin experience inspect|review`
 

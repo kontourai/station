@@ -817,6 +817,10 @@
       "tools": ["remove_plugin"],
       "note": "MCP is a proposal; CLI removes directly."
     },
+    "plugin review": {
+      "exempt": "local-host",
+      "reason": "Inspects local author files and private binding drafts. Optional catalog reads use the existing SDK."
+    },
     "plugin update": {
       "tools": ["update_plugin"],
       "note": "The tool proposes the update; the CLI applies it."

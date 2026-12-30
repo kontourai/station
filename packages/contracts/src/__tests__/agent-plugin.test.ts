@@ -122,3 +122,40 @@ describe('Agent Plugins 1.0 identity contract', () => {
     }
   });
 });
+
+test('review reader upgrade leaves portable Skills independent of the closed Station namespace', () => {
+  const schema = JSON.parse(
+    readFileSync(
+      'schemas/agent-plugins/io.kontourai.station-1.0.schema.json',
+      'utf8',
+    ),
+  );
+  const portable = JSON.parse(
+    readFileSync('schemas/agent-plugins/1.0.0/plugin.schema.json', 'utf8'),
+  );
+  const manifest = JSON.parse(
+    readFileSync('examples/unblock-review/package/plugin.json', 'utf8'),
+  );
+  const station = manifest.extensions[STATION_AGENT_PLUGIN_EXTENSION_ID];
+  const previous = structuredClone(schema);
+  delete previous.properties.review;
+  delete previous.dependentSchemas;
+  const compile = (value: object) =>
+    new Ajv2020({ strict: true }).compile(value);
+  const validate = compile(schema);
+  expect(compile(portable)(manifest)).toBe(true);
+  expect(compile(previous)(station)).toBe(false);
+  expect(validate(station)).toBe(true);
+  expect(validate({ ...station, serverModule: './run.js' })).toBe(false);
+  expect(validate({ schemaVersion: '1.0' })).toBe(true);
+  for (const change of [
+    { version: '2.0' },
+    { agent: 'private' },
+    { script: 'run' },
+    { skills: [{ name: '../escape' }] },
+  ]) {
+    expect(
+      validate({ ...station, review: { ...station.review, ...change } }),
+    ).toBe(false);
+  }
+});
