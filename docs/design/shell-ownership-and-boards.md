@@ -1,5 +1,11 @@
 # Shell ownership scopes and Boards
 
+> **Prelaunch amendment (#7155).** [Retiring Personal Boards](../decisions/personal-boards.md)
+> retains D1 ownership and the later Project subject. The separate editor,
+> template picker and Board creation controls below describe the earlier
+> product. #7162 owns retirement. The [user guide](../user/personal-boards.md)
+> describes the current experience.
+
 > **Activity retirement amendment:** Activity and its Quick review pane are
 > removed. Home and the inbox list work; Session links and child transcripts
 > open in Chat. The Activity-specific delivery notes below describe the earlier
@@ -19,9 +25,9 @@
 > with explicit preview and Apply. Existing Layout tabs remain supported.
 > Still unbuilt: instance-shared Boards (storage only, no route or UI), placing
 > the Review layout kind on a Board, arbitrary plugin-pane composition from
-> the Board editor and Board-list reorder. Clone and subject-bound template opening
-> now have a [personal layout API](../reference/contracts.md#personal-project-layouts-2996);
-> their Board UX remains #2997. Use the
+> the Board editor. The Plugin apps preview supports personal ordering.
+> Clone and subject-bound template opening now have a [personal layout API](../reference/contracts.md#personal-project-layouts-2996);
+> the private view journey remains with #2997. Use the
 > [pane authoring guide](../guides/workspace-pane-authoring.md) for the
 > current pane contract.
 >
