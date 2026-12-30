@@ -197,6 +197,23 @@ test('real owner activation contributes the exact revision after restart; retire
     ),
     f.options,
   );
+  const operator = restarted.forProject(
+    scope.id,
+    'person:operator',
+    () => {},
+    true,
+  );
+  expect(
+    await operator.service.get(
+      scope,
+      'learning-one',
+      undefined,
+      'operator-review',
+    ),
+  ).toHaveProperty(
+    'projection.decision.value.rationale',
+    'Source and expected effect reviewed.',
+  );
   const laterTask = {
     ...f.task,
     id: 'another-task',
@@ -209,6 +226,7 @@ test('real owner activation contributes the exact revision after restart; retire
   expect(contributed).toContain('Attach immutable source references.');
   expect(contributed).toMatch(/learning learning-one, revision [a-f0-9]{64}/);
   expect(contributed).not.toContain(prepared.body);
+  expect(contributed).not.toContain('Source and expected effect reviewed.');
   expect((await restarted.forTask(laterTask, 'person:member'))?.text).toContain(
     'Attach immutable',
   );
@@ -260,6 +278,7 @@ test('real owner activation contributes the exact revision after restart; retire
   const { brief } = await dispatch();
   expect(brief.text).toContain('Attach immutable source references.');
   expect(brief.text).not.toContain(prepared.body);
+  expect(brief.text).not.toContain('Source and expected effect reviewed.');
   const checkPlacement = () =>
     briefs.assertMandatoryContextCurrent(
       'fresh-session',
@@ -278,6 +297,13 @@ test('real owner activation contributes the exact revision after restart; retire
         headers: { 'x-station-learning-project-id': projectId },
       },
     );
+  const denied = await app.request('/demo/learning/learning-one', {
+    headers: { 'x-station-learning-project-id': scope.id },
+  });
+  expect(denied.status).toBe(403);
+  expect(await denied.text()).not.toContain(
+    'Source and expected effect reviewed.',
+  );
   const response = await open();
   expect(response.headers.get('cache-control')).toBe('no-store');
   const data = await response.json();

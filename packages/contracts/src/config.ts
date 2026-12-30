@@ -251,12 +251,10 @@ export interface AppConfig {
    * Read every poll by `AttachedSessionFollowService`.
    */
   attachedSessionsOutsideProjects?: boolean;
-  /**
-   * Create the read-only `root:conversations` projection at personal startup
-   * when absent. Default off. Disabling does not remove an existing root;
-   * hosted mode skips this projection. Other Knowledge routes are independent.
-   */
+  /** A saved false keeps this Station opted out of past-chat search. */
   knowledgeStores?: boolean;
+  /** Opaque agreement for the current outside search destination only. */
+  pastChatSearchDestination?: string;
   /**
    * archive#2802: capture workspace checkpoints at turn boundaries — a
    * git snapshot (hidden `STATION_CHECKPOINTS/…` pseudo-ref + reflog) of

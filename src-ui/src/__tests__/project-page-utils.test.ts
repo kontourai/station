@@ -1,10 +1,6 @@
 import { describe, expect, test, vi } from 'vitest';
 import type { DocMeta } from '../views/project-page/types';
-import {
-  buildKnowledgeScanOptions,
-  splitKnowledgeDocs,
-  timeAgo,
-} from '../views/project-page/utils';
+import { splitKnowledgeDocs, timeAgo } from '../views/project-page/utils';
 
 describe('project-page utils', () => {
   test('timeAgo formats recent timestamps across ranges', () => {
@@ -50,15 +46,6 @@ describe('project-page utils', () => {
       filteredDocs: [docs[0], docs[1]],
       dirDocs: [docs[1]],
       uploadDocs: [docs[0]],
-    });
-  });
-
-  test('buildKnowledgeScanOptions trims empty patterns', () => {
-    expect(
-      buildKnowledgeScanOptions('src/**, docs/**', 'dist/**, , node_modules'),
-    ).toEqual({
-      includePatterns: ['src/**', 'docs/**'],
-      excludePatterns: ['dist/**', 'node_modules'],
     });
   });
 });

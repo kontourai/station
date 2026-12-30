@@ -108,12 +108,15 @@ export class LearningReviewService {
   private project(
     value: KnowledgeLearningProjection,
     scope: KnowledgeLearningScope,
+    reviewId?: string,
   ): LearningReviewDetail {
     if (value.state !== 'available')
       return {
         state: value.state === 'not-found' ? 'not-captured' : value.state,
       };
     const { record, receipts, active } = value;
+    if (reviewId !== undefined && record.id !== reviewId)
+      return { state: 'corrupt' };
     if (
       active &&
       (!record.activation ||
@@ -160,6 +163,15 @@ export class LearningReviewService {
       return { state: 'corrupt' };
     const receiptRef = (receipt: KnowledgeLearningReceipt) =>
       this.receipt(receipt).ref;
+    // Keep private reviewer text out of the list, comparisons and write replies.
+    const rationale =
+      reviewId === record.id &&
+      record.decision &&
+      decision?.action ===
+        (record.decision.status === 'approved' ? 'approve' : 'reject') &&
+      decision.revision <= record.revision
+        ? record.decision.rationale?.trim()
+        : undefined;
     const projection: LearningReviewProjection = {
       schemaVersion: 'station.learning-review/v1',
       projectionId: record.id,
@@ -199,6 +211,7 @@ export class LearningReviewService {
               decisionRef: receiptRef(decision),
               receiptRef: receiptRef(decision),
               decidedAt: decision.at,
+              ...(rationale ? { rationale } : {}),
             })
           : available({ status: 'proposed' }),
       activation:
@@ -279,11 +292,16 @@ export class LearningReviewService {
     scope: KnowledgeLearningScope,
     id: string,
     compareId?: string,
+    view?: 'operator-review',
   ): Promise<LearningReviewDetail> {
     if (this.owner.version !== 'knowledge.learning/v1')
       return { state: 'unsupported-version' };
     const value = await this.owner.get(scope, id);
-    let detail = this.project(value, scope);
+    let detail = this.project(
+      value,
+      scope,
+      view === 'operator-review' ? id : undefined,
+    );
     if (
       detail.state === 'available' &&
       detail.projection.activation.state === 'available' &&

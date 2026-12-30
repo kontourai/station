@@ -43,13 +43,11 @@ written down (§4.1) and audited against every existing surface. Remaining
 longer-term architecture: the naming/cross-links slice (#5) and the
 plumbing-debt slice (#6).
 
-**Some fields have since moved.** `knowledgeStores` was
-`userFacing: false` with no Settings row for a time; it is user-facing again
-as **Past conversations in Knowledge** in the Your knowledge card
-(catalog id `knowledge-conversation-history`). Personal startup reads it to
-register the read-only `root:conversations` Knowledge root. Ordinary
-Knowledge routes do not depend on it, and disabling it does not remove an
-existing root. The earlier description of the flag as inert is obsolete.
+On personal Stations, the Your knowledge card shows how past chat search
+works. A saved `knowledgeStores: false` still opts out. The row
+`knowledge-conversation-history` now controls the owner's agreement to send
+passages to a particular outside search service (`pastChatSearchDestination`).
+A saved `true` for the old switch cannot grant that agreement.
 `defaultChatFontSize` and `workspaceCheckpoints` gained Station-configuration rows.
 
 ## Panel state within a layout
@@ -523,9 +521,9 @@ encoding) and remains what `views/settings/registry-row.tsx` renders and what
 `defaultEmbeddingProvider`, `defaultEmbeddingModel`, `defaultVectorDbProvider`
 — are `userFacing: false`: a row for a key nothing reads is a control that
 persists and does nothing; the `help` sentences of those four keys say
-exactly that rather than describing behavior that does not exist. Unlike
-them, `knowledgeStores` has the startup consumer described above, so it has a
-Settings row.
+exactly that rather than describing behavior that does not exist. The hidden
+`knowledgeStores` key preserves an earlier opt-out. The visible row uses
+`pastChatSearchDestination` as described above.
 
 ### 4.2 Project overrides (epic #2144 slice 2)
 

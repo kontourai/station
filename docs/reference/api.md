@@ -1432,6 +1432,21 @@ needs a model answer 400 with `code: 'no_embedding_provider'`. This includes a
 configured connection that Station can't use. Branch on the code; the `error`
 sentence may be reworded.
 
+On personal Stations, `GET /api/knowledge/status` can include
+`data.automaticSearch`. Its `enabled` flag reports current access to past chats
+in Knowledge. Offer the outside search choice only when `canChange` is true
+and `destination` is present. Show `data.embedding.destinationLabel` before
+asking. The owner in person can save that opaque destination as
+`pastChatSearchDestination` through `PUT /config/app` or send `null`
+to withdraw permission. An earlier `knowledgeStores: false` takes precedence.
+See [past chats](../guides/knowledge.md#rootconversations-past-conversations-as-a-knowledge-root).
+
+An unpinned search without a model can read eligible notes and chats by
+word on personal Stations. Manual rebuilds skip automatically indexed chats.
+The status counts and `POST /api/knowledge/search` results include only
+Projects the caller can read. Station checks membership and Project identity
+again before delivering the response.
+
 ### Scoped recall
 
 With [Scoped recall](../guides/knowledge.md#scoped-recall-preview) enabled,
@@ -13076,7 +13091,7 @@ Older hosts or disabled previews return unavailable/preview guidance.
 | GET | `/api/projects/:slug/library/outputs/:outputId/content` | One kept Task output's bytes, also after its Task was deleted. |
 | GET | `/api/projects/:slug/learning/published/lessons` | List readable published titles and references. Supply both `id` and `revision` to open an exact active lesson. |
 | GET | `/api/projects/:slug/learning` | Read the owner queue with complete or partial coverage. |
-| GET | `/api/projects/:slug/learning/:id` | Inspect one owner projection; optional `compareId` selects a comparison. |
+| GET | `/api/projects/:slug/learning/:id` | Inspect one owner projection. An approved or rejected decision can include the reviewer’s private `rationale`. The `compareId` comparison, list and published lessons omit this text. |
 | POST | `/api/projects/:slug/learning/source` | Prepare a standing Task record or rated response for review. Returns its exact reference and editable text when available. |
 | POST | `/api/projects/:slug/learning/proposals` | Propose reviewed wording with the same source selection and its required `expectedSourceRef`. |
 | POST | `/api/projects/:slug/learning/:id/evidence` | Inspect only exact evidence references already admitted by the current owner record. |

@@ -829,9 +829,12 @@ describe('ProjectPage (#762 query-failure regression)', () => {
     ).toBeTruthy();
     expect(screen.getByRole('heading', { name: 'Knowledge' })).toBeTruthy();
     expect(
-      await screen.findByRole('button', { name: 'Add files' }),
+      await screen.findByRole('button', { name: 'Add a source' }),
     ).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Add a folder' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /Add documents/ })).toBeTruthy();
+    expect(
+      screen.queryByRole('button', { name: 'Index directory' }),
+    ).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Browse files' }));
     expect(navigationMocks.openSurfaceInRegion).toHaveBeenCalledWith(
       'coding:file-browser',
@@ -858,7 +861,12 @@ describe('ProjectPage (#762 query-failure regression)', () => {
       }),
     );
     await renderProjectPage(true, 'files');
-    await screen.findByRole('button', { name: 'Add a folder' });
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Add a source' }),
+    );
+    fireEvent.click(
+      await screen.findByRole('menuitem', { name: 'A folder of files' }),
+    );
     fireEvent.change(screen.getByLabelText('Choose a folder to add'), {
       target: {
         files: [
@@ -886,7 +894,7 @@ describe('ProjectPage (#762 query-failure regression)', () => {
     expect(
       await screen.findByText("This Station can't keep a Library"),
     ).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'Add files' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Add a source' })).toBeNull();
   });
 
   test('a member opening settings gets the member page without any settings or Add view controls', async () => {

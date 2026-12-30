@@ -89,7 +89,13 @@ function sanitizeStationConfig(raw: unknown): Partial<AppConfig> {
     // Progress belongs to this home's first-run transition, and the default
     // for new chats names this Station's own Agents; the settings write route
     // refuses both. Older exports may still contain firstRun on import.
-    if (definition.key === 'firstRun' || definition.key === 'newChatDefault')
+    // An import cannot revoke an opt-out or grant permission to a provider.
+    if (
+      definition.key === 'firstRun' ||
+      definition.key === 'newChatDefault' ||
+      definition.key === 'knowledgeStores' ||
+      definition.key === 'pastChatSearchDestination'
+    )
       continue;
     const key = definition.key as string;
     if (Object.hasOwn(record, key)) {

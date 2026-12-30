@@ -18,8 +18,14 @@ import {
 import { Select } from '@kontourai/ui/react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useId, useRef, useState } from 'react';
+import { ActionOverflowMenu } from '../../components/ActionOverflowMenu';
 import { ActionRow } from '../../components/ActionRow';
 import { Button } from '../../components/Button';
+import {
+  DocumentGlyph,
+  FolderGlyph,
+  PlusGlyph,
+} from '../../components/icons/Glyph';
 import { ConfirmModal } from '../../components/modals/ConfirmModal';
 import { PageSection } from '../../components/PageSection';
 import {
@@ -219,24 +225,31 @@ function ProjectLibrary({ slug, scope }: { slug: string; scope: Scope }) {
 
   return (
     <div className="project-library">
-      <ActionRow
-        label="Library actions"
-        overflowLabel="More Library actions"
-        primary={
-          <Button
-            variant="primary"
-            disabled={busy}
-            onClick={() => filesInput.current?.click()}
-          >
-            Add files
-          </Button>
-        }
-        secondary={
-          <Button disabled={busy} onClick={() => folderInput.current?.click()}>
-            Add a folder
-          </Button>
-        }
-      />
+      <div>
+        <ActionOverflowMenu
+          label="Add a source"
+          triggerText="Add"
+          triggerVariant="primary"
+          triggerGlyph={<PlusGlyph />}
+          disabled={busy}
+          actions={[
+            {
+              key: 'files',
+              label: 'Files',
+              hint: 'Copied into this Project',
+              glyph: <DocumentGlyph />,
+              onSelect: () => filesInput.current?.click(),
+            },
+            {
+              key: 'folder',
+              label: 'A folder of files',
+              hint: 'Copied into this Project',
+              glyph: <FolderGlyph />,
+              onSelect: () => folderInput.current?.click(),
+            },
+          ]}
+        />
+      </div>
       <input
         ref={filesInput}
         type="file"

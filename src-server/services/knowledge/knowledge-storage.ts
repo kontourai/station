@@ -271,6 +271,13 @@ export function chunkKnowledgeText(text: string, maxChunkSize = 500): string[] {
         } else {
           if (current) chunks.push(current);
           current = trimmedLine;
+          // A pasted JSON object or log entry may be one very long line.
+          while (current.length > Math.max(2, maxChunkSize)) {
+            let end = Math.max(2, maxChunkSize);
+            if (/[\uD800-\uDBFF]/.test(current[end - 1])) end--;
+            chunks.push(current.slice(0, end));
+            current = current.slice(end);
+          }
         }
       }
     }
@@ -281,7 +288,10 @@ export function chunkKnowledgeText(text: string, maxChunkSize = 500): string[] {
 
   const overlapped: string[] = [chunks[0]];
   for (let index = 1; index < chunks.length; index += 1) {
-    const overlap = chunks[index - 1].slice(-50).trimStart();
+    const overlap = chunks[index - 1]
+      .slice(-50)
+      .replace(/^[\uDC00-\uDFFF]/, '')
+      .trimStart();
     overlapped.push(`${overlap}\n\n${chunks[index]}`);
   }
   return overlapped;

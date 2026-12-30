@@ -213,9 +213,44 @@ describe('ProjectLibrarySection', () => {
     expect(await screen.findByText('quarterly findings')).toBeTruthy();
   });
 
+  test('Add can be dismissed and picking Files opens only the file chooser without uploading', async () => {
+    mount();
+    const add = await screen.findByRole('button', { name: 'Add a source' });
+    const pickFiles = vi.fn();
+    const pickFolder = vi.fn();
+    screen
+      .getByLabelText('Choose files to add')
+      .addEventListener('click', pickFiles);
+    screen
+      .getByLabelText('Choose a folder to add')
+      .addEventListener('click', pickFolder);
+    fireEvent.click(add);
+    const filesItem = await screen.findByRole('menuitem', { name: 'Files' });
+    fireEvent.keyDown(filesItem, { key: 'Escape' });
+    await vi.waitFor(() =>
+      expect(add.getAttribute('aria-expanded')).toBe('false'),
+    );
+    expect(pickFiles).not.toHaveBeenCalled();
+    expect(pickFolder).not.toHaveBeenCalled();
+
+    fireEvent.click(add);
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Files' }));
+    expect(pickFiles).toHaveBeenCalledOnce();
+    expect(pickFolder).not.toHaveBeenCalled();
+    expect(addUpload).not.toHaveBeenCalled();
+  });
+
   test('a picked folder uploads its files and skips hidden files and node_modules', async () => {
     mount();
     const input = await screen.findByLabelText('Choose a folder to add');
+    const pickFolder = vi.fn();
+    input.addEventListener('click', pickFolder);
+    fireEvent.click(screen.getByRole('button', { name: 'Add a source' }));
+    fireEvent.click(
+      await screen.findByRole('menuitem', { name: 'A folder of files' }),
+    );
+    expect(pickFolder).toHaveBeenCalledOnce();
+    expect(addUpload).not.toHaveBeenCalled();
     const file = (name: string, path: string) =>
       Object.assign(new File(['x'], name), { webkitRelativePath: path });
     fireEvent.change(input, {
@@ -402,6 +437,10 @@ describe('ProjectLibrarySection', () => {
       target: { files: files('first.md', 'second.md') },
     });
     await vi.waitFor(() => expect(addUpload).toHaveBeenCalledTimes(1));
+    expect(screen.getByRole('button', { name: 'Add a source' })).toHaveProperty(
+      'disabled',
+      true,
+    );
     authorityKey = 'authority-b';
     view.showProject('research');
     await screen.findByText('notes/brief.md');
@@ -413,7 +452,7 @@ describe('ProjectLibrarySection', () => {
     expect(libraryRequests()).toEqual(['GET', 'GET']);
     expect(screen.queryByText("Some files didn't upload")).toBeNull();
     expect(screen.queryByText('first.md')).toBeNull();
-    expect(screen.getByRole('button', { name: 'Add files' })).toHaveProperty(
+    expect(screen.getByRole('button', { name: 'Add a source' })).toHaveProperty(
       'disabled',
       false,
     );
@@ -429,7 +468,7 @@ describe('ProjectLibrarySection', () => {
     const retry = await screen.findByRole('button', { name: 'Retry' });
     expect(screen.getByText('Added 1 file.')).toBeTruthy();
     expect(screen.queryByText('Adding 1 of 1…')).toBeNull();
-    expect(screen.getByRole('button', { name: 'Add files' })).toHaveProperty(
+    expect(screen.getByRole('button', { name: 'Add a source' })).toHaveProperty(
       'disabled',
       false,
     );
@@ -445,7 +484,7 @@ describe('ProjectLibrarySection', () => {
     expect(
       await screen.findByText("This Station can't keep a Library"),
     ).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'Add files' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Add a source' })).toBeNull();
     expect(libraryRequests()).toEqual([]);
   });
 });

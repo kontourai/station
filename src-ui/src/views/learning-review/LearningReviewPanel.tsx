@@ -16,6 +16,7 @@ import {
 } from '@kontourai/station-sdk/learning-review-query';
 import { randomCorrelationId } from '@kontourai/station-shared/random-id';
 import {
+  type ReactNode,
   type SelectHTMLAttributes,
   useCallback,
   useEffect,
@@ -69,6 +70,55 @@ export function LearningReviewPanel(props: {
   ) : null;
 }
 
+function LearningReviewList({
+  records,
+  partial,
+  selected,
+  onSelect,
+  children,
+}: {
+  records: Available[];
+  partial: boolean;
+  selected: string;
+  onSelect: (id: string) => void;
+  children: ReactNode;
+}) {
+  return (
+    <>
+      {partial && <p>Some owner records or evidence are unavailable.</p>}
+      {records.length === 0 ? (
+        <Empty label="Nothing to review" />
+      ) : (
+        <ul className="learning-review__list" aria-label="Project learning">
+          {records.map((item) => {
+            const { candidate, decision } = item.projection;
+            const open = selected === item.id;
+            return (
+              <li key={item.id}>
+                <DisclosureToggle
+                  expanded={open}
+                  onToggle={() => onSelect(open ? '' : item.id)}
+                >
+                  {candidate.state === 'available'
+                    ? candidate.value.title
+                    : item.id}
+                  {' · '}
+                  {decision.state === 'available'
+                    ? decision.value.status
+                    : gapLabel(decision.state)}
+                </DisclosureToggle>
+                {open && (
+                  <div className="learning-review__detail">{children}</div>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </>
+  );
+}
+
 function ProjectLearningReview({
   slug,
   projectId,
@@ -119,13 +169,6 @@ function ProjectLearningReview({
     authority.isCurrent() && index.data?.state === 'available'
       ? index.data
       : undefined;
-  const details =
-    authority.isCurrent() &&
-    !read.error &&
-    read.data?.state === 'available' &&
-    read.data.projection.scope.id === projectId
-      ? read.data
-      : undefined;
   const records =
     list?.items.filter(
       (item): item is Available =>
@@ -133,7 +176,18 @@ function ProjectLearningReview({
         item.projection.scope.kind === 'project' &&
         item.projection.scope.id === projectId,
     ) ?? [];
+  const details =
+    authority.isCurrent() &&
+    !read.error &&
+    read.data?.state === 'available' &&
+    read.data.id === selected &&
+    records.some((item) => item.id === selected) &&
+    read.data.projection.scope.kind === 'project' &&
+    read.data.projection.scope.id === projectId
+      ? read.data
+      : undefined;
   const candidate = details?.projection.candidate;
+  const decision = details?.projection.decision;
   const publish =
     candidate?.state === 'available' &&
     candidate.value.deploymentTargets.some(
@@ -296,39 +350,19 @@ function ProjectLearningReview({
           }
         />
       ) : (
-        <>
-          {list.coverage === 'partial' && (
-            <p>Some owner records or evidence are unavailable.</p>
-          )}
-          {records.length === 0 ? (
-            <Empty label="Nothing to review" />
-          ) : (
-            <label htmlFor={`${id}-learning`}>
-              Learning
-              <LearningSelect
-                id={`${id}-learning`}
-                className="choice-trigger"
-                value={selected}
-                onChange={(event) => {
-                  const next = event.currentTarget.value;
-                  guard(() => {
-                    reset();
-                    setSelected(next);
-                    setCompareId(undefined);
-                  });
-                }}
-              >
-                <option value="">Choose a learning</option>
-                {records.map((item) => (
-                  <option key={item.id} value={item.id}>
-                    {item.projection.candidate.state === 'available'
-                      ? item.projection.candidate.value.title
-                      : item.id}
-                  </option>
-                ))}
-              </LearningSelect>
-            </label>
-          )}
+        <LearningReviewList
+          records={records}
+          partial={list.coverage === 'partial'}
+          selected={selected}
+          onSelect={(next) =>
+            guard(() => {
+              reset();
+              setSelected(next);
+              setCompareId(undefined);
+              setShowReceipts(false);
+            })
+          }
+        >
           {selected &&
             (read.isLoading ? (
               <SkeletonBlock label="Loading exact learning revision" />
@@ -392,6 +426,19 @@ function ProjectLearningReview({
                         : gapLabel(details.projection.decision.state)}
                     </dd>
                   </div>
+                  {decision?.state === 'available' &&
+                    (decision.value.status === 'approved' ||
+                      decision.value.status === 'rejected') && (
+                      <div>
+                        <dt>Decision reason</dt>
+                        <dd>
+                          {read.isFetching || read.isPaused
+                            ? 'Checking access…'
+                            : decision.value.rationale?.trim() ||
+                              'Reason unavailable'}
+                        </dd>
+                      </div>
+                    )}
                   <div>
                     <dt>Evaluation</dt>
                     <dd>
@@ -760,7 +807,7 @@ function ProjectLearningReview({
                 </form>
               </>
             ))}
-        </>
+        </LearningReviewList>
       )}
       {inspected && details && (
         <LearningEvidenceDialog

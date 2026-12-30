@@ -198,6 +198,7 @@ export class SessionTranscriptReads {
     query: string,
     authority: SessionReadScope,
     limit = 20,
+    distinctChats = false,
   ): Array<{
     conversationId: string;
     messageId: string;
@@ -216,10 +217,19 @@ export class SessionTranscriptReads {
       ...(authority.mode === 'hosted' && authority.tenantExecutionContext
         ? { tenantId: authority.tenantExecutionContext.tenantId }
         : {}),
-      limit: Math.min(Math.max(limit, 1), 20),
+      limit: distinctChats ? 80 : Math.min(Math.max(limit, 1), 20),
     });
+    const seen = new Set<string>();
     return rows
       .filter((row) => this.deps.canReadSession(row.threadId, authority))
+      .filter((row) => {
+        if (!distinctChats) return true;
+        const id =
+          this.deps.conversationIdForThread?.(row.threadId) ?? row.threadId;
+        if (seen.has(id)) return false;
+        seen.add(id);
+        return true;
+      })
       .slice(0, Math.min(Math.max(limit, 1), 20))
       .map((row) => ({
         conversationId:

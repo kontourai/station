@@ -242,9 +242,6 @@
     "src-ui/src/views/project-page/PluginPublishDialog.tsx": {
       "long-copy:text:p": 3
     },
-    "src-ui/src/views/project-page/ProjectKnowledgeScanModal.tsx": {
-      "long-copy:text:div": 1
-    },
     "src-ui/src/views/project-page/ProjectKnowledgeStores.tsx": {
       "long-copy:text:InfoTip": 1,
       "multi-sentence:text:InfoTip": 1

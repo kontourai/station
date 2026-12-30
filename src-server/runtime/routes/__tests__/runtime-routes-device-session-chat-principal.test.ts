@@ -1159,7 +1159,6 @@ describe('device-session chat principal resolution over the REAL auth path (stat
                 canReadFileOwner: (requester, owner) =>
                   pairing.canSharePersonalConversation(requester, owner),
                 projectHomeDir: roomHomeDir,
-                knowledgeStoresEnabled: true,
               });
               return provider;
             })(),
@@ -5858,6 +5857,73 @@ describe('device-session chat principal resolution over the REAL auth path (stat
         } as never);
       }
     }
+    test('a phone waiting for approval cannot find or read the operator’s chat', async () => {
+      const { app, pairing } = await principalSetup({
+        knowledge: true,
+        seed: (store) =>
+          seedConversations(store, [
+            ['private-before-pairing', LOCAL_OPERATOR_PRINCIPAL_ID],
+          ]),
+      });
+      const rootId = 'root:conversations';
+      const post = (
+        path: string,
+        body: unknown,
+        headers: Record<string, string>,
+      ) =>
+        app.request(
+          '/api/knowledge/index/' + path,
+          {
+            method: 'POST',
+            headers,
+            body: JSON.stringify(body),
+          },
+          REMOTE_TAILNET_ENV,
+        );
+      const built = await post('rebuild', { rootId }, operatorHeaders);
+      expect(built.status, await built.text()).toBe(200);
+      const query = { query: 'knowledge note', rootIds: [rootId] };
+      const control = await post('search', query, operatorHeaders);
+      expect(control.status).toBe(200);
+      expect(await control.json()).toMatchObject({
+        data: [{ recordId: 'private-before-pairing' }],
+      });
+      const offer = pairing.createOffer({
+        endpoint: 'https://station.example.test',
+        scope: pairingScopePresetString('standard'),
+      });
+      const pending = pairing.requestPairing({
+        requesterPosition: 'off-box',
+        offerId: offer.offerId,
+        proof: offer.challenge,
+        deviceName: 'Waiting phone',
+        source: 'tailnet',
+        requester: {
+          provider: 'tailscale-serve',
+          login: 'waiting@example.test',
+        },
+      });
+      expect(pending.status).toBe('pending');
+      // Neither the pending request nor its offer is a device credential.
+      for (const token of [pending.requestId, offer.challenge]) {
+        const headers = {
+          Authorization: 'Bearer ' + token,
+          'Content-Type': 'application/json',
+        };
+        for (const response of [
+          await post('search', query, headers),
+          await app.request(
+            '/api/knowledge/roots/root:conversations/records/private-before-pairing',
+            { headers },
+            REMOTE_TAILNET_ENV,
+          ),
+        ]) {
+          expect(response.status).toBe(401);
+          expect(await response.text()).not.toContain('private-before-pairing');
+        }
+      }
+    });
+
     // M1 (round 3): the Neo4j projection is Station-wide; every read re-checks
     // each conversation node as the caller, and a path never crosses one the
     // caller cannot read.

@@ -204,10 +204,11 @@ test.describe
       await page.goto(`${live.ui}/projects/${SLUG}?section=sources`);
       const section = page.locator('#section-library');
       await expect(section.getByText('This Library is empty')).toBeVisible();
-      const chooser = page.waitForEvent('filechooser');
       await section
-        .getByRole('button', { name: 'Add files', exact: true })
+        .getByRole('button', { name: 'Add a source', exact: true })
         .click();
+      const chooser = page.waitForEvent('filechooser');
+      await page.getByRole('menuitem', { name: 'Files', exact: true }).click();
       await (await chooser).setFiles({
         name: 'notes.txt',
         mimeType: 'text/plain',

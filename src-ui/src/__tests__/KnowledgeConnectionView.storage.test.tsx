@@ -31,7 +31,7 @@ vi.mock('../contexts/NavigationContext', () => ({
 vi.mock('../hooks/useCloseShortcut', () => ({ useCloseShortcut: vi.fn() }));
 
 const SAVED = '/data/saved';
-let store: { id: string; config: { dataDir: string } };
+let store: { id: string; name: string; config: { dataDir: string } };
 /** Saves and tests wait here until the case answers them. */
 let writes: Array<{
   path: string;
@@ -65,6 +65,7 @@ beforeEach(async () => {
   } as typeof store;
   writes = [];
   holdReads = undefined;
+  authority.authorityKey = 'owner';
   _setApiBase(authority.apiBase);
   setClientCredentialResolver(() => ({
     origin: authority.apiBase,
@@ -171,6 +172,87 @@ test('a test answered after the directory changed is not shown for the new one',
   await check.answer(200, healthy);
   await waitFor(() => expect(testButton().disabled).toBe(false));
   expect(screen.queryByText('Healthy')).toBeNull();
+});
+
+async function replaceStore() {
+  store = { ...store, id: 'replacement', name: 'Replacement store' };
+  await act(async () => {
+    await client.refetchQueries({ type: 'active' });
+  });
+}
+
+test('a late check cannot mark another store at the same directory healthy', async () => {
+  press('Test connection');
+  const first = await sent(1);
+  await replaceStore();
+  await screen.findByText('Replacement store');
+  await first.answer(200, healthy);
+  await waitFor(() => expect(testButton().disabled).toBe(false));
+  expect(directory().value).toBe(SAVED);
+  expect(screen.queryByText('Healthy')).toBeNull();
+
+  press('Test connection');
+  const next = await sent(2);
+  expect(next.path).toBe('/api/providers/replacement/test-vectordb');
+  await next.answer(200, healthy);
+  expect(await screen.findByText('Healthy')).toBeTruthy();
+});
+
+test('a store change keeps the old edit separate until its owner discards it', async () => {
+  edit('/data/first');
+  await replaceStore();
+  await screen.findByText('The index store changed');
+  expect(screen.queryByRole('button', { name: 'Save' })).toBeNull();
+  press('Discard edit');
+  press('Cancel');
+  expect(screen.getByText('/data/first')).toBeTruthy();
+  expect(writes).toHaveLength(0);
+
+  press('Discard edit');
+  press('Discard');
+  expect(directory().value).toBe(SAVED);
+  edit('/data/second');
+  press('Save');
+  const save = await sent(1);
+  expect(save.path).toBe('/api/connections/replacement');
+  expect(save.body!.config.dataDir).toBe('/data/second');
+  store = save.body!;
+  await save.answer(200, { success: true, data: store });
+  await waitFor(() => expect(testButton().disabled).toBe(false));
+});
+
+test('a save that finishes after replacement cannot change the new store’s directory', async () => {
+  edit('/data/first');
+  press('Save');
+  const save = await sent(1);
+  await replaceStore();
+  await screen.findByText('The index store changed');
+  holdReads = [];
+  await save.answer(200, { success: true, data: save.body });
+  await waitFor(() => expect(holdReads!.length).toBeGreaterThan(0));
+  expect(
+    (await screen.findByLabelText<HTMLInputElement>('Data directory')).value,
+  ).toBe(SAVED);
+  await act(async () => {
+    for (const release of holdReads!) release();
+  });
+  expect(directory().value).toBe(SAVED);
+  expect(writes).toHaveLength(1);
+});
+
+test('switching Station access hides the previous draft even for an identical store ID', () => {
+  edit('/data/first');
+  authority.authorityKey = 'other';
+  settlePage();
+  expect(screen.getByText('The index store changed')).toBeTruthy();
+  expect(screen.queryByDisplayValue('/data/first')).toBeNull();
+  expect(screen.queryByText('/data/first')).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Save' })).toBeNull();
+
+  authority.authorityKey = 'owner';
+  settlePage();
+  expect(directory().value).toBe('/data/first');
+  expect(writes).toHaveLength(0);
 });
 
 test('a refused save says so, keeps the draft and can be saved again', async () => {

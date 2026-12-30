@@ -113,6 +113,8 @@ export interface SyncStats {
 }
 
 interface SyncOptions {
+  current?: () => Promise<boolean>;
+  removed?: (id: string) => void;
   rootId: string;
   store: KnowledgeStoreProvider;
   driver: Neo4jDriverLike;
@@ -194,6 +196,8 @@ export async function syncRootToNeo4j(
         title: record.title,
         category: record.category,
       });
+      if (options.current && !(await options.current()))
+        throw new Error('Conversation search is no longer available.');
       const existing = await session.run(NEO4J_SYNC_QUERIES.getNodeHash, {
         rootId,
         id: record.id,
@@ -202,6 +206,11 @@ export async function syncRootToNeo4j(
       if (existingHash === contentHash) {
         stats.nodesUnchanged += 1;
       } else {
+        if (
+          options.current &&
+          (!(await options.current()) || !(await adapter.get(record.id)))
+        )
+          throw new Error('Conversation is no longer available.');
         await session.run(NEO4J_SYNC_QUERIES.mergeNode, {
           rootId,
           id: record.id,
@@ -211,6 +220,8 @@ export async function syncRootToNeo4j(
           contentHash,
           syncedAt: new Date().toISOString(),
         });
+        if (options.removed && !(await adapter.get(record.id)))
+          options.removed(record.id);
         stats.nodesWritten += 1;
       }
     }

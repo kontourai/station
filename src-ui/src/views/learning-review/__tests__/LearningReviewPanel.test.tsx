@@ -108,11 +108,16 @@ test('real Project review renders evidence and receipts, and an activation ackno
       />
     </QueryClientProvider>,
   );
-  fireEvent.change(await screen.findByLabelText('Learning'), {
-    target: { value: 'learning-one' },
+  const row = await screen.findByRole('button', {
+    name: /Keep evidence · proposed/,
   });
+  expect(
+    screen.getByRole('list', { name: 'Project learning' }).contains(row),
+  ).toBe(true);
+  fireEvent.click(row);
   expect(await screen.findByText('Proposed guidance')).toBeTruthy();
   expect(screen.getByText('Effect not observed.')).toBeTruthy();
+  expect(screen.queryByText('Decision reason')).toBeNull();
   fireEvent.click(
     screen.getAllByRole('button', { name: 'Inspect source' })[0]!,
   );
@@ -146,6 +151,13 @@ test('real Project review renders evidence and receipts, and an activation ackno
     screen.getByText(/Earlier Task briefs keep the instructions they received/),
   ).toBeTruthy();
   expect(apply).not.toHaveBeenCalled();
+  fireEvent.click(row);
+  expect(
+    await screen.findByRole('dialog', { name: 'Unsaved Changes' }),
+  ).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+  expect(row.getAttribute('aria-expanded')).toBe('true');
+  expect(screen.getByText('Proposed guidance')).toBeTruthy();
   fireEvent.change(screen.getByLabelText('Action'), {
     target: { value: 'activate' },
   });

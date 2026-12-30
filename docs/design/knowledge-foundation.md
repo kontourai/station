@@ -20,10 +20,11 @@ contracts and current [Knowledge guide](../guides/knowledge.md) when implementin
 or integrating; the historical snippets are not a copy-paste API reference.
 
 Current differences that matter when following the sketches: the registry can
-hold multiple personal roots; no production listener automatically indexes
-`onRecordsChanged`; Settings does not implement every K4 onboarding proposal;
-and Neo4j requires a process-local connection registration with no production
-setup caller. Historical dependency pins and milestone statements below are
+hold multiple personal roots. Eligible file stores use explicit rebuilds.
+On personal Stations, [past chats](../guides/knowledge.md#rootconversations-past-conversations-as-a-knowledge-root)
+update automatically when allowed. Settings does not implement every K4
+onboarding proposal. Neo4j requires a process-local connection registration
+with no production setup caller. Historical dependency pins and milestone statements below are
 dated records, not the installed version or new live-provider evidence. The
 [repository-graph guide](../guides/repository-knowledge-graph.md) records the
 separate, bounded Kit consumer dogfood.
@@ -245,12 +246,12 @@ from the K2 stores, and no read path may treat an index hit as the record (alway
 > history — the orchestration session read-model union the per-agent file memory store — into the
 > `root:conversations` root (`CONVERSATION_ROOT_ID`), so the K3 index and the `station knowledge
 > search`/`search_knowledge` surfaces (`s1886-knowledge-search`, issue archive#1886) cover past conversations
-> exactly like any other root. One exception: for a request from another chat's Agent, the adapter
+> when the caller can open them. For a request from another chat's Agent, the adapter
 > leaves out a chat an automation rule started (#5869, bound per request in `runtime-routes.ts`), in
 > get (which the index search reads each hit through), list, and the readable set the graph routes
-> use, so the record reads as absent. A rebuild or graph sync is not that request: it builds the
-> shared index from every chat. Two
-> disclosed deviations from the sketch above:
+> use, so the record reads as absent. The automatic indexer uses a separate
+> Station scope. Searches still check access for the caller. The adapter
+> differs from the sketch in two ways.
 > - **Non-Kit-file canonical source.** Every other adapter's canonical source is a Kit-format file
 >   tree at `storeRoot`. This adapter's canonical source is `<STATION_HOME>/data/orchestration.sqlite`
 >   (`getOrchestrationDatabasePath`) plus each agent's file memory store — `storeRoot` is recorded on
@@ -266,8 +267,8 @@ from the K2 stores, and no read path may treat an index hit as the record (alway
 >   `knowledge-record-routes.ts`. A conformant, non-Station reader of the same contract never
 >   encounters this code. Root-ensure (`src-server/knowledge-store/conversation-root-bootstrap.ts`'s
 >   `ensureConversationKnowledgeRoot`, wired at `station-runtime.ts`'s `onRouteServicesReady`) is
->   gated on `AppConfig.knowledgeStores === true` — this flag's first real enforcement point; adapter
->   *registration* is unconditional and zero-I/O regardless of the flag. See
+>   independent of the old switch on personal Stations. Hosted Stations skip
+>   registration. Access to the root depends on the current search permission. See
 >   [`docs/design/plugin-knowledge-store-contributions.md`](./plugin-knowledge-store-contributions.md)
 >   for the broader (still-proposed) shape of declarative, read-only root projections this adapter is
 >   one concrete, Station-owned instance of — that proposal's boundary rationale (why a read-only
@@ -335,13 +336,11 @@ Notes for K3's planner:
   the K2 store-adapter registry), not `registerConnectionFactory` — see the deviation note above;
   real LanceDB may still later register alongside `sqlite-vec` as an optional second index adapter
   (runner-up) through the same registry's additive `register()`.
-- **Landed as explicit-only, not automatic-incremental.** `KnowledgeStoreProvider.onRecordsChanged`
-  is emitted by K2 (`knowledge-store-provider.ts`) but this slice does not wire an automatic
-  listener from it into the index — the only way the index picks up new/changed records today is an
-  explicit `rebuildRoot` call, surfaced as `./station knowledge reindex [--root <id>]` (CLI →
-  `packages/sdk/src/client/knowledge.ts` → `POST /api/knowledge/index/rebuild`). Wiring
-  `onRecordsChanged` to a cheap incremental `upsert` (rather than a full `rebuildRoot`) remains
-  open for a fast-follow; nothing about the derived/rebuildable design prevents it later.
+- **File stores and past chats update separately.** The original index used
+  explicit rebuilds. `./station knowledge reindex` still rebuilds eligible file
+  stores. Personal Stations use [AutomaticIndex](../../src-server/knowledge-index/automatic-index.ts)
+  to check for changed chats. Store notifications invalidate its scan.
+  It checks permission again before sending chat text to a model.
 - Embeddings keep the existing `IEmbeddingProvider` seam and connection resolution — this program
   does not change how embedders are chosen.
 
@@ -458,11 +457,11 @@ management lives in Settings vs the Connections page.
 >   calling `POST /roots` with an omitted `storeRoot` for `scope.kind === 'project'`.
 >
 > **Current `knowledgeStores` scope.** Ordinary Knowledge routes and Settings
-> management are not gated by this flag. Personal runtime initialization passes
-> it to [conversation-root bootstrap](../../src-server/knowledge-store/conversation-root-bootstrap.ts),
-> which creates `root:conversations` only when it is `true` and the root is absent.
-> Turning it off does not remove an existing root. Hosted initialization refuses
-> that projection. The earlier K4 claim that no code reads the flag is historical.
+> management remain available. Personal [startup](../../src-server/knowledge-store/conversation-root-bootstrap.ts)
+> creates the read-only root if absent. A saved `false` still blocks past chats
+> in Knowledge, including word search. A saved `true` grants no permission
+> to send chat text outside. Only the Station owner can allow the current
+> [destination](../../src-server/knowledge-index/search-destination.ts).
 
 
 ## K5 — Meeting notes app (issue archive#203)

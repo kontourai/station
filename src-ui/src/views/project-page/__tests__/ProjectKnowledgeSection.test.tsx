@@ -36,11 +36,6 @@ const calls = () =>
     init?.body && JSON.parse(String(init.body)),
   ]);
 
-vi.mock('@kontourai/station-sdk', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@kontourai/station-sdk')>()),
-  useGlobalKnowledgeStatusQuery: () => ({ data: undefined }),
-}));
-
 // File browsing is independent of saving the selected folder.
 vi.mock('../../../components/PathAutocomplete', () => ({
   PathAutocomplete: ({
@@ -109,6 +104,28 @@ describe('ProjectKnowledgeSection', () => {
   test('the index counts documents and chunks independently', () => {
     renderSection({ knowledgeStatus: { documentCount: 1, totalChunks: 2 } });
     expect(screen.getByText('1 document · 2 chunks')).toBeTruthy();
+  });
+
+  test('a saved directory document opens in its original namespace without a new scan', async () => {
+    request.mockResolvedValueOnce(reply({ content: 'Saved project text' }));
+    renderSection({
+      docs: [
+        {
+          ...other,
+          source: 'directory-scan',
+          namespace: 'code',
+          filename: 'src/example.ts',
+        },
+      ],
+    });
+    expect(screen.getByText('Saved from a directory scan.')).toBeTruthy();
+    expect(button('Remove src/example.ts')).toBeTruthy();
+    expect(calls()).toEqual([]);
+    fireEvent.click(button('Open src/example.ts'));
+    expect(await screen.findByText('Saved project text')).toBeTruthy();
+    expect(calls()).toEqual([
+      ['GET', '/api/projects/demo/knowledge/ns/code/other/content', undefined],
+    ]);
   });
 
   test('opening migration makes no request and retry stays scoped to this Project', async () => {

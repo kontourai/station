@@ -578,13 +578,23 @@ import {
   signedInEngineIsAdded,
 } from '../../domain/agent-registry.js';
 import type { ConfigLoader } from '../../domain/config-loader.js';
+import { observeAppConfigFile } from '../../domain/config-loader-app.js';
 import type { FileStorageAdapter } from '../../domain/file-storage-adapter.js';
 import { FileStorageNotFoundError } from '../../domain/project-file-transactions.js';
 import type { IPtyAdapter } from '../../domain/pty-adapter.js';
 import { resolveEffectiveAppSetting } from '../../domain/settings-effective.js';
+import { AutomaticIndex } from '../../knowledge-index/automatic-index.js';
 import { forgetChatsInIndex } from '../../knowledge-index/forget-chats.js';
 import { KnowledgeIndexAdapterRegistry } from '../../knowledge-index/index-adapter-registry.js';
-import { CONVERSATION_STORE_ADAPTER_ID } from '../../knowledge-store/adapters/conversation-store.js';
+import { GraphCleanup } from '../../knowledge-index/index-cleanup.js';
+import { batteryCheck } from '../../knowledge-index/index-power.js';
+import { pastChatAgreement } from '../../knowledge-index/search-destination.js';
+import { SqliteVecIndexProvider } from '../../knowledge-index/sqlite-vec-index-provider.js';
+import {
+  CONVERSATION_ROOT_ID,
+  CONVERSATION_STORE_ADAPTER_ID,
+  conversationIndexIds,
+} from '../../knowledge-store/adapters/conversation-store.js';
 import { createMarkdownFolderDescriptor } from '../../knowledge-store/adapters/markdown-folder.js';
 import { prepareChatMemoryCapture } from '../../knowledge-store/chat-memory-capture.js';
 import { ChatMemoryPolicy } from '../../knowledge-store/chat-memory-policy.js';
@@ -608,6 +618,7 @@ import type { MonitoringEmitter } from '../../monitoring/emitter.js';
 import { monitoringSessionIdentity } from '../../monitoring/monitoring-session-identity.js';
 import { createOtlpReceiverRoutes } from '../../monitoring/otlp-receiver.js';
 import { RemoteTaskAdapter } from '../../providers/adapters/remote-task-adapter.js';
+import { createEmbeddingProvider } from '../../providers/connection-factories.js';
 import type { BedrockModelCatalog } from '../../providers/llm/bedrock-models.js';
 import {
   listProviders,
@@ -1007,6 +1018,7 @@ import {
   wireTurnCheckpointCaptureWhenEnabled,
 } from '../../services/checkpoints/turn-checkpoint-capture.js';
 import { TurnPatchComments } from '../../services/checkpoints/turn-patch-comments.js';
+import { findUsableCapabilityConnection } from '../../services/connections/capability-connection.js';
 import { appHomeActive } from '../../services/connections/connection-env.js';
 import { ConnectionLists } from '../../services/connections/connection-lists.js';
 import type { ConnectionService } from '../../services/connections/connection-service.js';
@@ -1930,6 +1942,8 @@ export interface ConfigureRuntimeRoutesContext {
   // directly), while the embedder is resolved fresh per-request via a getter
   // since the active embedding connection can change after startup.
   knowledgeStoreProvider: KnowledgeStoreProvider;
+  /** Only the personal runtime owns the indexer and its lifetime. */
+  automaticKnowledgeIndex?: boolean;
   resolveEmbeddingProvider: () => IEmbeddingProvider | null;
   voiceService: any;
   ptyAdapter: IPtyAdapter;
@@ -17727,6 +17741,7 @@ export function configureRuntimeRoutes(
       Awaited<ReturnType<KnowledgeStoreProvider['getRoot']>>
     >[],
     response: Response,
+    chatPermission?: () => boolean,
   ) =>
     guardProjectResponse(response, async () => {
       const currentRoots = await context.knowledgeStoreProvider.listRoots();
@@ -17741,6 +17756,8 @@ export function configureRuntimeRoutes(
         )
           return false;
       }
+      // A regrant can make the same root readable while a response is queued.
+      if (chatPermission && !chatPermission()) return false;
       const authority = stationControlRequestAuthority(request);
       if (authority?.kind !== 'caller' || !roots.length) return true;
       try {
@@ -17810,25 +17827,106 @@ export function configureRuntimeRoutes(
     runAsStationKnowledgeIndexer(build);
   const mayBuildSessionBackedRoot = () =>
     currentRequestReadAuthority()?.userId === LOCAL_OPERATOR_PRINCIPAL_ID;
+  const homeForSearch = context.configLoader.getProjectHomeDir();
+  const localIndex = new SqliteVecIndexProvider({
+    dbPath: join(homeForSearch, 'knowledge-index', 'index.db'),
+  });
+  const knowledgeIndexRegistry = new KnowledgeIndexAdapterRegistry([
+    localIndex,
+  ]);
+  const knowledgeIndexProvider = knowledgeIndexRegistry.get('sqlite-vec');
+  if (!knowledgeIndexProvider) throw new Error('No local search index.');
+  const graphCleanup =
+    isPersonalHost && context.automaticKnowledgeIndex === true
+      ? new GraphCleanup(homeForSearch)
+      : undefined;
+  const automatic = graphCleanup
+    ? new AutomaticIndex({
+        store: context.knowledgeStoreProvider,
+        index: localIndex,
+        graph: graphCleanup,
+        connection: () =>
+          findUsableCapabilityConnection(
+            context.providerService.listProviderConnections(),
+            'embedding',
+          ),
+        embedder: createEmbeddingProvider,
+        agreement: async () =>
+          pastChatAgreement(await observeAppConfigFile(homeForSearch)),
+        clearAgreement: async (previous) => {
+          await context.configLoader.mutateAppConfig((current) =>
+            current.pastChatSearchDestination === previous
+              ? { pastChatSearchDestination: undefined }
+              : {},
+          );
+        },
+        chatIds: () =>
+          conversationIndexIds(
+            context.orchestrationService,
+            context.memoryAdapters,
+          ),
+        activity: () => context.orchestrationService.searchIndexActivity(),
+        onBattery: batteryCheck(),
+      })
+    : undefined;
+  const detachSearch: Array<(() => void) | undefined> = [];
+  if (automatic) {
+    const refresh = () => {
+      void automatic.refresh();
+    };
+    detachSearch.push(
+      context.configLoader.onLaunchabilityChange(refresh),
+      context.providerService.onLaunchabilityChange(refresh),
+      context.knowledgeStoreProvider.onRecordsChanged(() =>
+        automatic.invalidate(),
+      ),
+      context.orchestrationEventStore?.observeCommits({
+        threadDeleted: (id) => automatic.forget(id),
+      }),
+    );
+    automatic.start();
+  }
+  // Manual rebuilds use this same file even without the automatic worker.
+  registerConversationDeliveryShutdown(context.orchestrationService, {
+    name: 'knowledgeIndex',
+    stop: () => {
+      localIndex.stopRebuilds();
+      automatic?.stop();
+      for (const remove of detachSearch) remove?.();
+    },
+    idle: async () => {
+      try {
+        await automatic?.idle();
+      } finally {
+        localIndex.close();
+      }
+    },
+  });
   context.app.route(
     '/api/knowledge',
     createCrossProjectKnowledgeRoutes(
       context.knowledgeService,
-      context.storageAdapter,
+      {
+        listProjects: async (request) => {
+          const member = await memberCallerForRequest(request);
+          if (member?.kind === 'station' || member?.kind === 'none') return [];
+          const projects = await readableProjectsForRequest(request);
+          if (
+            !nativeDeviceProofAuthority?.resolveCurrent(request) &&
+            !isRuntimeRequestPrincipalCurrent(
+              request,
+              context.environmentSecurityService,
+            )
+          )
+            return [];
+          requestScopes.delete(request);
+          return projects.filter(({ id }) => inRecallScope(request, id));
+        },
+      },
       context.providerService,
+      automatic ? () => automatic.status() : undefined,
     ),
   );
-  // K3 index-management routes (rebuild/migrate) — explicit, user/CLI-triggered
-  // only, mounted alongside the cross-project knowledge routes above at the same
-  // `/api/knowledge` base (distinct sub-paths, no collision:
-  // `/index/rebuild`, `/migrate` vs. `/status`, `/search`).
-  const knowledgeIndexRegistry = new KnowledgeIndexAdapterRegistry();
-  const knowledgeIndexProvider = knowledgeIndexRegistry.get('sqlite-vec');
-  if (!knowledgeIndexProvider) {
-    throw new Error(
-      "KnowledgeIndexAdapterRegistry did not pre-register the built-in 'sqlite-vec' provider",
-    );
-  }
   // Every deleted chat leaves the index too, whatever deleted it.
   const leftInIndex = context.orchestrationEventStore?.chatsLeftInIndex;
   const chatsLeftInIndex =
@@ -17844,9 +17942,13 @@ export function configureRuntimeRoutes(
     });
     chatsLeftInIndex.soon();
   }
-  const forgetInKnowledge = (ids: readonly string[]) =>
-    chatsLeftInIndex?.forget(ids) ??
-    forgetChatsInIndex(knowledgeIndexProvider, ids);
+  const forgetInKnowledge = (ids: readonly string[]) => {
+    for (const id of ids) automatic?.forget(id);
+    return (
+      chatsLeftInIndex?.forget(ids) ??
+      forgetChatsInIndex(knowledgeIndexProvider, ids)
+    );
+  };
   const memoryDeletionCleanup = new MemoryDeletionCleanup({
     manager: memoryRootManager,
     review: memoryReview,
@@ -17857,6 +17959,7 @@ export function configureRuntimeRoutes(
   context.app.route(
     '/api/knowledge',
     createKnowledgeIndexRoutes({
+      automaticConversations: automatic,
       store: context.knowledgeStoreProvider,
       previewDisabledForRoot: (id) => !memoryEnabled() && isMemoryRootId(id),
       runAsIndexer: runAsKnowledgeIndexer,
@@ -17865,8 +17968,11 @@ export function configureRuntimeRoutes(
         mayUseKnowledgeRoot(request, root, 'edit'),
       // #2377 slice B: a station-control agent's hits follow its session
       // owner's access to each root. Every other caller is unchanged.
-      mayReadHitRoot: (request, root) =>
-        mayUseKnowledgeRoot(request, root, 'view'),
+      mayReadHitRoot: (request, root) => {
+        if (root.adapterId === CONVERSATION_STORE_ADAPTER_ID)
+          requestScopes.delete(request);
+        return mayUseKnowledgeRoot(request, root, 'view');
+      },
       guardReadResponse: guardKnowledgeReadResponse,
       scopedRecallEnabled,
       indexProvider: knowledgeIndexProvider,
@@ -18119,9 +18225,25 @@ export function configureRuntimeRoutes(
   context.app.route(
     '/api/knowledge',
     createNeo4jGraphRoutes({
+      beforeConversationSync: (connection) =>
+        graphCleanup?.remember(connection),
+      removeConversation: (id, connection) =>
+        graphCleanup?.remove(id, connection),
+      afterConversationSync: graphCleanup
+        ? async (connection) => {
+            if (
+              !(await context.knowledgeStoreProvider.getRoot(
+                CONVERSATION_ROOT_ID,
+              ))
+            )
+              graphCleanup.remove(undefined, connection);
+          }
+        : undefined,
       store: context.knowledgeStoreProvider,
       mayUseRoot: async (request, root, action) => {
         if (root.adapterId === MARKDOWN_FOLDER_ADAPTER_ID) return false;
+        if (root.id === CONVERSATION_ROOT_ID && graphCleanup?.waiting)
+          return false;
         const authority = projectMembershipAuthority(request);
         await authority.current();
         if (

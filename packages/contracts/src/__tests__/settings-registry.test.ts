@@ -69,19 +69,20 @@ describe('APP_SETTINGS_REGISTRY completeness', () => {
     ).toBe(false);
   });
 
-  test('the conversation-history Knowledge setting is user-facing and off by default', () => {
-    // Personal startup reads it to register root:conversations
-    // (conversation-root-bootstrap.ts), so it is an ordinary Settings row.
-    // Conversation history is personal: it must stay off until chosen.
-    const knowledgeStores = USER_FACING_APP_SETTINGS_REGISTRY.find(
-      (definition) => definition.key === 'knowledgeStores',
+  test('outside chat search has no default agreement', () => {
+    expect(
+      APP_SETTINGS_REGISTRY.find((entry) => entry.key === 'knowledgeStores')
+        ?.userFacing,
+    ).toBe(false);
+    const pastChatSearchDestination = USER_FACING_APP_SETTINGS_REGISTRY.find(
+      (definition) => definition.key === 'pastChatSearchDestination',
     );
-    expect(knowledgeStores).toBeDefined();
-    expect(knowledgeStores?.userFacing).toBeUndefined();
-    expect(knowledgeStores?.scope).toBe('station');
-    expect(knowledgeStores?.descriptor).toEqual({ kind: 'boolean' });
-    expect(knowledgeStores?.defaultValue).toBe(false);
-    expect(knowledgeStores?.label).not.toMatch(/preview/i);
+    expect(pastChatSearchDestination).toBeDefined();
+    expect(pastChatSearchDestination?.userFacing).toBeUndefined();
+    expect(pastChatSearchDestination?.scope).toBe('station');
+    expect(pastChatSearchDestination?.descriptor.kind).toBe('string');
+    expect(pastChatSearchDestination?.defaultValue).toBeUndefined();
+    expect(pastChatSearchDestination?.label).not.toMatch(/preview/i);
   });
 
   test('every registered key exists in schemas/app.schema.json', () => {
@@ -335,7 +336,6 @@ describe('APP_SETTINGS_REGISTRY completeness', () => {
         'defaultWorkspaceIsolation',
         // Confirmed against `KeepAwake.configure` (`!== false`): absent is on.
         'keepAwakeWhileAgentsWork',
-        'knowledgeStores',
         'lanDiscoveryEnabled',
         // #6048: confirmed against `LanListeners.configure` (`=== true`) —
         // absent is off.

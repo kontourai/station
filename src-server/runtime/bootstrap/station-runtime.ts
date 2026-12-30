@@ -6497,7 +6497,7 @@ export class StationRuntime {
             );
             this.usageAggregator = services.usageAggregator;
             // archive#1879: register the `conversation-store` K2 adapter and
-            // (flag-gated) ensure `root:conversations` — this is the earliest
+            // ensure `root:conversations` — this is the earliest
             // point `knowledgeStoreProvider`, `orchestrationService`,
             // `memoryAdapters`, and `configLoader` all exist together
             // (module doc's onCoreConfigReady/onRouteServicesReady ordering
@@ -6518,7 +6518,6 @@ export class StationRuntime {
                   owner,
                 ),
               projectHomeDir: this.configLoader.getProjectHomeDir(),
-              knowledgeStoresEnabled: this.appConfig?.knowledgeStores,
             });
           },
           onVoltAgentCreated: (voltAgent) => {
@@ -7237,6 +7236,7 @@ export class StationRuntime {
       acpBridge: this.acpBridge,
       knowledgeService: this.knowledgeService,
       knowledgeStoreProvider: this.knowledgeStoreProvider,
+      automaticKnowledgeIndex: true,
       resolveEmbeddingProvider: () =>
         resolveRuntimeEmbeddingProvider(this.providerService),
       voiceService: this.voiceService,

@@ -68,6 +68,8 @@ describe('settings utils', () => {
           completedAt: '2026-10-02T00:00:00.000Z',
         },
         newChatDefault: { agent: 'codex', reason: 'first-signed-in' },
+        knowledgeStores: true,
+        pastChatSearchDestination: 'a'.repeat(64),
         // Internal, runtime-derived — never in APP_SETTINGS_REGISTRY, must
         // never appear in an exported file.
         mcpUiFrameOrigin: 'http://127.0.0.1:1234',
@@ -88,7 +90,23 @@ describe('settings utils', () => {
       expect(payload.station).not.toHaveProperty('someUnknownField');
       expect(payload.station).not.toHaveProperty('firstRun');
       expect(payload.station).not.toHaveProperty('newChatDefault');
+      expect(payload.station).not.toHaveProperty('knowledgeStores');
+      expect(payload.station).not.toHaveProperty('pastChatSearchDestination');
       expect(payload.device).toEqual(deviceSettingsStore.getEnvelope());
+    });
+
+    test('an import cannot lift a saved opt-out or approve outside chat search', async () => {
+      const settings = {
+        region: 'us-east-1',
+        knowledgeStores: true,
+        pastChatSearchDestination: 'a'.repeat(64),
+      };
+      for (const value of [settings, { version: 2, station: settings }]) {
+        const { serverConfig } = await parseImportedSettingsFile(
+          jsonFile(value),
+        );
+        expect(serverConfig).toEqual({ region: 'us-east-1' });
+      }
     });
 
     test('v2 round-trip restores both the station config and the device envelope', async () => {

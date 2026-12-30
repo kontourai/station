@@ -10035,9 +10035,15 @@ export class OrchestrationService {
     query: string,
     authority: SessionReadScope,
     limit = 20,
+    distinctChats = false,
   ): ReturnType<SessionTranscriptReads['searchSessionMessages']> {
     this.initialize();
-    return this.transcriptReads.searchSessionMessages(query, authority, limit);
+    return this.transcriptReads.searchSessionMessages(
+      query,
+      authority,
+      limit,
+      distinctChats,
+    );
   }
 
   /** The message search is still adding what older answers say. */
@@ -22785,6 +22791,16 @@ export class OrchestrationService {
     return [...threadIds].filter((threadId) =>
       this.sessionExecutionCoordinator.hasActiveTurn(threadId),
     );
+  }
+
+  /** An unresolved question can keep a turn open overnight without
+   * occupying the model. */
+  searchIndexActivity(): 'idle' | 'busy' {
+    const active = this.listActiveTurnThreadIds();
+    if (!active.length) return 'idle';
+    const waiting =
+      this.options.eventStore?.listOpenRequestIdsByThreads(active);
+    return active.some((id) => !waiting?.get(id)?.length) ? 'busy' : 'idle';
   }
 
   /**

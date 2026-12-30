@@ -191,6 +191,10 @@ In **Files → Folder and repositories → Learning review**, choose an exact st
 record from a done Task, or a rated response whose canonical turn belongs to
 this Project. Edit the candidate's wording and expected effect, inspect its
 supporting and conflicting evidence, then submit an evaluation and decision.
+Expand an approved or rejected proposal to read **Decision reason** when
+the reviewer recorded one. Only the operator can see it. Publishing a lesson
+keeps the reason private.
+
 Knowledge Kit owns the revisioned lifecycle through its published API. Station
 stores no parallel candidate index or activation state.
 
@@ -344,8 +348,9 @@ or causal cost savings. Those remain separate acceptance observations.
 390/1440 light/dark examples. The learning comparisons show access granted →
 read refused in the same captured component, with synthetic owner data. They do
 not establish a live account, installed app or causal savings result. The
-learning comparisons show the current dialogs, with the formatted source time,
-the shared dialog layout and the **Review proposal** step.
+learning comparisons show the earlier review layout, including the formatted
+source time and **Review proposal** step. They predate the decision reason
+in the expanded proposal.
 Use them to compare access states. The compaction and usage examples show
 an earlier layout. Automatic compaction now uses a switch, and token and cost
 rows appear under **Tokens & costs**.

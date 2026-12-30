@@ -112,7 +112,15 @@ export interface ConversationSessionReader {
   listSessionReadModel(
     authority: SessionReadScope,
     options: { purpose: 'conversation-store' },
-  ): Promise<Array<{ threadId: string; assignedAgentSlug?: string }>>;
+  ): Promise<
+    Array<{ threadId: string; assignedAgentSlug?: string; updatedAt?: string }>
+  >;
+  searchSessionMessages?(
+    query: string,
+    authority: SessionReadScope,
+    limit: number,
+    distinctChats?: boolean,
+  ): { conversationId: string }[];
   sessionQueries: SessionQueryModule;
   /**
    * A cheap readability decision for a conversation id (the session
@@ -394,7 +402,16 @@ async function allConversationRecords(
     conversationStoreReadOps.add(1, { op: 'list', leg: 'session' });
   const byId = new Map<string, KitRecord>();
   for (const record of fileRecords) byId.set(record.id, record);
-  for (const record of sessionRecords) byId.set(record.id, record);
+  for (const record of sessionRecords) {
+    // Apply the same whole-chat rule as an exact read, after all awaits.
+    // An inaccessible session also shadows any same-id file record.
+    if (
+      authority &&
+      deps.sessionReader.canReadConversation?.(record.id, authority) === false
+    )
+      byId.delete(record.id);
+    else byId.set(record.id, record);
+  }
   return [...byId.values()].filter(
     (record) => !heldFromRequest(deps, record.id),
   );
@@ -425,7 +442,15 @@ async function getConversationRecord(
   if (outcome.status === 'unavailable') {
     throw new Error('Conversation session query is unavailable.');
   }
+  if (heldFromRequest(deps, id)) return null;
   if (outcome.status === 'found') {
+    // A single thread can be visible while another part of the same
+    // conversation is withheld. Search follows the whole chat's read rule.
+    if (
+      authority &&
+      deps.sessionReader.canReadConversation?.(id, authority) === false
+    )
+      return null;
     conversationStoreReadOps.add(1, { op: 'get', leg: 'session' });
     return toKitRecord({
       id: outcome.conversation.id,
@@ -455,6 +480,11 @@ async function getConversationRecord(
       conversation.userId,
       conversation.id,
     );
+    if (
+      heldFromRequest(deps, id) ||
+      !canReadFileConversation(deps, authority, conversation.userId)
+    )
+      return null;
     conversationStoreReadOps.add(1, { op: 'get', leg: 'file' });
     return toKitRecord({
       id: conversation.id,
@@ -476,6 +506,29 @@ function rejectMutation(op: string): never {
   throw new ReadOnlyStoreError(op);
 }
 
+// The worker needs identifiers before it needs bodies. Read one transcript
+// at a time, as the Station indexer, and resolve it again before publication.
+export async function conversationIndexIds(
+  sessions: Pick<ConversationSessionReader, 'listSessionReadModel'>,
+  files: Map<string, ConversationFileStoreReader>,
+) {
+  const ids = new Map<string, string | undefined>();
+  const rows = await sessions.listSessionReadModel(
+    INTERNAL_SESSION_READ_SCOPE,
+    { purpose: 'conversation-store' },
+  );
+  for (const row of rows)
+    if (row.assignedAgentSlug !== undefined)
+      ids.set(row.threadId, row.updatedAt);
+  for (const [slug, adapter] of files) {
+    for (const chat of await adapter.getConversations(slug))
+      if (!ids.has(chat.id)) ids.set(chat.id, chat.updatedAt);
+  }
+  return new Map(
+    [...ids].sort((a, b) => (b[1] ?? '').localeCompare(a[1] ?? '')),
+  );
+}
+
 class ConversationStoreAdapter implements KnowledgeStoreAdapter {
   constructor(private readonly deps: ConversationStoreAdapterDeps) {}
 
@@ -487,9 +540,6 @@ class ConversationStoreAdapter implements KnowledgeStoreAdapter {
    *
    * This is an AUTHORIZATION answer, not `get(id) !== null`. It differs from
    * `get` in these cases, each in a safe direction:
-   * - a conversation whose lineage spans several sessions is readable only
-   *   when every linked session is (`get` reads the one thread): may HIDE a
-   *   node `get` would return;
    * - a session `get` cannot project (no session row any more, or no
    *   assigned agent) but whose recorded owner the caller may read: may SHOW
    *   such a node, and only to a caller already entitled to that session;
@@ -597,6 +647,63 @@ class ConversationStoreAdapter implements KnowledgeStoreAdapter {
     // record is a leaf. Constant, no OTel: this is a cheap, always-empty stub,
     // not a real read against either leg.
     return { forward: [], reverse: [] };
+  }
+
+  // Read a bounded batch as the current caller. Never cache one person's
+  // transcripts or authorization decisions for the next search.
+  async readRecordBatch(limit: number, signal?: AbortSignal, query?: string) {
+    const authority = readAuthority(this.deps);
+    const ids = new Set<string>();
+    // Use the owner-scoped message index for candidates only. Resolve each
+    // result again under the current caller, including the held-chat filter.
+    let capped = false;
+    if (
+      authority &&
+      isSessionReadAuthority(authority) &&
+      query &&
+      this.deps.sessionReader.searchSessionMessages
+    ) {
+      const matches = this.deps.sessionReader.searchSessionMessages(
+        query,
+        authority,
+        20,
+        true,
+      );
+      capped = matches.length === 20;
+      for (const row of matches) ids.add(row.conversationId);
+    } else if (authority) {
+      const sessions = await this.deps.sessionReader.listSessionReadModel(
+        authority,
+        { purpose: 'conversation-store' },
+      );
+      for (const row of sessions) {
+        if (row.assignedAgentSlug !== undefined) ids.add(row.threadId);
+        if (ids.size > limit) break;
+      }
+    }
+    if (!isHostedScope(authority) && ids.size <= limit) {
+      for (const [slug, adapter] of this.deps.fileStores) {
+        for (const chat of await adapter.getConversations(slug)) {
+          if (canReadFileConversation(this.deps, authority, chat.userId))
+            ids.add(chat.id);
+          if (ids.size > limit) break;
+        }
+        if (ids.size > limit) break;
+      }
+    }
+    const records: KitRecord[] = [];
+    for (const id of [...ids].slice(0, limit)) {
+      signal?.throwIfAborted();
+      const record = await this.get(id);
+      if (record) records.push(record);
+    }
+    return {
+      records: records.filter(
+        (record) => !heldFromRequest(this.deps, record.id),
+      ),
+      examined: Math.min(ids.size, limit),
+      hasMore: capped || ids.size > limit,
+    };
   }
 
   async listByCategory(

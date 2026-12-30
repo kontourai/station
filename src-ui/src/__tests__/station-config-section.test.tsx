@@ -78,7 +78,7 @@ const KEYS_THE_DISSOLVED_CARD_RENDERED = [
   'terminalHistoryEnabled',
   // Past conversations in Knowledge, in the Your knowledge card; it was
   // a hidden setting until then.
-  'knowledgeStores',
+  'pastChatSearchDestination',
   // Agents asking in chat to read the server logs (was a Feature Preview).
   'chatServerLogApproval',
 ] as const;

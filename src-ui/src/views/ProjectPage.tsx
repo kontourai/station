@@ -468,7 +468,6 @@ function ProjectOperatorPage({
                       ])}
                       slug={slug}
                       projectId={project.id}
-                      projectWorkingDirectory={project.workingDirectory}
                       docs={docs}
                       docsError={docsError}
                       docsFailure={docsFailure}

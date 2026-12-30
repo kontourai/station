@@ -480,6 +480,30 @@ describe('KnowledgeConnectionView (customize-14)', () => {
     expect(screen.queryByLabelText('Data directory')).toBeNull();
   });
 
+  it('waits for the index store and never substitutes a different saved connection', () => {
+    connectionsQueryData = [{ ...builtInStore, id: 'other-store' }];
+    knowledgeStatusQueryState = { isLoading: true };
+    const { rerender } = render(<KnowledgeConnectionView />);
+    fireEvent.click(screen.getByRole('button', { name: /^Advanced/ }));
+    expect(
+      screen.getByRole('status', { name: 'Loading index storage' }),
+    ).toBeTruthy();
+    expect(screen.queryByLabelText('Data directory')).toBeNull();
+
+    knowledgeStatusQueryState = { isError: true };
+    rerender(<KnowledgeConnectionView />);
+    expect(screen.getByText("Couldn't load index storage")).toBeTruthy();
+    expect(screen.queryByLabelText('Data directory')).toBeNull();
+
+    knowledgeStatusQueryState = searchOnStatus();
+    rerender(<KnowledgeConnectionView />);
+    expect(screen.getByText('Station built-in')).toBeTruthy();
+    expect(screen.queryByLabelText('Data directory')).toBeNull();
+    expect(
+      screen.queryByRole('button', { name: 'Test connection' }),
+    ).toBeNull();
+  });
+
   it('a dirty data-directory edit intercepts navigation with the discard confirmation instead of silently navigating away', () => {
     connectionsQueryData = [ollamaEmbedding, builtInStore];
     knowledgeStatusQueryState = searchOnStatus();

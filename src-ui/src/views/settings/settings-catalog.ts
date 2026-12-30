@@ -1250,8 +1250,8 @@ const SETTINGS_CATALOG_SOURCE = [
     id: 'knowledge-conversation-history',
     title: 'Past conversations in Knowledge',
     section: 'knowledge',
-    keywords: ['chat history', 'search', 'root:conversations'],
-    configKeys: ['knowledgeStores'],
+    keywords: ['knowledge', 'chat history', 'search', 'root:conversations'],
+    configKeys: ['pastChatSearchDestination'],
   },
   // ── About ── appended last so earlier rows keep their order.
   {

@@ -1,9 +1,16 @@
+import type { ProjectMetadata } from '@kontourai/station-contracts/project';
 import { Hono } from 'hono';
 import { ProjectNotFoundError } from '../../domain/project-file-transactions.js';
-import type { IStorageAdapter } from '../../domain/storage-adapter.js';
+import {
+  runsOnThisComputer,
+  searchDestination,
+  searchDestinationLabel,
+} from '../../knowledge-index/search-destination.js';
+import { isOperatorInPersonNotAgent } from '../../security/coding-authority.js';
 import { findUsableCapabilityConnection } from '../../services/connections/capability-connection.js';
 import type { ProviderService } from '../../services/connections/provider-service.js';
 import type { KnowledgeService } from '../../services/knowledge/knowledge-service.js';
+import { guardProjectResponse } from '../../services/projects/project-response-guard.js';
 import {
   errorMessage,
   getBody,
@@ -19,12 +26,44 @@ function unlessGone<T>(read: Promise<T[]>): Promise<T[]> {
   });
 }
 
+export { runsOnThisComputer } from '../../knowledge-index/search-destination.js';
+
+type ReadableProject = Pick<ProjectMetadata, 'id' | 'slug' | 'name'>;
+
 export function createCrossProjectKnowledgeRoutes(
   knowledgeService: KnowledgeService,
-  storageAdapter: IStorageAdapter,
+  projectsForCaller: {
+    listProjects(
+      request: Request,
+    ): ReadableProject[] | Promise<ReadableProject[]>;
+  },
   providerService: ProviderService,
+  automaticStatus?: () => {
+    notice?: string;
+    added?: number;
+    paused?: boolean;
+    enabled: boolean;
+  },
 ) {
   const app = new Hono();
+  const snapshot = async (request: Request) =>
+    (await projectsForCaller.listProjects(request)).map(
+      ({ id, slug, name }) => ({ id, slug, name }),
+    );
+  // Both the aggregate and a single result can disclose a Project. Keep
+  // the ID and slug together across document reads and response delivery.
+  const guard = (
+    request: Request,
+    expected: ReadableProject[],
+    response: Response,
+  ) =>
+    guardProjectResponse(response, async () => {
+      const current = await projectsForCaller.listProjects(request);
+      const ids = new Map(current.map(({ slug, id }) => [slug, id]));
+      return expected.every(
+        ({ slug, id }) => ids.has(slug) && ids.get(slug) === id,
+      );
+    });
 
   app.get('/status', async (c) => {
     try {
@@ -36,7 +75,14 @@ export function createCrossProjectKnowledgeRoutes(
       const embeddingConn =
         findUsableCapabilityConnection(connections, 'embedding') ?? null;
 
-      const projects = storageAdapter.listProjects();
+      // Bind the description and the agreement to the same snapshot, before
+      // document reads yield to a possible provider change.
+      const automaticSearch = automaticStatus && {
+        ...automaticStatus(),
+        destination: searchDestination(embeddingConn ?? undefined),
+        canChange: isOperatorInPersonNotAgent(c.req.raw),
+      };
+      const projects = await snapshot(c.req.raw);
       let totalDocuments = 0;
       let totalChunks = 0;
       // Projects that hold at least one indexed file, and the most recent
@@ -61,35 +107,42 @@ export function createCrossProjectKnowledgeRoutes(
         }
       }
 
-      return c.json({
-        success: true,
-        data: {
-          vectorDb: vectorDbConn
-            ? {
-                id: vectorDbConn.id,
-                name: vectorDbConn.name,
-                type: vectorDbConn.type,
-                enabled: vectorDbConn.enabled,
-              }
-            : null,
-          embedding: embeddingConn
-            ? {
-                id: embeddingConn.id,
-                name: embeddingConn.name,
-                type: embeddingConn.type,
-                enabled: embeddingConn.enabled,
-              }
-            : null,
-          stats: {
-            totalDocuments,
-            totalChunks,
-            projectCount: projects.length,
-            indexedProjectCount,
-            lastIndexedAt: lastIndexed?.at_iso ?? null,
-            lastIndexedProjectName: lastIndexed?.name ?? null,
+      return guard(
+        c.req.raw,
+        projects,
+        c.json({
+          success: true,
+          data: {
+            ...(automaticSearch && { automaticSearch }),
+            vectorDb: vectorDbConn
+              ? {
+                  id: vectorDbConn.id,
+                  name: vectorDbConn.name,
+                  type: vectorDbConn.type,
+                  enabled: vectorDbConn.enabled,
+                }
+              : null,
+            embedding: embeddingConn
+              ? {
+                  id: embeddingConn.id,
+                  name: embeddingConn.name,
+                  type: embeddingConn.type,
+                  enabled: embeddingConn.enabled,
+                  runsHere: runsOnThisComputer(embeddingConn),
+                  destinationLabel: searchDestinationLabel(embeddingConn),
+                }
+              : null,
+            stats: {
+              totalDocuments,
+              totalChunks,
+              projectCount: projects.length,
+              indexedProjectCount,
+              lastIndexedAt: lastIndexed?.at_iso ?? null,
+              lastIndexedProjectName: lastIndexed?.name ?? null,
+            },
           },
-        },
-      });
+        }),
+      );
     } catch (error: unknown) {
       return c.json({ success: false, error: errorMessage(error) }, 500);
     }
@@ -98,7 +151,7 @@ export function createCrossProjectKnowledgeRoutes(
   app.post('/search', validate(knowledgeSearchSchema), async (c) => {
     try {
       const { query, topK = 5, namespace } = getBody(c);
-      const projects = storageAdapter.listProjects();
+      const projects = await snapshot(c.req.raw);
       const allResults: Array<{ projectSlug: string; results: any[] }> = [];
 
       for (const project of projects) {
@@ -115,7 +168,11 @@ export function createCrossProjectKnowledgeRoutes(
         }
       }
 
-      return c.json({ success: true, data: allResults });
+      return guard(
+        c.req.raw,
+        projects,
+        c.json({ success: true, data: allResults }),
+      );
     } catch (error: unknown) {
       return c.json({ success: false, error: errorMessage(error) }, 500);
     }

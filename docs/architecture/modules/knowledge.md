@@ -214,6 +214,15 @@ store and embedder for a rebuild. Runtime composition selects this built-in inde
 the store/index routes; the older `KnowledgeService` has a different,
 configured-provider interface.
 
+On personal Stations, [AutomaticIndex](../../../src-server/knowledge-index/automatic-index.ts)
+updates the read-only conversation root separately from manual rebuilds.
+A saved refusal blocks even local Knowledge search of past chats. Otherwise
+word search needs no model, and an outside model needs the owner’s agreement
+for the current [destination](../../../src-server/knowledge-index/search-destination.ts).
+A change of permission invalidates pending chat searches even if permission
+returns before delivery. The [conversation index tests](../../../src-server/knowledge-index/__tests__/conversation-root-index.test.ts)
+cover refusal, withdrawal and renewed access.
+
 **Current behavior and limits.** One SQLite table contains partitions keyed by root ID.
 A rebuild reads and embeds source records before deleting that root's rows. Embedding
 failure therefore leaves the old partition intact, but a later write failure can leave
@@ -382,7 +391,10 @@ versions and Project access, and supplies approved active revisions to both Task
 brief consumers. Station retains no parallel lifecycle index.
 
 [Project routes](../../../src-server/routes/projects/learning-review-routes.ts)
-require the operator for review and mutation. The published reader also
+require the operator for review and mutation. Only the selected review read
+includes a recorded approval or rejection reason with a matching decision
+receipt. The Project list, comparisons and Task briefs omit that text.
+The published reader also
 admits a current Project member with source Task access. A `project-lesson`
 target binds publication to the proposal digest. The reader checks the active
 revision again before releasing bytes and returns only reviewed wording,

@@ -107,6 +107,8 @@ export type LearningReviewDecision =
       /** Owner decision receipt; transport acknowledgement is not enough. */
       readonly receiptRef: LearningReviewOwnerRef;
       readonly decidedAt: string;
+      /** Recorded reviewer text on the operator's selected detail, if supplied. */
+      readonly rationale?: string;
     };
 
 export interface LearningReviewContributionDisclosure {

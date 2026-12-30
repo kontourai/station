@@ -411,7 +411,12 @@
     },
     "knowledgeStores": {
       "type": "boolean",
-      "description": "Register the K2 KnowledgeStoreProvider seam alongside the namespace-based knowledge path. Default off."
+      "description": "A saved false keeps past chats out of search. A saved true does not authorize an outside model."
+    },
+    "pastChatSearchDestination": {
+      "type": "string",
+      "maxLength": 64,
+      "description": "Agreement for the current outside search destination"
     },
     "workspaceCheckpoints": {
       "type": "boolean",

@@ -3313,12 +3313,7 @@
       "bespoke-action:\"project-page__add-btn project-page__add-btn--primary\"": 1,
       "inserted-notice:ErrorState": 2
     },
-    "src-ui/src/views/project-page/ProjectKnowledgeScanModal.tsx": {
-      "bespoke-action:\"project-page__add-btn project-page__add-btn--primary\"": 1,
-      "inserted-notice:ErrorState": 1
-    },
     "src-ui/src/views/project-page/ProjectKnowledgeSection.tsx": {
-      "bespoke-action:\"project-page__add-btn project-page__add-btn--danger\"": 1,
       "inserted-notice:ErrorState": 3,
       "loose-message:p": 1
     },

@@ -20,6 +20,7 @@ import {
   bedrockStrandsCredentials,
 } from '../../providers/llm/bedrock-credentials.js';
 import { resolveBedrockRegion } from '../../providers/llm/bedrock-region.js';
+import { observeLocalAnswers } from '../../providers/llm/local-model-activity.js';
 import {
   type ModelConnectionFailover,
   wrapModelConnectionFailover,
@@ -158,7 +159,7 @@ function buildRawAiSdkLanguageModel(opts: AiSdkModelOptions): LanguageModelV3 {
     case 'openai-compat':
     case 'ollama': {
       const baseURL = normalizeOpenAICompatibleBaseUrl(opts.type, baseUrl);
-      return createOpenAICompatible({
+      const model = createOpenAICompatible({
         name: opts.type || 'openai-compatible',
         baseURL,
         // Ollama ONLY: ask for `stream_options: { include_usage: true }`
@@ -174,6 +175,7 @@ function buildRawAiSdkLanguageModel(opts: AiSdkModelOptions): LanguageModelV3 {
         ...(apiKey ? { apiKey } : {}),
         ...(fetchOverride ? { fetch: fetchOverride } : {}),
       }).chatModel(opts.modelId);
+      return observeLocalAnswers(model, baseURL);
     }
     case 'anthropic': {
       return createAnthropic({

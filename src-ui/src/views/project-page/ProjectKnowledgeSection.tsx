@@ -2,12 +2,10 @@ import {
   StationHttpError,
   updateKnowledgeNamespace,
   uploadKnowledge,
-  useGlobalKnowledgeStatusQuery,
   useKnowledgeBulkDeleteMutation,
   useKnowledgeDeleteMutation,
   useKnowledgeDocContentQuery,
   useKnowledgeSaveMutation,
-  useKnowledgeScanMutation,
   useKnowledgeUpdateMutation,
   useMigratePreIndexKnowledgeMutation,
 } from '@kontourai/station-sdk';
@@ -17,7 +15,6 @@ import { ActionRow } from '../../components/ActionRow';
 import { Button } from '../../components/Button';
 import {
   AttachmentGlyph,
-  CheckGlyph,
   FolderGlyph,
   TimeGlyph,
 } from '../../components/icons/Glyph';
@@ -29,17 +26,12 @@ import {
 } from '../../components/state';
 import { useUnsavedGuard } from '../../hooks/useUnsavedGuard';
 import { plural } from '../../utils/plural';
-import {
-  type KnowledgeScanResult,
-  knowledgeScanResultText,
-} from '../project-settings/utils';
 import { ProjectKnowledgeDocGroup } from './ProjectKnowledgeDocGroup';
 import {
   ProjectKnowledgeNamespaceConfig,
   type StorageSettings,
 } from './ProjectKnowledgeNamespaceConfig';
 import { ProjectKnowledgeRulesEditor } from './ProjectKnowledgeRulesEditor';
-import { ProjectKnowledgeScanModal } from './ProjectKnowledgeScanModal';
 import { ProjectKnowledgeStores } from './ProjectKnowledgeStores';
 import { ProjectKnowledgeViewerModal } from './ProjectKnowledgeViewerModal';
 import type {
@@ -47,16 +39,11 @@ import type {
   KnowledgeNamespace,
   KnowledgeStatusSummary,
 } from './types';
-import {
-  buildKnowledgeScanOptions,
-  splitKnowledgeDocs,
-  timeAgo,
-} from './utils';
+import { splitKnowledgeDocs, timeAgo } from './utils';
 
 export function ProjectKnowledgeSection({
   slug,
   projectId,
-  projectWorkingDirectory,
   docs,
   docsError = false,
   docsFailure,
@@ -66,7 +53,6 @@ export function ProjectKnowledgeSection({
 }: {
   slug: string;
   projectId?: string;
-  projectWorkingDirectory?: string;
   docs: DocMeta[];
   docsError?: boolean;
   docsFailure?: unknown;
@@ -87,12 +73,6 @@ export function ProjectKnowledgeSection({
     Array<{ filename: string; error: unknown }>
   >([]);
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const [showScanDialog, setShowScanDialog] = useState(false);
-  const [scanInclude, setScanInclude] = useState('');
-  const [scanExclude, setScanExclude] = useState('');
-  const [scanResult, setScanResult] = useState<KnowledgeScanResult | null>(
-    null,
-  );
   const [selectedDocs, setSelectedDocs] = useState<Set<string>>(new Set());
   const [dirOpen, setDirOpen] = useState(true);
   const [uploadOpen, setUploadOpen] = useState(true);
@@ -147,9 +127,7 @@ export function ProjectKnowledgeSection({
   );
   const deleteMutation = useKnowledgeDeleteMutation(slug);
   const bulkDeleteMutation = useKnowledgeBulkDeleteMutation(slug);
-  const scanMutation = useKnowledgeScanMutation(slug);
   const migrate = useMigratePreIndexKnowledgeMutation();
-  const searchStatus = useGlobalKnowledgeStatusQuery();
 
   const { filteredDocs, dirDocs, uploadDocs } = splitKnowledgeDocs(
     docsError ? [] : docs,
@@ -235,16 +213,6 @@ export function ProjectKnowledgeSection({
     }
   }
 
-  function handleScan() {
-    setScanResult(null);
-    scanMutation.mutate(buildKnowledgeScanOptions(scanInclude, scanExclude), {
-      onSuccess: (data: any) => {
-        setScanResult(data);
-        setShowScanDialog(false);
-      },
-    });
-  }
-
   const removing = deleteMutation.isPending || bulkDeleteMutation.isPending;
   const removalError = deleteMutation.error ?? bulkDeleteMutation.error;
   const visibleFiles = new Map(
@@ -311,43 +279,25 @@ export function ProjectKnowledgeSection({
 
   return (
     <div className="project-page__knowledge">
-      <div className="project-page__knowledge-header">
-        <div className="project-page__knowledge-title-row">
-          <div className="project-page__knowledge-actions">
-            {selection.length > 0 && (
-              <button
-                type="button"
-                className="project-page__add-btn project-page__add-btn--danger"
-                onClick={() => setPendingRemoval(selection)}
-                disabled={removing || savingRules || storage.isPending}
-              >
-                {`Remove ${selection.length}`}
-              </button>
-            )}
-            {projectWorkingDirectory && (
-              <button
-                type="button"
-                className="project-page__add-btn"
-                onClick={() => {
-                  scanMutation.reset();
-                  setShowScanDialog(true);
-                }}
-                disabled={scanMutation.isPending}
-              >
-                {scanMutation.isPending ? '⟳ Scanning…' : 'Index directory'}
-              </button>
-            )}
-          </div>
+      {selection.length > 0 && (
+        <div className="project-page__knowledge-actions">
+          <Button
+            variant="danger"
+            onClick={() => setPendingRemoval(selection)}
+            disabled={removing || savingRules || storage.isPending}
+          >
+            {`Remove ${selection.length}`}
+          </Button>
         </div>
-        {knowledgeStatus && knowledgeStatus.totalChunks > 0 && (
-          <div className="project-page__knowledge-stats">
-            {plural(knowledgeStatus.documentCount, 'document')} ·{' '}
-            {plural(knowledgeStatus.totalChunks, 'chunk')}
-            {knowledgeStatus.lastIndexed &&
-              ` · updated ${timeAgo(knowledgeStatus.lastIndexed)}`}
-          </div>
-        )}
-      </div>
+      )}
+      {knowledgeStatus && knowledgeStatus.totalChunks > 0 && (
+        <div className="project-page__knowledge-stats">
+          {plural(knowledgeStatus.documentCount, 'document')} ·{' '}
+          {plural(knowledgeStatus.totalChunks, 'chunk')}
+          {knowledgeStatus.lastIndexed &&
+            ` · updated ${timeAgo(knowledgeStatus.lastIndexed)}`}
+        </div>
+      )}
 
       <ProjectKnowledgeStores slug={slug} projectId={projectId} />
       {!docsError && docs.length > 0 && (
@@ -492,15 +442,9 @@ export function ProjectKnowledgeSection({
         />
       )}
 
-      {scanResult && (
-        <div className="project-page__scan-result">
-          <CheckGlyph /> {knowledgeScanResultText(scanResult)}
-        </div>
-      )}
-
       {dirDocs.length > 0 && (
         <ProjectKnowledgeDocGroup
-          title="Directory Index"
+          title="Previously indexed files"
           icon={<FolderGlyph />}
           docs={dirDocs}
           open={dirOpen}
@@ -509,7 +453,7 @@ export function ProjectKnowledgeSection({
           onToggleAll={() => toggleAllInGroup(dirDocs)}
           headerMeta={
             <div className="project-page__doc-group-meta">
-              From: {projectWorkingDirectory}
+              Saved from a directory scan.
             </div>
           }
           onToggleDoc={toggleDoc}
@@ -621,21 +565,6 @@ export function ProjectKnowledgeSection({
         onConfirm={confirmRemoval}
         onCancel={closeRemoval}
       />
-
-      {showScanDialog && (
-        <ProjectKnowledgeScanModal
-          projectWorkingDirectory={projectWorkingDirectory}
-          searchOn={Boolean(searchStatus.data?.embedding?.enabled)}
-          scanInclude={scanInclude}
-          scanExclude={scanExclude}
-          scanning={scanMutation.isPending}
-          scanFailure={scanMutation.error}
-          onClose={() => setShowScanDialog(false)}
-          onScan={handleScan}
-          onScanIncludeChange={setScanInclude}
-          onScanExcludeChange={setScanExclude}
-        />
-      )}
     </div>
   );
 }

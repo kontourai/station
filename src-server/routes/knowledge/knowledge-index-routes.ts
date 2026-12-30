@@ -29,6 +29,7 @@ import { knowledgeEmbeddingIdentity } from '../../knowledge-index/embedding-iden
 import { RebuildInProgressError } from '../../knowledge-index/inflight-guard.js';
 import { migratePreIndexKnowledge } from '../../knowledge-index/migrate-pre-index-knowledge.js';
 import { isSafePathSegment } from '../../knowledge-index/path-safety.js';
+import { CONVERSATION_ROOT_ID } from '../../knowledge-store/adapters/conversation-store.js';
 import {
   knowledgeRootReadKind,
   SESSION_BACKED_BUILD_FORBIDDEN_ERROR,
@@ -59,6 +60,8 @@ interface KnowledgeIndexRouteDeps {
   dataDir: string;
   /** Resolved fresh on every request — see module doc. */
   getEmbedder: () => IEmbeddingProvider | null;
+  /** The automatic path binds every outgoing chunk to live consent. */
+  automaticConversations?: { captureSearchPermission(): () => boolean };
   /**
    * Runs index building (rebuild, migration) as the Station's own background
    * reader, never as the caller. The index is shared: rebuilding a
@@ -93,6 +96,7 @@ interface KnowledgeIndexRouteDeps {
     request: Request,
     roots: readonly KnowledgeStoreRoot[],
     response: Response,
+    chatPermission?: () => boolean,
   ) => Promise<Response>;
 }
 
@@ -238,6 +242,17 @@ export function createKnowledgeIndexRoutes(deps: KnowledgeIndexRouteDeps) {
             { success: false, error: SESSION_BACKED_BUILD_FORBIDDEN_ERROR },
             403,
           );
+        if (
+          deps.automaticConversations &&
+          (kind === 'session-backed' || rootId === CONVERSATION_ROOT_ID)
+        ) {
+          if (requestedRootId)
+            return c.json(
+              { success: false, error: 'Past chats update automatically.' },
+              409,
+            );
+          continue;
+        }
         if (kind === 'author-private') {
           const root = await deps.store.getRoot(rootId);
           if (
@@ -455,6 +470,10 @@ export function createKnowledgeIndexRoutes(deps: KnowledgeIndexRouteDeps) {
       if (rootIds?.some((id) => deps.previewDisabledForRoot?.(id)))
         return c.json(MEMORY_PREVIEW_DISABLED, 404);
       const scoped = deps.scopedRecallEnabled?.() === true;
+      const chatPermission =
+        deps.automaticConversations?.captureSearchPermission();
+      const directWithoutModel =
+        deps.automaticConversations && !deps.getEmbedder();
       const local = body.localRegistrationId !== undefined;
       const requestedHybrid = Array.isArray(body.indexedRegistrationId);
       const indexed =
@@ -514,11 +533,27 @@ export function createKnowledgeIndexRoutes(deps: KnowledgeIndexRouteDeps) {
           },
         });
       if (rootIds?.length === 0) return emptySearch();
-      let embedder = scoped ? null : deps.getEmbedder();
+      const selectReadableRoots = scoped || !!deps.automaticConversations;
+      let embedder = selectReadableRoots ? null : deps.getEmbedder();
       let folders: KnowledgeStoreRoot[] = [];
       const query = body.query;
       const rootReadable = new Map<string, boolean>();
       const visibleRoots = new Map<string, KnowledgeStoreRoot>();
+      const chatGrantEnded = () =>
+        visibleRoots.has(CONVERSATION_ROOT_ID) &&
+        chatPermission &&
+        !chatPermission();
+      const deliver = (response: Response) =>
+        deps.guardReadResponse
+          ? deps.guardReadResponse(
+              c.req.raw,
+              [...visibleRoots.values()],
+              response,
+              visibleRoots.has(CONVERSATION_ROOT_ID)
+                ? chatPermission
+                : undefined,
+            )
+          : response;
       const mayReadRoot = async (rootId: string): Promise<boolean> => {
         if (scoped) {
           const root = visibleRoots.get(rootId);
@@ -539,7 +574,7 @@ export function createKnowledgeIndexRoutes(deps: KnowledgeIndexRouteDeps) {
         return readable;
       };
 
-      if (!scoped && embedder && rootIds?.length) {
+      if (!selectReadableRoots && embedder && rootIds?.length) {
         // A client can retain a folder selection across preview changes.
         // Treat disabled folders exactly like absent roots, without sending
         // a folder-only query to the model or widening it to the whole index.
@@ -568,9 +603,10 @@ export function createKnowledgeIndexRoutes(deps: KnowledgeIndexRouteDeps) {
           topK,
           c.req.raw.signal,
         ).catch(() => null);
+        if (chatGrantEnded()) return emptySearch();
         if (
           !result ||
-          !deps.scopedRecallEnabled?.() ||
+          (scoped && !deps.scopedRecallEnabled?.()) ||
           ((folders.length || pinned) &&
             roots.length === result.index.skippedRoots.length)
         )
@@ -586,13 +622,17 @@ export function createKnowledgeIndexRoutes(deps: KnowledgeIndexRouteDeps) {
           data: result.data,
           index: { ...result.index, ...report },
         });
-        return deps.guardReadResponse
-          ? deps.guardReadResponse(c.req.raw, roots, response)
-          : response;
+        return deliver(response);
       };
-      if (scoped) {
+      if (selectReadableRoots) {
         const requested = rootIds ? new Set(rootIds) : undefined;
         for (const root of await deps.store.listRoots()) {
+          if (
+            !scoped &&
+            ((directWithoutModel && !canReadDirectly(root)) ||
+              root.adapterId === MARKDOWN_FOLDER_ADAPTER_ID)
+          )
+            continue;
           if (requested && !requested.has(root.id)) continue;
           if (deps.previewDisabledForRoot?.(root.id)) continue;
           if (
@@ -633,7 +673,9 @@ export function createKnowledgeIndexRoutes(deps: KnowledgeIndexRouteDeps) {
           .map((root) => root.id);
         // sqlite-vec treats an empty root list as an unfiltered search. Never
         // send a folder-only query to the embedding connection.
-        if (!local && rootIds.length) embedder = deps.getEmbedder();
+        if (!rootIds.length && !scoped) return emptySearch();
+        if (!local && !directWithoutModel && rootIds.length)
+          embedder = deps.getEmbedder();
         if (indexed && !embedder)
           return c.json(
             {
@@ -677,13 +719,7 @@ export function createKnowledgeIndexRoutes(deps: KnowledgeIndexRouteDeps) {
             scanLimitReached: false,
           },
         });
-        return deps.guardReadResponse
-          ? deps.guardReadResponse(
-              c.req.raw,
-              [...visibleRoots.values()],
-              response,
-            )
-          : response;
+        return deliver(response);
       }
       const embeddingIdentity = knowledgeEmbeddingIdentity(embedder);
       const staleRoots: KnowledgeSearchIndexReport['staleRoots'] = [];
@@ -715,6 +751,24 @@ export function createKnowledgeIndexRoutes(deps: KnowledgeIndexRouteDeps) {
       )
         return direct({ staleRoots });
 
+      // The generation read can outlive a chat-search grant. Recheck before
+      // sending a query that includes chats, even in a mixed selection.
+      if (chatPermission && rootIds?.includes(CONVERSATION_ROOT_ID)) {
+        const root = visibleRoots.get(CONVERSATION_ROOT_ID);
+        if (
+          !root ||
+          (deps.mayReadHitRoot && !(await deps.mayReadHitRoot(c.req.raw, root)))
+        )
+          return emptySearch();
+        const current = await deps.store.getRoot(CONVERSATION_ROOT_ID);
+        if (
+          !current ||
+          knowledgeRootIncarnationKey(current) !==
+            knowledgeRootIncarnationKey(root) ||
+          !chatPermission()
+        )
+          return emptySearch();
+      }
       c.req.raw.signal.throwIfAborted();
       let vector: number[];
       try {
@@ -846,6 +900,7 @@ export function createKnowledgeIndexRoutes(deps: KnowledgeIndexRouteDeps) {
             : mergeRecallHits(results, batch.data, topK);
         }
       }
+      if (chatGrantEnded()) return emptySearch();
       if (scoped && !deps.scopedRecallEnabled?.())
         return c.json(
           { success: false, error: 'Scoped recall is no longer available.' },
@@ -859,13 +914,7 @@ export function createKnowledgeIndexRoutes(deps: KnowledgeIndexRouteDeps) {
             ? { ...index, mode: hybrid ? 'hybrid' : 'indexed' }
             : index,
       });
-      return deps.guardReadResponse
-        ? deps.guardReadResponse(
-            c.req.raw,
-            [...visibleRoots.values()],
-            response,
-          )
-        : response;
+      return deliver(response);
     } catch (e: unknown) {
       return c.json({ success: false, error: errorMessage(e) }, 500);
     }

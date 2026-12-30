@@ -63,6 +63,11 @@ import { visibleCatalogIds } from './helpers/settings-catalog-visibility';
 vi.mock('../contexts/AuthContext', () => ({
   useAuth: () => ({ provider: 'test', user: { alias: 'river' } }),
 }));
+const outsideSearch = {
+  automaticSearch: { destination: 'outside', canChange: true },
+  embedding: { name: 'Example', runsHere: false },
+};
+const searchStatus = { current: outsideSearch as unknown };
 const deliveryObservation = {
   scope: 'current-process',
   observedAt: '2026-12-10T12:00:00.000Z',
@@ -590,6 +595,7 @@ vi.mock('@kontourai/station-sdk', async () => {
       mutate: vi.fn(),
     }),
     TerminalHistoryUnsupportedError: class extends Error {},
+    useGlobalKnowledgeStatusQuery: () => ({ data: searchStatus.current }),
     useKnowledgeAdaptersQuery: () => ({ data: [] }),
     useKnowledgeRootsQuery: () => ({ data: [] }),
     useCreateKnowledgeRootMutation: () => ({
@@ -2462,64 +2468,109 @@ describe('settings catalog completeness', () => {
       await waitFor(() => expect(invalidateQuery).toHaveBeenCalledWith([read]));
   });
 
-  describe('Past conversations in Knowledge (knowledgeStores)', () => {
-    test('renders in the Your knowledge card, off by default, and saving writes knowledgeStores', async () => {
+  describe('Past conversations in Knowledge', () => {
+    afterEach(() => {
+      searchStatus.current = outsideSearch;
+    });
+    test('the existing deep link opens the Knowledge row without granting permission', async () => {
+      configSnapshot.config = { ...INITIAL_CONFIG, knowledgeStores: true };
       window.history.replaceState(
         {},
         '',
         '/settings?view=knowledge&highlight=knowledge-conversation-history',
       );
-      updateConfig.mockResolvedValueOnce(undefined);
       const { container } = await renderSettings();
-
-      const card = container.querySelector('#section-knowledge');
-      if (!card) throw new Error('Missing the Your knowledge card');
-      const row = card.querySelector(
-        '[data-catalog-id="knowledge-conversation-history"]',
-      );
-      if (!(row instanceof HTMLElement))
-        throw new Error('Missing the past conversations row');
-      const toggle = within(row).getByRole('switch', {
+      const toggle = await screen.findByRole('switch', {
         name: 'Past conversations in Knowledge',
       });
-      // Nothing stored: the registry default, off.
+      expect(
+        toggle.closest(
+          '#section-knowledge [data-catalog-id="knowledge-conversation-history"]',
+        ),
+      ).toBeTruthy();
+      expect(container.contains(toggle)).toBe(true);
       expect(toggle.getAttribute('aria-checked')).toBe('false');
-      // Before turning it on, a person sees without opening Details that it
-      // needs a reindex and cannot be undone by turning it off.
-      const visible = row.cloneNode(true) as HTMLElement;
-      for (const details of visible.querySelectorAll('details'))
-        details.remove();
-      expect(visible.textContent).toContain(
-        'Searchable after a Knowledge reindex',
-      );
-      expect(visible.textContent).toContain(
-        'Turning it off later does not remove them',
-      );
-
-      fireEvent.click(toggle);
-      fireEvent.click(screen.getByRole('button', { name: 'Save' }));
-
-      await waitFor(() => expect(updateConfig).toHaveBeenCalledTimes(1));
-      expect(updateConfig).toHaveBeenCalledWith({ knowledgeStores: true });
     });
-
-    test('shows a stored true as on and turning it off saves false', async () => {
-      configSnapshot.config = { ...INITIAL_CONFIG, knowledgeStores: true };
+    test('keeps a saved off choice and offers no outside switch', async () => {
+      configSnapshot.config = { ...INITIAL_CONFIG, knowledgeStores: false };
       window.history.replaceState({}, '', '/settings?view=knowledge');
-      updateConfig.mockResolvedValueOnce(undefined);
       await renderSettings();
-
-      const toggle = screen.getByRole('switch', {
-        name: 'Past conversations in Knowledge',
-      });
-      expect(toggle.getAttribute('aria-checked')).toBe('true');
-
-      fireEvent.click(toggle);
-      fireEvent.click(screen.getByRole('button', { name: 'Save' }));
-
-      await waitFor(() => expect(updateConfig).toHaveBeenCalledTimes(1));
-      expect(updateConfig).toHaveBeenCalledWith({ knowledgeStores: false });
+      expect(
+        await screen.findByText(/Past chats stay out of search/),
+      ).toBeTruthy();
+      expect(
+        screen.queryByRole('switch', {
+          name: 'Past conversations in Knowledge',
+        }),
+      ).toBeNull();
     });
+    test.each([null, { runsHere: true, name: 'Here' }])(
+      'has no switch when text stays here (%j)',
+      async (embedding) => {
+        searchStatus.current = { automaticSearch: {}, embedding };
+        window.history.replaceState({}, '', '/settings?view=knowledge');
+        await renderSettings();
+        expect(
+          await screen.findByText('Agents can find past chats you can open.'),
+        ).toBeTruthy();
+        expect(
+          screen.queryByRole('switch', {
+            name: 'Past conversations in Knowledge',
+          }),
+        ).toBeNull();
+      },
+    );
+    test.each([false, true])(
+      'shows others the current decision without a switch (%s)',
+      async (enabled) => {
+        searchStatus.current = {
+          ...outsideSearch,
+          automaticSearch: { enabled, canChange: false },
+        };
+        window.history.replaceState({}, '', '/settings?view=knowledge');
+        await renderSettings();
+        expect(
+          await screen.findByText(
+            `Sending past chats to Example for search is ${enabled ? 'on' : 'off'}. This Station’s owner decides.`,
+          ),
+        ).toBeTruthy();
+        expect(
+          screen.queryByRole('switch', {
+            name: 'Past conversations in Knowledge',
+          }),
+        ).toBeNull();
+      },
+    );
+    test.each([false, true])(
+      'binds an outside choice to its destination, saved %s',
+      async (enabled) => {
+        configSnapshot.config = {
+          ...INITIAL_CONFIG,
+          pastChatSearchDestination: enabled ? 'outside' : 'previous',
+        };
+        window.history.replaceState({}, '', '/settings?view=knowledge');
+        updateConfig.mockResolvedValueOnce(undefined);
+        await renderSettings();
+        const toggle = await screen.findByRole('switch', {
+          name: 'Past conversations in Knowledge',
+        });
+        expect(toggle.getAttribute('aria-checked')).toBe(String(enabled));
+        const description = screen.getByText(
+          /what people and agents search for, to Example/,
+        );
+        expect(description.closest('details:not([open]), [hidden]')).toBeNull();
+        expect(description.textContent).toContain(
+          'Station can’t take back text already sent.',
+        );
+        fireEvent.click(toggle);
+        fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+        await waitFor(() =>
+          expect(updateConfig).toHaveBeenCalledWith({
+            pastChatSearchDestination: enabled ? null : 'outside',
+          }),
+        );
+      },
+    );
   });
 
   test('imported settings save without transferring first-run progress', async () => {
