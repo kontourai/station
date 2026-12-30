@@ -716,7 +716,9 @@ describe('ConversationHistoryReadService', () => {
       prompt: unrelated,
     });
 
-    const database = (eventStore as unknown as { db: DatabaseSync }).db;
+    const database = Reflect.get(eventStore, 'db');
+    if (!(database instanceof DatabaseSync))
+      throw new Error('Expected the owning SQLite connection');
     const inspected = new Set<unknown>();
     registerHistoryTitle({
       function(name, options, fn) {
