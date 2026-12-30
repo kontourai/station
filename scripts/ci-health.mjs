@@ -451,14 +451,31 @@ export function shardFamily(name) {
       .toLowerCase() ?? null
   );
 }
+// Measure the work step only. Actions also reports a Post Run for checkout.
+const setupSteps = {
+  checkout: /^Run (?:actions|useblacksmith)\/checkout@\S+$/,
+  'dependencies:ci': /^Run npm run dependencies:ci$/,
+};
+const timed = (row) =>
+  typeof row.started_at === 'string' &&
+  typeof row.completed_at === 'string' &&
+  time(row.completed_at) >= time(row.started_at);
+
 export function setupMetrics(jobs) {
   const families = new Map();
   for (const job of jobs.filter(executed)) {
     const family = shardFamily(job.name);
-    if (!family || !job.steps?.length) continue;
-    const steps = job.steps.filter(
-      (s) => s.started_at && s.completed_at && s.conclusion !== 'skipped',
-    );
+    if (!family || !job.steps?.length || !timed(job)) continue;
+    // Step numbers are local to a job. Two checkouts can share a display name.
+    const seen = new Set();
+    const steps = job.steps.filter((s) => {
+      if (s.conclusion === 'skipped' || !timed(s)) return false;
+      const key =
+        s.number ?? JSON.stringify([s.name, s.started_at, s.completed_at]);
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
     const testMinutes = steps
       .filter(
         (s) =>
@@ -471,13 +488,19 @@ export function setupMetrics(jobs) {
     const setupMinutes = Math.max(0, duration(job) - testMinutes);
     families.set(family, [
       ...(families.get(family) ?? []),
-      { setupMinutes, testMinutes },
+      { setupMinutes, testMinutes, steps },
     ]);
   }
   return Object.fromEntries(
     [...families].map(([name, samples]) => {
       const setup = samples.reduce((sum, s) => sum + s.setupMinutes, 0);
       const tests = samples.reduce((sum, s) => sum + s.testMinutes, 0);
+      const steps = samples.flatMap((s) => s.steps);
+      const setupStepMinutes = {};
+      for (const [label, pattern] of Object.entries(setupSteps)) {
+        const minutes = steps.filter((s) => pattern.test(s.name)).map(duration);
+        if (minutes.length) setupStepMinutes[label] = distribution(minutes);
+      }
       return [
         name,
         {
@@ -485,6 +508,7 @@ export function setupMetrics(jobs) {
           setupMinutes: distribution(samples.map((s) => s.setupMinutes)),
           testMinutes: distribution(samples.map((s) => s.testMinutes)),
           setupShare: ratio(setup, setup + tests),
+          setupStepMinutes,
         },
       ];
     }),
@@ -1148,9 +1172,13 @@ export async function collectHealth(
           'jobs',
         );
         const key = `${run.id}:${attempt}`;
-        // The API returns steps with jobs; retain at most 20 per family.
-        for (const job of attemptJobs)
+        // Overlapping REST pages can repeat a job and displace a real sample.
+        const seen = new Set();
+        for (const job of attemptJobs) {
+          if (job.id != null && seen.has(job.id)) continue;
+          seen.add(job.id);
           collectedJobs.push({ ...job, health_run_key: key });
+        }
         collectedRuns.push({
           ...detail,
           run_attempt: attempt,
@@ -1550,9 +1578,15 @@ export function renderSnapshot(s) {
         stats(d),
       ]),
     ),
-    ...Object.entries(s.setupVsTest).map(([family, d]) => [
-      `${family}: setup / test median minutes; setup share`,
-      `${number(d.setupMinutes.median)} / ${number(d.testMinutes.median)}; ${percent(d.setupShare)} (n=${d.samples})`,
+    ...Object.entries(s.setupVsTest).flatMap(([family, d]) => [
+      [
+        `${family}: setup / test median minutes; setup share`,
+        `${number(d.setupMinutes.median)} / ${number(d.testMinutes.median)}; ${percent(d.setupShare)} (n=${d.samples})`,
+      ],
+      ...Object.entries(d.setupStepMinutes ?? {}).map(([step, sample]) => [
+        `${family} ${step} minutes median / p90`,
+        stats(sample),
+      ]),
     ]),
     [
       'Ledger-touching PR merges / median / max files',

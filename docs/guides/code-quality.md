@@ -29,8 +29,8 @@ npm run hooks:install    # git config core.hooksPath .githooks
 change surface feeds, using the hook's scope deciders. Run it before editing;
 its output selects evidence and prints guidance but does not execute those
 checks or grant permission to publish. For `.tsx`/`.css` under `src-ui/src` or
-a pane package it also names the gallery screens whose module graph loads the
-path and the commands to capture just those
+a pane package it also reports Gallery coverage and the commands to capture
+the selected screens. Add `--detail` for per-path IDs and standalone commands
 ([gallery product assertions](testing.md#gallery-product-assertions)).
 
 ## During implementation
