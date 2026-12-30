@@ -17,6 +17,8 @@ import { planCopy, writeCopy } from './review-copy.js';
 import { checkReviewIdentity, reviewParts } from './review-merge.js';
 
 const localPath = (path: string) => resolve(INVOKED_CWD, path);
+const origin =
+  'Local copy. Author and lineage are supplied by the package. No publisher verification or trust transfers. Built-in panes come from Station.';
 
 function binding(file?: string) {
   if (!file) return undefined;
@@ -120,6 +122,8 @@ export async function runPluginShare(
       );
     const plan = {
       action,
+      origin,
+      localSource: realpathSync(source),
       source: input.source,
       manifest: input.manifest,
       skills: input.skills,
@@ -130,7 +134,7 @@ export async function runPluginShare(
       permissions: previewed.permissions,
       dependencies: previewed.dependencies,
       effect:
-        'Install inactive. No Agent assignment, schedule, grant or saved view. Existing work continues.',
+        'Install inactive. No Agent assignment, schedule, grant or saved view. Removal withdraws the installation. Local copies and independent work remain.',
     };
     if (confirmPlan(plan, confirm)) await apply();
     return;
@@ -165,6 +169,7 @@ export async function runPluginShare(
   );
   const plan = {
     action,
+    origin,
     ...copy,
     upstreamDigest: update?.upstream.source.packageDigest,
     edits: input.changes.map((item) => item.key),

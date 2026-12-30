@@ -14,8 +14,10 @@ import { bindOperatorPrincipal } from '../../../__test-utils__/operator-principa
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { ConfigLoader } from '../../../domain/config-loader.js';
 import { SkillService } from '../../../services/agents/skill-service.js';
+import { LOCAL_OPERATOR_PRINCIPAL_ID } from '../../../services/identity/principal-resolver.js';
 import { EventStore } from '../../../services/orchestration/event-store.js';
 import { AgentPluginLoader } from '../../../services/plugins/agent-plugin-loader.js';
+import { PluginBrowserRecovery } from '../../../services/plugins/plugin-browser-recovery.js';
 import { resolveInstalledPluginRoot } from '../../../services/plugins/plugin-incarnation.js';
 import {
   getPluginGrants,
@@ -25,6 +27,7 @@ import {
 import { createLogger } from '../../../utils/logger.js';
 import { registerPluginInstallRoutes } from '../plugin-install-routes.js';
 import { registerPluginLifecycleRoutes } from '../plugin-lifecycle-routes.js';
+import { registerPluginSafeModeRoutes } from '../plugin-safe-mode-routes.js';
 
 const temp = trackTempDirs();
 const stores: EventStore[] = [];
@@ -62,6 +65,15 @@ function station() {
   };
   const app = new Hono();
   bindOperatorPrincipal(app);
+  const recovery = new PluginBrowserRecovery(home, false);
+  registerPluginSafeModeRoutes(app, {
+    recovery,
+    resolvePrincipal: () => ({
+      id: LOCAL_OPERATOR_PRINCIPAL_ID,
+      kind: 'human',
+      display: 'Local operator',
+    }),
+  });
   registerPluginInstallRoutes(app, {
     ...deps,
     projectVisiblePlugins: () => (installed) => installed,
@@ -140,6 +152,7 @@ function station() {
     approve,
     post,
     inherited,
+    recovery,
     reconcile,
     current: () => journal.currentInstallation(name),
   };
@@ -211,6 +224,15 @@ test('managed updates protect two Stations, reject stale approvals, compensate i
   const otherRevision = b.current();
   const work = join(first.dataRoot!, 'user-work');
   writeFileSync(work, 'keep');
+  const disabled = await a.app.request('/safe-mode', {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ name, enabled: false }),
+  });
+  expect(await disabled.json()).toEqual({ success: true });
+  expect(a.recovery.isDisabled(name)).toBe(true);
+  expect(b.recovery.isDisabled(name)).toBe(false);
+  expect(await a.inherited()).toEqual(['local-control']);
   await grantPermissions(a.home, name, ['ui.confirm']);
   expect(getPluginGrants(a.home, name)).toContain('ui.confirm');
   const stale = await a.approve();
