@@ -257,7 +257,7 @@ export function engineCheckScreens() {
     ).map(([device, viewport, captureTheme]) => {
       let release: () => Promise<void> = async () => {};
       return {
-        name: `engine-check-${scene.name}-${device}`,
+        name: `engine-check-${scene.name}-${captureTheme}-${device}`,
         title: `Engine check — ${scene.title} (${device})`,
         path: scene.path,
         viewport,

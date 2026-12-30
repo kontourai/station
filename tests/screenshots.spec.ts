@@ -81,6 +81,7 @@ import {
   readGalleryLifecycle,
   retainGalleryAssetDiagnostics,
 } from './helpers/gallery-asset-diagnostics';
+import { assertGalleryBrandMarks } from './helpers/gallery-brand-marks';
 import {
   createDocumentTracker,
   observeGalleryRequests,
@@ -10887,7 +10888,6 @@ const SCREENS: Screen[] = [
   ...shareAnswerPairingScreens(),
   ...externalHistoryScreens(),
   ...projectFactoryScreens(),
-  ...repairStopScreens(),
   ...projectCoordinationScreens(),
   ...roomConversationScreens(),
   ...roomCoordinatorScreens(),
@@ -13071,8 +13071,9 @@ const SCREENS: Screen[] = [
   ...taskBenchmarkScreens(true, true),
   ...taskCapabilityScreens(),
   ...pullRequestWatchScreens(),
-  // Canceling a rehearsal retains Task history even after Project deletion.
-  // Run these after the fresh Home and single-chat captures on this Station.
+  // Repair and rehearsal Tasks survive Project deletion. Keep both groups
+  // after the fresh Home and single-chat captures on this Station.
+  ...repairStopScreens(),
   ...factoryRehearsalScreens(),
 ];
 
@@ -13834,13 +13835,7 @@ test('build gallery — capture key screens', async ({ page }) => {
                   throw new Error(
                     'Gallery fault injection: an ordinary capture-step failure (fail-step).',
                   );
-                // Lazy brand marks can settle after the data skeleton disappears.
-                // A pending or failed mark is an incomplete reference image.
-                await expect(
-                  page.locator('.brand-icon[data-brand-key]').filter({
-                    hasNot: page.locator('svg, img, .brand-icon__glyph'),
-                  }),
-                ).toHaveCount(0, { timeout: 15_000 });
+                await assertGalleryBrandMarks(page);
                 if (screen.name === 'settings-info-tip') {
                   layout = await page.evaluate(() => {
                     const main =

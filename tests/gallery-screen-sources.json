@@ -2648,117 +2648,117 @@
       "src-ui/src/views/project-page/ProjectLibrarySection.css",
       "src-ui/src/views/project-page/project-library-upload-plan.ts"
     ],
-    "hub-setup-choose-desktop": [
+    "hub-setup-choose-light-desktop": [
       "src-ui/src/views/CustomizeSectionFrame.tsx",
       "src-ui/src/views/providers/AddProviderPage.tsx"
     ],
-    "hub-setup-choose-mobile": [
+    "hub-setup-choose-dark-mobile": [
       "src-ui/src/views/CustomizeSectionFrame.tsx",
       "src-ui/src/views/providers/AddProviderPage.tsx"
     ],
-    "hub-setup-address-desktop": [
+    "hub-setup-address-light-desktop": [
       "src-ui/src/views/CustomizeSectionFrame.tsx",
       "src-ui/src/views/providers/AddProviderPage.tsx"
     ],
-    "hub-setup-address-mobile": [
+    "hub-setup-address-dark-mobile": [
       "src-ui/src/views/CustomizeSectionFrame.tsx",
       "src-ui/src/views/providers/AddProviderPage.tsx"
     ],
-    "hub-setup-attach-desktop": [
+    "hub-setup-attach-light-desktop": [
       "src-ui/src/views/CustomizeSectionFrame.tsx",
       "src-ui/src/views/providers/AddProviderPage.tsx",
       "src-ui/src/views/providers/ProxyEngines.tsx"
     ],
-    "hub-setup-attach-mobile": [
+    "hub-setup-attach-dark-mobile": [
       "src-ui/src/views/CustomizeSectionFrame.tsx",
       "src-ui/src/views/providers/AddProviderPage.tsx",
       "src-ui/src/views/providers/ProxyEngines.tsx"
     ],
-    "hub-setup-confirm-desktop": [
+    "hub-setup-confirm-light-desktop": [
       "src-ui/src/views/CustomizeSectionFrame.tsx",
       "src-ui/src/views/providers/AddProviderPage.tsx",
       "src-ui/src/views/providers/ProxyEngines.tsx"
     ],
-    "hub-setup-confirm-mobile": [
+    "hub-setup-confirm-dark-mobile": [
       "src-ui/src/views/CustomizeSectionFrame.tsx",
       "src-ui/src/views/providers/AddProviderPage.tsx",
       "src-ui/src/views/providers/ProxyEngines.tsx"
     ],
-    "hub-setup-attached-desktop": [
+    "hub-setup-attached-light-desktop": [
       "src-ui/src/views/CustomizeSectionFrame.tsx",
       "src-ui/src/views/providers/AddProviderPage.tsx",
       "src-ui/src/views/providers/ProxyEngines.tsx"
     ],
-    "hub-setup-attached-mobile": [
+    "hub-setup-attached-dark-mobile": [
       "src-ui/src/views/CustomizeSectionFrame.tsx",
       "src-ui/src/views/providers/AddProviderPage.tsx",
       "src-ui/src/views/providers/ProxyEngines.tsx"
     ],
-    "hub-setup-not-confirmed-desktop": [
+    "hub-setup-not-confirmed-light-desktop": [
       "src-ui/src/views/CustomizeSectionFrame.tsx",
       "src-ui/src/views/providers/AddProviderPage.tsx",
       "src-ui/src/views/providers/ProxyEngines.tsx"
     ],
-    "hub-setup-not-confirmed-mobile": [
+    "hub-setup-not-confirmed-dark-mobile": [
       "src-ui/src/views/CustomizeSectionFrame.tsx",
       "src-ui/src/views/providers/AddProviderPage.tsx",
       "src-ui/src/views/providers/ProxyEngines.tsx"
     ],
-    "hub-setup-engine-desktop": [
+    "hub-setup-engine-light-desktop": [
       "src-ui/src/views/CustomizeSectionFrame.tsx",
       "src-ui/src/views/AgentConnectionView.tsx",
       "src-ui/src/views/engines/EngineRunsThrough.tsx"
     ],
-    "hub-setup-engine-mobile": [
+    "hub-setup-engine-dark-mobile": [
       "src-ui/src/views/CustomizeSectionFrame.tsx",
       "src-ui/src/views/AgentConnectionView.tsx",
       "src-ui/src/views/engines/EngineRunsThrough.tsx"
     ],
-    "engine-check-unclear-desktop": [
+    "engine-check-unclear-light-desktop": [
       "src-ui/src/views/CustomizeSectionFrame.tsx",
       "src-ui/src/views/AgentConnectionView.tsx"
     ],
-    "engine-check-unclear-mobile": [
+    "engine-check-unclear-dark-mobile": [
       "src-ui/src/views/CustomizeSectionFrame.tsx",
       "src-ui/src/views/AgentConnectionView.tsx"
     ],
-    "engine-check-empty-desktop": [
+    "engine-check-empty-light-desktop": [
       "src-ui/src/views/CustomizeSectionFrame.tsx",
       "src-ui/src/views/AgentConnectionView.tsx"
     ],
-    "engine-check-empty-mobile": [
+    "engine-check-empty-dark-mobile": [
       "src-ui/src/views/CustomizeSectionFrame.tsx",
       "src-ui/src/views/AgentConnectionView.tsx"
     ],
-    "engine-check-list-desktop": [
+    "engine-check-list-light-desktop": [
       "src-ui/src/views/CustomizeSectionFrame.tsx",
       "src-ui/src/views/AgentConnectionView.tsx"
     ],
-    "engine-check-list-mobile": [
+    "engine-check-list-dark-mobile": [
       "src-ui/src/views/CustomizeSectionFrame.tsx",
       "src-ui/src/views/AgentConnectionView.tsx"
     ],
-    "engine-check-overview-desktop": [
+    "engine-check-overview-light-desktop": [
       "src-ui/src/views/customize/CustomizeLanding.tsx",
       "src-ui/src/views/customize/CustomizeNav.tsx"
     ],
-    "engine-check-overview-mobile": [
+    "engine-check-overview-dark-mobile": [
       "src-ui/src/views/customize/CustomizeLanding.tsx",
       "src-ui/src/views/customize/CustomizeNav.tsx"
     ],
-    "engine-check-sign-in-elsewhere-desktop": [
+    "engine-check-sign-in-elsewhere-light-desktop": [
       "src-ui/src/views/CustomizeSectionFrame.tsx",
       "src-ui/src/views/AgentConnectionView.tsx"
     ],
-    "engine-check-sign-in-elsewhere-mobile": [
+    "engine-check-sign-in-elsewhere-dark-mobile": [
       "src-ui/src/views/CustomizeSectionFrame.tsx",
       "src-ui/src/views/AgentConnectionView.tsx"
     ],
-    "engine-check-sign-in-refused-desktop": [
+    "engine-check-sign-in-refused-light-desktop": [
       "src-ui/src/views/CustomizeSectionFrame.tsx",
       "src-ui/src/views/AgentConnectionView.tsx"
     ],
-    "engine-check-sign-in-refused-mobile": [
+    "engine-check-sign-in-refused-dark-mobile": [
       "src-ui/src/views/CustomizeSectionFrame.tsx",
       "src-ui/src/views/AgentConnectionView.tsx"
     ],

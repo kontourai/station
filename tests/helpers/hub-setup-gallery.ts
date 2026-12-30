@@ -29,8 +29,9 @@ const FORMATS = {
   'anthropic-messages': 'answers',
 } as const;
 
+const CLAUDE_MODEL = { id: 'claude-sonnet-5-6', name: 'Claude Sonnet 5.6' };
 const MODELS = [
-  { id: 'claude-sonnet-5-6', name: 'Claude Sonnet 5.6' },
+  CLAUDE_MODEL,
   { id: 'gpt-6.1-sol', name: 'GPT-6.1 Sol' },
   { id: 'glm-5.3', name: 'GLM 5.3' },
 ];
@@ -78,7 +79,14 @@ function answers({ saved = [], confirms = true }: HubAnswers) {
       id: 'claude',
       type: 'claude',
       name: 'Claude Code',
-      config: { defaultModel: 'claude-sonnet-5-6' },
+      config: { defaultModel: CLAUDE_MODEL.id },
+      runtimeCatalog: {
+        source: 'live',
+        fetchedAt: CHECKED,
+        reason: null,
+        models: [{ ...CLAUDE_MODEL, originalId: CLAUDE_MODEL.id }],
+        builtInModels: [],
+      },
     }),
     agentConnectionFixture({ id: 'codex', type: 'codex', name: 'Codex' }),
   ];
@@ -323,7 +331,7 @@ export function hubSetupScreens() {
     ).map(([device, viewport, captureTheme]) => {
       let release: () => Promise<void> = async () => {};
       return {
-        name: `hub-setup-${scene.name}-${device}`,
+        name: `hub-setup-${scene.name}-${captureTheme}-${device}`,
         title: `Hub setup — ${scene.title} (${device})`,
         path: scene.path,
         viewport,

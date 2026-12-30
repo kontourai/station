@@ -1,11 +1,14 @@
 import { readFileSync } from 'node:fs';
 import { type Browser, chromium, type Page } from '@playwright/test';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { engineCheckScreens } from '../../tests/helpers/engine-check-gallery';
+import { assertGalleryBrandMarks } from '../../tests/helpers/gallery-brand-marks';
 import {
   assertScreenTheme,
   galleryScreenTheme,
   resetScreenMedia,
 } from '../../tests/helpers/gallery-screen-theme';
+import { hubSetupScreens } from '../../tests/helpers/hub-setup-gallery';
 
 // Every Gallery screen shares one page, so what a screen sets outlives it.
 // These run the capture's per-screen steps in a real Chromium against a page
@@ -81,6 +84,17 @@ describe('a Gallery screen keeps its own theme', () => {
     ).rejects.toThrow(/home must be photographed in its own theme/);
   }, 20_000);
 
+  it('names the capture theme of each hub and engine scene', () => {
+    const screens = [...hubSetupScreens(), ...engineCheckScreens()];
+    expect(screens.length).toBeGreaterThan(0);
+    for (const screen of screens) {
+      const opposite = screen.captureTheme === 'light' ? 'dark' : 'light';
+      expect(galleryScreenTheme(screen.name, opposite), screen.name).toBe(
+        screen.captureTheme,
+      );
+    }
+  });
+
   it('reads the theme a name states, and only as a whole word', () => {
     expect(galleryScreenTheme('room-empty-light-mobile', 'dark')).toBe('light');
     expect(galleryScreenTheme('child-chat-dark-1440', 'light')).toBe('dark');
@@ -102,4 +116,41 @@ describe('a Gallery screen keeps its own theme', () => {
       at('await assertScreenTheme(page, screen.name, defaultTheme);'),
     ).toBeLessThan(at('await photo();'));
   });
+});
+
+it('requires a matching, decodable asset for a masked Gallery mark', async () => {
+  const page = await browser.newPage();
+  const origin = 'https://gallery.invalid';
+  try {
+    await page.route(`${origin}/`, (route) =>
+      route.fulfill({
+        contentType: 'text/html',
+        body: '<span class="brand-icon" data-brand-key="gemini"><span class="brand-icon__mask"></span></span>',
+      }),
+    );
+    await page.route(`${origin}/provider-icons/gemini.svg`, (route) =>
+      route.fulfill({ path: 'src-ui/public/provider-icons/gemini.svg' }),
+    );
+    await page.route(`${origin}/provider-icons/broken.svg`, (route) =>
+      route.fulfill({ contentType: 'image/svg+xml', body: 'invalid' }),
+    );
+    await page.goto(origin);
+    await expect(assertGalleryBrandMarks(page)).rejects.toThrow(/brand mask/);
+    await page.addStyleTag({
+      content:
+        '.brand-icon__mask { mask-image: url(/provider-icons/gemini.svg) }',
+    });
+    await assertGalleryBrandMarks(page);
+    await page.locator('.brand-icon').evaluate((mark) => {
+      mark.setAttribute('data-brand-key', 'broken');
+    });
+    await expect(assertGalleryBrandMarks(page)).rejects.toThrow(/brand mask/);
+    await page.addStyleTag({
+      content:
+        '.brand-icon__mask { mask-image: url(/provider-icons/broken.svg) }',
+    });
+    await expect(assertGalleryBrandMarks(page)).rejects.toThrow(/decode/i);
+  } finally {
+    await page.close();
+  }
 });
