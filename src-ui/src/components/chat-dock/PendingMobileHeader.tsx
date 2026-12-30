@@ -97,7 +97,7 @@ export function PendingMobileHeader({
           </span>
           {inChat &&
             (scope ? (
-              <ChatScopeLine scope={scope} collapsed={collapsed}>
+              <ChatScopeLine scope={scope} labelOnly>
                 {eyebrow}
               </ChatScopeLine>
             ) : (

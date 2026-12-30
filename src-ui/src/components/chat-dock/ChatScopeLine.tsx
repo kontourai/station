@@ -12,25 +12,25 @@ export interface ChatScope {
   access?: string;
 }
 
-/** The collapsed phone bar already has one action, Resume. */
+/** A loading header cannot keep a dialog open. A collapsed one already offers Resume. */
 export function ChatScopeLine({
   scope,
   children,
-  collapsed,
+  labelOnly,
 }: {
   scope: ChatScope;
   children?: ReactNode;
-  collapsed?: boolean;
+  labelOnly?: boolean;
 }) {
   const [trigger, setTrigger] = useState<HTMLButtonElement | null>(null);
   const line = (
     <>
       <bdi className="chat-scope__project">{scope.project}</bdi>
-      {!collapsed && <ArrowDownGlyph />}
+      {!labelOnly && <ArrowDownGlyph />}
       {children}
     </>
   );
-  if (collapsed) return <span className="chat-scope">{line}</span>;
+  if (labelOnly) return <span className="chat-scope">{line}</span>;
   return (
     <>
       <button

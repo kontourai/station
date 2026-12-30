@@ -479,7 +479,7 @@ export function ChatDockMobileHeader({
             !childTrail &&
             !inboxActive &&
             (scope ? (
-              <ChatScopeLine scope={scope} collapsed={collapsed}>
+              <ChatScopeLine scope={scope} labelOnly={collapsed}>
                 {eyebrow}
               </ChatScopeLine>
             ) : (
