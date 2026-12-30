@@ -460,6 +460,32 @@ describe('DiffPanel', () => {
     expect(screen.queryByRole('button', { name: /retry/i })).toBeNull();
   });
 
+  test('a standalone jj workspace points to Terminal without offering Retry', () => {
+    diffQueryResult = {
+      isLoading: false,
+      error: new StationHttpError(409, 'private diagnostic', {
+        code: 'uses-jj',
+      }),
+    };
+    render(<DiffPanel workingDir="/repo" projectSlug="project" />);
+    expect(screen.getByRole('status').textContent).toContain(
+      'run jj status or jj diff in Terminal',
+    );
+    expect(screen.queryByText('No changes')).toBeNull();
+    expect(screen.queryByText(/private diagnostic/)).toBeNull();
+    expect(screen.queryByRole('button', { name: /retry/i })).toBeNull();
+  });
+
+  test('another conflict mentioning jj still offers Retry', () => {
+    diffQueryResult = {
+      isLoading: false,
+      error: new StationHttpError(409, 'This workspace uses jj.'),
+    };
+    render(<DiffPanel workingDir="/repo" projectSlug="project" />);
+    expect(screen.getByRole('button', { name: /retry/i })).toBeTruthy();
+    expect(screen.queryByText('jj diff')).toBeNull();
+  });
+
   test('shows query errors', () => {
     diffQueryResult = {
       data: '',

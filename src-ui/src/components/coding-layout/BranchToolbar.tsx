@@ -126,10 +126,11 @@ export function BranchToolbar({
   const status = useGitStatus(projectSlug, repoRoot);
   // #2412: every git read and write names the Project and the active repo.
   const repoLocation = repoRoot ? { projectSlug, workingDir: repoRoot } : null;
-  // jj keeps git on no branch: there is none to switch, and a commit or push
-  // made with git would not be the person's own jj change.
+  // Discovery and status refresh independently. Keep Git actions hidden
+  // while either read identifies this checkout as a jj workspace.
   const jj =
-    (status.data?.isRepo ? status.data : activeRepo)?.versionControl === 'jj';
+    activeRepo?.versionControl === 'jj' ||
+    (status.data?.isRepo && status.data.versionControl === 'jj');
   const branchesQuery = useGitBranchesQuery(jj ? null : repoLocation);
   const checkout = useGitCheckoutMutation(repoLocation);
   const push = useGitPushMutation(repoLocation);
@@ -885,7 +886,7 @@ export function BranchToolbar({
 
       {showJjRow && (
         <p className="branch-toolbar__jj">
-          This repository uses jj. Commit and push with jj, or ask an agent.
+          Use jj in Terminal to commit, switch or push, or ask an agent.
         </p>
       )}
 

@@ -3652,6 +3652,13 @@ The file tree, `useCodingFileContentQuery` and `useCodingDiffQuery` cache each
 Project and explicit API base separately, even when the folder path matches.
 Folder refreshes after a write still cover all views of that folder.
 
+### `useCodingDiffQuery(location, apiBase?, config?)`
+
+In a standalone jj workspace, `fetchCodingChanges` and `fetchCodingDiff`
+reject with a `StationHttpError` carrying status 409 and code `uses-jj`.
+The Changes pane points to `jj status` and `jj diff` in Terminal. When jj
+shares a checkout with Git, the same readers can return the Git diff.
+
 ### `useGitCheckoutMutation(location)`
 
 Takes the same `{ projectSlug, workingDir }` location as the git reads.
