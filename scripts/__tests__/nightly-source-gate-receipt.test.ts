@@ -14,6 +14,7 @@ import {
   STATICS_JOB,
 } from '../nightly-source-gate-receipt.mjs';
 import { FAST_SCOPE_STATICS, FAST_STATIC_COMMANDS } from '../run-ci-fast.mjs';
+import { typecheckConcurrency } from '../typecheck-aggregate.mjs';
 
 const exec = promisify(execFile);
 const makeTempDir = trackTempDirs();
@@ -621,6 +622,14 @@ describe('the Nightly source gate workflow', () => {
       expect(steps.indexOf(step)).toBeGreaterThan(receiptIndex);
   });
 
+  it('runs one compiler at a time when Nightly has no source receipt', () => {
+    const typecheck = checks.find(
+      (step) => step.run === 'node scripts/typecheck-aggregate.mjs',
+    );
+    expect(typecheck?.env?.STATION_TYPECHECK_SLOTS).toBe('1');
+    expect(typecheckConcurrency({ env: typecheck?.env })).toBe(1);
+  });
+
   it('skips exactly its own checks, and only on accepted=true', () => {
     for (const step of steps)
       expect(step.if, step.name ?? step.run).toBe(
@@ -648,11 +657,8 @@ describe('the Nightly source gate workflow', () => {
     const [lane, journeys] = RECEIPT_STEPS.map(named);
     expect(lane?.run).toBe('npm run ci:fast');
     expect(lane?.env?.STATION_CI_FAST_SCOPE).toBe(FAST_SCOPE_STATICS);
-    // The slot count is how many `tsc` lanes run at once, not what is checked
-    // or on which tree, so the two jobs need not agree on it. The merge queue's
-    // statics job runs 2 (#5884: four lanes overlapping `veritas:readiness`
-    // appear to starve its 4 vCPU runner on large diffs); Nightly's gate runs
-    // the aggregate alone and keeps its own value.
+    // Statics caps the aggregate at one compiler even when its runner
+    // offers two slots. Both paths still check the same projects.
     expect(lane?.env?.STATION_TYPECHECK_SLOTS).toBe('2');
     expect(journeys?.run).toBe('npm run test:e2e:pr-smoke');
     expect(journeys?.env).toMatchObject({
