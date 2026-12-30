@@ -483,9 +483,12 @@ managed(
       await expect(
         review.getByRole('button', { name: `Open Task ${title}` }),
       ).toBeVisible();
-      await review
-        .getByRole('combobox', { name: 'Ranking' })
-        .selectOption('oldest-first');
+      await expect(
+        review.getByRole('heading', { name: 'What can I unblock?' }),
+      ).toBeVisible();
+      const ranking = review.getByRole('combobox', { name: 'Ranking' });
+      await expect(ranking).toHaveValue('downstream-impact');
+      await ranking.selectOption('oldest-first');
       const presentation = review.getByRole('combobox', {
         name: 'Presentation',
       });

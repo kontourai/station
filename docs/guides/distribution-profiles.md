@@ -25,11 +25,11 @@ exposes no layout entries until an administrator supplies a profile.
 ## Offer a review order
 
 With **Work map** enabled in Feature previews on a personal Station,
-the owner can read a suggested order for blocked Tasks. The standard profile
+choose **Review blocked Tasks…** from All Tasks or a Project chat answer. The standard profile
 pins [What can I unblock?](../../examples/registry/reviews/unblock/plugin.json)
 by package digest. Minimal and profiles without a `review` offer nothing.
 The [selection reader](../reference/sdk.md#work-review-selection) reads
-only when called. Turning off the preview closes the read. Selecting an
+when the review opens without a saved or explicit order and on **Refresh** while using the suggestion. Turning off the preview closes the read. Selecting an
 order never installs a plugin, assigns an Agent or grants access.
 
 ### Inspect, replace or remove the suggestion
@@ -88,8 +88,9 @@ of teaching examples. It does not select a review.
 
 The [route tests](../../src-server/routes/orchestration/__tests__/work-follow-up.test.ts)
 cover profile selection, the disabled preview, removal, replacement and
-two orders over fixture evidence. They do not qualify chat entry, managed
-installation, a saved view or a packaged desktop launch.
+two orders over fixture evidence. The [view tests](../../src-ui/src/views/work-follow-up/__tests__/WorkReview.test.tsx)
+check precedence and refresh. These tests do not qualify managed installation
+or a packaged desktop launch.
 
 ## Organization profiles
 

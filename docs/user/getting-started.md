@@ -1013,6 +1013,13 @@ actions in Project chat or from All Tasks. Choose one or two Projects.
 Station checks the first 50 Tasks in each and marks incomplete results.
 Open a Task to check the recorded blocker in its conversation.
 
+On a standard Station, **What can I unblock?** starts with the most chats
+waiting. Expand **Suggested by** to see the package and revision. Change
+**Ranking** to **Oldest wait first** or **No ranking** to make your own
+choice. A saved view keeps its own ranking. If the
+[optional package](../guides/distribution-profiles.md#offer-a-review-order)
+is missing, you can still inspect the Tasks and choose a ranking.
+
 **Ranking** proposes a Task in each Project using the recorded wait time
 or the number of readable chats waiting on a linked change. Tasks without
 enough evidence stay separate in the grouped view. **Presentation** switches

@@ -1,5 +1,7 @@
 import type { LayoutConfig } from '@kontourai/station-contracts/layout';
+import { getWorkReviewSelection } from '@kontourai/station-sdk/client';
 import { Select } from '@kontourai/ui/react';
+import { useQuery } from '@tanstack/react-query';
 import { useId, useState } from 'react';
 import { Button } from '../../components/Button';
 import { PageFrame } from '../../components/page-frame';
@@ -103,18 +105,37 @@ function ReviewEditor({
   const requested = options.find((p) =>
     projectId ? p.id === projectId : p.slug === projectSlug,
   );
-  const [edited, setEdited] = useState<ReviewView>();
-  const view = edited ??
-    initial ?? {
-      version: 1 as const,
-      projects: requested ? [{ id: requested.id, slug: requested.slug }] : [],
-      order: policy?.order ?? null,
-      presentation: presentation ?? 'compact',
-      rankedOnly: false,
-      evidence: false,
-    };
+  const [edited, setEdited] = useState<Partial<ReviewView>>({});
+  const useOffer = !initial && !policy && edited.order === undefined;
+  const selection = useQuery({
+    queryKey: ['work-review-selection', scope.apiBase, scope.authorityKey],
+    enabled: useOffer,
+    queryFn: ({ signal }) => getWorkReviewSelection(scope, signal),
+    gcTime: 0,
+    retry: false,
+    refetchOnMount: 'always',
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
+  });
+  const offer =
+    useOffer && selection.isSuccess && !selection.isFetching
+      ? selection.data
+      : null;
+  const source =
+    initial || edited.order !== undefined ? null : (policy ?? offer);
+  // Keep the offer out of edits so changing presentation never pins a removed rule.
+  const view: ReviewView = {
+    version: 1,
+    projects: requested ? [{ id: requested.id, slug: requested.slug }] : [],
+    order: source?.order ?? null,
+    presentation: presentation ?? 'compact',
+    rankedOnly: false,
+    evidence: false,
+    ...initial,
+    ...edited,
+  };
   const change = (fields: Partial<ReviewView>) =>
-    setEdited({ ...view, ...fields });
+    setEdited((previous) => ({ ...previous, ...fields }));
   if (projects.isError)
     return (
       <ErrorState
@@ -171,6 +192,29 @@ function ReviewEditor({
   }
   return (
     <div className="work-review">
+      {offer && (
+        <div>
+          <h3>{offer.question}</h3>
+          <details>
+            <summary>
+              Suggested by {offer.author} · {offer.version}
+            </summary>
+            <p>
+              {offer.name} · {offer.packageDigest}
+            </p>
+          </details>
+        </div>
+      )}
+      {useOffer && selection.isError && (
+        <ErrorState
+          variant="compact"
+          title="Suggested ranking unavailable"
+          description="Choose a ranking or review Tasks without one."
+          action={
+            <Button onClick={() => void selection.refetch()}>Retry</Button>
+          }
+        />
+      )}
       <p>Read-only · No model use. Each Project is ranked separately.</p>
       <div className="work-review__controls">
         {picker(0)}
@@ -182,7 +226,10 @@ function ReviewEditor({
         )}
       </div>
       {unavailable ||
-      (!edited && !initial && (projectId || projectSlug) && !requested) ? (
+      (!edited.projects &&
+        !initial &&
+        (projectId || projectSlug) &&
+        !requested) ? (
         <ErrorState
           variant="compact"
           title="Project unavailable"
@@ -264,8 +311,9 @@ function ReviewEditor({
               view={view}
               change={change}
               name={saved?.name}
-              packageDigest={
-                policy?.order === view.order ? policy.packageDigest : ''
+              packageDigest={source?.packageDigest ?? ''}
+              refreshSelection={
+                useOffer ? () => void selection.refetch() : undefined
               }
               onNavigate={onNavigate}
             />
