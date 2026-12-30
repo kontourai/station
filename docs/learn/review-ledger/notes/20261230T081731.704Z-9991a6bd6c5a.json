@@ -1,0 +1,57 @@
+{
+  "revision": "5ceecaf3250ed264afc9f365dae808f69fe36b1f",
+
+  "notes": [
+    {"path":".changeset/README.md","note":"The sole workspace edit moves the denied ssh2 install hook from 1.17.0 to 2.0.0. Package membership, workspace links, release selection, overrides, AI runtime dependencies, runner routing and the boundaries for delegation, home transfer and Work Board are unchanged.","inputs":["pnpm-workspace.yaml"]},
+
+    {"path":"docs/design/ai-sdk-engine-consolidation.md","note":"The sole workspace edit moves the denied ssh2 install hook from 1.17.0 to 2.0.0. Package membership, workspace links, release selection, overrides, AI runtime dependencies, runner routing and the boundaries for delegation, home transfer and Work Board are unchanged.","inputs":["pnpm-workspace.yaml"]},
+
+    {"path":"docs/design/pnpm-workspace-installation.md","note":"The sole workspace edit moves the denied ssh2 install hook from 1.17.0 to 2.0.0. Package membership, workspace links, release selection, overrides, AI runtime dependencies, runner routing and the boundaries for delegation, home transfer and Work Board are unchanged.","inputs":["pnpm-workspace.yaml"]},
+
+    {"path":"docs/guides/delegation-attempt-claims.md","note":"The sole workspace edit moves the denied ssh2 install hook from 1.17.0 to 2.0.0. Package membership, workspace links, release selection, overrides, AI runtime dependencies, runner routing and the boundaries for delegation, home transfer and Work Board are unchanged.","inputs":["pnpm-workspace.yaml"]},
+
+    {"path":"docs/guides/dependency-security.md","note":"The sole workspace edit moves the denied ssh2 install hook from 1.17.0 to 2.0.0. Package membership, workspace links, release selection, overrides, AI runtime dependencies, runner routing and the boundaries for delegation, home transfer and Work Board are unchanged.","inputs":["pnpm-workspace.yaml"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"The sole workspace edit moves the denied ssh2 install hook from 1.17.0 to 2.0.0. Package membership, workspace links, release selection, overrides, AI runtime dependencies, runner routing and the boundaries for delegation, home transfer and Work Board are unchanged.","inputs":["pnpm-workspace.yaml"]},
+
+    {"path":"docs/guides/private-runner-partition.md","note":"The sole workspace edit moves the denied ssh2 install hook from 1.17.0 to 2.0.0. Package membership, workspace links, release selection, overrides, AI runtime dependencies, runner routing and the boundaries for delegation, home transfer and Work Board are unchanged.","inputs":["pnpm-workspace.yaml"]},
+
+    {"path":"docs/guides/product-law-authoring.md","note":"The sole workspace edit moves the denied ssh2 install hook from 1.17.0 to 2.0.0. Package membership, workspace links, release selection, overrides, AI runtime dependencies, runner routing and the boundaries for delegation, home transfer and Work Board are unchanged.","inputs":["pnpm-workspace.yaml"]},
+
+    {"path":"docs/guides/repository-layout.md","note":"The sole workspace edit moves the denied ssh2 install hook from 1.17.0 to 2.0.0. Package membership, workspace links, release selection, overrides, AI runtime dependencies, runner routing and the boundaries for delegation, home transfer and Work Board are unchanged.","inputs":["pnpm-workspace.yaml"]},
+
+    {"path":"docs/guides/work-board-security.md","note":"The sole workspace edit moves the denied ssh2 install hook from 1.17.0 to 2.0.0. Package membership, workspace links, release selection, overrides, AI runtime dependencies, runner routing and the boundaries for delegation, home transfer and Work Board are unchanged.","inputs":["pnpm-workspace.yaml"]},
+
+    {"path":"docs/guides/workspace-packages.md","note":"The sole workspace edit moves the denied ssh2 install hook from 1.17.0 to 2.0.0. Package membership, workspace links, release selection, overrides, AI runtime dependencies, runner routing and the boundaries for delegation, home transfer and Work Board are unchanged.","inputs":["pnpm-workspace.yaml"]},
+
+    {"path":"docs/design/ai-sdk-engine-consolidation.md","note":"The root devDependency used by the hermetic OpenSSH fixture moves to ssh2 2.0.0. The engine and harness designs still describe the same AI SDK, Conduit, VoltAgent and Strands dependencies and adapter boundaries.","inputs":["package.json"]},
+
+    {"path":"docs/design/ai-sdk-engine.md","note":"The root devDependency used by the hermetic OpenSSH fixture moves to ssh2 2.0.0. The engine and harness designs still describe the same AI SDK, Conduit, VoltAgent and Strands dependencies and adapter boundaries.","inputs":["package.json"]},
+
+    {"path":"docs/design/harness-conduit-alignment.md","note":"The root devDependency used by the hermetic OpenSSH fixture moves to ssh2 2.0.0. The engine and harness designs still describe the same AI SDK, Conduit, VoltAgent and Strands dependencies and adapter boundaries.","inputs":["package.json"]},
+
+    {"path":"docs/design/pnpm-workspace-installation.md","note":"Checked the locked ssh2 package identity, review date and digest. The optional native hook remains denied and its JavaScript fallback is verified without building. The node-pty build and prebuild rules and all other approvals are unchanged.","inputs":["config/dependency-lifecycle-allowlist.json"]},
+
+    {"path":"docs/guides/dependency-security.md","note":"Checked the locked ssh2 package identity, review date and digest. The optional native hook remains denied and its JavaScript fallback is verified without building. The node-pty build and prebuild rules and all other approvals are unchanged.","inputs":["config/dependency-lifecycle-allowlist.json"]},
+
+    {"path":"packaging/node-pty-prebuilds/README.md","note":"Checked the locked ssh2 package identity, review date and digest. The optional native hook remains denied and its JavaScript fallback is verified without building. The node-pty build and prebuild rules and all other approvals are unchanged.","inputs":["config/dependency-lifecycle-allowlist.json"]},
+
+    {"path":"docs/design/pnpm-workspace-installation.md","note":"The current container inventory and missing-component case now require the ssh2 2.0.0 purl. The generator still rejects absent and mismatched components. CLI inputs, release scope selection and the offline SPDX and CycloneDX schemas are unchanged.","inputs":["scripts/__tests__/release-sbom-generation.test.ts"]},
+
+    {"path":"docs/reference/cli.md","note":"The current container inventory and missing-component case now require the ssh2 2.0.0 purl. The generator still rejects absent and mismatched components. CLI inputs, release scope selection and the offline SPDX and CycloneDX schemas are unchanged.","inputs":["scripts/__tests__/release-sbom-generation.test.ts"]},
+
+    {"path":"scripts/__tests__/fixtures/sbom/README.md","note":"The current container inventory and missing-component case now require the ssh2 2.0.0 purl. The generator still rejects absent and mismatched components. CLI inputs, release scope selection and the offline SPDX and CycloneDX schemas are unchanged.","inputs":["scripts/__tests__/release-sbom-generation.test.ts"]},
+
+    {"path":"docs/guides/dependency-security.md","note":"Checked ssh2 2.0.0 and the additional optional nan 2.30.0 against their archive digests. The dependency is confined to development and the unpruned container inventory. No production package, app permission, data category or collection destination changes.","inputs":["pnpm-lock.yaml#/packages"]},
+
+    {"path":"docs/privacy-policy.md","note":"Checked ssh2 2.0.0 and the additional optional nan 2.30.0 against their archive digests. The dependency is confined to development and the unpruned container inventory. No production package, app permission, data category or collection destination changes.","inputs":["pnpm-lock.yaml#/packages"]},
+
+    {"path":"docs/reference/play-data-safety.md","note":"Checked ssh2 2.0.0 and the additional optional nan 2.30.0 against their archive digests. The dependency is confined to development and the unpruned container inventory. No production package, app permission, data category or collection destination changes.","inputs":["pnpm-lock.yaml#/packages"]},
+
+    {"path":"docs/guides/dependency-security.md","note":"The hermetic OpenSSH fixture now uses ssh2 2.0.0 with optional nan 2.30.0. cpu-features retains nan 2.28.0. The production closure is unchanged and the optional native hook stays denied. No change to telemetry, mobile data handling or sharing.","inputs":["pnpm-lock.yaml#/snapshots"]},
+
+    {"path":"docs/privacy-policy.md","note":"The hermetic OpenSSH fixture now uses ssh2 2.0.0 with optional nan 2.30.0. cpu-features retains nan 2.28.0. The production closure is unchanged and the optional native hook stays denied. No change to telemetry, mobile data handling or sharing.","inputs":["pnpm-lock.yaml#/snapshots"]},
+
+    {"path":"docs/reference/play-data-safety.md","note":"The hermetic OpenSSH fixture now uses ssh2 2.0.0 with optional nan 2.30.0. cpu-features retains nan 2.28.0. The production closure is unchanged and the optional native hook stays denied. No change to telemetry, mobile data handling or sharing.","inputs":["pnpm-lock.yaml#/snapshots"]}
+  ]
+}
