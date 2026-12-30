@@ -35,6 +35,12 @@ import type { ReactElement } from 'react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { nextBoardSlug } from '../app-shell/board-slug';
 
+import {
+  expectPhoneDestination,
+  openPhoneDrawer,
+  PhoneDestination,
+} from './helpers/sidebar-phone-destination';
+
 const showSurfaceStub = vi.hoisted(() => vi.fn());
 vi.mock('../contexts/useShowSurface', () => ({
   useShowSurface: () => showSurfaceStub,
@@ -1749,6 +1755,50 @@ describe('an app row menu, with Plugin apps on (#5463)', () => {
     boardMenu('Enterprise');
     expect(appRows()).not.toContain('Move up');
     expect(appRows()).not.toContain('Move down');
+  });
+
+  async function openPhoneBoardMenu(installed: boolean) {
+    setViewportWidth(390);
+    viewport.isMobile = true;
+    appMenu.previewOn = installed;
+    if (installed)
+      appMenu.plugins = [{ name: 'daily', layout: { slug: 'daily' } }];
+    boards.push({
+      id: boardId('daily'),
+      slug: 'daily',
+      name: 'Daily brief',
+      ...(installed ? { plugin: 'daily' } : {}),
+    });
+    await renderSidebar(
+      <>
+        <ProjectSidebar />
+        <PhoneDestination open={openSurfaceInRegion} />
+      </>,
+    );
+    openPhoneDrawer();
+    boardMenu('Daily brief');
+  }
+
+  test.each(['Open beside chat', 'Open in Bottom'])(
+    '%s reveals the selected app behind the phone drawer',
+    async (action) => {
+      await openPhoneBoardMenu(action === 'Open beside chat');
+      fireEvent.click(screen.getByRole('menuitem', { name: action }));
+      expectPhoneDestination(`board:${boardId('daily')}`);
+      expect(navigate).not.toHaveBeenCalled();
+    },
+  );
+
+  test('a refused placement leaves the phone drawer available', async () => {
+    await openPhoneBoardMenu(false);
+    openSurfaceInRegion.mockReturnValueOnce({ ok: false, reason: 'refused' });
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Open in Bottom' }));
+    expect(openSurfaceInRegion).toHaveBeenCalledOnce();
+    expect(screen.getByRole('main').hasAttribute('inert')).toBe(true);
+    expect(
+      screen.getByRole('navigation', { name: 'Mobile navigation' }),
+    ).toBeTruthy();
+    expect(screen.queryByRole('menu')).toBeNull();
   });
 
   test('Open beside chat opens the app in the right region', async () => {
