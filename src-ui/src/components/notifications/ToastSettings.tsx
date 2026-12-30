@@ -35,9 +35,8 @@ export function ToastSettings() {
         </Select>
       </label>
       <p id={`${id}-help`} className="settings__notification-sounds-help">
-        This filters in-app pop-ups on this device. Important only keeps
-        requests and failures. Quiet keeps approvals, Undo and anything you did
-        that failed.
+        For pop-ups on this device, Important only keeps requests and failures.
+        Quiet keeps approvals, Undo and errors from your actions.
       </p>
       <p className="settings__notification-sounds-help">
         <InlineLink className="tap-target" to="/appearance?section=motion">

@@ -219,7 +219,7 @@ function NotificationDeliveryPreferences({ inbox }: { inbox: boolean }) {
           className="settings__notification-sounds-help"
         >
           {current.agentNotifications === 'off'
-            ? 'Off mutes agent alerts by default. Agent notices stay in your Inbox. Chats and automations can still alert you.'
+            ? 'Off mutes agent alerts by default but keeps notices in your Inbox. Chats and automations can still alert you.'
             : inbox
               ? 'The default for agent pop-ups, phone alerts and desktop notifications.'
               : 'The default for agent alerts on phones and desktops.'}
@@ -247,9 +247,9 @@ function NotificationDeliveryPreferences({ inbox }: { inbox: boolean }) {
               id={`${id}-quiet-help`}
               className="settings__notification-sounds-help"
             >
-              Quiet hours silence phone and desktop notifications. In-app
-              pop-ups stay the same. Times use{' '}
-              {quiet.timeZone ?? 'the Station’s time zone'}.
+              Quiet hours mute phone and desktop alerts in{' '}
+              {quiet.timeZone ?? 'the Station’s time zone'}. In-app pop-ups stay
+              the same.
             </p>
             <div className="settings__notification-sounds-grid">
               <label
@@ -326,8 +326,8 @@ function NotificationDeliveryPreferences({ inbox }: { inbox: boolean }) {
                 id={`${id}-device-help`}
                 className="settings__notification-sounds-help"
               >
-                Each device can filter alerts further. Choosing Everything keeps
-                mutes and quiet hours in effect.
+                Each device can filter alerts further. Everything keeps mutes
+                and quiet hours in effect.
               </p>
               {activeDevices.map((device) => {
                 const surface = `device:${device.id}`;
