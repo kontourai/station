@@ -11,6 +11,7 @@ import {
 } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { KeyboardShortcutsProvider } from '../contexts/KeyboardShortcutsContext';
+import { messageFormatter, UiMessages } from '../i18n/UiMessages';
 import {
   bindColorThemeToSettings,
   COLOR_THEME_ACCENT_ATTRIBUTE,
@@ -136,6 +137,29 @@ describe('Appearance page', () => {
       }
     },
   );
+
+  test('translated option labels keep their settings values', () => {
+    const words = messageFormatter((source) => `[${source}]`, false);
+    render(
+      <UiMessages.Provider value={words}>
+        <KeyboardShortcutsProvider>
+          <AppearancePage />
+        </KeyboardShortcutsProvider>
+      </UiMessages.Provider>,
+    );
+    for (const [label, value] of [
+      ['Light', 'light'],
+      ['Compact', 'compact'],
+      ['Reduced', 'reduce'],
+      ['Wide', 'wide'],
+    ]) {
+      const button = screen.getByRole('radio', { name: `[${label}]` });
+      expect(button.getAttribute('value')).toBe(value);
+      fireEvent.click(button);
+      expect((button as HTMLInputElement).checked).toBe(true);
+    }
+    expect(deviceSettingsStore.getSnapshot().theme).toBe('light');
+  });
 
   test('lists every catalog theme as one radio group, Station selected by default', () => {
     renderPage();

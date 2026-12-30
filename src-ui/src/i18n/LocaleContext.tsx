@@ -13,6 +13,8 @@ import {
   formatNumber,
   type IntlLocale,
 } from './formatters';
+import { LanguageProvider } from './LanguageProvider';
+import type { LanguagePreference } from './language';
 
 type MessageTemplate = (typeof enUSCatalog)[MessageKey];
 type PlaceholderName<Template extends string> =
@@ -49,6 +51,7 @@ export interface LocaleContextValue {
 export function interpolate(
   template: string,
   values?: Record<string, string | number>,
+  isolate = false,
 ): string {
   const names = [...template.matchAll(/\{([a-zA-Z][a-zA-Z0-9_]*)\}/g)].map(
     (match) => match[1],
@@ -61,20 +64,21 @@ export function interpolate(
     throw new Error(`Unexpected named message placeholder in ${template}`);
   }
   return template.replace(/\{([a-zA-Z][a-zA-Z0-9_]*)\}/g, (_, name: string) =>
-    String(values[name]),
+    isolate ? `\u2068${values[name]}\u2069` : String(values[name]),
   );
 }
 
-function createLocaleValue(
+export function createLocaleValue(
   locale: IntlLocale,
   catalog: Catalog,
+  rtl = false,
 ): LocaleContextValue {
   return {
     locale,
     message: <Key extends MessageKey>(
       key: Key,
       ...values: MessageValues<Key>
-    ) => interpolate(catalog[key], values[0]),
+    ) => interpolate(catalog[key], values[0], rtl),
     formatDate: (value, options) => formatDate(locale, value, options),
     formatNumber: (value, options) => formatNumber(locale, value, options),
     compare: (left, right, options) =>
@@ -83,7 +87,8 @@ function createLocaleValue(
 }
 
 const englishLocaleValue = createLocaleValue('en-US', enUSCatalog);
-const LocaleContext = createContext<LocaleContextValue>(englishLocaleValue);
+export const LocaleContext =
+  createContext<LocaleContextValue>(englishLocaleValue);
 
 export function resolveDevelopmentLocale(
   search: string,
@@ -95,15 +100,35 @@ export function resolveDevelopmentLocale(
     : undefined;
 }
 
-/** English is always available; the pseudo locale exists only in development. */
-export function LocaleProvider({
-  children,
-  developmentLocale,
-}: {
+interface LocaleProviderProps {
   children: ReactNode;
   /** Test and development harnesses may request this. Production ignores it. */
   developmentLocale?: 'en-XA';
-}) {
+  /** Ignored unless the build sets STATION_UI_LANGUAGES=1. */
+  language?: LanguagePreference;
+}
+
+export function LocaleProvider({
+  language = 'off',
+  ...props
+}: LocaleProviderProps) {
+  return import.meta.env.STATION_UI_LANGUAGES ? (
+    <LanguageProvider
+      preference={language}
+      pseudo={import.meta.env.DEV && props.developmentLocale === 'en-XA'}
+    >
+      {props.children}
+    </LanguageProvider>
+  ) : (
+    <EnglishProvider {...props} />
+  );
+}
+
+/** English is always available; the pseudo locale exists only in development. */
+function EnglishProvider({
+  children,
+  developmentLocale,
+}: Omit<LocaleProviderProps, 'language'>) {
   const wantsPseudo = developmentLocale === 'en-XA';
   const [catalog, setCatalog] = useState<Catalog>(enUSCatalog);
 

@@ -524,6 +524,30 @@ labels (which the page also sends to the native selection menu). The UI runs in 
 - Check layout against longer text with the pseudo-locale: open a development
   build with `?locale=en-XA`. Production builds do not include it.
 
+### Preparing interface languages
+
+Shipped builds show English only. The parts for Spanish, Japanese and Arabic
+are in place, but their word lists are empty and there is no setting for them.
+
+- `STATION_UI_LANGUAGES=1 npm run build:ui` applies the
+  [build step](../../scripts/ui-messages.ts) that finds text in components and
+  looks it up by its English sentence. Without the variable, components are
+  built unchanged and the language code is left out.
+- [`LanguageProvider`](../../src-ui/src/i18n/LanguageProvider.tsx) loads one
+  word list on demand. A sentence without a translation shows in English, as
+  does the whole page when a list cannot be downloaded.
+- `npm run i18n:check` runs with the UI contract gates. It fails when a
+  component cannot go through the build step or a translation loses a
+  placeholder. Missing translations never fail it. It counts them and, for
+  the files a branch changes, names the sentences that need words later. Add
+  `-- --list` to see all of them.
+- The build step finds plain text and simple templates in JSX. For a sentence
+  built elsewhere, use `const text = useUiMessages()` with a tagged template.
+  For a fixed list of labels, use `const text = useUiLabels()` and wrap each
+  English label in `text('…')`. Keep values, route IDs and names supplied by
+  people outside the lookup. Translate each complete sentence so other
+  languages can change the order of its placeholders.
+
 ## Package boundaries
 
 | Need | Public boundary |

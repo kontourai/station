@@ -29,6 +29,7 @@ import {
 } from '../hooks/useKeyboardShortcut';
 import { useResolvedThemeMode } from '../hooks/useResolvedThemeMode';
 import { useLocale } from '../i18n/LocaleContext';
+import { useUiLabels } from '../i18n/UiMessages';
 import {
   COLOR_THEME_ACCENT_ATTRIBUTE,
   COLOR_THEME_ATTRIBUTE,
@@ -160,12 +161,6 @@ function ThemeThumbnail({ swatch }: { swatch: ColorThemeSwatch }) {
   );
 }
 
-const MODE_OPTIONS: readonly { value: ThemePreference; label: string }[] = [
-  { value: 'system', label: 'System' },
-  { value: 'light', label: 'Light' },
-  { value: 'dark', label: 'Dark' },
-];
-
 function ModeControl({
   preference,
   onChange,
@@ -173,6 +168,13 @@ function ModeControl({
   preference: ThemePreference;
   onChange: (preference: ThemePreference) => void;
 }) {
+  const text = useUiLabels();
+  const modeOptions: readonly { value: ThemePreference; label: string }[] = [
+    { value: 'system', label: text('System') },
+    { value: 'light', label: text('Light') },
+    { value: 'dark', label: text('Dark') },
+  ];
+
   const shortcut = useShortcutDisplay('theme.toggle');
   // A shortcut the person unbound is registered but disabled; it has no
   // chord to advertise.
@@ -188,7 +190,7 @@ function ModeControl({
       <SegmentedChoice
         name="appearance-mode"
         label="Mode"
-        options={MODE_OPTIONS}
+        options={modeOptions}
         value={preference}
         onChange={onChange}
       />
@@ -200,27 +202,6 @@ function ModeControl({
     </div>
   );
 }
-
-const ANSWER_WIDTH_OPTIONS: readonly {
-  value: 'comfortable' | 'wide' | 'full';
-  label: string;
-}[] = [
-  { value: 'comfortable', label: 'Narrow' },
-  { value: 'wide', label: 'Wide' },
-  { value: 'full', label: 'Full' },
-];
-
-const DENSITY_OPTIONS: readonly { value: DensityPreference; label: string }[] =
-  [
-    { value: 'comfortable', label: 'Comfortable' },
-    { value: 'compact', label: 'Compact' },
-  ];
-
-const MOTION_OPTIONS: readonly { value: MotionPreference; label: string }[] = [
-  { value: 'system', label: 'System' },
-  { value: 'reduce', label: 'Reduced' },
-  { value: 'expressive', label: 'Expressive' },
-];
 
 const DEVICE_REDUCED_MOTION = '(prefers-reduced-motion: reduce)';
 
@@ -321,6 +302,28 @@ export function AppearancePage() {
     () => false,
   );
   const { setDeviceSetting, setDeviceSettings } = useDeviceSettingsActions();
+  const text = useUiLabels();
+  const answerWidthOptions: readonly {
+    value: 'comfortable' | 'wide' | 'full';
+    label: string;
+  }[] = [
+    { value: 'comfortable', label: text('Narrow') },
+    { value: 'wide', label: text('Wide') },
+    { value: 'full', label: text('Full') },
+  ];
+
+  const densityOptions: readonly { value: DensityPreference; label: string }[] =
+    [
+      { value: 'comfortable', label: text('Comfortable') },
+      { value: 'compact', label: text('Compact') },
+    ];
+
+  const motionOptions: readonly { value: MotionPreference; label: string }[] = [
+    { value: 'system', label: text('System') },
+    { value: 'reduce', label: text('Reduced') },
+    { value: 'expressive', label: text('Expressive') },
+  ];
+
   const { locale } = useLocale();
   const appearanceScope = useHostRequestAuthorityScope();
   const { studioEnabled } = useAppearancePreviews(appearanceScope);
@@ -418,7 +421,14 @@ export function AppearancePage() {
           control={<ModeControl preference={preference} onChange={setMode} />}
         />
       </PageSection>
-      <PageSection title="Theme" description={`Previews show ${mode} mode.`}>
+      <PageSection
+        title="Theme"
+        description={
+          mode === 'dark'
+            ? 'Previews show dark mode.'
+            : 'Previews show light mode.'
+        }
+      >
         <div
           className="appearance-theme__grid"
           role="radiogroup"
@@ -490,7 +500,11 @@ export function AppearancePage() {
         <PageSection>
           <PageRow
             title="Dark flavor"
-            description={`Used in dark mode. Light mode uses ${lightFlavor?.label ?? 'the light flavor'}.`}
+            description={
+              lightFlavor?.label
+                ? `Used in dark mode. Light mode uses ${lightFlavor.label}.`
+                : 'Used in dark mode. Light mode uses the light flavor.'
+            }
           >
             <div
               className="appearance-choice__row"
@@ -539,7 +553,9 @@ export function AppearancePage() {
             description={
               custom
                 ? `Your custom accent ${custom} is in use on every theme. Choosing an accent here replaces it.`
-                : `Buttons, links and focus. ${accentLabel ?? 'The default'} is selected.`
+                : accentLabel
+                  ? `Buttons, links and focus. ${accentLabel} is selected.`
+                  : 'Buttons, links and focus. The default is selected.'
             }
           >
             <div
@@ -592,7 +608,7 @@ export function AppearancePage() {
             <SegmentedChoice
               name="appearance-density"
               label="Density"
-              options={DENSITY_OPTIONS}
+              options={densityOptions}
               preview={(density) => <SectionPreview preview={density} />}
               value={resolveDensity(settings.density)}
               onChange={(next) => setDeviceSetting('density', next)}
@@ -611,7 +627,7 @@ export function AppearancePage() {
             <SegmentedChoice
               name="appearance-motion"
               label="Motion"
-              options={MOTION_OPTIONS}
+              options={motionOptions}
               value={motion}
               onChange={(next) => setDeviceSetting('motion', next)}
             />
@@ -624,7 +640,7 @@ export function AppearancePage() {
             <SegmentedChoice
               name="appearance-answer-width"
               label="Answer width"
-              options={ANSWER_WIDTH_OPTIONS}
+              options={answerWidthOptions}
               preview={(width) => (
                 <SectionPreview
                   preview={

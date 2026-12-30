@@ -11,6 +11,7 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { lazy, Suspense, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { afterEach, describe, expect, it } from 'vitest';
+import { messageFormatter, UiMessages } from '../../../i18n/UiMessages';
 import { PageFrame, PageFrameActions, PageHeaderScope } from '../PageFrame';
 import {
   usePageFrameMobileDetailSlot,
@@ -43,6 +44,21 @@ function MobileDetailPublisher({ name }: { name: string }) {
 }
 
 describe('PageFrame', () => {
+  it('translates a route title and preserves an identical name supplied by a view', () => {
+    const words = messageFormatter((source) => `[${source}]`, false);
+    const frame = (publish: boolean) => (
+      <UiMessages.Provider value={words}>
+        <PageFrame spec={{ title: 'Appearance' }} routeIdentity="a">
+          {publish && <Publisher title="Appearance" />}
+        </PageFrame>
+      </UiMessages.Provider>
+    );
+    const view = render(frame(false));
+    expect(screen.getByRole('heading').textContent).toBe('[Appearance]');
+    view.rerender(frame(true));
+    expect(screen.getByRole('heading').textContent).toBe('Appearance');
+  });
+
   it('is transparent for a route with no spec', () => {
     const { container } = render(
       <PageFrame spec={null} routeIdentity="alpha">

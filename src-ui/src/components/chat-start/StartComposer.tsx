@@ -392,7 +392,7 @@ function madeByPerson(agent: AgentData): boolean {
 
 export function StartComposer({
   prompt,
-  placeholder = 'Tell Station what you want done…',
+  placeholder,
   onPromptChange,
   textareaRef,
   compact = false,
@@ -957,7 +957,7 @@ export function StartComposer({
             leftFieldAt.current = Date.now();
           }}
           aria-label="What would you like done?"
-          placeholder={placeholder}
+          placeholder={placeholder ?? 'Tell Station what you want done…'}
           rows={compact ? 1 : 3}
           value={prompt}
           readOnly={promptReadOnly}
