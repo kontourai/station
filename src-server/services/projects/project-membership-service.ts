@@ -160,6 +160,10 @@ export class ProjectMembershipService {
     return this.members.countMembers(localProjectId, ownerId);
   }
 
+  heldByOthers(localProjectId: string, ownerId: string) {
+    return this.members.heldByOthers(localProjectId, ownerId);
+  }
+
   async enable(
     slug: string,
     expectedLocalId: string,

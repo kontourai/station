@@ -1,4 +1,5 @@
 import {
+  chmodSync,
   mkdirSync,
   readdirSync,
   readFileSync,
@@ -14,6 +15,7 @@ import {
   isPersonChatRequest,
   type LastUsedEntry,
   ProjectChatDefaultsService,
+  readProjectChatWorktreeBase,
 } from '../project-chat-defaults.js';
 
 const makeTempDir = trackTempDirs();
@@ -27,6 +29,32 @@ const PERSON = {
   delegated: false,
   ownerAttributed: false,
 };
+
+test('a new jj workspace takes precedence over a cached plain folder', async () => {
+  const folder = makeTempDir('station-jj-workspace-');
+  const workingDirectory = join(folder, 'src');
+  mkdirSync(workingDirectory);
+  const project = { workingDirectory };
+  expect(await readProjectChatWorktreeBase(project)).toBe('not-git');
+  mkdirSync(join(folder, '.jj'));
+  expect(await readProjectChatWorktreeBase(project)).toBe('jj');
+});
+
+test.skipIf(process.platform === 'win32' || process.getuid?.() === 0)(
+  'a workspace whose markers cannot be checked stays unchecked',
+  async () => {
+    const workingDirectory = makeTempDir('station-jj-inaccessible-');
+    mkdirSync(join(workingDirectory, '.jj'));
+    chmodSync(workingDirectory, 0);
+    try {
+      expect(await readProjectChatWorktreeBase({ workingDirectory })).toBe(
+        'unchecked',
+      );
+    } finally {
+      chmodSync(workingDirectory, 0o700);
+    }
+  },
+);
 
 describe('isPersonChatRequest', () => {
   test('only a person’s own interactive chat counts', () => {

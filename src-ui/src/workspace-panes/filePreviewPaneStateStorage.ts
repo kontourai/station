@@ -5,6 +5,7 @@ import {
   type WorkspaceFilePreviewPaneState,
 } from '@kontourai/station-contracts/workspace-file-preview';
 import { toWorkspacePaneStateKey } from '@kontourai/station-contracts/workspace-pane';
+import { workspacePaneHostScopeProjectId } from '@kontourai/station-contracts/workspace-pane-host';
 import { removeFencedRecord } from '../regions/pane-fence';
 import type { WorkspacePaneHostOpenPreparation } from './WorkspacePaneHostOpenContext';
 import { workspacePaneHostReferenceDocuments } from './workspacePaneHostStorage';
@@ -53,10 +54,10 @@ function storedStateKey(storageKey: string): string | null {
   }
 }
 
-function inspectStoredState(
+function validStoredStateKey(
   storage: FilePreviewPaneStateStorage,
   storageKey: string,
-): { stateKey: string; state: WorkspaceFilePreviewPaneState } | null {
+): string | null {
   try {
     const stateKey = storedStateKey(storageKey);
     const raw = storage.getItem(storageKey);
@@ -67,7 +68,7 @@ function inspectStoredState(
     )
       return null;
     const state = parseWorkspaceFilePreviewPaneState(JSON.parse(raw));
-    return state ? { stateKey, state } : null;
+    return state ? stateKey : null;
   } catch {
     return null;
   }
@@ -75,26 +76,29 @@ function inspectStoredState(
 
 function referencedFilePreviewStateKeys(
   storage: FilePreviewPaneStateStorage,
-  states: ReadonlyMap<string, WorkspaceFilePreviewPaneState>,
+  storageKeyByStateKey: ReadonlyMap<string, string>,
 ): ReadonlySet<string> {
   const referenced = new Set<string>();
   for (const document of workspacePaneHostReferenceDocuments(storage)) {
+    // A preview stores a slug, but its binding names the Project ID.
+    // An ambient dock has no Project of its own to compare with the binding.
+    const projectId = workspacePaneHostScopeProjectId(document.scope);
     for (const instance of document.instances) {
       const stateKey = String(instance.stateKey);
-      const state = states.get(stateKey);
       const context = instance.boundContext;
       if (
-        state &&
+        storageKeyByStateKey.has(stateKey) &&
         instance.descriptorId === WORKSPACE_FILE_PREVIEW_PANE_DESCRIPTOR_ID &&
         String(instance.instanceId) === stateKey &&
         FILE_PREVIEW_IDENTITY_PATTERN.test(stateKey) &&
-        context?.projectId === state.projectSlug &&
+        context?.projectId !== undefined &&
+        (projectId === undefined || context.projectId === projectId) &&
         context.sourceId === WORKSPACE_FILE_PREVIEW_PANE_SOURCE_ID &&
         context.workspaceId === undefined &&
         context.taskId === undefined &&
         context.sessionId === undefined &&
         context.runId === undefined &&
-        Object.keys(context).length === 2
+        Object.keys(context).length === (context.layoutId === undefined ? 2 : 3)
       )
         referenced.add(stateKey);
     }
@@ -106,11 +110,10 @@ function referencedFilePreviewStateKeys(
 function reclaimFilePreviewPaneStateCapacity(
   storage: FilePreviewPaneStateStorage,
 ): void {
-  const valid = new Map<string, WorkspaceFilePreviewPaneState>();
   const storageKeyByStateKey = new Map<string, string>();
   for (const key of storageKeys(storage)) {
-    const inspected = inspectStoredState(storage, key);
-    if (!inspected) {
+    const validKey = validStoredStateKey(storage, key);
+    if (!validKey) {
       // A corrupt record still names its occurrence; its fence goes too,
       // once the record is gone.
       const stateKey = storedStateKey(key);
@@ -123,10 +126,12 @@ function reclaimFilePreviewPaneStateCapacity(
         }
       continue;
     }
-    valid.set(inspected.stateKey, inspected.state);
-    storageKeyByStateKey.set(inspected.stateKey, key);
+    storageKeyByStateKey.set(validKey, key);
   }
-  const referenced = referencedFilePreviewStateKeys(storage, valid);
+  const referenced = referencedFilePreviewStateKeys(
+    storage,
+    storageKeyByStateKey,
+  );
   for (const [stateKey, key] of storageKeyByStateKey) {
     if (referenced.has(stateKey)) continue;
     // The occurrence is gone with its state; so is its Station fence, once
@@ -319,11 +324,10 @@ export function removeUnreferencedFilePreviewPaneState(
   stateKey: string,
 ): boolean {
   const key = filePreviewPaneStateStorageKey(stateKey);
-  const inspected = inspectStoredState(storage, key);
-  if (!inspected || inspected.stateKey !== stateKey) return false;
+  if (validStoredStateKey(storage, key) !== stateKey) return false;
   const referenced = referencedFilePreviewStateKeys(
     storage,
-    new Map([[stateKey, inspected.state]]),
+    new Map([[stateKey, key]]),
   );
   return referenced.has(stateKey)
     ? false

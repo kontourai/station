@@ -31,7 +31,7 @@ import {
 import { type GitName, NAMES, textOf } from './git-names.js';
 import { checkRepositoryConfig } from './git-repository-config.js';
 import { stationsGitHubToolFor } from './stations-github-tool.js';
-import { usesJj } from './version-control.js';
+import { jjWorkspace } from './version-control.js';
 
 export type CodingGitRefusal =
   | { code: 'repository-config-refused'; keys: string[] }
@@ -509,7 +509,8 @@ export async function commitRepository(
 ): Promise<CodingGitOutcome<CommitResult>> {
   const checked = await refuseByConfig(root, scope);
   if ('refusal' in checked) return { ok: false, refusal: checked.refusal };
-  if (await usesJj(root)) return { ok: false, refusal: { code: 'uses-jj' } };
+  if (await jjWorkspace(root))
+    return { ok: false, refusal: { code: 'uses-jj' } };
 
   const all = await readWorkspaceChangedPaths((args) => git(root, args));
   if (all.length === 0) {
@@ -584,6 +585,8 @@ export async function commitRepository(
       return { ok: false, refusal: CHANGED_WHILE_CHECKING };
     }
     const tree = (await git(root, ['write-tree'], own)).trim();
+    if (await jjWorkspace(root))
+      return { ok: false, refusal: { code: 'uses-jj' } };
     await git(root, ['commit', '-q', '-m', message], {
       ...own,
       // As in the operator's terminal: the repository's hooks run, and the
@@ -633,7 +636,8 @@ export async function pushRepository(
 ): Promise<CodingGitOutcome<{ output: string; remote: string }>> {
   const checked = await refuseByConfig(root, options);
   if ('refusal' in checked) return { ok: false, refusal: checked.refusal };
-  if (await usesJj(root)) return { ok: false, refusal: { code: 'uses-jj' } };
+  if (await jjWorkspace(root))
+    return { ok: false, refusal: { code: 'uses-jj' } };
 
   let branch = request.branch;
   if (branch === undefined) {
@@ -702,6 +706,8 @@ export async function pushRepository(
   if (!(await checked.location.unchanged())) {
     return { ok: false, refusal: CHANGED_WHILE_CHECKING };
   }
+  if (await jjWorkspace(root))
+    return { ok: false, refusal: { code: 'uses-jj' } };
   const output = await git(
     root,
     ['push', '--porcelain', '--', url, `${commit}:refs/heads/${branch}`],

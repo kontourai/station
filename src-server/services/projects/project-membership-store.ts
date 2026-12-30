@@ -162,6 +162,32 @@ export class ProjectMembershipStore {
           isDeploymentAccountPrincipalId(principal.id),
       ).length;
   }
+  /** A revoked member may still have a copy of the original identity. */
+  heldByOthers(
+    localProjectId: string,
+    ownerId: string,
+  ): 'people' | 'tasks' | undefined {
+    if (
+      this.everMembers(localProjectId).some(
+        (id) => id !== ownerId && isDeploymentAccountPrincipalId(id),
+      )
+    )
+      return 'people';
+    if (
+      this.invitationRecords({ localProjectId }).some(
+        (invitation) => this.invitationView(invitation).status === 'pending',
+      )
+    )
+      return 'people';
+    if (!tableExists(this.db, 'project_shared_tasks')) return undefined;
+    return this.db
+      .prepare(
+        'SELECT 1 FROM project_shared_tasks WHERE local_project_id=? LIMIT 1',
+      )
+      .get(localProjectId)
+      ? 'tasks'
+      : undefined;
+  }
   /**
    * Removes a deleted Project's invitations, members and shared Tasks. An open
    * invitation keeps its fingerprint until it would have run out, so that
@@ -775,7 +801,9 @@ export class ProjectMembershipStore {
       .map((row) => this.parseMember(row.record));
   }
 
-  private invitationRecords(scope: ProjectMembershipScope): InvitationRecord[] {
+  private invitationRecords(
+    scope: Pick<ProjectMembershipScope, 'localProjectId'>,
+  ): InvitationRecord[] {
     return this.db
       .prepare(
         'SELECT record FROM project_invitations WHERE project_id=? ORDER BY id',

@@ -342,6 +342,7 @@ interface ProjectRouteDeps {
   libraryUploads?: ProjectLibraryUploads;
   projectSharingEnabled?: (slug: string) => boolean;
   repositoryAcquisitions?: RepositoryAcquisitionService;
+  projectRepositoryHeld?: (localProjectId: string, request: Request) => boolean;
   repositoryDiscoveryCurrent?: (request: Request) => boolean;
   identityMutationCurrent?: (
     request: Request,
@@ -831,6 +832,13 @@ export function createProjectRoutes(
           }
         : undefined,
       deps.identityMutationCurrent,
+      deps.projectRepositoryHeld && resolution
+        ? (request, projectId, portableId) =>
+            deps.projectRepositoryHeld!(projectId, request) ||
+            resolution.bindings
+              .read()
+              .bindings.some((binding) => binding.projectId === portableId)
+        : undefined,
     ),
   );
   const layoutCatalog =

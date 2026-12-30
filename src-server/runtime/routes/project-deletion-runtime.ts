@@ -266,6 +266,22 @@ export function composeProjectDeletion(deps: {
       (await deps.terminals()?.hasHistory(localProjectId)) ?? false,
     hasBrowserData: (localProjectId: string) =>
       hasBrowserData(deps.home, localProjectId),
+    /** A correction would change a repository that other people or Stations rely on. */
+    repositoryTie(
+      localProjectId: string,
+      ownerId: string,
+    ): 'people' | 'tasks' | 'stations' | undefined {
+      const project = here(localProjectId);
+      const others = withMembership((membership) =>
+        membership.heldByOthers(localProjectId, ownerId),
+      );
+      if (others) return others;
+      if (deps.rooms.copiesOf(project).length) return 'stations';
+      // The owner's own messages refer to the stable Project ID.
+      return deps.rooms.countOf(project, ownerId).byOtherPeople
+        ? 'people'
+        : undefined;
+    },
     /** What the question before Delete says about channels and people. */
     describe(localProjectId: string, ownerId: string): ProjectDeletionChannels {
       const project = here(localProjectId);

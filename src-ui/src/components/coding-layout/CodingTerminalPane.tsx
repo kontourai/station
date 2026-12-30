@@ -27,6 +27,7 @@ import { CodingTerminalPanel } from './CodingTerminalPanel';
 import { useProjectShellRequest } from './terminalShellRequest';
 import './CodingLayout.css';
 import { userFacingErrorMessage } from '../../utils/errorText';
+import { isPlainRecord } from '../../utils/isRecord';
 import { releaseTerminalProject } from '../../workspace-panes/page-chat';
 import { TerminalStays } from '../../workspace-panes/TerminalStays';
 import { NewTerminalModal } from './NewTerminalModal';
@@ -90,6 +91,52 @@ const tabsKey = (projectSlug: string) =>
 const activeKey = (projectSlug: string) =>
   `coding-terminal-active-tab:v2:${projectSlug}`;
 
+function isSavedId(value: unknown): value is string {
+  return typeof value === 'string' && value.trim().length > 0;
+}
+
+function isTabPresentation(
+  value: unknown,
+): value is TabPresentation & Record<string, unknown> {
+  return (
+    isPlainRecord(value) &&
+    (value.tabId === undefined || isSavedId(value.tabId)) &&
+    (value.label === undefined || typeof value.label === 'string') &&
+    (value.mode === undefined ||
+      value.mode === 'chat' ||
+      value.mode === 'terminal') &&
+    (value.agentSlug === undefined || isSavedId(value.agentSlug)) &&
+    (value.dismissed === undefined || value.dismissed === true)
+  );
+}
+
+// A tab without a session can open a new shell. Never turn a damaged
+// session reference into a request to open one.
+function isSavedTab(tab: unknown): tab is TerminalTab {
+  if (
+    !isTabPresentation(tab) ||
+    !isSavedId(tab.id) ||
+    typeof tab.label !== 'string' ||
+    (tab.terminalId !== undefined && !isSavedId(tab.terminalId)) ||
+    (tab.legacyTerminalId !== undefined && !isSavedId(tab.legacyTerminalId)) ||
+    (tab.connectionId !== undefined && !isSavedId(tab.connectionId)) ||
+    (tab.agentMode !== undefined && typeof tab.agentMode !== 'string')
+  )
+    return false;
+  if (tab.type === 'shell') return true;
+  if (tab.type === 'script') return tab.terminalId !== undefined;
+  if (tab.type !== 'agent') return false;
+  if (tab.terminalId !== undefined) return true;
+  return tab.mode === 'chat' ? !!tab.agentSlug : !!tab.connectionId;
+}
+
+function parseSavedTabs(
+  raw: string,
+): (TerminalTab & { shell?: unknown; shellArgs?: unknown })[] {
+  const tabs: unknown = JSON.parse(raw);
+  return Array.isArray(tabs) ? tabs.filter(isSavedTab) : [];
+}
+
 /**
  * Tabs saved before the terminal socket (#3994) named a client-chosen id and,
  * for agent tabs, a client-chosen program. They are read once, into the first
@@ -97,7 +144,7 @@ const activeKey = (projectSlug: string) =>
  * old id, whose owned history the next open imports, and never a program.
  */
 function readSavedTabs(
-  projectSlug: string,
+  projectBinding: boolean,
   memory: string,
 ): {
   tabs: TerminalTab[];
@@ -107,29 +154,24 @@ function readSavedTabs(
     const saved = sessionStorage.getItem(tabsKey(memory));
     if (saved !== null)
       return {
-        tabs: JSON.parse(saved),
+        tabs: parseSavedTabs(saved),
         active: sessionStorage.getItem(activeKey(memory)) ?? '',
       };
     // They were the Project's, never one conversation's.
-    if (memory !== projectSlug) return { tabs: [], active: '' };
+    if (!projectBinding) return { tabs: [], active: '' };
     const legacy = sessionStorage.getItem(LEGACY_TABS_KEY);
     const active = sessionStorage.getItem(LEGACY_ACTIVE_KEY) ?? '';
     sessionStorage.removeItem(LEGACY_TABS_KEY);
     sessionStorage.removeItem(LEGACY_ACTIVE_KEY);
     if (!legacy) return { tabs: [], active: '' };
-    const tabs = (
-      JSON.parse(legacy) as (TerminalTab & {
-        shell?: unknown;
-        shellArgs?: unknown;
-      })[]
-    )
-      .filter((tab) => typeof tab?.id === 'string' && tab.id)
-      .map(({ shell: _shell, shellArgs: _shellArgs, ...tab }) => ({
+    const tabs = parseSavedTabs(legacy).map(
+      ({ shell: _shell, shellArgs: _shellArgs, ...tab }) => ({
         ...tab,
         ...((tab.type === 'shell' || tab.mode === 'terminal') && {
           legacyTerminalId: tab.id,
         }),
-      }));
+      }),
+    );
     return { tabs, active };
   } catch {
     return { tabs: [], active: '' };
@@ -155,19 +197,22 @@ const presentationKey = (projectSlug: string) =>
   `coding-terminal-tab-presentation:v1:${projectSlug}`;
 
 function readSaved(
-  projectSlug: string,
+  projectBinding: boolean,
   memory: string,
 ): {
   local: TerminalTab[];
   presentation: Presentation;
   active: string;
 } {
-  const { tabs, active } = readSavedTabs(projectSlug, memory);
-  let presentation: Record<string, TabPresentation> = {};
+  const { tabs, active } = readSavedTabs(projectBinding, memory);
+  const presentation: Record<string, TabPresentation> = Object.create(null);
   try {
-    presentation = JSON.parse(
+    const saved: unknown = JSON.parse(
       sessionStorage.getItem(presentationKey(memory)) ?? '{}',
     );
+    if (isPlainRecord(saved))
+      for (const [id, entry] of Object.entries(saved))
+        if (isTabPresentation(entry)) presentation[id] = entry;
   } catch {
     /* Storage is optional presentation state. */
   }
@@ -280,7 +325,66 @@ function sessionTabs(
  * too. Only a tab whose session is not open yet (or a chat-only agent tab) is
  * this view's own.
  */
-export function CodingTerminalPane({
+export function CodingTerminalPane(props: CodingTerminalPaneProps) {
+  const { apiBase, connectionId } = useApiBase();
+  const { project, isLoading } = useProject(props.projectSlug);
+  if (!project?.id)
+    return isLoading ? (
+      <SkeletonBlock count={2} label="Loading terminals" />
+    ) : (
+      <ErrorState
+        variant="compact"
+        title="Project unavailable"
+        description="Check the connection or open another Project."
+      />
+    );
+  const binding = props.bindingKey ?? 'project';
+  const memory = JSON.stringify([
+    apiBase,
+    connectionId,
+    project.id,
+    props.projectSlug,
+    binding,
+  ]);
+  // Local tabs and a late open belong to the binding that requested them.
+  return (
+    <BoundTerminalPane
+      key={memory}
+      {...props}
+      projectId={project.id}
+      memory={memory}
+    />
+  );
+}
+
+/** Claim older, slug-only presentation once, including the closed-last choice. */
+function restoreBinding(
+  memory: string,
+  previous: string,
+  projectBinding: boolean,
+) {
+  try {
+    for (const key of [
+      closedLastTerminalKey,
+      activeKey,
+      presentationKey,
+      tabsKey,
+    ]) {
+      const value = sessionStorage.getItem(key(previous));
+      if (value === null) continue;
+      if (sessionStorage.getItem(key(memory)) === null)
+        sessionStorage.setItem(key(memory), value);
+      sessionStorage.removeItem(key(previous));
+    }
+  } catch {
+    // A blocked storage area cannot be used to open another binding's tabs.
+  }
+  return readSaved(projectBinding, memory);
+}
+
+function BoundTerminalPane({
+  projectId,
+  memory,
   presentation: placement = 'layout',
   terminalOpen = true,
   onDragStart,
@@ -291,23 +395,23 @@ export function CodingTerminalPane({
   bindingKey = 'project',
   stripAction,
   ...panelProps
-}: CodingTerminalPaneProps) {
+}: CodingTerminalPaneProps & { projectId: string; memory: string }) {
   // What this browser tab remembers is per binding: closing one chat's last
   // shell says nothing about another's.
   // And per Station: two of them can hold a conversation with one id.
   const { apiBase, connectionId } = useApiBase();
-  const memory =
+  const previous =
     bindingKey === 'project'
       ? projectSlug
       : [connectionId ?? apiBase, projectSlug, bindingKey].join(':');
-  const [initial] = useState(() => readSaved(projectSlug, memory));
+  const [initial] = useState(() =>
+    restoreBinding(memory, previous, bindingKey === 'project'),
+  );
   const [localTabs, setLocalTabs] = useState<TerminalTab[]>(initial.local);
   const [presentation, setPresentation] = useState<Presentation>(
     initial.presentation,
   );
   const [activeTabId, setActiveTabId] = useState<string>(initial.active);
-  const { project } = useProject(projectSlug);
-  const projectId = project?.id;
   const store = useTerminalSessionStore();
   const queryClient = useQueryClient();
   const sessionsKey = useMemo(
@@ -315,15 +419,14 @@ export function CodingTerminalPane({
       'coding-terminal-sessions',
       apiBase,
       connectionId ?? '',
-      projectId ?? '',
+      projectId,
       bindingKey,
     ],
     [apiBase, bindingKey, connectionId, projectId],
   );
   const sessions = useQuery({
     queryKey: sessionsKey,
-    queryFn: () => store.list({ projectId: projectId!, bindingKey }),
-    enabled: Boolean(projectId),
+    queryFn: () => store.list({ projectId, bindingKey }),
     retry: false,
     // A running script's tab shows how it ended once it does.
     refetchInterval: (query) =>
@@ -342,12 +445,12 @@ export function CodingTerminalPane({
       'coding-terminal-scripts',
       apiBase,
       connectionId ?? '',
+      projectId,
       projectSlug,
       bindingKey,
     ],
     queryFn: () =>
       listProjectTerminalScripts(apiBase, projectSlug, undefined, bindingKey),
-    enabled: Boolean(projectId),
     retry: false,
     staleTime: 30_000,
   });
@@ -427,7 +530,7 @@ export function CodingTerminalPane({
   const recordOpened = useCallback(
     (tabId: string, terminalId: string) => {
       const tab = localTabsRef.current.find((local) => local.id === tabId);
-      if (!tab || !projectId) return;
+      if (!tab) return;
       setPresentation((current) => ({
         ...current,
         [terminalId]: {
@@ -510,22 +613,21 @@ export function CodingTerminalPane({
         undefined,
         bindingKey,
       );
-      if (projectId)
-        queryClient.setQueryData<TerminalSessionRecord[]>(
-          sessionsKey,
-          (current = []) => [
-            ...current.filter((record) => record.terminalId !== terminalId),
-            {
-              terminalId,
-              projectId,
-              bindingKey,
-              status: 'running',
-              createdAt: Date.now(),
-              kind: 'command',
-              launch: { kind: 'script', name },
-            },
-          ],
-        );
+      queryClient.setQueryData<TerminalSessionRecord[]>(
+        sessionsKey,
+        (current = []) => [
+          ...current.filter((record) => record.terminalId !== terminalId),
+          {
+            terminalId,
+            projectId,
+            bindingKey,
+            status: 'running',
+            createdAt: Date.now(),
+            kind: 'command',
+            launch: { kind: 'script', name },
+          },
+        ],
+      );
       setActiveTabId(`term-${terminalId}`);
       writeClosedLastTerminal(memory, false);
       void queryClient.invalidateQueries({ queryKey: sessionsKey });
@@ -540,6 +642,7 @@ export function CodingTerminalPane({
   // this binding already has: a second device or browser tab adopts those
   // rather than adding one. Closing the last tab leaves it closed.
   const shellOpened = useRef(false);
+  const [openError, setOpenError] = useState<string | null>(null);
   const open = placement === 'pane' ? true : terminalOpen;
   // An explicit "Open terminal" (`requestProjectShell`) has already chosen a
   // shell, so it opens one even where the pane would show its chooser, and
@@ -563,13 +666,14 @@ export function CodingTerminalPane({
     // answer gets a local tab, which opens its shell through the socket.
     // Not cancelled by a re-render: once asked, the server's shell exists and
     // its tab must appear.
+    setOpenError(null);
     void openOrAdoptProjectShell(apiBase, projectSlug, {
       cols: 80,
       rows: 24,
       bindingKey,
     })
       .then((opened) => {
-        if (!opened || !projectId) {
+        if (opened === null) {
           addTab('shell');
           return;
         }
@@ -597,7 +701,9 @@ export function CodingTerminalPane({
         writeClosedLastTerminal(memory, false);
         void queryClient.invalidateQueries({ queryKey: sessionsKey });
       })
-      .catch(() => addTab('shell'));
+      // A failed response can mean the shell is already running. Only an
+      // explicit compatibility answer above permits a socket open.
+      .catch((error) => setOpenError(userFacingErrorMessage(error)));
   }, [
     addTab,
     apiBase,
@@ -772,7 +878,25 @@ export function CodingTerminalPane({
                 </Button>
               }
             />
-          ) : !listed ? (
+          ) : openError ? (
+            <ErrorState
+              variant="compact"
+              title="Couldn’t confirm the terminal opened"
+              description={openError}
+              action={
+                <Button
+                  size="sm"
+                  disabled={sessions.isFetching}
+                  onClick={() => {
+                    setOpenError(null);
+                    void sessions.refetch();
+                  }}
+                >
+                  Check again
+                </Button>
+              }
+            />
+          ) : !listed || sessions.isFetching ? (
             <SkeletonBlock count={2} label="Loading terminals" />
           ) : undefined
         }
