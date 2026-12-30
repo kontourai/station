@@ -34,7 +34,10 @@ import type {
 import { AsyncEventQueue } from '../../../providers/sessions/async-event-queue.js';
 import { builtinStationControlServerPath } from '../../../runtime/bootstrap/station-control-runtime-env.js';
 import { STATION_CONTROL_DISCOVERY_TOOL_NAMES } from '../../../tools/station-control-disclosure.js';
-import { stationControlToolCatalog } from '../../../tools/station-control-mcp-server.js';
+import {
+  StationControlToolRegistry,
+  stationControlToolCatalog,
+} from '../../../tools/station-control-mcp-server.js';
 import {
   restrictedNetworkStationControlTools,
   stationControlToolPolicy,
@@ -637,6 +640,23 @@ const recorded = (
 };
 
 describe('the resolver refuses a record on a session that must not have the tools', () => {
+  test('warm starts reuse tool definitions and apply the current Agent selection', async () => {
+    const tools = { mcpServers: [], available: ['station-control_get_task'] };
+    const resolve = resolverFor({ tools });
+    expect(controlOf(await resolve(recorded()))?.allowedTools).toEqual([
+      'get_task',
+    ]);
+    const register = vi.spyOn(StationControlToolRegistry.prototype, 'tool');
+    try {
+      tools.available = ['station-control_delegate_task'];
+      const next = await resolve(recorded({ threadId: 'thread-2' }));
+      expect(controlOf(next)?.allowedTools).toEqual(['delegate_task']);
+      expect(register).not.toHaveBeenCalled();
+    } finally {
+      register.mockRestore();
+    }
+  });
+
   test('a record alone is what turns the tools on', async () => {
     const resolve = resolverFor();
     expect(controlOf(await resolve(recorded()))?.allowedTools).toEqual(CORE);
