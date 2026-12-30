@@ -157,6 +157,10 @@ export class WorkFollowUp {
       enabled(): boolean;
       owner(request: Request): boolean;
       inputs(request?: Request, extra?: string): WorkInputs;
+      coordinatorSlots?(
+        request: Request,
+        project: { id: string; slug: string },
+      ): number | null;
       claims?(
         request: Request,
         projectId: string,
@@ -279,7 +283,8 @@ export class WorkFollowUp {
         tasks,
         claims:
           claims?.filter((c) => !c.taskId || visible.has(c.taskId)) ?? null,
-        coordinatorSlots: null,
+        coordinatorSlots:
+          this.deps.coordinatorSlots?.(request, project) ?? null,
       },
       query,
       observedAt.toISOString(),

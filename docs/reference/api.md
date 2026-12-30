@@ -2028,8 +2028,8 @@ requests return 404. Other callers are refused. Reads are private, no-store.
 
 ## Read Project work facts
 
-Use `projection=work-facts&projectId=<local-id>` on either GET below.
-Both return `{success: true, data: ProjectWorkFacts}`. Choose the audience
+Use `projection=work-facts&projectId=<local-id>` on the GETs below.
+All return `{success: true, data: ProjectWorkFacts}`. Choose the audience
 before reading. The existing previews and access rules still apply.
 
 - `GET /api/pull-request-feedback/work-map` uses the personal Work map.
@@ -2040,13 +2040,17 @@ before reading. The existing previews and access rules still apply.
   observations need a head and valid time within the last 15 minutes to
   carry a verdict. Older observations are stale. This read never contacts
   the forge. Linked PR waits require linked snapshots and readable chats.
-- `GET /api/projects/:slug/room/coordinator` requires the Project room
-  coordinator preview and view access in `#general`. It reads current shares
-  and Task state, checks publication access and repeats the read before
-  releasing the response. Only shared summaries are in scope. Available
-  slots count concurrent coordinator Tasks against the Project setting
-  when the occupying rows belong to this room. Private claims, Session
-  details, supervision and PR evidence stay outside the room.
+- `GET /api/projects/:slug/room/coordinator` on personal Stations requires
+  the same owner and Work map access, the coordinator preview and view
+  access in `#general`. It uses the same private read. Both private paths
+  can report free coordinator slots against the Project setting when the
+  coordinator is readable and occupying rows belong to this room.
+- `GET /api/projects/:slug/shared-work` requires Task collaboration and
+  Project read access. It checks explicit shares (up to 512), Task state
+  and publication access, then repeats that check before releasing the
+  response. Only shared summaries are in scope. This deployment has no
+  room coordinator. Slots, private claims, supervision and PR evidence
+  stay unavailable.
 
 `limit` defaults to 25 and accepts 1 through 50. It bounds Task rows.
 Each page still scans the authorized inventory and has a 1 MiB data budget.

@@ -39,7 +39,7 @@ export async function getProjectWorkFacts(
   const path =
     audience === 'private'
       ? '/api/pull-request-feedback/work-map'
-      : `/api/projects/${encodeURIComponent(projectSlug)}/room/coordinator`;
+      : `/api/projects/${encodeURIComponent(projectSlug)}/shared-work`;
   const data = await read<ProjectWorkFacts>(
     scope,
     `${path}?${query}`,
@@ -60,7 +60,7 @@ export async function getProjectWorkFacts(
       (!Number.isInteger(data.coordinatorSlots) ||
         data.coordinatorSlots < 0)) ||
     (audience === 'room' && data.claims !== null) ||
-    (audience === 'private' && data.coordinatorSlots !== null) ||
+    (audience === 'room' && data.coordinatorSlots !== null) ||
     data.tasks.some(
       (task) =>
         !task.taskId ||

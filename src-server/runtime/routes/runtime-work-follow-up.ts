@@ -31,6 +31,9 @@ export function bindWorkFollowUp(
     taskReadable: (request: Request, id: string) => boolean;
     authority: (request: Request) => SessionReadAuthority;
     links: ConversationPullRequestLinkStore;
+    coordinatorSlots?: ConstructorParameters<
+      typeof WorkFollowUp
+    >[0]['coordinatorSlots'];
     supervision?: ConstructorParameters<typeof WorkFollowUp>[0]['supervision'];
     feedback?: PullRequestFeedbackRuntime;
     coordination?: DelegationResultDelivery;
@@ -50,6 +53,7 @@ export function bindWorkFollowUp(
     maxActivePerClaimant: WORK_CLAIM_MAX_ACTIVE_PER_SESSION,
   });
   return new WorkFollowUp({
+    coordinatorSlots: options.coordinatorSlots,
     supervision: options.supervision,
     async claims(request, projectId) {
       if (

@@ -103,7 +103,11 @@ export interface ProjectRoomCoordinatorRoutes {
   >;
   /** The Project's `#general` room, or undefined before it is opened. */
   roomId(scope: ProjectRoomAgentAuthority['scope']): string | undefined;
-  mayOpenPublication?(request: Request, slug: string, taskId: string): boolean;
+  personalWork?(
+    request: Request,
+  ):
+    | import('../../services/projects/work-follow-up.js').WorkFollowUp
+    | undefined;
   /** Post as the coordinator under the request's current authority. */
   post(authority: ProjectRoomAgentAuthority, text: string): string;
 }
@@ -337,48 +341,27 @@ export function createProjectRoomRoutes(
             const query = workFactsQuery(c.req.query());
             const projectId = c.req.query('projectId');
             if (!query || !projectId) throw new InvalidRoomInput();
-            const mayOpen = coordinator.mayOpenPublication;
-            if (!mayOpen) throw new ProjectRoomRefusal('not_found');
-            const read = () =>
-              agents.withAuthority(
-                c.req.raw,
-                c.req.param('slug'),
-                'view',
-                undefined,
-                async (authority) => {
-                  if (authority.scope.localProjectId !== projectId)
-                    throw new ProjectRoomRefusal('not_found');
-                  return {
-                    actor: authority.requester.id,
-                    data: await coordinator.service.workFacts(
-                      authority,
-                      general(authority),
-                      query,
-                      (id) =>
-                        mayOpen(
-                          c.req.raw,
-                          authority.scope.localProjectSlug,
-                          id,
-                        ),
-                    ),
-                  };
-                },
-              );
-            const { data, actor } = await read();
-            // Membership alone does not keep a withdrawn publication readable.
-            return guardProjectResponse(
-              c.json({ success: true, data }),
-              async () => {
-                try {
-                  const current = await read();
-                  return (
-                    current.actor === actor &&
-                    current.data.revision === data.revision
-                  );
-                } catch {
-                  return false;
-                }
+            const work = coordinator.personalWork?.(c.req.raw);
+            if (!work) throw new ProjectRoomRefusal('not_found');
+            return runAgent(
+              c,
+              'view',
+              undefined,
+              async (authority) => {
+                general(authority);
+                if (authority.scope.localProjectId !== projectId)
+                  throw new ProjectRoomRefusal('not_found');
+                const facts = await coordinator.service.workFacts(
+                  work,
+                  c.req.raw,
+                  authority.scope,
+                  query,
+                );
+                if (!coordinator.personalWork?.(c.req.raw))
+                  throw new ProjectRoomRefusal('not_found');
+                return facts;
               },
+              undefined,
             );
           }
           return runAgent(

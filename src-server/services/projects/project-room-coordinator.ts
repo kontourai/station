@@ -41,7 +41,7 @@ import {
 import type { TaskStatus } from '@kontourai/station-contracts/task-graph';
 import { errorMessage } from '../../utils/error-message.js';
 import { createLogger } from '../../utils/logger.js';
-import type { ProjectRoomAgentAuthority } from './project-room-agent-module.js';
+
 import { sameRoomTaskScope } from './project-room-agent-task-context.js';
 import {
   type CoordinatorRowDraft,
@@ -49,8 +49,9 @@ import {
   coordinatorId,
   type ProjectRoomCoordinatorStore,
 } from './project-room-coordinator-store.js';
-import { type WorkFactsQuery, workFactsPage } from './project-work-facts.js';
+import type { WorkFactsQuery } from './project-work-facts.js';
 import type { DispatchOutcome } from './task-dispatcher.js';
+import type { WorkFollowUp } from './work-follow-up.js';
 
 const logger = createLogger({ name: 'project-room-coordinator' });
 
@@ -242,61 +243,35 @@ export class ProjectRoomCoordinator {
     return !this.closed && this.ports.enabled();
   }
 
-  /** A view-only request. Never reserve an Agent request or prepare a reply. */
+  /** A personal preview under the requesting person's own Work map access. */
   async workFacts(
-    authority: ProjectRoomAgentAuthority,
-    roomId: string,
+    work: Pick<WorkFollowUp, 'workFacts'>,
+    request: Request,
+    scope: ProjectMembershipScope,
     query: WorkFactsQuery,
-    mayOpenPublication: (taskId: string) => boolean,
   ) {
-    const { scope, taskContext } = authority;
-    if (!this.enabled() || authority.channelId !== undefined)
+    if (!this.enabled()) throw new CoordinatorRefusal('not_found');
+    const facts = await work.workFacts(request, scope.localProjectId, query);
+    if (!this.enabled() || facts.projectSlug !== scope.localProjectSlug)
       throw new CoordinatorRefusal('not_found');
-    const observedAt = new Date().toISOString();
-    const shared = await taskContext?.capture();
-    authority.assertCurrent();
-    if (
-      !shared ||
-      !this.enabled() ||
-      shared.some((row) => !sameRoomTaskScope(scope, row.project))
-    )
-      throw new CoordinatorRefusal('not_found');
-    const projectSlug = scope.localProjectSlug;
+    return facts;
+  }
+
+  availableSlots(scope: ProjectMembershipScope, roomId: string) {
+    if (!this.enabled()) return null;
     const holding = this.store.rowsIn(
       ['starting', 'working'],
       scope.localProjectId,
     );
-    // Only the coordinator's public room slots. A different room or Project
-    // incarnation makes a Project-wide count unsafe to disclose.
-    const coordinatorSlots = holding.every(
+    return holding.every(
       (row) => row.roomId === roomId && sameRoomTaskScope(row.scope, scope),
     )
       ? Math.max(
           0,
-          this.ports.settings(projectSlug).maxConcurrentTasks - holding.length,
+          this.ports.settings(scope.localProjectSlug).maxConcurrentTasks -
+            holding.length,
         )
       : null;
-    return workFactsPage(
-      {
-        audience: 'room',
-        projectSlug,
-        projectId: scope.localProjectId,
-        coordinatorSlots,
-        claims: null,
-        tasks: shared
-          .filter(({ task }) => mayOpenPublication(task.id))
-          .map(({ task, shareId }) => ({
-            taskId: task.id,
-            taskCreatedAt: task.createdAt,
-            title: task.title,
-            status: task.status,
-            shareId,
-            evidence: `/api/projects/${encodeURIComponent(projectSlug)}/shared-work/${encodeURIComponent(task.id)}/publication`,
-          })),
-      },
-      query,
-      observedAt,
-    );
   }
 
   /**

@@ -14,6 +14,7 @@ import { Hono } from 'hono';
 import { afterEach, expect, it, vi } from 'vitest';
 import { trackTempDirs } from '../../__test-utils__/temp-dirs.js';
 import { FileStorageAdapter } from '../../domain/file-storage-adapter.js';
+import { createWorkFollowUpRoutes } from '../../routes/orchestration/work-follow-up.js';
 import { createProjectRoomRoutes } from '../../routes/projects/project-room-routes.js';
 import { createProjectSharedTaskRoutes } from '../../routes/projects/project-shared-tasks.js';
 import { createProjectRoomAccess } from '../../runtime/routes/project-room-access.js';
@@ -36,6 +37,7 @@ import { createProjectRoomRuntime } from './project-room-store.js';
 import { ProjectService } from './project-service.js';
 import { ProjectSharedTaskService } from './project-shared-task-service.js';
 import { TaskGraphService } from './task-graph-service.js';
+import { WorkFollowUp } from './work-follow-up.js';
 
 const temp = trackTempDirs();
 const cleanup: Array<() => void | Promise<void>> = [];
@@ -262,8 +264,29 @@ it.each(['Release change', 'Research source'])(
     });
     const prepare = vi.spyOn(coordinator, 'prepare');
     const list = vi.spyOn(f.graph, 'listTasks');
-    const app = new Hono();
-    app.route(
+    const personal = new Hono();
+    let owner = true;
+    const work = new WorkFollowUp({
+      home: f.home,
+      enabled: () => true,
+      owner: () => owner,
+      hasTurn: () => false,
+      inputs: () => ({
+        graph: f.graph.workMapCandidates(),
+        projects: [{ id: scope.localProjectId, slug: scope.localProjectSlug }],
+        sessions: () => new Map(),
+        links: [],
+        waits: [],
+        canReadTask: () => true,
+      }),
+      claims: async () => [],
+      coordinatorSlots: () => coordinator.availableSlots(scope, roomId),
+    });
+    personal.route(
+      '/api/pull-request-feedback/work-map',
+      createWorkFollowUpRoutes(work),
+    );
+    personal.route(
       '/api/projects',
       createProjectRoomRoutes(new ProjectRoomService(f.room.store, f.access), {
         module: f.module,
@@ -274,15 +297,22 @@ it.each(['Release change', 'Research source'])(
         coordinator: {
           enabled: () => true,
           service: coordinator,
-          mayOpenPublication: () => true,
+          personalWork: () => (owner ? work : undefined),
           roomId: () => roomId,
           post: dispatch,
         },
       }),
     );
-    app.route(
+    // A Station with membership serves explicit shares and has no room coordinator.
+    const shared = new Hono();
+    let enabled = true;
+    let limitedReader = false;
+    shared.route(
       '/api/projects',
       createProjectSharedTaskRoutes({
+        factsEnabled: () => enabled,
+        mayOpenPublication: (_request, _slug, id) =>
+          !limitedReader || id === f.task.id,
         service: f.shared,
         room: {} as never,
         scope: async () => scope,
@@ -302,6 +332,7 @@ it.each(['Release change', 'Research source'])(
       origin: client.apiBase,
       requestAuthority: { ...client, isCurrent: () => true },
     }));
+    let app = personal;
     vi.stubGlobal(
       'fetch',
       (input: string | URL | Request, init?: RequestInit) =>
@@ -316,21 +347,41 @@ it.each(['Release change', 'Research source'])(
       projectSlug: scope.localProjectSlug,
       audience: 'room' as const,
     };
-    const direct = await coordinator.workFacts(
-      f.authority,
-      roomId,
-      {
-        limit: 13,
-      },
-      () => true,
-    );
-    expect(list).toHaveBeenCalledOnce();
+    const privatePage = await getProjectWorkFacts(client, {
+      ...project,
+      audience: 'private',
+    });
+    const preview = () =>
+      personal.request(
+        `/api/projects/evidence/room/coordinator?projection=work-facts&projectId=${project.projectId}`,
+      );
+    const response = await preview();
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({
+      success: true,
+      data: { ...privatePage, observedAt: expect.any(String) },
+    });
+    expect(privatePage.tasks).toHaveLength(16);
+    expect(privatePage).toMatchObject({
+      coverage: 'complete',
+      claims: [],
+      coordinatorSlots: 2,
+    });
+    expect(
+      privatePage.tasks.some((t) => t.title === 'PRIVATE TASK SENTINEL'),
+    ).toBe(true);
+    expect(
+      privatePage.tasks.find((t) => t.status === 'canceled')?.endedAt,
+    ).toBeTruthy();
+    owner = false;
+    expect((await preview()).status).toBe(404);
+    app = shared;
     const first = await getProjectWorkFacts(client, project, { limit: 13 });
-    expect(first).toEqual({ ...direct, observedAt: first.observedAt });
+    expect(list).toHaveBeenCalled();
     expect(first).toMatchObject({
       coverage: 'page',
       claims: null,
-      coordinatorSlots: 2,
+      coordinatorSlots: null,
       taskDependencies: 'unknown',
     });
     expect(first.tasks).toHaveLength(13);
@@ -351,12 +402,14 @@ it.each(['Release change', 'Research source'])(
       13 - blocked,
     );
     expect(visible.filter((t) => t.status === 'canceled')).toHaveLength(1);
-    const limited = await coordinator.workFacts(
-      f.authority,
-      roomId,
-      { limit: 1 },
-      (id) => id === f.task.id,
-    );
+    limitedReader = true;
+    const limited = await getProjectWorkFacts(client, project, { limit: 1 });
+    limitedReader = false;
+    enabled = false;
+    await expect(getProjectWorkFacts(client, project)).rejects.toMatchObject({
+      status: 404,
+    });
+    enabled = true;
     expect(limited.coverage).toBe('complete');
     expect(limited.nextCursor).toBeUndefined();
     expect(limited.tasks.map((task) => task.taskId)).toEqual([f.task.id]);
@@ -365,8 +418,7 @@ it.each(['Release change', 'Research source'])(
       shareId: f.admission.shareId,
     });
     const queued = await app.request(
-      '/api/projects/evidence/room/coordinator?projection=work-facts&projectId=' +
-        project.projectId,
+      `/api/projects/evidence/shared-work?projection=work-facts&projectId=${project.projectId}`,
     );
     expect(queued.status).toBe(200);
     f.revoke();
