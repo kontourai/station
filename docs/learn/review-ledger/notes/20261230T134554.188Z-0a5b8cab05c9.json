@@ -1,0 +1,17 @@
+{
+  "revision": "310af31c87754321872251c65a9eee563e41e70d",
+
+  "notes": [
+    {"path":"docs/guides/dependency-security.md","note":"Reviewed the combined lock including the test-only ssh2 update. Verified the published digests for grpc-js 1.14.7, minimatch 11.0.28 and glob 14.0.8. These updates change no telemetry settings, launch permissions, device data categories or recipients. The workspace override and install permissions are unchanged.","inputs":["pnpm-lock.yaml#/packages"]},
+
+    {"path":"docs/privacy-policy.md","note":"Reviewed the combined lock including the test-only ssh2 update. Verified the published digests for grpc-js 1.14.7, minimatch 11.0.28 and glob 14.0.8. These updates change no telemetry settings, launch permissions, device data categories or recipients. The workspace override and install permissions are unchanged.","inputs":["pnpm-lock.yaml#/packages"]},
+
+    {"path":"docs/reference/play-data-safety.md","note":"Reviewed the combined lock including the test-only ssh2 update. Verified the published digests for grpc-js 1.14.7, minimatch 11.0.28 and glob 14.0.8. These updates change no telemetry settings, launch permissions, device data categories or recipients. The workspace override and install permissions are unchanged.","inputs":["pnpm-lock.yaml#/packages"]},
+
+    {"path":"docs/guides/dependency-security.md","note":"Reviewed the combined lock including the test-only ssh2 update. Traced the exporter to grpc-js 1.14.7 and both glob paths to minimatch 11.0.28. The retired optional matcher dependencies have no other callers. The same OTLP opt-in, data fields and endpoint still apply in the privacy and Play disclosures.","inputs":["pnpm-lock.yaml#/snapshots"]},
+
+    {"path":"docs/privacy-policy.md","note":"Reviewed the combined lock including the test-only ssh2 update. Traced the exporter to grpc-js 1.14.7 and both glob paths to minimatch 11.0.28. The retired optional matcher dependencies have no other callers. The same OTLP opt-in, data fields and endpoint still apply in the privacy and Play disclosures.","inputs":["pnpm-lock.yaml#/snapshots"]},
+
+    {"path":"docs/reference/play-data-safety.md","note":"Reviewed the combined lock including the test-only ssh2 update. Traced the exporter to grpc-js 1.14.7 and both glob paths to minimatch 11.0.28. The retired optional matcher dependencies have no other callers. The same OTLP opt-in, data fields and endpoint still apply in the privacy and Play disclosures.","inputs":["pnpm-lock.yaml#/snapshots"]}
+  ]
+}

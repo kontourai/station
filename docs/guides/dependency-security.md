@@ -855,13 +855,24 @@ CLI can narrow scopes when explicitly invoked in an event context; its
 classifier is not an automatic PR, queue or Nightly scan. The scheduled and
 promotion callers always select all scopes, irrespective of a diff.
 
+## 2026-12 gRPC and glob dependency updates
+
+The OpenTelemetry exporter now resolves `@grpc/grpc-js@1.14.7` within the
+existing workspace override. For the [minimatch advisory](https://github.com/advisories/GHSA-p9q2-3w37-w9wr),
+`glob@14.0.8` now uses the same `minimatch@11.0.28` as `glob@15.0.17`.
+The affected 11.x range ends before 11.0.25. Check all six views with
+`npm run audit:policy`. The root production graph includes both packages,
+and the SDK and Shared production graphs include minimatch.
+
 ## 2026-09 grpc-js and DOMPurify floor
 
-The workspace lock selects `@grpc/grpc-js@1.14.5` and `dompurify@3.4.16`.
-These compatible patches address the [optional-client-certificate authentication
-advisory](https://github.com/advisories/GHSA-m9gg-hp2v-232j),
-[handler-error disclosure](https://github.com/advisories/GHSA-f596-whhp-79r4),
-and [detached-subtree sanitizer handlers](https://github.com/advisories/GHSA-p98j-92pf-mc4p).
+The September update selected `@grpc/grpc-js@1.14.5` for the
+[optional-client-certificate advisory](https://github.com/advisories/GHSA-m9gg-hp2v-232j)
+and `dompurify@3.4.16` for
+[detached-subtree sanitizer handlers](https://github.com/advisories/GHSA-p98j-92pf-mc4p).
+The [handler-error disclosure](https://github.com/advisories/GHSA-f596-whhp-79r4)
+also affects 1.14.5. Its first fix on the 1.14 line is 1.14.6.
+
 The threats are remote callers reaching certificate-based gRPC authentication
 or failing handlers, and untrusted markup reaching in-place sanitization with
 node-removing after-sanitize hooks.
@@ -936,8 +947,8 @@ original failed harness. No exception, deadline or release-age rule changed.
 
 ## 2026-09 gRPC floor
 
-The workspace override requires `@grpc/grpc-js` 1.14.5 or newer compatible
-1.x, and its lockfile selects 1.14.5. The
+The workspace override allows compatible 1.x versions starting at
+`@grpc/grpc-js@1.14.5`. The September lockfile selected 1.14.5. The
 [certificate-authentication advisory](https://github.com/advisories/GHSA-m9gg-hp2v-232j)
 identifies 1.14.5 as patched on the 1.14 line.
 
