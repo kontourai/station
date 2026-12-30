@@ -259,13 +259,22 @@ export function ChildWorkRow({
       : row.remote?.kind === 'ssh'
         ? row.remote.name || 'Another Station'
         : undefined;
+  const peerStopHint =
+    row.peerReceipt && !row.stop && !unavailable
+      ? 'Can’t stop here'
+      : undefined;
   // The activity query reads this host. A peer receipt or a foreign chat
   // cannot identify a local session, even if the thread IDs happen to match.
   const delegateActivity =
     running &&
     isDelegate &&
     (row.peerReceipt || unavailable ? (
-      <ChildWorkActivity progress={item.progress} />
+      <>
+        {peerStopHint && !compact && (
+          <span className="child-work-row__meta">{peerStopHint}</span>
+        )}
+        <ChildWorkActivity progress={item.progress} />
+      </>
     ) : (
       <DelegateActivity threadId={item.childId} progress={item.progress} />
     ));
@@ -397,9 +406,7 @@ export function ChildWorkRow({
                     Linked
                   </span>
                 ) : (
-                  <span>
-                    {row.peerReceipt ? 'Can’t stop here' : 'No separate Stop'}
-                  </span>
+                  <span>{peerStopHint ?? 'No separate Stop'}</span>
                 ))}
               {delegateName && (
                 <span className="agent-line__name">{delegateName}</span>

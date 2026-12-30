@@ -327,6 +327,7 @@ test.each([false, true])(
       work({ peerReceipt: true, remote: { kind: 'peer', name: 'Studio' } }),
     );
     expect(screen.getByText('Studio')).toBeTruthy();
+    expect(screen.getByText('Can’t stop here')).toBeTruthy();
     expect(screen.queryByText('Parent computer')).toBeNull();
     expect(screen.queryByRole('button', { name: /^Stop / })).toBeNull();
     view.rerender(work({ peerReceipt: true }));

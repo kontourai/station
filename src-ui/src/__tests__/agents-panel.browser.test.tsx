@@ -793,6 +793,11 @@ test.each(
       await inspector
         .getByText('Studio Mac', { exact: true })
         .waitFor({ timeout: 3000 });
+      expect(
+        await inspector
+          .getByText('Can’t stop here', { exact: true })
+          .isVisible(),
+      ).toBe(true);
       const clocks = await inspector.evaluate(
         (list, cards) =>
           ['Review trail conditions', 'Save map tiles'].map((title) => {
