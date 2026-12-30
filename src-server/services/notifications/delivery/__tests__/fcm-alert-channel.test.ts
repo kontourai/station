@@ -1129,7 +1129,9 @@ describe('FcmAlertChannel through the delivery router', () => {
       await channel.retract('i-0', [onPhone(h)]);
       expect(h.fetchImpl).not.toHaveBeenCalled();
       // The phone turns agent activity off and on again.
-      const previous = h.registrations.get(h.phone)!;
+      const previous = h.registrations.get(h.phone);
+      if (previous?.platform !== 'android')
+        throw new Error('Expected an Android registration');
       h.pairing.clearNativePush(h.phone);
       channel.registrations();
       expect(

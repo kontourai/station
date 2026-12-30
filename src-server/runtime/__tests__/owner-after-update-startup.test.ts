@@ -154,7 +154,12 @@ import * as principalChecks from '../routes/request-principal-current.js';
 import { createRequestPrincipalChecks } from '../routes/request-principal-current.js';
 import type { IAgent, IAgentFramework, ITool } from '../types.js';
 
+type ACPStartup = Parameters<
+  typeof import('../bootstrap/runtime-background-tasks.js').startRuntimeACPConnections
+>[0];
+
 const seen = vi.hoisted(() => ({
+  observeStartup: undefined as ((boot: ACPStartup) => ACPStartup) | undefined,
   app: undefined as Hono | undefined,
   serve: undefined as
     | typeof import('../bootstrap/station-http-server.js').stationHttpServer
@@ -186,6 +191,16 @@ vi.mock('../bootstrap/device-owner-migration.js', async (importOriginal) => {
       timers,
     );
   return { ...migration, ownLoginReader };
+});
+vi.mock('../bootstrap/runtime-background-tasks.js', async (original) => {
+  const tasks =
+    await original<typeof import('../bootstrap/runtime-background-tasks.js')>();
+  return {
+    ...tasks,
+    startRuntimeACPConnections(boot: ACPStartup) {
+      tasks.startRuntimeACPConnections(seen.observeStartup?.(boot) ?? boot);
+    },
+  };
 });
 vi.mock('chokidar', () => ({
   watch: () => ({
@@ -490,26 +505,73 @@ function replaceForTest<T extends object, K extends keyof T>(
   onTestFinished(replaceMethod(target, key, method));
 }
 
+type AgentFixture =
+  | 'fixture'
+  | { initialized: () => void; beforeReload: () => Promise<void> };
+
 async function initializeBeforeAgentFixture(
   station: InstanceType<typeof StationRuntime>,
+  fixture: AgentFixture,
 ) {
-  // ACP startup can finish after initialize and remove the default agent on
-  // a home without a model. Let that real reload settle before injecting one.
+  // Only a connected ACP startup reloads the default Agent. That reload can
+  // remove a fixture installed after initialize() on a home without a model.
   const ready = deferred();
+  let decisions = 0;
+  let reloads = 0;
+  let reloadFinished = false;
   const reload = station.reloadDefaultAgent.bind(station);
-  const restore = replaceMethod(station, 'reloadDefaultAgent', () => {
-    const completion = reload();
-    ready.resolve(completion);
-    return completion;
+  const restore =
+    fixture === 'fixture'
+      ? undefined
+      : replaceMethod(station, 'reloadDefaultAgent', async () => {
+          await fixture.beforeReload();
+          await reload();
+          reloadFinished = true;
+        });
+  seen.observeStartup = (boot) => ({
+    ...boot,
+    acpBridge: {
+      startAll: (...args) => boot.acpBridge.startAll(...args),
+      isConnected() {
+        decisions++;
+        const connected = fixture !== 'fixture' || boot.acpBridge.isConnected();
+        if (!connected) ready.resolve();
+        return connected;
+      },
+    },
+    onReady() {
+      reloads++;
+      const completion = Promise.resolve().then(() => {
+        if (!boot.onReady) throw new Error('Missing ACP ready callback');
+        return boot.onReady();
+      });
+      ready.resolve(completion);
+      return completion;
+    },
+    logger: {
+      info: (...args) => boot.logger.info(...args),
+      debug: (...args) => boot.logger.debug(...args),
+      warn(message, details) {
+        boot.logger.warn(message, details);
+        ready.reject(new Error(message));
+      },
+    },
   });
   try {
-    await Promise.all([ready.promise, station.initialize()]);
+    const initialized = station.initialize().then(() => {
+      if (fixture !== 'fixture') fixture.initialized();
+    });
+    await Promise.all([ready.promise, initialized]);
+    expect(decisions).toBe(1);
+    expect(reloads).toBe(fixture === 'fixture' ? 0 : 1);
+    expect(reloadFinished).toBe(fixture !== 'fixture');
   } finally {
-    restore();
+    seen.observeStartup = undefined;
+    restore?.();
   }
 }
 
-async function start(home: string, agent?: 'fixture') {
+async function start(home: string, agent?: AgentFixture) {
   // As the launcher does: the scheduler finds its home there.
   vi.stubEnv('STATION_HOME', home);
   runtime = new StationRuntime({
@@ -517,7 +579,7 @@ async function start(home: string, agent?: 'fixture') {
     port: 31_143,
     host: '127.0.0.1',
   });
-  if (agent === 'fixture') await initializeBeforeAgentFixture(runtime);
+  if (agent) await initializeBeforeAgentFixture(runtime, agent);
   else await runtime.initialize();
   const { credential } = await new EnvironmentSecurityService({
     homeDir: home,
@@ -671,11 +733,100 @@ async function listenOnLoopback() {
 
 function deferred() {
   let resolve!: (value: void | PromiseLike<void>) => void;
-  const promise = new Promise<void>((done) => {
+  let reject!: (reason: Error) => void;
+  const promise = new Promise<void>((done, fail) => {
     resolve = done;
+    reject = fail;
   });
-  return { promise, resolve };
+  return { promise, resolve, reject };
 }
+
+test('a failed connected ACP reload prevents fixture installation', async () => {
+  const initialized = deferred();
+  const failure = new Error('ACP reload rejected');
+  await expect(
+    start(await homeWith(), {
+      initialized: initialized.resolve,
+      beforeReload: async () => {
+        await initialized.promise;
+        throw failure;
+      },
+    }),
+  ).rejects.toBe(failure);
+}, 60_000);
+
+test('the first chat waits for a live default Agent reload while the catalog stays readable', async () => {
+  const { call, credential } = await start(await homeWith(), 'fixture');
+  const inside = runtime as unknown as {
+    rebuildDefaultAgent(): Promise<void>;
+    pendingAgentReload(): Promise<void> | undefined;
+  };
+  const waiting = deferred();
+  const entered = deferred();
+  const release = deferred();
+  const pending = inside.pendingAgentReload.bind(inside);
+  const pendingSpy = vi
+    .spyOn(inside, 'pendingAgentReload')
+    .mockImplementation(() => {
+      const writer = pending();
+      if (writer) waiting.resolve();
+      return writer;
+    });
+  const stream = vi.fn(async () => ({
+    fullStream: (async function* () {
+      yield { type: 'text-delta', id: 'answer', text: 'Started once' } as const;
+      yield { type: 'finish', finishReason: 'stop' } as const;
+    })(),
+  }));
+  const rebuildSpy = vi
+    .spyOn(inside, 'rebuildDefaultAgent')
+    .mockImplementationOnce(async () => {
+      entered.resolve();
+      await release.promise;
+      runtimeServices().activeAgents.set('default', {
+        id: 'default',
+        name: 'Station',
+        model: { modelId: 'fixture:latest' },
+        getMemory: () => null,
+        generateText: async () => ({ text: 'Title' }),
+        streamText: stream,
+      });
+    });
+  const reload = runtime!.reloadDefaultAgent();
+  try {
+    await Promise.race([
+      entered.promise,
+      reload.then(() => {
+        throw new Error('Expected the default Agent to be rebuilt');
+      }),
+    ]);
+    const result = call('/api/agents/station/chat', credential, {
+      input: 'Hello',
+    });
+    expect(
+      await Promise.race([
+        waiting.promise.then(() => 'waiting'),
+        result.then(({ status }) => status),
+      ]),
+    ).toBe('waiting');
+    const catalog = await call('/api/agents');
+    expect(catalog.status).toBe(200);
+    expect(catalog.body.catalogState).toBe('reconciling');
+    expect(catalog.body.data).toEqual(
+      expect.arrayContaining([expect.objectContaining({ slug: 'station' })]),
+    );
+    expect(stream).not.toHaveBeenCalled();
+    release.resolve();
+    await reload;
+    expect((await result).status).toBe(200);
+    expect(stream).toHaveBeenCalledOnce();
+  } finally {
+    release.resolve();
+    await reload;
+    pendingSpy.mockRestore();
+    rebuildSpy.mockRestore();
+  }
+}, 60_000);
 
 const replyCases = (['phone', 'limited', 'token'] as const).flatMap((reader) =>
   (
@@ -707,7 +858,7 @@ describe.each([
     const matrix = replyCases.some(
       ([kind, action]) => client === kind && action === change,
     );
-    async function open(agent?: 'fixture') {
+    async function open(agent?: AgentFixture) {
       const home = await homeWith();
       const login = 'phone@example.test';
       const phone = await paired(home, { login, untied: true });
@@ -1003,13 +1154,44 @@ describe.each([
     });
 
     if (!matrix && change !== 'revoked') return;
+
+    // Exercise the connected path through the streaming revoke route.
+    async function openWithDelayedReload() {
+      const initialized = deferred();
+      const entered = deferred();
+      const release = deferred();
+      const opening = open({
+        initialized: initialized.resolve,
+        beforeReload: () => {
+          entered.resolve();
+          return release.promise;
+        },
+      });
+      try {
+        await Promise.race([
+          Promise.all([initialized.promise, entered.promise]),
+          opening.then(() => {
+            throw new Error('Fixture opened before ACP reload');
+          }),
+        ]);
+        expect(runtimeServices().activeAgents.has('default')).toBe(false);
+        expect(runtimeServices().agentTools.has('default')).toBe(false);
+      } finally {
+        release.resolve();
+      }
+      return opening;
+    }
+
     test.each([
       ['/agents/station/invoke', { input: 'Hello' }],
       ['/agents/station/invoke/stream', { prompt: 'Hello' }],
       ['/invoke', { prompt: 'Hello' }],
       ['/agents/station/tools/report', {}],
     ] as const)('outstanding reply from %s', async (path, body) => {
-      const { post, decide } = await open('fixture');
+      const { post, decide } =
+        change === 'revoked' && path === '/agents/station/invoke/stream'
+          ? await openWithDelayedReload()
+          : await open('fixture');
       const { activeAgents, agentTools, framework } = runtimeServices();
       const started = deferred();
       const release = deferred();

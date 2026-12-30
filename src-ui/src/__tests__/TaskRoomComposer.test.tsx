@@ -213,6 +213,7 @@ vi.mock('@kontourai/station-sdk/project-task-rooms', () => ({
 
 import type { AuthorityPersistenceContextValue } from '../contexts/AuthorityPersistenceContext';
 import { resetWaitingDraftsForTests } from '../lib/personalDraft';
+import { publishStationAnswers } from '../lib/stationOnline';
 import { TaskRoomComposer } from '../workspace-panes/TaskRoomComposer';
 
 /** A saved request can only be asked about while its fate cannot be read. */
@@ -3526,11 +3527,13 @@ describe('a request that waits for the connection after its page was left', () =
     };
   }
   beforeEach(() => {
+    publishStationAnswers(false);
     vi.useFakeTimers();
   });
   afterEach(() => {
     vi.useRealTimers();
     online.mockReturnValue(true);
+    publishStationAnswers(true);
   });
   afterAll(() => online.mockRestore());
 

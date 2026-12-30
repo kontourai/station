@@ -219,6 +219,13 @@
   gap: var(--k-space-2);
   align-items: center;
 }
+.job-proposal-card__footer > .attached-notice {
+  flex: 1 1 12rem;
+}
+/* Beside one button, on a phone too: an empty line of its own would be a gap. */
+.job-proposal-card__footer > .action-row + .attached-notice {
+  flex-basis: 0;
+}
 
 .job-proposal-card[data-compact]
   .job-proposal-card__action-row

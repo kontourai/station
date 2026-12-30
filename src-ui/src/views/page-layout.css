@@ -180,6 +180,17 @@
   text-transform: uppercase;
 }
 
+/* The title and, at the line's end, how old the rows are. */
+.page-section__title-line {
+  display: flex;
+  align-items: center;
+  gap: var(--k-space-2);
+}
+.page-section__title-line > .page-section__title {
+  flex: none;
+  max-width: 100%;
+}
+
 /* The section title's type is set here only: a page that frames a section
    (Settings, a Project's settings, the account pages) does not restate it. */
 .page-section__title {
@@ -350,6 +361,12 @@
   line-height: var(--k-leading-normal);
 }
 
+.page-row--prominent .page-row__label {
+  font-family: var(--k-font-ui);
+  font-size: var(--st-heading);
+  font-weight: var(--st-w-strong);
+}
+
 .page-row__description {
   /* No single word alone on the last line, where the browser knows how. */
   text-wrap: pretty;
@@ -371,11 +388,6 @@
   gap: 0.75rem;
   flex: 0 0 auto;
   max-width: 100%;
-}
-
-.page-row__outcome {
-  display: flex;
-  align-items: center;
 }
 
 .page-row__opened {
@@ -558,9 +570,6 @@
      description keeps the row's full width. */
   .page-row__aside {
     flex-wrap: wrap;
-  }
-  .page-row__outcome {
-    flex-basis: 100%;
   }
   /* A compact switch or icon group stays beside the label at phone widths. */
   .page-row--control-inline {
@@ -1358,6 +1367,19 @@
   margin: 0;
   font-size: var(--k-text-sm);
 }
+/* Both the model and the project beside the timestamp can wrap. Reserve
+   their second lines before the status arrives so Advanced stays put. */
+.page-facts--measure {
+  grid-template-rows: 2lh 1lh 2lh;
+}
+
+@container (max-width: 26em) {
+  .page-facts--measure {
+    /* Allow a second line for each value beside its label. */
+    grid-template-rows: repeat(3, 2lh);
+  }
+}
+
 .page-facts dt {
   color: var(--k-text-muted);
 }

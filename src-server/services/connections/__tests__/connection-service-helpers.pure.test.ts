@@ -191,13 +191,13 @@ describe('acpRuntimeCatalogStatus (#3054)', () => {
       configOptions: [],
     } as never);
     expect(status.source).toBe('none');
-    expect(status.reason).toContain('advertised no model catalog');
+    expect(status.reason).toContain("doesn't tell Station which models");
   });
 
   test('no handshake yet is source none with the no-observation reason', () => {
     const status = acpRuntimeCatalogStatus(undefined);
     expect(status.source).toBe('none');
-    expect(status.reason).toContain('No successful initialize handshake');
+    expect(status.reason).toContain("hasn't connected to this engine");
     expect(status.models).toEqual([]);
   });
 });
@@ -299,7 +299,7 @@ describe('acpProviderRoutingStatus (#944)', () => {
   test('distinguishes no observation from an observed missing capability', () => {
     expect(acpProviderRoutingStatus(undefined)).toMatchObject({
       source: 'none',
-      reason: expect.stringContaining('No successful initialize handshake'),
+      reason: expect.stringContaining("hasn't connected to this engine"),
     });
 
     expect(

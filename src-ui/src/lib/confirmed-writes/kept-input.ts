@@ -47,3 +47,22 @@ export function forgetInput(key: string, attempt?: string): void {
     // Nothing was kept then.
   }
 }
+
+/** Whose form it is: the Station and the person on it. */
+interface KeptAuthority {
+  apiBase: string;
+  authorityKey: string;
+  draftRecoveryKey?: string;
+}
+const owner = (authority: KeptAuthority) => [
+  authority.apiBase,
+  authority.draftRecoveryKey ?? authority.authorityKey,
+];
+
+/** One form of one person on one Station. */
+export function keptInputKey(
+  authority: KeptAuthority,
+  ...form: string[]
+): string {
+  return JSON.stringify([...owner(authority), ...form]);
+}

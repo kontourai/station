@@ -10,6 +10,7 @@ import type {
   BundledServerPhase,
   BundledServerStatus,
   HapticFeedbackKind,
+  NativeAgentActivityAlertToken,
   NativeAgentActivityLaunchRoute,
   NativeAgentActivityPhoneStatus,
   NativeAgentActivityPushToken,
@@ -699,6 +700,20 @@ function parseAgentActivityPushToken(
     };
   }
   return null;
+}
+
+function parseAgentActivityAlertToken(
+  value: unknown,
+): NativeAgentActivityAlertToken | null {
+  if (typeof value !== 'object' || value === null) return null;
+  const { state, token, apnsEnvironment } = value as Record<string, unknown>;
+  if (state === 'unconfigured' || state === 'denied') return { state };
+  return state === 'available' &&
+    typeof token === 'string' &&
+    token.length > 0 &&
+    isApnsEnvironment(apnsEnvironment)
+    ? { state, token, apnsEnvironment }
+    : null;
 }
 
 /**
@@ -1409,10 +1424,12 @@ export class TauriNativePlatformAdapter implements NativePlatformAdapter {
       }
       return { status: 'ok', value: { status } };
     } catch (error) {
+      const { code, message } = readNativeCommandError(error);
       return {
         status: 'error',
         command: 'review-consent-natively',
-        message: errorMessage(error),
+        message: message.slice(0, 500),
+        ...(code ? { code } : {}),
       };
     }
   }
@@ -1435,6 +1452,17 @@ export class TauriNativePlatformAdapter implements NativePlatformAdapter {
       'push_token',
       undefined,
       parseAgentActivityPushToken,
+    );
+  }
+
+  async agentActivityAlertToken(): Promise<
+    NativeCommandResult<NativeAgentActivityAlertToken>
+  > {
+    return this.agentActivityCommand(
+      'agent-activity-alert-token',
+      'alert_token',
+      undefined,
+      parseAgentActivityAlertToken,
     );
   }
 

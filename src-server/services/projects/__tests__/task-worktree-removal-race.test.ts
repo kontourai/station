@@ -476,7 +476,10 @@ test('a finished Task keeps its copy for a build file that its chat named', asyn
   writeFileSync(join(metadata.path, 'out', 'report.html'), '<p>report</p>');
   const finish = (named: string[]) =>
     new WorktreeProvisioningService(undefined, undefined, {
-      namedFiles: (folder) => (folder === metadata.path ? named : []),
+      namedFiles: (folder) => ({
+        names: folder === metadata.path ? named : [],
+        kept: new Set(),
+      }),
     }).finalizeForTask({
       metadata,
       taskId: 'task-race',

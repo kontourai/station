@@ -215,29 +215,40 @@ one row per stored marginal in their window plus today's pings.
 
 ## Deploy (owner)
 
-Prerequisites: the `kontourai.io` zone on the Cloudflare account that deploys,
-and an authenticated `wrangler` (`npx --yes wrangler@4 login`).
+Kontour deploys the hosted service from its own infrastructure. Merging a change
+here does not deploy it, and nobody should deploy the hosted service from a
+checkout of this repository.
+
+**Running your own copy.** Set your own hostname, IDs and values in
+`wrangler.jsonc`, and check the bundle first:
 
 ```sh
 cd deploy/telemetry-worker
-npx --yes wrangler@4 deploy --dry-run --outdir /tmp/telemetry-worker  # bundle check only
-npx --yes wrangler@4 deploy
+npx --yes wrangler@4 deploy --dry-run --outdir /tmp/telemetry-worker
+```
+
+**Warning: a plain `wrangler deploy` removes settings that exist only at
+Cloudflare.** It makes `wrangler.jsonc` the whole configuration: variables you
+added in the dashboard are deleted, and limits, schedules and bindings are
+replaced. Keep every value in your file, or pass `--keep-vars` to keep the
+variables. Secrets are not deleted. To keep your data, never rename the Worker
+or its Durable Object class, and leave `migrations` as it is.
+
+A new copy also needs an operator key:
+
+```sh
 # Generate the private operator key and keep it in the owner's password manager.
 printf 'sto_%s\n' "$(openssl rand -base64 32 | tr '+/' '-_' | tr -d '=\n')"
 npx --yes wrangler@4 secret put OPERATOR_KEY      # paste the key at the prompt
-curl -s https://telemetry.kontourai.io/health/live
 ```
 
 The first deploy creates the Durable Object class (migration `v1`), the custom
 domain and its DNS record. The configuration serves only the custom domain;
 `workers_dev` and preview URLs are off.
 
-**Domain ownership.** Terraform in
-[`kontourai/kontourai-dns`](https://github.com/kontourai/kontourai-dns/blob/main/stacks/station-push/telemetry.tf)
-owns `telemetry.kontourai.io`. Station owns the Worker script, Durable Object,
-rate limits and secrets. `wrangler.jsonc` still declares the custom-domain
-deployment route; coordinate changes with the Terraform owner rather than
-creating a second DNS record or treating the hostname as site-owned.
+**Domain ownership.** `telemetry.kontourai.io` is managed with Kontour's
+infrastructure. This repository owns the Worker's code and the names of its
+bindings. For your own copy, replace the hostname in `routes`.
 
 Provision one source for Station. It lists every release ring's channel;
 each ping carries its own channel, and a channel the source does not list is

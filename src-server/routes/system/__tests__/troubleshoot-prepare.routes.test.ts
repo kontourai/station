@@ -17,6 +17,10 @@ import {
   MAX_TROUBLESHOOT_SEED_TURN_ID_LENGTH,
 } from '@kontourai/station-shared/triage-context';
 import { TROUBLESHOOT_PLAYBOOK } from '@kontourai/station-shared/troubleshoot-playbook';
+import {
+  assertWindowsPathsTrusted,
+  runWindowsTrustCommand,
+} from '@kontourai/station-shared/windows-path-trust';
 import { Hono } from 'hono';
 import { describe, expect, test, vi } from 'vitest';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
@@ -168,9 +172,15 @@ describe('POST /api/diagnostics/troubleshoot/prepare', () => {
     );
 
     const runDir = join(stationRoot, 'cache', 'triage', body.runId);
-    expect(statSync(runDir).mode & 0o777).toBe(0o700);
+    if (process.platform === 'win32')
+      assertWindowsPathsTrusted(runWindowsTrustCommand, [
+        { kind: 'directory', path: runDir },
+      ]);
+    else expect(statSync(runDir).mode & 0o777).toBe(0o700);
     for (const file of ['context.json', 'playbook.md', 'seed.md'])
-      expect(statSync(join(runDir, file)).mode & 0o777).toBe(0o600);
+      if (process.platform === 'win32')
+        expect(existsSync(join(runDir, file))).toBe(true);
+      else expect(statSync(join(runDir, file)).mode & 0o777).toBe(0o600);
     expect(readFileSync(join(runDir, 'playbook.md'), 'utf8')).toBe(
       TROUBLESHOOT_PLAYBOOK,
     );
@@ -183,7 +193,8 @@ describe('POST /api/diagnostics/troubleshoot/prepare', () => {
       station: { name: 'test-station', environmentId: 'env-test' },
       logs: { agentRead: 'requires-operator-grant' },
     });
-  });
+    // Windows starts PowerShell for every folder.
+  }, 60_000);
 
   test('writes runs under the serving Station home by default, not the shared Station root', async () => {
     const home = makeTempDir('troubleshoot-home-');

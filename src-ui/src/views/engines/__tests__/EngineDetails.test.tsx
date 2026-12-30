@@ -111,6 +111,28 @@ describe('EngineDetails', () => {
     expect(screen.queryByText('Default for')).toBeNull();
   });
 
+  test('only waits for models while an enabled engine can still report them', () => {
+    const show = (fields: Record<string, unknown>) => (
+      <EngineDetails
+        connection={engine({ runtimeCatalog: undefined, ...fields })}
+        engineOn
+        signInOwner="Claude Code"
+      />
+    );
+    const { rerender } = render(show({}));
+    const models = () => screen.getByText('Models').nextElementSibling;
+    expect(
+      screen.getByRole('status', { name: 'Checking available models' })
+        .parentElement,
+    ).toBe(models());
+    rerender(show({ readiness: 'no-answer' }));
+    expect(models()?.textContent).toBe('No answer yet');
+    rerender(show({ type: 'acp' }));
+    expect(models()?.textContent).toBe('Not reported');
+    rerender(show({ runtimeCatalog: engine().runtimeCatalog }));
+    expect(models()?.textContent).toBe('2 · live');
+  });
+
   test('a failed check reads Failed, and no check says so in words that do not read as a sign-in state', () => {
     const { unmount } = render(
       <EngineDetails
@@ -150,7 +172,7 @@ describe('EngineDetails', () => {
       return (result as { connections: AgentConnectionView[] }).connections[0];
     }
 
-    test('a successful handshake reads Passed, never Not checked', async () => {
+    test('a successful handshake reads Connected, not Passed: nobody checked it', async () => {
       const connection = await projected({
         status: 'available',
         handshakeObservedAt: new Date(Date.now() - 120_000).toISOString(),
@@ -161,8 +183,8 @@ describe('EngineDetails', () => {
       render(
         <EngineDetails connection={connection} engineOn signInOwner="x" />,
       );
-      expect(screen.getByText(/^Passed /)).toBeTruthy();
-      expect(screen.queryByText('Not checked')).toBeNull();
+      expect(screen.getByText(/^Connected /)).toBeTruthy();
+      expect(screen.queryByText(/^Passed /)).toBeNull();
     });
 
     test('a handshake that left the engine unready reads Failed', async () => {

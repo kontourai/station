@@ -1288,9 +1288,10 @@ describe('update backup of a realistic home (#2675 D review F1)', () => {
     expect(
       readFileSync(join(fixture.repo, 'written-during-trial.ts'), 'utf8'),
     ).toBe('x\n');
+    // Windows keeps a relative link with its own separator.
     expect(
       readlinkSync(join(fixture.repo, 'node_modules', '.bin', 'pkg')),
-    ).toBe('../pkg/cli.js');
+    ).toBe(join('..', 'pkg', 'cli.js'));
     expect(readFileSync(join(fixture.profile, 'Cookies'), 'utf8')).toBe(
       'trial\n',
     );

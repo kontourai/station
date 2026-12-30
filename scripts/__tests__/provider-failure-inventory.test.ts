@@ -348,6 +348,11 @@ const exclusions = {
     ],
   'src-server/services/orchestration/session-digest.ts:DigestTurnTooLargeError.code':
     ['session_digest_turn_too_large', 'Digest projection size bound.'],
+  'src-server/services/plugins/plugin-incarnation.ts:PluginFilesMissingError.code':
+    [
+      'ENOENT',
+      'Plugin inventory and removal report missing installation files before any provider runs.',
+    ],
   'src-server/services/plugins/plugin-installation-service.ts:PluginInstallationPending.code':
     [
       'plugin-projection-pending',

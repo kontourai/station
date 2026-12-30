@@ -360,10 +360,16 @@ test('a lost comment acknowledgement retains the draft and a changed head is ref
   await page.getByRole('button', { name: 'Review again', exact: true }).click();
   fixture.changeHead();
   await page.getByRole('button', { name: 'Approve', exact: true }).click();
-  await page
-    .getByRole('dialog', { name: 'Approve pull request' })
-    .getByRole('button', { name: 'Approve', exact: true })
-    .click();
+  const approval = page.getByRole('dialog', {
+    name: 'Approve merge request',
+    exact: true,
+  });
+  await expect(approval).toContainText(HEAD);
+  const confirm = approval.getByRole('button', {
+    name: 'Approve',
+    exact: true,
+  });
+  await confirm.click();
   const refusal = page.getByRole('alert').filter({ hasText: 'Change refused' });
   const explanation = refusal.getByText(
     'The pull request head changed. Refresh and review the new revision.',
@@ -419,12 +425,22 @@ test('a lost comment acknowledgement retains the draft and a changed head is ref
     page.getByRole('textbox', { name: 'Comment', exact: true }),
   ).toHaveValue('Keep this draft.');
   await approve.click();
-  const retry = page.getByRole('dialog', { name: 'Approve pull request' });
-  await expect(retry).toContainText(NEXT);
-  await retry.getByRole('button', { name: 'Cancel' }).click();
-  expect(fixture.writes.map((write) => write.expectedHeadSha)).toEqual([
-    HEAD,
-    HEAD,
+  await expect(approval).toContainText(NEXT);
+  await approval.getByRole('button', { name: 'Cancel' }).click();
+  await expect(approval).toBeHidden();
+  expect(fixture.writes).toHaveLength(2);
+  await approve.click();
+  await expect(approval).toContainText(NEXT);
+  await confirm.click();
+  await expect(
+    page
+      .getByRole('status')
+      .filter({ hasText: `Confirmed by operator for ${NEXT}.` }),
+  ).toBeVisible();
+  expect(fixture.writes).toMatchObject([
+    { action: 'comment', expectedHeadSha: HEAD, body: 'Keep this draft.' },
+    { action: 'approve', expectedHeadSha: HEAD },
+    { action: 'approve', expectedHeadSha: NEXT },
   ]);
 });
 

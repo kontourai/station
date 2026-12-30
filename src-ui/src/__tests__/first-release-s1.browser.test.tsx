@@ -1,10 +1,13 @@
 import { mkdir } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
-import type { Locator } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import { PNG } from 'pngjs';
 import { expect, test } from 'vitest';
 import { resolveCssImports } from '../../../tests/helpers/css-cascade-fixture';
-import { scrollBrowserFixture } from './scroll-browser-fixture';
+import {
+  scrollBrowserFixture,
+  serveStationFonts,
+} from './scroll-browser-fixture';
 
 const engineChangeRefusal =
   "Codex can't ask before running a tool. Change the tool servers set to Ask me first, or keep the current engine.";
@@ -98,6 +101,13 @@ const fixture = `
     ['linear', 'tasks', 'calendar'],
   ].map((ids, index) => ({
     ...reviewer, slug: 'signin-' + index, name: ['Daily planner', 'Team planner', 'Workspace planner'][index],
+    ...(index === 0 ? {
+      engineId: 'station', icon: '📅',
+      execution: { modelConnectionId: model.id, modelId: 'claude-sonnet-4-6' },
+      modelOptions: [{ id: 'claude-sonnet-4-6', name: 'Claude Sonnet 4.6' }],
+    } : index === 1 ? {
+      engineId: 'codex', execution: { agentConnectionId: codex.id, modelId: 'gpt-5.4' },
+    } : { execution: { agentConnectionId: engine.id } }),
     toolsConfig: { mcpServers: ids },
   }));
   const broken = {
@@ -110,7 +120,14 @@ const fixture = `
     unavailableFix: { kind: 'connection-broken' },
   };
   const agents = [reviewer, station, member, broken, repairable, ...signInAgents];
-  const agentsForFixture = () => window.showEmptyAgents ? [station] : agents;
+  const agentsForFixture = () => {
+    if (window.setupCase === 'missing')
+      return [{...station, available:false, unavailableReason:'Add a provider to start.'}];
+    if (window.setupCase === 'ambiguous')
+      return [{...broken, engineId:'station', execution:{}, unavailableReason:'Choose a provider.',
+        unavailableFix:{kind:'model-connection', code:'model_provider_ambiguous'}}];
+    return window.showEmptyAgents ? [station] : agents;
+  };
   const calendar = {
     ...reports, id: 'calendar', name: 'Calendar', displayName: 'Calendar',
     instanceId: '894dbac2-d71d-4e53-a053-c1b60e89111a',
@@ -135,7 +152,8 @@ const fixture = `
     if (path === '/agents') return reply(agentsForFixture());
     if (path.startsWith('/agents/')) return reply(agents.find((agent) => '/agents/' + agent.slug === path) ?? null);
     if (path === '/connections/agents') return reply([engine, codex]);
-    if (path === '/connections/models') return reply([model]);
+    if (path === '/connections/models') return reply(window.setupCase === 'missing' ? [] :
+      window.setupCase === 'ambiguous' ? [model, {...model,id:'other',name:'Another provider'}] : [model]);
     if (path === '/system/skills' || path === '/skills') return reply([skill, {
       id: 'summary', name: 'summary', origin: 'package', installed: true,
       command: { enabled: true, name: 'summary', global: true },
@@ -227,6 +245,25 @@ const fixture = `
   };
 `;
 
+async function expectStationFonts(page: Page) {
+  for (const family of ['DM Sans', 'Hanken Grotesk']) {
+    expect(
+      await page.evaluate(async (name) => {
+        const faces = await document.fonts.load(`600 16px "${name}"`, 'Agents');
+        return (
+          faces.length > 0 &&
+          faces.every(
+            (face) =>
+              face.status === 'loaded' &&
+              face.family.replaceAll('"', '') === name,
+          )
+        );
+      }, family),
+      family,
+    ).toBe(true);
+  }
+}
+
 async function expectTapHeight(control: Locator) {
   const edges = await control.evaluate((element) => {
     element.scrollIntoView({ block: 'center' });
@@ -247,11 +284,16 @@ test.each([1440, 390, 320])(
     if (out) await mkdir(out, { recursive: true });
     const mobile = width <= 390;
     const height = mobile ? 844 : 920;
-    const { browser, page, errors } = await scrollBrowserFixture(fixture, [], {
-      viewport: { width, height },
-      isMobile: mobile,
-      hasTouch: mobile,
-    });
+    const { browser, page, errors } = await scrollBrowserFixture(
+      fixture,
+      [],
+      {
+        viewport: { width, height },
+        isMobile: mobile,
+        hasTouch: mobile,
+      },
+      serveStationFonts,
+    );
     page.setDefaultTimeout(8000);
     try {
       for (const css of ['index.css', 'components/editor-controls.css']) {
@@ -263,6 +305,7 @@ test.each([1440, 390, 320])(
         content:
           '#root { height: 100dvh; display: flex; flex-direction: column; }',
       });
+      await expectStationFonts(page);
       await page.evaluate(() => Reflect.get(window, 'mount')());
       if (mobile) {
         await page.evaluate(() =>
@@ -295,7 +338,187 @@ test.each([1440, 390, 320])(
         };
         await open('/agents');
         await page.getByRole('link', { name: 'Release reviewer' }).waitFor();
+        const planner = page.locator('.agents-list__row').filter({
+          has: page.getByRole('link', { name: 'Daily planner' }),
+        });
+        await planner.getByText(/Claude Sonnet 4.6/).waitFor();
+        await page
+          .getByText(/Example account/)
+          .first()
+          .waitFor();
+        await page
+          .getByRole('button', { name: 'New agent', exact: true })
+          .scrollIntoViewIfNeeded();
+        const runsOn = planner.locator('.agents-list__runs-on');
+        await runsOn.locator('[data-brand-key="claude"] svg').waitFor();
+        expect(
+          await runsOn.locator('[data-brand-key="station"] svg').isVisible(),
+        ).toBe(true);
+        expect(await runsOn.getByText('Example provider').isVisible()).toBe(
+          true,
+        );
+        expect(
+          await runsOn.evaluate(
+            (el) =>
+              el.scrollWidth <= el.clientWidth &&
+              [...el.children].every(
+                (part) => part.scrollWidth <= part.clientWidth,
+              ),
+          ),
+        ).toBe(true);
+        const marks = await page
+          .locator('.agents-list__runs-on .brand-icon')
+          .evaluateAll((icons) =>
+            icons.map((icon) => {
+              const mark = icon.getBoundingClientRect();
+              const group = icon.parentElement!.getBoundingClientRect();
+              return {
+                centered:
+                  Math.abs(
+                    mark.y + mark.height / 2 - group.y - group.height / 2,
+                  ) < 1,
+                fits: mark.left >= group.left && mark.right <= group.right,
+              };
+            }),
+          );
+        expect(marks.length).toBeGreaterThan(2);
+        expect(marks.every((mark) => mark.centered && mark.fits)).toBe(true);
+        if (mobile)
+          await expectTapHeight(
+            page.getByRole('button', { name: 'New agent', exact: true }),
+          );
+        const roster = page.locator('.agents-list__row');
+        const columns = page.locator('.agents-list__columns');
+        expect(await columns.count()).toBe(2);
+        expect(await columns.first().isVisible()).toBe(!mobile);
+        const rows = await roster.evaluateAll((nodes, compact) => {
+          function textLeft(element: Element) {
+            const walker = document.createTreeWalker(
+              element,
+              NodeFilter.SHOW_TEXT,
+            );
+            while (walker.nextNode()) {
+              const text = walker.currentNode;
+              if (
+                !text.textContent?.trim() ||
+                text.parentElement?.closest('svg,.brand-icon')
+              )
+                continue;
+              const range = document.createRange();
+              range.selectNodeContents(text);
+              return range.getClientRects()[0]?.left;
+            }
+          }
+          return nodes.map((node) => {
+            const get = (part: string) => node.querySelector(part);
+            const rect = (part: string) => get(part)?.getBoundingClientRect();
+            const headings = Array.from(
+              node
+                .closest('.page-group__list')!
+                .querySelectorAll('.agents-list__columns > span'),
+              textLeft,
+            );
+            const link = get('.page-row__link')!;
+            const title = textLeft(link)!;
+            const heading = rect('.page-row__heading')!;
+            const avatar = rect('.page-row__icon .brand-icon')!;
+            const status = rect('.page-row__status');
+            const arrow = rect('.page-row__chevron');
+            const details = Array.from(
+              node.querySelectorAll(
+                '.agents-list__description,.agents-list__issues > span,.agents-list__engine,.agents-list__model,.agents-list__access > span',
+              ),
+              (part) => {
+                const box = part.getBoundingClientRect();
+                const icon = part.firstElementChild!.getBoundingClientRect();
+                const left = textLeft(part)!;
+                const engine = part.classList.contains('agents-list__engine');
+                const model = part.classList.contains('agents-list__model');
+                const access = part.parentElement?.classList.contains(
+                  'agents-list__access',
+                );
+                const column =
+                  model || (access && part.previousElementSibling)
+                    ? 2
+                    : engine || access
+                      ? 1
+                      : 0;
+                const expected =
+                  compact || !column ? title + 28 : headings[column]!;
+                const fits =
+                  icon.width >= 16 &&
+                  icon.right < left &&
+                  part.scrollWidth <= part.clientWidth;
+                const aligned =
+                  Math.abs(expected - left) < 1 &&
+                  (compact
+                    ? box.top >= heading.bottom
+                    : (!engine && !model) ||
+                      Math.abs(box.top - heading.top) < 1);
+                return { left, expected, fits, aligned };
+              },
+            );
+            const fits =
+              node.scrollWidth <= node.clientWidth &&
+              avatar.width >= 36 &&
+              avatar.right <= title &&
+              (!arrow || arrow.right <= node.getBoundingClientRect().right + 1);
+            const consistent = compact
+              ? !status || status.top >= link.getBoundingClientRect().bottom - 1
+              : Math.abs(title - headings[0]!) < 1;
+            return {
+              title,
+              name: link.textContent,
+              fits,
+              consistent,
+              details,
+              hasEngine: !!get('.agents-list__engine'),
+              hasModel: !!get('.agents-list__model'),
+            };
+          });
+        }, mobile);
+        expect(rows.some((row) => row.hasEngine && row.hasModel)).toBe(true);
+        expect(rows.some((row) => row.hasEngine && !row.hasModel)).toBe(true);
+        expect(rows.some((row) => !row.hasEngine && !row.hasModel)).toBe(true);
+        expect
+          .soft(
+            rows.filter(
+              (row) =>
+                !row.fits ||
+                !row.consistent ||
+                Math.abs(row.title - rows[0]!.title) >= 1 ||
+                row.details.some((part) => !part.fits || !part.aligned),
+            ),
+          )
+          .toEqual([]);
         await capture('agents');
+        if (!mobile) {
+          const link = planner.getByRole('link', { name: 'Daily planner' });
+          await link.focus();
+          await page.keyboard.press('Tab');
+          await page.keyboard.press('Shift+Tab');
+          expect(
+            await link.evaluate(
+              (el) =>
+                el.matches(':focus-visible') &&
+                getComputedStyle(el, '::after').outlineStyle !== 'none',
+            ),
+          ).toBe(true);
+          await capture('agents-focus-row');
+          const setup = page.getByRole('button', {
+            name: /^Set up Review assistant/,
+          });
+          await setup.focus();
+          expect(
+            await setup.evaluate((el) => el.matches(':focus-visible')),
+          ).toBe(true);
+          await capture('agents-focus-action');
+        }
+        await page
+          .getByRole('region', { name: 'Ready-made' })
+          .scrollIntoViewIfNeeded();
+        await capture('agents-ready-made');
+        await planner.scrollIntoViewIfNeeded();
         for (const [agent, status, shot] of [
           ['Daily planner', 'Linear needs sign-in', 'agents-sign-in-one'],
           [
@@ -319,11 +542,36 @@ test.each([1440, 390, 320])(
             expect(await row.getByRole('button').count()).toBe(0);
             expect(await row.locator('.page-row__chevron').count()).toBe(1);
           }
-          if (agent === 'Review assistant')
-            await row.getByRole('button', { name: /^Set up/ }).waitFor();
+          if (agent === 'Review assistant') {
+            const setup = row.getByRole('button', { name: /^Set up/ });
+            await setup.waitFor();
+            if (mobile) await expectTapHeight(setup);
+          }
           await row.scrollIntoViewIfNeeded();
           await capture(shot);
         }
+
+        // Hit the arrow itself. The row link's stretched target must include it.
+        const arrow = roster
+          .filter({
+            has: page.getByRole('link', {
+              name: 'Release reviewer',
+              exact: true,
+            }),
+          })
+          .locator('.page-row__chevron');
+        await arrow.scrollIntoViewIfNeeded();
+        const box = (await arrow.boundingBox())!;
+        const x = box.x + box.width / 2;
+        const y = box.y + box.height / 2;
+        if (mobile) await page.touchscreen.tap(x, y);
+        else await page.mouse.click(x, y);
+        if (mobile)
+          await page.getByRole('link', { name: /Overview/ }).waitFor();
+        else
+          await page
+            .getByRole('heading', { name: 'What Release reviewer is made of' })
+            .waitFor();
 
         await open('/agents/needs-setup');
         const repair = page.getByRole('button', {
@@ -637,28 +885,23 @@ test.each([1440, 390, 320])(
             await page
               .getByRole('button', { name: 'Save', exact: true })
               .click();
-            await page.getByText('Not saved', { exact: true }).waitFor();
-            const refusal = page.getByRole('alert').filter({
-              hasText: engineChangeRefusal,
-            });
-            const reason = refusal.getByText(engineChangeRefusal, {
-              exact: true,
-            });
-            await reason.waitFor();
-            const [callout, form, reasonBox] = await Promise.all([
+            const refusal = page.locator('.settled-outcome > [data-tone]');
+            await refusal
+              .getByText(`Not saved: ${engineChangeRefusal}`)
+              .waitFor();
+            const [strip, save] = await Promise.all([
               refusal.boundingBox(),
-              page.locator('.agent-page__panel .page-measure').boundingBox(),
-              reason.boundingBox(),
+              page
+                .getByRole('button', { name: 'Save', exact: true })
+                .boundingBox(),
             ]);
-            expect(callout?.x).toBe(form?.x);
-            expect(callout?.width).toBe(form?.width);
-            expect(reasonBox!.x).toBeGreaterThan(callout!.x);
-            expect(reasonBox!.x + reasonBox!.width).toBeLessThan(
-              callout!.x + callout!.width,
-            );
+            expect(strip!.x).toBeGreaterThanOrEqual(0);
+            expect(strip!.x + strip!.width).toBeLessThanOrEqual(width);
+            // Beside its button, never on it.
             expect(
-              await reason.evaluate((element) => element.scrollWidth),
-            ).toBeLessThanOrEqual(Math.ceil(reasonBox!.width));
+              strip!.y >= save!.y + save!.height - 1 ||
+                strip!.y + strip!.height <= save!.y + 1,
+            ).toBe(true);
             await capture('agent-engine-change-refusal');
             await page
               .getByRole('button', { name: 'Discard', exact: true })
@@ -872,3 +1115,81 @@ test('New agent cannot post a queued draft after the device account changes', as
     await browser.close();
   }
 }, 60000);
+
+test.each(['missing', 'ambiguous'])(
+  'Agent setup fits at 320 px with a %s provider',
+  async (problem) => {
+    const { browser, page, errors } = await scrollBrowserFixture(
+      fixture,
+      [],
+      {
+        viewport: { width: 320, height: 844 },
+        isMobile: true,
+        hasTouch: true,
+      },
+      serveStationFonts,
+    );
+    try {
+      page.setDefaultTimeout(5000);
+      await page.addStyleTag({
+        content: resolveCssImports(
+          resolve(import.meta.dirname, '..', 'index.css'),
+        ),
+      });
+      await expectStationFonts(page);
+      await page.evaluate((value) => {
+        document.documentElement.style.setProperty('--st-font-scale', '1.25');
+        Reflect.set(window, 'setupCase', value);
+        Reflect.get(window, 'mount')();
+      }, problem);
+      const row = page.locator('.agents-list__row').filter({
+        has: page.getByRole('link', {
+          name:
+            problem === 'missing' ? 'Station Assistant' : 'Offline reviewer',
+          exact: true,
+        }),
+      });
+      const control = row.locator('.page-row__control');
+      await control.waitFor();
+      if (problem === 'missing') {
+        await expectTapHeight(
+          control.getByRole('link', { name: 'Add a provider' }),
+        );
+        await expectTapHeight(
+          control.getByRole('button', {
+            name: 'More actions for Station Assistant',
+          }),
+        );
+      } else {
+        await control
+          .getByText('Ask the Station owner to turn one off.')
+          .waitFor();
+      }
+      await row.scrollIntoViewIfNeeded();
+      const content = (await row.locator('.page-row__content').boundingBox())!;
+      expect(content.width).toBeGreaterThan(200);
+      expect((await control.boundingBox())!.y).toBeGreaterThanOrEqual(
+        content.y + content.height,
+      );
+      expect(await row.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(
+        true,
+      );
+      const out = process.env.FRS1_SCREENSHOTS;
+      if (out) {
+        await mkdir(out, { recursive: true });
+        for (const theme of ['light', 'dark']) {
+          await page.evaluate((t) => {
+            document.documentElement.dataset.theme = t;
+          }, theme);
+          await page.screenshot({
+            path: join(out, `agents-${problem}-320-${theme}.png`),
+            animations: 'disabled',
+          });
+        }
+      }
+      expect(errors).toEqual([]);
+    } finally {
+      await browser.close();
+    }
+  },
+);

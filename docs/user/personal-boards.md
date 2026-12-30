@@ -61,13 +61,11 @@ Project or **All available Projects** to change the filter.
 In the sidebar, a failed **Apps** read shows one row with **Retry**. The
 collapsed rail shows a warning mark instead; select it to retry. The row
 offers no Retry when the failure is a refusal that trying again cannot change
-(missing access, for example). While the device has no connection and no Apps
-are listed, whether they never loaded or the last answer was an empty list, the
-section says **Offline** instead and asks again when the connection returns. If
-a refresh fails after the Apps were already listed, the list stays and a quiet
-note offers **Refresh**. While Station can't be reached, the section says
-nothing about it: the connection state at the top does, and the list loads again
-when Station returns.
+(missing access, for example). If a refresh fails, the Apps already listed
+stay in place. Choose **Refresh** if available. When the Station button says
+**Offline**, the heading shows the age of saved rows, such as **As of 4:52 PM**.
+If **Projects** shows the same time, it appears only once. The list loads
+again when Station answers.
 
 Use **Edit Board** to change its name and description, add or remove sections,
 and choose half or full width. Under **Sections**, each row previews its

@@ -644,6 +644,10 @@ export async function initializeRuntime(
       }) === true,
   });
   let stationAgentsReady = false;
+  let releaseResumes!: () => void;
+  const usageLimitResumeReady = new Promise<void>((resolve) => {
+    releaseResumes = resolve;
+  });
   const durableOwner = stationAgentRuntimeOwner(
     configLoader.getProjectHomeDir(),
   );
@@ -1005,6 +1009,10 @@ export async function initializeRuntime(
       ).connections.find((candidate) => candidate.id === connectionId);
       return connection ? acpConnectionDefaultCwd(connection) : undefined;
     },
+    readAddedEngineName: async (connectionId) =>
+      ((await configLoader.loadACPConfig()) as ACPConfig).connections.find(
+        (candidate) => candidate.id === connectionId,
+      )?.name,
     resolveProjectSessionDirectory: createProjectSessionDirectoryResolver(
       configLoader.getProjectHomeDir(),
       storageAdapter,
@@ -1033,6 +1041,7 @@ export async function initializeRuntime(
       configLoader.getProjectHomeDir(),
       storageAdapter,
     ),
+    usageLimitResumeReady,
     // #3157: read when a usage-limit resume is armed and when it is due.
     resolveUsageLimitAutoResume: async () =>
       (await configLoader.loadAppConfig()).usageLimitAutoResume,
@@ -1323,8 +1332,8 @@ export async function initializeRuntime(
   // inputs is the archive#1588/#3063 reload-loop anti-pattern.
   await materializeBuiltinIntegrations(deps.configLoader);
 
-  // First-run engine adoption persists AppConfig; finish that owned write before
-  // fencing agent construction against subsequent configuration changes.
+  // Asks no engine, so none can hold Station up. One nobody has chosen yet is
+  // found, and recorded, once Station is open.
   const builtinEngineBinding =
     await deps.resolveBuiltinEngineBinding?.(appConfig);
   const registryPolicyApplication =
@@ -1582,6 +1591,9 @@ export async function initializeRuntime(
   // Keep external history scans off the initial readiness path (archive#1997).
   attachedSessionFollowService.start(5_000);
   logger.debug('Station Runtime initialized', { port });
+  // An overdue turn can start an engine. Only release it once startup has
+  // finished loading Agents and every awaited initialization step succeeded.
+  releaseResumes();
 
   return {
     registryPolicyApplication,

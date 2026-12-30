@@ -188,15 +188,28 @@ owner should verify current allowances and measure actual load. Sharding by
 bundle/environment would require a coordinated change to ledger ownership and
 sweep scope; it is not a configuration switch implemented here.
 
+Kontour deploys the hosted service from its own infrastructure. Merging a change
+here does not deploy it, and nobody should deploy the hosted service from a
+checkout of this repository.
+
+**Running your own copy.** Set your own hostname, IDs and values in
+`wrangler.jsonc`, and check the bundle first:
+
 ```sh
 cd deploy/push-gateway
-npx --yes wrangler@4 deploy
-curl -s https://push.kontourai.io/health          # {"ok":true}
+npx --yes wrangler@4 deploy --dry-run --outdir /tmp/push-gateway
 ```
+
+**Warning: a plain `wrangler deploy` removes settings that exist only at
+Cloudflare.** It makes `wrangler.jsonc` the whole configuration: variables you
+added in the dashboard are deleted, and limits, schedules and bindings are
+replaced. Keep every value in your file, or pass `--keep-vars` to keep the
+variables. Secrets are not deleted. To keep your data, never rename the Worker
+or its Durable Object class, and leave `migrations` as it is.
 
 The configuration serves only the custom domain (`workers_dev` and preview
 URLs are off); deployment requires the appropriate account and zone authority.
-Configuration lives in `wrangler.jsonc`: allowed audiences, allowed Android
+The checked-in configuration is `wrangler.jsonc`: allowed audiences, allowed Android
 packages (`ALLOWED_PACKAGES`), allowed iOS bundles (`ALLOWED_IOS_BUNDLES`), the
 APNs team and key ids (`APNS_TEAM_ID`, `APNS_KEY_ID`), and the rate limits.
 

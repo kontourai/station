@@ -16,7 +16,13 @@ import {
   getProjectPullRequestFeedbackDefaults,
   writeProjectPullRequestFeedbackDefaults,
 } from '@kontourai/station-sdk/pull-request-feedback';
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react';
 import {
   AccountIdentityConflict,
   isAccountIdentityConflict,
@@ -268,9 +274,17 @@ function ProjectSettingsEditor({
   );
   const graduated = capability.data?.instructions === true;
   const viewsOutdated = capability.data?.views === false;
+  const editorRef = useRef<HTMLDivElement>(null);
+  const scrollPanel = useCallback(
+    () =>
+      editorRef.current?.querySelector<HTMLElement>(
+        '.project-settings__scroll',
+      ),
+    [],
+  );
   const { activeSection, hasSection, hrefForSection, navigateToSection } =
     useSectionNavigation(SECTION_IDS, 'general', {
-      scrollOnNavigate: false,
+      scrollPanel: mobile ? scrollPanel : undefined,
       focusIdForSection: sectionHeadingId,
       sectionAliases: ALIASES,
     });
@@ -445,7 +459,6 @@ function ProjectSettingsEditor({
   }
   const { DiscardModal } = useUnsavedGuard(dirty || write.pending, discard);
   const list = mobile && !hasSection;
-  const editorRef = useRef<HTMLDivElement>(null);
   const openedSection = useRef<string | undefined>(undefined);
   // Leaving a section for the phone's list removes the focused control. Go to
   // the link that opened it, unless a dialog or the dock holds the focus.

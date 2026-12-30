@@ -3,7 +3,6 @@ import {
   useActionOperationsQuery,
   useCancelActionOperationMutation,
 } from '@kontourai/station-sdk/action-operations';
-import { useEffect, useState } from 'react';
 import { useNavigation } from '../../contexts/NavigationContext';
 import { useShowSurface } from '../../contexts/useShowSurface';
 import { relativeTimeAgo } from '../../utils/relativeTime';
@@ -12,6 +11,7 @@ import { ActionRow } from '../ActionRow';
 import { Button } from '../Button';
 import { SkeletonList } from '../state';
 import './ActionOperationsSection.css';
+import { useOnline } from '../../hooks/useOnline';
 
 interface ActionOperationGroups {
   readonly inProgress: readonly ActionOperation[];
@@ -73,21 +73,6 @@ function reentryLabel(operation: ActionOperation): string {
   return 'View routing details';
 }
 
-function useBrowserOnline(): boolean {
-  const [online, setOnline] = useState(
-    () => typeof navigator === 'undefined' || navigator.onLine,
-  );
-  useEffect(() => {
-    const update = () => setOnline(navigator.onLine);
-    window.addEventListener('online', update);
-    window.addEventListener('offline', update);
-    return () => {
-      window.removeEventListener('online', update);
-      window.removeEventListener('offline', update);
-    };
-  }, []);
-  return online;
-}
 function statusLabel(operation: ActionOperation): string {
   return operation.status === 'cancelled'
     ? 'Canceled'
@@ -165,7 +150,7 @@ export function ActionOperationsSection() {
   const cancel = useCancelActionOperationMutation();
   const { navigate, setProject } = useNavigation();
   const showSurface = useShowSurface();
-  const online = useBrowserOnline();
+  const online = useOnline();
   if (!online && !data) {
     return (
       <p className="action-operations__state" role="status">

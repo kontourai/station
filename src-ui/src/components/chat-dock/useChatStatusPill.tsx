@@ -61,6 +61,7 @@ function ReportUnavailable({ onUnavailable }: { onUnavailable: () => void }) {
  */
 export function useChatStatusPill({
   activeSession,
+  agentsRefreshing,
   sessionSummary,
   stopControl,
   streamStatus,
@@ -79,6 +80,7 @@ export function useChatStatusPill({
   onOpenAgents,
 }: {
   activeSession: ChatSession;
+  agentsRefreshing?: boolean;
   sessionSummary?: OrchestrationSessionSummary | null;
   stopControl?: ReactNode;
   /** The Station whose live tool record counts this chat's running tools. */
@@ -188,6 +190,7 @@ export function useChatStatusPill({
     activityHint: activeSession.activityHint,
     turnStartedAt: activeSession.openTurnStartedAt,
     sendAwaitingTurnStart: activeSession.sendAwaitingTurnStart,
+    agentsRefreshing,
     stationHasSend: activeSession.pendingSendStationHasIt,
     stationOutlivesApp,
     // The same work the chat's background strip counts.

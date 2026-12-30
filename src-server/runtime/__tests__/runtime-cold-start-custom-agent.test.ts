@@ -131,7 +131,10 @@ async function createSchemaHome(prefix: string): Promise<string> {
 
 const routeMocks = vi.hoisted(() => {
   const servicePairs: Array<{
-    schedulerService: { stop: ReturnType<typeof vi.fn> };
+    schedulerService: {
+      countRunning: () => number;
+      stop: ReturnType<typeof vi.fn>;
+    };
     notificationService: { shutdown: ReturnType<typeof vi.fn> };
   }> = [];
   const taskDispatches: Array<Promise<unknown>> = [];
@@ -171,7 +174,10 @@ const routeMocks = vi.hoisted(() => {
       );
       taskDispatches.push(dispatch);
       const services = {
-        schedulerService: { stop: vi.fn(async () => {}) },
+        schedulerService: {
+          countRunning: () => 0,
+          stop: vi.fn(async () => {}),
+        },
         notificationService: { shutdown: vi.fn() },
         kitLifecycleReady: routeMocks.kitLifecycleReady,
       };
@@ -1746,7 +1752,7 @@ describe('StationRuntime.initialize() — cold boot with a custom agent (#208)',
     }
   });
 
-  it('resolves the built-in engine binding at boot without model discovery or commands', async () => {
+  it('opens before it finds the built-in engine, without model discovery or commands', async () => {
     // Either can start the engine's program: Claude's catalog probe spawns
     // Claude Code and loads the Agent SDK. The binding reads readiness, which
     // prerequisites decide, so a boot must not pay for either.
@@ -1797,14 +1803,24 @@ describe('StationRuntime.initialize() — cold boot with a custom agent (#208)',
       },
       'resolveBuiltinEngineBinding',
     );
+    const events: string[] = [];
+    runtime.eventBus.subscribe((frame) => {
+      events.push(frame.event);
+    });
 
     try {
       await expect(runtime.initialize()).resolves.toBeUndefined();
 
-      // The seam was reached with Claude ready: it is the binding boot chose.
+      // Boot chose nothing. Once open, Station finds Claude and says so.
       expect(resolveBinding).toHaveBeenCalled();
-      await expect(resolveBinding.mock.results[0]?.value).resolves.toEqual(
-        expect.objectContaining({ connectionId: 'claude' }),
+      await expect(resolveBinding.mock.results[0]?.value).resolves.toBeNull();
+      await runtime.settleBuiltinEngine();
+      expect(runtime.builtinEngineUndecided()).toBe(false);
+      expect(
+        JSON.parse(readFileSync(join(home, 'config', 'app.json'), 'utf8')),
+      ).toMatchObject({ builtinAgentEngineConnectionId: 'claude' });
+      expect(events).toEqual(
+        expect.arrayContaining(['agents:changed', 'config:changed']),
       );
       expect(listModelCatalog).not.toHaveBeenCalled();
       expect(getCommands).not.toHaveBeenCalled();
@@ -2535,25 +2551,6 @@ describe('StationRuntime.initialize() — cold boot with a custom agent (#208)',
     // both real agent builders still receive the resulting (empty) tool list.
     vi.spyOn(MCPManager, 'loadAgentTools').mockResolvedValue([]);
 
-    // ACP readiness is intentionally detached from initialize(). Observe its
-    // real reload instead of invoking a hook during the mutation it owns.
-    let resolveAcpReload!: () => void;
-    let rejectAcpReload!: (error: unknown) => void;
-    const acpReload = new Promise<void>((resolve, reject) => {
-      resolveAcpReload = resolve;
-      rejectAcpReload = reject;
-    });
-    const reloadDefaultAgent = runtime.reloadDefaultAgent.bind(runtime);
-    vi.spyOn(runtime, 'reloadDefaultAgent').mockImplementation(async () => {
-      try {
-        await reloadDefaultAgent();
-        resolveAcpReload();
-      } catch (error) {
-        rejectAcpReload(error);
-        throw error;
-      }
-    });
-
     await expect(runtime.initialize()).resolves.toBeUndefined();
     expect(runtime.listAgents()).toEqual(
       expect.arrayContaining(['default', 'custom-writer']),
@@ -2578,7 +2575,8 @@ describe('StationRuntime.initialize() — cold boot with a custom agent (#208)',
       'operator',
     );
 
-    await acpReload;
+    // With no connected ACP engine, startup skips the default agent reload.
+    // Let any configuration work from boot settle before invoking the hooks.
     const configuration = runtime as unknown as {
       agentConfigurationMutationQueue: Promise<void>;
       getStableAgentConfigurationRevision(): number | null;
@@ -3466,6 +3464,7 @@ describe('StationRuntime.initialize() — cold boot with a custom agent (#208)',
     const notificationFailure = new Error('notification cleanup failed');
     const services = {
       schedulerService: {
+        countRunning: () => 0,
         stop: vi
           .fn()
           .mockRejectedValueOnce(schedulerFailure)

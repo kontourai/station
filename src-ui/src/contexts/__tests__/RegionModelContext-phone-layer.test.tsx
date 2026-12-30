@@ -1006,7 +1006,6 @@ function SectionPush() {
   const { navigateToSection } = useSectionNavigation(
     ['workspace', 'layouts'],
     'workspace',
-    { scrollOnNavigate: false },
   );
   return (
     <>

@@ -4,9 +4,10 @@ import {
   reduceIssueAvailability,
   SOURCE,
 } from './issue-availability.mjs';
+import { execFileSyncBounded } from './lib/bounded-capture.mjs';
 import {
-  commitsInRange,
   mergedIssueFacts,
+  SHA40,
   validatePushRange,
 } from './lib/github-merged-issue-facts.mjs';
 import { invokedDirectly } from './lib/module-entry.mjs';
@@ -63,6 +64,27 @@ export function createSourceLabelAdapter(api) {
   };
 }
 
+// A merge with thousands of branch commits is one landing on main. Walk one
+// extra first parent to prove the push boundary, even in a shallow checkout.
+function mainPushCommits(before, after, exec = execFileSyncBounded) {
+  let history;
+  try {
+    history = exec(
+      'git',
+      ['rev-list', '--first-parent', '--max-count=257', after],
+      { encoding: 'utf8', timeout: 5_000 },
+    )
+      .trim()
+      .split(/\s+/);
+  } catch {
+    return null;
+  }
+  const boundary = history.indexOf(before);
+  if (history[0] !== after || boundary < 1 || boundary > 256) return null;
+  const commits = history.slice(0, boundary);
+  return commits.every((sha) => SHA40.test(sha)) ? commits : null;
+}
+
 /** Validate all observed facts before the first label write. */
 export async function runSourceAvailability(
   event,
@@ -75,7 +97,7 @@ export async function runSourceAvailability(
     checkedOutSha !== event.after
   )
     return { kind: 'ignored' };
-  const commits = commitsInRange(event.before, event.after, exec);
+  const commits = mainPushCommits(event.before, event.after, exec);
   if (!commits) return { kind: 'unavailable' };
   const pulls = [];
   for (const sha of commits) {

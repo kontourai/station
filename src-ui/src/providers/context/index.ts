@@ -6,9 +6,7 @@
  */
 import { contextRegistry } from '@kontourai/station-sdk';
 import { codingFilesContextProvider } from './CodingFilesContextProvider';
-import { geolocationContextProvider } from './GeolocationContextProvider';
 import { timezoneContextProvider } from './TimezoneContextProvider';
 
-contextRegistry.register(geolocationContextProvider);
 contextRegistry.register(timezoneContextProvider);
 contextRegistry.register(codingFilesContextProvider);

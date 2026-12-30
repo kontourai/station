@@ -13,7 +13,7 @@ import type { RetainedReadFailure } from './useRetainedReadFailure';
  * that has nothing else to show; lists and sidebars use the default row.
  *
  * It is only for a read with nothing held. Rows held from an earlier answer
- * keep their place and say so with `HeldReadNote` ("From 4:52 PM · Refresh"),
+ * keep their place and say so with `HeldReadNote` ("As of 4:52 PM · Refresh"),
  * never with this row.
  */
 export function ReadFailure({

@@ -272,13 +272,13 @@ vi.mock('../runtime-route-support.js', () => {
   };
 });
 
-async function configureRuntimeRoutes(
-  context: Parameters<typeof configureRuntimeRoutesProduction>[0],
-) {
-  const result = configureRuntimeRoutesProduction(context);
-  await result.kitLifecycleReady;
-  return result;
-}
+// These requests use real device credentials, never the desktop bootstrap
+// file. On Windows a source worker's esbuild process can inherit the pipes
+// of the concurrent PowerShell ACL check and keep setup waiting for its exit.
+vi.mock('../../../security/local-grant-file.js', async (original) => ({
+  ...(await original<typeof import('../../../security/local-grant-file.js')>()),
+  writeLocalGrantSecretFile: () => randomUUID(),
+}));
 
 // Same self-similar stub as the room-principal composition test: answers
 // every unlisted member with an inert proxy so upstream context growth
@@ -610,10 +610,10 @@ async function runEveryStep(
 describe('device-session chat principal resolution over the REAL auth path (station#4518)', () => {
   const makeTempDir = trackTempDirs();
   const directories: string[] = [];
-  const searchCleanup: Array<() => Promise<void>> = [];
+  const cleanup: Array<() => unknown> = [];
   afterEach(() =>
     runEveryStep([
-      ...searchCleanup.splice(0),
+      ...cleanup.splice(0),
       () => vi.restoreAllMocks(),
       () => vi.unstubAllEnvs(),
       () => removeTempDirs(directories.splice(0)),
@@ -723,6 +723,7 @@ describe('device-session chat principal resolution over the REAL auth path (stat
         pairing.credentialLocality(credential),
       credentialMintKind: (credential: string) =>
         pairing.credentialMintKind(credential),
+      groupAssignments: () => [],
       devicePairing: pairing,
       getPublicHandshake: async () => ({
         environmentId: pairing.environmentId(),
@@ -896,7 +897,7 @@ describe('device-session chat principal resolution over the REAL auth path (stat
       // so the runtime and its SQLite handle leak into every later test in
       // the file. `runtimeSearch` is deliberately optional here — it does not
       // exist yet, and a barrier that never resolved means it never will.
-      searchCleanup.push(() =>
+      cleanup.push(() =>
         runEveryStep([
           () => runtimeSearch?.close(),
           async () => {
@@ -971,6 +972,7 @@ describe('device-session chat principal resolution over the REAL auth path (stat
           membershipStorage,
         )
       : undefined;
+    if (membership) cleanup.unshift(() => membership.close());
     const localAccounts =
       withLocalAccounts && membership
         ? await loadLocalAccounts(
@@ -999,6 +1001,8 @@ describe('device-session chat principal resolution over the REAL auth path (stat
     const consentChannel = new ConsentChannelService();
     consentChannel.markListening(4322);
     const context = deepStub({
+      // Let runtime routes build the real people sources from this home.
+      stationPeople: undefined,
       consentChannel,
       repositoryAcquisitions: new RepositoryAcquisitionService(
         roomHomeDir,
@@ -1057,10 +1061,14 @@ describe('device-session chat principal resolution over the REAL auth path (stat
       ...(orchestrationExtras.providers
         ? {
             connectionService: deepStub({
-              listModelConnectionInventory: async () => ({
-                connections: orchestrationExtras.providers,
-                failures: [],
-              }),
+              savedModelProviders: () =>
+                orchestrationExtras.providers!.map(({ id }) => ({
+                  id,
+                  settings: 'saved',
+                })),
+              askModelProvider: async () => ({}),
+              describeModelProvider: (id: string) =>
+                orchestrationExtras.providers!.find((row) => row.id === id),
             }),
           }
         : {}),
@@ -1278,12 +1286,24 @@ describe('device-session chat principal resolution over the REAL auth path (stat
     } else {
       Reflect.set(context, 'buildRuntimeContext', () => context);
     }
-    const result = await configureRuntimeRoutes(
+    const result = configureRuntimeRoutesProduction(
       context as unknown as Parameters<
         typeof configureRuntimeRoutesProduction
       >[0],
     );
-    searchCleanup.unshift(() => result.projectRoomRuntime.close());
+    // Task rooms own a separate history worker. Join both rooms before the
+    // stores and temp directories go, even if kit initialization fails.
+    // Some callers close the Task room early, before closing their store.
+    const taskRoom = result.projectTaskRoomRuntime!;
+    let closing: ReturnType<typeof taskRoom.close> | undefined;
+    const closeTaskRoom = () => (closing ??= taskRoom.close());
+    cleanup.unshift(
+      async () => {
+        expect((await closeTaskRoom()).kind).toBe('closed');
+      },
+      () => result.projectRoomRuntime.close(),
+    );
+    await result.kitLifecycleReady;
     return {
       app,
       store,
@@ -1296,7 +1316,7 @@ describe('device-session chat principal resolution over the REAL auth path (stat
       sharedProject,
       privateProject,
       applicationSessions,
-      roomRuntime: result.projectTaskRoomRuntime!,
+      roomRuntime: { close: closeTaskRoom },
       pairing,
       paired,
       referenceTask,
@@ -1308,13 +1328,7 @@ describe('device-session chat principal resolution over the REAL auth path (stat
   }
 
   test('tracker reads and account changes use the signed-in operator at the Project routes', async () => {
-    const { app, roomRuntime, featurePreviews, roomHomeDir } = await setup(
-      'operator',
-      true,
-    );
-    searchCleanup.unshift(async () => {
-      await roomRuntime.close();
-    });
+    const { app, featurePreviews, roomHomeDir } = await setup('operator', true);
     const key = vi.spyOn(trackerAccount, 'trackerKey').mockResolvedValue({
       read: async () => null,
       write: vi.fn(),
@@ -1357,7 +1371,7 @@ describe('device-session chat principal resolution over the REAL auth path (stat
   // account: its own device-era history and its requester's, never the OS
   // alias's row.
   test('Task answer pins use the same verified device owner as exact answer reads', async () => {
-    const { app, roomRuntime, paired, referenceTask } = await setup(
+    const { app, paired, referenceTask } = await setup(
       'device',
       true,
       undefined,
@@ -1365,9 +1379,6 @@ describe('device-session chat principal resolution over the REAL auth path (stat
       false,
       { personalSharing: true },
     );
-    searchCleanup.unshift(async () => {
-      await roomRuntime.close();
-    });
     const headers = {
       Authorization: `Bearer ${paired.credential}`,
       'Content-Type': 'application/json',
@@ -1416,13 +1427,7 @@ describe('device-session chat principal resolution over the REAL auth path (stat
       .map((row) => (row as { device_id: string | null }).device_id);
 
   test('a change to a Task is recorded for the sign-in that made it, and read back by the one who may', async () => {
-    const { app, roomRuntime, paired, referenceTask, store } = await setup(
-      'device',
-      true,
-    );
-    searchCleanup.unshift(async () => {
-      await roomRuntime.close();
-    });
+    const { app, paired, referenceTask, store } = await setup('device', true);
     const rename = (credential: string, title: string, extra = {}) =>
       app.request(
         `/api/tasks/${referenceTask!.id}/title`,
@@ -1539,9 +1544,6 @@ describe('device-session chat principal resolution over the REAL auth path (stat
       { service, publicOrigin: 'https://station.example.test' },
       true,
     );
-    searchCleanup.unshift(async () => {
-      await h.roomRuntime.close();
-    });
     const owner = {
       current: async () => ({
         principal: humanPrincipal('fixture', 'operator', 'Operator'),
@@ -1652,7 +1654,7 @@ describe('device-session chat principal resolution over the REAL auth path (stat
   test.each(['device', 'whois', 'home', 'operator'] as const)(
     'search and exact open use actual %s ingress ownership, not the OS alias',
     async (mode) => {
-      const { app, roomRuntime, paired } = await setup(
+      const { app, paired } = await setup(
         mode,
         false,
         undefined,
@@ -1660,9 +1662,6 @@ describe('device-session chat principal resolution over the REAL auth path (stat
         false,
         { extraOwners: [['operator-owned', LOCAL_OPERATOR_PRINCIPAL_ID]] },
       );
-      searchCleanup.unshift(async () => {
-        await roomRuntime.close();
-      });
       const headers = {
         'Content-Type': 'application/json',
         Authorization: `Bearer ${mode === 'operator' ? OPERATOR_SECRET : paired.credential}`,
@@ -2031,7 +2030,7 @@ describe('device-session chat principal resolution over the REAL auth path (stat
 
   test('bounded chunked search and open preserve the authenticated Request and cancel over-limit input', async () => {
     // RD-2: the phone is the operator's and finds the operator's chat.
-    const { app, roomRuntime, paired } = await setup(
+    const { app, paired } = await setup(
       'device',
       false,
       undefined,
@@ -2039,9 +2038,6 @@ describe('device-session chat principal resolution over the REAL auth path (stat
       false,
       { extraOwners: [['operator-owned', LOCAL_OPERATOR_PRINCIPAL_ID]] },
     );
-    searchCleanup.unshift(async () => {
-      await roomRuntime.close();
-    });
     const headers = {
       'Content-Type': 'application/json',
       Authorization: `Bearer ${paired.credential}`,
@@ -2105,10 +2101,7 @@ describe('device-session chat principal resolution over the REAL auth path (stat
   });
 
   test('portable execution-root mutation is bounded before its route reads an oversized body', async () => {
-    const { app, roomRuntime } = await setup('device');
-    searchCleanup.unshift(async () => {
-      await roomRuntime.close();
-    });
+    const { app } = await setup('device');
     const cancel = vi.fn();
     const oversized = new ReadableStream({
       pull(controller) {
@@ -3805,9 +3798,6 @@ describe('device-session chat principal resolution over the REAL auth path (stat
         ['person-owned', person],
       ],
     });
-    searchCleanup.unshift(async () => {
-      await h.roomRuntime.close();
-    });
     const phone = pairPersonDevice(
       h.pairing,
       login,
@@ -3920,9 +3910,6 @@ describe('device-session chat principal resolution over the REAL auth path (stat
         ['operator-owned', LOCAL_OPERATOR_PRINCIPAL_ID],
         ['person-owned', person],
       ],
-    });
-    searchCleanup.unshift(async () => {
-      await h.roomRuntime.close();
     });
     const phone = pairPersonDevice(
       h.pairing,
@@ -4132,9 +4119,6 @@ describe('device-session chat principal resolution over the REAL auth path (stat
         ownerDeviceStanding: true,
         extraOwners: [['operator-owned', LOCAL_OPERATOR_PRINCIPAL_ID]],
       });
-      searchCleanup.unshift(async () => {
-        await h.roomRuntime.close();
-      });
       const someoneElse = h.pairing.identifyDevice(
         pairPersonDevice(h.pairing, login).credential,
       )!.principalBinding;
@@ -4310,9 +4294,6 @@ describe('device-session chat principal resolution over the REAL auth path (stat
         ownerDeviceStanding: true,
         extraOwners: [['operator-owned', LOCAL_OPERATOR_PRINCIPAL_ID]],
       });
-      searchCleanup.unshift(async () => {
-        await h.roomRuntime.close();
-      });
       const aborts: AbortController[] = [];
       const open = async (path: string, first: string) => {
         const abort = new AbortController();
@@ -4435,9 +4416,6 @@ describe('device-session chat principal resolution over the REAL auth path (stat
         ['person-owned', person],
       ],
     });
-    searchCleanup.unshift(async () => {
-      await h.roomRuntime.close();
-    });
     const chat = async (conversationId: string) => {
       const response = await h.app.request(
         '/api/agents/no-such-agent/chat',
@@ -4533,9 +4511,6 @@ describe('device-session chat principal resolution over the REAL auth path (stat
           );
           return new Map([['assistant', files]]);
         },
-      });
-      searchCleanup.unshift(async () => {
-        await h.roomRuntime.close();
       });
       const chat = async (credential: string, id: string) => {
         const response = await h.app.request(
@@ -5037,8 +5012,10 @@ describe('device-session chat principal resolution over the REAL auth path (stat
   describe('formerly OS-alias session reads decide with the request principal (#2561)', () => {
     // Production shares one personal conversation account across the
     // operator and approved devices (`personalConversationAccess`), so these
-    // setups wire the real pairing store's membership. `stranger-owned`
-    // belongs to someone who is neither the operator nor a paired device.
+    // setups wire the real pairing store's membership. The operator can
+    // read a login's history until they say it belongs to somebody else.
+    const STRANGER_LOGIN = 'stranger@example';
+    const STRANGER = `human:tailscale-serve:${STRANGER_LOGIN}`;
     type PrincipalReads = NonNullable<Parameters<typeof setup>[5]>;
     async function principalSetup(
       extra: PrincipalReads = {},
@@ -5048,16 +5025,20 @@ describe('device-session chat principal resolution over the REAL auth path (stat
         ...extra,
         extraOwners: [
           ['operator-owned', LOCAL_OPERATOR_PRINCIPAL_ID],
-          ['stranger-owned', 'human:tailscale-serve:stranger@example'],
+          ['stranger-owned', STRANGER],
         ],
         personalSharing: true,
       });
-      searchCleanup.unshift(async () => {
-        await h.roomRuntime.close();
-      });
       return h;
     }
-    const operatorSetup = () => principalSetup();
+    async function setupWithOtherLogin(extra: PrincipalReads = {}) {
+      // Only personal Stations have a store for the operator's answers.
+      const h = await principalSetup({ ...extra, ownerDeviceStanding: true });
+      h.pairing.answerLogin(STRANGER_LOGIN, 'anothers');
+      expect(h.pairing.whoseLogin(STRANGER_LOGIN)).toBe('anothers');
+      return h;
+    }
+
     const operatorHeaders = {
       Authorization: `Bearer ${OPERATOR_SECRET}`,
       'Content-Type': 'application/json',
@@ -5877,8 +5858,6 @@ describe('device-session chat principal resolution over the REAL auth path (stat
         } as never);
       }
     }
-    const STRANGER = 'human:tailscale-serve:stranger@example';
-
     // M1 (round 3): the Neo4j projection is Station-wide; every read re-checks
     // each conversation node as the caller, and a path never crosses one the
     // caller cannot read.
@@ -5889,7 +5868,7 @@ describe('device-session chat principal resolution over the REAL auth path (stat
         neo4jFake.driver = driver;
         registerNeo4jGraphViewConnection({ uri: 'neo4j://localhost:7687' });
         try {
-          const { app, pairing } = await principalSetup({
+          const { app, pairing } = await setupWithOtherLogin({
             knowledge: true,
             seed: (seedStore) =>
               seedConversations(seedStore, [
@@ -5980,7 +5959,7 @@ describe('device-session chat principal resolution over the REAL auth path (stat
         neo4jFake.driver = driver;
         registerNeo4jGraphViewConnection({ uri: 'neo4j://localhost:7687' });
         try {
-          const { app, pairing } = await principalSetup({
+          const { app, pairing } = await setupWithOtherLogin({
             knowledge: true,
             seed: (seedStore) =>
               seedConversations(seedStore, [
@@ -6314,7 +6293,7 @@ describe('device-session chat principal resolution over the REAL auth path (stat
     test.each(OUTSIDERS)(
       'only the operator rebuilds the conversation index, and each caller then finds exactly what it may read (outsider: %s)',
       async (outsider) => {
-        const { app, pairing } = await principalSetup({
+        const { app, pairing } = await setupWithOtherLogin({
           knowledge: true,
           seed: (seedStore) =>
             seedConversations(seedStore, [
@@ -6886,7 +6865,7 @@ describe('device-session chat principal resolution over the REAL auth path (stat
             prompt: `knowledge note for ${threadId}`,
           },
         ];
-        const { app, pairing } = await principalSetup({
+        const { app, pairing } = await setupWithOtherLogin({
           knowledge: true,
           seed: (seedStore) => {
             for (const threadId of ['operator-note', 'stranger-note'])
@@ -7170,9 +7149,8 @@ describe('device-session chat principal resolution over the REAL auth path (stat
       async (outsider) => {
         const embedded: string[][] = [];
         const { app, pairing, paired, knowledgeProvider, roomHomeDir } =
-          await principalSetup({
+          await setupWithOtherLogin({
             knowledge: true,
-            ownerDeviceStanding: true,
             onKnowledgeEmbed: (texts) => embedded.push(texts),
           });
         expect(pairing.credentialHasOwnerStanding(paired.credential)).toBe(
@@ -7505,7 +7483,7 @@ describe('device-session chat principal resolution over the REAL auth path (stat
     );
 
     test('run inventory lists the personal account’s sessions for the operator and the paired device, never a stranger’s', async () => {
-      const { app, paired } = await operatorSetup();
+      const { app, paired } = await setupWithOtherLogin();
       const runsFor = async (credential: string) => {
         const response = await app.request(
           '/api/runs?source=orchestration',
@@ -7644,10 +7622,6 @@ describe('device-session chat principal resolution over the REAL auth path (stat
             },
           },
         );
-        searchCleanup.unshift(async () => {
-          await h.roomRuntime.close();
-          h.membership?.close();
-        });
         const toolRow = (owner: string, tool: string) => ({
           timestamp: new Date(now).toISOString(),
           'timestamp.ms': now,
@@ -8200,10 +8174,6 @@ describe('device-session chat principal resolution over the REAL auth path (stat
             } as never);
           },
         });
-        searchCleanup.unshift(async () => {
-          await h.roomRuntime.close();
-          h.membership?.close();
-        });
         if (who === 'a member of that Project') {
           const membership = h.membership!.service;
           const owner = {
@@ -8648,9 +8618,6 @@ describe('device-session chat principal resolution over the REAL auth path (stat
         const h = await setup('device', true, undefined, false, false, {
           ownerDeviceStanding: true,
         });
-        searchCleanup.unshift(async () => {
-          await h.roomRuntime.close();
-        });
         const person = pairPersonDevice(h.pairing, 'someone@example.test');
         const caller = who === 'owner' ? h.paired : person;
         const prepare = vi.spyOn(AttachmentStagingService.prototype, 'prepare');
@@ -8932,7 +8899,7 @@ describe('device-session chat principal resolution over the REAL auth path (stat
         const now = Date.now();
         const stranger = 'human:tailscale-serve:stranger@example';
         const eventLogPath = makeTempDir('station-principal-insights-');
-        const { app, paired, pairing } = await principalSetup({
+        const { app, paired, pairing } = await setupWithOtherLogin({
           eventLogPath,
           diskEventLog: true,
         });
@@ -9068,7 +9035,7 @@ describe('device-session chat principal resolution over the REAL auth path (stat
 
     test('the live relay delivers an answer update for the account’s session and not for a stranger’s', async () => {
       const eventBus = new EventBus();
-      const { app } = await principalSetup({
+      const { app } = await setupWithOtherLogin({
         eventBus,
         eventLogPath: makeTempDir('station-principal-relay-'),
       });
@@ -9106,7 +9073,7 @@ describe('device-session chat principal resolution over the REAL auth path (stat
     });
 
     test('an answer share mints, lists and opens for the operator-owned session, never for a made-up or foreign one', async () => {
-      const { app } = await operatorSetup();
+      const { app } = await setupWithOtherLogin();
       const mint = await app.request(
         '/api/shares',
         {
@@ -9241,7 +9208,7 @@ describe('device-session chat principal resolution over the REAL auth path (stat
       let own = '';
       let operators = '';
       const personBytes = Buffer.from('a file the person attached');
-      const { app, roomRuntime, pairing } = await setup(
+      const { app, pairing } = await setup(
         'operator',
         true,
         undefined,
@@ -9264,9 +9231,6 @@ describe('device-session chat principal resolution over the REAL auth path (stat
           },
         },
       );
-      searchCleanup.unshift(async () => {
-        await roomRuntime.close();
-      });
       const phone = pairPersonDevice(pairing, login).credential;
       const mine = await fetchAttachment(app, own, phone);
       expect(mine.status, mine.body.toString()).toBe(200);
@@ -9279,7 +9243,7 @@ describe('device-session chat principal resolution over the REAL auth path (stat
     test('the chat principal that owns the thread reads its bytes; a device the policy does not admit gets 404', async () => {
       let ref = '';
       let ownerlessRef = '';
-      const { app, store, roomRuntime, paired, pairing } = await setup(
+      const { app, store, paired, pairing } = await setup(
         'operator',
         true,
         undefined,
@@ -9302,9 +9266,6 @@ describe('device-session chat principal resolution over the REAL auth path (stat
           },
         },
       );
-      searchCleanup.unshift(async () => {
-        await roomRuntime.close();
-      });
       // The discriminating premise: if the alias were the principal, the
       // alias-based narrowing would have found this thread too.
       expect(getCachedUser().alias).not.toBe(LOCAL_OPERATOR_PRINCIPAL_ID);
@@ -9364,7 +9325,7 @@ describe('device-session chat principal resolution over the REAL auth path (stat
 
     test('a thread owned by the OS alias is readable by no caller, not even the home-possession local operator', async () => {
       let aliasRef = '';
-      const { app, roomRuntime, paired } = await setup(
+      const { app, paired } = await setup(
         'home',
         true,
         undefined,
@@ -9381,9 +9342,6 @@ describe('device-session chat principal resolution over the REAL auth path (stat
           },
         },
       );
-      searchCleanup.unshift(async () => {
-        await roomRuntime.close();
-      });
       // `setup('home')` mints a home-possession device credential, which
       // resolves to the local operator WITH the home-possession fact: the
       // exact authority the removed OS-alias bridge used to admit.
@@ -9401,7 +9359,7 @@ describe('device-session chat principal resolution over the REAL auth path (stat
     test('personal conversation sharing admits a paired device to the operator’s thread, and still not to an ownerless one', async () => {
       let ref = '';
       let ownerlessRef = '';
-      const { app, roomRuntime, paired, pairing } = await setup(
+      const { app, paired, pairing } = await setup(
         'operator',
         true,
         undefined,
@@ -9425,9 +9383,6 @@ describe('device-session chat principal resolution over the REAL auth path (stat
           },
         },
       );
-      searchCleanup.unshift(async () => {
-        await roomRuntime.close();
-      });
       const devicePrincipal = `human:device:${paired.device.id}`;
       // The premise, from the real pairing store: this device is a member of
       // the one personal conversation account and may read the operator's

@@ -300,6 +300,52 @@ describe('lifecycle event journal', () => {
   });
 
   it.runIf(process.platform === 'win32')(
+    'refuses an Administrators-owned journal and names the file without changing it',
+    ({ skip }) => {
+      const admin = runWindowsTrustCommand(
+        windowsSystemUtilityPath('powershell'),
+        [
+          '-NoProfile',
+          '-NonInteractive',
+          '-EncodedCommand',
+          encodePowerShellCommand(
+            '[Security.Principal.WindowsPrincipal]::new([Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)',
+          ),
+        ],
+      );
+      expect(admin.status, admin.stderr).toBe(0);
+      if (admin.stdout?.trim() === 'False')
+        skip('Requires an elevated Windows account.');
+      expect(admin.stdout?.trim()).toBe('True');
+      const file = join(
+        createJournalRoot('station-journal-owner-'),
+        'events.jsonl',
+      );
+      const event = {
+        ...identity,
+        type: 'started' as const,
+        timestamp: '2026-07-10T12:00:00.000Z',
+      };
+      appendLifecycleEvent(file, event);
+      const before = readFileSync(file);
+      const given = spawnSync(
+        join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'icacls.exe'),
+        [file, '/setowner', '*S-1-5-32-544'],
+        { encoding: 'utf8', windowsHide: true },
+      );
+      expect(given.status, given.stderr).toBe(0);
+      expect(() => appendLifecycleEvent(file, event)).toThrow(
+        `Station can't record starts and stops in ${file}. Another Windows account or the Administrators group owns it. Rename the file, then try again.`,
+      );
+      expect(readFileSync(file)).toEqual(before);
+      renameSync(file, `${file}.saved`);
+      appendLifecycleEvent(file, event);
+      expect(readLifecycleEvents(file)).toHaveLength(1);
+      expect(readFileSync(`${file}.saved`)).toEqual(before);
+    },
+  );
+
+  it.runIf(process.platform === 'win32')(
     'migrates an inherited owner-only journal without losing existing bytes',
     () => {
       const root = createJournalRoot('station-journal-inherited-');

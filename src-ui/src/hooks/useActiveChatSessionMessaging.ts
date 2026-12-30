@@ -7,7 +7,10 @@ import {
   type ExpectedCredentialSelection,
   type ResolvedExecutionEngine,
 } from '@kontourai/station-contracts/execution-target';
-import { MODEL_PROVIDER_AMBIGUOUS_CODE } from '@kontourai/station-contracts/model-provider-ambiguous';
+import {
+  isRelayPreEffectRefusalCode,
+  MODEL_PROVIDER_AMBIGUOUS_CODE,
+} from '@kontourai/station-contracts/model-provider-ambiguous';
 import {
   CONVERSATION_PREDECESSOR_ENGINE_LIVE_CODE,
   type InterruptTurnResult,
@@ -85,6 +88,7 @@ import type {
 import { reloadStation } from '../lib/reload-station';
 import { loadSendPart, SendPartMissingError } from '../lib/send-parts';
 import type { SkillExperienceDraft } from '../lib/skill-experience-draft';
+import { mayReachStation } from '../lib/stationOnline';
 import { TASK_SHAPING_INSTRUCTION } from '../lib/task-shaping';
 import type { ComposerAttachmentStageSnapshot, FileAttachment } from '../types';
 import {
@@ -435,7 +439,7 @@ export function useSendMessage(
       conversationId: string | undefined,
       content: string,
       attachments?: FileAttachment[],
-      // Ambient, model-facing context (timezone, geolocation, …) delivered
+      // Ambient, model-facing context (timezone, attached files, …) delivered
       // out-of-band (archive#685): never part of `content`, so the rendered and
       // persisted user turn stays exactly what the user typed.
       ambientContext?: string,
@@ -713,7 +717,7 @@ export function useSendMessage(
                   !options.experienceRequestScope?.isCurrent() ||
                   options.experienceRequestScope.apiBase !== apiBase
                 ? 'This visual skill draft belongs to an unverified or different Station. Return to its Station or choose it again.'
-                : navigator.onLine === false
+                : !mayReachStation()
                   ? 'Reconnect before starting this visual skill. It will not replay automatically.'
                   : isTurnInFlight(currentState)
                     ? 'Wait for the current turn before starting another visual skill.'
@@ -2351,12 +2355,10 @@ export function useSendMessage(
         }
 
         const foreground = queueModule?.readForeground(err);
-        const providerAmbiguityRefused =
-          queueModule?.isVerifiedProviderAmbiguityRefusal(err) === true;
+        const relayRefusal = queueModule?.verifiedRelayRefusalCode(err);
         const foregroundIndeterminate =
           !!foreground ||
-          (err.code === MODEL_PROVIDER_AMBIGUOUS_CODE &&
-            !providerAmbiguityRefused);
+          (isRelayPreEffectRefusalCode(err.code) && !relayRefusal);
         if (foregroundIndeterminate && !options?.dispatch && !live) {
           updateChat(
             sessionId,
@@ -2447,7 +2449,7 @@ export function useSendMessage(
             err.code === TURN_START_BUSY_CODE ||
             err.code === CONVERSATION_PREDECESSOR_ENGINE_LIVE_CODE);
         const dispatchClaim = options?.dispatch;
-        if (dispatchClaim && !providerAmbiguityRefused) {
+        if (dispatchClaim && !relayRefusal) {
           // Once the foreground call has begun, neither an abort, a network
           // error, nor an HTTP/receipt error proves the provider did nothing.
           // Latch durable evidence before any observer or return path can
@@ -2479,12 +2481,12 @@ export function useSendMessage(
             foregroundIndeterminate ||
             terminalSession ||
             turnStartBlocked ||
-            providerAmbiguityRefused ||
+            relayRefusal ||
             saidByStation(err)
               ? 'idle'
               : 'error',
           error:
-            channelReply || providerAmbiguityRefused
+            channelReply || relayRefusal
               ? translated.body
               : userFacingErrorMessage(err),
           abortController: undefined,
@@ -2569,15 +2571,18 @@ export function useSendMessage(
               },
             }
           : undefined;
+        const noRetryNotice =
+          saidByStation(err) ||
+          (relayRefusal && relayRefusal !== MODEL_PROVIDER_AMBIGUOUS_CODE);
         const failureMessage = {
           role: 'system' as const,
           endsWhen: 'dismissed' as const,
           sendFailure: true,
           ...(!foregroundIndeterminate &&
           !terminalSession &&
-          !(providerAmbiguityRefused && dispatchClaim) &&
+          !(relayRefusal && dispatchClaim) &&
           stationAnswered(err) &&
-          (providerAmbiguityRefused ||
+          (relayRefusal ||
             translated.title === 'Not sent' ||
             translated.title === 'Request failed')
             ? {
@@ -2585,19 +2590,17 @@ export function useSendMessage(
                   clientTurnId: resolvedTurnId,
                   text: content,
                   description: translated.body,
-                  ...(channelReply || saidByStation(err)
-                    ? { canRetry: false }
-                    : {}),
-                  ...(providerAmbiguityRefused
+                  ...(channelReply || noRetryNotice ? { canRetry: false } : {}),
+                  ...(relayRefusal
                     ? {
-                        code: MODEL_PROVIDER_AMBIGUOUS_CODE,
+                        code: relayRefusal,
                         environmentId: station.environmentId,
                       }
                     : saidByStation(err)
                       ? { code: err.code }
                       : {}),
                   // The sentence already says all of it.
-                  diagnostic: saidByStation(err)
+                  diagnostic: noRetryNotice
                     ? ''
                     : [err.code, err.message].filter(Boolean).join(': '),
                   state: 'not-sent' as const,
@@ -2660,7 +2663,7 @@ export function useSendMessage(
                   // choose another, so a blind Retry only repeats the refusal.
                   err.code === MODEL_NOT_ADVERTISED_CODE ||
                   saidByStation(err) ||
-                  providerAmbiguityRefused
+                  relayRefusal
                 ? undefined
                 : (startInCheckout ?? retry),
           ...(startInCheckout ? { secondAction: retry } : {}),
@@ -2691,7 +2694,7 @@ export function useSendMessage(
               },
             ],
           });
-        } else if (!(providerAmbiguityRefused && dispatchClaim)) {
+        } else if (!(relayRefusal && dispatchClaim)) {
           addEphemeralMessage(sessionId, failureMessage);
         }
         // The engine just answered the image question for itself; the
@@ -2729,16 +2732,13 @@ export function useSendMessage(
           onActiveSessionChange?.(sessionId);
         }
         clearStreamingMessage(sessionId);
-        if (
-          foregroundIndeterminate ||
-          (dispatchClaim && !providerAmbiguityRefused)
-        )
+        if (foregroundIndeterminate || (dispatchClaim && !relayRefusal))
           throw err;
-        if (options?.dispatch && providerAmbiguityRefused) {
+        if (options?.dispatch && relayRefusal) {
           return {
             kind: 'refused',
             reason: translated.body,
-            code: MODEL_PROVIDER_AMBIGUOUS_CODE,
+            code: relayRefusal,
           } satisfies OutboundDispatchTransportResult;
         }
         if (options?.dispatch) {
@@ -2754,7 +2754,7 @@ export function useSendMessage(
           err.status >= 400
         )
           options.onStationRefusal(err);
-        if (providerAmbiguityRefused || isProvablyNotSent(err))
+        if (relayRefusal || isProvablyNotSent(err))
           options?.onAdmission?.('not-invoked', err);
         else options?.onAdmission?.('indeterminate');
         return false;

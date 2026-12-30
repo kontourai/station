@@ -209,6 +209,7 @@ Station answers in the channel when it cannot run a turn:
 | --- | --- |
 | This channel is not bound to a Station session. | The channel is allowed but has no `sessionBindings` entry. |
 | A Station turn is already running for this channel. Please wait for it to finish. | The bound conversation has a turn in progress. |
+| This answer didn't finish. Ask again. | The turn was stopped or failed. The channel is free again. |
 | Station could not confirm that this turn started. Do not retry automatically. | The turn was submitted but Station could not confirm it began. |
 | Station could not start this turn. | The turn was refused, for example because `stationIdentity` cannot read the conversation. |
 | This agent works on the owner's computer and can't be used by others yet. | The Discord account is linked to somebody who isn't the Station's owner. |
@@ -246,9 +247,8 @@ Station answers in the channel when it cannot run a turn:
   crash between chunks leaves the remaining chunks unsent and they are not retried;
   the full reply remains in Station. Receipts show confirmed sends and any
   pending or refused attempt, but no receipt is created for an unattempted chunk.
-  A turn that is
-  aborted rather than completed may leave its record behind, and the channel
-  then keeps answering that a turn is already running.
+  When a turn ended while Station was off, its reply is sent at the next start.
+  A turn that did not finish frees the channel, which says so.
 - **Hosted Stations:** a Station running in hosted tenant mode cannot start
   turns from Discord; every message receives "Station could not start this
   turn."

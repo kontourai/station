@@ -127,7 +127,16 @@ describe('station-control session search and rename (#176)', () => {
     __resetStationControlMcpTokensForTests();
     __resetStationControlStdioEntryForTests();
     delete process.env.STATION_API_BASE;
-    for (const close of closers.splice(0)) await close();
+    const errors: unknown[] = [];
+    for (const close of closers.splice(0)) {
+      try {
+        await close();
+      } catch (error) {
+        errors.push(error);
+      }
+    }
+    if (errors.length)
+      throw new AggregateError(errors, 'Session fixture cleanup failed');
   });
 
   /** `previews`: the Feature Previews this Station has turned on. */
@@ -411,6 +420,16 @@ describe('station-control session search and rename (#176)', () => {
     Reflect.set(context as object, 'buildRuntimeContext', () => context);
     const result = configureRuntimeRoutes(
       context as unknown as Parameters<typeof configureRuntimeRoutes>[0],
+    );
+    // The Task history worker holds the orchestration database open.
+    // Register both rooms before setup can fail, ahead of store cleanup.
+    closers.unshift(
+      () => result.serverUpdate.stop(),
+      async () => {
+        const history = await result.projectTaskRoomRuntime?.close();
+        expect(history?.kind).toBe('closed');
+      },
+      () => result.projectRoomRuntime.close(),
     );
     await result.kitLifecycleReady;
     let resolvePort!: (port: number) => void;

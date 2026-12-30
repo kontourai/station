@@ -23,13 +23,20 @@ on:
         description: Spec names, separated by spaces; empty means all. Those about access, sign-in or devices are left out. The log shows what you type.
         type: string
         default: ''
+      short:
+        description: Use a separate Linux runner for named specs in at most two parts
+        type: boolean
+        default: false
 
 permissions:
   contents: read
 
-# One run at a time, so never more machines than `max-parallel` below.
+env:
+  BROWSER_QUEUE: ${{ inputs.short && 'short' || 'ordinary' }}
+
+# One run per queue. Ordinary runs still share the focused tests queue.
 concurrency:
-  group: browser-specs-by-hand
+  group: ${{ inputs.short && 'browser-specs-short' || 'browser-specs-by-hand' }}
   cancel-in-progress: false
   queue: max
 
@@ -100,7 +107,7 @@ jobs:
       options: --ipc=host --init
     strategy:
       fail-fast: false
-      max-parallel: 3
+      max-parallel: ${{ inputs.short && 1 || 3 }}
       matrix:
         include: ${{ fromJSON(needs.choose.outputs.parts) }}
     defaults:
@@ -133,8 +140,11 @@ jobs:
         run: node .main/scripts/browser-specs-by-hand.mjs gave-way --specs="$SPECS" --out=part
       - name: Setup pinned pnpm
         uses: kontourai/station/.github/actions/setup-verified-pnpm@382b4af65e5f8bc5e3d62bd64ef1eba8653af50f
+      # Local lab children omit HOME. Trust only these two mounts in this job's container.
       - name: Trust both checkouts inside the container
-        run: git config --global --add safe.directory '*'
+        run: |
+          git config --system --add safe.directory "$GITHUB_WORKSPACE"
+          git config --system --add safe.directory "$GITHUB_WORKSPACE/.main"
       - run: bash .main/scripts/install-ci-ubuntu-packages.sh build-essential python3
       - run: npm run dependencies:ci
       - run: npm run build:connect && npm run build:sdk

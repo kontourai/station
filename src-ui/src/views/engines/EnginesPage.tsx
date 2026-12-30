@@ -3,8 +3,6 @@ import { ENGINE_SIGN_IN_REQUIRED_CODE } from '@kontourai/station-contracts/provi
 import {
   useEngineConnectionsQuery,
   useModelConnectionsQuery,
-  useReconnectACPConnectionMutation,
-  useTestAgentConnectionMutation,
 } from '@kontourai/station-sdk';
 import {
   useEngineAccountsQuery,
@@ -17,6 +15,7 @@ import { asksForSignIn } from '../../components/engine-sign-in/account-sign-in-e
 import { EngineSignInButton } from '../../components/engine-sign-in/EngineSignInButton';
 import { InlineLink } from '../../components/InlineLink';
 import { BrandIcon } from '../../components/icons/BrandIcon';
+import { RefreshGlyph } from '../../components/icons/Glyph';
 import { LazyBoundary } from '../../components/LazyBoundary';
 import { PageGroup, PageGroupList } from '../../components/PageGroup';
 import { PageRow } from '../../components/PageRow';
@@ -58,6 +57,7 @@ import {
   subscriptionName,
 } from '../providers/provider-rows';
 import { everyAddedEngineOff } from './added-engines';
+import { CHECK_SENDS, REPAIR_LABEL } from './engine-repair';
 import {
   buildEngineRows,
   ENGINE_GROUP_ORDER,
@@ -68,6 +68,7 @@ import {
   type RunsThrough,
   rowsInGroup,
 } from './engine-rows';
+import { useEngineRepair } from './useEngineRepair';
 import '../customize/customize.css';
 import './EnginesPage.css';
 
@@ -243,19 +244,18 @@ function EngineRow({
   onAdd: (row: EngineRowModel) => void;
   policyLocked: boolean;
 }) {
-  const reconnect = useReconnectACPConnectionMutation({ requestScope: scope });
-  const recheck = useTestAgentConnectionMutation({ requestScope: scope });
+  const repairing = useEngineRepair(scope);
   const { setEnabled, pendingId, error } = useSetEngineEnabled();
   const policyReasonId = useId();
+  const sendsId = useId();
   const policyReason = row.policy
     ? row.reason
     : policyLocked
       ? 'Managed by your organization.'
       : undefined;
   const found = row.group === 'found';
-  const pending = reconnect.isPending || recheck.isPending;
+  const { pending } = repairing;
   const tried = triedAt(row.lastTriedAt);
-  const retryFailed = reconnect.isError || recheck.isError;
   const facts =
     row.group === 'attention'
       ? [row.reason, tried ? `Last tried ${tried}.` : null]
@@ -265,6 +265,7 @@ function EngineRow({
         ? row.reason
         : engineFacts(row);
   const retry = row.attention?.retry;
+  const repair = retry === 'check' ? 'check' : 'connect';
   const signIn = row.connection
     ? asksForSignIn(row.connection)
     : row.signInNeeded === true;
@@ -339,14 +340,13 @@ function EngineRow({
               <Button
                 size="sm"
                 disabled={pending || !scope}
-                aria-label={`Retry check, ${row.name}`}
-                onClick={() => {
-                  if (!scope?.isCurrent()) return;
-                  if (retry === 'acp') reconnect.mutate(row.id);
-                  else if (row.connection) recheck.mutate(row.connection.id);
-                }}
+                aria-label={`${REPAIR_LABEL[repair]}, ${row.name}`}
+                aria-describedby={repair === 'check' ? sendsId : undefined}
+                onClick={() =>
+                  repairing.run(repair, { id: row.id, acp: retry === 'acp' })
+                }
               >
-                {pending ? 'Checking…' : 'Retry check'}
+                <RefreshGlyph /> {pending ? 'Checking…' : REPAIR_LABEL[repair]}
               </Button>
             )}
             {row.group === 'attention' && (
@@ -395,6 +395,11 @@ function EngineRow({
           <RunsThroughFacts row={row} through={row.runsThrough} scope={scope} />
         </p>
       )}
+      {!signIn && retry === 'check' && (
+        <p id={sendsId} className="page-row__facts">
+          {CHECK_SENDS}
+        </p>
+      )}
       {policyLocked && !row.policy && policyReason && (
         <span id={policyReasonId} className="sr-only">
           {policyReason}
@@ -405,20 +410,13 @@ function EngineRow({
           {describeStationFailure(error.cause).body}
         </p>
       )}
-      {retryFailed && (
+      {repairing.failed && (
         <p className="page-row__facts">Station couldn't run the check.</p>
       )}
     </PageRow>
   );
 }
 
-/**
- * Engines: what Station can run, grouped by what can run now. An engine is in
- * "What can run now" only once Station checked it (a verified sign-in, or a
- * passed provider check for its own engine), so READY no longer means only that
- * a program was found. Engines Station found on the computer sit last, one
- * click from Add.
- */
 export function EnginesPage() {
   const { navigate } = useNavigation();
   const scope = useHostRequestAuthorityScope();
@@ -511,6 +509,20 @@ export function EnginesPage() {
       pending={null}
     />
   ) : null;
+
+  const everyOff = everyAddedEngineOff(
+    connections.data ?? [],
+    (connection) => managedStateFor(connection)?.disallowed === true,
+  );
+  const { sentence, providerLink } = nothingCanStartWords({
+    everyEngineOff: everyOff,
+    providersAdded: (providers.data?.length ?? 0) > 0,
+  });
+  const providerAction = providers.data && (
+    <InlineLink className="engines-page__why" to={providerLink.to}>
+      {providerLink.label}
+    </InlineLink>
+  );
   if (rows.length === 0)
     return (
       <div className="engines-page">
@@ -518,15 +530,12 @@ export function EnginesPage() {
           variant="compact"
           label="Add an engine to get started"
           description="Engines Station finds or you add show here."
+          action={providerAction}
         />
         {tools}
       </div>
     );
 
-  const everyOff = everyAddedEngineOff(
-    connections.data ?? [],
-    (connection) => managedStateFor(connection)?.disallowed === true,
-  );
   return (
     <div className="engines-page">
       {ENGINE_GROUP_ORDER.map((group) => {
@@ -536,14 +545,19 @@ export function EnginesPage() {
         if (inGroup.length === 0 && group !== 'running') return null;
         const words = GROUP_WORDS[group];
         const description =
-          group === 'off' && inGroup.some((row) => row.policy)
-            ? offWordsWithPolicy()
-            : words.description;
+          group === 'running' &&
+          inGroup.some((row) => row.status.tone !== 'positive')
+            ? undefined
+            : group === 'off' && inGroup.some((row) => row.policy)
+              ? offWordsWithPolicy()
+              : words.description;
         return (
           <div key={group} className="engines-page__group">
             <PageGroup
               label={words.label}
-              description={description || undefined}
+              description={
+                inGroup.length ? description || undefined : undefined
+              }
             >
               {inGroup.length === 0 ? (
                 <Empty
@@ -551,12 +565,8 @@ export function EnginesPage() {
                   label={
                     everyOff ? 'Every engine is off' : 'Nothing can run yet'
                   }
-                  description={
-                    nothingCanStartWords({
-                      everyEngineOff: everyOff,
-                      providersAdded: (providers.data?.length ?? 0) > 0,
-                    }).sentence
-                  }
+                  description={sentence}
+                  action={providerAction}
                 />
               ) : (
                 <PageGroupList>

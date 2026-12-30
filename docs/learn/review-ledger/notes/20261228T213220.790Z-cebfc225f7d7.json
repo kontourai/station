@@ -1,0 +1,7 @@
+{
+  "revision": "c6152acce8b57a9b2ce384d64e5295e27fd072ac",
+
+  "notes": [
+    {"path":"docs/guides/monitoring.md","note":"Reviewed the device chat tests for live stream rechecks, history visibility, user selection and the empty Agent and metrics lists for members. They still use the real paired device requests and the same access assertions. The fixture closes both room runtimes and isolates the unused desktop bootstrap file writer.","inputs":["docs/guides/monitoring.md","src-server/runtime/routes/__tests__/runtime-routes-device-session-chat-principal.test.ts"]}
+  ]
+}

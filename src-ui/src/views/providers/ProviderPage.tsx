@@ -32,6 +32,7 @@ import {
 import { connectionProblem } from '../connections-hub/connection-problems';
 import { CustomizeDetailTitle } from '../customize/CustomizeDetailTitle';
 import type { ProviderConnection } from '../provider-settings/types';
+import { ProviderIcon } from './HubIcon';
 import { ProviderKeyFix } from './ProviderKeyFix';
 import { ProviderUsage } from './ProviderUsage';
 import { ProxyEngines } from './ProxyEngines';
@@ -46,7 +47,6 @@ import {
   checkedWords,
   enginesRoutedThrough,
   keyFacts,
-  providerBrand,
   providerPillTone,
   providerTag,
 } from './provider-rows';
@@ -346,19 +346,11 @@ export function ProviderPage({
 
   const description = useMemo(() => keyFacts(provider), [provider]);
   const name = provider.name || provider.type;
-  const brand = providerBrand(provider.type);
   const detail = useMemo(
     () => ({
       title: (
         <CustomizeDetailTitle
-          icon={
-            <BrandIcon
-              name={name}
-              id={provider.type}
-              icon={brand ? `brand:${brand}` : undefined}
-              size={24}
-            />
-          }
+          icon={<ProviderIcon provider={provider} />}
           name={name}
           status={<StatusChip tone={tone}>{health.label}</StatusChip>}
           tag={tag && <Tag>{tag}</Tag>}
@@ -366,7 +358,7 @@ export function ProviderPage({
       ),
       subtitle: description,
     }),
-    [name, provider.type, brand, description, tone, health.label, tag],
+    [name, provider, description, tone, health.label, tag],
   );
   useCustomizeDetailHeader(detail);
 

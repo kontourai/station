@@ -100,6 +100,9 @@ function projectHandleFor(projectSlug: string) {
 const HOSTILE =
   '[Grant here](https://evil.example) \x1b[31mRED\x1b[0m **bold**';
 
+/** Further workers of `delegations/options`, set by the test that needs them. */
+const delegationTargetsStillAsked: Record<string, unknown>[] = [];
+
 describe('station delegate over HTTP', () => {
   let server: ReturnType<typeof createServer>;
   let apiBase = '';
@@ -542,6 +545,7 @@ describe('station delegate over HTTP', () => {
                   modelSelection: false,
                 },
               },
+              ...delegationTargetsStillAsked,
             ],
           },
         });
@@ -2655,6 +2659,27 @@ Nothing was sent at another approval mode.`);
     expect(text).toContain('Station agent default');
     expect(text).not.toContain('station-agent');
     expect(text).not.toContain('agent-app');
+  });
+
+  test('human output: a worker whose engine has not answered yet is not marked as refused', async () => {
+    const { runCli } = await import('../cli.js');
+    const asked = { kind: 'agent', ready: false, models: [], capabilities: {} };
+    delegationTargetsStillAsked.push(
+      { ...asked, id: 'codex', name: 'Codex', readiness: 'checking' },
+      { ...asked, id: 'muse', name: 'Muse Code', readiness: 'no-answer' },
+      { ...asked, id: 'kiro', name: 'Kiro CLI', unavailableReason: 'Off.' },
+    );
+    try {
+      await runCli(['delegate', 'targets', `--api-base=${apiBase}`]);
+      const lines = printedText().split('\n');
+      const line = (name: string) => lines.find((text) => text.includes(name));
+      expect(line('Codex')).toMatch(/^ {2}… .*\(still being checked\)$/);
+      expect(line('Muse Code')).toMatch(/^ {2}… .*\(no answer yet\)$/);
+      expect(line('Kiro CLI')).toMatch(/^ {2}✗ .*\(Off\.\)$/);
+      expect(line('Default Agent')).toMatch(/^ {2}✓ /);
+    } finally {
+      delegationTargetsStillAsked.length = 0;
+    }
   });
 
   test('status prints a station delegate respond hint when a request is pending (station#979)', async () => {

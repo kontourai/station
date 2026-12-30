@@ -233,7 +233,7 @@ export class CredentialProfileRecovery {
       // composes through (`composeAmbientSendTurnInput`) — a pending
       // first-turn instructions receipt (station#895 wave C) rides
       // `ambientContext` exactly like ordinary ambient context (timezone,
-      // geolocation), so a credential-profile recovery replay of the
+      // attached files), so a credential-profile recovery replay of the
       // session's first turn was silently dropping it while the receipt
       // still read 'delivered' (derived from `turn.started` existing, which
       // this call path itself creates). Composing here — the same rule,

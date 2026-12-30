@@ -159,9 +159,7 @@ for (const viewport of [DESKTOP, PHONE]) {
           .click();
       await show(false, 'accepted');
       await history.waitFor();
-      expect
-        .soft(await history.textContent())
-        .toBe(`${question} · You answered`);
+      expect.soft(await history.textContent()).toBe(`${question} · Answered`);
       expect(errors).toEqual([]);
     } finally {
       await browser.close();

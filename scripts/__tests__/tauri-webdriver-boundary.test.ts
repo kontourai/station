@@ -1,19 +1,78 @@
-import { readFileSync } from 'node:fs';
+import { readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
+import { windowsPathAccess } from '@kontourai/station-shared/windows-file-security';
 import { afterEach, describe, expect, test, vi } from 'vitest';
+import { trackTempDirs } from '../../src-server/__test-utils__/temp-dirs.js';
 import {
+  createShellProfiles,
   DirectWebDriver,
   SCRIPT_TIMEOUT_MS,
 } from '../../tests/tauri-shell/direct-webdriver';
 import {
   SHELL_E2E_LANES,
   tauriShellBinaryCandidates,
+  tauriShellLaneEnv,
 } from '../run-tauri-shell-e2e.mjs';
 
 const root = new URL('../../', import.meta.url);
 const read = (path: string) => readFileSync(new URL(path, root), 'utf8');
 
 describe('Tauri embedded WebDriver boundary', () => {
+  const makeTempDir = trackTempDirs();
+
+  test('creates a private shell profile without account environment variables', () => {
+    const directory = makeTempDir('shell-profile-');
+    const path = join(directory, 'profiles.json');
+    const contents = '{"profiles":[]}\n';
+    try {
+      vi.stubEnv('USERNAME', undefined);
+      vi.stubEnv('USERDOMAIN', undefined);
+      createShellProfiles(directory, contents);
+      if (process.platform === 'win32') {
+        expect(windowsPathAccess(path)).toMatchObject({
+          owner: { kind: 'mine' },
+          ownList: true,
+          others: false,
+        });
+      } else {
+        expect(statSync(path).mode & 0o777).toBe(0o600);
+      }
+      expect(() => createShellProfiles(directory, '{}')).toThrow();
+      expect(readFileSync(path, 'utf8')).toBe(contents);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
+  test('only the manual Nearby lane receives its remote fixture settings', () => {
+    const nearby = SHELL_E2E_LANES.find(
+      (lane) => lane.name === 'native-nearby-discovery',
+    );
+    if (!nearby) throw new Error('Missing Nearby lane');
+    expect(nearby.manual).toBe(true);
+    const inputs = new Set(
+      Array.from(
+        read(nearby.spec).matchAll(/process\.env\.(STATION_NEARBY_\w+)/g),
+        (match) => match[1],
+      ),
+    );
+    expect(inputs.has('STATION_NEARBY_REMOTE_SSH')).toBe(true);
+    try {
+      for (const name of inputs) vi.stubEnv(name, 'fixture');
+      vi.stubEnv('STATION_NEARBY_UNUSED', 'private');
+      vi.stubEnv('SSH_AUTH_SOCK', 'private');
+      for (const lane of SHELL_E2E_LANES) {
+        const env: NodeJS.ProcessEnv = tauriShellLaneEnv(lane);
+        for (const name of inputs)
+          expect(env[name]).toBe(lane === nearby ? 'fixture' : undefined);
+        expect(env.STATION_NEARBY_UNUSED).toBeUndefined();
+        expect(env.SSH_AUTH_SOCK).toBeUndefined();
+      }
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
   test('keeps the real-keyring relay lane explicit', () => {
     for (const name of [
       'native-relay-key-prepare',

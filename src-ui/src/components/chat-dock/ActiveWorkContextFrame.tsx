@@ -1,18 +1,7 @@
 import type { GitStatusResult } from '@kontourai/station-sdk';
-import { useContext, useRef } from 'react';
-import { useRememberChatFileOrigin } from '../../contexts/ChatFileOrigin';
-import { usePaneRelations } from '../../contexts/PaneRelationsContext';
-import { useRegionModelOptional } from '../../contexts/RegionModelContext';
-import { UnsavedGuardOwnerContext } from '../../contexts/UnsavedGuardOwnerContext';
 import type { ChatSession, FileAttachment } from '../../types';
 import type { MarkdownLinkContextValue } from '../chat/MarkdownLinkContext';
-import {
-  chatFileReturn,
-  dockHoldsConversation,
-  linkOpener,
-  openConversationPath,
-} from '../chat/openConversationPath';
-import { sessionRunsInProjectDirectory } from '../chat/sessionDirectory';
+import { useConversationFileOpener } from '../chat/useConversationFileOpener';
 import {
   ResponsiveDialogCloseButton,
   ResponsiveDialogSurface,
@@ -83,54 +72,6 @@ function collectAttachedContext(session: ChatSession): FileAttachment[] {
   );
 }
 
-/**
- * Opens a changed file where the conversation's own file links open, reading
- * the directory the list came from. Null when nothing here can show it.
- */
-function useChangedFileOpener(
-  link: MarkdownLinkContextValue,
-): ((path: string, trigger: HTMLElement) => void) | null {
-  const remember = useRememberChatFileOrigin();
-  const model = useRegionModelOptional();
-  const relations = usePaneRelations();
-  const owner = useContext(UnsavedGuardOwnerContext);
-  const modelRef = useRef(model);
-  modelRef.current = model;
-  const outsideCheckout = !sessionRunsInProjectDirectory(
-    link.sessionDirectory,
-    link.projectRoots?.[0],
-  );
-  const thread = outsideCheckout ? (link.threadId ?? undefined) : undefined;
-  if (link.remote || (outsideCheckout && !thread)) return null;
-  const opener = linkOpener(link, owner);
-  const { projectId, projectSlug } = link;
-  const { stationId } = relations;
-  if (
-    !(remember && stationId && opener && projectId && projectSlug && model) &&
-    !dockHoldsConversation(model, link) &&
-    (outsideCheckout || !link.openPathInMain)
-  )
-    return null;
-  return (path, trigger) =>
-    openConversationPath({
-      link,
-      model,
-      latestModel: () => modelRef.current,
-      relations,
-      opener,
-      onOpened: chatFileReturn(
-        remember,
-        link,
-        relations,
-        trigger,
-        path,
-        thread,
-      ),
-      path,
-      thread,
-    });
-}
-
 export function ActiveWorkContextFrame({
   panel,
   isMobile,
@@ -141,7 +82,7 @@ export function ActiveWorkContextFrame({
   onClose,
   onOpenProjectContext,
 }: ActiveWorkContextFrameProps) {
-  const openFile = useChangedFileOpener(link);
+  const openFile = useConversationFileOpener(link);
   const attachments = collectAttachedContext(session);
   const panelContent = (
     <aside

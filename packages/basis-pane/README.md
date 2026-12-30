@@ -110,13 +110,18 @@ In the Execution group, a command that never reported an outcome (#4178) shows
 the shared `StatusBadge` "No result recorded" in its neutral tone beside its
 classification; it claims neither success nor failure.
 
+On desktop and mobile, open **Details** from the chat header and expand
+**Work**. An answer’s **Basis** chip opens Work scoped to that answer.
+Under **Produced**, choose **Open** for a file or **Inspect output** for a
+declared pull or merge request. Station checks the file in its original
+Session. A matching file can open beside the chat. For a changed or missing
+file, the inspector offers the delivered copy when available. **Keep in Task**
+saves the producing answer when available in a Project chat. Files under
+**Before handoff** retain their original Session and have no Keep action.
 
-The desktop and mobile chat headers expose **Inventory** directly. It opens
-this full reader, retaining a captured exact-answer scope if one is already
-being inspected. Selecting **View details** expands the selected row: Station
-re-reads exact authored input by Session/event/turn identity and safe tool
+**View details** expands the selected row. Station re-reads exact authored input by Session/event/turn identity and safe tool
 results by Session/event identity. Other rows show their recorded metadata and
-can open the relevant Session; output actions retain their existing inspector.
+can open the relevant Session.
 Input reads are bounded, no-store, personal-only and reauthorize after the
 owner read. Bodies are not added to inventory descriptors or portable MCP rows.
 A revoked input read hides previously readable content.

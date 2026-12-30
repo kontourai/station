@@ -125,7 +125,6 @@ interface HomeWorkData {
   workHeld?: {
     since: number;
     failed: boolean;
-    failedReads?: readonly unknown[];
   };
   retryWork: () => void;
   refreshWork: ListRefresh;
@@ -296,25 +295,6 @@ function useHomeWorkData(): HomeWorkData {
             ),
           ),
           failed: failedOverHeld.length > 0,
-          failedReads: (
-            [
-              ['chats', sessions],
-              ['tasks', tasks],
-              ['inventory', inventory],
-            ] as const
-          ).flatMap(([id, query]) =>
-            query.isError && query.dataUpdatedAt > 0
-              ? [
-                  [
-                    id,
-                    query.dataUpdatedAt,
-                    query.error
-                      ? describeStationFailure(query.error).title
-                      : undefined,
-                  ],
-                ]
-              : [],
-          ),
         }
       : undefined;
   const [workRetrySeq, bumpWorkRetry] = useReducer((n: number) => n + 1, 0);

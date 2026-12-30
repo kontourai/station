@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 
+import { onlineManager } from '@tanstack/react-query';
 import {
   act,
   fireEvent,
@@ -415,15 +416,13 @@ describe('ChatDockInboxPanel', () => {
       there: {},
       none: { failed: true },
     };
-    const sync = (over: { pending?: boolean; failed?: boolean }) =>
-      ({
-        pending: false,
-        failed: false,
-        failedReads: [],
-        retryable: true,
-        updating: false,
-        ...over,
-      }) as unknown as React.ComponentProps<typeof ChatDockInboxPanel>['sync'];
+    const sync = (over: { pending?: boolean; failed?: boolean }) => ({
+      pending: false,
+      failed: false,
+      retryable: true,
+      updating: false,
+      ...over,
+    });
     // What this tab saved of the chat: it knows no session, so it reads as
     // resting, and as touched when it was opened.
     const saved = {
@@ -1556,21 +1555,40 @@ describe('ChatDockInboxPanel exit presentation (#3309)', () => {
       expect(retry).toHaveBeenCalledExactlyOnceWith(true);
     });
 
-    it('says the list is the last known one when its read failed, and Refresh re-reads it', () => {
+    it('says how old the rows are when a refresh failed, and Refresh re-reads them', () => {
       const onRefresh = vi.fn();
       renderPanel({
         sync: {
           failed: true,
           pending: false,
           updating: false,
+          heldSince: Date.now(),
           refresh: { phase: 'idle', recovering: false, run: onRefresh },
         },
       });
-      expect(screen.getByRole('alert').textContent).toContain(
-        "Couldn't refresh your chats",
-      );
-      fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+      expect(screen.queryByRole('alert')).toBeNull();
+      const notes = document.querySelectorAll('.held-read-note');
+      expect(notes).toHaveLength(1);
+      expect(notes[0]?.textContent).toMatch(/^As of /);
+      expect(
+        notes[0]?.closest('.chat-dock-inbox__section-header'),
+      ).not.toBeNull();
+      fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
       expect(onRefresh).toHaveBeenCalledExactlyOnceWith(true);
+    });
+
+    it('a search without a match over a failed refresh still says so', async () => {
+      nothingInMessages('nothing is called this');
+      renderPanel({
+        sync: { failed: true, pending: false, updating: false },
+      });
+      fireEvent.change(screen.getByRole('searchbox'), {
+        target: { value: 'nothing is called this' },
+      });
+      expect(
+        await screen.findByText('No chats match “nothing is called this”'),
+      ).toBeTruthy();
+      expect(screen.queryByRole('alert')).toBeNull();
     });
 
     it('a refresh that failed is said once, in the list: the toolbar status stays empty', () => {
@@ -1589,40 +1607,24 @@ describe('ChatDockInboxPanel exit presentation (#3309)', () => {
       expect(document.querySelector('.list-refresh__pill')).toBeNull();
     });
 
-    it('a failed read that is already re-reading offers no second Retry', () => {
-      const onRefresh = vi.fn();
-      renderPanel({
-        sync: {
-          failed: true,
-          pending: false,
-          updating: false,
-          refresh: { phase: 'refreshing', recovering: true, run: onRefresh },
-        },
-      });
-      const retry = screen.getByRole('button', { name: 'Retrying…' });
-      expect(retry).toHaveProperty('disabled', true);
-      fireEvent.click(retry);
-      expect(onRefresh).not.toHaveBeenCalled();
-    });
-
-    it('a retry whose start clears the failure keeps its notice until the re-read settles', () => {
-      const onRefresh = vi.fn();
-      renderPanel({
-        sync: {
-          failed: false,
-          pending: false,
-          updating: false,
-          refresh: { phase: 'refreshing', recovering: true, run: onRefresh },
-        },
-      });
-      expect(screen.getByRole('alert').textContent).toContain(
-        "Couldn't refresh your chats",
-      );
-      expect(screen.getByRole('button', { name: 'Retrying…' })).toHaveProperty(
-        'disabled',
-        true,
-      );
-    });
+    it.each([true, false])(
+      'while it reads again (failed: %s) the note stays and takes no second press',
+      (failed) => {
+        const onRefresh = vi.fn();
+        renderPanel({
+          sync: {
+            failed,
+            pending: false,
+            updating: false,
+            refresh: { phase: 'refreshing', recovering: true, run: onRefresh },
+          },
+        });
+        const again = screen.getByRole('button', { name: 'Refresh' });
+        expect(again.getAttribute('aria-busy')).toBe('true');
+        fireEvent.click(again);
+        expect(onRefresh).not.toHaveBeenCalled();
+      },
+    );
 
     it('a healthy list shows no refresh control at all', () => {
       renderPanel({
@@ -1640,8 +1642,7 @@ describe('ChatDockInboxPanel exit presentation (#3309)', () => {
   });
 
   describe('offline', () => {
-    const goOffline = () =>
-      vi.spyOn(window.navigator, 'onLine', 'get').mockReturnValue(false);
+    const goOffline = () => onlineManager.setOnline(false);
     // The note's label depends on the day it is read: the fixture's answer
     // arrived on Dec 5, 2026, so the clock stands on that day.
     beforeEach(() => {
@@ -1649,18 +1650,12 @@ describe('ChatDockInboxPanel exit presentation (#3309)', () => {
       vi.setSystemTime(new Date(2026, 11, 5, 18, 0));
     });
     afterEach(() => {
+      act(() => onlineManager.setOnline(true));
       vi.useRealTimers();
       vi.restoreAllMocks();
     });
 
-    /** The line for an unreachable Station stands by, empty, until there is one. */
-    const said = () =>
-      screen
-        .getAllByRole('status')
-        .map(({ textContent }) => textContent)
-        .filter(Boolean);
-
-    it('an empty list says it is offline, with no time for rows it never held', () => {
+    it('an empty list says nothing of its own', () => {
       goOffline();
       renderPanel({
         items: [],
@@ -1672,11 +1667,11 @@ describe('ChatDockInboxPanel exit presentation (#3309)', () => {
           heldSince: new Date(2026, 11, 5, 16, 52).getTime(),
         },
       });
-      expect(said()).toEqual(['Offline']);
+      expect(document.querySelector('.held-read-note')).toBeNull();
       expect(document.querySelector('.empty')).toBeNull();
     });
 
-    it('held rows from an earlier day name the day: "Offline · from Dec 5, 4:52 PM"', () => {
+    it('held rows from an earlier day name the day: "As of Dec 5, 4:52 PM"', () => {
       goOffline();
       vi.setSystemTime(new Date(2026, 11, 6, 9, 0));
       renderPanel({
@@ -1687,10 +1682,10 @@ describe('ChatDockInboxPanel exit presentation (#3309)', () => {
           heldSince: new Date(2026, 11, 5, 16, 52).getTime(),
         },
       });
-      expect(screen.getByText('Offline · from Dec 5, 4:52 PM')).toBeTruthy();
+      expect(screen.getByText('As of Dec 5, 4:52 PM')).toBeTruthy();
     });
 
-    it('a list that has rows keeps them and marks them offline', () => {
+    it('a list that has rows keeps them and says how old they are', () => {
       goOffline();
       renderPanel({
         sync: {
@@ -1700,7 +1695,7 @@ describe('ChatDockInboxPanel exit presentation (#3309)', () => {
           heldSince: new Date(2026, 11, 5, 16, 52).getTime(),
         },
       });
-      expect(screen.getByText(/^Offline · from 4:52/)).toBeTruthy();
+      expect(screen.getByText('As of 4:52 PM')).toBeTruthy();
       expect(screen.getByText('active title')).toBeTruthy();
     });
 
@@ -1716,14 +1711,15 @@ describe('ChatDockInboxPanel exit presentation (#3309)', () => {
           refresh: { phase: 'idle', recovering: false, run: vi.fn() },
         },
       });
-      expect(said()).toEqual(['Offline']);
+      expect(document.querySelector('.held-read-note')).toBeNull();
       expect(screen.queryByRole('alert')).toBeNull();
       expect(document.querySelector('.empty')).toBeNull();
     });
 
-    it('a refusal Retry cannot fix shows the failure and no Retry', () => {
+    it('a refusal Refresh cannot fix says the age and no Refresh', () => {
       renderPanel({
         sync: {
+          heldSince: new Date(2026, 11, 5, 16, 52).getTime(),
           failed: true,
           pending: false,
           updating: false,
@@ -1731,10 +1727,8 @@ describe('ChatDockInboxPanel exit presentation (#3309)', () => {
           refresh: { phase: 'idle', recovering: false, run: vi.fn() },
         },
       });
-      expect(screen.getByRole('alert').textContent).toContain(
-        "Couldn't refresh your chats",
-      );
-      expect(screen.queryByRole('button', { name: /Retry/ })).toBeNull();
+      expect(screen.getByText('As of 4:52 PM')).toBeTruthy();
+      expect(screen.queryByRole('button', { name: /Refresh/ })).toBeNull();
     });
 
     it('an empty list says "No chats yet", with no second line', () => {

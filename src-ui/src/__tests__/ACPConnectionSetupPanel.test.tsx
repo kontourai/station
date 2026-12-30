@@ -344,7 +344,7 @@ describe('ACPConnectionSetupPanel', () => {
     expect(onStartChat).toHaveBeenCalledWith(
       expect.objectContaining({ id: 'kiro', status: 'available' }),
     );
-    expect(screen.queryByRole('button', { name: 'Retry check' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Connect again' })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Done' }));
     expect(onDone).toHaveBeenCalledTimes(1);
   });
@@ -364,7 +364,7 @@ describe('ACPConnectionSetupPanel', () => {
     );
 
     fireEvent.click(screen.getByRole('button', { name: 'Connect Kiro CLI' }));
-    await screen.findByRole('button', { name: 'Retry check' });
+    await screen.findByRole('button', { name: 'Connect again' });
     expect(
       screen.getByRole('button', { name: 'Sign in to Kiro CLI' }),
     ).toBeTruthy();
@@ -635,7 +635,7 @@ describe('ACPConnectionSetupPanel', () => {
     expect(screen.getByRole('button', { name: 'Done' })).toBeTruthy();
   });
 
-  test('a slow engine result says Station will check again and offers Retry check', async () => {
+  test('a slow engine result says Station will check again and offers Connect again', async () => {
     render(
       <ACPConnectionSetupPanel
         entry={kiro}
@@ -658,7 +658,7 @@ describe('ACPConnectionSetupPanel', () => {
       'Station will check again automatically.',
     );
     expect(screen.queryByText('Setup required')).toBeNull();
-    expect(screen.getByRole('button', { name: 'Retry check' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Connect again' })).toBeTruthy();
   });
 
   // CI-R8 — the result panel said only "This provider needs more setup before
@@ -790,7 +790,7 @@ describe('ACPConnectionSetupPanel', () => {
     );
   });
 
-  test('a failed first add lands on Setup required from the add response, and Retry check re-runs it', async () => {
+  test('a failed first add lands on Setup required from the add response, and Connect again re-runs it', async () => {
     const { lastError: _failure, ...connected } = failedFirstAddResponse;
     const onInstallRegistryEntry = vi
       .fn()
@@ -818,15 +818,15 @@ describe('ACPConnectionSetupPanel', () => {
     );
     expect(screen.getByRole('button', { name: 'Done' })).toBeTruthy();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Retry check' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Connect again' }));
     await waitFor(() => {
       expect(screen.getByRole('status').textContent).toContain('Ready');
     });
     expect(onInstallRegistryEntry).toHaveBeenNthCalledWith(2, 'kiro');
-    expect(screen.queryByRole('button', { name: 'Retry check' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Connect again' })).toBeNull();
   });
 
-  test('a failed first custom add offers Retry check and Edit setup', async () => {
+  test('a failed first custom add offers Connect again and Edit setup', async () => {
     const onAdd = vi.fn().mockResolvedValue({
       ...failedFirstAddResponse,
       id: 'gemini',
@@ -859,7 +859,7 @@ describe('ACPConnectionSetupPanel', () => {
     expect(screen.getByRole('status').textContent).toContain(
       'spawn gemini ENOENT',
     );
-    expect(screen.getByRole('button', { name: 'Retry check' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Connect again' })).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Edit setup' }));
     expect(screen.getByDisplayValue('Gemini CLI')).toBeTruthy();
   });
@@ -963,7 +963,7 @@ describe('ACPConnectionSetupPanel', () => {
       expect(onDone).toHaveBeenCalledTimes(1);
     });
 
-    // Retry check after a Setup required result: the section still holds the
+    // Connect again after a Setup required result: the section still holds the
     // last poll, which says `unavailable` for this id. That answer is about
     // the previous attempt and must not end the new wait.
     test('a poll from before this add does not end its first-start wait', async () => {
@@ -1172,11 +1172,11 @@ describe('ACPConnectionSetupPanel', () => {
     expect(onAdd).not.toHaveBeenCalled();
   });
 
-  // Retry check and Edit setup do not add anything, and a re-check of an
+  // Connect again and Edit setup do not add anything, and a re-check of an
   // engine that never connected is still its first start, said without
   // "for the first time" being claimed for a second try.
   describe('wording for re-checks and edits', () => {
-    test('Retry check says it is checking again, not adding', async () => {
+    test('Connect again says it is checking again, not adding', async () => {
       const onInstallRegistryEntry = vi
         .fn()
         .mockResolvedValueOnce(failedFirstAddResponse)
@@ -1192,7 +1192,7 @@ describe('ACPConnectionSetupPanel', () => {
       );
       fireEvent.click(screen.getByRole('button', { name: 'Connect Kiro CLI' }));
       fireEvent.click(
-        await screen.findByRole('button', { name: 'Retry check' }),
+        await screen.findByRole('button', { name: 'Connect again' }),
       );
 
       await waitFor(() =>
@@ -1223,7 +1223,7 @@ describe('ACPConnectionSetupPanel', () => {
       );
       fireEvent.click(screen.getByRole('button', { name: 'Connect Kiro CLI' }));
       fireEvent.click(
-        await screen.findByRole('button', { name: 'Retry check' }),
+        await screen.findByRole('button', { name: 'Connect again' }),
       );
 
       await waitFor(() =>

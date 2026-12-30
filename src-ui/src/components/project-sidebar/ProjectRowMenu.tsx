@@ -19,6 +19,19 @@ import {
   type OverflowMenuHandle,
 } from '../ActionOverflowMenu';
 import { Dialog } from '../Dialog';
+import {
+  ArchiveGlyph,
+  ArrowDownGlyph,
+  ArrowUpGlyph,
+  ChecklistGlyph,
+  CopyGlyph,
+  DashboardGlyph,
+  EditGlyph,
+  NewChatGlyph,
+  ReopenGlyph,
+  SettingsGlyph,
+  TrashGlyph,
+} from '../icons/Glyph';
 import { ProjectIconPicker } from '../project-icon/ProjectIconPicker';
 import { WriteOutcome } from '../WriteOutcome';
 import type { ProjectRowReorderProps } from './useProjectListReorder';
@@ -92,6 +105,7 @@ export function ProjectRowMenu({
     {
       key: 'chat',
       label: 'New chat in project',
+      glyph: <NewChatGlyph />,
       onSelect: () => {
         onNavigate?.();
         if (!dispatchNewChatIntent({ selection: { context: project.slug } }))
@@ -101,6 +115,7 @@ export function ProjectRowMenu({
     {
       key: 'task',
       label: 'New task',
+      glyph: <ChecklistGlyph />,
       onSelect: () => {
         onNavigate?.();
         setLayout(project.slug, 'tasks', { newTask: true });
@@ -109,13 +124,20 @@ export function ProjectRowMenu({
     {
       key: 'rename',
       label: 'Rename',
+      glyph: <EditGlyph />,
       separatorBefore: true,
       onSelect: () => setEditing('name'),
     },
-    { key: 'icon', label: 'Change icon', onSelect: () => setEditing('icon') },
+    {
+      key: 'icon',
+      label: 'Change icon',
+      glyph: <DashboardGlyph />,
+      onSelect: () => setEditing('icon'),
+    },
     {
       key: 'settings',
       label: 'Project settings',
+      glyph: <SettingsGlyph />,
       onSelect: () => {
         navigate(`${path}/settings`);
         onNavigate?.();
@@ -126,6 +148,7 @@ export function ProjectRowMenu({
           {
             key: 'copy',
             label: 'Copy folder path',
+            glyph: <CopyGlyph />,
             onSelect: () => {
               void navigator.clipboard
                 .writeText(project.workingDirectory!)
@@ -144,6 +167,7 @@ export function ProjectRowMenu({
     {
       key: 'up',
       label: 'Move up',
+      glyph: <ArrowUpGlyph />,
       separatorBefore: true,
       disabled: !reorder || reorder.index === 0,
       onSelect: () => reorder?.moveBy?.(-1),
@@ -151,12 +175,14 @@ export function ProjectRowMenu({
     {
       key: 'down',
       label: 'Move down',
+      glyph: <ArrowDownGlyph />,
       disabled: !reorder || reorder.index + 1 >= reorder.count,
       onSelect: () => reorder?.moveBy?.(1),
     },
     {
       key: 'archive',
       label: archived ? 'Unarchive' : 'Archive',
+      glyph: archived ? <ReopenGlyph /> : <ArchiveGlyph />,
       separatorBefore: true,
       disabled: lifecycle.isPending,
       onSelect: () => changeArchive(archived),
@@ -164,6 +190,7 @@ export function ProjectRowMenu({
     {
       key: 'delete',
       label: 'Delete…',
+      glyph: <TrashGlyph />,
       tone: 'danger',
       onSelect: setDeleteTrigger,
     },

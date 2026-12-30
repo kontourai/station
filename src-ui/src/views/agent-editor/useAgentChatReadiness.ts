@@ -31,10 +31,11 @@ export function useAgentChatReadiness(
     catalog.catalogState !== 'reconciling'
       ? catalog.data?.find((row) => row.slug === slug)
       : undefined;
-  // An explicit refusal includes the server's own repair. Only check an
-  // external connection for a row the server says can run.
+  // An explicit refusal includes the server's own repair, and a check that is
+  // still running is the server's, too. Only check an external connection for a
+  // row the server says can run.
   const binding =
-    agent && agentRunnability(agent).runnable
+    agent && !agent.readiness && agentRunnability(agent).runnable
       ? agent.execution?.agentConnectionId
       : undefined;
   // Runs on uses the full inventory. New Chat reads a separate projection.

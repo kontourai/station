@@ -8,11 +8,10 @@ import {
   useEngineConnectionsQuery,
   useIntegrationsQuery,
   useModelConnectionsQuery,
-  useReconnectACPConnectionMutation,
   useReconnectIntegrationMutation,
   useTestModelConnectionMutation,
 } from '@kontourai/station-sdk';
-import type { ReactNode } from 'react';
+import { type ReactNode, useId } from 'react';
 import { showChatPageOrDock } from '../../app-shell/chat-placement';
 import { APP_DESTINATION_REGISTRY } from '../../app-shell/destination-registry';
 import { selectFirstChatTarget } from '../../components/agent-selection-policy';
@@ -23,7 +22,7 @@ import { PageCallout } from '../../components/PageCallout';
 import { PageGroup } from '../../components/PageGroup';
 import { destinationIcon } from '../../components/project-sidebar/destination-icons';
 import { StatusChip } from '../../components/StatusChip';
-import { ErrorState } from '../../components/state';
+import { ErrorState, LastingState } from '../../components/state';
 import { useAgents, useAgentsLoaded } from '../../contexts/AgentsContext';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import {
@@ -34,10 +33,12 @@ import { useManagedEngineStateFor } from '../../hooks/useManagedEngines';
 import { useSetEngineEnabled } from '../../hooks/useSetEngineEnabled';
 import { dispatchNewChatIntent } from '../../lib/newChatIntent';
 import type { ConnectionProblem } from '../connections-hub/connection-problems';
+import { CHECK_SENDS, type EngineRepair } from '../engines/engine-repair';
 import {
   nothingCanStartWords,
   stationEngineCanRun,
 } from '../engines/engine-rows';
+import { useEngineRepair } from '../engines/useEngineRepair';
 import type { ProviderConnection } from '../provider-settings/types';
 import { STATION_PATH } from '../station/station-sections';
 import { AskStationButton } from './AskStationButton';
@@ -75,27 +76,39 @@ type Check = NonNullable<ConnectionProblem['fix']['check']>;
 function CheckButton({
   label,
   words,
+  note,
   pending,
   failed,
   run,
 }: {
   label: string;
   words: string;
+  /** What pressing it does that the label doesn't say. */
+  note?: string;
   pending: boolean;
   failed: boolean;
   run: () => void;
 }) {
+  const noteId = useId();
   return (
     <>
       <button
         type="button"
         className="customize-card__fix"
+        aria-describedby={note ? noteId : undefined}
         disabled={pending}
         aria-label={pending ? 'Checking…' : `${label}, ${words}`}
         onClick={run}
       >
         {pending ? 'Checking…' : label}
       </button>
+      {note && (
+        <LastingState>
+          <span id={noteId} className="customize-card__fix-note">
+            {note}
+          </span>
+        </LastingState>
+      )}
       {failed ? (
         <span className="customize-card__fix-error" role="status">
           Couldn't run the check.
@@ -105,12 +118,30 @@ function CheckButton({
   );
 }
 
-function EngineCheck({ id, label, words, route }: ProblemFixProps) {
+function EngineCheck({
+  id,
+  label,
+  words,
+  route,
+  repair = 'connect',
+}: ProblemFixProps) {
   const connections = useACPConnectionsQuery();
   const requestScope = useHostRequestAuthorityScope();
-  const reconnect = useReconnectACPConnectionMutation({ requestScope });
-  // An unreadable list is not "this engine is not ACP": say so, with the
-  // read's own Retry, rather than sending the person somewhere else.
+  const repairing = useEngineRepair(requestScope);
+  // A message goes to any engine the same way.
+  if (repair === 'check')
+    return (
+      <CheckButton
+        label={label}
+        words={words}
+        note={CHECK_SENDS}
+        pending={repairing.pending}
+        failed={repairing.failed}
+        run={() => repairing.run('check', { id, acp: false })}
+      />
+    );
+  // An unreadable list doesn't mean this engine can't be checked from here:
+  // offer the read's own Retry rather than sending the person somewhere else.
   if (connections.isError)
     return (
       <button
@@ -148,11 +179,9 @@ function EngineCheck({ id, label, words, route }: ProblemFixProps) {
     <CheckButton
       label={label}
       words={words}
-      pending={reconnect.isPending}
-      failed={reconnect.isError}
-      run={() => {
-        if (requestScope.isCurrent()) reconnect.mutate(id);
-      }}
+      pending={repairing.pending}
+      failed={repairing.failed}
+      run={() => repairing.run('connect', { id, acp: true })}
     />
   );
 }
@@ -188,6 +217,8 @@ interface ProblemFixProps {
   label: string;
   words: string;
   route: string;
+  /** What an engine's button does. */
+  repair?: EngineRepair;
 }
 
 const CHECKS: Record<Check['kind'], (props: ProblemFixProps) => ReactNode> = {
@@ -202,7 +233,13 @@ function ProblemFix({ problem }: { problem: ConnectionProblem }) {
   if (check) {
     const Run = CHECKS[check.kind];
     return (
-      <Run id={check.id} label={label} words={problem.words} route={route} />
+      <Run
+        id={check.id}
+        label={label}
+        words={problem.words}
+        route={route}
+        repair={check.kind === 'engine' ? check.repair : undefined}
+      />
     );
   }
   return (
@@ -469,12 +506,12 @@ export function CustomizeLanding() {
   const problems = groups.flatMap((group) =>
     group.items.flatMap((item) => item.problems),
   );
-  // The engines' Retry check reads the added-engine list. That read matters
+  // The engines' Connect again reads the added-engine list. That read matters
   // only while an engine fix needs it: the one condition enables the query and
   // decides whether its failure is shown. Once the last engine problem clears,
   // a stale error from the list says nothing and must not hide the ready state.
   const engineFixNeedsAcp = problems.some(
-    (problem) => problem.fix.check?.kind === 'engine',
+    ({ fix }) => fix.check?.kind === 'engine' && fix.check.repair === 'connect',
   );
   const acp = useACPConnectionsQuery({ enabled: engineFixNeedsAcp });
   const acpFailed = engineFixNeedsAcp && acp.isError;
@@ -482,7 +519,11 @@ export function CustomizeLanding() {
   // Nothing needs you only once every read behind a dot has answered. A
   // failed read is shown beside whatever is already known, never instead of
   // it, and never lets "nothing needs you" through.
-  const settled = agentsLoaded && reads.every((read) => read.isSuccess);
+  const rows = [...(engines.data ?? []), ...(models.data ?? [])];
+  const settled =
+    agentsLoaded &&
+    reads.every((read) => read.isSuccess) &&
+    !rows.some(({ readiness }) => readiness === 'checking');
   const failed = reads.some((read) => read.isError) || acpFailed;
   // Station's own Agent counts as a place to chat only while its engine can
   // run: the same answer the Engines card and list read. An added engine that
@@ -493,11 +534,15 @@ export function CustomizeLanding() {
     agents,
     managedStateFor,
   });
+  // Only what has answered: one that stays silent may still start a chat, so
+  // neither banner speaks for it.
   const canStartChat =
     selectFirstChatTarget({
-      agents: stationCanRun
-        ? agents
-        : agents.filter((agent) => agent.slug !== STATION_AGENT_ID),
+      agents: agents.filter(
+        (agent) =>
+          !agent.readiness &&
+          (stationCanRun || agent.slug !== STATION_AGENT_ID),
+      ),
       agentConnections: (engines.data ?? []) as ConnectionConfig[],
     }) !== undefined;
   return (
@@ -527,7 +572,7 @@ export function CustomizeLanding() {
         {problems.length === 0 && !failed && settled ? (
           canStartChat ? (
             <ReadyBanner signedIn={signedIn} />
-          ) : (
+          ) : rows.some(({ readiness }) => readiness) ? null : (
             <NothingCanStartBanner />
           )
         ) : null}

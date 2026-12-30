@@ -19,6 +19,9 @@ import {
 } from './plugin-content-integrity.js';
 import {
   type InstalledPluginRoot,
+  PluginDataMissingError,
+  PluginFilesMissingError,
+  pluginPlaceState,
   prepareLocalPluginDataScope,
   preparePluginIncarnation,
   publishPluginIncarnation,
@@ -43,7 +46,7 @@ export function localPluginInstallationState(
     value: PackageMcpInstallation,
   ): PluginInstallationRevision => {
     if (!value.materialization || !value.dataScope)
-      throw new PluginInstallationConflict();
+      throw new PluginInstallationConflict('record-incomplete');
     return {
       scope: value.journalId,
       installation: value.pluginId,
@@ -75,7 +78,7 @@ export function localPluginInstallationState(
     async current(id) {
       const result = journal.currentInstallation(id);
       if (result.state === 'unavailable')
-        throw new PluginInstallationConflict();
+        throw new PluginInstallationConflict('record-unavailable');
       return result.state === 'observed' ? project(result.installation) : null;
     },
     async create(id, value) {
@@ -90,12 +93,14 @@ export function localPluginInstallationState(
           : {}),
         previous: null,
       });
-      if (result.state !== 'recorded') throw new PluginInstallationConflict();
+      if (result.state !== 'recorded')
+        throw new PluginInstallationConflict(`record-${result.state}`);
       return project(result.installation);
     },
     async fence(expected) {
       const result = journal.requestRetirement(reference(expected));
-      if (result.state !== 'fenced') throw new PluginInstallationConflict();
+      if (result.state !== 'fenced')
+        throw new PluginInstallationConflict(`record-${result.state}`);
       return {
         async replace(next) {
           const replaced = result.retirement.replace({
@@ -108,16 +113,16 @@ export function localPluginInstallationState(
               : {}),
           });
           if (replaced.state !== 'recorded')
-            throw new PluginInstallationConflict();
+            throw new PluginInstallationConflict(`record-${replaced.state}`);
           return project(replaced.installation);
         },
         async withdraw() {
           if (result.retirement.withdraw().state !== 'applied')
-            throw new PluginInstallationConflict();
+            throw new PluginInstallationConflict('record-changed');
         },
         async cancel() {
           if (result.retirement.cancel().state !== 'applied')
-            throw new PluginInstallationConflict();
+            throw new PluginInstallationConflict('record-changed');
         },
       };
     },
@@ -130,23 +135,35 @@ export function localPluginMaterializations(
   stagedSource?: string,
 ): PluginMaterializationBackend {
   const roots = new Map<string, InstalledPluginRoot>();
+  /**
+   * The activation a package declares. A selected package whose manifest this
+   * Station refuses, or whose files are gone, declares none: it cannot run, and
+   * it must still be possible to remove or replace it.
+   */
+  const declaredActivation = (packageRoot: string) => {
+    let parsed: ReturnType<typeof readPluginManifestFileSyncWithFormat>;
+    try {
+      parsed = readPluginManifestFileSyncWithFormat(
+        join(packageRoot, 'plugin.json'),
+      );
+    } catch {
+      return undefined;
+    }
+    return parsed.format === 'agent-plugin-1.0' &&
+      parsed.stationExtension?.status === 'validated'
+      ? pluginActivationDescriptorDigest(parsed.manifest)
+      : undefined;
+  };
   const capture = (root: InstalledPluginRoot) => {
-    if (!root.generation) throw new PluginInstallationConflict();
+    if (!root.generation)
+      throw new PluginInstallationConflict('files-incomplete');
     const digest = computePluginContentDigest(
       dirname(root.packageRoot),
       basename(root.packageRoot),
     );
-    if (!digest) throw new PluginInstallationConflict();
+    if (!digest) throw new PluginInstallationConflict('files-incomplete');
     roots.set(root.generation, root);
-    const parsed = readPluginManifestFileSyncWithFormat(
-      join(root.packageRoot, 'plugin.json'),
-    );
-    const activationDescriptor =
-      parsed.format === 'agent-plugin-1.0' &&
-      parsed.stationExtension?.status === 'validated'
-        ? pluginActivationDescriptorDigest(parsed.manifest)
-        : undefined;
-
+    const activationDescriptor = declaredActivation(root.packageRoot);
     return {
       reference: root.generation,
       dataScope: root.dataScope!,
@@ -170,16 +187,20 @@ export function localPluginMaterializations(
           basename(stagedSource),
         ) !== artifact.digest
       )
-        throw new PluginInstallationConflict();
+        throw new PluginInstallationConflict('files-changed');
       const prepared = preparePluginIncarnation(
         pluginsDir,
         id,
         stagedSource,
         data,
       );
+      // New code is only ever published with a manifest Station accepts.
+      readPluginManifestFileSyncWithFormat(
+        join(prepared.captured.packageRoot, 'plugin.json'),
+      );
       const captured = capture(prepared.captured);
       if (captured.artifact.digest !== artifact.digest)
-        throw new PluginInstallationConflict();
+        throw new PluginInstallationConflict('files-changed');
       return captured;
     },
     async select(id, next, expected) {
@@ -193,7 +214,7 @@ export function localPluginMaterializations(
             (current?.generation ?? null) !== (expected?.reference ?? null) ||
             (current?.dataScope ?? null) !== (expected?.dataScope ?? null)
           )
-            throw new PluginInstallationConflict();
+            throw new PluginInstallationConflict('files-changed');
           const root = next
             ? (roots.get(next.reference) ??
               resolvePluginMaterialization(pluginsDir, id, next.reference))
@@ -204,7 +225,7 @@ export function localPluginMaterializations(
               actual.artifact.digest !== next.artifact.digest ||
               actual.dataScope !== next.dataScope
             )
-              throw new PluginInstallationConflict();
+              throw new PluginInstallationConflict('files-changed');
           }
           publishPluginIncarnation(pluginsDir, id, root);
         } finally {
@@ -315,18 +336,31 @@ export function captureLocalPluginInstallation(
   isCurrent(): boolean;
 } | null {
   const observed = journal.currentInstallation(pluginId);
-  if (observed.state === 'unavailable') throw new PluginInstallationConflict();
+  if (observed.state === 'unavailable')
+    throw new PluginInstallationConflict('record-unavailable');
   if (observed.state === 'observed') {
     const installation = observed.installation;
     if (!installation.materialization || !installation.dataScope)
-      throw new PluginInstallationConflict();
-    const root = resolvePluginMaterialization(
-      pluginsDir,
-      pluginId,
-      installation.materialization,
-    );
+      throw new PluginInstallationConflict('record-incomplete');
+    let root: InstalledPluginRoot;
+    try {
+      root = resolvePluginMaterialization(
+        pluginsDir,
+        pluginId,
+        installation.materialization,
+      );
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException | null)?.code === 'ENOENT')
+        throw pluginPlaceState(pluginsDir, pluginId, {
+          generation: installation.materialization,
+          dataScope: installation.dataScope,
+        }) === 'data-missing'
+          ? new PluginDataMissingError()
+          : new PluginFilesMissingError();
+      throw error;
+    }
     if (root.dataScope !== installation.dataScope)
-      throw new PluginInstallationConflict();
+      throw new PluginInstallationConflict('files-changed');
     return Object.freeze({
       root,
       installation,
@@ -348,7 +382,8 @@ export function captureLocalPluginInstallation(
   }
   const root = resolveInstalledPluginRoot(pluginsDir, pluginId);
   if (!root) return null;
-  if (root.kind !== 'legacy') throw new PluginInstallationConflict();
+  if (root.kind !== 'legacy')
+    throw new PluginInstallationConflict('record-missing');
   return Object.freeze({
     root,
     installation: null,
@@ -379,7 +414,7 @@ export function captureLocalPluginActivation(
     installation.materialization!,
   );
   if (root.dataScope !== installation.dataScope)
-    throw new PluginInstallationConflict();
+    throw new PluginInstallationConflict('files-changed');
   return {
     root,
     installation,

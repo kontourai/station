@@ -187,7 +187,6 @@ export function ToolServerPage({
       className={mobile ? 'tool-server-actions--phone' : undefined}
       overflowLabel="More tool server actions"
       overflow={overflow}
-      status={actionOutcome}
       secondary={
         !isNew &&
         stateAction && (
@@ -244,7 +243,10 @@ export function ToolServerPage({
   return (
     <div className="tool-server-page content-stack">
       {!framed && <h2>{header.title}</h2>}
-      <PageFrameActions>{actions}</PageFrameActions>
+      <PageFrameActions>
+        {actions}
+        {actionOutcome}
+      </PageFrameActions>
       {message && (
         <div
           role="status"

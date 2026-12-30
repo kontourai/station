@@ -95,7 +95,7 @@ export function StationNameControl({
             ? {
                 tone: 'warning',
                 text: describeFailedAction(
-                  'The name wasn’t saved.',
+                  'Name not saved.',
                   describeStationFailure(update.error),
                 ),
                 attempt: tries,

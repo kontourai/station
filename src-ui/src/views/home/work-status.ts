@@ -153,7 +153,10 @@ const TASK_ATTENTION: readonly [RegExp, WorkStatusRung][] = [
   [/ approval$/, 'approval'],
   [/ (answer|question)$/i, 'answer'],
   [/ interrupted$/i, 'interrupted'],
-  [/ (blocked|Fix attempts used)$/i, 'blocked'],
+  [
+    / (blocked|Fix attempts used|Repair didn't start|Repair stopped)$/i,
+    'blocked',
+  ],
 ];
 
 /**

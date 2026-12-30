@@ -64,6 +64,52 @@ afterEach(async () => {
   vi.unstubAllGlobals();
 });
 
+async function nextFocusFrame() {
+  await act(async () => {
+    await new Promise(requestAnimationFrame);
+  });
+}
+
+function PickerComposer() {
+  const draft = useRef<HTMLTextAreaElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const [open, setOpen] = useState<'models' | 'files' | null>(null);
+  return (
+    <>
+      <textarea ref={draft} aria-label="Message" />
+      <button type="button" onClick={() => setOpen('files')}>
+        Files
+      </button>
+      <button ref={trigger} type="button" onClick={() => setOpen('models')}>
+        Agent & model
+      </button>
+      {open === 'files' && (
+        <ResponsiveDialogSurface
+          layer="dialog"
+          ariaLabel="Files"
+          onClose={() => setOpen(null)}
+        >
+          Files
+        </ResponsiveDialogSurface>
+      )}
+      {open === 'models' && (
+        <ResponsiveDialogSurface
+          layer="popover"
+          ariaLabel="Picker"
+          anchorRef={trigger}
+          returnFocusTarget={trigger.current}
+          composerTextareaRef={draft}
+          initialFocusPolicy="desktop"
+          preserveComposerFocus
+          onClose={() => setOpen(null)}
+        >
+          Models
+        </ResponsiveDialogSurface>
+      )}
+    </>
+  );
+}
+
 function HistoryPicker() {
   const [open, setOpen] = useState(true);
   const close = () => setOpen(false);
@@ -427,6 +473,121 @@ describe('ResponsiveDialogSurface', () => {
 
     fireEvent.keyDown(cancel, { key: 'Escape' });
     expect(onClose).toHaveBeenCalledOnce();
+  });
+
+  test.each(['draft', 'file dialog'])(
+    'the picker returns to its button after closing from the %s in the same frame',
+    async (first) => {
+      setMobileViewport(true);
+      render(<PickerComposer />);
+      const draft = screen.getByLabelText('Message');
+      const trigger = screen.getByRole('button', { name: 'Agent & model' });
+      const files = screen.getByRole('button', { name: 'Files' });
+      const fromDraft = first === 'draft';
+      (fromDraft ? draft : files).focus();
+      fireEvent.click(fromDraft ? trigger : files);
+      const firstPanel = screen.getByRole('dialog');
+      const focused = fromDraft ? draft : firstPanel;
+      expect(document.activeElement).toBe(focused);
+      fireEvent.keyDown(focused, { key: 'Escape' });
+      expect(screen.queryByRole('dialog')).toBeNull();
+      expect(document.activeElement).toBe(fromDraft ? draft : document.body);
+
+      // Reopen from the button before the first return can run.
+      trigger.focus();
+      fireEvent.click(trigger);
+      const panel = screen.getByRole('dialog', { name: 'Picker' });
+      expect(document.activeElement).toBe(panel);
+      fireEvent.keyDown(panel, { key: 'Escape' });
+      expect(screen.queryByRole('dialog')).toBeNull();
+      await nextFocusFrame();
+      expect(document.activeElement).toBe(trigger);
+    },
+  );
+
+  test('a replacement dialog without its own opener returns to the first button', async () => {
+    setMobileViewport(true);
+    render(<button type="button">Start</button>);
+    const start = screen.getByRole('button', { name: 'Start' });
+    start.focus();
+    const step = (name: string) => (
+      <ResponsiveDialogSurface
+        key={name}
+        layer="dialog"
+        ariaLabel={name}
+        onClose={() => {}}
+        initialFocusPolicy="desktop"
+      >
+        <button type="button">Continue</button>
+      </ResponsiveDialogSurface>
+    );
+    const dialog = render(step('First'));
+    screen.getByRole('button', { name: 'Continue' }).focus();
+    dialog.rerender(step('Second'));
+    const second = screen.getByRole('dialog', { name: 'Second' });
+    expect(document.activeElement).toBe(second);
+    await nextFocusFrame();
+    expect(document.activeElement).toBe(second);
+    dialog.unmount();
+    await nextFocusFrame();
+    expect(document.activeElement).toBe(start);
+  });
+
+  test('a phone picker keeps the draft focused while the previous dialog closes', async () => {
+    setMobileViewport(true);
+    render(<PickerComposer />);
+    const files = screen.getByRole('button', { name: 'Files' });
+    files.focus();
+    fireEvent.click(files);
+    fireEvent.keyDown(screen.getByRole('dialog', { name: 'Files' }), {
+      key: 'Escape',
+    });
+    const draft = screen.getByLabelText('Message');
+    draft.focus();
+    fireEvent.click(screen.getByRole('button', { name: 'Agent & model' }));
+    expect(screen.getByRole('dialog', { name: 'Picker' })).toBeTruthy();
+    await nextFocusFrame();
+    expect(document.activeElement).toBe(draft);
+    fireEvent.keyDown(draft, { key: 'Escape' });
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(document.activeElement).toBe(draft);
+  });
+
+  test('nested dialogs closing in the same frame return to the original button', async () => {
+    setMobileViewport(false);
+    render(
+      <main>
+        <button type="button">Start</button>
+      </main>,
+    );
+    const start = screen.getByRole('button', { name: 'Start' });
+    start.focus();
+    const outer = render(
+      <ResponsiveDialogSurface
+        layer="dialog"
+        ariaLabel="Outer"
+        onClose={() => {}}
+      >
+        <button type="button">Next</button>
+      </ResponsiveDialogSurface>,
+    );
+    screen.getByRole('button', { name: 'Next' }).focus();
+    const inner = render(
+      <ResponsiveDialogSurface
+        layer="dialog"
+        ariaLabel="Inner"
+        onClose={() => {}}
+      >
+        Finish
+      </ResponsiveDialogSurface>,
+    );
+    expect(document.activeElement).toBe(
+      screen.getByRole('dialog', { name: 'Inner' }),
+    );
+    inner.unmount();
+    outer.unmount();
+    await nextFocusFrame();
+    expect(document.activeElement).toBe(start);
   });
 
   test('StrictMode keeps focus inside a mounted dialog and returns it only after closing', async () => {

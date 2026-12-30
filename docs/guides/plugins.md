@@ -1101,10 +1101,41 @@ Station asks for any trusted permissions it still needs through the separate
 host approval flow; declining leaves them under **Requested and not granted**.
 
 A recovery can also be saved without its activation finishing; the row then
-still reads **Needs recovery**. Use **Refresh status** to read its current
-state and recover it again; do not automatically replay the request. If a dependency must recover first, follow the server's dependency
+still reads **Needs recovery**. The open row follows its current state by
+itself; recover it again from there, and do not automatically replay the
+request. If a dependency must recover first, follow the server's dependency
 message, then obtain a fresh review for the parent. A changed approval or
 installation requires a new review, never reuse of an earlier decision.
+
+If Station stops partway through removing or updating a plugin, the plugin stays off
+and its row reads **Didn’t finish** once Station is running again. Choose **Finish
+removing**, or **Install again** to use its retained code and data after a permission
+review. If either one fails, the plugin stays off and you can try again.
+
+If someone has deleted the plugin's files from Station's data folder, the row reads
+**Not working** and says that the files are missing. **Remove** and **Install again**
+work there too; **Install again** then asks for the plugin's source.
+
+A plugin with a [legacy root manifest](#legacy-root-manifest) is one folder, without retained
+code. When Station stops while changing one, it puts that right by itself at the next start:
+as long as the new version was not complete, the earlier one goes back; from there on, Station
+finishes the change. A new version asks for its permissions again. If that is impossible, the
+plugin reads **Not working**; **Reload plugins** tries again, and **Install again** and
+**Remove** work as well. An Agent or tool server you delete while an update is running can be
+there again afterwards.
+
+An update puts the earlier folder of such a plugin aside, with everything you had changed in
+it. The plugin's page names the place with its size, and **Delete them** deletes what is there.
+The next update clears an earlier folder nobody has changed since Station installed it; one with
+your changes stays until you delete it or remove the plugin.
+
+Station offers these ways out only once it knows that no other Station is still changing the
+plugin. It finds that out by itself when this computer made the change. When it can't tell,
+for example because another computer used the same data folder or an older version of
+Station made the change, the row asks you once whether Station is open on another computer
+with the same data folder. Close Station there first, then choose **Confirm no other
+Station** and **No, only here**; **I’m not sure** explains how to find out. If a process that may
+be changing the plugin is still running, Station refuses and names it.
 
 ## layout.json
 
@@ -1369,7 +1400,9 @@ import { useAuth, useUserLookup } from '@kontourai/station-sdk';
 
 const { status, provider, user } = useAuth();
 // status: 'valid' | 'expiring' | 'expired' | 'missing' | 'not-configured'
+//   | 'loading' | 'checking' | 'no-answer'
 // user: { alias, name, email, ... }
+// For showing only: Station's own access decides who may see what.
 
 const { data: profile, loading, error } = useUserLookup('jdoe');
 ```
@@ -1578,7 +1611,10 @@ have acted. The text is then "Station can't tell whether this ran. Check before
 you try again." instead. A tool call from an Agent on Station's own engine may be
 silent for 65 minutes and may take twelve hours in all
 ([`callAgentTool`](../../src-server/runtime/mcp/tool-call-deadline.ts)); each
-progress message the server sends starts the 65 minutes again.
+progress message the server sends starts the 65 minutes again. While a form
+from that call waits for you, the silence timer pauses. It starts a fresh
+65 minutes when the form closes. Station gives you an hour to answer, though
+the server can cancel sooner. The twelve hours include time spent on forms.
 
 [kontourai/drops](https://github.com/kontourai/drops) is a complete example: a
 plugin with an Agent, a bundled MCP server called from both the Agent and its
@@ -1674,6 +1710,14 @@ Providers are server-side modules loaded from `providers/` in your plugin. Each 
 
 ### auth
 
+Shows who is signed in to your app's service: a name, a state and when it ends.
+It protects nothing. Station's own access decides who may see and do what,
+whatever this provider answers.
+
+Station waits one second for `getStatus()`, then shows **Checking your
+sign-in…** and goes on asking. After ten seconds it shows **No answer from** your
+app's name, with **Try again** for the person who runs this Station.
+
 ```js
 // providers/auth.js
 module.exports = () => ({
@@ -1701,6 +1745,9 @@ module.exports = () => ({
 ```
 
 ### userIdentity
+
+The name Station shows. It waits one second for `getIdentity()` and shows no name
+until it has answered.
 
 ```js
 module.exports = () => ({

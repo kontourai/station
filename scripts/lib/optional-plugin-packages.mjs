@@ -2,27 +2,11 @@ import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
+import { downloadBuildInput } from './download-build-input.mjs';
 
 const repository = 'kontourai/station-plugins';
 const origin = 'https://github.com/' + repository;
 const maxPackageBytes = 2 * 1024 * 1024;
-
-async function download(url, limit) {
-  const response = await fetch(url, { signal: AbortSignal.timeout(60_000) });
-  if (!response.ok || !response.body) {
-    throw new Error(
-      `Plugin release download failed (${response.status}): ${url}`,
-    );
-  }
-  const chunks = [];
-  let length = 0;
-  for await (const chunk of response.body) {
-    length += chunk.byteLength;
-    if (length > limit) throw new Error(`Oversized plugin release: ${url}`);
-    chunks.push(chunk);
-  }
-  return Buffer.concat(chunks);
-}
 
 function readPackage(bytes, pin) {
   const files = JSON.parse(
@@ -106,14 +90,15 @@ export async function stageOptionalPluginPackages({ projectRoot, outputRoot }) {
       );
     const tag = `${id}-release-v${version}`;
     const base = `${origin}/releases/download/${tag}/${id}`;
-    const bytes = await download(base + '.json', maxPackageBytes);
+    const bytes = await downloadBuildInput(base + '.json', {
+      limit: maxPackageBytes,
+    });
     const digest = createHash('sha256').update(bytes).digest('hex');
     if (digest !== pin.sha256)
       throw new Error(`Unexpected plugin digest for ${id}`);
-    const bundleBytes = await download(
-      base + '.sigstore.json',
-      MAX_PLUGIN_SIGSTORE_BUNDLE_BYTES,
-    );
+    const bundleBytes = await downloadBuildInput(base + '.sigstore.json', {
+      limit: MAX_PLUGIN_SIGSTORE_BUNDLE_BYTES,
+    });
     const result = verifier.verify({
       bundleBytes,
       artifactDigest: 'sha256:' + digest,

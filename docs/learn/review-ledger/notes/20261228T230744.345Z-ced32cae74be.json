@@ -1,0 +1,7 @@
+{
+  "revision": "d2eba742837ae838c682dca29447cd49fe6d3426",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Checked the StationHomeArchive entry and linked runtime guide against station-home-store-registry.ts, station-home-update-restore.ts and the realistic rollback case. The test now expects the relative package link with the native separator. Update rollback still restores recorded links and leaves workspace files, browser profiles and Chromium untouched. Both Mac and Windows ran those assertions. No archive or restore behavior changed.","inputs":["docs/architecture/module-map.md","packages/shared/src/__tests__/station-home-update-backup.test.ts"]}
+  ]
+}

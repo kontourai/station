@@ -583,3 +583,42 @@ test('the model number shortcut owns the key only while the picker is open', () 
   press();
   expect(onSwitchChat).toHaveBeenCalledOnce();
 });
+
+test('says whose models may still come, below the ones that are there', () => {
+  const sources = (noAnswer: boolean, name: string) => ({
+    id: name,
+    name,
+    noAnswer,
+  });
+  mount({
+    entries: entries.map((entry) =>
+      entry.slug === 'codex'
+        ? {
+            ...entry,
+            stillAnswering: [sources(false, 'Codex'), sources(true, 'Proxy')],
+          }
+        : entry,
+    ),
+  });
+  const line = screen.getByText(
+    'Codex is still answering. Proxy has not answered yet.',
+  );
+  expect(
+    screen.getByText('Alternate model').compareDocumentPosition(line) &
+      Node.DOCUMENT_POSITION_FOLLOWING,
+  ).toBeTruthy();
+});
+
+test('does not say "No models available" before everybody has answered', () => {
+  const codex = {
+    ...entries[1]!,
+    models: [],
+    stillAnswering: [{ id: 'codex', name: 'Codex', noAnswer: false }],
+  };
+  mount({ entries: [codex], modelKey: undefined });
+  expect(screen.getByText('Codex is still answering.')).toBeTruthy();
+  expect(screen.queryByText('No models available')).toBeNull();
+  cleanup();
+  mount({ entries: [{ ...codex, stillAnswering: [] }], modelKey: undefined });
+  expect(screen.getByText('No models available')).toBeTruthy();
+});

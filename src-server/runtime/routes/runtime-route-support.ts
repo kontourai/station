@@ -2,7 +2,11 @@ import { existsSync } from 'node:fs';
 import { networkInterfaces } from 'node:os';
 import { join } from 'node:path';
 import { ACPStatus } from '@kontourai/station-contracts/acp';
-import { parseEngineId } from '@kontourai/station-contracts/agent-identity';
+import {
+  isStationAgentIdentity,
+  parseEngineId,
+} from '@kontourai/station-contracts/agent-identity';
+import { DOCKER_REPAIRS_ON_WINDOWS } from '@kontourai/station-contracts/isolated-repair';
 import type { IPullRequestProvider } from '@kontourai/station-contracts/pull-request-provider';
 import type { CanonicalRuntimeEvent } from '@kontourai/station-contracts/runtime-events';
 import { SCHEDULER_TOOL_NOT_ALLOWED_CODE } from '@kontourai/station-contracts/scheduler';
@@ -43,6 +47,10 @@ import { composeGitHubAutomationObservation } from '../../services/automation/gi
 import { IsolatedRepairController } from '../../services/automation/repair-controller.js';
 import { lanDiscoveryFor } from '../../services/connections/lan-discovery.js';
 import { createStationRoutesResolver } from '../../services/connections/station-routes.js';
+import {
+  remainingStartMs,
+  startDeadline,
+} from '../../services/execution-target/start-deadline.js';
 import type { FeaturePreviewSelector } from '../../services/feature-previews/feature-preview-registry.js';
 import type { FlowRunService } from '../../services/flow/flow-run-service.js';
 import {
@@ -116,6 +124,7 @@ import {
 } from '../../services/work-item-providers/task-follow-up-wake.js';
 import { stationSetupRequirementProbeOutcomes } from '../../telemetry/metrics.js';
 import { resolveTaskDispatchAgentStart } from '../../tools/station-control-delegation.js';
+import { withinDeadline } from '../../utils/bounded-async.js';
 import { errorMessage } from '../../utils/error-message.js';
 import { expandTilde } from '../../utils/paths.js';
 import { isExternalEngineBoundAgent } from '../agents/agent-engine-classification.js';
@@ -131,6 +140,8 @@ import {
   stationControlCallerRecordSources,
 } from '../mcp/station-control-caller.js';
 import { openNativeStationControlRequestRun } from '../mcp/station-control-native-tools.js';
+import { waitForAgentConfiguration } from '../plugins/agent-configuration-ready.js';
+import { RuntimeConfigurationConflictError } from '../plugins/runtime-configuration-lease.js';
 import {
   createStationEngineAvailabilityReader,
   resolveManagedChatBinding,
@@ -184,6 +195,10 @@ export function createScheduledTurnAdapter(
   >,
   /** Throws while the Agent is held (#6397). */
   assertMayWork: (agentSlug: string) => void,
+  runtime?: Pick<
+    ConfigureRuntimeRoutesContext,
+    'buildRuntimeContext' | 'getAgentConfigurationRevision'
+  >,
 ): ScheduledTurnAdapter {
   return {
     invoke: async ({ agentSlug, prompt, principal, signal, receipt }) => {
@@ -194,6 +209,24 @@ export function createScheduledTurnAdapter(
         };
       }
       const resolvedSlug = runtimeAgentKey(agentSlug);
+      if (runtime) {
+        try {
+          await waitForAgentConfiguration(
+            runtime.buildRuntimeContext(),
+            resolvedSlug,
+            signal,
+            startDeadline(),
+          );
+          signal.throwIfAborted();
+          if (runtime.getAgentConfigurationRevision() === null)
+            throw new RuntimeConfigurationConflictError();
+        } catch (error) {
+          return {
+            kind: 'definitely-not-invoked' as const,
+            error: errorMessage(error),
+          };
+        }
+      }
       const agent = activeAgents.get(resolvedSlug);
       if (!agent) {
         return {
@@ -589,12 +622,16 @@ export async function checkStarterAgentReadiness(
     if (!spec.execution?.agentConnectionId)
       return { state: 'ready' as const, agentId };
     const connections = new Map(
-      (await context.connectionService.listRuntimeConnections()).map(
-        (connection) => [
-          connection.id,
-          runtimeConnectionSummary({ ...connection, parseEngineId }),
-        ],
-      ),
+      (
+        await context.connectionService.listRuntimeConnections({
+          only: spec.execution.agentConnectionId,
+          includeModelCatalog: false,
+          includeCommands: false,
+        })
+      ).map((connection) => [
+        connection.id,
+        runtimeConnectionSummary({ ...connection, parseEngineId }),
+      ]),
     );
     return isHonestlyAvailableConnectedAgent(spec, connections)
       ? { state: 'ready' as const, agentId }
@@ -620,7 +657,23 @@ export async function readExecutionTargetAgent(
   context: ConfigureRuntimeRoutesContext,
   id: string,
 ) {
+  const assistant = isStationAgentIdentity(id);
+  if (
+    assistant &&
+    context.builtinEngineUndecided?.() &&
+    context.settleBuiltinEngine
+  ) {
+    const left = remainingStartMs();
+    if (left)
+      await withinDeadline(
+        context.settleBuiltinEngine(),
+        left,
+        () => undefined,
+      );
+  }
   const spec = await context.agentService.getAgent(id);
+  if (assistant && context.builtinEngineUndecided?.())
+    return { ...spec, readiness: 'checking' as const };
   const unavailable = spec.execution?.agentConnectionId
     ? null
     : createStationEngineAvailabilityReader(context)(spec);
@@ -1023,6 +1076,8 @@ export function configureRuntimeSupportServices(
         label: 'Isolated GitHub repairs',
         description:
           'Run bounded repairs in Docker, then review and separately grant draft PR publication. Can spend provider credits.',
+        unavailable:
+          process.platform === 'win32' ? DOCKER_REPAIRS_ON_WINDOWS : undefined,
       });
   const isolatedRepairs = isHostedTenantExecutionRequired()
     ? undefined
@@ -1071,8 +1126,10 @@ export function configureRuntimeSupportServices(
         ? { interruptedRuns: options.interruptedRuns }
         : {}),
       ...(options.jobOwnership ? { jobOwnership: options.jobOwnership } : {}),
-      turnAdapter: createScheduledTurnAdapter(context.activeAgents, (slug) =>
-        context.agentService.assertMayWork(slug),
+      turnAdapter: createScheduledTurnAdapter(
+        context.activeAgents,
+        (slug) => context.agentService.assertMayWork(slug),
+        context,
       ),
       // #2377 slice D: only a personal Station's older ownerless jobs are
       // the operator's; a shared or hosted Station never guesses an owner.

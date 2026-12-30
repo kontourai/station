@@ -55,3 +55,16 @@
   white-space: normal;
   text-align: left;
 }
+
+/* Most engines answer within a second. The word keeps its place from the
+   start and is only seen when the answer takes longer. */
+.agent-readiness__status--checking {
+  opacity: 0;
+  animation: agent-readiness-checking var(--motion-base) 1s forwards;
+}
+
+@keyframes agent-readiness-checking {
+  to {
+    opacity: 1;
+  }
+}

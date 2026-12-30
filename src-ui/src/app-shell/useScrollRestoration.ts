@@ -9,12 +9,26 @@ import { type RefObject, useEffect, useLayoutEffect, useRef } from 'react';
  * navigation nor history restored anything, so returning to Settings after
  * checking one thing put the user 8,000 px from where they were.
  *
- * Keyed on pathname, which covers both directions with one rule: an in-app
- * navigation back to a route the user has already scrolled restores that
- * scroll, a route with no recorded position starts at the top, and browser
- * Back is not a special case because it lands on a pathname like any other.
+ * The shell remembers each pathname. Settings also remembers individual
+ * sections, including the phone Project editor's independent scroll panel.
+ * A new selection starts at the top. History traversal uses the saved offset.
  */
 const positions = new Map<string, number>();
+
+/** The shell's container while it is mounted, for the pages of one route. */
+let mounted: { element: HTMLElement; openAt: (top: number) => void } | null =
+  null;
+
+export const pageScroll = {
+  /** Shows a page from here, ending a restore that still waits. */
+  openAt: (top: number) => mounted?.openAt(top),
+  /** An independently scrolling panel can also grow as its fields load. */
+  openPanelAt: restore,
+  keep: (page: string, element = mounted?.element) => {
+    if (element) remember(page, element.scrollTop);
+  },
+  kept: (page: string) => positions.get(page) ?? 0,
+};
 
 /** Bounded so a long session of parameterised routes cannot grow it forever. */
 const MAX_REMEMBERED_ROUTES = 50;
@@ -50,6 +64,92 @@ function remember(key: string, top: number) {
     if (oldest.done) break;
     positions.delete(oldest.value);
   }
+}
+
+/** Scrolls to `target`, waiting for content that is still too short for it. */
+function restore(
+  element: HTMLElement,
+  target: number,
+  setWaiting?: (waits: boolean) => void,
+): () => void {
+  setWaiting?.(target > 0);
+  element.scrollTop = target;
+  if (target === 0) return () => {};
+
+  let settled = false;
+  let poll = 0;
+  let resizes: ResizeObserver | null = null;
+  let swaps: MutationObserver | null = null;
+  const deadline = performance.now() + RESTORE_WINDOW_MS;
+
+  const userEvents = ['wheel', 'touchstart', 'keydown', 'pointerdown'] as const;
+
+  const stop = () => {
+    settled = true;
+    resizes?.disconnect();
+    swaps?.disconnect();
+    if (poll) {
+      clearInterval(poll);
+      poll = 0;
+    }
+  };
+
+  const interrupt = () => {
+    setWaiting?.(false);
+    stop();
+  };
+
+  // A user who scrolls while the restore is still waiting owns the scroll
+  // from that moment — writing `scrollTop` after that would fight them.
+  // Only genuine user input stops it; the container's own `scroll` events
+  // are what this restore causes.
+  for (const type of userEvents) {
+    element.addEventListener(type, interrupt, { passive: true });
+  }
+
+  /** The route's content is the thing that grows; the container's own box
+   *  is a fixed-height flex child and never changes as content arrives.
+   *  `observe` is idempotent, so re-observing after a swap is safe. */
+  const observeContent = () => {
+    if (!resizes) return;
+    resizes.observe(element);
+    for (const child of element.children) resizes.observe(child);
+  };
+
+  /**
+   * Restore only once the container can actually hold the offset. Checking
+   * capacity first is what removes the write-then-read-back probe: a write
+   * the browser would clamp is never issued, and `scrollHeight` is read on
+   * events that already follow layout rather than ahead of it.
+   */
+  const attempt = () => {
+    if (settled) return;
+    if (performance.now() >= deadline) {
+      setWaiting?.(false);
+      stop();
+      return;
+    }
+    observeContent();
+    if (element.scrollHeight < target + element.clientHeight) return;
+    element.scrollTop = target;
+    setWaiting?.(false);
+    stop();
+  };
+
+  if (typeof ResizeObserver !== 'undefined') {
+    resizes = new ResizeObserver(attempt);
+  }
+  swaps = new MutationObserver(attempt);
+  swaps.observe(element, { childList: true });
+  poll = window.setInterval(attempt, RESTORE_POLL_MS);
+  attempt();
+
+  return () => {
+    stop();
+    for (const type of userEvents) {
+      element.removeEventListener(type, interrupt);
+    }
+  };
 }
 
 export function useScrollRestoration(
@@ -101,89 +201,22 @@ export function useScrollRestoration(
     // that: jsdom has no layout and never clamps, so the unit test passed.
     activeKeyRef.current = routeKey;
 
-    const target = positions.get(routeKey) ?? 0;
-    pendingKeyRef.current = target > 0 ? routeKey : null;
-    element.scrollTop = target;
-    if (target === 0) return;
-
-    let settled = false;
-    let poll = 0;
-    let resizes: ResizeObserver | null = null;
-    let swaps: MutationObserver | null = null;
-    const deadline = performance.now() + RESTORE_WINDOW_MS;
-
-    const userEvents = [
-      'wheel',
-      'touchstart',
-      'keydown',
-      'pointerdown',
-    ] as const;
-
-    const stop = () => {
-      settled = true;
-      resizes?.disconnect();
-      swaps?.disconnect();
-      if (poll) {
-        clearInterval(poll);
-        poll = 0;
-      }
+    const start = (top: number) =>
+      restore(element, top, (waits) => {
+        pendingKeyRef.current = waits ? routeKey : null;
+      });
+    let end = start(positions.get(routeKey) ?? 0);
+    const current = {
+      element,
+      openAt: (top: number) => {
+        end();
+        end = start(top);
+      },
     };
-
-    const interrupt = () => {
-      pendingKeyRef.current = null;
-      stop();
-    };
-
-    // A user who scrolls while the restore is still waiting owns the scroll
-    // from that moment — writing `scrollTop` after that would fight them.
-    // Only genuine user input stops it; the container's own `scroll` events
-    // are what this restore causes.
-    for (const type of userEvents) {
-      element.addEventListener(type, interrupt, { passive: true });
-    }
-
-    /** The route's content is the thing that grows; the container's own box
-     *  is a fixed-height flex child and never changes as content arrives.
-     *  `observe` is idempotent, so re-observing after a swap is safe. */
-    const observeContent = () => {
-      if (!resizes) return;
-      resizes.observe(element);
-      for (const child of element.children) resizes.observe(child);
-    };
-
-    /**
-     * Restore only once the container can actually hold the offset. Checking
-     * capacity first is what removes the write-then-read-back probe: a write
-     * the browser would clamp is never issued, and `scrollHeight` is read on
-     * events that already follow layout rather than ahead of it.
-     */
-    const attempt = () => {
-      if (settled) return;
-      if (performance.now() >= deadline) {
-        pendingKeyRef.current = null;
-        stop();
-        return;
-      }
-      observeContent();
-      if (element.scrollHeight < target + element.clientHeight) return;
-      element.scrollTop = target;
-      pendingKeyRef.current = null;
-      stop();
-    };
-
-    if (typeof ResizeObserver !== 'undefined') {
-      resizes = new ResizeObserver(attempt);
-    }
-    swaps = new MutationObserver(attempt);
-    swaps.observe(element, { childList: true });
-    poll = window.setInterval(attempt, RESTORE_POLL_MS);
-    attempt();
-
+    mounted = current;
     return () => {
-      stop();
-      for (const type of userEvents) {
-        element.removeEventListener(type, interrupt);
-      }
+      if (mounted === current) mounted = null;
+      end();
     };
   }, [containerRef, routeKey]);
 }

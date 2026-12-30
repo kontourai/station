@@ -291,10 +291,32 @@ address; **Open a new session** starts from a blank page.
 
 ## Troubleshooting
 
-A browser that exits at launch, or starts but does not answer within 30
-seconds, is reported as "The browser could not start, or stopped
-unexpectedly." Station's log has the reason (`browser: Chromium could not
-start`). The sandbox case below has its own message and a **How to fix** link.
+If the browser stops before your page opens, choose **Try again** beside the
+address. Station keeps the address, including a local server you picked.
+If the problem repeats, check the computer running Station, even when
+you're using a phone.
+
+- **No browser installed.** Open the Browser pane and choose **Download
+  Chromium**. Only the person who runs Station can approve the download.
+  You can also install Chrome or Edge on that computer.
+- **Browser installed but won't start.** Update the installed browser and
+  try opening the page again. If it still fails, ask the person who runs
+  Station to check the server log for `browser: Chromium could not start`.
+  Station waits up to 30 seconds for the browser's first reply.
+- **A security restriction stopped the browser.** Follow the steps for
+  [Mac](#mac-blocked-the-browser) or [Linux](#no-usable-sandbox-on-linux).
+
+### Mac blocked the browser
+
+The browser couldn't start its security sandbox. This can happen if a
+launcher already runs Station inside a macOS sandbox, even when the
+launcher allows every operation.
+
+If you started Station through `sandbox-exec`, stop that instance and start
+it from a regular Terminal window with `station start` and the same instance
+settings. Open the Browser pane and try the page again. On a managed Mac,
+ask the administrator for a way to run Station that supports the browser's
+own sandbox. Keep the browser's protections enabled.
 
 ### No usable sandbox on Linux
 

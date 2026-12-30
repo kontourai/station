@@ -552,11 +552,16 @@ export function WorkspacePaneRouteView({
             <h2 id="workspace-pane-route-title">
               {entry.descriptor.name} is turned off
             </h2>
-            <p>
-              <TurnedOffReason {...presentation} />
-            </p>
-            {presentation.turnedOff.layout && (
-              <TurnOnLayout layout={presentation.turnedOff.layout} />
+            {presentation.turnedOff.layout ? (
+              <TurnOnLayout layout={presentation.turnedOff.layout}>
+                <p>
+                  <TurnedOffReason {...presentation} />
+                </p>
+              </TurnOnLayout>
+            ) : (
+              <p>
+                <TurnedOffReason {...presentation} />
+              </p>
             )}
           </div>
         </div>

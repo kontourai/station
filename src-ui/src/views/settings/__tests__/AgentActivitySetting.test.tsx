@@ -218,7 +218,10 @@ describe('AgentActivitySetting', () => {
 });
 
 /** An iOS phone whose host reports the Live Activity half, over the real adapter. */
-async function iosControllerFor(status: Record<string, unknown> = {}) {
+async function iosControllerFor(
+  status: Record<string, unknown> = {},
+  alerts: { state: string } = { state: 'available' },
+) {
   const commands: string[] = [];
   const register = vi.fn(
     async () =>
@@ -257,6 +260,16 @@ async function iosControllerFor(status: Record<string, unknown> = {}) {
           token: 'ab'.repeat(32),
           apnsEnvironment: 'production',
         } as T;
+      if (command.endsWith('|alert_token'))
+        return (
+          alerts.state === 'available'
+            ? {
+                state: 'available',
+                token: 'ef'.repeat(32),
+                apnsEnvironment: 'production',
+              }
+            : { state: alerts.state }
+        ) as T;
       if (command.endsWith('|open_live_update_settings'))
         return { opened: true } as T;
       return null as T;
@@ -295,6 +308,7 @@ describe('AgentActivitySetting on iOS', () => {
         packageName: 'io.kontourai.station',
         platform: 'ios',
         apnsEnvironment: 'production',
+        alertToken: 'ef'.repeat(32),
       },
       'https://station.test',
     );
@@ -312,40 +326,76 @@ describe('AgentActivitySetting on iOS', () => {
     expect(screen.queryByTestId('agent-activity')).toBeNull();
   });
 
-  it('shows nothing below iOS 18', async () => {
-    const { controller, commands } = await iosControllerFor({
-      liveActivitiesSupported: false,
-    });
-    renderWith(async () => controller);
-    await waitFor(() => expect(commands).toContain('status'));
-    await act(async () => {});
-    expect(screen.queryByTestId('agent-activity')).toBeNull();
-  });
-
-  it('says at once that alerts need Live Activities while they are off, and offers Settings', async () => {
+  it('switches alerts on while Live Activities are off, and says that only the card is off', async () => {
     const { controller, commands, register } = await iosControllerFor({
       liveActivitiesEnabled: false,
     });
     renderWith(async () => controller);
-
-    // Said before anybody tries, because alerts can't be switched on without.
+    const cardOff =
+      "The lock-screen card is off in the iPhone's Settings. Alerts work without it.";
+    expect(await screen.findByText(cardOff)).toBeTruthy();
+    fireEvent.click(await toggle());
+    await waitFor(async () =>
+      expect((await toggle()).getAttribute('aria-checked')).toBe('true'),
+    );
+    expect(register).toHaveBeenCalledTimes(1);
+    expect(screen.getByText(cardOff)).toBeTruthy();
     expect(
-      await screen.findByText(
-        "Alerts need Live Activities on this iPhone for now. Turn them on in the iPhone's Settings.",
+      screen.getByText(
+        'Alerts you when something needs you, even when Station is closed.',
       ),
     ).toBeTruthy();
-    fireEvent.click(await toggle());
-    fireEvent.click(
-      await screen.findByRole('button', { name: 'Open Settings' }),
-    );
+    fireEvent.click(screen.getByRole('button', { name: 'Open Settings' }));
     await waitFor(() =>
       expect(commands).toContain('open_live_update_settings'),
     );
-    expect(register).not.toHaveBeenCalled();
-    expect((await toggle()).getAttribute('aria-checked')).toBe('false');
   });
 
-  it('stays visible while on when the build can no longer do Live Activities, so it can be turned off', async () => {
+  it('offers alerts to a phone that has only the card, and says where they are off when refused', async () => {
+    const alerts = { state: 'denied' };
+    const { controller } = await iosControllerFor({}, alerts);
+    await controller.enable({
+      environmentId: 'env-a',
+      apiBase: 'https://station.test',
+    });
+    renderWith(async () => controller);
+
+    // At the switch, before anybody looks for it.
+    expect(
+      await screen.findByText(
+        "Alerts aren't allowed on this iPhone yet. Only the card alerts you.",
+      ),
+    ).toBeTruthy();
+    // The switch does not promise what the line below it denies.
+    expect(screen.queryByText(/^Alerts you when/)).toBeNull();
+    const allow = { name: 'Allow notifications' };
+    fireEvent.click(await screen.findByRole('button', allow));
+    expect(
+      await screen.findByText(
+        "Notifications for Station are off in the iPhone's Settings.",
+      ),
+    ).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Open Settings' })).toBeTruthy();
+    expect(screen.queryByRole('button', allow)).toBeNull();
+  });
+
+  it('never says that alerts work when neither they nor the card can', async () => {
+    const status: Record<string, unknown> = {};
+    const { controller } = await iosControllerFor(status, { state: 'denied' });
+    await controller.enable({
+      environmentId: 'env-a',
+      apiBase: 'https://station.test',
+    });
+    status.liveActivitiesEnabled = false;
+    renderWith(async () => controller);
+    expect(
+      await screen.findByText(
+        "The lock-screen card is off in the iPhone's Settings, so nothing alerts you here yet.",
+      ),
+    ).toBeTruthy();
+  });
+
+  it('stays visible while on when the build can no longer get pushes, so it can be turned off', async () => {
     const status: Record<string, unknown> = {};
     const { controller, commands } = await iosControllerFor(status);
     await controller.enable({
@@ -361,7 +411,7 @@ describe('AgentActivitySetting on iOS', () => {
     expect(control).toHaveProperty('disabled', false);
     expect(
       await screen.findByText(
-        'This build can no longer show Live Activities. Turn this off to stop the Station sending them.',
+        'This build can no longer get alerts or a card. Turn this off to stop the Station sending them.',
       ),
     ).toBeTruthy();
     // iOS explains itself with the sentence above, not Android's line.

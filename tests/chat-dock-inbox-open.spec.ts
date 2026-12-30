@@ -1501,9 +1501,9 @@ for (const theme of ['light', 'dark'] as const) {
         const menu = page.getByRole('menu', {
           name: /^Actions for Stored pricing review/i,
         });
-        await expect(
-          menu.getByRole('menuitem', { name: 'Pin to top' }),
-        ).toBeFocused();
+        const firstAction = menu.getByRole('menuitem').first();
+        await expect(firstAction).toHaveAccessibleName('Open chat');
+        await expect(firstAction).toBeFocused();
         await expect(
           menu.getByRole('menuitem', { name: 'Copy chat ID' }),
         ).toBeVisible();
@@ -1512,6 +1512,8 @@ for (const theme of ['light', 'dark'] as const) {
         await expect(pinned.locator('.inbox-row__open')).toHaveCount(1);
         await screenshot('pinned');
         await row.press('Shift+F10');
+        await expect(firstAction).toHaveAccessibleName('Open chat');
+        await expect(firstAction).toBeFocused();
         await menu.getByRole('menuitem', { name: 'View details' }).click();
       }
       await expect(details.getByText(THREAD_ID, { exact: true })).toBeVisible();

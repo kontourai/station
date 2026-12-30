@@ -46,9 +46,8 @@ export interface ChildWorkRowModel {
   /**
    * #2486: the engine's matrix says `stop` also ends the reporting session's
    * own active turn (no softer path exists) — a control offered this way
-   * must say so, rather than a copy hardcoded the same for every engine.
-   * Absent/false when `stop` is scoped exactly to the child (or when there
-   * is no stop to offer at all).
+   * must say so. The chat list withholds this action and explains why.
+   * Only set with a wired engine and a child that reports a stop.
    */
   stopEndsParentTurn?: boolean;
   provenance: ChildWorkProvenance;
@@ -56,6 +55,8 @@ export interface ChildWorkRowModel {
   level: number;
   attention?: string;
   card?: BackgroundTaskEntry;
+  remote?: { kind: 'peer' | 'ssh'; name?: string };
+  peerReceipt?: boolean;
 }
 
 interface ChildWorkListView {
@@ -69,6 +70,11 @@ export interface ChildWorkSessionSource {
   provider?: string;
   conversationId?: string;
   displayTitle?: string;
+  delegation?: {
+    environmentKind?: 'current' | 'peer' | 'ssh';
+    environmentName?: string;
+    environmentId?: string;
+  };
   turnOrigin?: { latest: { reported: { surface: string } } };
   childWork?: { asChild?: ChildWorkItem };
 }
@@ -178,22 +184,6 @@ function engineMatrix(provider: string | undefined) {
     : undefined;
 }
 
-/**
- * Whether the engine's matrix cell wires a DIRECT per-task stop. A
- * `model-tool` stop is something only the model can invoke, so it is never a
- * button; an unknown engine wires nothing.
- */
-function engineStopIsWired(provider: string | undefined): boolean {
-  const cell = engineMatrix(provider)?.subagentControl;
-  if (cell?.state !== 'wired') return false;
-  const stop = cell.stop;
-  return (
-    stop.state === 'available' &&
-    stop.invocation === 'client-request' &&
-    stop.scope === 'per-task'
-  );
-}
-
 /** Whether the engine's matrix says it reports nothing about subagents. */
 function engineReportsNoSubagents(provider: string | undefined): boolean {
   return engineMatrix(provider)?.subagentObservability.state === 'none';
@@ -209,40 +199,30 @@ function engineReportsPerConnection(
     : undefined;
 }
 
-/**
- * #2486: whether the engine's own wired stop cell says the action also ends
- * the reporting session's own active turn (Codex: no softer path exists). A
- * per-engine declared fact, not a copy hardcoded the same for every engine —
- * an engine whose stop stays task-scoped (or is not wired at all) is false.
- */
-function engineStopEndsParentTurn(provider: string | undefined): boolean {
-  const cell = engineMatrix(provider)?.subagentControl;
-  return (
-    cell?.state === 'wired' &&
-    cell.stop.state === 'available' &&
-    cell.stop.endsParentTurn === true
-  );
-}
-
-/**
- * The stop a row may render. Resume has no seam anywhere, so it is never
- * offered. A delegate's stop is a Station task API; an engine subagent's
- * needs BOTH the engine's wired cell and the child's own stop seam.
- */
+// Only a running child with its own direct stop can be linked. In
+// particular a missing child capability says nothing about the parent.
 export function controlsFor(
   item: ChildWorkItem,
   provider: string | undefined,
-): ChildWorkStopControl | undefined {
-  if (item.status !== 'running') return undefined;
+): Pick<ChildWorkRowModel, 'stop' | 'stopEndsParentTurn'> {
+  if (item.status !== 'running') return {};
   if (item.producer === 'station-delegate')
     return item.controls?.stop === 'delegate-interrupt'
-      ? 'delegate-interrupt'
-      : undefined;
-  if (engineStopEndsParentTurn(provider) || !engineStopIsWired(provider))
-    return undefined;
-  return item.controls?.stop === 'provider-task-stop'
-    ? 'provider-task-stop'
-    : undefined;
+      ? { stop: 'delegate-interrupt' }
+      : {};
+  if (item.controls?.stop !== 'provider-task-stop') return {};
+  const cell = engineMatrix(provider)?.subagentControl;
+  if (cell?.state !== 'wired') return {};
+  const stop = cell.stop;
+  if (
+    stop.state !== 'available' ||
+    stop.invocation !== 'client-request' ||
+    stop.scope !== 'per-task'
+  )
+    return {};
+  return stop.endsParentTurn
+    ? { stopEndsParentTurn: true }
+    : { stop: 'provider-task-stop' };
 }
 
 /** A delegate's or subagent's provenance, from facts on hand only. */
@@ -375,6 +355,24 @@ function delegateFromCard(
   };
 }
 
+// A peer can supply its API address as a fallback name. Keep that
+// address and internal identifiers out of labels, tooltips and readers.
+function remoteRun(
+  session?: ChildWorkSessionSource,
+): ChildWorkRowModel['remote'] {
+  const location = session?.delegation;
+  if (!location) return;
+  const kind = location.environmentKind;
+  if (kind !== 'peer' && kind !== 'ssh') return;
+  const name = location.environmentName?.trim();
+  return name &&
+    name !== location.environmentId?.trim() &&
+    !name.includes('://') &&
+    !name.startsWith('//')
+    ? { kind, name }
+    : { kind };
+}
+
 /** Follow only recorded edges down from this chat. A session may also be
  * open independently. In that case its own row is never its own child. */
 export function selectChatChildWork(
@@ -437,7 +435,16 @@ export function selectChatChildWork(
     visited.add(key);
     const delegated = item.producer === 'station-delegate';
     const card = delegated ? cards.get(item.childId) : undefined;
-    const provider = providerIn(item.reporterThreadId, input, sessions);
+    const ownerId = delegated ? item.childId : item.reporterThreadId;
+    const remote = remoteRun(sessions.get(ownerId));
+    // A legacy card may predate the session read. Never use its interrupt
+    // for a dispatch receipt, even while the destination is unknown.
+    const peerReceipt =
+      delegated &&
+      (remote?.kind === 'peer' || ownerId.startsWith('peer-delegation:'));
+    const provider = peerReceipt
+      ? undefined
+      : providerIn(item.reporterThreadId, input, sessions);
     const startedAtMs =
       card?.startedAt ??
       parseEpochMs(item.startedAt) ??
@@ -451,13 +458,17 @@ export function selectChatChildWork(
     const row: ChildWorkRowModel = {
       key,
       item,
-      title: titleFor(item, sessions),
+      title: peerReceipt
+        ? item.title || sessions.get(ownerId)?.displayTitle || 'Delegated task'
+        : titleFor(item, sessions),
+      ...(remote && { remote }),
+      ...(peerReceipt && { peerReceipt: true }),
       provider,
       startedAtMs,
       endedAtMs,
       attention,
       card,
-      stop: controlsFor(item, provider),
+      ...(!peerReceipt && controlsFor(item, provider)),
       provenance: provenanceIn(item, input, sessions),
       level:
         level +
@@ -476,17 +487,17 @@ export function selectChatChildWork(
             endedAtMs ?? input.settledObservedAt?.[key] ?? startedAtMs ?? 0,
             ...nested.map((f) => f.time),
           )
-        : (startedAtMs ?? Infinity);
+        : Math.max(
+            startedAtMs ?? 0,
+            ...nested.filter((f) => f.rank < 2).map((f) => f.time),
+          );
     return { rank, time, rows: [row, ...nested.flatMap((f) => f.rows)] };
   }
   function ordered(items: ChildWorkItem[], level: number): AgentFamily[] {
     return items
       .map((item) => family(item, level))
       .filter((f): f is AgentFamily => !!f)
-      .sort(
-        (a, b) =>
-          a.rank - b.rank || (a.rank === 2 ? b.time - a.time : a.time - b.time),
-      );
+      .sort((a, b) => a.rank - b.rank || b.time - a.time);
   }
   const families = ordered(roots, 0);
   return {

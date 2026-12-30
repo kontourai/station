@@ -463,6 +463,9 @@ const CLAUDE_AUTH_STATUS_MIN_VERSION = '2.1.41';
  * (mise/npx) can be orphaned.
  */
 const CLAUDE_AUTH_STATUS_TIMEOUT_MS = 8_000;
+/** As every engine's program has (`runReadinessProbe`): a slow one counts. */
+const CLAUDE_VERSION_TIMEOUT_MS = 30_000;
+const SILENCE_SHARED_MS = 2_000;
 const CLAUDE_AUTH_STATUS_MAX_BUFFER = 64 * 1024;
 /**
  * Readiness is polled: a definitive answer is reused this long, and a failed
@@ -701,6 +704,8 @@ type ClaudeLaunchTarget = 'installed' | 'bundled';
 type InstalledVersionObservation =
   | { kind: 'version'; version: string }
   | { kind: 'ran-without-version' }
+  /** Nothing was said in time, which is not a program that can't run. */
+  | { kind: 'silent' }
   | { kind: 'unreadable' };
 
 /**
@@ -4624,11 +4629,19 @@ export class ClaudeAdapter implements ProviderAdapterShape {
             : await this.resolveConnectionEnv(),
           true,
         );
-        return detectClaudeAuthState(
+        const ask = this.claudeAuthStatusProbe(executable, connectionEnv);
+        let silent = false;
+        const state = await detectClaudeAuthState(
           { ...process.env, ...connectionEnv },
           undefined,
-          this.claudeAuthStatusProbe(executable, connectionEnv),
+          ask &&
+            (async () => {
+              const result = await ask();
+              silent = result?.timedOut === true;
+              return result;
+            }),
         );
+        return state === 'unknown' && silent ? 'silent' : state;
       },
       installStep: 'Install the Claude CLI and ensure `claude` is on PATH.',
       authStep:
@@ -6754,7 +6767,7 @@ export class ClaudeAdapter implements ProviderAdapterShape {
       // (review D1). Only a missing BUNDLED version leaves the installed CLI
       // in place -- Station's own manifest being unreadable must not
       // silently become a downgrade of a CLI that demonstrably runs.
-      if (observed.kind === 'unreadable') {
+      if (observed.kind === 'unreadable' || observed.kind === 'silent') {
         return {
           ...base,
           launch: 'bundled',
@@ -6817,6 +6830,7 @@ export class ClaudeAdapter implements ProviderAdapterShape {
       executable,
       CLAUDE_VERSION_ARGS,
     );
+    if (result?.timedOut) return { kind: 'silent' };
     if (!result || result.code !== 0) return { kind: 'unreadable' };
     const version = parseClaudeCodeVersion(
       `${result.stdout}\n${result.stderr}`,
@@ -6938,7 +6952,7 @@ export class ClaudeAdapter implements ProviderAdapterShape {
    * The caller's `AbortSignal` is deliberately NOT forwarded: the probe is
    * shared, so one caller abandoning readiness must not abort the observation
    * another caller is awaiting. The cost is that an aborted inspection leaves
-   * the probe child running until `runCliCommand`'s own timeout (10s) retires
+   * the probe child running until its own timeout (30s) retires
    * it — bounded, but not immediate.
    */
   private versionProbe(
@@ -6952,12 +6966,21 @@ export class ClaudeAdapter implements ProviderAdapterShape {
     const key = `${command}\u0000${args.join('\u0000')}`;
     const cached = this.versionProbes.get(key);
     if (cached) return cached;
-    const probe = (this.options.runCommand ?? runCliCommand)(
-      command,
-      args,
-    ).then(
+    const run =
+      this.options.runCommand ??
+      ((program: string, given: string[]) =>
+        runCliCommand(program, given, undefined, undefined, {
+          timeoutMs: CLAUDE_VERSION_TIMEOUT_MS,
+        }));
+    const probe = run(command, args).then(
       (result) => {
-        if (!result || result.code !== 0) this.versionProbes.delete(key);
+        // The next reader of the same check shares the silence it waited for.
+        if (result?.timedOut)
+          setTimeout(
+            () => this.versionProbes.delete(key),
+            SILENCE_SHARED_MS,
+          ).unref?.();
+        else if (!result || result.code !== 0) this.versionProbes.delete(key);
         return result;
       },
       (error) => {

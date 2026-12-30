@@ -11,7 +11,8 @@
   --notification-page-edge: max(
     var(--notification-toolbar-edge) +
     var(--notification-header-height, 0px),
-    var(--notification-project-bar-edge, 0px)
+    var(--notification-project-bar-edge, 0px) +
+    var(--notification-project-heading, 0px)
   );
   --notification-bar-edge: calc(
     var(--notification-page-edge) +
@@ -59,8 +60,18 @@
 /* Keep page actions reachable while a toast is paused on hover. Measure
    the header's size so a scrolling page never pulls the fixed stack away.
    Older webviews reserve one row below the frame's top padding. */
-.page-frame:not([inert]) > .page-frame__header:has(.page__actions:not(:empty)) {
+.page-frame:not([inert]) > .page-frame__header:has(.page__actions:not(:empty)),
+.project-settings__scroll > :first-child {
   anchor-name: --notification-page-header;
+}
+
+/* Project settings starts below the Project bar. Its first row holds Save
+   and Discard on desktop and the link back to Settings on a phone. */
+:root:has(.project-settings__scroll) .notification-container {
+  --notification-project-heading: calc(
+    var(--k-space-4) +
+    var(--notification-header-height, var(--st-touch))
+  );
 }
 
 @supports (top: anchor-size(--notification-page-header height, 0px)) {
@@ -629,6 +640,21 @@
 }
 
 @media (max-width: 640px) {
+  /* A phone keeps draft actions at the bottom. Use the space beside the
+     back link so a short toast also leaves the section title in sight. */
+  @supports (top: anchor-size(--notification-page-header height, 0px)) {
+    :root:has(.project-settings__back):not(:has(.chat-dock.is-maximized))
+      .notification-container:not(:has(> .notification-approval-queue)) {
+      --notification-project-heading: 0px;
+      --notification-header-height: 0px;
+      left: calc(
+        var(--k-space-4) +
+        anchor-size(--notification-page-header width, 5rem) +
+        var(--k-space-3)
+      );
+    }
+  }
+
   .notification-container {
     /* The stack's own 8px on every side: its top offset, the gap between
        cards and the gutter of the chat bar it stands under. */

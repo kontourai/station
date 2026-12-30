@@ -77,7 +77,7 @@ export interface TurnProvenanceContextConversationFeedback {
 
 /**
  * Out-of-band ambient context the client supplied and Station composed into
- * the model input at the same choke point (#685: timezone, geolocation).
+ * the model input at the same choke point (#685: timezone, attached files).
  *
  * It is recorded because it is Station-injected: without it an empty record
  * would read "Station injected nothing" on every ambient-carrying turn,

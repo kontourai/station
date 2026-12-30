@@ -1,3 +1,4 @@
+import { appSignInWait } from '@kontourai/station-contracts/auth';
 import { MS_PER_HOUR, MS_PER_MINUTE } from '@kontourai/station-contracts/time';
 import { type MouseEvent, useState } from 'react';
 import { useAuth } from '../hooks/context';
@@ -11,7 +12,8 @@ export function AuthStatusBadge({
   inline?: boolean;
   expanded?: boolean;
 }) {
-  const { status, expiresAt, renew, isRenewing, provider } = useAuth();
+  const { status, expiresAt, renew, isRenewing, provider, checkAgain } =
+    useAuth();
   const [confirmation, setConfirmation] = useState<{
     Dialog: typeof AuthRenewalDialog;
     trigger: HTMLButtonElement;
@@ -28,6 +30,26 @@ export function AuthStatusBadge({
   };
   const closeConfirmation = () => setConfirmation(null);
   if (status === 'loading') return null;
+  const waiting = appSignInWait({ status, provider });
+  if (waiting)
+    return (
+      <span
+        className={`auth-badge auth-badge--waiting auth-badge--${expanded ? 'expanded' : inline ? 'inline' : 'compact'}`}
+      >
+        <span role="status" className="auth-badge__waiting" title={waiting}>
+          {waiting}
+        </span>
+        {status === 'no-answer' && checkAgain && (
+          <button
+            type="button"
+            className="auth-badge__again"
+            onClick={checkAgain}
+          >
+            Try again
+          </button>
+        )}
+      </span>
+    );
   if (!provider || provider === 'none') return null;
 
   const color =
@@ -49,8 +71,16 @@ export function AuthStatusBadge({
   const dot = (
     <span className="auth-badge__dot" style={{ background: color }} />
   );
-  const label =
-    status === 'valid' || status === 'expiring' ? timeLeft() : status;
+  const signedIn = status === 'valid' || status === 'expiring';
+  const label = signedIn
+    ? timeLeft() || 'Signed in'
+    : status === 'expired'
+      ? 'Sign-in expired'
+      : 'Not signed in';
+  const title =
+    status === 'valid'
+      ? `Signed in with ${provider}${expiresAt ? `, ${timeLeft()} left` : ''}`
+      : `Renew the sign-in with ${provider}`;
 
   const dialog = confirmation && (
     <confirmation.Dialog
@@ -90,12 +120,12 @@ export function AuthStatusBadge({
           ) : (
             dot
           )}
-          🔐 {provider} —{' '}
+          {provider} ·{' '}
           {isRenewing
-            ? 'Renewing...'
-            : status === 'valid' || status === 'expiring'
-              ? `expires ${expiresAt?.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}`
-              : status || 'click to renew'}
+            ? 'Renewing…'
+            : signedIn && expiresAt
+              ? `Signed in until ${expiresAt.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}`
+              : label}
         </button>
         {dialog}
         {loadError}
@@ -111,11 +141,7 @@ export function AuthStatusBadge({
           className="auth-badge auth-badge--inline"
           style={{ color }}
           onClick={openConfirmation}
-          title={
-            status === 'valid'
-              ? `Auth valid — ${timeLeft()} remaining`
-              : 'Click to renew'
-          }
+          title={title}
         >
           {dot}
           <span>{label}</span>
@@ -132,11 +158,7 @@ export function AuthStatusBadge({
         type="button"
         onClick={openConfirmation}
         disabled={isRenewing}
-        title={
-          status === 'valid'
-            ? `Auth valid — ${timeLeft()} remaining`
-            : 'Click to renew authentication'
-        }
+        title={title}
         className="auth-badge auth-badge--compact"
         style={{
           border: `1px solid ${color}30`,

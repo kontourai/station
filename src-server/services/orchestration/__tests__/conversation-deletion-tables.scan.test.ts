@@ -127,6 +127,8 @@ const SAYS_NOTHING_OF_A_CHAT: Readonly<Record<string, string>> = {
     'package_mcp_generation_history',
     'package_mcp_settled_effects',
     'package_plugin_activation_plans',
+    // Identifies the host of a plugin change by machine and process namespace.
+    'package_plugin_change_hosts',
     'package_plugin_trust_migration',
     'registry_trust_policy_decisions',
   ]),

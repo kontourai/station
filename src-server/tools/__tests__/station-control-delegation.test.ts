@@ -988,6 +988,56 @@ describe('Station Control canonical Environment + Agent execution', () => {
     });
   });
 
+  test('a worker whose engine has not answered is no refusal', async () => {
+    installRemoteStationFetch(
+      '/api/orchestration/delegations',
+      {},
+      { workingDirectory: '/srv/station' },
+    );
+    const base = fetchMock.getMockImplementation()!;
+    fetchMock.mockImplementation(async (input, init) => {
+      if (String(input) === `${REMOTE_API}/api/connections/agents`)
+        return json({
+          success: true,
+          data: [
+            {
+              id: 'codex',
+              name: 'Codex',
+              enabled: true,
+              status: 'degraded',
+              readiness: 'checking',
+              capabilities: ['agent-runtime'],
+              config: {},
+            },
+          ],
+        });
+      if (String(input) === `${REMOTE_API}/api/agents`)
+        return json({
+          success: true,
+          data: [
+            {
+              slug: 'coder',
+              name: 'Coder',
+              execution: { agentConnectionId: 'codex' },
+              available: false,
+              readiness: 'checking',
+            },
+          ],
+        });
+      return base(input, init);
+    });
+    const { discoverDelegationOptions } = await import(
+      '../station-control-delegation.js'
+    );
+    const { targets } = await discoverDelegationOptions({
+      environmentId: 'environment-remote',
+    });
+    expect(targets).toMatchObject([
+      { id: 'coder', ready: false, readiness: 'checking' },
+    ]);
+    expect(targets[0]).not.toHaveProperty('unavailableReason');
+  });
+
   test('targets preserves the target Station authored-Agent refusal reason (#2845)', async () => {
     installRemoteStationFetch(
       '/api/orchestration/delegations',

@@ -12,6 +12,7 @@ import React from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import type { ConnectionHealthCheckResult } from '../core/ConnectionHealthCoordinator';
 import { ConnectionStore } from '../core/ConnectionStore';
+import { connectionIndicatorState } from '../core/connectionIndicator';
 import type { StorageAdapter } from '../core/types';
 import { ConnectionsProvider } from '../react/ConnectionsContext';
 import { useConnectionStatus } from '../react/useConnectionStatus';
@@ -97,6 +98,94 @@ describe('useConnectionStatus', () => {
     expect(
       store.getAll().find((item) => item.id === route.id)?.endpoints,
     ).toEqual([]);
+  });
+
+  describe('when this device loses its network', () => {
+    const LOST: ConnectionHealthCheckResult = {
+      ok: false,
+      reason: 'unreachable',
+    };
+    /** Connected, with the regular check far away; every state it shows. */
+    async function connected(answers: () => boolean) {
+      const store = storeWithUrl('https://station.example.test');
+      const probeEndpoint = vi.fn(
+        async (): Promise<ConnectionHealthCheckResult> =>
+          answers() ? { ok: true } : LOST,
+      );
+      const shown: string[] = [];
+      const hook = renderHook(
+        () => {
+          const { status, reason, failureStreak } = useConnectionStatus({
+            checkHealth: vi.fn().mockResolvedValue(true),
+            probeEndpoint,
+            pollInterval: 60_000,
+          });
+          const state = connectionIndicatorState({
+            status,
+            reason,
+            failureStreak,
+          });
+          if (shown.at(-1) !== state) shown.push(state);
+          return state;
+        },
+        { wrapper: wrapper(store) },
+      );
+      await waitFor(() => expect(hook.result.current).toBe('connected'));
+      // Only what follows counts.
+      shown.splice(0, shown.length, 'connected');
+      return { ...hook, shown, probeEndpoint };
+    }
+    const wait = (ms: number) =>
+      act(() => new Promise((done) => setTimeout(done, ms)));
+    const say = (event: 'online' | 'offline') =>
+      act(() => {
+        window.dispatchEvent(new Event(event));
+      });
+
+    it('says so within about two seconds, once, and is back at once', async () => {
+      let up = true;
+      const { result, shown } = await connected(() => up);
+      up = false;
+      const lost = Date.now();
+      say('offline');
+      await waitFor(() => expect(result.current).toBe('error'), {
+        timeout: 4_000,
+      });
+      expect(Date.now() - lost).toBeLessThan(2_500);
+      // One continuous outage: no step back to "connecting" in between.
+      await wait(3_500);
+      expect(shown).toEqual(['connected', 'connecting', 'error']);
+      up = true;
+      say('online');
+      await waitFor(() => expect(result.current).toBe('connected'));
+      expect(shown).toEqual(['connected', 'connecting', 'error', 'connected']);
+    }, 15_000);
+
+    it('never says "Offline" for a gap of a second', async () => {
+      let up = true;
+      const { result, shown } = await connected(() => up);
+      up = false;
+      say('offline');
+      await wait(1_000);
+      up = true;
+      say('online');
+      await waitFor(() => expect(result.current).toBe('connected'));
+      await wait(1_500);
+      expect(shown).not.toContain('error');
+      expect(result.current).toBe('connected');
+    }, 10_000);
+
+    it('stays connected while the Station still answers', async () => {
+      const { result, shown, probeEndpoint } = await connected(() => true);
+      const before = probeEndpoint.mock.calls.length;
+      say('offline');
+      await waitFor(() =>
+        expect(probeEndpoint.mock.calls.length).toBeGreaterThan(before),
+      );
+      await wait(2_500);
+      expect(result.current).toBe('connected');
+      expect(shown).toEqual(['connected']);
+    }, 10_000);
   });
 
   describe('a Station with two addresses', () => {

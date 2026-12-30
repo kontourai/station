@@ -178,6 +178,10 @@ export class WebNativePlatformAdapter implements NativePlatformAdapter {
     return unsupported('agent-activity-push-token');
   }
 
+  agentActivityAlertToken(): Promise<NativeCommandResult<never>> {
+    return unsupported('agent-activity-alert-token');
+  }
+
   configureAgentActivity(): Promise<NativeCommandResult<never>> {
     return unsupported('configure-agent-activity');
   }

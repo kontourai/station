@@ -6,7 +6,6 @@ import {
   CheckGlyph,
   WarningGlyph,
 } from '../../components/icons/Glyph';
-import { HideableHeldReadNote } from '../../components/notifications/HideableHeldReadNote';
 import { PageSection } from '../../components/PageSection';
 import { jobLabel } from '../../components/scheduler/jobName';
 import { RunOutputDialog } from '../../components/scheduler/RunOutputDialog';
@@ -15,6 +14,7 @@ import { useDeepLinkRunFocus } from '../../components/scheduler/useDeepLinkRunFo
 import { useRunOutput } from '../../components/scheduler/useRunOutput';
 import {
   Empty,
+  HeldReadNote,
   ReadFailure,
   SkeletonBlock,
   useRetainedReadFailure,
@@ -247,8 +247,7 @@ export function AutomationRunsSection({
 
   // A read that failed with nothing cached to show is the family's failure row
   // and Retry, alone in the card. Runs held from an earlier answer keep their
-  // place, with the one held note above them ("From 4:52 PM · Refresh", or
-  // "Offline · from 4:52 PM" with no action).
+  // place. The heading shows their age and offers Refresh when available.
   const failureNotice = failure ? (
     <ReadFailure
       className="automation-page__notice"
@@ -258,15 +257,9 @@ export function AutomationRunsSection({
     />
   ) : null;
   const heldNote = (
-    <HideableHeldReadNote
-      className="automation-page__notice"
+    <HeldReadNote
       since={query.dataUpdatedAt}
       failed={Boolean(failure)}
-      warning={{
-        id: 'automation-runs',
-        label: 'Runs could not be refreshed',
-        facts: [failure?.detail],
-      }}
       retrying={failure?.retrying ?? false}
       onRefresh={failure?.retryable ? () => void query.refetch() : undefined}
     />
@@ -281,7 +274,6 @@ export function AutomationRunsSection({
   else
     body = (
       <>
-        {heldNote}
         {finished.length > 0 && (
           <div className="automation-page__strip">
             <OutcomeCells
@@ -322,6 +314,7 @@ export function AutomationRunsSection({
   return (
     <PageSection
       title="Runs"
+      note={rows.length > 0 && heldNote}
       className="automation-page__card"
       actions={
         finished.length > 0 && (

@@ -160,7 +160,7 @@ function repairActions(props: ACPConnectionSetupActionProps): SetupActionSlots {
   const primary =
     props.stage === 'result'
       ? props.canRetryCheck
-        ? action('Retry check', props.onRetryCheck, true)
+        ? action('Connect again', props.onRetryCheck, true)
         : undefined
       : props.errorKind === 'mutation'
         ? action('Retry', props.onRetryMutation, true)

@@ -45,13 +45,17 @@ const fixture = `
       refresh: () => new Promise((resolve) => { window.finishRefresh = resolve; }),
     });
   }
-  function Desktop(props) {
+  function Desktop({ held, ...props }) {
+    const rows = held ? [...items, {
+      ...items[0], id:'remote', kind:'remote-session', title:'Remote approval',
+      environmentId:'remote-station', environmentLabel:'Build server', lifecycleLabel:'Needs attention',
+    }] : items;
     const refresh = useControlledRefresh();
     window.startRefresh = () => refresh.run();
     return (
       <div style={{width: props.maxWidth ?? 340}}>
-        <ChatDockInboxPanel {...props} items={items}
-          sync={{failed: false, pending: false, updating: false, refresh}} />
+        <ChatDockInboxPanel {...props} items={rows}
+          sync={{failed: held, heldSince: held ? Date.now() : undefined, pending: false, updating: false, refresh}} />
       </div>
     );
   }
@@ -80,7 +84,7 @@ const fixture = `
       </>
     );
   }
-  window.mount = ({mobile, maxWidth}) => {
+  window.mount = ({mobile, maxWidth, held}) => {
     localStorage.clear();
     deviceSettingsStore.reloadFromStorage();
     const props = {
@@ -92,7 +96,7 @@ const fixture = `
       <QueryClientProvider client={new QueryClient()}><NavigationProvider><KeyboardShortcutsProvider><ToastProvider>
         {mobile ? <Phone {...props} /> : (
           <ChatWorkspacePreviewContext.Provider value={{...DEFAULT_CHAT_WORKSPACE_PREVIEW, enabled: maxWidth !== undefined}}>
-            <Desktop {...props} maxWidth={maxWidth} onNewChat={() => {}} />
+            <Desktop {...props} held={held} maxWidth={maxWidth} onNewChat={() => {}} />
           </ChatWorkspacePreviewContext.Provider>
         )}
       </ToastProvider></KeyboardShortcutsProvider></NavigationProvider></QueryClientProvider>,
@@ -126,6 +130,7 @@ async function open(
   height: number,
   mobile: boolean,
   maxWidth?: number,
+  held = false,
 ) {
   const fixtureResult = await scrollBrowserFixture(
     fixture,
@@ -150,11 +155,15 @@ async function open(
     (options) => {
       (
         window as unknown as {
-          mount: (options: { mobile: boolean; maxWidth?: number }) => void;
+          mount: (options: {
+            mobile: boolean;
+            maxWidth?: number;
+            held: boolean;
+          }) => void;
         }
       ).mount(options);
     },
-    { mobile, maxWidth },
+    { mobile, maxWidth, held },
   );
   await page
     .getByRole('button')
@@ -271,7 +280,9 @@ test('the bar stays one line at every width, and a filter moves nothing', async 
       expect(plain.typing[2], `${width}: room to type`).toBeGreaterThan(70);
 
       await page.getByRole('button', { name: 'Filter chats' }).click();
-      await page.getByRole('menuitemradio', { name: 'This Station' }).click();
+      await page
+        .getByRole('menuitemradio', { name: 'This Station', exact: true })
+        .click();
       await page.getByRole('button', { name: 'Show all chats' }).waitFor();
       const filtered = await bar(page);
       for (const part of ['bar', 'field', 'create', 'heading'] as const)
@@ -287,6 +298,44 @@ test('the bar stays one line at every width, and a filter moves nothing', async 
     }
     // The plus alone when narrow, the words when there is room.
     expect(words).toEqual(['', 'New chat']);
+    expect(errors).toEqual([]);
+  } finally {
+    await browser.close();
+  }
+}, 90_000);
+
+test('the narrowest Chats column keeps Refresh and the hidden chat count reachable', async () => {
+  const { page, browser, errors } = await open(1440, 900, false, 560, true);
+  try {
+    await page
+      .getByRole('separator', { name: 'Resize chats column' })
+      .press('Home');
+    await page.getByRole('button', { name: 'Filter chats' }).click();
+    await page
+      .getByRole('menuitemradio', { name: 'This Station', exact: true })
+      .click();
+    const show = page.getByRole('button', {
+      name: /1 more needs you outside this filter/,
+    });
+    await show.waitFor({ timeout: 5000 });
+    const refresh = page.getByRole('button', { name: 'Refresh', exact: true });
+    const evidence = process.env.STATION_UI_EVIDENCE_DIR;
+    if (evidence)
+      await page.locator('.chat-dock-inbox').screenshot({
+        path: `${evidence}/filtered-chats-240.png`,
+      });
+    const showBox = await show.boundingBox();
+    const refreshBox = await refresh.boundingBox();
+    expect(showBox).toBeTruthy();
+    expect(refreshBox).toBeTruthy();
+    expect(
+      showBox!.x + showBox!.width <= refreshBox!.x ||
+        showBox!.y + showBox!.height <= refreshBox!.y,
+    ).toBe(true);
+    await refresh.click({ trial: true, timeout: 3000 });
+    await show.click({ trial: true, timeout: 3000 });
+    const list = page.locator('.chat-dock-inbox__scroll');
+    expect(await list.evaluate((e) => e.scrollWidth - e.clientWidth)).toBe(0);
     expect(errors).toEqual([]);
   } finally {
     await browser.close();

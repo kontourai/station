@@ -10,3 +10,13 @@ export function describeEngineSignInFailure(error: unknown): string {
     ? error.message
     : describeWriteFailure(error);
 }
+
+/** The engine whose running sign-in is in the way, when Station named one. */
+export function signInRunningAt(error: unknown): string | undefined {
+  if (!(error instanceof StationHttpError)) return undefined;
+  const data = error.data as
+    | { runningAt?: { connectionId?: unknown } }
+    | undefined;
+  const id = data?.runningAt?.connectionId;
+  return typeof id === 'string' ? id : undefined;
+}

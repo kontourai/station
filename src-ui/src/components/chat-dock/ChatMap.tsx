@@ -4,6 +4,7 @@ import {
   useContextMenuGesture,
 } from '../../hooks/useContextMenuGesture';
 import { dismissOnEscape } from '../../hooks/useMenuFocus';
+import { childWorkKindLabel } from '../../utils/child-work-display';
 import { relativeTime } from '../../utils/relativeTime';
 import type { HomeWorkItem } from '../../views/home/home-view-model';
 import type { WorkFactsById } from '../../views/home/work-facts';
@@ -41,6 +42,11 @@ interface Props {
   onActivate: (item: HomeWorkItem) => void;
 }
 
+function AgentName({ row }: { row: MapBranch }) {
+  const name = row.child && childWorkKindLabel(row.child, row.title);
+  return name ? <span className="chat-map__name">{name}</span> : null;
+}
+
 function NodeText({ row }: { row: MapBranch }) {
   return (
     <span className="chat-map__content">
@@ -48,6 +54,7 @@ function NodeText({ row }: { row: MapBranch }) {
         {row.kind === 'Sub-agent' ? <AgentGlyph /> : <MessageGlyph />}
         <strong title={row.title}>{row.title}</strong>
       </span>
+      <AgentName row={row} />
       <span className="chat-map__facts">
         <span>{row.kind}</span>
         <span className="chat-map__state">
@@ -348,6 +355,7 @@ export default function ChatMap({
           </Button>
           <span>{current.kind}</span>
           <h3>{current.title}</h3>
+          <AgentName row={current} />
           <p>
             {current.word} · {current.station}
           </p>

@@ -11,6 +11,10 @@ import {
 import { join } from 'node:path';
 import { acquireFileMutationLockAsync } from '@kontourai/station-shared/lifecycle-events';
 import { afterEach, expect, it, vi } from 'vitest';
+import {
+  denyMarkerWrite,
+  roomDenials,
+} from '../../__test-utils__/room-file-permissions.js';
 import { trackTempDirs } from '../../__test-utils__/temp-dirs.js';
 import {
   AttachmentBlobStore,
@@ -695,9 +699,9 @@ it('persisted block survives an actual child-process restart, is per store, and 
   console.log('R4_PROCESS_RESTART', JSON.stringify({ blocked, repaired }));
 });
 
-it.skipIf(process.getuid?.() === 0)(
-  'a warmed peer process refuses uploads after another process found damage it could not write down (#4852 review)',
-  async () => {
+it.each(roomDenials)(
+  'a warmed peer process refuses uploads after another process found damage it could not write down (#4852 review) [%s]',
+  async (denial) => {
     const fs = await import('node:fs');
     const { createHash } = await import('node:crypto');
     const { createInterface } = await import('node:readline');
@@ -712,7 +716,7 @@ it.skipIf(process.getuid?.() === 0)(
       .digest('hex');
     const record = join(root, 'bindings', key, `${owned!.id}.json`);
     const code = `
- import {ProjectRoomAttachments} from './src-server/services/projects/task-room-attachments.ts';
+ import {ProjectRoomAttachments,ProjectRoomFilesUnavailable} from './src-server/services/projects/task-room-attachments.ts';
  import {createInterface} from 'node:readline';
  const f=new ProjectRoomAttachments(process.env.R5_ROOT);
  const input=JSON.parse(process.env.R5_INPUT);
@@ -720,7 +724,7 @@ it.skipIf(process.getuid?.() === 0)(
  console.log('READY');
  for await(const command of createInterface({input:process.stdin})){
   try{await f.locked(()=>f.store(['peer'],[input]));console.log(JSON.stringify({blocked:false}));}
-  catch(e){console.log(JSON.stringify({blocked:true,name:e.name,code:e.code}));}
+  catch(e){if(!(e instanceof ProjectRoomFilesUnavailable))throw e;console.log(JSON.stringify({blocked:true}));}
   break;
  }
  `;
@@ -748,12 +752,12 @@ it.skipIf(process.getuid?.() === 0)(
       expect((await lines.next()).value, stderr).toBe('READY');
       fs.writeFileSync(record, '{');
       const staging = join(root, 'staging');
-      fs.chmodSync(staging, 0o500);
+      const restore = denyMarkerWrite(denial, staging);
       let outcome: string;
       try {
         outcome = await files.locked(() => files.release(binding, [owned!.id]));
       } finally {
-        fs.chmodSync(staging, 0o700);
+        restore();
       }
       expect(outcome!).toBe('blocked');
       expect(fs.existsSync(join(root, 'reclamation-blocked.json'))).toBe(false);
@@ -827,7 +831,14 @@ it('a crash before a record is renamed into place leaves no torn record, and a r
   const code = `
  import fs from 'node:fs';import {syncBuiltinESMExports} from 'node:module';
  import {ProjectRoomAttachments} from './src-server/services/projects/task-room-attachments.ts';
- const rename=fs.renameSync;fs.renameSync=function(from,to){if(String(to).includes('/bindings/'))process.exit(74);return rename(from,to);};syncBuiltinESMExports();
+ import {dirname,join} from 'node:path';
+ const bindings=join(process.env.R5_ROOT,'bindings');
+ const rename=fs.renameSync;
+ fs.renameSync=function(from,to){
+  if(dirname(dirname(to))===bindings)process.exit(74);
+  return rename(from,to);
+ };
+ syncBuiltinESMExports();
  const f=new ProjectRoomAttachments(process.env.R5_ROOT);await f.locked(()=>f.store(['owner'],[JSON.parse(process.env.R5_INPUT)]));
  `;
   const child = spawn(

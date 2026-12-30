@@ -359,6 +359,14 @@ export function OrbitPullRequests({
     <div className="content-stack">
       <div className="orbit-panel-line">
         <h3>{list.heading}</h3>
+        {links.data && (
+          <HeldReadNote
+            since={links.dataUpdatedAt}
+            failed={!!failure}
+            retrying={failure?.retrying ?? false}
+            onRefresh={failure?.retryable ? refresh : undefined}
+          />
+        )}
         {links.data && !failure && (
           <Button
             variant="ghost"
@@ -370,14 +378,6 @@ export function OrbitPullRequests({
         )}
       </div>
       {body}
-      {links.data && (
-        <HeldReadNote
-          since={links.dataUpdatedAt}
-          failed={!!failure}
-          retrying={failure?.retrying ?? false}
-          onRefresh={failure?.retryable ? refresh : undefined}
-        />
-      )}
     </div>
   );
 }

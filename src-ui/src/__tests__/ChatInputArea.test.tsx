@@ -3429,23 +3429,32 @@ describe('ChatInputArea dock reservation', () => {
   });
 
   test('typing does not rebuild the observers', () => {
+    const textareaRef = createRef<HTMLTextAreaElement>();
     const constructed = vi.fn();
+    // Attached notices watch their own boxes. Only the dock watches the draft.
+    const draftObservers = new Set<CountingObserver>();
     class CountingObserver {
       constructor() {
         constructed();
       }
-      observe() {}
-      unobserve() {}
-      disconnect() {}
+      observe(target: Element) {
+        if (target === textareaRef.current) draftObservers.add(this);
+      }
+      unobserve(target: Element) {
+        if (target === textareaRef.current) draftObservers.delete(this);
+      }
+      disconnect() {
+        draftObservers.delete(this);
+      }
     }
     vi.stubGlobal('ResizeObserver', CountingObserver);
     try {
-      const textareaRef = createRef<HTMLTextAreaElement>();
       const view = render(
         <ChatInputArea {...renderProps({ input: '', textareaRef })} />,
       );
       const afterMount = constructed.mock.calls.length;
-      expect(afterMount).toBe(1);
+      expect(draftObservers.size).toBe(1);
+      const [dockObserver] = draftObservers;
       let typed = '';
       for (const character of 'a longer draft typed key by key') {
         typed += character;
@@ -3453,6 +3462,9 @@ describe('ChatInputArea dock reservation', () => {
           <ChatInputArea {...renderProps({ input: typed, textareaRef })} />,
         );
       }
+      expect(textareaRef.current?.value).toBe(typed);
+      expect(draftObservers.size).toBe(1);
+      expect([...draftObservers][0]).toBe(dockObserver);
       expect(constructed.mock.calls.length).toBe(afterMount);
     } finally {
       vi.unstubAllGlobals();

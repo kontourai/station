@@ -1602,6 +1602,7 @@ describe('transitional legacy path: the base-controlled shell in ci.yml (child p
       outputs: {},
     },
   });
+  const aggregateReason = 'The Ubuntu aggregate step requires Bash and jq.';
   const partResults = (value: unknown) =>
     bash(partResultsRun, root, { NEEDS: JSON.stringify(value) }).status;
 
@@ -1613,13 +1614,15 @@ describe('transitional legacy path: the base-controlled shell in ci.yml (child p
     expect(detect(false)).toBe('legacy=true\n');
   });
 
-  test('the sharded branch requires every part, shards included', () => {
+  test('the sharded branch requires every part, shards included', (ctx) => {
+    ctx.skip(process.platform === 'win32', aggregateReason);
     expect(partResults(needs('false'))).toBe(0);
     for (const shard of ['skipped', 'cancelled', 'failure'])
       expect(partResults(needs('false', { shard })), shard).toBe(1);
   });
 
-  test('a legacy candidate passes only when its unsharded ci:fast and the statics passed', () => {
+  test('a legacy candidate passes only when its unsharded ci:fast and the statics passed', (ctx) => {
+    ctx.skip(process.platform === 'win32', aggregateReason);
     expect(partResults(needs('true', { shard: 'skipped' }))).toBe(0);
     // A failing legacy ci:fast fails fast-checks-plan, and so the check.
     for (const plan of ['failure', 'cancelled'])
@@ -1633,17 +1636,19 @@ describe('transitional legacy path: the base-controlled shell in ci.yml (child p
     expect(partResults(needs('true'))).toBe(1);
   });
 
-  test.each([
+  test.for([
     ['missing', undefined],
     ['empty', ''],
     ['garbled', 'yes'],
     ['padded', 'true '],
-  ])('a %s legacy output is not legacy and fails', (_name, legacy) => {
+  ])('a %s legacy output is not legacy and fails', ([_name, legacy], ctx) => {
+    ctx.skip(process.platform === 'win32', aggregateReason);
     expect(partResults(needs(legacy, { shard: 'skipped' }))).toBe(1);
     expect(partResults(needs(legacy))).toBe(1);
   });
 
-  test('a sharded candidate whose shards were skipped fails, end to end from detection', () => {
+  test('a sharded candidate whose shards were skipped fails, end to end from detection', (ctx) => {
+    ctx.skip(process.platform === 'win32', aggregateReason);
     const legacy = detect(true).trim().split('=')[1];
     expect(partResults(needs(legacy, { shard: 'skipped' }))).toBe(1);
   });

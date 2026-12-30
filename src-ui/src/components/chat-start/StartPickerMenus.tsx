@@ -190,6 +190,7 @@ export function StartPickerMenus({
     refreshSetup,
     modelsForAgent,
     executionModelsForAgent,
+    stillAnsweringFor,
     defaultEffectiveModelForAgent,
     modelConnections,
     acpConnections,
@@ -230,7 +231,10 @@ export function StartPickerMenus({
         onSetUpConnections={() => onSetup('connections')}
         modelLabelFor={(agent) => start.modelFor(agent).label}
         modelUnavailableFor={(agent) =>
-          modelsForAgent(agent).length === 0 && !modelsLoading
+          modelsForAgent(agent).length === 0 &&
+          !modelsLoading &&
+          // Not told yet is not "none": the picker says who still answers.
+          stillAnsweringFor(agent).length === 0
         }
         onOpenModel={(agent) =>
           setMenu({
@@ -345,6 +349,7 @@ export function StartPickerMenus({
     anchor: menu.trigger,
     layer,
     models: executionModelsForAgent(agent),
+    stillAnswering: stillAnsweringFor(agent),
     loading: modelsLoading,
     modelConnections,
     onClose: close,

@@ -94,6 +94,7 @@ jobs:
           --spec=tests/monitoring.spec.ts
           --spec=tests/schedule.spec.ts
           --spec=tests/schedule-runs.spec.ts
+          --spec=tests/failed-repair.spec.ts
           --spec=tests/plugin-update.spec.ts
       - name: Check connections, device access and history recovery
         if: ${{ !cancelled() && steps.ready.outcome == 'success' }}

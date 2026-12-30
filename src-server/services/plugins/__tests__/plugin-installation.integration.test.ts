@@ -1,6 +1,7 @@
 import { type ChildProcess, execFileSync, spawn } from 'node:child_process';
 import { once } from 'node:events';
 import {
+  chmodSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
@@ -1042,6 +1043,148 @@ test('failed state replacement restores the prior pointer without copying a muta
     ),
   ).toMatchObject({ admission: 'open' });
 });
+
+test.each(['withdraw', 'install'] as const)(
+  'a failed %s that finds a pointer to other code keeps the plugin fenced',
+  async (operation) => {
+    const f = fixture();
+    const origin = 'a'.repeat(64);
+    const install = (expected: any) =>
+      f.service().install({
+        installation: 'fixture',
+        expected,
+        artifact: { digest: f.digest() },
+        origin,
+      });
+    const other = await install(null);
+    const { selected } = await install(other.selected);
+    const materializations = localPluginMaterializations(f.plugins, f.source);
+    const faulty = new PluginInstallationService(
+      localPluginInstallationState(f.journal),
+      {
+        ...materializations,
+        async select(id, _next, expected) {
+          const unexpected = await materializations.describe(
+            id,
+            other.selected.materialization,
+          );
+          await materializations.select(id, unexpected, expected);
+          throw new Error('write failed');
+        },
+      },
+      localPluginDataScopes(f.plugins),
+    );
+    await expect(
+      operation === 'withdraw'
+        ? faulty.withdraw(selected)
+        : faulty.install({
+            installation: 'fixture',
+            expected: selected,
+            artifact: { digest: f.digest() },
+            origin,
+          }),
+    ).rejects.toThrow(/changed|pending/);
+    const current = f.journal.currentInstallation('fixture');
+    if (current.state !== 'observed') throw new Error('Selection lost');
+    expect(current.installation.incarnation).toBe(selected.generation);
+    expect(f.journal.admissionOpen(current.installation)).toBe(false);
+  },
+);
+
+// Root ignores the folder's mode, and Windows has no equivalent.
+test.runIf(process.platform !== 'win32' && process.getuid?.() !== 0)(
+  'a removal the plugins folder refuses leaves the plugin working, and removal and reinstall work once it is writable',
+  async () => {
+    const f = fixture();
+    await installPluginFromSource(f.source, [], f.deps);
+    const open = () => {
+      const current = f.journal.currentInstallation('fixture');
+      return (
+        current.state === 'observed' &&
+        f.journal.admissionOpen(current.installation)
+      );
+    };
+    chmodSync(f.plugins, 0o500);
+    try {
+      await expect(uninstallInstalledPlugin('fixture', f.deps)).rejects.toThrow(
+        /^Station couldn’t change its own files, so this plugin was not removed\./,
+      );
+    } finally {
+      chmodSync(f.plugins, 0o700);
+    }
+    expect(open()).toBe(true);
+    expect(f.deps.logger.error).toHaveBeenCalledWith(
+      'Plugin removal failed; the plugin was restored',
+      expect.objectContaining({
+        plugin: 'fixture',
+        error: expect.stringContaining('EACCES'),
+      }),
+    );
+    await expect(
+      uninstallInstalledPlugin('fixture', f.deps),
+    ).resolves.toMatchObject({ success: true });
+    expect(f.journal.currentInstallation('fixture').state).toBe('not-observed');
+    await installPluginFromSource(f.source, [], f.deps);
+    expect(open()).toBe(true);
+  },
+);
+
+test.each(['withdraw', 'install', 'compensate'] as const)(
+  'a failed %s that also cannot put the pointer back does not keep the plugin fenced',
+  async (operation) => {
+    const f = fixture();
+    const origin = 'a'.repeat(64);
+    const { selected } = await f.service().install({
+      installation: 'fixture',
+      expected: null,
+      artifact: { digest: f.digest() },
+      origin,
+    });
+    const second = await f.service().install({
+      installation: 'fixture',
+      expected: selected,
+      artifact: { digest: f.digest() },
+      origin,
+    });
+    const materializations = localPluginMaterializations(f.plugins, f.source);
+    let selections = 0;
+    const faulty = new PluginInstallationService(
+      localPluginInstallationState(f.journal),
+      {
+        ...materializations,
+        // The first write lands and then reports failure; the write that would
+        // undo it fails too.
+        async select(...args) {
+          selections += 1;
+          if (selections === 1) await materializations.select(...args);
+          throw new Error(`write ${selections} failed`);
+        },
+      },
+      localPluginDataScopes(f.plugins),
+    );
+    await expect(
+      operation === 'withdraw'
+        ? faulty.withdraw(second.selected)
+        : operation === 'install'
+          ? faulty.install({
+              installation: 'fixture',
+              expected: second.selected,
+              artifact: { digest: f.digest() },
+              origin,
+            })
+          : faulty.compensate({
+              expected: second.selected,
+              retained: selected,
+            }),
+    ).rejects.toThrow('write 2 failed');
+    expect(selections).toBe(2);
+    // The next ordinary operation repairs the pointer and completes.
+    await expect(f.service().withdraw(second.selected)).resolves.toMatchObject({
+      withdrawn: true,
+    });
+    expect(resolveInstalledPluginRoot(f.plugins, 'fixture')).toBeNull();
+  },
+);
 
 test.runIf(process.platform !== 'win32')(
   'hostile pointers and retargeted data siblings never become supported incarnations',

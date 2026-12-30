@@ -845,6 +845,18 @@ describe('station-control authority table: declare_pull_request and Task close-o
     ]);
   });
 
+  test('declare_file answers the same rules on a leaf of its own', () => {
+    const { routes, ...rules } = STATION_CONTROL_TOOL_POLICY.declare_file;
+    const { routes: _, ...same } =
+      STATION_CONTROL_TOOL_POLICY.declare_pull_request;
+    expect(rules).toEqual(same);
+    const path = '/api/orchestration/station-control/declare-file';
+    expect(routes).toEqual([{ method: 'POST', path }]);
+    expect(matchStationControlRoute('POST', path)?.owners).toEqual([
+      'declare_file',
+    ]);
+  });
+
   test('declare_pull_request owns exactly its own leaf, and no other tool reaches it', () => {
     expect(STATION_CONTROL_TOOL_POLICY.declare_pull_request.routes).toEqual([
       { method: 'POST', path: LEAF },

@@ -194,7 +194,7 @@ test('the Runs card keeps pending, refused and empty reads apart, and retries in
 
 // A chat automation's runs and a file-output automation's: the card says one
 // thing, once, above the strip, for both. Runs held from an earlier
-// answer are the held note's ("From {time} · Refresh"); "Couldn't load run
+// answer are the held note's ("As of {time} · Refresh"); "Couldn't load run
 // history" and its Retry are only for a read with nothing to show (above).
 test.each([
   ['a chat automation', job],
@@ -302,7 +302,7 @@ test.each([
         expect(found).toBeTruthy();
         return found;
       })) as Element;
-      expect(notice.textContent).toMatch(/^From .+·Refresh$/);
+      expect(notice.textContent).toMatch(/^As of .+·Refresh$/);
       // The held note is the only voice: no "Couldn't refresh run history"
       // row, no danger badge, and no second Retry.
       expect(

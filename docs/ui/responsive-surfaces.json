@@ -31,6 +31,12 @@
       "evidence": "tests/connect-modal.spec.ts"
     },
     {
+      "path": "src-ui/src/components/ComposerActionsPopover.tsx",
+      "strategy": "covered",
+      "contract": "ResponsiveDialogSurface",
+      "evidence": "src-ui/src/__tests__/start-required-choice.browser.test.tsx opens the phone menu, selects actions and checks focus return. src-ui/src/__tests__/ComposerActionsMenu.test.tsx covers the reply menu groups."
+    },
+    {
       "path": "src-ui/src/components/acp-connections/ACPConnectionDetailModal.tsx",
       "strategy": "covered",
       "contract": "ResponsiveDialogSurface",

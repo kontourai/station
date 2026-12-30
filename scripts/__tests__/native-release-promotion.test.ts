@@ -420,6 +420,8 @@ process.stdout.write(String(response.status));
       'check-mac-2',
       'stage-macos-3',
       'stage-ios',
+      'check-ios',
+      'stage-ios-2',
       'stage-linux',
       'stage-windows',
       'assemble-desktop',

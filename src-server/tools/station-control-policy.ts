@@ -1265,6 +1265,15 @@ export const STATION_CONTROL_TOOL_POLICY = {
     personOnly: 'never',
     routes: [post('/api/orchestration/station-control/declare-pull-request')],
   },
+  // The same for a file in the caller's own folder. Station reads it with its
+  // own rights, so the route takes no path that leaves that folder.
+  declare_file: {
+    assurance: 'any',
+    role: 'self',
+    toolClass: 'mutating',
+    personOnly: 'never',
+    routes: [post('/api/orchestration/station-control/declare-file')],
+  },
   // Epic #4003: the brief for the caller's OWN Task. The route reads the
   // session from the verified caller and the Task from that session's
   // immutable room execution binding; the tool takes no arguments.
@@ -2490,6 +2499,7 @@ export const RESTRICTED_NETWORK_STATION_CONTROL_TOOLS: ReadonlySet<string> =
     'get_session_inventory',
     'read_pull_request_guide',
     'declare_pull_request',
+    'declare_file',
     'get_task_brief',
     'list_project_library',
     'read_project_library_file',

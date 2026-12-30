@@ -217,6 +217,15 @@ owed.
   (see [Searching and renaming conversations](#searching-and-renaming-conversations)),
   and `settle_conversation` for settling or reopening one in the person's
   **Open and Settled inbox** when the person asks
+- `declare_file` for an agent on any engine to hand over a finished file that is a
+  result for the person, such as a report, by `path` (in the Session's folder,
+  relative or full), with an optional `label` and `mediaType`. The file must be
+  a regular file of at most 5 MB inside that folder, with no links along the
+  path, as for Station’s own `declare_output`. Station keeps a copy with the
+  chat subject to [attachment limits](../reference/config.md#chat-attachments).
+  If there’s no room, the declaration still succeeds and the file stays
+  only in the folder. The turn, the scope and the answers are those of
+  `declare_pull_request` below; `already-declared` means this version in this turn
 - `declare_pull_request` for an agent on any engine (Claude Code, Codex, ACP) to
   declare a pull request it opened, by `provider`, `host`, `repository`
   (`owner` and `name`) and `ref`: the identity shape the conversation link
@@ -445,7 +454,7 @@ that says what to do instead. The tool result carries all three: the
 delegation tools (`send_message`, `delegate_task`, `continue_task`,
 `interrupt_task`, `respond_to_task_request`, `get_task`, `get_task_events`,
 `list_delegated_tasks`) relay this Station's own `code` and `reason`, and the
-Session-control tools, `declare_pull_request` and `rename_session` return the
+Session-control tools, `declare_pull_request`, `declare_file` and `rename_session` return the
 route's answer as it was sent:
 
 | `reason` | Meaning |
@@ -515,7 +524,7 @@ not inherit the record, and neither does a child Session that continues the
 conversation in a different folder than the previous Session recorded: it
 starts with no record.
 
-`declare_pull_request` answers the same scope rule for the calling Session
+`declare_pull_request` and `declare_file` answer the same scope rule for the calling Session
 itself: a caller that is not bound does not declare in a Session that runs
 unconfined (`host`) or whose Project Station cannot confirm, so a Codex Session
 reached by its URL token cannot declare from a full-access Session.

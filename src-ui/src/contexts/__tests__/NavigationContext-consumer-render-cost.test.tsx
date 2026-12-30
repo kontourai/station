@@ -2,6 +2,7 @@
  * @vitest-environment jsdom
  */
 
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { Profiler, useState } from 'react';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
@@ -252,11 +253,16 @@ describe('navigation store fan-out to a per-project sidebar row', () => {
       return <ProjectSidebar />;
     }
 
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
     render(
-      <NavigationProvider>
-        <AppLikeParent />
-        <WholeSnapshotProbe />
-      </NavigationProvider>,
+      <QueryClientProvider client={queryClient}>
+        <NavigationProvider>
+          <AppLikeParent />
+          <WholeSnapshotProbe />
+        </NavigationProvider>
+      </QueryClientProvider>,
     );
 
     // Three rows really are mounted, so a 0 below is a spared row, not an

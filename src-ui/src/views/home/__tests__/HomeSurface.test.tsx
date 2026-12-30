@@ -467,11 +467,11 @@ describe('work that could not be read', () => {
       workHeld: { since: min(5), failed: true },
     });
     expect(screen.getAllByText('Held work')).not.toHaveLength(0);
-    expect(screen.getAllByText(/^From /)).toHaveLength(1);
+    expect(screen.getAllByText(/^As of /)).toHaveLength(1);
     expect(screen.queryByRole('button', { name: /Retry|Refresh/ })).toBeNull();
   });
 
-  test('offline, held rows read Offline · from {time}', async () => {
+  test('offline, held rows read As of {time}', async () => {
     const { onlineManager } = await import('@tanstack/react-query');
     onlineManager.setOnline(false);
     try {
@@ -479,7 +479,7 @@ describe('work that could not be read', () => {
         workItems: [item('a', 'Held work', 'Station', 3, 'Running')],
         workHeld: { since: min(5), failed: false },
       });
-      expect(screen.getAllByText(/^Offline · from /)).toHaveLength(1);
+      expect(screen.getAllByText(/^As of /)).toHaveLength(1);
     } finally {
       onlineManager.setOnline(true);
     }

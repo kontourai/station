@@ -3,33 +3,57 @@ import { Fragment, type ReactNode } from 'react';
 import { asksForSignIn } from '../../components/engine-sign-in/account-sign-in-engine';
 import { InlineLink } from '../../components/InlineLink';
 import { PageSection } from '../../components/PageSection';
+import { Skeleton } from '../../components/state';
 import { useEngineDefaultFor } from '../../hooks/useEngineDefaultFor';
 import type { AgentSummary } from '../../types';
 import {
   runtimeCatalogSourceLabel,
   runtimeCatalogVisibleModels,
 } from '../../utils/execution';
+import { stillAnswering, waitLabel } from '../../utils/readiness-wait';
 import { relativeTimeAgoFromIso } from '../../utils/relativeTime';
 
 /**
  * "Passed 2m ago": the last check Station recorded for this engine, if any.
  * An engine's own checks (a connection check, a provider check) come first.
  * An ACP engine has neither until one is run, but Station observes its
- * handshake every time it connects: that observation, and whether the engine
- * reads ready after it, is its check.
+ * handshake every time it connects, and says that it connected.
  */
 function lastCheck(connection: AgentConnectionView): string {
   const smoke = connection.readinessEvidence?.smoke;
   const check = connection.readinessEvidence?.check;
   const recorded = smoke?.testedAt ?? check?.checkedAt;
   const at = recorded ?? connection.lastCheckedAt;
+  const waiting = waitLabel(connection);
+  if (waiting && !recorded) return waiting;
   if (!at) return 'No connection check yet';
+  const ago = relativeTimeAgoFromIso(at);
+  if (smoke?.testedAt && smoke.reasonCode === 'unexpected-response')
+    return `Unclear answer ${ago}`;
+  // A handshake is no check: the page says "Not checked" beside it.
+  if (!recorded)
+    return `${connection.status === 'ready' ? 'Connected' : 'Failed'} ${ago}`;
   const failed = smoke?.testedAt
     ? smoke.status === 'failed'
-    : check?.checkedAt
-      ? check.status === 'failed'
-      : connection.status !== 'ready';
-  return `${failed ? 'Failed' : 'Passed'} ${relativeTimeAgoFromIso(at)}`;
+    : check?.status === 'failed';
+  return `${failed ? 'Failed' : 'Passed'} ${ago}`;
+}
+
+function modelSummary(connection: AgentConnectionView, engineOn: boolean) {
+  const models = runtimeCatalogVisibleModels(connection).length;
+  const source = connection.runtimeCatalog?.source ?? 'none';
+  if (models)
+    return `${models} · ${runtimeCatalogSourceLabel(source).toLowerCase()}`;
+  if (!engineOn) return 'Listed when on';
+  if (connection.runtimeCatalog) return 'Not reported';
+  const waiting = waitLabel(connection);
+  if (waiting) return waiting;
+  if (!stillAnswering([connection]).length) return 'Not reported';
+  return (
+    <span role="status" aria-label="Checking available models">
+      <Skeleton variant="line" width="6em" />
+    </span>
+  );
 }
 
 /**
@@ -53,19 +77,10 @@ export function EngineDetails({
   usedBy?: readonly AgentSummary[];
 }) {
   const defaultFor = useEngineDefaultFor(connection.id);
-  const models = runtimeCatalogVisibleModels(connection).length;
-  const source = connection.runtimeCatalog?.source ?? 'none';
   const rows: Array<[string, ReactNode]> = [
     ...(version ? ([['Version', version]] as Array<[string, string]>) : []),
     ['Sign-in', signInOwner],
-    [
-      'Models',
-      models > 0
-        ? `${models} · ${runtimeCatalogSourceLabel(source).toLowerCase()}`
-        : engineOn
-          ? 'Not reported'
-          : 'Listed when on',
-    ],
+    ['Models', modelSummary(connection, engineOn)],
     // An engine that wants a sign-in says so beside its name.
     ...(asksForSignIn(connection)
       ? []

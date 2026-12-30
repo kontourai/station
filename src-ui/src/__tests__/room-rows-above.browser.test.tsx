@@ -11,14 +11,13 @@ import {
   settle,
 } from './room-page-fixture';
 
-// Rows appear above an open room: the web offline and update rows over the
+// Rows appear above an open room: the web update row over the
 // app, a Station notice over the route, a held Project's banner on its page.
 // The room gives up exactly their height, so its message box stays whole above
 // the dock, and takes it back when they leave.
 
 const STATION = 'This device needs approval before it can use this Station.';
 const ROWS: [string, RoomRows, RoomRows][] = [
-  ['Offline', { offline: true }, { offline: false }],
   ['Reload to update', { update: true }, { update: false }],
   ['Review Station', { station: STATION }, { station: '' }],
   ['paused Project', { paused: true }, { paused: false }],
@@ -275,8 +274,8 @@ test.each(SIZES)(
         if (smaller) expect(now.height, step).toBeLessThan(last);
         last = now.height;
       };
-      await setRows(page, { offline: true, update: true, station: STATION });
-      await expectWhole('three rows', true);
+      await setRows(page, { update: true, station: STATION });
+      await expectWhole('two rows', true);
       // Enough lines at this width to outgrow the row's 44px button.
       const wraps = size === PHONE ? 2 : 12;
       await setRows(page, { station: `${STATION} `.repeat(wraps).trim() });
@@ -286,7 +285,7 @@ test.each(SIZES)(
       await expectWhole('larger text', true);
       expect(await tapSend(page)).toEqual(SENT);
       await act(page, 'text', 1);
-      await setRows(page, { offline: false, update: false, station: '' });
+      await setRows(page, { update: false, station: '' });
       expect(await measureRoom(page)).toEqual(before);
       expect(errors).toEqual([]);
     } finally {

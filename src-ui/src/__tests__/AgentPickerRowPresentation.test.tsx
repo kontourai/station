@@ -78,6 +78,29 @@ function row(slug: string): HTMLElement {
 afterEach(cleanup);
 
 describe('Agent picker row presentation', () => {
+  test('a row whose engine has not answered yet says so and can be chosen', () => {
+    renderRows(
+      [
+        { ...PROXIED_CLAUDE, readiness: 'checking' },
+        { ...REVIEWER_ON_PROXY, readiness: 'no-answer' },
+        KIRO,
+      ],
+      () => ({ label: 'Opus', unavailable: false }),
+    );
+    expect(
+      within(row(PROXIED_CLAUDE.slug)).getByText('Checking…'),
+    ).toBeTruthy();
+    expect(
+      within(row(REVIEWER_ON_PROXY.slug)).getByText('No answer yet'),
+    ).toBeTruthy();
+    for (const { slug } of [PROXIED_CLAUDE, REVIEWER_ON_PROXY, KIRO])
+      expect(
+        document.querySelector<HTMLButtonElement>(`[data-agent-slug="${slug}"]`)
+          ?.disabled,
+      ).toBe(false);
+    expect(row(KIRO.slug).textContent).not.toMatch(/Checking|No answer/);
+  });
+
   test('the Agent the default for new chats names, and only it, is tagged', () => {
     renderRows(
       [PROXIED_CLAUDE, REVIEWER_ON_PROXY, KIRO],

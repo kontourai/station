@@ -49,6 +49,8 @@ export interface SafeModelCatalog {
    * provider, which may be slow or its computer waking up.
    */
   silent?: true;
+  /** The provider said nothing before Station stopped waiting. */
+  gaveUp?: true;
 }
 
 export const MODEL_CATALOG_MAX_ENTRIES = DEFAULT_MODEL_CATALOG_MAX_ENTRIES;
@@ -83,6 +85,7 @@ type CatalogFailure = {
   reasonKind?: SafeModelCatalog['reasonKind'];
   noConnection?: true;
   silent?: true;
+  gaveUp?: true;
 };
 
 function failureFields(failure: CatalogFailure): CatalogFailure {
@@ -91,6 +94,7 @@ function failureFields(failure: CatalogFailure): CatalogFailure {
     ...(failure.reasonKind ? { reasonKind: failure.reasonKind } : {}),
     ...(failure.noConnection ? { noConnection: true as const } : {}),
     ...(failure.silent ? { silent: true as const } : {}),
+    ...(failure.gaveUp ? { gaveUp: true as const } : {}),
   };
 }
 
@@ -224,6 +228,7 @@ export async function safeListModelCatalog(
         ...(catalog?.reasonKind ? { reasonKind: catalog.reasonKind } : {}),
         ...(catalog?.noConnection ? { noConnection: true as const } : {}),
         ...(!catalog && silent ? { silent: true as const } : {}),
+        ...(catalog ? {} : { gaveUp: true as const }),
       });
     }
     const bounded = boundedModels(catalog.models);

@@ -84,12 +84,7 @@ export function StartSuggestion({
     return () => box.removeEventListener('keydown', onKeyDown);
   }, [field, shown]);
   return shown ? (
-    <Button
-      variant="ghost"
-      className="start-suggestion"
-      aria-label={`Use suggestion: ${text}`}
-      onClick={use}
-    >
+    <Button variant="ghost" className="start-suggestion" onClick={use}>
       <SparkleGlyph />
       <span>
         Try: <span className="start-suggestion__job">{text}</span>

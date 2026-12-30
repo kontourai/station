@@ -261,10 +261,18 @@ async function say(text: string) {
   fireEvent.click(send);
   await waitFor(() => expect(writes).toHaveLength(before + 1));
 }
-const row = async (text: string) =>
-  (await within(
-    await screen.findByRole('list', { name: 'Conversation' }),
-  ).findByText(text))!.closest<HTMLElement>('[role="listitem"]')!;
+// Markdown can replace its plain-text placeholder between finding the text
+// and awaiting it. Resolve the owning row in the same read of the live list.
+const row = (text: string) =>
+  waitFor(() => {
+    const list = screen.getByRole('list', { name: 'Conversation' });
+    const item = within(list)
+      .getByText(text)
+      .closest<HTMLElement>('[role="listitem"]');
+    if (!item || !list.contains(item))
+      throw new Error(`No message row for ${text}`);
+    return item;
+  });
 const retry = (within_: HTMLElement) =>
   within(within_).findByRole('button', { name: 'Send now' });
 
@@ -341,6 +349,8 @@ test('several unsent messages stay in their order, and each is its own to send o
   await waitFor(() =>
     expect(screen.getAllByRole('button', { name: 'Send now' })).toHaveLength(2),
   );
+  const list = screen.getByRole('list', { name: 'Conversation' });
+  expect(within(list).queryByText('Two')).toBeNull();
   fireEvent.click(await retry(await row('One')));
   await waitFor(() =>
     expect(messages[GENERAL]!.map(({ text }) => text)).toEqual(['One']),

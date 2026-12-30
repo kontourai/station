@@ -153,7 +153,16 @@ no runner and no steps. Signing and notarization run at most once. iOS waits
 for the last request. A recovered build can publish only with the verified
 plan for this run and successful platform builds and desktop assembly.
 
-If those three requests go unanswered and the other builds succeeded, the
+The initial iOS package and each portable Mac archive can get one replacement
+runner in the same run. The check matches the cancelled job to the reserved
+version, source, run and runner label. Any runner assignment, step or start
+marker rules out a replacement. A missing Intel archive leaves the Apple
+silicon archive alone, and vice versa. The replacements use the original
+build checks. The iOS job only stages the package. Publication still requires
+the original security and delivery checks. If a second request also goes
+unanswered, the affected publication stops.
+
+If those three desktop requests go unanswered and the other builds succeeded, the
 CLI ship in the ledger and What's new says “Command line only; no app this
 time: GitHub had no Mac”. A build failure gets its own explanation. A later
 app ship at the same commit clears the message in What's new. After a failed
@@ -162,9 +171,9 @@ under the existing recovery limit (at most two failed producers), even when
 the only new commit records the CLI. The old version stays reserved.
 
 For other native jobs that GitHub never started, a Nightly with no other
-failure can get one run-wide retry. A lost desktop Mac request rules this out
-even when another request later succeeded. The last job of the run, **Decide
-on a retry**, writes one line in the run's summary saying why it retries or not
+failure can get one run-wide retry. A lost desktop Mac, iOS package or
+portable Mac request rules this out even when its replacement succeeded.
+The last job of the run, **Decide on a retry**, writes one line in the run's summary saying why it retries or not
 ([the rule](../../scripts/nightly-retry.mjs)); Main: Health then asks GitHub to
 rerun the lost jobs of that same run. GitHub also repeats every job that depends
 on them:
@@ -177,8 +186,8 @@ on them:
 
 There is no run-wide retry after a job really failed, after a person cancelled
 the run, or for a second attempt. A run whose source gate did not pass started no build,
-so it makes no decision either. A lost server or publishing job alone is not retried
-either; dispatch Nightly or wait for the next one.
+so it makes no decision either. A lost server or publishing job alone cannot
+trigger a run-wide retry.
 
 **Decide on a retry** runs after every other Nightly on `main`, and a quiet one
 reads `Not retried: no job was lost.` It decides from each job's own conclusion

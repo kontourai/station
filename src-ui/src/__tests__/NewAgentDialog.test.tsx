@@ -135,7 +135,10 @@ vi.mock('../views/agent-editor/AgentOverview', () => ({
   AgentProjectAvailability: () => null,
   audienceWords: () => 'Only you',
 }));
-vi.mock('../components/icons/AgentIcon', () => ({ AgentIcon: () => null }));
+vi.mock('../components/icons/AgentIcon', async (original) => ({
+  ...(await original<typeof import('../components/icons/AgentIcon')>()),
+  AgentIcon: () => null,
+}));
 
 function RoutedEditor() {
   const path = useNavigation((target) => target.pathname);

@@ -252,11 +252,8 @@ describe('AttachmentBlobStore', () => {
     });
     const oldRef = store.write(base64Of('an old attachment'))!;
     const freshRef = store.write(base64Of('a fresh attachment'))!;
-    const oldPath = blobFiles(root).find((path) =>
-      oldRef.endsWith(path.split('/').pop()!),
-    )!;
-    const aged = new Date(now - 45 * DAY_MS);
-    utimesSync(oldPath, aged, aged);
+    lastUsed(oldRef, 45, now);
+    lastUsed(freshRef, 1, now);
 
     store.applyRetention({ force: true });
 

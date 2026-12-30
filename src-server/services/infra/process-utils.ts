@@ -832,12 +832,78 @@ export const listWindowsProcesses: WindowsProcessLister = (
   });
 };
 
-export const killWindowsProcesses: WindowsProcessKiller = (pids) =>
-  runTaskkill(
-    ['/f', ...pids.flatMap((pid) => ['/pid', String(pid)])],
-    spawn,
-    WINDOWS_PROCESS_TABLE_TIMEOUT_MS,
-  );
+// A PID can be recycled even between the census and taskkill. For an engine,
+// pin a handle before checking StartTime and use that same Process to stop it.
+// Visit descendants first. Report failures after trying the entire tree
+// so one inaccessible descendant cannot prevent the engine from stopping.
+const STOP_WINDOWS_ENGINE = `
+$ErrorActionPreference = 'Stop'
+$failed = @()
+foreach ($entry in ($env:STATION_ENGINE_TREE -split ',')) {
+  $id, $birth = $entry -split ':'
+  $p = $null
+  try {
+    try { $p = [System.Diagnostics.Process]::GetProcessById([int]$id) }
+    catch [System.ArgumentException] { continue }
+    $null = $p.Handle
+    $start = $p.StartTime.ToFileTimeUtc()
+    if (($start - ($start % 10)) -ne [long]$birth) { continue }
+    if ($env:STATION_ENGINE_GRACE -eq '1' -and $p.CloseMainWindow() -and $p.WaitForExit(1000)) { continue }
+    if (!$p.HasExited) { $p.Kill() }
+    if (!$p.WaitForExit(1000)) { throw 'Engine process did not exit' }
+  } catch {
+    # A process that exited between lookup and termination needs no retry.
+    try { if ($null -ne $p -and $p.HasExited) { continue } }
+    catch { } # Unreadable still counts as a failure.
+    $failed += $id
+  } finally {
+    if ($null -ne $p) { $p.Dispose() }
+  }
+}
+if ($failed.Count) { throw ('Could not stop engine PIDs: ' + ($failed -join ',')) }
+`;
+
+export async function killWindowsProcesses(
+  pids: number[],
+  table?: readonly WindowsProcessEntry[],
+  graceful = false,
+): Promise<void> {
+  if (!table) {
+    return runTaskkill(
+      ['/f', ...pids.flatMap((pid) => ['/pid', String(pid)])],
+      spawn,
+      WINDOWS_PROCESS_TABLE_TIMEOUT_MS,
+    );
+  }
+  const tree = [...pids].reverse().map((pid) => {
+    const entry = table.find((row) => row.pid === pid);
+    if (!entry || !isKillableEnginePid(pid))
+      throw new Error('Invalid Windows engine identity');
+    return `${pid}:${entry.createdUs * 10n}`;
+  });
+  await new Promise<void>((resolve, reject) => {
+    execFile(
+      windowsSystemUtilityPath('powershell'),
+      [
+        '-NoProfile',
+        '-NonInteractive',
+        '-Command',
+        windowsPowerShellProgram(STOP_WINDOWS_ENGINE),
+      ],
+      {
+        windowsHide: true,
+        timeout: WINDOWS_PROCESS_TABLE_TIMEOUT_MS,
+        killSignal: 'SIGKILL',
+        env: {
+          ...scrubBootInternalSecrets(process.env, 'win32'),
+          STATION_ENGINE_TREE: tree.join(','),
+          STATION_ENGINE_GRACE: graceful ? '1' : '0',
+        },
+      },
+      (error) => (error ? reject(error) : resolve()),
+    );
+  });
+}
 
 const UNIX_EPOCH_FROM_1601_US = 11_644_473_600_000_000n;
 
@@ -1001,7 +1067,6 @@ export async function sweepOrphanedOwnedProcesses(
     survivingGroups: [],
   };
   const listWindowsTable = options.listWindowsProcesses ?? listWindowsProcesses;
-  const killWindows = options.killWindowsProcesses ?? killWindowsProcesses;
   // BLOCKING 2: never read a registry we do not own.
   if (!registryDirIsTrustworthy(registryDir, log)) {
     return result;
@@ -1135,7 +1200,7 @@ export async function sweepOrphanedOwnedProcesses(
             table,
           )
         : null;
-      if (!tree) {
+      if (!table || !tree) {
         result.retained += 1;
         log(
           'owned-process sweep: Windows process tree unreadable or engine not in it; retaining',
@@ -1144,17 +1209,19 @@ export async function sweepOrphanedOwnedProcesses(
         continue;
       }
       try {
-        await killWindows(tree);
+        if (options.killWindowsProcesses)
+          await options.killWindowsProcesses(tree);
+        else await killWindowsProcesses(tree, table);
       } catch (error) {
         // Part of the tree may already have exited; the probe below decides.
-        log('owned-process sweep: taskkill reported a failure', {
+        log('owned-process sweep: Windows engine stop reported a failure', {
           enginePid: record.enginePid,
           error: String(error),
         });
       }
       if (probeIdentity(record.enginePid).state !== 'dead') {
         result.retained += 1;
-        log('owned-process sweep: Windows engine survived taskkill', {
+        log('owned-process sweep: Windows engine survived termination', {
           enginePid: record.enginePid,
         });
         continue;
@@ -1201,6 +1268,8 @@ export async function sweepOrphanedOwnedProcesses(
 
 interface OwnedChildHandle {
   proc: ChildProcess;
+  /** Captured at registration, before the process can be forgotten by destroy. */
+  birth?: string | null;
   /** Remove this child's registry record. Call after a graceful destroy. */
   release: () => void;
 }
@@ -1251,11 +1320,11 @@ export function spawnOwnedChild(
   // before this function returns, so no in-process failure can separate the
   // two. A SIGKILL of the owner between `spawn` and the write (which includes
   // a synchronous birth probe) still leaves an unregistered group (#561).
-  const release = registerOwnedChild(proc, command, {
+  const registration = registerOwnedChild(proc, command, {
     owner,
     registryDir: options.registryDir,
   });
-  return { proc, release };
+  return { proc, ...registration };
 }
 
 /**
@@ -1267,14 +1336,15 @@ function registerOwnedChild(
   proc: Pick<ChildProcess, 'pid'>,
   command: string,
   options: { owner?: OwnedProcessOwner; registryDir?: string } = {},
-): () => void {
+): Omit<OwnedChildHandle, 'proc'> {
   const pid = proc.pid;
-  if (typeof pid !== 'number') return () => {};
+  if (typeof pid !== 'number') return { release: () => {} };
+  let record: OwnedProcessRecord | undefined;
   const registryDir = options.registryDir ?? ownedProcessRegistryDir();
   const warn = (message: string, data?: unknown) =>
     logger.warn(message, { command, pid, detail: data });
   try {
-    recordOwnedProcess(
+    record = recordOwnedProcess(
       pid,
       options.owner ?? resolveOwnedProcessOwner(),
       command,
@@ -1294,16 +1364,25 @@ function registerOwnedChild(
   // Callers release from 'exit' listeners, timers and shutdown paths, where
   // a throw (a record that cannot be removed) would be uncaught. A record
   // left behind is re-checked by the next startup sweep.
-  return () => {
+  const release = () => {
     try {
+      // A later registration can already occupy this Windows PID's file.
+      // A late release belongs only to the record written by this spawn.
+      if (process.platform === 'win32') {
+        if (!record || !registryDirIsTrustworthy(registryDir, warn)) return;
+        const current = readFileSync(recordFilePath(registryDir, pid), 'utf8');
+        if (current !== `${JSON.stringify(record)}\n`) return;
+      }
       forgetOwnedProcess(pid, { registryDir });
     } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === 'ENOENT') return;
       warn('owned-process registry: record removal failed', {
         registryDir,
         error: String(error),
       });
     }
   };
+  return { birth: record?.engineBirth, release };
 }
 
 /**
@@ -1322,7 +1401,10 @@ export function registerDetachedOwnedChild(
   proc: Pick<ChildProcess, 'pid' | 'once'>,
   command: string,
 ): void {
-  releaseOwnedChildAfterGroupExit(proc, registerOwnedChild(proc, command));
+  releaseOwnedChildAfterGroupExit(
+    proc,
+    registerOwnedChild(proc, command).release,
+  );
 }
 
 /**

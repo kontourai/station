@@ -1,3 +1,4 @@
+import { appSignInWait } from '@kontourai/station-contracts/auth';
 import { useSyncExternalStore } from 'react';
 import { useAuth } from '../../contexts/AuthContext';
 import { readDisplay, saveDisplay } from '../../lib/account-display';
@@ -42,7 +43,7 @@ function parse(raw: string | null): Identity {
   return { name: '', avatar: '', zone: '' };
 }
 export function useAccountIdentity() {
-  const { user, provider } = useAuth();
+  const { user, provider, status } = useAuth();
   const key = JSON.stringify([
     'station.account.appearance.v1',
     provider,
@@ -61,6 +62,10 @@ export function useAccountIdentity() {
     preferences,
     user,
     name,
+    /** The App that shows the sign-in has not said yet who this is. */
+    waiting: appSignInWait({ status, provider }),
+    /** An App shows the sign-in here, not Station itself. */
+    fromApp: Boolean(provider) && provider !== 'none',
     avatar: preferences.picture ? (
       <img
         alt=""

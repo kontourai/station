@@ -22,6 +22,7 @@ declare global {
     openDock: (size: 'half' | 'full') => void;
     persistRequests?: number;
     workerChanged?: boolean;
+    readCopies: () => void;
   }
 }
 
@@ -62,7 +63,10 @@ beforeAll(async () => {
     import {OfflineReadingRow} from '${ROOT}/src-ui/src/views/settings/OfflineReadingSection';
     import * as reading from '${ROOT}/src-ui/src/lib/offlineReading';
     import * as shelf from '${ROOT}/src-ui/src/lib/offlineReadingShelf';
+    import {openOfflineReader} from '${ROOT}/src-ui/src/lib/offlineReader';
     window.reading={...shelf,...reading};
+    // What the Station menu's "Read saved copies" does.
+    window.readCopies=openOfflineReader;
     window.openWarm=()=>import('./warm-surface');
     import {ConnectionsProvider,useConnections} from '@kontourai/station-connect';
     function Probe(){window.connections=useConnections(); useEffect(()=>{window.fixtureMounted=true},[]); return null;}
@@ -289,7 +293,7 @@ async function offerUpdate(page: Page) {
   return reload;
 }
 
-test('a real worker update and offline-reading action coexist and reload the new build', async () => {
+test('losing the network moves nothing, and a real worker update reloads the new build', async () => {
   const context = await browser.newContext({
     viewport: { width: 320, height: 740 },
     hasTouch: true,
@@ -307,16 +311,18 @@ test('a real worker update and offline-reading action coexist and reload the new
       true,
     );
     expect(await link.evaluate(hitTarget)).toBe(true);
+    const place = () =>
+      link.evaluate((el) => {
+        const { x, y } = el.getBoundingClientRect();
+        return { x, y };
+      });
+    const before = await place();
     await context.setOffline(true);
-    const read = page.getByRole('button', {
-      name: 'Read saved copies',
-      exact: true,
-    });
-    await read.waitFor({ state: 'visible' });
-    expect(await read.evaluate(hitTarget)).toBe(true);
+    // Losing the network adds no line and moves nothing.
+    expect(await place()).toEqual(before);
     expect(await reload.evaluate(hitTarget)).toBe(true);
     expect(await link.evaluate(hitTarget)).toBe(true);
-    await read.click();
+    await page.evaluate(() => window.readCopies());
     await page.getByRole('heading', { name: 'Station is offline' }).waitFor();
     // An open workspace is still behind the reader, so returning is primary.
     expect(
@@ -330,9 +336,8 @@ test('a real worker update and offline-reading action coexist and reload the new
         .getAttribute('class'),
     ).not.toContain('button--primary');
     await page.getByRole('button', { name: 'Back to workspace' }).click();
-    await read.waitFor({ state: 'visible' });
+    expect(await place()).toEqual(before);
     await context.setOffline(false);
-    await read.waitFor({ state: 'hidden' });
     await reload.click();
     await agreeToReload(page);
     await page.waitForFunction(
@@ -379,7 +384,7 @@ test('a page that already loaded the new build is not asked to reload when its w
   }
 });
 
-test('an open dock on a phone turned sideways keeps both notices usable and gives their room to the keyboard', async () => {
+test('an open dock on a phone turned sideways keeps the notice usable and gives its room to the keyboard', async () => {
   const context = await browser.newContext({
     viewport: { width: 390, height: 844 },
     hasTouch: true,
@@ -389,12 +394,6 @@ test('an open dock on a phone turned sideways keeps both notices usable and give
   try {
     const page = await context.newPage();
     const reload = await offerUpdate(page);
-    await context.setOffline(true);
-    const read = page.getByRole('button', {
-      name: 'Read saved copies',
-      exact: true,
-    });
-    await read.waitFor({ state: 'visible' });
     await page.evaluate(() => {
       document.documentElement.style.setProperty('--safe-top', '24px');
       window.openDock('full');
@@ -420,7 +419,7 @@ test('an open dock on a phone turned sideways keeps both notices usable and give
         });
         window.visualViewport!.dispatchEvent(new Event('resize'));
       }, visibleHeight);
-    const noticesEnd = await read.evaluate((button) =>
+    const noticesEnd = await reload.evaluate((button) =>
       Math.round(button.closest('aside')!.getBoundingClientRect().bottom),
     );
     for (const size of ['full', 'half'] as const) {
@@ -428,7 +427,6 @@ test('an open dock on a phone turned sideways keeps both notices usable and give
       await expect.poll(edges).toEqual({ top: noticesEnd, bottom: 390 });
       for (const action of [
         reload,
-        read,
         dock.getByRole('button', { name: 'Restore' }),
       ])
         expect(await action.evaluate(hitTarget)).toBe(true);
@@ -442,8 +440,6 @@ test('an open dock on a phone turned sideways keeps both notices usable and give
     });
     await expect.poll(edges).toEqual({ top: noticesEnd, bottom: 390 });
 
-    await context.setOffline(false);
-    await read.waitFor({ state: 'hidden' });
     await reload.click();
     await agreeToReload(page);
     await page.waitForFunction(
@@ -585,7 +581,7 @@ test('opt-in text survives an offline reload under CSP, stays read-only, and cle
       copies: [{ conversationId: 'conversation-a' }],
     });
     await context.setOffline(true);
-    await page.getByRole('button', { name: 'Read saved copies' }).click();
+    await page.evaluate(() => window.readCopies());
     await page.getByText('Chat conversation-a', { exact: true }).waitFor();
     expect(await page.getByRole('main').count()).toBe(1);
     await page.reload();
@@ -960,7 +956,7 @@ test('changing the selected authority clears local text instead of revealing it 
       );
     });
     await context.setOffline(true);
-    await page.getByRole('button', { name: 'Read saved copies' }).click();
+    await page.evaluate(() => window.readCopies());
     await page
       .getByText('Chat private-conversation', { exact: true })
       .waitFor();

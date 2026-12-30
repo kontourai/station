@@ -1362,16 +1362,25 @@ test('Recap Project preserves an unrelated draft and reply; human discussion nev
   fireEvent.click(recap);
   expect(composer.value).toBe('Keep my draft');
   fireEvent.click(screen.getByRole('button', { name: 'Send message' }));
-  await waitFor(() => expect(composer.value).toBe(''));
-  expect(writes).toEqual([expect.objectContaining({ text: 'Keep my draft' })]);
+  // The composer clears once queued, before the message reaches the server.
+  await waitFor(() => {
+    expect(writes).toEqual([
+      expect.objectContaining({ text: 'Keep my draft' }),
+    ]);
+    expect(composer.value).toBe('');
+    expect(recap.disabled).toBe(false);
+  });
   expect(agentWrites).toEqual([]);
-  expect(recap.disabled).toBe(false);
   fireEvent.click(recap);
   const recapText = composer.value;
   fireEvent.click(screen.getByRole('button', { name: 'Send message' }));
-  await waitFor(() => expect(composer.value).toBe(''));
-  expect(writes).toHaveLength(2);
-  expect(writes[1].text).toBe(recapText);
+  await waitFor(() => {
+    expect(writes.map((write) => write.text)).toEqual([
+      'Keep my draft',
+      recapText,
+    ]);
+    expect(composer.value).toBe('');
+  });
   expect(agentWrites).toEqual([]);
 });
 

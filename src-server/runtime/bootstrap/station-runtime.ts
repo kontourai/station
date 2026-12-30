@@ -70,6 +70,7 @@ import {
   preparePluginActivationComposition,
 } from '../../services/plugins/plugin-activation-composition.js';
 import { PluginBrowserRecovery } from '../../services/plugins/plugin-browser-recovery.js';
+import { unfinishedPluginFolderChanges } from '../../services/plugins/plugin-folder-change.js';
 import { createLocalPluginInstallationHost } from '../../services/plugins/plugin-installation-local.js';
 import type { PluginInstallationHost } from '../../services/plugins/plugin-installation-service.js';
 import { PluginOperationalContributions } from '../../services/plugins/plugin-operational-contributions.js';
@@ -589,6 +590,7 @@ import type { BrowserService } from '../../services/browser/browser-service.js';
 import { createTailscaleRunner } from '../../services/connections/tailscale-serve-exposure.js';
 import type { DeviceSessionService } from '../../services/devices/device-session-service.js';
 import type { DeviceToolchainService } from '../../services/devices/toolchain/device-toolchain-service.js';
+import { discordAnswers } from '../../services/discord/discord-answers.js';
 import { DiscordGatewayService } from '../../services/discord/discord-gateway-service.js';
 import type { LiveSurfaceRegistry } from '../../services/live-surface/registry.js';
 import { LspPoolService } from '../../services/lsp/lsp-pool-service.js';
@@ -950,6 +952,8 @@ export class StationRuntime {
   private agentConfigurationMutationsClosed = false;
   /** The external engine the built-in Agent last bound to, if any. */
   private boundBuiltinEngine: BuiltinAgentEngineBinding | null = null;
+  /** Identity of the last automatic write. A saved choice alone cannot prove it. */
+  private builtinAdoption?: { connectionId: EngineConnectionId };
   /** Agents that could not be built, `default` for the Assistant. */
   private agentsLeftOut = new Set<string>();
   private leftOutRetry: NodeJS.Timeout | undefined;
@@ -960,7 +964,12 @@ export class StationRuntime {
         await this.configLoader.loadAppConfig(),
         await this.listEngineConnections(),
       ),
-    reload: () => this.reloadDefaultAgent(),
+    reload: async () => {
+      await this.reloadDefaultAgent();
+      // An open page shows the engine found, and Settings reads it anew.
+      this.emitAgentsChanged();
+      this.eventBus.emit(SERVER_EVENTS.CONFIG_CHANGED, { source: 'config' });
+    },
     stopped: () => this.agentConfigurationMutationsClosed,
     onError: (error) =>
       this.logger.warn('Built-in agent engine could not be rechecked', {
@@ -1030,7 +1039,7 @@ export class StationRuntime {
    * deliberately does not forward a caller's signal into its shared
    * `--version` probe (one caller abandoning readiness must not abort an
    * observation another is awaiting — see `versionProbe`'s comment), so a
-   * probe already spawned still runs to `runCliCommand`'s own 10s ceiling.
+   * probe already spawned still runs to its own 30s ceiling.
    * Nor does it cut a prime already under way: the signal is read once,
    * before the first await, and the adapter drops it on the way to
    * `runCommand`. What it does, exactly and only, is prevent a prime from
@@ -1804,6 +1813,31 @@ export class StationRuntime {
         this.secretBindingAdministration.resolveOAuthClientSecret(input),
     },
   });
+
+  /**
+   * A plugin change a predecessor did not finish is settled before anything
+   * reads the plugins. Almost never needed, so the installer is loaded only then.
+   */
+  private async settleUnfinishedPluginChanges(): Promise<void> {
+    const projectHomeDir = this.configLoader.getProjectHomeDir();
+    const pluginsDir = join(projectHomeDir, 'plugins');
+    try {
+      if (unfinishedPluginFolderChanges(pluginsDir).length === 0) return;
+      const { settleUnfinishedPluginChanges } = await import(
+        '../../services/plugins/plugin-install-transaction.js'
+      );
+      await settleUnfinishedPluginChanges({
+        agentsDir: join(projectHomeDir, 'agents'),
+        pluginsDir,
+        projectHomeDir,
+        logger: this.logger,
+      });
+    } catch (error) {
+      this.logger.error('Unfinished plugin changes could not be settled', {
+        error: errorMessage(error),
+      });
+    }
+  }
 
   private async resolveExternalMcpOAuth(input: ProviderSessionStartInput) {
     const servers = input.agent?.toolServers ?? [];
@@ -2681,6 +2715,10 @@ export class StationRuntime {
         readiness: new PeerReadinessService(),
         warn: (message) => this.logger.warn(message),
       });
+      const answers = () =>
+        this.orchestrationService &&
+        this.orchestrationEventStore &&
+        discordAnswers(this.orchestrationEventStore, this.orchestrationService);
       this.discordGatewayService = new DiscordGatewayService({
         homeDir: projectHomeDir,
         logger: this.logger,
@@ -2715,18 +2753,8 @@ export class StationRuntime {
             ),
           );
         },
-        readTranscript: ({ sessionId, turnId }) =>
-          this.orchestrationService
-            ?.readSessionMessages(sessionId, INTERNAL_SESSION_READ_SCOPE)
-            .filter(
-              (message) =>
-                message.role === 'assistant' &&
-                message.metadata?.turnId === turnId,
-            )
-            .flatMap((message) => message.parts)
-            .filter((part) => part.type === 'text')
-            .map((part) => part.text ?? '')
-            .join('') ?? '',
+        readTranscript: (turn) => answers()?.readTranscript(turn) ?? '',
+        turnEnd: (turn) => answers()?.turnEnd(turn) ?? { kind: 'open' },
       });
       this.resolveUnattendedGrant = makeUnattendedGrantResolver(
         this.unattendedGrantStore,
@@ -3123,7 +3151,8 @@ export class StationRuntime {
 
   /**
    * Plain-data engine connections used to resolve the built-in binding. With
-   * `check: false` no engine is asked anything, and none reads as ready.
+   * `check: false` no engine is asked anything: none reads as ready, and none
+   * as having answered.
    */
   private async listEngineConnections({
     checkTimeoutMs,
@@ -3170,7 +3199,7 @@ export class StationRuntime {
       // reads — so the bootstrap binding and the picker derive the same
       // capability from the same evidence.
       controlPlaneObservation: connection.controlPlaneObservation,
-      unverified: connection.config.inspectionPartial === true,
+      unverified: !check || connection.config.inspectionPartial === true,
     }));
   }
 
@@ -3188,24 +3217,44 @@ export class StationRuntime {
     const explicitConnectionId = appConfig.builtinAgentEngineConnectionId;
     const binding = await this.bindBuiltinEngine(
       appConfig,
-      connections ?? (await this.enginesForBinding(appConfig)),
+      // Startup asks no engine, chosen or not: Station opens first, and
+      // `builtinEngineRecheck` looks for one nobody has chosen.
+      connections ?? (await this.listEngineConnections({ check: false })),
     );
     // Record an adoption so the choice stops being a per-boot guess. Reading
     // readiness again must never take back an engine that is already the
     // built-in agent's — see the recorder's docblock for the failure this
     // closes.
-    await recordAdoptedBuiltinEngine({
+    const adopted = await recordAdoptedBuiltinEngine({
       configLoader: this.configLoader,
       explicitConnectionId,
       binding,
       logger: this.logger,
     });
+    if (adopted) this.builtinAdoption = { connectionId: adopted };
     return binding;
   }
 
   /**
-   * Finishes a first adoption's own write before a reload fences its inputs,
-   * as startup does. Recording it inside the fence made the reload refuse
+   * Whether nobody has chosen the built-in Agent's engine and Station is still
+   * finding one. Until then the Agent runs on Station's own engine as a
+   * stopgap, so nothing may be started on it.
+   */
+  builtinEngineUndecided(): boolean {
+    return this.builtinEngineRecheck?.undecided === true;
+  }
+
+  /**
+   * Looks for that engine now, or joins the look that is running. It may end
+   * undecided, when an engine stays silent; the caller brings its own limit.
+   */
+  async settleBuiltinEngine(): Promise<void> {
+    await this.builtinEngineRecheck?.settle();
+  }
+
+  /**
+   * Finishes a first adoption's own write before a reload fences its inputs.
+   * Recording it inside the fence made the reload refuse
    * itself. An engine that becomes ready after this runs is used by the reload
    * and recorded by the next one.
    */
@@ -4907,6 +4956,13 @@ export class StationRuntime {
         : null;
   }
 
+  private pendingAgentReload(): Promise<void> | undefined {
+    return !this.agentConfigurationMutationsClosed &&
+      this.agentConfigurationRevision % 2 !== 0
+      ? this.agentConfigurationMutationQueue
+      : undefined;
+  }
+
   private getStableAgentConfigurationRevision(): number | null {
     if (
       this.agentConfigurationMutationsClosed ||
@@ -5886,6 +5942,7 @@ export class StationRuntime {
     } else {
       await this.relayEnrollment.recoverBeforeAdmission();
     }
+    await this.settleUnfinishedPluginChanges();
     const packageProjections = await this.pluginInstallationHost.reconcile();
     if (packageProjections.status === 'pending')
       this.logger.warn('Plugin catalog projection remains pending', {
@@ -6493,6 +6550,7 @@ export class StationRuntime {
     this.rebuildGlobalToolRegistry();
     this.lateToolServersReady = true;
     void this.lateToolServers.publish();
+    this.builtinEngineRecheck.begin();
 
     const pluginEventSubscriptions =
       await this.pluginOperationalEventSubscriptions.start();
@@ -7198,6 +7256,8 @@ export class StationRuntime {
       forgetMonitoredChats: (ids) => this.eventLog.forget(ids),
       checkOllamaAvailability,
       buildRuntimeContext: () => this.buildRuntimeContext(),
+      builtinEngineUndecided: () => this.builtinEngineUndecided(),
+      settleBuiltinEngine: () => this.settleBuiltinEngine(),
       getAgentConfigurationRevision: () =>
         this.getStableAgentConfigurationRevision(),
       getAgentConfigurationQueue: () => this.agentConfigurationMutationQueue,
@@ -7359,6 +7419,26 @@ export class StationRuntime {
         MCPManager.getOriginalToolName(name, this.toolNameMapping),
       getAgentConfigurationRevision: () =>
         this.getStableAgentConfigurationRevision(),
+      agentConfigurationReload: () => this.pendingAgentReload(),
+      assistantEngineState: () => ({
+        undecided: this.builtinEngineUndecided(),
+        choice: this.appConfig.builtinAgentEngineConnectionId,
+        bound:
+          this.agentMetadataMap.get('default')?.execution?.agentConnectionId,
+        adoption: this.builtinAdoption,
+        // The managed Assistant is built from these settings. It has no
+        // ordinary entry in agentSpecs to compare across the wait.
+        settings: {
+          systemPrompt: this.appConfig.systemPrompt,
+          templateVariables: this.appConfig.templateVariables,
+          defaultModel: this.appConfig.defaultModel,
+          defaultLLMProvider: this.appConfig.defaultLLMProvider,
+          defaultApprovalMode: this.appConfig.defaultApprovalMode,
+          approvalGuardian: this.appConfig.approvalGuardian,
+          runtime: this.appConfig.runtime,
+        },
+      }),
+      settleBuiltinEngine: () => this.settleBuiltinEngine(),
       waitForAgentTools: (slug: string) => this.lateToolServers.waitFor(slug),
       isRuntimeAgentCurrent: (slug: string, agent: unknown) =>
         this.isRuntimeAgentCurrent(slug, agent),

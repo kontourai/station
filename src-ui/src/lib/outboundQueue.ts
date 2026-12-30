@@ -1,4 +1,9 @@
-import { MODEL_PROVIDER_AMBIGUOUS_CODE } from '@kontourai/station-contracts/model-provider-ambiguous';
+import {
+  isRelayPreEffectRefusalCode,
+  MODEL_PROVIDER_AMBIGUOUS_CODE,
+  type RelayPreEffectRefusalCode,
+} from '@kontourai/station-contracts/model-provider-ambiguous';
+import { PROVIDER_FAILURE_KINDS } from '@kontourai/station-contracts/provider-failure';
 import { describeStationFailure } from '../utils/stationFailure';
 
 /**
@@ -85,7 +90,7 @@ export interface QueuedOutboundTurn {
   attempts: number;
   status: OutboundDispatchStatus;
   lastError?: string;
-  refusalCode?: typeof MODEL_PROVIDER_AMBIGUOUS_CODE;
+  refusalCode?: RelayPreEffectRefusalCode;
   deliveryLookupFailures?: number;
   lastAttemptAt?: number;
   /**
@@ -233,7 +238,7 @@ export type OutboundDispatchTransportResult =
   | {
       kind: 'refused';
       reason: string;
-      code?: typeof MODEL_PROVIDER_AMBIGUOUS_CODE;
+      code?: RelayPreEffectRefusalCode;
     }
   /** A temporary pre-provider gate. Releasing it must not consume an attempt. */
   | { kind: 'deferred'; reason?: string }
@@ -427,6 +432,12 @@ export interface OutboundDispatchModule {
   edit(
     clientTurnId: string,
     content: string,
+    station?: OutboundStationIdentity,
+    conversationId?: string,
+  ): Promise<OutboundDispatchTurn>;
+  /** Replace a definitive refusal with a new message only on explicit request. */
+  sendAgain(
+    clientTurnId: string,
     station?: OutboundStationIdentity,
     conversationId?: string,
   ): Promise<OutboundDispatchTurn>;
@@ -625,10 +636,7 @@ export interface LiveOutboundDispatch {
   /** Moved back into the chat's local queue: keep it durable, held, same key. */
   hold(): Promise<void>;
   /** Station refused it for good: keep it durable as not sent. */
-  notSent(
-    reason: string,
-    code?: typeof MODEL_PROVIDER_AMBIGUOUS_CODE,
-  ): Promise<void>;
+  notSent(reason: string, code?: RelayPreEffectRefusalCode): Promise<void>;
 }
 
 /**
@@ -854,8 +862,10 @@ class OutboundQueueStateError extends Error {
 }
 
 /** The foreground path only promises custody on a marked refusal envelope. */
-export function isVerifiedProviderAmbiguityRefusal(error: unknown): boolean {
-  if (typeof error !== 'object' || error === null) return false;
+export function verifiedRelayRefusalCode(
+  error: unknown,
+): RelayPreEffectRefusalCode | undefined {
+  if (typeof error !== 'object' || error === null) return;
   const value = error as {
     code?: unknown;
     failurePhase?: unknown;
@@ -865,15 +875,15 @@ export function isVerifiedProviderAmbiguityRefusal(error: unknown): boolean {
     retryable?: unknown;
     outcome?: unknown;
   };
-  return (
-    value.code === MODEL_PROVIDER_AMBIGUOUS_CODE &&
+  return isRelayPreEffectRefusalCode(value.code) &&
     value.stationEnvelope === true &&
     (value.status === 400 || value.status === 409) &&
     value.failurePhase === 'refused' &&
-    value.kind === 'model_unavailable' &&
+    value.kind === PROVIDER_FAILURE_KINDS[value.code] &&
     value.retryable === false &&
     value.outcome === undefined
-  );
+    ? value.code
+    : undefined;
 }
 
 /** Error-only foreground receipt projection, kept with the lazy queue Module. */
@@ -906,8 +916,8 @@ export function readForeground(error: unknown):
     ) &&
     !retainedKey &&
     !(
-      candidate.code === MODEL_PROVIDER_AMBIGUOUS_CODE &&
-      !isVerifiedProviderAmbiguityRefusal(error)
+      isRelayPreEffectRefusalCode(candidate.code) &&
+      !verifiedRelayRefusalCode(error)
     )
   ) {
     return undefined;
@@ -1708,7 +1718,7 @@ async function settle(
   status: 'accepted' | 'failed' | 'may-have-started',
   reason?: string,
   providerTurnId?: string,
-  refusalCode?: typeof MODEL_PROVIDER_AMBIGUOUS_CODE,
+  refusalCode?: RelayPreEffectRefusalCode,
 ): Promise<OutboundSettlement> {
   // Set only inside the locked state updater. If it later throws after a
   // durable write, an absent row is the exact accepted+terminal completion,
@@ -2287,23 +2297,73 @@ async function edit(
 ): Promise<OutboundDispatchTurn> {
   const trimmed = content.trim();
   if (!trimmed) throw new Error('Queued turn content must not be empty');
-  return mutate((entries) => {
-    const index = entries.indexOf(
-      findTurn(entries, { clientTurnId, station, conversationId })!,
-    );
-    if (index === -1) throw new Error('Queued turn no longer exists');
-    if (protectedEvidence(entries[index]!)) {
-      throw mutationRefusal(entries[index]!, 'edited');
-    }
-    if (entries[index]!.heldBy) throw heldCopyRefusal('edited');
-    const edited = {
-      ...entries[index]!,
+  return replaceTurn(
+    { clientTurnId, station, conversationId },
+    { content: trimmed },
+  );
+}
+
+function sendAgain(
+  clientTurnId: string,
+  station = currentStation,
+  conversationId?: string,
+) {
+  return replaceTurn({ clientTurnId, station, conversationId }, 'send-again');
+}
+
+function replaceTurn(
+  reference: TurnReference,
+  action: 'send-again' | { content: string },
+) {
+  return mutateState((state) => {
+    const turns = prune(state.turns, Date.now());
+    const entry = findTurn(turns, reference);
+    if (!entry) throw new Error('Queued turn no longer exists');
+    if (protectedEvidence(entry)) throw mutationRefusal(entry, 'edited');
+    if (entry.heldBy) throw heldCopyRefusal('edited');
+    if (entry.refusalCode === MODEL_PROVIDER_AMBIGUOUS_CODE)
+      throw new Error('Provider configuration needs attention before sending.');
+    const sending = action === 'send-again';
+    if (
+      (sending || entry.refusalCode) &&
+      (entry.status !== 'failed' ||
+        !isRelayPreEffectRefusalCode(entry.refusalCode))
+    )
+      throw new Error('This message cannot be sent again.');
+
+    const replacement: QueuedOutboundTurn = {
+      ...entry,
       clientTurnId: randomCorrelationId(),
-      content: trimmed,
+      content: sending ? entry.content : action.content,
     };
-    const next = [...entries];
-    next[index] = edited;
-    return { entries: next, result: edited, changed: true };
+    if (entry.refusalCode) {
+      // Only Send again authorizes delivery. Saving an edit (including on
+      // blur) leaves the fresh draft waiting for Send now.
+      replacement.status = sending ? 'pending' : 'failed';
+      replacement.createdAt = Date.now();
+      replacement.attempts = 0;
+      replacement.refusalCode = undefined;
+      replacement.lastError = undefined;
+      replacement.lastAttemptAt = undefined;
+      replacement.claimedAt = undefined;
+      replacement.dispatchBootId = undefined;
+      replacement.providerTurnId = undefined;
+      replacement.deliveryLookupFailures = undefined;
+      replacement.deliveryCheck = undefined;
+      replacement.deferredAt = undefined;
+      replacement.origin = undefined;
+      replacement.memoryRetryRequested =
+        sending && entry.initialChatMemoryMode ? true : undefined;
+    }
+    turns[turns.indexOf(entry)] = replacement;
+    // Retire the refused key in the same write so another window cannot
+    // put it back after this one has replaced it.
+    const next = { ...state, turns };
+    return {
+      state: entry.refusalCode ? withRetired(next, entry, 'discarded') : next,
+      result: replacement,
+      changed: true,
+    };
   }).then(publicTurn);
 }
 
@@ -2423,7 +2483,14 @@ async function retry(
       findTurn(entries, { clientTurnId, station, conversationId })!,
     );
     if (index === -1) throw new Error('Queued turn no longer exists');
-    if (entries[index]?.refusalCode === MODEL_PROVIDER_AMBIGUOUS_CODE)
+    if (
+      entries[index]?.refusalCode &&
+      entries[index]?.refusalCode !== MODEL_PROVIDER_AMBIGUOUS_CODE
+    )
+      throw new Error(
+        "This message wasn't sent. Send it again as a new message.",
+      );
+    if (entries[index]?.refusalCode)
       throw new Error('Provider configuration needs attention before sending.');
     if (protectedEvidence(entries[index]!)) {
       throw new Error(
@@ -3536,6 +3603,7 @@ export const outboundDispatch: OutboundDispatchModule = {
   handOver,
   check,
   edit,
+  sendAgain,
   reorder,
   merge,
   unmerge,

@@ -13,35 +13,68 @@ export async function callAgentTool(
   name: string,
   args: Record<string, unknown>,
   signal?: AbortSignal,
+  form?: {
+    route: MCPElicitationRoute;
+    withElicitationRoute: NonNullable<MCPConnection['withElicitationRoute']>;
+  },
 ) {
   signal?.throwIfAborted();
-  // The SDK checks maxTotalTimeout only when progress arrives. An independent
-  // timer covers a last progress message just before the absolute deadline.
   const deadline = new AbortController();
-  const timer = setTimeout(() => {
+  const wire = signal
+    ? AbortSignal.any([signal, deadline.signal])
+    : deadline.signal;
+  const expire = () =>
     deadline.abort(
       new SdkError(
         SdkErrorCode.RequestTimeout,
         'Tool call reached its time limit.',
       ),
     );
-  }, TOOL_LIMIT_MS);
-  try {
-    return await client.callTool(
+  const cap = setTimeout(expire, TOOL_LIMIT_MS);
+  // The SDK gives input_required a fresh leg after the answer. Older peers
+  // ask on the original leg, whose SDK timeout cannot be paused. For a call
+  // that can show forms, Station therefore owns its silence clock.
+  let silence: ReturnType<typeof setTimeout> | undefined;
+  let open = 0;
+  let finished = false;
+  const renew = () => {
+    if (!form || open || finished || wire.aborted) return;
+    clearTimeout(silence);
+    silence = setTimeout(expire, TOOL_SILENCE_MS);
+  };
+  const run = () =>
+    client.callTool(
       { name, arguments: args },
       {
-        signal: signal
-          ? AbortSignal.any([signal, deadline.signal])
-          : deadline.signal,
-        timeout: TOOL_SILENCE_MS,
+        signal: wire,
+        timeout: form ? TOOL_LIMIT_MS : TOOL_SILENCE_MS,
         resetTimeoutOnProgress: true,
-        // A handler requests a token. Progress renews the wait without
-        // forwarding the tool server's untrusted text to chat.
-        onprogress: () => {},
+        onprogress: renew,
       },
     );
+  try {
+    if (!form) return await run();
+    renew();
+    return await form.withElicitationRoute(async (request) => {
+      wire.throwIfAborted();
+      open++;
+      clearTimeout(silence);
+      try {
+        return await form.route({
+          ...request,
+          signal: AbortSignal.any([request.signal, wire]),
+        });
+      } finally {
+        open--;
+        renew();
+      }
+    }, run);
   } finally {
-    clearTimeout(timer);
+    finished = true;
+    clearTimeout(silence);
+    clearTimeout(cap);
+    // If a legacy peer ended the call while a question was open, retire it too.
+    if (open) deadline.abort();
   }
 }
 

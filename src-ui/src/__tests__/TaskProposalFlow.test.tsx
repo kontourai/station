@@ -88,6 +88,13 @@ const acceptedTask: TaskRecord = {
   updatedAt: '2026-10-15T00:00:00Z',
 };
 let remoteCatalog: TaskRecord[] = [];
+/** What came of the press, once the card says it. */
+const cardAnswer = () =>
+  waitFor(() => {
+    const said = screen.getByRole('status');
+    expect(said.textContent).not.toBe('');
+    return said;
+  });
 beforeEach(() => {
   localStorage.clear();
   host.source = undefined;
@@ -238,8 +245,11 @@ test.each([
       />,
     );
     fireEvent.click(screen.getByRole('button', { name: 'Create Task' }));
-    expect((await screen.findByRole('alert')).textContent).toContain(message);
-    expect(screen.queryByText(/This chat goes on/)).toBeNull();
+    expect(await screen.findByText(message, { exact: false })).toBeTruthy();
+    // It stands in the note's place, which keeps its room.
+    expect(
+      screen.getByText(/This chat goes on/).closest('[inert]'),
+    ).not.toBeNull();
     expect(screen.getByText(proposal.title)).toBeTruthy();
     expect(host.create).toHaveBeenCalledTimes(1);
     fireEvent.click(screen.getByRole('button', { name: 'Create Task' }));
@@ -611,7 +621,7 @@ test('a proposal mismatch asks for a fresh proposal instead of retrying', async 
     />,
   );
   fireEvent.click(screen.getByRole('button', { name: 'Create Task' }));
-  expect((await screen.findByRole('alert')).textContent).toBe(
+  expect((await cardAnswer()).textContent).toBe(
     "This proposal no longer matches the agent's answer. Ask the agent for a fresh proposal.",
   );
   expect(host.navigate).not.toHaveBeenCalled();
@@ -634,7 +644,7 @@ test('a brief expanded past the limit by checklist formatting asks for a shorter
     />,
   );
   fireEvent.click(screen.getByRole('button', { name: 'Create Task' }));
-  expect((await screen.findByRole('alert')).textContent).toContain(
+  expect((await cardAnswer()).textContent).toContain(
     'Ask the agent for a shorter proposal',
   );
   expect(host.create).not.toHaveBeenCalled();
@@ -666,7 +676,7 @@ test.each([
       />,
     );
     fireEvent.click(screen.getByRole('button', { name: 'Create Task' }));
-    const alert = (await screen.findByRole('alert')).textContent;
+    const alert = (await cardAnswer()).textContent;
     expect(alert).toBe(message);
     expect(alert).not.toMatch(/Retry Create Task/);
     expect(host.navigate).not.toHaveBeenCalled();

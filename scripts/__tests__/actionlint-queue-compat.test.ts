@@ -174,6 +174,35 @@ describe('reviewed GitHub FIFO schema compatibility', () => {
       ).toMatch(/^ci-pr-shards-(even|odd|third|fourth|fifth)(-second)?$/);
     }
   });
+  test('keeps the default queue shared and serializes opt-in short browser runs separately', () => {
+    const entry = readWorkflowDocuments().find(
+      ({ file }) => file === '.github/workflows/browser-specs.yml',
+    );
+    if (!entry) throw Error('Missing browser workflow');
+    const workflow = entry.document as {
+      on: { workflow_dispatch: { inputs: Record<string, unknown> } };
+      concurrency: { group: string };
+      env: Record<string, string>;
+      jobs: { run: { strategy: { 'max-parallel': string } } };
+    };
+    expect(workflow.on.workflow_dispatch.inputs.short).toMatchObject({
+      type: 'boolean',
+      default: false,
+    });
+    expect(workflow.env.BROWSER_QUEUE).toBe(
+      `\${{ inputs.short && 'short' || 'ordinary' }}`,
+    );
+    expect(workflow.jobs.run.strategy['max-parallel']).toBe(
+      `\${{ inputs.short && 1 || 3 }}`,
+    );
+    expect(workflow.concurrency.group).toBe(
+      `\${{ inputs.short && 'browser-specs-short' || 'browser-specs-by-hand' }}`,
+    );
+    const [adapted] = legacyActionlintSources([entry]);
+    expect(lint(adapted.source)).toBe('');
+    workflow.concurrency.group = 'browser-specs-by-hand';
+    expect(() => legacyActionlintSources([entry])).toThrow(/Unreviewed FIFO/);
+  });
   test('removes only the validated new key and preserves the original security document', () => {
     const original = structuredClone(document);
     const [adapted] = legacyActionlintSources([{ file, document: original }]);

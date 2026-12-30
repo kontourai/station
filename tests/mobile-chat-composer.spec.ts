@@ -674,6 +674,18 @@ test('ChatDock sends scoped file and conversation references while preserving a 
   );
   quoteMessageId = (await quoteSource.getAttribute('data-citation-message'))!;
   await page.evaluate(() => document.fonts.ready);
+  // ChatDock starts the incoming reader's slide on the next frame. Measuring
+  // mid-slide can put the mouse past the first letter by the time it presses.
+  await page
+    .locator('.chat-dock__conversation-surface', { has: answer })
+    .evaluate(async (surface) => {
+      await new Promise<void>((resolve) =>
+        requestAnimationFrame(() => resolve()),
+      );
+      await Promise.all(
+        surface.getAnimations().map((animation) => animation.finished),
+      );
+    });
   await answer.scrollIntoViewIfNeeded();
   const answerBox = (await answer.boundingBox())!;
   await page.mouse.move(answerBox.x + 1, answerBox.y + answerBox.height / 2);
@@ -2670,9 +2682,9 @@ test('a Task inventory outage does not block the mobile inbox or New chat', asyn
   await expect.poll(() => taskFailures).toBeGreaterThanOrEqual(2);
   await page.getByRole('button', { name: 'Chats', exact: true }).click();
   const menu = page.getByRole('region', { name: 'Chats', exact: true });
-  const status = menu.getByRole('status').filter({ hasText: /^From / });
+  const status = menu.getByRole('status').filter({ hasText: /^As of / });
   await expect(
-    status.getByText(/^From \d{1,2}:\d{2}(?:\s[AP]M)?$/),
+    status.getByText(/^As of \d{1,2}:\d{2}(?:\s[AP]M)? ·$/),
   ).toBeVisible();
   const failedReads = taskFailures;
   await status.getByRole('button', { name: 'Refresh', exact: true }).click();

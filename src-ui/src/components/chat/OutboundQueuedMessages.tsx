@@ -1,6 +1,8 @@
 import {
+  isRelayPreEffectRefusalCode,
   MODEL_PROVIDER_AMBIGUOUS_CODE,
   MODEL_PROVIDER_AMBIGUOUS_SUMMARY,
+  type RelayPreEffectRefusalCode,
 } from '@kontourai/station-contracts/model-provider-ambiguous';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { outboundStationIdentity } from '../../connections/station-state';
@@ -14,6 +16,7 @@ import { ActionOverflowMenu, type OverflowAction } from '../ActionOverflowMenu';
 import { useDockDeliveryPort } from '../chat-dock/useDockDeliveryPort';
 import { useOptionalConversationConnection } from '../conversation/ConversationConnectionContext';
 import { ProviderAmbiguityRecovery } from '../ProviderAmbiguityRecovery';
+import { AttachedNotice } from '../state/AttachedNotice';
 import { MessageDeliveryNote } from './message-bubble/MessageDeliveryNote';
 import './QueuedMessages.css';
 
@@ -24,7 +27,7 @@ interface OutboundQueuedTurn {
   createdAt?: number;
   status: 'pending' | 'invoking' | 'accepted' | 'failed' | 'may-have-started';
   lastError?: string;
-  refusalCode?: typeof MODEL_PROVIDER_AMBIGUOUS_CODE;
+  refusalCode?: RelayPreEffectRefusalCode;
   mergedTurns?: readonly { content: string }[];
   /** Written for another Station (its address): waits for that Station. */
   waitingForStation?: string;
@@ -160,6 +163,19 @@ export function OutboundQueuedMessages({
           `Couldn't discard the offline message: ${describeStationFailure(error).body}`,
         ),
       );
+
+  const sendAgain = async (clientTurnId: string) => {
+    try {
+      const { outboundDispatch } = await import('../../lib/outboundQueue');
+      if (station && station.capabilities.send.state !== 'allowed')
+        throw new Error('Reconnect to this chat’s Station.');
+      await outboundDispatch.sendAgain(clientTurnId, ...queueScope());
+    } catch (error) {
+      onError(
+        `Couldn't send this message again: ${describeStationFailure(error).body}`,
+      );
+    }
+  };
 
   /** It goes by itself, so nothing here asks to be pressed. */
   const rowActions = (
@@ -326,6 +342,13 @@ export function OutboundQueuedMessages({
               sessionId={sessionId}
               turn={turn}
               onRetry={onRetry}
+              onSendAgain={
+                editingId === turn.clientTurnId ||
+                workspaceRefused ||
+                turn.waitingForStation
+                  ? undefined
+                  : sendAgain
+              }
               onSendHeld={onSendHeld}
               onDiscard={() => discard(turn.clientTurnId)}
             />
@@ -416,16 +439,19 @@ function OutboundDeliveryNote({
   sessionId,
   turn,
   onRetry,
+  onSendAgain,
   onDiscard,
   onSendHeld,
 }: {
   sessionId: string;
   turn: OutboundQueuedTurn;
   onRetry: (key: string) => Promise<void>;
+  onSendAgain?: (key: string) => Promise<void>;
   onDiscard: () => void;
   onSendHeld?: (turn: OutboundQueuedTurn) => Promise<void>;
 }) {
   const target = useOptionalConversationConnection();
+  const [sendingAgain, setSendingAgain] = useState(false);
   const state =
     turn.status === 'pending' && turn.heldByClosedWindow
       ? 'held-for-send'
@@ -476,7 +502,7 @@ function OutboundDeliveryNote({
                   }
                 }
               : undefined,
-          canRetry: !ambiguous && !isWorkspaceRefusedTurn(turn),
+          canRetry: !turn.refusalCode && !isWorkspaceRefusedTurn(turn),
           retry: () => onRetry(turn.clientTurnId),
           // A message that was not sent is edited in its row, from its menu.
           edit: uncertain ? port.edit : undefined,
@@ -494,6 +520,31 @@ function OutboundDeliveryNote({
           canDiscardUnconfirmed: uncertain,
         }}
       />
+      {state === 'not-sent' && turn.refusalCode && !ambiguous && (
+        <AttachedNotice
+          className="queued-message__delivery-note"
+          side="top"
+          notice={{
+            tone: 'warning',
+            text: turn.lastError || "This message wasn't sent.",
+            action:
+              onSendAgain &&
+              turn.status === 'failed' &&
+              isRelayPreEffectRefusalCode(turn.refusalCode)
+                ? {
+                    label: 'Send again',
+                    pending: sendingAgain,
+                    onClick: () => {
+                      setSendingAgain(true);
+                      void onSendAgain(turn.clientTurnId).finally(() =>
+                        setSendingAgain(false),
+                      );
+                    },
+                  }
+                : undefined,
+          }}
+        />
+      )}
       {ambiguous && (
         <p className="queued-message__delivery-note">
           {MODEL_PROVIDER_AMBIGUOUS_SUMMARY}{' '}

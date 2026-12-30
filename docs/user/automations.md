@@ -48,9 +48,9 @@ runs here. In **Orbit**, select the agent and open **Setup** to manage,
 pause or run its routines. Routines
 with a signed webhook trigger have no next scheduled time.
 
-If a refresh fails, the rows stay, and one note below **All automations** says
-how old they are: **From 4:52 PM · Refresh**, or **Offline · from 4:52 PM**
-with no action while the device is offline. If the first read fails with
+While Station can't be reached, the rows stay, and the line of **All
+automations** says how old they are, for example **As of 4:52 PM**. After a
+failed refresh, choose **Refresh** if available. If the first read fails with
 nothing to show, **All automations** holds one **Couldn't load automations**
 row with **Retry**.
 
@@ -119,10 +119,10 @@ no forecast while the hold lasts. You can still pause or delete it.
   when a run started, how it ended, how long it took and any recorded failure
   reason. A run that Station tried again is one row, with its latest try. A
   run that asks you something reads **Waiting for you**, and **Answer in
-  chat** beside it and at the top of the page opens the question. A skipped run says
-  why under "Skipped": "It was more than 6 hours late.", "Its chat was still
-  waiting for an answer." or "Its chat was still busy." Of a late run Station
-  records the lateness, not the cause, so the page does not say Station was off. **Open in chat** opens the
+  chat** beside it and at the top of the page opens the question. A skipped run
+  says whether it was more than 6 hours late, its chat was waiting for an
+  answer or its chat was still busy. For a waiting or busy chat, **Open chat**
+  takes you to that run's chat if you have access. **Open in chat** opens the
   chat the run was sent to (for a Project schedule, **Open task** opens the
   Task a run that worked started). It opens the chat, not that run's message.
   A run that saved a file has **Output** in the same place, also after the
@@ -333,10 +333,9 @@ An automation's name in the list is a link to its page, where the **Runs**
 card holds its history. With the keyboard, focus the name and press Enter. While
 Station reads the history, the card shows a loading indicator. If the read
 fails with no runs to show, it says **Couldn't load run history**; choose
-**Retry**. Runs it already has stay in place under a note, **From 4:52 PM ·
-Refresh**, or **Offline · from 4:52 PM** with no action while the device is
-offline. This retries the history read in place; it does not run the automation
-again. **Hasn’t run yet** means the read succeeded but found no runs.
+**Retry**. Saved runs stay in place, and the **Runs** heading shows their age.
+When available, **Refresh** reads the history again without running the
+automation. **Hasn’t run yet** means the read succeeded but found no runs.
 
 ## Failures, missed runs and turning off
 
@@ -371,10 +370,13 @@ again. **Hasn’t run yet** means the read succeeded but found no runs.
   too.
   An interrupted run is not a failure and doesn't count toward the 5 runs. A
   **Continue** that fails does. A run that has no chat sends you one notice.
+- For an ordinary schedule that writes a file, Station stops waiting after
+  **10 minutes**. If the run says **Outcome unknown**, check what happened
+  before you run it again.
 - Station never repeats a run that may already have reached the engine. If a
   run's outcome is unknown (Station could not record how the turn
   ended, or the turn worked longer than 30 minutes), the run says so; open the
-  chat to see what happened. The time a run waits for your answer doesn't count
+  chat to check or stop the turn. The time a run waits for your answer doesn't count
   toward the 30 minutes. If a question stays open for more than 12 hours, the run
   ends as unknown, and the question still waits in the chat.
 
