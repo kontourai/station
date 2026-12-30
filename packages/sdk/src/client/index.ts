@@ -47,6 +47,7 @@ export * from './cloud-move';
 export { createConnectedAppResource } from './connected-app-resource';
 export * from './conversationStationHandoff';
 export * from './conversations';
+export * from './copied-chats';
 export * from './custom-appearance';
 export * from './custom-appearance-library';
 export * from './custom-appearance-mutations';

@@ -55,6 +55,7 @@ const fixture = vi.hoisted(() => {
     }[],
     update: vi.fn(),
     read: vi.fn(),
+    copies: vi.fn(),
     navigate: vi.fn(),
   };
 });
@@ -141,6 +142,7 @@ vi.mock('@kontourai/station-sdk/client', async (original) => ({
           : 'Reference data',
       },
     }),
+  readCopiedProjectChats: (...args: unknown[]) => fixture.copies(...args),
   getProject: (...args: unknown[]) => fixture.read(...args),
   listProjectLayouts: (...args: unknown[]) => fixture.listViews(...args),
   applyProjectLayout: (...args: unknown[]) => fixture.applyView(...args),
@@ -204,6 +206,9 @@ beforeEach(() => {
   fixture.appsError = false;
   fixture.catalog = [];
   fixture.refetchApps.mockReset();
+  fixture.copies
+    .mockReset()
+    .mockResolvedValue({ deletable: 2, continued: 0, needed: 0, shared: 0 });
   fixture.applyView.mockReset();
   fixture.listViews.mockReset();
   fixture.capabilities
@@ -658,6 +663,7 @@ test("Chat defaults shows whether other tools' chats are copied, and a no is sav
     ),
   ).toBeTruthy();
   expect(screen.queryByText(/copies the full text/)).toBeNull();
+  expect(fixture.copies).not.toHaveBeenCalled();
   expect(screen.getByText('Unsaved changes')).toBeTruthy();
   fixture.read.mockResolvedValue({
     ...fixture.project,
@@ -668,6 +674,14 @@ test("Chat defaults shows whether other tools' chats are copied, and a no is sav
   expect(fixture.update).toHaveBeenCalledWith(
     expect.objectContaining({ copyEngineChats: false }),
   );
+  expect(await screen.findByText('2 copied chats')).toBeTruthy();
+  expect(fixture.copies).toHaveBeenCalledWith(
+    fixture.scope.apiBase,
+    'dispatch',
+    expect.objectContaining({ requestScope: fixture.scope }),
+  );
+  fireEvent.click(copyChats);
+  expect(screen.queryByRole('button', { name: 'Delete…' })).toBeNull();
 });
 
 test('copying turned on again is confirmed, though Station stores only the no', async () => {

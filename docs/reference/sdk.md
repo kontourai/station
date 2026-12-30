@@ -24,6 +24,14 @@ The React-free client exports `mutateBinary(url, method, options, blob)` for
 binary requests. Pass a captured `requestScope` to bind dispatch and response
 reads to that Station authority; the helper sends `application/octet-stream`.
 
+For one Project, `readCopiedProjectChats(apiBase, projectSlug, options)` from
+`@kontourai/station-sdk/client` returns `CopiedChats` with eligible and retained
+counts and the current or last deletion. After confirmation,
+`deleteCopiedProjectChats` takes the same arguments and starts or joins the job.
+Both calls require the Station operator in the app. Pass the same
+`requestScope` to both. With copying on, deletion returns `copying_is_on`
+(409). Read progress until the job is done or stopped.
+
 Credential and raw-egress resolvers receive an optional request selector with
 the destination URL and a snapshotted `requestScope`. Scoped consumers retain
 the captured scope rather than select credentials by URL: profiles can share
