@@ -5,6 +5,7 @@ import {
   captureSettledScreenshot,
   fixtureRequestScope,
   scrollBrowserFixture,
+  serveStationFonts,
 } from './scroll-browser-fixture';
 
 // Mount the actual Customize page body and SDK readers. Only the surrounding
@@ -40,12 +41,18 @@ test('Knowledge status keeps Advanced under a finger through the whole tap', asy
     fixture,
     [fixtureRequestScope],
     { isMobile: true, hasTouch: true },
+    serveStationFonts,
   );
   try {
     await page.addStyleTag({
       content: ['../index.css', '../components/control-surfaces.css']
         .map((file) => resolveCssImports(resolve(import.meta.dirname, file)))
         .join('\n'),
+    });
+    // Font metrics determine whether a long value requires Show all.
+    await page.evaluate(async () => {
+      for (const font of ['400 13px "DM Sans"', '500 12px "Hanken Grotesk"'])
+        if (!(await document.fonts.load(font)).length) throw Error(font);
     });
     const client = await page.context().newCDPSession(page);
     const advanced = page.getByRole('button', { name: /^Advanced\b/ });
