@@ -50,6 +50,7 @@ own installation revision or grant itself permission by declaring a field.
 | `capabilities`, `commands`, `links`, `agents`, `workspacePanes`, `workspacePaneHost` | same key under the Station namespace | Station host |
 | `operationalEventSubscriptions`, `providers`, `integrations`, `tools`, `knowledge`, `prompts` | same key under the Station namespace | Station host |
 | `chatChannels`, `automationTriggers`, `standingAgentTemplates` | same key under the Station namespace | Station host, [operational contribution declarations](../guides/plugins.md#operational-source-declarations) |
+| No legacy field | `review` | Station-only [no-code review](#no-code-reviews) |
 | inline `skills` | fixed `skills/<name>/SKILL.md` discovery | dropped |
 | inline MCP/integration configuration | fixed root `mcp.json` | dropped |
 | `layout`, `layouts`, `providers[].layout` | none | dropped |
@@ -97,6 +98,97 @@ except the explicitly retired root fields `layout` and `layouts`, which are
 fatal. A namespace that passes JSON schema can still lose its Station
 contributions during host normalization—for example, duplicate setting keys.
 The portable part remains separate from that normalization result.
+
+## No-code reviews
+
+A team can share the answer to “How should we review blocked work?”
+separately from who does the review. Start with the
+[editable package and two bindings](../../examples/unblock-review/README.md).
+Run [station plugin review](cli.md#plugin-review) before installation.
+The command reads local files and prints the proposed choices. It never
+runs a Skill, makes a model request, changes a Project or starts a routine.
+
+### Author a review
+
+The portable manifest already carries the package name, version and
+author. Markdown Skills already carry instructions. Plugin settings can
+ask questions but cannot connect a specific Skill selection to a role or
+describe a replaceable ordering rule. One optional `review` object under
+`extensions["io.kontourai.station"]` records those relationships.
+Use the [1.0 schema](../../schemas/agent-plugins/io.kontourai.station-1.0.schema.json)
+and [public types](../../packages/contracts/src/agent-plugin.ts).
+
+| Field | Meaning |
+| --- | --- |
+| `version`, `id`, `question` | Reader version `"1.0"`, stable contribution ID within the package and the question people ask. Bump the package version when publishing an edit. |
+| `skills` | Up to 16 unique names matching `skills/<name>/SKILL.md` and its frontmatter. Each entry can list required Skill names in `requires`. Select every dependency explicitly in the same role. |
+| `defaults.order` | `downstream-impact` prefers more known dependents. `oldest-first` prefers longer waits. Neither choice supplies facts or treats missing counts as zero. |
+| `defaults.coordinator`, `defaults.reviewer` | `null` omits the role. `"inherit"` keeps the local Agent's Skill policy. `[]` selects no Skills. A nonempty list selects only those bundled names at the pinned revision. |
+| `defaults.view` | `null` for chat alone, or an existing built-in Workspace Pane by `descriptorId` and contract `version` of `"1.0"`. For example, choose `pane:builtin:evidence:plan` or `pane:builtin:evidence:readiness` as an adjacent destination. The descriptor supplies no renderer code or result display guarantee. |
+| `defaults.routine` | `null`, `daily` or `weekly` as a suggestion. Timing, approval and activation stay local. |
+| `setup` | Optional question text for `project`, either role, `order`, `view` or `routine`. Answers belong with the recipient. |
+
+The author reader requires `author.name` and `version`. It admits only
+the Station namespace with `schemaVersion`, optional `title` and `review`.
+Keep just the manifest and listed Skill files in the package, each at
+most 64 KiB. The reader ignores root Git metadata. It refuses extra files,
+linked Skill directories, invalid names, missing or cyclic dependencies
+and unsupported fields. Inspect executable plugins, MCP servers and
+permission requests separately through ordinary plugin review and
+consent. Markdown remains untrusted text. Validation cannot prove that
+following its instructions would be safe.
+
+### Preview a local binding
+
+A [binding](../../examples/unblock-review/bindings/release.json) has
+`version: "1.0"`, the inspected `packageDigest`, a canonical `project` ID,
+local Agent slugs under `agents` for each retained role and `overrides`.
+An omitted override preserves that author default. A supplied value
+replaces the entire field. For the rule alone, use empty `agents` and
+set both roles, view and routine to `null`. To author a rule-only package,
+also empty `skills` and omit the Skills directory.
+
+The Node [reader](../../packages/shared/src/agent-plugin-review.ts)
+returns author attribution, package name and version, contribution ID
+and the Station tree digest under `source`. Each selected Skill is relative
+to that exact package. A changed byte requires a fresh review even when
+names and versions match. The digest pins content. Publisher verification
+and installed generation remain separate host observations. Use a stable
+local copy while inspecting. A preview cannot authorize later use.
+
+The [CLI](../../packages/cli/src/commands/plugin-review.ts) shows the
+original `manifest`, Skill text, local `binding`, `effective` defaults
+and each changed field with its before and after values. Keep this
+output private. `--manifest` exports the portable defaults in a copy
+without Project IDs, Agent bindings or host results. It preserves the
+Skill roster. Removing unselected files for distribution is a separate
+author edit.
+
+`host: null` means offline. With `--check-host`, Station checks protocol
+compatibility, the visible Project, current Agent catalog and any
+requested Project Pane through public reads. An unresolved Agent,
+wrong Project, stale catalog or missing evidence of Skill support for
+a selected list stops the check. Missing, incompatible or unavailable
+optional views and missing Project schedule support appear in
+`host.warnings`. Choices never silently change. Catalog presence cannot
+establish permission to run or engine delivery. The command does not
+test live work access, create a saved view or update an assignment.
+
+### Ownership and upgrades
+
+An older closed Station reader disables the unknown extension while
+portable Skills remain independently readable. This reader keeps
+packages without a review valid and rejects an unknown review version
+during author inspection. See the [reader upgrade test](../../packages/contracts/src/__tests__/agent-plugin.test.ts),
+[author tests](../../packages/shared/src/__tests__/agent-plugin-review.test.ts)
+and [CLI round trip](../../packages/cli/src/__tests__/plugin-review.test.ts).
+
+Setup transfer copies selected configuration. A Project template can
+start a Project and a profile can suggest local choices. A Flow Kit
+owns a portable workflow. This review needs only Agent Plugins for
+packaging and the existing plugin lifecycle for any eventual install,
+enablement, update or removal. Live work, credentials, grants, private
+notes and execution stay with their current owners.
 
 ## Identity
 
