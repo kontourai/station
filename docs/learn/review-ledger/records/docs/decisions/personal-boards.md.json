@@ -1,0 +1,31 @@
+{
+  "path": "docs/decisions/personal-boards.md",
+
+  "kind": "policy",
+
+  "state": "classified",
+
+  "summary": "Retirement scope for Personal Boards, ownership, private view recovery and delivery responsibilities.",
+
+  "limits": "The comparison uses sample data. The paired simulator exercises the existing product. Independent accounts, installation and cutover still need release proof.",
+
+  "sources": [
+    "packages/contracts/src/layout.ts",
+
+    "packages/sdk/src/personal-board.ts",
+
+    "src-server/routes/me/personal-layouts.ts",
+
+    "src-server/services/layouts/personal-layout-policy.ts",
+
+    "src-server/services/layouts/plugin-pane-app-boards.ts",
+
+    "src-server/routes/me/__tests__/personal-layout-recovery.routes.test.ts",
+
+    "src-ui/src/views/personal-board/PersonalBoardSections.tsx",
+
+    "docs/reviews/personal-views/comparison.html"
+  ],
+
+  "checks": []
+}
