@@ -18,6 +18,8 @@ import {
   workClaimantKey,
   workClaimSessionEnded,
 } from '../../services/orchestration/work-claims.js';
+import { resolveDistributionProfile } from '../../services/plugins/distribution-profile-service.js';
+import { readDistributionReview } from '../../services/plugins/distribution-review.js';
 import { WorkFactsChanged } from '../../services/projects/project-work-facts.js';
 import { WorkFollowUp } from '../../services/projects/work-follow-up.js';
 import type { ConversationPullRequestLinkStore } from '../../services/pull-requests/conversation-pull-request-link-store.js';
@@ -95,6 +97,12 @@ export function bindWorkFollowUp(
       );
     },
     home: context.configLoader.getProjectHomeDir(),
+    reviewSelection: () =>
+      readDistributionReview(
+        resolveDistributionProfile(context.appConfig.distributionProfile)
+          .review,
+        context.configLoader.getProjectHomeDir(),
+      ),
     enabled: () =>
       preview.select({ enabled: () => true, disabled: () => false }),
     owner: (r) =>

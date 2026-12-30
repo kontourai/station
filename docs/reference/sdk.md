@@ -75,6 +75,20 @@ observed remote, `station` and `engine` from their host projections, and
 `projectWorkLanes(observation)` groups host-classified threads and preserves
 the observation state.
 
+### Work review selection
+
+For a personal Work map review, call `getWorkReviewSelection(scope, signal?)`
+from `@kontourai/station-sdk/client` on demand. It returns a
+[profile suggestion](../guides/distribution-profiles.md#offer-a-review-order)
+or `null`. Honor explicit choices first. Otherwise pass an available selection
+to `compareWorkReview(facts, selection)` from
+`@kontourai/station-contracts/work-review`. Without a selection, show the
+facts or ask for an order. Discard prior suggestions on scope changes,
+denial, a disabled preview or an incompatible response. Older hosts can
+return a Work map snapshot, which the reader rejects.
+
+### Project work facts
+
 For a Task inventory, call
 [`getProjectWorkFacts(scope, { audience, projectId, projectSlug }, { limit, cursor, signal })`](../../packages/sdk/src/client/project-work-facts.ts)
 from `@kontourai/station-sdk/client`. Choose `private` for the personal Work

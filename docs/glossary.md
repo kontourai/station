@@ -450,7 +450,7 @@ These terms name accepted design in
 - **Distribution** — always qualify it. **Release distribution** is how Station
   binaries reach users: trains and channels
   ([ADR 0020](adr/0020-distribution-two-trains-channels-as-pointers.md)). A
-  **distribution profile** is the layout-catalog policy that exists today
+  **distribution profile** sets layout catalog policy and can suggest a Work map review order
   (`DistributionProfile`; [guide](guides/distribution-profiles.md)). A
   **distribution manifest** is a designed plugin package. It pins plugins and
   keys, and sets defaults, setup, branding and policy for a Station. Its

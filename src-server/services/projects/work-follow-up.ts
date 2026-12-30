@@ -14,6 +14,7 @@ import {
   type WorkSource,
   workSignal,
 } from '@kontourai/station-contracts/work-follow-up';
+import type { WorkReviewSelection } from '@kontourai/station-contracts/work-review';
 import { acquireFileMutationLockAsync } from '@kontourai/station-shared/lifecycle-events';
 import { z } from 'zod/v3';
 import { JsonFileStore } from '../infra/json-store.js';
@@ -155,6 +156,7 @@ export class WorkFollowUp {
   constructor(
     private readonly deps: {
       home: string;
+      reviewSelection?(): WorkReviewSelection | null;
       enabled(): boolean;
       owner(request: Request): boolean;
       inputs(request?: Request, extra?: string): WorkInputs;
@@ -211,6 +213,10 @@ export class WorkFollowUp {
     } finally {
       await release();
     }
+  }
+  reviewSelection(request: Request) {
+    if (!this.allowed(request)) throw new WorkEditError('accessChanged');
+    return this.deps.reviewSelection?.() ?? null;
   }
   async workFacts(request: Request, projectId: string, query: WorkFactsQuery) {
     if (!this.allowed(request)) throw new WorkEditError('accessChanged');

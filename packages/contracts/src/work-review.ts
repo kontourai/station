@@ -3,6 +3,16 @@ import type { ProjectWorkFacts, ProjectWorkTask } from './work-follow-up.js';
 
 type Order = ReviewDefaultsV1['order'];
 
+/** Attribution and order only. A profile offer carries no work data or authority. */
+export interface WorkReviewSelection {
+  name: string;
+  author: string;
+  version: string;
+  question: string;
+  packageDigest: string;
+  order: Order;
+}
+
 function waitingChats(task: ProjectWorkTask) {
   const link =
     task.blocker?.kind === 'pull-request-checks'

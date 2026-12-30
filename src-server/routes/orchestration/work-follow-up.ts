@@ -52,6 +52,12 @@ export function createWorkFollowUpRoutes(work: WorkFollowUp) {
         ),
   );
   app.get('/', async (c) => {
+    if (c.req.query('projection') === 'review-selection') {
+      const data = work.reviewSelection(c.req.raw);
+      if (!work.allowed(c.req.raw))
+        return c.json({ success: false, error: 'Access changed.' }, 403);
+      return c.json({ success: true, data });
+    }
     if (c.req.query('projection') === 'work-facts') {
       const projectId = c.req.query('projectId');
       const query = workFactsQuery(c.req.query());

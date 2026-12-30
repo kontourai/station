@@ -16,8 +16,11 @@ import {
 import { z } from 'zod';
 import { parseAgentPluginManifest } from './agent-plugin-manifest.js';
 import { validateStationExtension } from './agent-plugin-validators.generated.mjs';
-import { computePluginTreeDigest } from './plugin-tree-digest.js';
-import { readBoundedRegularFileSync } from './regular-file.js';
+import {
+  computePluginTreeDigest,
+  manifestOnlyPluginDigest,
+} from './plugin-tree-digest.js';
+import { readBoundedRegularBytesSync } from './regular-file.js';
 
 const reference = z
   .string()
@@ -40,12 +43,12 @@ const bindingSchema = z.strictObject({
 });
 
 function read(root: string, path: string) {
-  const text = readBoundedRegularFileSync(join(root, path), 64 * 1024);
-  if (text === null)
+  const bytes = readBoundedRegularBytesSync(join(root, path), 64 * 1024);
+  if (bytes === null)
     throw new Error(
       `Missing or invalid review contribution ${path} (expected regular file up to 64 KiB)`,
     );
-  return text;
+  return bytes;
 }
 
 // A no-code review has a closed file set. In particular never follow a Skill
@@ -81,7 +84,7 @@ function readSkills(root: string, review: PluginReviewV1) {
   return review.skills.map(({ name }) => {
     const path = `skills/${name}/SKILL.md`;
     checkDirectory(root, `skills/${name}`, [], ['SKILL.md']);
-    const text = read(root, path);
+    const text = read(root, path).toString('utf8');
     const errors = validateSkillContent(text);
     if (errors.length) throw new Error(`${path}: ${errors.join('; ')}`);
     if (frontmatterToProperties(parseFrontmatter(text).metadata).name !== name)
@@ -167,7 +170,8 @@ function bind(review: PluginReviewV1, packageDigest: string, input: unknown) {
 /** Local inspection only. No plugin import, install, Agent selection write or host request. */
 export function inspectPluginReview(directory: string, local?: unknown) {
   const root = realpathSync(directory);
-  const candidate: unknown = JSON.parse(read(root, 'plugin.json'));
+  const bytes = read(root, 'plugin.json');
+  const candidate: unknown = JSON.parse(bytes.toString('utf8'));
   const parsed = parseAgentPluginManifest(candidate, (report) => {
     throw new Error(report.message);
   });
@@ -185,7 +189,9 @@ export function inspectPluginReview(directory: string, local?: unknown) {
     );
   validateReferences(review, review.defaults);
   const skills = readSkills(root, review);
-  const packageDigest = computePluginTreeDigest(root);
+  const packageDigest = skills.length
+    ? computePluginTreeDigest(root)
+    : manifestOnlyPluginDigest(bytes);
   if (!packageDigest) throw new Error('Unable to identify review package');
   const binding =
     local === undefined ? undefined : bind(review, packageDigest, local);

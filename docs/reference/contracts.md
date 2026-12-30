@@ -705,6 +705,13 @@ view of local evidence. An observed merge, a completed Task and acceptance of a
 particular revision are independent. The projection grants no access, publishes
 no transcript, and cannot assign, execute or accept work.
 
+[WorkReviewSelection](../../packages/contracts/src/work-review.ts) is an
+optional offer separate from work facts. It contains the package name,
+author, version, question, package digest and order. The
+[profile](../../packages/contracts/src/distribution.ts) pins the source
+(`bundled` or `local`), name and digest. A changed offer cannot invalidate
+a work cursor or authorize analysis.
+
 ### Project work facts
 
 `ProjectWorkFacts` in the same subpath describes one Project and audience.

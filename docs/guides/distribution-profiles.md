@@ -22,6 +22,75 @@ current installation readiness. It does not fetch a registry to render them.
 `minimal` includes no catalog sources, so it intentionally
 exposes no layout entries until an administrator supplies a profile.
 
+## Offer a review order
+
+With **Work map** enabled in Feature previews on a personal Station,
+the owner can read a suggested order for blocked Tasks. The standard profile
+pins [What can I unblock?](../../examples/registry/reviews/unblock/plugin.json)
+by package digest. Minimal and profiles without a `review` offer nothing.
+The [selection reader](../reference/sdk.md#work-review-selection) reads
+only when called. Turning off the preview closes the read. Selecting an
+order never installs a plugin, assigns an Agent or grants access.
+
+### Inspect, replace or remove the suggestion
+
+From a checkout with the review CLI, inspect both examples offline.
+
+```sh
+station plugin review examples/registry/reviews/unblock
+station plugin review examples/unblock-review/oldest-first
+```
+
+1. Copy either folder into `reviews/<name>` under your Station home. Keep
+   the original outside the copy. The [oldest-first example](../../examples/unblock-review/oldest-first/plugin.json)
+   works without code, a Project checkout or a provider. To edit it, change
+   `review.defaults.order` under `extensions["io.kontourai.station"]` to
+   `downstream-impact` or `oldest-first`. Keep attribution and revise the
+   version when sharing a change. Match the folder to the manifest name.
+2. Run `station plugin review <copied-folder>`. Check the question, order
+   and source. The offer accepts only `plugin.json` with an empty Skills
+   list and null roles, view and routine. For a separate local reviewer,
+   see [Agent bindings](../reference/agent-plugins.md#preview-a-local-binding).
+   A role binding has no effect on this read.
+3. Add the following `review` field to your [inline profile](#organization-profiles).
+   Keep your layout sources and policies. This pin matches the unchanged
+   oldest-first example. For edited bytes, use the `source.packageDigest`
+   from the inspection. Restart Station after changing the profile.
+
+```json
+{
+  "review": {
+    "source": "local",
+    "name": "oldest-first",
+    "packageDigest": "sha256:64d3fe94aac787b1ef4cb442bddfe2a10a7618cec9260387cc9c33f92d1149c4"
+  }
+}
+```
+
+Remove just `review` to keep the rest of the profile. Restore the previous
+pin and the exact reviewed bytes to bring it back. For the packaged version,
+`source: "bundled"` resolves under `examples/registry/reviews` in the install
+root. See the [standard pin](../../packages/contracts/src/distribution.ts).
+A changed, missing or incompatible source returns no offer. The reader
+never downloads a replacement, switches to a namesake or edits a local copy.
+The [fallback catalog](../../examples/registry/default.json) remains a source
+of teaching examples. It does not select a review.
+
+### What the package controls
+
+| Choice | Earlier owner | With a profile offer |
+| --- | --- | --- |
+| Question and priority | The person supplied a [review package](../../examples/unblock-review/package/plugin.json) and chose an order. | The selected author supplies a question and suggested order. An explicit personal choice takes precedence. |
+| What counts as impact or waiting | [Work comparison](../../packages/contracts/src/work-review.ts) | Same comparison over one authorized observation. Impact counts readable chats waiting on a linked change. Age uses the recorded block time. Unknowns stay unranked. |
+| Roles, prompts, stages and escalation | The [Project coordinator](../../src-server/services/projects/project-room-coordinator.ts) routes requests. [Starter work](../../src-server/services/starter-work/starter-registry.ts) can open a review receipt. | Neither runs for a suggestion. The question is display text. No specialist, automatic stage, reminder or escalation is selected. |
+| Evidence and approvals | [Project work facts](../reference/api.md#read-project-work-facts) and the existing Task and approval routes | Same caller scope and navigation checks. No new evidence requests, verdicts or approvals. |
+| Presentation | The [Review board template](../../src-ui/src/views/personal-board/board-templates.ts) arranges personal work. | The order carries no view. A client can render the same result again without re-ranking or calling a model. |
+
+The [route tests](../../src-server/routes/orchestration/__tests__/work-follow-up.test.ts)
+cover profile selection, the disabled preview, removal, replacement and
+two orders over fixture evidence. They do not qualify chat entry, managed
+installation, a saved view or a packaged desktop launch.
+
 ## Organization profiles
 
 An organization may provide an inline `distributionProfile` in Station's app

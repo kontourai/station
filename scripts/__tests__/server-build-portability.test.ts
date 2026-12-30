@@ -2380,6 +2380,13 @@ describe('bundled registry distribution', () => {
     mkdirSync(join(root, 'examples/registry/integrations/tool'), {
       recursive: true,
     });
+    mkdirSync(join(root, 'examples/registry/reviews/sample'), {
+      recursive: true,
+    });
+    writeFileSync(
+      join(root, 'examples/registry/reviews/sample/plugin.json'),
+      '{"name":"sample"}',
+    );
     mkdirSync(join(root, 'examples/rounds/skills/rounds'), { recursive: true });
     writeFileSync(
       join(root, 'examples/registry/default.json'),
@@ -2453,6 +2460,12 @@ describe('bundled registry distribution', () => {
     expect(
       readFileSync(join(outputRoot, 'examples/registry/kontour.json'), 'utf8'),
     ).toBe(readFileSync(join(root, 'examples/registry/kontour.json'), 'utf8'));
+    expect(
+      readFileSync(
+        join(outputRoot, 'examples/registry/reviews/sample/plugin.json'),
+        'utf8',
+      ),
+    ).toBe('{"name":"sample"}');
     expect(existsSync(join(outputRoot, 'examples/external'))).toBe(false);
     expect(
       existsSync(join(outputRoot, 'examples/rounds/private-untracked.txt')),

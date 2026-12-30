@@ -292,6 +292,7 @@ function logInvalidPlugin(pluginName: string, error: unknown): void {
 function cloneProfile(profile: DistributionProfile): DistributionProfile {
   return {
     ...profile,
+    ...(profile.review && { review: { ...profile.review } }),
     registrySources: profile.registrySources.map((source) => ({ ...source })),
     itemPolicies: Object.fromEntries(
       Object.entries(profile.itemPolicies ?? {}).map(([id, policy]) => [
