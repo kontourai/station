@@ -19,14 +19,14 @@ These observations describe the fresh install reviewed on 2026-11-21. See the [e
 
 - An App is something you add that has a screen and can bring agents, prompts, skills and knowledge with it. It is the word people see.
 - An app's screen is a Layout rendered by Station: its tabs are each a plugin component, a built-in component or a sandboxed MCP view. A layout you own sits in the sidebar as an Apps row.
-- A View is the same app's screen added to a project, scoped to that project. A Pane is one piece inside a view or app, or beside chat.
+- A Project view scopes an app's screen to that Project. A Pane is one piece inside a view or app, or beside chat.
 - Plugin is the packaging and developer word (plugin.json, station plugin create, the CLI, developer docs). A plugin can contain an app, or only skills, agents or tool requirements, which are found where they are used.
-- An arranged app is an app you make with chat from the six ready-made sections. It is today's Board, renamed, and Daily brief is the default one.
+- A saved view keeps a personal arrangement of existing work. The [Personal Boards decision](../decisions/personal-boards.md) supersedes the arranged-app rename and the Daily brief default in #5465.
 - The sidebar Apps section lists installed apps, each with its own icon and a count when something needs you, with Discover as the last row.
 - Apps has Discover, Library and Updates as tabs. Library and Updates are reachable from Discover or the row menu's About.
 - Discover filters by what an app works with (Tasks, Chats and agents, Knowledge, Files and code, Pull requests), where it opens, and where it is from. Skills and tool servers stay in their own in-place browsers.
 - The install review shows Where it goes, what it uses from Station, and an honest "runs as you" warning. Every agent action an app takes runs as a normal chat you can follow and approve.
-- Making your own has two honest paths: build an arranged app with chat, or start a custom app with the plugin command and install it from a folder.
+- Save a useful result as a view, or build a custom app with the plugin command and install it from a folder.
 
 ## Before and after
 
@@ -35,7 +35,7 @@ These observations describe the fresh install reviewed on 2026-11-21. See the [e
 | Find and install a custom-UI app | 7+ (Cmd-K "registry", Plugins tab, item, Install, preview, Install, then Project › Add layout). Never in your sidebar. | 4 (Discover, card, Review, Add), and it is in the sidebar |
 | Open an installed app | 3 (Project, layout switcher, layout) | 1 (sidebar row) |
 | Put an app in a project | 4 (Project, Open workspace, Add layout, choose) | 3 (Project, +, app) |
-| Make your own page | 4+ (sidebar +, name, Edit Board, sections) | 3 (Make one with chat, describe, Add to my apps) |
+| Make your own page | 4+ (sidebar +, name, Edit Board, sections) | Start from a result in chat and optionally save a private view (#7159) |
 | Turn an app off | 3 (Plugins, item, Disable, from Cmd-K) | 2 (row menu, Turn off) |
 
 ## Screens
@@ -66,7 +66,7 @@ On a phone: The same list in one column.
 3. **Trust is honest. In-process apps say "Runs in Station's window", and only an app with no screen code of its own, whose views are MCP tool UIs, says Sandboxed.** The trust tier does not change how an app renders yet. _(copy; slice 1.4)_
 4. **Skills and tool servers stay in their own in-place browsers (Skills › Browse, Customize › Tools).** Skills and tool servers are browsed where they are used, so each kind of thing has one catalogue. _(layout; slice 1.4)_
 5. **An app shows "Added" only when it is installed, with Manage (in Library) and Remove; one not installed shows "Review".** There is no pre-added set: a fresh install has no apps (`apps-01` change 1). _(layout; slice 1.4)_
-6. **The cards are the catalogue's real entries, named as the catalogue names them.** Invented examples are not listed, and Daily brief, an arranged app, is not a catalogue entry. _(copy; slice 1.4)_
+6. **The cards are the catalogue's real entries, named as the catalogue names them.** Omit invented examples and personal views. _(copy; slice 1.4)_
 
 ### `apps-04` App detail (Enterprise)
 
@@ -120,15 +120,15 @@ On a phone: The same screen in one column.
 On a phone: The same view in one column.
 
 1. **Knowledge Docs as a view tab in Notes API, with its own sub-tabs (Library, Ask, Sources) and its real pane action "Summarize selected documents".** _(layout; slice 3.9)_
-2. **The "+" menu: Views in Notes API, "Add one of your apps", then "Find apps with a project view".** Daily brief reads "Not for projects". Project settings shows the originating app and scope on each view row. It matches the Add view menu in Projects. _(layout; slice 3.9)_
+2. **The "+" menu: Views in Notes API, "Add one of your apps", then "Find apps with a project view".** Only eligible apps offer a Project view. Project settings shows the originating app and scope on each view row. It matches the Add view menu in Projects. _(layout; slice 3.9)_
 3. **Project layouts and plugin layouts in projects exist today, so picking from "your apps" is a regroup.** _(layout; slice 3.9)_
 
 ### `apps-10` Make your own app
 
 On a phone: The same screen in one column.
 
-1. **"Build with chat": the step line reads "Drafted a page from ready-made sections", then Add to my apps, Preview or Discard.** The proposal uses 5 sections of the six ready-made kinds: tasks, attention, recent work, projects, note and links. This exists today. _(layout; slice 5.12)_
-2. **A chart or a paging button is not possible with sections, and the agent says so, naming the six kinds.** Today's boards have six closed section kinds. _(copy; slice 5.12)_
+1. **Start with an answer in chat.** Let the person inspect the result and optionally save a private view. #7159 owns this interaction. Remove the separate Board entry at the #7162 cutover. _(slice 5.12 coordination)_
+2. **Explain missing capabilities.** Offer an ordinary list and source links if an optional chart is unavailable. Keep personal settings for recovery. _(slice 5.12 coordination with #7159)_
 3. **"Start a custom app": run the plugin create command with the layout template, then Apps › ⋯ › Install from a folder.** The command and the install from a folder exist. "Start it as a project" is new UI only: the agent runs the command inside a new project. _(new screen state; slice 5.12)_
 
 ### `apps-11` Library
@@ -152,7 +152,7 @@ On a phone: The same transcript with a bottom sheet for the review.
 | Feature | Call | Reason |
 | --- | --- | --- |
 | Sidebar "Apps" section | Keep | Keeps the name. It lists installed apps plus Discover. |
-| Today's fixed Boards | Simplify | Kept as one built-in app kind, "arranged apps", made with chat or the section editor. Daily brief is the default one. "+ New Board" becomes "Make one with chat". |
+| Today's fixed Boards | Retire | Keep personal Layout ownership, app tabs and recoverable work. #7162 owns the cutover. |
 | Apps library (preview) | Remove | Apps › Library replaces it. |
 | Plugins as a destination | Remove | Replaced by Apps (Discover, Library, Updates). "Plugin" stays the packaging word. |
 | Registry tab: Plugins | Simplify | Becomes Apps › Discover. |
@@ -170,7 +170,7 @@ On a phone: The same transcript with a bottom sheet for the review.
 | Custom React screen | copy | Exists today (layout tabs, in-process). No change. |
 | App in your sidebar | new screen state | Planned for v1. The renderer, storage and clone routes exist with no UI, so it needs new UI and a small API client. |
 | App as a project view | copy | Exists today (project layouts). Relabel. |
-| Arranged app (today's Board) | copy | Exists today. Rename only. |
+| Saved view | new screen state | Optional save from an existing result, subject to #7159 proof. |
 | Discover, Library and Updates | layout | Plugins and Registry exist. A regroup plus routing. |
 | Facets "Works with" and "Opens as" | server work | Derived from each catalogue entry's manifest when the catalogue is listed. |
 | App badge or attention item | server work | Planned after v1. New server data and an SDK hook. |
@@ -187,7 +187,7 @@ On a phone: The same transcript with a bottom sheet for the review.
 ## Decisions taken during design
 
 - Considered: keeping the fixed-template Boards and hiding Layouts and the Apps library. Chosen: apps as custom screens on Station's core, at the owner's request. Apps is now the word people see, and plugin is the packaging word.
-- Today's boards stay as one built-in kind of app, made with chat from six fixed section kinds.
+- The original plan kept the six sections as a built-in app. #7155 supersedes that choice because the sections cannot express the combined review.
 - No Pin in an app's row menu: every installed app is already in the sidebar.
 - Library and Updates are tabs beside Discover.
 - Apps from sources other than Station are not in the first release. App code runs inside Station's window with your access today, and nothing yet limits it to the permissions it declared.
