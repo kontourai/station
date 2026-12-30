@@ -677,8 +677,14 @@ function SharingControls({
   const locked = view.source === 'deployment';
   const active = activeChoice(view);
   const choice = confirmation?.choice ?? restarting?.choice ?? draft ?? active;
-  const busy =
-    !!confirmation || !!restarting || committing || reviewing || submitting;
+  const canRestart = view.restart === 'supervised';
+  const controlsDisabled =
+    !canRestart ||
+    !!confirmation ||
+    !!restarting ||
+    committing ||
+    reviewing ||
+    submitting;
   const selectable = view.origins.filter((option) => !option.unavailable);
   // This computer's own address helps nobody invited, so it is preselected
   // only when the operator stored it.
@@ -696,7 +702,6 @@ function SharingControls({
     reachable[0]?.origin ??
     '';
   const changed = !sameChoice(choice, active);
-  const canRestart = view.restart === 'supervised';
   const restartUnavailable = native
     ? RESTART_UNAVAILABLE_IN_APP
     : RESTART_UNAVAILABLE;
@@ -756,13 +761,18 @@ function SharingControls({
           <PageRow
             title={title}
             // The reason stands on the row, before anything can be filled in.
-            description={canRestart ? INVITATION : restartUnavailable}
+            description={
+              <span id={nameId}>
+                {canRestart ? INVITATION : restartUnavailable}
+              </span>
+            }
             status={statusBadge}
             control={
               <Toggle
                 checked={choice.enabled}
-                disabled={busy || !canRestart}
-                label={canRestart ? title : `${title}. ${restartUnavailable}`}
+                disabled={controlsDisabled}
+                label={title}
+                describedBy={nameId}
                 onChange={(enabled) =>
                   setDraft(
                     enabled
@@ -774,7 +784,10 @@ function SharingControls({
             }
           />
           {choice.enabled && (
-            <fieldset className="account-sharing__origins" disabled={busy}>
+            <fieldset
+              className="account-sharing__origins"
+              disabled={controlsDisabled}
+            >
               <legend>Sign-in address</legend>
               {view.origins.map((option) => (
                 <label

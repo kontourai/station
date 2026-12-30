@@ -157,17 +157,34 @@ describe('useSectionNavigation', () => {
   test('the page list opens at its top, and Back returns to its place', async () => {
     window.history.replaceState({}, '', '/customize/knowledge');
     shell.openAt.mockClear();
-    const { result, unmount } = renderHook(() =>
-      useSectionNavigation(sections, 'models'),
-    );
-    expect(shell.openAt.mock.calls).toEqual([[0]]);
-    shell.at = 240;
-    act(() => result.current.navigateToSection('knowledge'));
-    act(() => window.history.back());
-    await waitFor(() => expect(shell.at).toBe(240));
-    expect(result.current.hasSection).toBe(false);
-    unmount();
-    shell.at = 0;
+    const target = document.createElement('section');
+    target.id = 'section-knowledge';
+    target.tabIndex = -1;
+    document.body.append(target);
+    try {
+      const { result, unmount } = renderHook(() =>
+        useSectionNavigation(sections, 'models'),
+      );
+      expect(shell.openAt.mock.calls).toEqual([[0]]);
+      shell.at = 240;
+      act(() => result.current.navigateToSection('knowledge'));
+      // The section opens only once its target exists. Leave the list's
+      // offset before checking that Back actually restores it.
+      expect(result.current.hasSection).toBe(true);
+      expect(document.activeElement).toBe(target);
+      expect(shell.at).toBe(0);
+
+      act(() => window.history.back());
+      await waitFor(() => {
+        expect(window.location.search).toBe('');
+        expect(result.current.hasSection).toBe(false);
+        expect(shell.at).toBe(240);
+      });
+      unmount();
+    } finally {
+      target.remove();
+      shell.at = 0;
+    }
   });
 
   test('a link to one field leaves the scrolling to that field', async () => {

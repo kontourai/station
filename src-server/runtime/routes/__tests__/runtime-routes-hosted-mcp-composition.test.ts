@@ -11,7 +11,7 @@ import {
   tenantId,
 } from '@kontourai/station-contracts/tenancy';
 import { Hono } from 'hono';
-import { afterEach, describe, expect, test, vi } from 'vitest';
+import { afterEach, describe, expect, onTestFinished, test, vi } from 'vitest';
 import { bindOperatorPrincipal } from '../../../__test-utils__/operator-principal.js';
 import { readStreamUntil } from '../../../__test-utils__/sse-helpers.js';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
@@ -26,6 +26,7 @@ import {
   setRuntimeAuthenticatedRequestPrincipal,
 } from '../../../security/runtime-request-security.js';
 import { ApprovalRegistry } from '../../../services/approvals/approval-registry.js';
+import { LaunchabilityRevision } from '../../../services/connections/launchability-revision.js';
 import { FeaturePreviewRegistry } from '../../../services/feature-previews/feature-preview-registry.js';
 import { LOCAL_OPERATOR_PRINCIPAL_ID } from '../../../services/identity/principal-resolver.js';
 import {
@@ -437,7 +438,10 @@ describe('configureRuntimeRoutes hosted station-control MCP composition', () => 
         runtimeContext(app, home, {
           featurePreviews: previews,
           localV1GatewayPreview,
-          providerService: { listProviderConnections: () => [] },
+          providerService: Object.assign(new LaunchabilityRevision(), {
+            listProviderConnections: () => [],
+          }),
+          connectionService: { endWith: onTestFinished },
           environmentSecurityService: {
             devicePairing: { environmentId: () => 'test-environment' },
             // A device of the owner's: one that is not known has ended.

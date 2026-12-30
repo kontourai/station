@@ -663,15 +663,35 @@ test.each([1440, 390])(
             ['picker-disabled', 'No edit access'],
             ['picker-empty', /Create an agent in Customize/],
             ['picker-success', /Added · Asks first/],
-            ['picker-failure', 'Still adding…'],
+            ['picker-failure', 'No answer yet'],
           ] as const) {
             await scene(name, detail);
             await button('Add to agent').click();
             if (name === 'picker-success' || name === 'picker-failure') {
-              await page
-                .getByRole('checkbox', { name: 'Report analyst' })
-                .check();
-              await button('Add to agents').click();
+              const picker = page.getByRole('dialog', {
+                name: 'Give it to agents',
+              });
+              const analyst = picker.getByRole('checkbox', {
+                name: 'Report analyst',
+              });
+              const submit = picker.getByRole('button', {
+                name: 'Add to agents',
+              });
+              await analyst.check();
+              await submit.click();
+              if (name === 'picker-failure') {
+                // A 503 leaves the outcome unknown. Keep the selection and
+                // prevent a second submission while Station checks the result.
+                await picker
+                  .getByRole('status')
+                  .getByText(status, { exact: true })
+                  .waitFor();
+                expect(await analyst.isChecked()).toBe(true);
+                expect(await analyst.isDisabled()).toBe(true);
+                expect(await submit.isDisabled()).toBe(true);
+                await capture(name);
+                continue;
+              }
             }
             if (name === 'picker-disabled') {
               const disabled = page.getByText('No edit access', {

@@ -361,7 +361,8 @@ function remoteRun(
   session?: ChildWorkSessionSource,
 ): ChildWorkRowModel['remote'] {
   const location = session?.delegation;
-  const kind = location?.environmentKind;
+  if (!location) return;
+  const kind = location.environmentKind;
   if (kind !== 'peer' && kind !== 'ssh') return;
   const name = location.environmentName?.trim();
   return name &&

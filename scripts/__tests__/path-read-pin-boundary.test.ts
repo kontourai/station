@@ -277,6 +277,11 @@ const UNREPORTED_PATH_READING_SUITES: readonly string[] = Object.freeze([
   'src-server/services/evidence/__tests__/console-bridge-service.test.ts',
   'src-server/services/orchestration/__tests__/event-store.test.ts',
   'src-server/services/orchestration/__tests__/orchestration-source-invariants.test.ts',
+  // Module URLs launch child fixtures. The file reads are confined to
+  // their temporary logs, interruption markers and plugin data (checked below).
+  'src-server/runtime/mcp/__tests__/tool-call-deadline.test.ts',
+  'src-server/services/plugins/__tests__/plugin-interrupted-change.routes.test.ts',
+  'src-server/services/plugins/__tests__/plugin-interrupted-change.test.ts',
   'src-server/services/plugins/__tests__/plugin-installation-restart.test.ts',
   'src-server/services/plugins/__tests__/plugin-installation.integration.test.ts',
   'src-server/services/projects/__tests__/task-graph-service.dispatch-claim.test.ts',
@@ -810,6 +815,10 @@ const DIRECTORY_WALKS_THAT_ARE_NOT_REPO_SCANS: Readonly<
     'counts entries in a linked worktree under the temporary repository fixture to verify the sizes response',
   'src-server/services/plugins/__tests__/example-manifest-fields.test.ts':
     'walks examples/; its examples/** edge selects it',
+  'src-server/services/plugins/__tests__/plugin-folder-change.test.ts':
+    'lists the temporary Git origin, plugin home and recovery copies created at each interruption',
+  'src-server/services/plugins/__tests__/plugin-interrupted-change.test.ts':
+    'lists the plugins in a tracked temporary home to simulate manual deletion after a crash',
   'src-server/services/projects/__tests__/plugin-publish-service.test.ts':
     TEMP_VIA_FIXTURE,
   // Its one readdir lists the request files beside f.workFile, which
@@ -1033,6 +1042,35 @@ describe('path-read pins are discovered', () => {
     // does not become a number people raise.
     expect(pins.length).toBeGreaterThan(40);
     expect(entries.length).toBeGreaterThan(20);
+  });
+
+  it('child process fixtures only read their own runtime files', () => {
+    const targets = (file: string) => {
+      const source = stripComments(readFileSync(join(ROOT, file), 'utf8'));
+      return [...source.matchAll(/\breadFile(?:Sync)?\s*\(/g)].map(
+        (call) =>
+          callArgument(source, call.index + call[0].length - 1).split(
+            /,\s*['"]utf8['"]/,
+          )[0],
+      );
+    };
+    expect(
+      targets('src-server/runtime/mcp/__tests__/tool-call-deadline.test.ts'),
+    ).toEqual(['record']);
+    const plugins = 'src-server/services/plugins/__tests__/';
+    expect(
+      targets(plugins + 'plugin-interrupted-change.routes.test.ts'),
+    ).toEqual([
+      "join(home, 'interrupted')",
+      'file',
+      'marker',
+      "join(folder(), 'mine.txt')",
+      'own()',
+    ]);
+    expect(targets(plugins + 'plugin-interrupted-change.test.ts')).toEqual([
+      "join(home, 'interrupted')",
+      ...Array(4).fill("join(f.data, 'state.txt')"),
+    ]);
   });
 
   it('names every suite whose path read the scanner cannot resolve', () => {

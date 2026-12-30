@@ -1367,9 +1367,10 @@
   margin: 0;
   font-size: var(--k-text-sm);
 }
-/* Reserve three facts during loading, with a wrapping first value. */
+/* Both the model and the project beside the timestamp can wrap. Reserve
+   their second lines before the status arrives so Advanced stays put. */
 .page-facts--measure {
-  grid-template-rows: 2lh 1lh 1lh;
+  grid-template-rows: 2lh 1lh 2lh;
 }
 
 @container (max-width: 26em) {

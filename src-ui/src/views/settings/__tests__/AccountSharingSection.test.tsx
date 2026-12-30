@@ -1539,7 +1539,8 @@ test('an unsupervised Station keeps the switch off and locked, and says how to s
   );
   mount();
   const toggle = await screen.findByRole('switch', {
-    name: /Project sharing with local accounts/,
+    name: 'Project sharing with local accounts',
+    description: /Station can’t restart itself here/,
   });
   expect(toggle).toHaveProperty('disabled', true);
   expect(toggle.getAttribute('aria-checked')).toBe('false');
@@ -1555,6 +1556,27 @@ test('an unsupervised Station keeps the switch off and locked, and says how to s
   expect(screen.getByText(/last change was rolled back/)).toBeTruthy();
 });
 
+test('an unsupervised Station keeps the active sign-in address read-only', async () => {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () => reply({ ...on, restart: 'unavailable' })),
+  );
+  mount();
+  const alternate = await screen.findByRole('radio', {
+    name: /localhost:3000/,
+  });
+  const active = screen.getByRole('radio', { name: new RegExp(OFFERED) });
+  expect(active).toHaveProperty('checked', true);
+  expect(alternate.matches(':disabled')).toBe(true);
+  act(() => {
+    alternate.click();
+  });
+  expect(active).toHaveProperty('checked', true);
+  expect(alternate).toHaveProperty('checked', false);
+  expect(screen.queryByText('Unsaved')).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Review change' })).toBeNull();
+});
+
 test('inside the app, the locked switch says sharing is not possible there yet', async () => {
   review.mode.mockReturnValue('native');
   vi.stubGlobal(
@@ -1563,7 +1585,8 @@ test('inside the app, the locked switch says sharing is not possible there yet',
   );
   mount();
   const toggle = await screen.findByRole('switch', {
-    name: /Project sharing with local accounts/,
+    name: 'Project sharing with local accounts',
+    description: /Not possible in the app yet/,
   });
   expect(toggle).toHaveProperty('disabled', true);
   // The app has no `station` command, so the reader is not sent to one.
