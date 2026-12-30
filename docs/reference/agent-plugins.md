@@ -191,8 +191,8 @@ test live work access, create a saved view or update an assignment.
 The [transfer command](../../packages/cli/src/commands/plugin-share.ts)
 builds another ordinary Agent Plugin. The [copy plan](../../packages/cli/src/commands/review-copy.ts)
 includes the name, version, author name, supplied license, title for a whole
-definition, question, selected
-defaults, optional setup prompts and selected Skill declarations and text.
+definition, question, selected defaults, optional setup prompts and selected
+Skill declarations and text.
 It rebuilds Skill frontmatter with just name, description, license and
 compatibility. The copy omits tool preferences, metadata, repository links,
 contact fields, attachments and local binding records. A view references
@@ -219,6 +219,10 @@ matching staged bytes, zero permissions and no additional plugins. The
 [installer](../../packages/cli/src/commands/install.ts) sends the expected
 installation and consent through the ordinary plugin transaction. Station
 owns the installation generation, data scope, recovery and withdrawal.
+The [managed transaction](../../src-server/services/plugins/plugin-install-transaction.ts)
+also checks the closed package on ordinary installs. Updates cannot remove
+the review marker or change its ID. Remove the review and inspect the
+replacement separately before installing a package with ordinary Skills.
 The [transfer tests](../../packages/cli/src/__tests__/plugin-share.test.ts)
 cover selection and confirmation. The [managed route tests](../../src-server/routes/plugins/__tests__/plugin-review-transfer.test.ts)
 exercise discovery, interrupted changes and removal in isolated homes.

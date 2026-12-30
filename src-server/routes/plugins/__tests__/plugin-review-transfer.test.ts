@@ -169,7 +169,38 @@ test('managed review install, invalid manifest, changed bytes and removal never 
   const invalid = JSON.parse(original);
   invalid.extensions['io.kontourai.station'].review.defaults.order = 'unknown';
   writeFileSync(join(a.source, 'plugin.json'), JSON.stringify(invalid));
-  expect((await a.preview()).inertReviewId).toBeUndefined();
+  const refused = await a.post('/preview', { source: a.source });
+  expect(refused.status).toBe(400);
+  expect(await refused.json()).toMatchObject({
+    valid: false,
+    error: expect.stringContaining('Invalid no-code review'),
+  });
+});
+
+test('ordinary managed update cannot turn a review into inherited Skills even with approval for the new bytes', async () => {
+  const a = station();
+  await a.install();
+  const before = a.current();
+  const path = join(a.source, 'plugin.json');
+  const manifest = JSON.parse(readFileSync(path, 'utf8'));
+  delete manifest.extensions['io.kontourai.station'].review;
+  writeFileSync(path, JSON.stringify(manifest));
+  const preview = await a.preview();
+  expect(preview.inertReviewId).toBeUndefined();
+  const attempt = await a.post('/install', {
+    source: a.source,
+    expectedInstallation: preview.installationRevision,
+    consent: {
+      permissions: [],
+      dependencies: [],
+      contentDigest: preview.contentDigest,
+      grantRevision: preview.grantRevision,
+    },
+  });
+  expect(attempt.ok).toBe(false);
+  expect(await attempt.text()).toMatch(/cannot remove or replace the review/);
+  expect(a.current()).toEqual(before);
+  expect(await a.inherited()).toEqual(['local-control']);
 });
 
 test('managed updates protect two Stations, reject stale approvals, compensate interruption and restore prior bytes without reviving grants', async () => {

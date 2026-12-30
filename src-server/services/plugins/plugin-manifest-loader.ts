@@ -105,6 +105,8 @@ type PluginManifestFormat = 'legacy' | 'agent-plugin-1.0';
 interface PluginManifestWithFormat {
   manifest: PluginManifest;
   format: PluginManifestFormat;
+  /** Preserve the discovery boundary even if the extension failed validation. */
+  reviewDeclared?: true;
   stationExtension?: {
     status: 'validated' | 'disabled';
     reason?: string;
@@ -170,7 +172,13 @@ export function parsePluginManifestDocumentWithFormat(
   }
   const agentPlugin = readAgentPluginManifest(raw, manifestPath);
   return agentPlugin
-    ? { ...agentPlugin, format: 'agent-plugin-1.0' }
+    ? {
+        ...agentPlugin,
+        format: 'agent-plugin-1.0',
+        ...(extensionTelemetry && Object.hasOwn(extensionTelemetry, 'review')
+          ? { reviewDeclared: true as const }
+          : {}),
+      }
     : { manifest: parsePluginManifest(raw, manifestPath), format: 'legacy' };
 }
 

@@ -39,6 +39,7 @@ import {
 } from '@kontourai/station-contracts/plugin';
 import type { ServerEventName } from '@kontourai/station-contracts/runtime-events';
 import { INVALID_TOOL_SERVER_CONFIGURATION } from '@kontourai/station-contracts/tool-server-arguments';
+import { inspectPluginReview } from '@kontourai/station-shared/agent-plugin-review';
 import { acquireFileMutationLockAsync } from '@kontourai/station-shared/lifecycle-events';
 import { copyPluginIntegrations } from '@kontourai/station-shared/parsers';
 import {
@@ -212,6 +213,7 @@ import { readUntrustedPluginManifestSyncWithFormat } from './plugin-manifest-bou
 import {
   readPluginManifestFile,
   readPluginManifestFileSync,
+  readPluginManifestFileWithFormat,
 } from './plugin-manifest-loader.js';
 import {
   type CapturedPluginPermissionArtifact,
@@ -3290,10 +3292,18 @@ async function readManifestForRemoval(
   installedName: string,
   agentsDir: string,
   logger: Logger,
-): Promise<{ manifest: PluginManifest; refused: boolean }> {
+): Promise<{
+  manifest: PluginManifest;
+  refused: boolean;
+  reviewDeclared?: true;
+  reviewId?: string;
+}> {
   try {
+    const read = await readPluginManifestFileWithFormat(manifestPath);
     return {
-      manifest: await readPluginManifestFile(manifestPath),
+      manifest: read.manifest,
+      reviewDeclared: read.reviewDeclared,
+      reviewId: read.stationExtension?.reviewId,
       refused: false,
     };
   } catch (error) {
@@ -3871,8 +3881,13 @@ async function installPluginFromSourceUnderContext(
   try {
     // The staged source is untrusted: install refuses exactly the manifests
     // preview refuses (#2342), through the same bounded reader.
-    const { manifest, format: manifestFormat } =
-      readUntrustedPluginManifestSyncWithFormat(join(tempDir, 'plugin.json'));
+    const staged = readUntrustedPluginManifestSyncWithFormat(
+      join(tempDir, 'plugin.json'),
+    );
+    const { manifest, format: manifestFormat } = staged;
+    // Managed installs receive a normalized build manifest, so the author
+    // build's closed-file check would otherwise be skipped.
+    if (staged.reviewDeclared) inspectPluginReview(tempDir);
     const isAgentPlugin = manifestFormat === 'agent-plugin-1.0';
     const pluginName = manifest.name || tempName;
     if (
@@ -4452,6 +4467,17 @@ async function installPluginFromSourceUnderContext(
             logger,
           )
         : null;
+    // Dropping a review marker would expose its Skills to every Agent
+    // inheriting the catalog. This also covers ordinary publisher updates.
+    if (
+      existing?.reviewDeclared &&
+      (!staged.stationExtension?.reviewId ||
+        (existing.reviewId &&
+          existing.reviewId !== staged.stationExtension.reviewId))
+    )
+      throw new Error(
+        'An update cannot remove or replace the review identity. Remove this review before installing a different plugin.',
+      );
     const existingManifest = existing?.manifest ?? null;
     // Neither may run again unless this install succeeds.
     const priorOff = priorInterrupted || existing?.refused === true;
