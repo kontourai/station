@@ -40,6 +40,7 @@ Numbered ADRs under `docs/adr/` are frozen history and are not listed here.
 | [rc-promotion-provenance](./rc-promotion-provenance.md) | current | Release-candidate archive identity and producer provenance |
 | [registry-sources-detected-by-structure](./registry-sources-detected-by-structure.md) | current | A registry source is a location; what it provides is detected from the structure of its content |
 | [remote-task-engines](./remote-task-engines.md) | current | Drive cloud-hosted coding agents through one remote task engine abstraction |
+| [removable-station-defaults](./removable-station-defaults.md) | current | Station keeps work accessible when someone removes a distribution's defaults |
 | [revision-evidence-freeze-policy](./revision-evidence-freeze-policy.md) | current | Freeze Task room revision evidence only when a consumer references it |
 | [tailscale-serve-own-origin](./tailscale-serve-own-origin.md) | current | A Station trusts its own daemon-attested Tailscale Serve HTTPS origin without ALLOWED_ORIGINS |
 | [task-owned-pull-requests](./task-owned-pull-requests.md) | current | A Task that keeps a pull request watches it until it lands; merging stays with the person |

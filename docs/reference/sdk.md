@@ -721,6 +721,16 @@ policy and personal account connection remain distinct operations. See the
 
 ## Agent development entry
 
+**Template API change.** The SDK removed `useAgentTemplatesQuery` and
+`AgentTemplate` along with the Coding Assistant, Research Agent and Chat
+presets. For saved templates, use `useTemplatesQuery('agent')`. The
+[template route](../../src-server/routes/agents/templates.ts) matches
+`GET /api/templates?type=agent` against the stored type exactly. It returns
+an empty list when nothing matches. Omit `type` to list all stored templates.
+Read `name` and `config` from the [saved record](../../packages/contracts/src/layout.ts)
+instead of the former preset fields `label` and `form`. Existing Agents and
+conversations need no migration.
+
 `@kontourai/station-sdk/agent` is the React-free Agent authoring and execution
 entry. The SDK root and owning UI subpaths remain the plug-in UI surface;
 `/client` remains the broader React-free Station API entry. See
