@@ -1,6 +1,7 @@
 // Job names bind the reserved version. The attempt API supplies run, revision,
 // runner and step evidence even when a reusable call loses its outputs.
 import { appendFileSync, readFileSync } from 'node:fs';
+import { REVIEWED_RUNNERS } from './lib/ci-runners.mjs';
 import { invokedDirectly } from './lib/module-entry.mjs';
 import {
   jobsFromPages,
@@ -13,9 +14,9 @@ import {
 
 const native = '2 · Stage native builds / ';
 const portable = '3 · Portable server Nightly (dry run unless enabled) / ';
-const labels = new Map([
-  ['darwin-arm64', 'macos-15'],
-  ['darwin-x64', 'macos-15-intel'],
+const siliconRunners = new Set([
+  'macos-15',
+  ...Object.values(REVIEWED_RUNNERS['macos-15']),
 ]);
 
 function unassigned(job, label) {
@@ -94,7 +95,13 @@ export function recoveredIos(stage, code) {
 
 // The original five archives must all be accounted for. A successful sibling
 // never enters the replacement set. A second loss stops before assembly.
-function archives(seen, version, verify) {
+function archives(seen, version, verify, siliconRunner) {
+  if (!siliconRunners.has(siliconRunner))
+    throw new Error('Missing or unreviewed Apple silicon runner');
+  const labels = new Map([
+    ['darwin-arm64', siliconRunner],
+    ['darwin-x64', 'macos-15-intel'],
+  ]);
   const missing = [];
   for (const target of [
     'linux-x64',
@@ -160,7 +167,7 @@ export function allocation(jobs, plan, env) {
     env.VERSION !== portableNightlyVersion(marketingVersion, versionCode)
   )
     throw new Error('Wrong portable Nightly version or mode');
-  return archives(seen, env.VERSION, mode === 'verify');
+  return archives(seen, env.VERSION, mode === 'verify', env.SILICON_RUNNER);
 }
 
 if (invokedDirectly(import.meta.url)) {

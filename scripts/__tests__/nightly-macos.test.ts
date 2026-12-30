@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { load } from 'js-yaml';
 import { expect, it } from 'vitest';
+import { REVIEWED_RUNNERS, runnerSwitch } from '../lib/ci-runners.mjs';
 import { allocation } from '../nightly-build-allocation.mjs';
 import { inspectStage as inspect } from '../nightly-macos.mjs';
 import { createCohortPlan } from '../release-cohort.mjs';
@@ -483,7 +484,12 @@ const targets = [
   'darwin-x64',
 ];
 const version = planResult.outputs.version;
-const portableEnv = { ...env, MODE: 'archives', VERSION: version };
+const portableEnv = {
+  ...env,
+  MODE: 'archives',
+  VERSION: version,
+  SILICON_RUNNER: 'macos-15',
+};
 function archiveRow(target: string, replacement = false) {
   const caller = portable[replacement ? 'replace-archives' : 'archives'];
   const job =
@@ -498,6 +504,53 @@ function archiveRow(target: string, replacement = false) {
     labels: [target === 'darwin-x64' ? 'macos-15-intel' : 'macos-15'],
   };
 }
+it('matches the runner switch in both archive checks and both builds', () => {
+  const expected = runnerSwitch('macos-15');
+  for (const job of [archive.archive, archive['replace-arm64']]) {
+    expect(job.strategy).toMatchObject({
+      matrix: {
+        include: expect.arrayContaining([
+          { target: 'darwin-arm64', runner: expected, format: 'tar.gz' },
+        ]),
+      },
+    });
+  }
+  for (const id of ['check-archives', 'verify-archives']) {
+    expect(portable[id].steps.at(-1)).toMatchObject({
+      env: { SILICON_RUNNER: expected },
+    });
+  }
+});
+
+it.each(Object.values(REVIEWED_RUNNERS['macos-15']))(
+  'requires the selected %s label on both the lost archive and its replacement',
+  (runner) => {
+    const env = { ...portableEnv, SILICON_RUNNER: runner };
+    const rows = targets.map((target) => ({
+      ...archiveRow(target),
+      ...(target === 'darwin-arm64' ? { ...missed, labels: [runner] } : {}),
+    }));
+    expect(allocation(rows, plan, env)).toBe('darwin-arm64');
+    const replacement = {
+      ...archiveRow('darwin-arm64', true),
+      labels: [runner],
+    };
+    const verify = { ...env, MODE: 'verify' };
+    expect(allocation([...rows, replacement], plan, verify)).toBe(
+      'darwin-arm64',
+    );
+    expect(() => allocation(rows, plan, portableEnv)).toThrow();
+    expect(() =>
+      allocation([...rows, archiveRow('darwin-arm64', true)], plan, verify),
+    ).toThrow();
+    for (const label of ['', 'macos-15-intel', 'unknown']) {
+      expect(() =>
+        allocation(rows, plan, { ...env, SILICON_RUNNER: label }),
+      ).toThrow('Missing or unreviewed Apple silicon runner');
+    }
+  },
+);
+
 it.each([['darwin-x64'], ['darwin-arm64'], ['darwin-arm64,darwin-x64']])(
   'requests only %s and requires fresh smoke evidence before assembly',
   (missing) => {
