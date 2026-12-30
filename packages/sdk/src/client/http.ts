@@ -2211,7 +2211,8 @@ export async function consumeSseResponse(
   if (!response.body) throw new Error('SSE response body is unavailable');
   const reader = response.body.getReader();
   const decoder = new TextDecoder();
-  let buffer = '';
+  const fragments: string[] = [];
+  let carry = '';
   const cancelReader = () => {
     void reader.cancel().catch(() => {});
   };
@@ -2221,13 +2222,20 @@ export async function consumeSseResponse(
     while (!signal.aborted) {
       const chunk = await reader.read();
       stopWatchdog.touch();
-      buffer += decoder.decode(chunk.value, { stream: !chunk.done });
-      const frames = buffer.split(/\r?\n\r?\n/);
-      buffer = frames.pop() ?? '';
+      const text = carry + decoder.decode(chunk.value, { stream: !chunk.done });
+      const frames = text.split(/\r?\n\r?\n/);
+      const tail = frames.pop() ?? '';
       for (const frame of frames) {
-        const result = dispatchSseFrame(frame.split(/\r?\n/), onMessage);
+        fragments.push(frame);
+        const lines = fragments.join('').split(/\r?\n/);
+        fragments.length = 0;
+        const result = dispatchSseFrame(lines, onMessage);
         if (result.accepted) onCheckpoint(result);
       }
+      // Only the last three characters can begin a split CRLF CRLF delimiter.
+      // Keep earlier text out of the next scan, even for a multi-MB snapshot.
+      if (tail.length > 3) fragments.push(tail.slice(0, -3));
+      carry = tail.slice(-3);
       if (chunk.done) break;
     }
   } finally {
