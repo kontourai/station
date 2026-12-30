@@ -1,0 +1,11 @@
+{
+  "revision": "28ee202e190deed02e6b087f4734c94d31e4f2fd",
+
+  "notes": [
+    {"path":"docs/adr/0020-distribution-two-trains-channels-as-pointers.md","note":"Checked the distribution ADR, Nightly channel and RC promotion decisions and Windows installation plan. Capturing which deadline set the rollback timer changes the explanation only. The launcher protocol, channel identities, signed archive selection, backup, restoration and production time limits remain unchanged.","inputs":["packaging/portable-server/bin/station-launcher.mjs"]},
+
+    {"path":"docs/plans/2675-slice-w-install-ps1.md","note":"Checked the distribution ADR, Nightly channel and RC promotion decisions and Windows installation plan. Capturing which deadline set the rollback timer changes the explanation only. The launcher protocol, channel identities, signed archive selection, backup, restoration and production time limits remain unchanged.","inputs":["packaging/portable-server/bin/station-launcher.mjs"]},
+
+    {"path":"docs/plans/2675-slice-w-install-ps1.md","note":"Checked the Windows installer plan against the two rollback cases. They now also verify restoration after total trial expiry and the absence of a total expiry explanation after inactivity. They do not change the Windows service setup or claim a native installer run.","inputs":["scripts/__tests__/service-launcher.test.ts"]}
+  ]
+}
