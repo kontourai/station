@@ -80,11 +80,11 @@ function host(userId: string) {
   const app = new Hono();
   const current = (request: Request) =>
     request.headers.get('authorization') === `Bearer fixture-${userId}`;
-  app.use('*', (c, next) =>
-    current(c.req.raw)
-      ? next()
-      : c.json({ success: false, error: 'Sign in' }, 403),
-  );
+  app.use('*', async (c, next) => {
+    if (!current(c.req.raw))
+      return c.json({ success: false, error: 'Sign in' }, 403);
+    return next();
+  });
   bindOperatorPrincipal(app);
   app.route(
     '/api/skills',
@@ -228,6 +228,7 @@ test('a Skill crosses homes without its private sibling and a stale import plan 
     completed: [],
     warnings: [expect.stringContaining('plan changed')],
   });
+  expect((await recipient.skills.getSkill(name)).body?.trim()).toBe(revision);
   await recipient.run('setup-bundle', 'import', original);
   expect(receipt()).toMatchObject({
     complete: true,
