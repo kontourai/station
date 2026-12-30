@@ -33,7 +33,7 @@ over. Choices the decision left open:
 - An ended Task's end time was its `updatedAt`, since a Task record kept no
   end time. Since #4554 it is `TaskRecord.endedAt`; `updatedAt` stands in only
   for a Task that ended before that field existed.
-- Hosted mode does not offer the preview, since hosted tenants have no host
+- Hosted mode does not offer the setting, since hosted tenants have no host
   `gh` login of their own.
 - One wake per poll carries every new waking item of the Task (at most eight
   written out, the rest counted), deduplicated by GitHub kind and id.

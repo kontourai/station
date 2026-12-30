@@ -1,7 +1,7 @@
 # Station Automations
 
-> **Reading status: retained proposal with default-off implemented previews;
-> tracked by [#3439](https://github.com/kontourai/station/issues/3439).**
+> **This proposal includes implemented, default-off settings.
+> See [#3439](https://github.com/kontourai/station/issues/3439).**
 > Current owners are the [Automation contract](../../packages/contracts/src/automation.ts),
 > [configuration store](../../src-server/services/automation/automation-store.ts),
 > [SQLite ledger](../../src-server/services/automation/automation-ledger.ts),
@@ -27,8 +27,9 @@
 > Station owner can set up or start a job. If Station cannot establish that a job is the owner's, it
 > waits for the owner to take it over. A job created from a device with
 > limited access keeps that limit on each run. The GitHub event
-> sources now have the default-off observation and bounded Task-action previews
-> described below. An isolated repair/publication API preview is also available; broader sources and full management UI remain proposed. They extend
+> sources now have the default-off observation and bounded Task-action settings
+> described below. An operator API also supports isolated repairs and draft
+> publication. Broader sources and full management UI remain proposed. They extend
 > the same Automations surface.
 
 > A Standing Agent routine can use the same signed inbound webhook endpoint.
@@ -41,14 +42,15 @@ Status: **proposal.** It extends the existing
 event sources feed rules, rules start actions, and episodes and grants bound
 what an action may do.
 
-## Observe-only GitHub preview
+<a id="observe-only-github-preview"></a>
 
-Enable **GitHub automation observations** in **Settings → Advanced → Feature
-previews** on a personal Station. Hosted mode does not offer these observations.
-The observation preview makes GitHub API requests but invokes no model,
-creates no Task and publishes no branch. The separately enabled actions preview
+## GitHub automation observations
+
+Enable **GitHub automation observations** in **Settings → Agent runs** on a personal Station. Hosted mode does not offer these observations.
+The observation setting makes GitHub API requests but invokes no model,
+creates no Task and publishes no branch. The separately enabled actions setting
 can dispatch explicitly granted matching rules into bounded Tasks. Sources and rules
-remain operator-managed private configuration; enabling the preview alone does
+remain operator-managed private configuration; enabling the setting alone does
 not configure a source or grant an action.
 
 For an enabled `github-webhook` source, Station also receives
@@ -74,8 +76,8 @@ retains the automation hold.
 The runtime reads its own Station home's `security/automations.json`, validates
 both source grants and every rule that is not `off`, and polls on the existing
 scheduler tick.
-Each source has its own interval (five minutes by default). Disabled previews
-perform no polling or ledger allocation. Disabling the preview or changing a
+Each source has its own interval (five minutes by default). Disabled settings
+perform no polling or ledger allocation. Disabling the setting or changing a
 source while its request is in flight discards that request's observations;
 turning it off prevents the next operation without deleting retained history.
 
@@ -96,8 +98,8 @@ source's last poll time, workflow coverage cursor when present, and `ok`,
 `partial`, `unauthorized` or `unavailable`. A failed workflow-run poll keeps
 its earlier coverage cursor. A failed item poll can keep the prefix it
 classified. Configuration and storage errors are explicit failures. This
-command requires management access. A disabled preview responds
-with `feature_preview_disabled` and its Settings link.
+command requires management access. A disabled setting responds
+with `setting_disabled` and its Settings link.
 
 Delivery deduplication, opening/closing episodes and their delivery references
 commit together. A failed episode write leaves the delivery retryable after
@@ -175,10 +177,10 @@ it, so a changed interval applies at once; a stopped stream has none. The overal
 were turned off until a tick drops it, and a workflow-run stream's record is
 kept after its rules are off (dropping it would replay up to 72 hours of
 runs). A scheduler tick
-that sees a source, stream or preview disarmed drops the stream's cursor, and
+that sees a source, stream or setting disarmed drops the stream's cursor, and
 writes nothing when there is none to drop. Re-enabling takes a new baseline.
 Restarting with the stream armed resumes the stored cursor. Before each GitHub
-request the poll checks only the previews and the scheduler; the source and
+request the poll checks only the settings and the scheduler; the source and
 its rules are checked before the listing and again before anything it found is
 recorded.
 
@@ -221,7 +223,7 @@ conversation's lineage, so a later Session of the same conversation is held
 too, and through verified delegation, so a chat the held chat's Agent
 delegated to is held with it and counts as its own. A person who presses
 Start on a rule's Task starts an ordinary chat: nothing is recorded for it.
-It is deliberately strict while the new item triggers are a preview; there
+It is deliberately strict for chats started by new item triggers; there
 is no way yet for the person to release a chat.
 
 A chat begun before this Station recorded rule starts has no record. For
@@ -237,7 +239,7 @@ and the Task's next dispatch reuses that Session id, so even a person's
 later Start of that Task opens a held chat; the dock shows the chip and
 its reason, and that is the side this fails toward.
 
-What is held, whatever the preview state and whatever the client:
+What is held, whatever the setting state and whatever the client:
 
 - Fork, side chat, and edit and resend answer 403
   `conversation_fork_automation_held` once the caller's read of the source
@@ -335,7 +337,7 @@ while both GitHub automation Tasks and observations are still on, and let
 their intents settle: pending ones are refused on the next scheduler tick, and
 running or waiting Tasks finish or can be stopped. An older Station refuses an
 automation configuration that names these types, and its action scan stops at
-any unfinished intent of these types. Turning the preview off first would hold
+any unfinished intent of these types. Turning the setting off first would hold
 pending intents instead of settling them.
 
 ### Bounded Task actions
@@ -352,13 +354,13 @@ An action is one bounded piece of work: one Task, one Session, one budget.
 It may be declared as ordered [steps](#steps); a later step is admitted only
 by a person's recorded choice.
 
-The actions preview is global, not a per-rule dry run. While it is disabled,
+The actions setting applies to all rules. While it is disabled,
 intake still retains pending Task-action intents for `live` rules, and the
-action runtime skips them instead of refusing them. Enabling the preview can
+action runtime skips them instead of refusing them. Enabling the setting can
 dispatch retained intents whose events are less than 72 hours old, whose policy
 fingerprint is unchanged, and whose episode remains open, subject to the other
 admission checks. To see what one rule would do without letting it act, use
-its `observe` mode (below), not the preview.
+its `observe` mode (below).
 
 ### Per-rule observe mode
 
@@ -368,7 +370,7 @@ Each rule has a `mode` (#4509):
 - `observe`: the default for a new rule. Intake evaluates the rule but never
   acts on it.
 - `live`: the rule acts, subject to its source grant, the actions or repair
-  preview, and every consumer-time check.
+  setting, and every consumer-time check.
 
 A rule stored before this change has `enabled: boolean` instead. The store
 reads `false` as `off` and `true` as `live`, and the next write stores `mode`.
@@ -462,15 +464,15 @@ action kind (#4575), so restoring the identical rule later never revives it.
 Limits and gaps:
 
 - Observe decisions do not evaluate consumer-time checks: the actions or
-  repair preview, whether the Project, Agent or repair profile is current,
+  repair setting, whether the Project, Agent or repair profile is current,
   and provider admission. A `would-start` means intake-time admission
   passed, not that a Task would have started.
 - Observe markers are pruned after the closed-episode retention (31 days),
   while a real episode stays open until `closeOn`.
 - Both consumers refuse a pending intent whose rule is not `live` on their
-  next tick (`policy_changed`). A consumer whose preview is off does not tick,
+  next tick (`policy_changed`). A consumer whose setting is off does not tick,
   though. If a rule moves to `observe` or `off` and back to `live` while that
-  preview stays off, its pending intent keeps a matching fingerprint and can
+  setting stays off, its pending intent keeps a matching fingerprint and can
   still dispatch within its 72-hour window. Disable and re-enable behaved the
   same way before this change.
 
@@ -497,8 +499,8 @@ at provider start, at inbox placement, at turn admission and on each tick):
   limits at once. An approval-mode change is not an amendment.
 - **Revocation**: anything else (the rule deleted, disabled, switched to
   observe or otherwise changed, its [steps](#steps) included; the source
-  deleted, disabled or revoked; the grant removed; the actions preview turned
-  off, or the steps preview under a stepped run; the Project gone). Automatic
+  deleted, disabled or revoked; the grant removed; the GitHub automation Tasks setting turned
+  off during an ordinary or stepped run; the Project gone). Automatic
   work stops. Once, the runtime marks the Session `blocked` with the reason,
   which is how it appears in Needs you, moves the Task to `blocked` and keeps
   the reason on the intent.
@@ -638,7 +640,7 @@ makes a question the run's own is a mark, not its key:
   person (`automation-question`), the lead wake skips it, and the Plan shows
   the choice buttons only on the question of the wait that is open now.
 - Every other question behaves as before, whatever its key, with the
-  preview on or off. The key is only a name:
+  setting on or off. The key is only a name:
   `automation-step-<n>-<first 12 characters of the wait id>`.
 - The run's question has its own slot: it is neither blocked by nor counted
   against the cap on a Task's open questions, so a Task whose open-question
@@ -846,7 +848,7 @@ Waiting and the budget:
   scans, each bounded on its own, so unanswered waits can never keep pending
   work from being read, or the reverse. What the reader would only skip is
   left out in the query, before any limit applies: the other consumer's
-  intents, and pending stepped intents while this preview is off. The
+  intents, and pending stepped intents while this setting is off. The
   pending scan reads the oldest pending intent of every rule, then every
   rule's second oldest, and so on, so one rule's backlog cannot hide another
   rule's work.
@@ -948,7 +950,7 @@ Restart behaviour. Every write involved is idempotent:
 With the setting off, the rule routes and `propose_automation_rule` refuse
 `steps` as they refuse any unknown field. A stored stepped rule still loads;
 its pending intents are held, not refused, as the same setting holds
-them. A stepped run in flight is revoked, and turning the preview back on
+them. A stepped run in flight is revoked, and turning the setting back on
 does not revive it.
 
 Downgrade: an older Station refuses the `steps` key in
@@ -956,7 +958,7 @@ Downgrade: an older Station refuses the `steps` key in
 reads the policy as unavailable and starts nothing. That fails closed, and
 holds until no rule has steps and no run waits.
 
-**Team responsibility.** Under the same steps preview an operator may bind
+**Team responsibility.** With the same Tasks setting on, an operator may bind
 a stepped action to a team label, portable Project identity and two distinct
 human memberships. The local Project ID must match. The server checks the
 owner's execute and the reviewer's approve permissions at the exact stored
@@ -993,7 +995,7 @@ Limits and gaps:
   shared model call. A third text-only adapter would have to show the same
   before it declares the ground; the guard at the model call covers only
   engines that reach the model through that call.
-- With the preview off, a stored rule's steps, a waiting run's question and
+- With the setting off, a stored rule's steps, a waiting run's question and
   its choice buttons are not shown anywhere.
 - Every turn of a stepped run asks for a same-Session continuation, its
   first turn included. Actions without steps are placed as before.
@@ -1013,7 +1015,7 @@ enable a source that grants isolated repair or publication: those keep the
 repair surface and its setup checks. Enabling a rule or source and editing a
 rule name the configuration fingerprint the operator reviewed; disabling and
 deleting narrow authority, need none and stay available while the
-observation preview is off. A source can be deleted only once no rule names
+observation setting is off. A source can be deleted only once no rule names
 it.
 
 `retry-episode` gives an exhausted episode exactly one more attempt: its
@@ -1093,7 +1095,7 @@ Task creation and Session seeding alone do not start a repair turn. The actions
 runtime submits the framed prompt to the existing durable inbox, retaining the
 server-issued intent, original turn key and automation-rule principal. Placement
 and final provider admission recheck the policy. Startup restores retained
-Session restrictions before scheduler polling, including when the actions preview
+Session restrictions before scheduler polling, including when the actions setting
 is disabled; an unreadable recovery journal cannot authorize a turn.
 MonitorTaskTurnSupervisor owns
 turn, token and wall limits; full-access grants remain absent. Token enforcement
@@ -1205,9 +1207,9 @@ Unknown worker or publication effects remain indeterminate. Recovery inspects
 only the planned container name and exact owner/run labels and never relaunches
 an unknown attempt. Explicit operator resolution can release global admission
 after ownership and worker stop are settled; it retains unknown-effect evidence,
-consumed grants and the no-replay fence. Disabling the preview stops new work;
+consumed grants and the no-replay fence. Disabling the setting stops new work;
 operator audit, disable, revoke, cancellation, resolution and archival remain
-available for cleanup. Setup writes recheck the preview inside their file lock.
+available for cleanup. Setup writes recheck the setting inside their file lock.
 
 The container [qualification command](../guides/agent-efficiency.md#qualify-the-container-boundary)
 uses a real pinned CLI and synthetic Responses. The caller fixture uses a real
@@ -1455,7 +1457,7 @@ This is the owner-recommended first source (section 9, decision 1). It is a
 monitor kind over the existing external monitor and feeds the same
 normalizer. It needs no ingress.
 
-Station's scheduler tick still owns timing, preview gating and the ledger's
+Station's scheduler tick still owns timing, setting checks and the ledger's
 poll state; the listing goes through the external monitor's transport and
 credential path. Telltale's `githubPollStep` returns fresh valid runs and
 the next coverage cursor. Station's ledger dedupes repeated runs by source,
@@ -1466,7 +1468,7 @@ Telltale keeps GitHub's spelling of the base `repository`. Source checks and
 rule conditions on that field ignore ASCII letter case. A source configured
 as `Owner/Repo` now admits runs for `owner/repo`. Earlier versions refused
 those runs as `wrong_repository`. A matching live rule can now start a Task
-when its action preview and grants allow it. Configure isolated repairs with
+when its action setting and grants allow it. Configure isolated repairs with
 GitHub's exact spelling in the source, profiles and Project origin.
 Execution requires the profile to match the source and the Project origin
 exactly. Publication also checks the exact spelling returned by GitHub.

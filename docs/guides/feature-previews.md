@@ -172,10 +172,10 @@ bypass the UI. Complete the applicable items before shipping:
   operator audit, disable, revoke, cancellation, unknown-effect resolution and
   archival routes available after it is turned off. They must retain current
   operator authority and cannot start a provider, create a new grant or enable
-  configuration. The [isolated repair preview](agent-efficiency.md#run-an-isolated-github-repair)
-  uses this exception so disabling work does not make its unknown effects
-  impossible to inspect or settle. New setup/enable writes still select the
-  preview inside the mutation lock.
+  configuration. [Isolated repairs](agent-efficiency.md#run-an-isolated-github-repair)
+  kept this exception when the preview became a setting. The operator can
+  inspect or settle unknown effects after disabling repairs. Setup and
+  enable writes still check the setting inside the mutation lock.
 - **Station Control MCP tools:** gate tool advertisement/registration where
   appropriate and select again in the handler. A cached tool list or direct
   call must not bypass the switch. Return a tool error (`isError: true` at the
