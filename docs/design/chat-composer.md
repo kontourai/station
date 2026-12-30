@@ -717,8 +717,6 @@ A dedicated engine-default coding Agent offers the models on its own connection.
 Use **Agent** to switch coding engines. Compatible engine overrides remain
 available for general-purpose Agent profiles.
 
-When this preview is off, the immediate handoff works as described below.
-
 Choosing another engine is a conversation override of the selected Agent's
 execution binding. It retains the authored profile rather than substituting the
 coding app's default profile, and does not edit saved Agent defaults. Known
@@ -789,10 +787,10 @@ checks its own reviewed installation when it resolves the tools. Replacing
 a server still requires local review. Older hosts that include installation
 IDs can report a mismatch until both Stations are updated. An
 unverified counterpart or failed inventory read stays an explicit gap. Selecting
-a paired route starts a new foreground conversation when the Paired Station
-chats preview is enabled; its Project is explicitly selected from that Station.
-The existing task launcher and portable Project consent remain the path for
-SSH and when that preview is off. Neither route relocates an existing conversation. Runtime and native-device execution
+a paired route starts a new foreground conversation on a Station that serves
+paired chats. Choose its Project on that Station. For SSH or a host without
+paired chats, use the task launcher and portable Project consent. Neither
+route relocates an existing conversation. Runtime and native-device execution
 of these routes require separate evidence from the source and controlled tests.
 
 Established Home has a screen-reader page title and no visible composer
@@ -880,8 +878,7 @@ The Station menu uses the same handoff for a visible Home draft once its
 Project is known. If an open chat hides Home, Station keeps the draft text
 under the same verified sign-in without replacing that chat. For a hidden
 draft with attachments, close the dock first.
-Without the preview, a successful read with no alternatives leaves the
-control as plain text. Prepared visual skills and coding-context drafts keep their
+Prepared visual skills and coding-context drafts keep their
 existing chat-only path.
 
 ### Paired Station foreground chats
@@ -940,7 +937,7 @@ keeps the add action in the footer.
 ### Continuing a chat on a paired Station
 
 The Agent handoff picker ([ConversationHandoffDialog](../../src-ui/src/components/chat-dock/ConversationHandoffDialog.tsx))
-offers paired Stations when the preview is on, this Station advertises
+offers paired Stations when this Station advertises
 `conversationStationHandoff` and the caller is offered one. The chat must be
 this Station's own. [ConversationStationHandoff](../../src-ui/src/components/chat-dock/ConversationStationHandoff.tsx)
 keeps the Agent, which that Station must have under the same definition

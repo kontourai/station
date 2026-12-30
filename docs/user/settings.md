@@ -1330,8 +1330,9 @@ former preview turned its setting on.
   rules, stops stepped runs that are waiting and refuses new watches; saved
   watches stay.
 - **Isolated GitHub repairs** adds the personal operator repair API.
-  If Station runs on Windows, you can turn a saved choice off. You can’t
-  turn repairs on or run them there, even from a different device.
+  Hosted Stations don’t show this setting. On Windows you can turn a saved
+  choice off. You can’t turn repairs on or run them there, even from a
+  different device.
   Configured rules may spend provider credits in Docker; exact review and a
   separate single-use grant are required to publish a draft PR. It enables no
   source by itself. Turning it off stops new work and ends any unused

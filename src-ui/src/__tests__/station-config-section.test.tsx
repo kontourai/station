@@ -556,6 +556,14 @@ test('a retired-preview setting shows only where the host lists its preview as g
       { id: 'local-v1-gateway' },
     ]).includes('localV1Gateway'),
   ).toBe(false);
+  expect(
+    servedStationSettingKeys('agent-runs', [{ id: 'isolated-github-repairs' }]),
+  ).not.toContain('isolatedGitHubRepairs');
+  expect(
+    servedStationSettingKeys('agent-runs', [
+      { id: 'isolated-github-repairs', graduated: true },
+    ]),
+  ).toContain('isolatedGitHubRepairs');
   // A current personal host lists the graduated entry.
   const served = servedStationSettingKeys('host-runtime', [
     { id: 'local-v1-gateway', graduated: true },

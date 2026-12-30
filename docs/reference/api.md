@@ -2974,7 +2974,7 @@ use a personal host. Append each path below to `/api/tasks/:taskId/room`
 and supply exactly one `share` query parameter with the current publication
 UUID. Each call needs a direct local account, its participating browser
 (`orchestration:operate`) and current Project execute access. The response
-is never cached. A disabled preview returns 404 with
+is never cached. Older Stations with the preview off return 404 with
 `feature_preview_disabled`. Missing access or a changed publication can
 also return 404. A failed response cannot establish a command's outcome.
 
@@ -3034,19 +3034,19 @@ Success returns HTTP 200 with `{success: true, data}`.
 | POST | `/review/:threadId` | `SharedAnswerReviewAppend` | `{reference, thread}` |
 
 The [review commands](contracts.md#shared-answer-comments) cover only that
-published answer. A disabled preview on these routes returns 404 with
+published answer. Older Stations with the preview off return 404 with
 `feature_preview_disabled`. A mismatched account, selection or publication
 returns a generic 404.
 The [response guard](../../src-server/services/projects/project-response-guard.ts)
-rechecks access and preview state as it releases the uncached body. A response
+rechecks access and review availability as it releases the uncached body. A response
 can stop after the 200 headers. [Read the thread again](sdk.md#shared-answer-comments)
 before acting on an uncertain write.
 
 To send feedback, use `POST /api/tasks/:taskId/room/agent-requests/shared?share=<uuid>`
 with the existing thread, one exact answer, a new prompt and the optional
 [`review` selection](contracts.md#shared-answer-comments). Use the original
-Agent and model. Supply `expectedActorId` in the request body. Both previews
-must be on. Invalid selections and disabled review can return a generic 404.
+Agent and model. Supply `expectedActorId` in the request body. The host must serve
+review. Invalid selections and unavailable review can return a generic 404.
 With current access, a new request whose selected events all match but
 include a resolved thread returns `not-sent` with reason `context` and the
 input digest. An exact retry of an accepted request still returns its receipt

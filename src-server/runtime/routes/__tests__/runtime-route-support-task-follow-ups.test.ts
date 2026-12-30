@@ -82,11 +82,15 @@ const TASK: TaskRecord = {
 let home: string;
 let ghDir: string;
 /** The stored `taskTrackerFollowUps` setting the runtime reads. */
-const appSettings: { taskTrackerFollowUps?: boolean } = {};
+const appSettings: {
+  taskTrackerFollowUps?: boolean;
+  isolatedGitHubRepairs?: boolean;
+} = {};
 
 beforeEach(() => {
   captured.options.length = 0;
   delete appSettings.taskTrackerFollowUps;
+  delete appSettings.isolatedGitHubRepairs;
   home = makeTempDir('station-follow-up-wiring-');
   ghDir = makeTempDir('station-follow-up-wiring-gh-');
   fakeGh.installFakeGhGraphql(ghDir);
@@ -243,6 +247,22 @@ test('the scheduler tick starts a follow-up poll and does not wait for a hanging
   await expect(within(Promise.resolve(poller.close()), 5_000)).resolves.toBe(
     'settled',
   );
+});
+
+test('only the Station that provides repairs advertises their setting to current and older clients', () => {
+  const personal = compose();
+  const entry = (host: ReturnType<typeof compose>) =>
+    host.featurePreviews
+      .graduated()
+      .find((p) => p.id === 'isolated-github-repairs');
+  expect(personal.services.isolatedRepairs).toBeDefined();
+  expect(entry(personal)).toMatchObject({ graduated: true, enabled: false });
+  appSettings.isolatedGitHubRepairs = true;
+  expect(entry(personal)?.enabled).toBe(true);
+  vi.stubEnv(HOSTED_TENANT_REGISTRY_FILE_ENV, '/hosted/tenants.json');
+  const hosted = compose();
+  expect(hosted.services.isolatedRepairs).toBeUndefined();
+  expect(entry(hosted)).toBeUndefined();
 });
 
 test('hosted mode lists no follow-up entry and polls nothing, even with the setting on', async () => {

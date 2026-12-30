@@ -51,7 +51,10 @@ import {
   startDeadline,
 } from '../../services/execution-target/start-deadline.js';
 import type { FeaturePreviewSelector } from '../../services/feature-previews/feature-preview-registry.js';
-import { booleanSettingSwitch } from '../../services/feature-previews/retired-preview-choices.js';
+import {
+  booleanSettingSwitch,
+  keepRetiredPreviewSetting,
+} from '../../services/feature-previews/retired-preview-choices.js';
 import type { FlowRunService } from '../../services/flow/flow-run-service.js';
 import {
   type FlowRunProject,
@@ -1122,6 +1125,16 @@ export function configureRuntimeSupportServices(
           ? { listenerAdmission: context.listenerAdmission }
           : {}),
       });
+  if (isolatedRepairs)
+    keepRetiredPreviewSetting(
+      context.featurePreviews,
+      {
+        id: 'isolated-github-repairs',
+        label: 'Isolated GitHub repairs',
+        settingsPlace: 'Agent runs',
+      },
+      () => repairSetting.enabled(),
+    );
   const schedulerService = new SchedulerService({
     logger: context.logger,
     chatDeleted: (conversationId) =>

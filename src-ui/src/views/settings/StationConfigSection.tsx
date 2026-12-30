@@ -103,9 +103,9 @@ export const STATION_SETTING_KEYS_BY_SECTION = {
     'projectSchedules',
     'githubAutomationObservations',
     'githubAutomationTasks',
-    'isolatedGitHubRepairs',
     // Served on personal Stations only: `servedStationSettingKeys` drops each
     // one the host does not list as a graduated preview entry.
+    'isolatedGitHubRepairs',
     'pullRequestAgentFeedback',
     'taskTrackerFollowUps',
     'reviewGuidesEnabled',
@@ -151,6 +151,7 @@ export const RETIRED_PREVIEW_SETTINGS = {
   memberPasskeys: 'member-passkeys',
   pluginToolGateway: 'plugin-tool-gateway',
   storageSizeSamples: 'storage-report',
+  isolatedGitHubRepairs: 'isolated-github-repairs',
   pullRequestAgentFeedback: 'pull-request-agent-feedback',
   taskTrackerFollowUps: 'task-tracker-follow-ups',
   privateMemory: 'private-memory',

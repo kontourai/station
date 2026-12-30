@@ -636,6 +636,13 @@ vi.mock('@kontourai/station-sdk', async () => {
           graduated: true,
         },
         {
+          id: 'isolated-github-repairs',
+          label: 'Isolated GitHub repairs',
+          description: 'Now a setting.',
+          enabled: false,
+          graduated: true,
+        },
+        {
           id: 'pull-request-agent-feedback',
           label: 'Pull request agent feedback',
           description: 'Now a setting.',
