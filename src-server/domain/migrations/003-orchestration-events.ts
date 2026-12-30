@@ -125,6 +125,13 @@ CREATE INDEX IF NOT EXISTS idx_events_method
   ON orchestration_events(method);
 CREATE INDEX IF NOT EXISTS idx_events_history_projection
   ON orchestration_events(thread_id, method, sequence);
+-- turnStartedByClientTurn seeks the first matching start, including after
+-- retries. Equality implies IS NOT NULL, so unkeyed starts need no entry.
+CREATE INDEX IF NOT EXISTS idx_events_client_turn
+  ON orchestration_events(thread_id, json_extract(payload, '$.clientTurnId'), sequence)
+  WHERE method = 'turn.started'
+    AND json_valid(payload)
+    AND json_extract(payload, '$.clientTurnId') IS NOT NULL;
 -- Keep history and accepted-model reads off unrelated event payloads.
 CREATE INDEX IF NOT EXISTS idx_events_environment_identity
   ON orchestration_events(thread_id, sequence DESC)

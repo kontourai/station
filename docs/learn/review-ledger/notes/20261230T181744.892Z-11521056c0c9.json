@@ -1,0 +1,31 @@
+{
+  "revision": "50cc1c696fa609e9b421da761bc4302b3523eab9",
+
+  "notes": [
+    {"path":"docs/adr/0018-sse-is-the-realtime-transport-because-resume-rides-last-event-id.md","note":"Checked the SSE reader through fetchSSE, the orchestration stream and integration events. Only the search for a blank line changed. Frame delivery, accepted replay cursors, credential scope, timeouts and cancellation keep their existing owners. No SDK export, wire format, CLI, layout or theme change. Verified fragmented delivery and reconnect locally.","inputs":["packages/sdk/src/client/http.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked the SSE reader through fetchSSE, the orchestration stream and integration events. Only the search for a blank line changed. Frame delivery, accepted replay cursors, credential scope, timeouts and cancellation keep their existing owners. No SDK export, wire format, CLI, layout or theme change. Verified fragmented delivery and reconnect locally.","inputs":["packages/sdk/src/client/http.ts"]},
+
+    {"path":"docs/design/station-connection.md","note":"Checked the SSE reader through fetchSSE, the orchestration stream and integration events. Only the search for a blank line changed. Frame delivery, accepted replay cursors, credential scope, timeouts and cancellation keep their existing owners. No SDK export, wire format, CLI, layout or theme change. Verified fragmented delivery and reconnect locally.","inputs":["packages/sdk/src/client/http.ts"]},
+
+    {"path":"docs/guides/agent-development.md","note":"Checked the SSE reader through fetchSSE, the orchestration stream and integration events. Only the search for a blank line changed. Frame delivery, accepted replay cursors, credential scope, timeouts and cancellation keep their existing owners. No SDK export, wire format, CLI, layout or theme change. Verified fragmented delivery and reconnect locally.","inputs":["packages/sdk/src/client/http.ts"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Checked the SSE reader through fetchSSE, the orchestration stream and integration events. Only the search for a blank line changed. Frame delivery, accepted replay cursors, credential scope, timeouts and cancellation keep their existing owners. No SDK export, wire format, CLI, layout or theme change. Verified fragmented delivery and reconnect locally.","inputs":["packages/sdk/src/client/http.ts"]},
+
+    {"path":"docs/guides/theming.md","note":"Checked the SSE reader through fetchSSE, the orchestration stream and integration events. Only the search for a blank line changed. Frame delivery, accepted replay cursors, credential scope, timeouts and cancellation keep their existing owners. No SDK export, wire format, CLI, layout or theme change. Verified fragmented delivery and reconnect locally.","inputs":["packages/sdk/src/client/http.ts"]},
+
+    {"path":"docs/patterns/backend.md","note":"Checked the SSE reader through fetchSSE, the orchestration stream and integration events. Only the search for a blank line changed. Frame delivery, accepted replay cursors, credential scope, timeouts and cancellation keep their existing owners. No SDK export, wire format, CLI, layout or theme change. Verified fragmented delivery and reconnect locally.","inputs":["packages/sdk/src/client/http.ts"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Checked the SSE reader through fetchSSE, the orchestration stream and integration events. Only the search for a blank line changed. Frame delivery, accepted replay cursors, credential scope, timeouts and cancellation keep their existing owners. No SDK export, wire format, CLI, layout or theme change. Verified fragmented delivery and reconnect locally.","inputs":["packages/sdk/src/client/http.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked the SSE reader through fetchSSE, the orchestration stream and integration events. Only the search for a blank line changed. Frame delivery, accepted replay cursors, credential scope, timeouts and cancellation keep their existing owners. No SDK export, wire format, CLI, layout or theme change. Verified fragmented delivery and reconnect locally.","inputs":["packages/sdk/src/client/http.ts"]},
+
+    {"path":"docs/reference/cli.md","note":"Checked the SSE reader through fetchSSE, the orchestration stream and integration events. Only the search for a blank line changed. Frame delivery, accepted replay cursors, credential scope, timeouts and cancellation keep their existing owners. No SDK export, wire format, CLI, layout or theme change. Verified fragmented delivery and reconnect locally.","inputs":["packages/sdk/src/client/http.ts"]},
+
+    {"path":"docs/reference/connect.md","note":"Checked the SSE reader through fetchSSE, the orchestration stream and integration events. Only the search for a blank line changed. Frame delivery, accepted replay cursors, credential scope, timeouts and cancellation keep their existing owners. No SDK export, wire format, CLI, layout or theme change. Verified fragmented delivery and reconnect locally.","inputs":["packages/sdk/src/client/http.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked the SSE reader through fetchSSE, the orchestration stream and integration events. Only the search for a blank line changed. Frame delivery, accepted replay cursors, credential scope, timeouts and cancellation keep their existing owners. No SDK export, wire format, CLI, layout or theme change. Verified fragmented delivery and reconnect locally.","inputs":["packages/sdk/src/client/http.ts"]},
+
+    {"path":"docs/adr/0018-sse-is-the-realtime-transport-because-resume-rides-last-event-id.md","note":"Checked ADR 0018 against the new fetchSSE cases. Mixed line endings and split UTF-8 preserve message order. Rejected and incomplete frames do not advance the checkpoint. The SDK still owns Last-Event-ID.","inputs":["packages/sdk/src/__tests__/fetch-sse.test.ts"]}
+  ]
+}

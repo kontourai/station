@@ -1,0 +1,7 @@
+{
+  "revision": "dbd21751658faa764d893159bfeb53338ae11ecb",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Checked the module map against the new EventStore test. It verifies the keyed lookup plan on initial open and after indexing an existing event log. EventStore still owns persisted event reads and no module boundary moved.","inputs":["src-server/services/orchestration/__tests__/event-store.test.ts"]}
+  ]
+}

@@ -269,6 +269,11 @@ function interruptedRunFields(
 /** Interrupted runs looked after at a time, newest first. */
 const INTERRUPTED_RUNS_READ_LIMIT = 100;
 
+// SQLite must match the read predicate to the partial index. Guard malformed
+// logs on both paths, including when building the index on an existing ledger.
+const INTERRUPTED_RUN_PREDICATE = `CASE WHEN json_valid(data)
+  THEN json_extract(data, '$.interrupted') END IS NOT NULL`;
+
 /** The occurrence a run row belongs to: its id without the attempt suffix. */
 export function runOccurrenceId(
   run: Pick<SchedulerLogEntry, 'id' | 'attempt'>,
@@ -2622,8 +2627,7 @@ class SqliteSchedulerLedger implements SchedulerLedger {
         this.db
           .prepare(
             `SELECT job_id, data FROM scheduler_logs
-              WHERE CASE WHEN json_valid(data)
-                THEN json_extract(data, '$.interrupted') END IS NOT NULL
+              WHERE ${INTERRUPTED_RUN_PREDICATE}
               ORDER BY sequence DESC LIMIT ?`,
           )
           .all(INTERRUPTED_RUNS_READ_LIMIT) as Array<{
@@ -5961,6 +5965,8 @@ const SCHEDULER_LEDGER_SCHEMA = `
   );
   CREATE INDEX IF NOT EXISTS scheduler_logs_job_sequence
     ON scheduler_logs(job_name, sequence);
+  CREATE INDEX IF NOT EXISTS scheduler_logs_interrupted_sequence
+    ON scheduler_logs(sequence) WHERE ${INTERRUPTED_RUN_PREDICATE};
   -- These rows intentionally share scheduler.sqlite and its write
   -- transactions. A monitor trigger is a scheduler admission, not a second
   -- independently durable workflow.
