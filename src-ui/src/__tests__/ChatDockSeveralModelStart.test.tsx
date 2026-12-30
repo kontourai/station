@@ -107,7 +107,6 @@ import { flushHistoryTraversals } from './fixtures/history-traversals';
 const fixture = vi.hoisted(() => ({
   projectError: null as Error | null,
   refreshTasks: vi.fn(),
-  workspacePreview: false,
   mobile: false,
   effort: false,
   autopilot: false,
@@ -512,7 +511,6 @@ beforeEach(() => {
   }));
   fixture.projectError = null;
   fixture.refreshTasks.mockClear();
-  fixture.workspacePreview = false;
   fixture.mobile = false;
   fixture.effort = false;
   fixture.autopilot = false;
@@ -2703,7 +2701,6 @@ test.each([
 ] as const)(
   'keeps the shared checkout when the worktree choice is %s (managed %s)',
   async (worktreeBase, locked, reason) => {
-    fixture.workspacePreview = true;
     fixture.worktreeBase = undefined;
     fixture.workspaceChoice = { defaultMode: 'shared', locked, worktreeBase };
     await openDraft({ runSetup: false });
@@ -3093,24 +3090,11 @@ test('keeps Autopilot in the reply composer after starting several models', asyn
 });
 
 test('one model sends the ordinary first message and its retry', async () => {
-  await openDraft();
-  openRunSettings();
-  const field = draftField();
-  const mac = navigator.platform.toUpperCase().includes('MAC');
-  const unsent = 'The preview-off shortcut must not send this.';
-  fireEvent.change(field, { target: { value: unsent } });
-  field.focus();
-  await act(async () => {
-    expect(
-      fireEvent.keyDown(field, {
-        key: 'Enter',
-        ctrlKey: !mac,
-        metaKey: mac,
-        shiftKey: true,
-      }),
-    ).toBe(true);
-  });
-  fireEvent.change(field, { target: { value: message } });
+  await openDraft({ runSetup: false });
+  expect(draftField().value).toBe(message);
+  expect(
+    screen.getByRole('button', { name: 'Send and start another' }),
+  ).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: /^Start$/ }));
   await waitFor(() => expect(starts).toHaveLength(1));
   expect(starts[0]).toEqual({
