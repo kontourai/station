@@ -1,0 +1,13 @@
+{
+  "revision": "065a60f448d04b19d8b51d9234c3cf2215c8dbcb",
+
+  "notes": [
+    {"path":"docs/design/motion.md","note":"Reviewed the Gallery capture, named theme rule, source map, fixture isolation and browser assertions. The new scenes name their themes, verify mask assets and run retained repair Tasks after first-run Home. The documented commands, sample data, telemetry scenes, motion and accessibility checks and baseline policy remain accurate.","inputs":["tests/screenshots.spec.ts"]},
+
+    {"path":"docs/guides/testing.md","note":"Reviewed the Gallery capture, named theme rule, source map, fixture isolation and browser assertions. The new scenes name their themes, verify mask assets and run retained repair Tasks after first-run Home. The documented commands, sample data, telemetry scenes, motion and accessibility checks and baseline policy remain accurate.","inputs":["tests/screenshots.spec.ts"]},
+
+    {"path":"docs/reference/shared.md","note":"Reviewed the Gallery capture, named theme rule, source map, fixture isolation and browser assertions. The new scenes name their themes, verify mask assets and run retained repair Tasks after first-run Home. The documented commands, sample data, telemetry scenes, motion and accessibility checks and baseline policy remain accurate.","inputs":["tests/screenshots.spec.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Reviewed the Gallery capture, named theme rule, source map, fixture isolation and browser assertions. The new scenes name their themes, verify mask assets and run retained repair Tasks after first-run Home. The documented commands, sample data, telemetry scenes, motion and accessibility checks and baseline policy remain accurate.","inputs":["tests/screenshots.spec.ts"]}
+  ]
+}
