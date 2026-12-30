@@ -2583,6 +2583,29 @@ describe('station-control Project activity, digest and read anchor (#3413)', () 
       expect(share.body).toMatchObject({ data: { allowed: false } });
     });
 
+    test('personal review scans past a block of peer chats without a query per small page', async () => {
+      const { startSession, appendTurn, personRequest, p1, orchestration } =
+        await world();
+      for (let n = 0; n < 30; n++) {
+        const id = `away-${n}`;
+        startSession(id, A, p1, { metadata: { environmentId: 'away' } });
+        appendTurn(id, 1, { end: 'completed', prompt: 'Remote' });
+      }
+      const reads = vi.spyOn(orchestration, 'listConversationHistoryPage');
+      const path = '/api/conversations?view=review&limit=2';
+      const first = await personRequest(path);
+      expect(first.body.data.items).toHaveLength(2);
+      expect(text(first.body)).not.toContain('away-');
+      expect(reads).toHaveBeenCalledTimes(2);
+      const second = await personRequest(
+        `${path}&cursor=${encodeURIComponent(first.body.data.nextCursor)}`,
+      );
+      expect(second.body.data.items).toHaveLength(2);
+      const items = [...first.body.data.items, ...second.body.data.items];
+      expect(new Set(items.map((row) => row.id)).size).toBe(4);
+      expect(text(second.body)).not.toContain('away-');
+    });
+
     test('personal review returns only open private chat titles and refuses Station Control callers', async () => {
       const { personRequest, asTool, tool } = await world();
       const path = '/api/conversations?view=review&limit=2';

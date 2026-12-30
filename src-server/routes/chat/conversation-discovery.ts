@@ -189,12 +189,14 @@ export function createConversationDiscovery(deps: {
       // The storage cursor can point past a refused or filtered row. Keep it
       // server-side and return only positions belonging to visible summaries.
       let cursor = after.runtime;
+      let batchSize = Math.max(10, limit + 1);
       while (runtime.length <= limit) {
+        const before = runtime.length;
         const page = await deps.sessions.listConversationHistoryPage(
           authority,
           {
             cursor,
-            limit: Math.max(10, limit + 1),
+            limit: batchSize,
             signal: request.signal,
             agentSlug: agent,
             onPosition: (item, value) => positions.set(item, value),
@@ -214,8 +216,12 @@ export function createConversationDiscovery(deps: {
           )
             continue;
           runtime.push(item);
+          if (runtime.length > limit) break;
         }
-        if (!page.hasMore) break;
+        if (runtime.length > limit || !page.hasMore) break;
+        // A long run of imported or settled chats could otherwise require
+        // dozens of history queries to fill one page. Only widen sparse scans.
+        if ((runtime.length - before) * 2 < batchSize) batchSize = 100;
         if (!page.nextCursor || cursor === page.nextCursor) {
           incomplete = true;
           break;
