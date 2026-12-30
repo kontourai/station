@@ -73,6 +73,7 @@ import { AuthorityPersistenceContext } from '../contexts/AuthorityPersistenceCon
 import { activeChatsStore } from '../contexts/active-chats-store';
 import { handleOrchestrationEvent } from '../hooks/orchestration/eventHandlers';
 import {
+  clearSequencedLiveEvents,
   raiseSequencedLiveFloor,
   recordSequencedLiveEvent,
   resetSequencedLiveEventsForTests,
@@ -256,6 +257,52 @@ describe('useActiveChatTranscript', () => {
     await act(async () => result.current.reload());
     expect(isHistory('New question')).toBe(false);
     expect(isHistory('New answer')).toBe(false);
+  });
+
+  test('a newly discovered predecessor contributes buffered history and later live frames', async () => {
+    const apiBase = 'http://lineage.test';
+    const publish = (threadId: string, sequence: number, prompt: string) =>
+      recordSequencedLiveEvent(
+        apiBase,
+        {
+          method: 'turn.started',
+          eventId: `start-${sequence}`,
+          turnId: `turn-${sequence}`,
+          provider: 'codex',
+          threadId,
+          createdAt: '2026-09-24T00:00:00.000Z',
+          prompt,
+        },
+        sequence,
+      );
+    publish('unrelated', 3, 'Other');
+    const page = {
+      protocolVersion: 1,
+      watermark: 0,
+      hasMore: false,
+      events: [],
+    };
+    fetchWindow.mockResolvedValueOnce(page);
+    const { result } = renderHook(() =>
+      useActiveChatTranscript(apiBase, baseSession),
+    );
+    await waitFor(() => expect(result.current.settled).toBe(true));
+    act(() => publish('predecessor', 2, 'Earlier'));
+    expect(result.current.messages).toEqual([]);
+    fetchWindow.mockResolvedValueOnce({
+      ...page,
+      sessionLineage: [{ sessionId: 'predecessor' }],
+    });
+    await act(async () => result.current.reload());
+    expect(result.current.messages).toMatchObject([
+      { content: 'Earlier', historyEntry: true },
+    ]);
+    act(() => publish('predecessor', 4, 'Later'));
+    expect(result.current.messages.map((row) => row.content)).toEqual([
+      'Earlier',
+      'Later',
+    ]);
+    expect(result.current.messages.at(-1)?.historyEntry).not.toBe(true);
   });
 
   test('an open that moves the chat forward is not undone by its settled transcript', async () => {
@@ -455,7 +502,11 @@ describe('useActiveChatTranscript', () => {
       ...activeChatsStore.getSnapshot()[id],
       id,
     } as ChatSession;
-    const view = renderHook(() => useActiveChatTranscript(apiBase, session));
+    let renders = 0;
+    const view = renderHook(() => {
+      renders++;
+      return useActiveChatTranscript(apiBase, session);
+    });
     try {
       await waitFor(() => expect(view.result.current.settled).toBe(true));
       expect(view.result.current.openTurnProjected).toBe(true);
@@ -465,6 +516,7 @@ describe('useActiveChatTranscript', () => {
           .map((row) => row.content)
           .join(''),
       ).toBe('AB');
+      const beforeUnrelated = renders;
       const messages = view.result.current.messages;
       const events = view.result.current.events;
       act(() =>
@@ -479,6 +531,7 @@ describe('useActiveChatTranscript', () => {
           4,
         ),
       );
+      expect(renders).toBe(beforeUnrelated);
       expect(view.result.current.messages).toBe(messages);
       expect(view.result.current.events).toBe(events);
       act(() =>
@@ -499,6 +552,11 @@ describe('useActiveChatTranscript', () => {
         view.result.current.messages.find((row) => row.role === 'assistant')
           ?.content,
       ).toBe('ABC');
+      act(() => clearSequencedLiveEvents(apiBase));
+      expect(
+        view.result.current.messages.find((row) => row.role === 'assistant')
+          ?.content,
+      ).toBe('A');
     } finally {
       view.unmount();
       activeChatsStore.removeChat(id);
@@ -776,66 +834,79 @@ describe('useActiveChatTranscript', () => {
       resetSequencedLiveEventsForTests();
     }
   });
-  test('evicted live frames keep the transcript catching up until a newer window loads', async () => {
-    const id = 'overflow-window';
-    const apiBase = 'http://station-overflow.test';
-    for (let sequence = 1; sequence <= 2049; sequence++) {
-      recordSequencedLiveEvent(
-        apiBase,
-        {
-          eventId: `overflow-${sequence}`,
-          provider: 'codex',
-          threadId: id,
-          createdAt: '2026-09-24T00:00:00.000Z',
-          method: 'content.text-delta',
-          itemId: 'answer',
-          delta: 'x',
-        },
-        sequence,
+  test.each(['before mount', 'from unrelated traffic while mounted'])(
+    'eviction %s holds the transcript until a newer window loads',
+    async (when) => {
+      const id = 'overflow-window';
+      const apiBase = 'http://station-overflow.test';
+      const mounted = when !== 'before mount';
+      const publish = (sequence: number) =>
+        recordSequencedLiveEvent(
+          apiBase,
+          {
+            eventId: `overflow-${sequence}`,
+            provider: 'codex',
+            threadId: mounted ? 'another-thread' : id,
+            createdAt: '2026-09-24T00:00:00.000Z',
+            method: 'content.text-delta',
+            itemId: 'answer',
+            delta: 'x',
+          },
+          sequence,
+        );
+      for (let sequence = 1; sequence <= 2048; sequence++) publish(sequence);
+      if (!mounted) publish(2049);
+      fetchWindow.mockResolvedValueOnce({
+        protocolVersion: 1,
+        watermark: 0,
+        hasMore: false,
+        events: [],
+      });
+      let resolveReload: ((value: unknown) => void) | undefined;
+      fetchWindow.mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            resolveReload = resolve;
+          }),
       );
-    }
-    fetchWindow.mockResolvedValueOnce({
-      protocolVersion: 1,
-      watermark: 0,
-      hasMore: false,
-      events: [],
-    });
-    let resolveReload: ((value: unknown) => void) | undefined;
-    fetchWindow.mockImplementationOnce(
-      () =>
-        new Promise((resolve) => {
-          resolveReload = resolve;
-        }),
-    );
-    const session = {
-      ...baseSession,
-      id,
-      orchestrationSessionStarted: true,
-    } as ChatSession;
-    const view = renderHook(() => useActiveChatTranscript(apiBase, session));
-    try {
-      await waitFor(() => expect(resolveReload).toBeDefined());
-      expect(view.result.current.catchingUp).toBe(true);
-      expect(view.result.current.messages).toEqual([]);
-      await act(async () =>
-        resolveReload?.({
-          protocolVersion: 1,
-          watermark: 2049,
-          hasMore: false,
-          events: [
-            event('e2049', 'turn.completed', {
-              threadId: id,
-              turnId: 'overflow-turn',
-              outputText: 'Done',
-            }),
-          ],
-        }),
-      );
-      await waitFor(() => expect(view.result.current.catchingUp).toBe(false));
-    } finally {
-      view.unmount();
-    }
-  });
+      const session = {
+        ...baseSession,
+        id,
+        orchestrationSessionStarted: true,
+      } as ChatSession;
+      const view = renderHook(() => useActiveChatTranscript(apiBase, session));
+      try {
+        if (mounted) {
+          await waitFor(() => expect(view.result.current.settled).toBe(true));
+          expect(view.result.current.catchingUp).toBe(false);
+          expect(fetchWindow).toHaveBeenCalledTimes(1);
+          act(() => publish(2049));
+        }
+        await waitFor(() => expect(resolveReload).toBeDefined());
+        expect(view.result.current.catchingUp).toBe(true);
+        expect(view.result.current.messages).toEqual([]);
+        await act(async () =>
+          resolveReload?.({
+            protocolVersion: 1,
+            watermark: 2050,
+            hasMore: false,
+            events: [
+              event('e2050', 'turn.completed', {
+                createdAt: '2026-09-24T00:00:01.000Z',
+                threadId: id,
+                turnId: 'overflow-turn',
+                outputText: 'Done',
+              }),
+            ],
+          }),
+        );
+        await waitFor(() => expect(view.result.current.catchingUp).toBe(false));
+        expect(view.result.current.messages.at(-1)?.content).toBe('Done');
+      } finally {
+        view.unmount();
+      }
+    },
+  );
   test('a fallback revision hides stale transcript until its new window settles', async () => {
     const id = 'catching-up-turn';
     activeChatsStore.initChat(id, {
@@ -7144,7 +7215,24 @@ describe('useActiveChatTranscript: a failed read is re-read before it is reporte
     expect(rows(result)).toEqual(['Held question', 'Held answer']);
 
     act(() => {
+      recordSequencedLiveEvent(
+        apiBase,
+        {
+          method: 'turn.started',
+          eventId: 'e3',
+          turnId: 't2',
+          provider: 'codex',
+          threadId: baseSession.id,
+          createdAt: '2026-08-09T00:00:03.000Z',
+          prompt: 'Live question',
+        },
+        3,
+      );
+    });
+    expect(rows(result).at(-1)).toBe('Live question');
+    act(() => {
       setStreamConnectionState(apiBase, 'interrupted');
+      clearSequencedLiveEvents(apiBase);
     });
     fetchWindow.mockRejectedValueOnce(refused());
     await act(async () => result.current.reload());
