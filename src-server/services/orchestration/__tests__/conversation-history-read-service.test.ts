@@ -5,6 +5,7 @@ import { DatabaseSync } from 'node:sqlite';
 import {
   type HostedTenantRegistry,
   sessionReadAuthorityFromRequest,
+  tenantId,
 } from '@kontourai/station-contracts/tenancy';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { registerHistoryTitle } from '../conversation-history-query.js';
@@ -675,6 +676,99 @@ describe('ConversationHistoryReadService', () => {
     });
     expect(second.items.map((item) => item.id)).toEqual(['older']);
     expect(second.hasMore).toBe(false);
+  });
+
+  test('tied cursors preserve scoped winners across fallback and short history pages', () => {
+    const createdAt = '2026-08-08T12:00:00.000Z';
+    const owner = authority.userId;
+    const untagged = { userId: owner, agentSlug: 'claude' };
+    const local = { ...untagged, environmentId: 'local' };
+    for (const [threadId, predecessorSessionId, metadata, tenant = 'alpha'] of [
+      ['t', undefined, local],
+      ['u', 't', local],
+      ['v', 'u', local],
+      ['w', 'v', untagged],
+      ['x', 'w', { ...untagged, agentSlug: 'codex' }],
+      ['y', 'x', untagged, 'bravo'],
+      ['z', 'y', { ...untagged, userId: 'paired' }],
+      ['s', undefined, local],
+      ['r', undefined, local],
+      ['q', undefined, local],
+    ] as const) {
+      if (predecessorSessionId) {
+        eventStore.reserveNextConversationSession({
+          conversationId: 't',
+          predecessorSessionId,
+          proposedSessionId: threadId,
+          createdAt,
+        });
+      }
+      const base = { threadId, provider: 'claude', createdAt };
+      eventStore.upsertSession({
+        ...base,
+        tenantExecutionContext: {
+          tenantId: tenantId(tenant),
+          source: 'session',
+        },
+        status: 'ready',
+        updatedAt: createdAt,
+      });
+      eventStore.appendEvent({
+        ...base,
+        eventId: `${threadId}-started`,
+        method: 'session.started',
+        sessionId: threadId,
+        metadata,
+      });
+      eventStore.appendEvent({
+        ...base,
+        eventId: `${threadId}-turn`,
+        method: 'turn.started',
+        turnId: threadId,
+        // Keep distinct child titles instead of inheriting a named root.
+        prompt: threadId === 't' ? 'Continue' : `Inspect session ${threadId}`,
+      });
+    }
+    const reader = new ConversationHistoryReadService({
+      ...readServiceOptions(eventStore),
+      ownerUserIdsFor: () => ['paired', owner, 'paired'],
+    });
+    const hosted = sessionReadAuthorityFromRequest(
+      owner,
+      { tenantId: tenantId('alpha') },
+      hostedRegistry,
+    );
+    // Hosted excludes y and z before ranking. In the unnamed environment
+    // x then wins over w, so the agent filter hides that whole group.
+    for (const [scope, winners] of [
+      [hosted, ['v', 's', 'r', 'q']],
+      [authority, ['z', 'v', 's', 'r', 'q']],
+    ] as const) {
+      const query = { authority: scope, agentSlug: 'claude' };
+      const whole = reader.readPage({ ...query, limit: 10 });
+      expect(whole.records.map((row) => row.threadId)).toEqual(winners);
+      expect(whole.records.find((row) => row.threadId === 'v')).toMatchObject({
+        environmentId: 'local',
+        messageCount: 3,
+        title: 'Inspect session u',
+      });
+      if (scope === authority)
+        expect(whole.records[0]).toMatchObject({
+          messageCount: 4,
+          title: 'Inspect session w',
+        });
+
+      // The first four eligible sessions are siblings. After v the
+      // prefix contains two siblings and exactly two guaranteed winners.
+      let cursor: string | undefined;
+      for (const [index, record] of whole.records.entries()) {
+        const page = reader.readPage({ ...query, limit: 1, cursor });
+        expect(page.records).toEqual([record]);
+        expect(page.hasMore).toBe(index + 1 < winners.length);
+        cursor = page.nextCursor;
+      }
+      expect(cursor).toBeUndefined();
+    }
   });
 
   test('projects child Sessions into Environment-scoped conversation rows with the newest accepted model', async () => {
