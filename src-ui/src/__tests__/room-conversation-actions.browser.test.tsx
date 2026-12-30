@@ -238,25 +238,27 @@ createRoot(document.getElementById('root')).render(
       await stacked.waitFor();
       expect(await page.locator('.room-row__time').textContent()).toBe(clock);
       expect(await stacked.textContent()).toBe(gutter);
-      const at = new Date('2026-11-03T09:31:00Z');
-      const local = locale.replace('_', '-');
-      const options = {
-        timeZone: timezoneId,
-        hour: 'numeric',
-        minute: '2-digit',
-      } as const;
-      expect(await stacked.getAttribute('datetime')).toBe(at.toISOString());
-      expect(await stacked.getAttribute('title')).toBe(
-        at.toLocaleString(local, {
-          ...options,
-          weekday: 'long',
-          year: 'numeric',
-          month: 'long',
-          day: 'numeric',
-        }),
-      );
+      // Use the browser's own locale data. Node's ICU may space the same
+      // date differently even when the browser rendered it correctly.
+      const expected = await page.evaluate(() => {
+        const at = new Date('2026-11-03T09:31:00Z');
+        const time = { hour: 'numeric', minute: '2-digit' } as const;
+        return {
+          instant: at.toISOString(),
+          short: at.toLocaleTimeString([], time),
+          full: at.toLocaleString([], {
+            ...time,
+            weekday: 'long',
+            year: 'numeric',
+            month: 'long',
+            day: 'numeric',
+          }),
+        };
+      });
+      expect(await stacked.getAttribute('datetime')).toBe(expected.instant);
+      expect(await stacked.getAttribute('title')).toBe(expected.full);
       expect(await more.getAttribute('aria-label')).toBe(
-        `More actions for Ana's message at ${at.toLocaleTimeString(local, options)}`,
+        `More actions for Ana's message at ${expected.short}`,
       );
       await page.keyboard.press('Escape');
     }

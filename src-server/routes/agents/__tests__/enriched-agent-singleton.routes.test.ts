@@ -139,17 +139,18 @@ test('both runtime-bound Station and registry engine aliases respect other persi
     });
   }
   const path = write('worker', 'codex');
+  async function expectAliasesSuppressed() {
+    for (const slug of ['station', 'codex']) {
+      for (const url of [`/${slug}`, `/${slug}/binding`]) {
+        await request(url, 404);
+        expect(reads).toEqual([path]);
+      }
+    }
+  }
+  await expectAliasesSuppressed();
   // The route's separately read defaults may lag behind the service snapshot.
   getDefaultAgentIds.mockResolvedValue(new Set());
-  for (const url of [
-    '/station',
-    '/station/binding',
-    '/codex',
-    '/codex/binding',
-  ]) {
-    await request(url, 404);
-    expect(reads).toEqual([path]);
-  }
+  await expectAliasesSuppressed();
 });
 
 test('exact directory selection preserves plugin admission, invalid file omission and symlink exclusion', async () => {
