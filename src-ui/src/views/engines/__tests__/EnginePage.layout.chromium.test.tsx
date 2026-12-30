@@ -9,6 +9,7 @@
  */
 import { resolve } from 'node:path';
 import { chromium } from '@playwright/test';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, test } from 'vitest';
 import {
   assertNoImportsSurvive,
@@ -16,6 +17,7 @@ import {
   chromiumRequired,
   resolveCssImports,
 } from '../../../../../tests/helpers/css-cascade-fixture';
+import { PageSection } from '../../../components/PageSection';
 
 const REPO_ROOT = resolve(import.meta.dirname, '../../../../../');
 const chromiumAvailable = chromiumIsInstalled(REPO_ROOT);
@@ -51,10 +53,22 @@ const MARKUP = `
           </div>
         </div>
       </section>
-      <section class="page-section" id="account">
-        <div class="page-section__header"><h2 class="page-section__title">Account</h2><div class="page-section__actions"><a class="inline-link engine-account-card__all" href="#accounts">All accounts</a></div></div>
-        <div class="page-section__body"><div class="engine-account-overview"></div></div>
-      </section>
+      ${renderToStaticMarkup(
+        <PageSection
+          id="account"
+          title="Account"
+          actions={
+            <a
+              className="inline-link engine-account-card__all"
+              href="#accounts"
+            >
+              All accounts
+            </a>
+          }
+        >
+          <div className="engine-account-overview" />
+        </PageSection>,
+      )}
       <section class="page-section" id="activity"><h2>Activity</h2></section>
       <section class="page-section" id="signin">
         <div class="page-section__header"><div class="page-section__heading"><p class="page-section__title">Sign-in</p></div></div>
