@@ -593,6 +593,8 @@ function mergeAgentConfigUpdate(
   }
 
   const updated: AgentSpec = { ...existing, ...filteredUpdates };
+  if (cleanUpdates.skills !== undefined && !cleanUpdates.skillBindings)
+    delete updated.skillBindings;
   if (cleanUpdates.project === null) delete updated.project;
   if (cleanUpdates.execution === null) delete updated.execution;
   if (cleanUpdates.guardrails === null) delete updated.guardrails;

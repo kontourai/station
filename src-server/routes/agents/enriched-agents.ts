@@ -560,6 +560,7 @@ export function createEnrichedAgentRoutes(deps: EnrichedAgentDeps) {
         spec.delegation?.blockedTools,
       ),
       skills: spec.skills,
+      skillBindings: spec.skillBindings,
       ...(spec.provenance ? { provenance: spec.provenance } : {}),
       ...(activationFailure ? { activationFailure } : {}),
       updatedAt: metadata.updatedAt,

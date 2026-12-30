@@ -228,7 +228,11 @@ export function AgentPage({
   const summaries: Partial<Record<AgentPageTab, string>> = {
     overview: `Runs on ${route.text}`,
     instructions: form.prompt.trim().split('\n')[0],
-    skills: `${skillCount} ${skillCount === 1 ? 'skill' : 'skills'}`,
+    skills: form.inheritConnectionSkills
+      ? 'Engine defaults'
+      : form.skillBindings?.mode === 'inherit'
+        ? `${skillCount} inherited`
+        : `${skillCount} ${skillCount === 1 ? 'skill' : 'skills'}`,
     tools: [
       `${toolCount} tool ${toolCount === 1 ? 'server' : 'servers'}`,
       agentToolProblem({ toolsConfig: form.tools }, integrations),
