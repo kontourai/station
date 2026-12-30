@@ -10,7 +10,7 @@ Numbered ADRs under `docs/adr/` are frozen history and are not listed here.
 
 | Topic | Status | Decision |
 | --- | --- | --- |
-| [agent-authored-tracker-updates](./agent-authored-tracker-updates.md) | current | Agents keep tracker items current through comments and PR links, not status sync |
+| [agent-authored-tracker-updates](./agent-authored-tracker-updates.md) | current | Drafting a tracker update requires a request and publishing requires separate approval |
 | [agent-extension-bindings](./agent-extension-bindings.md) | current | Agent extensions bind as evidenced data rows to declared mechanisms; credentials only through reviewed bindings |
 | [agent-proposed-automations](./agent-proposed-automations.md) | current | An agent proposes Automation sources and rules; a person confirms |
 | [automations-unify-schedules](./automations-unify-schedules.md) | current | Automations are scheduled work that runs in a conversation, on any engine |

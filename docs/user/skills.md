@@ -22,3 +22,29 @@ If the same skill is saved in another tab, by an agent or by another person whil
 To remove a local skill, open it in **Your skills** and choose **More skill actions (⋯) › Remove**. Save or discard any edits first. Confirming **Remove** permanently deletes the local skill and its files.
 
 You can also remove a published skill from **Browse**. Select it and confirm **Remove**. Agents that use a removed skill lose it in new chats.
+
+## Draft a Task update
+
+Linking an issue to a Task never requests a post. To prepare a note, save
+[Kontour's milestone Skill](https://github.com/kontourai/station/blob/main/examples/task-updates/kontour-milestone.md)
+as a Markdown file and import it as described above. For a private shift
+change, import the [private handoff](https://github.com/kontourai/station/blob/main/examples/task-updates/private-handoff.md)
+instead. It puts the next check first. You can edit either copy or remove it
+without changing the Task or its memory.
+
+1. Check the latest Task summary and evidence. In a Task chat you can ask
+   the Agent to refresh its context with `get_task_brief`.
+2. Choose **Use**. Enter a verified outcome, a check with its revision or date,
+   and what remains. Supply only facts safe to share with the selected Agent.
+   If evidence is old or missing, enter “unknown” and phrase the outcome as
+   a question.
+3. Open **Preview instructions**. The last four lines form a draft you can
+   review without running a model. The preview substitutes exactly what you
+   type. Check for private details and unsupported claims yourself.
+4. Choose **Cancel** to stop there. **Start chat** sends the instructions
+   and inputs to the chosen Agent in a new chat and may incur model charges.
+   It does not carry over the Task chat. Choose an Agent without shell or
+   write access for drafting. A Skill cannot restrict an engine's permissions.
+
+Neither example asks the Agent to contact anyone. Any later tracker write
+needs separate permission and confirmation of the destination and text.
