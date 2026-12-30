@@ -24,6 +24,7 @@ export interface WorkInputs {
     PullRequestFeedbackRuntime,
     'activeFeedback' | 'workLinks' | 'workSnapshots' | 'linkedSnapshotsEnabled'
   >;
+  waitsAvailable?: boolean;
   waits: readonly {
     key: string;
     source: string;

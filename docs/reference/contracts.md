@@ -705,6 +705,55 @@ view of local evidence. An observed merge, a completed Task and acceptance of a
 particular revision are independent. The projection grants no access, publishes
 no transcript, and cannot assign, execute or accept work.
 
+### Project work facts
+
+`ProjectWorkFacts` in the same subpath describes one Project and audience.
+The revision covers the disclosed inventory, claims and coordinator slots
+before paging. `observedAt` stamps the read. Each row identifies its Task
+incarnation, status, title and evidence route. A room row also identifies
+the publication. Only private rows can include Task update and outcome
+times, recorded repair or checks blockers, PR evidence and the last
+supervision observation. A checks blocker names a PR only when the stored
+watch label matches one disclosed PR with an explicit or Task-declared
+link. Ambiguous, potentially clipped and branch-only matches leave the
+identity unknown. The recorded blocker and the PR's current status are
+independent. An absent detail is unknown. A claim records a
+Session's statement and may name a Task ID without its creation time. It
+grants no lock. A null claim list or slot count means unavailable.
+
+`taskDependencies` is `unknown`. A parent describes hierarchy. A disclosed
+PR wait relates a chat to a PR. Neither establishes which other Tasks a
+change would unblock. A view looking for the missing source holding up the
+most research conclusions must report insufficient evidence if it has only
+these rows. A reader can separately offer oldest Task first using
+`taskCreatedAt`, which cannot establish time spent blocked.
+
+### Compare two review orders
+
+[`compareWorkReview`](../../packages/contracts/src/work-review.ts) in
+`@kontourai/station-contracts/work-review` takes one authorized page and
+the review package digest and effective order. It returns the selected
+and alternative orders for that page. Each includes ranked and deferred
+blocked Tasks. A null proposal means no candidate qualified for that rule.
+Preserve the coverage, audience, policy and revision alongside the result.
+Recheck access on open. Never reuse the snapshot in a different audience.
+
+`oldest-first` uses the time of a recorded blocker within the Task lifetime.
+`downstream-impact` counts distinct readable chats waiting on the open change
+named by a recorded checks blocker. It requires a unique direct match and an
+observed snapshot. The same change can appear on multiple Tasks. Never sum
+their counts. Missing evidence stays unknown. A zero count means no observed
+waits for that change. Room publications currently omit both kinds of evidence.
+
+### Orbit draft migration
+
+The [standing-agents contract](../../packages/contracts/src/standing-agents.ts)
+removed `STANDING_AGENT_STARTERS`, `StandingAgentStarter` and
+`standingAgentStarterDraft`. Use `standingAgentDraft(intent, agentSlug)` with
+reviewed text and a local Agent. It creates an editable proposal in memory.
+A saved copy remains independent of its source. No existing chat, routine,
+Agent, notes or host binding needs conversion.
+
 ## Integration status and Task write-back
 
 The chat-app subpath retains `CHAT_APP_IDS` as a compatibility alias for

@@ -231,3 +231,77 @@ export function workSignal(item: WorkItem, now: number): WorkSignal {
     reason: item.task.status === 'ready' ? 'Ready to start' : 'Task open',
   };
 }
+
+/** A page of observed Tasks. No field constitutes permission to start work. */
+export interface ProjectWorkFacts {
+  audience: 'private' | 'room';
+  projectId: string;
+  projectSlug: string;
+  revision: string;
+  observedAt: string;
+  /** Coverage of the named audience's Task inventory only. */
+  coverage: 'complete' | 'page';
+  nextCursor?: string;
+  tasks: ProjectWorkTask[];
+  /** Active Session claims. Null when this audience cannot inspect them. */
+  claims:
+    | Pick<
+        import('./work-claims.js').WorkClaimView,
+        'claimId' | 'sessionId' | 'taskId' | 'renewedAt' | 'expiresAt'
+      >[]
+    | null;
+  /** Coordinator slots only, never compute or budget availability. */
+  coordinatorSlots: number | null;
+  /** Task hierarchy and PR watches do not assert Task dependencies. */
+  taskDependencies: 'unknown';
+}
+
+export interface ProjectWorkTask extends TaskIdentity {
+  title: string;
+  status: TaskStatus;
+  updatedAt?: string;
+  endedAt?: string;
+  shareId?: string;
+  /** Recorded at the Task's transition to blocked. Never a live forge check. */
+  blocker?:
+    | {
+        kind: 'repair';
+        reason: import('./isolated-repair.js').IsolatedRepairStop['reason'];
+        at: string;
+      }
+    | {
+        kind: 'pull-request-checks';
+        at: string;
+        /** Unique, non-derived match to the Task's recorded watch label. */
+        pullRequest?: PullRequestLinkIdentity;
+      };
+  /** Relative GET of the authoritative Task or its shared publication. */
+  evidence: string;
+  /** Last recorded supervision decision. Missing or stale is unknown. */
+  supervision?: Pick<
+    import('./project-supervision.js').ProjectSupervisionIntent,
+    'generation' | 'state' | 'hold' | 'attention'
+  > & {
+    observation?: Pick<
+      import('./project-supervision.js').ProjectSupervisionObservation,
+      | 'observedAt'
+      | 'wait'
+      | 'checkpointRevision'
+      | 'uncertainEffect'
+      | 'nextEligibleAt'
+    >;
+  };
+  /** Locally observed links only. No linked snapshot means unknown PR state. */
+  pulls?: Array<
+    PullRequestLinkIdentity & {
+      origin: WorkPull['origin'];
+      observedAt?: string;
+      head?: string;
+      availability: 'unknown' | 'stale' | 'observed';
+      state?: string;
+      checks?: LinkedPullRequestSnapshot['checks'];
+      /** Explicit PR waits from readable chats in this Project. */
+      waits: WorkPull['waits'] | null;
+    }
+  >;
+}

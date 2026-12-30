@@ -13597,6 +13597,10 @@ export function configureRuntimeRoutes(
         withTaskReadFence: (operation) =>
           context.taskGraphService.withTaskReadFence(operation),
         readTask: (taskId) => context.taskGraphService.readTaskView(taskId),
+        listSources: () => ({
+          tasks: context.taskGraphService.listTasks(),
+          projects: context.projectService.listProjects(),
+        }),
         projectCandidates: (identity) =>
           context.projectService
             .listProjects()
@@ -13690,6 +13694,20 @@ export function configureRuntimeRoutes(
     context.app.route(
       '/api/projects',
       createProjectSharedTaskRoutes({
+        factsEnabled: () =>
+          context.featurePreviews.taskCollaboration.select({
+            enabled: () => true,
+            disabled: () => false,
+          }),
+        mayOpenPublication: (request, slug, id) =>
+          runtimeRequestPrincipalMayAccessHttpRoute(
+            request,
+            context.environmentSecurityService,
+            {
+              method: 'GET',
+              path: `/api/projects/${encodeURIComponent(slug)}/shared-work/${encodeURIComponent(id)}/publication`,
+            },
+          ),
         presence,
         service: sharedTasks,
         room: projectTaskRoomRuntime,
@@ -14684,6 +14702,18 @@ export function configureRuntimeRoutes(
               coordinator: {
                 enabled: roomCoordinator.enabled,
                 service: roomCoordinator.coordinator,
+                personalWork: (request) =>
+                  workFollowUp?.allowed(request) &&
+                  runtimeRequestPrincipalMayAccessHttpRoute(
+                    request,
+                    context.environmentSecurityService,
+                    {
+                      method: 'GET',
+                      path: '/api/pull-request-feedback/work-map',
+                    },
+                  )
+                    ? workFollowUp
+                    : undefined,
                 roomId: (scope) => roomStore.store.lookupRoom(scope)?.roomId,
                 // A sweep is a new message each time, under the asking
                 // person's current room authority.
@@ -16161,6 +16191,32 @@ export function configureRuntimeRoutes(
     ? bindWorkFollowUp(context, {
         current: isRequestPrincipalCurrent,
         taskReadable: canonicalTaskSourceMayRead,
+        coordinatorSlots: (request, project) => {
+          if (
+            !roomCoordinator?.enabled() ||
+            !runtimeRequestPrincipalMayAccessHttpRoute(
+              request,
+              context.environmentSecurityService,
+              {
+                method: 'GET',
+                path: `/api/projects/${encodeURIComponent(project.slug)}/room/coordinator`,
+              },
+            )
+          )
+            return null;
+          const scope = coordinatorScope(project.slug);
+          if (!scope || scope.localProjectId !== project.id) return null;
+          const room = roomStore.store.lookupRoom(scope);
+          return room
+            ? roomCoordinator.coordinator.availableSlots(scope, room.roomId)
+            : null;
+        },
+        supervision: (request, task) =>
+          contextEfficiency?.supervisionFacts(
+            request,
+            task,
+            conversationReadAuthorityForRequest(request).userId,
+          ),
         authority: conversationReadAuthorityForRequest,
         links: conversationPullRequestLinks,
         feedback: pullRequestFeedback,

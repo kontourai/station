@@ -1,0 +1,15 @@
+{
+  "path": "examples/unblock-review/package/skills/release-review/SKILL.md",
+
+  "kind": "fixture",
+
+  "state": "classified",
+
+  "summary": "Checks release dependencies against linked changes and observations.",
+
+  "limits": "Author instructions only. The reader validates the package without running this Skill.",
+
+  "sources": [],
+
+  "checks": []
+}

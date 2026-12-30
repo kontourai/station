@@ -2,6 +2,10 @@ import { createHash } from 'node:crypto';
 import { Hono } from 'hono';
 import { readBoundedRequestBody } from '../../security/bounded-request-body.js';
 import {
+  WorkFactsChanged,
+  workFactsQuery,
+} from '../../services/projects/project-work-facts.js';
+import {
   WorkEditError,
   type WorkFollowUp,
   workEdit,
@@ -47,7 +51,29 @@ export function createWorkFollowUpRoutes(work: WorkFollowUp) {
           503,
         ),
   );
-  app.get('/', (c) => {
+  app.get('/', async (c) => {
+    if (c.req.query('projection') === 'work-facts') {
+      const projectId = c.req.query('projectId');
+      const query = workFactsQuery(c.req.query());
+      if (!projectId || !query)
+        return c.json(
+          { success: false, error: 'Invalid Project or page.' },
+          400,
+        );
+      try {
+        const data = await work.workFacts(c.req.raw, projectId, query);
+        if (!work.allowed(c.req.raw))
+          return c.json({ success: false, error: 'Access changed.' }, 403);
+        return c.json({ success: true, data });
+      } catch (error) {
+        if (error instanceof WorkFactsChanged)
+          return c.json(
+            { success: false, error: 'Work changed. Refresh the first page.' },
+            409,
+          );
+        throw error;
+      }
+    }
     const data = work.read(c.req.raw);
     const hashes = new Map(
       data.items.map((i) => [

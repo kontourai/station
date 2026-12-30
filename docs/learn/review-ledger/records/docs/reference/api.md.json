@@ -884,7 +884,17 @@
 
     "src-ui/src/components/scheduler/RunOutputDialog.tsx",
 
-    "src-server/analytics/landing-tax.ts"
+    "src-server/analytics/landing-tax.ts",
+
+    "src-server/services/projects/project-work-facts.ts",
+
+    "src-server/routes/projects/project-shared-tasks.ts",
+
+    "src-server/services/projects/project-room-agent-task-context.test.ts",
+
+    "src-server/runtime/routes/__tests__/reserved-session-readers.routes.test.ts",
+
+    "src-server/services/projects/__tests__/work-follow-up.test.ts"
   ],
 
   "checks": [

@@ -41,6 +41,7 @@ import {
 import type { TaskStatus } from '@kontourai/station-contracts/task-graph';
 import { errorMessage } from '../../utils/error-message.js';
 import { createLogger } from '../../utils/logger.js';
+
 import { sameRoomTaskScope } from './project-room-agent-task-context.js';
 import {
   type CoordinatorRowDraft,
@@ -48,7 +49,9 @@ import {
   coordinatorId,
   type ProjectRoomCoordinatorStore,
 } from './project-room-coordinator-store.js';
+import type { WorkFactsQuery } from './project-work-facts.js';
 import type { DispatchOutcome } from './task-dispatcher.js';
+import type { WorkFollowUp } from './work-follow-up.js';
 
 const logger = createLogger({ name: 'project-room-coordinator' });
 
@@ -238,6 +241,37 @@ export class ProjectRoomCoordinator {
 
   enabled(): boolean {
     return !this.closed && this.ports.enabled();
+  }
+
+  /** A personal preview under the requesting person's own Work map access. */
+  async workFacts(
+    work: Pick<WorkFollowUp, 'workFacts'>,
+    request: Request,
+    scope: ProjectMembershipScope,
+    query: WorkFactsQuery,
+  ) {
+    if (!this.enabled()) throw new CoordinatorRefusal('not_found');
+    const facts = await work.workFacts(request, scope.localProjectId, query);
+    if (!this.enabled() || facts.projectSlug !== scope.localProjectSlug)
+      throw new CoordinatorRefusal('not_found');
+    return facts;
+  }
+
+  availableSlots(scope: ProjectMembershipScope, roomId: string) {
+    if (!this.enabled()) return null;
+    const holding = this.store.rowsIn(
+      ['starting', 'working'],
+      scope.localProjectId,
+    );
+    return holding.every(
+      (row) => row.roomId === roomId && sameRoomTaskScope(row.scope, scope),
+    )
+      ? Math.max(
+          0,
+          this.ports.settings(scope.localProjectSlug).maxConcurrentTasks -
+            holding.length,
+        )
+      : null;
   }
 
   /**
