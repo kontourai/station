@@ -6774,6 +6774,9 @@ describe('useActiveChatTranscript stored memory kill', () => {
     resetSequencedLiveEventsForTests();
     vi.clearAllMocks();
     fetchWindow.mockReset();
+    fetchConversationWindow.mockImplementation((...args: unknown[]) =>
+      fetchWindow(...args),
+    );
     recoveryBudget.clear();
     fetchCapability.mockResolvedValue(true);
   });
