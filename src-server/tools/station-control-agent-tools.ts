@@ -85,10 +85,8 @@ export function buildAgentPayload(params: {
   };
 }
 
-export function registerAgentTools(
-  server: StationControlToolRegistry,
-  access = { read: true, settle: true, bound: false },
-) {
+export function registerAgentTools(server: StationControlToolRegistry) {
+  const access = server.conversationAccess;
   server.tool('list_agents', 'List all configured agents', {}, async () =>
     jsonToolResult(
       await fetchAgentsBare(controlApiBase(), controlRequestOptions()),

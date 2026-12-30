@@ -268,8 +268,17 @@ export class StationControlToolRegistry {
     );
   }
 
+  /** Chat hints and result flags follow the same selection as tools/list. */
+  get conversationAccess() {
+    return {
+      read: this.offers('read_conversation'),
+      settle: this.offers('settle_conversation'),
+      bound: this.listableFor === 'bound',
+    };
+  }
+
   /** Whether this server offers `name` at all. */
-  offers(name: string): boolean {
+  private offers(name: string): boolean {
     if (this.allowedTools && !this.allowedTools.includes(name)) return false;
     if (this.listableFor === undefined) return true;
     const policy = stationControlToolPolicy(name);
@@ -448,11 +457,7 @@ export function createSelectedStationControlMcpServer(
   }
   registerDeviceTools(registry);
   registerComputerTools(registry);
-  registerAgentTools(registry, {
-    read: registry.offers('read_conversation'),
-    settle: registry.offers('settle_conversation'),
-    bound: listableFor === 'bound',
-  });
+  registerAgentTools(registry);
   registerWorkDiscoveryTools(registry);
   registerBoardTools(registry);
   registerPersonalBoardTools(registry);
