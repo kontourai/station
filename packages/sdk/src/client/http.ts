@@ -2211,6 +2211,7 @@ export async function consumeSseResponse(
   if (!response.body) throw new Error('SSE response body is unavailable');
   const reader = response.body.getReader();
   const decoder = new TextDecoder();
+  const blocks: string[] = [];
   const fragments: string[] = [];
   let carry = '';
   const cancelReader = () => {
@@ -2227,7 +2228,9 @@ export async function consumeSseResponse(
       const tail = frames.pop() ?? '';
       for (const frame of frames) {
         fragments.push(frame);
-        const lines = fragments.join('').split(/\r?\n/);
+        const parts = blocks.length ? blocks.concat(fragments) : fragments;
+        const lines = parts.join('').split(/\r?\n/);
+        blocks.length = 0;
         fragments.length = 0;
         const result = dispatchSseFrame(lines, onMessage);
         if (result.accepted) onCheckpoint(result);
@@ -2235,6 +2238,11 @@ export async function consumeSseResponse(
       // Only the last three characters can begin a split CRLF CRLF delimiter.
       // Keep earlier text out of the next scan, even for a multi-MB snapshot.
       if (tail.length > 3) fragments.push(tail.slice(0, -3));
+      // Batch tiny reads without repeatedly copying earlier blocks.
+      if (fragments.length === 1024) {
+        blocks.push(fragments.join(''));
+        fragments.length = 0;
+      }
       carry = tail.slice(-3);
       if (chunk.done) break;
     }

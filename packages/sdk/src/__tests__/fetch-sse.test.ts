@@ -440,8 +440,9 @@ describe('fetchSSE', () => {
   it.each([1, 7, 4096])(
     'preserves mixed line endings and checkpoints across %i-byte chunks',
     async (size) => {
+      const first = `start${'0123456789'.repeat(250)}🌍`;
       const bytes = new TextEncoder().encode(
-        ': heartbeat\r\nid: 7\nretry: 250\r\nevent: update\ndata: 🌍\r\ndata: two\r\n\r\n' +
+        `: heartbeat\r\nid: 7\nretry: 250\r\nevent: update\ndata: ${first}\r\ndata: two\r\n\r\n` +
           'id: 8\ndata: rejected\n\r\nid: 9\r\ndata: last\r\n\n' +
           'id: 10\n\nid: 11\ndata: incomplete\n',
       );
@@ -467,7 +468,7 @@ describe('fetchSSE', () => {
       await stream.completed;
 
       expect(events).toEqual([
-        { event: 'update', id: '7', data: '🌍\ntwo' },
+        { event: 'update', id: '7', data: `${first}\ntwo` },
         { id: '7', retry: 250 },
         { event: 'message', id: '8', data: 'rejected' },
         { event: 'message', id: '9', data: 'last' },
