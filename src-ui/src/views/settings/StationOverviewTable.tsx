@@ -34,7 +34,10 @@ import {
 import { needsAccess } from '../../lib/stationSwitcher';
 import { approvalModeLabel } from '../../utils/approvalMode';
 import { describeStationFailure } from '../../utils/stationFailure';
-import { useDevicesWithAccess } from '../station/useStationData';
+import {
+  deviceListStatus,
+  useDevicesWithAccess,
+} from '../station/useStationData';
 import { settingsStationAccess } from './SettingsStationAccess';
 
 const stationTokenWindow = {
@@ -98,7 +101,8 @@ const STATION_COLUMNS = [
 
 function DeviceNames({ devices }: { devices: readonly PairedDevice[] }) {
   const paired = devices.filter(
-    ({ revokedAt, kind }) => revokedAt === null && kind === 'device',
+    (device) =>
+      device.kind === 'device' && deviceListStatus(device) === 'active',
   );
   if (!paired.length) return 'None';
   if (paired.length <= 2) return paired.map(({ name }) => name).join(', ');

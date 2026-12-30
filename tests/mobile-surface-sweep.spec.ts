@@ -189,6 +189,22 @@ test.describe('Mobile surface sweep', () => {
       }),
     ).toBeVisible();
     await assertPhoneLayout(page, '/station/devices');
+    // Tap the card padding outside the arrow and the separate edit controls.
+    const permissions = page.getByRole('button', { name: /^Permissions for / });
+    const card = page
+      .getByRole('listitem')
+      .filter({ has: permissions })
+      .first();
+    const toggle = card.getByRole('button', { name: /^Permissions for / });
+    const details = card.getByRole('region', { name: /^Permissions for / });
+    await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    await card.tap({ position: { x: 12, y: 12 } });
+    await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    await expect(details).toBeVisible();
+    await assertPhoneLayout(page, '/station/devices');
+    await toggle.tap();
+    await expect(details).toHaveCount(0);
+
     // Removing a device asks first, in the shared bottom sheet rather than a
     // dialog floating mid-screen. Nothing is confirmed: the sheet is cancelled.
     await page

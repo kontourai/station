@@ -3741,6 +3741,19 @@ top to bottom:
   for Station's own scanner) and **Station app on your phone** (Station or
   Station Nightly, with that channel's download links).
 
+When a phone asks with the displayed code, its request replaces the code.
+Check the number on that phone before approving. **Other access requests**
+lets you review a different phone without replacing the code. Approval still
+leaves the phone to finish connecting.
+
+Under **Manage Station → Devices with access**, expand a device to see its
+permissions without making changes. **Current permissions** reflect the
+Station’s reported limits. **Saved permissions** describe the grant when the
+Station has not reported effective access or a policy suspends the device.
+Use **Change access** to edit the grant. Suspended devices and devices waiting
+for owner confirmation stay on the management page and out of the count.
+A device that can still act as a signed-in person during review stays in the count.
+
 On the phone, the Camera app opens the Station app, which shows the offer and
 asks to confirm. A phone already in Station chooses **Scan a QR code**; one
 without a camera chooses **Enter a pairing code** and types the code and the

@@ -5183,6 +5183,7 @@ describe('Pair phone quick flow (owner-device standing, 2026-11-02)', () => {
       ],
     },
   ) {
+    const requests: unknown[] = [];
     let offers = 0;
     const deleted: string[] = [];
     const created: { endpoint: string; approval: string }[] = [];
@@ -5191,7 +5192,7 @@ describe('Pair phone quick flow (owner-device standing, 2026-11-02)', () => {
         const url = new URL(String(input));
         if (url.pathname === '/api/system/routes') return response(routes);
         if (url.pathname === '/api/pairing/requests')
-          return response({ requests: [] });
+          return response({ requests });
         if (url.pathname === '/api/pairing/devices')
           return response({ devices: [] });
         if (url.pathname === '/api/pairing/offers' && init?.method === 'POST') {
@@ -5226,8 +5227,110 @@ describe('Pair phone quick flow (owner-device standing, 2026-11-02)', () => {
         return response({ error: 'unexpected' }, 404);
       },
     );
-    return { request, created, deleted };
+    return { request, created, deleted, requests };
   }
+
+  test.each([
+    {
+      status: 'pending',
+      gate: 'number',
+      message: 'Check the number on New phone',
+    },
+    {
+      status: 'pending',
+      gate: 'passkey',
+      message: 'Check the number on the passkey page',
+    },
+    {
+      status: 'pending',
+      gate: 'operator',
+      message: 'Only this Station’s operator can approve this device.',
+    },
+    {
+      status: 'confirmed',
+      gate: 'finish',
+      message: 'Finish connecting on New phone',
+    },
+  ])(
+    'a request for the displayed code preserves the next step ($gate)',
+    async ({ status, gate, message }) => {
+      const { request, requests } = quickPairRequest();
+      requests.push({
+        deviceName: 'New phone',
+        requestId: 'request-phone',
+        offerId: 'offer-1',
+        scope: pairingScopePresetString('standard'),
+        source: 'pairing-code',
+        status,
+        ...(gate === 'passkey' && { numberEntry: 'passkey-page' }),
+        ...(gate === 'operator' && { deviceOwner: 'operator-required' }),
+        createdAt: Date.now(),
+        expiresAt: Date.now() + 60000,
+      });
+      render(
+        <HostDevicePairingPanel
+          quickPair
+          apiBase="https://station.example.test"
+          publicEndpoint="https://station.example.test"
+          getCredential={() => 'device'}
+          request={request}
+          onCancel={vi.fn()}
+        />,
+      );
+      const step = await screen.findByText(message);
+      if (gate !== 'operator') expect(step.getAttribute('role')).toBe('status');
+      expect(screen.queryByText('Approved — waiting for device')).toBeNull();
+      expect(screen.queryByText(/Next, type the number/)).toBeNull();
+      const number = screen.queryByRole('textbox', { name: /Number shown on/ });
+      expect(Boolean(number)).toBe(gate === 'number');
+      if (gate === 'operator') {
+        expect(
+          screen.getByRole<HTMLButtonElement>('button', { name: 'Approve' })
+            .disabled,
+        ).toBe(true);
+      }
+      if (gate === 'passkey') {
+        expect(screen.getByRole('button', { name: 'Continue' })).toBeTruthy();
+        expect(screen.queryByRole('button', { name: 'Approve' })).toBeNull();
+      }
+      expect(screen.queryByTestId('pairing-qr')).toBeNull();
+      expect(screen.queryByText('CODE1')).toBeNull();
+      expect(screen.queryByText('New phone is connected')).toBeNull();
+      expect(
+        request.mock.calls.some(([url]) =>
+          /\/(approve|confirm)(?:$|[/?])/.test(String(url)),
+        ),
+      ).toBe(false);
+    },
+  );
+
+  test('a request from another offer leaves this phone’s code in place', async () => {
+    const { request, requests } = quickPairRequest();
+    requests.push({
+      deviceName: 'Other phone',
+      requestId: 'other',
+      offerId: 'another',
+      scope: pairingScopePresetString('standard'),
+      source: 'pairing-code',
+      status: 'pending',
+      createdAt: Date.now(),
+      expiresAt: Date.now() + 60000,
+    });
+    render(
+      <HostDevicePairingPanel
+        quickPair
+        apiBase="https://station.example.test"
+        publicEndpoint="https://station.example.test"
+        getCredential={() => 'device'}
+        request={request}
+        onCancel={vi.fn()}
+      />,
+    );
+    expect(await screen.findByText('CODE1')).toBeTruthy();
+    expect(await screen.findByText('Other access requests (1)')).toBeTruthy();
+    expect(screen.getByTestId('pairing-qr')).toBeTruthy();
+    expect(screen.queryByText('Check the number on Other phone')).toBeNull();
+  });
 
   test.each([
     ['stable', 'Station', /^station-stable:\/\/pair\?/],

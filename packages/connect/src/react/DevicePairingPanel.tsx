@@ -2249,9 +2249,39 @@ export function HostDevicePairingPanel({
   const [qrTarget, setQrTarget] = useState<'app' | 'scanner'>('app');
   const [requests, setRequests] = useState<DevicePairingRequest[]>([]);
   const [requestsLoaded, setRequestsLoaded] = useState(false);
+  // Only the offer on this screen can advance the code step. A different
+  // phone asking at the same time still has its own review.
+  const phoneRequest =
+    quickPair && !focusRequestId && offer
+      ? requests.find(
+          (item) =>
+            item.offerId === offer.offerId &&
+            item.source === 'pairing-code' &&
+            item.kind !== 'delegation' &&
+            (item.status === 'pending' || item.status === 'confirmed'),
+        )
+      : undefined;
+  const [reviewedOffer, setReviewedOffer] = useState<string>();
+  useEffect(() => {
+    if (phoneRequest) setReviewedOffer(phoneRequest.offerId);
+  }, [phoneRequest]);
+  const reviewEnded =
+    !!offer &&
+    quickPair &&
+    !focusRequestId &&
+    !phoneRequest &&
+    reviewedOffer === offer.offerId;
+  const otherRequests =
+    quickPair && !!offer && !focusRequestId && !phoneRequest && !reviewEnded;
+  const RequestList = otherRequests ? 'details' : 'section';
   const visibleRequests = focusRequestId
     ? requests.filter((request) => request.requestId === focusRequestId)
-    : requests;
+    : phoneRequest
+      ? [
+          phoneRequest,
+          ...requests.filter((request) => request !== phoneRequest),
+        ]
+      : requests;
   const [personBindingSelection, setPersonBindingSelection] = useState<{
     apiBase: string;
     requests: ReadonlySet<string>;
@@ -2625,6 +2655,13 @@ export function HostDevicePairingPanel({
   const needsPasskeyPage = (request: DevicePairingRequest) =>
     request.numberEntry === 'passkey-page' ||
     accountBindingRequests.has(request.requestId);
+
+  const numberRequest =
+    phoneRequest?.status === 'pending' &&
+    !answerElsewhere(phoneRequest) &&
+    !needsPasskeyPage(phoneRequest)
+      ? phoneRequest
+      : undefined;
 
   useEffect(() => {
     setMatchEntries((current) => {
@@ -3457,11 +3494,15 @@ export function HostDevicePairingPanel({
         </p>
       )}
       {visibleRequests.length > 0 && (
-        <section
+        <RequestList
           aria-label="Device access requests"
-          style={{ display: 'grid', gap: 10 }}
+          style={otherRequests ? undefined : { display: 'grid', gap: 10 }}
         >
-          <strong>Access requests</strong>
+          {otherRequests ? (
+            <summary>Other access requests ({visibleRequests.length})</summary>
+          ) : (
+            <strong>Access requests</strong>
+          )}
           {visibleRequests.map((request) => (
             <div
               key={request.requestId}
@@ -3481,7 +3522,11 @@ export function HostDevicePairingPanel({
                   flexWrap: 'wrap',
                 }}
               >
-                <strong>{request.deviceName}</strong>
+                <strong role={request === numberRequest ? 'status' : undefined}>
+                  {request === numberRequest
+                    ? `Check the number on ${request.deviceName}`
+                    : request.deviceName}
+                </strong>
                 <span>
                   {request.kind === 'delegation'
                     ? 'Peer Station access'
@@ -3501,9 +3546,13 @@ export function HostDevicePairingPanel({
               {request.status === 'pending' &&
                 !answerElsewhere(request) &&
                 (needsPasskeyPage(request) ? (
-                  <p className="match-number__note">
-                    Next, type the number {request.deviceName} shows on the
-                    passkey page.
+                  <p
+                    className="match-number__note"
+                    role={request === phoneRequest ? 'status' : undefined}
+                  >
+                    {request === phoneRequest
+                      ? 'Check the number on the passkey page'
+                      : `Next, type the number ${request.deviceName} shows on the passkey page.`}
                   </p>
                 ) : (
                   <MatchNumberField
@@ -4019,7 +4068,11 @@ export function HostDevicePairingPanel({
                 </div>
               ) : (
                 <>
-                  <span role="status">Approved — waiting for device</span>
+                  <span role="status">
+                    {request === phoneRequest
+                      ? `Finish connecting on ${request.deviceName}`
+                      : 'Approved — waiting for device'}
+                  </span>
                   <button
                     type="button"
                     style={secondaryBtnStyle}
@@ -4102,9 +4155,15 @@ export function HostDevicePairingPanel({
               </a>
             </p>
           )}
-        </section>
+        </RequestList>
       )}
-      {focusRequestId ? null : quickPair && (offer || !showOtherOptions) ? (
+      {focusRequestId || phoneRequest ? null : reviewEnded ? (
+        <p role="status">
+          This request is no longer waiting. Check Devices with access to see
+          whether the phone connected. To try again, close this screen and
+          choose Connect a device.
+        </p>
+      ) : quickPair && (offer || !showOtherOptions) ? (
         <div className="pairing-quick">
           {/* A choice only when there is one to make; a single route is
               shown as its address under the code instead. */}
@@ -4605,7 +4664,7 @@ export function HostDevicePairingPanel({
           )}
         </div>
       )}
-      {!focusRequestId && (
+      {!focusRequestId && !phoneRequest && !reviewEnded && (
         <small style={{ color: 'var(--text-secondary, #999)' }}>
           {offer
             ? 'To approve, type the six digits shown on the requesting device.'

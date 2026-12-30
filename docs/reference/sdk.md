@@ -2068,7 +2068,12 @@ caller must review the result before presenting the request as approved.
 
 #### `useStationPeopleQuery(apiBase?)` and personal access tokens
 
-`useStationPeopleQuery` reads `GET /api/pairing/people` (#3557);
+`useStationPeopleQuery` reads `GET /api/pairing/people` (#3557).
+For device management, pass `{ requestScope }` as the second argument to bind
+the read and cache to the selected Station and account. The scoped hook
+discards the previous list on a switch. The underlying
+`fetchStationPeople(apiBase, requestScope)` accepts the same scope.
+
 `useSetStationPersonGroupMutation`, `useMintStationPersonTokenMutation` and
 `useRevokeStationPersonTokenMutation` make the operator's changes. A person's
 own tokens use `useOwnAccessTokensQuery`, `useMintOwnAccessTokenMutation` and

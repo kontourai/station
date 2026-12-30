@@ -160,6 +160,7 @@ export function ConnectionManagerModalContent({
     forgetConnection,
     sharedProfilesVisibleToCli,
     getConnectionCredential,
+    credentialAuthorityGeneration,
     commitEndpointCandidate,
     failEndpointCandidate,
     recordEndpointSuccess,
@@ -1126,6 +1127,12 @@ export function ConnectionManagerModalContent({
 
       {panel === 'pair-host' && (pairingRefusal == null || focusRequestId) && (
         <HostDevicePairingPanel
+          key={JSON.stringify([
+            activeConnection?.id,
+            activeConnection?.url,
+            activeConnection &&
+              credentialAuthorityGeneration?.(activeConnection.id),
+          ])}
           quickPair={!focusRequestId}
           focusRequestId={focusRequestId}
           initialClientChannel={pairingClientChannel}

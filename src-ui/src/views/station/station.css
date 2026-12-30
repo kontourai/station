@@ -169,6 +169,51 @@
   color: var(--k-text-muted);
 }
 
+/* The disclosure covers the row, including its name. Other controls keep
+   their own hit areas. The editor and permission details remain selectable. */
+.station-device-row,
+.station-device-card {
+  position: relative;
+  isolation: isolate;
+}
+
+.station-device-summary {
+  display: flex;
+  align-items: center;
+  gap: var(--k-space-2);
+}
+
+.station-device-summary .station-device-summary__toggle {
+  position: static;
+  min-inline-size: 44px;
+  min-block-size: 44px;
+  padding: 0;
+}
+
+.station-device-summary__toggle::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  cursor: pointer;
+}
+
+.station-device-actions,
+.station-devices__share,
+.station-device-card__facts dd:has([role="switch"]),
+.station-device-permissions {
+  position: relative;
+  z-index: 1;
+}
+
+.station-device-permissions {
+  display: grid;
+  gap: var(--k-space-1);
+}
+
+.station-device-permissions p {
+  margin: 0;
+}
+
 .station-device-actions {
   display: flex;
   gap: var(--k-space-2);

@@ -6,7 +6,7 @@ import type {
   StationGroup,
   StationPerson,
 } from '@kontourai/station-contracts/station-groups';
-import { authenticatedFetch } from '../client/http';
+import { type ApiRequestScope, authenticatedFetch } from '../client/http';
 import { rethrowDeadline, unlessDeadline } from '../client/request-deadline';
 import {
   type QueryConfig,
@@ -167,10 +167,14 @@ const personPath = (principalId: string) =>
 /** `GET /api/pairing/people`. */
 export async function fetchStationPeople(
   apiBase?: string,
+  requestScope?: ApiRequestScope,
 ): Promise<StationPerson[]> {
-  const base = await resolveApiBase(apiBase);
+  const base = requestScope?.apiBase ?? (await resolveApiBase(apiBase));
+  const url = `${base}/api/pairing/people`;
   const body = await readJson(
-    await authenticatedFetch(`${base}/api/pairing/people`),
+    requestScope
+      ? await authenticatedFetch(url, { requestScope })
+      : await authenticatedFetch(url),
     hasArray('people')<StationPerson>,
     'People',
   );
@@ -329,12 +333,24 @@ const noRetryOnRefusal = (failureCount: number, error: unknown) =>
 
 export function useStationPeopleQuery(
   apiBase?: string,
-  config?: QueryConfig<StationPerson[]>,
+  config?: QueryConfig<StationPerson[]> & { requestScope?: ApiRequestScope },
 ) {
+  const { requestScope, ...options } = config ?? {};
   return useApiQuery(
-    [...STATION_PEOPLE_QUERY_KEY, apiBase ?? 'default'],
-    () => fetchStationPeople(apiBase),
-    { staleTime: 15_000, retry: noRetryOnRefusal, ...config },
+    requestScope
+      ? [
+          ...STATION_PEOPLE_QUERY_KEY,
+          requestScope.apiBase,
+          requestScope.authorityKey,
+        ]
+      : [...STATION_PEOPLE_QUERY_KEY, apiBase ?? 'default'],
+    () => fetchStationPeople(apiBase, requestScope),
+    {
+      staleTime: 15_000,
+      retry: noRetryOnRefusal,
+      ...options,
+      keepPreviousData: requestScope ? false : options.keepPreviousData,
+    },
   );
 }
 
