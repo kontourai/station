@@ -32,6 +32,7 @@ The copies below support Station development and contract tests. The
 
 | Example | Focus |
 | --- | --- |
+| [What can I unblock?](unblock-review/README.md) | Edit a review, preview two Project bindings and export only the chosen defaults |
 | [Workspace Pane Starter](workspace-pane-starter/README.md) | Portable data-only Pane backed by a sandboxed MCP App |
 | [Ops Cockpit](ops-cockpit/README.md) | Preview layout with live work lanes and read-only Orbit |
 | [Enterprise Layout](enterprise-layout/README.md) | Multi-provider layout, dependencies, knowledge, and command skills |
