@@ -452,7 +452,11 @@
 
     "src-ui/src/__tests__/answer-quotes.test.ts",
 
-    "src-ui/src/components/OfflineSavedCopies.tsx"
+    "src-ui/src/components/OfflineSavedCopies.tsx",
+
+    "src-ui/src/views/project-settings/CopiedChatsRow.tsx",
+
+    "src-server/services/orchestration/copied-chats-deletion.ts"
   ],
 
   "checks": [

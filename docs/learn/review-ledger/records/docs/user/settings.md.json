@@ -424,7 +424,9 @@
 
     "src-ui/src/views/project-settings/WorkspaceSection.tsx",
 
-    "src-ui/src/views/settings/privacy/UsageNumbersSection.tsx"
+    "src-ui/src/views/settings/privacy/UsageNumbersSection.tsx",
+
+    "src-ui/src/views/project-settings/CopiedChatsRow.tsx"
   ],
 
   "checks": [
