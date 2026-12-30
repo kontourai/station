@@ -6860,6 +6860,65 @@ describe('useActiveChatTranscript stored memory kill', () => {
     expect(found[0]?.turnId).toBe('turn-1');
   });
 
+  test('a live failure replaces the retry without rereading the error for every turn', async () => {
+    const apiBase = 'http://failure-window.test';
+    const history = Array.from({ length: 25 }, (_, i) => {
+      const turnId = `old-${i}`;
+      return [
+        event(`e${2 * i + 1}`, 'turn.started', { turnId, prompt: turnId }),
+        event(`e${2 * i + 2}`, 'turn.completed', { turnId }),
+      ];
+    });
+    fetchWindow.mockResolvedValue({
+      protocolVersion: 1,
+      watermark: 52,
+      hasMore: false,
+      events: [
+        ...history.flat(),
+        event('e51', 'turn.started', { turnId: 'latest', prompt: 'run' }),
+        event('e52', 'runtime.error', {
+          turnId: 'latest',
+          severity: 'error',
+          message: 'will retry',
+          retriable: true,
+        }),
+      ],
+    });
+    const { result } = renderHook(() =>
+      useActiveChatTranscript(apiBase, baseSession),
+    );
+    await waitFor(() => expect(result.current.settled).toBe(true));
+    expect(
+      result.current.messages.filter((m) => m.content?.startsWith('old-')),
+    ).toHaveLength(history.length);
+    expect(carriers(result.current.messages)).toMatchObject([
+      { turnId: 'latest', content: '[SYSTEM_EVENT] [CHAT_ERROR] will retry' },
+    ]);
+
+    // A scan per projected turn reads even this one event at least 26 times.
+    let reads = 0;
+    act(() =>
+      recordSequencedLiveEvent(
+        apiBase,
+        {
+          ...event('e53', 'runtime.error').event,
+          method: 'runtime.error',
+          severity: 'error',
+          message: 'Retry failed',
+          get turnId() {
+            reads++;
+            return 'latest';
+          },
+        },
+        53,
+      ),
+    );
+    expect(carriers(result.current.messages)).toMatchObject([
+      { turnId: 'latest', content: '[SYSTEM_EVENT] [CHAT_ERROR] Retry failed' },
+    ]);
+    expect(reads).toBeLessThan(history.length);
+  });
+
   test('a later retriable Codex error prevents the memory Continue card', async () => {
     const found = await read([
       ...killed('turn-1', 'engine-memory-exhausted', CURRENT),

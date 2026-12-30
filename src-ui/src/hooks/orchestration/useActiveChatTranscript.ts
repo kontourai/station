@@ -1,11 +1,9 @@
 import type { OrchestrationSequencedEvent } from '@kontourai/station-contracts/orchestration';
-import {
-  isEngineMemoryExhaustedFailure,
-  lastRuntimeError,
-} from '@kontourai/station-contracts/provider';
+import { isEngineMemoryExhaustedFailure } from '@kontourai/station-contracts/provider';
 import {
   type CanonicalRuntimeEvent,
   isDeferredRetriableTurnError,
+  type RuntimeErrorEvent,
 } from '@kontourai/station-contracts/runtime-events';
 import {
   getJson,
@@ -982,31 +980,35 @@ export function useActiveChatTranscript(
         newTerminals.add(key);
       }
     }
-    const projectedRows = projectRuntimeEventsToMessages(
-      stitchedEvents
-        .map((item) => item.event)
-        .filter((event): event is CanonicalRuntimeEvent =>
-          Boolean(event.eventId),
-        ),
-      {
-        stableIds: true,
-        markEndedTurns: true,
-        includesFirstTurn:
-          window.settled && !window.hasMore && !partialTurnStartEventIds?.size,
-        ...(partialTurnStartEventIds ? { partialTurnStartEventIds } : {}),
-        ...(liveOpenTurnId
-          ? {
-              liveOpenTurn: {
-                threadId: projectedOpenThread,
-                turnId: liveOpenTurnId,
-                runningCallIds: new Set(
-                  runningTools?.map((tool) => tool.callId),
-                ),
-              },
-            }
-          : {}),
-      },
-    )
+    const projectionEvents: CanonicalRuntimeEvent[] = [];
+    const rawErrorsByTurn = new Map<string, RuntimeErrorEvent>();
+    for (const { event } of stitchedEvents) {
+      if (event.eventId) projectionEvents.push(event);
+      // Match lastRuntimeError in stitched order, including retries and
+      // errors without an event ID that the projection skips.
+      if (
+        event.method === 'runtime.error' &&
+        typeof event.turnId === 'string'
+      ) {
+        rawErrorsByTurn.set(event.turnId, event);
+      }
+    }
+    const projectedRows = projectRuntimeEventsToMessages(projectionEvents, {
+      stableIds: true,
+      markEndedTurns: true,
+      includesFirstTurn:
+        window.settled && !window.hasMore && !partialTurnStartEventIds?.size,
+      ...(partialTurnStartEventIds ? { partialTurnStartEventIds } : {}),
+      ...(liveOpenTurnId
+        ? {
+            liveOpenTurn: {
+              threadId: projectedOpenThread,
+              turnId: liveOpenTurnId,
+              runningCallIds: new Set(runningTools?.map((tool) => tool.callId)),
+            },
+          }
+        : {}),
+    })
       // The open turn is rendered by exactly one of two things: the live
       // streaming shell (`ChatMessageList`'s `StreamingMessage`) or this
       // projection. Normally the shell owns it — it has every token from
@@ -1198,20 +1200,10 @@ export function useActiveChatTranscript(
     // way, and a global text match would collapse them. A marker with no
     // turn identity keeps the text-comparison fallback it had before.
     const projectedFailures = projectedTurnFailures(visibleProjected);
-    const rawFailures = projectedFailures.map((turn) => {
-      const failure = lastRuntimeError(
-        stitchedEvents
-          .map(({ event }) => event)
-          .filter((event) => event.turnId === turn.turnId),
-      );
-      return {
-        ...turn,
-        failure:
-          failure?.method === 'runtime.error'
-            ? { code: failure.code, message: failure.message }
-            : undefined,
-      };
-    });
+    const rawFailures = projectedFailures.map((turn) => ({
+      ...turn,
+      failure: rawErrorsByTurn.get(turn.turnId),
+    }));
     const adoptedMarkers = adoptStoredFailureMarkers(
       session.messages,
       projectedFailures,
