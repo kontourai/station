@@ -894,7 +894,11 @@
 
     "src-server/runtime/routes/__tests__/reserved-session-readers.routes.test.ts",
 
-    "src-server/services/projects/__tests__/work-follow-up.test.ts"
+    "src-server/services/projects/__tests__/work-follow-up.test.ts",
+
+    "src-server/services/projects/work-review-draft.ts",
+
+    "packages/contracts/src/work-review.ts"
   ],
 
   "checks": [
