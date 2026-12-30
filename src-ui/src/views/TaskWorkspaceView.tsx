@@ -16,8 +16,6 @@ import {
   type TaskGraph,
   type TaskRecord,
   type TaskWorkspaceBinding,
-  telemetry,
-  usePluginsQuery,
   useQueryClient,
   useTaskGraphQuery,
   useTaskRoomAgentRequestsQuery,
@@ -91,12 +89,6 @@ import { TaskPullRequestRollup } from './project-page/TaskPullRequestRollup';
 import { useTaskBoardModel } from './project-page/useTaskBoardModel';
 import { automationApprovalWords } from './settings/automationReasons';
 import './project-page/ProjectFrame.css';
-import {
-  observeTaskExperienceAvailability,
-  type ResolvedTaskExperience,
-  resolveTaskExperiences,
-  type TaskExperienceId,
-} from './task-experiences';
 import { automationItemRows } from './task-workspace/AutomationItemDetails';
 import { AutomationStepChoices } from './task-workspace/AutomationStepChoices';
 import { RepairStop } from './task-workspace/RepairStop';
@@ -177,6 +169,13 @@ const LazyTaskOverviewTimeline = latePart(
       }),
     ),
   inItsPlace('the timeline', <SkeletonBlock label="Loading Timeline" />),
+);
+const LazyTaskApps = latePart(
+  () =>
+    import('./task-workspace/TaskApps').then(({ TaskApps }) => ({
+      default: TaskApps,
+    })),
+  inItsPlace('Task apps', <SkeletonBlock label="Loading Task apps" />),
 );
 const LazyTaskReviewTab = latePart(
   () =>
@@ -604,24 +603,6 @@ function useReferenceSelection(taskId: string, references: ReferenceItem[]) {
   return [selection, setSelection] as const;
 }
 
-function useTaskExperienceSelection(taskId: string) {
-  const [selection, setSelection] = useState<{
-    taskId: string;
-    experience: TaskExperienceId;
-  }>({ taskId, experience: 'direct' });
-  const experience =
-    selection.taskId === taskId ? selection.experience : 'direct';
-
-  function selectExperience(next: TaskExperienceId) {
-    telemetry.track('ui.task_workspace.experience_selected', {
-      experience: next,
-    });
-    setSelection({ taskId, experience: next });
-  }
-
-  return [experience, selectExperience] as const;
-}
-
 function TaskWorkspaceContent({
   taskId,
   graph,
@@ -650,18 +631,6 @@ function TaskWorkspaceContent({
   const requestScope = useHostRequestAuthorityScope();
   const { updateParams } = useNavigationActions();
   const references = useMemo(() => taskReferences(graph), [graph]);
-  // AW-4: the list is derived from what this Station has actually
-  // installed, not from a hardcoded filter. An optional experience appears
-  // only when an installed, ENABLED plugin declares it provides that
-  // contract; everything else stays behind the one Add plugins
-  // affordance.
-  const { data: plugins = [] } = usePluginsQuery() as {
-    data: Array<{ enabled?: boolean; manifest?: { capabilities?: string[] } }>;
-  };
-  const experiences = useMemo(
-    () => resolveTaskExperiences(observeTaskExperienceAvailability(plugins)),
-    [plugins],
-  );
   const [selection, setSelection] = useReferenceSelection(taskId, references);
   const [basisVisible, setBasisVisible] = useState(false);
   const [basisHostOpen, setBasisHostOpen] =
@@ -724,11 +693,6 @@ function TaskWorkspaceContent({
     }),
     [taskId],
   );
-  const [activeExperienceId, setActiveExperienceId] =
-    useTaskExperienceSelection(taskId);
-  const activeExperience =
-    experiences.find((experience) => experience.id === activeExperienceId) ??
-    experiences[0];
   const directory = workspaceDirectory(graph.task.workspaceBinding);
   const direct = references.filter(
     (reference) => reference.kind !== 'external',
@@ -1160,7 +1124,6 @@ function TaskWorkspaceContent({
             projectId={projectId}
             projectSlug={projectSlug}
             onView={(view) => {
-              if (view === 'Details') setActiveExperienceId('direct');
               if (view === 'Work chats') {
                 updateParams({ taskView: 'work-chats' });
                 return;
@@ -1249,46 +1212,62 @@ function TaskWorkspaceContent({
             setOutputPromotion(null);
           }}
         />
-        <TaskExperienceNavigation
-          experiences={experiences}
-          activeExperienceId={activeExperience.id}
-          onSelect={setActiveExperienceId}
+        {tab === 'Details' &&
+          flags.has('pane-apps') &&
+          requestScope?.isCurrent() &&
+          graph.task.id === taskId && (
+            <LazyTaskApps
+              projectId={projectId}
+              projectSlug={projectSlug}
+              taskId={taskId}
+            />
+          )}
+        <section
+          className="task-workspace__experiences"
+          aria-labelledby="task-inspection-heading"
+        >
+          <div className="task-workspace__experience-heading">
+            <h3 id="task-inspection-heading">Task inspection</h3>
+            <a className="editor-btn" href="/apps/discover">
+              Find apps
+            </a>
+          </div>
+          <aside
+            className="task-workspace__direct-boundary"
+            aria-label="Direct experience"
+          >
+            <strong>From Station</strong>
+            <span>Files and references recorded for this Task.</span>
+          </aside>
+        </section>
+        <LocalReferencesSection
+          taskId={taskId}
+          projectSlug={graph.task.projectId}
+          references={direct}
+          directory={directory}
+          selection={selection}
+          onSelect={setSelection}
         />
-        {activeExperience.id === 'direct' ? (
-          <>
-            <DirectExperienceBoundary experience={activeExperience} />
-            <LocalReferencesSection
-              taskId={taskId}
-              projectSlug={graph.task.projectId}
-              references={direct}
-              directory={directory}
-              selection={selection}
-              onSelect={setSelection}
-            />
-            <IntegrationReferencesSection
-              taskId={taskId}
-              projectSlug={graph.task.projectId}
-              references={integrations}
-              selection={selection}
-              onSelect={setSelection}
-            />
-            <InspectionSection
-              taskId={taskId}
-              projectSlug={graph.task.projectId}
-              directory={directory}
-              references={references}
-              selection={selection}
-              onSelect={setSelection}
-              outputOperations={operations}
-              promotionPending={outputPromotion !== null}
-              onRequestOutput={(relativePath, title, operationId) => {
-                setOutputPromotion({ relativePath, title, operationId });
-              }}
-            />
-          </>
-        ) : (
-          <TaskExperienceBoundary experience={activeExperience} />
-        )}
+        <IntegrationReferencesSection
+          taskId={taskId}
+          projectSlug={graph.task.projectId}
+          references={integrations}
+          selection={selection}
+          onSelect={setSelection}
+        />
+        <InspectionSection
+          taskId={taskId}
+          projectSlug={graph.task.projectId}
+          directory={directory}
+          references={references}
+          selection={selection}
+          onSelect={setSelection}
+          outputOperations={operations}
+          promotionPending={outputPromotion !== null}
+          onRequestOutput={(relativePath, title, operationId) => {
+            setOutputPromotion({ relativePath, title, operationId });
+          }}
+        />
         <TaskRoomHistoryDetails taskId={taskId} requestScope={requestScope} />
       </div>
     </div>
@@ -1468,134 +1447,6 @@ function TaskRoomWorkspaceSection({
           ) : null;
         }}
       />
-    </section>
-  );
-}
-
-function DirectExperienceBoundary({
-  experience,
-}: {
-  experience: ResolvedTaskExperience;
-}) {
-  return (
-    <aside
-      className="task-workspace__direct-boundary"
-      aria-label="Direct experience"
-    >
-      <strong>From {experience.owner}</strong>
-      <span>{experience.description}</span>
-    </aside>
-  );
-}
-
-function TaskExperienceNavigation({
-  experiences,
-  activeExperienceId,
-  onSelect,
-}: {
-  experiences: ResolvedTaskExperience[];
-  activeExperienceId: TaskExperienceId;
-  onSelect: (id: TaskExperienceId) => void;
-}) {
-  if (experiences.length === 1) {
-    return (
-      <section
-        className="task-workspace__experiences"
-        aria-labelledby="task-inspection-heading"
-      >
-        <div className="task-workspace__experience-heading">
-          <div>
-            <h3 id="task-inspection-heading">Task inspection</h3>
-            <p>Apps can add more ways to open this Task.</p>
-          </div>
-          <a className="editor-btn" href="/apps/discover">
-            Find apps
-          </a>
-        </div>
-      </section>
-    );
-  }
-  return (
-    <nav className="task-workspace__experiences" aria-label="Task experiences">
-      <div className="task-workspace__experience-heading">
-        <div>
-          <h3>Task experiences</h3>
-        </div>
-      </div>
-      <div className="task-workspace__experience-list">
-        {experiences.map((experience) => (
-          <button
-            key={experience.id}
-            type="button"
-            className={`task-workspace__experience${
-              activeExperienceId === experience.id
-                ? ' task-workspace__experience--active'
-                : ''
-            }`}
-            aria-label={`${experience.label} from ${experience.owner}, ${experience.availability}`}
-            aria-pressed={activeExperienceId === experience.id}
-            onClick={() => onSelect(experience.id)}
-          >
-            <span className="task-workspace__experience-name">
-              {experience.label}
-            </span>
-            <span className="task-workspace__experience-owner">
-              {experience.owner}
-            </span>
-            <span
-              className={`task-workspace__experience-status task-workspace__experience-status--${experience.availability}`}
-            >
-              {experience.availability}
-            </span>
-          </button>
-        ))}
-      </div>
-    </nav>
-  );
-}
-
-function TaskExperienceBoundary({
-  experience,
-}: {
-  experience: ResolvedTaskExperience;
-}) {
-  const isExternalAlternative = experience.alternativeHref?.startsWith('http');
-  return (
-    <section
-      className="task-workspace__section task-workspace__experience-boundary"
-      aria-labelledby={`task-experience-${experience.id}`}
-    >
-      <div className="task-workspace__section-heading">
-        <div>
-          <p className="task-workspace__experience-eyebrow">
-            From {experience.owner}
-          </p>
-          <h3
-            id={`task-experience-${experience.id}`}
-            className="task-workspace__section-title"
-          >
-            {experience.label} experience
-          </h3>
-          <p>{experience.description}</p>
-        </div>
-      </div>
-      {/* The callout and its alternative explain an experience that cannot
-          open; an attached, available one has nothing to apologize for. */}
-      {experience.availability === 'unavailable' && (
-        <div className="task-workspace__experience-callout">
-          <p>{experience.unavailableDescription}</p>
-          {experience.alternativeHref && experience.alternativeLabel ? (
-            <a
-              className="editor-btn"
-              href={experience.alternativeHref}
-              target={isExternalAlternative ? '_blank' : undefined}
-              rel={isExternalAlternative ? 'noreferrer' : undefined}
-            >
-              {experience.alternativeLabel}
-            </a>
-          ) : null}
-        </div>
-      )}
     </section>
   );
 }

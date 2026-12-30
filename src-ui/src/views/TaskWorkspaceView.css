@@ -83,81 +83,61 @@
   padding: 1rem;
 }
 
-.task-workspace__experience-heading h3 {
-  margin: 0;
-  color: var(--text-primary);
-  font-size: var(--st-heading);
+.task-workspace__experience-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--k-space-2);
+  flex-wrap: wrap;
 }
 
-.task-workspace__experience-heading p {
-  margin: 0.35rem 0 0;
-  color: var(--text-muted);
-  font-size: var(--st-body);
-  line-height: 1.45;
+.task-workspace__experiences h3 {
+  margin: 0;
+  color: var(--k-text);
+  font-size: var(--k-text-base);
 }
 
 .task-workspace__experience-list {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 0.5rem;
-  margin-top: 0.85rem;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+  gap: var(--k-space-2);
+  margin-block: var(--k-space-2);
 }
 
 .task-workspace__experience {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: 0.3rem 0.6rem;
+  min-block-size: 44px;
   min-width: 0;
-  padding: 0.75rem;
-  border: 1px solid var(--border-primary);
-  border-radius: 8px;
-  background: var(--bg-primary);
-  color: var(--text-primary);
+  overflow-wrap: anywhere;
+  gap: var(--k-space-1);
+  padding: var(--k-space-3);
+  border: 1px solid var(--k-line);
+  border-radius: var(--k-radius-sm);
+  background: var(--k-panel);
+  color: var(--k-text);
   cursor: pointer;
-  text-align: left;
+  text-align: start;
+  font: inherit;
 }
 
 .task-workspace__experience:hover,
-.task-workspace__experience--active {
-  border-color: var(--accent-primary);
-  background: color-mix(in srgb, var(--accent-primary) 10%, var(--bg-primary));
+.task-workspace__experience[aria-expanded="true"] {
+  border-color: var(--k-focus);
+  background: color-mix(in srgb, var(--k-focus) 10%, var(--k-panel));
 }
 
-.task-workspace__experience:focus-visible,
-.task-workspace__experience-callout .editor-btn:focus-visible {
-  outline: 2px solid var(--accent-primary);
+.task-workspace__experience:focus-visible {
+  outline: 2px solid var(--k-focus);
   outline-offset: 2px;
 }
 
-.task-workspace__experience-name {
-  font-size: var(--st-prose);
-  font-weight: 650;
+.task-workspace__experience bdi {
+  font-weight: 600;
 }
 
 .task-workspace__experience-owner {
-  grid-column: 1 / -1;
-  color: var(--text-muted);
-  font-family: var(--font-mono);
+  color: var(--k-text-muted);
   font-size: var(--k-text-sm);
-  overflow-wrap: anywhere;
-}
-
-.task-workspace__experience-status {
-  grid-column: 2;
-  grid-row: 1;
-  align-self: center;
-  border-radius: 999px;
-  padding: 0.15rem 0.42rem;
-  color: var(--text-muted);
-  background: var(--bg-tertiary);
-  font-family: var(--font-mono);
-  font-size: var(--k-text-sm);
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-}
-
-.task-workspace__experience-status--available {
-  color: var(--success-text);
 }
 
 .task-workspace__direct-boundary {
@@ -176,50 +156,6 @@
 .task-workspace__direct-boundary strong {
   flex: 0 0 auto;
   color: var(--text-primary);
-}
-
-.task-workspace__experience-boundary {
-  min-height: 240px;
-}
-
-.task-workspace__experience-eyebrow {
-  margin: 0 0 0.4rem !important;
-  color: var(--accent-primary) !important;
-  font-family: var(--font-mono);
-  font-size: var(--st-label) !important;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-}
-
-.task-workspace__experience-callout {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 1rem;
-  margin-top: 0.9rem;
-  padding: 0.85rem;
-  border: 1px solid var(--border-primary);
-  border-radius: 8px;
-  background: var(--bg-primary);
-}
-
-.task-workspace__experience-callout p,
-.task-workspace__experience-boundary-note {
-  margin: 0;
-  color: var(--text-muted);
-  font-size: var(--st-meta);
-  line-height: 1.5;
-}
-
-.task-workspace__experience-callout .editor-btn {
-  flex: 0 0 auto;
-  text-decoration: none;
-}
-
-.task-workspace__experience-boundary-note {
-  margin-top: 1rem;
-  padding-top: 0.8rem;
-  border-top: 1px solid var(--border-primary);
 }
 
 .task-workspace__section {
@@ -908,24 +844,10 @@
     width: 100%;
   }
 
-  .task-workspace__experience-list {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .task-workspace__experience-callout {
-    align-items: stretch;
-    flex-direction: column;
-  }
-
   .task-workspace__direct-boundary {
     align-items: stretch;
     flex-direction: column;
     gap: 0.25rem;
-  }
-
-  .task-workspace__experience-callout .editor-btn {
-    width: 100%;
-    text-align: center;
   }
 
   .task-workspace__experience-heading > .editor-btn {

@@ -14909,12 +14909,12 @@ export function configureRuntimeRoutes(
   const personalLayoutResolver =
     buildProjectResolutionRouteDeps(context).resolver;
   // #6000: adding an installed plugin's pane as a person's own app, and
-  // #5462 its layout.
+  // #5462 its layout. Task Details also hosts panes requiring a Task (#7169).
   const paneAppsPreview = context.featurePreviews.bind({
     id: 'pane-apps',
     label: 'Plugin apps',
     description:
-      'Add a plugin screen that needs no project to your apps in the sidebar.',
+      'Add plugin screens to your sidebar and open Task apps in Details.',
   });
   context.app.route(
     '/api/me',

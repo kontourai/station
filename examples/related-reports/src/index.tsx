@@ -2,6 +2,7 @@ import {
   type RelatedPanes,
   type RelatedPaneTarget,
   useRelatedPanes,
+  useTaskQuery,
 } from '@kontourai/station-sdk';
 import type { createRelatedPanesPaneHost } from '@kontourai/station-sdk/workspace-pane';
 import { useEffect, useRef, useState } from 'react';
@@ -171,7 +172,7 @@ function ReportBody({ report }: { report: Report }) {
 }
 
 /** A related report: it reads the target it was opened for from its host. */
-function ReportPane() {
+function useReportTarget() {
   const related = useRelatedPanes();
   const [target, setTarget] = useState<RelatedPaneTarget | null>();
   useEffect(() => {
@@ -183,6 +184,30 @@ function ReportPane() {
       current = false;
     };
   }, [related]);
+  return target;
+}
+
+function TaskBrief() {
+  const target = useReportTarget();
+  const id = target?.modeId === 'brief' ? target.key : '';
+  const task = useTaskQuery(id, { enabled: Boolean(id) });
+  if (target === undefined || (id && task.isLoading))
+    return <p role="status">Reading the Task…</p>;
+  if (!id || task.error || task.data?.id !== id)
+    return <p>This Task is unavailable. Return to Task inspection.</p>;
+  return (
+    <article aria-label="Task brief">
+      <h3>{task.data.title}</h3>
+      <p>
+        {task.data.priority} priority · {task.data.status}
+      </p>
+      <p>{task.data.description}</p>
+    </article>
+  );
+}
+
+function ReportPane() {
+  const target = useReportTarget();
   if (target === undefined) return <p role="status">Reading the report…</p>;
   const report = REPORTS.find((candidate) => candidate.key === target?.key);
   return report ? (
@@ -202,6 +227,7 @@ function ReportLog() {
 }
 
 export const components = {
+  brief: TaskBrief,
   reports: Reports,
   report: ReportPane,
   log: ReportLog,
@@ -258,6 +284,17 @@ async function mountFrame() {
   const host = createHost(window.parent, origin);
   window.addEventListener('pagehide', () => host.dispose(), { once: true });
   const target = await host.target();
+  if (target?.modeId === 'brief') {
+    root.append(
+      landmark(
+        'article',
+        'Task brief',
+        element('h3', 'Task reference'),
+        element('code', target.key),
+      ),
+    );
+    return;
+  }
   if (target?.descriptorId === LOG_PANE) {
     root.append(
       landmark(
