@@ -21,6 +21,7 @@ import type { NotificationService } from '../notifications/notification-service.
 import {
   projectPullFacts,
   type WorkFactsQuery,
+  watchedPullIdentity,
   workFactsPage,
 } from './project-work-facts.js';
 import { projectWork, sameSource, type WorkInputs } from './work-map.js';
@@ -269,7 +270,11 @@ export class WorkFollowUp {
             : stop
               ? { kind: 'repair', reason: stop.reason, at: stop.at }
               : hold
-                ? { kind: 'pull-request-checks', at: hold.at }
+                ? {
+                    kind: 'pull-request-checks',
+                    at: hold.at,
+                    pullRequest: watchedPullIdentity(hold.pullRequest, pulls),
+                  }
                 : undefined,
         supervision: this.deps.supervision?.(request, record),
       });

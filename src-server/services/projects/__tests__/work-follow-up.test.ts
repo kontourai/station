@@ -389,3 +389,70 @@ test('private facts distinguish PR waits from Task dependencies, omit stale verd
   const off = await work.workFacts(request, 'project', { limit: 2 });
   expect(off.tasks[0]?.pulls?.[0]?.waits).toBeNull();
 });
+
+test('a recorded checks blocker needs one disclosed non-derived identity across hosts', async () => {
+  const input = inputs();
+  const task = input.graph.tasks[0]!;
+  task.pullRequestWatchHold = {
+    checks: ['private-check'],
+    pullRequest: 'org/app#27',
+    at,
+  };
+  input.sessions = (ids) =>
+    new Map(
+      ids.map((id) => [
+        id,
+        { id, sessionId: id, project: 'app', state: 'idle' },
+      ]),
+    );
+  const { provider, host, repository, ref } = link;
+  const identity = { provider, host, repository, ref };
+  input.feedback = {
+    workLinks: () => [
+      {
+        conversationId: 'one',
+        taskId: task.id,
+        taskCreatedAt: task.createdAt,
+        identity,
+        derivedAt: at,
+      },
+    ],
+    activeFeedback: () => [],
+    workSnapshots: () => new Map(),
+    linkedSnapshotsEnabled: () => true,
+  };
+  const work = new WorkFollowUp({
+    home: temp('watch-evidence-'),
+    enabled: () => true,
+    owner: () => true,
+    hasTurn: () => false,
+    inputs: () => input,
+  });
+  const read = async () =>
+    (
+      await work.workFacts(new Request('https://station.test'), 'project', {
+        limit: 2,
+      })
+    ).tasks[0]!;
+  const observed = await read();
+  expect(observed.blocker).toEqual({
+    kind: 'pull-request-checks',
+    at,
+    pullRequest: identity,
+  });
+  expect(observed.pulls?.[0]?.availability).toBe('unknown');
+  expect(JSON.stringify(observed)).not.toContain('private-check');
+  const unresolved = { kind: 'pull-request-checks', at };
+  input.links = [['one', [link, { ...link, host: 'another.example' }]]];
+  expect((await read()).blocker).toEqual(unresolved);
+  input.links = [];
+  const derived = await read();
+  expect(derived.pulls).toMatchObject([{ origin: 'branch-derived' }]);
+  expect(derived.blocker).toEqual(unresolved);
+  input.feedback.workLinks = () => [];
+  expect((await read()).blocker).toEqual(unresolved);
+  const clipped = '1'.repeat(300 - 'org/app#'.length);
+  task.pullRequestWatchHold.pullRequest = `org/app#${clipped}`;
+  input.links = [['one', [{ ...link, ref: clipped }]]];
+  expect((await read()).blocker).toEqual(unresolved);
+});

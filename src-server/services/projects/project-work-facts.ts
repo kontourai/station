@@ -61,6 +61,20 @@ export function workFactsPage(
   return page;
 }
 
+/** A watch stores only owner/name#ref and clips that label to 300 characters. */
+export function watchedPullIdentity(label: string, pulls: WorkPull[]) {
+  if (label.length >= 300) return;
+  const matches = pulls.filter(
+    ({ repository, ref }) =>
+      `${repository.owner}/${repository.name}#${ref}` === label,
+  );
+  const [match] = matches;
+  if (matches.length !== 1 || !match || match.origin === 'branch-derived')
+    return;
+  const { provider, host, repository, ref } = match;
+  return { provider, host, repository, ref };
+}
+
 export function projectPullFacts(
   pull: WorkPull,
   waitsAvailable: boolean,
