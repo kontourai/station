@@ -44,9 +44,8 @@ interface PageRowProps {
   /** A short label after the title (a `Tag`), kept on the title's line. */
   tag?: ReactNode;
   /**
-   * Makes the whole row a link to this address. The title becomes the link and
-   * is stretched over the row; the aside sits above it, so a control in it
-   * keeps its own click. A row with no `control` shows a trailing chevron.
+   * Stretches the title link over the content, clear of any separate controls.
+   * Without a control the link covers the row and shows a trailing chevron.
    */
   to?: string;
   onNavigate?: () => void;
@@ -93,7 +92,7 @@ export function PageRow({
     linked && 'page-row--linked',
     notice !== undefined && 'page-row--notice',
     outcome && 'page-row--outcome',
-    onSelect && control && 'page-row--separate-action',
+    linked && control && 'page-row--separate-action',
     className,
   ]
     .filter(Boolean)

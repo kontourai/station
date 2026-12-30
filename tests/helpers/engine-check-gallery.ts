@@ -205,7 +205,14 @@ const SCENES: ReadonlyArray<{
     title: 'the Customize overview after an empty answer',
     path: '/customize',
     answers: { found: 'empty-response' },
-    act: (page) => page.getByText(SENDS).scrollIntoViewIfNeeded(),
+    act: async (page) => {
+      const group = page.getByRole('region', { name: /^What they run on/ });
+      await group.scrollIntoViewIfNeeded();
+      await expect(
+        group.getByRole('link', { name: 'Engines', exact: true }),
+      ).toBeInViewport({ ratio: 1 });
+      await expect(group.getByText(SENDS)).toBeInViewport({ ratio: 1 });
+    },
   },
   {
     name: 'sign-in-elsewhere',

@@ -51,6 +51,12 @@
   gap: var(--k-space-4);
   min-width: 0;
 }
+.add-provider__choose > .provider-page__quiet > .inline-link {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: var(--touch-target-min, 0px);
+  min-inline-size: var(--touch-target-min, 0px);
+}
 .add-provider__more {
   display: flex;
   flex-wrap: wrap;
