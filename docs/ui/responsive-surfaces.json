@@ -270,12 +270,6 @@
       "evidence": "src-ui/src/__tests__/responsive-dialog-contract.test.ts"
     },
     {
-      "path": "src-ui/src/views/project-page/ProjectKnowledgeScanModal.tsx",
-      "strategy": "covered",
-      "contract": "ResponsiveDialogSurface",
-      "evidence": "src-ui/src/__tests__/responsive-dialog-contract.test.ts"
-    },
-    {
       "path": "src-ui/src/views/project-page/ProjectKnowledgeViewerModal.tsx",
       "strategy": "covered",
       "evidence": "responsive-surface-panel adoption; contained long-content scroll"

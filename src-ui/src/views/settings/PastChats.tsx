@@ -61,14 +61,12 @@ export function PastChats({
       {...row}
       description={
         <>
-          When this is on, Station sends all messages in past chats on this
-          Station, and what people and agents search for, to {where}. Station
-          can’t take back text already sent.{' '}
+          Send all past chat messages on this Station, and what people and
+          agents search for, to {where}. Station can’t take back text already
+          sent.{' '}
           <InfoTip label="past chat search">
-            The index stays on the computer running Station. Turning this off
-            stops new sends of past chats and removes them from the index. The
-            provider decides what it keeps. A model on that computer needs no
-            permission.
+            Turning this off stops new sends of past chats and removes them from
+            the local index. The provider decides what it keeps.
           </InfoTip>{' '}
           {status}
         </>

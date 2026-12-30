@@ -464,7 +464,7 @@ export function KnowledgeConnectionView() {
                   <ErrorState
                     variant="compact"
                     title="Couldn't load index storage"
-                    description="Retry the Knowledge status above."
+                    description="Try the status check above again."
                   />
                 ) : changedStore ? (
                   <ErrorState

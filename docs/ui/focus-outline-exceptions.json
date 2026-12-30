@@ -148,11 +148,6 @@
     },
     {
       "path": "src-ui/src/views/ProjectPage.css",
-      "selector": ".project-page__scan-input",
-      "reason": "Legacy suppression covered by the global keyboard-focus floor."
-    },
-    {
-      "path": "src-ui/src/views/ProjectPage.css",
       "selector": ".project-page__task-input",
       "reason": "Legacy suppression covered by the global keyboard-focus floor."
     },
