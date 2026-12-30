@@ -75,6 +75,22 @@ observed remote, `station` and `engine` from their host projections, and
 `projectWorkLanes(observation)` groups host-classified threads and preserves
 the observation state.
 
+For a Task inventory, call
+[`getProjectWorkFacts(scope, { audience, projectId, projectSlug }, { limit, cursor, signal })`](../../packages/sdk/src/client/project-work-facts.ts)
+from `@kontourai/station-sdk/client`. Choose `private` for the personal Work
+map or `room` for explicit shares. See [page costs and scope](api.md#read-project-work-facts).
+Keep pages in memory only for the same Station, reader, Project, audience
+and revision. Drop them on revocation, scope change, conflict or failed
+refresh. Call `openProjectWorkTask(scope, page, row)` on drill-in to check
+current access, Task creation time and, in a room, the share ID.
+
+Project activity and digests (#3413) cover readable Session activity.
+Work lanes can combine last-known thread observations. The Task board
+can refresh PR facts from providers. These sources have different coverage.
+A Project coordinator (#3414), Houston review (#3628) or an operational
+view (#6047) can consume the same scoped observations without dispatch.
+Keep recommendations separate from evidence and Project instructions.
+
 `useStationReadScope()` supplies the mounted host's captured request scope.
 Treat an absent capture as unavailable and request a new one after a Station
 switch. `useStandingAgentInventory()` uses that scope for the read-only

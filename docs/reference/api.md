@@ -2026,6 +2026,42 @@ requests return 404. Other callers are refused. Reads are private, no-store.
   as revision. Settings carry their own revision. Invalid input returns 400
   and a stale edit or changed source returns 409. Refetch after a write.
 
+## Read Project work facts
+
+Use `projection=work-facts&projectId=<local-id>` on either GET below.
+Both return `{success: true, data: ProjectWorkFacts}`. Choose the audience
+before reading. The existing previews and access rules still apply.
+
+- `GET /api/pull-request-feedback/work-map` uses the personal Work map.
+  Each page reads the Task graph, joins local Session and PR records,
+  checks readable active claims against Session liveness and reads eligible
+  supervision records. Liveness can refresh the Session read model.
+  More than 500 visible active claims leaves claims unknown. Cached PR
+  observations need a head and valid time within the last 15 minutes to
+  carry a verdict. Older observations are stale. This read never contacts
+  the forge. Linked PR waits require linked snapshots and readable chats.
+- `GET /api/projects/:slug/room/coordinator` requires the Project room
+  coordinator preview and view access in `#general`. It reads current shares
+  and Task state, checks publication access and repeats the read before
+  releasing the response. Only shared summaries are in scope. Available
+  slots count concurrent coordinator Tasks against the Project setting
+  when the occupying rows belong to this room. Private claims, Session
+  details, supervision and PR evidence stay outside the room.
+
+`limit` defaults to 25 and accepts 1 through 50. It bounds Task rows.
+Each page still scans the authorized inventory and has a 1 MiB data budget.
+Rows follow Task ID order. `coverage: complete` applies only to this
+audience's Task inventory in one response. For `coverage: page`, pass
+`nextCursor` as `cursor` until it is absent. A malformed page request
+returns 400. A changed revision returns 409. Discard the pages and start
+again. An unavailable read gives no evidence that work is clear.
+
+The [coordinator](../../src-server/services/projects/project-room-coordinator.ts)
+reads these facts separately from preparing a reply. Its 12-row working
+set and a room Agent's bounded context (16 items, 4096 bytes) cannot prove
+coverage. The projection starts no work, reserves no proposal and needs
+no transcript, digest or model turn.
+
 ## Pull request facts for the Task board
 
 `GET /api/tasks/pull-request-facts?projectId=` answers

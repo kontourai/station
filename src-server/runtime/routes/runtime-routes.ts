@@ -13597,6 +13597,10 @@ export function configureRuntimeRoutes(
         withTaskReadFence: (operation) =>
           context.taskGraphService.withTaskReadFence(operation),
         readTask: (taskId) => context.taskGraphService.readTaskView(taskId),
+        listSources: () => ({
+          tasks: context.taskGraphService.listTasks(),
+          projects: context.projectService.listProjects(),
+        }),
         projectCandidates: (identity) =>
           context.projectService
             .listProjects()
@@ -14684,6 +14688,15 @@ export function configureRuntimeRoutes(
               coordinator: {
                 enabled: roomCoordinator.enabled,
                 service: roomCoordinator.coordinator,
+                mayOpenPublication: (request, slug, id) =>
+                  runtimeRequestPrincipalMayAccessHttpRoute(
+                    request,
+                    context.environmentSecurityService,
+                    {
+                      method: 'GET',
+                      path: `/api/projects/${encodeURIComponent(slug)}/shared-work/${encodeURIComponent(id)}/publication`,
+                    },
+                  ),
                 roomId: (scope) => roomStore.store.lookupRoom(scope)?.roomId,
                 // A sweep is a new message each time, under the asking
                 // person's current room authority.
@@ -16161,6 +16174,12 @@ export function configureRuntimeRoutes(
     ? bindWorkFollowUp(context, {
         current: isRequestPrincipalCurrent,
         taskReadable: canonicalTaskSourceMayRead,
+        supervision: (request, task) =>
+          contextEfficiency?.supervisionFacts(
+            request,
+            task,
+            conversationReadAuthorityForRequest(request).userId,
+          ),
         authority: conversationReadAuthorityForRequest,
         links: conversationPullRequestLinks,
         feedback: pullRequestFeedback,

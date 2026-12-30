@@ -41,6 +41,7 @@ import {
 import type { TaskStatus } from '@kontourai/station-contracts/task-graph';
 import { errorMessage } from '../../utils/error-message.js';
 import { createLogger } from '../../utils/logger.js';
+import type { ProjectRoomAgentAuthority } from './project-room-agent-module.js';
 import { sameRoomTaskScope } from './project-room-agent-task-context.js';
 import {
   type CoordinatorRowDraft,
@@ -48,6 +49,7 @@ import {
   coordinatorId,
   type ProjectRoomCoordinatorStore,
 } from './project-room-coordinator-store.js';
+import { type WorkFactsQuery, workFactsPage } from './project-work-facts.js';
 import type { DispatchOutcome } from './task-dispatcher.js';
 
 const logger = createLogger({ name: 'project-room-coordinator' });
@@ -238,6 +240,63 @@ export class ProjectRoomCoordinator {
 
   enabled(): boolean {
     return !this.closed && this.ports.enabled();
+  }
+
+  /** A view-only request. Never reserve an Agent request or prepare a reply. */
+  async workFacts(
+    authority: ProjectRoomAgentAuthority,
+    roomId: string,
+    query: WorkFactsQuery,
+    mayOpenPublication: (taskId: string) => boolean,
+  ) {
+    const { scope, taskContext } = authority;
+    if (!this.enabled() || authority.channelId !== undefined)
+      throw new CoordinatorRefusal('not_found');
+    const observedAt = new Date().toISOString();
+    const shared = await taskContext?.capture();
+    authority.assertCurrent();
+    if (
+      !shared ||
+      !this.enabled() ||
+      shared.some((row) => !sameRoomTaskScope(scope, row.project))
+    )
+      throw new CoordinatorRefusal('not_found');
+    const projectSlug = scope.localProjectSlug;
+    const holding = this.store.rowsIn(
+      ['starting', 'working'],
+      scope.localProjectId,
+    );
+    // Only the coordinator's public room slots. A different room or Project
+    // incarnation makes a Project-wide count unsafe to disclose.
+    const coordinatorSlots = holding.every(
+      (row) => row.roomId === roomId && sameRoomTaskScope(row.scope, scope),
+    )
+      ? Math.max(
+          0,
+          this.ports.settings(projectSlug).maxConcurrentTasks - holding.length,
+        )
+      : null;
+    return workFactsPage(
+      {
+        audience: 'room',
+        projectSlug,
+        projectId: scope.localProjectId,
+        coordinatorSlots,
+        claims: null,
+        tasks: shared
+          .filter(({ task }) => mayOpenPublication(task.id))
+          .map(({ task, shareId }) => ({
+            taskId: task.id,
+            taskCreatedAt: task.createdAt,
+            title: task.title,
+            status: task.status,
+            shareId,
+            evidence: `/api/projects/${encodeURIComponent(projectSlug)}/shared-work/${encodeURIComponent(task.id)}/publication`,
+          })),
+      },
+      query,
+      observedAt,
+    );
   }
 
   /**

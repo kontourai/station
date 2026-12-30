@@ -1,5 +1,8 @@
 import { randomUUID } from 'node:crypto';
-import type { WorkSnapshot } from '@kontourai/station-contracts/work-follow-up';
+import type {
+  ProjectWorkFacts,
+  WorkSnapshot,
+} from '@kontourai/station-contracts/work-follow-up';
 import { Hono } from 'hono';
 import { expect, test } from 'vitest';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
@@ -168,4 +171,33 @@ test('delta keys evict revoked work even with no changed rows', async () => {
   expect(await delta()).toMatchObject({ items: [], keys: [items[0].key] });
   flags.read = false;
   expect(await delta()).toMatchObject({ items: [], keys: [] });
+});
+
+test('Work map facts preserve preview, owner and Task filters without exposing excluded counts', async () => {
+  const { open, flags } = fixture();
+  const app = open();
+  const path = '/?projection=work-facts&projectId=1';
+  const read = async () =>
+    ((await (await app.request(path)).json()) as { data: ProjectWorkFacts })
+      .data;
+  const first = await read();
+  expect(first).toMatchObject({
+    audience: 'private',
+    projectId: '1',
+    claims: null,
+    coverage: 'complete',
+    tasks: [{ taskId: 'a', status: 'ready', evidence: '/api/tasks/a' }],
+  });
+  expect((await app.request(`${path}&limit=51`)).status).toBe(400);
+  expect((await app.request(`${path}&cursor=invalid`)).status).toBe(400);
+  flags.read = false;
+  const denied = await read();
+  expect(denied.tasks).toEqual([]);
+  expect(denied.revision).not.toBe(first.revision);
+  expect(denied.nextCursor).toBeUndefined();
+  expect(JSON.stringify(denied)).not.toMatch(/Feature|total|excluded/i);
+  flags.owner = false;
+  expect((await app.request(path)).status).toBe(403);
+  flags.enabled = false;
+  expect((await app.request(path)).status).toBe(404);
 });
