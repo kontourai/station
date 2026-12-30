@@ -1634,8 +1634,9 @@ on, a pin is yours on all your devices; pins from this browser move over by
 themselves. Pins of third-party sessions and of work on another Station stay on
 this device. Pinning a snoozed row wakes it.
 
-On mobile, hold a row or choose **Select conversations** from **Actions for
-Chats**. The bottom tray offers **Snooze**, **Mark done**, and **Pin** or
+On mobile, hold a row to select just that chat, even if others were selected.
+Tap other rows to add or remove them. You can also start with **Select
+conversations** in **Actions for Chats**. The bottom tray offers **Snooze**, **Mark done**, and **Pin** or
 **Unpin** for the selection when the Inbox row actions preview is on. **More**
 holds the rest: **Delete…** for the selected chats and, with one row selected,
 **Details** and, with the preview on, copying its ID. Use **Filter chats**

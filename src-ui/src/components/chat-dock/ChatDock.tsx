@@ -3748,10 +3748,22 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
   const [isSessionContextSheetOpen, setIsSessionContextSheetOpen] =
     useState(false);
   const sessionContextChipRef = useRef<HTMLButtonElement>(null);
+  const detailsGearRef = useRef<HTMLButtonElement>(null);
   // On a phone the sheet opens from the ⋯ sheet's row, which is gone by the
   // time this one closes; focus returns to the ⋯ trigger it names.
   const [sessionContextReturnFocus, setSessionContextReturnFocus] =
     useState<HTMLElement | null>(null);
+  // Keep the loading and loaded popovers on the same header button.
+  // Transcript links and dedicated section actions still use the chip.
+  const sheetAnchorRef =
+    sessionContextReturnFocus &&
+    sessionContextReturnFocus === detailsGearRef.current
+      ? detailsGearRef
+      : sessionContextChipRef;
+  const sheetReturnFocus =
+    isMobile || chatWorkspace
+      ? sessionContextReturnFocus
+      : sheetAnchorRef.current;
   const inspectorId = useId();
   const inspectorBesideChat =
     inspectorInline && (!chatWorkspace || workspaceWidth >= 1140);
@@ -7978,7 +7990,11 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                       onNewChat: () => requestNewChat(),
                       showing: dockShowing,
                       ...(sessionContextAvailable
-                        ? { onOpenDetails: openChatSetup }
+                        ? {
+                            detailsGearRef,
+                            onOpenDetails: (trigger: HTMLButtonElement) =>
+                              openDetailsAt({}, trigger),
+                          }
                         : {}),
                     }}
                     // The region's own controls — placement, maximize, visibility,
@@ -8861,20 +8877,14 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                       ...previewDetails,
                       ...detailsBlocks(sessionContextCardProps),
                     },
-                    anchorRef: sessionContextChipRef,
-                    returnFocusTarget:
-                      isMobile || chatWorkspace
-                        ? sessionContextReturnFocus
-                        : sessionContextChipRef.current,
+                    anchorRef: sheetAnchorRef,
+                    returnFocusTarget: sheetReturnFocus,
                     onClose: () => setIsSessionContextSheetOpen(false),
                   }}
                   opens={{
                     title: 'Details',
                     closeLabel: 'Close details',
-                    anchor:
-                      (isMobile || chatWorkspace
-                        ? sessionContextReturnFocus
-                        : null) ?? sessionContextChipRef.current,
+                    anchor: sheetReturnFocus ?? sessionContextChipRef.current,
                   }}
                 />
               )}
