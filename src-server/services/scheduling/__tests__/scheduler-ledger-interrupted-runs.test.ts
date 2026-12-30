@@ -6,6 +6,18 @@ import { createSchedulerLedger } from '../scheduler-ledger.js';
 
 const makeTempDir = trackTempDirs();
 
+function interruptedLog(id: string) {
+  return JSON.stringify({
+    id,
+    job: 'daily',
+    startedAt: '2026-01-01T00:00:00.000Z',
+    state: 'indeterminate',
+    success: false,
+    interrupted: 'working',
+    runTarget: { kind: 'conversation', conversationId: 'chat' },
+  });
+}
+
 test('a new ledger reads interruptions in sequence order through the partial index', () => {
   const directory = makeTempDir('scheduler-interruptions-');
   const ledger = createSchedulerLedger({ directory });
@@ -41,22 +53,12 @@ test('upgrading indexes old interruptions and follows resolution and deletion ac
   const db = new DatabaseSync(join(directory, 'scheduler.sqlite'));
   try {
     db.exec(`CREATE TABLE scheduler_logs (
-      id TEXT NOT NULL UNIQUE, job_name TEXT NOT NULL, job_id TEXT, data TEXT NOT NULL,
+      id TEXT NOT NULL UNIQUE, job_name TEXT NOT NULL, data TEXT NOT NULL,
       sequence INTEGER PRIMARY KEY AUTOINCREMENT)`);
     const insert = db.prepare(
-      "INSERT INTO scheduler_logs(id, job_name, job_id, data) VALUES (?, 'daily', 'job', ?)",
+      "INSERT INTO scheduler_logs(id, job_name, data) VALUES (?, 'daily', ?)",
     );
-    const run = (id: string) =>
-      JSON.stringify({
-        id,
-        job: 'daily',
-        startedAt: '2026-01-01T00:00:00.000Z',
-        state: 'indeterminate',
-        success: false,
-        interrupted: 'working',
-        runTarget: { kind: 'conversation', conversationId: 'chat' },
-      });
-    insert.run('old-1', run('old-1'));
+    insert.run('old-1', interruptedLog('old-1'));
     insert.run('damaged', '{');
     const ledger = createSchedulerLedger({ directory });
     try {
@@ -66,7 +68,7 @@ test('upgrading indexes old interruptions and follows resolution and deletion ac
         return runs.value.map((row) => row.id);
       };
       expect(ids()).toEqual(['old-1']);
-      insert.run('new-1', run('new-1'));
+      insert.run('new-1', interruptedLog('new-1'));
       insert.run('damaged-again', '{');
       expect(ids()).toEqual(['new-1', 'old-1']);
       expect(
@@ -77,6 +79,13 @@ test('upgrading indexes old interruptions and follows resolution and deletion ac
         }),
       ).toMatchObject({ kind: 'available', value: { state: 'completed' } });
       expect(ids()).toEqual(['old-1']);
+      const update = db.prepare(
+        "UPDATE scheduler_logs SET data = ? WHERE id = 'damaged'",
+      );
+      update.run(interruptedLog('damaged'));
+      expect(ids()).toEqual(['damaged', 'old-1']);
+      update.run('{');
+      expect(ids()).toEqual(['old-1']);
       db.exec("DELETE FROM scheduler_logs WHERE id = 'old-1'");
       expect(ids()).toEqual([]);
       expect(db.prepare('PRAGMA integrity_check').get()).toEqual({
@@ -84,6 +93,70 @@ test('upgrading indexes old interruptions and follows resolution and deletion ac
       });
     } finally {
       ledger.close();
+    }
+  } finally {
+    db.close();
+  }
+});
+
+test('a busy index build leaves interruptions readable and retries on reopen', () => {
+  const directory = makeTempDir('scheduler-busy-index-');
+  createSchedulerLedger({ directory }).close();
+  const db = new DatabaseSync(join(directory, 'scheduler.sqlite'));
+  try {
+    db.exec('DROP INDEX scheduler_logs_interrupted_sequence');
+    db.prepare(
+      "INSERT INTO scheduler_logs(id, job_name, data) VALUES ('cut-1', 'daily', ?)",
+    ).run(interruptedLog('cut-1'));
+    const indexed = () =>
+      db
+        .prepare(
+          "SELECT 1 FROM sqlite_schema WHERE name = 'scheduler_logs_interrupted_sequence'",
+        )
+        .get();
+    // Take a real write lock only after the required schema work succeeds.
+    const exec = DatabaseSync.prototype.exec;
+    let writer: DatabaseSync | undefined;
+    const spy = vi
+      .spyOn(DatabaseSync.prototype, 'exec')
+      .mockImplementation(function (this: DatabaseSync, sql) {
+        if (
+          sql.includes(
+            'CREATE INDEX IF NOT EXISTS scheduler_logs_interrupted_sequence',
+          )
+        ) {
+          writer = this;
+          expect(this.prepare('PRAGMA busy_timeout').get()?.timeout).toBe(0);
+          exec.call(db, 'BEGIN IMMEDIATE');
+        }
+        return exec.call(this, sql);
+      });
+    try {
+      const ledger = createSchedulerLedger({ directory, busyTimeoutMs: 250 });
+      try {
+        expect(db.isTransaction).toBe(true);
+        expect(writer?.prepare('PRAGMA busy_timeout').get()?.timeout).toBe(250);
+        expect(indexed()).toBeUndefined();
+        expect(ledger.interruptedRuns()).toMatchObject({
+          kind: 'available',
+          value: [{ id: 'cut-1' }],
+        });
+      } finally {
+        ledger.close();
+      }
+    } finally {
+      spy.mockRestore();
+      if (db.isTransaction) db.exec('ROLLBACK');
+    }
+    const reopened = createSchedulerLedger({ directory });
+    try {
+      expect(indexed()).toBeDefined();
+      expect(reopened.interruptedRuns()).toMatchObject({
+        kind: 'available',
+        value: [{ id: 'cut-1' }],
+      });
+    } finally {
+      reopened.close();
     }
   } finally {
     db.close();

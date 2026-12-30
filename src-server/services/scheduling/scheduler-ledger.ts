@@ -62,7 +62,10 @@ import {
   explicitCorruption,
 } from '@kontourai/station-shared/sqlite-integrity';
 import { resolveHomeDir } from '../../utils/paths.js';
-import { applyWalJournalMode } from '../../utils/sqlite-wal.js';
+import {
+  applyWalJournalMode,
+  isSqliteContentionError,
+} from '../../utils/sqlite-wal.js';
 import { JsonFileStore } from '../infra/json-store.js';
 
 const require = createRequire(import.meta.url);
@@ -1363,6 +1366,7 @@ class SqliteSchedulerLedger implements SchedulerLedger {
       this.removeImportedFiles();
       this.eraseEarlierLeftovers();
       this.db.exec(DELETED_TEXT_WATCH);
+      this.ensureInterruptedRunsIndex();
     } catch (error) {
       LIVE_OWNER_IDS.delete(this.owner.id);
       try {
@@ -5364,6 +5368,21 @@ class SqliteSchedulerLedger implements SchedulerLedger {
     });
   }
 
+  // Run after all required migrations and imports. A competing writer can
+  // defer this optimization until the next open. The same read works without it.
+  private ensureInterruptedRunsIndex(): void {
+    this.withoutWaiting(() => {
+      try {
+        this.db.exec(
+          `CREATE INDEX IF NOT EXISTS scheduler_logs_interrupted_sequence
+             ON scheduler_logs(sequence) WHERE ${INTERRUPTED_RUN_PREDICATE}`,
+        );
+      } catch (error) {
+        if (!isSqliteContentionError(error)) throw error;
+      }
+    });
+  }
+
   private ensureSchedulerLedgerColumns(): void {
     // A prior development build may have created the first scheduler-ledger
     // tables without opaque identities/invocation state.  Upgrade them before
@@ -5965,8 +5984,6 @@ const SCHEDULER_LEDGER_SCHEMA = `
   );
   CREATE INDEX IF NOT EXISTS scheduler_logs_job_sequence
     ON scheduler_logs(job_name, sequence);
-  CREATE INDEX IF NOT EXISTS scheduler_logs_interrupted_sequence
-    ON scheduler_logs(sequence) WHERE ${INTERRUPTED_RUN_PREDICATE};
   -- These rows intentionally share scheduler.sqlite and its write
   -- transactions. A monitor trigger is a scheduler admission, not a second
   -- independently durable workflow.
