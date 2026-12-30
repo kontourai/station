@@ -352,6 +352,7 @@ describe('the fixed service launcher (#2675 D)', { timeout: 90_000 }, () => {
     expect(update).toMatchObject({
       status: 'rolled-back',
       reason: 'prepared-timeout',
+      restored: 'yes',
       lastStart: expect.stringContaining('still starting after'),
     });
     expect(currentVersion(install)).toBe('1.0.0');
@@ -372,6 +373,7 @@ describe('the fixed service launcher (#2675 D)', { timeout: 90_000 }, () => {
       status: 'rolled-back',
       reason: 'prepared-timeout',
     });
+    expect(update.lastStart).toBeUndefined();
     expect(currentVersion(install)).toBe('1.0.0');
   });
 

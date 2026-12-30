@@ -1136,10 +1136,7 @@ class Launcher {
     );
     if (role === 'trial') {
       this.trialEndsAt = Date.now() + this.timings.trialLimitMs;
-      this.timer = setTimeout(
-        () => this.enqueue(() => this.onPreparedTimeout(managed)),
-        this.timings.preparedTimeoutMs,
-      );
+      this.armPreparedTimeout(managed);
     }
     log(`started Station ${version} (${role})`);
   }
@@ -1386,10 +1383,18 @@ class Launcher {
     const step = Number.isSafeInteger(limitMs)
       ? Math.min(Math.max(limitMs, 0), MAX_STEP_MS)
       : 0;
+    this.armPreparedTimeout(managed, step);
+  }
+
+  armPreparedTimeout(managed, stepMs = 0) {
+    const quietMs = this.timings.preparedTimeoutMs + stepMs;
     const left = this.trialEndsAt - Date.now();
+    // Remember which deadline armed the timer. Its callback can run a tick
+    // before the wall clock reaches that deadline, or well after it.
+    const trialLimit = left <= quietMs;
     this.timer = setTimeout(
-      () => this.enqueue(() => this.onPreparedTimeout(managed)),
-      Math.max(0, Math.min(this.timings.preparedTimeoutMs + step, left)),
+      () => this.enqueue(() => this.onPreparedTimeout(managed, trialLimit)),
+      Math.max(0, Math.min(quietMs, left)),
     );
   }
 
@@ -1519,7 +1524,7 @@ class Launcher {
     log(`committed Station ${update.targetVersion}`);
   }
 
-  async onPreparedTimeout(managed) {
+  async onPreparedTimeout(managed, trialLimit) {
     const update = this.state.update;
     if (
       this.child !== managed ||
@@ -1529,12 +1534,12 @@ class Launcher {
       return;
     const hours = Math.round(this.timings.trialLimitMs / 3_600_000);
     await this.rollBack(
-      Date.now() < this.trialEndsAt
-        ? update
-        : {
+      trialLimit
+        ? {
             ...update,
             lastStart: `The new version was still starting after ${hours} hours.`,
-          },
+          }
+        : update,
       'prepared-timeout',
       managed,
     );
