@@ -25,6 +25,7 @@ import { useScopedProjectsQuery } from '../contexts/ProjectsContext';
 import { SDKAdapter } from '../core/SDKAdapter';
 import { LayoutRenderer } from '../layouts';
 import { layoutWorkspaceShape } from '../views/layout-workspace-shape';
+import { SavedWorkReview } from '../views/work-follow-up/SavedWorkReview';
 import { WorkspacePaneBindingUnavailable } from './WorkspacePaneBindingUnavailable';
 
 /**
@@ -118,7 +119,8 @@ import { WorkspacePaneBindingUnavailable } from './WorkspacePaneBindingUnavailab
  *
  * ## Which kinds render, and which are refused
  *
- * A Board always renders through `LayoutRenderer` (that is what a Board is).
+ * Private work reviews share the route’s revalidating reader. Other personal
+ * Layouts render through `LayoutRenderer`.
  * A project Layout renders through it only when `ProjectLayoutRenderer`
  * would send it to `LayoutView` (`resolveProjectLayoutRendererKind` ===
  * `'layout-view'`); every other kind renders an "Open in Main" placeholder
@@ -240,6 +242,18 @@ export function LayoutWorkspacePane({
       />
     );
   if (!record.data) return null;
+
+  if (
+    board &&
+    (boardMeta?.personalOnly || record.data.config?.workReview !== undefined)
+  )
+    return (
+      <SavedWorkReview
+        query={boardRecord}
+        slug={meta.slug}
+        dockId={board.layoutId}
+      />
+    );
 
   const openInMain = () => {
     if (board) navigate(boardPath(meta.slug));

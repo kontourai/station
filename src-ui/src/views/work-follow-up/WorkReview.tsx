@@ -24,6 +24,7 @@ interface Props {
   policy?: Policy;
   presentation?: ReviewView['presentation'];
   saved?: LayoutConfig;
+  docked?: boolean;
   onNavigate?: () => void;
 }
 export type ReviewScope = NonNullable<
@@ -65,7 +66,11 @@ export default function WorkReview(props: Props) {
     );
   return (
     <PageFrame
-      spec={saved ? { title: saved.name, eyebrow: 'Private view' } : null}
+      spec={
+        saved && !props.docked
+          ? { title: saved.name, eyebrow: 'Private view' }
+          : null
+      }
       routeIdentity={saved?.id ?? 'work-review'}
     >
       <ReviewEditor
@@ -259,7 +264,9 @@ function ReviewEditor({
               </p>
             )}
             <ReviewObservation
-              key={JSON.stringify(view.projects.map((p) => p.id).sort())}
+              key={JSON.stringify(
+                view.projects.map((p) => JSON.stringify(p)).sort(),
+              )}
               scope={scope}
               view={view}
               change={change}

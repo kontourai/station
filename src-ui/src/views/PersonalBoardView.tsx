@@ -6,7 +6,6 @@ import {
 } from '@kontourai/station-sdk';
 import { useState } from 'react';
 import { Button } from '../components/Button';
-import { LazyBoundary } from '../components/LazyBoundary';
 import { ErrorState } from '../components/state';
 import {
   useNavigation,
@@ -18,22 +17,15 @@ import { describeStationFailure } from '../utils/stationFailure';
 import { layoutWorkspaceShape } from './layout-workspace-shape';
 import { PersonalBoardWorkspace } from './personal-board/PersonalBoardWorkspace';
 import { AgentSetup } from './plugin-management/AgentSetup';
-
-const loadReview = () => import('./work-follow-up/WorkReview');
+import { SavedWorkReview } from './work-follow-up/SavedWorkReview';
 
 /** Dashboard authoring and legacy Layout tabs share one principal-owned Board.
  * Legacy panes keep their navigation and refresh controls; neither host launches
  * Project-bound prompts from a Board without a Project capability context.
  */
 export function PersonalBoardView({ boardSlug }: { boardSlug: string }) {
-  const {
-    data: board,
-    isLoading,
-    error,
-    refetch,
-    isFetching,
-    isFetchedAfterMount,
-  } = usePersonalLayoutQuery(boardSlug, { refetchOnMount: 'always' });
+  const query = usePersonalLayoutQuery(boardSlug);
+  const { data: board, isLoading, error, refetch } = query;
   const [refreshKey, setRefreshKey] = useState(0);
   const [authoring, setAuthoring] = useState(false);
   const activeTabId = useNavigation((state) => state.activeTab);
@@ -75,24 +67,8 @@ export function PersonalBoardView({ boardSlug }: { boardSlug: string }) {
     );
   }
 
-  if (board && 'workReview' in board.config) {
-    if (error)
-      return (
-        <ErrorState
-          title="Private view unavailable"
-          action={<Button onClick={() => refetch()}>Retry</Button>}
-        />
-      );
-    if (isFetching || !isFetchedAfterMount || board.slug !== boardSlug)
-      return <FullScreenLoader />;
-    return (
-      <LazyBoundary
-        load={loadReview}
-        componentProps={{ saved: board }}
-        pending={<FullScreenLoader />}
-      />
-    );
-  }
+  if (board?.config?.workReview !== undefined)
+    return <SavedWorkReview query={query} slug={boardSlug} />;
 
   const activeTab =
     layout.tabs.find((tab: { id: string }) => tab.id === activeTabId) ??
