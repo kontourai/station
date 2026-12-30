@@ -19,7 +19,10 @@
           "order": "downstream-impact",
           "coordinator": ["coordinate"],
           "reviewer": ["release-review"],
-          "view": { "version": "1.0", "descriptorId": "pane:builtin:evidence:plan" },
+          "view": {
+            "version": "1.0",
+            "descriptorId": "pane:builtin:evidence:plan"
+          },
           "routine": "weekly"
         },
         "setup": {

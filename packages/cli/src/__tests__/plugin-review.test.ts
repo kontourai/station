@@ -192,8 +192,8 @@ test('view-only replacement checks the selected descriptor and rule-only skips A
   const rule = await review(example, arg, ...live);
   expect(rule.effective.order).toBe('downstream-impact');
   expect(reads.mock.calls.map(([url]) => String(url))).toEqual([
-    base + '/.well-known/station/v1',
-    base + '/api/projects',
+    `${base}/.well-known/station/v1`,
+    `${base}/api/projects`,
   ]);
 });
 
