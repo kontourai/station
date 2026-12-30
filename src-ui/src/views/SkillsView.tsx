@@ -996,7 +996,33 @@ export function SkillsView({
                     <div className="agent-editor__section">
                       <div className="skill-detail__meta">
                         <span>{sourceLabel}</span>
+                        {selected.origin === 'plugin' &&
+                          selected.installedPluginName && (
+                            <>
+                              <span>
+                                <bdi>{selected.installedPluginName}</bdi>
+                              </span>
+                              {selected.version && (
+                                <span>
+                                  Version <bdi>{selected.version}</bdi>
+                                </span>
+                              )}
+                              {selected.pluginAuthor && (
+                                <span>
+                                  Listed author{' '}
+                                  <bdi>{selected.pluginAuthor}</bdi>
+                                </span>
+                              )}
+                            </>
+                          )}
                       </div>
+                      {selected.origin === 'plugin' &&
+                        selected.installedPluginName && (
+                          <p className="skill-detail__source-note">
+                            Installed with this app. Removing the app removes
+                            its skills for all agents.
+                          </p>
+                        )}
                       {/* WHAT is wrong comes from the server verbatim; WHAT TO
                         DO is chosen by the reason code, because the remedies
                         genuinely differ — a plugin-served prompt has no registry

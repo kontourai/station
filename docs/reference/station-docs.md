@@ -252,9 +252,8 @@ proposal remains a chat, without an accepted Task.
 
 This path currently uses Station's prompt/proposal format. It does not claim
 to invoke Builder Kit, pass its breakdown gate, or file a provider work item.
-Builder skills are discoverable from the installed Flow Agents package;
-selected-agent delivery and a published structured shaping-result contract
-are separate integration requirements.
+Builder skills require an explicit source. Installing Flow Agents alone
+leaves them out of the Skills catalog.
 
 A task carries typed references — to files, artifacts, receipts, sessions, runs, or external work items — and those references preserve exact identity. Similar titles or paths are not treated as correlation.
 
@@ -320,6 +319,11 @@ When an engine has no channel for an authored skill, Station records that as und
 
 Explicit conversation engine overrides refuse undeliverable required skills
 rather than starting without them. Saved Agent defaults remain unchanged.
+
+Station lists local and Project skills, installed skills, and skills from an
+operator-selected package directory. Flow and Knowledge work without adding
+their instruction files to this list. Removing an app withdraws its skills.
+Check affected agents and Task references before choosing a replacement.
 
 Open **Customize › Skills** to write, import, browse or use a skill. **Browse**
 shows published skills from the same sources as **Apps › Discover**.

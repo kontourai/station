@@ -2,6 +2,23 @@
 
 Open **Customize › Skills** to find reusable instructions for agents. **Your skills** includes skills you wrote or imported, skills added from Browse, and skills supplied by apps. Use **Has a command** to find skills with a slash command.
 
+Station no longer lists every skill that ships with Flow Agents. Your own
+skills, Project skills and separate installations stay in place. Flow checks
+and Knowledge access work independently.
+
+Open a skill from an app to see its package name, version and listed author
+when available. The app supplies the author name. Check the source you
+installed before trusting it. **Package** identifies a read-only source
+that an operator configured.
+
+Before removing an app, check which agents use its skills and which Tasks
+refer to them. Removing the app withdraws all its skills. To stop using one
+on a single agent, remove it in the agent’s Skills settings and save.
+If a skill is missing after an upgrade, review and install the intended
+package, then choose its skill in those settings. Check the instructions
+even if the name looks familiar. See the [inventory and local installation
+example](../design/skill-package-inventory.md).
+
 Use **New skill** to write one, import a Markdown file, or browse published skills. **Import from Codex…** appears when Station can read your Codex prompts.
 
 Choose **New skill › Import a .md file** to add one or more Markdown files.

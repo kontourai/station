@@ -1052,6 +1052,9 @@ export class AgentPluginLoader {
               }
             : {}),
           label: `agent-plugin:${directoryName}` as const,
+          ...(plugin?.manifest.author?.name
+            ? { pluginAuthor: plugin.manifest.author.name }
+            : {}),
           ...(plugin?.manifest.version
             ? { version: plugin.manifest.version }
             : {}),

@@ -359,17 +359,8 @@ async function prepareDesktopResourceFixture(
   expect(DESKTOP_SERVER_RUNTIME_BUDGET.maxFiles).toBeLessThan(65_535);
   const staged = stagedRuntimeFiles(release);
   expect(staged.filter((path) => NON_RUNTIME_ARTIFACT.test(path))).toEqual([]);
-  // The prune is an allow-everything-else deny-list, so what it must NOT take
-  // needs its own assertion: flow-agents ships its canonical skills AS
-  // `SKILL.md`, and `resolveCanonicalSkillSources` drops a source whose
-  // SKILL.md is absent — fail-open and unlogged, so losing these removes the
-  // flow-agents-contributed skills from the packaged app while dev runs stay
-  // correct. An earlier revision of this prune did exactly that.
-  //
-  // This pins the files' presence in the staged tree, which is where the
-  // regression happened; it does not drive the packaged server to list
-  // skills end to end, so resolution itself remains covered only by that
-  // service's own unit tests.
+  // Markdown is runtime data. Staging must preserve the package payload
+  // independently of which Skills a Station operator chooses to enroll.
   expect(
     staged.filter((path) => path.endsWith(`${sep}SKILL.md`)).length,
   ).toBeGreaterThan(0);

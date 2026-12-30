@@ -845,6 +845,8 @@ export interface SkillWriteRefusal {
 }
 
 export interface Skill extends RegistryItem {
+  /** Portable manifest attribution only. The acquisition record owns trust. */
+  pluginAuthor?: string;
   name: string;
   source?: string;
   /**
