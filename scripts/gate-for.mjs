@@ -6,6 +6,7 @@
 //
 //   npm run gate:for                                  # changed vs origin/main
 //   npm run gate:for -- --base=origin/release
+//   npm run gate:for -- --detail src-ui/src/App.tsx  # expanded Gallery commands
 //   npm run gate:for -- src-ui/src/App.tsx docs/x.md  # hypothetical paths
 //
 // With explicit paths the surfaces are evaluated as-is, which answers the
@@ -212,7 +213,7 @@ export function gatePlan({ changedPaths, baseSha }) {
   };
 }
 
-export function gateReport({ changedPaths, baseSha }) {
+export function gateReport({ changedPaths, baseSha, detail = false }) {
   const plan = gatePlan({ changedPaths, baseSha });
   const lines = [
     `gate:for — ${plan.changedPaths.length} changed path(s)`,
@@ -251,7 +252,8 @@ export function gateReport({ changedPaths, baseSha }) {
       'Measure with npm run ui:first-paint -- <base-build> <candidate-build> before arming.',
       'The source graph cannot predict production requests or bytes.',
     );
-  if (plan.gallery) lines.push('', ...formatGalleryCoverage(plan.gallery));
+  if (plan.gallery)
+    lines.push('', ...formatGalleryCoverage(plan.gallery, { detail }));
   if (plan.conversationBoundaryCommands.length)
     lines.push(
       '',
@@ -373,7 +375,12 @@ export function veritasGuidanceForPaths(changedPaths, rootDir = process.cwd()) {
   ].join('\n');
 }
 
-function writeBriefedReport(changedPaths, baseSha, mergeBase, { json }) {
+function writeBriefedReport(
+  changedPaths,
+  baseSha,
+  mergeBase,
+  { json, detail },
+) {
   try {
     if (json) {
       process.stdout.write(
@@ -393,7 +400,7 @@ function writeBriefedReport(changedPaths, baseSha, mergeBase, { json }) {
       readDocumentationImpact({ changedPaths, mergeBase }),
     );
     process.stdout.write(
-      `${gateReport({ changedPaths, baseSha })}\n\n${guidance}\n\n${documentation}\n`,
+      `${gateReport({ changedPaths, baseSha, detail })}\n\n${guidance}\n\n${documentation}\n`,
     );
   } catch (error) {
     console.error(
@@ -406,6 +413,7 @@ function writeBriefedReport(changedPaths, baseSha, mergeBase, { json }) {
 export function parseArgs(argv) {
   let base = 'origin/main';
   let json = false;
+  let detail = false;
   const explicit = [];
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
@@ -414,20 +422,22 @@ export function parseArgs(argv) {
     } else if (arg === '--base') {
       i += 1;
       base = argv[i] ?? '';
+    } else if (arg === '--detail') {
+      detail = true;
     } else if (arg === '--json') {
       json = true;
     } else if (arg.startsWith('-')) {
       // A scoping advisor must never absorb a typo'd flag as a path and then
       // answer "nothing applies" about a surface it never looked at.
       throw new Error(
-        `unrecognized flag: ${arg} (supported: --base=<ref>, --json)`,
+        `unrecognized flag: ${arg} (supported: --base=<ref>, --detail, --json)`,
       );
     } else {
       explicit.push(arg);
     }
   }
   if (!base) throw new Error('--base requires a ref');
-  return { base, explicit, json };
+  return { base, explicit, json, detail };
 }
 
 export function main(argv = process.argv.slice(2)) {
@@ -445,7 +455,7 @@ export function main(argv = process.argv.slice(2)) {
     // Explicit-paths mode never consults git: the caller supplied the scope,
     // so the deciders get a truthy sentinel instead of a resolved sha and the
     // verdict depends only on the paths given.
-    writeBriefedReport(explicit, 'explicit-paths', undefined, { json });
+    writeBriefedReport(explicit, 'explicit-paths', undefined, parsed);
     return;
   }
   const baseSha = resolveBaseSha(base);
@@ -470,7 +480,7 @@ export function main(argv = process.argv.slice(2)) {
     process.exitCode = 2;
     return;
   }
-  writeBriefedReport(changedPaths, baseSha, mergeBase, { json });
+  writeBriefedReport(changedPaths, baseSha, mergeBase, parsed);
 }
 
 if (invokedDirectly(import.meta.url)) {

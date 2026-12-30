@@ -776,7 +776,50 @@ describe('CI health metrics', () => {
       setupMinutes: { count: 1, median: 2, p90: 2 },
       testMinutes: { count: 1, median: 8, p90: 8 },
       setupShare: 0.2,
+      setupStepMinutes: {},
     });
+  });
+  it('reports measured setup steps separately without charging checkout cleanup twice', () => {
+    const step = (name: string, start: number, end: number) => ({
+      name,
+      started_at: at(start),
+      completed_at: at(end),
+      conclusion: 'success',
+    });
+    const jobs = [
+      job(1, {
+        name: 'fast-checks shard 1',
+        steps: [
+          step('Run useblacksmith/checkout@abc', 6, 7),
+          step('Run npm run dependencies:ci', 7, 9),
+          step('Run fast-checks shard', 9, 15),
+          step('Post Run useblacksmith/checkout@abc', 15, 16),
+        ],
+      }),
+      job(2, {
+        name: 'fast-checks shard 2',
+        steps: [
+          step('Run actions/checkout@v7', 6, 9),
+          { ...step('Run npm run dependencies:ci', 9, 9), completed_at: null },
+          {
+            ...step('Run npm run dependencies:ci', 9, 9),
+            conclusion: 'skipped',
+          },
+          step('Run fast-checks shard', 9, 16),
+        ],
+      }),
+    ];
+    const snapshot = buildSnapshot({ ...emptyData(), jobs }, options);
+    expect(snapshot.setupVsTest['fast-checks shard']).toMatchObject({
+      setupMinutes: { count: 2, median: 4, p90: 4 },
+      setupStepMinutes: {
+        checkout: { count: 2, median: 3, p90: 3 },
+        'dependencies:ci': { count: 1, median: 2, p90: 2 },
+      },
+    });
+    expect(renderSnapshot(snapshot)).toContain(
+      '| fast-checks shard dependencies:ci minutes median / p90 | 2 / 2 (n=1) |',
+    );
   });
   it('counts only PR merges touching review-ledger files from git log', () => {
     const log =

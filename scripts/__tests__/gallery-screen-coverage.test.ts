@@ -13,6 +13,7 @@ import {
   selectGalleryScreens,
 } from '../gallery-pr-selection.mjs';
 import {
+  formatGalleryCoverage,
   galleryCoverage,
   isGalleryUiPath,
 } from '../lib/gallery-screen-coverage.mjs';
@@ -299,6 +300,39 @@ describe('gallery screen sources', () => {
     ).toBeNull();
   });
 
+  it('prints the screen union once and keeps all three expanded commands in the plan', () => {
+    const paths = ['src-ui/src/Shared.tsx', 'src-ui/src/Shared.css'];
+    const coverage = galleryCoverage({
+      changedPaths: [...paths, ...paths],
+      moduleGraph: {
+        edges: () => ({ static: [], dynamic: [] }),
+        closure: (
+          _entries: readonly string[],
+          { followDynamic }: { followDynamic: boolean },
+        ) => new Set(followDynamic ? paths : []),
+      },
+    });
+    const ids = Object.keys(GALLERY_SCREEN_ENTRIES).sort().join(',');
+    const lines = formatGalleryCoverage(coverage);
+    expect(lines.filter((line) => line.includes(ids))).toEqual([
+      `  gallery_screens='${ids}'`,
+    ]);
+    expect(
+      lines.filter((line) => line.startsWith('    Screens:')),
+    ).toHaveLength(2);
+    const commands = lines
+      .filter((line) => line.includes('--screens='))
+      .map((line) => line.trim().replace(`"\${gallery_screens:?}"`, ids));
+    expect(commands).toEqual([
+      `npm run test:e2e:screenshot -- --screens=${ids}`,
+      `npm run screenshot:diff -- --screens=${ids}`,
+      `node scripts/gallery-ui-findings.mjs --screens=${ids}`,
+    ]);
+    expect(commands).toEqual(coverage?.commands);
+    const detail = formatGalleryCoverage(coverage, { detail: true });
+    for (const command of commands) expect(detail).toContain(`  ${command}`);
+  });
+
   it('skips screen closures for shell-only changes and deduplicates shared screen entry lists', () => {
     const base = createUiModuleGraph(process.cwd());
     const closureCalls: Array<{
@@ -317,6 +351,9 @@ describe('gallery screen sources', () => {
       moduleGraph: countingGraph,
     });
     expect(shellOnly?.screens).toBe('all');
+    const lines = formatGalleryCoverage(shellOnly);
+    expect(lines).toContain('  npm run test:e2e:screenshot');
+    expect(lines.join('\n')).not.toContain('--screens=');
     expect(closureCalls).toHaveLength(1);
     expect(closureCalls[0].followDynamic).toBe(false);
 
@@ -353,8 +390,9 @@ function gateFor(paths: string[]) {
 describe('gate:for gallery routing (child process)', {
   timeout: 150_000,
 }, () => {
-  it('prints covering screens, the subset command and the PNG reminder for a UI path', () => {
+  it('expands per-path IDs and standalone commands with --detail', () => {
     const run = gateFor([
+      '--detail',
       'src-ui/src/views/ScheduleView.tsx',
       'src-ui/src/views/home/useHomeViewModel.ts',
     ]);
@@ -376,12 +414,16 @@ describe('gate:for gallery routing (child process)', {
     );
   });
 
-  it('says a path no screen loads needs a screen', () => {
+  it('keeps uncovered paths visible beside the shared screen selection', () => {
     const run = gateFor([
+      'src-ui/src/views/ScheduleView.tsx',
       'src-ui/src/views/project-page/ProjectConversationsSection.tsx',
     ]);
     expect(run.status, run.stderr).toBe(0);
     expect(run.stdout).toContain('no gallery screen covers this path, add one');
+    expect(run.stdout).toMatch(/gallery_screens='[^']*\bschedule\b/);
+    expect(run.stdout).toContain('--detail');
+    expect(run.stdout).toContain('UI PRs attach the before/after PNGs');
   });
 
   it('prints no gallery section for a non-UI path', () => {

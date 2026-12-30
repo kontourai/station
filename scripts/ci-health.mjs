@@ -451,6 +451,11 @@ export function shardFamily(name) {
       .toLowerCase() ?? null
   );
 }
+// Measure the work step only. Actions also reports a Post Run for checkout.
+const setupSteps = {
+  checkout: /^Run (?:actions|useblacksmith)\/checkout@\S+$/,
+  'dependencies:ci': /^Run npm run dependencies:ci$/,
+};
 export function setupMetrics(jobs) {
   const families = new Map();
   for (const job of jobs.filter(executed)) {
@@ -471,13 +476,25 @@ export function setupMetrics(jobs) {
     const setupMinutes = Math.max(0, duration(job) - testMinutes);
     families.set(family, [
       ...(families.get(family) ?? []),
-      { setupMinutes, testMinutes },
+      { setupMinutes, testMinutes, steps },
     ]);
   }
   return Object.fromEntries(
     [...families].map(([name, samples]) => {
       const setup = samples.reduce((sum, s) => sum + s.setupMinutes, 0);
       const tests = samples.reduce((sum, s) => sum + s.testMinutes, 0);
+      const steps = samples.flatMap((s) => s.steps);
+      const setupStepMinutes = {};
+      for (const [label, pattern] of Object.entries(setupSteps)) {
+        const minutes = steps
+          .filter(
+            (s) =>
+              pattern.test(s.name) &&
+              time(s.completed_at) >= time(s.started_at),
+          )
+          .map(duration);
+        if (minutes.length) setupStepMinutes[label] = distribution(minutes);
+      }
       return [
         name,
         {
@@ -485,6 +502,7 @@ export function setupMetrics(jobs) {
           setupMinutes: distribution(samples.map((s) => s.setupMinutes)),
           testMinutes: distribution(samples.map((s) => s.testMinutes)),
           setupShare: ratio(setup, setup + tests),
+          setupStepMinutes,
         },
       ];
     }),
@@ -1550,9 +1568,15 @@ export function renderSnapshot(s) {
         stats(d),
       ]),
     ),
-    ...Object.entries(s.setupVsTest).map(([family, d]) => [
-      `${family}: setup / test median minutes; setup share`,
-      `${number(d.setupMinutes.median)} / ${number(d.testMinutes.median)}; ${percent(d.setupShare)} (n=${d.samples})`,
+    ...Object.entries(s.setupVsTest).flatMap(([family, d]) => [
+      [
+        `${family}: setup / test median minutes; setup share`,
+        `${number(d.setupMinutes.median)} / ${number(d.testMinutes.median)}; ${percent(d.setupShare)} (n=${d.samples})`,
+      ],
+      ...Object.entries(d.setupStepMinutes ?? {}).map(([step, sample]) => [
+        `${family} ${step} minutes median / p90`,
+        stats(sample),
+      ]),
     ]),
     [
       'Ledger-touching PR merges / median / max files',
