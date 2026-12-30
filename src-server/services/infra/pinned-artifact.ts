@@ -22,7 +22,9 @@ import { isAbsolute, join, relative, resolve } from 'node:path';
 import { pipeline } from 'node:stream/promises';
 
 export type PinnedArtifactFailure =
-  'download-failed' | 'size-mismatch' | 'integrity-mismatch';
+  | 'download-failed'
+  | 'size-mismatch'
+  | 'integrity-mismatch';
 
 export class PinnedArtifactError extends Error {
   constructor(
@@ -51,6 +53,37 @@ export interface PinnedArtifactDownload {
   sourceName: string;
   /** Called with the running byte count after each chunk. */
   onProgress?: (receivedBytes: number) => void;
+  /**
+   * The one host the pinned address may forward to, once. Without it every
+   * redirect is refused.
+   */
+  forwardsTo?: string;
+  /** Ends the download. */
+  signal?: AbortSignal;
+}
+
+async function requestPinned({
+  fetch,
+  url,
+  forwardsTo,
+  signal,
+  sourceName,
+}: PinnedArtifactDownload): Promise<Response> {
+  const how = signal ? { signal } : {};
+  if (!forwardsTo) return fetch(url, { redirect: 'error', ...how });
+  const answer = await fetch(url, { redirect: 'manual', ...how });
+  const location = answer.headers.get('location');
+  if (answer.status < 300 || answer.status >= 400 || !location) return answer;
+  await answer.body?.cancel();
+  const target = new URL(location, url);
+  if (
+    target.protocol !== 'https:' ||
+    target.host !== forwardsTo ||
+    target.username ||
+    target.password
+  )
+    throw new Error(`${sourceName} forwarded the download to another address`);
+  return fetch(target.href, { redirect: 'error', ...how });
 }
 
 /**
@@ -80,15 +113,15 @@ async function* webStreamChunks(
 
 /**
  * Stream `url` to `dest`, refusing a declared or actual length other than
- * the pin and a digest other than the pin. Redirects are refused: the pinned
- * URL is the one fetched. Returns the digests it computed.
+ * the pin and a digest other than the pin. Redirects are refused, except one to
+ * the host the pin itself names. Returns the digests it computed.
  */
 export async function downloadPinnedArtifact(
   input: PinnedArtifactDownload,
 ): Promise<{ sha256: string; md5: string }> {
   let response: Response;
   try {
-    response = await input.fetch(input.url, { redirect: 'error' });
+    response = await requestPinned(input);
   } catch (error) {
     throw new PinnedArtifactError(
       'download-failed',
@@ -134,7 +167,9 @@ export async function downloadPinnedArtifact(
   const file = createWriteStream(input.dest);
   const closed = new Promise<void>((resolve) => file.once('close', resolve));
   try {
-    await pipeline(webStreamChunks(response.body), checked, file);
+    await pipeline(webStreamChunks(response.body), checked, file, {
+      signal: input.signal,
+    });
   } catch (error) {
     // pipeline settles once the stream is destroyed, which can be before its
     // asynchronous open has finished: wait for the descriptor to close, or

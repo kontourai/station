@@ -77,6 +77,8 @@ describe('login-shell PATH fallback', () => {
     existsSyncMock.mockReset().mockImplementation(() => false);
     execFileMock.mockReset();
     vi.unstubAllEnvs();
+    // Test runs keep Station's search to the PATH; here the rest of it is the point.
+    vi.stubEnv('STATION_DISABLE_LOGIN_PATH_RESOLVE', '0');
   });
 
   afterEach(() => {
@@ -283,6 +285,34 @@ describe('runCliCommand connection env overlay', () => {
     );
   });
 
+  test('asks an engine npm installed on Windows by its bare name', async () => {
+    // Windows itself looks `codex` up as `codex.exe` only: `spawn codex ENOENT`.
+    platformMock.mockReturnValue('win32');
+    vi.stubEnv('PATH', 'C:\\tools');
+    vi.stubEnv('STATION_DISABLE_LOGIN_PATH_RESOLVE', '1');
+    const entry = 'C:\\tools\\node_modules\\@openai\\codex\\bin\\codex.js';
+    existsSyncMock.mockImplementation(
+      (path) => path === 'C:\\tools/codex.cmd' || path === entry,
+    );
+    readFileSyncMock.mockReturnValue(
+      '"%_prog%" "%dp0%\\node_modules\\@openai\\codex\\bin\\codex.js" %*',
+    );
+    execFileMock.mockImplementation((_file, _args, _opts, callback) => {
+      callback(null, { stdout: '', stderr: 'Logged in using ChatGPT' });
+    });
+    const { runCliCommand } = await import('../cli-auth.js');
+    expect(await runCliCommand('codex', ['login', 'status'])).toMatchObject({
+      code: 0,
+      stderr: 'Logged in using ChatGPT',
+    });
+    expect(execFileMock).toHaveBeenCalledWith(
+      process.execPath,
+      [entry, 'login', 'status'],
+      expect.anything(),
+      expect.any(Function),
+    );
+  });
+
   test.each([
     '"%_prog%" "%dp0%\\node_modules\\..\\evil.js" %*',
     '"%_prog%" "%dp0%\\node_modules\\%OTHER%\\evil.js" %*',
@@ -365,6 +395,8 @@ describe('detect-only readiness on a POSIX host', () => {
     existsSyncMock.mockReset().mockImplementation(() => false);
     execFileMock.mockReset();
     vi.unstubAllEnvs();
+    // Test runs keep Station's search to the PATH; here the rest of it is the point.
+    vi.stubEnv('STATION_DISABLE_LOGIN_PATH_RESOLVE', '0');
   });
 
   afterEach(() => {
@@ -425,4 +457,38 @@ describe('detect-only readiness on a POSIX host', () => {
     await buildCliRuntimePrerequisites(input);
     expect(execFileMock).toHaveBeenCalled();
   });
+});
+
+test('the saved Path of Windows is read with its own reg, by its fixed place and with only what it needs', async () => {
+  vi.resetModules();
+  platformMock.mockReturnValue('win32');
+  vi.stubEnv('SystemRoot', 'C:\\Windows');
+  vi.stubEnv('STATION_FIXTURE_TOKEN', 'fixture-secret');
+  execFileMock.mockReset().mockImplementation((_file, _args, _opts, done) => {
+    done(null, { stdout: '    Path    REG_SZ    C:\\Saved\r\n', stderr: '' });
+  });
+  try {
+    vi.stubEnv('PATH', 'C:\\Process');
+    vi.stubEnv('STATION_DISABLE_LOGIN_PATH_RESOLVE', '0');
+    const { recaptureLoginShellPath, resolveAugmentedPath } = await import(
+      '../cli-auth.js'
+    );
+    const refreshed = await recaptureLoginShellPath(undefined, { fresh: true });
+    expect(refreshed).toBe(true);
+    expect(await resolveAugmentedPath()).toContain('C:\\Saved');
+    const asked = execFileMock.mock.calls.filter(([, args]) =>
+      args.includes('query'),
+    );
+    expect(asked.length).toBeGreaterThan(0);
+    for (const [file, , { env }] of asked) {
+      expect(file).toBe('C:\\Windows\\System32\\reg.exe');
+      expect(env.SystemRoot).toBe('C:\\Windows');
+      expect(env).not.toHaveProperty('STATION_FIXTURE_TOKEN');
+      expect(env).not.toHaveProperty('PATH');
+    }
+  } finally {
+    execFileMock.mockReset();
+    platformMock.mockReturnValue('darwin');
+    vi.unstubAllEnvs();
+  }
 });

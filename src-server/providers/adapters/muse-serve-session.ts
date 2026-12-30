@@ -197,7 +197,9 @@ const MUSE_TODO_STATUS: Readonly<Record<string, PlanEntryStatus>> = {
 };
 
 export type MuseServeApprovalModeWire =
-  'allowAll' | 'promptUnmatched' | 'onRequest';
+  | 'allowAll'
+  | 'promptUnmatched'
+  | 'onRequest';
 
 export interface MuseServeApprovalPlan {
   museMode: MuseServeApprovalModeWire;
@@ -1017,6 +1019,10 @@ export class MuseServeSession {
   }
 
   async sendTurn(input: MuseServeTurnInput): Promise<{ turnId: string }> {
+    // A host that just ended still settles what it was doing; then this
+    // message starts a new one.
+    const lastOutput = this.host?.connection.lastOutput;
+    if (lastOutput) await lastOutput;
     if (this.stopped) {
       throw new SendTurnRefusedError(
         'This Muse session is stopped.',

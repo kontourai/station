@@ -12,6 +12,11 @@ export interface FeaturePreview {
   label: string;
   description: string;
   defaultEnabled?: boolean;
+  /**
+   * Why it cannot work on this Station's computer. It can then not be turned
+   * on; one already on can still be turned off.
+   */
+  unavailable?: string;
   enabled: boolean;
   /**
    * A preview that has graduated, listed only for clients from before it did.

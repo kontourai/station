@@ -1,0 +1,7 @@
+{
+  "revision": "2c4cc3a5107b9e2aebc66f0e9a24a82b74b1d6a5",
+
+  "notes": [
+    {"path":"docs/reference/contracts.md","note":"Read the passage on a delegated Task whose paired Station stopped answering: statusUnavailable marks its state as the last known, as described. The cited test now builds its example from the shared folded session and asks for the same words, tone and missing clock.","inputs":["docs/reference/contracts.md","src-ui/src/__tests__/work-status.test.ts"]}
+  ]
+}

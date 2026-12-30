@@ -1,11 +1,14 @@
-import { attentionProjectCounts } from '@kontourai/station-contracts/attention';
-import { useReorderProjectsMutation } from '@kontourai/station-sdk';
+import {
+  personalLayoutsKey,
+  useReorderProjectsMutation,
+} from '@kontourai/station-sdk';
 import { formatArtifactBuildTimestamp } from '@kontourai/station-shared/build-provenance';
 import {
   applyReturnFocus,
   captureReturnFocus,
   restoreReturnFocus,
 } from '@kontourai/station-shared/return-focus';
+import { useQueryClient } from '@tanstack/react-query';
 import {
   Component,
   type CSSProperties,
@@ -17,6 +20,7 @@ import {
   useRef,
   useState,
 } from 'react';
+import { flushSync } from 'react-dom';
 import { buildInfo } from '../../build-info';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { useAuthorityPersistence } from '../../contexts/AuthorityPersistenceContext';
@@ -32,11 +36,20 @@ import {
   rememberOpener,
 } from '../../hooks/sectionFocusIntent';
 import { useBranding } from '../../hooks/useBranding';
+import {
+  availablePlacements,
+  dockFoldsToOneRegion,
+  useDockSlotDevice,
+} from '../../hooks/useIsMobile';
 import { useOnline, useOnReconnect } from '../../hooks/useOnline';
 import { useOwnFailure } from '../../hooks/useOwnFailure';
 import { usePanelWidthSetting } from '../../hooks/usePanelWidthSetting';
 import { useProjectAccents } from '../../hooks/useProjectAccents';
 import { useScopedAttention } from '../../hooks/useScopedAttention';
+import {
+  useDeviceWaitsForOwner,
+  useIsStationMember,
+} from '../../hooks/useStationPolicyReadOnly';
 import { usePlatformProfile } from '../../platform/PlatformProfileContext';
 import { tabStops, wrapTabFocus } from '../../utils/focusable';
 import { useSidebarPins } from '../../views/customize/useSidebarPins';
@@ -49,7 +62,8 @@ import {
   LazyBoundaryPlacementProvider,
 } from '../LazyBoundary';
 import { NavRow } from '../NavRow';
-import { HideableHeldReadNote } from '../notifications/HideableHeldReadNote';
+import { needsYouOnThisDevice } from '../notifications/needs-you-here';
+import { useUnsentHere } from '../notifications/unsent-here';
 import { ResizeEdge } from '../ResizeEdge';
 import {
   Empty,
@@ -58,7 +72,6 @@ import {
   SkeletonList,
   useRetainedReadFailure,
 } from '../state';
-import { ChatSidebarSlot } from './chat-sidebar-slots';
 import { ProjectSidebarHeader } from './ProjectSidebarHeader';
 import { ProjectSidebarNav } from './ProjectSidebarNav';
 import { ProjectSidebarRow } from './ProjectSidebarRow';
@@ -78,13 +91,15 @@ const SIDEBAR_DEFAULT_WIDTH = 216;
 const SIDEBAR_MIN_WIDTH = 180;
 const sidebarMaxWidth = () => Math.min(480, window.innerWidth * 0.4);
 
-// The quiet sidebar's rows (New chat, Automations, Apps and the footer) load
-// in their own chunk, after the frame, the Home row and the Projects list.
+// The quiet sidebar's rows (New chat, Apps and the footer) load in their own
+// chunk, after the frame, the place rows and the Projects list.
 const loadQuietSidebar = () => import('./QuietSidebar');
 
 // The Customize items a person pinned load only once they have one.
 const loadPinnedRows = () => import('./PinnedRows');
 const loadSections = () => import('./SidebarSections');
+const loadWaitingDeviceRow = () =>
+  import('../../views/home/HomeWaitingDeviceNotice');
 
 // Capture before React removes breakpoint-keyed rows during the commit.
 class NavigationFocusSnapshot extends Component<{
@@ -108,6 +123,7 @@ class NavigationFocusSnapshot extends Component<{
 }
 
 function ProjectSidebarImpl() {
+  const queryClient = useQueryClient();
   const { projects, isLoading } = useProjects();
   // A list that failed to load is not an empty list: `projects` is `[]` for
   // both, so the read's own outcome decides what the Projects section says.
@@ -135,7 +151,7 @@ function ProjectSidebarImpl() {
       pathname: state.pathname,
     }),
   );
-  const { navigate } = useNavigationActions();
+  const { navigate, setActiveChat } = useNavigationActions();
   // #928 C2a: Home is a region surface whose only placement is `main`, so
   // "go Home" REVEALS it — `showSurface('home')` places it in `main` and the
   // model navigates to `/` — rather than navigating to `/` and showing
@@ -146,7 +162,30 @@ function ProjectSidebarImpl() {
     showSurface('home');
     if (isMobile) closeMobile();
   };
-  const mainOccupant = useRegionModelOptional()?.regions.main.occupant;
+  const regions = useRegionModelOptional()?.regions;
+  // Only a bottom dock draws the chat list beside a chat. A side dock keeps
+  // its place, and its More menu is where it switches chats.
+  const oneDock = dockFoldsToOneRegion(
+    availablePlacements(useDockSlotDevice()),
+  );
+  const chatInSideDock =
+    !oneDock &&
+    (regions?.left.panes.includes('chat') ||
+      regions?.right.panes.includes('chat'));
+  const openDockChats = () => {
+    if (isMobile) flushSync(closeMobileForChat);
+    void import('./open-dock-chats').then(
+      (module) =>
+        module.openDockChats({
+          isMobile,
+          chatInSideDock,
+          showSurface,
+          setActiveChat,
+        }),
+      () => showSurface('chat'),
+    );
+  };
+  const mainOccupant = regions?.main.occupant;
   // Active when `/` is showing Home, not merely when the route is `/`: with
   // another surface in `main`, `/` is not Home.
   const isHomeActive =
@@ -200,14 +239,14 @@ function ProjectSidebarImpl() {
     hostRequestAuthority,
     projects.length > 0,
   );
-  const attentionByProject = useMemo(
-    () =>
-      attention?.needsYouCountByProject
-        ? new Map(Object.entries(attention.needsYouCountByProject))
-        : attentionProjectCounts(attention?.items ?? []),
-    [attention],
+  const unsent = useUnsentHere();
+  const needs = useMemo(
+    () => needsYouOnThisDevice(attention, unsent),
+    [attention, unsent],
   );
   const { namespace: durableAuthorityNamespace } = useAuthorityPersistence();
+  const awaitingOwner = useDeviceWaitsForOwner();
+  const member = useIsStationMember();
   const reorderProjectsMutation = useReorderProjectsMutation();
   const { rowReorderProps, announcement: reorderAnnouncement } =
     useProjectListReorder(
@@ -231,6 +270,7 @@ function ProjectSidebarImpl() {
   const { pinned, orbitEnabled: arrangeSections } = useSidebarPins();
   const hasPins = pinned.length > 0;
   const emptyOrbitProjects =
+    !awaitingOwner &&
     projectsConfirmedEmpty &&
     (pathname === '/standing-agents' ||
       pathname?.startsWith('/standing-agents/'));
@@ -253,12 +293,19 @@ function ProjectSidebarImpl() {
   const [resizing, setResizing] = useState(false);
   // The resize edge belongs to the expanded desktop sidebar: the collapsed
   // rail has a fixed width and the phone drawer is not a column.
-  const showProjectChats = chatWorkspace && !isMobile && !effectiveCollapsed;
+  const resizable = chatWorkspace && !isMobile && !effectiveCollapsed;
   const newProject = () => {
     // The phone drawer leaves before the form returns focus.
     if (isMobile) rememberOpener(MOBILE_NAVIGATION_RETURN_KEY);
     navigate('/projects/new');
     if (isMobile) closeMobile();
+  };
+  // New chat and Chats close the drawer for the chat dock, which takes focus
+  // itself, so the drawer does not hand it back to its trigger.
+  const keepFocusForChat = useRef(false);
+  const closeMobileForChat = () => {
+    keepFocusForChat.current = true;
+    closeMobile();
   };
   // One set of props for every part the quiet chunk draws.
   const quietProps = {
@@ -267,14 +314,8 @@ function ProjectSidebarImpl() {
     navigate,
     activePath: pathname,
     onAfterNavigate: closeMobile,
-    // The quiet New chat closes the drawer for the chat dock, which takes
-    // focus itself, so the drawer does not hand it back to its trigger.
-    onCloseForChat: () => {
-      keepFocusForChat.current = true;
-      closeMobile();
-    },
+    onCloseForChat: closeMobileForChat,
   } as const;
-  const keepFocusForChat = useRef(false);
   const navigationRef = useRef<HTMLElement>(null);
   const returnFocusRef = useRef<HTMLElement[] | null>(null);
   const lastNavigationFocus = useRef<Element | null>(null);
@@ -363,7 +404,7 @@ function ProjectSidebarImpl() {
         }}
       />
     ) : null;
-  const addProject = (
+  const addProject = member ? null : (
     <button
       type="button"
       className="sidebar__section-add"
@@ -387,14 +428,41 @@ function ProjectSidebarImpl() {
     />
   ) : null;
   const fixedPlaces = <SidebarFixedPlaces {...quietProps} />;
-  const projectRows = (
+  const projectsAge = {
+    since: projects.length > 0 ? projectsRead.dataUpdatedAt : 0,
+    failed: ownProjectsFailure && Boolean(projectsFailure?.held),
+  };
+  const projectsNote = (
+    <HeldReadNote
+      {...projectsAge}
+      retrying={projectsFailure?.retrying}
+      onRefresh={
+        projectsFailure?.retryable
+          ? () => {
+              void projectsRead.refetch();
+              // Where Apps failed at the same time, only this line says so.
+              void queryClient.refetchQueries({
+                queryKey: personalLayoutsKey(),
+                predicate: (query) => query.state.status === 'error',
+              });
+            }
+          : undefined
+      }
+    />
+  );
+  const projectRows = awaitingOwner ? (
+    !effectiveCollapsed && (
+      <div className="sidebar__waiting-device">
+        <LazyBoundary
+          load={loadWaitingDeviceRow}
+          pending={null}
+          quiet
+          componentProps={{}}
+        />
+      </div>
+    )
+  ) : (
     <>
-      {showProjectChats && <ChatSidebarSlot name="tools" />}
-      {offlineNothingHeld &&
-      projectsRead.data === undefined &&
-      !effectiveCollapsed ? (
-        <HeldReadNote since={0} />
-      ) : null}
       {online &&
       projects.length === 0 &&
       (projectsFailure
@@ -448,35 +516,13 @@ function ProjectSidebarImpl() {
                 : null
             }
             collapsed={effectiveCollapsed}
-            showProjectChats={showProjectChats}
             onNavigate={isMobile ? closeMobile : undefined}
             accent={accentBySlug.get(project.slug)}
-            attentionCount={attentionByProject.get(project.slug) ?? 0}
+            attentionCount={needs.requestsByProject.get(project.slug) ?? 0}
             waitingOnYou={waitingOnYouBySlug.get(project.slug) ?? 0}
           />
         );
       })}
-      {projectsRead.data !== undefined && !effectiveCollapsed && (
-        <HideableHeldReadNote
-          since={projectsRead.dataUpdatedAt}
-          failed={
-            ownProjectsFailure &&
-            Boolean(projectsFailure?.held && projects.length)
-          }
-          warning={{
-            id: 'sidebar-projects',
-            label: 'Projects could not be refreshed',
-            facts: [projectsFailure?.detail],
-          }}
-          retrying={projectsFailure?.retrying}
-          onRefresh={
-            projectsFailure?.retryable
-              ? () => void projectsRead.refetch()
-              : undefined
-          }
-        />
-      )}
-      {showProjectChats && <ChatSidebarSlot name="ungrouped" />}
       {archivedCount > 0 && !effectiveCollapsed && (
         <DisclosureToggle
           className="sidebar__archived-toggle"
@@ -497,6 +543,7 @@ function ProjectSidebarImpl() {
       componentProps={{
         part: 'apps' as const,
         hideHeading,
+        projectsAge,
         ...quietProps,
       }}
     />
@@ -508,6 +555,7 @@ function ProjectSidebarImpl() {
       {emptyProjectAction ?? (
         <div className="sidebar__section-label sidebar__section-label--projects">
           <span className="sidebar__section-label-text">Projects</span>
+          {!effectiveCollapsed && projectsNote}
           {addProject}
         </div>
       )}
@@ -551,7 +599,7 @@ function ProjectSidebarImpl() {
             onKeyDown={handleNavigationKeyDown}
             data-resizing={resizing || undefined}
             style={
-              showProjectChats && sidebarWidth.width !== null
+              resizable && sidebarWidth.width !== null
                 ? ({
                     '--sidebar-width': `${Math.max(SIDEBAR_MIN_WIDTH, Math.min(sidebarWidth.width, sidebarMaxWidth()))}px`,
                   } as CSSProperties)
@@ -599,21 +647,8 @@ function ProjectSidebarImpl() {
                 </span>
                 <span className="sidebar__project-name">Home</span>
               </button>
-              <LazyBoundary
-                load={loadQuietSidebar}
-                pending={
-                  <span className="sidebar__row-placeholder" aria-hidden="true">
-                    <span className="sidebar__nav-icon" />
-                  </span>
-                }
-                surface={{ id: 'sidebar-places', label: 'places' }}
-                componentProps={{ part: 'places' as const, ...quietProps }}
-              />
-              {/* #2059 (D3): Activity sits directly under Home as the panel's
-              other place. The destination rows used to be a band at the
-              BOTTOM of the panel, below the projects, because that band was
-              mostly configuration; with the configuration gone the one row
-              left belongs beside the place it is a peer of. */}
+              {/* The other places sit directly under Home, in the
+              destination registry's sidebar order: Chats, then Automations. */}
               <ProjectSidebarNav
                 currentPin={
                   (effectiveCollapsed || !sidebarSections?.orbit) &&
@@ -624,15 +659,18 @@ function ProjectSidebarImpl() {
                 navigate={navigate}
                 activePath={pathname}
                 onAfterNavigate={closeMobile}
+                chatsNeedYou={needs.chats}
+                dockChats={chatInSideDock ? 'dock' : 'list in the dock'}
+                onOpenDockChats={openDockChats}
               />
               {arrangeSections ? (
                 <LazyBoundary
                   load={loadSections}
                   pending={standardSections}
-                  unavailable={(onRetry) => (
+                  unavailable={(action) => (
                     <>
                       <LazyBoundaryError
-                        onRetry={onRetry}
+                        action={action}
                         surface={{
                           id: 'sidebar-sections',
                           label: 'sidebar sections',
@@ -651,6 +689,8 @@ function ProjectSidebarImpl() {
                       apps: apps(true),
                     },
                     addProject,
+                    projectsNote,
+                    projectsAge,
                     emptyProjectAction,
                   }}
                 />
@@ -685,10 +725,10 @@ function ProjectSidebarImpl() {
               }}
               // Fixed places: only their extras wait for this code.
               pending={fixedPlaces}
-              unavailable={(onRetry) => (
+              unavailable={(action) => (
                 <>
                   <LazyBoundaryError
-                    onRetry={onRetry}
+                    action={action}
                     surface={{ id: 'sidebar-account', label: 'account' }}
                   />
                   {fixedPlaces}
@@ -696,7 +736,7 @@ function ProjectSidebarImpl() {
               )}
               surface={{ id: 'sidebar-account', label: 'account' }}
             />
-            {showProjectChats && (
+            {resizable && (
               <ResizeEdge
                 label="Resize sidebar"
                 edge="end"

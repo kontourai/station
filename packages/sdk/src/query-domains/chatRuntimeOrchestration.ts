@@ -146,7 +146,9 @@ export type {
 export type DelegationOptionsInput = DiscoverDelegationOptionsInput;
 
 export type AdoptSessionFailureClass =
-  'certain-response' | 'certain-not-sent' | 'uncertain-no-response';
+  | 'certain-response'
+  | 'certain-not-sent'
+  | 'uncertain-no-response';
 
 /** A classified adoption failure so callers can make an honest retry decision. */
 export class AdoptSessionError extends Error {
@@ -531,7 +533,8 @@ export async function delegateOrchestrationTask(
  * (#480) use the explicit per-invocation envelope instead.
  */
 export type DelegateOrchestrationTaskMutationVariables =
-  DelegateTaskInput | DelegateOrchestrationTaskInvocation;
+  | DelegateTaskInput
+  | DelegateOrchestrationTaskInvocation;
 
 function isDelegateOrchestrationTaskInvocation(
   variables: DelegateOrchestrationTaskMutationVariables,
@@ -615,6 +618,7 @@ export function useStopProviderTaskMutation(apiBase?: string) {
 
 export interface ReconnectEngineMcpServerInput {
   threadId: string;
+  requestScope?: ApiRequestScope;
   serverName: string;
   /** Begin the server's sign-in; its consent link arrives as a URL request. */
   startOAuth: boolean;
@@ -628,12 +632,14 @@ export interface ReconnectEngineMcpServerInput {
 export async function reconnectOrchestrationEngineMcpServer(
   input: ReconnectEngineMcpServerInput & { apiBase?: string },
 ): Promise<EngineCommandOutcome> {
-  const resolvedApiBase = await resolveApiBase(input.apiBase);
+  const resolvedApiBase =
+    input.requestScope?.apiBase ?? (await resolveApiBase(input.apiBase));
   return reconnectEngineMcpServerClient(
     resolvedApiBase,
     input.threadId,
     input.serverName,
     { startOAuth: input.startOAuth },
+    { requestScope: input.requestScope },
   );
 }
 
@@ -1551,6 +1557,8 @@ export interface ProviderCommandDescriptor {
   description: string;
   argumentHint?: string;
   passthrough: boolean;
+  /** The engine connections that list it; absent: every one of the provider. */
+  connectionIds?: string[];
 }
 
 export async function fetchProviderCommands(
@@ -1723,7 +1731,7 @@ export async function sendOrchestrationTurn(input: {
   modelId?: string;
   modelOptions?: Record<string, unknown>;
   /**
-   * Ambient, model-facing context (timezone, geolocation, …) delivered
+   * Ambient, model-facing context (timezone, attached files, …) delivered
    * out-of-band (#685). The server composes it into the model input only;
    * the persisted user turn stays `text`.
    */

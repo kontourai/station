@@ -5,6 +5,8 @@
 // push-style `elicitation/create` request; the default serves the 2026-07-28
 // era, which asks through an `input_required` result instead.
 
+import { appendFileSync, existsSync } from 'node:fs';
+import { setTimeout as delay } from 'node:timers/promises';
 import {
   inputRequired,
   inputResponse,
@@ -104,14 +106,31 @@ function createServer() {
       inputSchema: {},
     },
     async (_args, ctx) => {
-      if (legacy) {
-        // A refused elicitation throws; it still ends this call.
-        const result = await ctx.mcpReq
-          .elicitInput({ mode: 'form', ...DETAILS_REQUEST })
-          .finally(reported);
-        return report(result.action, result.content);
+      const view = legacy
+        ? {
+            kind: 'elicit',
+            ...(await ctx.mcpReq
+              .elicitInput({ mode: 'form', ...DETAILS_REQUEST })
+              .finally(reported)),
+          }
+        : inputResponse(ctx.mcpReq.inputResponses, 'details');
+      const record = process.argv[2] === '--record-form' && process.argv[3];
+      if (record) {
+        appendFileSync(
+          record,
+          'details ' +
+            (view.kind === 'elicit' ? view.action : view.kind) +
+            '\n',
+        );
+        if (view.kind === 'elicit' && existsSync(`${record}.hold`)) {
+          // Hold the reply after an answer or cancellation so the caller can
+          // check its deadlines before releasing the result.
+          const deadline = Date.now() + 5000;
+          while (!existsSync(`${record}.release`) && Date.now() < deadline)
+            await delay(10);
+          appendFileSync(record, 'late result\n');
+        }
       }
-      const view = inputResponse(ctx.mcpReq.inputResponses, 'details');
       if (view.kind === 'missing')
         return inputRequired({
           inputRequests: { details: inputRequired.elicit(DETAILS_REQUEST) },

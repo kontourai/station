@@ -52,7 +52,10 @@
 
 import { existsSync, mkdirSync, readFileSync, realpathSync } from 'node:fs';
 import { join } from 'node:path';
-import type { AppConfig } from '@kontourai/station-contracts/config';
+import {
+  type AppConfig,
+  newHomeAppConfig,
+} from '@kontourai/station-contracts/config';
 import { projectAgentConnectionEnvironments } from '@kontourai/station-contracts/connection';
 import {
   APP_SETTINGS_REGISTRY,
@@ -102,9 +105,9 @@ const NO_FLAGS: ParsedCoreArgs = {
  * cost them their settings). Shared with `station registry <url>`
  * (`install-registry.ts`), which writes the same file.
  */
-export function loadConfigFile(): Record<string, unknown> {
+function loadConfigFile(): Record<string, unknown> | undefined {
   ensureStationHomeSchemaSync(PROJECT_HOME);
-  if (!existsSync(CONFIG_PATH)) return {};
+  if (!existsSync(CONFIG_PATH)) return undefined;
   let parsed: unknown;
   try {
     parsed = JSON.parse(readFileSync(CONFIG_PATH, 'utf-8'));
@@ -119,6 +122,11 @@ export function loadConfigFile(): Record<string, unknown> {
     );
   }
   return parsed as Record<string, unknown>;
+}
+
+/** Seed only an absent file. An existing empty object is still an existing home. */
+export function configFileForWriting(): Record<string, unknown> {
+  return loadConfigFile() ?? { ...newHomeAppConfig() };
 }
 
 /**
@@ -429,7 +437,7 @@ function writeConfigOffline(key: string, rawValue: string): void {
   // cannot be skipped offline.
   const routeWritten = routeWrittenKeyRefusal({ [key]: true });
   if (routeWritten) throw new Error(routeWritten);
-  const config = loadConfigFile();
+  const config = configFileForWriting();
   const parsedValue = parseConfigValue(key, rawValue);
   const { accepted, ignored, violations } = sanitizeAppConfigUpdate({
     [key]: parsedValue,
@@ -548,7 +556,7 @@ function printConfigFromFile(key?: string): void {
   // #4517: the values in effect, with the installed policy's locks and
   // defaults applied; the file itself is not changed. The note is the live
   // read's, from the same installed policy.
-  const { config, provenance } = appConfigOffline(loadConfigFile());
+  const { config, provenance } = appConfigOffline(loadConfigFile() ?? {});
   printConfigValue(
     Object.hasOwn(config, 'agentConnections')
       ? {

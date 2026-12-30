@@ -2381,6 +2381,7 @@ describe('a real Claude Bash tool cycle, replayed (#1536 finding B1)', () => {
   // not hand-written ones, because the defect this covers was invisible to
   // hand-written coverage: the mapper mapped `tool.completed` correctly all
   // along, and the engine simply never sent the `tool_result` it maps from.
+  const temp = trackTempDirs();
   function replay(messages: SDKMessage[]) {
     const publish = vi.fn();
     const record = makeRecord() as ClaudeMessageState;
@@ -2433,6 +2434,72 @@ describe('a real Claude Bash tool cycle, replayed (#1536 finding B1)', () => {
         }),
       ]),
     );
+  });
+
+  /** One call and its result, in the shape of the captured cycle. */
+  const call = (
+    id: string,
+    name: string,
+    input: Record<string, unknown>,
+    failed = false,
+  ): SDKMessage[] => [
+    {
+      type: 'assistant',
+      message: {
+        role: 'assistant',
+        content: [{ type: 'tool_use', id, name, input }],
+      },
+      parent_tool_use_id: null,
+    } as unknown as SDKMessage,
+    {
+      type: 'user',
+      message: {
+        role: 'user',
+        content: [
+          {
+            type: 'tool_result',
+            tool_use_id: id,
+            content: 'done',
+            ...(failed ? { is_error: true } : {}),
+          },
+        ],
+      },
+      parent_tool_use_id: null,
+    } as unknown as SDKMessage,
+  ];
+  const filesChangedBy = (messages: SDKMessage[]) => {
+    const { events } = replay(messages);
+    const store = new EventStore(
+      join(temp('claude-files-changed-'), 'events.sqlite'),
+    );
+    try {
+      for (const event of events) store.appendEvent(event);
+      const { threadId, turnId } = events.find(
+        (event) => event.method === 'tool.completed',
+      )!;
+      return store.readTurnFilesChanged(threadId, turnId!);
+    } finally {
+      store.close();
+    }
+  };
+
+  test('the files its own tools wrote are counted from its real messages', () => {
+    expect(
+      filesChangedBy([
+        ...call('t1', 'Read', { file_path: '/repo/read.ts' }),
+        ...call('t2', 'Edit', { file_path: '/repo/a.ts' }),
+        ...call('t3', 'Edit', { file_path: '/repo/a.ts' }),
+        ...call('t4', 'Write', { file_path: '/repo/b.ts', content: 'b' }),
+        ...call('t5', 'NotebookEdit', { notebook_path: '/repo/c.ipynb' }),
+        ...call('t6', 'Edit', { file_path: '/repo/refused.ts' }, true),
+      ]),
+    ).toBe(3);
+  });
+
+  test('a turn that only ran a command says nothing about files', () => {
+    expect(
+      filesChangedBy(call('t1', 'Bash', { command: 'make' })),
+    ).toBeUndefined();
   });
 
   test('a deferred turn settles the call as an error and does NOT report a clean stop', () => {

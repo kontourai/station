@@ -404,7 +404,8 @@ export const APP_DESTINATION_REGISTRY = createDestinationRegistry([
     route: '/chats',
     label: () => 'Chats',
     icon: 'chats',
-    previewFlag: 'chat-workspace',
+    // Its page is there only with Chat workspace on; the sidebar's row then
+    // opens it, and otherwise the dock (`ProjectSidebarNav`).
     sidebar: { order: 10 },
     managementViewTypes: ['chats'],
     view: { type: 'chats' },
@@ -561,6 +562,14 @@ export const APP_DESTINATION_REGISTRY = createDestinationRegistry([
     view: { type: 'apps', tab: 'discover' },
   },
   {
+    id: 'all-work',
+    route: '/tasks',
+    label: () => 'All Tasks',
+    keywords: ['tasks', 'projects', 'needs you'],
+    palette: { order: 58 },
+    view: { type: 'all-work' },
+  },
+  {
     id: 'notifications',
     route: INBOX_PATH,
     label: () => 'Inbox',
@@ -605,6 +614,7 @@ export const APP_DESTINATION_REGISTRY = createDestinationRegistry([
     label: () => 'Automations',
     keywords: ['automations', 'schedule', 'cron', 'jobs', 'check-backs', 'boo'],
     icon: 'schedule',
+    sidebar: { order: 20 },
     managementGroup: 'schedule',
     palette: { order: 70, goTo: { order: 20 } },
     managementViewTypes: ['schedule', 'automation'],

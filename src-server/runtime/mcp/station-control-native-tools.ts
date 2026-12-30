@@ -362,10 +362,13 @@ export interface NativeStationControlRequestRun {
 
 export function openNativeStationControlRequestRun(input: {
   principalId: string;
+  /** RD-1: see `StationControlRequestRunRecord.narrowed`. */
+  narrowed?: boolean;
   tenantExecutionContext?: TenantExecutionContext;
 }): NativeStationControlRequestRun {
   const runId = registerStationControlRequestRun({
     principalId: input.principalId,
+    ...(input.narrowed ? { narrowed: true as const } : {}),
   });
   startNativeStationControlSession(runId, {
     ...(input.tenantExecutionContext

@@ -29,7 +29,10 @@ const { DatabaseSync } = require('node:sqlite') as {
     };
   };
 };
-const CHILD_TIMEOUT_MS = 10_000;
+// The first child holds its claim throughout the second child's cold start.
+const CHILD_READY_MS = 30_000;
+const PAIR_MS = 2 * CHILD_READY_MS;
+const PROCESS_TEST_MS = PAIR_MS + 5_000;
 
 type ChildClaimInput = {
   filePath: string;
@@ -64,6 +67,7 @@ function claimFromRealProcess(
       ['--import', 'tsx', '--input-type=module', '--eval', program],
       {
         cwd: process.cwd(),
+        windowsHide: true,
         env: {
           ...process.env,
           STATION_TURN_DEDUP_CHILD_INPUT: JSON.stringify(input),
@@ -73,10 +77,13 @@ function claimFromRealProcess(
     );
     let stdout = '';
     let stderr = '';
-    const timeout = setTimeout(() => {
-      child.kill('SIGKILL');
-      reject(new Error('turn ownership child timed out'));
-    }, CHILD_TIMEOUT_MS);
+    const timeout = setTimeout(
+      () => {
+        child.kill('SIGKILL');
+        reject(new Error('turn ownership child timed out'));
+      },
+      input.releasePath ? PAIR_MS : CHILD_READY_MS,
+    );
     child.stdout.on('data', (chunk) => {
       stdout += String(chunk);
     });
@@ -89,7 +96,7 @@ function claimFromRealProcess(
     });
     child.on('close', (code) => {
       clearTimeout(timeout);
-      if (code !== 0) {
+      if (code !== 0 || (input.releasePath && !existsSync(input.releasePath))) {
         reject(new Error(`turn ownership child exited ${code}: ${stderr}`));
         return;
       }
@@ -102,13 +109,25 @@ function claimFromRealProcess(
   });
 }
 
-async function waitFor(path: string): Promise<void> {
-  const deadline = Date.now() + CHILD_TIMEOUT_MS;
-  while (!existsSync(path)) {
-    if (Date.now() >= deadline) {
-      throw new Error(`timed out waiting for ${path}`);
+async function waitForReady(
+  path: string,
+  child: Promise<unknown>,
+): Promise<void> {
+  // The child can fail before it writes its ready file. Stop polling when
+  // it closes and surface the original error, including the child's stderr.
+  let closed = false;
+  const deadline = Date.now() + CHILD_READY_MS;
+  const ready = async () => {
+    while (!closed && !existsSync(path)) {
+      if (Date.now() >= deadline)
+        throw new Error(`timed out waiting for ${path}`);
+      await new Promise((resolve) => setTimeout(resolve, 5));
     }
-    await new Promise((resolvePromise) => setTimeout(resolvePromise, 5));
+  };
+  try {
+    await Promise.race([ready(), child]);
+  } finally {
+    closed = true;
   }
 }
 
@@ -254,25 +273,28 @@ describe('ChatTurnDedupStore (station#1224 offline slice 2)', () => {
         readyPath: firstReadyPath,
         releasePath,
       });
-      await waitFor(firstReadyPath);
-
-      const second = await claimFromRealProcess({
-        filePath,
-        key: 'turn-shared',
-        executionsPath,
-      });
-      expect(second).toEqual({ claimed: false });
-      expect(
-        readFileSync(executionsPath, 'utf8').trim().split('\n'),
-      ).toHaveLength(1);
-
-      writeFileSync(releasePath, 'release');
-      expect(await first).toEqual({ claimed: true });
+      let owner: Awaited<typeof first>;
+      try {
+        await waitForReady(firstReadyPath, first);
+        const second = await claimFromRealProcess({
+          filePath,
+          key: 'turn-shared',
+          executionsPath,
+        });
+        expect(second).toEqual({ claimed: false });
+        expect(
+          readFileSync(executionsPath, 'utf8').trim().split('\n'),
+        ).toHaveLength(1);
+      } finally {
+        writeFileSync(releasePath, 'release');
+        owner = await first;
+      }
+      expect(owner).toEqual({ claimed: true });
       expect(
         readFileSync(executionsPath, 'utf8').trim().split('\n'),
       ).toHaveLength(1);
     },
-    CHILD_TIMEOUT_MS + 1_000,
+    PROCESS_TEST_MS,
   );
 
   test(
@@ -289,25 +311,31 @@ describe('ChatTurnDedupStore (station#1224 offline slice 2)', () => {
         readyPath: firstReadyPath,
         releasePath,
       });
-      await waitFor(firstReadyPath);
-      const second = claimFromRealProcess({
-        filePath,
-        key: 'turn-two',
-        executionsPath,
-        readyPath: secondReadyPath,
-        releasePath,
-      });
-      await waitFor(secondReadyPath);
-      expect(
-        readFileSync(executionsPath, 'utf8').trim().split('\n'),
-      ).toHaveLength(2);
-      writeFileSync(releasePath, 'release');
-      await expect(Promise.all([first, second])).resolves.toEqual([
+      const claims = [first];
+      try {
+        await waitForReady(firstReadyPath, first);
+        const second = claimFromRealProcess({
+          filePath,
+          key: 'turn-two',
+          executionsPath,
+          readyPath: secondReadyPath,
+          releasePath,
+        });
+        claims.push(second);
+        await waitForReady(secondReadyPath, second);
+        expect(
+          readFileSync(executionsPath, 'utf8').trim().split('\n'),
+        ).toHaveLength(2);
+      } finally {
+        writeFileSync(releasePath, 'release');
+        await Promise.allSettled(claims);
+      }
+      await expect(Promise.all(claims)).resolves.toEqual([
         { claimed: true },
         { claimed: true },
       ]);
     },
-    CHILD_TIMEOUT_MS + 1_000,
+    PROCESS_TEST_MS,
   );
 
   test('reclaims a genuinely abandoned claim with a dead PID', () => {

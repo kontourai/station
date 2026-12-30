@@ -1,0 +1,7 @@
+{
+  "revision": "b5d92810a277fdb35feb843d584dc96f81bddf28",
+
+  "notes": [
+    {"path":"docs/design/notification-delivery.md","note":"The publisher's reading principal is the device's person binding, else the operator. Checked against pairedDevicePrincipal and agent-activity-session-reader.ts.","inputs":["docs/design/notification-delivery.md"]}
+  ]
+}

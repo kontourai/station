@@ -176,7 +176,7 @@ test('opens only the clicked shared Task human history and document', async () =
     await screen.findByRole('button', { name: 'Shared planning' }),
   );
   expect(
-    screen.getByRole('tab', { name: 'Brief' }).getAttribute('aria-selected'),
+    screen.getByRole('tab', { name: 'Plan' }).getAttribute('aria-selected'),
   ).toBe('true');
   expect(screen.queryByText('Visible message')).toBeNull();
   fireEvent.click(screen.getByRole('tab', { name: 'Chat' }));
@@ -192,10 +192,10 @@ test('opens only the clicked shared Task human history and document', async () =
   expect(screen.getByText('Visible message')).toBeTruthy();
   const chatTab = screen.getByRole('tab', { name: 'Chat' });
   expect(chatTab.tabIndex).toBe(0);
-  expect(screen.getByRole('tab', { name: 'Brief' }).tabIndex).toBe(-1);
+  expect(screen.getByRole('tab', { name: 'Plan' }).tabIndex).toBe(-1);
   fireEvent.keyDown(chatTab, { key: 'ArrowRight' });
   expect(document.activeElement).toBe(
-    screen.getByRole('tab', { name: 'Brief' }),
+    screen.getByRole('tab', { name: 'Plan' }),
   );
   expect(
     await screen.findByRole('heading', { name: 'Shared goal' }),
@@ -393,7 +393,7 @@ test('only new shared messages signal activity on the Brief without taking the r
   fireEvent.click(chat);
   expect(await screen.findByText('New shared message')).toBeTruthy();
   expect(screen.getByRole('tab', { name: 'Chat' })).toBeTruthy();
-  fireEvent.click(screen.getByRole('tab', { name: 'Brief' }));
+  fireEvent.click(screen.getByRole('tab', { name: 'Plan' }));
   expect(screen.getByRole('tab', { name: 'Chat' })).toBeTruthy();
 });
 
@@ -402,6 +402,8 @@ test('a live Brief update preserves focus and draft until access is withdrawn', 
   let published = true;
   let text = 'Friday at ten';
   let throttled = false;
+  let checksBusy = false;
+  let busyAnswers = 0;
   const documentShares: Array<string | null> = [];
   let historyReads = 0;
   let stream: ReadableStreamDefaultController<Uint8Array> | undefined;
@@ -409,7 +411,14 @@ test('a live Brief update preserves focus and draft until access is withdrawn', 
   vi.stubGlobal('fetch', async (input: string, init?: RequestInit) => {
     const url = new URL(input);
     const path = url.pathname;
-    if (path === '/api/account-auth/session') return account();
+    if (path === '/api/account-auth/session') {
+      if (!checksBusy) return account();
+      busyAnswers += 1;
+      return Response.json(
+        { error: { code: 'authentication_unavailable' } },
+        { status: 503 },
+      );
+    }
     if (path.endsWith('/shared-work')) return success([publication]);
     if (path === `/api/tasks/${taskId}/room`) return discoveredRoom(true);
     if (path.endsWith('/document')) {
@@ -449,7 +458,7 @@ test('a live Brief update preserves focus and draft until access is withdrawn', 
   );
   expect(await screen.findByText('Friday at ten')).toBeTruthy();
   expect(
-    screen.getByRole('tab', { name: 'Brief' }).getAttribute('aria-selected'),
+    screen.getByRole('tab', { name: 'Plan' }).getAttribute('aria-selected'),
   ).toBe('true');
   const composer = await screen.findByRole('textbox', {
     name: 'Reply to this Task',
@@ -462,12 +471,27 @@ test('a live Brief update preserves focus and draft until access is withdrawn', 
     stream!.enqueue(
       new TextEncoder().encode('event: document-changed\ndata: {}\n\n'),
     );
+  // The Station is too busy to check the account: everything stays, and the
+  // update arrives by itself once it can.
+  checksBusy = true;
+  text = 'Friday at half past ten';
+  signalBrief();
+  await waitFor(() => expect(busyAnswers).toBe(1));
+  expect(screen.getByText('Friday at ten')).toBeTruthy();
+  expect(document.activeElement).toBe(composer);
+  expect(screen.getByDisplayValue('Hold the release')).toBe(composer);
+  checksBusy = false;
+  expect(
+    await screen.findByText('Friday at half past ten', {}, { timeout: 3_000 }),
+  ).toBeTruthy();
+  expect(screen.getByDisplayValue('Hold the release')).toBe(composer);
+  expect(onScopeLost).not.toHaveBeenCalled();
   throttled = true;
   signalBrief();
   expect(
     await screen.findByText('Shared document is unavailable.'),
   ).toBeTruthy();
-  expect(screen.queryByText('Friday at ten')).toBeNull();
+  expect(screen.queryByText('Friday at half past ten')).toBeNull();
   expect(onScopeLost).not.toHaveBeenCalled();
   expect(document.activeElement).toBe(composer);
   throttled = false;
@@ -482,6 +506,7 @@ test('a live Brief update preserves focus and draft until access is withdrawn', 
   signalBrief();
   await waitFor(() => expect(onScopeLost).toHaveBeenCalledOnce());
   expect(documentShares).toEqual([
+    publication.shareId,
     publication.shareId,
     publication.shareId,
     publication.shareId,
@@ -767,7 +792,7 @@ test.each([
     expect(
       screen.queryByText('Shared document is too large to display.'),
     ).toBeNull();
-    fireEvent.click(screen.getByRole('tab', { name: 'Brief' }));
+    fireEvent.click(screen.getByRole('tab', { name: 'Plan' }));
     expect(screen.queryByText(new RegExp(copy))).toBeNull();
     expect(
       screen.getByText('Shared document is too large to display.'),
@@ -1029,7 +1054,7 @@ test('a history transport outage stays on Chat while Brief remains readable', as
   expect(
     await screen.findByText('Shared history is unavailable.'),
   ).toBeTruthy();
-  fireEvent.click(screen.getByRole('tab', { name: 'Brief' }));
+  fireEvent.click(screen.getByRole('tab', { name: 'Plan' }));
   expect(
     await screen.findByRole('heading', { name: 'Shared goal' }),
   ).toBeTruthy();

@@ -8,7 +8,6 @@
  * soft fill, and a project whose own view is current is not highlighted.
  */
 import { resolve } from 'node:path';
-import { Select } from '@kontourai/ui/react';
 import { chromium } from '@playwright/test';
 import { render } from '@testing-library/react';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -22,8 +21,8 @@ import {
 } from '../../../tests/helpers/css-cascade-fixture';
 
 import { ComposerRunControl } from '../components/ComposerRunControl';
+import { StartWorkspaceMenu } from '../components/chat-start/StartWorkspaceMenu';
 import { AgentIcon } from '../components/icons/AgentIcon';
-import { ArrowDownGlyph } from '../components/icons/Glyph';
 
 const REPO_ROOT = resolve(import.meta.dirname, '../../../');
 const chromiumAvailable = chromiumIsInstalled(REPO_ROOT);
@@ -357,6 +356,45 @@ describe.skipIf(!chromiumAvailable)(
     // Forced colours hand a native select back to the system: its own arrow
     // shows, so neither of the shell's drawn chevrons (the dark SVG, nor the
     // light one under `:root[data-theme="light"]`) may remain beside it.
+    // The sheet every page loads, without a page's own: a chat has no
+    // page-layout.css, and the reset used to live there.
+    test.each(['light', 'dark'] as const)(
+      'a plain select is the system one in forced colours with the start-up styles alone (%s)',
+      async (theme) => {
+        const css = resolveCssImports(
+          resolve(import.meta.dirname, '../index.css'),
+        );
+        assertNoImportsSurvive(css);
+        const browser = await chromium.launch();
+        try {
+          const page = await browser.newPage();
+          await page.setContent(
+            `<!doctype html><html data-theme="${theme}"><head><style>${css}</style></head><body><select id="plain"><option>One</option></select></body></html>`,
+          );
+          const read = () =>
+            page.$eval('#plain', (select) => {
+              const style = getComputedStyle(select);
+              return {
+                appearance: style.appearance,
+                drawnArrow: style.backgroundImage !== 'none',
+              };
+            });
+          expect(await read()).toEqual({
+            appearance: 'none',
+            drawnArrow: true,
+          });
+          await page.emulateMedia({ forcedColors: 'active' });
+          expect(await read()).toEqual({
+            appearance: 'auto',
+            drawnArrow: false,
+          });
+        } finally {
+          await browser.close();
+        }
+      },
+      60_000,
+    );
+
     test.each(['light', 'dark'] as const)(
       'under forced colours a native select is the system control with no drawn chevron (%s)',
       async (theme) => {
@@ -438,18 +476,10 @@ describe.skipIf(!chromiumAvailable)(
           const page = await browser.newPage({
             viewport: { width: viewportWidth, height: 900 },
           });
-          // StartComposer's workspace picker: its words and caret under the
-          // select that fills it.
-          const select = renderToStaticMarkup(
-            <span className="choice-trigger start-composer__workspace">
-              <span aria-hidden="true">Current checkout</span>
-              <ArrowDownGlyph className="choice-caret" />
-              <Select aria-label="Workspace">
-                <option>Current checkout</option>
-                <option>New worktree</option>
-              </Select>
-            </span>,
-          );
+          const picker = (mode: 'shared' | 'worktree') =>
+            renderToStaticMarkup(
+              <StartWorkspaceMenu workspace={{ mode, onChange: () => {} }} />,
+            );
           const runControl = render(
             <ComposerRunControl
               label="Claude Code · Default (recommended)"
@@ -488,31 +518,27 @@ describe.skipIf(!chromiumAvailable)(
           <div class="attached-notice attached-notice--line start-composer__edge"><div class="attached-notice__rest">
           <div class="start-composer__location">
             <button type="button" class="choice-trigger start-composer__station">Runs on this Station</button>
-            ${select}
+            ${picker('shared')}
             <span class="start-composer__folder">Runs in kontourai/station</span>
           </div></div></div>
           </div>
         </form></main></body></html>`);
-          const workspace = page.getByRole('combobox', { name: 'Workspace' });
-          // Exercise wider fallback metrics even on hosts with a narrow system font.
+          const workspace = page.getByRole('button', { name: /^Workspace,/ });
           const wideWorkspace = surface === 'bottom dock with wide Workspace';
-          if (wideWorkspace) {
-            await workspace.evaluate((select) => {
-              select.closest<HTMLElement>(
-                '.start-composer__workspace',
-              )!.style.minInlineSize = '160px';
-            });
-          }
-          for (const label of ['Current checkout', 'New worktree']) {
-            await workspace.selectOption({ label });
+          for (const mode of ['shared', 'worktree'] as const) {
+            await workspace.evaluate((button, html) => {
+              button.outerHTML = html;
+            }, picker(mode));
+            if (wideWorkspace) {
+              await workspace.evaluate((button) => {
+                (button as HTMLElement).style.minInlineSize = '160px';
+              });
+            }
             const measurement = await workspace.evaluate(
-              (select: HTMLSelectElement) => {
-                // The picker shows the choice; the select over it is
-                // see-through.
-                const picker = select.closest('.start-composer__workspace')!;
-                const words = picker.querySelector('span')!;
+              (picker: HTMLButtonElement) => {
+                const words = picker.querySelector('span span')!;
                 const rect = picker.getBoundingClientRect();
-                const form = select.closest('form')!;
+                const form = picker.closest('form')!;
                 const actions = form.querySelector('.start-composer__actions')!;
                 const toolbar = actions.getBoundingClientRect();
                 const elements = form.querySelectorAll('button, select');
@@ -593,7 +619,8 @@ describe.skipIf(!chromiumAvailable)(
             );
             expect(measurement.workspaceHeight).toBeGreaterThanOrEqual(28);
             expect(measurement.workspaceWidth).toBeGreaterThanOrEqual(
-              wideWorkspace ? 160 : 140,
+              // A full press target; the words' own width is checked above.
+              wideWorkspace ? 160 : 44,
             );
             // Agent & model gives its width up before the toolbar takes a
             // row: the name is readable, or the control is its marks and

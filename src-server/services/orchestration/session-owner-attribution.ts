@@ -22,14 +22,25 @@
  */
 export const SESSION_OWNER_ATTRIBUTION_METADATA_KEY = 'ownerAttribution';
 export const UNATTRIBUTED_AGENT_OWNER_ATTRIBUTION = 'unattributed-agent';
+/**
+ * Owner decision RD-1: a session an agent started for its owner while that
+ * agent's turn was sent from a paired device without owner standing (a
+ * delegated child, an Automation or wake-up it created). It acts for its
+ * owner, but never with the operator's elevated agent powers, for its whole
+ * life: derived work keeps the standing it was sent with. Restrict-only,
+ * like the unattributed marker.
+ */
+export const NARROWED_DEVICE_OWNER_ATTRIBUTION = 'narrowed-device';
 export type SessionOwnerAttribution =
-  typeof UNATTRIBUTED_AGENT_OWNER_ATTRIBUTION;
+  | typeof UNATTRIBUTED_AGENT_OWNER_ATTRIBUTION
+  | typeof NARROWED_DEVICE_OWNER_ATTRIBUTION;
 
-/** Metadata fragment for a session start; empty unless the marker applies. */
+/** Metadata fragment for a session start; empty unless a marker applies. */
 export function sessionOwnerAttributionMetadata(
   attribution: SessionOwnerAttribution | undefined,
 ): Record<string, string> {
-  return attribution === UNATTRIBUTED_AGENT_OWNER_ATTRIBUTION
+  return attribution === UNATTRIBUTED_AGENT_OWNER_ATTRIBUTION ||
+    attribution === NARROWED_DEVICE_OWNER_ATTRIBUTION
     ? { [SESSION_OWNER_ATTRIBUTION_METADATA_KEY]: attribution }
     : {};
 }
@@ -40,7 +51,27 @@ export function sessionOwnerAttributionMetadata(
  * keep an acting principal; see {@link effectiveOwnerAttribution}.
  */
 export type StartOwnerAttribution =
-  typeof UNATTRIBUTED_AGENT_OWNER_ATTRIBUTION | 'verified-bound';
+  | typeof UNATTRIBUTED_AGENT_OWNER_ATTRIBUTION
+  | 'verified-bound'
+  /**
+   * RD-1: a verified, bound caller whose own turn was sent without owner
+   * standing. It keeps its acting principal, narrowed
+   * ({@link NARROWED_DEVICE_OWNER_ATTRIBUTION}).
+   */
+  | typeof VERIFIED_NARROWED_OWNER_ATTRIBUTION;
+
+export const VERIFIED_NARROWED_OWNER_ATTRIBUTION = 'verified-narrowed';
+
+/** The start attributions a persisted record may replay; anything else is none. */
+export function isStartOwnerAttribution(
+  value: unknown,
+): value is StartOwnerAttribution {
+  return (
+    value === UNATTRIBUTED_AGENT_OWNER_ATTRIBUTION ||
+    value === 'verified-bound' ||
+    value === VERIFIED_NARROWED_OWNER_ATTRIBUTION
+  );
+}
 
 /**
  * Station #90 lane D (S1): fail closed from a server fact. A start whose
@@ -55,6 +86,8 @@ export function effectiveOwnerAttribution(context: {
 }): SessionOwnerAttribution | undefined {
   if (context.ownerAttribution === UNATTRIBUTED_AGENT_OWNER_ATTRIBUTION)
     return UNATTRIBUTED_AGENT_OWNER_ATTRIBUTION;
+  if (context.ownerAttribution === VERIFIED_NARROWED_OWNER_ATTRIBUTION)
+    return NARROWED_DEVICE_OWNER_ATTRIBUTION;
   if (
     context.clientOrigin?.actor?.kind === 'internal' &&
     context.ownerAttribution !== 'verified-bound'
@@ -90,7 +123,11 @@ export interface SessionOwnerStamp {
 export function sessionOwnerStampFor(
   requestPrincipalId: string,
   agent:
-    | { readonly kind: 'verified'; readonly principalId: string }
+    | {
+        readonly kind: 'verified';
+        readonly principalId: string;
+        readonly narrowed?: true;
+      }
     | { readonly kind: 'unattributed' }
     | undefined,
 ): SessionOwnerStamp {
@@ -98,7 +135,9 @@ export function sessionOwnerStampFor(
   if (agent.kind === 'verified')
     return {
       ownerUserId: agent.principalId,
-      ownerAttribution: 'verified-bound',
+      ownerAttribution: agent.narrowed
+        ? VERIFIED_NARROWED_OWNER_ATTRIBUTION
+        : 'verified-bound',
     };
   return {
     ownerUserId: requestPrincipalId,

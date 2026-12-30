@@ -16,6 +16,16 @@ import { fileURLToPath } from 'node:url';
 
 export class DownloadTooLarge extends Error {}
 
+/** The server answered, with this status instead of the file. */
+export class DownloadRefused extends Error {
+  constructor(
+    message: string,
+    readonly status: number,
+  ) {
+    super(message);
+  }
+}
+
 export type DownloadOptions = {
   /** The largest body accepted, in bytes. */
   maxBytes: number;
@@ -55,7 +65,33 @@ function copyFileCapped(
   }
 }
 
-class RetryableDownloadError extends Error {}
+/**
+ * Whether GitHub shows that no Stable release has come out: its latest release
+ * is one of Station (v1.2.3) from the first Stable on, and a package before.
+ * No answer, or an odd one, proves nothing and is false.
+ */
+export async function stableNeverReleased(
+  releasesPage: string,
+  timeoutMs = 30_000,
+): Promise<boolean> {
+  try {
+    const { status, url } = await fetch(`${releasesPage}/latest`, {
+      method: 'HEAD',
+      redirect: 'follow',
+      signal: AbortSignal.timeout(timeoutMs),
+    });
+    return status === 200 && !/\/releases\/tag\/v\d/.test(url);
+  } catch {
+    return false;
+  }
+}
+
+/** No complete answer arrived: the connection failed or broke off. */
+export class DownloadConnectionFailed extends Error {}
+
+const isRetryable = (error: unknown) =>
+  error instanceof DownloadConnectionFailed ||
+  (error instanceof DownloadRefused && error.status >= 500);
 
 async function fetchCapped(
   url: string,
@@ -74,7 +110,7 @@ async function fetchCapped(
         signal: controller.signal,
       });
     } catch (error) {
-      throw new RetryableDownloadError(
+      throw new DownloadConnectionFailed(
         `could not fetch ${url}: ${(error as Error).message}`,
       );
     }
@@ -85,11 +121,11 @@ async function fetchCapped(
       new URL(response.url || url).protocol !== 'https:'
     )
       throw new Error(`${url} redirected away from HTTPS`);
-    if (!response.ok) {
-      const message = `${url} answered HTTP ${response.status}`;
-      if (response.status >= 500) throw new RetryableDownloadError(message);
-      throw new Error(message);
-    }
+    if (!response.ok)
+      throw new DownloadRefused(
+        `${url} answered HTTP ${response.status}`,
+        response.status,
+      );
     const declared = response.headers.get('content-length');
     if (declared !== null && Number(declared) > options.maxBytes) {
       await response.body?.cancel();
@@ -103,7 +139,7 @@ async function fetchCapped(
       try {
         chunk = await reader.read();
       } catch (error) {
-        throw new RetryableDownloadError(
+        throw new DownloadConnectionFailed(
           `download of ${url} failed: ${(error as Error).message}`,
         );
       }
@@ -149,8 +185,7 @@ export async function downloadCapped(
       await fetchCapped(url, destination, options);
       return;
     } catch (error) {
-      if (!(error instanceof RetryableDownloadError) || attempt >= attempts)
-        throw error;
+      if (!isRetryable(error) || attempt >= attempts) throw error;
       await new Promise((resolve) => setTimeout(resolve, 1_000 * attempt));
     }
   }

@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { globSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, test } from 'vitest';
 import { contrastRatio } from '../lib/accent-contrast';
@@ -132,4 +132,31 @@ describe('identicon swatch contrast gate (station#1424 review round 3, NEW-3)', 
       expect(ratio).toBeGreaterThanOrEqual(WCAG_AA_NORMAL_TEXT);
     },
   );
+});
+
+test('no place takes the tile away and leaves the initials white', () => {
+  const root = path.resolve(__dirname, '..');
+  const cleared: string[] = [];
+  const white: string[] = [];
+  for (const file of globSync('**/*.css', { cwd: root }))
+    for (const [, selectors, body] of readFileSync(
+      path.join(root, file),
+      'utf-8',
+    )
+      .replace(/\/\*[\s\S]*?\*\//g, '')
+      .matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+      if (!/background(?:-color)?:\s*(?:transparent|none)\b/.test(body!))
+        continue;
+      for (const selector of selectors!.split(/,(?![^(]*\))/)) {
+        if (!/\.brand-icon(?![\w-])/.test(selector)) continue;
+        cleared.push(selector.trim());
+        if (
+          !selector.includes(':not(.brand-icon--identicon)') &&
+          !/(?:^|[;\s])color:/.test(body!)
+        )
+          white.push(`${file}: ${selector.trim()}`);
+      }
+    }
+  expect(cleared.length).toBeGreaterThan(0);
+  expect(white).toEqual([]);
 });

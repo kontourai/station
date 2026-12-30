@@ -49,6 +49,7 @@ export function useDockChatInput({
   | 'onAuthError'
   | 'onSessionMigrate'
   | 'onOpenNewChat'
+  | 'chatDetailsCommands'
   | 'isChatVisible'
   | 'showSendFailureToast'
 > & {
@@ -277,7 +278,6 @@ export function BackgroundDraftStart({
   const chat = useChatDockViewModel({
     ...view,
     activeSessionId: request.sessionId,
-    readSessionGit: false,
   });
   const session = chat.activeSessionForHook;
   const connection = chat.conversationConnection;

@@ -1,7 +1,9 @@
 import type { Server } from 'node:http';
 
 export type ScriptedModelStep =
-  { text: string } | { finish: 'stop' | 'length' } | { error: string };
+  | { text: string }
+  | { finish: 'stop' | 'length' }
+  | { error: string };
 
 export interface ScriptedModelScenario {
   description: string;

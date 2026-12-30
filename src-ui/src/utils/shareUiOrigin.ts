@@ -1,7 +1,8 @@
 import { isStationNativeShellOrigin } from '@kontourai/station-shared/native-shell-origin';
 
 type ShareUiOriginDecision =
-  { verified: true; origin: string } | { verified: false; explanation: string };
+  | { verified: true; origin: string }
+  | { verified: false; explanation: string };
 
 const UNSHAREABLE_ORIGIN_EXPLANATION =
   'Sharing is unavailable from this app address. Open Station from a reachable HTTP(S) address before sharing.';
@@ -33,4 +34,11 @@ export function deriveShareUiOrigin(origin: string): ShareUiOriginDecision {
     verified: false,
     explanation: UNSHAREABLE_ORIGIN_EXPLANATION,
   };
+}
+
+/** Only canonical paths for items that can be reopened on this Station. */
+export function rowLinkUrl(path: string | null) {
+  if (!path || path.endsWith('/.') || path.endsWith('/..')) return null;
+  const ui = deriveShareUiOrigin(window.location.origin);
+  return ui.verified ? ui.origin + path : null;
 }

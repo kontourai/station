@@ -22,8 +22,6 @@
 
     "src-server/services/usage-telemetry-service.ts",
 
-    "src-ui/src/components/UsageTelemetryDisclosure.tsx",
-
     "src-server/runtime/__tests__/runtime-cold-start-custom-agent.test.ts",
 
     "packages/contracts/src/product-telemetry.ts",
@@ -52,8 +50,6 @@
 
     "packages/sdk/src/query-domains/secret-bindings.ts",
 
-    "src-ui/src/views/settings/TelemetryDelivery.tsx",
-
     "src-ui/src/views/integrations/TelemetryDestinationGrants.tsx",
 
     "src-server/routes/system/config.ts",
@@ -68,25 +64,13 @@
 
     "packages/cli/src/commands/telemetry.ts",
 
-    "src-ui/src/views/settings/TelemetryTierSettings.tsx",
-
     "src-ui/src/views/settings/StationConfigSection.tsx",
 
     "src-ui/src/views/settings/station-reset.ts",
 
-    "src-ui/src/components/__tests__/TelemetryConsent.routes.test.tsx",
-
     "src-server/routes/system/__tests__/config.routes.test.ts",
 
-    "src-ui/src/components/UsageTelemetryDisclosure.css",
-
     "src-ui/src/hooks/useTelemetryStatus.ts",
-
-    "src-ui/src/components/TelemetryFeedbackPrompt.tsx",
-
-    "src-ui/src/components/TelemetryPrivacy.css",
-
-    "src-ui/src/views/settings/TelemetryOutbox.tsx",
 
     "src-ui/src/views/SettingsView.tsx",
 
@@ -95,8 +79,6 @@
     "tests/screenshots.spec.ts",
 
     "src-ui/src/components/UsageSharingChoices.tsx",
-
-    "src-ui/src/components/UsageSharingPrompt.tsx",
 
     "packages/cli/src/commands/lifecycle.ts",
 
@@ -166,7 +148,21 @@
 
     "deploy/telemetry-worker/src/installation-page.ts",
 
-    "src-ui/src/views/settings/__tests__/InstallationAnalytics.test.tsx"
+    "src-ui/src/views/settings/__tests__/InstallationAnalytics.test.tsx",
+
+    "src-ui/src/components/UsageNumbersCard.tsx",
+
+    "src-ui/src/components/UsageSharing.css",
+
+    "src-ui/src/hooks/useUsageSharing.ts",
+
+    "src-ui/src/views/settings/privacy/OwnMonitoringSection.tsx",
+
+    "src-ui/src/views/settings/privacy/SentReports.tsx",
+
+    "src-ui/src/views/settings/privacy/UsageNumbersSection.tsx",
+
+    "src-ui/src/views/settings/privacy/__tests__/usage-choices.routes.test.tsx"
   ],
 
   "checks": [

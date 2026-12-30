@@ -69,6 +69,9 @@ function usageAggregateToConversationStats(
     cacheReadTokens: aggregate.cacheReadTokens,
     cacheWriteTokens: aggregate.cacheWriteTokens,
     contextTokens: aggregate.contextTokens,
+    ...(aggregate.contextAwaiting
+      ? { contextAwaiting: aggregate.contextAwaiting }
+      : {}),
     ...(aggregate.contextPercent !== undefined
       ? { contextPercent: aggregate.contextPercent }
       : {}),
@@ -113,6 +116,7 @@ function hasUsageSignal(aggregate: LineageUsageAggregate): boolean {
     // inventory, so occupancy alone is still a real measurement.
     aggregate.contextTokens !== undefined ||
     aggregate.contextPercent !== undefined ||
+    aggregate.contextAwaiting !== undefined ||
     aggregate.reportedCosts !== undefined ||
     // An engine that has only reported its MCP servers so far (a session
     // whose first turn has not finished) still has a panel to show.

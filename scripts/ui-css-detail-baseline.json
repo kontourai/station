@@ -3,7 +3,8 @@
   "files": {
     "packages/connect/src/react/ConnectionManagerModal.css": {
       "uppercase": 3,
-      "literal-spacing": 34
+      "literal-spacing": 34,
+      "uneven-padding": 1
     },
     "packages/connect/src/react/RequestedAccess.css": {
       "uppercase": 2,
@@ -47,6 +48,9 @@
       "letter-spacing": 1,
       "literal-spacing": 4
     },
+    "src-ui/src/components/header/Header.css": {
+      "uneven-padding": 1
+    },
     "src-ui/src/components/PathAutocomplete.css": {
       "letter-spacing": 2,
       "uppercase": 1,
@@ -58,7 +62,8 @@
     "src-ui/src/components/SplitPaneLayout.css": {
       "letter-spacing": 4,
       "uppercase": 3,
-      "literal-spacing": 30
+      "literal-spacing": 30,
+      "uneven-padding": 1
     },
     "src-ui/src/components/acp-connections/EngineCapabilitySummary.css": {
       "letter-spacing": 1,
@@ -92,11 +97,6 @@
       "letter-spacing": 1,
       "uppercase": 1,
       "literal-spacing": 4
-    },
-    "src-ui/src/components/chat-dock/SessionInventoryCompact.css": {
-      "letter-spacing": 1,
-      "uppercase": 1,
-      "literal-spacing": 9
     },
     "src-ui/src/components/chat/ChatLinkChip.css": {
       "font-size-small-em": 2,
@@ -220,7 +220,8 @@
     "src-ui/src/components/notifications/NotificationContainer.css": {
       "letter-spacing": 1,
       "uppercase": 1,
-      "literal-spacing": 9
+      "literal-spacing": 9,
+      "uneven-padding": 1
     },
     "src-ui/src/components/page-frame/page-frame.css": {
       "letter-spacing": 1,
@@ -236,7 +237,8 @@
       "capitalize": 1,
       "letter-spacing": 1,
       "uppercase": 1,
-      "literal-spacing": 14
+      "literal-spacing": 14,
+      "uneven-padding": 1
     },
     "src-ui/src/components/readiness/ReadinessPanel.css": {
       "letter-spacing": 1
@@ -261,10 +263,12 @@
     },
     "src-ui/src/components/room/RoomThreadSummary.css": {
       "owner-type-override": 2,
-      "literal-spacing": 2
+      "literal-spacing": 2,
+      "uneven-padding": 1
     },
     "src-ui/src/components/task-references/TaskReferences.css": {
-      "owner-type-override": 3
+      "owner-type-override": 3,
+      "uneven-padding": 1
     },
     "src-ui/src/components/trust/TrustPanel.css": {
       "letter-spacing": 1
@@ -275,7 +279,8 @@
       "font-size-scaled-down": 1,
       "font-size-small-em": 9,
       "owner-type-override": 2,
-      "literal-spacing": 171
+      "literal-spacing": 171,
+      "uneven-padding": 1
     },
     "src-ui/src/pages/ProfilePage.css": {
       "letter-spacing": 4,
@@ -297,6 +302,9 @@
       "letter-spacing": 3,
       "uppercase": 2,
       "literal-spacing": 67
+    },
+    "src-ui/src/views/project-page/GitHubIssueImport.css": {
+      "uneven-padding": 1
     },
     "src-ui/src/views/ProjectPage.css": {
       "uppercase": 3,
@@ -593,9 +601,6 @@
     "src-ui/src/components/coding-layout/TerminalPanel.tsx": {
       "literal-spacing": 3
     },
-    "src-ui/src/components/conversation-stats/ConversationStatsModal.tsx": {
-      "literal-spacing": 7
-    },
     "src-ui/src/components/editor-controls.css": {
       "literal-spacing": 5
     },
@@ -621,7 +626,8 @@
       "literal-spacing": 2
     },
     "src-ui/src/components/people/people.css": {
-      "literal-spacing": 1
+      "literal-spacing": 1,
+      "uneven-padding": 1
     },
     "src-ui/src/components/plugins/PluginProposalSummary.css": {
       "literal-spacing": 2
@@ -638,17 +644,12 @@
     "src-ui/src/components/pull-requests/PullRequestFeedbackDialog.css": {
       "literal-spacing": 1
     },
-    "src-ui/src/components/registry/ProjectLayoutCatalog.css": {
-      "literal-spacing": 5
-    },
-    "src-ui/src/components/session-failure/SessionFailureAlert.css": {
-      "literal-spacing": 1
-    },
     "src-ui/src/components/session/SessionModelPicker.css": {
       "literal-spacing": 1
     },
     "src-ui/src/components/status/live-status.css": {
-      "literal-spacing": 6
+      "literal-spacing": 6,
+      "uneven-padding": 1
     },
     "src-ui/src/components/usage-stats/UsageBreakdownSection.tsx": {
       "literal-spacing": 1
@@ -674,9 +675,6 @@
     "src-ui/src/pages/AppearancePage.css": {
       "literal-spacing": 7
     },
-    "src-ui/src/pages/NotificationsPage.css": {
-      "literal-spacing": 1
-    },
     "src-ui/src/views/EngineAccountOverview.css": {
       "literal-spacing": 9
     },
@@ -694,9 +692,6 @@
     },
     "src-ui/src/views/developer/SystemTab.css": {
       "literal-spacing": 3
-    },
-    "src-ui/src/views/home/blocks/activity-bars.css": {
-      "literal-spacing": 4
     },
     "src-ui/src/views/project-page-frame.css": {
       "literal-spacing": 2
@@ -726,7 +721,8 @@
       "literal-spacing": 1
     },
     "src-ui/src/workspace-panes/FilePreviewPane.css": {
-      "literal-spacing": 6
+      "literal-spacing": 6,
+      "uneven-padding": 1
     },
     "src-ui/src/workspace-panes/PluginDraftPreviewPane.css": {
       "literal-spacing": 10
@@ -738,7 +734,8 @@
       "literal-spacing": 4
     },
     "src-ui/src/workspace-panes/agents/ChildWorkRow.css": {
-      "literal-spacing": 1
+      "literal-spacing": 1,
+      "uneven-padding": 1
     },
     "src-ui/src/workspace-panes/browser-pane/BrowserPageDialog.css": {
       "literal-spacing": 4

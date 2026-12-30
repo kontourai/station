@@ -160,20 +160,22 @@ describe('groupMobileActivity snooze', () => {
  * the shared lane partition (`partitionHomeWorkItems`), whose live lanes
  * mean "not finished" — and archive#1783's own desktop adjudication was that an
  * unanswerable session did not finish, it stopped being reachable. So it
- * stays live on mobile exactly as it does on desktop — under Idle, since
- * nothing is running and nothing here can answer it — carrying its basis
- * (`unanswerableNotice` + the translated "Can't answer here" status),
- * rather than sitting under a group that claims the work ended.
+ * never sits under Needs you or Working. Without settlement, "Not started"
+ * holds only what nobody has begun, so the row is filed by its age and
+ * carries its basis (`unanswerableNotice` + the translated "Can't answer
+ * here" status) itself.
  */
 describe('groupMobileActivity answerability (station#1783, re-adjudicated by #3227 A6)', () => {
   const NOW = 1_000_000;
 
-  it('an Unanswerable item is Idle — it has not finished, and nothing is running or answerable', () => {
+  it('an Unanswerable item is filed by its age, with nothing claimed to be running, waiting or unbegun', () => {
     const groups = groupMobileActivity(
       [item({ id: 'dead', lifecycleLabel: 'Unanswerable', updatedAt: NOW })],
       NOW,
     );
-    expect(membersOf(groups, 'idle').map((i) => i.id)).toEqual(['dead']);
+    expect(membersOf(groups, 'settled').map((i) => i.id)).toEqual(['dead']);
+    for (const live of ['needsYou', 'running', 'idle'])
+      expect(membersOf(groups, live)).toEqual([]);
   });
 
   it('...and it is not dropped or double-filed — it lands in exactly one real group', () => {
@@ -204,6 +206,8 @@ describe('groupMobileActivity answerability (station#1783, re-adjudicated by #32
     const wake = new Date(tomorrow?.wakeAt ?? 0);
     expect(wake.getHours()).toBe(9);
     expect(wake.getDate()).toBe(8);
+    // The label says the day already.
+    expect(tomorrow?.hint).toMatch(/^9:00/);
   });
 });
 
@@ -267,7 +271,7 @@ describe('Open and Settled conversation responsibility', () => {
       item({
         id: 'task',
         kind: 'task',
-        kindLabel: 'Durable Task',
+        kindLabel: 'Task · To do',
         lifecycleLabel: 'Completed',
       }),
       item({ id: 'running', lifecycleLabel: 'Running' }),
@@ -293,10 +297,69 @@ describe('Open and Settled conversation responsibility', () => {
     expect(groups.map((group) => group.label)).toEqual([
       'Needs you',
       'Working',
-      'Idle',
+      'Open',
       'Snoozed',
       'Third-party',
       'Settled',
+    ]);
+  });
+});
+
+describe('what each shelf holds, one row per state', () => {
+  const now = 100 * 60 * 60 * 1000;
+  const MINUTES = 60 * 1000;
+  const HOURS = 60 * MINUTES;
+  const row = (
+    id: string,
+    lifecycleLabel: HomeWorkItem['lifecycleLabel'],
+    age = 5 * MINUTES,
+    over: Partial<HomeWorkItem> = {},
+  ) => item({ id, lifecycleLabel, updatedAt: now - age, ...over });
+  const task = { kind: 'task', kindLabel: 'Task · To do' } as const;
+  const entries = [
+    row('ask', 'Needs attention'),
+    row('busy', 'Running'),
+    row('draft', 'Draft', 3 * HOURS),
+    row('task-unbegun', 'Ready', 3 * HOURS, task),
+    row('task-begun', 'Ready', 4 * MINUTES, { ...task, taskSessionId: 'run' }),
+    row('done', 'Completed', 6 * MINUTES),
+    row('resumed', 'Ready', 5 * MINUTES),
+    row('unreachable', 'Unanswerable', 7 * MINUTES),
+    row('done-before', 'Completed', 3 * HOURS),
+    row('resumed-before', 'Recent', 2 * HOURS),
+  ];
+  const shelves = (resolution?: ReadonlySet<string>) =>
+    groupMobileActivity(entries, now, {}, undefined, resolution)
+      .filter((group) => group.items.length)
+      .map((group) => [group.label, group.items.map((entry) => entry.id)]);
+
+  it('keeps Not started to drafts and Tasks without a run, and files the rest by age', () => {
+    expect(shelves()).toEqual([
+      ['Needs you', ['ask']],
+      ['Working', ['busy']],
+      ['Not started', ['draft', 'task-unbegun']],
+      ['Just finished', ['task-begun', 'resumed', 'done', 'unreachable']],
+      ['Earlier', ['resumed-before', 'done-before']],
+    ]);
+  });
+
+  it('calls the shelf Open when chats are settled by hand, and keeps all unsettled rows on it', () => {
+    expect(shelves(new Set(['done-before']))).toEqual([
+      ['Needs you', ['ask']],
+      ['Working', ['busy']],
+      [
+        'Open',
+        [
+          'draft',
+          'task-unbegun',
+          'task-begun',
+          'done',
+          'resumed',
+          'unreachable',
+          'resumed-before',
+        ],
+      ],
+      ['Settled', ['done-before']],
     ]);
   });
 });

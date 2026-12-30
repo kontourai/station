@@ -135,6 +135,13 @@
   outline-color: var(--k-focus) !important;
 }
 
+/* A heading takes the focus after a jump so that a screen reader starts there.
+   Nobody can tab to it or press it, so it shows no ring, and neither the
+   browser's own one. */
+:is(h1, h2, h3, h4, h5, h6)[tabindex="-1"]:focus {
+  outline: none;
+}
+
 /* The browser's own placeholder grey ignores the theme and falls below 4.5:1
    on most field surfaces. A component rule can still choose its own colour. */
 ::placeholder {
@@ -163,6 +170,13 @@
 
 :root {
   --chat-dock-header-height: 38px;
+  /* All of a closed bottom dock, its top line included: what the page keeps
+     clear of (`dock-slot-geometry.ts` announces it) and what the bar gets. */
+  --dock-closed-size: var(--dock-closed-touch, var(--chat-dock-header-height));
+  /* What a page keeps free at its end for the closed dock: a phone's bar
+     (its own height below), or a computer's 32px button with 8px on either
+     side. Script reads it, so it is a plain number, not a calc(). */
+  --closed-dock-size: 48px;
   --app-toolbar-height: calc(var(--k-space-5) * 2);
   /* Safe area insets for mobile/APK */
   --safe-top: env(safe-area-inset-top, 0px);
@@ -1172,6 +1186,17 @@ button:hover:where(:not(:disabled, .is-unavailable)) {
   border-top: 1px solid var(--border-primary);
 }
 
+.station-dialog__footer > .station-dialog__actions {
+  width: var(--st-narrow-width, auto);
+  flex-direction: var(--st-narrow-action-direction, row);
+  align-items: stretch;
+  gap: inherit;
+}
+
+.station-dialog__actions > :is(.button--primary, .button--danger) {
+  order: var(--st-narrow-primary-order, 0);
+}
+
 /* Suspense fallback for the lazily chunked SessionModelPicker component
    (station#1825 item 2): this renders exactly while that chunk — and its
    co-located CSS in SessionModelPicker.css — is still being fetched, so
@@ -1378,7 +1403,8 @@ button:hover:where(:not(:disabled, .is-unavailable)) {
 
 /* Mobile: hide header nav — sidebar handles navigation */
 .theme-toggle {
-  padding: 0.5rem 1rem;
+  min-height: var(--st-control-h);
+  padding: 0 var(--k-space-3);
   border-radius: 0.375rem;
   border: 1px solid var(--border-primary);
   background: transparent;
@@ -1500,17 +1526,16 @@ button:hover:where(:not(:disabled, .is-unavailable)) {
 /* Root-route (`/`) restore placeholder (archive#223) — holds Home's shape
    while `resolveHomeSurface` is pending, instead of a blank flash or a
    spinner. Its box is `.home-view`'s (views/HomeView.css, which loads with
-   Home): the same centered column and gutters, then the compact composer's
-   two rows at their measured heights (title and project, then the box with
-   the location line inside it: 146/155px at 1440, 98/171px at 390), so the
-   composer and the work under it land where the placeholder stood. */
+   Home): the same centered column and gutters, then the message box at rest,
+   one line (`.start-line`, StartComposer.css) and two rows where it is narrow,
+   so the box and the work under it land where the placeholder stood. */
 .home-route-skeleton {
   display: flex;
   flex-direction: column;
-  gap: var(--k-space-2);
-  width: min(960px, 100%);
+  gap: var(--k-space-5);
+  width: 100%;
   margin: 0 auto;
-  padding: clamp(24px, 5vw, 64px);
+  padding: clamp(24px, 5vw, 64px) var(--k-space-5);
   padding-top: max(
     var(--k-space-3),
     calc(clamp(24px, 5vw, 64px) - var(--dock-bottom-clearance, 0px))
@@ -1519,21 +1544,31 @@ button:hover:where(:not(:disabled, .is-unavailable)) {
 
 .home-route-skeleton__start {
   display: grid;
-  grid-template-rows: 146px 155px;
-  row-gap: var(--k-space-3);
-  align-items: center;
-  justify-items: center;
+  container: start-line / inline-size;
 }
 
-.home-route-skeleton__title {
-  max-width: 360px;
+.home-route-skeleton__start::before {
+  grid-area: 1 / 1;
+  /* Two rows where the line is narrower than 44rem. */
+  block-size: clamp(62px, (44rem - 100cqi) * 1000, 110px);
+  content: "";
+}
+
+/* Keep Home's extra line for a first suggestion until the start box arrives. */
+.home-route-skeleton__start[data-new]::before {
+  margin-block-end: clamp(
+    0px,
+    (64rem - 100cqi) *
+    1000,
+    44px +
+    var(--k-space-1)
+  );
 }
 
 .home-route-skeleton__composer {
-  justify-self: stretch;
+  grid-area: 1 / 1;
   height: 100%;
 }
-
 .home-route-skeleton > .skeleton-list {
   padding-inline: 0;
 }
@@ -1632,6 +1667,8 @@ button:hover:where(:not(:disabled, .is-unavailable)) {
   z-index: auto;
   height: 100%;
   min-height: 0;
+  /* The bar over it draws the divider between them. */
+  border-top: 0;
   box-shadow: none;
 }
 
@@ -1799,14 +1836,21 @@ button:hover:where(:not(:disabled, .is-unavailable)) {
    renders `ChatDockMobileHeader` instead of this bar anyway, so the device this
    protects is the coarse tablet in between. */
 @media (hover: none) {
+  /* A finger leaves its hover behind on the row it touched, and that agent then
+     looked chosen, too. `:not()` makes this outrank the row's own hover rule
+     further down, and leaves the chosen row its mark. */
+  .new-chat-modal__agent-row:hover:not(:has(.new-chat-modal__agent--selected)) {
+    background: none;
+    box-shadow: none;
+  }
+
   .chat-dock__placement-grab,
   .chat-dock__active-identity-close {
     opacity: 1;
     pointer-events: auto;
   }
 
-  /* The send-blocked line's one fix, "Remove attachments", the queued-retry
-     "Discard" the composer repeats in a short dock, and the transcript notice
+  /* The send-blocked line's one fix, "Remove attachments", and the transcript notice
      action ("Discard", "Retry"…). Their 44px floor
      comes from the width-gated mobile block's shared action-row rule, which a
      touch tablet wider than 768px and taller than 540px never reaches. The
@@ -1817,7 +1861,6 @@ button:hover:where(:not(:disabled, .is-unavailable)) {
      the inbox footer, tool-call actions) that have no wrap rule or coverage at
      this width. */
   .chat-input__blocked-actions > button,
-  .chat-input__queued-retry-actions > button,
   .ephemeral-message__action {
     min-height: 44px;
     min-width: 44px;
@@ -2480,12 +2523,6 @@ button:hover:where(:not(:disabled, .is-unavailable)) {
   overflow: hidden;
 }
 
-/* The This chat card's column while its chunk loads (the card sets the
-   same width), so the transcript takes its final width once. */
-.session-context-card-slot {
-  flex: 0 0 auto;
-}
-
 /* A collapsed dock that holds a New chat draft keeps it mounted, hidden. */
 .chat-dock__workspace[hidden] {
   display: none;
@@ -2905,131 +2942,6 @@ button:hover:where(:not(:disabled, .is-unavailable)) {
   align-items: center;
   gap: 8px;
   flex-shrink: 0;
-}
-
-/* The conversation settings dialog retains its compact centered panel. */
-.chat-settings-overlay.modal-overlay {
-  background: rgba(0, 0, 0, 0.5);
-}
-
-.chat-settings-panel.station-dialog {
-  --chat-settings-padding: var(--k-space-4);
-  box-sizing: border-box;
-  width: auto;
-  min-width: 340px;
-  max-width: 440px;
-  max-height: calc(100dvh - 2 * var(--chat-settings-padding));
-}
-
-.chat-settings-panel > .station-dialog__header {
-  padding: var(--chat-settings-padding) var(--chat-settings-padding) 0;
-  border-bottom: 0;
-}
-
-.chat-settings-panel .station-dialog__title {
-  font-size: var(--st-prose);
-  font-weight: 600;
-}
-
-.chat-settings-panel .station-dialog__subtitle {
-  margin: var(--k-space-1) 0 0;
-  font-size: var(--st-meta);
-}
-
-.chat-settings-panel > .station-dialog__body {
-  padding: var(--chat-settings-padding);
-}
-
-.chat-settings-panel > .station-dialog__footer.responsive-surface-actions {
-  padding: var(--k-space-3) var(--chat-settings-padding)
-    max(var(--chat-settings-padding), var(--safe-bottom, 0px));
-}
-
-.chat-settings__section {
-  min-width: 0;
-  padding: 0;
-  border: 0;
-  margin-bottom: 14px;
-}
-
-.chat-settings__label {
-  display: block;
-  margin-bottom: 6px;
-  font-size: var(--st-body);
-  font-weight: 500;
-}
-
-.chat-settings__control {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px;
-}
-
-.chat-settings__btn {
-  background: transparent;
-  border: 1px solid var(--border-primary);
-  color: var(--text-primary);
-  cursor: pointer;
-  padding: 4px 10px;
-  border-radius: 4px;
-  font-size: var(--st-body);
-  /* A row wraps whole buttons; a label never breaks inside its button. */
-  white-space: nowrap;
-}
-
-.chat-settings__btn:disabled {
-  opacity: 0.3;
-  cursor: not-allowed;
-}
-
-.chat-settings__btn--muted {
-  opacity: 0.4;
-}
-
-.chat-settings__value {
-  font-size: var(--st-body);
-  color: var(--text-secondary);
-  margin-left: 6px;
-}
-
-.chat-settings__checkbox {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  cursor: pointer;
-  font-size: var(--st-body);
-  font-weight: 500;
-}
-
-.chat-settings__checkbox input {
-  width: 14px;
-  height: 14px;
-  cursor: pointer;
-}
-
-.chat-settings__hint {
-  margin: 3px 0 0 24px;
-  font-size: var(--st-body);
-  color: var(--text-secondary);
-}
-
-/* #2144 decision 3: the step from this shortcut panel to Chat's full settings
-   section. Styled as a link rather than a button because it navigates away
-   instead of changing something here, and it keeps the 44px touch floor every
-   other control in this panel clears. */
-.chat-settings__link {
-  display: inline-flex;
-  align-items: center;
-  min-height: 44px;
-  padding: 0;
-  border: none;
-  background: none;
-  color: var(--accent-primary);
-  font-family: inherit;
-  font-size: var(--st-body);
-  text-decoration: underline;
-  cursor: pointer;
 }
 
 .chat-messages--empty {
@@ -3883,6 +3795,8 @@ button.background-tasks-banner:focus-visible {
 }
 
 .chat-input__capsule {
+  /* What is said about the box hangs from it. */
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: var(--space-1);
@@ -3954,13 +3868,11 @@ button.background-tasks-banner:focus-visible {
    dialog overlay as a sibling of its trigger inside this row, and without the
    exclusion this (0,4,0) selector silently overrode the overlay's own
    `align-items`/`background` — the popover floated mid-screen with no scrim
-   on every viewport (#999). The queued-retry Discard is excluded the same way:
-   its wrapper is shown only when the composer has priority, and this rule's
-   `display: flex` would keep it on screen in every dock. */
+   on every viewport (#999). */
 .chat-controls-row
   > *:not(.voice-orb):not(.chat-controls-row__spacer):not(.send-button):not(
     .responsive-surface-overlay
-  ):not(.chat-input__queued-retry-actions) {
+  ) {
   flex: 0 0 auto;
   display: flex;
   align-items: center;
@@ -4021,10 +3933,14 @@ textarea.start-composer__input {
   box-shadow: none;
 }
 
-/* Decision cards sit inside the composer but use the shared Button styles. */
+/* Decision cards and recovery actions keep the shared Button styles. */
 .chat-input
   button:where(:not(.choice-trigger)):where(
-    :not(.agent-schedule-card .button)
+    :not(
+      .agent-schedule-card .button,
+      .queue-edit-submit,
+      .chat-input__continuation-recovery .button
+    )
   ) {
   padding: 0;
   border: none;
@@ -4121,16 +4037,23 @@ textarea.start-composer__input {
 
 .chat-input
   button:where(:not(.choice-trigger)):where(
-    :not(.agent-schedule-card .button)
+    :not(
+      .agent-schedule-card .button,
+      .queue-edit-submit,
+      .chat-input__continuation-recovery .button
+    )
   ):hover:not(:disabled, [aria-disabled="true"]) {
   opacity: 0.8;
 }
 
 .chat-input
-  button:where(:not(.agent-schedule-card .button)):is(
-    :disabled,
-    [aria-disabled="true"]
-  ) {
+  button:where(
+    :not(
+      .agent-schedule-card .button,
+      .queue-edit-submit,
+      .chat-input__continuation-recovery .button
+    )
+  ):is(:disabled, [aria-disabled="true"]) {
   opacity: 0.5;
   cursor: not-allowed;
 }
@@ -4220,8 +4143,8 @@ textarea.start-composer__input {
    a caller's `background` shorthand cannot clear it. It is an inline SVG, not
    two gradients: the slop ratchet refuses a new gradient, and an SVG in the
    mode's own ink (the dark default, the light mode below) follows light and
-   dark. Forced colours hand the control back to the system (the reset in
-   views/page-layout.css wins in both schemes, so only the native arrow shows).
+   dark. Forced colours hand the control back to the system, arrow and all
+   (`--st-select-control` and `--st-select-arrow` in tokens.css).
    Known limits, accepted by the design owner: the SVG keeps the default faint
    ink, so under a colour theme (Tokyo Night, Nord, ...) the caret is a few steps
    off that theme's --st-text-faint; and the light ink is keyed on
@@ -4229,13 +4152,16 @@ textarea.start-composer__input {
    the dark caret. The kit Select's caret is drawn with borders and does follow
    the theme (styles/control-recipes.css). */
 select:not([multiple]):not([size]):not(.control--select) {
-  appearance: none;
+  appearance: var(--st-select-control, none);
   padding-inline-end: calc(
     var(--k-space-3) +
     var(--st-icon-sm) +
     var(--k-space-1)
   );
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14'%3E%3Cpath d='M3 5.5l4 4 4-4' fill='none' stroke='%2375889d' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-image: var(
+    --st-select-arrow,
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14'%3E%3Cpath d='M3 5.5l4 4 4-4' fill='none' stroke='%2375889d' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")
+  );
   background-position: right var(--k-space-3) center;
   background-size: var(--st-icon-sm) var(--st-icon-sm);
   background-repeat: no-repeat;
@@ -4243,7 +4169,10 @@ select:not([multiple]):not([size]):not(.control--select) {
 
 :root[data-theme="light"]
   select:not([multiple]):not([size]):not(.control--select) {
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14'%3E%3Cpath d='M3 5.5l4 4 4-4' fill='none' stroke='%236a707b' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-image: var(
+    --st-select-arrow,
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14'%3E%3Cpath d='M3 5.5l4 4 4-4' fill='none' stroke='%236a707b' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")
+  );
 }
 
 :where(select option, select optgroup) {
@@ -4398,79 +4327,6 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
   gap: 12px;
 }
 
-/* Usage telemetry disclosure */
-.usage-telemetry-disclosure__eyebrow {
-  font-size: var(--k-text-sm);
-  font-weight: 700;
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
-  color: var(--text-tertiary);
-  margin-bottom: 6px;
-}
-
-.usage-telemetry-disclosure__lede,
-.usage-telemetry-disclosure__summary {
-  color: var(--text-secondary);
-  line-height: 1.6;
-  margin-bottom: 20px;
-}
-
-/*
- * #1600: the standalone disclosure holds the inventory behind the same
- * collapsed summary the first-run step does, and offers the same two named
- * decisions. Its rules live here rather than in `FirstRunHomeChapter.css`
- * because this surface is mounted by `OnboardingGate` and by Settings, neither
- * of which loads the chapter's stylesheet.
- */
-.usage-telemetry-disclosure__inventory {
-  margin-bottom: 16px;
-}
-
-.usage-telemetry-disclosure__inventory > summary {
-  min-block-size: var(--touch-target-min, 0px);
-  align-content: center;
-  cursor: pointer;
-  padding: 8px 0;
-  color: var(--text-secondary);
-}
-
-.usage-telemetry-disclosure__actions {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 12px;
-  margin-top: 16px;
-}
-
-.usage-telemetry-disclosure__event + .usage-telemetry-disclosure__event {
-  margin-top: 18px;
-  padding-top: 18px;
-  border-top: 1px solid var(--border-primary);
-}
-
-.usage-telemetry-disclosure__event > p {
-  color: var(--text-secondary);
-  margin: 4px 0 8px;
-}
-
-.usage-telemetry-disclosure__event ul {
-  list-style: disc;
-  padding-left: 20px;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.usage-telemetry-disclosure__event li {
-  color: var(--text-secondary);
-  line-height: 1.5;
-}
-
-.usage-telemetry-disclosure__error {
-  color: var(--error-text);
-  margin-right: auto;
-}
-
 /* Agent Editor */
 .agent-editor {
   display: flex;
@@ -4558,310 +4414,6 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
   height: 20px;
 }
 
-.conversation-history {
-  width: min(300px, 80vw);
-  flex-shrink: 0;
-  display: flex;
-  flex-direction: column;
-  background: var(--bg-primary);
-  border-right: 1px solid var(--border-primary);
-}
-
-.conversation-history__backdrop {
-  display: none;
-  padding: 0;
-  border: 0;
-}
-
-.conversation-history__header {
-  padding: 12px 16px;
-  border-bottom: 1px solid var(--border-primary);
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-}
-
-.conversation-history__title {
-  font-weight: 600;
-  font-size: var(--st-prose);
-}
-
-.conversation-history__actions {
-  display: flex;
-  gap: 8px;
-  align-items: center;
-}
-
-.conversation-history__scope {
-  padding: var(--space-2) var(--space-4);
-  border-bottom: 1px solid var(--border-primary);
-  background: var(--bg-secondary);
-  color: var(--text-secondary);
-  font-size: var(--k-text-sm);
-}
-
-.conversation-history__clear-btn {
-  background: none;
-  border: none;
-  cursor: pointer;
-  padding: 4px 8px;
-  color: var(--text-muted);
-  font-size: var(--st-body);
-  text-decoration: underline;
-}
-
-.conversation-history__clear-btn:hover {
-  color: var(--text-primary);
-}
-
-.conversation-history__close-btn {
-  background: none;
-  border: none;
-  cursor: pointer;
-  padding: 4px;
-  color: var(--text-muted);
-  font-size: var(--st-icon-lg);
-  line-height: 1;
-}
-
-.conversation-history__list {
-  flex: 1;
-  overflow-y: auto;
-}
-
-.conversation-history__pagination-status {
-  margin: 0;
-  padding: var(--k-space-3) var(--k-space-4);
-  color: var(--text-muted);
-  font-size: var(--st-meta);
-}
-
-/* Mobile: overlay instead of push */
-/* Session Conversation Item */
-.session-item {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  padding: 12px 16px;
-  border-bottom: 1px solid var(--border-primary);
-  position: relative;
-}
-
-.session-item.is-active {
-  background: var(--bg-secondary);
-}
-
-.session-item__content {
-  flex: 1;
-  min-width: 0;
-  cursor: pointer;
-  padding-bottom: 18px;
-}
-
-.session-item__title-row {
-  font-size: var(--st-body);
-  margin-bottom: 4px;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.session-item.is-active .session-item__title-row {
-  font-weight: 600;
-}
-
-.session-item__active-dot {
-  font-size: var(--st-meta);
-  color: var(--accent-primary, #0066cc);
-}
-
-.session-item__id {
-  font-size: var(--k-text-sm);
-  color: var(--text-muted);
-  font-weight: 400;
-  font-family: var(--font-mono);
-}
-
-.session-item__meta {
-  font-size: var(--st-body);
-  color: var(--text-muted);
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  align-items: center;
-  margin-bottom: 4px;
-}
-
-.session-item__badge {
-  font-size: var(--k-text-sm);
-  padding: 1px 5px;
-  border-radius: 3px;
-  font-weight: 500;
-  white-space: nowrap;
-}
-
-/* (archive#894): the ACP badge was replaced with a shared EngineChip, whose
-   own `.engine-chip` rule carries a 6px left margin meant for chips that
-   trail a name — undo it here since it's the first (only) element in this
-   row and `.session-item__meta`'s flex `gap` already spaces it. */
-.session-item__meta > .engine-chip {
-  margin-left: 0;
-}
-
-.session-item__badge--workspace {
-  background: color-mix(in srgb, var(--success-text, #10b981) 15%, transparent);
-  color: var(--success-text, #10b981);
-}
-
-.session-item__badge--global {
-  background: color-mix(in srgb, var(--text-muted) 15%, transparent);
-  color: var(--text-muted);
-}
-
-.session-item__badge--draft {
-  background: color-mix(in srgb, var(--text-muted) 15%, transparent);
-  color: var(--text-muted);
-}
-
-.session-item__badge--project {
-  max-width: 120px;
-  overflow: hidden;
-  border: 1px solid var(--border-primary);
-  color: var(--text-secondary);
-  text-overflow: ellipsis;
-}
-
-.session-item__context {
-  font-size: var(--k-text-sm);
-  color: var(--text-muted);
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.session-item__context-bar {
-  flex: 1;
-  max-width: 80px;
-  height: 3px;
-  background: var(--border-primary);
-  border-radius: 2px;
-  overflow: hidden;
-}
-
-.session-item__context-fill {
-  height: 100%;
-}
-
-.session-item__provenance {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 6px;
-  margin-top: 4px;
-  color: var(--text-muted);
-  font-size: var(--k-text-sm);
-}
-
-.session-item__provenance-link {
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--accent-primary);
-  cursor: pointer;
-  font: inherit;
-}
-
-.session-item__provenance ul {
-  display: contents;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-/* A side chat's entry: its link and its Delete stay on one row, the link
-   taking the width and wrapping inside it. Each entry takes a line of its own,
-   so no two entries' Delete targets can share or overlap a line. */
-.session-item__side-chat {
-  display: flex;
-  flex: 1 1 100%;
-  align-items: center;
-  gap: var(--k-space-1);
-  min-width: 0;
-  max-width: 100%;
-}
-
-.session-item__side-chat .session-item__provenance-link {
-  min-width: 0;
-  text-align: left;
-  overflow-wrap: anywhere;
-}
-
-/* A finger needs the full target, and each target its own space: the entry
-   grows to hold it, with no negative margin to let a neighbour's overlap it.
-   The touch floor is the shared token, set to 44px by the mobile block. */
-.session-item__side-chat .session-item__action-btn {
-  min-width: var(--touch-target-min, 0px);
-  min-height: var(--touch-target-min, 0px);
-}
-
-.session-item__date {
-  position: absolute;
-  bottom: 12px;
-  right: 16px;
-  font-size: var(--st-meta);
-  color: var(--text-muted);
-}
-
-.session-item__action-error {
-  order: 1;
-  flex-basis: 100%;
-  color: var(--color-error);
-  font-size: var(--k-text-sm);
-}
-
-.session-item__actions {
-  display: flex;
-  flex: none;
-  gap: 4px;
-}
-
-.session-item__action-btn {
-  background: none;
-  border: none;
-  cursor: pointer;
-  padding: 4px;
-  color: var(--text-muted);
-  font-size: var(--st-body);
-  opacity: 0.6;
-  flex-shrink: 0;
-}
-
-.session-item__action-btn:hover {
-  opacity: 1;
-}
-
-.session-item__action-btn--delete {
-  font-size: var(--st-heading);
-  line-height: 1;
-}
-
-/* archive#3341: paired with this button's own class — a bare
-   `.copy-affordance--failed` sits ~2000 lines earlier in this file and loses
-   the same-specificity tie to `.session-item__action-btn` above. */
-.session-item__action-btn.copy-affordance--failed {
-  color: var(--status-error);
-  opacity: 1;
-}
-
-.session-item__rename-input {
-  width: 100%;
-  padding: 6px 8px;
-  border: 1px solid var(--border-primary);
-  border-radius: 4px;
-  background: var(--bg-primary);
-  color: var(--text-primary);
-  font-size: var(--st-body);
-}
-
 /* File Attachment Input */
 .chat-controls-row .attachment-wrapper {
   position: relative;
@@ -4913,14 +4465,9 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
     --transcript-marker-margin: var(--k-space-2) 0;
   }
 
-  /* Home's restore placeholder follows `.home-view`'s phone gutters and the
-     compact composer's phone row heights (see `.home-route-skeleton`). */
+  /* Home's restore placeholder follows `.home-view`'s phone gutters. */
   .home-route-skeleton {
     padding: var(--k-space-2) var(--k-space-4) var(--k-space-6);
-  }
-
-  .home-route-skeleton__start {
-    grid-template-rows: 98px 171px;
   }
 
   /* Where a header stacks, an action's outcome chip takes its own line under
@@ -5021,12 +4568,25 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
      8 + 44 + 1 = 53, for Chat's bar and a region bar alike. */
   :root {
     --chat-dock-header-height: 53px;
+    --dock-closed-size: var(--chat-dock-header-height);
+    --closed-dock-size: var(--chat-dock-header-height);
     --dock-grip-band: var(--k-space-2);
     /* An appearance's scene is drawn taller here, so a page's rows scroll
        over its subject: the page's content stands on a veil of the page
        colour. The appearance's own sheet sets the share (visual-css.ts);
        with no scene there is none. */
     --station-page-veil: var(--station-page-veil-share, 0%);
+    /* What stands behind the scroller here: only the room a computer's scroll
+       bar takes beside the page (a phone's takes none), with the page's veil
+       and the content's own soft end. It ends with the scroller, because the
+       page area goes on under the collapsed chat bar. */
+    --station-page-from: max(
+      anchor(--station-outlet right, 100%),
+      anchor(--station-frame right, 0px)
+    );
+    --station-page-floor: max(0px, anchor(--station-scroller bottom, 0px));
+    --station-page-fade: var(--k-space-6);
+    --station-page-inset: var(--k-space-6);
   }
 
   .app--with-sidebar {
@@ -5083,7 +4643,6 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
      title is the one largest line. */
   .responsive-dialog-header strong,
   .station-dialog__title,
-  .chat-settings-panel .station-dialog__title,
   .agent-model-picker__header > strong {
     font-size: var(--k-text-xl);
     line-height: var(--k-leading-normal);
@@ -5159,6 +4718,7 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
     min-height: 44px;
   }
 
+  .responsive-surface-actions > .station-dialog__actions > button,
   .responsive-surface-actions > :is(button, a, .button, [role="button"]) {
     min-width: 44px;
     min-height: 44px;
@@ -5241,10 +4801,21 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
        4px the clip margin lends to the focus ring. */
     row-gap: 8px;
     flex: 1 1 0;
-    min-width: 22px;
+    /* The logo keeps its place before the page's name. Only in the narrowest
+       windows may it go, whole like the wordmark, where "Offline" and a full
+       Inbox badge would push the last button off the screen. */
+    min-width: clamp(0px, calc((100vw - 319px) * 999), 22px);
     max-width: max-content;
     height: 22px;
     overflow: hidden;
+  }
+  /* Starts the line, so that the logo can wrap out of it. */
+  .app-toolbar__lockup::before {
+    content: "";
+    flex: none;
+    width: 0;
+    height: 22px;
+    margin-inline-end: -10px;
   }
 
   /* Where supported, clip with a margin so the 2px + 2px focus ring of the home
@@ -5312,7 +4883,10 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
     flex: 1 1 auto;
     gap: var(--k-space-1);
     min-width: 0;
-    margin-right: 0;
+    /* Every pixel of a phone's row is the name's; its parts clip themselves. */
+    overflow-x: visible;
+    margin-inline: 0;
+    padding-inline: 0;
     white-space: nowrap;
   }
 
@@ -5515,20 +5089,11 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
     max-height: 100%;
     overflow: hidden;
   }
-
-  .conversation-history {
-    position: absolute;
-    inset: 0;
-    width: 100%;
-    z-index: 20;
-  }
-
-  .conversation-history__backdrop {
-    display: block;
-    position: absolute;
-    inset: 0;
-    background: rgba(0, 0, 0, 0.3);
-    z-index: 19;
+  /* What hangs from its edge is not cut off. */
+  .chat-input:has(
+    > .chat-input__capsule > .attached-notice--over > [data-tone]
+  ) {
+    overflow: visible;
   }
 }
 
@@ -5869,9 +5434,15 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
   display: flex;
   align-items: center;
   gap: var(--k-space-2);
+  min-width: 0;
   font-size: var(--k-text-sm);
   color: var(--text-muted);
-  margin-right: 8px;
+  /* Out of room, it ends at its own edge, never under the search box. The
+     padding is the room of the first link's focus ring. */
+  overflow-x: clip;
+  margin-inline: calc(-1 * var(--k-space-1)) var(--k-space-1);
+  padding-inline: var(--k-space-1);
+  white-space: nowrap;
 }
 
 .app-toolbar__breadcrumb--project {
@@ -5892,7 +5463,67 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
 }
 
 .app-toolbar__breadcrumb-current {
+  overflow: hidden;
   color: var(--text-primary);
+  text-overflow: ellipsis;
+}
+
+/* In a narrow window the page's name needs the bar's room: search is its glyph
+   there, and a trail of three starts at the list the page belongs to. */
+@media (min-width: 769px) and (max-width: 1000px) {
+  .app-toolbar {
+    gap: var(--k-space-2);
+  }
+
+  .app-toolbar:has(
+      .app-toolbar__breadcrumb:not(.app-toolbar__breadcrumb--project)
+    )
+    .app-toolbar__palette-entry:not(.app-toolbar__palette-entry--compact) {
+    flex: none;
+    min-width: max(var(--touch-target-min, 0px), 32px);
+    justify-content: center;
+    margin-inline-end: 0;
+    padding: 0;
+  }
+
+  .app-toolbar:has(
+      .app-toolbar__breadcrumb:not(.app-toolbar__breadcrumb--project)
+    )
+    :is(.app-toolbar__palette-entry-label, .app-toolbar__palette-entry-chord),
+  .app-toolbar__breadcrumb-link:has(~ .app-toolbar__breadcrumb-link),
+  .app-toolbar__breadcrumb-link:has(~ .app-toolbar__breadcrumb-link)
+    + .app-toolbar__breadcrumb-sep {
+    display: none;
+  }
+
+  /* While the Station isn't connected, the word for it stands in the place of
+     the Station's name, which keeps its width: a short drop moves nothing. The
+     name is still in the button's hint, its spoken name and its menu. */
+  .app-toolbar__conn-label {
+    min-inline-size: 5.75rem;
+  }
+
+  .app-toolbar__conn:has(> .app-toolbar__conn-state) {
+    display: inline-grid;
+    grid-auto-flow: column;
+  }
+
+  .app-toolbar__conn > :is(.app-toolbar__conn-label, .app-toolbar__conn-state) {
+    grid-area: 1 / 2;
+    text-align: start;
+  }
+
+  .app-toolbar__conn-label:has(~ .app-toolbar__conn-state) {
+    visibility: hidden;
+  }
+
+  /* Also beside the Windows buttons, where a narrow bar drops the word. */
+  :root
+    .app-toolbar
+    .app-toolbar__conn.app-toolbar__conn
+    > .app-toolbar__conn-state {
+    display: block;
+  }
 }
 
 /* ── Dock Modes: Left / Right Split ────────────────────────────── */
@@ -5984,7 +5615,7 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
     --region-bottom-track: min(
       var(--region-bottom-size, var(--dock-slot-size, 300px)),
       max(
-        var(--chat-dock-header-height, 38px),
+        var(--dock-closed-size, 38px),
         calc(100% - var(--app-toolbar-total-height, 0px) - min(35%, 160px))
       )
     );
@@ -6265,7 +5896,9 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
   [data-chat-workspace]:not([data-chat-span-dock])
     .app__main
     > [data-region="bottom"]:not(.is-maximized) {
-    grid-column: 2;
+    /* With its end: out of flow (the closed dock's button), an open one means
+       the frame's edge, and the button would stand over the right panel. */
+    grid-column: 2 / 3;
   }
 
   [data-chat-workspace]
@@ -6307,13 +5940,69 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
     grid-template-rows: auto minmax(0, 1fr);
   }
 
-  /* Collapsed: size the row to the header's real rendered height instead of
-     the 38px height token — the dock carries a 2px accent border on top of
-     the header content, so the fixed token clips the bar's bottom edge. The
-     collapsed `.dock-slot__body` hide above is what leaves the header as the
-     only content for `auto` to size to on a non-chat occupant. */
+  /* Collapsed: the header is the only content (the `.dock-slot__body` hide
+     above), and it gets exactly what the shell announces, less the dock's own
+     top line. Sized by its content it stood 16px higher than announced, and
+     everything that keeps clear of it stood under it. */
+  .app__main
+    > [data-region="bottom"].is-collapsed
+    :is(.chat-dock__header, .panel-header-pending) {
+    box-sizing: border-box;
+    block-size: calc(var(--dock-closed-size) - 1px) !important;
+    min-block-size: 0;
+  }
+
   .app__main > [data-region="bottom"].is-collapsed {
     height: auto !important;
+  }
+
+  /* The closed dock's button floats over the page's corner and takes no row.
+     The page keeps room at its end instead, so whatever lies under the button
+     scrolls clear of it, and a page that fills its height, or a Save bar that
+     stays at its end, stops above it. */
+  .app__main:has(> [data-closed-dock]) {
+    --region-bottom-track: 0;
+  }
+
+  .app__main:has(> [data-closed-dock]) > .main-content > .content-view {
+    padding-bottom: var(--closed-dock-size);
+    scroll-padding-bottom: var(--closed-dock-size);
+  }
+
+  /* A page or column with a surface of its own that fills the height would
+     end above that room and leave a strip of the background under it. Its
+     surface takes the room in instead; nothing in it moves. */
+  .app__main:has(> [data-closed-dock])
+    > .main-content
+    > .content-view
+    :is(
+      .project-frame:has(.project-page),
+      .customize-shell__nav,
+      .split-pane:not(.project-page *),
+      .split-pane:not(.project-page *) > .split-pane__left
+    ) {
+    margin-bottom: calc(-1 * var(--closed-dock-size));
+    padding-bottom: var(--closed-dock-size);
+  }
+
+  .app__main:has(> [data-closed-dock])
+    > .main-content
+    > .content-view
+    .project-frame:has(.project-page) {
+    height: calc(100% + var(--closed-dock-size));
+    background: var(--bg-primary);
+  }
+
+  .app__main > [data-region="bottom"][data-closed-dock] {
+    position: absolute;
+    inset: auto var(--k-space-4) var(--k-space-2) auto;
+    grid-row: 2 / 3;
+    grid-column: 2 / 3;
+    width: auto;
+    max-width: calc(100% - 2 * var(--k-space-4));
+    border: 0;
+    background: transparent;
+    box-shadow: none;
   }
 }
 
@@ -6895,9 +6584,12 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
   padding: 10px 20px 4px;
   font-size: var(--k-text-sm);
   font-weight: 700;
+  color: var(--text-tertiary);
+}
+
+.new-chat-modal__group-name {
   text-transform: uppercase;
   letter-spacing: 0.08em;
-  color: var(--text-tertiary);
 }
 
 /* The hairline between groups, extending the full width of the list so it
@@ -7039,8 +6731,13 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
    — every text node in the row now carries an explicit token, so it had no
    remaining target, and --text-primary on the light hover surface (15.55:1)
    is the stronger reading it was standing in for. */
-.new-chat-modal__agent-row:hover,
 .new-chat-modal__agent-row:has(.new-chat-modal__agent--selected) {
+  background: var(--bg-secondary);
+  box-shadow: inset 3px 0 0 var(--accent-primary);
+}
+/* Only for a pointer that hovers: the `(hover: none)` block above takes it back
+   on touch. */
+.new-chat-modal__agent-row:hover {
   background: var(--bg-secondary);
   box-shadow: inset 3px 0 0 var(--accent-primary);
 }
@@ -7144,20 +6841,6 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
   user-select: none;
 }
 
-/* The region bar's bare surface is a dock drag surface too (`RegionChromeBar`
-   wears the chrome's header gesture), so on the devices whose drags the
-   browser would otherwise claim for panning, it opts out the same way the
-   mobile header above does. Scoped to the mobile breakpoint, byte-identical
-   to `MOBILE_MEDIA_QUERY`'s condition: inside it a region renders no tab
-   strip, and a touch-action on an ancestor intersects down — a `none` here
-   would also strip the strip's own `overflow-x` pan on the wide-coarse
-   tablets that DO render one. */
-@media (max-width: 768px), (max-height: 540px) and (pointer: coarse) {
-  .region-chrome {
-    touch-action: none;
-  }
-}
-
 /* archive#3309: at 320px the bar's non-shrinking 44px slots plus the 12px
    grab margin leave the title no width at all. The 44px touch floor is not
    negotiable, so what gives way is the grab margin (12px -> 8px, +8px total)
@@ -7169,6 +6852,12 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
   .app-toolbar.app-toolbar,
   .app-toolbar .app-toolbar__actions {
     gap: 2px;
+  }
+  /* The name keeps 6px to the logo; without a name there is no room to keep. */
+  .app-toolbar
+    :is(.app-toolbar__breadcrumb--pane, .app-toolbar__breadcrumb--project)
+    > :is(.app-toolbar__breadcrumb-link, .app-toolbar__breadcrumb-current) {
+    margin-inline-start: clamp(0px, calc((100% - 3em) * 999), 4px);
   }
 
   .chat-dock__mobile-header {
@@ -7405,6 +7094,18 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
 }
 
 @media (max-width: 768px), (max-height: 540px) and (pointer: coarse) {
+  /* The region bar's bare surface is a dock drag surface too (`RegionChromeBar`
+     wears the chrome's header gesture), so on the devices whose drags the
+     browser would otherwise claim for panning, it opts out the same way the
+     mobile header above does. Scoped to the mobile breakpoint, byte-identical
+     to `MOBILE_MEDIA_QUERY`'s condition: inside it a region renders no tab
+     strip, and a touch-action on an ancestor intersects down — a `none` here
+     would also strip the strip's own `overflow-x` pan on the wide-coarse
+     tablets that DO render one. */
+  .region-chrome {
+    touch-action: none;
+  }
+
   .chat-messages[data-answer-width] .message.assistant {
     max-width: 100%;
   }
@@ -7629,9 +7330,8 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
     padding-inline: var(--safe-left, 0px) var(--safe-right, 0px);
   }
 
-  /* Update and offline notices (OfflineReadingBoundary.css) take rows above
-     the app, so the viewport minus the app's height is their room, wrapped or
-     not. Older engines position fixed children from a size container; the
+  /* The update notice (OfflineReadingBoundary.css) takes a row above the app,
+     so the viewport minus the app's height is its room, wrapped or not. Older engines position fixed children from a size container; the
      bottom edge is the one it shares with the viewport, so the dock hangs
      from it. */
   #root:has(.offline-reading-launcher)
@@ -7783,8 +7483,8 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
     z-index: var(--layer-dock);
   }
 
-  /* Half and Full both cover the toolbar here and start under the notices. A
-     keyboard takes the notices' room first, so the composer keeps the whole
+  /* Half and Full both cover the toolbar here and start under the notice. A
+     keyboard takes the notice's room first, so the composer keeps the whole
      visible height. */
   #root:has(.offline-reading-launcher)
     .app__main:has(> .chat-dock--bottom:not(.is-collapsed)) {

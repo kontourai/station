@@ -1,0 +1,7 @@
+{
+  "revision": "1866066a9b307601713488e156ee180704257381",
+
+  "notes": [
+    {"path":"docs/security/remote-access-threat-model.md","note":"Edited: added the RD-1 rule that a narrower operator device never widens its principal, for approvals, rescoping and operator-only routes. Checked against operator-standing.ts and the approval and rescope checks.","inputs":["docs/security/remote-access-threat-model.md"]}
+  ]
+}

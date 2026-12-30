@@ -1,0 +1,11 @@
+{
+  "revision": "013061210610505d52a934923a1609a6c9e8c1bd",
+
+  "notes": [
+    {"path":"docs/guides/connections.md","note":"Checked the Sign-in section against the header, announcement and terminal hints. A known shared login shows its state and one useful sentence. Uncertain and last-known statuses retain the explanation.","inputs":["docs/guides/connections.md","src-ui/src/components/engine-sign-in/EngineSignInPanel.tsx"]},
+
+    {"path":"docs/design/mcp-subregistry-curation.md","note":"The Connections wording update describes the engine panel's status only. Registry curation, content trust and dispatch are unchanged.","inputs":["docs/design/mcp-subregistry-curation.md","docs/guides/connections.md"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Checked grant and Station address references against the revised Connections status wording. The local engine panel does not affect those machine relationships.","inputs":["docs/guides/machine-relationships.md","docs/guides/connections.md"]}
+  ]
+}

@@ -1,5 +1,12 @@
 import { createHmac } from 'node:crypto';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { once } from 'node:events';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -12,6 +19,7 @@ import { setClientCredentialResolver } from '@kontourai/station-sdk/client';
 import { publishActiveLocalStation } from '@kontourai/station-shared/active-local-station';
 import { ensureStationHomeSchemaSync } from '@kontourai/station-shared/station-home-schema';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { trackTempDirs } from '../../../../src-server/__test-utils__/temp-dirs.js';
 import {
   type EnvironmentSecurityServiceFactory,
   type EnvironmentSecurityServiceLike,
@@ -24,6 +32,7 @@ import {
   setProfileCredentialStore,
 } from '../commands/profile-credentials.js';
 import { upsertProfile } from '../commands/profile-store.js';
+import { holdStationHome } from './helpers/hold-station-home.js';
 
 /**
  * Pre-existing at HEAD (c4229f43f), unrelated to station#4515: the loopback
@@ -159,6 +168,77 @@ describe('environment CLI commands', () => {
       expect(stdout).not.toHaveBeenCalled();
     },
   );
+
+  describe('while a Station is starting on this home', () => {
+    const makeTempDir = trackTempDirs();
+    const children: Awaited<ReturnType<typeof holdStationHome>>[] = [];
+    afterEach(() => {
+      for (const child of children.splice(0)) child.kill('SIGKILL');
+    });
+    /** A home whose lock a process holds, as the supervisor of a start does. */
+    const starting = async () => {
+      const home = join(makeTempDir('station-starting-'), 'home');
+      mkdirSync(join(home, 'security'), { recursive: true });
+      const child = await holdStationHome(home);
+      children.push(child);
+      return { home, child };
+    };
+    /** A service that can read once Station has written its identity. */
+    const readsOnce = (home: string) => {
+      const service = makeService();
+      vi.mocked(service.readExistingRecord).mockImplementation(async () => {
+        if (!existsSync(join(home, 'security', 'environment.json')))
+          throw new Error('missing');
+        return INITIAL;
+      });
+      return service;
+    };
+    const show = (home: string, service: EnvironmentSecurityServiceLike) =>
+      runEnvironmentCommand(['credential', 'show'], {
+        createService: () => service,
+        projectHome: home,
+        stdout,
+        stderr,
+        isInteractive: false,
+      });
+
+    test('waits for one that is late, says so once, and then answers', async () => {
+      const { home } = await starting();
+      const service = readsOnce(home);
+      setTimeout(
+        () => writeFileSync(join(home, 'security', 'environment.json'), '{}'),
+        1_800,
+      );
+      await show(home, service);
+      expect(stderr.mock.calls).toEqual([['Waiting for Station to start…']]);
+      expect(stdout.mock.calls).toEqual([[INITIAL.credential]]);
+      expect(service.initialize).not.toHaveBeenCalled();
+    });
+
+    test('a start that died costs no wait', async () => {
+      const { home, child } = await starting();
+      child.kill('SIGKILL');
+      await once(child, 'exit');
+      const before = Date.now();
+      await expect(show(home, readsOnce(home))).rejects.toThrow(
+        'gets one when it first starts',
+      );
+      expect(Date.now() - before).toBeLessThan(5_000);
+      expect(stderr).not.toHaveBeenCalled();
+    });
+
+    test('gives up after 90 seconds with the reason, not with "start it"', async () => {
+      const { home } = await starting();
+      const now = vi.spyOn(Date, 'now');
+      const start = Date.now();
+      let reads = 0;
+      now.mockImplementation(() => start + (reads++ > 3 ? 91_000 : 0));
+      await expect(show(home, readsOnce(home))).rejects.toThrow(
+        /is starting, but after 90 seconds .* `station doctor`/,
+      );
+      now.mockRestore();
+    });
+  });
 
   test('names the given address and the folder when that folder has no identity', async () => {
     const service = makeService();
@@ -451,7 +531,8 @@ describe('environment CLI commands', () => {
       }),
     );
 
-    // Without --scope, the device gets what it asked for: the number is the only approval field.
+    // Without --scope the elevated grant is left out, said, and sent in full,
+    // because an older Station grants a bodyless approval everything.
     const plain = makeAccessApi([pending], { ...pending, status: 'confirmed' });
     await runEnvironmentCommand(
       ['access', 'approve', 'request-scoped', '--number=731904', '--force'],
@@ -462,7 +543,13 @@ describe('environment CLI commands', () => {
     )!;
     expect(plainConfirm[2]).toHaveProperty(
       'body',
-      JSON.stringify({ matchNumber: '731904' }),
+      JSON.stringify({
+        scope: 'orchestration:read orchestration:operate terminal:operate',
+        matchNumber: '731904',
+      }),
+    );
+    expect(stdout).toHaveBeenCalledWith(
+      'Left out unless you name them with --scope: Skip approval prompts.',
     );
 
     // It only narrows: a scope the device did not ask for is refused before
@@ -586,6 +673,77 @@ describe('environment CLI commands', () => {
     ).not.toContain(INITIAL.credential);
   });
 
+  test.each([
+    ['mine', false],
+    ['theirs', true],
+    ['--my-device', false],
+    ['--bind-person', true],
+    ['', undefined],
+  ] as const)(
+    'an open verified login needs an explicit answer (%s)',
+    async (answer, bindVerifiedIdentity) => {
+      const pending = {
+        requestId: 'open',
+        deviceName: 'Phone',
+        source: 'tailnet',
+        deviceOwner: 'ask',
+        requester: { provider: 'tailscale-serve', login: 'casey@example.test' },
+        createdAt: 10,
+        expiresAt: 20,
+        status: 'pending',
+      };
+      const request = makeAccessApi([pending], {
+        ...pending,
+        status: 'confirmed',
+        personBindingApproved: bindVerifiedIdentity,
+      });
+      const readNumber = vi.fn(async () => answer);
+      const flag = answer.startsWith('--');
+      const operation = runEnvironmentCommand(
+        [
+          'access',
+          'approve',
+          '--number=731904',
+          '--force',
+          ...(flag ? [answer] : []),
+        ],
+        {
+          projectHome: '/tmp/station-home',
+          createService: () => makeService(),
+          request,
+          stdout,
+          stderr,
+          isInteractive: !!answer && !flag,
+          readNumber,
+        },
+      );
+      if (!answer) {
+        await expect(operation).rejects.toThrow(/--my-device.*--bind-person/);
+        // Only list the pending request. Neither approval nor denial may consume it.
+        expect(
+          request.mock.calls
+            .filter(([, path]) => path.startsWith('/api/pairing/requests'))
+            .map(([, path, init]) => [init?.method ?? 'GET', path]),
+        ).toEqual([['GET', '/api/pairing/requests']]);
+        return;
+      }
+      await operation;
+      if (!flag) {
+        expect(readNumber).toHaveBeenCalledTimes(1);
+        expect(readNumber).toHaveBeenCalledWith(
+          expect.stringContaining('Is this phone yours, or somebody else’s?'),
+        );
+        expect(readNumber).toHaveBeenCalledWith(
+          expect.stringContaining('casey@example.test'),
+        );
+      } else expect(readNumber).not.toHaveBeenCalled();
+      expect(JSON.parse(String(request.mock.calls.at(-1)?.[2]?.body))).toEqual({
+        matchNumber: '731904',
+        bindVerifiedIdentity,
+      });
+    },
+  );
+
   test('interactively approves the only pending local request without printing a credential', async () => {
     const pending = {
       requestId: 'request-tailnet',
@@ -641,12 +799,89 @@ describe('environment CLI commands', () => {
     expect(allOutput).not.toContain(INITIAL.credential);
   });
 
+  const ownerNotice =
+    'This device will be yours. It acts as you, the Station owner, with the access you approve here.';
+  test.each(['approve', 'deny'])(
+    'explains owner access only when approving a supplied number (%s)',
+    async (action) => {
+      const request = makeAccessApi([
+        {
+          requestId: 'request-tablet',
+          deviceName: 'Tablet',
+          source: 'pairing-code',
+          deviceOwner: 'operator',
+          createdAt: 10,
+          expiresAt: 20,
+          status: 'pending',
+        },
+      ]);
+      const confirm = vi.fn().mockResolvedValue(false);
+      const flags = action === 'approve' ? ['--number=731904'] : [];
+      await runEnvironmentCommand(['access', action, ...flags], {
+        createService: () => makeService(),
+        projectHome: 'test-station',
+        request,
+        stdout,
+        stderr,
+        isInteractive: true,
+        confirm,
+      });
+      expect(confirm).toHaveBeenCalledWith(
+        expect.stringContaining(
+          action === 'approve'
+            ? `${ownerNotice} Approve device access`
+            : 'Deny device access',
+        ),
+      );
+      if (action === 'deny')
+        expect(confirm).not.toHaveBeenCalledWith(
+          expect.stringContaining(ownerNotice),
+        );
+    },
+  );
+
+  test('says that your own device with a terminal needs neither elevated grant', async () => {
+    const request = makeAccessApi([
+      {
+        requestId: 'request-own',
+        deviceName: 'Tablet',
+        source: 'same-origin',
+        deviceOwner: 'operator',
+        ownDeviceActsAsOwner: true,
+        scope:
+          'orchestration:read orchestration:operate terminal:operate coding:exec',
+        createdAt: 10,
+        expiresAt: 20,
+        status: 'pending',
+      },
+    ]);
+    await runEnvironmentCommand(
+      ['access', 'approve', 'request-own', '--number=731904'],
+      {
+        createService: () => makeService(),
+        projectHome: 'test-station',
+        request,
+        stdout,
+        stderr,
+        isInteractive: true,
+        confirm: vi.fn().mockResolvedValue(false),
+      },
+    );
+    expect(stdout).toHaveBeenCalledWith(
+      expect.stringContaining('As your own device it can do everything'),
+    );
+    expect(stdout).not.toHaveBeenCalledWith(
+      expect.stringContaining('Left out unless'),
+    );
+  });
+
   test('Enter cancels interactive approval and five digits in a flag are refused', async () => {
     const request = makeAccessApi([
       {
         requestId: 'request-phone',
         deviceName: 'Phone',
         source: 'same-origin',
+        deviceOwner: 'operator',
         createdAt: 10,
         expiresAt: 20,
         status: 'pending',
@@ -665,6 +900,8 @@ describe('environment CLI commands', () => {
       readNumber,
       isInteractive: true,
     });
+    expect(stdout).toHaveBeenCalledWith(ownerNotice);
+    expect(readNumber).toHaveBeenCalledOnce();
     expect(stdout).toHaveBeenCalledWith('Cancelled. Nothing was changed.');
     expect(
       request.mock.calls.some(([, path]) => String(path).endsWith('/confirm')),
@@ -915,6 +1152,73 @@ describe('environment CLI commands', () => {
     );
   });
 
+  const personalDeviceExplanation =
+    "Once Sam signs out there, it acts as you, the Station owner, with the access you approve here. That can include running commands on Station's computer.";
+  test.each([
+    [
+      '--bind-account',
+      'pairing-code',
+      'They use Station as themselves, in the Projects they’re added to.',
+    ],
+    ['--personal-device', 'pairing-code', personalDeviceExplanation],
+    [
+      '--personal-device',
+      'tailnet',
+      `${personalDeviceExplanation} Station may also ask you whose sam\\u202e@example.test is.`,
+    ],
+  ] as const)(
+    'explains whose device it will be before confirming %s over %s',
+    async (flag, source, explanation) => {
+      const request = makeAccessApi([
+        {
+          requestId: 'account-request',
+          deviceName: 'Tablet',
+          source,
+          requester:
+            source === 'tailnet'
+              ? {
+                  provider: 'tailscale-serve',
+                  login: 'sam\u202e@example.test',
+                  displayName: 'Sam Taylor',
+                }
+              : undefined,
+          accountCandidate: {
+            issuer: 'https://accounts.example.test',
+            subject: 'account-123',
+            displayName: 'Sam',
+          },
+          createdAt: 10,
+          expiresAt: 30,
+          status: 'pending',
+        },
+      ]);
+      const confirm = vi.fn().mockResolvedValue(false);
+      await runEnvironmentCommand(
+        ['access', 'approve', flag, '--number=731904'],
+        {
+          createService: () => makeService(),
+          projectHome: '/tmp/station-home',
+          request,
+          stdout,
+          stderr,
+          isInteractive: true,
+          confirm,
+        },
+      );
+      expect(confirm).toHaveBeenCalledWith(
+        expect.stringContaining(`${explanation} Approve device access`),
+      );
+      expect(confirm).not.toHaveBeenCalledWith(
+        expect.stringContaining(ownerNotice),
+      );
+      expect(
+        request.mock.calls.some(([, path]) =>
+          String(path).includes('/confirm'),
+        ),
+      ).toBe(false);
+    },
+  );
+
   test('account candidates require an explicit Personal Device choice before unbound approval', async () => {
     const pending = {
       requestId: 'personal-account-request',
@@ -945,9 +1249,42 @@ describe('environment CLI commands', () => {
           isInteractive: false,
         },
       ),
-    ).rejects.toThrow('Choose --bind-account');
+    ).rejects.toThrow(
+      'Choose --bind-account for their account, or --personal-device only for your own device. It acts as you, the Station owner, once they sign out.',
+    );
     expect(
       withoutMode.mock.calls.filter(([, path]) =>
+        String(path).includes('/confirm'),
+      ),
+    ).toHaveLength(0);
+
+    // An invitation that requires the account offers only that choice.
+    const invitation = { ...pending, requireAccountBinding: true };
+    const invitationApi = makeAccessApi([invitation], {
+      ...invitation,
+      status: 'confirmed',
+    });
+    let refusal: unknown;
+    try {
+      await runEnvironmentCommand(
+        ['access', 'approve', '--number=731904', '--force'],
+        {
+          createService: () => makeService(),
+          projectHome: '/tmp/station-home',
+          request: invitationApi,
+          stdout,
+          stderr,
+          isInteractive: false,
+        },
+      );
+    } catch (cause) {
+      refusal = cause;
+    }
+    expect((refusal as Error | undefined)?.message).toBe(
+      'Choose --bind-account for their account.',
+    );
+    expect(
+      invitationApi.mock.calls.filter(([, path]) =>
         String(path).includes('/confirm'),
       ),
     ).toHaveLength(0);
@@ -1057,17 +1394,41 @@ describe('environment CLI commands', () => {
       subject: 'account-123',
       displayName: 'Collaborator Account',
     };
-    const mismatched = makeAccessApi([{ ...base, accountCandidate }], {
-      ...base,
-      accountCandidate,
-      status: 'confirmed',
-      principalBinding: {
-        kind: 'account',
-        issuer: accountCandidate.issuer,
-        subject: 'different-account',
-        displayName: accountCandidate.displayName,
+    for (const flags of [[], ['--bind-account']]) {
+      const dual = makeAccessApi([{ ...base, accountCandidate }]);
+      await expect(
+        runEnvironmentCommand(
+          ['access', 'approve', ...flags, '--number=731904', '--force'],
+          {
+            createService: () => makeService(),
+            projectHome: '/tmp/station-home',
+            request: dual,
+            stdout,
+            stderr,
+            isInteractive: false,
+          },
+        ),
+      ).rejects.toThrow(
+        'Choose --bind-person for their verified Tailscale sign-in, or --personal-device only for your own device. To use Collaborator Account’s account instead, ask them to open the invitation without Tailscale.',
+      );
+      expect(
+        dual.mock.calls.some(([, path]) => path.endsWith('/confirm')),
+      ).toBe(false);
+    }
+    const mismatched = makeAccessApi(
+      [{ ...base, accountCandidate, requireAccountBinding: true }],
+      {
+        ...base,
+        accountCandidate,
+        status: 'confirmed',
+        principalBinding: {
+          kind: 'account',
+          issuer: accountCandidate.issuer,
+          subject: 'different-account',
+          displayName: accountCandidate.displayName,
+        },
       },
-    });
+    );
     await expect(
       runEnvironmentCommand(
         ['access', 'approve', '--bind-account', '--number=731904', '--force'],
@@ -2727,6 +3088,7 @@ describe('environment-security verbs honor saved Stations (station#4515)', () =>
           'approve:force',
           'approve:bind-account',
           'approve:bind-person',
+          'approve:my-device',
           'approve:personal-device',
           'approve:scope',
           'approve:api-base',

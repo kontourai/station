@@ -71,3 +71,16 @@ export function decodeMemoryEnvelope(
     return null;
   }
 }
+
+/** The claim a body names, also when this version can't read the rest of it. */
+export function namedInEnvelope(body: unknown): string | undefined {
+  if (typeof body !== 'string' || Buffer.byteLength(body) > MAX_ENVELOPE_BYTES)
+    return undefined;
+  try {
+    const id = (JSON.parse(body) as { claim?: { id?: unknown } } | null)?.claim
+      ?.id;
+    return typeof id === 'string' && id ? id : undefined;
+  } catch {
+    return undefined;
+  }
+}

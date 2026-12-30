@@ -211,8 +211,8 @@ function describeCron(cron: string, zoneLabel?: string): string | null {
       hour !== '*'
         ? fmtTime(hour, min)
         : min === '*'
-          ? 'every minute'
-          : `every hour at :${min.padStart(2, '0')}`;
+          ? 'Every minute'
+          : `Every hour at :${min.padStart(2, '0')}`;
     const dowStr = fmtDow(dow);
     const domStr = fmtDom(dom);
     const monStr = fmtMon(mon);

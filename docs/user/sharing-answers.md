@@ -1,17 +1,17 @@
 # Share an answer
 
-You can send someone a link to one answer from a chat. Anyone who has the link
+You can send someone a link to one answer from a chat you can change.
+Read access alone doesn’t let you create a link. Anyone who has the link
 can read that answer, without signing in, until it expires or you revoke it.
 
 ## Create a link
 
 1. Under the answer, open **More answer actions** and choose
-   **Answer details**. On a phone, open the answer's **⋯** and choose
-   **Provenance**.
-2. In the **Provenance** dialog, choose **Share answer**.
+   **About this answer**.
+2. In **Details → Work**, expand **Full record** and choose **Share answer**.
 3. Station creates a link that expires in 7 days. **Copy link** copies the
    same link while the details stay expanded. If the browser blocks copying,
-   copy it yourself before collapsing the details or closing the dialog.
+   copy it yourself before collapsing the details or closing Details.
 
 Before sharing, open Station at an address the reader can reach. A local
 address points back to the reader’s computer. Anyone who has the link and
@@ -21,8 +21,8 @@ replace them.
 **Share answer** appears on answers with provenance in a browser using
 `http` or `https`, and not in a chat an automation rule started
 ([automations](automations.md)). To share from the desktop or phone app,
-open Station in a browser first. Pair only your own trusted browser. Pairing
-gives it full access to your Station. The reader just needs the link.
+open Station in a browser first. Pair only your own trusted browser and
+check the access you grant it. The reader just needs the link.
 
 ## What the reader sees
 
@@ -43,7 +43,7 @@ says the answer is no longer available.
 
 ## Revoke a link
 
-Open **Settings → Privacy & sharing → Shared answers**. Match the **Live**
+Open **Settings → Privacy & sharing → Links to your answers**. Match the **Live**
 link ID to the one shown when you copied it. Expand **Turn** to check the
 full turn identifier.
 

@@ -1,0 +1,7 @@
+{
+  "revision": "2b05c67d20b25c60b436ea5d0539be36e3a968ef",
+
+  "notes": [
+    {"path":"docs/design/automations.md","note":"Rechecked against the threat model edits (one people rule, fail-closed review, card default and confirmation); this page's references remain accurate.","inputs":["docs/security/remote-access-threat-model.md"]}
+  ]
+}

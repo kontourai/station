@@ -59,7 +59,9 @@ export function loadEngineProfiles(): Array<{
 }
 
 export type FakeEngineFailure =
-  'exit-on-start' | 'auth-required-on-session-new' | 'auth-required-on-prompt';
+  | 'exit-on-start'
+  | 'auth-required-on-session-new'
+  | 'auth-required-on-prompt';
 
 const FAKE_ENGINE_CONNECTION_ID = 'engine-under-test';
 

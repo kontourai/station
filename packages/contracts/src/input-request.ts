@@ -34,7 +34,9 @@ export const INPUT_REQUEST_SCHEMA = 'station.input-request/v1' as const;
  * are not repeated here, where a second copy could disagree.
  */
 export type InputRequestSource =
-  `harness:${string}` | `mcp:${string}` | 'approval';
+  | `harness:${string}`
+  | `mcp:${string}`
+  | 'approval';
 
 export interface InputRequest<
   Body extends InputRequestBody = InputRequestBody,
@@ -48,7 +50,9 @@ export interface InputRequest<
 }
 
 export type InputRequestBody =
-  InputRequestFormBody | InputRequestDecisionBody | InputRequestUrlBody;
+  | InputRequestFormBody
+  | InputRequestDecisionBody
+  | InputRequestUrlBody;
 
 export type InputRequestForm = InputRequest<InputRequestFormBody>;
 
@@ -64,7 +68,9 @@ export const INPUT_REQUEST_URL_MAX_CHARS = 2048;
  * - `engine-link`: a link the engine asked the client to open.
  */
 export type InputRequestUrlPurpose =
-  'mcp-sign-in' | 'elicitation' | 'engine-link';
+  | 'mcp-sign-in'
+  | 'elicitation'
+  | 'engine-link';
 
 /**
  * A link for the person to open. `url` is https, carries no user info, and
@@ -86,7 +92,8 @@ export interface InputRequestUrlBody {
  * they did there. Its transcript outcome is `opened`.
  */
 export type InputRequestUrlResponse =
-  { action: 'accept' } | { action: 'cancel' };
+  | { action: 'accept' }
+  | { action: 'cancel' };
 
 export interface InputRequestFormBody {
   kind: 'form';
@@ -347,5 +354,11 @@ export interface InputRequestRecord {
   kind: InputRequestBody['kind'];
   requester: string;
   message: string;
+  /** Agent prompts in form order. Older records have only the message. */
+  questions?: string[];
   outcome: InputRequestOutcome;
+  /** Only an explicit Station form timeout, never a restart or an older expiry. */
+  formExpiredAfterHour?: true;
+  /** Who decided, where Station recorded it. */
+  decidedBy?: string;
 }

@@ -1,0 +1,25 @@
+{
+  "revision": "07102a99501b8dc90f84ec72501e8e6493516065",
+
+  "notes": [
+    {"path":"README.md","note":"Searched the page for statements on refused permission requests: it makes none, and its links to the guide still lead to the right sections.","inputs":["README.md","docs/guides/plugins.md"]},
+
+    {"path":"docs/design/extensibility-audit.md","note":"Searched the page for statements on refused permission requests: it makes none, and its links to the guide still lead to the right sections.","inputs":["docs/design/extensibility-audit.md","docs/guides/plugins.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Searched the page for statements on refused permission requests: it makes none, and its links to the guide still lead to the right sections.","inputs":["docs/guides/integrating-station.md","docs/guides/plugins.md"]},
+
+    {"path":"docs/user/getting-started.md","note":"Searched the page for statements on refused permission requests: it makes none, and its links to the guide still lead to the right sections.","inputs":["docs/user/getting-started.md","docs/guides/plugins.md"]},
+
+    {"path":"docs/design/pane-relationships.md","note":"Read what the page says about sandboxed panels and reload: the spec gained a step for a kept panel after reloads and across Home, and it agrees.","inputs":["docs/design/pane-relationships.md","tests/related-panes-frame.spec.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Read what the page says about sandboxed panels and reload: the spec gained a step for a kept panel after reloads and across Home, and it agrees.","inputs":["docs/reference/sdk.md","tests/related-panes-frame.spec.ts"]},
+
+    {"path":"examples/related-reports/README.md","note":"Read what the page says about sandboxed panels and reload: the spec gained a step for a kept panel after reloads and across Home, and it agrees.","inputs":["examples/related-reports/README.md","tests/related-panes-frame.spec.ts"]},
+
+    {"path":"docs/guides/plugins.md","note":"Read the runtime enforcement list against framePaneHost and its tests: a request without its permission is refused, and the person is told once per opening.","inputs":["docs/guides/plugins.md"]},
+
+    {"path":"docs/design/pane-host-contract.md","note":"Read the handshake and refusal rows against the host: ready, fill and teardown keep their meaning, the listener only starts earlier, and refusals still answer the frame.","inputs":["docs/design/pane-host-contract.md","src-ui/src/components/plugins/PluginFrameHost.tsx","src-ui/src/components/plugins/framePaneHost.tsx"]},
+
+    {"path":"examples/rich-skill-experience/README.md","note":"Read the frame and permission lines against framePaneHost: the producer and its requests are unchanged.","inputs":["examples/rich-skill-experience/README.md","src-ui/src/components/plugins/framePaneHost.tsx"]}
+  ]
+}

@@ -1,0 +1,25 @@
+{
+  "revision": "3dfe63126098796a01c9e8e12f9caec39516ae87",
+
+  "notes": [
+    {"path":"docs/guides/code-quality.md","note":"Removed the experimental Vitest cache. The code quality gate audit cache and its memory guidance are independent.","inputs":["docs/guides/code-quality.md","docs/guides/testing.md"]},
+
+    {"path":"docs/guides/testing.md","note":"Removed cross-group module reuse after a nested run lost the temporary transforms directory. The guide still describes the hosted reverse import walk and measured ordering. Local discovery keeps the native walk.","inputs":["docs/guides/testing.md","scripts/__tests__/fast-checks-shard-cli.test.ts","scripts/run-changed-verification.mjs"]},
+
+    {"path":"docs/reference/verification-receipts.md","note":"The executor passes the original environment to each group again. Report paths, launch records, digests and failure attribution remain unchanged.","inputs":["docs/reference/verification-receipts.md","scripts/run-changed-verification.mjs"]},
+
+    {"path":"docs/strategy/daily-driver-qualification.md","note":"The edit removes a hosted execution detail. The combined preview journey and busy server scenario still require their own qualification.","inputs":["docs/strategy/daily-driver-qualification.md","docs/guides/testing.md"]},
+
+    {"path":"scripts/AGENTS.md","note":"Removing shared transforms leaves the heavy slots, verification schedule and fixture checks unchanged.","inputs":["scripts/AGENTS.md","docs/guides/testing.md"]},
+
+    {"path":"scripts/README.md","note":"The script catalog still directs readers to the correct lane and changed verification entry points. No new command or option survives.","inputs":["scripts/README.md","docs/guides/testing.md"]},
+
+    {"path":"scripts/__tests__/fixtures/changed-verification/README.md","note":"The representative demo still supplies its ordinary environment and runs its own selection. Its fixture setup and assertions remain valid.","inputs":["scripts/__tests__/fixtures/changed-verification/README.md","scripts/run-changed-verification.mjs"]},
+
+    {"path":"src-server/AGENTS.md","note":"Server fixture isolation and freshness checks still apply. No server cache or test setup changed with the hosted Vitest rollback.","inputs":["src-server/AGENTS.md","docs/guides/testing.md"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Removing the shared Vitest cache does not affect the Gallery, combined preview steps or UI journey profiling instructions.","inputs":["src-ui/AGENTS.md","docs/guides/testing.md"]},
+
+    {"path":"tests/AGENTS.md","note":"Reviewed fixture cleanup, mutation and execution requirements against the rollback. Each child retains its own module state and its own report.","inputs":["tests/AGENTS.md","docs/guides/testing.md"]}
+  ]
+}

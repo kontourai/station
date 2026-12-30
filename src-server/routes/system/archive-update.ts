@@ -51,7 +51,9 @@ type ArchiveProvenance = Extract<InstallProvenance, { installKind: 'archive' }>;
  *   it in place.
  */
 export type ArchiveApplyMethod =
-  'service-update' | 'station-upgrade' | 'reinstall';
+  | 'service-update'
+  | 'station-upgrade'
+  | 'reinstall';
 
 /**
  * Whether the server's release check could say anything:
@@ -62,7 +64,10 @@ export type ArchiveApplyMethod =
  * - `not-recorded`: the install records no public manifest to check.
  */
 export type ArchiveReleaseCheck =
-  'verified' | 'unreachable' | 'unverified' | 'not-recorded';
+  | 'verified'
+  | 'unreachable'
+  | 'unverified'
+  | 'not-recorded';
 
 export interface ArchiveUpdateOptions {
   env?: NodeJS.ProcessEnv;

@@ -54,6 +54,7 @@ function setup(
       ConstructorParameters<typeof ConsentChannelService>[0]
     >['resolvePublication'];
     trustedOrigin: string;
+    accountSignedIn: (request: Request) => boolean;
   }> = {},
 ) {
   const channel = new ConsentChannelService({
@@ -79,7 +80,11 @@ function setup(
     commitApproval,
   });
   if (!created.ok) throw new Error('setup failed');
-  const app = createConsentApp({ channel, credentials: makeCredentials() });
+  const app = createConsentApp({
+    channel,
+    credentials: makeCredentials(),
+    accountSignedIn: overrides.accountSignedIn,
+  });
   return { channel, app, id: created.transaction.id, commitApproval };
 }
 
@@ -685,6 +690,45 @@ describe('consent listener decision — the injections (each proven independentl
     expect(response.status).toBe(200);
     expect(commitApproval).toHaveBeenCalledTimes(1);
     expect(channel.store.get(channel.tenantId, id)?.status).toBe('approved');
+  });
+
+  test('while an account is signed in, neither a promoted device nor the review session opens or decides', async () => {
+    let signedIn = false;
+    const { channel, app, id, commitApproval } = setup({
+      accountSignedIn: () => signedIn,
+    });
+    const secret = channel.store.decisionSessionSecretFor(channel.tenantId, id);
+    for (const cookie of [
+      `station-device=${PROMOTED_DEVICE_CREDENTIAL}`,
+      `station-consent=${secret}`,
+    ]) {
+      signedIn = false;
+      const nonce = await renderNonce(app, id, cookie);
+      signedIn = true;
+      const review = await app.request(`/consent/${id}`, {
+        headers: reviewGetHeaders({ cookie }),
+      });
+      expect(review.status).toBe(403);
+      expect(await review.text()).not.toContain('Demo Plugin');
+      const decided = await app.request(`/consent/${id}/decide`, {
+        method: 'POST',
+        headers: decideHeaders({ cookie }),
+        body: decideBody('approve', nonce),
+      });
+      expect(decided.status).toBe(403);
+      expect(channel.store.get(channel.tenantId, id)?.status).toBe('pending');
+    }
+    expect(commitApproval).not.toHaveBeenCalled();
+    // The control: once they have signed out, it decides again.
+    signedIn = false;
+    const cookie = `station-consent=${secret}`;
+    const decided = await app.request(`/consent/${id}/decide`, {
+      method: 'POST',
+      headers: decideHeaders({ cookie }),
+      body: decideBody('approve', await renderNonce(app, id, cookie)),
+    });
+    expect(decided.status).toBe(200);
+    expect(commitApproval).toHaveBeenCalledTimes(1);
   });
 
   test('denial through the full surface grants nothing and closes the transaction', async () => {

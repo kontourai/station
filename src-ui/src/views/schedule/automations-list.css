@@ -1,9 +1,20 @@
 /* ═══ Automations: Next 7 days, the list, and the empty page ═══
    Each list sits in a PageSection, which draws the card; the lists draw
-   only the rules between their items. */
+   only the rules between their items. The layout goes by the section's own
+   width, not the window's: a sidebar or an open panel takes room, too. */
+
+.automations-section,
+.automations-empty {
+  container: automations / inline-size;
+}
+
+/* A section's heading starts at the edge of the rows below it. */
+.automations-section {
+  --page-section-header-inset: var(--page-section-inset);
+}
 
 .automations-section + .automations-section {
-  margin-top: var(--k-space-5);
+  margin-top: var(--k-space-4);
 }
 
 .automations-notice {
@@ -25,9 +36,13 @@
   list-style: none;
 }
 
+.automations-week__day,
+.automations-week__none {
+  min-height: 8rem;
+}
+
 .automations-week__day {
   min-width: 0;
-  min-height: 8rem;
   padding: var(--k-space-3);
   border-left: 1px solid var(--k-line);
 }
@@ -54,6 +69,8 @@
 }
 
 .automations-week__none {
+  display: flex;
+  align-items: center;
   margin: 0;
   color: var(--k-text-muted);
   font-size: var(--k-text-sm);
@@ -71,7 +88,6 @@
 .automations-week__run {
   display: block;
   width: 100%;
-  overflow: hidden;
   padding: var(--k-space-1) var(--k-space-2);
   border: 1px solid var(--k-line);
   border-radius: var(--k-radius-sm);
@@ -80,8 +96,6 @@
   font: inherit;
   font-size: var(--k-text-sm);
   text-align: left;
-  text-overflow: ellipsis;
-  white-space: nowrap;
   cursor: pointer;
 }
 
@@ -90,7 +104,18 @@
 }
 
 .automations-week__time {
+  display: block;
+  margin-bottom: var(--k-space-1);
+  font-size: var(--k-text-sm);
   font-weight: 600;
+}
+
+.automations-week__name {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow-wrap: anywhere;
 }
 
 .automations-week__more {
@@ -133,9 +158,14 @@
   border-top: none;
 }
 
-/* The section's title names the strip on a desktop and "Next up" on a phone. */
+/* The section's title names the strip where it fits and "Next up" where not. */
 .automations-title--narrow {
   display: none;
+}
+
+.automations-title__clock {
+  color: var(--k-text-muted);
+  font-weight: 400;
 }
 
 .automations-next-up__when {
@@ -149,74 +179,9 @@
   overflow-wrap: anywhere;
 }
 
-.automations-next-up__more,
-.automations-next-up__none {
+.automations-next-up__more {
   color: var(--k-text-muted);
   font-size: var(--k-text-sm);
-}
-
-/* ── Outcome strip and legend ── */
-
-.automations-legend {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--k-space-3);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  font-size: var(--k-text-sm);
-  color: var(--k-text-muted);
-}
-
-.automations-legend__item {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--k-space-1);
-}
-
-.automations-strip {
-  display: inline-flex;
-  gap: var(--k-space-1);
-}
-
-/* Shape carries the outcome as well as colour: filled, filled with a dot,
-   an outline, and a dashed outline. */
-.automations-strip__cell {
-  position: relative;
-  display: inline-block;
-  width: 12px;
-  height: 16px;
-  flex: 0 0 auto;
-  border-radius: 2px;
-  box-sizing: border-box;
-}
-
-.automations-strip__cell--worked {
-  background: var(--k-positive);
-}
-
-.automations-strip__cell--failed {
-  background: var(--k-negative);
-}
-
-.automations-strip__cell--failed::after {
-  content: "";
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  width: 4px;
-  height: 4px;
-  margin: -2px 0 0 -2px;
-  border-radius: 50%;
-  background: var(--k-panel);
-}
-
-.automations-strip__cell--skipped {
-  border: 1.5px solid var(--k-text-muted);
-}
-
-.automations-strip__cell--unknown {
-  border: 1.5px dashed var(--k-text-muted);
 }
 
 /* ── Rows ── */
@@ -226,10 +191,12 @@
    status in it: a word ("Active") fits the 6rem floor, and an outcome chip
    with its action ("Couldn't confirm · Check") gets the room it needs instead
    of running under the ⋯ track beside it. Every row's status starts at the
-   same edge; the main column gives up the difference. */
+   same edge. "Weekdays at 8:00 AM, Los Angeles time" fits its track on one
+   line, in a wider font too. Where room is short, the schedule and the runs give up the difference first, and a
+   name keeps room for its words. */
 .automations-list {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(12rem, 16rem) minmax(
+  grid-template-columns: minmax(14rem, 1fr) minmax(12rem, 21rem) minmax(
       11rem,
       14rem
     ) minmax(6rem, max-content) auto;
@@ -245,10 +212,15 @@
   grid-template-columns: subgrid;
   grid-template-areas:
     "main when runs status menu"
+    "main when runs status menu"
     "detail detail detail detail detail";
-  align-items: center;
+  /* What is left over goes under the second line, never between the two. */
+  grid-template-rows: auto 1fr;
+  align-items: start;
   column-gap: var(--k-space-4);
-  padding: var(--k-space-3) var(--k-space-4);
+  /* The section card already insets the list, so a row adds no side padding
+     and its name starts under the heading. */
+  padding: var(--k-space-3) 0;
   border-top: 1px solid var(--k-line);
 }
 
@@ -256,14 +228,30 @@
   border-top: none;
 }
 
-.automations-row__main {
-  grid-area: main;
+/* The name, the schedule, the squares and the status stand on one line, and the
+   details, the next run and the last run on the line below. The row owns both
+   lines, so they stay together when a name or a schedule wraps. */
+.automations-row__main,
+.automations-row__when,
+.automations-row__runs {
+  display: grid;
+  grid-template-rows: subgrid;
+  align-items: start;
+  row-gap: var(--k-space-1);
   min-width: 0;
 }
 
+.automations-row__runs > .automations-strip {
+  align-items: center;
+  min-height: 1lh;
+}
+
+.automations-row__main {
+  grid-area: main;
+}
+
 .automations-row__name {
-  min-height: 44px;
-  min-width: 44px;
+  position: relative;
   display: block;
   max-width: 100%;
   padding: 0;
@@ -278,6 +266,16 @@
   cursor: pointer;
 }
 
+/* A finger gets 44px around the name without the row being drawn that tall. */
+.automations-row__name::after {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  top: 50%;
+  height: max(100%, 44px);
+  transform: translateY(-50%);
+}
+
 .automations-row__name:hover {
   text-decoration: underline;
 }
@@ -286,7 +284,7 @@
   display: flex;
   flex-wrap: wrap;
   gap: var(--k-space-1) var(--k-space-3);
-  margin: var(--k-space-1) 0 0;
+  margin: 0;
   color: var(--k-text-muted);
   font-size: var(--k-text-sm);
 }
@@ -305,10 +303,6 @@
 
 .automations-row__when {
   grid-area: when;
-  display: flex;
-  flex-direction: column;
-  gap: var(--k-space-1);
-  min-width: 0;
 }
 
 .automations-row__muted {
@@ -318,15 +312,13 @@
 
 .automations-row__runs {
   grid-area: runs;
-  display: flex;
-  flex-direction: column;
-  gap: var(--k-space-1);
-  min-width: 0;
 }
 
 .automations-row__no-runs {
   color: var(--k-text-muted);
   font-size: var(--k-text-sm);
+  /* The row's own line, not the smaller text's. */
+  line-height: 1lh;
 }
 
 .automations-row__last-outcome {
@@ -354,12 +346,22 @@
   background: transparent;
 }
 
+/* As wide as the dot in the other rows, so every status word starts at the
+   same edge. */
+.automations-row__status > .live-status-glyph {
+  margin-inline: -4px;
+  color: var(--st-accent);
+  /* It stands in the 44px a finger has for the name above it on a phone. */
+  pointer-events: none;
+}
+
 .automations-row__status--running .automations-row__status-dot {
   background: var(--k-active);
 }
 
 .automations-row__menu {
   grid-area: menu;
+  align-self: center;
 }
 
 .automations-row__detail {
@@ -384,18 +386,12 @@
 
 /* ── Empty page ── */
 
-.automations-empty {
-  display: flex;
-  flex-direction: column;
-  gap: var(--k-space-5);
-}
-
 .automations-empty__intro {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   align-items: center;
   gap: var(--k-space-5);
-  padding: var(--k-space-5);
+  padding: var(--st-card-pad);
   border: 1px solid var(--k-line);
   border-radius: var(--k-radius-md);
   background: var(--k-panel);
@@ -500,11 +496,17 @@
   flex: 0 0 auto;
 }
 
-/* ── Phone ── */
+/* ── Narrow: a phone, or a page beside a panel ── */
 
-@media (max-width: 768px), (max-height: 540px) and (pointer: coarse) {
+/* Under this width the row's columns leave its name no room, and a day of the
+   week no room for a name. */
+@container automations (max-width: 58rem) {
   .automations-week {
     display: none;
+  }
+
+  .automations-week__none {
+    min-height: 44px;
   }
 
   .automations-next-up {
@@ -519,33 +521,49 @@
     display: inline;
   }
 
-  /* The section card already insets the list; a row adds no side padding. */
+  /* The state stands right under the name, on every row at the same place. */
   .automations-row {
-    grid-template-columns: minmax(0, 1fr) auto auto;
+    grid-template-columns: minmax(0, 1fr) auto;
     grid-template-areas:
-      "main main menu"
-      "when when menu"
-      "runs status menu"
-      "detail detail detail";
+      "name menu"
+      "status menu"
+      "who menu"
+      "when menu"
+      "runs menu"
+      "detail detail";
+    grid-template-rows: none;
     row-gap: var(--k-space-1);
-    padding: var(--k-space-3) 0;
   }
 
-  /* An outcome chip and its action take a line of their own under the runs,
-     so the runs' words ("Last run failed") keep the row's width and never
-     wrap word by word beside it. */
-  .automations-row--outcome {
-    grid-template-areas:
-      "main main menu"
-      "when when menu"
-      "runs runs menu"
-      "status status menu"
-      "detail detail detail";
+  .automations-row__main {
+    display: contents;
   }
 
-  .automations-row--outcome .automations-row__status {
+  .automations-row__name {
+    grid-area: name;
     justify-self: start;
-    padding-left: 0;
+  }
+
+  .automations-row__who {
+    grid-area: who;
+  }
+
+  /* In front of the 44px a finger has for the name above it: an outcome's own
+     button stays whole. */
+  .automations-row__status:has(.write-outcome) {
+    position: relative;
+  }
+
+  .automations-row__status {
+    justify-self: start;
+  }
+
+  /* The last run in words stands beside its squares while there is room. */
+  .automations-row__runs {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    column-gap: var(--k-space-3);
   }
 
   .automations-row__menu {
@@ -560,32 +578,19 @@
     font-size: var(--k-text-sm);
   }
 
-  .automations-row__when > .automations-row__muted::before {
-    content: " · ";
+  /* Each on its own line: together they broke after "Next:". */
+  .automations-row__when > span {
+    display: block;
   }
 
-  .automations-row__runs {
-    flex-direction: row;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--k-space-1) var(--k-space-3);
-    min-width: 0;
-  }
-
-  /* Twelve squares fit beside the status at 390px, and wrap rather than
-     run into it on anything narrower. */
   .automations-strip {
     flex-wrap: wrap;
     gap: var(--k-space-1);
   }
 
-  .automations-strip__cell {
+  .automations-strip > .automations-strip__cell {
     width: 9px;
     height: 14px;
-  }
-
-  .automations-row__status {
-    padding-left: var(--k-space-2);
   }
 
   /* The section body's padding is the inset above the first row; the row's
@@ -606,11 +611,6 @@
     display: inline;
   }
 
-  .automations-row__name {
-    min-height: 44px;
-    text-align: left;
-  }
-
   .automations-row__menu .action-overflow__trigger {
     width: 44px;
     height: 44px;
@@ -628,6 +628,10 @@
 
 .automations-row__status--done .automations-row__status-dot {
   background: var(--k-text-muted);
+}
+
+.automations-row__status--interrupted .automations-row__status-dot {
+  background: var(--k-caution);
 }
 
 .automations-row__status--missed .automations-row__status-dot {

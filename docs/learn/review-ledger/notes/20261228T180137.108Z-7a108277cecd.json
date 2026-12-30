@@ -1,0 +1,7 @@
+{
+  "revision": "5a956f4ee5b35ed3187099e7d8c89fc5f299ac01",
+
+  "notes": [
+    {"path":"docs/guides/connections.md","note":"Read the change in DevicePairingPanel.test.tsx against the paragraph on Request access: the command shown for a refused approval now names the access it keeps, because the two elevated permissions are left out unless ticked. The page says the same and needs no change.","inputs":["docs/guides/connections.md","packages/connect/src/__tests__/DevicePairingPanel.test.tsx"]}
+  ]
+}

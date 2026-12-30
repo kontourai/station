@@ -25,7 +25,9 @@ export interface DistributionProfile {
 
 /** Select a built-in profile or provide an organization-owned inline profile. */
 export type DistributionProfileSelection =
-  'standard' | 'minimal' | DistributionProfile;
+  | 'standard'
+  | 'minimal'
+  | DistributionProfile;
 
 /**
  * Sources are intentionally declarative. In particular, a remote source being

@@ -39,7 +39,11 @@
  */
 
 type BedrockRegionSource =
-  'agent' | 'connection' | 'config' | 'env' | 'default';
+  | 'agent'
+  | 'connection'
+  | 'config'
+  | 'env'
+  | 'default';
 
 interface BedrockRegionResolution {
   region: string;

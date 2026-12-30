@@ -18,7 +18,7 @@ import { registerBasisTools } from './station-control-basis-tools.js';
 import { registerBoardTools } from './station-control-board-tools.js';
 import { registerCatalogTools } from './station-control-catalog-tools.js';
 import { registerComputerTools } from './station-control-computer-tools.js';
-import { registerDeclarePullRequestTools } from './station-control-declare-pull-request-tools.js';
+import { registerDeclareTools } from './station-control-declare-tools.js';
 import { registerDeviceTools } from './station-control-device-tools.js';
 import {
   STATION_CONTROL_DISCOVERY_TOOL_NAMES,
@@ -43,6 +43,7 @@ import {
 import { registerProjectActivityTools } from './station-control-project-activity-tools.js';
 import { registerProjectLibraryTools } from './station-control-project-library-tools.js';
 import { registerProjectMemoryTools } from './station-control-project-memory-tools.js';
+import { registerReactiveWatchTools } from './station-control-reactive-watch-tools.js';
 import { registerReviewGuideTools } from './station-control-review-guide-tools.js';
 import { registerScheduleTools } from './station-control-schedule-tools.js';
 import { registerSessionInventoryTools } from './station-control-session-inventory-tools.js';
@@ -472,7 +473,8 @@ export function createSelectedStationControlMcpServer(
   // #4470: the Station Assistant's troubleshooting playbook and report draft.
   registerTroubleshootTools(registry);
   registerStorageTools(registry);
-  registerDeclarePullRequestTools(registry);
+  registerDeclareTools(registry);
+  registerReactiveWatchTools(registry);
   // Epic #4003: the caller's own Task brief.
   registerTaskBriefTools(registry);
   // #5067: the caller's own Project Library.

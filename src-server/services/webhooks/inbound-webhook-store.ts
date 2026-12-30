@@ -310,7 +310,8 @@ export class InboundWebhookReplayStore implements ReplayLedger {
  * after Telltale accepted a request: a start the token's grants forbid.
  */
 export type InboundWebhookAuditReason =
-  WebhookRefusalReason | 'forbidden_start';
+  | WebhookRefusalReason
+  | 'forbidden_start';
 
 /**
  * Review M2/M3: two outcomes beyond a single-request refusal reason.
@@ -321,7 +322,9 @@ export type InboundWebhookAuditReason =
  * aggregates them and writes through the audit binding.
  */
 type InboundWebhookAuditOutcome =
-  InboundWebhookAuditReason | 'accepted' | 'unauthenticated_flood';
+  | InboundWebhookAuditReason
+  | 'accepted'
+  | 'unauthenticated_flood';
 
 type AuditEntry = {
   at: string;

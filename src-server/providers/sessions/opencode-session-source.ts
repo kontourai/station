@@ -155,7 +155,8 @@ interface OpenCodeUsage {
  * the other layout is never reinterpreted.
  */
 type CursorPosition =
-  { time: number; id: string } | { seq: number; id: string };
+  | { time: number; id: string }
+  | { seq: number; id: string };
 
 interface OpenCodeCursorState extends Record<string, unknown> {
   version: 1;

@@ -8,7 +8,7 @@
  *
  * THE DEFECT THIS PINS, found in review after it had shipped once:
  * `ProjectSidebarViewRows` renders the menu behind a `LazyBoundary` and passes
- * `unavailable={() => null}`, which discards the boundary's own `onRetry` — an
+ * `unavailable={() => null}`, which discards the boundary's own Retry — an
  * error card with two buttons planted in a 240px rail is a worse answer for a
  * menu than no menu, and nothing in the rail could dismiss it. That leaves the
  * boundary's `attempt` frozen, and re-opening does not unmount it either:

@@ -91,6 +91,7 @@ import {
   sealTree,
   versionPaths,
 } from './install.js';
+import { admitDataRemoval, assertPlaceForNewHome } from './whose-folder.js';
 
 const CURRENT_NEXT = 'current.next';
 
@@ -836,10 +837,37 @@ function onPath(env: InstallerEnv, directory: string): boolean {
     );
 }
 
+/**
+ * Whether Station's service launcher runs from this installation, whatever data
+ * folder its service has. Stops when that can't be told.
+ */
+function serviceRunsFromHere(paths: Paths): boolean {
+  const { runtime } = serviceUpdatePaths(paths.installRoot);
+  const lock = join(runtime, 'service-state.lock');
+  if (!existsSync(lock)) return false;
+  const holder = readJsonOrUndefined(lock);
+  const pid = isObjectRecord(holder) ? holder.pid : undefined;
+  if (typeof pid !== 'number' || !Number.isInteger(pid) || pid < 1)
+    fail(
+      `can't tell whether a Station service runs from this installation: ${lock} can't be read or is damaged. Nothing was changed. If no Station service is running, delete that file and try again`,
+    );
+  return launcherIsRunning(runtime);
+}
+
+/** Its process doesn't tell which data folder it has, so nobody claims one. */
+const unknownLauncher = (paths: Paths) =>
+  `another Station launcher runs from this installation, and no service in ${paths.stationHome} belongs to it. Nothing was changed.`;
+
 /** install.sh's uninstall refusal: services first, then the install. */
 function refuseArchiveServices(paths: Paths): void {
   const services = archiveServicesOf(paths);
-  if (services.length === 0) return;
+  if (services.length === 0) {
+    if (serviceRunsFromHere(paths))
+      fail(
+        `${unknownLauncher(paths)} Stop it and try again. If it runs a service with another data folder, remove that first with: ${paths.launcher} service uninstall --instance=<name> --base=<its data folder>`,
+      );
+    return;
+  }
   fail(
     `Station service(s) ${services.map((service) => service.id).join(' ')} run this install; remove each first with: ${paths.launcher} service uninstall --instance=<name>. Nothing was changed`,
   );
@@ -894,6 +922,12 @@ export async function installArchive(context: Context): Promise<number> {
     );
   if (launcherState === 'unsettled')
     return refuseUnsettledUpdate(context, request, paths);
+  // The services above are those of this data folder. One with another folder
+  // keeps running from here unseen, and a second Station would start beside it.
+  if (services.length === 0 && serviceRunsFromHere(paths))
+    fail(
+      `${unknownLauncher(paths)} Stop it and try again. If it runs a service with another data folder, open that Station instead and choose Check for server updates in Settings > Advanced > System`,
+    );
   const active: string[] = [];
   const registered: string[] = [];
   const running = activeInstalledVersion(paths);
@@ -931,6 +965,7 @@ export async function installArchive(context: Context): Promise<number> {
     paths,
     'install',
     () => {
+      assertPlaceForNewHome(paths.stationHome);
       prepareOwnedInstallRoot(paths.installRoot, env);
       const home = prepareOwnedRoot(
         paths.stationHome,
@@ -1251,9 +1286,12 @@ export async function uninstallArchive(
         `Warning: ${paths.installRoot} is not restricted to your account (${trustProblem}); it is removed without running anything from it.`,
       );
   }
+  // Only what was there and admitted now is deleted at the end.
+  let stillAdmitted: (() => void) | undefined;
   if (purge && present(paths.stationHome)) {
     assertSafeRemoveTarget(paths.stationHome);
     assertOwnedRoot(paths.stationHome, DATA_ROOT_MARKER, DATA_ROOT_SIGNATURE);
+    stillAdmitted = admitDataRemoval(paths.stationHome);
   }
   refuseArchiveServices(paths);
   const active = activeInstalledVersion(paths);
@@ -1284,8 +1322,12 @@ export async function uninstallArchive(
     unlinkSync(paths.launcher);
   }
   if (present(paths.installRoot)) removeInstallRoot(paths.installRoot, env);
-  if (purge && present(paths.stationHome)) removeTree(paths.stationHome);
+  if (stillAdmitted && present(paths.stationHome)) {
+    stillAdmitted();
+    removeTree(paths.stationHome);
+  }
   io.out('Station uninstalled.');
-  if (!purge) io.out(`Data preserved at ${paths.stationHome}`);
+  if (!purge || (!stillAdmitted && present(paths.stationHome)))
+    io.out(`Data preserved at ${paths.stationHome}`);
   return 0;
 }

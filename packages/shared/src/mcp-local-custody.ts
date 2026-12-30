@@ -8,7 +8,11 @@ import {
 import type { ToolDef } from './types.js';
 
 export type MCPLocalPurpose =
-  'managed' | 'probe' | 'app' | 'oauth' | 'native-control';
+  | 'managed'
+  | 'probe'
+  | 'app'
+  | 'oauth'
+  | 'native-control';
 export interface MCPDefinitionAdmission {
   isCurrent(): boolean;
   enter(): void;

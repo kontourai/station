@@ -4,6 +4,7 @@
 
 import { StationHttpError } from '@kontourai/station-sdk/client';
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -17,6 +18,10 @@ import { installCodeViewViewport } from './helpers/code-view-viewport';
 beforeAll(installCodeViewViewport);
 
 let undrawnFiles: string[] = [];
+let undrawnReasons: Record<string, string> = {};
+let filesChanging = false;
+let unnamedFiles = 0;
+let readAt = 1;
 let diffQueryResult: {
   data?: string;
   isLoading: boolean;
@@ -65,8 +70,21 @@ vi.mock('../contexts/DeviceSettingsContext', () => ({
   }),
 }));
 
+vi.mock('../components/coding-layout/TrackedFolder', () => ({
+  TrackedFolder: () => 'Tracked from now on',
+}));
+const folder = vi.hoisted(() => ({ lastCommit: null as unknown }));
 vi.mock('@kontourai/station-sdk', () => ({
-  useCodingChangesQuery: () => ({ data: { undrawn: undrawnFiles } }),
+  useGitStatusQuery: () => ({ data: { isRepo: true, ...folder } }),
+  useCodingChangesQuery: () => ({
+    data: {
+      undrawn: undrawnFiles,
+      undrawnReasons,
+      unnamed: unnamedFiles,
+      changing: filesChanging,
+    },
+    dataUpdatedAt: readAt,
+  }),
   useCodingDiffQuery: () => ({
     ...diffQueryResult,
     refetch: () => {
@@ -99,12 +117,14 @@ vi.mock('../contexts/ApiBaseContext', () => ({
   useApiBase: () => ({ apiBase: 'http://localhost:0' }),
 }));
 
+import { ConfirmedPerson } from '../components/coding-layout/__tests__/confirmed-person';
 import {
   DiffPanel,
   LARGE_DIFF_COLLAPSE_THRESHOLD,
   ObservedDiffPanel,
 } from '../components/coding-layout/DiffPanel';
 import { parseDiffFiles } from '../components/coding-layout/diff-files';
+import { forgetKeptTexts } from '../components/coding-layout/kept-text';
 import { subscribeInteractiveWorkspacePerformanceMarks } from '../performance/interactive-workspace-performance-hooks';
 import { PaneHeadSlotsContext } from '../workspace-panes/PaneHeadSlots';
 
@@ -201,10 +221,13 @@ ${additions}
 
 afterEach(() => {
   cleanup();
+  forgetKeptTexts();
   refetchCalls = 0;
   deviceSettingCalls = [];
   diffQueryResult = { data: '', isLoading: false, error: null };
   undrawnFiles = [];
+  undrawnReasons = {};
+  filesChanging = false;
   commentsQueryData = [];
   createCommentCalls = [];
   deleteCommentCalls = [];
@@ -318,14 +341,110 @@ describe('DiffPanel', () => {
   });
 
   test('new files the patch leaves out are named, never read as no changes', () => {
-    undrawnFiles = ['.env.local', 'a', 'b', 'c', 'd', 'e'];
+    undrawnFiles = ['.env.local', 'b.png', 'c.png', 'film.mov'];
+    undrawnReasons = {
+      '.env.local': 'secret',
+      'b.png': 'full',
+      'c.png': 'full',
+      'film.mov': 'large',
+    };
     render(<DiffPanel projectSlug="p" workingDir="/tmp/repo" />);
     expect(
-      screen.getByText(
-        /^New but not shown here .*: \.env\.local, a, b, c, d and 1 more$/,
-      ),
+      screen.getByText('Not shown: .env.local, b.png and 2 more'),
     ).toBeTruthy();
     expect(screen.queryByText('No changes')).toBeNull();
+    expect(screen.queryByText('May hold a secret')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Details' }));
+    const why = (words: string) =>
+      screen.getByText(words).nextElementSibling?.textContent;
+    expect(why('May hold a secret')).toBe('.env.local');
+    expect(why('More than fits here')).toBe('b.png, c.png');
+    expect(why('Too large to show')).toBe('film.mov');
+  });
+
+  test('an older host says no reasons: the names alone', () => {
+    undrawnFiles = ['a.key'];
+    render(<DiffPanel projectSlug="p" workingDir="/tmp/repo" />);
+    expect(screen.getByText('Not shown: a.key')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Details' })).toBeNull();
+  });
+
+  test('while an agent writes: one quiet line, and it reads again until nothing changes', () => {
+    vi.useFakeTimers();
+    try {
+      filesChanging = true;
+      diffQueryResult = { data: '', isLoading: false, error: null };
+      const panel = () => <DiffPanel projectSlug="p" workingDir="/tmp/repo" />;
+      const { rerender, unmount } = render(panel());
+      expect(
+        screen.getByText(/^Files changed while Station was reading/),
+      ).toBeTruthy();
+      // An empty patch is no "No changes" then.
+      expect(screen.queryByText('No changes')).toBeNull();
+      expect(screen.queryByRole('alert')).toBeNull();
+      const before = refetchCalls;
+      const wait = () => act(() => vi.advanceTimersByTime(5_000));
+      wait();
+      expect(refetchCalls).toBe(before + 1);
+      // One answer, one look; the next answer brings the next.
+      wait();
+      expect(refetchCalls).toBe(before + 1);
+      readAt += 1;
+      rerender(panel());
+      wait();
+      expect(refetchCalls).toBe(before + 2);
+      readAt += 1;
+      filesChanging = false;
+      rerender(panel());
+      wait();
+      expect(refetchCalls).toBe(before + 2);
+      readAt += 1;
+      filesChanging = true;
+      rerender(panel());
+      unmount();
+      wait();
+      expect(refetchCalls).toBe(before + 2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  test('hidden, it does not read again until it is seen', () => {
+    vi.useFakeTimers();
+    let hidden = true;
+    vi.spyOn(document, 'visibilityState', 'get').mockImplementation(() =>
+      hidden ? 'hidden' : 'visible',
+    );
+    try {
+      filesChanging = true;
+      render(<DiffPanel projectSlug="p" workingDir="/tmp/repo" />);
+      const before = refetchCalls;
+      act(() => vi.advanceTimersByTime(60_000));
+      expect(refetchCalls).toBe(before);
+      hidden = false;
+      act(() => {
+        document.dispatchEvent(new Event('visibilitychange'));
+      });
+      act(() => vi.advanceTimersByTime(5_000));
+      expect(refetchCalls).toBe(before + 1);
+    } finally {
+      vi.restoreAllMocks();
+      vi.useRealTimers();
+    }
+  });
+
+  test('says how many files have a name nobody can read', () => {
+    unnamedFiles = 2;
+    try {
+      diffQueryResult = { data: '', isLoading: false, error: null };
+      render(<DiffPanel projectSlug="p" workingDir="/tmp/repo" />);
+      expect(
+        screen.getByText('2 files have names Station can’t show.'),
+      ).toBeTruthy();
+      expect(screen.queryByText('No changes')).toBeNull();
+    } finally {
+      unnamedFiles = 0;
+    }
   });
 
   test('a patch that cannot be drawn offers no Retry, which would meet the same limit', () => {
@@ -350,6 +469,17 @@ describe('DiffPanel', () => {
     render(<DiffPanel workingDir="/repo" projectSlug="project" />);
     expect(screen.getByText('Try again in a moment.')).toBeTruthy();
     expect(screen.queryByText('boom')).toBeNull();
+  });
+
+  test('right after tracking started it says what comes, not "No changes"', () => {
+    folder.lastCommit = { message: 'Starting point', author: 'Station' };
+    try {
+      diffQueryResult = { data: '', isLoading: false, error: null };
+      render(<DiffPanel workingDir="/w" projectSlug="acme" />);
+      expect(screen.getByText('Tracked from now on')).toBeTruthy();
+    } finally {
+      folder.lastCommit = null;
+    }
   });
 
   test('shows "No changes" for an empty patch', () => {
@@ -945,6 +1075,53 @@ describe('DiffPanel inline comments after first render (station#3159)', () => {
       expect(screen.getByRole('button', { name: 'Reply' })).toBeTruthy(),
     );
     expect(textarea.isConnected).toBe(false);
+  });
+
+  test('an unfinished comment waits at its line while the panel is away, for its own folder only', async () => {
+    diffQueryResult = { data: SAMPLE_PATCH, isLoading: false, error: null };
+    commentsQueryData = [
+      {
+        id: 'c1',
+        filePath: 'foo.ts',
+        side: 'additions',
+        lineNumber: 2,
+        body: 'Existing comment',
+        createdAt: new Date().toISOString(),
+      },
+    ];
+    const first = render(<DiffPanel workingDir="/repo" projectSlug="proj" />, {
+      wrapper: ConfirmedPerson,
+    });
+    fireEvent.click(await screen.findByRole('button', { name: 'Reply' }));
+    fireEvent.change(await screen.findByRole('textbox', { name: 'Comment' }), {
+      target: { value: 'Half a thought' },
+    });
+    first.unmount();
+
+    const copy = render(<DiffPanel workingDir="/copy" projectSlug="proj" />, {
+      wrapper: ConfirmedPerson,
+    });
+    await screen.findByRole('button', { name: 'Reply' });
+    expect(screen.queryByRole('textbox', { name: 'Comment' })).toBeNull();
+    copy.unmount();
+
+    render(<DiffPanel workingDir="/repo" projectSlug="proj" />, {
+      wrapper: ConfirmedPerson,
+    });
+    const field = await screen.findByRole<HTMLTextAreaElement>('textbox', {
+      name: 'Comment',
+    });
+    expect(field.value).toBe('Half a thought');
+    // Cancel is the person's own no: nothing comes back after it.
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Reply' }));
+    expect(
+      (
+        await screen.findByRole<HTMLTextAreaElement>('textbox', {
+          name: 'Comment',
+        })
+      ).value,
+    ).toBe('');
   });
 
   test('posting a comment closes the composer, and the synced comment renders once the query updates', async () => {

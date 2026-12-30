@@ -9,6 +9,7 @@ import {
   connectionStatusLabel,
   runtimeCatalogVisibleModels,
 } from '../../utils/execution';
+import { connectionMayStart, waitLabel } from '../../utils/readiness-wait';
 import {
   DefaultModelField,
   ProviderRegionField,
@@ -135,9 +136,11 @@ export function AgentEditorModelSection({
                 <option
                   key={connection.id}
                   value={connection.id}
-                  disabled={connection.status !== 'ready'}
+                  disabled={!connectionMayStart(connection)}
                 >
-                  {connection.name} — {connectionStatusLabel(connection.status)}
+                  {connection.name} —{' '}
+                  {waitLabel(connection) ??
+                    connectionStatusLabel(connection.status)}
                 </option>
               ))}
             </Select>
@@ -147,7 +150,7 @@ export function AgentEditorModelSection({
           </div>
 
           {modelConnectionOptions
-            .filter((connection) => connection.status !== 'ready')
+            .filter((connection) => !connectionMayStart(connection))
             .map((connection) => (
               <div
                 className="agent-editor__capability-banner"

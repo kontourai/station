@@ -1,6 +1,7 @@
 import type { AttentionItem } from '@kontourai/station-contracts/attention';
 import { requestInstanceKey } from '@kontourai/station-contracts/attention-request-instance';
 import { useNotificationsQuery, useQueryClient } from '@kontourai/station-sdk';
+import type { QueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useSyncExternalStore } from 'react';
 import {
   clearInboxReceipts,
@@ -13,6 +14,7 @@ import {
   inboxRequestRows,
 } from '../components/notifications/inbox-requests';
 import { useHostRequestAuthorityScope } from '../contexts/ApiBaseContext';
+import { isStationReadAccessRefusal } from '../lib/queryDefaults';
 import {
   needsYouAttentionTotal,
   suppressMirroredNotifications,
@@ -23,15 +25,43 @@ import {
   subscribeStreamConnectionState,
 } from './orchestration/streamConnectionState';
 import { useScopedAttention } from './useScopedAttention';
+import { useIsStationMember } from './useStationPolicyReadOnly';
 
 const emptySnapshot = () => emptyReceipts;
+
+/** As often as the requests are read, so both halves come back together. */
+const FAILED_READ_RETRY_MS = 10_000;
+
+/** Both halves of the Inbox, asked again. */
+export function readInboxAgain(
+  queryClient: QueryClient,
+  authority: ReturnType<typeof useHostRequestAuthorityScope>,
+) {
+  if (!authority?.isCurrent()) return;
+  const scope = [authority.apiBase, authority.authorityKey];
+  return Promise.all(
+    ['attention', 'notifications'].map((part) =>
+      queryClient.invalidateQueries({ queryKey: [part, ...scope] }),
+    ),
+  );
+}
 
 export function useAttentionInbox() {
   const authority = useHostRequestAuthorityScope();
   const current = authority?.isCurrent() ? authority : undefined;
+  // RD-7: the Station's activity feed is the owner's; a member's Inbox is
+  // their own mentions.
+  const member = useIsStationMember();
   const notificationsQuery = useNotificationsQuery(
     { inbox: true },
-    { enabled: !!current },
+    {
+      enabled: !!current && !member,
+      // Live events keep a good read fresh, but nothing repeats a failed one.
+      refetchIntervalForError: (error) =>
+        error && !isStationReadAccessRefusal(error)
+          ? FAILED_READ_RETRY_MS
+          : undefined,
+    },
     authority,
   );
   // General events aren't replayed. If the first read started before the
@@ -76,6 +106,8 @@ export function useAttentionInbox() {
   return {
     items,
     attentionQuery: {
+      dataUpdatedAt: query.dataUpdatedAt,
+      isError: query.isError,
       error: query.error,
       isLoading: query.isLoading,
       isFetching: query.isFetching,
@@ -96,19 +128,12 @@ export function useAttentionInbox() {
     notificationsComplete: !!stored && !notificationsQuery.error,
     loading: query.isLoading || notificationsQuery.isLoading,
     authority,
+    /** A Project member: the Station's queue and activity are not theirs. */
+    member,
     needsYouCount: needsYouAttentionTotal(attention),
     unavailableSources: attention?.unavailableSources ?? [],
     notifications,
-    retry: () => {
-      if (!authority?.isCurrent()) return;
-      const scope = [authority.apiBase, authority.authorityKey];
-      return Promise.all([
-        queryClient.invalidateQueries({ queryKey: ['attention', ...scope] }),
-        queryClient.invalidateQueries({
-          queryKey: ['notifications', ...scope],
-        }),
-      ]);
-    },
+    retry: () => readInboxAgain(queryClient, authority),
   };
 }
 

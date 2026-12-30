@@ -1,5 +1,6 @@
 import { describe, expect, test, vi } from 'vitest';
 import { cancelSharedDeviceCodeLogins } from '../../../services/connections/device-code-login.js';
+import { closeSharedGitHubSignIn } from '../../../services/projects/github-sign-in.js';
 import { startRuntimeHealthChecks } from '../runtime-health.js';
 import {
   registerConversationDeliveryShutdown,
@@ -8,6 +9,9 @@ import {
 
 vi.mock('../../../services/connections/device-code-login.js', () => ({
   cancelSharedDeviceCodeLogins: vi.fn(),
+}));
+vi.mock('../../../services/projects/github-sign-in.js', () => ({
+  closeSharedGitHubSignIn: vi.fn(),
 }));
 
 describe('shutdownRuntimeServices', () => {
@@ -516,6 +520,7 @@ describe('shutdownRuntimeServices and engine device-code logins', () => {
     // The mock is module-wide and every shutdown in this file calls it; count
     // only the shutdown this test performs.
     vi.mocked(cancelSharedDeviceCodeLogins).mockClear();
+    vi.mocked(closeSharedGitHubSignIn).mockClear();
 
     await shutdownRuntimeServices({
       logger: { info: vi.fn(), error: vi.fn(), warn: vi.fn() },
@@ -530,5 +535,6 @@ describe('shutdownRuntimeServices and engine device-code logins', () => {
     });
 
     expect(cancelSharedDeviceCodeLogins).toHaveBeenCalledOnce();
+    expect(closeSharedGitHubSignIn).toHaveBeenCalledOnce();
   });
 });

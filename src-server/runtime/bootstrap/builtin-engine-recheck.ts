@@ -20,22 +20,22 @@ interface CheckedEngineConnection {
 /**
  * Whether an engine that did not answer its check could still change which
  * engine runs the built-in Agent. While it could, nothing is adopted: naming
- * the engine that did answer would let a timeout choose for the person.
+ * the engine that did answer would let a timeout choose for the person. A
+ * choice already made waits for no answer; it stays, ready or not.
  */
 export function builtinEngineAwaitsCheck(
   explicitConnectionId: AppConfig['builtinAgentEngineConnectionId'],
   stationChatReady: boolean,
   connections: readonly CheckedEngineConnection[],
 ): boolean {
-  if (explicitConnectionId === null) return false;
-  const waiting = connections.filter(
-    (connection) => connection.enabled && connection.unverified,
-  );
-  if (explicitConnectionId !== undefined)
-    return waiting.some(({ id }) => id === explicitConnectionId);
-  if (stationChatReady) return false;
-  return waiting.some((connection) => {
-    if (!connection.capabilities.includes('agent-runtime')) return false;
+  if (explicitConnectionId !== undefined || stationChatReady) return false;
+  return connections.some((connection) => {
+    if (
+      !connection.enabled ||
+      !connection.unverified ||
+      !connection.capabilities.includes('agent-runtime')
+    )
+      return false;
     const matrix = resolveEngineCapabilityMatrix(connection.id, {
       type: connection.type,
       engineId: connection.engineId,
@@ -53,15 +53,21 @@ export function builtinEngineAwaitsCheck(
 const RECHECK_DELAYS_MS = [5_000, 15_000, 30_000, 60_000] as const;
 
 /**
- * Asks again, in the background, about an engine the built-in Agent is waiting
- * for, and reloads that Agent once it has an answer. So an engine that was
- * silent at startup is picked up without a restart.
+ * Finds the engine the built-in Agent runs on when nobody has chosen one, and
+ * reloads that Agent once it has an answer. Startup asks no engine: Station
+ * opens, `begin` looks for the first time, and an engine that stays silent is
+ * asked again later. So it is picked up without a restart.
  */
 export class BuiltinEngineRecheck {
   private wanted = false;
-  private running = false;
   private attempt = 0;
   private timer: NodeJS.Timeout | undefined;
+  private looking: Promise<void> | undefined;
+  private isOpen = false;
+  private open!: () => void;
+  private readonly opened = new Promise<void>((resolve) => {
+    this.open = resolve;
+  });
 
   constructor(
     private readonly deps: {
@@ -75,13 +81,30 @@ export class BuiltinEngineRecheck {
     },
   ) {}
 
+  /** Whether an engine may still be found, so today's one is a stopgap. */
+  get undecided(): boolean {
+    return this.wanted || this.looking !== undefined;
+  }
+
+  /** The Agents are published: a look may reload one from now on. */
+  begin(): void {
+    this.isOpen = true;
+    this.open();
+    if (this.wanted) void this.look();
+  }
+
   /** Every resolution of the binding reports whether it still waits. */
   update(awaitsCheck: boolean): void {
     this.wanted = awaitsCheck;
     if (!awaitsCheck) {
       this.attempt = 0;
       this.clear();
-    } else if (!this.running) this.schedule();
+    } else if (!this.looking) this.schedule();
+  }
+
+  /** Looks now, or joins the look that is running. Nothing to find: returns. */
+  async settle(): Promise<void> {
+    if (this.undecided) await this.look();
   }
 
   private clear(): void {
@@ -94,21 +117,31 @@ export class BuiltinEngineRecheck {
   }
 
   private schedule(): void {
-    if (this.timer || this.deps.stopped()) return;
+    if (this.timer || !this.isOpen || this.deps.stopped()) return;
     const delays = this.deps.delaysMs ?? RECHECK_DELAYS_MS;
     this.timer = setTimeout(
-      () => void this.run(),
+      () => {
+        this.attempt += 1;
+        void this.look();
+      },
       delays[Math.min(this.attempt, delays.length - 1)],
     );
     this.timer.unref?.();
     this.deps.timers().push(this.timer);
   }
 
-  private async run(): Promise<void> {
+  private look(): Promise<void> {
     this.clear();
+    this.looking ??= this.run().finally(() => {
+      this.looking = undefined;
+      if (this.wanted) this.schedule();
+    });
+    return this.looking;
+  }
+
+  private async run(): Promise<void> {
+    await this.opened;
     if (this.deps.stopped()) return;
-    this.running = true;
-    this.attempt += 1;
     try {
       if (!(await this.deps.awaitsCheck())) {
         this.wanted = false;
@@ -117,9 +150,6 @@ export class BuiltinEngineRecheck {
     } catch (error) {
       this.wanted = true;
       this.deps.onError(error);
-    } finally {
-      this.running = false;
-      if (this.wanted) this.schedule();
     }
   }
 }

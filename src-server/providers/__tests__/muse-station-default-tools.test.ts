@@ -11,6 +11,7 @@ import { writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { ProviderSessionStartInput } from '@kontourai/station-contracts/provider';
 import { afterEach, describe, expect, test, vi } from 'vitest';
+import { testUsesOwnerIds } from '../../__test-utils__/station-owner.js';
 import { trackTempDirs } from '../../__test-utils__/temp-dirs.js';
 import { builtinStationControlServerPath } from '../../runtime/bootstrap/station-control-runtime-env.js';
 import { __resetStationControlMcpTokensForTests } from '../../runtime/mcp/station-control-mcp-token.js';
@@ -31,6 +32,7 @@ import {
 } from './muse-serve-replay.js';
 import {
   DEFAULT_TOOLS,
+  PERSON_CHAT_OWNER,
   realStationToolsMint,
   STALE_REVIEWED_AGENT,
   STATION_CONTROL_URL,
@@ -42,6 +44,8 @@ import {
 
 const MUSE_SESSION = '00000000-0000-7000-8000-0000000000a1';
 const makeTempDir = trackTempDirs();
+// The chats these tests start are the Station owner's own.
+testUsesOwnerIds(PERSON_CHAT_OWNER);
 
 /** Muse Code 1.4.20's own stable schema export, as checked into the repo.
  * Each call returns a fresh copy, since tests edit what they get. */

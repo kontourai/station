@@ -9,6 +9,7 @@ import {
   type PreparedHtmlReply,
 } from '@kontourai/station-contracts/html-reply';
 import { z } from 'zod';
+import { isOpenedFileAt } from '../utils/opened-file.js';
 import { HtmlReplyRefusal } from './html-reply-errors.js';
 
 export const htmlReplyChoicesSchema = z
@@ -103,6 +104,10 @@ export async function prepareHtmlReply(
           (constants.O_NOFOLLOW ?? 0),
       );
       try {
+        if (!(await isOpenedFileAt(file, canonical)))
+          throw new HtmlReplyRefusal(
+            'HTML reply image changed while it was opened',
+          );
         const stat = await file.stat();
         if (!stat.isFile())
           throw new HtmlReplyRefusal('HTML reply image must be a regular file');

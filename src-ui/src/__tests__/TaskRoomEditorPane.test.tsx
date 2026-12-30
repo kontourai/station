@@ -100,6 +100,7 @@ vi.mock('../workspace-panes/ProjectTaskRoomContext', () => ({
 
 import { LazyTaskMarkdown } from '../components/LazyTaskMarkdown';
 import { navigationStore } from '../contexts/navigation-store';
+import { raiseAccessDoubt, settleAccessDoubt } from '../lib/accessDoubt';
 import {
   type InteractiveWorkspacePerformanceProductMark,
   subscribeInteractiveWorkspacePerformanceMarks,
@@ -117,8 +118,11 @@ function planned() {
   };
 }
 
+/** The editor's own line; its notice has a status region of its own. */
+const statusLine = () =>
+  document.querySelector<HTMLElement>('[id^="task-room-editor-status-"]')!;
 function editor() {
-  return screen.getByRole('textbox', { name: 'Task brief' });
+  return screen.getByRole('textbox', { name: 'Plan' });
 }
 
 /** Said only once Station's own quiet tries did not help. */
@@ -131,6 +135,7 @@ function changeDraft(value = 'local draft') {
 }
 
 beforeEach(() => {
+  settleAccessDoubt('');
   mocks.discovery.data = {
     kind: 'existing',
     capabilities: { documentRead: true, documentWrite: true },
@@ -180,12 +185,56 @@ describe('TaskRoomEditorPane', () => {
     expect(await screen.findByRole('heading', { name: 'Goal' })).toBeTruthy();
     expect(screen.queryByText(/shared plan/i)).toBeNull();
     expect(screen.queryByText(/Changes save automatically/)).toBeNull();
-    expect(screen.queryByRole('textbox', { name: 'Task brief' })).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Edit brief' }));
+    expect(screen.queryByRole('textbox', { name: 'Plan' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Edit plan' }));
     expect((editor() as HTMLTextAreaElement).value).toBe(
       mocks.document.data.text,
     );
     expect(screen.getByText('Changes save automatically.')).toBeTruthy();
+  });
+
+  test('the description stands in an empty plan, and only an edit makes it the plan', async () => {
+    mocks.document.data.text = '';
+    mocks.plan.mockResolvedValue(planned());
+    const { container } = render(
+      <TaskRoomEditorPane
+        taskId="task-1"
+        startInPreview
+        description="Sort the boats by length."
+      />,
+    );
+    await waitFor(() =>
+      expect(
+        container.querySelector('.task-room-brief-rendered')?.textContent,
+      ).toContain('Sort the boats by length.'),
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Edit plan' }));
+    const box = editor() as HTMLTextAreaElement;
+    expect(box.value).toBe('Sort the boats by length.');
+    fireEvent.blur(box);
+    fireEvent.click(screen.getByRole('button', { name: 'View plan' }));
+    await act(async () => {});
+    // Looking at it, or opening the editor, saves nothing.
+    expect(mocks.plan).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Edit plan' }));
+    fireEvent.change(editor(), {
+      target: { value: 'Sort the boats by draught.' },
+    });
+    fireEvent.blur(editor());
+    await waitFor(() =>
+      expect(mocks.plan).toHaveBeenCalledWith(
+        expect.objectContaining({ desiredText: 'Sort the boats by draught.' }),
+      ),
+    );
+  });
+
+  test('a description somebody emptied does not come back while they write', async () => {
+    mocks.document.data.text = '';
+    render(
+      <TaskRoomEditorPane taskId="task-1" description="Sort the boats." />,
+    );
+    fireEvent.change(editor(), { target: { value: '' } });
+    expect((editor() as HTMLTextAreaElement).value).toBe('');
   });
 
   test('a linked issue brief keeps images inert and editing preserves the exact source', async () => {
@@ -201,7 +250,7 @@ describe('TaskRoomEditorPane', () => {
     );
     expect((await screen.findByText('progress')).tagName).toBe('STRONG');
     expect(view.container.querySelector('img')).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Edit brief' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Edit plan' }));
     expect((editor() as HTMLTextAreaElement).value).toBe(source);
   });
 
@@ -209,14 +258,12 @@ describe('TaskRoomEditorPane', () => {
     const { rerender } = render(
       <TaskRoomEditorPane taskId="task-1" startInPreview />,
     );
-    fireEvent.click(screen.getByRole('button', { name: 'Edit brief' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Edit plan' }));
     expect(screen.getByText('Changes save automatically.')).toBeTruthy();
     mocks.discovery.data.capabilities.documentWrite = false;
     rerender(<TaskRoomEditorPane taskId="task-1" startInPreview />);
     expect((editor() as HTMLTextAreaElement).readOnly).toBe(true);
-    expect(screen.getByRole('status').textContent).toBe(
-      'This document is read-only.',
-    );
+    expect(statusLine().textContent).toBe('This plan is read-only.');
     expect(screen.queryByText(/Changes save automatically/)).toBeNull();
   });
 
@@ -236,19 +283,19 @@ describe('TaskRoomEditorPane', () => {
     mocks.batch.mockResolvedValue({ ...saved, kind: 'committed' });
     mocks.adoptCommitted.mockReturnValue(saved);
     render(<TaskRoomEditorPane taskId="task-1" startInPreview />);
-    fireEvent.click(screen.getByRole('button', { name: 'Edit brief' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Edit plan' }));
     changeDraft(saved.text);
 
     act(() => {
       fireEvent.blur(editor());
-      fireEvent.click(screen.getByRole('button', { name: 'View brief' }));
+      fireEvent.click(screen.getByRole('button', { name: 'View plan' }));
     });
     expect(mocks.plan).toHaveBeenCalledExactlyOnceWith(
       expect.objectContaining({ desiredText: saved.text }),
     );
     await act(async () => finishPlanning(planned()));
     expect(mocks.batch).toHaveBeenCalledOnce();
-    expect(screen.getByRole('status').textContent).toBe('Saved');
+    expect(statusLine().textContent).toBe('Saved');
   });
 
   test('autosaves without a Save gesture and retains typing during an in-flight commit', async () => {
@@ -388,13 +435,13 @@ describe('TaskRoomEditorPane', () => {
       label: 'gap',
       data: { kind: 'gap', floor: 'revision-stream' },
       isError: false,
-      status: 'The brief is out of date. Reload it before editing.',
+      status: 'The plan is out of date. Reload it before editing.',
     },
     {
       label: 'unavailable',
       data: { kind: 'unavailable' },
       isError: false,
-      status: 'The brief is unavailable. Editing is disabled.',
+      status: 'The plan is unavailable. Editing is disabled.',
     },
     {
       label: 'failed read',
@@ -404,7 +451,7 @@ describe('TaskRoomEditorPane', () => {
         text: 'older query text',
       },
       isError: true,
-      status: 'This brief is read-only until it refreshes.',
+      status: 'This plan is read-only until it refreshes.',
     },
   ])(
     'keeps stream text visible but revokes edit/save authority after $label query truth',
@@ -621,9 +668,7 @@ describe('TaskRoomEditorPane', () => {
     expect(mocks.plan).toHaveBeenCalledOnce();
     expect(unload.defaultPrevented).toBe(true);
     await waitFor(() => expect(mocks.batch).toHaveBeenCalledOnce());
-    await waitFor(() =>
-      expect(screen.getByRole('status').textContent).toBe('Saved'),
-    );
+    await waitFor(() => expect(statusLine().textContent).toBe('Saved'));
     const cleanUnload = new Event('beforeunload', { cancelable: true });
     fireEvent(window, cleanUnload);
     expect(cleanUnload.defaultPrevented).toBe(false);
@@ -660,13 +705,60 @@ describe('TaskRoomEditorPane', () => {
     }
   });
 
+  test('keeps the draft and saves nothing while it is open who is here', async () => {
+    mocks.plan.mockImplementationOnce(async () => {
+      raiseAccessDoubt();
+      throw Object.assign(new Error('Somebody else'), { status: 409 });
+    });
+    render(<TaskRoomEditorPane taskId="task-1" />);
+    changeDraft('for the brief');
+    await waitFor(() => expect(mocks.plan).toHaveBeenCalledOnce());
+    await act(() => new Promise((resolve) => setTimeout(resolve, 1_200)));
+    expect(mocks.plan).toHaveBeenCalledOnce();
+    expect((editor() as HTMLTextAreaElement).value).toBe('for the brief');
+    const saved = { revision: 'revision-2', text: 'for the brief' };
+    mocks.plan.mockResolvedValue(planned());
+    mocks.refetchAuthoritative.mockResolvedValue(mocks.document.data);
+    mocks.batch.mockResolvedValue({ kind: 'committed', ...saved });
+    mocks.adoptCommitted.mockReturnValue({ kind: 'snapshot', ...saved });
+    act(() => settleAccessDoubt(''));
+    await waitFor(() => expect(mocks.batch).toHaveBeenCalledOnce(), {
+      timeout: 3_000,
+    });
+  });
+
+  test('repeats an edit without an answer only once it is clear who is here', async () => {
+    mocks.plan.mockResolvedValue(planned());
+    mocks.batch.mockImplementationOnce(async () => {
+      raiseAccessDoubt();
+      throw Object.assign(new Error('Somebody else'), { status: 409 });
+    });
+    render(<TaskRoomEditorPane taskId="task-1" />);
+    changeDraft('for the brief');
+    await waitFor(() => expect(mocks.batch).toHaveBeenCalledOnce());
+    await act(() => new Promise((resolve) => setTimeout(resolve, 1_200)));
+    expect(mocks.batch).toHaveBeenCalledOnce();
+    expect((editor() as HTMLTextAreaElement).value).toBe('for the brief');
+    const saved = { revision: 'revision-2', text: 'for the brief' };
+    mocks.batch.mockResolvedValue({ kind: 'duplicate', ...saved });
+    mocks.refetchAuthoritative.mockResolvedValue({
+      kind: 'snapshot',
+      ...saved,
+    });
+    act(() => settleAccessDoubt(''));
+    await waitFor(() => expect(mocks.batch).toHaveBeenCalledTimes(2), {
+      timeout: 3_000,
+    });
+    expect(mocks.batch.mock.calls[1]).toEqual(mocks.batch.mock.calls[0]);
+  });
+
   test('settles unchanged without submitting and clears dirty state', async () => {
     mocks.plan.mockResolvedValue({ kind: 'unchanged' });
     render(<TaskRoomEditorPane taskId="task-1" />);
     changeDraft();
     fireEvent.blur(editor());
     expect(
-      await screen.findByText('Your draft matches the saved brief.'),
+      await screen.findByText('Your draft matches the saved plan.'),
     ).toBeTruthy();
     expect(mocks.batch).not.toHaveBeenCalled();
     expect(editor().getAttribute('value')).toBeNull();
@@ -687,7 +779,7 @@ describe('TaskRoomEditorPane', () => {
     expect((await screen.findByRole('alert')).textContent).toBe(
       'Room policy changed',
     );
-    expect(screen.getByRole('status').textContent).toContain(
+    expect(statusLine().textContent).toContain(
       'Your draft is retained for retry.',
     );
     expect((editor() as HTMLTextAreaElement).value).toBe('refused draft');
@@ -955,7 +1047,7 @@ describe('TaskRoomEditorPane', () => {
     fireEvent.blur(editor());
     await waitFor(() => expect(mocks.batch).toHaveBeenCalledTimes(1));
     expect((editor() as HTMLTextAreaElement).value).toBe('possibly saved');
-    expect(screen.getByText('Saving brief…')).toBeTruthy();
+    expect(screen.getByText('Saving plan…')).toBeTruthy();
     expect(screen.queryByRole('button', { name: /Retry|Reload/ })).toBeNull();
     await waitFor(
       () =>
@@ -983,7 +1075,7 @@ describe('TaskRoomEditorPane', () => {
       'Your last change isn’t saved yet. Keep this page open, Station keeps trying.',
     );
     // The line above keeps its place but no longer says a second thing.
-    expect(screen.getByText('Saving brief…').className).toContain('said-below');
+    expect(screen.getByText('Saving plan…').className).toContain('said-below');
     expect(screen.queryByRole('button', { name: /Retry/ })).toBeNull();
     expect((editor() as HTMLTextAreaElement).value).toBe('possibly saved');
     // It goes on trying without a press.
@@ -1164,7 +1256,7 @@ describe('TaskRoomEditorPane', () => {
     expect((editor() as HTMLTextAreaElement).value).toBe('terminal plan draft');
     expect(
       screen.getByText(
-        'You no longer have access to this Task. The document is read-only.',
+        'You no longer have access to this Task. The plan is read-only.',
       ),
     ).toBeTruthy();
   });
@@ -1301,11 +1393,11 @@ describe('TaskRoomEditorPane', () => {
   test.each([
     [
       'document-full',
-      'Not saved: this Task document is full, and deleting text does not make room. Your unsaved text is only in this editor.',
+      'Not saved: this plan is full, and deleting text does not make room. Your unsaved text is only in this editor.',
     ],
     [
       'evidence-ledger-full',
-      "Not saved: Station's revision history is full, so no Task document edits can be saved. Your unsaved text is only in this editor.",
+      "Not saved: Station's revision history is full, so no plan can be changed. Your unsaved text is only in this editor.",
     ],
   ])(
     'a %s refusal (#4007) says so plainly and offers no retry that cannot work',
@@ -1350,18 +1442,16 @@ describe('TaskRoomEditorPane', () => {
       capabilities: { documentRead: true, documentWrite: false },
     };
     const { rerender } = render(<TaskRoomEditorPane taskId="task-1" />);
-    expect(screen.getByText('This document is read-only.')).toBeTruthy();
+    expect(screen.getByText('This plan is read-only.')).toBeTruthy();
     expect((editor() as HTMLTextAreaElement).readOnly).toBe(true);
 
     mocks.document.isError = true;
     rerender(<TaskRoomEditorPane taskId="task-1" />);
-    expect(screen.getByRole('alert').textContent).toBe(
-      "Couldn't load the latest brief",
-    );
-    expect(screen.getByRole('status').textContent).toBe(
-      'This brief is read-only until it refreshes.',
-    );
-    fireEvent.click(screen.getByRole('button', { name: 'Reload brief' }));
+    expect(screen.getByText("Couldn't load the latest plan")).toBeTruthy();
+    expect(
+      screen.getByText('This plan is read-only until it refreshes.'),
+    ).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Reload plan' }));
     expect(mocks.document.refetch).toHaveBeenCalledOnce();
   });
 
@@ -1376,9 +1466,7 @@ describe('TaskRoomEditorPane', () => {
     mocks.document.data = read.data as never;
     mocks.document.isError = read.isError;
     render(<TaskRoomEditorPane taskId="task-1" startInPreview />);
-    expect(screen.getByRole('alert').textContent).toContain(
-      "Couldn't load the latest brief",
-    );
+    expect(screen.getByText("Couldn't load the latest plan")).toBeTruthy();
     expect(screen.queryByText(/Add a goal/)).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
     expect(mocks.document.refetch).toHaveBeenCalledOnce();
@@ -1389,7 +1477,7 @@ describe('TaskRoomEditorPane', () => {
     render(<TaskRoomEditorPane taskId="task-1" />);
     expect(
       screen.getByText(
-        'You no longer have access to this Task. The document is read-only.',
+        'You no longer have access to this Task. The plan is read-only.',
       ),
     ).toBeTruthy();
     expect((editor() as HTMLTextAreaElement).value).toBe('shared base');

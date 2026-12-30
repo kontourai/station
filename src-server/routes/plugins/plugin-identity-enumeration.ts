@@ -19,10 +19,12 @@
  * pass that test without somebody deleting a row, which is a visible act in a
  * diff rather than an omission nobody sees.
  */
+
 import { RESERVED_EVENT_SENTINEL_PLUGIN_NAMES } from '@kontourai/station-contracts/plugin-visibility';
 import type { PrincipalRef } from '@kontourai/station-contracts/principal';
 import { SERVER_EVENTS } from '@kontourai/station-contracts/runtime-events';
 import type { Context } from 'hono';
+import { isOperatorWithStanding } from '../../security/narrowed-operator-device.js';
 import {
   LOCAL_OPERATOR_PRINCIPAL_ID,
   PrincipalUnresolvedError,
@@ -62,7 +64,9 @@ import { errorMessage } from '../schemas/schemas.js';
  *   with an operator control instead.
  */
 export type PluginIdentityDisposition =
-  'projected' | 'projected-with-residual' | 'operator-only';
+  | 'projected'
+  | 'projected-with-residual'
+  | 'operator-only';
 
 export interface PluginIdentityRoute {
   method: 'GET' | 'POST';
@@ -337,7 +341,9 @@ export function operatorOnly(
           );
         }
         const caller = resolution.resolvePrincipal(c);
-        if (caller.id !== LOCAL_OPERATOR_PRINCIPAL_ID) {
+        // RD-1: a narrower-paired device of the operator resolves to the
+        // operator but lacks the operator's standing (no host shell).
+        if (!isOperatorWithStanding(c.req.raw, caller.id)) {
           throw new PluginOperatorOnlyError(what);
         }
       } catch (error) {

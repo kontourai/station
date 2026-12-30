@@ -1,0 +1,5 @@
+/* What follows an answer stands in the flow under its buttons, so a wrapped
+   sentence covers nothing below it. */
+.owner-answer-notice.attached-notice--line > .attached-notice__strip {
+  position: static;
+}

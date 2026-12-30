@@ -19,7 +19,8 @@ import type { PreviewData } from './types';
 
 /** The screen an install review can put in the sidebar as one Apps row. */
 export type SidebarTarget =
-  { kind: 'layout'; layoutSlug: string } | { kind: 'pane'; paneId: string };
+  | { kind: 'layout'; layoutSlug: string }
+  | { kind: 'pane'; paneId: string };
 
 /** Where the person chose to put the app, sent with the confirm. */
 export interface AppPlacement {
@@ -97,12 +98,10 @@ export function WhereItGoes({
   const target = previewOn ? sidebarTarget(preview, skips) : null;
   const layoutApps = usePluginLayoutAppsCapability(target?.kind === 'layout');
   const paneApps = usePluginPaneAppsCapability(target?.kind === 'pane');
-  const supported =
-    target?.kind === 'layout'
-      ? layoutApps.data === true
-      : target?.kind === 'pane'
-        ? paneApps.data === true
-        : false;
+  // Only Station's own "no" takes the sidebar away. Before it has answered, or
+  // when it couldn't, the choice stands.
+  const outdated =
+    (target?.kind === 'pane' ? paneApps : layoutApps).data === false;
   const offersProject =
     previewOn &&
     preview.components.some(
@@ -115,7 +114,7 @@ export function WhereItGoes({
     slug: string;
     name: string;
   } | null>(null);
-  const sidebar = supported && toSidebar ? target : null;
+  const sidebar = !outdated && toSidebar ? target : null;
   const project = offersProject ? chosenProject : null;
   const sidebarKey = sidebar
     ? sidebar.kind === 'layout'
@@ -135,7 +134,7 @@ export function WhereItGoes({
       <h4 id="install-preview-placement" className="plugins__preview-heading">
         Where it goes
       </h4>
-      {target && supported ? (
+      {target && !outdated ? (
         <Checkbox
           checked={toSidebar}
           disabled={disabled}

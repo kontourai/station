@@ -13,6 +13,7 @@ import { z } from 'zod';
 import { readJson } from '../../../__test-utils__/read-json.js';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { defaultCodexGlobalConfigDir } from '../../../providers/auth/codex-auth.js';
+import { shareKeychainRead } from '../../../providers/auth/shared-cli-probe.js';
 import {
   CODEX_DEVICE_CODE_STDOUT,
   CODEX_LOGIN_HELP_STDOUT,
@@ -23,7 +24,10 @@ import {
   deviceCodeLoginManager,
 } from '../../../services/connections/device-code-login.js';
 import { createEngineLoginCapabilityObserver } from '../../../services/connections/engine-login-capabilities.js';
-import { LoginAttemptRegistry } from '../../../services/connections/login-attempts.js';
+import {
+  LoginAttemptRegistry,
+  type SignInOutcome,
+} from '../../../services/connections/login-attempts.js';
 import {
   createAppHomeRoutes,
   credentialNamespaceName,
@@ -209,6 +213,29 @@ const post = async (
 };
 
 import { verifyEnrolment } from '../../../services/connections/credential-enrolment.js';
+
+test('what was read of a login is read again once its sign-in is done', async () => {
+  const service = connectionService({});
+  const app = createAppHomeRoutes({
+    connectionService: service as never,
+    isLoginReadCurrent: () => true,
+    mayLogin: () => true,
+    accountAuth: (async () => ({ state: 'unauthenticated' })) as never,
+  });
+  browserStart.mockResolvedValue({ status: 'pending' });
+  const started = await post(app, '/agent/claude/account-login');
+  expect(started.status).toBe(200);
+  const read = vi.fn(async () => 'unknown' as const);
+  const look = () => shareKeychainRead('the login', read);
+  // While the person signs in, a page looks and the Keychain stays closed.
+  await look();
+  await look();
+  expect(read).toHaveBeenCalledOnce();
+  const outcome = browserStart.mock.calls[0]!.at(-1) as SignInOutcome;
+  await outcome.onSignedIn();
+  await look();
+  expect(read).toHaveBeenCalledTimes(2);
+});
 
 describe('the default account’s status check is Station’s own, not the connection’s', () => {
   // What an operate-only connection edit can write: an overlay with a PATH of

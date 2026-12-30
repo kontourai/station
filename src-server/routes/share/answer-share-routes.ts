@@ -60,9 +60,14 @@ export function createAnswerShareRoutes(
   service: AnswerShareService,
   options: {
     readAuthorityForRequest?: (request: Request) => SessionReadAuthority;
+    /**
+     * Whether the caller may change the chat. A share shows its words to
+     * people outside, so reading them isn't enough.
+     */
+    canChangeSession: (request: Request, sessionId: string) => boolean;
     /** #5869: a chat whose content stays in it is never shared by link. */
     automationChatHold?: Pick<AutomationChatHoldReader, 'forSession'>;
-  } = {},
+  } = { canChangeSession: () => true },
 ) {
   const app = new Hono();
 
@@ -116,8 +121,14 @@ export function createAnswerShareRoutes(
       // #5869: a held chat is not shared. Asked after the hosted refusal
       // and once the caller's own read found the answer, so it tells no one
       // about a chat they could not read.
-      const admit = () =>
-        options.automationChatHold?.forSession(body.sessionId)?.held !== true;
+      let mayChange = true;
+      const admit = () => {
+        mayChange = options.canChangeSession(c.req.raw, body.sessionId);
+        return (
+          mayChange &&
+          options.automationChatHold?.forSession(body.sessionId)?.held !== true
+        );
+      };
       const result = authority
         ? await service.mint(
             { ...body, ownerUserId: authority.userId },
@@ -125,7 +136,8 @@ export function createAnswerShareRoutes(
             admit,
           )
         : await service.mint(body, undefined, admit);
-      if ('error' in result && result.error === 'not-admitted')
+      // Without the right to change the chat, the answer is as good as missing.
+      if ('error' in result && result.error === 'not-admitted' && mayChange)
         return c.json(
           {
             success: false,

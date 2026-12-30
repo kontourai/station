@@ -1,0 +1,17 @@
+{
+  "revision": "44ddaea88d7ee8e9fd246ed6ac90378add78ed12",
+
+  "notes": [
+    {"path":"docs/adr/0018-sse-is-the-realtime-transport-because-resume-rides-last-event-id.md","note":"The list of paired chats on screen moved to streamQueryClientRegistry.ts. The budget paragraph speaks of the feed and its streams, which are as before.","inputs":["docs/adr/0018-sse-is-the-realtime-transport-because-resume-rides-last-event-id.md","src-ui/src/hooks/orchestration/ensureOrchestrationEventStream.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"relayedChatViews.ts is gone; its list lives in streamQueryClientRegistry.ts, in the same hooks/orchestration entry. The map names neither file.","inputs":["docs/architecture/module-map.md","src-ui/src/connections/__tests__/station-state-partitions.test.ts","src-ui/src/hooks/orchestration/ensureOrchestrationEventStream.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Read the reconnect and queue passages again: only the place of the list and the loading flag changed, not when a chat is followed or which phase it reports.","inputs":["docs/design/chat-composer.md","src-ui/src/hooks/orchestration/ensureOrchestrationEventStream.ts"]},
+
+    {"path":"docs/design/station-connection.md","note":"The paragraph on the relay feed holds: one stream for each chat on screen, loaded with the first relay. What is on screen is now said through streamQueryClientRegistry.ts; the partition test imports it from there.","inputs":["docs/design/station-connection.md","src-ui/src/connections/__tests__/station-state-partitions.test.ts","src-ui/src/hooks/orchestration/ensureOrchestrationEventStream.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"No payload or epoch rule changed; the stream owner only loads the relay feed behind a plain flag.","inputs":["docs/reference/contracts.md","src-ui/src/hooks/orchestration/ensureOrchestrationEventStream.ts"]},
+
+    {"path":"docs/user/concepts.md","note":"The page does not say how events arrive; moving the list changes nothing in it.","inputs":["docs/user/concepts.md","src-ui/src/hooks/orchestration/ensureOrchestrationEventStream.ts"]}
+  ]
+}

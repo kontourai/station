@@ -13,10 +13,9 @@ import {
   type ChatAttachmentInput,
   QUEUED_ATTACHMENT_UNAVAILABLE_CODE,
 } from '@kontourai/station-contracts/chat-attachment';
-import {
-  type ClientOrigin,
-  type ClientOriginSender,
-  UNKNOWN_CLIENT_ORIGIN,
+import type {
+  ClientOrigin,
+  ClientOriginSender,
 } from '@kontourai/station-contracts/client-origin';
 import type { ExecutionModelRequest } from '@kontourai/station-contracts/execution-target';
 import type { PrincipalRef } from '@kontourai/station-contracts/principal';
@@ -26,6 +25,7 @@ import type { ForegroundMessageContext } from '../../services/execution-target/e
 import type { StartOwnerAttribution } from '../../services/orchestration/session-owner-attribution.js';
 import { STATION_FRAMED_TURN_CLIENT_ORIGIN } from '../../services/orchestration/station-turn-handoff.js';
 import {
+  inboxEntryClientOrigin,
   inboxTurnDispatchOrigin,
   type SessionDispatchFacts,
   type ThreadInboxAttachment,
@@ -91,6 +91,8 @@ interface StartPortDeps {
    */
   sessionFacts?(sessionId: string): SessionDispatchFacts;
   continueAsRecordedActor: ContinueAsRecordedActor;
+  /** Whether an origin may use full access now (an edited entry's editors). */
+  mayUseFullAccess?(origin: ClientOrigin): boolean;
   /** Present on hosts that hold files with queued follow-ups. */
   readQueuedAttachment?: ReadQueuedAttachment;
 }
@@ -174,7 +176,8 @@ export function inboxPlacementStartPort(deps: StartPortDeps) {
         userId: payload.actor.userId,
         principal: payload.actor.principal,
         ownerAttribution: payload.actor.ownerAttribution,
-        clientOrigin: payload.clientOrigin ?? UNKNOWN_CLIENT_ORIGIN,
+        // RD-1: queued or scheduled work keeps the standing it was sent with.
+        clientOrigin: inboxEntryClientOrigin(payload, deps.mayUseFullAccess),
         ...(payload.authoredBy === 'person'
           ? { personAuthored: true as const }
           : {}),

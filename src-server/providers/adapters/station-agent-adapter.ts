@@ -10,13 +10,14 @@ import type {
   InputRequestResponse,
 } from '@kontourai/station-contracts/input-request';
 import {
-  MODEL_PROVIDER_AMBIGUOUS_CODE,
-  RELAY_PRE_EFFECT_REFUSAL_CODES,
+  isRelayPreEffectRefusalCode,
+  type RelayPreEffectRefusalCode,
 } from '@kontourai/station-contracts/model-provider-ambiguous';
 import {
   ENGINE_APPROVAL_DECISIONS,
   stripReservedOrchestrationMetadata,
 } from '@kontourai/station-contracts/provider';
+import { PROVIDER_FAILURE_KINDS } from '@kontourai/station-contracts/provider-failure';
 import type { ProviderRuntimeErrorEvent } from '@kontourai/station-contracts/runtime-events';
 import {
   type ApprovalStatus,
@@ -47,6 +48,7 @@ import {
   currentSkillExperienceContext,
   INTERNAL_TURN_CORRELATION_HEADER,
   issueAuthorizedTurnCorrelationHandoff,
+  type RelayAdmission,
 } from '../../runtime/conversation/authorized-turn-correlation.js';
 import {
   INTERNAL_NATIVE_WORKSPACE_HEADER,
@@ -84,6 +86,7 @@ import {
   stationServerScopeHeaders,
 } from '../../security/station-server-scope.js';
 import type { ApprovalRegistry } from '../../services/approvals/approval-registry.js';
+import { startDeadline } from '../../services/execution-target/start-deadline.js';
 import { derivedConversationTitle } from '../../services/orchestration/conversation-title.js';
 import type {
   EventBus,
@@ -117,6 +120,7 @@ import {
 import { effectiveModelMetadata } from '../llm/effective-model-metadata.js';
 import {
   MODEL_PROVIDER_CREDENTIALS_REJECTED,
+  MODEL_PROVIDER_STOPPED_ANSWERING,
   modelProviderFailureMessage,
   modelProviderHttpStatus,
 } from '../model-provider-failure.js';
@@ -192,6 +196,11 @@ interface StationAgentSessionRecord {
   tenantExecutionContext?: TenantExecutionContext;
   activeTurnId?: string;
   activeController?: AbortController;
+  pendingAdmission?: {
+    clientTurnId: string;
+    controller: AbortController;
+    gate: RelayAdmission;
+  };
   activeOrigin?: TurnOrigin;
   abortPublished?: boolean;
   pendingRequests: Map<
@@ -508,7 +517,9 @@ interface RelayRejectionReadOptions {
 export async function readChatRejectionReason(
   response: Response,
   options: RelayRejectionReadOptions = {},
-): Promise<{ reason: string; preEffectRefusal: boolean } | undefined> {
+): Promise<
+  { reason: string; preEffectRefusal?: RelayPreEffectRefusalCode } | undefined
+> {
   const body = response.body;
   if (!body || options.signal?.aborted) return undefined;
   const reader = body.getReader();
@@ -560,7 +571,9 @@ export async function readChatRejectionReason(
         body.success === false &&
         typeof body.error === 'string' &&
         body.failurePhase === 'refused' &&
-        RELAY_PRE_EFFECT_REFUSAL_CODES.some((code) => code === body.code);
+        isRelayPreEffectRefusalCode(body.code)
+          ? body.code
+          : undefined;
       return { reason: normalized, preEffectRefusal };
     }
   } catch {
@@ -812,7 +825,13 @@ export function mapStationAgentStreamEvent(options: {
       toolCallId,
       toolName: safeToolName(event),
       ...(purpose ? { purpose } : {}),
-      status: error ? 'error' : 'success',
+      // An MCP answer marked `isError` is a refusal or a failure the engine
+      // handed on, as the Claude and Codex adapters read it. Its text stays.
+      status:
+        error ||
+        (event.output as { isError?: unknown } | null)?.isError === true
+          ? 'error'
+          : 'success',
       ...(error
         ? { error, ...(policyDenied ? { policyDenied: true } : {}) }
         : {
@@ -912,17 +931,19 @@ export function mapStationAgentStreamEvent(options: {
       severity: 'error',
       message: inferredCredentials
         ? MODEL_PROVIDER_CREDENTIALS_REJECTED
-        : httpStatus === undefined
-          ? // The same text the route persists in its failed-turn marker
-            // (`outwardTurnFailureText`), so a reloaded chat's projected
-            // runtime error and marker de-duplicate to one card.
-            outwardTransportError('sse')
-          : modelProviderFailureMessage(
-              httpStatus,
-              event.failureKind === 'quota_exhausted'
-                ? 'quota_exhausted'
-                : undefined,
-            ),
+        : event.stoppedAnswering === true && httpStatus === undefined
+          ? MODEL_PROVIDER_STOPPED_ANSWERING
+          : httpStatus === undefined
+            ? // The same text the route persists in its failed-turn marker
+              // (`outwardTurnFailureText`), so a reloaded chat's projected
+              // runtime error and marker de-duplicate to one card.
+              outwardTransportError('sse')
+            : modelProviderFailureMessage(
+                httpStatus,
+                event.failureKind === 'quota_exhausted'
+                  ? 'quota_exhausted'
+                  : undefined,
+              ),
       code: 'station_agent_turn_failed',
       retriable: true,
       ...(httpStatus !== undefined ? { details: { httpStatus } } : {}),
@@ -1491,6 +1512,24 @@ export class StationAgentAdapter implements ProviderAdapterShape {
             },
       ),
     );
+    const startController = new AbortController();
+    const gate =
+      this.#runtimeLocalRelay && turnCorrelation
+        ? {
+            signal: startController.signal,
+            closed: false,
+            deadline: startDeadline(),
+          }
+        : undefined;
+    const admission =
+      gate && input.clientTurnId
+        ? {
+            clientTurnId: input.clientTurnId,
+            controller: startController,
+            gate,
+          }
+        : undefined;
+    record.pendingAdmission = admission;
     try {
       // One handoff carries every companion. The workspace and foreground
       // headers below reuse this same id, and the readers on the far side
@@ -1504,6 +1543,7 @@ export class StationAgentAdapter implements ProviderAdapterShape {
             nativeForeground,
             currentSkillExperienceContext(),
             currentMcpPromptOrigin(),
+            gate,
           )
         : undefined;
       // #2377 slice A: the relay is Station's own server code (the built-in
@@ -1641,8 +1681,10 @@ export class StationAgentAdapter implements ProviderAdapterShape {
           rejection?.preEffectRefusal &&
           !controller.signal.aborted
         ) {
+          const { preEffectRefusal } = rejection;
           throw new RelayedTurnRefusedError(
             turnRejectionMessage(rejection.reason),
+            preEffectRefusal,
             (settled) => {
               if (settled)
                 this.failTurn(
@@ -1651,7 +1693,7 @@ export class StationAgentAdapter implements ProviderAdapterShape {
                   controller,
                   origin,
                   rejection.reason,
-                  true,
+                  preEffectRefusal,
                 );
               else if (record.activeController === controller) {
                 finishNativeKnowledgeTurn(record.session.threadId, turnId);
@@ -1671,6 +1713,9 @@ export class StationAgentAdapter implements ProviderAdapterShape {
       if (!(error instanceof RelayedTurnRefusedError))
         this.failTurn(record, turnId, controller, origin, rejectionReason);
       throw error;
+    } finally {
+      if (record.pendingAdmission === admission)
+        record.pendingAdmission = undefined;
     }
 
     const consume = (onInvocation?: () => void) =>
@@ -1733,6 +1778,24 @@ export class StationAgentAdapter implements ProviderAdapterShape {
       turnId,
       resumeCursor: record.session.resumeCursor,
     };
+  }
+
+  cancelPendingAdmission(
+    threadId: string,
+    clientTurnId: string,
+    turnId?: string,
+  ): boolean {
+    const record = this.sessions.get(threadId);
+    const pending = record?.pendingAdmission;
+    if (
+      !pending ||
+      pending.gate.closed ||
+      pending.clientTurnId !== clientTurnId ||
+      (turnId !== undefined && turnId !== record?.activeTurnId)
+    )
+      return false;
+    pending.controller.abort();
+    return true;
   }
 
   async interruptTurn(threadId: string, turnId?: string) {
@@ -2200,7 +2263,7 @@ export class StationAgentAdapter implements ProviderAdapterShape {
     controller: AbortController,
     origin: TurnOrigin,
     reason?: string,
-    preEffectRefusal = false,
+    preEffectRefusal?: RelayPreEffectRefusalCode,
   ): void {
     if (
       controller?.signal.aborted ||
@@ -2209,6 +2272,9 @@ export class StationAgentAdapter implements ProviderAdapterShape {
     ) {
       return;
     }
+    const failure = preEffectRefusal
+      ? providerFailure(PROVIDER_FAILURE_KINDS[preEffectRefusal], 'refused')
+      : providerFailure('provider_error');
     this.publish({
       eventId: crypto.randomUUID(),
       provider: this.provider,
@@ -2217,15 +2283,11 @@ export class StationAgentAdapter implements ProviderAdapterShape {
       ...origin,
       createdAt: this.now().toISOString(),
       method: 'runtime.error',
-      ...(preEffectRefusal
-        ? providerFailure('model_unavailable', 'refused')
-        : providerFailure('provider_error')),
+      ...failure,
       severity: 'error',
       message: turnRejectionMessage(reason),
-      code: preEffectRefusal
-        ? MODEL_PROVIDER_AMBIGUOUS_CODE
-        : 'station_agent_turn_unavailable',
-      retriable: !preEffectRefusal,
+      code: preEffectRefusal ?? 'station_agent_turn_unavailable',
+      retriable: preEffectRefusal ? failure.retryable : true,
     } satisfies ProviderRuntimeErrorEvent);
     this.updateSession(record, 'error');
     this.publishState(record, 'running', 'errored');
@@ -2345,6 +2407,7 @@ export class StationAgentAdapter implements ProviderAdapterShape {
         resolvedStatus,
         turnId,
         origin,
+        approval.elicitation,
       );
       return;
     }
@@ -2396,6 +2459,7 @@ export class StationAgentAdapter implements ProviderAdapterShape {
         effectiveStatus,
         pending.turnId,
         pending.origin,
+        pending.elicitation,
       );
       return;
     }
@@ -2414,6 +2478,7 @@ export class StationAgentAdapter implements ProviderAdapterShape {
     status: ApprovalStatus,
     turnId: string,
     origin: TurnOrigin,
+    elicitation?: true,
   ): void {
     this.publish({
       eventId: crypto.randomUUID(),
@@ -2425,6 +2490,9 @@ export class StationAgentAdapter implements ProviderAdapterShape {
       method: 'request.resolved',
       requestId,
       status,
+      ...(elicitation && status === 'expired'
+        ? { response: { reason: 'mcp-form-hour-elapsed' } }
+        : {}),
       acknowledgement: this.metadata.approvalAcknowledgement,
     });
   }

@@ -9,6 +9,7 @@
 | [OperationalEventDelivery](#operationaleventdelivery) | Claim, settle, retry, and dead-letter one scope-filtered operational fact without duplicate effects. | `src-server/services/operational-events/operational-event-delivery.ts` |
 | [OperationalEventSubscriptions](#operationaleventsubscriptions) | Authorize declarative subscribers and isolate projected at-least-once delivery. | `src-server/services/operational-events/operational-event-subscriptions.ts` |
 | [SchedulerLedger and BuiltinScheduler](#schedulerledger-and-builtinscheduler) | Own scheduled-job state, occurrence receipts, and safe unattended execution. | `src-server/services/scheduling/scheduler-ledger.ts` |
+| [KeepAwake](#keepawake) | Hold off idle sleep while this Station runs work, and say so. | `src-server/services/power/keep-awake.ts` |
 | [IsolatedRepairController](#isolatedrepaircontroller) | Bind a canonical Task to immutable source, an isolated execution, exact operator review and one draft-publication grant. | `src-server/services/automation/repair-controller.ts` |
 | [AnalyticsSavedViews](#analyticssavedviews) | Persist principal-owned query definitions and render scoped private Insights without granting source access. | `src-server/analytics/saved-views.ts` |
 | [PrivateUsageStorage](#privateusagestorage) | Store canonical private pages and checkpoints atomically under an opaque storage capability; Core owns person/source authority. | `packages/telemetry-broker/src/private-usage-store.ts` |
@@ -24,6 +25,7 @@ defines the words.
 | Responsibility | Owner | Reading |
 | --- | --- | --- |
 | Knowledge storage, retrieval, and context | [KnowledgeService](../../../src-server/services/knowledge/knowledge-service.ts) | [Knowledge](../../guides/knowledge.md) |
+| Signed GitHub events and durable watches | [Webhook intake](../../../src-server/services/automation/github-webhook-intake.ts) and [watches](../../../src-server/services/automation/reactive-watch-service.ts) | [Webhook guide](../../guides/inbound-webhooks.md) and separate observations and actions previews |
 | Observe-only GitHub intake and delivery history | [GitHub poller](../../../src-server/services/automation/github-poll.ts) | [Automation preview](../../design/automations.md#observe-only-github-preview); no Task dispatch or model invocation |
 | Bounded GitHub Task actions | [Automation actions runtime](../../../src-server/runtime/automation-actions-runtime.ts) | [Bounded Task actions](../../design/automations.md#bounded-task-actions); separate preview and source grant, no automatic publication |
 | Isolated GitHub repair proposals and draft publication | [Isolated repair controller](../../../src-server/services/automation/repair-controller.ts) | [Operator setup/review/grants](../../guides/agent-efficiency.md#run-an-isolated-github-repair); separate execution, exact operator review and one publication grant, never automatic merge |
@@ -394,6 +396,37 @@ listener hearing the reply.
 cover correlation, ordering and recovery with fixtures. They are not a live
 provider, microphone, WebSocket deployment or physical-device qualification.
 
+## KeepAwake
+
+**Purpose.** [KeepAwake](../../../src-server/services/power/keep-awake.ts) keeps
+the Station computer from idling to sleep while this Station runs something. The
+server owns it, so the desktop app and a server started from the terminal behave
+the same and one Station never asks twice.
+
+**What counts.** Each source is a count read from memory every five seconds:
+`OrchestrationService.countWorkingSessions()` for chats and
+`SchedulerService.countRunning()` for scheduled runs. A turn that waits for a
+person, a turn an earlier process left unsettled and work on another Station
+don't count. A service with long jobs of its own adds them with
+`watch('jobs', () => count)`; the runtime routes get the instance as
+`context.keepAwake`.
+
+**The request.** [awake-hold](../../../src-server/services/power/awake-hold.ts)
+starts the system's own program and holds off idle sleep only. Each program ends
+with Station however Station ends: macOS watches the process, Linux and Windows
+wait on a pipe from it. The
+[process test](../../../src-server/services/power/__tests__/awake-hold.process.test.ts)
+kills the owner and checks the system's own list where an ordinary user can read
+it. A program that fails is started again after a growing pause.
+[battery](../../../src-server/services/power/battery.ts) reads the computer's own
+battery every 30 seconds while work runs; a computer that can't say counts as plugged
+in.
+
+**Start and stop.** The runtime starts it once the scheduler exists. An ordinary
+shutdown stops it first, and so does the cleanup after a failed start, before it
+stops the services whose work it counts. A second start in the same process
+builds its own, so no automation is counted twice.
+
 ## SchedulerLedger and BuiltinScheduler
 
 **Purpose.** The scheduler owns jobs and durable attempts independently of an
@@ -473,6 +506,11 @@ Starter Work uses `prepareStarterManualIntent` to bind one operation to an exact
 run before activation. Its durable index admits 100 identities without eviction,
 checks replay before capacity, and exposes activate/release only to the owner.
 Pre-invocation restart reclaims that run; possible invocation stays indeterminate.
+A run that a stop or a crash cut off is recorded as `interrupted` and is never
+started again. Once interrupted-turn recovery has finished, the scheduler reads
+the run's chat ([reader](../../../src-server/services/scheduling/interrupted-scheduled-runs.ts))
+at start, when a turn starts or ends and on its tick. While the turn that Continue
+started goes on, the run is running again; then it takes that turn's result. It reads only, and only while such a run exists.
 Recovery reads the stored Starter operation identity rather than reconstructing
 one from a newer UI definition.
 
@@ -483,6 +521,14 @@ principal through private async context. Omitted/legacy `default` selects the
 public `station` Agent; the adapter alone maps it to the private runtime key.
 The operator projection exposes the principal for standing-grant management,
 but creation/update does not accept caller-declared execution authority.
+
+**Who can run a job.** On a personal Station the built-in scheduler holds
+jobs that belong to somebody else or whose creator it cannot identify as
+the Station owner. The job stays on its schedule and `wontRun` says why
+it is held. The Station owner can take it over when no run is in progress.
+The ledger keeps its history and skips occurrences due before the takeover.
+A rule that posts to a chat also needs the Station owner's own chat. Station
+checks the current Session and every earlier Session with a recorded owner.
 
 **Project jobs and Project lifecycle (#5069, #5070).** A job with a
 `projectId` replaces the scheduled-turn adapter with
@@ -500,10 +546,13 @@ no override. Dispatch refuses a different engine if the binding changes.
 That Task and turn act as the job's `createdBy` exactly as recorded (#5126):
 the dispatch's `ownerUserId` and owner attribution and the queued turn's actor
 are the creator's, so the Session's station-control caller, Project role and
-scope follow from them. The run first checks that the creator holds `execute`
+scope follow from them. On a personal Station the runner checks that the
+creator is the Station owner. It also checks that the creator holds `execute`
 in the Project (`createProjectPrincipalPermission`, the dispatch scope's
 membership rule) and refuses before creating a Task otherwise; an ownerless
-Project job starts nothing and its view carries `ownerNeeded`.
+Project job starts nothing and its view carries `ownerNeeded`. A job created
+from a device paired with limited access records that standing
+(`createdBy.standing: 'narrowed'`), and its runs have no bound-operator reach.
 [Agent schedule composition](../../../src-server/runtime/routes/agent-schedule-composition.ts)
 supplies the Project existence and creator `execute` checks for creation,
 edits, enablement and manual runs. Disabling and deleting use the existing
@@ -546,7 +595,9 @@ non-retried `runtime.error` within a 30-minute deadline. Station's
 `session.stop-settled` closes the attempt as failed even when the engine
 acknowledges Stop without emitting a separate abort. When Station could not store
 the turn's ending (`turnObservationLost`) and no terminal follows it, the attempt
-settles `indeterminate` at once instead of waiting out the deadline. It holds a permit
+settles `indeterminate` at once instead of waiting out the deadline. When the
+engine exits after the turn started and nothing ended that turn, the attempt
+fails with the engine's last Session error as its reason. It holds a permit
 from its own pool (`maxConcurrentConversationHandoffs`) only until the turn is
 queued, never while it waits. A dedicated target's first run starts its
 conversation through the foreground execution seam; the ledger records the id
@@ -559,7 +610,10 @@ guard rule), and admits every edit, run, enable, disable or delete of a
 targeted job against its stored target the same way. A target refuses
 monitors and retries. The ledger records a targeted occurrence more than six
 hours late as missed (`skipped: 'late'`, with every passed-over occurrence in
-`missedCount`, stamped so the failure outbox skips it). Fatigue disables a
+`missedCount`, stamped so the failure outbox skips it). A run still in its
+chat's queue at its limit is withdrawn there and settled the same way
+(`skipped: 'chat-waiting'` or `'chat-busy'`); the inbox itself refuses one that
+an earlier process left behind (`scheduledRunPlacementRefusal`). Fatigue disables a
 job after five consecutive failed occurrences (retries of one occurrence count
 once; a re-enable resets the count) through `applyFatigue`, one transaction
 that disables the job and records its owed notification
@@ -569,8 +623,9 @@ shared (`reason`, each occurrence's newest attempt compared as recorded; none
 when they differed), and a pause stored before the column existed has none.
 The row also stores whether the paused runs each recorded a reason and the reasons differed (`reasons_differed`, null on an older pause). The list read derives `pausedItself` (with that `reason` and `reasonsDiffered`) from that record
 (newer than the job's last re-enable, so turning the job back on clears it) and `recentOutcomes`, the last 12
-finished occurrences counted the same way; the route withholds both with the
-other run-derived fields. Without an inbox (hosted) no runner is composed and a
+finished occurrences counted the same way. For a reader who may not open all of
+the job's runs, the route withholds `pausedItself` and gives the unreadable
+outcomes as `unknown`. Without an inbox (hosted) no runner is composed and a
 targeted run fails before invocation. See the
 [dispatch test](../../../src-server/services/scheduling/__tests__/scheduled-conversation-run-dispatch.test.ts)
 and [automation rule tests](../../../src-server/services/scheduling/__tests__/automation-targets.test.ts).
@@ -1180,10 +1235,9 @@ driven by `STATION_DAILY_FIELDS`, daily network keys, source parsing,
 publication cells, cursors and response shapes. It is shared with the
 [Cloudflare Worker receiver](../../../deploy/telemetry-worker/README.md), whose
 [SQLite Durable Object](../../../deploy/telemetry-worker/src/receiver.ts) stores
-the open day's salt, erases closed days' salts and contributor keys from live
-storage (Durable Object point-in-time recovery can still restore them for 30
-days; restoring is forbidden by policy), refuses arrivals for closed days,
-finalizes each day once, and adds an exact per-day insights view for its owner
+nothing that comes from a client address, coded or not, and therefore counts
+reports where the Node receiver counts networks. It refuses arrivals for closed
+days, finalizes each day once, and adds an exact per-day insights view for its owner
 dashboard.
 Each receiver keeps only its storage adapter. The Worker implements the Lite
 and public routes, not the Full-tier, private-usage or publisher routes.

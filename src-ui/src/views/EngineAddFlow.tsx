@@ -41,6 +41,7 @@ import {
   useACPPublicRegistrySource,
 } from '../hooks/useACPConnections';
 import { useDevicePresentation } from '../hooks/useDevicePresentation';
+import { computerName } from '../utils/computerName';
 import { connectionEngineId } from '../utils/execution';
 import { joinNames } from '../utils/joinNames';
 import {
@@ -198,7 +199,7 @@ function EngineAddCatalog({
     words: string;
     retry: () => void;
   } | null>(null);
-  const hostName = useDevicePresentation()?.hostName;
+  const hostName = computerName(useDevicePresentation());
   const requestScope = useHostRequestAuthorityScope();
   const saveNative = useAddNativeEngine({
     onSuccess: (saved) => {
@@ -435,12 +436,12 @@ function EngineAddCatalog({
                 control={
                   <Button
                     size="sm"
-                    aria-label={`Retry check ${connection.name}`}
+                    aria-label={`Connect again ${connection.name}`}
                     onClick={() =>
                       onChoose({ kind: 'recheck', connection, custom })
                     }
                   >
-                    Retry check
+                    Connect again
                   </Button>
                 }
               />

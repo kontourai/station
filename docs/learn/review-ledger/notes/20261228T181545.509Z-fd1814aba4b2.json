@@ -1,0 +1,23 @@
+{
+  "revision": "96aa8bfc22feb030730d70feae58c77be936b333",
+
+  "notes": [
+    {"path":"docs/design/ai-sdk-engine.md","note":"The fixed time zone entry in the capabilities answer is now named 'Time zone' instead of 'Timezone'. Searched the citing pages for that name and for the capabilities answer: none quotes it, and the API page's sentence about a timezone context hint still holds.","inputs":["src-server/routes/system/system-status-routes.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"The fixed time zone entry in the capabilities answer is now named 'Time zone' instead of 'Timezone'. Searched the citing pages for that name and for the capabilities answer: none quotes it, and the API page's sentence about a timezone context hint still holds.","inputs":["src-server/routes/system/system-status-routes.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"The fixed time zone entry in the capabilities answer is now named 'Time zone' instead of 'Timezone'. Searched the citing pages for that name and for the capabilities answer: none quotes it, and the API page's sentence about a timezone context hint still holds.","inputs":["src-server/routes/system/system-status-routes.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"The fixed time zone entry in the capabilities answer is now named 'Time zone' instead of 'Timezone'. Searched the citing pages for that name and for the capabilities answer: none quotes it, and the API page's sentence about a timezone context hint still holds.","inputs":["src-server/routes/system/system-status-routes.ts"]},
+
+    {"path":"docs/reference/api.md","note":"The fixed time zone entry in the capabilities answer is now named 'Time zone' instead of 'Timezone'. Searched the citing pages for that name and for the capabilities answer: none quotes it, and the API page's sentence about a timezone context hint still holds.","inputs":["src-server/routes/system/system-status-routes.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"The fixed time zone entry in the capabilities answer is now named 'Time zone' instead of 'Timezone'. Searched the citing pages for that name and for the capabilities answer: none quotes it, and the API page's sentence about a timezone context hint still holds.","inputs":["src-server/routes/system/system-status-routes.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"The fixed time zone entry in the capabilities answer is now named 'Time zone' instead of 'Timezone'. Searched the citing pages for that name and for the capabilities answer: none quotes it, and the API page's sentence about a timezone context hint still holds.","inputs":["src-server/routes/system/system-status-routes.ts"]},
+
+    {"path":"docs/reference/shared.md","note":"The fixed time zone entry in the capabilities answer is now named 'Time zone' instead of 'Timezone'. Searched the citing pages for that name and for the capabilities answer: none quotes it, and the API page's sentence about a timezone context hint still holds.","inputs":["src-server/routes/system/system-status-routes.ts"]},
+
+    {"path":"examples/self-configuring-agent/README.md","note":"The fixed time zone entry in the capabilities answer is now named 'Time zone' instead of 'Timezone'. Searched the citing pages for that name and for the capabilities answer: none quotes it, and the API page's sentence about a timezone context hint still holds.","inputs":["src-server/routes/system/system-status-routes.ts"]}
+  ]
+}

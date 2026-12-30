@@ -36,7 +36,8 @@ export const AUTHORITY_OBSERVATION_SCHEMA_VERSION =
 
 /** Closed principal echo: only the two identity fields, never contacts. */
 export interface AuthorityObservationPrincipal {
-  readonly kind: 'human' | 'tenant';
+  /** `station`: another Station acting through a delegation credential. */
+  readonly kind: 'human' | 'tenant' | 'station';
   readonly id: string;
 }
 
@@ -73,7 +74,9 @@ function isObservationPrincipal(
 ): value is AuthorityObservationPrincipal {
   if (!isObjectRecord(value)) return false;
   if (!hasOnlyKnownKeys(value, ['kind', 'id'])) return false;
-  if (value.kind !== 'human' && value.kind !== 'tenant') return false;
+  // The closed kinds an observation may name.
+  if (!(['human', 'tenant', 'station'] as unknown[]).includes(value.kind))
+    return false;
   if (typeof value.id !== 'string' || value.id.length === 0) return false;
   // Reuse the canonical permissive wire-shape check for the id grammar
   // (`isPrincipalRef`) instead of a hand-rolled pattern — the closed `kind`

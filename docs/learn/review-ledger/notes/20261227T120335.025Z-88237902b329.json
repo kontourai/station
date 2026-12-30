@@ -1,0 +1,11 @@
+{
+  "revision": "623f56508718004d4f4a926840fd9de878d2b8a9",
+
+  "notes": [
+    {"path":"docs/design/isolated-agent-runs.md","note":"The foreground caller test only gives four waits up to 10 seconds instead of 1; what it expects and the code it runs are unchanged. The page names this test for foreground metadata and says it doesn't stand for a live engine; both still hold.","inputs":["docs/design/isolated-agent-runs.md","src-server/services/execution-target/__tests__/execution-target-execution.test.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"The foreground caller test only gives four waits up to 10 seconds instead of 1; what it expects and the code it runs are unchanged. Read the part on sending while the agents are being read again: waiting, sending once, and the refusal after about 25 seconds are still what the test and the code do.","inputs":["docs/reference/session-api.md","src-server/services/execution-target/__tests__/execution-target-execution.test.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"The foreground caller test only gives four waits up to 10 seconds instead of 1; what it expects and the code it runs are unchanged. The page doesn't name this test, and no module or boundary moved.","inputs":["docs/architecture/module-map.md","src-server/services/execution-target/__tests__/execution-target-execution.test.ts"]}
+  ]
+}

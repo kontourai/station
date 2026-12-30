@@ -11,6 +11,8 @@ import { FileStorageAdapter } from '../../../../domain/file-storage-adapter.js';
 import { KnowledgeStoreProvider } from '../../../../knowledge-store/knowledge-store-provider.js';
 import { LanceDBProvider } from '../../../../providers/lancedb-provider.js';
 import { FeaturePreviewRegistry } from '../../../../services/feature-previews/feature-preview-registry.js';
+import type { FlowRunService } from '../../../../services/flow/flow-run-service.js';
+import type { FlowRunProject } from '../../../../services/flow/stopped-flow-runs.js';
 import { createApplicationSessionRuntime } from '../../../../services/identity/application-session-runtime.js';
 import { deploymentAccountPrincipal } from '../../../../services/identity/deployment-authentication-service.js';
 import { loadLocalAccounts } from '../../../../services/identity/local-account-runtime.js';
@@ -21,19 +23,33 @@ import { FileTreeService } from '../../../../services/projects/file-tree-service
 import { ProjectManifestStore } from '../../../../services/projects/project-manifest-store.js';
 import { createProjectMembershipRuntime } from '../../../../services/projects/project-membership-runtime.js';
 import { ProjectService } from '../../../../services/projects/project-service.js';
+import { stationShortNames } from '../../../../services/projects/project-short-names.js';
 import { TaskGraphService } from '../../../../services/projects/task-graph-service.js';
 import { EnvironmentSecurityService } from '../../../../services/ssh/environment-security-service.js';
 import * as gitProcess from '../../../../utils/git-exec.js';
 import { createLogger } from '../../../../utils/logger.js';
 import { configureRuntimeRoutes } from '../../runtime-routes.js';
 
+/** A test that needs the real Inbox composes it here, from the real options. */
+export const fixtureSupport: {
+  attention?: (
+    flowRunService: FlowRunService,
+    options: { flowRunProjects?: () => readonly FlowRunProject[] },
+  ) => unknown;
+} = {};
+
 vi.mock('../../runtime-route-support.js', () => {
   const stub = new Proxy({}, { get: () => () => undefined });
   return {
-    configureRuntimeSupportServices: () => ({
+    configureRuntimeSupportServices: (
+      _context: unknown,
+      flowRunService: FlowRunService,
+      options: Parameters<NonNullable<typeof fixtureSupport.attention>>[1],
+    ) => ({
       schedulerService: stub,
       notificationService: stub,
-      attentionProjection: stub,
+      attentionProjection:
+        fixtureSupport.attention?.(flowRunService, options) ?? stub,
       webPushService: stub,
       webPushEnabled: false,
     }),
@@ -60,6 +76,7 @@ const makeTempDir = trackTempDirs();
 const closers: Array<() => Promise<void> | void> = [];
 afterEach(async () => {
   for (const close of closers.splice(0).reverse()) await close();
+  fixtureSupport.attention = undefined;
   vi.unstubAllEnvs();
   vi.restoreAllMocks();
 });
@@ -101,7 +118,21 @@ export async function projectAuthorityFixture() {
   await git('init', '-b', 'main');
   const storage = new FileStorageAdapter(home);
   const manifests = new ProjectManifestStore(home, storage);
-  const projects = new ProjectService(storage, manifests);
+  /** What the choice of a short name put into the log. */
+  const reports: { message: string; meta: object }[] = [];
+  const projects = new ProjectService(
+    storage,
+    manifests,
+    undefined,
+    stationShortNames({
+      homeDir: home,
+      events: {
+        chatProjects: () => store.chatProjects(),
+      },
+      tasks: () => graph.listTasks(),
+      report: (message, meta) => reports.push({ message, meta }),
+    }),
+  );
   const membership = createProjectMembershipRuntime(home, stationId, storage);
   closers.push(() => membership.close());
   const accounts = await loadLocalAccounts(
@@ -125,7 +156,7 @@ export async function projectAuthorityFixture() {
   const graph = new TaskGraphService(home, {
     resolveProjectWorkspace: () => checkout,
   });
-  const app = new Hono();
+  let app = new Hono();
   const eventBus = new EventBus();
   // Its folder lies in this Station's home, so no other Station uses it.
   vi.stubEnv('STATION_HOME', home);
@@ -167,7 +198,11 @@ export async function projectAuthorityFixture() {
     scopedTerminals,
     // No chat is running. Left to the stub, the active-turn read answers a
     // proxy whose length is never 0, so Delete would wait on invented chats.
-    orchestrationService: deepStub({ listActiveTurnThreadIds: () => [] }),
+    orchestrationService: deepStub({
+      listActiveTurnThreadIds: () => [],
+      // Nor did one reach an engine: the stub's answer would count as yes.
+      mayHaveReachedEngine: () => false,
+    }),
     environmentSecurityService: security,
     eventBus,
     activeAgents: new Map(),
@@ -181,14 +216,26 @@ export async function projectAuthorityFixture() {
     monitoringEvents: [],
   });
   Reflect.set(context, 'buildRuntimeContext', () => context);
-  const runtime = configureRuntimeRoutes(
-    context as unknown as Parameters<typeof configureRuntimeRoutes>[0],
-  );
-  await runtime.kitLifecycleReady;
-  closers.push(async () => {
+  const compose = async () => {
+    const composed = configureRuntimeRoutes(
+      context as unknown as Parameters<typeof configureRuntimeRoutes>[0],
+    );
+    await composed.kitLifecycleReady;
+    return composed;
+  };
+  let runtime = await compose();
+  const closeRooms = async () => {
     await runtime.projectTaskRoomRuntime?.close();
     await runtime.projectRoomRuntime.close();
-  });
+  };
+  closers.push(closeRooms);
+  /** The routes and rooms once more over the same home, as after a stop. */
+  const restart = async () => {
+    await closeRooms();
+    app = new Hono();
+    Reflect.set(context, 'app', app);
+    runtime = await compose();
+  };
   const project = await projects.createProject({
     name: 'Review Project',
     slug: 'review-project',
@@ -331,7 +378,9 @@ export async function projectAuthorityFixture() {
       },
     });
   return {
+    restart,
     app,
+    store,
     membership,
     scope,
     security,
@@ -345,5 +394,7 @@ export async function projectAuthorityFixture() {
     featurePreviews,
     checkout,
     graph,
+    reports,
+    events: store,
   };
 }

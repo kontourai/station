@@ -15,6 +15,7 @@ import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ChatDockInboxPanel } from '../components/chat-dock/ChatDockInboxPanel';
 import type { ChatUIState } from '../contexts/active-chats-state';
+import { KeyboardShortcutsProvider } from '../contexts/KeyboardShortcutsContext';
 import { deviceSettingsStore } from '../lib/device-settings-store';
 import {
   buildActiveChatTaskItems,
@@ -97,19 +98,24 @@ function withQueryClient({ children }: { children: ReactNode }) {
 
 function renderInbox(items: ReturnType<typeof panelItems>) {
   return renderWithIsolatedConnections(
-    <ChatDockInboxPanel
-      items={items}
-      activeChatSessionId={undefined as never}
-      openChatSessionIds={[]}
-      onFocusChat={vi.fn()}
-      onOpenConversation={vi.fn()}
-      onOpenSession={vi.fn()}
-      onCloseChat={vi.fn()}
-      onOpenHistory={vi.fn()}
-      now={NOW}
-    />,
+    <KeyboardShortcutsProvider>
+      <ChatDockInboxPanel
+        items={items}
+        activeChatSessionId={undefined as never}
+        openChatSessionIds={[]}
+        onFocusChat={vi.fn()}
+        onOpenConversation={vi.fn()}
+        onOpenSession={vi.fn()}
+        onCloseChat={vi.fn()}
+        now={NOW}
+      />
+    </KeyboardShortcutsProvider>,
     { wrapper: withQueryClient },
   );
+}
+
+function earlierSection() {
+  return screen.getByRole('region', { name: /^Earlier/ });
 }
 
 describe('#2310 Drafts through the rendered dock inbox', () => {
@@ -118,21 +124,23 @@ describe('#2310 Drafts through the rendered dock inbox', () => {
     deviceSettingsStore.reloadFromStorage();
   });
 
-  it('keeps never-prompted and idle conversations together in Open with distinct status', () => {
+  it('files a never-prompted conversation under Not started and one with history under Earlier', () => {
     renderInbox(panelItems([SERVER_DRAFT, HISTORY]));
-    const open = screen.getByRole('region', { name: 'Idle' });
-    expect(within(open).getByText('Draft')).toBeTruthy();
-    expect(open.textContent).toContain('grok-build');
+    const notStarted = screen.getByRole('region', { name: /^Not started/ });
+    expect(within(notStarted).getByText('Draft')).toBeTruthy();
+    expect(notStarted.textContent).toContain('grok-build');
+    const earlier = earlierSection();
     // An engine-marked row names its agent in the marks' tooltip.
-    expect(
-      [...open.querySelectorAll('[data-testid="identity-marks"]')].some(
-        (marks) => marks.getAttribute('title')?.includes('claude-code'),
-      ),
-    ).toBe(true);
+    const names = (region: HTMLElement, agent: string) =>
+      [...region.querySelectorAll('[data-testid="identity-marks"]')].some(
+        (marks) => marks.getAttribute('title')?.includes(agent),
+      );
+    expect(names(earlier, 'claude-code')).toBe(true);
+    expect(names(notStarted, 'claude-code')).toBe(false);
     expect(screen.queryByRole('region', { name: 'Drafts' })).toBeNull();
   });
 
-  it('removes the Draft status after the first turn while keeping the conversation Open', () => {
+  it('takes the conversation out of Not started after its first turn', () => {
     const view = renderInbox(panelItems([SERVER_DRAFT, HISTORY]));
     expect(screen.getByText('Draft')).toBeTruthy();
     view.rerender(
@@ -144,16 +152,14 @@ describe('#2310 Drafts through the rendered dock inbox', () => {
         onOpenConversation={vi.fn()}
         onOpenSession={vi.fn()}
         onCloseChat={vi.fn()}
-        onOpenHistory={vi.fn()}
         now={NOW}
       />,
     );
     expect(
       screen.queryByText('Draft', { selector: '.inbox-row__word' }),
     ).toBeNull();
-    expect(screen.getByRole('region', { name: 'Idle' }).textContent).toContain(
-      'grok-build',
-    );
+    expect(screen.queryByRole('region', { name: /^Not started/ })).toBeNull();
+    expect(earlierSection().textContent).toContain('grok-build');
   });
 
   it('AC2 sending device: first turn completed locally, sessions cache NOT refetched, row is not a Draft', () => {
@@ -181,8 +187,9 @@ describe('#2310 Drafts through the rendered dock inbox', () => {
     expect(
       screen.queryByText('Draft', { selector: '.inbox-row__word' }),
     ).toBeNull();
-    expect(screen.getByRole('region', { name: 'Idle' }).textContent).toContain(
-      'grok-build',
-    );
+    expect(screen.queryByRole('region', { name: /^Not started/ })).toBeNull();
+    expect(
+      screen.getByRole('region', { name: /^Just finished/ }).textContent,
+    ).toContain('grok-build');
   });
 });

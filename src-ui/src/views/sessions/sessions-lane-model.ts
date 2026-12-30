@@ -32,7 +32,11 @@ import { type WorkStatus, workStatus } from '../home/work-status';
  * presentation.
  */
 export type SessionLaneId =
-  'external' | LiveLaneId | 'recentlyFinished' | 'drafts' | 'earlier';
+  | 'external'
+  | LiveLaneId
+  | 'recentlyFinished'
+  | 'drafts'
+  | 'earlier';
 
 /**
  * Reading order: what is blocked on you, what is moving, what is idle, what

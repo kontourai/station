@@ -602,10 +602,13 @@ describe('a worker finishing wakes the coordinator once', () => {
       await new Promise((resolve) => setTimeout(resolve, 5));
     };
     for (const threadId of [COORDINATOR, WORKER]) {
-      await world.service.dispatch({
-        type: 'startSession',
-        input: { threadId, provider: 'claude' },
-      });
+      await world.service.dispatch(
+        {
+          type: 'startSession',
+          input: { threadId, provider: 'claude', metadata: { userId: OWNER } },
+        },
+        { userId: OWNER },
+      );
       await emit(threadId, 'session.started', {
         sessionId: threadId,
         metadata: { userId: OWNER },
@@ -749,10 +752,17 @@ describe('delivery state through the production ports', () => {
       } as unknown as CanonicalRuntimeEvent);
       await new Promise((resolve) => setTimeout(resolve, 5));
     };
-    await world.service.dispatch({
-      type: 'startSession',
-      input: { threadId: COORDINATOR, provider: 'claude' },
-    });
+    await world.service.dispatch(
+      {
+        type: 'startSession',
+        input: {
+          threadId: COORDINATOR,
+          provider: 'claude',
+          metadata: { userId: OWNER },
+        },
+      },
+      { userId: OWNER },
+    );
     await emit('session.started', {
       sessionId: COORDINATOR,
       metadata: { userId: OWNER },

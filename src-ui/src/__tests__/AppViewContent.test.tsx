@@ -17,8 +17,8 @@ vi.mock('@kontourai/station-sdk', () => ({
 vi.mock('../components/modals/NewProjectModal', () => ({
   NewProjectModal: () => <div data-testid="new-project-modal">New Project</div>,
 }));
-vi.mock('../pages/NotificationsPage', () => ({
-  NotificationsPage: () => <div>Notifications</div>,
+vi.mock('../pages/inbox/InboxPage', () => ({
+  InboxPage: () => <div>Notifications</div>,
 }));
 vi.mock('../pages/ProfilePage', () => ({
   ProfilePage: () => <div>Profile</div>,

@@ -9,7 +9,7 @@ import { networkInterfaces } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
-import { findFreePort } from '../lib/free-ports.mjs';
+import { freeTestPort } from '../../src-server/__test-utils__/no-running-station.js';
 
 const REPO_ROOT = fileURLToPath(new URL('../..', import.meta.url));
 const STARTUP_TIMEOUT_MS = 30_000;
@@ -21,7 +21,11 @@ const OUTPUT_TAIL_LENGTH = 8_000;
 const MAX_STARTUP_ATTEMPTS = 5;
 
 type ProbeOutcome =
-  'reachable' | 'refused' | 'timeout' | 'unreachable' | 'error';
+  | 'reachable'
+  | 'refused'
+  | 'timeout'
+  | 'unreachable'
+  | 'error';
 type ProbeResult = { address: string; outcome: ProbeOutcome };
 type ProbePreflight = {
   controlPort: number;
@@ -739,7 +743,7 @@ describe('root Vite development listener', () => {
     const allocatePort = async () => {
       const occupiedPort = occupied[allocationCount]?.port;
       allocationCount += 1;
-      return occupiedPort ?? findFreePort();
+      return occupiedPort ?? freeTestPort();
     };
     let started: StartedVite | undefined;
     let probes: ProbeResult[] = [];

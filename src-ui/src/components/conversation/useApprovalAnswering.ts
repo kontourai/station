@@ -28,7 +28,12 @@ import { useOptionalConversationConnection } from './ConversationConnectionConte
 import { createTaskConversationActions } from './task-conversation-actions';
 
 type ToolApprovalAction =
-  'once' | 'trust' | 'trust-server' | 'trust-rule' | 'trust-all' | 'deny';
+  | 'once'
+  | 'trust'
+  | 'trust-server'
+  | 'trust-rule'
+  | 'trust-all'
+  | 'deny';
 type CapturedApprovalAuthority = NonNullable<
   ReturnType<typeof useHostRequestAuthorityScope>
 >;

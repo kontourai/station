@@ -11,7 +11,11 @@ import type {
 } from './operational-event-delivery.js';
 
 type OperationalEventSubscriberClass =
-  'built-in' | 'trusted-plugin' | 'sandboxed-plugin' | 'analytics' | 'flow-kit';
+  | 'built-in'
+  | 'trusted-plugin'
+  | 'sandboxed-plugin'
+  | 'analytics'
+  | 'flow-kit';
 
 type OperationalEventSubscriptionPurpose =
   | 'ui-projection'
@@ -73,7 +77,8 @@ export interface OperationalEventSubscription {
 }
 
 export type OperationalEventSubscriptionCloseOutcome =
-  { kind: 'closed' } | { kind: 'pending' | 'unavailable' };
+  | { kind: 'closed' }
+  | { kind: 'pending' | 'unavailable' };
 
 type OperationalEventSubscriptionOpenOutcome =
   | { kind: 'opened'; subscription: OperationalEventSubscription }

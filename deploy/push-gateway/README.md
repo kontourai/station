@@ -42,6 +42,8 @@ senders against that contract before a rollout.
 Rate-limit refusals are 429 `{ error: "rate limited" }`; malformed bodies are
 400 `{ error: <reason> }`. Authentication failures return 401, oversized bodies
 413, unconfigured delivery 503, unknown paths 404 and unsupported methods 405.
+A crash answers 500 `{ error: "internal error" }` and logs only the failing part
+and the kind of error.
 `GET /health` returns `{ "ok": true }` without checking credentials, Apple,
 Google or the ledger. A provider's `sent` result means it accepted the request,
 not that a phone displayed or the user read it.
@@ -186,15 +188,28 @@ owner should verify current allowances and measure actual load. Sharding by
 bundle/environment would require a coordinated change to ledger ownership and
 sweep scope; it is not a configuration switch implemented here.
 
+Kontour deploys the hosted service from its own infrastructure. Merging a change
+here does not deploy it, and nobody should deploy the hosted service from a
+checkout of this repository.
+
+**Running your own copy.** Set your own hostname, IDs and values in
+`wrangler.jsonc`, and check the bundle first:
+
 ```sh
 cd deploy/push-gateway
-npx --yes wrangler@4 deploy
-curl -s https://push.kontourai.io/health          # {"ok":true}
+npx --yes wrangler@4 deploy --dry-run --outdir /tmp/push-gateway
 ```
+
+**Warning: a plain `wrangler deploy` removes settings that exist only at
+Cloudflare.** It makes `wrangler.jsonc` the whole configuration: variables you
+added in the dashboard are deleted, and limits, schedules and bindings are
+replaced. Keep every value in your file, or pass `--keep-vars` to keep the
+variables. Secrets are not deleted. To keep your data, never rename the Worker
+or its Durable Object class, and leave `migrations` as it is.
 
 The configuration serves only the custom domain (`workers_dev` and preview
 URLs are off); deployment requires the appropriate account and zone authority.
-Configuration lives in `wrangler.jsonc`: allowed audiences, allowed Android
+The checked-in configuration is `wrangler.jsonc`: allowed audiences, allowed Android
 packages (`ALLOWED_PACKAGES`), allowed iOS bundles (`ALLOWED_IOS_BUNDLES`), the
 APNs team and key ids (`APNS_TEAM_ID`, `APNS_KEY_ID`), and the rate limits.
 
@@ -395,9 +410,14 @@ value as `APNS_CHANNEL_AUTH_SECRET_PREVIOUS` to avoid that churn.
 
 The configuration disables invocation logs to avoid collecting signed request
 headers. Code diagnostics use `console.error` for token exchange/configuration
-errors, provider reasons, failed compensation and sweep counts. It does not
-intentionally log request bodies or credentials; provider error text is still
-external input. Actual hosted log collection depends on the deployed settings.
+errors, provider reasons, failed compensation and sweep counts. No line carries
+a push token, a registration id or sealed content: [log-safe.ts](src/log-safe.ts)
+logs a provider's reason only when it is a known code, and a runtime error only
+by its kind (`TypeError`, `TimeoutError` and a few more, otherwise `other`). The
+Worker and the ledger catch their own crashes and log which part failed:
+`request`, `follow-up`, `sweep` or `ledger`. The
+[log privacy test](test/log-privacy.test.ts) sends made-up secrets through each
+of these paths. Actual hosted log collection depends on the deployed settings.
 
 ```sh
 npx --yes wrangler@4 tail station-push-gateway --format pretty

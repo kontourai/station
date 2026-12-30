@@ -14,8 +14,10 @@ import {
   chatIdentityLine,
   chatModelLabel,
 } from '../components/chat-dock/chat-dock-utils';
+import { getUsageModelDisplayName } from '../components/usage-stats/utils';
 import {
   modelIdentityLabel,
+  modelListLabels,
   modelOptionLabel,
   type SelectableModel,
   shortModelLabel,
@@ -61,9 +63,9 @@ describe('modelIdentityLabel', () => {
       name: id,
       catalogRoute: { providerId: 'zai-coding-plan', modelId: 'glm-5.3-flash' },
     };
-    expect(modelIdentityLabel(id, [model])).toBe('glm-5.3-flash');
+    expect(modelIdentityLabel(id, [model])).toBe('GLM 5.3 Flash');
     expect(modelOptionLabel(model, true)).toBe(
-      'glm-5.3-flash (zai-coding-plan)',
+      'GLM 5.3 Flash (zai-coding-plan)',
     );
     expect(modelIdentityLabel(id)).toBe(id);
     expect(model.id).toBe(id);
@@ -74,8 +76,8 @@ describe('modelIdentityLabel', () => {
   });
 
   test('never hands back a bare internal id it can prettify', () => {
-    expect(modelIdentityLabel('claude-opus-5')).toBe('Opus 5');
-    expect(modelIdentityLabel('claude-opus-5[1m]')).toBe('Opus 5 (1M)');
+    expect(modelIdentityLabel('claude-opus-5')).toBe('Claude Opus 5');
+    expect(modelIdentityLabel('claude-opus-5[1m]')).toBe('Claude Opus 5 (1M)');
   });
 
   test('says nothing was reported rather than inventing a name', () => {
@@ -109,6 +111,79 @@ describe("every surface that names a session's model agrees (#1536 B5)", () => {
     // SESSION, which a compact identity row is not entitled to make.
     expect(chatModelLabel(undefined, catalog)).toBeNull();
     expect(defaultResolveModelLabel(undefined)).toBe('Model not reported');
+  });
+});
+
+/**
+ * One model, one name: the pickers read the offered entry, a line under an
+ * answer often only has the id. An entry whose name is just its id gave the
+ * two different names.
+ */
+describe('an offered name and the same id read alike', () => {
+  const offered = (id: string, name = id, originalId = id) => ({
+    id,
+    name,
+    originalId,
+  });
+
+  test.each([
+    ['only its id for a name', offered('scripted-long'), 'Scripted Long'],
+    [
+      'the id it stands for as its name',
+      offered('fast', 'claude-opus-5', 'claude-opus-5'),
+      'Claude Opus 5',
+    ],
+    ['an empty name', offered('scripted-long', ''), 'Scripted Long'],
+    ['a name of its own', offered('claude-opus-5', 'Shop Opus'), 'Shop Opus'],
+    [
+      'a name of its own beside a route',
+      {
+        ...offered('zai/glm-5.3', 'Shop GLM'),
+        catalogRoute: { providerId: 'zai', modelId: 'glm-5.3' },
+      },
+      'Shop GLM',
+    ],
+    // A tag is part of which model it is, so the id is its most honest name.
+    ['a tag', offered('harbor-helper:latest'), 'harbor-helper:latest'],
+  ])('%s', (_case, model, expected) => {
+    expect(modelOptionLabel(model)).toBe(expected);
+    expect(modelIdentityLabel(model.id, [model])).toBe(expected);
+    expect(chatModelLabel(model.id, [model])).toBe(expected);
+    expect(getUsageModelDisplayName([model], model.id)).toBe(expected);
+  });
+
+  test('a list tells apart only two of one connection that read alike', () => {
+    const zai = { ...offered('zai/glm', 'GLM'), providerId: 'code' };
+    const other = { ...offered('open/glm', 'GLM'), providerId: 'code' };
+    const elsewhere = { ...offered('glm', 'GLM'), providerId: 'shop' };
+    const nameOf = modelListLabels([zai, other, elsewhere]);
+    expect([zai, other, elsewhere].map(nameOf)).toEqual([
+      'GLM · zai',
+      'GLM · open',
+      'GLM',
+    ]);
+    expect(modelListLabels([zai, elsewhere])(zai)).toBe('GLM');
+    // More than the route differs, or there is none: the whole id says it.
+    for (const id of ['open/x-glm', 'open/glm:free', 'glm']) {
+      const twin = { ...offered(id, 'GLM'), providerId: 'code' };
+      expect([zai, twin].map(modelListLabels([zai, twin]))).toEqual([
+        'GLM (zai/glm)',
+        `GLM (${id})`,
+      ]);
+    }
+    const nested = { ...offered('open/z-ai/glm', 'GLM'), providerId: 'code' };
+    expect(modelListLabels([zai, nested])(nested)).toBe('GLM · open/z-ai');
+  });
+
+  test('a model no longer offered keeps the readable id everywhere', () => {
+    const others = [offered('claude-opus-5', 'Shop Opus')];
+    expect(modelIdentityLabel('scripted-long', others)).toBe('Scripted Long');
+    expect(getUsageModelDisplayName(others, 'scripted-long')).toBe(
+      'Scripted Long',
+    );
+    expect(modelIdentityLabel('harbor-helper:latest', others)).toBe(
+      'harbor-helper:latest',
+    );
   });
 });
 

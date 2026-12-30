@@ -11,7 +11,10 @@ import type { SharedImageFile } from './share-image';
 export type NativePlatform = 'web' | 'tauri';
 
 export type NativeCapabilityState =
-  'enabled' | 'disabled' | 'unsupported' | 'permission-required';
+  | 'enabled'
+  | 'disabled'
+  | 'unsupported'
+  | 'permission-required';
 
 export type NativeCapabilityId =
   | 'capability-report'
@@ -38,7 +41,12 @@ export interface NativeCapabilityStatus {
 }
 
 export type NativeCompileTarget =
-  'android' | 'ios' | 'linux' | 'macos' | 'windows' | 'unknown';
+  | 'android'
+  | 'ios'
+  | 'linux'
+  | 'macos'
+  | 'windows'
+  | 'unknown';
 
 export interface NativeCapabilityReport {
   platform: NativeCompileTarget;
@@ -76,6 +84,7 @@ export type NativeCommandName =
   | 'review-consent-natively'
   | 'agent-activity-status'
   | 'agent-activity-push-token'
+  | 'agent-activity-alert-token'
   | 'configure-agent-activity'
   | 'clear-agent-activity'
   | 'open-live-update-settings'
@@ -130,7 +139,8 @@ export type NativeApnsEnvironment = 'production' | 'sandbox';
 
 /** Either plugin's status; `platform === 'ios'` tells them apart. */
 export type NativeAgentActivityPhoneStatus =
-  NativeAgentActivityStatus | NativeIosAgentActivityStatus;
+  | NativeAgentActivityStatus
+  | NativeIosAgentActivityStatus;
 
 /**
  * The phone's push token (FCM on Android; the ActivityKit push-to-start
@@ -144,6 +154,19 @@ export type NativeAgentActivityPushToken =
       state: 'available';
       token: string;
       apnsEnvironment?: NativeApnsEnvironment;
+    };
+
+/**
+ * iOS: the app's own APNs token, which alerts are sent to. `denied` when the
+ * person does not allow Station's notifications.
+ */
+export type NativeAgentActivityAlertToken =
+  | { state: 'unconfigured' }
+  | { state: 'denied' }
+  | {
+      state: 'available';
+      token: string;
+      apnsEnvironment: NativeApnsEnvironment;
     };
 
 /**
@@ -197,7 +220,11 @@ export interface NativeBrowserPreviewGrant {
 }
 
 export type NativeBrowserPreviewReachability =
-  'reachable' | 'refused' | 'dns-failed' | 'unreachable' | 'not-observed';
+  | 'reachable'
+  | 'refused'
+  | 'dns-failed'
+  | 'unreachable'
+  | 'not-observed';
 
 export type NativeBrowserPreviewTlsStatus = 'not-applicable' | 'not-observed';
 
@@ -301,20 +328,36 @@ export type NativeBrowserPreviewGrantResult =
     };
 
 export type NativeBrowserPreviewHostResult =
-  NativeBrowserPreviewGrantResult | NativeBrowserPreviewWindowResult;
+  | NativeBrowserPreviewGrantResult
+  | NativeBrowserPreviewWindowResult;
 
 /** Discrete haptic kinds the native host accepts (archive#1954). */
 export type HapticFeedbackKind =
-  'selection' | 'light' | 'medium' | 'success' | 'error';
+  | 'selection'
+  | 'light'
+  | 'medium'
+  | 'success'
+  | 'error';
 
 export type NativeCommandResult<T> =
   | { status: 'ok'; value: T }
   | { status: 'unsupported'; command: NativeCommandName; reason: string }
-  | { status: 'error'; command: NativeCommandName; message: string };
+  | {
+      status: 'error';
+      command: NativeCommandName;
+      message: string;
+      /** The host's machine-readable refusal, when it supplied one. */
+      code?: string;
+    };
 
 /** Lifecycle phase reported for the desktop-selected Station sidecar or service. */
 export type BundledServerPhase =
-  'starting' | 'running' | 'restarting' | 'failed' | 'stopped' | 'stopping';
+  | 'starting'
+  | 'running'
+  | 'restarting'
+  | 'failed'
+  | 'stopped'
+  | 'stopping';
 
 /** The selected local owner for this desktop home. */
 export type BundledServerOwnership = 'sidecar' | 'service' | 'none';
@@ -513,6 +556,13 @@ export interface NativePlatformAdapter {
   >;
   agentActivityPushToken(): Promise<
     NativeCommandResult<NativeAgentActivityPushToken>
+  >;
+  /**
+   * iOS only. Shows the system's permission prompt when the person was never
+   * asked, so only a press may be the first to call it.
+   */
+  agentActivityAlertToken(): Promise<
+    NativeCommandResult<NativeAgentActivityAlertToken>
   >;
   configureAgentActivity(
     registration: NativeAgentActivityRegistration,

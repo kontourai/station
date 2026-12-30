@@ -441,12 +441,18 @@ describe('machine-maintained documentation review boundaries', () => {
 });
 
 describe('immutable source publication', () => {
-  it('accepts identical existing bytes and refuses truncated or different evidence without replacing it', async () => {
+  it('reuses identical bytes without a temporary write and refuses truncated or different evidence', async () => {
     const directory = makeTempDir('station-immutable-source-');
     const destination = join(directory, 'source.txt');
     const bytes = Buffer.from('complete captured source');
     await publishImmutableSnapshot(destination, bytes);
-    await publishImmutableSnapshot(destination, bytes);
+    const open = vi.spyOn(fs, 'open');
+    try {
+      await publishImmutableSnapshot(destination, Buffer.from(bytes));
+      expect(open).not.toHaveBeenCalled();
+    } finally {
+      open.mockRestore();
+    }
     expect(await fs.readFile(destination)).toEqual(bytes);
     for (const invalid of [
       bytes.subarray(0, 8),
@@ -459,6 +465,21 @@ describe('immutable source publication', () => {
       expect(await fs.readFile(destination)).toEqual(invalid);
       expect(await fs.readdir(directory)).toEqual(['source.txt']);
     }
+  });
+
+  it('propagates a read failure without attempting publication', async () => {
+    const directory = makeTempDir('station-immutable-source-');
+    const destination = join(directory, 'source.txt');
+    const denied = Object.assign(new Error('read denied'), { code: 'EACCES' });
+    const read = vi.spyOn(fs, 'readFile').mockRejectedValueOnce(denied);
+    try {
+      await expect(
+        publishImmutableSnapshot(destination, Buffer.from('source')),
+      ).rejects.toBe(denied);
+    } finally {
+      read.mockRestore();
+    }
+    expect(await fs.readdir(directory)).toEqual([]);
   });
 
   it('publishes no destination when interrupted before the atomic link, then permits a complete retry', async () => {

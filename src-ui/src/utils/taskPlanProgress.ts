@@ -103,6 +103,15 @@ export function taskPlanHaltWord(progress: TaskPlanProgress) {
   return progress.halted ? PLAN_HALT_WORDS[progress.halted] : undefined;
 }
 
+/** The step it is on, or how many are done while it is on none. */
+export function taskPlanStepWords(
+  progress: Pick<TaskPlanProgress, 'done' | 'total' | 'active'>,
+): string {
+  return progress.active && progress.done < progress.total
+    ? `Step ${progress.done + 1} of ${progress.total}`
+    : `${progress.done} of ${progress.total} steps done`;
+}
+
 /** The accessible name, e.g. "Agent-reported plan: 3 of 5 steps done". */
 export function taskPlanProgressLabel(progress: TaskPlanProgress): string {
   const steps = progress.total === 1 ? 'step' : 'steps';

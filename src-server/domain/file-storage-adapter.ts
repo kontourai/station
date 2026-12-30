@@ -1,5 +1,5 @@
-import { readdirSync, rmSync, statSync } from 'node:fs';
-import { join } from 'node:path';
+import { lstatSync, readdirSync, rmSync, statSync } from 'node:fs';
+import { dirname, join } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import type { KnowledgeStoreRoot } from '@kontourai/station-contracts/knowledge-store';
 import {
@@ -17,6 +17,11 @@ import type {
 import type { ProjectPortableIdentity } from '@kontourai/station-contracts/project-identity';
 import type { ProviderConnectionConfig } from '@kontourai/station-contracts/tool';
 import { acquireFileMutationLockAsync } from '@kontourai/station-shared/lifecycle-events';
+import {
+  closeToOthers,
+  providerKeysPath,
+  requireClosedToOthers,
+} from '@kontourai/station-shared/station-home-folder';
 import {
   assertObservationTreeBudget,
   KnowledgeObservationRefusal,
@@ -166,6 +171,9 @@ export class FileStorageAdapter implements IStorageAdapter {
           description: config.description,
           hasWorkingDirectory: !!config.workingDirectory,
           workingDirectory: config.workingDirectory,
+          ...(config.copyEngineChats === false
+            ? { copyEngineChats: false }
+            : {}),
           layoutCount,
           hasKnowledge: hasLocalKnowledgeMetadata(this.projectHomeDir, name),
           ...(config.views ? { views: config.views } : {}),
@@ -173,6 +181,7 @@ export class FileStorageAdapter implements IStorageAdapter {
             withoutLockedProjectOverrides(config).defaultProviderId,
           defaultApprovalMode: config.defaultApprovalMode,
           defaultApprovalModeSelection: config.defaultApprovalModeSelection,
+          ...(config.defaultAgent ? { defaultAgent: config.defaultAgent } : {}),
           ...(config.position !== undefined
             ? { position: config.position }
             : {}),
@@ -750,7 +759,7 @@ export class FileStorageAdapter implements IStorageAdapter {
   }
 
   private get providersPath(): string {
-    return join(this.projectHomeDir, 'config', 'providers.json');
+    return providerKeysPath(this.projectHomeDir);
   }
 
   private validateProviders(value: unknown): ProviderConnectionConfig[] {
@@ -765,6 +774,13 @@ export class FileStorageAdapter implements IStorageAdapter {
   }
 
   private readProviders(): ProviderConnectionConfig[] {
+    // Behind a linked `config` the file isn't Station's to change.
+    if (
+      !lstatSync(dirname(this.providersPath), {
+        throwIfNoEntry: false,
+      })?.isSymbolicLink()
+    )
+      closeToOthers(this.providersPath);
     return this.validateProviders(
       readJsonFile<unknown>(this.providersPath, [], {
         maxBytes: 2 * 1024 * 1024,
@@ -819,6 +835,8 @@ export class FileStorageAdapter implements IStorageAdapter {
         ) => ProviderConnectionConfig | undefined),
   ): Promise<boolean> {
     let written = false;
+    // The new file takes its rights from the folder.
+    requireClosedToOthers(dirname(this.providersPath));
     await mutateJsonFile<unknown>(
       this.providersPath,
       [],

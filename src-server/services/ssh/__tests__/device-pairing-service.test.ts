@@ -1805,7 +1805,7 @@ describe('DevicePairingService', () => {
         clientInstanceId: '22222222-2222-4222-8222-222222222222',
       }),
     ).toThrow(
-      'This Station has already granted as many devices as it allows. Remove one under Station › Devices with access, then try again.',
+      'This Station has already granted as many devices as it allows. Remove one in Manage Station › Devices with access, then try again.',
     );
     expect(service.verifyCredential(first.credential)).toBe(true);
 
@@ -2709,6 +2709,101 @@ describe('DevicePairingService', () => {
     ).toThrow(/environment/);
   });
 
+  test('recognizes a revoked Device, delegation or relay credential until the environment resets', () => {
+    const { homeDir, service } = harness();
+    const phone = pair(service, 'Phone').result;
+    const kept = pair(service, 'Kept tablet').result;
+    const alias = service.issueRelayCredentialAlias(
+      kept.credential,
+      kept.device.id,
+    );
+    const offer = service.createOffer({
+      endpoint: 'https://station.example.test',
+      scope: pairingScopePresetString('delegation'),
+      kind: 'delegation',
+    });
+    const request = service.requestPairing({
+      requesterPosition: 'off-box',
+      offerId: offer.offerId,
+      proof: offer.challenge,
+      deviceName: 'Delegate',
+    });
+    confirmMatching(service, request, OPERATOR_APPROVAL);
+    const delegate = service.exchange({
+      offerId: offer.offerId,
+      proof: offer.challenge,
+      requestId: request.requestId,
+    });
+    const revoked = [phone.credential, delegate.credential, alias.credential];
+    for (const credential of [...revoked, kept.credential, 'never issued'])
+      expect(service.recognizesRevokedCredential(credential)).toBe(false);
+
+    service.revokeDevice(phone.device.id, 'operator-credential');
+    service.revokeDevice(delegate.device.id, 'operator-credential');
+    service.revokeRelayCredentialAlias(kept.device.id, alias.aliasId);
+
+    for (const current of [service, reopen(homeDir)]) {
+      for (const credential of revoked) {
+        expect(current.recognizesRevokedCredential(credential)).toBe(true);
+        // Recognition is never admission.
+        expect(current.verifyCredential(credential)).toBe(false);
+        expect(current.identifyDevice(credential)).toBeNull();
+      }
+      expect(current.recognizesRevokedCredential(kept.credential)).toBe(false);
+      expect(current.recognizesRevokedCredential('never issued')).toBe(false);
+    }
+
+    service.resetEnvironment('22222222-2222-4222-8222-222222222222');
+    for (const credential of revoked)
+      expect(service.recognizesRevokedCredential(credential)).toBe(false);
+  });
+
+  test('recognizes an expired relay alias and a Device signed out by managed policy', () => {
+    const { homeDir, service, advance } = harness();
+    const phone = pair(service, 'Phone').result;
+    const alias = service.issueRelayCredentialAlias(
+      phone.credential,
+      phone.device.id,
+      60_000,
+    );
+    expect(service.recognizesRevokedCredential(alias.credential)).toBe(false);
+    advance(60_001);
+    expect(service.recognizesRevokedCredential(alias.credential)).toBe(true);
+    expect(service.verifyCredential(alias.credential)).toBe(false);
+    expect(service.recognizesRevokedCredential(phone.credential)).toBe(false);
+
+    const limited = new DevicePairingService({
+      homeDir,
+      environmentId: ENVIRONMENT_ID,
+      now: () => 100_000,
+      localClientsOnly: true,
+    });
+    expect(limited.verifyCredential(phone.credential)).toBe(false);
+    expect(limited.recognizesRevokedCredential(phone.credential)).toBe(true);
+    expect(limited.recognizesRevokedCredential('never issued')).toBe(false);
+  });
+
+  test('a revoked personal token is forgotten, so it reads as unknown', async () => {
+    const { service } = harness();
+    const { secret, token } = await service.mintPersonalToken({
+      name: 'script',
+      binding: {
+        provider: 'tailscale-serve',
+        subject: 'casey',
+        approvedAt: 1_000,
+        approvalId: 'approval-1',
+        approvedBy: 'operator',
+      },
+      ownerPrincipalId: 'human:tailscale-serve:casey',
+      scope: 'orchestration:read',
+      expiresAt: null,
+    });
+    expect(service.verifyCredential(secret)).toBe(true);
+    await service.revokePersonalToken(token.id);
+    expect(service.verifyCredential(secret)).toBe(false);
+    expect(service.recognizesRevokedCredential(secret)).toBe(false);
+  });
+
   test('clears offers and every device credential when the environment resets', () => {
     const { service } = harness();
     const paired = pair(service).result;
@@ -3446,6 +3541,30 @@ describe('confirmRequest approval guard (station#1490)', () => {
         requestId: access.requestId,
       }).device.scope,
     ).toBe('orchestration:read orchestration:operate terminal:operate');
+  });
+
+  test('an approval that names no scope leaves the elevated grants out, and one that names them keeps them', () => {
+    const { service } = harness();
+    const standard =
+      'orchestration:read orchestration:operate terminal:operate';
+    const asked = `${standard} coding:exec approval:full-access`;
+    const granted = (scope?: string) => {
+      const access = accessRequest(service, 'off-box', 'Casey phone', asked);
+      confirmMatching(
+        service,
+        access,
+        { kind: 'presented-credential' },
+        undefined,
+        scope ? { scope } : undefined,
+      );
+      return service.exchange({
+        offerId: access.offerId,
+        proof: access.proof,
+        requestId: access.requestId,
+      }).device.scope;
+    };
+    expect(granted()).toBe(standard);
+    expect(granted(asked)).toBe(asked);
   });
 
   test('an approval keeps a non-empty part of the request, never more, and never trims a delegation', () => {

@@ -29,9 +29,8 @@ import {
   useRevokePluginPermissionMutation,
   waitForAgentHealth,
 } from '@kontourai/station-sdk';
-import { readProjectSettingsCapabilities } from '@kontourai/station-sdk/client';
 import { usePluginLocalSourcesQuery } from '@kontourai/station-sdk/plugin-local-sources-query';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useApiBase } from '../../contexts/ApiBaseContext';
 import { useNavigation } from '../../contexts/NavigationContext';
@@ -43,6 +42,7 @@ import {
   describePermission,
   revokeNeedsConfirmation,
 } from '../../core/permission-vocabulary';
+import { useProjectSettingsCapabilities } from '../../hooks/useProjectSettingsCapabilities';
 import {
   publishInboxDecision,
   useRecordInboxDecision,
@@ -65,6 +65,7 @@ import {
   buildPluginListItems,
   consentFailureMessage,
   filterPlugins,
+  pendingInstallPermissions,
   pluginSelectionId,
   slugifyProjectName,
   soleLayoutTargetProject,
@@ -167,7 +168,22 @@ export function usePluginManagementViewModel() {
   const [expandedProviders, setExpandedProviders] = useState<Set<string>>(
     new Set(),
   );
-  const [removeConfirm, setRemoveConfirm] = useState<string | null>(null);
+  const [removeConfirm, setRemoveConfirm] = useState<{
+    name: string;
+    /** What the person saw when they asked, however the list changes since. */
+    revision?: string;
+  } | null>(null);
+  const pluginsRef = useRef(plugins);
+  pluginsRef.current = plugins;
+  const askToRemove = useCallback(
+    (name: string) =>
+      setRemoveConfirm({
+        name,
+        revision: pluginsRef.current.find((plugin) => plugin.name === name)
+          ?.removalRevision,
+      }),
+    [],
+  );
   const [message, setMessage] = useState<PluginMessage | null>(null);
   const [search, setSearch] = useState('');
   const [layoutAssignment, setLayoutAssignment] = useState<{
@@ -202,11 +218,10 @@ export function usePluginManagementViewModel() {
   const selected = plugins.find(
     (plugin) => pluginSelectionId(plugin) === selectedPlugin,
   );
-  const projectSettings = useQuery({
-    queryKey: ['project-settings-capabilities', apiBase],
-    queryFn: () => readProjectSettingsCapabilities(apiBase),
-    enabled: !!apiBase && selected !== undefined && !isRejectedPlugin(selected),
-  });
+  const projectSettings = useProjectSettingsCapabilities(
+    apiBase,
+    selected !== undefined && !isRejectedPlugin(selected),
+  );
   const selectedReady =
     selected &&
     !isRejectedPlugin(selected) &&
@@ -317,9 +332,10 @@ export function usePluginManagementViewModel() {
     } else if (requestedProposal.kind === 'update') {
       setUpdateConfirm(requestedProposal);
     } else if (requestedProposal.pluginName) {
-      setRemoveConfirm(requestedProposal.pluginName);
+      askToRemove(requestedProposal.pluginName);
     }
   }, [
+    askToRemove,
     requestedProposalId,
     requestedProposal,
     requestedProposalError,
@@ -327,9 +343,9 @@ export function usePluginManagementViewModel() {
     updateParams,
   ]);
 
-  async function reloadClientPluginRegistry() {
+  async function reloadClientPluginRegistry(changed?: readonly string[]) {
     try {
-      const registryState = await pluginRegistry.reload();
+      const registryState = await pluginRegistry.reload(changed);
       if (registryState === 'degraded') {
         throw new Error('browser plugin registry is still degraded');
       }
@@ -350,7 +366,7 @@ export function usePluginManagementViewModel() {
       // Use the direct request rather than the generic mutation hook here.
       // That hook invalidates the collection as soon as the server answers,
       // which can refetch before the browser registry has finished reloading.
-      await reloadPlugins();
+      const { notLoaded = [] } = await reloadPlugins();
       // Recovery is one ordered operation. A stale client registry means the
       // repaired package is not ready even if the server reload succeeded.
       const registryState = await pluginRegistry.reload();
@@ -398,8 +414,14 @@ export function usePluginManagementViewModel() {
             type: 'error',
             text: `${stillRejected.displayName} is still rejected. ${stillRejected.rejection.reason}`,
           });
-        } else if (repaired) selectPlugin(repaired.name);
-        else deselectPlugin();
+        } else if (repaired) {
+          selectPlugin(repaired.name);
+          if (notLoaded.includes(repaired.name))
+            setMessage({
+              type: 'error',
+              text: `Part of ${isRejectedPlugin(repaired) ? repaired.name : repaired.displayName || repaired.name} could not start. Station's log says why.`,
+            });
+        } else deselectPlugin();
       }
     } catch (error) {
       setMessage({
@@ -540,15 +562,10 @@ export function usePluginManagementViewModel() {
       });
       return;
     }
-    const pendingConsent = [
-      ...basis.permissions.pendingConsent,
-      ...(basis.dependencies ?? []).flatMap((dependency) =>
-        (dependency.consent?.pendingConsent ?? []).map((entry) => ({
-          ...entry,
-          permission: `${dependency.id}: ${entry.permission}`,
-        })),
-      ),
-    ];
+    const pendingConsent = pendingInstallPermissions(
+      basis.permissions,
+      basis.dependencies,
+    );
     if (pendingConsent.length > 0) {
       const approved = await requestInstallConsent(
         basis.manifest?.name || displayName,
@@ -911,7 +928,10 @@ export function usePluginManagementViewModel() {
         : undefined;
     if (activeProposal?.kind === 'remove') setActiveProposal(null);
     const confirmProposal = captureProposal(proposalId);
-    const target = proposalId ? { name, proposalId } : name;
+    const revision =
+      removeConfirm?.name === name ? removeConfirm.revision : undefined;
+    const target =
+      proposalId || revision ? { name, proposalId, revision } : name;
     const mutation = removeMutation.mutateAsync(target, {
       onSuccess: async (result) => {
         // Short on purpose: the toast sits over the top of a phone's list and
@@ -938,7 +958,7 @@ export function usePluginManagementViewModel() {
                 setMessage({ type: 'error', text: appsKeptMessage(name) }),
             },
           );
-        await reloadClientPluginRegistry();
+        await reloadClientPluginRegistry([name]);
       },
       onError: (error) => setMessage({ type: 'error', text: error.message }),
     });
@@ -1024,10 +1044,10 @@ export function usePluginManagementViewModel() {
     if (!layoutAssignment) return;
     setAssigningLayout(true);
     try {
-      const slug = slugifyProjectName(quickProjectName);
-      await createProjectMutation.mutateAsync({
+      const { slug } = await createProjectMutation.mutateAsync({
         name: quickProjectName,
-        slug,
+        slug: slugifyProjectName(quickProjectName),
+        slugFromName: true,
       });
       const createdLayout = await addLayoutFromPluginMutation.mutateAsync({
         projectSlug: slug,
@@ -1170,7 +1190,7 @@ export function usePluginManagementViewModel() {
     queryClient,
     quickProjectName,
     remove,
-    removeConfirm,
+    removeConfirm: removeConfirm?.name ?? null,
     requestConsent,
     revokeConfirm,
     revokePermission,
@@ -1188,7 +1208,7 @@ export function usePluginManagementViewModel() {
     setInstallMessage,
     setLayoutAssignment,
     setQuickProjectName,
-    setRemoveConfirm,
+    askToRemove,
     setSearch,
     setShowFolderPicker,
     setShowInstallModal,

@@ -140,3 +140,16 @@
   margin: 0;
   color: var(--k-text-muted);
 }
+
+.memory-review__decided > .memory-review__list {
+  margin-block-start: var(--k-space-2);
+}
+.memory-review__deletion {
+  display: grid;
+  gap: var(--k-space-3);
+  margin-block-start: var(--k-space-3);
+}
+.memory-review__deletion ul {
+  margin: 0;
+  padding-inline-start: var(--k-space-5);
+}

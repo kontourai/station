@@ -57,6 +57,12 @@
   flex: 1 0 auto;
   min-height: 44px;
   padding-inline: calc(var(--k-space-1) / 2);
+  border-bottom: 2px solid transparent;
+}
+
+.project-task-board[data-layout="swipe"]
+  .segmented__option[aria-pressed="true"] {
+  border-bottom-color: var(--st-accent);
 }
 
 .project-tasks-section__needs-you {

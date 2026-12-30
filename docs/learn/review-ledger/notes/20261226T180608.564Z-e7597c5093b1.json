@@ -1,0 +1,49 @@
+{
+  "revision": "529fe39dda3ab11034024eadfcaeba0fb2ff101e",
+
+  "notes": [
+    {"path":"docs/architecture.md","note":"The sentences about an unfinished Project setup moved from the contract project-identity to one of their own, project-setup. No wording, route or behavior changed. Searched this page for those names and for a count of contract files: nothing to change.","inputs":["docs/architecture.md","packages/contracts/package.json#/exports"]},
+
+    {"path":"docs/architecture/module-map.md","note":"The sentences about an unfinished Project setup moved from the contract project-identity to one of their own, project-setup. No wording, route or behavior changed. Searched this page for those names and for a count of contract files: nothing to change.","inputs":["docs/architecture/module-map.md","src-server/routes/projects/project-identity-routes.ts","src-server/services/projects/project-identity-service.ts","src-server/services/projects/project-membership-store.ts"]},
+
+    {"path":"docs/architecture/modules/work-and-projects.md","note":"The sentences about an unfinished Project setup moved from the contract project-identity to one of their own, project-setup. No wording, route or behavior changed. Searched this page for those names and for a count of contract files: nothing to change.","inputs":["docs/architecture/modules/work-and-projects.md","src-server/routes/projects/project-identity-routes.ts","src-server/services/projects/project-identity-service.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Only an import moved: the function and the context the start needs stand in files of their own (conversationWorkplace.ts, panesBesideChatContext.ts). No behavior changed, and the page names neither.","inputs":["docs/design/chat-composer.md","src-ui/src/components/chat-dock/useChatDockViewModel.ts"]},
+
+    {"path":"docs/design/placement.md","note":"Only an import moved: the function and the context the start needs stand in files of their own (conversationWorkplace.ts, panesBesideChatContext.ts). No behavior changed, and the page names neither.","inputs":["docs/design/placement.md","src-ui/src/app-shell/ProjectLayoutRenderer.tsx"]},
+
+    {"path":"docs/design/portable-project-identity.md","note":"The sentences about an unfinished Project setup moved from the contract project-identity to one of their own, project-setup. The page names only the code project_setup_unfinished (line 800), which stays where it is.","inputs":["docs/design/portable-project-identity.md","packages/contracts/src/project-identity.ts","src-server/services/projects/project-identity-service.ts"]},
+
+    {"path":"docs/design/remote-execution-preparation.md","note":"The sentences about an unfinished Project setup moved from the contract project-identity to one of their own, project-setup. No wording, route or behavior changed. Searched this page for those names and for a count of contract files: nothing to change.","inputs":["docs/design/remote-execution-preparation.md","packages/contracts/src/project-identity.ts"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"Only an import moved: the function and the context the start needs stand in files of their own (conversationWorkplace.ts, panesBesideChatContext.ts). No behavior changed, and the page names neither.","inputs":["docs/design/settings-architecture.md","src-ui/src/app-shell/ProjectLayoutRenderer.tsx"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"The sentences about an unfinished Project setup moved from the contract project-identity to one of their own, project-setup. No wording, route or behavior changed. Searched this page for those names and for a count of contract files: nothing to change.","inputs":["docs/design/task-room-agent-requests.md","packages/contracts/package.json#/exports"]},
+
+    {"path":"docs/glossary.md","note":"The sentences about an unfinished Project setup moved from the contract project-identity to one of their own, project-setup. No wording, route or behavior changed. Searched this page for those names and for a count of contract files: nothing to change.","inputs":["docs/glossary.md","docs/reference/contracts.md"]},
+
+    {"path":"docs/guides/connections.md","note":"The sentences about an unfinished Project setup moved from the contract project-identity to one of their own, project-setup. No wording, route or behavior changed. Searched this page for those names and for a count of contract files: nothing to change.","inputs":["docs/guides/connections.md","src-server/services/projects/project-identity-service.ts"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"The sentences about an unfinished Project setup moved from the contract project-identity to one of their own, project-setup. No wording, route or behavior changed. Searched this page for those names and for a count of contract files: nothing to change.","inputs":["docs/guides/deployment-authentication.md","src-server/services/projects/project-membership-store.ts"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"The sentences about an unfinished Project setup moved from the contract project-identity to one of their own, project-setup. No wording, route or behavior changed. Searched this page for those names and for a count of contract files: nothing to change.","inputs":["docs/guides/integrating-station.md","docs/reference/contracts.md","docs/reference/sdk.md"]},
+
+    {"path":"docs/guides/local-collaboration-lab.md","note":"The sentences about an unfinished Project setup moved from the contract project-identity to one of their own, project-setup. No wording, route or behavior changed. Searched this page for those names and for a count of contract files: nothing to change.","inputs":["docs/guides/local-collaboration-lab.md","src-server/services/projects/project-membership-store.ts"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"The sentences about an unfinished Project setup moved from the contract project-identity to one of their own, project-setup. No wording, route or behavior changed. Searched this page for those names and for a count of contract files: nothing to change.","inputs":["docs/guides/machine-relationships.md","src-server/services/projects/project-membership-store.ts"]},
+
+    {"path":"docs/plans/multiplayer-access-control.md","note":"The sentences about an unfinished Project setup moved from the contract project-identity to one of their own, project-setup. No wording, route or behavior changed. Searched this page for those names and for a count of contract files: nothing to change.","inputs":["docs/plans/multiplayer-access-control.md","src-server/services/projects/project-membership-store.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"One row added for the new contract file project-setup; the code project_setup_unfinished stays in project-identity, as the row says.","inputs":["docs/reference/contracts.md","packages/contracts/package.json","packages/contracts/package.json#/exports"]},
+
+    {"path":"docs/reference/sdk.md","note":"getProjectIdentity's paragraph names the new place of PROJECT_SETUP_OBSTACLES, @kontourai/station-contracts/project-setup. The rest is unchanged.","inputs":["docs/reference/sdk.md","src-server/routes/projects/project-identity-routes.ts","src-server/services/projects/project-identity-service.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"The sentences about an unfinished Project setup moved from the contract project-identity to one of their own, project-setup. No wording, route or behavior changed. Searched this page for those names and for a count of contract files: nothing to change.","inputs":["docs/security/remote-access-threat-model.md","src-server/services/projects/project-membership-store.ts"]},
+
+    {"path":"packages/contracts/AGENTS.md","note":"The sentences about an unfinished Project setup moved from the contract project-identity to one of their own, project-setup. No wording, route or behavior changed. Searched this page for those names and for a count of contract files: nothing to change.","inputs":["packages/contracts/AGENTS.md","docs/reference/contracts.md","packages/contracts/package.json#/exports"]},
+
+    {"path":"packages/contracts/README.md","note":"The sentences about an unfinished Project setup moved from the contract project-identity to one of their own, project-setup. No wording, route or behavior changed. Searched this page for those names and for a count of contract files: nothing to change.","inputs":["packages/contracts/README.md","packages/contracts/package.json#/exports"]},
+
+    {"path":"packages/sdk/AGENTS.md","note":"The sentences about an unfinished Project setup moved from the contract project-identity to one of their own, project-setup. No wording, route or behavior changed. Searched this page for those names and for a count of contract files: nothing to change.","inputs":["packages/sdk/AGENTS.md","docs/reference/sdk.md"]}
+  ]
+}

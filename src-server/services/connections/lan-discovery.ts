@@ -25,7 +25,9 @@ const controllers = new WeakMap<object, LanDiscovery>();
  * tell (it failed, timed out, or found Tailscale offline, as after waking).
  */
 export type AppOriginObservation =
-  string | undefined | { readonly indeterminate: true };
+  | string
+  | undefined
+  | { readonly indeterminate: true };
 
 export const APP_ORIGIN_INDETERMINATE: { readonly indeterminate: true } =
   Object.freeze({ indeterminate: true });
@@ -37,6 +39,16 @@ const CHECK_INTERVAL_MS = 5000;
  * sixth tick (30 s) rather than every tick: each ask runs the Tailscale CLI.
  */
 const IDLE_ORIGIN_TICKS = 6;
+
+/**
+ * `mayRepeat`: the caller only looks again, so an address that has not changed
+ * for a while may be given without asking for it anew. `changed`: Station just
+ * changed its addresses, so nothing read before counts.
+ */
+type AppOriginResolver = (look: {
+  mayRepeat?: boolean;
+  changed?: boolean;
+}) => Promise<AppOriginObservation>;
 
 /** A listener that accepts connections only from this computer. */
 function loopbackOnly(bound: AddressInfo): boolean {
@@ -72,11 +84,12 @@ export function lanDiscoveryFor(owner: object): LanDiscovery {
 
 export class LanDiscovery {
   private enabled = false;
-  private resolveAppOrigin?: () => Promise<AppOriginObservation>;
+  private resolveAppOrigin?: AppOriginResolver;
   private appOrigin?: string;
   private refreshingOrigin = false;
   /** The last lookup answered that there is no app address. */
   private originIdle = false;
+  private originChanged = false;
   private idleOriginTicks = 0;
   private generation = 0;
   private listener?: Server;
@@ -122,8 +135,17 @@ export class LanDiscovery {
     return loopbackOnly(bound) && this.lanListenerAddresses().size === 0;
   }
 
-  setAppOriginResolver(resolve: () => Promise<AppOriginObservation>): void {
+  setAppOriginResolver(resolve: AppOriginResolver): void {
     this.resolveAppOrigin = resolve;
+  }
+
+  /** Station itself changed its addresses: look now, not at the next turn. */
+  appOriginChanged(): void {
+    this.originIdle = false;
+    // Kept until a look begins: one that is already running may have asked
+    // before the change, and then the next turn asks anew.
+    this.originChanged = true;
+    void this.refreshAppOrigin().catch(() => undefined);
   }
 
   /**
@@ -131,13 +153,13 @@ export class LanDiscovery {
    * tell; then callers keep what they last advertised instead of withdrawing
    * on a transient miss.
    */
-  private async observeAppOrigin(): Promise<
-    { origin: string | undefined } | undefined
-  > {
+  private async observeAppOrigin(
+    look: Parameters<AppOriginResolver>[0] = {},
+  ): Promise<{ origin: string | undefined } | undefined> {
     if (!this.resolveAppOrigin) return { origin: undefined };
     let observed: AppOriginObservation;
     try {
-      observed = await this.resolveAppOrigin();
+      observed = await this.resolveAppOrigin(look);
     } catch {
       this.originIdle = false;
       return undefined;
@@ -153,13 +175,15 @@ export class LanDiscovery {
 
   private async refreshAppOrigin(): Promise<void> {
     if (this.refreshingOrigin || !this.enabled) return;
+    const look = this.originChanged ? { changed: true } : { mayRepeat: true };
+    this.originChanged = false;
     const bound = this.boundAddress();
     // A loopback-only listener is advertised only through its app address, so
     // that address appearing, changing or going away rebuilds the publication.
     if (bound && this.viaAppOrigin(bound)) {
       this.refreshingOrigin = true;
       try {
-        const observed = await this.observeAppOrigin();
+        const observed = await this.observeAppOrigin(look);
         if (
           observed &&
           this.enabled &&
@@ -178,7 +202,7 @@ export class LanDiscovery {
     this.refreshingOrigin = true;
     const publication = this.publication;
     try {
-      const observed = await this.observeAppOrigin();
+      const observed = await this.observeAppOrigin(look);
       if (
         !observed ||
         publication !== this.publication ||

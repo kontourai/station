@@ -925,6 +925,153 @@ describe('useActiveChatTranscript', () => {
       activeChatsStore.removeChat(id);
     }
   });
+  describe('a superseded open turn whose start was never read', () => {
+    const id = 'thread-1';
+    const failed = [
+      event('e2', 'content.text-delta', { turnId: 'old', delta: 'Partial' }),
+      event('e3', 'runtime.error', { turnId: 'old', message: 'Failed' }),
+    ];
+    const cutOff = [
+      event('e2', 'content.text-delta', { turnId: 'old', delta: 'Partial' }),
+      event('e3', 'session.state-changed', {
+        from: 'running',
+        to: 'errored',
+        interruptedTurnBoundary: { boundaryId: 'boundary' },
+      }),
+    ];
+    const steered = [
+      event('e1', 'turn.started', { turnId: 'old', prompt: 'Q' }),
+      event('e2', 'content.text-delta', { turnId: 'old', delta: 'Partial' }),
+      event('e3', 'turn.started', {
+        turnId: 'old',
+        prompt: 'Steer',
+        inputKind: 'steer',
+      }),
+      event('e4', 'turn.completed', { turnId: 'old' }),
+    ];
+    const text = event('e6', 'content.text-delta', {
+      turnId: 'open',
+      itemId: 'msg',
+      delta: 'New reply',
+    });
+    const tool = event('e6', 'tool.started', {
+      turnId: 'open',
+      toolCallId: 'call',
+      toolName: 'Bash',
+    });
+    const progress = event('e6', 'tool.progress', {
+      turnId: 'open',
+      toolCallId: 'call',
+      message: 'Still going',
+    });
+
+    async function shownInRows(
+      events: unknown[],
+      patch: Record<string, unknown> = {},
+    ) {
+      fetchWindow.mockResolvedValue({
+        protocolVersion: 1,
+        watermark: 9,
+        hasMore: true,
+        events,
+      });
+      const session = {
+        ...baseSession,
+        id,
+        orchestrationTurnOpen: true,
+        openTurnShellSuperseded: true,
+        openTurnId: 'open',
+        ...patch,
+      } as unknown as ChatSession;
+      const view = renderHook(() =>
+        useActiveChatTranscript('http://superseded.test', session),
+      );
+      try {
+        await waitFor(() => expect(view.result.current.settled).toBe(true));
+        return {
+          shown: view.result.current.openTurnProjected,
+          rows: view.result.current.messages.map((row) => row.content),
+        };
+      } finally {
+        view.unmount();
+      }
+    }
+
+    test.each([
+      ['failed', failed],
+      ['was cut off by a restart', cutOff],
+      ['was steered and said nothing more', steered],
+    ])('an earlier turn that %s does not hide the live row', async (_, old) => {
+      for (const openTurnId of ['open', undefined]) {
+        const quiet = await shownInRows(old, { openTurnId });
+        expect(quiet.rows.join()).toContain('Partial');
+        expect(quiet.shown).toBe(false);
+        // Progress on a tool whose start was missed makes no row either.
+        expect(
+          (await shownInRows([...old, progress], { openTurnId })).shown,
+        ).toBe(false);
+      }
+    });
+
+    test.each([
+      ['text', text],
+      ['a tool call', tool],
+    ])('%s of the open turn is drawn once, by the rows', async (_, own) => {
+      for (const old of [[], failed, cutOff, steered])
+        expect((await shownInRows([...old, own])).shown).toBe(true);
+    });
+
+    const serverSays = (turnId: string) => ({
+      openTurnId: turnId,
+      conversationActivity: { openTurn: { turnId, threadId: id } },
+    });
+
+    test('a tool that outlives its turn does not hide the next turn’s live row', async () => {
+      const old = [
+        event('e1', 'turn.started', { turnId: 'old', prompt: 'Q' }),
+        event('e2', 'tool.started', {
+          turnId: 'old',
+          toolCallId: 'late',
+          toolName: 'Bash',
+        }),
+        event('e3', 'turn.completed', { turnId: 'old', outputText: 'A' }),
+        event('e4', 'tool.completed', {
+          turnId: 'old',
+          toolCallId: 'late',
+          toolName: 'Bash',
+          status: 'success',
+        }),
+      ];
+      for (const openTurnId of ['open', undefined]) {
+        expect((await shownInRows(old, { openTurnId })).shown).toBe(false);
+        expect((await shownInRows([...old, text], { openTurnId })).shown).toBe(
+          true,
+        );
+      }
+    });
+
+    test('text of an ended turn that named no turn does not hide the live row', async () => {
+      const old = [
+        event('e2', 'content.text-delta', { delta: 'Partial' }),
+        event('e3', 'turn.completed', { turnId: 'old' }),
+      ];
+      for (const patch of [serverSays('open'), { openTurnId: undefined }]) {
+        expect((await shownInRows(old, patch)).shown).toBe(false);
+        expect((await shownInRows([...old, text], patch)).shown).toBe(true);
+      }
+    });
+
+    test('a turn that started in the gap is drawn once, whatever this client thought was open', async () => {
+      const late = event('e7', 'turn.completed', { turnId: 'old' });
+      for (const openTurnId of ['old', undefined]) {
+        expect((await shownInRows([text], { openTurnId })).shown).toBe(true);
+        expect((await shownInRows([text, late], { openTurnId })).shown).toBe(
+          true,
+        );
+      }
+    });
+  });
+
   test('stitches a live delta after the window watermark into one projected open turn', async () => {
     const id = 'stitch-open-turn';
     const apiBase = 'http://station-stitch.test';
@@ -2241,10 +2388,20 @@ describe('useActiveChatTranscript', () => {
         'Canceled',
         { text: 'No progress for too long', title: stallText },
       ],
-      ['turn-5', 0, 'Canceled', { text: 'Station restarted mid-turn' }],
+      [
+        'turn-5',
+        0,
+        'Canceled',
+        { text: 'Station restarted while this was running' },
+      ],
       ['turn-5c', 1, 'Canceled', undefined],
-      ['turn-5b', 0, 'Canceled', { text: 'Station restarted mid-turn' }],
-      ['turn-6', 0, 'Canceled', { text: 'The agent exited before starting' }],
+      [
+        'turn-5b',
+        0,
+        'Canceled',
+        { text: 'Station restarted while this was running' },
+      ],
+      ['turn-6', 0, 'Canceled', { text: 'The agent stopped before starting' }],
     ]);
     expect(
       result.current.messages.filter((message) => message.role === 'user'),

@@ -5,6 +5,7 @@
 
 import type { UIMessage } from 'ai';
 import type {
+  ChatsOfNumber,
   Conversation,
   ConversationMemoryStorage,
   ConversationQueryOptions,
@@ -26,7 +27,7 @@ import {
   readStoredMessages,
   removeLastStoredMessage,
 } from './memory-adapter-messages.js';
-import { MemoryAdapterPaths } from './memory-adapter-paths.js';
+import { isOnePlainPart, MemoryAdapterPaths } from './memory-adapter-paths.js';
 import {
   deleteWorkingMemoryState as deleteWorkingMemoryStateFile,
   getSuspendedWorkflowStateEntries as getSuspendedWorkflowStateEntriesFromFiles,
@@ -38,16 +39,6 @@ import {
 } from './memory-adapter-state.js';
 
 const logger = createLogger({ name: 'memory-adapter' });
-
-function isSingleDirectoryName(value: string): boolean {
-  return (
-    value !== '.' &&
-    value !== '..' &&
-    !value.includes('/') &&
-    !value.includes('\\') &&
-    !value.includes('\0')
-  );
-}
 
 export interface FileMemoryAdapterOptions {
   projectHomeDir: string;
@@ -214,8 +205,13 @@ export class FileMemoryAdapter implements ConversationMemoryStorage {
       updatedAt: now,
     };
 
-    await this.conversations.persistConversation(conversation);
+    await this.conversations.createConversation(conversation, input.mayGoOn);
     return conversation;
+  }
+
+  /** What goes by a chat's number, under any Agent. */
+  chatsOfNumber(id: string): Promise<ChatsOfNumber> {
+    return this.conversations.chatsOfNumber(id);
   }
 
   async getConversation(id: string): Promise<Conversation | null> {
@@ -257,7 +253,7 @@ export class FileMemoryAdapter implements ConversationMemoryStorage {
     options: ConversationQueryOptions,
   ): Promise<Conversation[]> {
     const resourceId = options.resourceId;
-    return resourceId && isSingleDirectoryName(resourceId)
+    return resourceId && isOnePlainPart(resourceId)
       ? this.conversations.listAgentConversations(resourceId)
       : this.conversations.loadAllConversations();
   }

@@ -41,7 +41,9 @@ type StepName =
   | 'screenshot';
 
 type OptionalStepName =
-  'assertNoLoadingSkeleton' | 'afterGoto' | 'assertConnectionChrome';
+  | 'assertNoLoadingSkeleton'
+  | 'afterGoto'
+  | 'assertConnectionChrome';
 
 function recordingSteps(skipped: OptionalStepName[] = []) {
   const calls: StepName[] = [];

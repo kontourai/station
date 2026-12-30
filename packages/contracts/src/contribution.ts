@@ -373,7 +373,9 @@ export interface ContributionConfigSource {
  * nothing, which is §4.6's "the contribution question defaults to nothing".
  */
 export type ContributionConfigOrigin =
-  'fleet-contribution' | 'contribution-map' | 'absent';
+  | 'fleet-contribution'
+  | 'contribution-map'
+  | 'absent';
 
 export interface ScopedContributionSelection {
   scope: ContributionScope;

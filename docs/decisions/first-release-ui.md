@@ -22,8 +22,8 @@ every screen and its numbered changes; the
 ## What was decided
 
 - **First-paint cost (2026-12-10).** Cold Home may start no more JavaScript requests or encoded JavaScript bytes before the composer paints than main. The 450,000-byte normalized-gzip entry JS cap becomes a reporting reference. [#6061](https://github.com/kontourai/station/issues/6061)
-- **Getting around.** A quiet sidebar (New chat, Home, Automations, Projects,
-  Apps, then Customize and Settings). Customize is a page with its own address
+- **Getting around.** A quiet sidebar (New chat, Home, Chats, Automations, Projects,
+  Apps, then Customize and Settings; it lists no chats). Customize is a page with its own address
   and six items in three groups, with an attention dot; any item can be pinned
   to the sidebar. Connections stops being a destination: its parts become
   Customize items, and devices, people and other Stations move to one Station
@@ -104,8 +104,8 @@ each change amends its record in the same pull request:
   tool servers (slice 5.7).
 - [Telemetry tiers](telemetry-tiers.md), "Usage sharing presentation": the
   first-run dialog becomes a dismissible card that keeps the explicit-action
-  rule. Only Save choice records the notice; closing the card records nothing,
-  because a dismissal is not consent (slice 1.8). The
+  rule. A dismissal is not consent (slice 1.8). Since 2026-12-26 the card marks
+  nothing beforehand and does not come back. The
   [privacy policy working copy](../privacy-policy.md) and the public privacy
   page it maps to are reviewed in the same slice; both remain accurate.
   Amended while building: the old dialog recorded the notice when closed.

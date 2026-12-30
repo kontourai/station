@@ -1,7 +1,7 @@
 # Recover a desktop start
 
 This guide is for a packaged Station desktop app that stays hidden while it
-starts, says **Station is taking longer than usual to start**, or opens but
+starts, says **Station is still starting**, or opens but
 then cannot reach its local service. It describes the recovery behavior implemented in the desktop
 host; it is not evidence that every platform's packaged app has been exercised.
 Contributor and operator procedures are in the repository's
@@ -41,10 +41,10 @@ A cold start can take longer than 30 seconds on a slow or busy computer. If
 readiness has not completed after a 30-second startup epoch, Station keeps
 starting and offers a choice once for that epoch:
 
-- On macOS, the startup cover changes to **Station is taking longer than usual
-  to start.** It adds that Station opens on its own when ready and that a
-  one-time upgrade after an update can take a few minutes, and shows
-  **Restart** and **Quit** buttons. Return selects
+- On macOS, the startup cover changes to **Station is still starting**. It adds
+  that this can take a while on a slow computer or after an update and that
+  Station opens by itself when it's ready, and shows **Restart** and **Quit**
+  buttons. Return selects
   **Restart**; with keyboard navigation turned on, Tab moves between the two
   buttons and Space presses the focused one. Escape does nothing. While the
   cover is shown, typing and editing shortcuts are ignored; the Quit, Close,
@@ -55,9 +55,9 @@ starting and offers a choice once for that epoch:
   appears when you open the window. If the cover cannot be shown, the dialog
   described next appears instead; it can stay open after the window appears,
   and its buttons are then ignored.
-- On Windows and Linux, a **Station is taking longer than usual to start**
-  dialog offers **Restart**, **Quit** and **Keep Waiting**. Closing it or
-  pressing Escape is the same as **Keep Waiting**; only **Quit** closes the app.
+- On Windows and Linux, a **Station is still starting** dialog offers
+  **Keep Waiting**, **Restart** and **Quit**. Return, Escape and closing it all
+  keep waiting; only **Quit** closes the app.
   After **Keep Waiting**, the message comes back after 30 seconds, then 60,
   then every 2 minutes while Station still has not finished starting.
 
@@ -115,6 +115,15 @@ you choose, so nothing gets overwritten:
   from before the update is known to be missing. The earlier copy is kept.
 - **Quit** changes nothing. Closing the message is the same.
 
+Neither choice changes the files in your Projects' folders. A Project that you
+added after the update isn't listed after **Restore earlier data…**, but its
+folder is still there.
+
+Earlier versions made one mistake here: going back also reset the separate
+copies of a Project cloned by Station. If work in such a copy is missing, look
+in `service/kept-data` in your Station home. The newer files are there, in a
+folder called `checkout-1-worktrees`.
+
 The first two ask again and show where the other copy is kept. If a choice
 can't work, the message says why and doesn't offer it. Afterwards Station
 restarts. If Station was closed before a choice was finished, it finishes that
@@ -162,6 +171,17 @@ If Station finds an existing shared folder without its saved `profiles.json` con
 shows the folder and a bounded list of existing entry names. Restore the file
 from backup if you previously saved connections. Station does not infer that
 connections were never saved merely because the file is absent.
+
+A very first start that was cut off, for example by a shutdown, needs nothing
+from you when the files it left prove that it never finished. Station then
+finishes it the next time you start the app or use the `station` command. If the
+same files could also mean that a saved list was lost, or if anything of yours
+is beside them, Station changes nothing and asks for the list as described above.
+
+If the list is there but in use, by an earlier start or by another Station app or
+command, the app says so and starts again by itself as soon as the list is free.
+It does that at most three times in a row. After that, or if an old lock cannot
+be cleared, close other Station windows and commands, then choose **Try again**.
 
 For a folder containing only inspected runtime bookkeeping, with no profile,
 backup, cutover, or credential history, Desktop can offer **Create connection

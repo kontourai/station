@@ -1162,7 +1162,10 @@ async function measure100kFile(
 }
 
 type FileMeasurementStage =
-  'PREPARE_CORPUS' | 'OPEN_FILE' | 'SCROLL_FILE' | 'RENDER_DIFF';
+  | 'PREPARE_CORPUS'
+  | 'OPEN_FILE'
+  | 'SCROLL_FILE'
+  | 'RENDER_DIFF';
 
 function fileMeasurementStageError(
   stage: FileMeasurementStage,
@@ -2447,7 +2450,7 @@ function setTextAreaValue(editor: HTMLTextAreaElement, value: string): void {
 function settledAdoptionFailure(status: string): string {
   if (
     status.includes('may have taken effect') ||
-    status.startsWith('Saving brief')
+    status.startsWith('Saving plan')
   )
     return 'settled state indeterminate';
   if (

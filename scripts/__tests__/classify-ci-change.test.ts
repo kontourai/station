@@ -112,6 +112,8 @@ function runIosRelevanceShell(
   before: string,
   after: string,
   shell: string = iosRelevanceShell,
+  // A push the merge queue proved, unless a case says otherwise.
+  queueVerified = 'true',
 ) {
   const runnerTemp = join(root, '.runner-temp');
   const githubOutput = join(root, '.github-output');
@@ -122,6 +124,7 @@ function runIosRelevanceShell(
     GITHUB_EVENT_NAME: eventName,
     GITHUB_OUTPUT: githubOutput,
     HEAD_SHA: after,
+    QUEUE_VERIFIED: queueVerified,
     RUNNER_TEMP: runnerTemp,
   });
   if (result.error || result.status !== 0) {
@@ -137,62 +140,6 @@ function runIosRelevanceShell(
 const makeTempDir = trackTempDirs();
 
 describe('exact CI change classification', () => {
-  test.each([
-    ['ci.yml', 'fast-checks-statics', true],
-    ['windows-pr-verification.yml', 'windows-pr-portable', false],
-  ] as const)(
-    '%s defers only safe PR inputs with the base classifier',
-    (file, job, runtimeUi) => {
-      const shell = parse(
-        readFileSync(
-          resolve(import.meta.dirname, '../../.github/workflows', file),
-          'utf8',
-        ),
-      ).jobs[job].steps.find(
-        (step: { id?: string }) => step.id === 'feedback',
-      ).run;
-      const root = makeTempDir('station-feedback-');
-      git(root, ['init', '--initial-branch=main']);
-      git(root, ['config', 'user.email', 'fixture@example.test']);
-      git(root, ['config', 'user.name', 'Fixture']);
-      const base = commitFile(
-        root,
-        'scripts/classify-ci-change.mjs',
-        readFileSync(
-          resolve(import.meta.dirname, '../classify-ci-change.mjs'),
-          'utf8',
-        ),
-        'base',
-      );
-      const decision = (head: string) =>
-        runIosRelevanceShell(root, 'pull_request_target', base, head, shell);
-      const docs = commitFile(root, 'docs/page.md', 'docs', 'docs');
-      expect(decision(docs)).toBe('relevant=false');
-      const ui = commitFile(
-        root,
-        'src-ui/src/components/Pane.tsx',
-        'export {};',
-        'ui',
-      );
-      expect(decision(ui)).toBe(runtimeUi ? '' : 'relevant=false');
-      const mixed = commitFile(
-        root,
-        'src-ui/src/platform/native.ts',
-        'export {};',
-        'native',
-      );
-      expect(decision(mixed)).toBe('');
-      expect(decision('a'.repeat(40))).toBe('');
-      const rewritten = commitFile(
-        root,
-        'scripts/classify-ci-change.mjs',
-        "console.log('relevant=false')",
-        'untrusted',
-      );
-      expect(decision(rewritten)).toBe('');
-    },
-  );
-
   test('separates candidate-only iOS changes from base-only divergence and direct pushes', () => {
     const root = mkdtempSync(join(tmpdir(), 'station-ios-change-range-'));
     withFixtureCleanup(root, () => {
@@ -393,6 +340,19 @@ describe('exact CI change classification', () => {
       expect(runIosRelevanceShell(root, 'push', pushScript, pushNative)).toBe(
         'relevant=false',
       );
+      // Without the queue's proof nothing built this native input yet. An
+      // unreadable or refused proof reads the same.
+      for (const proof of ['false', ''])
+        expect(
+          runIosRelevanceShell(
+            root,
+            'push',
+            pushUi,
+            pushNative,
+            iosRelevanceShell,
+            proof,
+          ),
+        ).toBe('relevant=true');
       expect(runIosRelevanceShell(root, 'push', pushUi, pushNative)).toBe(
         'relevant=false',
       );
@@ -607,6 +567,7 @@ describe('desktop Rust relevance for the Windows PR floor', () => {
     'scripts/prepare-desktop-rust-resources.mjs',
     'scripts/lib/desktop-node-runtime.mjs',
     'scripts/lib/portable-server-archive.mjs',
+    'scripts/lib/download-build-input.mjs',
     'config/portable-server-node-runtime.json',
   ])('compiles for %s', (changedPath) => {
     expect(classifyDesktopRustChangedPaths([changedPath]).relevant).toBe(true);
@@ -985,6 +946,24 @@ describe('iOS builds native inputs before landing and the rest of the UI after',
       expect(iosBuildPoint([`${dir}/src/probe.ts`]), dir).not.toBe('never');
   });
 
+  test('help text in a generated MCP page is no import, but a real one is', () => {
+    const [generated] = GENERATED_MCP_APPS;
+    const prose = `export const page = ${JSON.stringify(MCP_DISPLAY_MODE_PROSE)};`;
+    const real =
+      'import mode from "hostContext.displayMode"; console.log(mode);';
+    const missed = (file: string, source: string) =>
+      importEdges(file, true, source).unresolved;
+
+    expect(missed(generated, prose)).toEqual([]);
+    expect(missed(generated, `${real}\n${prose}`)).toEqual([
+      `${generated} -> hostContext.displayMode`,
+    ]);
+    // The exception belongs to the generated pages alone.
+    expect(missed('packages/basis-pane/src/index.ts', prose)).toEqual([
+      'packages/basis-pane/src/index.ts -> hostContext.displayMode',
+    ]);
+  });
+
   // Everything the UI bundle can import must build on main at least: walk
   // the imports of every non-test src-ui source, following workspace
   // packages (all of their non-test sources) and relative paths that leave
@@ -1003,12 +982,9 @@ describe('iOS builds native inputs before landing and the rest of the UI after',
     );
     // Every relative or aliased import resolves (`./x.js` to `x.ts` as the
     // bundler does, `@shared/...` to src-shared); a dropped edge fails here.
-    // These matches are not imports. plugin-scaffold.ts writes `./pane.css`
-    // into a new plugin's source file. The generated basis bundles quote the
-    // ext-apps schema sentence "from `hostContext.displayMode`".
+    // The one listed match is not an import: it is text inside the template
+    // literal plugin-scaffold.ts writes into a NEW plugin's source file.
     expect(unresolved).toEqual([
-      'packages/basis-pane/src/session-inventory-mcp-app.generated.ts -> hostContext.displayMode',
-      'packages/basis-pane/src/task-basis-mcp-app.generated.ts -> hostContext.displayMode',
       'packages/shared/src/plugin-scaffold.ts -> ./pane.css',
     ]);
     expect(packageDirs).toEqual(
@@ -1118,6 +1094,16 @@ function resolveModulePath(base: string) {
   );
 }
 
+// These two files hold a whole bundled page inside one string. The MCP client
+// in it carries help text that reads like an import. Only that sentence is
+// dropped, so a real import of the same name is still found.
+const GENERATED_MCP_APPS = new Set([
+  'packages/basis-pane/src/session-inventory-mcp-app.generated.ts',
+  'packages/basis-pane/src/task-basis-mcp-app.generated.ts',
+]);
+const MCP_DISPLAY_MODE_PROSE =
+  'The view reads the mode it is displayed in from `hostContext.displayMode`';
+
 /**
  * Static import edges of one source file: repository files it reaches by a
  * relative specifier (or, inside the UI bundle, a Vite alias), and workspace
@@ -1126,7 +1112,11 @@ function resolveModulePath(base: string) {
  * of silently dropping the edge. Dynamic specifiers built at run time, child
  * processes and readFileSync reads are not import edges and are not seen.
  */
-function importEdges(file: string, viteAliases: boolean) {
+function importEdges(
+  file: string,
+  viteAliases: boolean,
+  source = readFileSync(join(repoRoot, file), 'utf8'),
+) {
   // Comments are prose, and prose says "from 'somewhere'" too. Compile the
   // file first, as the bundler does: esbuild drops comments and type-only
   // imports, so what is left is what a build actually loads.
@@ -1134,7 +1124,7 @@ function importEdges(file: string, viteAliases: boolean) {
   if (/\.d\.[cm]?ts$/.test(file))
     return { files: [], packages: [], unresolved: [] };
   const extension = file.slice(file.lastIndexOf('.') + 1);
-  const text = transformSync(readFileSync(join(repoRoot, file), 'utf8'), {
+  const compiled = transformSync(source, {
     loader:
       extension === 'tsx' || extension === 'jsx'
         ? extension
@@ -1145,6 +1135,9 @@ function importEdges(file: string, viteAliases: boolean) {
     // Whitespace minification is what removes every comment.
     minifyWhitespace: true,
   }).code;
+  const text = GENERATED_MCP_APPS.has(file)
+    ? compiled.replaceAll(MCP_DISPLAY_MODE_PROSE, '')
+    : compiled;
   const files: string[] = [];
   const packages: string[] = [];
   const unresolved: string[] = [];
@@ -1287,7 +1280,8 @@ function iosJobExecutionClosure() {
         }
       ).scripts?.[match[2]];
       if (!script) throw new Error(`npm script ${match[2]} missing in ${dir}`);
-      if (dir !== repoRoot) packageDirs.add(relative(repoRoot, dir));
+      if (dir !== repoRoot)
+        packageDirs.add(relative(repoRoot, dir).split('\\').join('/'));
       expand(script, dir);
     }
     for (const match of command.matchAll(/\bnode (\S+\.(?:mjs|js|ts))\b/g))

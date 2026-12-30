@@ -463,7 +463,9 @@ export type PairingScopePreset = keyof typeof PAIRING_SCOPE_PRESETS;
  *   already-paired device, never at pairing time.
  */
 export type PairingScopeGrantPath =
-  'preset' | 'default-grant' | 'operator-promotion';
+  | 'preset'
+  | 'default-grant'
+  | 'operator-promotion';
 
 /**
  * Every scope token, mapped to how a human can actually obtain it
@@ -691,6 +693,27 @@ export function deviceRequestedExtraScopes(scope: string): PairingScope[] {
 }
 
 /**
+ * What approving a request grants when the approver chose nothing: what it asks
+ * for without the elevated extras, which stay off until somebody ticks them.
+ * An operator who put one in a pairing code already did, so a coded request
+ * keeps its scope, and a delegation is always granted as asked. Empty when only
+ * extras were asked for: then an approval has to name what it grants. It
+ * decides only the grant, never who may approve the request.
+ */
+export function unchosenApprovalScope(request: {
+  kind?: 'device' | 'delegation';
+  scope: string;
+  source?: 'same-origin' | 'pairing-code' | 'tailnet';
+}): string {
+  if (request.kind === 'delegation' || request.source === 'pairing-code')
+    return request.scope;
+  const tokens = parsePairingScope(request.scope);
+  if (!tokens) return request.scope;
+  const extras: readonly PairingScope[] = DEVICE_REQUESTABLE_EXTRA_SCOPES;
+  return tokens.filter((token) => !extras.includes(token)).join(' ');
+}
+
+/**
  * Parses an OAuth-style space-delimited scope string into its known,
  * deduplicated tokens. `null` for anything empty, oversized, containing an
  * unknown token, or containing a duplicate — every caller treats `null` as
@@ -804,6 +827,15 @@ export const CLIENT_PROTOCOL_HEADER = 'X-Station-Client-Protocol';
 export const CLIENT_PROTOCOL_HEADER_CAPABILITY = 'clientProtocolHeader';
 
 /**
+ * RD-10: a request from another Station lists the principal kinds it reads
+ * beyond the ones every release knows (`station`). A Station released before
+ * the `station` kind sends none, and receives its own principal in the older
+ * `human:device:` form it parses. It grants nothing: the decision was already
+ * made with the `station:` principal; only the answer's spelling changes.
+ */
+export const STATION_PRINCIPAL_KINDS_HEADER = 'X-Station-Principal-Kinds';
+
+/**
  * The protocol a request WITHOUT {@link CLIENT_PROTOCOL_HEADER} is read as:
  * every client built before the header existed spoke protocol 1. Absence is
  * therefore admitted while a host's minimum is 1 and refused once it rises.
@@ -882,7 +914,10 @@ export interface StationCompatibility {
  * until the Station advertises a valid compatibility declaration.
  */
 export type StationCompatibilityVerdict =
-  'compatible' | 'client-too-old' | 'server-too-old' | 'unknown';
+  | 'compatible'
+  | 'client-too-old'
+  | 'server-too-old'
+  | 'unknown';
 
 export interface StationCompatibilityResult {
   verdict: StationCompatibilityVerdict;
@@ -921,9 +956,38 @@ export interface DevicePairingOffer {
 
 export const MATCH_NUMBER_PATTERN = /^[0-9]{6}$/;
 
+/**
+ * RD-2: whose device approving this request makes it, as the Station lets
+ * the viewer answer. Every device belongs to a principal.
+ *
+ * - `operator`: no verified login, or one recorded as the owner's.
+ * - `ask`: choose whose login this is for all devices using it.
+ * - `person`: approval must bind the verified requester.
+ * - `operator-required`: this viewer cannot give the required answer.
+ *
+ * Absent from a Station that predates it, and for delegation and account
+ * requests, which choose their own binding.
+ */
+export type DevicePairingOwnerChoice =
+  | 'operator'
+  | 'ask'
+  | 'person'
+  | 'operator-required';
+
 interface DevicePairingRequestBase {
   /** Where a viewer authorized to approve this request enters the number. */
   numberEntry?: 'here' | 'passkey-page';
+  /** Whose device approving makes it ({@link DevicePairingOwnerChoice}). */
+  deviceOwner?: DevicePairingOwnerChoice;
+  /**
+   * The Station's own answer: approved as the owner's own device with the work
+   * and terminal access it asks for, it acts as the owner, so the elevated
+   * extras change nothing there. Absent on a hosted Station, which has no such
+   * standing, and on an older one; a client then offers the extras as usual.
+   */
+  ownDeviceActsAsOwner?: true;
+  /** The verified requester is signed in as this computer's own login. */
+  ownerHostLogin?: true;
   /** The approver may send `shareMachineLoad` with this delegation's approval. */
   offersLoadSharing?: true;
   /** Receiver-owned grant category, visible before approval. */
@@ -1015,7 +1079,8 @@ export interface DevicePairingAccessRequestResponse {
  */
 export type PairedDeviceKind = 'device' | 'delegation';
 export type PairedDeviceActivityTracking =
-  'tracked-since-issued' | 'unobserved-before-activity-tracking';
+  | 'tracked-since-issued'
+  | 'unobserved-before-activity-tracking';
 export type PairedDeviceRevocation =
   | { state: 'not-revoked' }
   | { state: 'unobserved-before-revocation-provenance' }
@@ -1160,6 +1225,36 @@ export interface PairedDevice {
    * Optional because an older Station does not send it: read it as `false`.
    */
   viewerCanRename?: boolean;
+  /**
+   * Device lists only: who approved this device. A paired device's approval
+   * names it (`deviceName` while it is still listed); `unknown` is a device
+   * paired before Station kept this. Absent on an older Station.
+   */
+  approvedBy?:
+    | { readonly kind: 'operator' }
+    | {
+        readonly kind: 'device';
+        readonly deviceId: string;
+        readonly deviceName?: string;
+      }
+    | { readonly kind: 'unknown' };
+  /** Device lists only: paired devices that widened its access since. */
+  widenedBy?: readonly {
+    readonly deviceId: string;
+    readonly deviceName?: string;
+  }[];
+  /**
+   * Removal answers only: what this device prepared that stays after it is
+   * removed, so the owner can remove those too. Devices it approved or
+   * widened, and Autopilot and delegation grants it made.
+   */
+  preparedAccess?: {
+    readonly devices: readonly { readonly id: string; readonly name: string }[];
+    readonly grants: readonly {
+      readonly kind: 'autopilot' | 'delegation';
+      readonly id: string;
+    }[];
+  };
   /** Incoming delegation grants only. Listing hint, never authorization to revoke. */
   viewerCanRevoke?: boolean;
   /**
@@ -1176,6 +1271,50 @@ export interface PairedDevice {
    * the device works again once the policy allows remote clients.
    */
   suspended?: PairedDeviceSuspension;
+  /**
+   * RD-2 migration, personal Stations only. Present while a device paired
+   * before every device was bound to a principal still needs the operator's
+   * answer; never persisted in the device registry.
+   *
+   * - `unconfirmed`: an unbound device on a Station with another person. It
+   *   acts as itself (a non-operator with no Project access) until the
+   *   operator confirms "This is my device".
+   * - `self-binding-review`: a device bound to the Tailscale login the
+   *   operator approved for themselves. It keeps acting as that login until
+   *   the operator answers "This is mine" or "Keep as this person".
+   */
+  ownerConfirmation?: 'unconfirmed' | 'self-binding-review';
+  /** Device lists only. Offer the question only on an explicit yes. The answer route checks again. */
+  viewerCanAnswerOwner?: boolean;
+  /**
+   * With `self-binding-review` only: the binding names this host's own
+   * Tailscale login, as the startup migration read it from local tailscaled.
+   * Without it the login may be someone else's, so "Keep" is the default
+   * answer and "This is mine" needs an explicit confirmation.
+   */
+  ownerHostLogin?: true;
+}
+
+export interface LoginOwnerAnswer {
+  login: string;
+  decision: 'mine' | 'keep' | 'open';
+  ownLogin: boolean;
+  /** Active devices approved or widened by a device under this login. */
+  preparedDeviceIds: string[];
+  /**
+   * What still stands under an answered login; empty: its name can be removed.
+   * Absent: not answered, this computer's own, or not known now.
+   */
+  usedBy?: LoginUse;
+}
+
+export interface LoginUse {
+  devices?: number;
+  chats?: number;
+  automations?: number;
+  tokens?: number;
+  /** It has a group, or a part in a shared Project. */
+  people?: number;
 }
 
 /** #4519: why a paired device cannot authenticate now, though not revoked. */
@@ -1263,7 +1402,8 @@ export interface DevicePairingBrowserExchangeResponse {
 }
 
 export type DevicePairingExchangeResponse =
-  DevicePairingBearerExchangeResponse | DevicePairingBrowserExchangeResponse;
+  | DevicePairingBearerExchangeResponse
+  | DevicePairingBrowserExchangeResponse;
 
 export interface PublicStationProofRequest {
   protocolVersion: typeof STATION_PROOF_PROTOCOL_VERSION;

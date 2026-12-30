@@ -86,7 +86,8 @@ export const NATIVE_RESUME_IDENTITY_METADATA_KEY = 'nativeResumeIdentity';
 export const NATIVE_RESUME_BINDING_METADATA_KEY = 'nativeResumeBindingKey';
 export type NativeResumeIdentityStatus = 'matched' | 'mismatch';
 export type ProviderSessionRetirement =
-  { status: 'retired' } | { status: 'indeterminate' };
+  | { status: 'retired' }
+  | { status: 'indeterminate' };
 
 export const NO_PROVIDER_CONTINUITY: ProviderContinuityCapabilities = {
   resume: 'none',
@@ -165,7 +166,8 @@ export const MODEL_OVERRIDE_UNSUPPORTED_CODE = 'model-override-unsupported';
 export const MODEL_NOT_ADVERTISED_CODE = 'model_not_advertised';
 export const SESSION_REATTACH_CONFLICT_CODE = 'session-reattach-conflict';
 export type SessionReattachConflictReason =
-  'model-change' | 'model-options-not-idempotent';
+  | 'model-change'
+  | 'model-options-not-idempotent';
 /** Server-owned metadata key for the accepted start launch plan. */
 export const MODEL_LAUNCH_PLAN_METADATA_KEY = 'modelLaunchPlan';
 /** Server-owned boolean retained solely for bounded resolution telemetry. */
@@ -360,7 +362,9 @@ export const DELEGATION_PROVENANCE_METADATA_KEY = 'stationDelegationProvenance';
 export const DELEGATION_GRANT_METADATA_KEY = 'stationDelegationGrant';
 
 export type DelegationProvenance =
-  'caller-derived' | 'runtime-attested' | 'direct-claim';
+  | 'caller-derived'
+  | 'runtime-attested'
+  | 'direct-claim';
 
 /**
  * The approval level a delegated Session inherited from the chat that
@@ -385,6 +389,13 @@ export const DELEGATION_APPROVAL_DEFAULT_METADATA_KEY =
  * stripped before Station writes its own.
  */
 export const STATION_SESSION_TOOLS_METADATA_KEY = 'stationSessionTools';
+/**
+ * What a stored event's origin carried beyond the shape every Station version
+ * reads (`storableClientOrigin` in `client-origin.ts`): kept beside it, where
+ * an older Station ignores it. Station's own; stripped from caller input.
+ */
+export const CLIENT_ORIGIN_STANDING_METADATA_KEY =
+  'stationClientOriginStanding';
 
 export interface StationSessionToolsRecord {
   version: 1;
@@ -411,12 +422,63 @@ export function parseStationSessionToolsRecord(
 export const STATION_TOOLS_START_PARAMETER_METADATA_KEY = 'stationTools';
 
 /**
+ * Where a chat was asked, when its first question was written in a channel or
+ * a Task (`ChatAskedIn`). Stamped by `prepareStart` from a server-only option.
+ * Reserved: a caller-supplied value is stripped before Station writes its own.
+ */
+export const ASKED_IN_METADATA_KEY = 'stationAskedIn';
+/** The send key of a further question a person writes to an Agent in a Task. */
+export const TASK_REPLY_TURN_PREFIX = 'room-reply:';
+
+export type ChatAskedIn =
+  | {
+      kind: 'channel';
+      projectSlug: string;
+      /** The channel's own id, also for the Project's default channel. */
+      channelId: string;
+      messageId: string;
+    }
+  | { kind: 'task'; taskId: string; messageId: string };
+
+export function parseChatAskedIn(value: unknown): ChatAskedIn | undefined {
+  if (!value || typeof value !== 'object' || Array.isArray(value))
+    return undefined;
+  const v = value as Record<string, unknown>;
+  const texts = (...names: string[]) =>
+    names.every((name) => typeof v[name] === 'string' && v[name]);
+  if (v.kind === 'channel' && texts('projectSlug', 'channelId', 'messageId'))
+    return {
+      kind: 'channel',
+      projectSlug: v.projectSlug as string,
+      channelId: v.channelId as string,
+      messageId: v.messageId as string,
+    };
+  if (v.kind === 'task' && texts('taskId', 'messageId'))
+    return {
+      kind: 'task',
+      taskId: v.taskId as string,
+      messageId: v.messageId as string,
+    };
+  return undefined;
+}
+
+/**
  * Complete set of orchestration evidence fields a public caller may never
  * provide. Keep this list aligned with session-summary model projections:
  * launch plan, typed receipt, requested/effective selector and options, and
  * independently reported identity are all server- or adapter-derived facts.
  */
 export const SKILL_EXPERIENCE_METADATA_KEY = 'stationSkillExperience' as const;
+
+/**
+ * Set on a session whose answers somebody besides its owner may read: in a
+ * shared Project's channel or in a shared Task, or delegated from one. Station
+ * starts it without the owner's private notes, profile and personal
+ * instructions; what its tools reach is not decided here. Decided once, at its
+ * start: what a run was already given can't be taken back when somebody joins
+ * later. Station's own; stripped from caller input.
+ */
+export const READ_BY_OTHERS_METADATA_KEY = 'stationReadByOthers' as const;
 
 export const RESERVED_ORCHESTRATION_METADATA_KEYS = [
   'usageAccountKey',
@@ -453,6 +515,9 @@ export const RESERVED_ORCHESTRATION_METADATA_KEYS = [
   DELEGATION_APPROVAL_DEFAULT_METADATA_KEY,
   PARALLEL_WRITER_DECISION_METADATA_KEY,
   STATION_SESSION_TOOLS_METADATA_KEY,
+  ASKED_IN_METADATA_KEY,
+  CLIENT_ORIGIN_STANDING_METADATA_KEY,
+  READ_BY_OTHERS_METADATA_KEY,
 ] as const;
 
 /**
@@ -1547,7 +1612,9 @@ export interface ResolvedAgentDefinition {
 }
 
 export type CapabilityDeliveryCapability =
-  'toolServers' | 'skills' | 'systemPrompt';
+  | 'toolServers'
+  | 'skills'
+  | 'systemPrompt';
 
 /** Receipt id for the (single, unnamed) agent prompt — receipts never carry prompt text. */
 export const SYSTEM_PROMPT_CAPABILITY_ID = 'agent-prompt';

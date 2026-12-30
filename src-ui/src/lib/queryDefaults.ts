@@ -25,14 +25,34 @@ function isSaturatedTransportError(error: unknown): boolean {
 }
 
 /**
+ * Authority model v2 (RD-7): the address is the Station owner's, not this
+ * viewer's. The answer will not change on a retry.
+ */
+function isStationOwnerOnlyRefusal(error: unknown): error is StationHttpError {
+  return (
+    error instanceof StationHttpError &&
+    error.status === 403 &&
+    error.code === 'station_owner_only'
+  );
+}
+
+/**
  * `retry: 1` semantics — one retry after the first failure — except for a
- * saturated transport, which is not retried at all.
+ * saturated transport or owner-only refusal (no retries). When Station is
+ * too busy to check sign-ins, ask five more times over about half a minute.
  */
 function stationDefaultQueryRetry(
   failureCount: number,
   error: unknown,
 ): boolean {
-  return failureCount < 1 && !isSaturatedTransportError(error);
+  const code = (error as { code?: unknown } | null)?.code;
+  // The Station could not check a sign-in yet. It has not refused anyone.
+  if (code === 'authentication_unavailable') return failureCount < 5;
+  return (
+    failureCount < 1 &&
+    !isSaturatedTransportError(error) &&
+    !isStationOwnerOnlyRefusal(error)
+  );
 }
 
 export function isStationReadAccessRefusal(
@@ -120,3 +140,10 @@ export function stationMutationDefaults(): NonNullable<
 > {
   return { networkMode: 'always' };
 }
+
+/**
+ * How long something a person sent or started goes by itself once Station is
+ * there. Later nobody expects it any more, so the person decides. Read it from
+ * the clock: the timers of a sleeping device fire late.
+ */
+export const LONGEST_WAIT_MS = 10 * 60_000;

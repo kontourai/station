@@ -7,7 +7,10 @@ import {
   useApiQuery,
   useApiQueryRefetchingInvalidatedOnMount,
 } from '../query-core';
-import { readCodingWriteResponse } from './coding-write-response';
+import {
+  readCodingWriteResponse,
+  refreshWrittenFolder,
+} from './coding-write-response';
 
 /**
  * Where a coding request acts (#2412): the Project it belongs to and the
@@ -318,8 +321,14 @@ export interface CodingChanges {
   /** Repositories of their own inside this one, which a commit leaves out. */
   nested?: string[];
   revision: string | null;
-  /** New files the patch leaves out: a credential, a link, one too large. */
+  /** What the patch leaves out: a credential, a link, whatever is too large. */
   undrawn?: string[];
+  /** Why, by path. Absent on an older host. */
+  undrawnReasons?: Record<string, string>;
+  /** How many changed files have a name that is no text, so nobody can choose them. */
+  unnamed?: number;
+  /** Files kept changing during the read: the patch may be a moment old. */
+  changing?: boolean;
   /** Why there is no patch, when the files are known but it cannot be drawn. */
   patchError?: string;
 }
@@ -366,6 +375,9 @@ async function readCodingChanges(
     files: result.data?.files ?? [],
     nested: result.data?.nested ?? [],
     undrawn: result.data?.undrawn ?? [],
+    undrawnReasons: result.data?.undrawnReasons ?? {},
+    unnamed: result.data?.unnamed ?? 0,
+    changing: result.data?.changing === true,
     revision: result.data?.revision ?? null,
   };
 }
@@ -675,13 +687,11 @@ function requireCodingLocation(
   return location;
 }
 
-/** Invalidate the file tree for `workingDir` after a successful mutation. */
+/** A made, renamed or deleted file is also a change to commit. */
 function useInvalidateCodingFiles(workingDir: string | undefined) {
   const queryClient = useQueryClient();
   return () =>
-    queryClient.invalidateQueries({
-      queryKey: ['coding-files', workingDir ?? ''],
-    });
+    workingDir ? refreshWrittenFolder(queryClient, workingDir) : undefined;
 }
 
 export function useCreateCodingFileMutation(

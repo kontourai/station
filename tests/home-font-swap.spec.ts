@@ -52,7 +52,7 @@ for (const width of [360, 390, 1440]) {
           name: 'What would you like done?',
         });
         const start = form.getByRole('button', { name: 'Start', exact: true });
-        const history = page.getByRole('heading', { name: 'Recent work' });
+        const history = page.getByRole('heading', { name: 'Your projects' });
         await expect(input).toBeEditable();
         await expect(history).toBeVisible();
         await expect.poll(() => fontRequests).toBeGreaterThan(0);

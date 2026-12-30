@@ -92,9 +92,16 @@
 }
 
 /* Station's mark on a pill Station itself wrote, in the brand colour its
-   tool rows use: who said it, before the words. */
+   tool rows use: who said it, before the words. It stands in their first line,
+   so it stays beside them where a narrow phone needs two. */
+.transcript-change__pill:has(> .transcript-change__station-mark) {
+  display: inline-block;
+}
+
 .transcript-change__station-mark {
+  margin-inline-end: var(--k-space-1);
   color: var(--k-brand);
+  vertical-align: -0.2em;
 }
 
 /* The two engine tiles on the switch pill. */

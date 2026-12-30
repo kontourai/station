@@ -1,6 +1,7 @@
 import { engineConnectionId } from '@kontourai/station-contracts/agent-identity';
 import { resolveEngineCapabilityMatrix } from '@kontourai/station-contracts/engine-capability-matrix';
 import {
+  agentQueries,
   isAgentToolsActivatingError,
   StationHttpError,
   useAgentQuery,
@@ -24,11 +25,12 @@ import { useConfig } from '../../contexts/ConfigContext';
 import { navigationStore } from '../../contexts/navigation-store';
 import { subscribeSharedOrchestrationStream } from '../../hooks/orchestration/sharedStreamListeners';
 import { useAIEnrich } from '../../hooks/useAIEnrich';
-import { useConfirmedWrite } from '../../hooks/useConfirmedWrite';
 import { useDegradedQueryState } from '../../hooks/useDegradedQueryState';
+import { useSettledWrite } from '../../hooks/useSettledWrite';
 import { useUnsavedGuard } from '../../hooks/useUnsavedGuard';
 import { useUrlSelection } from '../../hooks/useUrlSelection';
 import { agentRunsOn } from '../../lib/agentRunsOn';
+import { keptInputKey } from '../../lib/confirmed-writes/kept-input';
 import type { NavigationView, Tool } from '../../types';
 import { userFacingErrorMessage } from '../../utils/errorText';
 import {
@@ -437,9 +439,21 @@ export function useAgentsViewModel({
     setIsLocked(true);
   }, [authoritativeLoadedAgent, isCreating]);
 
+  // The default can arrive after the first words are typed. They stay, and
+  // "Runs on" follows it until the person picks something there.
+  const offeredDraft = useRef(savedForm);
   useEffect(() => {
-    if (!isCreating || copySource || draftDirty.current) return;
-    setForm(blankDraft);
+    if (!isCreating || copySource) return;
+    const offered = offeredDraft.current;
+    offeredDraft.current = blankDraft;
+    const { modelId, execution } = blankDraft;
+    setForm((current) => {
+      if (!draftDirty.current) return blankDraft;
+      return current.modelId === offered.modelId &&
+        JSON.stringify(current.execution) === JSON.stringify(offered.execution)
+        ? { ...current, modelId, execution }
+        : current;
+    });
     setSavedForm(blankDraft);
   }, [blankDraft, copySource, isCreating]);
 
@@ -463,7 +477,7 @@ export function useAgentsViewModel({
     ? isAgentFormDirty(form, savedForm)
     : unsavedCount > 0;
   draftDirty.current = dirty;
-  const agentSave = useConfirmedWrite({
+  const agentSave = useSettledWrite({
     write: (input: {
       slug: string;
       visit: number;
@@ -475,15 +489,29 @@ export function useAgentsViewModel({
         agent: input.patch,
         requestScope: authority,
       }),
+    isCurrent: () => authority?.isCurrent() ?? true,
+    what: ({ snapshot }) => `The change to ${snapshot.name}`,
+    // An agent's read says whether its engine is signed in.
+    readsSignIn: true,
     readBack: async (input) => {
-      if (
-        input.visit !== selectionVisitRef.current ||
-        (authority && !authority.isCurrent())
-      )
-        return 'unknown';
-      const result = await refetchAgent();
-      if (result.isError || result.data?.slug !== input.slug) return 'unknown';
-      const stored = formFromAgent(result.data as AgentData);
+      // Another agent may be on screen by now, so this one is read by name.
+      let found: unknown;
+      if (input.visit === selectionVisitRef.current) {
+        const result = await refetchAgent();
+        found = result.isError ? undefined : result.data;
+      } else
+        found = await agentQueries
+          .agent(
+            input.slug,
+            authority && {
+              targetApiBase: authority.apiBase,
+              requestScope: authority,
+            },
+          )
+          .queryFn();
+      const agent = found as AgentData | undefined;
+      if (agent?.slug !== input.slug) return 'unknown';
+      const stored = formFromAgent(agent);
       const remaining = buildAgentUpdatePayload(
         {
           ...input.snapshot,
@@ -509,15 +537,27 @@ export function useAgentsViewModel({
         : 'absent';
     },
     refusal: (error) =>
-      (error instanceof StationHttpError &&
-        error.status >= 400 &&
-        error.status < 500 &&
-        error.persisted === false) ||
+      (error instanceof StationHttpError && error.persisted === false) ||
       (error &&
         typeof error === 'object' &&
         'code' in error &&
         error.code === 'STATION_ENGINE_IS_APP_SETTING')
         ? { said: agentSaveErrorMessage(error) }
+        : undefined,
+    // An agent's own `env` can hold a secret, which must not be kept.
+    keep:
+      authority &&
+      selectedSlug &&
+      !isCreating &&
+      authoritativeLoadedAgent &&
+      !Object.hasOwn(form.toolsOriginal ?? {}, 'env')
+        ? {
+            key: keptInputKey(authority, 'agent', selectedSlug),
+            restore: (input) => {
+              setForm(input.snapshot);
+              return { ...input, visit: selectionVisitRef.current };
+            },
+          }
         : undefined,
     onSaved: (result, input) => {
       if (input.visit !== selectionVisitRef.current) return;
@@ -566,9 +606,11 @@ export function useAgentsViewModel({
     dirty,
     undefined,
     (destination) =>
-      destination?.type === 'agent-edit' &&
-      destination.slug === selectedSlug &&
-      (authority?.isCurrent() ?? true),
+      // A save on its way goes on after leaving, and tells the person if it fails.
+      agentSave.pending ||
+      (destination?.type === 'agent-edit' &&
+        destination.slug === selectedSlug &&
+        (authority?.isCurrent() ?? true)),
   );
 
   // See `handleDuplicate`: the prepared copy goes to /agents/new once the
@@ -710,12 +752,7 @@ export function useAgentsViewModel({
       return;
     }
     if (!isCreating) {
-      if (
-        !selectedSlug ||
-        !unsavedCount ||
-        agentSave.state.kind === 'unconfirmed'
-      )
-        return;
+      if (!selectedSlug || !unsavedCount) return;
       await agentSave.run({
         slug: selectedSlug,
         visit: selectionVisitRef.current,
@@ -931,7 +968,6 @@ export function useAgentsViewModel({
     discardDraft,
     unsavedCount,
     saveState: agentSave.state,
-    checkSave: agentSave.check,
     editorId,
     draftInstructions,
     error:

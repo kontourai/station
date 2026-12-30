@@ -80,6 +80,7 @@ import type {
 import type { IProviderAdapterRegistry } from '../../../providers/provider-interfaces.js';
 import { AsyncEventQueue } from '../../../providers/sessions/async-event-queue.js';
 import { fullAccessGrantForTesting } from '../../../security/coding-authority.js';
+import { LOCAL_OPERATOR_PRINCIPAL_ID } from '../../identity/principal-resolver.js';
 import { EventBus } from '../../orchestration/event-bus.js';
 import { EventStore } from '../../orchestration/event-store.js';
 import {
@@ -260,6 +261,27 @@ describe('TaskGraphService', () => {
       ),
     ).rejects.toThrow('conflicts with its original input');
     expect(reopened.readTask(original.id)?.title).toBe(input.title);
+  });
+
+  test('the same request again finds its Task when it has no description', async () => {
+    const service = new TaskGraphService(makeTempDir('station-same-request-'), {
+      resolveProjectWorkspace: async () => undefined,
+    });
+    const again = (description?: string) =>
+      service.createTaskIdempotent(
+        {
+          projectId: 'project-alpha',
+          title: 'Moorings',
+          ...(description === undefined ? {} : { description }),
+        },
+        'starter-work:start-task',
+        'operation-1',
+      );
+    const task = await again();
+    expect((await again()).id).toBe(task.id);
+    expect((await again(' ')).id).toBe(task.id);
+    await expect(again('Something else')).rejects.toThrow('conflicts');
+    expect(service.listTasks()).toHaveLength(1);
   });
 
   test('capture roots follow current on-disk Task bindings and refuse corrupt replacements', async () => {
@@ -2165,14 +2187,18 @@ describe('TaskGraphService workspace binding — migrated onto resolveProjectRes
     // home)" — and half 1 alone would not notice.
     const chat = createChatHarness(adapter);
     try {
-      await chat.orchestration.dispatch({
-        type: 'startSession',
-        input: {
-          threadId: 'pin-1501-scope-only',
-          provider: 'claude',
-          metadata: { projectSlug: 'scope-only' },
+      // The Station's owner starts the chat.
+      await chat.orchestration.dispatch(
+        {
+          type: 'startSession',
+          input: {
+            threadId: 'pin-1501-scope-only',
+            provider: 'claude',
+            metadata: { projectSlug: 'scope-only' },
+          },
         },
-      });
+        { userId: LOCAL_OPERATOR_PRINCIPAL_ID },
+      );
       const started = chat.engine.startSession.mock.calls.at(-1)?.[0];
       expect(started?.cwd).toBe(homedir());
       expect(started?.cwdDefaulted).toBe(true);

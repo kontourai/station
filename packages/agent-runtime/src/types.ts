@@ -52,7 +52,11 @@ export interface ModelPin {
   readonly request: BodyRef;
 }
 export type RunState =
-  'open' | 'running' | 'completed' | 'cancelled' | 'blocked';
+  | 'open'
+  | 'running'
+  | 'completed'
+  | 'cancelled'
+  | 'blocked';
 export interface Snapshot {
   readonly spec: RunSpec;
   readonly fence: Fence;

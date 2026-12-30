@@ -14,12 +14,6 @@ import { WorkspacePaneHostActionsFrame } from '../workspace-panes/WorkspacePaneH
 import '../views/ProjectPage.css';
 import { routeLazy } from './route-lazy';
 
-const ChatsRoute = routeLazy(() => import('./ChatsRoute'));
-const ProjectPage = routeLazy(() =>
-  import('../views/ProjectPage').then(({ ProjectPage }) => ({
-    default: ProjectPage,
-  })),
-);
 const ProjectAdminRoute = routeLazy(() =>
   import('./ProjectAdminRoute').then(({ ProjectAdminRoute }) => ({
     default: ProjectAdminRoute,
@@ -55,9 +49,6 @@ export type WorkspaceProjectView = Extract<
   NavigationView,
   {
     type:
-      | 'chats'
-      | 'project'
-      | 'project-files'
       | 'project-edit'
       | 'layout'
       | 'workspace-pane'
@@ -73,29 +64,6 @@ export function WorkspaceProjectRoute({
   route: WorkspaceProjectView;
   onReturnToOutlet?: () => void;
 }) {
-  if (route.type === 'chats')
-    return <ChatsRoute chatId={route.chatId ?? null} usage={route.usage} />;
-  if (route.type === 'project' || route.type === 'project-files') {
-    return (
-      <ProjectPage
-        slug={route.slug}
-        page={route.type === 'project-files' ? 'files' : 'overview'}
-      />
-    );
-  }
-  return <ProjectSubpage route={route} onReturnToOutlet={onReturnToOutlet} />;
-}
-
-function ProjectSubpage({
-  route,
-  onReturnToOutlet,
-}: {
-  route: Exclude<
-    WorkspaceProjectView,
-    { type: 'chats' | 'project' | 'project-files' }
-  >;
-  onReturnToOutlet?: () => void;
-}) {
   const slug = 'slug' in route ? route.slug : route.projectSlug;
   const query = useScopedProjectPageViewQuery(slug);
   const selectedNativeRelay = useSelectedNativeRelay();
@@ -106,7 +74,7 @@ function ProjectSubpage({
     query.isPending ||
     !query.data
   ) {
-    return <ProjectLoadState query={query} />;
+    return <ProjectLoadState slug={slug} query={query} />;
   }
   if (query.isMemberProject) {
     return (

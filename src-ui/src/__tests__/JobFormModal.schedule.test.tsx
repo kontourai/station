@@ -122,7 +122,11 @@ vi.mock('../components/scheduler/AgentPicker', async (importOriginal) => {
       agentCatalog.useRealPicker ? (
         <actual.AgentPicker {...props} />
       ) : (
-        <input aria-label="Agent" value={props.value} readOnly />
+        <input
+          aria-label="Agent"
+          value={props.value}
+          onChange={(event) => props.onChange(event.target.value)}
+        />
       ),
   };
 });
@@ -719,6 +723,26 @@ describe('JobFormModal schedule compatibility', () => {
     expect(field.getAttribute('aria-invalid')).toBeNull();
   });
 
+  test("an automation for a chat with a part of somebody else's says why it was not made, and asks for no check", async () => {
+    const words =
+      'Somebody else started all or part of this chat, so you can’t write in it. Start a new one instead.';
+    addMutate.mockImplementation((_: unknown, options: any) =>
+      options.onError(
+        new StationHttpError(403, words, { code: 'chat-part-somebody-elses' }),
+      ),
+    );
+    render(
+      <JobFormModal
+        prefill={{ name: 'Daily report', prompt: 'Duplicate' }}
+        onClose={vi.fn()}
+      />,
+    );
+    submitNew();
+    expect((await screen.findByRole('alert')).textContent).toContain(words);
+    expect(screen.queryByRole('button', { name: /Retry|Check/ })).toBeNull();
+    expect(screen.queryByText(/try again/i)).toBeNull();
+  });
+
   test('focus stays in the dialog while Create is pending, and a taken name moves it to the Name field', async () => {
     let refuse: (() => void) | undefined;
     addMutate.mockImplementation((_: unknown, options: any) => {
@@ -988,7 +1012,7 @@ describe('JobFormModal schedule compatibility', () => {
   const pendingWords = (footer: Element) =>
     footer.textContent?.match(/(Saving|Checking|Creating|Deleting)…/g) ?? [];
 
-  test('the footer’s chip is the footer’s own child and leads it, so the buttons stay together', async () => {
+  test('the chip has the footer’s first place, so the buttons stay together', async () => {
     addMutate.mockImplementation((_: unknown, options: any) =>
       options.onError(new StationHttpError(504, 'Gateway Timeout')),
     );
@@ -997,7 +1021,9 @@ describe('JobFormModal schedule compatibility', () => {
     await screen.findByText("Couldn't confirm", undefined, { timeout: 4000 });
     const chip = document.getElementById('schedule-create-outcome')!;
     expect(chip.classList.contains('write-outcome--lead')).toBe(true);
-    expect(chip.parentElement).toBe(chip.closest('.station-dialog__footer'));
+    // That place is there before the chip is, so nothing moves for it.
+    const footer = chip.closest('.station-dialog__footer')!;
+    expect(chip.parentElement).toBe(footer.firstElementChild);
   });
 
   test('a create that is pending is said once, by the chip: the button keeps its label, off and busy', async () => {
@@ -1575,7 +1601,7 @@ describe('JobFormModal schedule compatibility', () => {
    * message blaming a missing Agent sends the reader to fix the wrong thing.
    */
   describe('an unanswered Agent catalog', () => {
-    test('says it is loading rather than naming a missing Agent', () => {
+    test('names no missing Agent, and leaves it to the picker to say it is loading', () => {
       agentCatalog.agents = [];
       agentCatalog.read = {
         loaded: false,
@@ -1586,9 +1612,9 @@ describe('JobFormModal schedule compatibility', () => {
 
       render(<JobFormModal onClose={vi.fn()} />);
 
-      // The shared loading primitive names the wait in its `label`, which lands
-      // as the placeholder's accessible name — not as a bespoke sentence.
-      expect(screen.getByLabelText('Loading agents')).toBeTruthy();
+      // The picker (a stand-in here, see AgentPicker.scheduler.test.tsx) says
+      // it, once: a second placeholder below it went away with a jump.
+      expect(screen.queryByLabelText('Loading agents')).toBeNull();
       expect(screen.queryByText(/No Agent named/)).toBeNull();
     });
 
@@ -2162,6 +2188,53 @@ describe('Run in: external engines only where the host runs chat automations', (
     expect(editMutate.mock.lastCall?.[0]).toMatchObject({
       target: 'check',
       changes: { target: { kind: 'dedicated' } },
+    });
+  });
+
+  describe('one that starts its chat in a Project', () => {
+    const inProject = {
+      name: 'check',
+      provider: 'built-in',
+      cron: '0 8 * * *',
+      prompt: 'Check',
+      enabled: true,
+      target: {
+        kind: 'dedicated' as const,
+        agent: 'claude',
+        workspace: { kind: 'project' as const, projectSlug: 'site' },
+        conversationId: 'conversation-1',
+      },
+    };
+    const edit = (change: () => void) => {
+      hostCapability.conversationTarget = true;
+      render(<JobFormModal onClose={vi.fn()} job={inProject} />);
+      change();
+      fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+      return editMutate.mock.lastCall?.[0].changes;
+    };
+
+    test('keeps its Project and its chat when only its words change', () => {
+      const changes = edit(() =>
+        fireEvent.change(screen.getByLabelText('What should it do?'), {
+          target: { value: 'Check again' },
+        }),
+      );
+      expect(changes ?? {}).not.toHaveProperty('target');
+    });
+
+    test('keeps its Project with another agent', () => {
+      const { workspace } = inProject.target;
+      agentCatalog.agents = ['claude', 'reviewer'].map(
+        (slug) => ({ slug, name: slug }) as EnrichedAgentProjection,
+      );
+      const changes = edit(() =>
+        fireEvent.change(screen.getByLabelText('Agent'), {
+          target: { value: 'reviewer' },
+        }),
+      );
+      expect(changes).toEqual({
+        target: { kind: 'dedicated', agent: 'reviewer', workspace },
+      });
     });
   });
 

@@ -1,0 +1,9 @@
+{
+  "revision": "d129d0743179ef42973afa0b3808505db1103d1b",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Read the naming passage against modelIdLabels: it applies the same list rule where only ids are recorded, such as usage. The composer and its picker are unchanged, and so is the passage.","inputs":["docs/design/chat-composer.md","src-ui/src/utils/modelCapabilities.ts"]},
+
+    {"path":"docs/guides/monitoring.md","note":"Read the usage passages against the grouped views, the token comparison and the recorded models. Rows, sums and what counts as unattributed are unchanged; two models that read alike now also show their route or id.","inputs":["docs/guides/monitoring.md","src-ui/src/components/usage-stats/UsageBreakdownSection.tsx","src-ui/src/components/usage-stats/UsageRollupPanel.tsx","src-ui/src/components/usage-stats/UsageViews.tsx"]}
+  ]
+}

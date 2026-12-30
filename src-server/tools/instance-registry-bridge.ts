@@ -5,13 +5,17 @@
  */
 
 import { spawnSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { isAbsolute, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { reportDataFolderWaitOnStderr } from '@kontourai/station-shared/data-folder-wait';
 import {
   type ClaimHostOwnerResult,
   claimHostOwner,
+  entryOwnedByLiveProcess,
+  type HostOwnerSummary,
   type InstanceConfig,
+  readInstanceRegistry,
   reconcileStaleInstances,
   removeOwnedInstance,
 } from '@kontourai/station-shared/instance-registry';
@@ -19,8 +23,16 @@ import {
   lookupProcessBirthFingerprint,
   resolveOwnProcessIdentity,
 } from '@kontourai/station-shared/process-identity';
+import {
+  askWhoseDataFolder,
+  changedOthersNotWrittenDown,
+  refuseDriveWithoutRights,
+  StationDriveNotPrivateError,
+  StationHomeNotYoursError,
+} from '@kontourai/station-shared/station-home-folder';
 import { reportStationHomeProgressOnStderr } from '@kontourai/station-shared/station-home-progress';
 import {
+  closeMarkedStationHomeSync,
   ensureStationHomeSchemaSync,
   StationHomeResetRequiredError,
   StationHomeSchemaDowngradeError,
@@ -39,6 +51,11 @@ import {
   StationUpdateLauncherBusyError,
   settleStationHomeUpdateWhenReleased,
 } from '@kontourai/station-shared/station-home-update-settle';
+import {
+  homeIsLocked,
+  lockHome,
+} from '@kontourai/station-supervisor/home-lock';
+import { PROFILE_STORE_BUSY_CODE } from '../../packages/cli/src/commands/profile-store.js';
 import { quarantineLegacyServiceManifest } from './legacy-service-manifest-quarantine.js';
 
 type Operation =
@@ -67,6 +84,12 @@ const OPERATIONS = new Set<Operation>([
   'profileLockIdentity',
   'readUpdateChoices',
   'settleUpdate',
+]);
+const BEFORE_A_START: ReadonlySet<string> = new Set<Operation>([
+  'ensureHomeSchema',
+  'ensureHomeSchemaAndIdentity',
+  'prepareRuntime',
+  'prepareDesktopRuntime',
 ]);
 const CONFIG_KEYS = new Set([
   'port',
@@ -216,6 +239,24 @@ function input(operation: Operation): Record<string, unknown> {
   return parsed;
 }
 
+class OthersFilesChangedError extends Error {
+  readonly code = 'STATION_OTHERS_FILES_CHANGED';
+  constructor() {
+    super(
+      "another account's files changed, and that could not be written down",
+    );
+  }
+}
+
+/**
+ * The Station that starts next can't know it. Said once: the folder is closed
+ * now, so the next start changes nothing and goes on.
+ */
+function sayWhatIsNotWrittenDown(stationHome: string): void {
+  if (changedOthersNotWrittenDown(stationHome))
+    throw new OthersFilesChangedError();
+}
+
 function redactedCode(
   error: unknown,
 ):
@@ -226,14 +267,22 @@ function redactedCode(
   | 'UPDATE_SERVICE_RUNNING'
   | 'UPDATE_ALREADY_SETTLED'
   | 'SUPERVISOR_IDENTITY_UNAVAILABLE'
+  | 'PROFILE_STORE_BUSY'
+  | 'STATION_DRIVE_NOT_PRIVATE'
+  | 'STATION_HOME_NOT_YOURS'
+  | 'STATION_OTHERS_FILES_CHANGED'
   | 'OPERATION_FAILED' {
+  if (error instanceof OthersFilesChangedError) return error.code;
   if (
-    error &&
-    typeof error === 'object' &&
-    'code' in error &&
-    error.code === 'SUPERVISOR_IDENTITY_UNAVAILABLE'
+    error instanceof StationDriveNotPrivateError ||
+    error instanceof StationHomeNotYoursError
   )
-    return 'SUPERVISOR_IDENTITY_UNAVAILABLE';
+    return error.code;
+  if (error && typeof error === 'object' && 'code' in error) {
+    if (error.code === 'SUPERVISOR_IDENTITY_UNAVAILABLE')
+      return 'SUPERVISOR_IDENTITY_UNAVAILABLE';
+    if (error.code === PROFILE_STORE_BUSY_CODE) return 'PROFILE_STORE_BUSY';
+  }
   if (
     error instanceof StationHomeResetRequiredError ||
     error instanceof StationHomeSchemaDowngradeError
@@ -426,6 +475,19 @@ export async function runInstanceRegistryBridge(): Promise<void> {
   const inputValue = input(operation as Operation);
   const stationHome =
     operation === 'profileLockIdentity' ? undefined : home(inputValue.home);
+  // The app has no window yet, and shows a notice while this takes long.
+  if (BEFORE_A_START.has(operation)) reportDataFolderWaitOnStderr();
+  // The desktop app writes there through this door, before the server starts.
+  if (stationHome) {
+    askWhoseDataFolder(stationHome);
+    refuseDriveWithoutRights(stationHome);
+    closeMarkedStationHomeSync(stationHome, {
+      // Only a start closes everything, which can take a while in a big folder;
+      // the app waits longer for these (`DATA_FOLDER_LOOK_LIMIT` in lib.rs).
+      running: !BEFORE_A_START.has(operation) || homeIsLocked(stationHome),
+    });
+    if (BEFORE_A_START.has(operation)) sayWhatIsNotWrittenDown(stationHome);
+  }
   if (
     operation === 'ensureHomeSchema' ||
     operation === 'ensureHomeSchemaAndIdentity'
@@ -433,6 +495,8 @@ export async function runInstanceRegistryBridge(): Promise<void> {
     // First: ensuring the schema can migrate the home.
     refuseUnsettledHome(stationHome!);
     ensureStationHomeSchemaSync(stationHome!);
+    // It closes a new home as well.
+    sayWhatIsNotWrittenDown(stationHome!);
     if (operation === 'ensureHomeSchemaAndIdentity') {
       const birth = desktopParentBirth();
       if (!birth)
@@ -585,7 +649,9 @@ export async function runInstanceRegistryBridge(): Promise<void> {
  * claim. `supervisorPid` is the desktop process (the bridge's parent). A
  * claim records the supervisor itself; a publish records the listening child
  * and must name it. Both refuse while any other live sidecar or service holds
- * the home.
+ * the home. So does any other running Station, however it was started: it holds
+ * the home's one lock. It is reported as Desktop knows it from a service, which
+ * it opens and never starts beside.
  */
 function claimSidecarHost(
   stationHome: string,
@@ -597,6 +663,15 @@ function claimSidecarHost(
   if (partial.type !== 'sidecar') fail('invalid input');
   if (publishesChild && typeof partial.pid !== 'number') fail('invalid input');
   const pid = partial.pid ?? supervisorPid;
+  if (!publishesChild && existsSync(stationHome)) {
+    // Patient: this desktop's own last server may just be ending.
+    const free = lockHome(stationHome);
+    free?.release();
+    // One from before the lock holds none.
+    const owners = running(stationHome);
+    if (!free || owners.length > 0)
+      return { won: false, reason: 'host-owned', owners };
+  }
   // Resolve the fingerprint before the registry lock: the lookup can spawn
   // `ps`/PowerShell, and the lock is home-wide.
   const birth = lookupProcessBirthFingerprint(pid) ?? undefined;
@@ -607,6 +682,17 @@ function claimSidecarHost(
     ownerPids: [supervisorPid, pid],
     publish: () => instance,
   });
+}
+
+function running(stationHome: string): HostOwnerSummary[] {
+  return Object.entries(readInstanceRegistry(stationHome).instances)
+    .filter(
+      ([, entry]) =>
+        entry.status !== 'stopped' &&
+        entry.type !== 'sidecar' &&
+        entryOwnedByLiveProcess(entry),
+    )
+    .map(([id, { port, pid }]) => ({ id, type: 'service', port, pid }));
 }
 
 /** Path-free claim outcome for the native caller. */

@@ -4,6 +4,7 @@ import {
   type AutomationEpisodeRecord,
   type AutomationPollRecord,
   type AutomationRule,
+  type AutomationRuleChatRefusal,
   type AutomationSourceProjection,
   admitsOutsideGitHubAuthors,
 } from '@kontourai/station-contracts/automation';
@@ -21,8 +22,14 @@ import {
   WhenAutomationSteps,
 } from '../../components/AutomationStepList';
 import { useAutomationNewItemsEnabled } from '../../components/automationNewItems';
+import { AUTOMATION_TRIGGER_LABELS } from '../../components/automationTriggerLabels';
 import { Button } from '../../components/Button';
-import { Empty, ErrorState, Skeleton } from '../../components/state';
+import {
+  Empty,
+  ErrorState,
+  LastingState,
+  Skeleton,
+} from '../../components/state';
 import { errorText } from '../../utils/errorText';
 import './AutomationsSection.css';
 import { StatusChip } from '../../components/StatusChip';
@@ -35,9 +42,10 @@ import {
 } from './AutomationStreams';
 import {
   AUTOMATION_ACTION_LABELS,
-  AUTOMATION_TRIGGER_LABELS,
+  AUTOMATION_CHAT_REFUSAL_WORDS,
   automationApprovalWords,
   deliveryReasonWords,
+  REPAIR_DELIVERY_REASONS,
 } from './automationReasons';
 import { SettingsSection } from './SettingsSection';
 import { settingsRow } from './settings-catalog';
@@ -64,6 +72,17 @@ function errorCode(error: unknown): string | undefined {
   return error && typeof error === 'object' && 'code' in error
     ? String((error as { code: unknown }).code)
     : undefined;
+}
+
+/** A rule that may not write into its chat says so where it is listed. */
+function RuleChatRefusal({ refusal }: { refusal?: AutomationRuleChatRefusal }) {
+  return refusal ? (
+    <LastingState>
+      <span className="automations__note automations__refusal">
+        {AUTOMATION_CHAT_REFUSAL_WORDS[refusal]}
+      </span>
+    </LastingState>
+  ) : null;
 }
 
 /** A `dispatch-task` rule's steps, when it has any. */
@@ -339,6 +358,9 @@ export function AutomationsSection() {
                   ) ? (
                     <StatusChip tone="caution">Outside authors</StatusChip>
                   ) : null}
+                  <RuleChatRefusal
+                    refusal={rules.data?.chatRefusals?.[rule.id]}
+                  />
                   {ruleSteps(rule) ? (
                     <WhenAutomationSteps>
                       <details className="automations__note">
@@ -405,12 +427,18 @@ export function AutomationsSection() {
                             : 'neutral'
                     }
                   >
-                    {delivery.reason
-                      ? `${delivery.outcome} · ${newItems ? deliveryReasonWords(delivery.reason) : delivery.reason}`
+                    {delivery.reason &&
+                    delivery.reason !== 'docker_repairs_on_windows'
+                      ? `${delivery.outcome} · ${newItems || REPAIR_DELIVERY_REASONS.has(delivery.reason) ? deliveryReasonWords(delivery.reason) : delivery.reason}`
                       : delivery.outcome === 'stopped'
                         ? 'stopped by a person'
                         : delivery.outcome}
                   </StatusChip>
+                  {delivery.reason === 'docker_repairs_on_windows' ? (
+                    <p className="automations__reason">
+                      {deliveryReasonWords(delivery.reason)}
+                    </p>
+                  ) : null}
                 </li>
               )}
             />

@@ -96,7 +96,7 @@ export function SharedImageReceiver({
   });
   const reportErrorRef = useRef<(message: string) => void>(() => {});
   reportErrorRef.current = (message: string) => {
-    toast?.showToast(message);
+    toast?.showToast(message, { tone: 'error' });
   };
 
   useEffect(
@@ -139,7 +139,7 @@ export function SharedImageReceiver({
             queued.filter((share) => share.id !== current.id),
           ),
       }}
-      pending={null}
+      opens={{ title: 'Share to…', closeLabel: 'Close share picker' }}
     />
   );
 }

@@ -235,7 +235,10 @@ export function focusChatEventDetailForAction(
 }
 
 export type ConversationOpenResult =
-  boolean | undefined | 'unavailable' | 'cancelled';
+  | boolean
+  | undefined
+  | 'unavailable'
+  | 'cancelled';
 
 export interface WorkItemOpenHandlers {
   onFocusChat: (chatSessionId: string) => void;

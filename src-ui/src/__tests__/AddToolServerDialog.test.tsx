@@ -19,6 +19,11 @@ import type { RegistryItem } from '../components/registry/registryCatalogModel';
 import { NavigationProvider } from '../contexts/NavigationContext';
 import { AddToolServerDialog } from '../views/integrations/AddToolServerDialog';
 
+vi.mock('../contexts/ApiBaseContext', async (original) => ({
+  ...(await original<typeof import('../contexts/ApiBaseContext')>()),
+  useHostRequestAuthorityScope: () => ({ isCurrent: () => true }),
+}));
+
 const clients: QueryClient[] = [];
 afterEach(() => {
   cleanup();
@@ -40,16 +45,21 @@ function mount({
   authorization,
   failSecure = false,
   failCreate,
+  loseEnable,
+  rollbackReason,
   catalogue,
 }: {
   authorization?: 'awaiting-operator-consent' | 'client-id-required';
   failSecure?: boolean;
   failCreate?: boolean;
+  loseEnable?: boolean;
+  rollbackReason?: string;
   catalogue?: RegistryItem[];
 } = {}) {
   const calls: Array<{ path: string; body: unknown }> = [];
   const onOpen = vi.fn();
   let clientSecretLinked = false;
+  let liveReads = 0;
   const githubServer = {
     ...server,
     id: 'github',
@@ -123,7 +133,23 @@ function mount({
         case '/secret-bindings/fixture-binding/bind':
           clientSecretLinked = true;
           return Response.json({ success: true, data: { outcome: 'bound' } });
+        case '/integrations/reports':
+          return Response.json({
+            success: true,
+            data: { ...server, enabled: true },
+          });
+        case '/integrations':
+          return Response.json({
+            success: true,
+            data: [{ ...server, enabled: true, connected: ++liveReads > 1 }],
+          });
         case '/integrations/reports/enabled':
+          if (loseEnable) throw new TypeError('Lost reply');
+          if (rollbackReason)
+            return Response.json(
+              { success: false, error: rollbackReason, persisted: false },
+              { status: 400 },
+            );
           return Response.json({
             success: true,
             data: { id: 'reports', enabled: true },
@@ -660,4 +686,50 @@ test('catalogue Add links the OAuth client secret through the selected store aft
     expectedRevision: 3,
   });
   expect(screen.getByText('Off')).toBeTruthy();
+});
+
+test('turning on a new tool server reads its live state after a lost reply and never starts it twice', async () => {
+  const { calls } = mount({ loseEnable: true });
+  await turnOnReports();
+  await screen.findByText('No answer');
+  expect(
+    screen.queryByRole('button', { name: 'Give it to agents' }),
+  ).toBeNull();
+  await screen.findByRole('button', { name: 'Give it to agents' });
+  expect(calls.filter((call) => call.path.endsWith('/enabled'))).toHaveLength(
+    1,
+  );
+  expect(calls.filter((call) => call.path.endsWith('/reconnect'))).toHaveLength(
+    1,
+  );
+  expect(calls.filter((call) => call.path === '/integrations')).toHaveLength(2);
+});
+
+async function turnOnReports() {
+  pasteConfig('https://reports.example.test/mcp');
+  fireEvent.change(screen.getByLabelText('Name'), {
+    target: { value: 'Reports' },
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'Add and check' }));
+  const button = await screen.findByRole<HTMLButtonElement>('button', {
+    name: 'Turn on',
+  });
+  await waitFor(() => expect(button.disabled).toBe(false));
+  fireEvent.click(button);
+}
+
+test('a tool server rolled back by Station shows its reason beside Turn on', async () => {
+  const rollbackReason =
+    'Station restored the previous settings because the program failed to start.';
+  const { calls } = mount({ rollbackReason });
+  await turnOnReports();
+  const reason = await screen.findByText(rollbackReason);
+  expect(reason.closest('[role="status"]')?.textContent).toContain(
+    'Not turned on',
+  );
+  expect(screen.getByRole('button', { name: 'Turn on' })).toBeTruthy();
+  expect(calls.filter((call) => call.path.endsWith('/enabled'))).toHaveLength(
+    1,
+  );
+  expect(calls.map((call) => call.path)).not.toContain('/integrations');
 });

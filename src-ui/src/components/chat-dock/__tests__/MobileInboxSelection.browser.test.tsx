@@ -200,20 +200,25 @@ describe.skipIf(!available)('choosing chats on a phone', () => {
     },
   );
 
-  // With Pin on, a fourth action would crowd the row, so Details stays below.
   test.each([
-    { row: 'with the other actions', canPin: false },
-    { row: 'below them when Pin is on', canPin: true },
-  ])('Details sits $row, and only for one chat', async ({ canPin }) => {
-    choosing(false, canPin);
-    const actions = screen
-      .getByRole('region', { name: 'Selected conversations' })
-      .querySelector('.mobile-inbox-selection__commands')!;
-    const details = () => screen.queryByRole('button', { name: 'Details' });
-    expect(details()).toBeTruthy();
-    expect(actions.contains(details())).toBe(!canPin);
-    expect(actions.querySelectorAll('button')).toHaveLength(3);
-    fireEvent.click(screen.getByRole('button', { name: /second chat/ }));
-    expect(details()).toBeNull();
-  });
+    { row: 'Snooze and Mark done', canPin: false, actionCount: 3 },
+    { row: 'Snooze, Mark done and Pin', canPin: true, actionCount: 4 },
+  ])(
+    'More stands beside $row, and has Details only for one chat',
+    async ({ canPin, actionCount }) => {
+      choosing(false, canPin);
+      const actions = screen
+        .getByRole('region', { name: 'Selected conversations' })
+        .querySelector('.mobile-inbox-selection__commands')!;
+      const more = () => screen.queryByRole('button', { name: /^More/ });
+      expect(actions.contains(more())).toBe(true);
+      expect(actions.querySelectorAll('button')).toHaveLength(actionCount);
+      fireEvent.click(more()!);
+      const details = screen.getByRole('menuitem', { name: 'Details' });
+      fireEvent.keyDown(details, { key: 'Escape' });
+      fireEvent.click(screen.getByRole('button', { name: /second chat/ }));
+      // Several chats, none of which can be deleted here: nothing is left.
+      expect(more()).toBeNull();
+    },
+  );
 });

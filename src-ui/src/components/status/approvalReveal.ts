@@ -1,11 +1,10 @@
 /**
  * Getting the user to a pending approval's own card, wherever it is.
  *
- * Two surfaces point at approvals: the chat pane's status pill (this chat's
- * requests) and the app-wide "Approval needed" queue (every request). A card
- * can be on screen, scrolled out of view, or not mounted at all (a long
- * transcript virtualizes its rows), so a jump asks the transcript that owns
- * the request to bring its row in (`REVEAL_APPROVAL_EVENT`, handled by
+ * The chat pane's status pill points at this chat's requests. A card can be on
+ * screen, scrolled out of view, or not mounted at all (a long transcript
+ * virtualizes its rows), so a jump asks the transcript that owns the request
+ * to bring its row in (`REVEAL_APPROVAL_EVENT`, handled by
  * `ChatMessageList`), then focuses the card's first decision button.
  */
 export const REVEAL_APPROVAL_EVENT = 'station:reveal-approval';
@@ -150,7 +149,7 @@ async function waitForApprovalControls(
 }
 
 /**
- * Bring the request into view. False permits queue fallback; undefined means
+ * Bring the request into view. False: its card can't be shown; undefined means
  * the reveal was interrupted.
  */
 export function revealApprovalCard(
@@ -167,64 +166,10 @@ export function revealApprovalCard(
   );
 }
 
-// ── Which threads' approvals a visible chat pane is presenting ─────────────
-// A chat pane that shows its own approval in its status pill claims that
-// chat's threads, so the app-wide queue does not float a second copy of the
-// same decision over the pane (it used to sit on the pane header's `…`).
-
-const claims = new Map<symbol, readonly string[]>();
-const listeners = new Set<() => void>();
-let snapshot: ReadonlySet<string> = new Set();
-
-function publish() {
-  snapshot = new Set([...claims.values()].flat());
-  for (const listener of listeners) listener();
-}
-
-export function claimApprovalThreads(threadIds: readonly string[]): () => void {
-  const key = Symbol('approval-claim');
-  claims.set(key, threadIds);
-  publish();
-  return () => {
-    claims.delete(key);
-    publish();
-  };
-}
-
-export function subscribeApprovalClaims(listener: () => void) {
-  listeners.add(listener);
-  return () => {
-    listeners.delete(listener);
-  };
-}
-
-export function getApprovalClaims(): ReadonlySet<string> {
-  return snapshot;
-}
-
-/** Wait for the controls of an already rendered card, if there is one. */
-export function focusRenderedApprovalCard(
-  detail: RevealApprovalDetail,
-  root: ParentNode = document,
-  signal?: AbortSignal,
-): Promise<boolean | undefined> | undefined {
-  const card = cardFor(root, detail);
-  if (!card || !isRendered(card)) {
-    activeReveal?.abort();
-    return;
-  }
-  return waitForApprovalControls(root, detail, card, signal);
-}
-
-/** Ask the app-wide approval queue to open, listing every request. */
-export const OPEN_APPROVAL_QUEUE_EVENT = 'station:open-approval-queue';
-
 /**
- * The person asked to go to the chat that wants this approval (the queue
- * card's body, its Review action). A chat dock showing that chat under a
- * cover (the phone's Chats list) uncovers it; the request's card is then
- * brought into view. A plain reveal (the queue trigger's own jump) does not
- * uncover anything: with the chat covered it opens the queue instead.
+ * The person asked to go to the chat that wants this approval. A chat dock
+ * showing that chat under a cover (the phone's Chats list) uncovers it; the
+ * request's card is then brought into view.
  */
 export const OPEN_APPROVAL_CHAT_EVENT = 'station:open-approval-chat';
 

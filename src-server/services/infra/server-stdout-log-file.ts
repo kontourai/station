@@ -74,7 +74,10 @@ export interface StdoutLogFileRotationOptions {
 }
 
 export type StdoutLogFileRotationOutcome =
-  'rotated' | 'under_limit' | 'not_owned' | 'failed';
+  | 'rotated'
+  | 'under_limit'
+  | 'not_owned'
+  | 'failed';
 
 export interface StdoutLogFileRotation {
   /** Runs one check now. */

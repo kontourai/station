@@ -574,7 +574,10 @@ test.each([1440, 390])(
           await button('Turn on').waitFor();
           await capture('tool-list-off');
           await button('Turn on').click();
-          await submitScreenshot('tool-list-write-outcome', 'Could not apply');
+          await submitScreenshot(
+            'tool-list-write-outcome',
+            'Could not apply: Fixture refused enable.',
+          );
           await scene('list-restart', toolList);
           await button('Turn on').click();
           await submitScreenshot(
@@ -660,18 +663,35 @@ test.each([1440, 390])(
             ['picker-disabled', 'No edit access'],
             ['picker-empty', /Create an agent in Customize/],
             ['picker-success', /Added · Asks first/],
-            [
-              'picker-failure',
-              'Couldn’t confirm which agents got it. Check the server’s Used by list, then try again.',
-            ],
+            ['picker-failure', 'No answer yet'],
           ] as const) {
             await scene(name, detail);
             await button('Add to agent').click();
             if (name === 'picker-success' || name === 'picker-failure') {
-              await page
-                .getByRole('checkbox', { name: 'Report analyst' })
-                .check();
-              await button('Add to agents').click();
+              const picker = page.getByRole('dialog', {
+                name: 'Give it to agents',
+              });
+              const analyst = picker.getByRole('checkbox', {
+                name: 'Report analyst',
+              });
+              const submit = picker.getByRole('button', {
+                name: 'Add to agents',
+              });
+              await analyst.check();
+              await submit.click();
+              if (name === 'picker-failure') {
+                // A 503 leaves the outcome unknown. Keep the selection and
+                // prevent a second submission while Station checks the result.
+                await picker
+                  .getByRole('status')
+                  .getByText(status, { exact: true })
+                  .waitFor();
+                expect(await analyst.isChecked()).toBe(true);
+                expect(await analyst.isDisabled()).toBe(true);
+                expect(await submit.isDisabled()).toBe(true);
+                await capture(name);
+                continue;
+              }
             }
             if (name === 'picker-disabled') {
               const disabled = page.getByText('No edit access', {

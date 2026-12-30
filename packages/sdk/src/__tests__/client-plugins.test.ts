@@ -58,6 +58,47 @@ describe('client plugin collection', () => {
     );
   });
 
+  test('joins the facts sent beside the list, and leaves out what does not read right', async () => {
+    const rejected = {
+      status: 'rejected',
+      name: 'damaged',
+      displayName: 'damaged',
+      rejection: {
+        code: 'malformed-json',
+        reason: 'plugin.json contains malformed JSON.',
+        recovery: { kind: 'repair-manifest', instruction: 'Repair it.' },
+      },
+    };
+    vi.stubGlobal(
+      'fetch',
+      vi.fn<typeof fetch>().mockResolvedValue(
+        Response.json({
+          plugins: [
+            rejected,
+            { name: 'constructor', version: '1.0.0' },
+            { name: 'kept', version: '2.0.0' },
+            { name: 'half', version: '2.0.0' },
+          ],
+          decisionFacts: {
+            damaged: { removal: 'seen', changeUnconfirmed: 'change-1' },
+            kept: { filesPutAside: { folder: '/kept', bytes: 12, more: 1 } },
+            half: { removal: 'seen', filesPutAside: { folder: '/half' } },
+          },
+        }),
+      ),
+    );
+    await expect(listPlugins('https://station.example')).resolves.toEqual([
+      { ...rejected, removalRevision: 'seen', changeUnconfirmed: 'change-1' },
+      { name: 'constructor', version: '1.0.0' },
+      {
+        name: 'kept',
+        version: '2.0.0',
+        filesPutAside: { folder: '/kept', bytes: 12 },
+      },
+      { name: 'half', version: '2.0.0', removalRevision: 'seen' },
+    ]);
+  });
+
   test('preserves a validated rejected-manifest row without inventing a version', async () => {
     const rejected = {
       status: 'rejected',

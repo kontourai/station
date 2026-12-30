@@ -63,7 +63,9 @@ const filesMatching = (pattern: RegExp) =>
     .sort();
 
 type Classification =
-  'marks-person-composer-only' | 'forwards-existing-mark' | 'never-person';
+  | 'marks-person-composer-only'
+  | 'forwards-existing-mark'
+  | 'never-person';
 
 /**
  * Every turn-producing source file and what it may mean for authorship.
@@ -121,6 +123,10 @@ const TURN_INGRESS: Record<string, [Classification, string]> = {
   'src-server/runtime/routes/project-room-agent-runtime.ts': [
     'never-person',
     "Project/Task room agent turn composed from several authors' room messages.",
+  ],
+  'src-server/runtime/routes/github-watch-composition.ts': [
+    'never-person',
+    'Reactive watch wake inbox entry.',
   ],
   'src-server/runtime/routes/workspace-pane-host-actions.ts': [
     'never-person',
@@ -188,8 +194,9 @@ const TURN_INGRESS: Record<string, [Classification, string]> = {
   ],
 };
 
+// Include the exported entry points wrapped by boundStart as well as calls.
 const TURN_DISPATCH =
-  /type: 'sendTurn'|type: 'steerTurn'|'steerTurn' as const|'sendTurn' as const|continueAsRecordedActor\(|continueExecutionTargetMessage\(|executeExecutionTargetMessage\(|executeForegroundMessage\(|submitSteer\(|dispatchWithReceipt\(|orchestrationService\.dispatch\(|orchestration\.dispatch\(|sessions\.dispatch\(|deps\.dispatch\(\{|\.submit\(\{/;
+  /type: 'sendTurn'|type: 'steerTurn'|'steerTurn' as const|'sendTurn' as const|continueAsRecordedActor\(|(?:(?:continue|execute)ExecutionTargetMessage|executeForegroundMessage)(?:\s*=\s*boundStart)?\(|submitSteer\(|dispatchWithReceipt\(|orchestrationService\.dispatch\(|orchestration\.dispatch\(|sessions\.dispatch\(|deps\.dispatch\(\{|\.submit\(\{/;
 
 describe('who may mark a turn as the person (#4827)', () => {
   test('the mark is decided only at the three composer seams', () => {
@@ -205,8 +212,13 @@ describe('who may mark a turn as the person (#4827)', () => {
     // three seams that mark a turn. The fourth call (#6067) marks no turn:
     // on a /commands `respondToRequest` it says whether the answer was typed
     // into one of Station's apps (`personTypedAnswer`), which is all that
-    // settles Station's own question about a chat's default tools.
-    expect(callers[0]!.text.match(/personTypedRequest\(/g)).toHaveLength(4);
+    // settles Station's own question about a chat's default tools. The fifth
+    // sets no mark either: a change to a waiting message that nobody typed
+    // takes the mark off (`editQueued`). Three more mark no turn: only a person
+    // may delete a chat, read what a delete would do, or count and delete the
+    // copied chats. Each of those refuses.
+    expect(callers[0]!.text.match(/personTypedRequest\(/g)).toHaveLength(8);
+    expect(callers[0]!.text.match(/!personTypedRequest\(/g)).toHaveLength(3);
     expect(callers[0]!.text.match(/personTypedAnswer: true/g)).toHaveLength(1);
     // The answer check is not a second way to mark a turn.
     expect(

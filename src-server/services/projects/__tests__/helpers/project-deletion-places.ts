@@ -46,6 +46,16 @@ export const GOES: Readonly<
     step: 'Library files',
     place: 'project-library/{id}/',
   },
+  'services/orchestration/copied-chats-deletion.ts': {
+    step: 'deletion of copied chats',
+    test: 'services/orchestration/__tests__/copied-chats-deletion.test.ts',
+  },
+  // A Project's own entries. Those of its Tasks stay, as the Tasks do.
+  'services/orchestration/recorded-changes-store.ts': {
+    step: 'record of changes',
+    test: 'runtime/routes/__tests__/project-deletion-stops.test.ts',
+    calls: 'recordedChangesStore()',
+  },
   'services/browser/browser-local-targets.ts': {
     step: 'browser',
     test: 'services/browser/__tests__/browser-project-deletion.test.ts',

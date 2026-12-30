@@ -1,4 +1,7 @@
+import { resolve } from 'node:path';
 import { expect, test } from 'vitest';
+import { getBlockingAccessibilityViolations } from '../../../tests/helpers/accessibility';
+import { resolveCssImports } from '../../../tests/helpers/css-cascade-fixture';
 import { scrollBrowserFixture } from './scroll-browser-fixture';
 
 const fixture = `
@@ -38,3 +41,50 @@ test('a proposed change marks the lines it adds and removes', async () => {
     await browser.close();
   }
 }, 60_000);
+
+const missingNewline = `
+  import { createRoot } from 'react-dom/client';
+  import FileComparison from './src-ui/src/components/coding-layout/FileComparison';
+
+  createRoot(document.getElementById('root')).render(
+    <main>
+      <FileComparison path="currency.txt" before="USD" after="EUR" />
+      <FileComparison path="total.txt" before={'10\\nUSD'} after={'12\\nUSD'} />
+    </main>
+  );
+`;
+
+test('the missing newline note stays legible on removed, added and unchanged lines', async () => {
+  const { browser, page, errors } = await scrollBrowserFixture(missingNewline);
+  try {
+    const base = await page.addStyleTag({
+      content: resolveCssImports(resolve('src-ui/src/index.css')),
+    });
+    await base.evaluate((style) => document.head.prepend(style));
+    for (const theme of ['light', 'dark']) {
+      await page.evaluate((value) => {
+        document.documentElement.dataset.theme = value;
+      }, theme);
+      for (const type of ['change-deletion', 'change-addition', 'context']) {
+        await page
+          .locator(`[data-no-newline][data-line-type="${type}"]`)
+          .getByText('No newline at end of file', { exact: true })
+          .waitFor();
+      }
+      const violations = await getBlockingAccessibilityViolations(
+        page,
+        'file-comparison',
+        'main',
+      );
+      expect(
+        violations.flatMap(({ nodes }) =>
+          nodes.map((node) => node.failureSummary),
+        ),
+        theme,
+      ).toEqual([]);
+    }
+    expect(errors).toEqual([]);
+  } finally {
+    await browser.close();
+  }
+}, 90_000);

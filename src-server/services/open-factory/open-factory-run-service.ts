@@ -114,6 +114,8 @@ export interface OpenFactoryTaskPort {
     },
     namespace: string,
     operationId: string,
+    /** The person who launched the run. */
+    startedBy: string,
     authorize: () => boolean,
   ): Promise<OpenFactoryTaskRecord>;
   readTask(taskId: string): OpenFactoryTaskRecord | null;
@@ -487,6 +489,7 @@ export class OpenFactoryRunService {
       },
       TASK_NAMESPACE,
       `${grant.id}:${request.idempotencyKey}`,
+      actor.id,
       () => {
         // TaskGraph resolves the workspace asynchronously. Authorization
         // at the start of that lookup cannot authorize the later write.

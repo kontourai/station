@@ -16,7 +16,8 @@ import type { ShellLaunch } from './shell-host.js';
 export class TerminalProgramUnavailable extends Error {}
 
 export type TerminalCommandProgram =
-  { kind: 'script'; name: string } | { kind: 'run'; command: string };
+  | { kind: 'script'; name: string }
+  | { kind: 'run'; command: string };
 
 export type PackageManager = 'npm' | 'pnpm' | 'yarn' | 'bun';
 

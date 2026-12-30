@@ -49,7 +49,7 @@ export function describeInstallFailure({
           : `${lead}: the installer needs a program ${hostName} doesn’t have`,
         body: failure.tool
           ? `Install ${failure.tool}, then try again, or choose another engine.`
-          : 'The output below names it. Install it, then try again, or choose another engine.',
+          : 'The installer’s output names it. Install it, then try again, or choose another engine.',
       };
     case 'network':
       return {
@@ -69,6 +69,12 @@ export function describeInstallFailure({
         body: `Windows on ${hostName} is set to block PowerShell scripts, and Station leaves that setting alone. Use the install guide, or choose another engine.`,
         installGuide: true,
       };
+    case 'needs-answer':
+      return {
+        title: `${lead}: the installer asked a question`,
+        body: 'Station stopped it, since nobody can answer here. The question is at the end of what it printed.',
+        installGuide: true,
+      };
     case 'stopped':
       return {
         title: `${lead}: ${
@@ -76,7 +82,7 @@ export function describeInstallFailure({
             ? 'the installer stopped'
             : `the installer stopped (exit ${failure.exitCode})`
         }`,
-        body: 'The output below shows where it stopped. Try again, or choose another engine.',
+        body: 'Its output shows where it stopped. Try again, or choose another engine.',
       };
   }
 }

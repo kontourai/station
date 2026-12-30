@@ -114,7 +114,11 @@ const KIND_VERBS: Record<ToolCallKind, KindVerbs> = {
  * infinitive: nothing observed the tool run at all.
  */
 export type ToolCallPhase =
-  'done' | 'running' | 'proposed' | 'failed' | 'unresolved';
+  | 'done'
+  | 'running'
+  | 'proposed'
+  | 'failed'
+  | 'unresolved';
 
 export interface ToolCallPhaseInput {
   needsApproval?: boolean;
@@ -125,6 +129,7 @@ export interface ToolCallPhaseInput {
   cancelled?: unknown;
   state?: unknown;
   approvalStatus?: unknown;
+  approvalDecidedBy?: unknown;
 }
 
 /**
@@ -286,6 +291,8 @@ export const TOOL_CALL_OUTCOME_WORDS = {
   noResult: 'No result recorded',
   unknown: 'Outcome unknown',
   userDenied: 'User denied',
+  allowed: 'Allowed',
+  expired: 'Expired',
   blocked: 'Blocked by Station',
   truncated: 'Output truncated',
   success: 'Success',
@@ -296,11 +303,22 @@ export type ToolCallOutcomeTone = 'negative' | 'caution' | 'neutral';
 export interface ToolCallOutcome {
   word: (typeof TOOL_CALL_OUTCOME_WORDS)[keyof typeof TOOL_CALL_OUTCOME_WORDS];
   tone: ToolCallOutcomeTone;
+  /** The person whose decision it was; a refusal then reads "Denied by …". */
+  by?: string;
+}
+
+/** The words of an outcome as they are read. */
+export function toolCallOutcomeText({ word, by }: ToolCallOutcome): string {
+  if (!by) return word;
+  return `${word === TOOL_CALL_OUTCOME_WORDS.userDenied ? 'Denied' : word} by ${by}`;
 }
 
 /**
  * The flags a call's row shows beside its label, in order. A completed or
- * running call has none: its verb is its outcome. More than one can apply
+ * running call has none of its own: its verb is its outcome. One a person
+ * allowed says so, and one nobody decided in time says that instead of
+ * Canceled, so a chat opened later shows what became of a request, and by whom
+ * where Station recorded it. More than one can apply
  * (a cancelled call that was also denied), and each says one thing.
  */
 export function toolCallOutcomes(
@@ -312,10 +330,15 @@ export function toolCallOutcomes(
   const sessionUnresolved = part.state === 'unresolved';
   const userDenied = part.approvalStatus === 'user-denied';
   const policyDenied = part.approvalStatus === 'policy-denied';
+  const expired = part.approvalStatus === 'expired';
+  const by =
+    typeof part.approvalDecidedBy === 'string' && part.approvalDecidedBy
+      ? { by: part.approvalDecidedBy }
+      : {};
   const outcomes: ToolCallOutcome[] = [];
   if (failed && !userDenied && !policyDenied)
     outcomes.push({ word: TOOL_CALL_OUTCOME_WORDS.failed, tone: 'negative' });
-  if (cancelled && !failed)
+  if (cancelled && !failed && !expired)
     outcomes.push({ word: TOOL_CALL_OUTCOME_WORDS.cancelled, tone: 'neutral' });
   // Reported by the engine (the session ended with the call open), or only
   // noticed (a call that started and never ended): one phrase for both.
@@ -324,6 +347,7 @@ export function toolCallOutcomes(
   const noResult =
     !userDenied &&
     !policyDenied &&
+    !expired &&
     ((sessionUnresolved && !failed && !cancelled) ||
       (toolCallPhase(part) === 'unresolved' &&
         !failed &&
@@ -341,7 +365,16 @@ export function toolCallOutcomes(
     outcomes.push({
       word: TOOL_CALL_OUTCOME_WORDS.userDenied,
       tone: 'negative',
+      ...by,
     });
+  if (part.approvalStatus === 'user-approved')
+    outcomes.push({
+      word: TOOL_CALL_OUTCOME_WORDS.allowed,
+      tone: 'neutral',
+      ...by,
+    });
+  if (expired)
+    outcomes.push({ word: TOOL_CALL_OUTCOME_WORDS.expired, tone: 'neutral' });
   if (policyDenied)
     outcomes.push({ word: TOOL_CALL_OUTCOME_WORDS.blocked, tone: 'caution' });
   if (part.outputTruncated === true)

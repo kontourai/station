@@ -1,4 +1,4 @@
-import { type ChildProcess, spawn, spawnSync } from 'node:child_process';
+import { type ChildProcess, spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import {
   mkdirSync,
@@ -35,6 +35,7 @@ import {
   birthOf,
   daemonSource as boundedDaemonSource,
 } from './helpers/station-weight-daemon.js';
+import { spawnSync, testProcessLimit } from './helpers/test-process.js';
 
 // Fast real-process mechanics of the station-weight check. The full run
 // against an isolated Station is station-weight.end-to-end.process.test.ts.
@@ -92,7 +93,7 @@ function start(
   input: 'pipe' | 'ignore' = 'ignore',
 ) {
   const nodeArgs = ['-e', script, ...args];
-  const options = { env, windowsHide: true };
+  const options = { env, windowsHide: true, ...testProcessLimit() };
   const child =
     input === 'pipe'
       ? spawn(process.execPath, nodeArgs, {
@@ -139,6 +140,7 @@ describe.skipIf(!posix)('station-weight test daemons', () => {
   /** A daemon spawned with a handle, so the test can watch it exit. */
   const daemon = (source: string) => {
     const child = spawn(process.execPath, ['-e', source], {
+      ...testProcessLimit(),
       detached: true,
       stdio: 'ignore',
       windowsHide: true,

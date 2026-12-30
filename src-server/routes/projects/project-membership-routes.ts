@@ -1,3 +1,4 @@
+import { PROJECT_SETUP_UNFINISHED_CODE } from '@kontourai/station-contracts/project-identity';
 import {
   GRANTABLE_PROJECT_ROLES,
   type ProjectMembershipScope,
@@ -189,6 +190,14 @@ export function createProjectMembershipRoutes(
           403,
         );
       }
+      if (error instanceof ProjectMembershipRefusal && error.obstacle)
+        return c.json(
+          {
+            error: { code: PROJECT_SETUP_UNFINISHED_CODE },
+            details: { obstacle: error.obstacle },
+          },
+          409,
+        );
       if (error instanceof ProjectMembershipRefusal)
         return c.json(
           { error: { code: `project_access_${error.code}` } },
@@ -339,6 +348,7 @@ export function createProjectMembershipRoutes(
             revision: z.number().int().positive(),
             role: roleSchema,
             status: z.enum(['active', 'revoked']),
+            cancelInvitations: z.boolean().optional(),
           })
           .strict()
           .merge(intentSchema)
@@ -349,7 +359,13 @@ export function createProjectMembershipRoutes(
           scope,
           body.principalId,
           body.revision,
-          { role: body.role, status: body.status },
+          {
+            role: body.role,
+            status: body.status,
+            ...(body.cancelInvitations === undefined
+              ? {}
+              : { cancelInvitations: body.cancelInvitations }),
+          },
           access,
           { expectedActorId: body.expectedActor },
         );

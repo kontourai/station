@@ -46,18 +46,8 @@ describe('theme mode (#4407)', () => {
   });
 
   test('with no media query support, System renders dark as before', () => {
-    // jsdom 31.1 ships matchMedia. Hide it, including the prototype default
-    // the worker installs, so this case still is "no support".
-    Reflect.deleteProperty(window, 'matchMedia');
-    const proto = Object.getPrototypeOf(window) as object;
-    const descriptor = Object.getOwnPropertyDescriptor(proto, 'matchMedia');
-    Reflect.deleteProperty(proto, 'matchMedia');
-    try {
-      expect(resolveThemeMode('system')).toBe('dark');
-      expect(subscribeSystemThemeMode(() => {})).toBeTypeOf('function');
-    } finally {
-      if (descriptor) Object.defineProperty(proto, 'matchMedia', descriptor);
-    }
+    expect(resolveThemeMode('system')).toBe('dark');
+    expect(subscribeSystemThemeMode(() => {})).toBeTypeOf('function');
   });
 
   test('the root follows a device change while System is chosen', () => {

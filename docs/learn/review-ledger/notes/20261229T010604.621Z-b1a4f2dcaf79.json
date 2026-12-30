@@ -1,0 +1,7 @@
+{
+  "revision": "5a9c7f273719eac6fd5bec772cad7b07774b8001",
+
+  "notes": [
+    {"path":"docs/guides/testing.md","note":"Checked the scan manifest, runner and CI selection against this guidance. The reload confirmation test walks all UI sources and now runs in the existing repository scan job. Focused test selection, browser prerequisites, daily-driver coverage and the merge queue requirement stay unchanged.","inputs":["scripts/test-impact-manifest.mjs"]}
+  ]
+}

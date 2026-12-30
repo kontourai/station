@@ -17,6 +17,7 @@ import {
   realpathSync,
   rmSync,
   statSync,
+  writeFileSync,
 } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join, relative, resolve, sep } from 'node:path';
@@ -46,6 +47,7 @@ import {
   type SchedulerRowIssue,
   type SchedulerRunOutcome,
 } from '@kontourai/station-contracts/scheduler';
+import { RESTART_INTERRUPTION_SENTENCES } from '@kontourai/station-contracts/session-attention';
 import {
   exactProcessIdentity,
   probeExactProcessIdentity,
@@ -113,6 +115,8 @@ export interface StoredSchedulerJob {
    * before it no longer count toward fatigue.
    */
   failureCountResetAt?: string;
+  /** See {@link SchedulerJob.ownerSince}. */
+  ownerSince?: SchedulerJob['ownerSince'];
   /** When what it does, who does it or where was last changed. */
   workChangedAt?: string;
   createdAt: string;
@@ -130,7 +134,7 @@ function stoppedAtTool(
   let newest: SchedulerLogEntry | undefined;
   let at = '';
   for (const run of [...finished].reverse()) {
-    if (run.skipped) continue;
+    if (run.skipped || run.interrupted) continue;
     if (
       run.failureCode !== SCHEDULER_TOOL_NOT_ALLOWED_CODE ||
       (job.workChangedAt && run.startedAt <= job.workChangedAt)
@@ -161,6 +165,7 @@ function failureReasons(
   differed: boolean;
 } {
   const decided = new Set<string>();
+  const interrupted = new Set<string>();
   const reasons = new Set<string>();
   const codes = new Set<SchedulerLogEntry['failureCode']>();
   let missing = false;
@@ -169,7 +174,8 @@ function failureReasons(
     const run = runs[index]!;
     if (run.state === 'running' || run.skipped) continue;
     const occurrence = runOccurrenceId(run);
-    if (decided.has(occurrence)) continue;
+    if (run.interrupted) interrupted.add(occurrence);
+    if (decided.has(occurrence) || interrupted.has(occurrence)) continue;
     decided.add(occurrence);
     const reason = run.error?.trim() ?? '';
     codes.add(run.failureCode);
@@ -191,6 +197,11 @@ function failureReasons(
 /** Why a targeted occurrence was recorded missed instead of run. */
 const ANNOUNCEMENT_SKIPPED_LATE_OCCURRENCE =
   'announcement skipped: late occurrence recorded missed, not failed';
+/** Why a run that was taken out of its chat's queue is not announced. */
+const ANNOUNCEMENT_SKIPPED_RUN = 'announcement skipped: the run was skipped';
+/** Why an interrupted run with a chat is not announced. */
+const ANNOUNCEMENT_SKIPPED_INTERRUPTED =
+  'announcement skipped: the run was interrupted and its chat says so';
 
 /**
  * How many recent runs the fatigue count reads. Larger than the threshold so
@@ -198,8 +209,70 @@ const ANNOUNCEMENT_SKIPPED_LATE_OCCURRENCE =
  */
 const CONSECUTIVE_FAILURE_SCAN_LIMIT = 50;
 
+/**
+ * What a finding makes of the run. How long it worked in all is not known
+ * (part of it was before the restart, and it lay still in between), so no
+ * duration is given.
+ */
+function interruptedRunFields(
+  finding: InterruptedRunFinding,
+  before: NonNullable<SchedulerLogEntry['interrupted']>,
+): Pick<
+  SchedulerLogEntry,
+  | 'state'
+  | 'success'
+  | 'completedAt'
+  | 'error'
+  | 'interrupted'
+  | 'skipped'
+  | 'failureCode'
+> {
+  switch (finding.kind) {
+    case 'interrupted':
+      return {
+        state: 'indeterminate',
+        success: false,
+        completedAt: finding.at,
+        error: RESTART_INTERRUPTION_SENTENCES[finding.by],
+        interrupted: finding.by,
+      };
+    case 'running':
+      return { state: 'running', success: false, interrupted: before };
+    case 'completed':
+      return { state: 'completed', success: true, completedAt: finding.at };
+    case 'unknown':
+      return {
+        state: 'indeterminate',
+        success: false,
+        completedAt: finding.at,
+        error: finding.error,
+      };
+    case 'failed':
+      return {
+        state: 'failed',
+        success: false,
+        completedAt: finding.at,
+        error: finding.error,
+        ...(finding.failureCode ? { failureCode: finding.failureCode } : {}),
+      };
+    case 'skipped':
+      return {
+        state: 'failed',
+        success: false,
+        completedAt: finding.at,
+        error: finding.error,
+        skipped: finding.skipped,
+      };
+  }
+}
+
+/** Interrupted runs looked after at a time, newest first. */
+const INTERRUPTED_RUNS_READ_LIMIT = 100;
+
 /** The occurrence a run row belongs to: its id without the attempt suffix. */
-function runOccurrenceId(run: SchedulerLogEntry): string {
+export function runOccurrenceId(
+  run: Pick<SchedulerLogEntry, 'id' | 'attempt'>,
+): string {
   const suffix = `-${run.attempt ?? 1}`;
   return run.id.endsWith(suffix) ? run.id.slice(0, -suffix.length) : run.id;
 }
@@ -207,8 +280,8 @@ function runOccurrenceId(run: SchedulerLogEntry): string {
 /**
  * Failed occurrences since the last success, from a job's runs oldest first.
  * An occurrence counts once however many attempts it took; its newest
- * attempt decides it. A running receipt and a late occurrence recorded
- * missed are neither, and nothing that started before `resetAt` (a person
+ * attempt decides it. A running receipt, a late occurrence recorded missed and
+ * a run Station's restart interrupted are neither, and nothing that started before `resetAt` (a person
  * turned the job back on) counts. Compared on start, so a run begun after
  * the re-enable counts even when it ends within the same millisecond.
  */
@@ -226,6 +299,7 @@ export function countConsecutiveFailures(
     const occurrence = runOccurrenceId(run);
     if (decided.has(occurrence)) continue;
     decided.add(occurrence);
+    if (run.interrupted) continue;
     if (run.success) break;
     count += 1;
   }
@@ -235,6 +309,7 @@ export function countConsecutiveFailures(
 /** How a finished run row ended, for the list read's outcome strip. */
 function runOutcome(run: SchedulerLogEntry): SchedulerRunOutcome {
   if (run.skipped) return 'skipped';
+  if (run.interrupted) return 'interrupted';
   if (run.state === 'indeterminate') return 'unknown';
   return run.success ? 'worked' : 'failed';
 }
@@ -286,6 +361,48 @@ export interface SchedulerDispatchReceipt {
   settle(outcome: SchedulerDispatchSettlement): SchedulerSettlementOutcome;
 }
 
+/** A run a restart interrupted, and where to look for what became of it. */
+export type InterruptedSchedulerRun = Readonly<{
+  /** The run's log id. */
+  id: string;
+  /** The id its turn was sent under: `automationRunClientTurnId(runId)`. */
+  runId: string;
+  jobId?: string;
+  jobName: string;
+  conversationId: string;
+}>;
+
+/** What the chat of an interrupted run says about it now. */
+export type InterruptedRunFinding = Readonly<
+  /** Still cut off; `by` is what its newest turn was doing then. */
+  | {
+      kind: 'interrupted';
+      at: string;
+      by: NonNullable<SchedulerLogEntry['interrupted']>;
+      output?: string;
+      /** Nothing came after it in its chat: the chat stands cut off by it. */
+      isChatsLatest?: true;
+    }
+  /** Its turn, or the Continue of it, is under way or in the chat's queue. */
+  | { kind: 'running' }
+  | { kind: 'completed'; at: string; output: string }
+  | { kind: 'unknown'; at: string; error: string }
+  | {
+      kind: 'failed';
+      at: string;
+      error: string;
+      failureCode?: SchedulerLogEntry['failureCode'];
+      /** Its message never left the queue, so its chat shows no failure. */
+      neverSent?: true;
+    }
+  | {
+      kind: 'skipped';
+      at: string;
+      error: string;
+      skipped: NonNullable<SchedulerLogEntry['skipped']>;
+    }
+>;
+
 export type SchedulerDispatchSettlement = Readonly<{
   success: boolean;
   state: 'completed' | 'failed' | 'indeterminate';
@@ -294,6 +411,10 @@ export type SchedulerDispatchSettlement = Readonly<{
   output?: string;
   error?: string;
   failureCode?: SchedulerLogEntry['failureCode'];
+  /** Nothing ran and nothing failed: recorded, never announced. */
+  skipped?: SchedulerLogEntry['skipped'];
+  /** Station is stopping under it: announced only when it has no chat. */
+  interrupted?: SchedulerLogEntry['interrupted'];
   /** Legacy callers may pass `true`; all generic settlements are terminal. */
   terminal?: true;
 }>;
@@ -343,13 +464,19 @@ export type SchedulerSettlementOutcome =
   | SchedulerUnavailable;
 
 export type SchedulerInvocationOutcome =
-  { kind: 'applied' } | { kind: 'stale' } | SchedulerUnavailable;
+  | { kind: 'applied' }
+  | { kind: 'stale' }
+  | SchedulerUnavailable;
 
 export type SchedulerDeferredOutcome =
-  { kind: 'applied' } | { kind: 'stale' } | SchedulerUnavailable;
+  | { kind: 'applied' }
+  | { kind: 'stale' }
+  | SchedulerUnavailable;
 
 export type SchedulerStarterReleaseOutcome =
-  { kind: 'applied' } | { kind: 'stale' } | SchedulerUnavailable;
+  | { kind: 'applied' }
+  | { kind: 'stale' }
+  | SchedulerUnavailable;
 
 export type SchedulerNotInvokedOutcome =
   | { kind: 'claimed'; receipt: SchedulerDispatchReceipt }
@@ -471,7 +598,8 @@ export class SchedulerStorageCorruptError extends Error {
 }
 
 export type SchedulerReadOutcome<T> =
-  { kind: 'available'; value: T } | SchedulerUnavailable;
+  | { kind: 'available'; value: T }
+  | SchedulerUnavailable;
 
 /** Monitor accounting is part of the scheduler authority, never a second DB. */
 export const EXTERNAL_MONITOR_LEDGER_RETENTION_DAYS = 31;
@@ -699,7 +827,9 @@ export interface MonitorTerminalAnnouncementOutbox {
  * call cannot survive the gap between changing monitor state and delivery.
  */
 export type MonitorProbeTerminalOutcome =
-  'terminal' | 'unauthorized' | 'budget-exhausted';
+  | 'terminal'
+  | 'unauthorized'
+  | 'budget-exhausted';
 
 export type MonitorProbeTerminalAnnouncement = Readonly<{
   id: string;
@@ -748,6 +878,27 @@ export interface SchedulerLedger {
    * many jobs it changed.
    */
   backfillJobOwners(owner: SchedulerAutomationCreator | undefined): number;
+  /**
+   * Records `owner` on every job `mine` answers true for, and since when.
+   * Returns how many changed.
+   */
+  adoptJobs(
+    owner: SchedulerAutomationCreator,
+    mine: (job: StoredSchedulerJob) => boolean,
+    now: number,
+  ): number;
+  /**
+   * Makes `owner` the one the job runs as, if it still is the job `jobId` with
+   * the creator `from`. Occurrences that came due before are not caught up.
+   */
+  takeOver(input: {
+    name: string;
+    jobId: string;
+    from: string | undefined;
+    owner: SchedulerAutomationCreator;
+    target?: SchedulerAutomationTarget;
+    now: number;
+  }): SchedulerUpdateOutcome;
   update(
     name: string,
     update: Record<string, unknown>,
@@ -827,6 +978,18 @@ export interface SchedulerLedger {
     startedFrom: SchedulerAutomationTarget,
     runId: string,
   ): Readonly<{ kind: 'applied' | 'stale' }> | SchedulerUnavailable;
+  /** Remembers the chat a run is in, for a run whose job names none. */
+  recordRunConversation(runId: string, conversationId: string): void;
+  /** Runs still recorded as interrupted that have a chat, newest first. */
+  interruptedRuns(): SchedulerReadOutcome<readonly InterruptedSchedulerRun[]>;
+  /**
+   * Records what became of an interrupted run. Answers the changed row, or
+   * nothing when the row says so already or is no longer interrupted.
+   */
+  resolveInterruptedRun(
+    id: string,
+    finding: InterruptedRunFinding,
+  ): SchedulerReadOutcome<SchedulerLogEntry | undefined>;
   /**
    * Fatigue as one durable transition: every enabled job whose failed
    * occurrences reached `threshold` is disabled, and its notification is
@@ -1035,6 +1198,32 @@ export function createSchedulerLedger(
   return new SqliteSchedulerLedger(options);
 }
 
+/**
+ * The Projects that schedules work in by short name, without belonging to
+ * them. Paused ones too. Read beside the open ledger, and never changes it.
+ */
+export function workspacesOfSchedules(directory: string): string[] {
+  const path = join(directory, 'scheduler.sqlite');
+  if (!existsSync(path)) return [];
+  const db = new DatabaseSync(path, { timeout: SQLITE_BUSY_TIMEOUT_MS });
+  try {
+    return (
+      db.prepare('SELECT data FROM scheduler_jobs').all() as { data: string }[]
+    ).flatMap(({ data }) => workspaceOfSchedule(JSON.parse(data)) ?? []);
+  } finally {
+    db.close();
+  }
+}
+
+/** The Project a schedule works in by short name, whoever it belongs to. */
+export function workspaceOfSchedule(job: {
+  target?: SchedulerAutomationTarget;
+}): string | undefined {
+  return job.target?.kind === 'dedicated'
+    ? job.target.workspace?.projectSlug
+    : undefined;
+}
+
 class SqliteSchedulerLedger implements SchedulerLedger {
   private readonly directory: string;
   private readonly logsDirectory: string;
@@ -1234,6 +1423,96 @@ class SqliteSchedulerLedger implements SchedulerLedger {
     } catch (error) {
       if (unavailableFrom(error).reason === 'corrupt') return 0;
       throw error;
+    }
+  }
+
+  adoptJobs(
+    owner: SchedulerAutomationCreator,
+    mine: (job: StoredSchedulerJob) => boolean,
+    now: number,
+  ): number {
+    if (this.refuseIfCorrupt()) return 0;
+    const adoptable = () =>
+      (
+        this.db.prepare('SELECT data FROM scheduler_jobs').all() as Array<{
+          data: string;
+        }>
+      ).flatMap(({ data }) => {
+        try {
+          const job = parseStoredJob(data);
+          return mine(job) ? [job] : [];
+        } catch {
+          // Set aside as `claimDue` sets it aside (#3563).
+          return [];
+        }
+      });
+    // Almost always none, so nothing is locked for it.
+    if (adoptable().length === 0) return 0;
+    return this.transaction(() => {
+      const jobs = adoptable();
+      for (const job of jobs) {
+        const from = job.createdBy?.userId;
+        const next: StoredSchedulerJob = {
+          ...job,
+          createdBy: owner,
+          ownerSince: {
+            at: new Date(now).toISOString(),
+            how: 'alone',
+            ...(from ? { from } : {}),
+          },
+        };
+        this.db
+          .prepare(
+            'UPDATE scheduler_jobs SET data = ?, revision = revision + 1 WHERE name = ?',
+          )
+          .run(JSON.stringify(next), job.name);
+      }
+      return jobs.length;
+    });
+  }
+
+  takeOver(
+    input: Parameters<SchedulerLedger['takeOver']>[0],
+  ): SchedulerUpdateOutcome {
+    const refused = this.refuseIfCorrupt();
+    if (refused) return refused;
+    try {
+      return this.transaction(() => {
+        const current = this.rowForJob(input.name);
+        if (!current || current.job_id !== input.jobId)
+          return { kind: 'not-found' };
+        const job = parseStoredJob(current.data);
+        // Somebody took it over since it was read.
+        if (job.createdBy?.userId !== input.from) return { kind: 'not-found' };
+        // A run that is under way still acts for whoever it was.
+        if (this.claimRow(current.job_id)) return { kind: 'busy' };
+        const at = new Date(input.now).toISOString();
+        const next: StoredSchedulerJob = {
+          ...job,
+          createdBy: input.owner,
+          ownerSince: {
+            at,
+            how: 'taken-over',
+            ...(input.from ? { from: input.from } : {}),
+          },
+          failureCountResetAt: at,
+          lastRunMs: input.now,
+          ...(input.target ? { target: input.target } : {}),
+        };
+        this.db
+          .prepare('DELETE FROM scheduler_dedicated_intents WHERE job_id = ?')
+          .run(current.job_id);
+        this.db
+          .prepare(
+            `UPDATE scheduler_jobs
+           SET revision = revision + 1, data = ?, last_run_ms = ?
+           WHERE name = ?`,
+          )
+          .run(JSON.stringify(next), input.now, input.name);
+        return { kind: 'updated' };
+      });
+    } catch (error) {
+      return unavailableFrom(error);
     }
   }
 
@@ -2302,6 +2581,142 @@ class SqliteSchedulerLedger implements SchedulerLedger {
     return this.read(() => this.logsUnsafe(name, count));
   }
 
+  recordRunConversation(runId: string, conversationId: string): void {
+    try {
+      this.transaction(() => {
+        this.db
+          .prepare(
+            'INSERT OR IGNORE INTO scheduler_run_conversations(run_id, conversation_id) VALUES (?, ?)',
+          )
+          .run(runId, conversationId);
+      });
+    } catch {
+      // The run goes on; an interruption of it is then announced by itself.
+    }
+  }
+
+  /** The chat a run's turn is in, as its target or its own record names it. */
+  private runConversationUnsafe(run: SchedulerLogEntry): string | undefined {
+    if (run.runTarget?.conversationId) return run.runTarget.conversationId;
+    const row = this.db
+      .prepare(
+        'SELECT conversation_id FROM scheduler_run_conversations WHERE run_id = ?',
+      )
+      .get(runOccurrenceId(run)) as { conversation_id: string } | undefined;
+    return row?.conversation_id;
+  }
+
+  /** One interruption, said once: by its chat, where there is one. */
+  private leaveInterruptionToChat(entry: SchedulerLogEntry): void {
+    if (this.runConversationUnsafe(entry))
+      this.stampAnnouncement(
+        entry.id,
+        Date.now(),
+        ANNOUNCEMENT_SKIPPED_INTERRUPTED,
+      );
+  }
+
+  interruptedRuns(): SchedulerReadOutcome<readonly InterruptedSchedulerRun[]> {
+    return this.read(() =>
+      (
+        this.db
+          .prepare(
+            `SELECT job_id, data FROM scheduler_logs
+              WHERE CASE WHEN json_valid(data)
+                THEN json_extract(data, '$.interrupted') END IS NOT NULL
+              ORDER BY sequence DESC LIMIT ?`,
+          )
+          .all(INTERRUPTED_RUNS_READ_LIMIT) as Array<{
+          job_id: string | null;
+          data: string;
+        }>
+      ).flatMap((row) => {
+        const run = this.logFromRow(row);
+        const conversationId = this.runConversationUnsafe(run);
+        return conversationId
+          ? [
+              {
+                id: run.id,
+                runId: runOccurrenceId(run),
+                ...(run.jobId ? { jobId: run.jobId } : {}),
+                jobName: run.job,
+                conversationId,
+              },
+            ]
+          : [];
+      }),
+    );
+  }
+
+  resolveInterruptedRun(
+    id: string,
+    finding: InterruptedRunFinding,
+  ): SchedulerReadOutcome<SchedulerLogEntry | undefined> {
+    const refused = this.refuseIfCorrupt();
+    if (refused) return refused;
+    return this.read(() =>
+      this.transaction(() => {
+        const row = this.db
+          .prepare('SELECT job_id, data FROM scheduler_logs WHERE id = ?')
+          .get(id) as { job_id: string | null; data: string } | undefined;
+        if (!row) return undefined;
+        const {
+          interrupted,
+          error,
+          state,
+          completedAt: _completedAt,
+          durationSecs: _durationSecs,
+          output: recorded,
+          ...run
+        } = this.logFromRow(row);
+        if (!interrupted) return undefined;
+        if (finding.kind === 'running' && state === 'running') return undefined;
+        const text = 'output' in finding ? finding.output : undefined;
+        const output =
+          recorded ??
+          (text === undefined ? undefined : this.writeRunOutput(run, text));
+        const next: SchedulerLogEntry = {
+          ...run,
+          ...(output === undefined ? {} : { output }),
+          ...interruptedRunFields(finding, interrupted),
+        };
+        if (
+          finding.kind === 'interrupted' &&
+          state === 'indeterminate' &&
+          next.error === error &&
+          output === recorded
+        )
+          return undefined;
+        this.db
+          .prepare('UPDATE scheduler_logs SET data = ? WHERE id = ?')
+          .run(JSON.stringify(next), id);
+        if (finding.kind === 'failed' && finding.neverSent)
+          this.db
+            .prepare(
+              `UPDATE scheduler_logs
+                  SET announced_at = NULL, announcement_skip_reason = NULL
+                WHERE id = ? AND announcement_skip_reason = ?`,
+            )
+            .run(id, ANNOUNCEMENT_SKIPPED_INTERRUPTED);
+        return Object.freeze(next);
+      }),
+    );
+  }
+
+  /** What an interrupted run left, where a finished run records its output. */
+  private writeRunOutput(
+    run: Pick<SchedulerLogEntry, 'id' | 'attempt'>,
+    text: string,
+  ): string | undefined {
+    try {
+      const path = this.outputPath(runOccurrenceId(run), run.attempt ?? 1);
+      writeFileSync(path, text, { mode: 0o600 });
+      return path;
+    } catch {
+      return undefined;
+    }
+  }
+
   consecutiveFailures(name: string): SchedulerReadOutcome<number> {
     return this.read(() => {
       const row = this.rowForJob(name);
@@ -2717,7 +3132,7 @@ class SqliteSchedulerLedger implements SchedulerLedger {
       // Every occurrence skipped since the cursor, the latest included.
       missedCount: lateMissedCount(job, scheduledForMs),
       manual: false,
-      error: `Missed: Station was not running when this was due (${lateMinutes} minutes late), so it did not run late.`,
+      error: `Missed: Station was not running, or its computer was asleep, when this was due (${lateMinutes} minutes late), so it did not run late.`,
       attempt: 1,
       maxAttempts: 1,
       state: 'failed',
@@ -4151,8 +4566,19 @@ class SqliteSchedulerLedger implements SchedulerLedger {
           attempt,
           maxAttempts: claim.max_attempts,
           state: settlement.state,
+          ...(settlement.skipped ? { skipped: settlement.skipped } : {}),
+          ...(settlement.interrupted
+            ? { interrupted: settlement.interrupted }
+            : {}),
         };
         this.insertRunLog(entry, claim.job_id);
+        if (settlement.interrupted) this.leaveInterruptionToChat(entry);
+        if (settlement.skipped)
+          this.stampAnnouncement(
+            entry.id,
+            Date.now(),
+            ANNOUNCEMENT_SKIPPED_RUN,
+          );
 
         if (!claim.manual && claim.scheduled_for_ms !== null) {
           this.db
@@ -4226,6 +4652,10 @@ class SqliteSchedulerLedger implements SchedulerLedger {
             attempt,
             maxAttempts: claim.max_attempts,
             state: settlement.state,
+            ...(settlement.skipped ? { skipped: settlement.skipped } : {}),
+            ...(settlement.interrupted
+              ? { interrupted: settlement.interrupted }
+              : {}),
           };
           if (log.data === JSON.stringify(intended)) {
             return { kind: 'applied' };
@@ -4589,16 +5019,17 @@ class SqliteSchedulerLedger implements SchedulerLedger {
         durationSecs: Math.max(0, (now - claim.started_ms) / 1000),
         manual: Boolean(claim.manual),
         missedCount: claim.missed_count,
-        error:
-          'Scheduler process stopped after this run was claimed; invocation was not replayed automatically.',
+        error: RESTART_INTERRUPTION_SENTENCES.working,
         attempt: claim.attempt,
         maxAttempts: claim.max_attempts,
         state: 'indeterminate',
+        // What it was doing is read from its chat (`resolveInterruptedRun`).
+        interrupted: 'working',
       };
       this.insertRunLog(entry, claim.job_id);
-      // A run the user will see as Failed, written by nobody's executing code.
-      // Announced after commit so it reaches the same broadcast + notification
-      // an ordinary invocation failure does.
+      this.leaveInterruptionToChat(entry);
+      // Written by nobody's executing code: reported after commit, so a run
+      // without a chat still reaches the person.
       this.pendingAbandonedRuns.push(entry);
       const consumedForMs =
         claim.scheduled_for_ms ?? (claim.manual ? null : now);

@@ -63,6 +63,12 @@ import {
 
 const MODEL_OPTION_MAX_ENTRIES = 1000;
 const ADAPTER_ABORT_SETTLEMENT_MS = 650;
+/**
+ * How long an engine may take to list its models, and again its commands.
+ * Longer than the 15 seconds Claude Code and Codex give themselves; without it
+ * any other engine that hung there held up whoever asked for good.
+ */
+export const ENGINE_DISCOVERY_LIMIT_MS = 20_000;
 
 /** A public connection identity paired with its canonical engine identity. */
 type InspectedPublicConnection = {
@@ -79,7 +85,11 @@ type ConnectionInspectionRequest = {
    * engines that did keep their result. `signal` ends the whole read instead.
    */
   checkSignal?: AbortSignal;
+  /** Models and commands end with `checkSignal` too, not at their own limit. */
+  discoveryEndsWithChecks?: boolean;
   concurrency?: number;
+  /** Only this connection, so that it waits for no other one. */
+  only?: string;
   includeCommands?: boolean;
   /**
    * `false` skips each Adapter's live model discovery, which can start the
@@ -241,7 +251,9 @@ class ConnectionInspectorImplementation implements ConnectionInspector {
       // connections are the ACP records projected below.
       adapters.filter(
         (adapter) =>
-          adapter.provider !== 'acp' && !isAcpConnectionBacked(adapter),
+          adapter.provider !== 'acp' &&
+          !isAcpConnectionBacked(adapter) &&
+          this.isAskedFor(engineIdForAdapter(adapter), request),
       ),
       request.concurrency ?? 4,
       async (adapter) => this.inspectAdapter(adapter, appConfig, request),
@@ -257,7 +269,9 @@ class ConnectionInspectorImplementation implements ConnectionInspector {
     );
     const acpSettings = runtimeSettingsFor(appConfig, 'acp');
     const acpAdapter = adapters.find((adapter) => adapter.provider === 'acp');
-    const acpConnections = this.dependencies.acpConnections();
+    const acpConnections = this.dependencies
+      .acpConnections()
+      .filter(({ id }) => this.isAskedFor(engineId(id), request));
     // An engine Station signs in answers its handshake signed out, so the
     // handshake cannot say it is ready: its required rows (installed
     // runtime, Station's sign-in) come from the same readiness a chat is
@@ -420,6 +434,16 @@ class ConnectionInspectorImplementation implements ConnectionInspector {
     return connections;
   }
 
+  private isAskedFor(
+    engineIdentity: EngineId,
+    { only }: ConnectionInspectionRequest,
+  ): boolean {
+    return (
+      only === undefined ||
+      this.dependencies.publicConnection(engineIdentity)?.id === only
+    );
+  }
+
   private async inspectAdapter(
     adapter: ProviderAdapterShape,
     appConfig: AppConfig,
@@ -487,19 +511,20 @@ class ConnectionInspectorImplementation implements ConnectionInspector {
       try {
         const listCatalog = adapter.listModelCatalog?.bind(adapter);
         const listModels = adapter.listModels?.bind(adapter);
+        const discoverySignal = discoveryLimit(request);
         const discoveryOptions = {
-          signal: request.signal,
+          signal: discoverySignal,
           maxEntries: MODEL_OPTION_MAX_ENTRIES,
         };
         const discovery = listCatalog
-          ? this.observeAdapter(adapter, 'catalog', request.signal, () =>
+          ? this.observeAdapter(adapter, 'catalog', discoverySignal, () =>
               listCatalog(discoveryOptions),
             )
           : listModels
             ? this.observeAdapter(
                 adapter,
                 'catalog',
-                request.signal,
+                discoverySignal,
                 async () => ({ models: await listModels(discoveryOptions) }),
               )
             : undefined;
@@ -507,8 +532,8 @@ class ConnectionInspectorImplementation implements ConnectionInspector {
           liveCatalog =
             getProviderAdapterRegistrationProvenance(adapter) === 'builtin' &&
             adapter.metadata.abortSettlement === 'await'
-              ? await this.inspectWithSettlement(discovery, request.signal)
-              : await raceWithSignal(discovery, request.signal);
+              ? await this.inspectWithSettlement(discovery, discoverySignal)
+              : await raceWithSignal(discovery, discoverySignal);
         }
       } catch {
         throwIfAborted(request.signal);
@@ -555,16 +580,17 @@ class ConnectionInspectorImplementation implements ConnectionInspector {
       request.includeCommands !== false
     ) {
       try {
+        const commandsSignal = discoveryLimit(request);
         commands = await raceWithSignal(
           this.observeAdapter(
             adapter,
             'commands',
-            request.signal,
+            commandsSignal,
             () =>
-              adapter.getCommands?.({ signal: request.signal }) ??
+              adapter.getCommands?.({ signal: commandsSignal }) ??
               Promise.resolve([]),
           ),
-          request.signal,
+          commandsSignal,
         );
       } catch {
         throwIfAborted(request.signal);
@@ -648,10 +674,13 @@ class ConnectionInspectorImplementation implements ConnectionInspector {
             ...(detectOnly ? { detectOnly } : {}),
           }) ?? Promise.resolve([]),
       );
-      return getProviderAdapterRegistrationProvenance(adapter) === 'builtin' &&
+      const rows =
+        getProviderAdapterRegistrationProvenance(adapter) === 'builtin' &&
         adapter.metadata.abortSettlement === 'await'
-        ? await this.inspectWithSettlement(probe, limit)
-        : await raceWithSignal(probe, limit);
+          ? await this.inspectWithSettlement(probe, limit)
+          : await raceWithSignal(probe, limit);
+      if (rows.some(({ reason }) => reason === 'timed_out')) partial();
+      return rows;
     } catch {
       throwIfAborted(signal);
       partial();
@@ -697,9 +726,11 @@ class ConnectionInspectorImplementation implements ConnectionInspector {
         ),
         limit,
       );
-      return rows.filter(
+      const missing = rows.filter(
         (row) => row.category === 'required' && row.status !== 'installed',
       );
+      if (missing.some(({ reason }) => reason === 'timed_out')) partial();
+      return missing;
     } catch {
       throwIfAborted(signal);
       partial();
@@ -739,6 +770,17 @@ class ConnectionInspectorImplementation implements ConnectionInspector {
       throw error;
     }
   }
+}
+
+function discoveryLimit({
+  signal,
+  checkSignal,
+  discoveryEndsWithChecks,
+}: ConnectionInspectionRequest): AbortSignal {
+  const limit =
+    (discoveryEndsWithChecks ? checkSignal : undefined) ??
+    AbortSignal.timeout(ENGINE_DISCOVERY_LIMIT_MS);
+  return signal ? AbortSignal.any([signal, limit]) : limit;
 }
 
 /** A signal that ends with whichever of the two ends first. */

@@ -3,6 +3,7 @@ import type {
   TurnPatchCommentAnchor,
 } from '@kontourai/station-contracts/diff-comment';
 import type { PullRequestReviewComment } from '@kontourai/station-contracts/pull-request-provider';
+import { TRACK_CHANGES_START } from '@kontourai/station-contracts/track-changes';
 import {
   type DiffComment,
   useCodingChangesQuery,
@@ -10,6 +11,7 @@ import {
   useCreateDiffCommentMutation,
   useDeleteDiffCommentMutation,
   useDiffCommentsQuery,
+  useGitStatusQuery,
 } from '@kontourai/station-sdk';
 import { StationHttpError } from '@kontourai/station-sdk/client';
 import { Select } from '@kontourai/ui/react';
@@ -41,9 +43,14 @@ import {
   useDeviceSettingsActions,
 } from '../../contexts/DeviceSettingsContext';
 import { useCoarseNow } from '../../hooks/useCoarseNow';
+import { useIntersecting } from '../../hooks/useIntersecting';
+import { useDocumentVisible } from '../../lib/documentVisibility';
 import { describeStationFailure } from '../../utils/stationFailure';
 import { RelativeTime } from '../pull-requests/RelativeTime';
 import { DiffCommentThread } from './DiffCommentThread';
+import { useKeptText } from './kept-text';
+import { TrackedFolder } from './TrackedFolder';
+import { UndrawnFiles } from './UndrawnFiles';
 import './DiffPanel.css';
 import { createPortal } from 'react-dom';
 import {
@@ -53,7 +60,7 @@ import {
 import { usePaneHeadSlots } from '../../workspace-panes/PaneHeadSlots';
 import { ActionOverflowMenu } from '../ActionOverflowMenu';
 import { ArrowDownGlyph } from '../icons/Glyph';
-import { SkeletonBlock } from '../state';
+import { LastingState, SkeletonBlock } from '../state';
 import { type PanelDiffFile, parseDiffFiles } from './diff-files';
 import {
   CollapseAllGlyph,
@@ -71,10 +78,12 @@ type DiffCommentSide = DiffComment['side'];
  * draws the file's counts in that slot itself (`renderHeaderMetadata`,
  * additions first like the pane's total, and a kind for a hunkless file), so
  * the library's pair is hidden through its own stylesheet hook, which reaches
- * into the diff's shadow root where a page rule cannot.
+ * into the diff's shadow root where a page rule cannot. The library also
+ * fades the missing newline note to 60%, too faint over the change tints.
  */
-export const LIBRARY_FILE_COUNTS_HIDDEN =
-  '[data-metadata] > [data-additions-count], [data-metadata] > [data-deletions-count] { display: none; }';
+export const STATION_DIFF_CSS =
+  '\n  [data-metadata] > [data-additions-count], [data-metadata] > [data-deletions-count] { display: none; }' +
+  '\n  [data-no-newline] > span { opacity: 1; color: var(--text-secondary); }\n';
 
 /** Metadata carried on each annotated diff line: its comments + composer flag. */
 interface DiffCommentAnnotation {
@@ -221,7 +230,12 @@ function diffFileChangeCounts(fileDiff: FileDiffMetadata): DiffChangeCounts {
  * are unaffected — the numeric stat still renders exactly as before.
  */
 type DiffFileKind =
-  'lines' | 'renamed' | 'binary' | 'unknown' | 'conflicted' | 'combined';
+  | 'lines'
+  | 'renamed'
+  | 'binary'
+  | 'unknown'
+  | 'conflicted'
+  | 'combined';
 
 function diffFileKind(
   fileDiff: PanelDiffFile,
@@ -257,6 +271,18 @@ function diffTotalChangeCounts(files: FileDiffMetadata[]): DiffChangeCounts {
   return { additions, deletions };
 }
 
+/** Right after "Track changes" nothing has changed yet: say what comes. */
+function NoChanges(location: { projectSlug: string; workingDir: string }) {
+  const { data } = useGitStatusQuery(location);
+  const last = data?.isRepo ? data.lastCommit : null;
+  return last?.message === TRACK_CHANGES_START.message &&
+    last.author === TRACK_CHANGES_START.author ? (
+    <TrackedFolder {...location} />
+  ) : (
+    'No changes'
+  );
+}
+
 export function useWorkingTreeLineCounts(
   location: { projectSlug: string; workingDir: string } | undefined,
 ) {
@@ -287,6 +313,9 @@ function isLargeDiffChange(counts: DiffChangeCounts): boolean {
   return counts.additions + counts.deletions > LARGE_DIFF_COLLAPSE_THRESHOLD;
 }
 
+/** Long enough for an agent to get further, and short enough to wait for. */
+const READ_AGAIN_MS = 5_000;
+
 export function DiffPanel({
   workingDir,
   projectSlug,
@@ -304,7 +333,7 @@ export function DiffPanel({
     refetch,
   } = useCodingDiffQuery({ projectSlug, workingDir }, apiBase);
   // The same read as the patch above, so the two describe one moment.
-  const { data: changes } = useCodingChangesQuery(
+  const { data: changes, dataUpdatedAt } = useCodingChangesQuery(
     { projectSlug, workingDir },
     apiBase,
   );
@@ -325,9 +354,17 @@ export function DiffPanel({
       }
       onRetry={undrawable ? undefined : () => void refetch()}
       undrawn={changes?.undrawn}
+      undrawnReasons={changes?.undrawnReasons}
+      unnamed={changes?.unnamed}
+      changing={changes?.changing}
+      readAt={dataUpdatedAt}
+      onReadAgain={refetch}
       worktree
       observationKey={workingDir}
       projectSlug={projectSlug}
+      noChanges={
+        <NoChanges projectSlug={projectSlug} workingDir={workingDir} />
+      }
     />
   );
 }
@@ -338,24 +375,41 @@ export function ObservedDiffPanel({
   loading = false,
   error = null,
   undrawn = [],
+  undrawnReasons,
+  unnamed = 0,
+  changing = false,
+  readAt,
+  onReadAgain,
   onRetry,
   observationKey,
   worktree = false,
   projectSlug,
+  noChanges = 'No changes',
   providerComments,
   turnReview,
 }: {
   diff: string;
   loading?: boolean;
   error?: string | null;
-  /** New files the patch leaves out; named under it, never silently. */
+  /** What the patch leaves out; named under it, never silently. */
   undrawn?: readonly string[];
+  /** Why, by path. */
+  undrawnReasons?: Readonly<Record<string, string>>;
+  /** How many changed files have a name that is no text. */
+  unnamed?: number;
+  /** Files kept changing during the read. */
+  changing?: boolean;
+  /** When that was; while they change and this is on screen, it asks again. */
+  readAt?: number;
+  onReadAgain?: () => unknown;
   /** Re-read after an error; the error line offers it when given. */
   onRetry?: () => void;
   observationKey: string;
   /** A combined diff from a merge commit need not indicate a live conflict. */
   worktree?: boolean;
   projectSlug?: string;
+  /** Said in place of an empty diff. */
+  noChanges?: ReactNode;
   /**
    * A forge's inline review comments to show read-only on their lines. Only
    * comments with a line are placed; the caller lists the rest.
@@ -372,6 +426,16 @@ export function ObservedDiffPanel({
   };
 }) {
   const performanceSurfaceRef = useRef<HTMLDivElement | null>(null);
+  // Files changed during the reading: it is out of date, so read once more.
+  const documentVisible = useDocumentVisible();
+  const onScreen = useIntersecting(performanceSurfaceRef) && documentVisible;
+  const readAgain = useRef(onReadAgain);
+  readAgain.current = onReadAgain;
+  useEffect(() => {
+    if (!changing || !readAt || !onScreen) return;
+    const timer = setTimeout(() => readAgain.current?.(), READ_AGAIN_MS);
+    return () => clearTimeout(timer);
+  }, [changing, readAt, onScreen]);
 
   // Inline review comments are only available when a project owns the diff.
   const commentsEnabled = !!projectSlug;
@@ -380,7 +444,19 @@ export function ObservedDiffPanel({
   });
   const createComment = useCreateDiffCommentMutation(projectSlug ?? '');
   const deleteComment = useDeleteDiffCommentMutation(projectSlug ?? '');
-  const [composer, setComposer] = useState<ActiveComposer | null>(null);
+  // Where a comment is being written, and its text, wait for the person when
+  // the panel leaves and comes back to this folder.
+  const draftKey =
+    projectSlug && !turnReview
+      ? JSON.stringify([projectSlug, observationKey])
+      : null;
+  const [openLine, setOpenLine] = useKeptText(draftKey && `line:${draftKey}`);
+  const composer = useMemo(
+    (): ActiveComposer | null => (openLine ? JSON.parse(openLine) : null),
+    [openLine],
+  );
+  const setComposer = (line: ActiveComposer | null) =>
+    setOpenLine(line ? JSON.stringify(line) : '');
   const codeViewRef =
     useRef<CodeViewHandle<DiffCommentAnnotation, undefined>>(null);
   const pendingLineScroll = useRef<{
@@ -664,7 +740,12 @@ export function ObservedDiffPanel({
           comments={meta.comments}
           composing={meta.composing}
           busy={createComment.isPending}
-          onSubmit={(body) =>
+          draftKey={
+            draftKey
+              ? `text:${draftKey}:${filePath}:${annotation.side}:${annotation.lineNumber}`
+              : undefined
+          }
+          onSubmit={(body, saved) =>
             createComment.mutate(
               {
                 filePath,
@@ -672,7 +753,12 @@ export function ObservedDiffPanel({
                 lineNumber: annotation.lineNumber,
                 body,
               },
-              { onSuccess: () => setComposer(null) },
+              {
+                onSuccess: () => {
+                  saved();
+                  setComposer(null);
+                },
+              },
             )
           }
           onCancel={() => setComposer(null)}
@@ -809,8 +895,8 @@ export function ObservedDiffPanel({
         enableGutterUtility: Boolean(turnReview),
         overflow: wrap ? 'wrap' : 'scroll',
         unsafeCSS: turnReview
-          ? LIBRARY_FILE_COUNTS_HIDDEN + turnCommentGutter
-          : LIBRARY_FILE_COUNTS_HIDDEN,
+          ? STATION_DIFF_CSS + turnCommentGutter
+          : STATION_DIFF_CSS,
         onLineNumberClick: turnReview
           ? (line, context) => {
               if (line.type !== 'diff-line') return;
@@ -822,10 +908,10 @@ export function ObservedDiffPanel({
                   ?.has(sideLineKey(side, lineNumber))
               )
                 return;
-              setComposer((current) =>
-                current?.filePath === filePath &&
-                current.side === side &&
-                current.lineNumber === lineNumber
+              setComposer(
+                composer?.filePath === filePath &&
+                  composer.side === side &&
+                  composer.lineNumber === lineNumber
                   ? null
                   : { filePath, side, lineNumber },
               );
@@ -1053,16 +1139,35 @@ export function ObservedDiffPanel({
           </p>
         )}
         {hasDiff && codeView}
-        {!loading && !error && undrawn.length > 0 && (
-          <p className="diff-panel__note">
-            {`New but not shown here (it may hold a secret, be a link, or be too large): ${undrawn.slice(0, 5).join(', ')}${undrawn.length > 5 ? ` and ${undrawn.length - 5} more` : ''}`}
+        <LastingState>
+          {!loading && !error && undrawn.length > 0 && (
+            <UndrawnFiles paths={undrawn} reasons={undrawnReasons} />
+          )}
+          {!loading && !error && unnamed > 0 && (
+            <p className="diff-panel__note">
+              {unnamed === 1
+                ? '1 file has a name Station can’t show.'
+                : `${unnamed.toLocaleString()} files have names Station can’t show.`}
+            </p>
+          )}
+        </LastingState>
+        {!loading && !error && changing && (
+          <p className="diff-panel__note" role="status">
+            Files changed while Station was reading. It looks again by itself.
           </p>
         )}
-        {!loading && !error && !hasDiff && undrawn.length === 0 && (
-          <p className="diff-panel__note">
-            {hasPatchText ? 'Unable to parse diff.' : 'No changes'}
-          </p>
-        )}
+        <LastingState>
+          {!loading &&
+            !error &&
+            !hasDiff &&
+            !changing &&
+            unnamed === 0 &&
+            undrawn.length === 0 && (
+              <div className="diff-panel__note">
+                {hasPatchText ? 'Unable to parse diff.' : noChanges}
+              </div>
+            )}
+        </LastingState>
       </div>
     </div>
   );

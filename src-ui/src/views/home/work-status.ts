@@ -1,15 +1,12 @@
 import {
+  INTERRUPTION_SENTENCES,
   OWNED_WORK_STATUS_WORDS,
   SESSION_STATUS_WORDS,
 } from '@kontourai/station-contracts/session-attention';
 import { parseEpochMs } from '../../utils/parseEpochMs';
 import { formatDuration } from '../../utils/relativeTime';
 import { WORK_STATUS_WORDS } from '../../utils/work-status-words';
-import {
-  type HomeWorkItem,
-  TASK_AWAITS_ANSWER_LABEL,
-  TASK_BLOCKED_LABELS,
-} from './home-view-model';
+import type { HomeWorkItem } from './home-view-model';
 import type { WorkAttentionKind, WorkFacts } from './work-facts';
 
 /**
@@ -41,7 +38,7 @@ import type { WorkAttentionKind, WorkFacts } from './work-facts';
  *  blocked, interrupted                          (Needs you)
  *  failed, stopped                               (finished)
  *  elsewhere                                     (Idle)
- *  N sub-agents, owned cleanup, no progress, running, scheduled (Running)
+ *  N sub-agents, owned cleanup, quiet, running, scheduled (Running)
  *  draft                                         (Drafts)
  *  done                       (finished, or idle after a resumable result is read)
  *  idle, unknown cleanup alone                  (Idle)
@@ -70,6 +67,7 @@ export type WorkLane = LiveLaneId | 'finished' | 'drafts' | 'external';
 export type WorkStatusRung =
   | 'external'
   | WorkAttentionKind
+  | 'notSent'
   | 'failed'
   | 'stopped'
   | 'unanswerable'
@@ -90,7 +88,11 @@ export type WorkStatusRung =
  * something worth a look that is not owed to the user, so it never pulses.
  */
 export type WorkStatusTone =
-  'attention' | 'caution' | 'active' | 'broken' | 'neutral';
+  | 'attention'
+  | 'caution'
+  | 'active'
+  | 'broken'
+  | 'neutral';
 
 export interface WorkStatus {
   rung: WorkStatusRung;
@@ -129,34 +131,97 @@ export function attentionWord(kind: WorkAttentionKind): string {
   return SESSION_STATUS_WORDS[kind];
 }
 
+/**
+ * What a chat that needs the person says: what it asks for, the same in every
+ * list, in the open chat and in the bell. Without a recorded kind, only that it
+ * needs them.
+ */
+export const askingWord = (kind: WorkAttentionKind = 'waiting'): string =>
+  kind === 'waiting' ? WORK_STATUS_WORDS.needsYou : attentionWord(kind);
+
+/** The open requests that ask something; the unsent messages are one more. */
+export function openQuestions(facts: WorkFacts | undefined): number {
+  return (facts?.openRequests ?? 0) - (facts?.notSent ? 1 : 0);
+}
+
+/**
+ * What a Task waits on a person for, by how its words end; an agent's name
+ * only ever stands in front. `work-status.test.ts` pins them to the board's
+ * derivation.
+ */
+const TASK_ATTENTION: readonly [RegExp, WorkStatusRung][] = [
+  [/ approval$/, 'approval'],
+  [/ (answer|question)$/i, 'answer'],
+  [/ interrupted$/i, 'interrupted'],
+  [
+    / (blocked|Fix attempts used|Repair didn't start|Repair stopped)$/i,
+    'blocked',
+  ],
+];
+
+/**
+ * The rung in the lane the bell gives it (`WorkFacts.openRequests`). A row
+ * whose request the bell does not list is at work, or it waits: a Task that is
+ * blocked or up for review, a message that goes out by itself, a chat the
+ * person put off. It keeps its word, unless that says it needs them.
+ */
 function rungFor(item: HomeWorkItem, facts: WorkFacts | undefined): Rung {
+  const own = ownRungFor(item, facts);
+  const requests = facts?.openRequests;
+  if (requests === undefined || own.lane === 'external') return own;
+  // What the person asked never reached the agent: that comes before how the
+  // chat stood, and after anything it asks them.
+  if (facts?.notSent && openQuestions(facts) === 0)
+    return {
+      rung: 'notSent',
+      lane: 'needsYou',
+      tone: 'broken',
+      word: WORK_STATUS_WORDS.notSent,
+    };
+  if (requests > 0)
+    return own.lane === 'needsYou'
+      ? own
+      : {
+          rung: facts?.attention ?? 'waiting',
+          lane: 'needsYou',
+          tone: 'attention',
+          word: askingWord(facts?.attention),
+        };
+  if (own.lane !== 'needsYou') return own;
+  // Cut-off work the person marked done keeps the word, and rests.
+  if (own.rung === 'interrupted' && !facts?.activity)
+    return { ...own, tone: 'neutral', lane: 'finished', since: undefined };
+  const saysNeedsYou =
+    own.rung === 'approval' ||
+    own.rung === 'answer' ||
+    own.word === WORK_STATUS_WORDS.needsYou;
+  return {
+    ...own,
+    ...(saysNeedsYou ? { word: SESSION_STATUS_WORDS.scheduled } : {}),
+    tone: own.tone === 'attention' ? 'caution' : own.tone,
+    lane: facts?.activity
+      ? 'running'
+      : own.rung === 'failed'
+        ? 'finished'
+        : 'idle',
+  };
+}
+
+function ownRungFor(item: HomeWorkItem, facts: WorkFacts | undefined): Rung {
   if (item.kind === 'task') {
     // The word and the lifecycle are the Tasks board's (`deriveTaskLane`).
     const word = item.kindLabel;
     switch (item.lifecycleLabel) {
       case 'Needs attention':
-        // #4003: an open Task-memory question asks a person for an answer,
-        // as does a run that owes one.
-        if (word === TASK_AWAITS_ANSWER_LABEL)
-          return { rung: 'answer', lane: 'needsYou', tone: 'attention', word };
-        if (word === `Task · ${SESSION_STATUS_WORDS.approval}`)
-          return {
-            rung: 'approval',
-            lane: 'needsYou',
-            tone: 'attention',
-            word,
-          };
-        if (word === `Task · ${SESSION_STATUS_WORDS.interrupted}`)
-          return {
-            rung: 'interrupted',
-            lane: 'needsYou',
-            tone: 'attention',
-            word,
-          };
-        // Only a blocked Task wears the lock; review waits on a person.
-        return TASK_BLOCKED_LABELS.has(word)
-          ? { rung: 'blocked', lane: 'needsYou', tone: 'attention', word }
-          : { rung: 'waiting', lane: 'needsYou', tone: 'attention', word };
+        // Review waits on a person without a kind of its own.
+        return {
+          rung:
+            TASK_ATTENTION.find(([ending]) => ending.test(word))?.[1] ??
+            'waiting',
+          lane: 'needsYou',
+          tone: 'attention',
+          word,
+        };
       case 'Failed':
         // The board files a Task whose run broke under Needs you.
         return { rung: 'failed', lane: 'needsYou', tone: 'broken', word };
@@ -203,10 +268,10 @@ function rungFor(item: HomeWorkItem, facts: WorkFacts | undefined): Rung {
         rung: kind,
         lane: 'needsYou',
         tone: 'attention',
-        word:
-          kind === 'approval' || kind === 'answer' || kind === 'waiting'
-            ? WORK_STATUS_WORDS.needsYou
-            : SESSION_STATUS_WORDS[kind],
+        word: askingWord(kind),
+        ...(kind === 'interrupted' && facts?.interruptedWork
+          ? { reason: INTERRUPTION_SENTENCES[facts.interruptedWork] }
+          : {}),
         ...(facts?.attentionStartedAt !== undefined
           ? { since: facts.attentionStartedAt }
           : {}),
@@ -294,7 +359,7 @@ function rungFor(item: HomeWorkItem, facts: WorkFacts | undefined): Rung {
           rung: 'quiet',
           lane: 'running',
           tone: 'caution',
-          word: 'No progress',
+          word: 'Quiet',
           detail: activity?.toolName,
           since: silentSince,
           turnStartedAt,
@@ -375,15 +440,16 @@ export function workStatus(
   observationUnavailable = false,
 ): WorkStatus {
   const known = rungFor(item, facts);
-  const rung = observationUnavailable
-    ? {
-        ...known,
-        word: `Last known: ${known.word}`,
-        tone: 'neutral' as const,
-        since: undefined,
-        turnStartedAt: undefined,
-      }
-    : known;
+  const rung =
+    observationUnavailable || facts?.stationSilent
+      ? {
+          ...known,
+          word: `Last known: ${known.word}`,
+          tone: 'neutral' as const,
+          since: undefined,
+          turnStartedAt: undefined,
+        }
+      : known;
   const line = [
     rung.word,
     rung.detail,
@@ -401,4 +467,19 @@ export function workStatus(
  */
 export function workStatusText(status: Pick<WorkStatus, 'word' | 'detail'>) {
   return [status.word, status.detail].filter(Boolean).join(' · ');
+}
+
+/**
+ * The state beside a row's name, where the column is narrow. A Task's own word
+ * names its agent ("Claude Code needs your approval"); the row's mark shows who
+ * that is, so here it is said like a chat's.
+ */
+export function shortWorkWord(
+  item: Pick<HomeWorkItem, 'kind'>,
+  { rung, word }: Pick<WorkStatus, 'rung' | 'word'>,
+): string {
+  if (item.kind !== 'task') return word;
+  if (rung === 'running') return WORK_STATUS_WORDS.working;
+  if (rung === 'approval' || rung === 'answer') return attentionWord(rung);
+  return word.replace(/^Task · /, '').replace(/ · nobody working$/, '');
 }

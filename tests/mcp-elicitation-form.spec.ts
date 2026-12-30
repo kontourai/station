@@ -384,7 +384,7 @@ test.describe('MCP prompt in the slash menu (#3284)', () => {
       content:
         '*, *::before, *::after { transition: none !important; animation: none !important; }',
     });
-    const composer = page.locator('textarea[placeholder*="Type a message"]');
+    const composer = page.locator('textarea[placeholder*="Write a message"]');
     await expect(composer).toBeVisible();
     const menu = page.getByRole('listbox', { name: 'Suggestions' });
     const row = menu.getByRole('option', { name: /\/fixture:summarize/ });

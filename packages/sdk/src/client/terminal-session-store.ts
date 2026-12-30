@@ -39,7 +39,10 @@ export interface TerminalSessionTarget {
 }
 
 export type TerminalSessionStatus =
-  'starting' | 'running' | 'exited' | 'failed';
+  | 'starting'
+  | 'running'
+  | 'exited'
+  | 'failed';
 
 /**
  * - `connecting`: waiting for the socket or the session.
@@ -50,7 +53,12 @@ export type TerminalSessionStatus =
  * - `detached`: this view stopped; the shell itself may still run.
  */
 export type TerminalSessionState =
-  'connecting' | 'replaying' | 'ready' | 'reconnecting' | 'failed' | 'detached';
+  | 'connecting'
+  | 'replaying'
+  | 'ready'
+  | 'reconnecting'
+  | 'failed'
+  | 'detached';
 
 export type TerminalSessionErrorCode =
   | 'unsupported-host'
@@ -570,15 +578,26 @@ export class TerminalSessionStore {
       throw new TerminalSessionError('unsupported-host');
     }
     if (response.status === 401 || response.status === 403) {
-      // The server's own refusal sentence, through the shared envelope reader.
       const refusal = envelopeError(
         response,
         await readJsonBody(response),
         'Terminal access was refused.',
       );
+      // Older Stations distinguish specific advice only in the message.
+      const waiting =
+        typeof refusal.details === 'object' &&
+        refusal.details !== null &&
+        'deviceWaiting' in refusal.details &&
+        refusal.details.deviceWaiting === true;
+      const deviceAdvice =
+        refusal.code === 'station_owner_only' &&
+        !waiting &&
+        refusal.message === "This is for this Station's owner."
+          ? `${refusal.message} Ask them to connect this device for you.`
+          : undefined;
       throw new TerminalSessionError(
         refusal.status === 401 ? 'credential-unavailable' : 'refused',
-        undefined,
+        deviceAdvice,
         false,
         refusal,
       );

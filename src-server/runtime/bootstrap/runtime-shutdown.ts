@@ -5,6 +5,7 @@ import {
 import { closeBrowserCodeLogins } from '../../services/connections/browser-code-login.js';
 import { cancelSharedDeviceCodeLogins } from '../../services/connections/device-code-login.js';
 import { closeSharedAttachedPathProbe } from '../../services/orchestration/attached-session-path-probe.js';
+import { closeSharedGitHubSignIn } from '../../services/projects/github-sign-in.js';
 import { awaitSettlementWithin } from '../../utils/bounded-async.js';
 import { stopLiveGitProcessGroups } from '../../utils/git-exec.js';
 import {
@@ -184,12 +185,13 @@ export async function shutdownRuntimeServices({
   timers.length = 0;
   await attempt('runtimeHealthChecks.stop', stopHealthChecks);
 
-  // Engine device-code logins are child processes waiting on a person. Their
+  // Engine and GitHub device-code logins are child processes waiting on a person. Their
   // own deadlines bound them, but a restart must not leave them running until
   // the code expires.
   await attempt('deviceCodeLogins.cancelAll', async () => {
     cancelSharedDeviceCodeLogins();
     closeBrowserCodeLogins();
+    closeSharedGitHubSignIn();
   });
 
   await attempt(

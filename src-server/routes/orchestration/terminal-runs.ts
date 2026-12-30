@@ -29,7 +29,7 @@ import {
   stationControlRefusal,
   stationControlRefusalBody,
 } from '../../tools/station-control-policy.js';
-import type { AgentSchedulePerson } from './agent-schedule.js';
+import { type AgentSchedulePerson, personMayEnd } from './agent-schedule.js';
 
 const NO_STORE = { 'Cache-Control': 'no-store' };
 const MAX_BODY_BYTES = 16 * 1024;
@@ -346,14 +346,21 @@ export function createTerminalRunRoutes(deps: TerminalRunRoutesDeps) {
   const notFound = (c: Context) =>
     c.json({ success: false, error: 'Not found' }, 404, NO_STORE);
   /** The person's run, or the response refusing it. */
-  const personRun = (c: Context) => {
+  const personRun = (c: Context, need: 'mutate' | 'end') => {
     if (
       requestMayBeAnAgent(c.req.raw) ||
       !deps.authorizeRequest(c.req.raw, 'operate')
     )
       return refused(c);
     const run = deps.runs.get(c.req.param('runId') ?? '');
-    if (!run || !deps.person(c)?.mayMutate(run.conversationId))
+    const person = deps.person(c);
+    if (
+      !run ||
+      !person ||
+      !(need === 'end'
+        ? personMayEnd(person, run.conversationId)
+        : person.mayMutate(run.conversationId))
+    )
       return notFound(c);
     return run;
   };
@@ -401,7 +408,7 @@ export function createTerminalRunRoutes(deps: TerminalRunRoutesDeps) {
   });
 
   app.post('/:runId/approve', async (c) => {
-    const found = personRun(c);
+    const found = personRun(c, 'mutate');
     if (found instanceof Response) return found;
     const run = deps.runs.claim(found.id);
     if (!run) return settled(c, found.id);
@@ -428,7 +435,7 @@ export function createTerminalRunRoutes(deps: TerminalRunRoutesDeps) {
   });
 
   app.post('/:runId/decline', (c) => {
-    const found = personRun(c);
+    const found = personRun(c, 'end');
     if (found instanceof Response) return found;
     if (!deps.runs.decline(found.id)) return settled(c, found.id);
     return c.json(

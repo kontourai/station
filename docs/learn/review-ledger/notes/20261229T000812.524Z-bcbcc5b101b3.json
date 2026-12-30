@@ -1,0 +1,7 @@
+{
+  "revision": "09233e3d2fb6333b1673fe453d3479aad0ef915b",
+
+  "notes": [
+    {"path":"docs/reference/station-docs.md","note":"Checked the compiled documentation contract and generated diff. Only the InstalledPluginInventory topic changed, to describe the separate rejected row and recovery choices. The 151-topic bundle passes docs:mcp:check. No manual topics or tool interfaces changed.","inputs":["docs/reference/station-docs.md","src-server/services/plugins/plugin-install-transaction.ts","src-server/tools/station-docs-content.ts"]}
+  ]
+}

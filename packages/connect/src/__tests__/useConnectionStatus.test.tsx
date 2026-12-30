@@ -12,6 +12,7 @@ import React from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import type { ConnectionHealthCheckResult } from '../core/ConnectionHealthCoordinator';
 import { ConnectionStore } from '../core/ConnectionStore';
+import { connectionIndicatorState } from '../core/connectionIndicator';
 import type { StorageAdapter } from '../core/types';
 import { ConnectionsProvider } from '../react/ConnectionsContext';
 import { useConnectionStatus } from '../react/useConnectionStatus';
@@ -97,6 +98,174 @@ describe('useConnectionStatus', () => {
     expect(
       store.getAll().find((item) => item.id === route.id)?.endpoints,
     ).toEqual([]);
+  });
+
+  describe('when this device loses its network', () => {
+    const LOST: ConnectionHealthCheckResult = {
+      ok: false,
+      reason: 'unreachable',
+    };
+    /** Connected, with the regular check far away; every state it shows. */
+    async function connected(answers: () => boolean) {
+      const store = storeWithUrl('https://station.example.test');
+      const probeEndpoint = vi.fn(
+        async (): Promise<ConnectionHealthCheckResult> =>
+          answers() ? { ok: true } : LOST,
+      );
+      const shown: string[] = [];
+      const hook = renderHook(
+        () => {
+          const { status, reason, failureStreak } = useConnectionStatus({
+            checkHealth: vi.fn().mockResolvedValue(true),
+            probeEndpoint,
+            pollInterval: 60_000,
+          });
+          const state = connectionIndicatorState({
+            status,
+            reason,
+            failureStreak,
+          });
+          if (shown.at(-1) !== state) shown.push(state);
+          return state;
+        },
+        { wrapper: wrapper(store) },
+      );
+      await waitFor(() => expect(hook.result.current).toBe('connected'));
+      // Only what follows counts.
+      shown.splice(0, shown.length, 'connected');
+      return { ...hook, shown, probeEndpoint };
+    }
+    const wait = (ms: number) =>
+      act(() => new Promise((done) => setTimeout(done, ms)));
+    const say = (event: 'online' | 'offline') =>
+      act(() => {
+        window.dispatchEvent(new Event(event));
+      });
+
+    it('says so within about two seconds, once, and is back at once', async () => {
+      let up = true;
+      const { result, shown } = await connected(() => up);
+      up = false;
+      const lost = Date.now();
+      say('offline');
+      await waitFor(() => expect(result.current).toBe('error'), {
+        timeout: 4_000,
+      });
+      expect(Date.now() - lost).toBeLessThan(2_500);
+      // One continuous outage: no step back to "connecting" in between.
+      await wait(3_500);
+      expect(shown).toEqual(['connected', 'connecting', 'error']);
+      up = true;
+      say('online');
+      await waitFor(() => expect(result.current).toBe('connected'));
+      expect(shown).toEqual(['connected', 'connecting', 'error', 'connected']);
+    }, 15_000);
+
+    it('never says "Offline" for a gap of a second', async () => {
+      let up = true;
+      const { result, shown } = await connected(() => up);
+      up = false;
+      say('offline');
+      await wait(1_000);
+      up = true;
+      say('online');
+      await waitFor(() => expect(result.current).toBe('connected'));
+      await wait(1_500);
+      expect(shown).not.toContain('error');
+      expect(result.current).toBe('connected');
+    }, 10_000);
+
+    it('stays connected while the Station still answers', async () => {
+      const { result, shown, probeEndpoint } = await connected(() => true);
+      const before = probeEndpoint.mock.calls.length;
+      say('offline');
+      await waitFor(() =>
+        expect(probeEndpoint.mock.calls.length).toBeGreaterThan(before),
+      );
+      await wait(2_500);
+      expect(result.current).toBe('connected');
+      expect(shown).toEqual(['connected']);
+    }, 10_000);
+  });
+
+  describe('a Station with two addresses', () => {
+    const OLD = 'https://old.example.test';
+    const NEW = 'https://new.example.test';
+    function twoAddresses() {
+      const store = storeWithUrl(OLD);
+      const { id } = store.getActive()!;
+      store.reconcileHandshake(id, {
+        environmentId: 'environment-1',
+        authentication: { scheme: 'bearer', protocolVersion: 1 },
+      });
+      store.addRoute(id, NEW);
+      const idOf = (url: string) =>
+        store.getActive()!.endpoints.find((item) => item.url === url)!.id;
+      return { store, id, idOf };
+    }
+
+    it('stays at the one a person chose when the check of the old one answers afterwards', async () => {
+      const { store, id, idOf } = twoAddresses();
+      const answers: Array<{ url: string; answer: () => void }> = [];
+      const checkHealth = vi.fn(
+        (url: string) =>
+          new Promise<boolean>((resolve) => {
+            answers.push({ url, answer: () => resolve(true) });
+          }),
+      );
+      const { result } = renderHook(
+        () => useConnectionStatus({ checkHealth, pollInterval: POLL }),
+        { wrapper: wrapper(store) },
+      );
+      await waitFor(() => expect(answers).toHaveLength(1));
+      expect(answers[0].url).toBe(OLD);
+
+      act(() => void store.selectEndpoint(id, idOf(NEW)));
+      await act(async () => answers[0].answer());
+      await waitFor(() => expect(result.current.status).toBe('connected'));
+
+      expect(store.getActive()?.url).toBe(NEW);
+      // The next check goes to the chosen one.
+      await waitFor(() => expect(answers).toHaveLength(2));
+      expect(answers[1].url).toBe(NEW);
+    });
+
+    it('stays there too when a check still starts with the old one right after the choice', async () => {
+      const { store, id, idOf } = twoAddresses();
+      let answer = (_: boolean) => {};
+      const checkHealth = vi.fn(
+        (_url: string) =>
+          new Promise<boolean>((resolve) => {
+            answer = resolve;
+          }),
+      );
+      const { result } = renderHook(
+        () => useConnectionStatus({ checkHealth, pollInterval: 60_000 }),
+        { wrapper: wrapper(store) },
+      );
+      await waitFor(() => expect(checkHealth).toHaveBeenCalledOnce());
+      await act(async () => answer(true));
+
+      // Chosen, but the page has not rendered with it when the check starts.
+      act(() => {
+        store.selectEndpoint(id, idOf(NEW));
+        expect(result.current.recheck()).toBe('started');
+      });
+      expect(checkHealth.mock.calls.map(([url]) => url)).toEqual([OLD, OLD]);
+      await act(async () => answer(true));
+      expect(store.getActive()?.url).toBe(NEW);
+    });
+
+    it('still goes over to the other one by itself when the one in use is gone', async () => {
+      const { store } = twoAddresses();
+      const checkHealth = vi.fn(async (url: string) => url === NEW);
+      renderHook(
+        () => useConnectionStatus({ checkHealth, pollInterval: 60_000 }),
+        { wrapper: wrapper(store) },
+      );
+      await waitFor(() => expect(store.getActive()?.url).toBe(NEW));
+      expect(checkHealth.mock.calls.map(([url]) => url)).toEqual([OLD, NEW]);
+    });
   });
 
   it('does not turn a clean native no-connection state into an invalid address', async () => {

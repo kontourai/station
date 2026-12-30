@@ -11,6 +11,13 @@ evidence. Source links name the code that owns each claim.
 - [Devices](#devices)
 - [Walkthroughs](#walkthroughs)
 
+On personal Stations, the [HTTP access check](../../src-server/runtime/bootstrap/account-bound-device-gate.ts)
+runs before the individual handlers. People limited to Project roles cannot
+open Browser, Device, Device lab or Project Walkthrough routes, even as
+Project admins or owners. A request that fails this check returns 403.
+The Project checks below also apply to work that reaches a handler through
+Station's own services.
+
 ## Browser
 
 The Browser pane shows a page running in a Station-owned Chromium process on
@@ -47,10 +54,9 @@ host while that requirement and shared-target verification remain open.
 
 Use a personal Station deployment and a Project. Hosted tenant runtimes do not
 mount the browser or live-surface routes. The Station operator may view and
-control browser sessions across profiles; an active Project admin or owner may
-use sessions in their own profile for that Project. Project contributors and
-viewers do not receive browser access. Pairing or knowing a session ID does not
-replace those checks.
+control browser sessions across profiles. An operator's own paired device
+may have view access alone. A device awaiting confirmation as the operator's
+does not get that access. Knowing a session ID grants no access.
 
 Open a Browser pane for the Project and choose a session or open a URL. The
 [pane](../../src-ui/src/workspace-panes/browser-pane/BrowserPane.tsx) provides
@@ -62,7 +68,15 @@ Browser & devices**. A phone viewport preset
 emulates a browser viewport; it is not an iOS/Android device or app test.
 The viewport, page zoom and appearance belong to the session, so a change
 reaches every viewer and agent; each pane only scales the shared frame to fit
-itself ([decision](../decisions/browser-viewport-is-shared-fit-is-per-viewer.md)). Use
+itself ([decision](../decisions/browser-viewport-is-shared-fit-is-per-viewer.md)).
+Unless somebody chose a size, the page takes the size of the pane whose person
+is in control. `browser_resize` takes a `width` with a `height` (100 to 4096,
+`mobile` optional) or a `preset`; the preset `fit` means the newest pane that is
+still open. Its answer names the size that applies. When the size, the layout or the
+page zoom changed since an agent's last answer, an action at a position (`x`, `y`) is
+refused with `page-resized` before it touches the page, and any other answer
+carries `pageSize`, in the CSS pixels positions count in. The same refusal comes once
+when Station has not told this run a size yet, as after a restart. Use
 the [Device pane](../guides/mobile-device-workspace.md) for simulators and emulators.
 
 If no supported browser is available, the operator can approve the displayed
@@ -87,6 +101,12 @@ Every live surface (a Browser session or a device) uses one viewer,
 [`LiveSurfaceCanvas`](../../src-ui/src/live-surface/LiveSurfaceCanvas.tsx),
 in the Browser pane, the Device pane and the chat floater.
 
+- **Sharpness (Browser).** While a page moves, its picture has one pixel for
+  each of the page's CSS pixels, so it stays quick. Less than a second after the last
+  change or input it comes once more as fine as the page's screen, in a JPEG of
+  at most 160 KB. A page that never rests, such as one with a blinking cursor,
+  stays at the first. So does one on a data-saving connection or a viewer that
+  is still taking the picture before. Recordings keep one size and never get it.
 - **Zoom** changes this view only; the page or device never receives it.
   (The Browser pane's **⋯ › Zoom** is different: it zooms the page itself.)
   Pinch with two fingers, or pinch a trackpad (Ctrl+wheel, or Safari's gesture
@@ -97,7 +117,8 @@ in the Browser pane, the Device pane and the chat floater.
 - **Presses on touch** go out when the finger lifts, moves 8 px, or stays down
   for 150 ms. A second finger before then cancels the press, so a pinch never
   clicks the page.
-- **Full screen** (the pane's corner button, or the floater's controls) lays
+- **Full screen** (the pane's corner button, the Browser's **⋯** on a touch
+  screen, or the floater's controls) lays
   the same viewer over the whole screen, inside the safe area. It uses the
   Fullscreen API where the platform grants it and a full-viewport layer where
   it does not. The stream is not restarted. Touch input drives the surface
@@ -128,7 +149,7 @@ in the Browser pane, the Device pane and the chat floater.
 
 The [session registry](../../src-server/services/browser/browser-session-registry.ts)
 keys profiles by canonical Project ID and principal: the operator has one
-profile per Project, and each Project admin has a separate profile. Directories
+profile per Project. A Project admin profile, when present, is separate. Directories
 use digests under `<STATION_HOME>/browser/profiles/`. Cookies and site storage
 belong to that profile, not to the viewer's browser. The operator can access
 other profiles' sessions; this is not isolation from the host operator or
@@ -176,7 +197,10 @@ select, type, press, scroll, color-scheme emulation, wait and evaluation operati
 a verified, bound calling Session, its recorded owner and Project, and current
 operator/admin standing. Bearer-exposed or delegated-custody credentials do not
 satisfy that caller contract. A tool-supplied Session or Project ID cannot
-create authority.
+create authority. A turn sent or steered from an operator device with
+limited access cannot use the operator's browser or device tools. The
+[caller check](../../src-server/tools/station-control-browser-tools.ts)
+returns `principal-unverified` and explains which device can send the turn.
 
 Claude Agents receive `station-browser` in-process unless the Agent switches it
 off. Listing `station-browser` in an Agent's `tools.mcpServers` is redundant:
@@ -234,18 +258,30 @@ session it listed, so a session opened, closed or driven between calls does
 not make an earlier one repeat or go missing; it is `null` on the last page. A
 cursor is an unauthenticated position marker, not a capability: any
 well-formed one is accepted and only sets where listing resumes, while what a
-page may contain is still limited to the caller's own Project profile.
+page may contain is still limited to the caller's own chat.
 `browser_close` closes a session through the same registry effect as
 the pane's **End for everyone**, recorded with the Agent as actor, and only when an
-Agent opened the session, it is bound to the caller's own conversation, and no
-person or other Agent Session holds control. Otherwise it is refused
-`opened-by-person`, `other-thread`, `human-controlling` or `held-by-other`; a
-session outside the caller's Project profile is `session-not-found`. The
+Agent opened the session and no person or other Agent Session holds control.
+Otherwise it is refused `opened-by-person`, `human-controlling` or
+`held-by-other`. The
 opened-by-Agent check reads the session's `created` history entry, so a
 session whose history no longer keeps it is refused rather than assumed.
 
+**A Browser belongs to one chat.** An Agent finds only the sessions of its own
+chat, in the profile of the person it acts for; every other one is
+`session-not-found` for each tool, captures and recordings included. A session
+an Agent opens is its chat's. One a person opens is no Agent's until they press
+**Let this chat use it** on it (`PUT /api/browser/sessions/:id/chat`), and
+**Take it back** ends that at once, also for an action already running: the
+Agent's hold on control ends and Station releases a key or mouse button it had
+down, the button outside the page. What was already sent to the page is not
+undone. Letting a chat use a session changes only that page; a page it opens
+afterwards has the same chat. Taking it back, or giving it to another chat, also
+changes the pages it led to that share its chat. Only a person can decide it.
+Cookies and logins are still shared by the chats of one person in a Project.
+
 [BrowserAutomation](../../src-server/services/browser/browser-automation.ts)
-selects only the caller's authorized Project profile. Its control operations
+selects only what `browserAgentMayUse` allows. Its control operations
 use the shared lease and check the captured fence around asynchronous steps.
 The [Browser Agent decision](../decisions/browser-agent-actions-and-bound-channel.md)
 describes the proposed cross-engine binding and remaining action slices. Existing
@@ -285,9 +321,11 @@ human reclaims control without advancing the epoch. A read without a bound
 lease also returns no usable refs. These snapshots omit actionable ref labels
 from their text. Take a fresh snapshot after hand-back to act
 by ref again. Watching needs no control lease. The pane's control line
-says who is driving in one word (**Agent** or **You**) with the float-over-chat's
-rule (the lease holder, or an Agent whose last input is under ten seconds old).
-There is no Take control button: a click or key on the page takes control, and
+says who is driving (**Agent**, **You**, or **You, elsewhere** for another device of
+yours) with the float-over-chat's rule (the lease holder, or
+an Agent whose last input is under ten seconds old). There is no Take control
+button: a click or key on the page takes control. A click that also changes the
+page's layout does only that and is not passed on; and
 while an Agent drives, hovering the page says so. While a person holds control,
 the chip opens **Hand back to agent** (**Release control** when no Agent has
 driven the session), which releases the lease explicitly and is recorded as
@@ -329,9 +367,8 @@ The existing producer, authority and control contracts still apply.
 
 **Let agents run JavaScript in this Project's pages** (**Settings → Advanced →
 Browser & devices**) is off by
-default and is a separate permission from ordinary read/click/type tools. A
-person with operator or Project-admin authority can change it; Agent-originated
-requests cannot. Enabled scripts act with the page's privileges and may keep
+default and is a separate permission from ordinary read/click/type tools.
+The Station operator can change it. Agent-originated requests cannot. Enabled scripts act with the page's privileges and may keep
 running after the tool call ends. Even without evaluation, dynamic pages can
 move targets between checking and input. Do not treat a tool response or a
 screenshot as independent verification of the application under test.
@@ -453,11 +490,10 @@ console API calls, uncaught exceptions and the browser's own log entries. It
 keeps the latest 500 entries, cuts each to 2,000 characters, and counts what
 it evicted; the pane's **Console** drawer reads it incrementally, filters by
 level and shows the dropped count; it can be resized and scrolls on its own.
-Reading it needs view standing. Console text can carry what the pixels never
-showed (a token a page logs), so a request that may be an Agent's (Station's
-internal principal, an Agent-tool marker, a delegation device) reads it only
-where the Project allows **Let agents run JavaScript in this Project's pages**;
-otherwise it is refused `403`. Agents have no console tool.
+Reading it needs view standing. Agents have no console tool, and a request that
+may be an Agent's (Station's internal principal, an Agent-tool marker, a
+delegation device) is refused `403` on every session route: those routes are a
+person's, and an Agent uses its browser tools.
 
 With the **Browser artifacts** Feature Preview enabled, the **Network**
 drawer shows requests for the current browser generation, starting when the
@@ -483,8 +519,8 @@ the viewport screenshot captured on opening. Marks are described in JSON, not
 burned into the image. The conversation must accept images. File-capable engines
 receive the JSON attachment. For image-only engines, the same parsed JSON is
 indented as labeled, untrusted data in the current draft, with reserved event
-markers escaped as JSON data. The combined draft must fit its 20,000-character
-saved-draft limit; refusal adds neither images nor text. Intake commits against
+markers escaped as JSON data. The combined draft must fit a message's
+200,000 characters; refusal adds neither images nor text. Intake commits against
 current chat, authority and capabilities, preserving intervening typing. It never
 sends the draft. Cancelling before commit adds nothing; after commit, uploads
 belong to the draft under the original Station authority. A failed upload retains
@@ -650,7 +686,7 @@ off suppresses both streams. Reduced motion disables the tap animation.
 
 Enable **Browser experience** in Feature Previews to try per-tab zoom, page appearance, the Float over chat button, Browser shortcuts, and the agent action overlay. Appearance uses the same browser emulation operation as the agent color-scheme tool. The driver chip opens recent session actions. Screenshot to chat is a separate action that attaches to the active chat for the same Project. Mod+Shift+S opens the screenshot view, including with the preview off or focus in the live page. See [keyboard shortcuts](../guides/keyboard-shortcuts.md#browser-shortcuts). Find in page is not currently supported on the streamed host.
 
-A current device paired by the operator can view Browser sessions and agent reveals within its granted scope. With Browser artifacts enabled, viewing includes element picking, which reads attributes and selected computed styles; Station redacts the attribute excerpt. It also includes bounded, redacted network metadata without request or response headers or bodies. The Browser access response identifies this standing as `operator-device`, separately from `operator` and `project-admin`. Viewing does not grant drive authority; an operator or Project administrator must have the separate authority and scope needed to control a session. A stale credential or missing Project standing is reported in the pane.
+The operator's own paired device can view Browser sessions and agent reveals within its granted scope once ownership is established. With Browser artifacts enabled, viewing includes element picking, which reads attributes and selected computed styles; Station redacts the attribute excerpt. It also includes bounded, redacted network metadata without request or response headers or bodies. The Browser access response identifies this standing as `operator-device`, separately from `operator` and `project-admin`. Viewing does not grant drive authority. Controlling a session requires separate authority and scope. A stale credential or missing Project standing is reported in the pane.
 
 ## Devices
 
@@ -683,8 +719,8 @@ accepts one reservation at a time. A regular device share stays independent.
 | AWS Device Farm | US West (Oregon) project and device ARNs, access key ID and secret | Open a running remote access session in the provider viewer |
 | Firebase Test Lab | Project ID, OAuth access token, Android model ID/API level and APK at `gs://` | One Android Robo matrix, status and cancellation. Results go under `station-results` beside the APK. |
 
-Accounts belong to the operator or a canonical Project. Project admins and
-owners may use their own account or an explicitly shared operator account.
+Accounts belong to the operator or a canonical Project. For a reservation
+in a Project, use its account or an operator account shared with it.
 The account selected at reservation time pays. New connections in the
 dialog default to the Station host's OS credential store (Keychain,
 Credential Manager or Linux Secret Service). An unavailable keychain
@@ -864,8 +900,10 @@ or, for a foldable with **Rotate picture to fit** on, turned a quarter to fill
 a portrait screen. A browser fitted to its pane fits again on entering and
 leaving full screen.
 
-Devices belong to the operator. An active admin/owner of a Project may view or
-drive only devices shared with that Project, on the named host. Android shares
+Devices belong to the operator. A Project share names the device and host.
+It does not open the Device routes to Project members. The hub checks the
+viewer's credentials before sending each video chunk and every three seconds
+while the stream is open. A failed check ends the stream. Android shares
 resolve to AVD identity rather than treating a reusable emulator serial as a
 permanent grant. Starting a shared device uses drive authorization; powering it
 off and ending a session for everyone are operator operations. Membership,
@@ -1321,9 +1359,10 @@ report their platform. A transcription failure is a failed import. A video
 without an audio stream imports with transcript coverage `absent`; an engine
 that ran and heard no speech reports `present` with no transcript events.
 
-Project `drive` admits imports, and `view` admits reads. These currently mean
-the operator or an active Project admin/owner, using the same authorizer as
-Browser sessions. Every image read repeats authorization. Station-control
+Project `drive` admits imports, and `view` admits reads. The Project check
+recognizes the operator and active Project admins and owners. On a personal
+Station, only the operator can reach these HTTP routes directly. Every
+image read repeats authorization. Station-control
 `list_walkthroughs` and `get_walkthrough` also enforce the caller's recorded
 Project unless the caller is a bound operator. A bearer-exposed connection
 (such as Codex's wire MCP transport) does not inherit the operator's standing:

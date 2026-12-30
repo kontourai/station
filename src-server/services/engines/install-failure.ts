@@ -28,8 +28,9 @@ import {
 } from '@kontourai/station-contracts/acp';
 
 // Escape sequences a terminal adds for colour and cursor moves.
-// biome-ignore lint/suspicious/noControlCharactersInRegex: matching the escape byte is the point.
-const ANSI = /\u001b\[[0-9;?]*[ -/]*[@-~]|\u001b\][^\u0007]*\u0007/g;
+const ANSI =
+  // biome-ignore lint/suspicious/noControlCharactersInRegex: matching the escape byte is the point.
+  /\u001b\[[0-9;?]*[ -/]*[@-~]|\u001b\][^\u0007\u001b]*(?:\u0007|\u001b\\)|\u001b[()][0-9A-B]|\u001b[=>78]/g;
 // The tail is all the classifier needs; bounding it bounds the patterns' work.
 const MAX_OUTPUT_CHARS = 64 * 1024;
 
@@ -152,6 +153,51 @@ function withoutNpmWarnings(text: string): string {
     .join('\n');
 }
 
+/** The ends of a line that waits for a person, as installers print them. */
+const QUESTIONS: readonly RegExp[] = [
+  // `Start it now? [y/N]`, `Overwrite (yes/no):`. Not `[1/3]`: that counts steps.
+  /(?:\?|[([]y(?:es)?\/n(?:o)?[)\]])\s*:?$/i,
+  // winget and PowerShell: `[Y] Yes  [N] No:`
+  /\[y\] yes\b.*\[n\] no\b.*$/i,
+  // `Press Enter to exit:`, `[sudo] password for fixture:`
+  /\b(?:password|passphrase|press|enter|choose|choice|select)\b[^:]{0,60}:$/i,
+  // The last line of a menu: its keys, or its way out.
+  /\bdo nothing$/i,
+  /\besc(?:ape)?\b.{0,12}\b(?:cancel|quit|exit|back)$/i,
+  /^[(\s]*[\u25cf\u25cb\u25c9\u25ef]/,
+];
+
+/** Whether what an installer printed ends with something only a person answers. */
+export function endsWithQuestion(output: string): boolean {
+  const last = output
+    .slice(-MAX_OUTPUT_CHARS)
+    .replace(ANSI, '')
+    .split(/[\r\n]+/)
+    .map((line) => line.trim())
+    .filter(Boolean)
+    .at(-1);
+  if (!last) return false;
+  const line = last.slice(-300);
+  return QUESTIONS.some((pattern) => pattern.test(line));
+}
+
+/**
+ * Why an installer behind a pipe never began, though it ended well: `curl … |
+ * bash` ends with bash's 0 when curl got nothing. Only the first line counts.
+ * Later lines come from an installer that ran, and it saw no failure in them.
+ */
+export function downloadFailure(
+  output: string,
+): EngineInstallFailure | undefined {
+  const first = output
+    .slice(0, MAX_OUTPUT_CHARS)
+    .replace(ANSI, '')
+    .split(/[\r\n]+/)
+    .find((line) => line.trim());
+  const failure = classifyInstallFailure({ exitCode: 0, output: first ?? '' });
+  return failure.kind === 'stopped' ? undefined : failure;
+}
+
 export function classifyInstallFailure(input: {
   exitCode: number | null;
   output: string;
@@ -161,6 +207,10 @@ export function classifyInstallFailure(input: {
    */
   complete?: boolean;
 }): EngineInstallFailure {
+  // Stopped by Station, a person or the time limit while it waited: what it
+  // printed before that did not stop it.
+  if (input.exitCode === null && endsWithQuestion(input.output))
+    return { kind: 'needs-answer', exitCode: null };
   const text = withoutNpmWarnings(
     wholeLines(
       input.output.replace(ANSI, '').replace(/\r\n?/g, '\n'),

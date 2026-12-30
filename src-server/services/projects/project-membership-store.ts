@@ -15,6 +15,7 @@ import {
   type ProjectMembershipScope,
   type ProjectMemberView,
 } from '@kontourai/station-contracts/project-membership';
+import type { ProjectSetupObstacle } from '@kontourai/station-contracts/project-setup';
 import { z } from 'zod/v3';
 import {
   eraseRows,
@@ -39,6 +40,8 @@ export class ProjectMembershipRefusal extends Error {
       /** The invitation was good until its Project was deleted. */
       | 'project_gone'
       | 'unavailable',
+    /** Sharing needs the Project's identity, and this is in its way. */
+    readonly obstacle?: ProjectSetupObstacle,
   ) {
     super(`Project access ${code}.`);
   }
@@ -279,24 +282,23 @@ export class ProjectMembershipStore {
     return this.member(scope, principalId)?.principal.display;
   }
 
+  activeMemberName(
+    scope: ProjectMembershipScope,
+    principalId: string,
+  ): string | undefined {
+    this.assertScope(scope);
+    const member = this.member(scope, principalId);
+    return member?.status === 'active' ? member.principal.display : undefined;
+  }
+
   administration(
     scope: ProjectMembershipScope,
     actor: PrincipalRef,
   ): ProjectAccessAdministrationView {
     return this.transaction(() => {
       this.require(scope, actor, 'manage-members');
-      const members = this.db
-        .prepare(
-          'SELECT record FROM project_members WHERE project_id=? ORDER BY principal_id',
-        )
-        .all(scope.localProjectId)
-        .map((row) => this.parseMember(row.record));
-      const invitations = this.db
-        .prepare(
-          'SELECT record FROM project_invitations WHERE project_id=? ORDER BY id',
-        )
-        .all(scope.localProjectId)
-        .map((row) => this.parseInvitation(row.record));
+      const members = this.memberRecords(scope);
+      const invitations = this.invitationRecords(scope);
       return {
         version: PROJECT_MEMBERSHIP_VERSION,
         actingPrincipal: structuredClone(actor),
@@ -346,7 +348,16 @@ export class ProjectMembershipStore {
         invitedBy: structuredClone(actor),
         status: 'pending',
         expiresAt: new Date(expiry).toISOString(),
-        createdAt: new Date(this.now()).toISOString(),
+        // Always later than every removal, so a new invitation works again
+        // even where the clock was set back in between.
+        createdAt: new Date(
+          Math.max(
+            this.now(),
+            ...this.memberRecords(scope)
+              .filter((member) => member.status === 'revoked')
+              .map((member) => Date.parse(member.updatedAt) + 1),
+          ),
+        ).toISOString(),
       };
       this.db
         .prepare('INSERT INTO project_invitations VALUES (?, ?, ?, ?)')
@@ -476,6 +487,37 @@ export class ProjectMembershipStore {
   }
 
   /**
+   * Every principal holding an active membership in any Project. For the RD-2
+   * startup migration's "does this Station have another person" count only;
+   * discloses rosters, so never return it to a caller.
+   */
+  activeMemberPrincipalIds(): string[] {
+    const ids = new Set<string>();
+    for (const row of this.db
+      .prepare('SELECT record FROM project_members')
+      .all()) {
+      const member = this.parseMember(row.record);
+      if (member.status === 'active') ids.add(member.principal.id);
+    }
+    return [...ids];
+  }
+
+  /**
+   * Whether any Project was ever shared with somebody other than `owner`:
+   * members who were removed and every invitation count. For telling whether
+   * the owner has always been alone here.
+   */
+  everShared(isOwner: (principalId: string) => boolean): boolean {
+    if (this.db.prepare('SELECT 1 FROM project_invitations LIMIT 1').get())
+      return true;
+    return (
+      this.db
+        .prepare('SELECT principal_id FROM project_members')
+        .all() as Array<{ principal_id: string }>
+    ).some(({ principal_id }) => !isOwner(principal_id));
+  }
+
+  /**
    * Active people who hold `action` in this local Project, for choices Station
    * offers an already admitted administrator.
    */
@@ -540,7 +582,12 @@ export class ProjectMembershipStore {
     verifiedEmails: readonly string[],
     /** The Project's channels now, when they can be read. */
     channels?: readonly ChannelHead[],
-  ): { scope: ProjectMembershipScope; revision: number } {
+  ): {
+    scope: ProjectMembershipScope;
+    revision: number;
+    invitation: ProjectInvitationView;
+    ownerIds: string[];
+  } {
     if (!isPrincipalRef(actor) || actor.kind !== 'human')
       throw new ProjectMembershipRefusal('forbidden');
     return this.transaction(() => {
@@ -556,6 +603,14 @@ export class ProjectMembershipStore {
       const existing = this.member(scope, actor.id);
       if (existing?.status === 'active')
         throw new ProjectMembershipRefusal('conflict');
+      // Removing somebody also ends every invitation made before it, for that
+      // person. Decided here, in the write that lets them in: equal or
+      // unreadable times count as before.
+      if (
+        existing &&
+        !(Date.parse(invitation.createdAt) > Date.parse(existing.updatedAt))
+      )
+        throw new ProjectMembershipRefusal('invitation_invalid');
       const member = this.putMember(
         scope,
         actor,
@@ -570,7 +625,17 @@ export class ProjectMembershipStore {
           JSON.stringify({ ...invitation, status: 'accepted' }),
           invitation.id,
         );
-      return { scope, revision: member.revision };
+      return {
+        scope,
+        revision: member.revision,
+        invitation: this.invitationView({ ...invitation, status: 'accepted' }),
+        ownerIds: this.db
+          .prepare('SELECT record FROM project_members WHERE project_id=?')
+          .all(scope.localProjectId)
+          .map((row) => this.parseMember(row.record))
+          .filter(({ role, status }) => role === 'owner' && status === 'active')
+          .map(({ principal }) => principal.id),
+      };
     });
   }
 
@@ -582,6 +647,11 @@ export class ProjectMembershipStore {
     change: {
       role: Exclude<ProjectMemberRole, 'owner'>;
       status: 'active' | 'revoked';
+      /**
+       * With a removal: also cancel the open links that name nobody, and the
+       * invitations this person sent.
+       */
+      cancelInvitations?: boolean;
     },
     channels?: readonly ChannelHead[],
   ): void {
@@ -592,9 +662,11 @@ export class ProjectMembershipStore {
           .object({
             role: z.enum(GRANTABLE_PROJECT_ROLES),
             status: z.enum(['active', 'revoked']),
+            cancelInvitations: z.boolean().optional(),
           })
           .strict()
-          .safeParse(change).success
+          .safeParse(change).success ||
+        (change.cancelInvitations && change.status !== 'revoked')
       )
         throw new ProjectMembershipRefusal('conflict');
       const target = this.member(scope, targetId);
@@ -611,7 +683,30 @@ export class ProjectMembershipStore {
         change.status,
         actor,
         channels,
+        change.status === 'active'
+          ? undefined
+          : target.status === 'revoked'
+            ? // Still the same removal: only the role was corrected.
+              Date.parse(target.updatedAt)
+            : // Never earlier than an invitation that is already out.
+              Math.max(
+                this.now(),
+                ...this.invitationRecords(scope).map((invitation) =>
+                  Date.parse(invitation.createdAt),
+                ),
+              ),
       );
+      if (!change.cancelInvitations) return;
+      for (const invitation of this.invitationRecords(scope)) {
+        if (
+          this.invitationView(invitation).status !== 'pending' ||
+          (invitation.recipientEmail !== null &&
+            invitation.invitedBy.id !== targetId)
+        )
+          continue;
+        this.requireGrant(scope, actor, invitation.role);
+        this.cancelInvitation(invitation);
+      }
     });
   }
 
@@ -661,13 +756,32 @@ export class ProjectMembershipStore {
       this.requireGrant(scope, actor, invitation.role);
       if (invitation.status !== 'pending')
         throw new ProjectMembershipRefusal('conflict');
-      this.db
-        .prepare('UPDATE project_invitations SET record=? WHERE id=?')
-        .run(
-          JSON.stringify({ ...invitation, status: 'revoked' }),
-          invitationId,
-        );
+      this.cancelInvitation(invitation);
     });
+  }
+
+  private cancelInvitation(invitation: InvitationRecord): void {
+    this.db
+      .prepare('UPDATE project_invitations SET record=? WHERE id=?')
+      .run(JSON.stringify({ ...invitation, status: 'revoked' }), invitation.id);
+  }
+
+  private memberRecords(scope: ProjectMembershipScope): MemberRecord[] {
+    return this.db
+      .prepare(
+        'SELECT record FROM project_members WHERE project_id=? ORDER BY principal_id',
+      )
+      .all(scope.localProjectId)
+      .map((row) => this.parseMember(row.record));
+  }
+
+  private invitationRecords(scope: ProjectMembershipScope): InvitationRecord[] {
+    return this.db
+      .prepare(
+        'SELECT record FROM project_invitations WHERE project_id=? ORDER BY id',
+      )
+      .all(scope.localProjectId)
+      .map((row) => this.parseInvitation(row.record));
   }
 
   private pendingInvitation(token: string): {
@@ -748,6 +862,7 @@ export class ProjectMembershipStore {
     grantedBy: PrincipalRef,
     /** Where the channels stand, for somebody who joins or leaves with this. */
     channels?: 'beginning' | readonly ChannelHead[],
+    at = this.now(),
   ): MemberRecord {
     const before = this.member(scope, principal.id);
     const record = memberSchema.parse({
@@ -756,7 +871,7 @@ export class ProjectMembershipStore {
       status,
       revision: (before?.revision ?? 0) + 1,
       grantedBy,
-      updatedAt: new Date(this.now()).toISOString(),
+      updatedAt: new Date(at).toISOString(),
     });
     this.db
       .prepare(

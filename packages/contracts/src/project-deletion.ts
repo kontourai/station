@@ -80,10 +80,20 @@ export interface ProjectDeletionPreview {
     readonly sessions: ProjectDeletionCount;
     /** Automations that start work in the Project. They no longer start. */
     readonly automations?: ProjectDeletionCount;
+    /** Schedules that work in the Project and don't belong to it. */
+    readonly schedules?: ProjectDeletionCount;
     /** Agents that belong to the Project. */
     readonly agents?: ProjectDeletionCount;
-    /** Whether the Project has a checkout. */
-    readonly checkout?: boolean | null;
+    /** What the Project works in, `false` when it has no folder. */
+    readonly checkout?: 'repository' | 'folder' | false | null;
+    /** Where that is, from the home folder (`~`) where it lies in it. */
+    readonly folder?: string;
+    /**
+     * Copies of all of Station's data that failed updates left, which can
+     * still contain the Project: `in-updates` when Updates shows the reader
+     * where they are.
+     */
+    readonly olderCopies?: 'in-updates' | 'somewhere' | false | null;
     /** Names of the Project's knowledge libraries. Their files stay. */
     readonly knowledgeLibraries?: readonly string[] | null;
   };
@@ -111,6 +121,10 @@ export interface ProjectDeletionLine {
  * precious first. A count that could not be read is still listed.
  */
 export interface ProjectDeletionFacts {
+  /** Not "for good" while an older copy can still contain it. */
+  readonly goneTitle: string;
+  /** What a person ticks when more than the settings goes. */
+  readonly tick: string;
   readonly gone: readonly ProjectDeletionLine[];
   readonly stays: readonly ProjectDeletionLine[];
   readonly stops: readonly ProjectDeletionLine[];
@@ -142,7 +156,12 @@ export function describeProjectDeletion(
   // Part of the chats, so they only get a line when that count can't hold them.
   const fromChannels = channels?.agentChats ?? 0;
   const included = keeps.sessions !== null && fromChannels <= keeps.sessions;
+  const { olderCopies } = keeps;
   return {
+    goneTitle: olderCopies ? 'Gone from Station' : 'Gone for good',
+    tick: olderCopies
+      ? 'Delete all of this from Station'
+      : 'Delete all of this for good',
     gone: [
       ...line(removes.knowledgeDocuments, 'knowledge document'),
       ...line(removes.memoryNotes, 'memory note'),
@@ -226,7 +245,28 @@ export function describeProjectDeletion(
       // Unless Station knows that there is none.
       ...(keeps.checkout === false
         ? []
-        : [{ label: 'Checkout, branches and pull requests' }]),
+        : [
+            {
+              label:
+                keeps.checkout === 'folder'
+                  ? `${keeps.folder ?? 'The folder'} and its files`
+                  : 'Repository, branches and pull requests',
+              ...(keeps.folder && keeps.checkout !== 'folder'
+                ? { note: `In ${keeps.folder}` }
+                : {}),
+            },
+          ]),
+      ...(olderCopies
+        ? [
+            {
+              label: 'Copies of older data from a failed update',
+              note:
+                olderCopies === 'in-updates'
+                  ? 'They can still contain this Project (see Updates)'
+                  : 'They can still contain this Project',
+            },
+          ]
+        : []),
     ],
     stops: [
       ...line(stops.runningSessions, 'running chat'),
@@ -239,6 +279,12 @@ export function describeProjectDeletion(
         keeps.automations,
         'automation',
         'automations',
+        'Can’t start work here',
+      ),
+      ...line(
+        keeps.schedules,
+        'schedule',
+        'schedules',
         'Can’t start work here',
       ),
     ],

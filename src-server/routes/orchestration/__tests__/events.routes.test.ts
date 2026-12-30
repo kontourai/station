@@ -820,8 +820,9 @@ describe('Event Routes (SSE)', () => {
     // own point: payload sensitivity isn't decidable from the tag's name);
     // what these tests CAN and DO prove is that the route actually honors
     // whatever the tag says — which is exactly the wiring that broke.
+    // The operator's own stream carries the owner's facts too.
     const broadcastNames = Object.entries(SERVER_EVENT_BROADCAST_SAFETY)
-      .filter(([, safety]) => safety === 'broadcast')
+      .filter(([, safety]) => safety === 'broadcast' || safety === 'operator')
       .map(([name]) => name);
     // Scoped channels with their OWN dedicated identity gate (notification,
     // approval, ui:navigate) are covered by the dedicated tests elsewhere in

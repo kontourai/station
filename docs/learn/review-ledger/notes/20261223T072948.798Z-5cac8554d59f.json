@@ -1,0 +1,7 @@
+{
+  "revision": "84ea539319c4cd6f417545ba403a8adab961c848",
+
+  "notes": [
+    {"path":"docs/reference/api.md","note":"Edited: owner route answerable by the Station app's local grant only there; approvals capped at the approver's own scope; a job created from a narrowed device runs without bound-operator reach. Checked against runtime-routes.ts, pairing-decision-authority.ts and runtime-route-support.ts.","inputs":["docs/reference/api.md","packages/contracts/src/scheduler.ts","src-server/routes/orchestration/orchestration.ts","src-server/routes/plugins/plugin-identity-enumeration.ts","src-server/routes/plugins/plugin-person-approval.ts","src-server/routes/walkthroughs.ts","src-server/runtime/routes/runtime-routes.ts","src-server/security/pairing-route-scopes.ts","src-server/services/orchestration/event-store.ts","src-server/services/orchestration/orchestration-service.ts","src-server/services/ssh/device-pairing-service.ts"]}
+  ]
+}

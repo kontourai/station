@@ -2,6 +2,7 @@
 import { setClientCredentialResolver } from '@kontourai/station-sdk/client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -17,8 +18,9 @@ const initialScope = {
   isCurrent: () => true,
 };
 let scope: typeof initialScope | undefined = initialScope;
+const navigate = vi.fn();
 vi.mock('../contexts/NavigationContext', () => ({
-  useNavigationActions: () => ({ navigate: vi.fn() }),
+  useNavigationActions: () => ({ navigate }),
 }));
 vi.mock('../contexts/ApiBaseContext', () => ({
   useHostRequestAuthorityScope: () => scope,
@@ -45,6 +47,7 @@ afterEach(() => {
   cleanup();
   setClientCredentialResolver(undefined);
   openLink.mockClear();
+  navigate.mockClear();
   presentation = { deviceClass: 'host', hostName: 'studio' };
   scope = initialScope;
 });
@@ -75,9 +78,15 @@ function serve(
         body: typeof init?.body === 'string' ? init.body : undefined,
       };
       calls.push(call);
-      const custom = respond(call, view) as
-        | { view?: Record<string, unknown>; attempt?: unknown; data?: unknown }
+      const custom = (await respond(call, view)) as
+        | {
+            view?: Record<string, unknown>;
+            attempt?: unknown;
+            data?: unknown;
+            answer?: Response;
+          }
         | undefined;
+      if (custom?.answer) return custom.answer;
       if (custom?.view) view = custom.view;
       if (custom && 'data' in custom) return reply(custom.data);
       if (custom && 'attempt' in custom) attempt = custom.attempt;
@@ -121,6 +130,242 @@ const baseView = {
   credentials: [],
   allowed: { signIn: true, terminal: true },
 };
+
+test('sign-out requires confirmation and the result remains visible when Google sign-in becomes available', async () => {
+  const status = {
+    state: 'authenticated',
+    source: 'status-command',
+    checkable: true,
+  };
+  const calls = serve(
+    {
+      ...baseView,
+      engineName: 'Kiro',
+      status,
+      methods: [
+        {
+          id: 'station:cli-sign-out',
+          name: 'Sign out',
+          kind: 'terminal',
+          operation: 'sign-out',
+          accountName: 'Kiro CLI',
+        },
+        {
+          id: 'station:google-sign-in',
+          name: 'Sign in with Google',
+          kind: 'terminal',
+        },
+      ],
+    },
+    (call, view) => {
+      if (call.path.endsWith('/sign-in/start')) {
+        return {
+          view: { ...view, status: { ...status, state: 'unauthenticated' } },
+          attempt: {
+            id: 'switch-1',
+            methodId: 'station:cli-sign-out',
+            kind: 'terminal',
+            operation: 'sign-out',
+            state: 'succeeded',
+            startedAt: '2026-10-21T10:00:01.000Z',
+          },
+        };
+      }
+    },
+  );
+  const onSignedIn = vi.fn();
+  renderPanel({ onSignedIn });
+  fireEvent.click(await screen.findByRole('button', { name: 'Sign out' }));
+  expect(calls.some((call) => call.path.endsWith('/sign-in/start'))).toBe(
+    false,
+  );
+  expect(
+    await screen.findByText(
+      /Other programs that use Kiro CLI’s sign-in are signed out, too/,
+    ),
+  ).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+  expect(screen.queryByRole('dialog')).toBeNull();
+  expect(calls.some((call) => call.path.endsWith('/sign-in/start'))).toBe(
+    false,
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Sign out' }));
+  const dialog = await screen.findByRole('dialog', {
+    name: 'Sign out of Kiro CLI on studio?',
+  });
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Sign out' }));
+  expect(await screen.findByText('Signed out of Kiro.')).toBeTruthy();
+  expect(await screen.findByText('Sign in with Google')).toBeTruthy();
+  expect(screen.getByText('Signed out')).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Sign out' })).toBeNull();
+  const checks = () =>
+    calls.filter((call) => call.path.endsWith('/sign-in/check')).length;
+  const beforeRefresh = checks();
+  fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
+  await waitFor(() => expect(checks()).toBe(beforeRefresh + 1));
+  expect(onSignedIn).not.toHaveBeenCalled();
+  expect(
+    calls.filter((call) => call.path.endsWith('/sign-in/start')),
+  ).toHaveLength(1);
+  expect(calls.find((call) => call.path.endsWith('/sign-in/start'))?.body).toBe(
+    JSON.stringify({
+      methodId: 'station:cli-sign-out',
+      confirmedSignOut: true,
+    }),
+  );
+});
+
+test.each([
+  ['Kiro CLI', 'sign-out'],
+  ['Kiro CLI', 'sign-in'],
+  ['Grok Build', 'sign-out'],
+  ['Grok Build', 'sign-in'],
+])(
+  '%s shows one state during %s and a slow follow-up check',
+  async (engineName, operation) => {
+    const out = operation === 'sign-out';
+    const connectionId = engineName === 'Kiro CLI' ? 'kiro' : 'grok';
+    const status = (signedIn: boolean) => ({
+      state: signedIn ? 'authenticated' : 'unauthenticated',
+      source: 'status-command',
+      checkable: true,
+    });
+    const engine = {
+      ...baseView,
+      connectionId,
+      engineName,
+      status: status(out),
+      methods: [
+        { id: 'login', name: 'Sign in here', kind: 'terminal' },
+        {
+          id: 'logout',
+          name: 'Sign out',
+          kind: 'terminal',
+          operation: 'sign-out',
+          accountName: engineName,
+        },
+      ],
+    };
+    let finish!: () => void;
+    const slow = new Promise<void>((resolve) => {
+      finish = resolve;
+    });
+    let started = false;
+    const calls = serve(engine, async (call) => {
+      if (call.path.endsWith('/sign-in/check')) {
+        await slow;
+        return { view: { ...engine, status: status(!out) } };
+      }
+      if (call.path.endsWith('/sign-in/start')) started = true;
+      if (started)
+        return {
+          attempt: {
+            id: 'switch',
+            methodId: out ? 'logout' : 'login',
+            kind: 'terminal',
+            ...(out ? { operation: 'sign-out' } : {}),
+            state: call.method === 'POST' ? 'running' : 'succeeded',
+            startedAt: '2026-10-21T10:00:01.000Z',
+          },
+        };
+    });
+    const client = new QueryClient();
+    render(
+      <QueryClientProvider client={client}>
+        <EngineSignInPanel
+          connectionId={connectionId}
+          variant={out ? 'section' : 'card'}
+        />
+      </QueryClientProvider>,
+    );
+    const action = out ? 'Sign out' : 'Sign in';
+    const expectConfirmed = () => {
+      const announcement = screen.getByText(
+        out
+          ? `Signed out of ${engineName}.`
+          : `${engineName} finished signing in.`,
+      );
+      expect(announcement.getAttribute('role')).toBe('status');
+      expect(announcement.classList.contains('sr-only')).toBe(true);
+      expect(
+        screen.queryByText(/own status check said so|reported the sign-in/),
+      ).toBeNull();
+      const location = screen.queryByText(
+        'The engine keeps its own sign-in on this computer.',
+      );
+      const terminal = screen.queryByText(
+        /Opens the engine's own sign-in in a terminal/,
+      );
+      expect(Boolean(location)).toBe(!out);
+      expect(Boolean(terminal)).toBe(out);
+      expect(screen.getByRole('button', { name: 'Refresh' })).toBeTruthy();
+      expect(screen.getByText(out ? 'Signed out' : 'Signed in')).toBeTruthy();
+      expect(screen.queryByText(out ? 'Signed in' : 'Signed out')).toBeNull();
+      expect(screen.queryByRole('button', { name: action })).toBeNull();
+      expect(
+        screen.getByRole('button', { name: out ? 'Sign in' : 'Sign out' }),
+      ).toBeTruthy();
+    };
+    try {
+      fireEvent.click(await screen.findByRole('button', { name: action }));
+      if (out) {
+        const dialog = await screen.findByRole('dialog');
+        fireEvent.click(within(dialog).getByRole('button', { name: action }));
+      }
+      await screen.findByRole('button', { name: `Cancel ${operation}` });
+      expect(screen.getByText('Checking…')).toBeTruthy();
+      expect(screen.queryByRole('button', { name: 'Refresh' })).toBeNull();
+      expect(screen.getByText('Refresh').closest('button')?.disabled).toBe(
+        true,
+      );
+      expect(
+        screen.queryByRole('button', { name: /^Sign (in|out)$/ }),
+      ).toBeNull();
+      await act(async () =>
+        client.refetchQueries({
+          queryKey: [
+            'engine-sign-in',
+            initialScope.apiBase,
+            initialScope.authorityKey,
+            connectionId,
+            'attempt',
+          ],
+        }),
+      );
+      await waitFor(() =>
+        expect(calls.some((call) => call.path.endsWith('/sign-in/check'))).toBe(
+          true,
+        ),
+      );
+      expectConfirmed();
+      finish();
+      await waitFor(() => expect(client.isMutating()).toBe(0));
+      expectConfirmed();
+    } finally {
+      finish();
+    }
+  },
+);
+
+test('a paired device explains the shared terminal once above the sign-in choices', async () => {
+  presentation = { deviceClass: 'paired', hostName: 'Studio Mac' };
+  serve({
+    ...baseView,
+    methods: ['Device code', 'Google', 'GitHub'].map((name) => ({
+      id: name,
+      name,
+      kind: 'terminal',
+    })),
+  });
+  renderPanel();
+  const list = await screen.findByRole('list');
+  expect(within(list).getAllByRole('button', { name: 'Sign in' })).toHaveLength(
+    3,
+  );
+  expect(screen.getByText(/terminal on Studio Mac/)).toBe(
+    list.previousElementSibling,
+  );
+});
 
 test('shows Not checked, the terms note, and starts a terminal sign-in by method id only', async () => {
   const calls = serve(baseView, (call) =>
@@ -217,14 +462,122 @@ test('an engine sign-in shows the link the engine printed, opened only on reques
         : undefined,
   );
   renderPanel();
-  expect(await screen.findByText('Not signed in')).toBeTruthy();
-  expect(screen.getByText(/Droid refused a chat/)).toBeTruthy();
   await screen.findByText('https://app.factory.ai/device?code=ABCD');
+  expect(screen.getByText('Checking…')).toBeTruthy();
+  expect(screen.queryByText(/Droid refused a chat/)).toBeNull();
   expect(openLink).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole('button', { name: 'Open link' }));
   expect(openLink).toHaveBeenCalledWith(
     'https://app.factory.ai/device?code=ABCD',
   );
+});
+
+const startRefused = (error: string, data?: unknown) => ({
+  answer: new Response(
+    JSON.stringify({
+      success: false,
+      code: 'engine-sign-in-refused',
+      error,
+      ...(data ? { data } : {}),
+    }),
+    { status: 409, headers: { 'Content-Type': 'application/json' } },
+  ),
+});
+const agentMethod = { id: 'device-pairing', name: 'Pair', kind: 'agent' };
+
+test('a sign-in that another window has running is shown, not the refusal, and can be cancelled here', async () => {
+  const running = {
+    id: 'a1',
+    methodId: 'device-pairing',
+    kind: 'agent',
+    state: 'running',
+    startedAt: '2026-10-21T10:00:00.000Z',
+    links: ['https://sign-in.example.test/device'],
+  };
+  let live: unknown = null;
+  const calls = serve({ ...baseView, methods: [agentMethod] }, (call) => {
+    if (call.path.endsWith('/sign-in/start')) {
+      live = running;
+      return startRefused('A sign-in for this engine is already running.');
+    }
+    if (call.method === 'DELETE') live = { ...running, state: 'cancelled' };
+    return call.path.endsWith('/sign-in/attempt') ? { data: live } : undefined;
+  });
+  renderPanel();
+  fireEvent.click(await screen.findByRole('button', { name: 'Sign in' }));
+  expect(
+    await screen.findByText('https://sign-in.example.test/device'),
+  ).toBeTruthy();
+  expect(screen.queryByText(/already running/)).toBeNull();
+  // Nothing was stopped or started a second time to get here.
+  expect(
+    calls.filter(({ method }) => method !== 'GET').map(({ path }) => path),
+  ).toEqual(['/acp/connections/pi/sign-in/start']);
+  fireEvent.click(screen.getByRole('button', { name: 'Cancel sign-in' }));
+  expect(await screen.findByText('The sign-in was cancelled.')).toBeTruthy();
+  expect(screen.queryByText(/already running/)).toBeNull();
+});
+
+test('a sign-in running at another engine with the same account is named, with the way there', async () => {
+  serve({ ...baseView, methods: [agentMethod] }, (call) =>
+    call.path.endsWith('/sign-in/start')
+      ? startRefused(
+          'A sign-in for this account is already running at Kiro (ACP).',
+          { runningAt: { connectionId: 'kiro/acp', engineName: 'Kiro (ACP)' } },
+        )
+      : undefined,
+  );
+  renderPanel();
+  fireEvent.click(await screen.findByRole('button', { name: 'Sign in' }));
+  // At the method that was pressed, not somewhere below.
+  const method = (
+    await screen.findByText(/already running at Kiro \(ACP\)\./)
+  ).closest('li') as HTMLElement;
+  expect(within(method).getByRole('button', { name: 'Sign in' })).toBeTruthy();
+  fireEvent.click(within(method).getByRole('button', { name: 'Show it' }));
+  expect(navigate).toHaveBeenCalledWith('/customize/engines/kiro%2Facp');
+});
+
+test('a sign-out this device may not see says what to do, with no button to it', async () => {
+  serve({ ...baseView, methods: [agentMethod] }, (call) =>
+    call.path.endsWith('/sign-in/start')
+      ? startRefused(
+          "Somebody is signing out of pi right now. Try again when that's finished.",
+        )
+      : undefined,
+  );
+  renderPanel();
+  fireEvent.click(await screen.findByRole('button', { name: 'Sign in' }));
+  // At the pressed method, whose only button is the one that was pressed.
+  const method = (
+    await screen.findByText(/signing out of pi right now/)
+  ).closest('li') as HTMLElement;
+  expect(within(method).getAllByRole('button')).toEqual([
+    within(method).getByRole('button', { name: 'Sign in' }),
+  ]);
+});
+
+test('the end of an earlier try goes with the next press, refused or not', async () => {
+  serve({ ...baseView, methods: [agentMethod] }, (call) => {
+    if (call.path.endsWith('/sign-in/start'))
+      return startRefused('Terminals are not available on this Station.');
+    return call.path.endsWith('/sign-in/attempt')
+      ? {
+          data: {
+            id: 'old',
+            methodId: 'device-pairing',
+            kind: 'agent',
+            state: 'cancelled',
+            startedAt: '2026-10-21T10:00:00.000Z',
+          },
+        }
+      : undefined;
+  });
+  renderPanel();
+  expect(await screen.findByText('The sign-in was cancelled.')).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
+  expect(await screen.findByText(/Terminals are not available/)).toBeTruthy();
+  expect(screen.queryByText('The sign-in was cancelled.')).toBeNull();
 });
 
 test('a key is sent once and never shown back', async () => {
@@ -286,12 +639,13 @@ test('an unread engine is checked once, and a signed-in status says where it cam
   );
 });
 
-test('an engine that is turned off or not added is never checked on mount, and "Check again" still checks it', async () => {
+test('an engine that is turned off or not added is never checked on mount, and "Check sign-in" still checks it', async () => {
   const calls = serve(
     {
       ...baseView,
       methods: undefined,
       methodsObservedAt: undefined,
+      status: { state: 'unknown', source: 'none', checkable: true },
     },
     (call) =>
       call.path.endsWith('/sign-in/check')
@@ -313,7 +667,7 @@ test('an engine that is turned off or not added is never checked on mount, and "
   // The mount effect has had its chance: nothing was posted.
   await new Promise((resolve) => setTimeout(resolve, 50));
   expect(calls.some((call) => call.method === 'POST')).toBe(false);
-  fireEvent.click(screen.getByRole('button', { name: 'Check again' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Check sign-in' }));
   await waitFor(() =>
     expect(
       calls.filter((call) => call.path.endsWith('/sign-in/check')),
@@ -438,7 +792,7 @@ test('an off engine with a running sign-in attempt reads it once and never polls
   await new Promise((resolve) => setTimeout(resolve, 2_400));
   expect(attemptReads()).toBe(1);
   // The explicit status action still works by hand.
-  fireEvent.click(screen.getByRole('button', { name: 'Check again' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
   await waitFor(() =>
     expect(calls.some((call) => call.path.endsWith('/sign-in/check'))).toBe(
       true,
@@ -468,7 +822,7 @@ test('on a page the panel is a titled section: the state is a pill in its header
     name: 'Sign-in',
   });
   expect(heading.closest('section.page-section')).toBeTruthy();
-  // The state is a pill in the section's header, beside Check again.
+  // The state is a pill in the section's header, beside Check sign-in.
   const header = heading.closest('.page-section__header') as HTMLElement;
   await within(header).findByText('Signed in');
   expect(header.querySelector('.status-pill--positive')?.textContent).toBe(
@@ -476,7 +830,7 @@ test('on a page the panel is a titled section: the state is a pill in its header
   );
   expect(
     header.querySelector('.page-section__actions button')?.textContent,
-  ).toBe('Check again');
+  ).toBe('Check sign-in');
   expect(container.querySelector('h3')).toBeNull();
   expect(container.querySelector('.engine-sign-in--section')).toBeTruthy();
   // Its other callers keep the card.
@@ -498,6 +852,52 @@ const recorded = (observedAt: string) => ({
   },
 });
 
+test('an engine without a sign-in check offers Refresh for its sign-in options, and never a check', async () => {
+  const calls = serve(baseView);
+  renderPanel();
+  const refresh = await screen.findByRole('button', { name: 'Refresh' });
+  expect(screen.queryByRole('button', { name: 'Check sign-in' })).toBeNull();
+  expect(
+    screen.getByText(
+      'pi has no sign-in check Station can run. A chat will say if it needs a sign-in. Refresh updates its sign-in options.',
+    ),
+  ).toBeTruthy();
+  expect(calls.some((call) => call.path.endsWith('/sign-in/check'))).toBe(
+    false,
+  );
+  // It asks the engine for its options again.
+  fireEvent.click(refresh);
+  await waitFor(() =>
+    expect(
+      calls.filter((call) => call.path.endsWith('/sign-in/check')),
+    ).toHaveLength(1),
+  );
+});
+
+test.each([
+  {
+    when: 'it has reported a finished sign-in',
+    view: () => ({
+      ...baseView,
+      status: { state: 'authenticated', source: 'sign-in', checkable: false },
+    }),
+  },
+  {
+    when: 'Station signs it in itself',
+    view: () => bundleView,
+  },
+])(
+  'an engine without a sign-in check offers no button when $when',
+  async ({ view }) => {
+    serve(view());
+    renderPanel();
+    await screen.findByText(/^(Signed in|Not signed in|Not checked)$/);
+    expect(screen.queryByRole('button', { name: 'Refresh' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Check sign-in' })).toBeNull();
+    expect(screen.queryByText(/Refresh updates/)).toBeNull();
+  },
+);
+
 test('an off engine with no recorded status says it is off and that Station has not checked', async () => {
   serve({
     ...baseView,
@@ -508,7 +908,7 @@ test('an off engine with no recorded status says it is off and that Station has 
   expect(await screen.findByText('Not checked')).toBeTruthy();
   expect(
     screen.getByText(
-      'Review engine is off, so Station has not checked its sign-in. Check again checks it now.',
+      'Review engine is off, so Station has not checked its sign-in. Check sign-in checks it now.',
     ),
   ).toBeTruthy();
   expect(screen.queryByText(/could not tell/)).toBeNull();
@@ -720,6 +1120,7 @@ const bundleView = {
       installId: 'kiro-kas',
       version: '0.66.104',
       state: { kind: 'not-installed' },
+      number: 'fixture.1',
     },
     allowed: { install: true },
   },
@@ -769,7 +1170,7 @@ test('an engine Station signs in: install with consent, then a Builder ID sign-i
   await waitFor(() =>
     expect(
       calls.find((call) => call.path.endsWith('/managed-install'))?.body,
-    ).toBe(JSON.stringify({ consent: true })),
+    ).toBe(JSON.stringify({ consent: true, number: 'fixture.1' })),
   );
 
   fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
@@ -783,6 +1184,97 @@ test('an engine Station signs in: install with consent, then a Builder ID sign-i
   expect(openLink).toHaveBeenCalledWith(
     'https://device.sso.us-east-1.amazonaws.com/?user_code=ABCD-EFGH',
   );
+});
+
+test('an engine Station downloads waits for another installation: said at the press, and free again by itself', async () => {
+  const { install } = bundleView.hostAuth;
+  const says = 'Goose is being installed. Wait for it to finish.';
+  let other: string | undefined = 'Goose';
+  const view = () => ({
+    ...bundleView,
+    hostAuth: {
+      ...bundleView.hostAuth,
+      install: { ...install, number: 'fixture.2', ...(other ? { other } : {}) },
+    },
+  });
+  const calls = serve(bundleView, (call) => {
+    if (call.path.endsWith('/managed-install'))
+      return refusal(409, { success: false, error: says });
+    if (call.path.endsWith('/sign-in')) return { data: view() };
+    return undefined;
+  });
+  renderPanel();
+  const button = await screen.findByRole('button', { name: 'Install' });
+  expect(screen.queryByText(says)).toBeNull();
+  fireEvent.click(button);
+  expect(await screen.findByText(says)).toBeTruthy();
+  other = undefined;
+  await waitFor(() => expect(screen.queryByText(says)).toBeNull(), {
+    timeout: 5_000,
+  });
+  expect(
+    calls.filter((call) => call.path.endsWith('/managed-install')),
+  ).toHaveLength(1);
+});
+
+test('a download this device may not start says what Station answered', async () => {
+  const says = 'This device is not allowed to install engines.';
+  serve(bundleView, (call) =>
+    call.path.endsWith('/managed-install')
+      ? refusal(403, {
+          success: false,
+          code: 'engine-install-not-granted',
+          error: says,
+        })
+      : undefined,
+  );
+  renderPanel();
+  fireEvent.click(await screen.findByRole('button', { name: 'Install' }));
+  expect(await screen.findByText(says)).toBeTruthy();
+});
+
+test('a download shows how far it is, also after leaving the page and coming back', async () => {
+  const { install } = bundleView.hostAuth;
+  const at = (receivedBytes: number, totalBytes?: number) => ({
+    ...bundleView,
+    hostAuth: {
+      ...bundleView.hostAuth,
+      install: {
+        ...install,
+        state: {
+          kind: 'installing',
+          startedAt: '2026-11-13T10:00:01.000Z',
+          receivedBytes,
+          ...(totalBytes ? { totalBytes } : {}),
+        },
+      },
+    },
+  });
+  // Its size isn't known yet: a bar without a number.
+  let now = at(0);
+  const calls = serve(bundleView, (call) =>
+    call.path.endsWith('/sign-in') ? { data: now } : undefined,
+  );
+  const page = renderPanel();
+  const bar = () =>
+    screen.findByRole<HTMLProgressElement>('progressbar', {
+      name: 'Download of Kiro (KAS, no CLI)',
+    });
+  expect((await bar()).hasAttribute('value')).toBe(false);
+  expect(screen.queryByText(/ MB$/)).toBeNull();
+  expect(screen.getByText('This finishes by itself.')).toBeTruthy();
+  expect(screen.queryByRole('button', { name: /^(Install|Stop)/ })).toBeNull();
+  now = at(3_400_000, 54_000_000);
+  expect(
+    await screen.findByText('3 of 54 MB', undefined, { timeout: 5_000 }),
+  ).toBeTruthy();
+  page.unmount();
+  now = at(20_000_000, 54_000_000);
+  renderPanel();
+  expect(await screen.findByText('20 of 54 MB')).toBeTruthy();
+  expect((await bar()).value).toBe(20_000_000);
+  expect(screen.getByText('This finishes by itself.')).toBeTruthy();
+  expect(calls.every((call) => call.method === 'GET')).toBe(true);
 });
 
 test('Identity Center needs a start URL and region before it can start', async () => {
@@ -1005,3 +1497,94 @@ test('a social sign-in that timed out says what to do instead', async () => {
     await screen.findByText(/did not finish\. No answer came back/),
   ).toBeTruthy();
 });
+
+test('reads the sign-in once on the first return, so a Keychain question cannot ask in a circle', async () => {
+  const calls = serve({
+    ...baseView,
+    status: {
+      state: 'unauthenticated',
+      source: 'status-command',
+      checkable: true,
+    },
+    methods: [],
+    signInHint: 'Run pi login on the computer Station runs on.',
+  });
+  renderPanel();
+  await screen.findByText('Run pi login on the computer Station runs on.');
+  const reads = () =>
+    calls.filter(
+      (call) => call.method === 'GET' && call.path.endsWith('/sign-in'),
+    ).length;
+  await waitFor(() => expect(reads()).toBeGreaterThan(0));
+  const before = reads();
+
+  vi.useFakeTimers();
+  try {
+    for (let i = 0; i < 4; i += 1) {
+      window.dispatchEvent(new Event('focus'));
+      await vi.advanceTimersByTimeAsync(5_000);
+    }
+  } finally {
+    vi.useRealTimers();
+  }
+  expect(reads()).toBe(before + 1);
+});
+
+const refusal = (status: number, body: unknown) => ({
+  answer: new Response(typeof body === 'string' ? body : JSON.stringify(body), {
+    status,
+    headers: { 'Content-Type': 'application/json' },
+  }),
+});
+
+test.each([
+  [
+    'a turned-down sign-in',
+    409,
+    {
+      success: false,
+      code: 'engine-sign-in-refused',
+      error: 'A sign-in for this engine is already running.',
+    },
+    'A sign-in for this engine is already running.',
+  ],
+  [
+    'a device without the right',
+    403,
+    {
+      success: false,
+      code: 'engine-login-not-granted',
+      error: 'Sign-in access is disabled for this device.',
+    },
+    'Sign-in access is disabled for this device.',
+  ],
+  [
+    'a guard in front of the routes',
+    403,
+    { success: false, error: 'insufficient_scope' },
+    'Station refused this change.',
+  ],
+  [
+    'a proxy in between',
+    502,
+    '<html>Bad gateway</html>',
+    'Try again in a moment.',
+  ],
+])(
+  '%s says why, and never shows a machine word',
+  async (_, status, body, sentence) => {
+    serve(
+      {
+        ...baseView,
+        methods: [],
+        credentials: [{ name: 'PI_KEY', configured: false }],
+      },
+      (call) => (call.method === 'PUT' ? refusal(status, body) : undefined),
+    );
+    renderPanel();
+    const field = await screen.findByLabelText('PI_KEY');
+    fireEvent.change(field, { target: { value: 'typed' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save key' }));
+    expect((await screen.findByRole('alert')).textContent).toBe(sentence);
+  },
+);

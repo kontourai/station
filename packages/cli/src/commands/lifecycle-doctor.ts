@@ -3,6 +3,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { homedir } from 'node:os';
 import { isAbsolute, join, relative } from 'node:path';
+import { gitCommand } from '@kontourai/station-shared/git';
 import { readInstanceRegistry } from '@kontourai/station-shared/instance-registry';
 import {
   inspectLock,
@@ -23,6 +24,7 @@ import {
   type TerminalCapability,
   terminalPtyUnavailableReason,
 } from '@kontourai/station-shared/terminal-capability';
+import { lastFailedStart } from '@kontourai/station-supervisor/start-record';
 import {
   formatKontourDependencyState,
   inspectExactKontourDependencyPins,
@@ -351,8 +353,10 @@ function buildFixCommands(input: {
   if (!input.gitVersion) {
     fixes.push({
       label: 'Install git',
-      command: 'git --version',
-      reason: 'git is required for repo-backed workflows and updates.',
+      command: GIT_INSTALL[process.platform] ?? 'https://git-scm.com/downloads',
+      reason: source
+        ? 'A source checkout updates itself with git.'
+        : 'Optional: only for what the git line above names.',
     });
   }
   if (source && !input.tsxVersion) {
@@ -423,6 +427,14 @@ const SOURCE_TOOLCHAIN_CHECKS = new Set([
   'Kontour package pins',
   'Rust',
 ]);
+
+const WITHOUT_GIT =
+  "Not found. Chats, files and terminals work without it. Comparing and undoing an agent's changes, separate worktrees, and anything from a Git address need it.";
+
+const GIT_INSTALL: Partial<Record<NodeJS.Platform, string>> = {
+  darwin: 'xcode-select --install',
+  win32: 'winget install --id Git.Git -e',
+};
 
 /**
  * #2675: from a prebuilt archive, report the runtime it ships and its release
@@ -524,7 +536,7 @@ export async function collectDoctorReport(
     ? runtimeDeps.processRuntime.version
     : runtimeDeps.exec('node -v');
   const npmVersion = archive ? null : runtimeDeps.exec('npm -v');
-  const gitVersion = runtimeDeps.exec('git --version');
+  const gitVersion = runtimeDeps.exec(`${gitCommand()} --version`);
   const tsxVersion = archive
     ? null
     : parseTsxVersion(runtimeDeps.exec('tsx --version'));
@@ -540,6 +552,20 @@ export async function collectDoctorReport(
   const supervisorWedges = await runtimeDeps.inspectSupervisorWedges(
     runtimeDeps.projectHome,
   );
+  const failedStart = lastFailedStart(runtimeDeps.projectHome);
+  // Written once by the server (`DeviceOwnerReviewStore`): device id to chats.
+  const forgotten = Object.values(
+    runtimeDeps.readJson<{ forgottenDevices?: Record<string, number> }>(
+      join(runtimeDeps.projectHome, 'security', 'device-owner-review.json'),
+      {},
+    )?.forgottenDevices ?? {},
+  ).filter((chats) => chats > 0);
+  const forgottenChats = forgotten.reduce((sum, chats) => sum + chats, 0);
+  const deviceListLost =
+    runtimeDeps.readJson<{ deviceListLost?: boolean }>(
+      join(runtimeDeps.projectHome, 'security', 'device-provenance.json'),
+      {},
+    )?.deviceListLost === true;
   const terminalCapability = runtimeDeps.probeTerminalPty(runtimeDeps.repoRoot);
   const shellHosts = runtimeDeps.inspectShellHosts(runtimeDeps.projectHome);
   const confinement = await runtimeDeps.inspectConfinement?.();
@@ -647,8 +673,10 @@ export async function collectDoctorReport(
     },
     {
       label: 'git',
-      status: gitVersion ? 'pass' : 'fail',
-      detail: gitVersion ?? 'Not found',
+      // A source checkout updates itself with git; an installed Station runs
+      // without it.
+      status: gitVersion ? 'pass' : archive ? 'warn' : 'fail',
+      detail: gitVersion ?? (archive ? WITHOUT_GIT : 'Not found'),
     },
     {
       label: 'tsx',
@@ -703,6 +731,24 @@ export async function collectDoctorReport(
           ? 'No failing managed identity probe is holding a service lifecycle lock.'
           : `Managed identity probe failing with a lifecycle lock present for: ${supervisorWedges.join('; ')}. Remedy per instance: station service start --instance=<id> (kickstart).`,
     },
+    ...(failedStart
+      ? [
+          {
+            label: 'Last starts',
+            status: 'fail' as const,
+            detail: `${failedStart.says} (${new Date(failedStart.lastAt).toISOString()}) Your data is left as it is.`,
+          },
+        ]
+      : []),
+    ...(forgottenChats > 0
+      ? [
+          {
+            label: 'Older chats',
+            status: 'pass' as const,
+            detail: `${deviceListLost ? 'Station lost its list of devices once. ' : ''}${forgottenChats} chat${forgottenChats === 1 ? '' : 's'} started on ${forgotten.length === 1 ? 'a device' : `${forgotten.length} devices`} Station no longer knows. They are kept, and stay hidden. Counted once, after the update.`,
+          },
+        ]
+      : []),
     {
       label: 'Configured chat providers',
       status: enabledLlmProviders.length > 0 ? 'pass' : 'warn',

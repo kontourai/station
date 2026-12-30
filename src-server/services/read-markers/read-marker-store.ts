@@ -3,6 +3,7 @@ import {
   JsonFileStore,
   JsonFileStoreCorruptionError,
 } from '../infra/json-store.js';
+import { withoutNamed } from '../infra/named-records.js';
 import { PERSONAL_OWNER_ACKNOWLEDGEMENT_KEY } from '../orchestration/conversation-acknowledgement-store.js';
 
 const STORE_VERSION = 2 as const;
@@ -280,6 +281,26 @@ export class FileReadMarkerStore implements ReadMarkerStore {
       },
     });
     return version;
+  }
+
+  /**
+   * Drops everybody's read marks of a deleted chat, and the file's earlier
+   * version. A person whose marks are damaged keeps them as they are: they are
+   * refused for that person anyway. Safe to repeat.
+   */
+  forget(ids: readonly string[]): void {
+    // Nothing was ever kept, or the store waits for its upgrade.
+    if (this.pendingUpgrade()) return;
+    const data = this.store.read(decodeReadMarkerStore);
+    const people = Object.fromEntries(
+      Object.entries(data.markers).flatMap(([person, marks]) =>
+        isRecord(marks) ? [[person, marks]] : [],
+      ),
+    );
+    const kept = withoutNamed(people, ids);
+    if (kept)
+      this.store.write({ ...data, markers: { ...data.markers, ...kept } });
+    this.store.forgetPrevious();
   }
 
   private personMarkers(

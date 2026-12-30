@@ -6,6 +6,20 @@ import {
 } from '../source-availability-driver.mjs';
 
 const sha = 'a'.repeat(40);
+const before = 'b'.repeat(40);
+const push = {
+  repository: { full_name: 'kontourai/station' },
+  ref: 'refs/heads/main',
+  before,
+  after: sha,
+};
+const fullPush = [
+  sha,
+  ...Array.from({ length: 255 }, (_, i) =>
+    (i + 1).toString(16).padStart(40, '0'),
+  ),
+];
+
 describe('source availability driver', () => {
   test('locks the workflow to exact protected-main source and the tested driver', () => {
     const workflow = readFileSync(
@@ -16,6 +30,7 @@ describe('source availability driver', () => {
     expect(workflow).toContain('branches: [main]');
     expect(workflow).toContain('ref: $' + '{{ github.sha }}');
     expect(workflow).toContain('persist-credentials: false');
+    expect(workflow).toContain('fetch-depth: 257');
     expect(workflow).toContain('node scripts/source-availability-driver.mjs');
     expect(workflow).not.toMatch(
       /pull_request|github-script|npm\s|self-hosted|actions\/cache|upload-artifact/,
@@ -61,6 +76,47 @@ describe('source availability driver', () => {
       kind: 'source',
     });
   });
+  test('counts one large merge as one main landing and excludes the prior tip', async () => {
+    const exec = vi
+      .fn()
+      .mockReturnValue([sha, before, 'c'.repeat(40)].join('\n'));
+    const api = { pullsForCommit: vi.fn().mockResolvedValue([]) };
+    await expect(
+      runSourceAvailability(push, { api, exec, checkedOutSha: sha }),
+    ).resolves.toEqual({ kind: 'projected', outcomes: [] });
+    expect(exec).toHaveBeenCalledWith(
+      'git',
+      ['rev-list', '--first-parent', '--max-count=257', sha],
+      expect.anything(),
+    );
+    expect(api.pullsForCommit.mock.calls).toEqual([[sha]]);
+  });
+
+  test('accepts exactly 256 landings when the prior tip is present', async () => {
+    const api = { pullsForCommit: vi.fn().mockResolvedValue([]) };
+    const exec = vi.fn().mockReturnValue([...fullPush, before].join('\n'));
+    await expect(
+      runSourceAvailability(push, { api, exec, checkedOutSha: sha }),
+    ).resolves.toEqual({ kind: 'projected', outcomes: [] });
+    expect(api.pullsForCommit.mock.calls).toEqual(
+      fullPush.map((commit) => [commit]),
+    );
+  });
+
+  test.each([
+    ['missing prior tip', [sha]],
+    ['wrong tip', ['c'.repeat(40), sha, before]],
+    ['invalid commit', [sha, 'bad', before]],
+    ['over 256 landings', [...fullPush, 'c'.repeat(40), before]],
+  ] as const)('refuses %s before looking up any pull', async (_, history) => {
+    const api = { pullsForCommit: vi.fn() };
+    const exec = vi.fn().mockReturnValue(history.join('\n'));
+    await expect(
+      runSourceAvailability(push, { api, exec, checkedOutSha: sha }),
+    ).resolves.toEqual({ kind: 'unavailable' });
+    expect(api.pullsForCommit).not.toHaveBeenCalled();
+  });
+
   test('projects bounded authoritative facts deterministically', async () => {
     const api = {
       pullsForCommit: vi.fn().mockResolvedValue([
@@ -84,17 +140,9 @@ describe('source availability driver', () => {
       addLabel: vi.fn(),
       removeLabel: vi.fn(),
     };
-    const exec = vi.fn().mockReturnValue(sha);
+    const exec = vi.fn().mockReturnValue([sha, before].join('\n'));
     await expect(
-      runSourceAvailability(
-        {
-          repository: { full_name: 'kontourai/station' },
-          ref: 'refs/heads/main',
-          before: 'b'.repeat(40),
-          after: sha,
-        },
-        { api, exec, checkedOutSha: sha },
-      ),
+      runSourceAvailability(push, { api, exec, checkedOutSha: sha }),
     ).resolves.toMatchObject({ kind: 'projected' });
     expect(api.addLabel).toHaveBeenCalledWith(1, 'stage:source');
     expect(api.closingIssuesForPull).toHaveBeenCalledWith(7);
@@ -104,7 +152,7 @@ describe('source availability driver', () => {
     // deriving facts over the raw array left duplicates without
     // closingIssues and failed every merge-commit push.
     const mergeSha = sha;
-    const branchSha = 'c'.repeat(40);
+    const previousLanding = 'c'.repeat(40);
     const pullFor = () => ({
       number: 7,
       merged_at: 'x',
@@ -125,18 +173,16 @@ describe('source availability driver', () => {
       addLabel: vi.fn(),
       removeLabel: vi.fn(),
     };
-    const exec = vi.fn().mockReturnValue(`${mergeSha}\n${branchSha}`);
+    const exec = vi
+      .fn()
+      .mockReturnValue([mergeSha, previousLanding, before].join('\n'));
     await expect(
-      runSourceAvailability(
-        {
-          repository: { full_name: 'kontourai/station' },
-          ref: 'refs/heads/main',
-          before: 'b'.repeat(40),
-          after: mergeSha,
-        },
-        { api, exec, checkedOutSha: mergeSha },
-      ),
+      runSourceAvailability(push, { api, exec, checkedOutSha: mergeSha }),
     ).resolves.toMatchObject({ kind: 'projected' });
+    expect(api.pullsForCommit.mock.calls).toEqual([
+      [mergeSha],
+      [previousLanding],
+    ]);
     expect(api.closingIssuesForPull).toHaveBeenCalledTimes(1);
   });
 
@@ -168,17 +214,9 @@ describe('source availability driver', () => {
       addLabel: vi.fn(),
       removeLabel: vi.fn(),
     };
-    const exec = vi.fn().mockReturnValue(sha);
+    const exec = vi.fn().mockReturnValue([sha, before].join('\n'));
     await expect(
-      runSourceAvailability(
-        {
-          repository: { full_name: 'kontourai/station' },
-          ref: 'refs/heads/main',
-          before: 'b'.repeat(40),
-          after: sha,
-        },
-        { api, exec, checkedOutSha: sha },
-      ),
+      runSourceAvailability(push, { api, exec, checkedOutSha: sha }),
     ).resolves.toMatchObject({ kind: 'unavailable' });
     expect(api.removeLabel).toHaveBeenCalledWith(1, 'stage:source');
   });

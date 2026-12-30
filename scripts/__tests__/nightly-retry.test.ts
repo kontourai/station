@@ -54,9 +54,12 @@ function evaluate(expression: string | undefined, context: object): unknown {
 }
 
 const MAC = '2 · Stage native builds / Build macOS (sign + notarize)';
-const IOS = '2 · Stage native builds / Build iOS / Build, sign and audit IPA';
+const WINDOWS =
+  '2 · Stage native builds / Build Windows NSIS installer (updater sign + verify)';
+const IOS =
+  '2 · Stage native builds / Build iOS 254801 / Build, sign and audit IPA';
 const SERVER_MAC =
-  '3 · Portable server Nightly (dry run unless enabled) / Build / Build and smoke darwin-arm64';
+  '3 · Portable server Nightly (dry run unless enabled) / Build 0.2.0-nightly.2026122301 / Build and smoke darwin-arm64';
 const DESKTOP =
   '3 · Publish native cohort / Publish the complete desktop release';
 const CLI = '3 · Publish CLI to npm nightly';
@@ -95,10 +98,8 @@ const decide = (jobs: object[], over: object = {}) =>
 
 describe('the one retry of a Nightly', () => {
   it.each([
-    ['the Mac build', [lost(MAC), ran(IOS)]],
-    ['both Mac builds', [lost(MAC), lost(IOS)]],
-    ['only iOS', [ran(MAC), lost(IOS)]],
-    ['a native build and the server on macOS', [lost(MAC), lost(SERVER_MAC)]],
+    ['the Windows build', [lost(WINDOWS)]],
+    ['only Windows', [ran(MAC), lost(WINDOWS)]],
   ])('is granted when GitHub never started %s', (_label, jobs) => {
     const decision = decide(jobs);
     expect(decision.retry).toBe(true);
@@ -124,6 +125,22 @@ describe('the one retry of a Nightly', () => {
       [lost(IOS), ran(MAC, 'timed_out')],
       /notarize\) failed/,
     ],
+    ['the iOS build', [lost(IOS)], /Apple build allocation/],
+    [
+      'recovered iOS',
+      [lost(IOS), ran(IOS.replace('iOS ', 'iOS again '))],
+      /Apple build allocation/,
+    ],
+    [
+      'an iOS replacement',
+      [lost(IOS.replace('iOS ', 'iOS again '))],
+      /Apple build allocation/,
+    ],
+    [
+      'another native build and a Darwin archive',
+      [lost(WINDOWS), lost(SERVER_MAC)],
+      /Apple build allocation/,
+    ],
     ['only the server was lost', [lost(SERVER_MAC)], /only lost native builds/],
     ['a publisher was lost', [lost(DESKTOP)], /only lost native builds/],
     [
@@ -132,6 +149,21 @@ describe('the one retry of a Nightly', () => {
       /complete desktop release, which is not retried/,
     ],
     ['nothing was lost', [], /no job was lost/],
+    [
+      'Mac allocation exhausted',
+      [lost(MAC), lost(`${MAC} 2`), lost(`${MAC} 3`)],
+      /during staging/,
+    ],
+    [
+      'second Mac built',
+      [lost(MAC), ran(`${MAC} 2`), lost(IOS)],
+      /during staging/,
+    ],
+    [
+      'second Mac failed',
+      [lost(MAC), ran(`${MAC} 2`, 'failure')],
+      /notarize\) 2 failed/,
+    ],
   ])('is refused when %s', (_label, jobs, reason) => {
     const decision = decide(jobs);
     expect(decision.retry).toBe(false);
@@ -185,7 +217,7 @@ describe('the one retry of a Nightly', () => {
     'writes the answer and one summary line with the pause variable %j',
     (paused, output, summary) => {
       const dir = makeTempDir('station-nightly-retry-');
-      const jobs = [ran(CLI), lost(MAC), self];
+      const jobs = [ran(CLI), lost(WINDOWS), self];
       writeFileSync(
         join(dir, 'jobs.json'),
         JSON.stringify([{ total_count: jobs.length, jobs }]),
@@ -239,37 +271,99 @@ describe('the Nightly job that decides', () => {
     const prefix = nightly['native-stage'].name;
     expect(MAC).toBe(`${prefix} / ${stage['stage-macos'].name}`);
     expect(IOS).toBe(
-      `${prefix} / ${stage['stage-ios'].name} / ${jobsOf('testflight-delivery.yml').deliver.name}`,
+      `${prefix} / ${stage['stage-ios'].name?.replace(/\$\{\{.*\}\}/, '254801')} / ${jobsOf('testflight-delivery.yml').deliver.name}`,
     );
     expect(SERVER_MAC).toBe(
-      `${nightly['portable-nightly'].name} / ${jobsOf('portable-nightly-publish.yml').archives.name} / ${jobsOf(
+      `${nightly['portable-nightly'].name} / ${jobsOf('portable-nightly-publish.yml').archives.name?.replace(/\$\{\{.*\}\}/, '0.2.0-nightly.2026122301')} / ${jobsOf(
         'portable-server-archives.yml',
       ).archive.name?.replace(/\$\{\{.*\}\}/, 'darwin-arm64')}`,
     );
   });
 
-  it('never runs after a person cancelled, nor on a night without trouble', () => {
+  it('never runs after a person cancelled, and decides every other night', () => {
     const runs = (
       results: string[],
       attempt = '1',
       cancelled = false,
       gate = 'success',
+      ref = 'refs/heads/main',
     ) =>
       evaluate(job.if, {
         results,
         needs: { 'test-gate': { result: gate } },
-        github: { ref: 'refs/heads/main', run_attempt: attempt },
+        github: { ref, run_attempt: attempt },
         cancelled: () => cancelled,
       });
     expect(runs(['success', 'cancelled'])).toBe(true);
     expect(runs(['success', 'failure', 'skipped'])).toBe(true);
+    expect(runs(['success', 'cancelled'], '2')).toBe(true);
+    // A quiet night decides too, and the script answers "no job was lost".
+    expect(runs(['success', 'skipped'])).toBe(true);
     expect(runs(['success', 'cancelled'], '1', true)).toBe(false);
     expect(runs(['success', 'cancelled'], '2', true)).toBe(false);
-    expect(runs(['success', 'skipped'])).toBe(false);
-    expect(runs(['success', 'skipped'], '2')).toBe(true);
+    expect(
+      runs(['success', 'cancelled'], '1', false, 'success', 'refs/heads/x'),
+    ).toBe(false);
     // Without a passed source gate no build was started, so none was lost.
     for (const gate of ['failure', 'cancelled', 'skipped'])
       expect(runs([gate, 'skipped'], '1', false, gate)).toBe(false);
+  });
+
+  it('decides a first attempt whose callers report nothing wrong', () => {
+    // Runs 51775184807 and 51794216854 (2026-12-25) each lost the macOS, the
+    // iOS and the darwin-arm64 server jobs to runners GitHub never provided.
+    // The jobs that call those workflows reported neither a failure nor a
+    // cancellation, so a condition on their results skipped this job.
+    const lostNight = [ran(CLI), lost(MAC), lost(IOS), lost(SERVER_MAC), self];
+    expect(
+      evaluate(job.if, {
+        results: lostNight.map(() => 'success'),
+        needs: { 'test-gate': { result: 'success' } },
+        github: { ref: 'refs/heads/main', run_attempt: '1' },
+        cancelled: () => false,
+      }),
+    ).toBe(true);
+    expect(
+      decideNightlyRetry({ jobs: lostNight, attempt: 1, paused: false }),
+    ).toEqual({
+      retry: false,
+      reason: 'Not retried: macOS allocation is handled during staging.',
+    });
+  });
+
+  it('writes what the callers concluded before it decides', () => {
+    const step = job.steps?.find((candidate) => candidate.id === 'decide');
+    expect(step?.env?.CALLER_RESULTS).toBe(
+      `\${{ format('native-stage={0} portable-nightly={1} native-cohort={2} nightly-cli={3}', needs['native-stage'].result, needs['portable-nightly'].result, needs['native-cohort'].result, needs['nightly-cli'].result) }}`,
+    );
+    const run = step?.run ?? '';
+    const summary = run.indexOf(
+      'echo "Jobs that call other workflows concluded: $CALLER_RESULTS" >> "$GITHUB_STEP_SUMMARY"',
+    );
+    const decision = run.lastIndexOf('node scripts/nightly-retry.mjs');
+    expect(summary).toBeGreaterThan(0);
+    expect(summary).toBeLessThan(decision);
+  });
+
+  it('reports an exhausted Mac as a failed producer even if the parent did not', () => {
+    const step = job.steps?.find((entry) =>
+      entry.if?.includes("stage == 'no-mac'"),
+    );
+    expect(step?.run).toContain('exit 1');
+    for (const stage of [
+      'ios',
+      'no-mac',
+      'unverified',
+      'ready',
+      'recovered',
+      '',
+    ]) {
+      expect(
+        evaluate(step?.if, {
+          needs: { 'native-reservation': { outputs: { stage } } },
+        }),
+      ).toBe(stage === 'ios' || stage === 'no-mac' || stage === 'unverified');
+    }
   });
 
   it('leaves the artifact only when it asks for a retry', () => {
@@ -345,19 +439,28 @@ describe('what a rerun builds again', () => {
       String(step.with?.name).startsWith(name),
     )?.with;
 
-  it('replaces the files of the first attempt instead of failing on their names', () => {
-    expect(
-      upload('portable-server-archives.yml', 'archive', 'station-server-')
-        ?.overwrite,
-    ).toBe(true);
+  it('keeps existing bytes during allocation recovery and permits overwrite only on a later run attempt', () => {
+    const archive = upload(
+      'portable-server-archives.yml',
+      'archive',
+      'station-server-',
+    )?.overwrite;
     // Only the staged build, which uploads nothing to Apple.
     const ios = upload(
       'testflight-delivery.yml',
       'deliver',
       `station-\${{ inputs.channel }}-ios-staged-`,
     )?.overwrite;
-    expect(evaluate(String(ios), { inputs: { delivery: 'build' } })).toBe(true);
-    expect(evaluate(String(ios), { inputs: { delivery: 'full' } })).toBe(false);
+    for (const run_attempt of ['1', '2']) {
+      const github = { run_attempt };
+      expect(evaluate(String(archive), { github })).toBe(run_attempt === '2');
+      expect(
+        evaluate(String(ios), { github, inputs: { delivery: 'build' } }),
+      ).toBe(run_attempt === '2');
+      expect(
+        evaluate(String(ios), { github, inputs: { delivery: 'full' } }),
+      ).toBe(false);
+    }
   });
 });
 

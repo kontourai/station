@@ -15,9 +15,7 @@ export type ConfigurableProgramEngine = keyof typeof ENGINE_PROGRAM_COMMANDS;
 export function hasConfigurableEngineProgram(
   engine: string,
 ): engine is ConfigurableProgramEngine {
-  // Own keys only. `in` would count Object.prototype, and Object.hasOwn is
-  // ES2022, which the published SDK does not typecheck (lib ES2020).
-  return Object.keys(ENGINE_PROGRAM_COMMANDS).includes(engine);
+  return Object.prototype.hasOwnProperty.call(ENGINE_PROGRAM_COMMANDS, engine);
 }
 
 export function engineProgramCommand(

@@ -135,8 +135,7 @@ snapshots read from it. The opened Task shows the worktree in its existing
 per-Task queue, so concurrent dispatches of one Task share one checkout, and
 Task worktree creation runs one at a time per repository, so dispatches of
 different Tasks do not refuse each other on git's shared state. Foreground
-worktree chats provision through a separate, unqueued service, and another
-Station process on the same home is not serialized with this one; both rely
+worktree chats provision through a separate, unqueued service; both rely
 on git refusing a second checkout of the same branch or path. The record is
 written when provisioning finishes, not when the dispatch stops waiting: a
 dispatch that times out or is aborted during provisioning returns `aborted`,
@@ -157,7 +156,9 @@ true), the worktree and its branch are removed only when nothing would be
 lost:
 
 - no Session in the worktree has a running turn;
-- the checkout has no uncommitted or untracked change;
+- the checkout has no uncommitted or untracked change, and no other file that
+  only it has, such as an ignored `.env` or a report that an agent named in its
+  chat ([what counts](isolated-agent-runs.md));
 - the branch has no commit that no remote-tracking ref or other local branch
   reaches. A squash merge leaves the branch's own commits off the base, so
   "merged" is not the test; being pushed is.

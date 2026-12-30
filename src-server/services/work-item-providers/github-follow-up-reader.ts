@@ -48,7 +48,10 @@ const REASON_CHARS = 300;
  */
 export type FollowUpActorClass = 'member' | 'bot' | 'other' | 'ci';
 export type FollowUpKind =
-  'comment' | 'review' | 'review_comment' | 'check_run';
+  | 'comment'
+  | 'review'
+  | 'review_comment'
+  | 'check_run';
 
 export interface FollowUpItem {
   kind: FollowUpKind;
@@ -200,7 +203,7 @@ function cut(text: string, limit: number): { text: string; cut: boolean } {
  * its login without the `[bot]` suffix REST shows; the suffix is added so
  * both read the same. A login outside GitHub's alphabet is not shown.
  */
-function classifyGitHubAuthor(
+export function classifyGitHubAuthor(
   author: unknown,
   association: unknown,
 ): {

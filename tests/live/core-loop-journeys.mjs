@@ -22,14 +22,10 @@
  *     Needs-attention item — #765 D5), the host approves via the CLI, and
  *     the request reads `confirmed`.
  *
- * Journeys that need an engine declare `requiresAccount`. In CI (or with
- * STATION_CI_ACCOUNTS=absent) they are DISABLED before they start — hosted
- * runners have no signed-in `claude` until #2318 — so there the suite proves
- * the pairing journey end-to-end and lists the rest as disabled. Elsewhere
- * they run, and report NOT-EXERCISED (loudly, in the summary and the exit
- * report) when the engine is not ready on this host. Set
- * CORE_LOOP_REQUIRE_CLAUDE=1 to run them regardless and turn those
- * disclosures into failures on hosts where the engine is expected.
+ * A full run exercises pairing with no host sign-in. Name one engine
+ * journey with CORE_LOOP_JOURNEYS, authorize that ID with
+ * STATION_E2E_HOST_SPEC and declare STATION_CI_ACCOUNTS=present for turns.
+ * CORE_LOOP_REQUIRE_CLAUDE only changes how an unavailable engine is reported.
  *
  * Set CORE_LOOP_ENGINE=muse (or codex, opencode, etc.) to exercise another
  * installed engine with the same assertions. CORE_LOOP_REQUIRE_ENGINE=1 makes
@@ -48,11 +44,14 @@ import { join, resolve } from 'node:path';
 import { chromium } from 'playwright';
 import { foldUsageEvents } from '../../packages/shared/src/usage-fold.ts';
 import {
-  ACCOUNT_DISABLED_REASON,
   accountsAbsent,
   appendStepSummary,
+  ACCOUNT_DISABLED_REASON as CI_DISABLED_REASON,
+  CORE_LOOP_ACCOUNT_JOURNEYS,
+  coreLoopAccountAccess,
   renderAccountDisabledMarkdown,
 } from '../../scripts/lib/account-requirement.mjs';
+import { isolatedRunnerEnv } from '../../scripts/lib/e2e-host-engines.mjs';
 import { acceptedTurnReply } from './helpers/accepted-turn-reply.mjs';
 import {
   api,
@@ -85,13 +84,9 @@ const REQUIRE_ENGINE =
   process.env.CORE_LOOP_REQUIRE_ENGINE === '1' ||
   (ENGINE_ID === 'claude-code' && process.env.CORE_LOOP_REQUIRE_CLAUDE === '1');
 
-/**
- * Journeys that declare `requiresAccount` are DISABLED before they start
- * when this host has no signed-in account (CI, until #2318) — recorded as
- * `disabled`, never a pass and never a NOT-EXERCISED. An explicit
- * CORE_LOOP_REQUIRE_* request still runs them.
- */
-const ACCOUNT_DISABLED = accountsAbsent(process.env) && !REQUIRE_ENGINE;
+const ACCOUNT_DISABLED_REASON = accountsAbsent()
+  ? CI_DISABLED_REASON
+  : 'host sign-in requires one named journey and its separate opt-in';
 const ENGINE_ACCOUNT = `a signed-in ${ENGINE_ID} engine CLI`;
 
 const SESSION_NOT_FOUND_PATTERN = /No conversation found with session ID/i;
@@ -146,7 +141,10 @@ const EXPECTED_JOURNEY_FAILURES = new Map([
   ],
 ]);
 
-async function runJourney(id, title, fn, { requiresAccount } = {}) {
+async function runJourney(id, title, fn) {
+  const requiresAccount = CORE_LOOP_ACCOUNT_JOURNEYS.includes(id)
+    ? ENGINE_ACCOUNT
+    : undefined;
   const notes = [];
   const note = (line) => {
     notes.push(line);
@@ -161,7 +159,7 @@ async function runJourney(id, title, fn, { requiresAccount } = {}) {
     console.log(`\n=== journey ${id}: SKIPPED (CORE_LOOP_JOURNEYS filter)`);
     return;
   }
-  if (requiresAccount && ACCOUNT_DISABLED) {
+  if (requiresAccount && !useHostAccount) {
     results.push({
       id,
       status: 'disabled',
@@ -733,7 +731,7 @@ async function journeyMultiTurnContinuity(page, note, shared) {
     SETTLE_TIMEOUT_MS,
     () =>
       page
-        .getByPlaceholder(/^Type a message/)
+        .getByPlaceholder(/^Write a message/)
         .isEnabled()
         .catch(() => false),
   );
@@ -1001,7 +999,7 @@ async function journeyProjectDeepLinkReload(note, shared) {
             `${phase}: no chat transcript (.chat-messages) became visible — screenshot at ${shot}`,
           );
         });
-      const composer = page.locator('textarea[placeholder^="Type a message"]');
+      const composer = page.locator('textarea[placeholder^="Write a message"]');
       assert(
         (await composer.count()) > 0,
         `${phase}: transcript visible but no composer — an inspector, not the conversation`,
@@ -1026,7 +1024,11 @@ function runCli(args, { home, timeoutMs = 60_000 }) {
   const stationRoot = resolve(home, '..', '..');
   const result = spawnSync('./station', args, {
     cwd: ROOT,
-    env: { ...process.env, STATION_ROOT: stationRoot, STATION_HOME: home },
+    env: {
+      ...isolatedRunnerEnv(),
+      STATION_ROOT: stationRoot,
+      STATION_HOME: home,
+    },
     encoding: 'utf8',
     timeout: timeoutMs,
     windowsHide: true,
@@ -1079,7 +1081,7 @@ async function journeyPairingLoop(note, shared) {
     {
       cwd: ROOT,
       env: {
-        ...process.env,
+        ...isolatedRunnerEnv(),
         STATION_ROOT: requesterRoot,
         STATION_HOME: requesterHome,
       },
@@ -1283,6 +1285,17 @@ async function journeyPairingLoop(note, shared) {
 // Main
 // ---------------------------------------------------------------------------
 
+let useHostAccount;
+try {
+  useHostAccount = coreLoopAccountAccess(JOURNEY_FILTER);
+  if (REQUIRE_ENGINE && !useHostAccount && !JOURNEY_FILTER.length)
+    throw new Error(
+      'Name one engine journey in CORE_LOOP_JOURNEYS and authorize it with STATION_E2E_HOST_SPEC.',
+    );
+} catch (error) {
+  console.error(error.message);
+  process.exit(1);
+}
 mkdirSync(OUTPUT_ROOT, { recursive: true });
 console.log(
   `core-loop journeys: instance=${INSTANCE} ports=${SERVER_PORT}/${UI_PORT}`,
@@ -1299,14 +1312,19 @@ const main = await startTempHomeInstance({
   uiPort: UI_PORT,
   logPath: join(OUTPUT_ROOT, 'station.log'),
   home: hostHome,
-  env: { ...process.env, STATION_ROOT: hostRoot, STATION_HOME: hostHome },
+  env: {
+    ...(useHostAccount ? process.env : isolatedRunnerEnv()),
+    STATION_E2E_HOST_SPEC: undefined,
+    STATION_ROOT: hostRoot,
+    STATION_HOME: hostHome,
+  },
 });
 
 let browser;
 /** Cross-journey handles, visible to teardown for temp-dir cleanup. */
 let sharedTeardown = {};
 try {
-  browser = await chromium.launch({ headless: true });
+  browser = await chromium.launch({ headless: true, env: isolatedRunnerEnv() });
   const mainContext = await browser.newContext({
     viewport: { width: 1440, height: 900 },
   });
@@ -1332,13 +1350,11 @@ try {
     '1-multi-turn-continuity',
     'three turns, one conversation (#765 A1/A2)',
     (note) => journeyMultiTurnContinuity(mainPage, note, shared),
-    { requiresAccount: ENGINE_ACCOUNT },
   );
   await runJourney(
     '3-project-deep-link-reload',
     'project chat deep link survives reload (#765 A5)',
     (note) => journeyProjectDeepLinkReload(note, shared),
-    { requiresAccount: ENGINE_ACCOUNT },
   );
   await runJourney(
     '4-pairing-delegation-loop',
@@ -1389,6 +1405,7 @@ if (disabled.length > 0) {
         name: `core-loop ${result.id}`,
         requires: result.requires,
       })),
+      ACCOUNT_DISABLED_REASON,
     ),
   );
 }

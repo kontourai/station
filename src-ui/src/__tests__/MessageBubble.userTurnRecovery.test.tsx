@@ -4,6 +4,7 @@
 
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, test, vi } from 'vitest';
+import { repeatedFullAccessRefusals } from '../components/chat/FullAccessNote';
 import { precedingForkSource } from '../components/chat/fork-turn-source';
 import { MessageBubble } from '../components/chat/MessageBubble';
 import type { ChatMessage } from '../types';
@@ -116,6 +117,56 @@ describe('MessageBubble user-turn recovery (#2216)', () => {
       provider: undefined,
       model: undefined,
     });
+  });
+
+  test.each([
+    ['device', 'full access isn’t allowed from the device that sent it'],
+    ['outside', 'it was started from outside'],
+    ['choice', 'whoever chose full access here may no longer use it'],
+  ] as const)(
+    'a turn without the chat’s full access says why, as a note: %s',
+    (refusal, because) => {
+      const props = {
+        idx: 0,
+        activeSession: session as never,
+        agents: [],
+        chatFontSize: 14,
+        showReasoning: false,
+        onCopy: () => {},
+        msg: {
+          role: 'user' as const,
+          content: 'Tidy up',
+          fullAccessRefused: refusal,
+        },
+      };
+      const { rerender } = render(<MessageBubble {...props} />);
+      expect(screen.getByRole('note').textContent).toBe(
+        `This ran with the normal approvals, because ${because}.`,
+      );
+      expect(screen.queryByRole('alert')).toBeNull();
+      rerender(<MessageBubble {...props} repeatsFullAccessNote />);
+      expect(screen.queryByRole('note')).toBeNull();
+    },
+  );
+
+  test('several in a row say it once; a turn with full access or another reason starts afresh', () => {
+    const user = (fullAccessRefused?: 'device' | 'outside', steer?: true) => ({
+      role: 'user' as const,
+      ...(steer ? { steer } : {}),
+      ...(fullAccessRefused ? { fullAccessRefused } : {}),
+    });
+    const answer = { role: 'assistant' as const };
+    const messages = [
+      user('device'),
+      answer,
+      user('device'),
+      user(undefined, true),
+      user('device'),
+      user('outside'),
+      user(),
+      user('outside'),
+    ];
+    expect([...repeatedFullAccessRefusals(messages)]).toEqual([2, 4]);
   });
 
   test('a steer that stopped the running step says so in its bubble', () => {

@@ -83,7 +83,7 @@ describe('station policy check', () => {
       '  Limits: maxApprovalMode, telemetry, webhookAutomations, registries, clients, updates, engines\n    Approval ceiling: Auto (maxApprovalMode: auto)\n',
     );
     expect(Object.keys(EVERY_KEY_POLICY.limits)).toHaveLength(7);
-    expect(text.stdout).toContain('defaultMaxTurns');
+    expect(text.stdout).toContain('terminalHistoryMaxAgeDays');
     expect(text.stdout).not.toContain(EVERY_KEY_FEED_URL);
     expect(text.stdout).not.toContain(EVERY_KEY_ENGINE_GATEWAY);
 
@@ -93,7 +93,9 @@ describe('station policy check', () => {
     expect(report).toMatchObject({ valid: true, path });
     expect(report.summary.limits).toEqual(EVERY_KEY_SUMMARY_LIMITS);
     expect(report.summary.engines).toEqual(EVERY_KEY_ENGINE_SUMMARY);
-    expect(report.summary.lockedSettings).toEqual(['defaultMaxTurns']);
+    expect(report.summary.lockedSettings).toEqual([
+      'terminalHistoryMaxAgeDays',
+    ]);
     expect(json.stdout).not.toContain(EVERY_KEY_FEED_URL);
     expect(json.stdout).not.toContain(EVERY_KEY_ENGINE_GATEWAY);
   });
@@ -147,8 +149,8 @@ describe('station policy check', () => {
         schemaVersion: 1,
         organization: 'Acme',
         settings: {
-          defaultMaxTurns: { value: 40, locked: true },
-          checkoutStaleAfterDays: { value: 9, locked: false },
+          terminalHistoryMaxAgeDays: { value: 40, locked: true },
+          terminalHistoryMaxTerminalMiB: { value: 9, locked: false },
           defaultApprovalMode: { value: 'ask', locked: true },
         },
         limits: { maxApprovalMode: 'auto' },
@@ -157,12 +159,14 @@ describe('station policy check', () => {
     const result = check(path);
     expect(result.status, result.stderr).toBe(0);
     expect(result.stdout).toContain('Managed settings: 3');
-    expect(result.stdout).toMatch(/defaultMaxTurns \([^)]+\): locked to 40;/);
+    expect(result.stdout).toMatch(
+      /terminalHistoryMaxAgeDays \([^)]+\): locked to 40;/,
+    );
     expect(result.stdout).toMatch(
       /defaultApprovalMode \([^)]+\): locked to "ask";/,
     );
     expect(result.stdout).toMatch(
-      /checkoutStaleAfterDays \([^)]+\): defaults to 9 where nothing closer is set/,
+      /terminalHistoryMaxTerminalMiB \([^)]+\): defaults to 9 where nothing closer is set/,
     );
     expect(result.stdout).toContain(
       'Limits: maxApprovalMode\n    Approval ceiling: Auto (maxApprovalMode: auto)\n',
@@ -173,7 +177,7 @@ describe('station policy check', () => {
     expect(JSON.parse(json.stdout).summary).toEqual({
       organization: 'Acme',
       supportUrl: null,
-      lockedSettings: ['defaultApprovalMode', 'defaultMaxTurns'],
+      lockedSettings: ['defaultApprovalMode', 'terminalHistoryMaxAgeDays'],
       limits: { maxApprovalMode: 'auto' },
     });
   }, 120_000);
@@ -184,7 +188,7 @@ describe('station policy check', () => {
         schemaVersion: 1,
         organization: 'Acme',
         settings: {
-          defaultMaxTurns: { value: 40, locked: true },
+          terminalHistoryMaxAgeDays: { value: 40, locked: true },
           workspaceCheckpoints: { value: true, locked: false },
           approvalGuardian: { value: { enabled: false }, locked: true },
           defaultApprovalMode: { value: 'ask', locked: true },
@@ -196,7 +200,7 @@ describe('station policy check', () => {
     expect(result.status, result.stderr).toBe(0);
     expect(result.stdout).toContain('Managed settings: 5');
     expect(result.stdout).toMatch(
-      /defaultMaxTurns \([^)]+\): locked to 40; the Station value and project overrides cannot be changed/,
+      /terminalHistoryMaxAgeDays \([^)]+\): locked to 40; the Station value and project overrides cannot be changed/,
     );
     // #4517 round 2: a lock states what it does not cover, under the key.
     const notCovered = (key: string) => {
@@ -211,7 +215,7 @@ describe('station policy check', () => {
     expect(notCovered('region')).toBe(
       "Not covered: An Agent's own region, then a provider's region, still apply before this one.",
     );
-    expect(notCovered('defaultMaxTurns')).toContain('maxSteps');
+    expect(notCovered('terminalHistoryMaxAgeDays')).toBeUndefined();
     expect(notCovered('approvalGuardian')).toBeUndefined();
     // A default is changeable anyway, so it carries no such line.
     expect(notCovered('workspaceCheckpoints')).toBeUndefined();
@@ -225,8 +229,8 @@ describe('station policy check', () => {
     expect(report.summary.lockedSettings).toEqual([
       'approvalGuardian',
       'defaultApprovalMode',
-      'defaultMaxTurns',
       'region',
+      'terminalHistoryMaxAgeDays',
     ]);
     // Paths only: no managed value reaches the summary.
     expect(JSON.stringify(report.summary)).not.toContain('40');
@@ -301,9 +305,11 @@ describe('station policy check', () => {
       JSON.stringify({
         schemaVersion: 1,
         organization: 'A',
-        settings: { defaultMaxTurns: { value: 'many', locked: true } },
+        settings: {
+          terminalHistoryMaxAgeDays: { value: 'many', locked: true },
+        },
       }),
-      'settings.defaultMaxTurns.value: defaultMaxTurns: expected a number',
+      'settings.terminalHistoryMaxAgeDays.value: terminalHistoryMaxAgeDays: expected a number',
     ],
     [
       'a duplicate key (the second limits would erase the first)',
@@ -513,8 +519,8 @@ describe('station policy show', () => {
         organization: 'Acme',
         supportUrl: 'https://help.example/station',
         settings: {
-          defaultMaxTurns: { value: 40, locked: true },
-          checkoutStaleAfterDays: { value: 9, locked: false },
+          terminalHistoryMaxAgeDays: { value: 40, locked: true },
+          terminalHistoryMaxTerminalMiB: { value: 9, locked: false },
         },
         limits: { maxApprovalMode: 'auto', telemetry: false },
       }),
@@ -561,7 +567,7 @@ describe('station policy show', () => {
     // Pinned: the settings lines and the limits are there.
     expect(shown.join('\n')).toContain('Managed settings: 2');
     expect(shown.join('\n')).toMatch(
-      /defaultMaxTurns \([^)]+\): locked to 40;/,
+      /terminalHistoryMaxAgeDays \([^)]+\): locked to 40;/,
     );
     expect(shown).toContain('  Limits: maxApprovalMode, telemetry');
   }, 180_000);

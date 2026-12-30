@@ -45,9 +45,15 @@ const expectedDependencies = new Map(
     'packages/sdk/src/queries.ts': 'sdk-export',
     'packages/sdk/src/terminal-view/index.ts': 'sdk-export',
     'packages/sdk/src/query-domains/chatRuntimeCoding.ts': 'sdk-route-adapter',
+    // Only its Git read is Coding's: whether this computer can start Git.
+    'packages/sdk/src/engine-setup.ts': 'sdk-route-adapter',
+    'packages/sdk/src/track-changes.ts': 'sdk-route-adapter',
     'packages/sdk/src/query-domains/coding-write-response.ts':
       'sdk-route-adapter',
     'packages/sdk/src/query-domains/chatRuntime.ts': 'sdk-export',
+    // Which cached reads belong to a folder. It names their query keys, asks no
+    // route and grants nothing.
+    'packages/sdk/src/query-domains/folderReads.ts': 'sdk-route-adapter',
     'packages/sdk/src/query-domains/gitStatus.ts': 'sdk-route-adapter',
     'packages/sdk/src/query-domains/projectData.ts': 'sdk-route-adapter',
     'src-server/routes/projects/coding.ts': 'privileged-route',
@@ -125,6 +131,7 @@ const expectedDependencies = new Map(
     // with the same viewer used by Coding and pull request review.
     'src-ui/src/components/chat/TurnChanges.tsx': 'presentation',
     'src-ui/src/components/chat/TurnWorkPatch.tsx': 'presentation',
+    'src-ui/src/components/chat-dock/BranchesLeftDialog.tsx': 'presentation',
     'src-ui/src/components/chat-dock/useChatDockViewModel.ts': 'navigation',
     'src-ui/src/components/coding-layout/ChatCodingInspectorPanel.css':
       'presentation',
@@ -144,6 +151,11 @@ const expectedDependencies = new Map(
     'src-ui/src/components/coding-layout/ChatInspectorTurnPatch.tsx':
       'git-review',
     'src-ui/src/components/coding-layout/ChatInspectorUsage.tsx':
+      'privileged-renderer',
+    // #6791: the blocks chat Details mounts (what runs, the overview, its
+    // folded figures) are ChatInspectorDetails' own sections, so they are
+    // classified as it is.
+    'src-ui/src/components/coding-layout/ChatDetailsInspectorBlocks.tsx':
       'privileged-renderer',
     'src-ui/src/components/coding-layout/CodingInspectorPanel.css':
       'presentation',
@@ -186,6 +198,10 @@ const expectedDependencies = new Map(
       'presentation',
     'src-ui/src/components/coding-layout/CodingDiffPaneBody.tsx':
       'aggregate-host',
+    // The terminal beside a chat: picks the chat's folder and renders the pane
+    // below for it.
+    'src-ui/src/components/coding-layout/DockedTerminalPane.tsx':
+      'privileged-renderer',
     'src-ui/src/components/coding-layout/CodingTerminalPane.tsx':
       'privileged-renderer',
     'src-ui/src/components/coding-layout/CodingTerminalPanel.tsx':
@@ -201,11 +217,18 @@ const expectedDependencies = new Map(
     'src-ui/src/components/coding-layout/turn-comment-gutter.css':
       'presentation',
     'src-ui/src/components/coding-layout/DiffPanel.tsx': 'git-review',
+    // The files a diff doesn't draw, each with its reason. It only reads.
+    'src-ui/src/components/coding-layout/UndrawnFiles.tsx': 'git-review',
+    // Offers to keep a folder's changes with Git, and says what that did.
+    'src-ui/src/components/coding-layout/TrackChangesCard.css': 'presentation',
+    'src-ui/src/components/coding-layout/TrackChangesCard.tsx': 'git-review',
+    'src-ui/src/components/coding-layout/TrackedFolder.tsx': 'git-review',
     // Two texts of one file with the changed lines marked, and the proposed
     // change that shows them: both only read what they are given.
     'src-ui/src/components/coding-layout/FileComparison.tsx': 'git-review',
     'src-ui/src/components/review/ProposedChangeDetail.tsx': 'git-review',
     'src-ui/src/components/coding-layout/diff-files.ts': 'git-review',
+    'src-ui/src/components/coding-layout/kept-text.ts': 'git-review',
     // The Diff toolbar's four glyphs, kept out of the entry's shared Glyph
     // module: drawn pixels, nothing decided.
     'src-ui/src/components/coding-layout/diffGlyphs.tsx': 'presentation',
@@ -282,6 +305,10 @@ const expectedDependencies = new Map(
     // boundary — it hands the region's project-bound instance to
     // `getBuiltinWorkspacePaneRenderer`, the registry declared below.
     'src-ui/src/workspace-panes/RegionBuiltinPane.tsx': 'private-import',
+    // The line over a terminal that stayed in another Project than the open
+    // chat's. Its one button asks for a shell in the chat's own Project
+    // (`requestProjectShell`), as the composer's Open terminal does.
+    'src-ui/src/workspace-panes/TerminalStays.tsx': 'private-import',
     'src-ui/src/views/TaskWorkspaceView.tsx': 'private-import',
     'src-ui/src/workspace-panes/FilePreviewPane.tsx': 'privileged-renderer',
     'src-ui/src/workspace-panes/builtinWorkspacePaneCanonical.ts':

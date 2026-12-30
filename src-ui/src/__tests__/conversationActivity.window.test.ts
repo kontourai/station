@@ -98,3 +98,53 @@ describe('#2309 the event window feeds the activity record', () => {
     expect(isTurnInFlight(chat)).toBe(true);
   });
 });
+
+test('a live head refresh that still describes the predecessor keeps its answer on screen', async () => {
+  const response = page({ conversationId: CONVERSATION, asOfSequence: 2 });
+  response.session = {
+    ...response.session,
+    status: 'closed',
+    hasActiveTurn: false,
+  };
+  response.events = [
+    {
+      sequence: 1,
+      event: {
+        eventId: 'q',
+        threadId: CHILD,
+        provider: 'claude',
+        turnId: 't',
+        createdAt: '2026-09-22T18:00:00Z',
+        method: 'turn.started',
+        prompt: 'Print the harbor timetable',
+      },
+    },
+    {
+      sequence: 2,
+      event: {
+        eventId: 'a',
+        threadId: CHILD,
+        provider: 'claude',
+        turnId: 't',
+        createdAt: '2026-09-22T18:00:01Z',
+        method: 'turn.completed',
+        outputText: 'Done',
+      },
+    },
+  ];
+  response.watermark = 2;
+  fetchWindow
+    .mockClear()
+    .mockResolvedValueOnce(response)
+    .mockResolvedValue({ ...response, watermark: 3 });
+  const { result, rerender } = renderHook(
+    (rev) =>
+      useSessionEventWindow('http://station.test', CONVERSATION, rev, CHILD),
+    { initialProps: 0 },
+  );
+  await waitFor(() => expect(result.current.events).toEqual(response.events));
+  rerender(1);
+  await waitFor(() => expect(result.current.watermark).toBe(3));
+  expect(result.current.currentSessionId).toBe(CHILD);
+  expect(result.current.events).toEqual(response.events);
+});

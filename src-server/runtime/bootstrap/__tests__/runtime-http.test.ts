@@ -223,6 +223,7 @@ describe('resolveRuntimeCorsOrigin', () => {
       'last-event-id, x-station-client-session, x-station-background-refresh, x-station-stream-epoch',
     ],
     ['PATCH', '/api/me/preferences', 'content-type, if-match'],
+    ['POST', '/api/orchestration/chat', 'content-type, x-station-written-for'],
   ])(
     'admits cross-origin %s %s request headers',
     async (method, path, requestedHeaders) => {
@@ -781,19 +782,48 @@ describe('resolveRuntimeCorsOrigin', () => {
     });
     expect(JSON.stringify(body)).not.toContain('provider');
     expect(JSON.stringify(body)).not.toContain('secret-value');
-    // Hono 5 wraps a non-Error throw inside dispatch, before this boundary
-    // sees it. The wrapper message is empty and the log must not carry the
-    // thrown object's fields or run its primitive conversion.
     expect(logger.error).toHaveBeenCalledWith(
-      'Unhandled runtime HTTP error',
-      expect.objectContaining({
-        correlationId: body.error.correlationId,
-      }),
+      'Unhandled runtime HTTP non-Error throw',
+      { correlationId: body.error.correlationId },
     );
-    const logged = JSON.stringify(vi.mocked(logger.error).mock.calls);
-    expect(logged).not.toContain('provider');
-    expect(logged).not.toContain('secret-value');
-    expect(logged).not.toContain('must not coerce');
+  });
+});
+
+test('a waiting access token is told why, and locks nobody out', async () => {
+  const app = new Hono();
+  configureRuntimeHttp({
+    app: app as never,
+    logger: createCapturingLogger(),
+    eventBus: new EventBus(),
+    security: {
+      verifyCredential: (candidate: string) => candidate === 'works',
+      resolveGrantedScope: () => DEFAULT_GRANT_PAIRING_SCOPE,
+      waitingTokenReason: (candidate: string) =>
+        candidate === 'waits' ? 'maker-not-recorded' : undefined,
+    },
+  });
+  app.get('/api/projects', (c) => c.json({ success: true }));
+  const call = (token: string) =>
+    app.request('http://station.test/api/projects', {
+      headers: { authorization: `Bearer ${token}` },
+    });
+  // More often than a guess may be made from one address.
+  for (let i = 0; i < 25; i++) {
+    const refused = await call('waits');
+    expect(refused.status).toBe(401);
+    expect(await refused.json()).toEqual({
+      error: {
+        code: 'authentication_required',
+        reason: 'access_token_waiting',
+        message:
+          'Token stopped: Station can’t tell which device made it. Make a new one in Settings on your phone, or the Station’s owner can keep this one under People.',
+      },
+    });
+  }
+  expect((await call('works')).status).toBe(200);
+  // A guess learns nothing.
+  expect(await (await call('guess')).json()).toEqual({
+    error: { code: 'authentication_required' },
   });
 });
 

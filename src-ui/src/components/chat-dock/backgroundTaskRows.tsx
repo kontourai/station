@@ -6,10 +6,7 @@ import { StationRunLabel } from '../StationRunLabel';
 // sheet's — the row is the same row, and renaming its styling would have been
 // the only change a reader could see.
 
-import type {
-  ChildWorkDisplayStatus,
-  ChildWorkItem,
-} from '@kontourai/station-contracts/child-work';
+import type { ChildWorkDisplayStatus } from '@kontourai/station-contracts/child-work';
 import type { CanonicalRuntimeEvent } from '@kontourai/station-contracts/runtime-events';
 import {
   useInterruptDelegatedTaskMutation,
@@ -30,7 +27,6 @@ import {
   useRef,
   useState,
 } from 'react';
-import { useChatWorkspacePreview } from '../../app-shell/chat-workspace-preview';
 import type {
   BackgroundTaskEntry,
   BackgroundTaskState,
@@ -47,7 +43,6 @@ import {
 import { WORK_STATUS_WORDS } from '../../utils/work-status-words';
 import { BackgroundTaskActivity } from '../chat/BackgroundTaskActivity';
 import { ChildWorkIdentity } from '../chat/ChildWorkIdentity';
-import { DelegatedWorkCard } from '../chat/DelegatedWorkCard';
 import {
   AgentGlyph,
   ArrowDownGlyph,
@@ -94,18 +89,22 @@ function outcomeLabel(
 
 /** Every status a background-task card or a child-work row can show. */
 export type WorkStatus =
-  BackgroundTaskState | ChildWorkDisplayStatus | 'cut-off' | 'needs-you';
+  | BackgroundTaskState
+  | ChildWorkDisplayStatus
+  | 'cut-off'
+  | 'needs-you';
 
 /**
  * One tone per status, regardless of row. An unconfirmed stop and a missing result are neutral: neither is
- * an outcome anyone observed.
+ * an outcome anyone observed. So are a cut-off reply and an
+ * interrupted child: the agent that started them goes on, and a child that asks the person says 'needs-you'.
  */
 const WORK_STATUS_TONE: Record<WorkStatus, SemanticTone> = {
   running: 'active',
   completed: 'neutral',
   failed: 'negative',
-  interrupted: 'caution',
-  'cut-off': 'caution',
+  interrupted: 'neutral',
+  'cut-off': 'neutral',
   'needs-you': 'caution',
   stopped: 'neutral',
   cancelled: 'neutral',
@@ -148,12 +147,12 @@ const TURN_ENDS: ReadonlySet<string> = new Set([
 
 export function TaskRow({
   entry,
-  chatPanelChild,
   elapsedMs,
   outcomeChip,
   attention,
   agentName,
   renderOutcome,
+  footer,
   onOpenTranscript,
   onOpen,
   agent,
@@ -162,7 +161,6 @@ export function TaskRow({
   station,
 }: {
   entry: BackgroundTaskEntry;
-  chatPanelChild?: ChildWorkItem;
   /**
    * The row's work has a chat of its own: a tap opens it, as a
    * `ChildWorkRow` does, rather than expanding the row's details.
@@ -183,9 +181,10 @@ export function TaskRow({
   renderOutcome?: (
     events: readonly CanonicalRuntimeEvent[] | undefined,
   ) => ReactNode;
+  /** Under the row, where it can hold a control of its own. */
+  footer?: ReactNode;
   onOpenTranscript: (threadId: string, title?: string) => void;
 }) {
-  const chatWorkspace = useChatWorkspacePreview().enabled;
   const [expanded, setExpanded] = useState(false);
   const rowId = useId();
   const readTarget = station;
@@ -335,33 +334,6 @@ export function TaskRow({
     </span>
   );
 
-  if (chatWorkspace && chatPanelChild && opens) {
-    return (
-      <li>
-        <DelegatedWorkCard
-          item={chatPanelChild}
-          title={entry.title}
-          provider={childProvider}
-          agent={childAgent}
-          stationName={station?.stationName}
-          observedElapsedMs={elapsedMs}
-          runningActivity={
-            <BackgroundTaskActivity
-              entry={entry}
-              latestTool={latestTool}
-              elapsedMs={undefined}
-              kindShown
-            />
-          }
-          onOpen={onOpen}
-          actions={stopDelegate || stopProvider}
-        />
-        {delegateStopError}
-        {providerStopError}
-      </li>
-    );
-  }
-
   return (
     <li className="background-tasks-sheet__row">
       <button
@@ -437,6 +409,7 @@ export function TaskRow({
           {expanded && !opens ? <ArrowDownGlyph /> : <ArrowRightGlyph />}
         </span>
       </button>
+      {footer}
       {expanded && !opens && (
         <div className="background-tasks-sheet__detail">
           <dl className="background-tasks-sheet__facts">

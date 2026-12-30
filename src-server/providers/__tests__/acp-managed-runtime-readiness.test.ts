@@ -181,7 +181,7 @@ test('signed in, the same bundle reads Ready', async () => {
 });
 
 /** An ACP adapter whose readiness read the test scripts. */
-function scriptedAcpAdapter(getPrerequisites: () => Promise<never>) {
+function scriptedAcpAdapter(getPrerequisites: () => Promise<unknown>) {
   return {
     provider: 'acp',
     metadata: {
@@ -255,6 +255,26 @@ test('a readiness read that throws costs only that engine’s row: it reads coul
   expect(rows.find((row) => row.name === 'Custom engine')?.status).toBe(
     'ready',
   );
+});
+
+test('a program that said nothing in its time leaves its engine unverified, not missing something', async () => {
+  const outcome = await inventory(
+    scriptedAcpAdapter(async () => [
+      {
+        id: 'kiro-cli',
+        name: 'Kiro CLI',
+        description: 'Kiro CLI did not answer in time.',
+        status: 'error',
+        reason: 'timed_out',
+        category: 'required',
+      },
+    ]),
+  );
+  const bundle = outcome.connections.find(
+    (row) => row.name === 'Kiro (KAS, no CLI)',
+  );
+  expect(bundle?.status).toBe('degraded');
+  expect(bundle?.config.inspectionPartial).toBe(true);
 });
 
 test('a readiness read that never settles does not hold the inventory past an abort', async () => {

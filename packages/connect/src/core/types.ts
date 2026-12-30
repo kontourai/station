@@ -129,7 +129,9 @@ export interface HostTunnelAccessMethod {
 }
 
 export type EnvironmentAccessMethod =
-  DirectHttpAccessMethod | HostTunnelAccessMethod | NativeBrokerAccessMethod;
+  | DirectHttpAccessMethod
+  | HostTunnelAccessMethod
+  | NativeBrokerAccessMethod;
 
 export type AccessEndpointKind =
   | 'same-origin'
@@ -151,7 +153,10 @@ export type AccessEndpointKind =
  * stopping/stopped to `stopped`).
  */
 export type InjectedConnectionStatus =
-  'starting' | 'running' | 'failed' | 'stopped';
+  | 'starting'
+  | 'running'
+  | 'failed'
+  | 'stopped';
 
 /**
  * A host-supplied connection that never persists to storage. The native shell
@@ -349,7 +354,9 @@ export type ConnectionStatus =
   | 'idle';
 
 export type ConnectionCandidateSource =
-  'lan-dns-sd' | 'tailnet' | 'desktop-host';
+  | 'lan-dns-sd'
+  | 'tailnet'
+  | 'desktop-host';
 
 /**
  * A secret-free reachability hint from a host-owned provider. Candidates are

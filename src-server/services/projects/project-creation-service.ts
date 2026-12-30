@@ -15,8 +15,10 @@ import type { IStorageAdapter } from '../../domain/storage-adapter.js';
 import { createLogger } from '../../utils/logger.js';
 import { expandTilde } from '../../utils/paths.js';
 import { JsonFileStore } from '../infra/json-store.js';
+import { ProjectDeletionCleanup } from './project-deletion-cleanup.js';
 import {
   defaultedProjectWorkingDirectory,
+  type NewFolder,
   type ProjectService,
 } from './project-service.js';
 import type { RepositoryAcquisitionService } from './repository-acquisition-service.js';
@@ -69,7 +71,12 @@ type CreationAttempt = z.infer<typeof attemptSchema>;
 export type PublishProject = (
   projectId: string,
   request: Record<string, unknown>,
+  /** For a Project that names no folder: what an earlier attempt made. */
+  newFolder?: NewFolder,
 ) => Promise<ProjectConfig>;
+
+/** Gives a Project that exists the parts it misses. */
+export type CompleteProject = ProjectService['completeProject'];
 
 export class ProjectCreationConflict extends Error {}
 /** The same request is being worked on right now. */
@@ -83,10 +90,13 @@ export function requestedProjectPublisher(
   return async (
     reservedId: string | undefined,
     request: Record<string, unknown>,
+    newFolder?: NewFolder,
   ): Promise<ProjectConfig> => {
     const {
+      parentDirectory,
       repositoryAcquisitionId,
       starterLayoutId: _starterLayoutId,
+      slugFromName,
       ...input
     } = request;
     const acquired = repositoryAcquisitionId
@@ -101,9 +111,17 @@ export function requestedProjectPublisher(
     const config = { ...input, ...acquired } as Parameters<
       ProjectService['createProject']
     >[0];
-    return reservedId
-      ? projects.createProject(config, reservedId)
-      : projects.createProject(config);
+    return projects.createProject(
+      config,
+      reservedId,
+      slugFromName === true ? 'from-name' : 'chosen',
+      {
+        ...newFolder,
+        ...(typeof parentDirectory === 'string'
+          ? { parent: parentDirectory }
+          : {}),
+      },
+    );
   };
 }
 
@@ -115,7 +133,7 @@ export function requestedProjectPublisher(
 export class ProjectCreationService {
   private readonly root: string;
   constructor(
-    homeDir: string,
+    private readonly homeDir: string,
     private readonly storage: Pick<
       IStorageAdapter,
       'getProject' | 'listProjects' | 'listLayouts' | 'getLayout'
@@ -169,6 +187,11 @@ export class ProjectCreationService {
       project = await publish(
         record.projectId,
         JSON.parse(JSON.stringify(record.request)),
+        {
+          folder: this.attempt(record.requestId).read()?.makesFolder,
+          announce: (makesFolder) =>
+            this.attempt(record.requestId).write({ makesFolder }),
+        },
       );
       if (project.id !== record.projectId)
         throw new Error(
@@ -210,20 +233,24 @@ export class ProjectCreationService {
   }
 
   /**
-   * At startup, before anyone can delete a Project: finish what was cut off.
-   * Whatever is wrong with the files here, Station still starts.
+   * At startup, before anyone can delete a Project: finish what was cut off,
+   * and give a Project that was made the parts it still misses. Whatever is
+   * wrong with the files here, Station still starts.
    */
-  async finishInterrupted(publish: PublishProject): Promise<void> {
+  async finishInterrupted(
+    publish: PublishProject,
+    complete: CompleteProject,
+  ): Promise<void> {
     if (!existsSync(this.root)) return;
     try {
       for await (const entry of await opendir(this.root)) {
         const id = entry.name;
-        if (
-          !entry.isDirectory() ||
-          !z.string().uuid().safeParse(id).success ||
-          !existsSync(this.attemptPath(id))
-        )
+        if (!entry.isDirectory() || !z.string().uuid().safeParse(id).success)
           continue;
+        if (!existsSync(this.attemptPath(id))) {
+          await this.completeOne(id, complete);
+          continue;
+        }
         const release = await acquireFileMutationLockAsync(
           join(this.root, id, 'operation.mutation'),
           { timeoutMs: STARTUP_LOCK_WAIT_MS },
@@ -234,10 +261,38 @@ export class ProjectCreationService {
         } catch (error) {
           warnUnfinished(error, id);
         }
+        await this.completeOne(id, complete);
         await release().catch((error: unknown) => warnUnfinished(error, id));
       }
     } catch (error) {
       warnUnfinished(error);
+    }
+  }
+
+  /** A Project whose request is known here is only done with all its parts. */
+  private async completeOne(id: string, complete: CompleteProject) {
+    let project: ProjectConfig | undefined;
+    try {
+      const record = this.read(id);
+      project = record ? this.observe(record).project : undefined;
+      if (!project) return;
+      const result = await complete(project.slug);
+      if (result.state === 'completed')
+        logger.info('An interrupted Project got its missing identity', {
+          project: project.slug,
+        });
+      if (result.state === 'incomplete') throw new Error(result.reason);
+    } catch (error) {
+      // A receipt that can't be read names no Project; it is reported where
+      // it is used.
+      if (project)
+        logger.warn(
+          'A Project has no identity, so its channels stay closed until its setup is finished',
+          {
+            project: project.slug,
+            error: error instanceof Error ? error.message : String(error),
+          },
+        );
     }
   }
 
@@ -249,7 +304,20 @@ export class ProjectCreationService {
       this.observe(record).phase === 'created'
     )
       this.finish(record);
-    else await this.publish(record, publish);
+    else if (!(await this.deletionBegan(record)))
+      await this.publish(record, publish);
+  }
+
+  /**
+   * Its deletion isn't cleaned up yet, so the Project isn't missing because
+   * nobody made it. The cleanup closes the request.
+   */
+  private async deletionBegan({ projectId }: CreationRecord) {
+    const open = await new ProjectDeletionCleanup(this.homeDir, {
+      steps: [],
+      report: (message, meta) => logger.warn(message, meta),
+    }).unfinished();
+    return open.some(({ id }) => id === projectId);
   }
 
   private read(id: string): CreationRecord | null {
@@ -478,7 +546,11 @@ export class ProjectCreationService {
         if (observed.phase === 'created' && prior.phase !== 'created') {
           this.finish(prior);
         }
-        if (observed.phase !== 'uncertain' || !existsSync(this.attemptPath(id)))
+        if (
+          observed.phase !== 'uncertain' ||
+          !existsSync(this.attemptPath(id)) ||
+          (await this.deletionBegan(prior))
+        )
           return observed;
         const project = await this.publish(prior, publish);
         return {

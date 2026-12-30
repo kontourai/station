@@ -68,7 +68,7 @@ vi.mock('@kontourai/station-sdk', async (importOriginal) => ({
   setOrchestrationApprovalMode,
   telemetry: { track: vi.fn() },
   useSkillsQuery: () => ({ data: [] }),
-  useProviderCommandsQuery: () => ({ data: [] }),
+  useProviderCommandsQuery: () => ({ data: [], refetch: async () => {} }),
   useRunSkill: () => ({ mutateAsync: vi.fn() }),
   useSkillDetailReader: () => vi.fn(),
   agentMcpPromptsQueryKey: (slug: string) => ['agent-mcp-prompts', slug],

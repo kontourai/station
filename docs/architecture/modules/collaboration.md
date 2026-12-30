@@ -89,7 +89,9 @@ capabilities.
 **Contract.** No current liveness is reconstructed from replay or recovery.
 Private participants are self-only; only a confirmed announcement publishes
 targetable state. Explicit departure removes presence; TTL expiry is applied
-when the caller supplies time to an admitted operation or projection. The pure
+when the caller supplies time to an admitted operation or projection. A host may
+hold back the recorded closure of a lapse (`absenceMs`); the lapsed participant is
+hidden either way. The pure
 module does not run its own wall-clock timer. Both retain a recoverable material
 closure. One announcement owns one canonical closure and reserves its worst-case
 count/bytes before publication. Fixed-size

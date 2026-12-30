@@ -233,9 +233,13 @@ export const projectCreateSchema = z
   .object({
     name: z.string().min(1),
     slug: z.string().optional(),
+    /** `slug` was only made from the name: another one will do. */
+    slugFromName: z.boolean().optional(),
     icon: projectIconSchema,
     iconDisabled: z.boolean().optional(),
     workingDirectory: z.string().optional(),
+    /** Without a folder of its own: where Station makes one. */
+    parentDirectory: z.string().min(1).max(4096).optional(),
     repositoryAcquisitionId: z.string().uuid().optional(),
     creationRequestId: z.string().uuid().optional(),
     personalLayouts: z
@@ -276,6 +280,9 @@ export const projectCreateSchema = z
     taskProviderId: z.string().max(128).nullable().optional(),
     taskEffort: z.enum(PROJECT_EFFORTS).nullable().optional(),
     defaultEnvironment: projectEnvironmentRefSchema.optional(),
+    // `true` is the absent stored value: Station copies the chats other tools
+    // have in the Project's folder unless this is `false`.
+    copyEngineChats: z.boolean().optional(),
     toolDefaults: z
       .object({
         mcpServers: z

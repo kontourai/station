@@ -32,11 +32,14 @@ import {
 } from './commands/helpers.js';
 import type { LazyStartOptions } from './commands/lazy-start.js';
 import type { StopOptions } from './commands/lifecycle.js';
+import { describeProjectsOutsideHome } from './commands/projects-outside-home.js';
 import {
   refuseStrandsRuntimeEnvironment,
   refuseStrandsRuntimeOption,
 } from './commands/retired-features-option.js';
+import { assertServiceAction } from './commands/service-actions.js';
 import type { TriageDependencies } from './commands/triage.js';
+import { passDataFolderDoor } from './data-folder-door.js';
 import type { DevFlags } from './dev/server.js';
 import {
   assertCommandAvailable,
@@ -116,7 +119,8 @@ export interface ParsedLifecycleArgs {
   buildFlag: boolean;
   clearAllowedOrigins: boolean;
   force: boolean;
-  allowSharedHome: boolean;
+  /** Nobody named a port, and the home isn't the usual one. */
+  chooseFreePorts: boolean;
   watch: boolean;
   homeSource: LifecycleHomeSource;
   host?: string;
@@ -188,6 +192,14 @@ export function parseLifecycleArgs(args: string[]): ParsedLifecycleArgs {
   let consentPort = process.env.STATION_CONSENT_PORT
     ? Number(process.env.STATION_CONSENT_PORT)
     : undefined;
+  const portNamed =
+    args.some((arg) => /^--(ui-|consent-)?port=/.test(arg)) ||
+    (process.env.STATION_PORTS_DERIVED !== '1' &&
+      Boolean(
+        process.env.STATION_SERVER_PORT ||
+          process.env.STATION_UI_PORT ||
+          process.env.STATION_CONSENT_PORT,
+      ));
   let logFile: string | undefined;
   let buildFlag = false;
   let baseDir: string | undefined;
@@ -279,7 +291,7 @@ export function parseLifecycleArgs(args: string[]): ParsedLifecycleArgs {
     allowedOrigins,
     clearAllowedOrigins: args.includes('--clear-allowed-origins'),
     force: args.includes('--force'),
-    allowSharedHome: args.includes('--allow-shared-home'),
+    chooseFreePorts: !portNamed && homeTarget.source !== 'default',
     watch: args.includes('--watch'),
     allowDefaultHomeClean: args.includes('--allow-default-home-clean'),
     confirm: args.includes('--confirm'),
@@ -429,6 +441,11 @@ const INDIVIDUAL_COMMANDS = [
   'registry',
 ] as const;
 
+/** They work on this computer; the others ask a running Station. */
+const LOCAL_COMMANDS: ReadonlySet<string> = new Set<string>(
+  INDIVIDUAL_COMMANDS,
+);
+
 const KNOWN_COMMANDS: ReadonlySet<string> = new Set<string>([
   ...CORE_COMMANDS,
   ...SURFACE_COMMANDS,
@@ -445,8 +462,7 @@ function isDefaultCommandFlag(token: string): boolean {
     token.startsWith('--ui-port=') ||
     token.startsWith('--consent-port=') ||
     token === '--clean' ||
-    token === '--force' ||
-    token === '--allow-shared-home'
+    token === '--force'
   );
 }
 
@@ -477,7 +493,6 @@ function parseDefaultArgs(argv: string[]): LazyStartOptions {
     // Recognized as a token since the refuse graduation; without this read
     // the flag was consumed and silently DROPPED on the default path, so the
     // refusal's remediation text pointed at a flag that did not work here.
-    allowSharedHome: argv.includes('--allow-shared-home'),
   };
   if (dir) options.dir = dir;
   const portArg = argv.find((token) => token.startsWith('--port='));
@@ -548,7 +563,6 @@ async function mintBootstrapTokenForOpener(
 export function lifecycleArgvFrom(options: LazyStartOptions): string[] {
   const argv: string[] = [];
   if (options.tempHome) argv.push('--temp-home');
-  if (options.allowSharedHome) argv.push('--allow-shared-home');
   if (options.serverPort) argv.push(`--port=${options.serverPort}`);
   if (options.uiPort) argv.push(`--ui-port=${options.uiPort}`);
   if (options.consentPort) argv.push(`--consent-port=${options.consentPort}`);
@@ -569,7 +583,6 @@ async function runInlineStart(options: LazyStartOptions): Promise<void> {
     serverPort: lifecycleArgs.serverPort,
     uiPort: lifecycleArgs.uiPort,
     consentPort: lifecycleArgs.consentPort,
-    allowSharedHome: lifecycleArgs.allowSharedHome,
     build: lifecycleArgs.buildFlag,
     baseDir: lifecycleArgs.baseDir,
     homeSource: lifecycleArgs.homeSource,
@@ -696,8 +709,10 @@ async function runPlaybookMigrationReport(
  * matched by --instance, --port or --ui-port, and by home only when the home
  * was named or nothing else narrows the match.
  */
-function lifecycleSelector(args: string[]): StopOptions {
-  const lifecycleArgs = parseLifecycleArgs(args);
+function lifecycleSelector(
+  args: string[],
+  lifecycleArgs: ParsedLifecycleArgs,
+): StopOptions {
   // `--home` and `--base` name the same directory (station#4299), so either
   // one is "the home was named".
   const hasExplicitBase = args.some(
@@ -753,7 +768,12 @@ function buildProgram(
   program.helpOption(false);
   program.addHelpCommand(false);
 
-  const register = (
+  /**
+   * A command that takes a data folder, from `--home` for example. It settles
+   * which one with its own parser, refuses what is wrong with the arguments, and
+   * then asks about that very folder, before it changes anything (`askAbout`).
+   */
+  const registerWithFolder = (
     name: string,
     action: (rawArgs: string[]) => Promise<void> | void,
   ): void => {
@@ -764,6 +784,22 @@ function buildProgram(
       .argument('[rawArgs...]')
       .action((rawArgs: string[]) => action(rawArgs));
   };
+  const askAbout = (command: string, args: readonly string[], home: string) =>
+    passDataFolderDoor(command, args, LOCAL_COMMANDS, home);
+  /** A temporary folder was made just now, for this command alone. */
+  const askAboutParsed = (
+    command: string,
+    args: readonly string[],
+    { homeSource, baseDir }: ParsedLifecycleArgs,
+  ) => {
+    if (homeSource !== '--temp-home') askAbout(command, args, baseDir);
+  };
+  /** Every other command works in the usual folder. */
+  const register: typeof registerWithFolder = (name, action) =>
+    registerWithFolder(name, (rawArgs) => {
+      askAbout(name, rawArgs, PROJECT_HOME);
+      return action(rawArgs);
+    });
 
   for (const name of CORE_COMMANDS) {
     register(name, (rawArgs) => runCoreCliAction(name, rawArgs));
@@ -775,7 +811,7 @@ function buildProgram(
     });
   }
 
-  register('upgrade', async (rawArgs) => {
+  registerWithFolder('upgrade', async (rawArgs) => {
     const lifecycle = await import('./commands/lifecycle.js');
     const lifecycleArgs = parseLifecycleArgs(rawArgs);
     lifecycle.validateLifecyclePorts(
@@ -783,6 +819,11 @@ function buildProgram(
       lifecycleArgs.uiPort,
     );
     await lifecycle.upgrade({
+      // An installed Station knows its own folder, and asks about that one.
+      askAbout: (home) => askAbout('upgrade', rawArgs, home),
+      ...(lifecycleArgs.homeSource.startsWith('--')
+        ? { namedHome: lifecycleArgs.baseDir }
+        : {}),
       ignoreUnknownServiceState: rawArgs.includes('--ignore-service-state'),
       baseDir: lifecycleArgs.baseDir,
       serverPort: lifecycleArgs.serverPort,
@@ -831,9 +872,11 @@ function buildProgram(
     const { runTargetCommand } = await import('./commands/target-command.js');
     await runTargetCommand(rawArgs);
   });
-  register('open', async (rawArgs) => {
+  registerWithFolder('open', async (rawArgs) => {
     const { runOpenCommand } = await import('./commands/local-browser.js');
-    await runOpenCommand(rawArgs);
+    await runOpenCommand(rawArgs, {
+      askAbout: (home) => askAbout('open', rawArgs, home),
+    });
   });
   register('triage', async (rawArgs) => {
     const triageMod = await import('./commands/triage.js');
@@ -850,7 +893,8 @@ function buildProgram(
       sourceRevision: dependencies.sourceRevision,
     });
   });
-  register('dev', async (rawArgs) => {
+  registerWithFolder('dev', async (rawArgs) => {
+    // It works in a folder of its own, and asks about that one itself.
     const { runDevCommand } = await import('./commands/dev-command.js');
     await runDevCommand(rawArgs);
   });
@@ -1089,7 +1133,7 @@ function buildProgram(
     }
   });
 
-  register('start', async (args) => {
+  registerWithFolder('start', async (args) => {
     // Before `--clean` can wipe the home.
     refuseStrandsRuntimeEnvironment(process.env);
     const lifecycle = await import('./commands/lifecycle.js');
@@ -1099,6 +1143,7 @@ function buildProgram(
       lifecycleArgs.uiPort,
       lifecycleArgs.consentPort,
     );
+    askAboutParsed('start', args, lifecycleArgs);
     if (args.includes('--clean')) {
       await lifecycle.clean({
         actionLabel: 'start --clean',
@@ -1120,7 +1165,7 @@ function buildProgram(
       build: lifecycleArgs.buildFlag,
       watch: lifecycleArgs.watch,
       force: lifecycleArgs.force,
-      allowSharedHome: lifecycleArgs.allowSharedHome,
+      chooseFreePorts: lifecycleArgs.chooseFreePorts,
       intent: lifecycleArgs.stopIntent,
       rotateLogOnRestart: lifecycleArgs.rotateLogOnRestart,
       baseDir: lifecycleArgs.baseDir,
@@ -1135,14 +1180,16 @@ function buildProgram(
     });
   });
 
-  register('service', async (args) => {
+  registerWithFolder('service', async (args) => {
     if (args.includes('--temp-home')) {
       throw new Error('--temp-home cannot be used with service commands');
     }
+    if (args.length > 0) assertServiceAction(args[0]);
     const { validateLifecyclePorts, runServiceCommand } =
       await loadServiceCommands();
     const lifecycleArgs = parseLifecycleArgs(args.slice(1));
     validateLifecyclePorts(lifecycleArgs.serverPort, lifecycleArgs.uiPort);
+    askAboutParsed('service', args, lifecycleArgs);
     // No action + a TTY: present the interactive menu. Otherwise (an action, or
     // no TTY) fall through to the ordinary command, whose usage error is the
     // deterministic non-TTY fallback.
@@ -1166,8 +1213,9 @@ function buildProgram(
     }
   });
 
-  register('setup', async (args) => {
+  registerWithFolder('setup', async (args) => {
     if (args[0] === 'import') {
+      askAbout('setup', args, PROJECT_HOME);
       const { runSetupImportCommand } = await import(
         './commands/setup-import.js'
       );
@@ -1176,6 +1224,7 @@ function buildProgram(
     }
     const { runSetupCommand } = await import('./commands/setup-command.js');
     await runSetupCommand(args, {
+      askAbout: (home) => askAbout('setup', args, home ?? PROJECT_HOME),
       installLocalService: async (serviceArgs) => {
         assertCommandAvailable('service', ['install', ...serviceArgs]);
         const { validateLifecyclePorts, runServiceCommand } =
@@ -1200,12 +1249,13 @@ function buildProgram(
     });
   });
 
-  register('build', async (args) => {
+  registerWithFolder('build', async (args) => {
     const { buildApplication, validateLifecyclePorts } = await import(
       './commands/lifecycle.js'
     );
     const lifecycleArgs = parseLifecycleArgs(args);
     validateLifecyclePorts(lifecycleArgs.serverPort, lifecycleArgs.uiPort);
+    askAboutParsed('build', args, lifecycleArgs);
     await buildApplication({
       baseDir: lifecycleArgs.baseDir,
       instanceName: lifecycleArgs.instanceName,
@@ -1214,21 +1264,24 @@ function buildProgram(
     });
   });
 
-  register('stop', async (args) => {
+  registerWithFolder('stop', async (args) => {
     const { stop } = await import('./commands/lifecycle.js');
     const lifecycleArgs = parseLifecycleArgs(args);
+    askAboutParsed('stop', args, lifecycleArgs);
     stop({
-      ...lifecycleSelector(args),
+      ...lifecycleSelector(args, lifecycleArgs),
       ...(lifecycleArgs.stopIntent ? { intent: lifecycleArgs.stopIntent } : {}),
     });
   });
 
-  register('restart', async (args) => {
+  registerWithFolder('restart', async (args) => {
     const { restart } = await import('./commands/lifecycle.js');
-    await restart(lifecycleSelector(args));
+    const lifecycleArgs = parseLifecycleArgs(args);
+    askAboutParsed('restart', args, lifecycleArgs);
+    await restart(lifecycleSelector(args, lifecycleArgs));
   });
 
-  register('supervisor', async (args) => {
+  registerWithFolder('supervisor', async (args) => {
     const [action, ...rest] = args;
     if (action !== 'status') {
       failUnknownCommand(
@@ -1243,18 +1296,21 @@ function buildProgram(
       return;
     }
     const { supervisorStatus } = await import('./commands/lifecycle.js');
+    const lifecycleArgs = parseLifecycleArgs(rest);
+    askAboutParsed('supervisor', args, lifecycleArgs);
     supervisorStatus({
-      ...lifecycleSelector(rest),
+      ...lifecycleSelector(rest, lifecycleArgs),
       json: rest.includes('--json'),
     });
   });
 
-  register('fresh', async (args) => {
+  registerWithFolder('fresh', async (args) => {
     const { clean, validateLifecyclePorts } = await import(
       './commands/lifecycle.js'
     );
     const lifecycleArgs = parseLifecycleArgs(args);
     validateLifecyclePorts(lifecycleArgs.serverPort, lifecycleArgs.uiPort);
+    askAboutParsed('fresh', args, lifecycleArgs);
     await clean({
       actionLabel: 'fresh',
       allowDefaultHomeClean: lifecycleArgs.allowDefaultHomeClean,
@@ -1267,12 +1323,13 @@ function buildProgram(
     });
   });
 
-  register('cloud', async (args) => {
+  registerWithFolder('cloud', async (args) => {
+    // Only looks at the folder it is given: nothing is asked or changed.
     const { runCloudCommand } = await import('./commands/cloud.js');
     await runCloudCommand(args);
   });
 
-  register('home', async (args) => {
+  registerWithFolder('home', async (args) => {
     const lifecycle = await import('./commands/lifecycle.js');
     const [homeAction, ...homeArgs] = args;
     if (homeAction === 'recovery-plan') {
@@ -1326,6 +1383,7 @@ function buildProgram(
       lifecycleArgs.serverPort,
       lifecycleArgs.uiPort,
     );
+    askAboutParsed('home', args, lifecycleArgs);
     const homeOptions = {
       homeSource: lifecycleArgs.homeSource,
       instanceName: lifecycleArgs.instanceName,
@@ -1389,10 +1447,15 @@ function buildProgram(
             createdAt: result.manifest.createdAt,
             fileCount: result.manifest.files.length,
             homeSchemaVersion: result.manifest.homeSchemaVersion,
+            projectsOutside: result.projectsOutside,
             totalBytes: result.manifest.totalBytes,
           }),
         );
-      else console.log(`✓ Backed up Station home to ${result.backupDir}`);
+      else {
+        console.log(`✓ Backed up Station home to ${result.backupDir}`);
+        const outside = describeProjectsOutsideHome(result.projectsOutside);
+        if (outside) console.log(outside);
+      }
       return;
     }
     if (homeAction === 'restore') {
@@ -1793,6 +1856,11 @@ export function reportCliError(error: unknown): void {
         conversationId: operation.conversationId,
       }),
     );
+    return;
+  }
+  // Somebody pressed Ctrl+C: that is no error, and it is reported as a stop.
+  if (error instanceof Error && error.name === 'StartInterruptedError') {
+    console.error(error.message);
     return;
   }
   console.error('Error:', describeCliError(error));

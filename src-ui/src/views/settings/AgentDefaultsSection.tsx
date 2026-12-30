@@ -11,15 +11,17 @@ import {
   useModelConnectionsQuery,
 } from '@kontourai/station-sdk';
 import type { ReactNode } from 'react';
+import { Button } from '../../components/Button';
+import { InlineLink } from '../../components/InlineLink';
 import { CloseGlyph } from '../../components/icons/Glyph';
 import { ModelSelector } from '../../components/ModelSelector';
 import { ProvenanceBadge } from '../../components/ProvenanceBadge';
-import { useNavigation } from '../../contexts/NavigationContext';
 import type { AppConfig } from '../../types';
 import {
   preferredChatRuntime,
   runtimeCatalogVisibleModels,
 } from '../../utils/execution';
+import { connectionMayStart } from '../../utils/readiness-wait';
 import {
   isManagedLock,
   ManagedFieldset,
@@ -41,9 +43,7 @@ function ProjectModelDefaults({
   const connections = useModelConnectionsQuery();
   const available = (connections.data ?? []).filter(
     (connection) =>
-      connection.kind === 'model' &&
-      connection.enabled &&
-      connection.status === 'ready',
+      connection.kind === 'model' && connectionMayStart(connection),
   );
   const provider = projectOverride.values.defaultLLMProvider;
   const providerId = typeof provider === 'string' ? provider : '';
@@ -135,6 +135,7 @@ export function AgentDefaultsSection({
   onRegionChange,
   projectOverride,
   projectReadReady = true,
+  first,
   children,
 }: {
   config: AppConfig;
@@ -160,8 +161,9 @@ export function AgentDefaultsSection({
    * this card, after the four fields with bespoke controls.
    */
   children?: ReactNode;
+  /** Rows above the model and prompt editors. */
+  first?: ReactNode;
 }) {
-  const { navigate } = useNavigation();
   const { data: agentConnections = [] } = useEngineConnectionsQuery() as {
     data?: AgentConnectionView[];
   };
@@ -185,6 +187,7 @@ export function AgentDefaultsSection({
 
   return (
     <SettingsSection icon="▾" title="Agent runs" id="section-agent-runs">
+      {first}
       <div className="agent-defaults__panel">
         <div
           className="settings__field"
@@ -231,13 +234,9 @@ export function AgentDefaultsSection({
               </span>
               <span className="settings__field-hint">
                 Projects and agents can choose their own model.{' '}
-                <button
-                  type="button"
-                  className="button button--link"
-                  onClick={() => navigate('/agents')}
-                >
+                <InlineLink className="agent-defaults__link" to="/agents">
                   Open Agents
-                </button>
+                </InlineLink>
               </span>
             </>
           )}
@@ -272,13 +271,9 @@ export function AgentDefaultsSection({
             </span>
             <span className="settings__field-hint">
               Agents can choose their own region.{' '}
-              <button
-                type="button"
-                className="button button--link"
-                onClick={() => navigate('/agents')}
-              >
+              <InlineLink className="agent-defaults__link" to="/agents">
                 Open Agents
-              </button>
+              </InlineLink>
             </span>
           </div>
         ) : null}
@@ -295,11 +290,12 @@ export function AgentDefaultsSection({
           <ManagedFieldset provenance={systemPromptProvenance}>
             <textarea
               id="systemPrompt"
+              aria-describedby="systemPrompt-help"
               value={config.systemPrompt || ''}
               onChange={(event) =>
                 onChange({ ...config, systemPrompt: event.target.value })
               }
-              placeholder="Instructions for prompts built by Station…"
+              placeholder="Leave empty to add nothing."
               rows={6}
             />
           </ManagedFieldset>
@@ -315,11 +311,12 @@ export function AgentDefaultsSection({
               {validationErrors.systemPrompt}
             </span>
           )}
-          <span className="settings__field-hint">
+          <span className="settings__field-hint" id="systemPrompt-help">
             {
               APP_SETTINGS_REGISTRY.find(({ key }) => key === 'systemPrompt')
                 ?.help
-            }
+            }{' '}
+            Claude Code, Codex and other engines use their own.
           </span>
         </div>
 
@@ -410,9 +407,8 @@ export function AgentDefaultsSection({
                       title='JSON date/time options, e.g. {"timeZone":"UTC"}. Leave empty to use the Station host locale.'
                     />
                   )}
-                  <button
-                    type="button"
-                    className="settings__var-remove"
+                  <Button
+                    variant="danger"
                     aria-label={`Remove template variable ${index + 1}: ${variable.key || 'unnamed'}`}
                     onClick={() => {
                       const updated = (config.templateVariables || []).filter(
@@ -422,12 +418,11 @@ export function AgentDefaultsSection({
                     }}
                   >
                     <CloseGlyph />
-                  </button>
+                  </Button>
                 </div>
               ))}
-              <button
-                type="button"
-                className="settings__var-add"
+              <Button
+                variant="secondary"
                 onClick={() =>
                   onChange({
                     ...config,
@@ -439,7 +434,7 @@ export function AgentDefaultsSection({
                 }
               >
                 + Add Variable
-              </button>
+              </Button>
               {validationErrors.templateVars && (
                 <span className="settings__field-error">
                   {validationErrors.templateVars}

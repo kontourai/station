@@ -627,14 +627,37 @@ for (const width of [1280, 390]) {
         page.getByRole('heading', { level: 1, name: 'Morning desk' }),
       ).toHaveCount(1);
       const toolbar = page.locator('.personal-board__toolbar');
-      for (const button of await toolbar.getByRole('button').all()) {
-        const box = await button.boundingBox();
-        expect(box).not.toBeNull();
+      const touch = await page.evaluate(
+        () => matchMedia('(pointer: coarse)').matches,
+      );
+      const actions = ['Refresh Board', 'Build with chat', 'Edit Board'];
+      await expect(toolbar.getByRole('button')).toHaveCount(actions.length);
+      for (const name of actions) {
+        const button = toolbar.getByRole('button', { name, exact: true });
+        // PageFrame draws the two labelled actions at 32px on a desktop.
+        // ActionRow extends their hit area to 44px even with a mouse.
+        const minHeight =
+          width === 390 || touch || name === 'Refresh Board' ? 44 : 32;
         await expect
           .poll(async () => (await button.boundingBox())?.height ?? 0)
-          .toBeGreaterThanOrEqual(44);
-        expect(box!.x).toBeGreaterThanOrEqual(0);
-        expect(box!.x + box!.width).toBeLessThanOrEqual(width);
+          .toBeGreaterThanOrEqual(minHeight);
+        const box = (await button.boundingBox())!;
+        expect(box.x).toBeGreaterThanOrEqual(0);
+        expect(box.x + box.width).toBeLessThanOrEqual(width);
+        expect(box.width).toBeGreaterThanOrEqual(44);
+        const edgesHit = await button.evaluate((node) => {
+          const rect = node.getBoundingClientRect();
+          const x = rect.left + rect.width / 2;
+          const y = rect.top + rect.height / 2;
+          const edge = (44 - 1) / 2;
+          return [-edge, edge].every((offset) =>
+            node.contains(document.elementFromPoint(x, y + offset)),
+          );
+        });
+        expect(
+          edgesHit,
+          `${name} owns the top and bottom of its 44px target`,
+        ).toBe(true);
       }
       const cards = await page
         .locator('.personal-board__card')

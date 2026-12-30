@@ -54,6 +54,7 @@ import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { gitCommand } from '@kontourai/station-shared/git';
 import { splitShellCommandChains } from './shell-command-chains.js';
 
 /** Agent-instruction file names, at any depth. */
@@ -202,7 +203,9 @@ function gitConfigEnvironment(): NodeJS.ProcessEnv {
 }
 
 type GitConfigAnswer =
-  { kind: 'set'; value: string } | { kind: 'unset' } | { kind: 'unavailable' };
+  | { kind: 'set'; value: string }
+  | { kind: 'unset' }
+  | { kind: 'unavailable' };
 
 /**
  * Asks git for the effective `core.hooksPath` of a worktree, with `~`
@@ -213,7 +216,7 @@ type GitConfigAnswer =
  */
 function gitHooksPath(worktree: string): GitConfigAnswer {
   const result = spawnSync(
-    'git',
+    gitCommand(),
     ['-C', worktree, 'config', '--type=path', '--get', 'core.hooksPath'],
     {
       encoding: 'utf8',
@@ -234,11 +237,11 @@ function gitHooksPath(worktree: string): GitConfigAnswer {
   return result.status === 1 ? { kind: 'unset' } : { kind: 'unavailable' };
 }
 
-/** Whether git can be asked at all; checked once. */
-let gitPresent: boolean | undefined;
+/** Whether git can be asked at all; asked again until it was found once. */
+let gitPresent = false;
 function gitAvailable(): boolean {
-  if (gitPresent === undefined) {
-    const probe = spawnSync('git', ['--version'], {
+  if (!gitPresent) {
+    const probe = spawnSync(gitCommand(), ['--version'], {
       env: gitConfigEnvironment(),
       shell: false,
       stdio: 'ignore',
@@ -252,7 +255,7 @@ function gitAvailable(): boolean {
 
 /** For tests: forget whether git was found. */
 export function resetGitAvailabilityForTests(): void {
-  gitPresent = undefined;
+  gitPresent = false;
 }
 
 /** A worktree's root, its git directory and its common git directory. */
@@ -511,7 +514,8 @@ export function isPersistenceRelevantTool(toolName: string): boolean {
 }
 
 export type UntrustedPersistenceVerdict =
-  { kind: 'write'; target: string } | { kind: 'shell'; target: string };
+  | { kind: 'write'; target: string }
+  | { kind: 'shell'; target: string };
 
 /**
  * Whether a tool call reaches a protected location. `toolName` must be the

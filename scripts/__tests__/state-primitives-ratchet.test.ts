@@ -487,6 +487,18 @@ describe('state-primitives-ratchet', () => {
   });
 
   describe('fileRendersUnguardedEmpty (SHELL-09 — the general form)', () => {
+    it('handles a long chain of conditions even when the final element is a near miss', () => {
+      const chain =
+        '{data?.length === 0 && ' + '!isFetching && '.repeat(20_000);
+      expect(fileRendersUnguardedEmpty(chain + '(\n <Empty />)}')).toBe(false);
+      expect(
+        fileRendersUnguardedEmpty(chain + '<EmptyState />}\n<Empty />'),
+      ).toBe(true);
+      expect(fileRendersUnguardedEmpty(chain + '!hidden <Empty /> }')).toBe(
+        true,
+      );
+    });
+
     it('flags an Empty rendered by a file that reads a query and shows no wait', () => {
       expect(
         fileRendersUnguardedEmpty(
@@ -525,6 +537,60 @@ describe('state-primitives-ratchet', () => {
             '<button disabled={saveMutation.isPending} />\n<Empty label="x" />',
         ),
       ).toBe(false);
+    });
+
+    // Kept worktrees: most Projects have none, so the view shows nothing while
+    // it asks. `undefined === 0` is false, so this can't say "none" too early.
+    it.each([
+      [
+        "a query's own data",
+        'const { data, isFetching } = useThingsQuery();\n' +
+          '{data?.kept.length === 0 && <Empty label="None" />}',
+      ],
+      [
+        'the query itself, with a further condition',
+        '{things.data?.length === 0 && !things.isFetching && (\n' +
+          '  <Empty label="None" />\n)}',
+      ],
+    ])('clears an Empty that waits for the answer: %s', (_what, content) => {
+      expect(fileRendersUnguardedEmpty(content)).toBe(false);
+      expect(
+        scanUnguardedEmptyFile('a.tsx', `function A() {\n${content}\n}`),
+      ).toEqual([]);
+    });
+
+    it.each([
+      [
+        'a default is empty before the answer',
+        'const { data = [], isFetching } = useThingsQuery();\n' +
+          '{data?.length === 0 && <Empty label="None" />}',
+      ],
+      [
+        'so is a fallback',
+        'const { isPending } = things;\nconst data = things.data ?? [];\n' +
+          '{data?.length === 0 && <Empty label="None" />}',
+      ],
+      [
+        'no data at all is not an answer',
+        'const { data, isPending } = useThingsQuery();\n' +
+          '{!data?.length && <Empty label="None" />}',
+      ],
+      [
+        'another condition opens it as well',
+        'const { data, isFetching } = useThingsQuery();\n' +
+          '{data?.length === 0 || isFetching && <Empty label="None" />}',
+      ],
+      [
+        'one gated Empty does not vouch for the next',
+        'const { data, isFetching } = useThingsQuery();\n' +
+          '{data?.length === 0 && <Empty label="None" />}\n' +
+          '<Empty label="None" />',
+      ],
+    ])('still flags an Empty that can come too early: %s', (_what, content) => {
+      expect(fileRendersUnguardedEmpty(content)).toBe(true);
+      expect(
+        scanUnguardedEmptyFile('a.tsx', `function A() {\n${content}\n}`),
+      ).toHaveLength(1);
     });
 
     // Review M1: the file-level form let any skeleton anywhere in a file

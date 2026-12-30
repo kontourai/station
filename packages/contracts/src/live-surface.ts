@@ -197,7 +197,10 @@ export const LIVE_SURFACE_DEVICE_BUTTONS: readonly LiveSurfaceDeviceButton[] = [
  * must turn a frame to show it upright, which is `LiveSurfaceFrameHeader.rotation`.
  */
 export type LiveSurfaceOrientation =
-  'portrait' | 'landscape-left' | 'portrait-upside-down' | 'landscape-right';
+  | 'portrait'
+  | 'landscape-left'
+  | 'portrait-upside-down'
+  | 'landscape-right';
 
 export const LIVE_SURFACE_ORIENTATIONS: readonly LiveSurfaceOrientation[] = [
   'portrait',
@@ -271,6 +274,12 @@ export const LIVE_SURFACE_STREAM_PARAM_BOUNDS = {
 /** What a viewer gets when it asks for nothing in particular. */
 export const LIVE_SURFACE_DEFAULT_STREAM_PARAMS: Readonly<LiveSurfaceStreamParams> =
   Object.freeze({ maxFps: 10, quality: 70, maxWidth: 1280, maxHeight: 1280 });
+
+/**
+ * A viewer on a metered or data-saving connection asks for this quality. One
+ * that asks for no more gets no sharp still of a page at rest either.
+ */
+export const LIVE_SURFACE_SAVING_QUALITY = 50;
 
 /**
  * One input POST must fit in a single relay chunk (16 KB) so remote input
@@ -955,7 +964,9 @@ export interface LiveSurfaceStreamState {
 }
 
 export type LiveSurfaceInputChannelState =
-  'connected' | 'reconnecting' | 'down';
+  | 'connected'
+  | 'reconnecting'
+  | 'down';
 export type LiveSurfaceVideoMode = 'live' | 'snapshot-poll';
 /**
  * - `decoder-unavailable`: the stream needs a local decoder (Android's H.264)
@@ -963,7 +974,8 @@ export type LiveSurfaceVideoMode = 'live' | 'snapshot-poll';
  * - `decoder-failed`: the decoder was found but could not keep running.
  */
 export type LiveSurfaceVideoDegradedReason =
-  'decoder-unavailable' | 'decoder-failed';
+  | 'decoder-unavailable'
+  | 'decoder-failed';
 
 /** The producer-owned part of a stream state record (see above). */
 export interface LiveSurfaceProducerStatus {

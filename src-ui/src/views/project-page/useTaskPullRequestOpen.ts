@@ -1,3 +1,4 @@
+import { pullRequestWording } from '@kontourai/station-contracts/conversation-pull-request-links';
 import type { TaskPullRequestFact } from '@kontourai/station-contracts/task-lane';
 import { toastStore } from '../../contexts/ToastContext';
 import { useOpenPullRequestInRegion } from '../../contexts/useOpenInRegion';
@@ -5,7 +6,9 @@ import { useOpenPullRequestInRegion } from '../../contexts/useOpenInRegion';
 export function useTaskPullRequestOpen(projectId?: string) {
   const openInRegion = useOpenPullRequestInRegion();
   return (
-    pullRequest: Pick<TaskPullRequestFact, 'host' | 'repository' | 'ref'>,
+    // A Task's history doesn't keep the provider.
+    pullRequest: Pick<TaskPullRequestFact, 'host' | 'repository' | 'ref'> &
+      Partial<Pick<TaskPullRequestFact, 'provider'>>,
     url?: string,
   ) => {
     const opened = openInRegion?.(
@@ -20,6 +23,11 @@ export function useTaskPullRequestOpen(projectId?: string) {
     if (opened?.ok) return;
     if (url && URL.canParse(url) && new URL(url).protocol === 'https:')
       window.open(url, '_blank', 'noopener,noreferrer');
-    else toastStore.show('This pull request can’t be opened here.');
+    // A GitLab merge request is named as one (#4834).
+    else
+      toastStore.show(
+        `This ${pullRequestWording({ provider: '', ...pullRequest }).noun} can’t be opened here.`,
+        { tone: 'warning' },
+      );
   };
 }

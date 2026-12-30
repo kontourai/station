@@ -5,15 +5,16 @@ import {
   type CanonicalModelIdentityReference,
   describeConnectionInventoryFailures,
 } from '@kontourai/station-contracts/model-inventory';
-import type {
-  AgentConnectionView,
-  ConnectionConfig,
-  ConnectionPreSaveCheck,
-  ConnectionReadinessEvidence,
-  ModelConnectionConfig,
-  ModelOption,
-  ProviderApiFormat,
-  ProviderFormatAnswer,
+import {
+  type AgentConnectionView,
+  type ConnectionConfig,
+  type ConnectionPreSaveCheck,
+  type ConnectionReadinessEvidence,
+  engineAsksForSignIn,
+  type ModelConnectionConfig,
+  type ModelOption,
+  type ProviderApiFormat,
+  type ProviderFormatAnswer,
 } from '@kontourai/station-contracts/tool';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { _getApiBase } from '../api';
@@ -149,6 +150,16 @@ export function useConnectionsQuery(config?: QueryConfig<ConnectionConfig[]>) {
   );
 }
 
+/**
+ * `agents:changed` says when an engine or provider has answered. One that
+ * answers before this page listens is found by looking again; each is asked for
+ * twelve seconds at most, so this ends by itself.
+ */
+const recheckWhileAsked = (
+  rows: readonly Pick<ConnectionConfig, 'readiness'>[] | undefined,
+): number | false =>
+  rows?.some(({ readiness }) => readiness === 'checking') ? 5_000 : false;
+
 export function useModelConnectionsQuery(
   config?: QueryConfig<ModelConnectionConfig[]>,
 ) {
@@ -166,7 +177,10 @@ export function useModelConnectionsQuery(
         'model',
       );
     },
-    config,
+    {
+      ...config,
+      refetchIntervalForData: recheckWhileAsked,
+    },
   );
 }
 
@@ -395,6 +409,7 @@ export function useModelPickerCatalogQuery(
           (capability) => typeof capability === 'string',
         ),
         status: connection.status,
+        ...(connection.readiness ? { readiness: connection.readiness } : {}),
         prerequisites: [],
         config: safeConfig(connection),
       });
@@ -406,6 +421,13 @@ export function useModelPickerCatalogQuery(
             ...baseProjection(connection),
             id: connection.id,
             kind: 'agent' as const,
+            config: {
+              ...safeConfig(connection),
+              ...(engineAsksForSignIn(connection) &&
+              connection.config.signInRefused !== true
+                ? { signInNeeded: true }
+                : {}),
+            },
             setup: {
               state: connection.setup.state,
               detected: connection.setup.detected,
@@ -462,7 +484,14 @@ export function useModelPickerCatalogQuery(
         excluded,
       };
     },
-    config,
+    {
+      ...config,
+      refetchIntervalForData: (catalog) =>
+        recheckWhileAsked([
+          ...(catalog?.agentConnections ?? []),
+          ...(catalog?.modelConnections ?? []),
+        ]),
+    },
   );
 }
 
@@ -483,7 +512,10 @@ export function useEngineConnectionsQuery(
         'engine',
       );
     },
-    config,
+    {
+      ...config,
+      refetchIntervalForData: recheckWhileAsked,
+    },
   );
 }
 
@@ -667,12 +699,7 @@ export function useSaveModelConnectionMutation(
       return result.data as ModelConnectionConfig;
     },
     onSuccess: (data, variables) => {
-      queryClient.invalidateQueries({ queryKey: ['connections'] });
-      queryClient.invalidateQueries({ queryKey: ['connections', 'models'] });
-      queryClient.invalidateQueries({ queryKey: ['connections', 'runtimes'] });
-      queryClient.invalidateQueries({
-        queryKey: ['connections', 'model-inventory'],
-      });
+      invalidateModelLists(queryClient);
       queryClient.invalidateQueries({ queryKey: ['connections', data.id] });
       options?.onSuccess?.(data, variables);
     },
@@ -741,16 +768,25 @@ function deleteWasRefused(error: unknown): boolean {
   return error instanceof StationHttpError && error.persisted === false;
 }
 
+/** The lists that depend on which model connections there are, and work. */
+function invalidateModelLists(queryClient: ReturnType<typeof useQueryClient>) {
+  for (const queryKey of [
+    ['connections'],
+    ['connections', 'models'],
+    ['connections', 'runtimes'],
+    ['connections', 'model-inventory'],
+    // Bedrock's own two lists.
+    ['model-catalog'],
+    ['modelCapabilities'],
+  ])
+    queryClient.invalidateQueries({ queryKey });
+}
+
 function invalidateAfterModelDelete(
   queryClient: ReturnType<typeof useQueryClient>,
   id: string,
 ) {
-  queryClient.invalidateQueries({ queryKey: ['connections'] });
-  queryClient.invalidateQueries({ queryKey: ['connections', 'models'] });
-  queryClient.invalidateQueries({ queryKey: ['connections', 'runtimes'] });
-  queryClient.invalidateQueries({
-    queryKey: ['connections', 'model-inventory'],
-  });
+  invalidateModelLists(queryClient);
   queryClient.removeQueries({ queryKey: ['connections', id] });
 }
 
@@ -844,12 +880,7 @@ export function useTestModelConnectionMutation(
       return result.data as ConnectionTestResult;
     },
     onSuccess: (data, id) => {
-      queryClient.invalidateQueries({ queryKey: ['connections'] });
-      queryClient.invalidateQueries({ queryKey: ['connections', 'models'] });
-      queryClient.invalidateQueries({ queryKey: ['connections', 'runtimes'] });
-      queryClient.invalidateQueries({
-        queryKey: ['connections', 'model-inventory'],
-      });
+      invalidateModelLists(queryClient);
       queryClient.invalidateQueries({ queryKey: ['connections', id] });
       options?.onSuccess?.(data, id);
     },
@@ -1221,7 +1252,9 @@ export interface AppHomeProfileStatus {
 
 /** The engine's verified sign-in state for one enrolled credential profile. */
 export type EnrolmentAuthState =
-  'authenticated' | 'unauthenticated' | 'unknown';
+  | 'authenticated'
+  | 'unauthenticated'
+  | 'unknown';
 
 /** The interactive command the user may run to enrol a credential profile. */
 export interface EnrolmentCommand {

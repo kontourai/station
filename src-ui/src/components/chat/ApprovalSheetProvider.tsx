@@ -48,7 +48,12 @@ import { type ToolApprovalOutcome, ToolCallDisplay } from './ToolCallDisplay';
 import './ApprovalReviewActions.css';
 
 type SheetAction =
-  'once' | 'trust' | 'trust-server' | 'trust-rule' | 'trust-all' | 'deny';
+  | 'once'
+  | 'trust'
+  | 'trust-server'
+  | 'trust-rule'
+  | 'trust-all'
+  | 'deny';
 
 const MAX_REMEMBERED = 256;
 const remember = (set: Set<string>, key: string) => {
@@ -505,6 +510,7 @@ export function ApprovalSheetProvider({
             <LazyBoundary
               key={key}
               load={loadInputRequest}
+              surface={{ id: 'request', label: 'this request' }}
               pending={null}
               componentProps={{ request, withinReview: mobile }}
             />
@@ -518,7 +524,7 @@ export function ApprovalSheetProvider({
                 {question && description?.agent
                   ? `${description.agent} also asked a question`
                   : question
-                    ? 'Question'
+                    ? attentionWord('answer')
                     : 'Request'}
                 {title && ` · ${title}`}
                 {' · '}

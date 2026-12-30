@@ -191,6 +191,20 @@ export const lostAppFiles = (
   ),
 ];
 
+/** One of Station's own files that the page asked for and never got. */
+export interface LostOwnFile {
+  path: string;
+  /** Chromium's error, or `HTTP <status>`. */
+  error: string;
+}
+
+/** Scripts, styles and fonts this Station serves; never an API answer. */
+const OWN_FILE = /^\/(?!api\/).+\.(?:m?js|css|woff2?|ttf|otf)$/;
+
+/** `HeaderBreadcrumb-<hash>.js (net::ERR_ABORTED)`, for a note or a finding. */
+export const describeLostFile = ({ path, error }: LostOwnFile) =>
+  `${withoutAssetHash(path).replace(APP_ASSET_PATH, '')} (${error})`;
+
 /**
  * A failed screen's reason for the capture log, one line. A screen that showed
  * an error surface while an app chunk request of the live document failed reads
@@ -259,7 +273,8 @@ type RequestLike = {
  */
 export function createFailedRequestLog(
   origin: string,
-  documents: Pick<DocumentTracker, 'classify'>,
+  documents: Pick<DocumentTracker, 'classify'> &
+    Partial<Pick<DocumentTracker, 'documentOf' | 'showing'>>,
   now: () => number = Date.now,
 ) {
   // Scripts are kept apart so navigation teardown cannot crowd out the one
@@ -268,8 +283,54 @@ export function createFailedRequestLog(
   let others: FailedRequestRecord[] = [];
   let omitted = 0;
   const pageOrigin = new URL(origin).origin;
+  // Station's own files by document: a healthy page also cancels a preload and
+  // then gets the same file, so only one that never arrived is lost.
+  let missed: Array<LostOwnFile & { document: number }> = [];
+  let arrived = new Set<string>();
+  const refused = new WeakSet<object>();
+  const ownFile = (request: RequestLike) => {
+    const document = documents.documentOf?.(request) ?? null;
+    if (document === null) return null;
+    try {
+      const url = new URL(request.url());
+      return url.origin === pageOrigin && OWN_FILE.test(url.pathname)
+        ? { path: url.pathname, document }
+        : null;
+    } catch {
+      return null;
+    }
+  };
+  const miss = (request: RequestLike, error: string) => {
+    const file = ownFile(request);
+    if (file) missed.push({ ...file, error: bounded(error) });
+  };
   return {
+    /** An answer; one with an error status is a file that did not load. */
+    responded(request: RequestLike, status: number) {
+      if (status < 400) return;
+      refused.add(request);
+      miss(request, `HTTP ${status}`);
+    },
+    finished(request: RequestLike) {
+      if (refused.has(request)) return;
+      const file = ownFile(request);
+      if (file) arrived.add(`${file.document} ${file.path}`);
+    },
+    /** Files the showing document asked for and never got, each once. */
+    lostOwnFiles(): LostOwnFile[] {
+      const lost = new Map<string, LostOwnFile>();
+      for (const { path, error, document } of missed)
+        if (
+          document === documents.showing?.() &&
+          !arrived.has(`${document} ${path}`)
+        )
+          lost.set(path, { path, error });
+      return [...lost.values()].sort((a, b) => a.path.localeCompare(b.path));
+    },
     failed(request: RequestLike) {
+      // Torn down by a navigation: not missed by the page that shows.
+      if (documents.classify(request) === 'current')
+        miss(request, request.failure()?.errorText ?? 'unknown');
       let path: string;
       let appAsset = false;
       try {
@@ -299,6 +360,8 @@ export function createFailedRequestLog(
       scripts = [];
       others = [];
       omitted = 0;
+      missed = [];
+      arrived = new Set();
     },
     snapshot() {
       return {

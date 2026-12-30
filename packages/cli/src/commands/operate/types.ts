@@ -227,7 +227,10 @@ export interface OperateBoardRow {
 }
 
 export type OperateConnectionStatus =
-  'connecting' | 'connected' | 'disconnected' | 'error';
+  | 'connecting'
+  | 'connected'
+  | 'disconnected'
+  | 'error';
 
 /**
  * Per-session slice of `OperateState`. `events` is the capped raw-event

@@ -1,4 +1,9 @@
 import type { ManagedAvailabilityDiagnosis } from '../../runtime/plugins/runtime-provider-resolution.js';
+import {
+  remainingStartMs,
+  START_REMAINING_HEADER,
+  startDeadline,
+} from '../../services/execution-target/start-deadline.js';
 /** Registry-backed enriched Agent catalog routes. */
 
 import {
@@ -14,6 +19,7 @@ import {
 } from '@kontourai/station-contracts/agent-identity';
 import { engineDisplayLabel } from '@kontourai/station-contracts/engine-display';
 import type { EnrichedAgentProjection } from '@kontourai/station-contracts/enriched-agent';
+import { READ_FOR_START_HEADER } from '@kontourai/station-contracts/execution-target';
 import {
   MODEL_PROVIDER_AMBIGUOUS_CODE,
   MODEL_PROVIDER_AMBIGUOUS_SENTENCE,
@@ -53,6 +59,8 @@ export interface RuntimeConnectionSummary {
   name: string;
   description?: string;
   status: string;
+  /** Set: `status` says nothing, the engine has not answered yet. */
+  readiness?: EnrichedAgentProjection['readiness'];
   enabled: boolean;
   defaultModel?: string;
   engineId?: EngineId;
@@ -110,14 +118,15 @@ type UnavailableFix = NonNullable<EnrichedAgentProjection['unavailableFix']>;
  */
 function evidenceSummaryNamesFailure(evidence: {
   level?: ConnectionEvidenceLevel;
-  smoke?: Pick<ConnectionSmokeEvidence, 'status' | 'freshness'>;
+  smoke?: Pick<ConnectionSmokeEvidence, 'status' | 'freshness' | 'reasonCode'>;
   check?: Pick<ConnectionCheckEvidence, 'status'> | null;
 }): boolean {
   if (
     evidence.smoke?.status === 'failed' &&
     evidence.smoke.freshness === 'fresh'
   ) {
-    return true;
+    // It answered, if not as asked: that refuses nobody a chat.
+    return evidence.smoke.reasonCode !== 'unexpected-response';
   }
   const spoken = evidence.level === 'smoke-passed' ? null : evidence.check;
   return (
@@ -134,6 +143,7 @@ export function runtimeConnectionSummary(connection: {
   enabled: boolean;
   status: string;
   config: Record<string, unknown>;
+  readiness?: EnrichedAgentProjection['readiness'];
   readinessEvidence?: {
     summary?: string;
     level?: ConnectionEvidenceLevel;
@@ -152,6 +162,7 @@ export function runtimeConnectionSummary(connection: {
     name: connection.name,
     enabled: connection.enabled,
     status: connection.status,
+    ...(connection.readiness ? { readiness: connection.readiness } : {}),
     // Connection config is an untyped bag, so narrow the engine id before
     // projecting it onto registry-backed Agent rows.
     engineId: connection.parseEngineId(connection.config.engineId),
@@ -192,6 +203,10 @@ export interface EnrichedAgentDeps {
   defaultModel: string;
   defaultTools: { mcpServers: string[]; autoApprove: string[] };
   getRuntimeConnections: () => Promise<RuntimeConnectionSummary[]>;
+  /** No engine is chosen for the Assistant yet, and one still may be. */
+  assistantEngineUndecided?: () => boolean;
+  /** Looks for that engine now, or joins the look; it may end undecided. */
+  settleAssistantEngine?: () => Promise<void>;
   /**
    * #3355: each configured connection's engine, from its record and Adapter
    * alone (`ConnectionService.listEngineConnectionIdentities`). Engine
@@ -271,25 +286,29 @@ function isProvenChatEvidence(connection: RuntimeConnectionSummary): boolean {
 }
 
 /**
- * The refusal for a connection whose evidence has not proven a chat turn:
- * name the missing proof, the engine's own observation, and the supported
- * action — for an ACP engine the free handshake retry, since a billable smoke
- * does not flip its probe gate. The sentence names both paths to it: the
- * connection's setup page in Station (where the Reconnect action lives) and
- * the equivalent CLI command for callers reading this through the SDK rather
- * than the UI.
+ * What a connected (ACP) engine's own check recorded names the command Station
+ * ran, with its path, and may quote the program's last line. That belongs on
+ * the engine's page, where `unavailableFix` leads: here one plain sentence
+ * stands for it, whatever the check said and also when none has run yet.
  */
-function unprovenEngineRefusal(connection: RuntimeConnectionSummary): string {
-  const engine = connection.name?.trim() || 'This agent\u2019s engine';
-  const detail = connection.stateReason?.trim();
-  const observed = detail
-    ? `Last engine observation: ${detail}`
-    : 'No live engine observation is available.';
-  const action =
-    connection.type === 'acp'
-      ? `Reconnect the engine from its page in Station's Customize → Engines (or run: station acp connections reconnect ${connection.id}), then retry.`
-      : 'Run the connection\u2019s explicit smoke, then retry.';
-  return `${engine} has not yet proved it can complete a chat turn. ${observed} ${action}`;
+function connectedEngineNotReady(engine: string): string {
+  return `${engine} isn\u2019t ready. Customize \u203a Engines says why, and can check it again.`;
+}
+
+/**
+ * The refusal for a connection whose evidence has not proven a chat turn.
+ * Station words the state of its built-in engines itself, so that is the
+ * reason, alone: it already says what to do.
+ */
+function unprovenEngineRefusal(
+  connection: RuntimeConnectionSummary,
+  engine: string,
+): string {
+  if (connection.type === 'acp') return connectedEngineNotReady(engine);
+  return (
+    connection.stateReason?.trim() ||
+    `${engine} has not completed a chat yet. Run its connection check in Customize \u203a Engines.`
+  );
 }
 
 /**
@@ -342,7 +361,7 @@ export function externalEngineUnavailable(
       reason:
         isObservationOnlyEvidenceLevel(connection.readinessLevel) &&
         !connection.summaryNamesFailure
-          ? unprovenEngineRefusal(connection)
+          ? unprovenEngineRefusal(connection, engine)
           : connection.readinessReason,
       fix: {
         kind:
@@ -355,7 +374,10 @@ export function externalEngineUnavailable(
   }
   if (connection.status !== 'ready' && connection.stateReason) {
     return {
-      reason: connection.stateReason,
+      reason:
+        connection.type === 'acp'
+          ? connectedEngineNotReady(engine)
+          : connection.stateReason,
       fix: {
         kind:
           connection.status === 'missing_prerequisites'
@@ -436,6 +458,9 @@ export function agentCatalogReadSeam(agentService: {
     listAgents: () => agentService.listAgents(),
   };
 }
+
+/** Below the 25 seconds a start waits for an engine; the look has 12. */
+const ASSISTANT_ENGINE_WAIT_MS = 20_000;
 
 export function createEnrichedAgentRoutes(deps: EnrichedAgentDeps) {
   const app = new Hono();
@@ -758,6 +783,15 @@ export function createEnrichedAgentRoutes(deps: EnrichedAgentDeps) {
         unavailableReason: held,
         unavailableFix: { kind: 'agent-configuration' },
       };
+    // Neither usable nor unavailable: nobody has answered for it yet. A row
+    // that is loaded and running needs no answer.
+    const unconfirmed =
+      isStationAgentIdentity(metadata.slug) && deps.assistantEngineUndecided?.()
+        ? 'checking'
+        : connection?.enabled && !isActive(metadata.slug)
+          ? connection.readiness
+          : undefined;
+    if (unconfirmed) return { ...payload, readiness: unconfirmed };
     if (sessionAgentUnavailableReason) {
       // The missing-authored-Agent refusal is independent of connection
       // health, but its repair is not: a ready engine can be materialized,
@@ -1135,6 +1169,31 @@ export function createEnrichedAgentRoutes(deps: EnrichedAgentDeps) {
   app.get('/:slug', async (c) => {
     const slug = param(c, 'slug');
     try {
+      // Until its engine is found the Assistant only stands on a stopgap, so a
+      // start on it waits for the look.
+      if (
+        c.req.header(READ_FOR_START_HEADER) !== undefined &&
+        isStationAgentIdentity(slug) &&
+        deps.assistantEngineUndecided?.()
+      ) {
+        const left = remainingStartMs(
+          startDeadline(c.req.header(START_REMAINING_HEADER)),
+        );
+        if (left) {
+          const waited = new AbortController();
+          try {
+            await Promise.race([
+              deps.settleAssistantEngine?.(),
+              sleep(
+                Math.min(ASSISTANT_ENGINE_WAIT_MS, left),
+                AbortSignal.any([waited.signal, c.req.raw.signal]),
+              ),
+            ]);
+          } finally {
+            waited.abort();
+          }
+        }
+      }
       const { agents, stable, catalogAsOf } = await readCatalogWithRetry({
         attributionTimeoutMs: deps.detailAttributionTimeoutMs ?? 1_000,
         slugFilter: slug,

@@ -3,7 +3,9 @@ type MarkdownBlockKind = 'settled' | 'provisional';
 type MarkdownBlockFlavor = 'plain' | 'fence' | 'table';
 
 type MarkdownBlockProvisionalReason =
-  'tail' | 'open-fence' | 'incomplete-table';
+  | 'tail'
+  | 'open-fence'
+  | 'incomplete-table';
 
 export interface MarkdownBlock {
   /** Zero-based, inclusive source line. Stable while text is appended. */

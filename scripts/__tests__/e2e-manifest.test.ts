@@ -215,6 +215,7 @@ describe('e2e manifest', () => {
       'tests/chat-dock-row-menu.spec.ts': expect.any(String),
       'tests/new-project-choices.spec.ts': expect.any(String),
       'tests/chat-history-reopen.spec.ts': expect.any(String),
+      'tests/left-panel.spec.ts': expect.any(String),
       'tests/sidebar-geometry.spec.ts': expect.any(String),
       'tests/mobile-dock-clearance.spec.ts': expect.any(String),
       'tests/flow-gate-verdicts.spec.ts': expect.any(String),
@@ -230,12 +231,16 @@ describe('e2e manifest', () => {
       'tests/project-architecture.spec.ts': expect.any(String),
       'tests/browser-relay-route-acceptance.spec.ts': expect.any(String),
       'tests/buffered-answer-delivery.spec.ts': expect.any(String),
+      'tests/home-placeholder.spec.ts': expect.any(String),
+      'tests/start-files.spec.ts': expect.any(String),
       'tests/task-first-home.spec.ts': expect.any(String),
       'tests/boot-stability.spec.ts': expect.any(String),
     });
     expect(new Set(classified).size).toBe(classified.length);
     expect(new Set(classified)).toEqual(new Set(productSpecs));
     expect(PRODUCT_E2E_EXECUTION_PROFILE.sharedInstanceExclusive).toEqual([
+      // Measures pages that other specs' data would move.
+      'tests/appearing-messages.spec.ts',
       // Writes the held automation chat captures to disk.
       'tests/automation-chat-held-visual.spec.ts',
       // Own paired Stations, peer grants and source preview state.
@@ -262,6 +267,8 @@ describe('e2e manifest', () => {
       // context holding the runner's own browser-session credential.
       'tests/paired-device-presentation.spec.ts',
       'tests/agents-copy-existing.spec.ts',
+      // The repair fixture creates a Project and Task on the shared Station.
+      'tests/failed-repair.spec.ts',
       'tests/agents-editor-roundtrip.spec.ts',
       // Saves and restores the operator’s Codex approval default on the shared Station.
       'tests/composer-capabilities.spec.ts',
@@ -297,6 +304,7 @@ describe('e2e manifest', () => {
       'tests/notifications-attention.spec.ts',
       'tests/personal-board-authoring.spec.ts',
       'tests/board-visibility.spec.ts',
+      'tests/undo-finishes.spec.ts',
       // Creates and revision-checks a real personal Board through the shared
       // instance API, so it cannot run beside another stateful product spec.
       'tests/work-board.spec.ts',
@@ -333,7 +341,7 @@ describe('e2e manifest', () => {
 
   it('keeps the PR browser-smoke contract bounded and explicit', () => {
     expect(PR_BROWSER_SMOKE_CONTRACT).toMatchObject({
-      budgetMinutes: 12,
+      budgetMinutes: 18,
       workers: 1,
       retries: 0,
       isolation: 'temp-home-and-dynamic-loopback-ports',
@@ -369,11 +377,13 @@ describe('e2e manifest', () => {
 
   describe('a journey that runs only when its files change', () => {
     const inbox = 'tests/notifications-inbox.spec.ts';
+    const home = 'tests/home-placeholder.spec.ts';
     const signIn = 'tests/engine-sign-in-expired.spec.ts';
+    const firstStart = 'tests/first-start.spec.ts';
     const standing = PR_BROWSER_SMOKE_CONTRACT.journeys.map(({ path }) => path);
 
     it.each([
-      ['an Inbox file', 'src-ui/src/pages/NotificationsPage.tsx'],
+      ['an Inbox file', 'src-ui/src/pages/inbox/InboxPage.tsx'],
       [
         'a file inside a listed directory',
         'src-ui/src/components/attention/ExactRequestInline.tsx',
@@ -387,12 +397,22 @@ describe('e2e manifest', () => {
       ]);
     });
 
-    it('runs the expired sign-in for a file of its own only', () => {
+    it('runs both sign-in journeys for the sign-in they share', () => {
       expect(
         getPrSmokeSpecs([
           'src-ui/src/components/engine-sign-in/ChatSignInNotice.tsx',
         ]),
-      ).toEqual([...standing, signIn]);
+      ).toEqual([...standing, signIn, firstStart]);
+      expect(
+        getPrSmokeSpecs(['src-ui/src/views/home/HomeSurface.tsx']),
+      ).toEqual([...standing, firstStart]);
+    });
+
+    it('runs the start of Home for the build that loads its files', () => {
+      expect(getPrSmokeSpecs(['scripts/vite-station-parts.mjs'])).toEqual([
+        ...standing,
+        home,
+      ]);
     });
 
     it('leaves it out for other files, a longer name included', () => {
@@ -407,11 +427,19 @@ describe('e2e manifest', () => {
     });
 
     it('runs it when the change is unknown', () => {
-      expect(getPrSmokeSpecs(null)).toEqual([...standing, inbox, signIn]);
+      expect(getPrSmokeSpecs(null)).toEqual([
+        ...standing,
+        inbox,
+        home,
+        signIn,
+        firstStart,
+      ]);
       expect(prSmokeSpecsForRun({ base: 'f'.repeat(40) })).toEqual([
         ...standing,
         inbox,
+        home,
         signIn,
+        firstStart,
       ]);
     });
 

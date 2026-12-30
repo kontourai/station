@@ -240,7 +240,10 @@ const problems = {
 };
 
 type AddressResult =
-  keyof typeof problems | 'checking' | 'same-station' | 'added';
+  | keyof typeof problems
+  | 'checking'
+  | 'same-station'
+  | 'added';
 
 function CheckResult({
   result,

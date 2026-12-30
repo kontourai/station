@@ -182,6 +182,31 @@ const OPENCODE_AGENT = {
 };
 export const withOpenCode = { on: false };
 
+/** A second engine that is signed out: Codex, after Claude Code in the fixed order. */
+const CODEX_CONNECTION = {
+  ...OPENCODE_CONNECTION,
+  id: 'codex',
+  type: 'codex',
+  name: 'Codex',
+  status: 'error',
+  config: { engineId: 'codex' },
+  prerequisites: [
+    prerequisite('codex-cli', 'installed'),
+    prerequisite('codex-auth', 'missing'),
+  ],
+};
+const CODEX_AGENT = {
+  ...OPENCODE_AGENT,
+  slug: 'codex',
+  name: 'Codex',
+  engineId: 'codex',
+  available: false,
+  unavailableReason: 'Sign in to Codex.',
+  execution: { agentConnectionId: 'codex' },
+};
+/** `onlyAgent`: Station is still updating its Agents, and only Codex is back. */
+export const withCodex = { on: false, onlyAgent: false };
+
 export const connections = () => [
   claudeConnection(),
   // The Agent rebound to another connection, which is ready.
@@ -199,10 +224,12 @@ export const connections = () => [
         },
       ]),
   ...(withOpenCode.on ? [OPENCODE_CONNECTION] : []),
+  ...(withCodex.on ? [CODEX_CONNECTION] : []),
 ];
 export const agents = () => [
-  claudeAgent(),
+  ...(withCodex.onlyAgent ? [] : [claudeAgent()]),
   ...(withOpenCode.on ? [OPENCODE_AGENT] : []),
+  ...(withCodex.on ? [CODEX_AGENT] : []),
 ];
 
 /** Every test starts from a signed-out engine on the default connection. */
@@ -252,4 +279,6 @@ export function resetEngineState() {
     staleUntil: 0,
   });
   withOpenCode.on = false;
+  withCodex.on = false;
+  withCodex.onlyAgent = false;
 }

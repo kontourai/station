@@ -18,6 +18,7 @@ interface Host
     | 'owners'
     | 'access'
     | 'readBrief'
+    | 'planGiven'
     | 'review'
   > {
   previews: FeaturePreviewRegistry;

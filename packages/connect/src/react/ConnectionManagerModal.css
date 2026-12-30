@@ -555,6 +555,17 @@
   opacity: 1;
 }
 
+/* On a phone two actions would squeeze the text beside them: they go below it. */
+@media (max-width: 560px) {
+  .station-connect-row__actions--static:has(> button + button) {
+    flex-basis: 100%;
+  }
+
+  .station-connect-row__actions--static > button:not(:only-child) {
+    flex: 1 1 0;
+  }
+}
+
 /* The row's own gap already spaces these; the chip's own margin would double it. */
 .station-connect-row__actions--static .station-connect-btn--inline {
   margin-left: 0;
@@ -898,6 +909,44 @@
   padding-top: 10px;
 }
 
+.station-connect-whose {
+  border: 0;
+  border-top: 1px solid var(--border-primary, #333);
+  flex-basis: 100%;
+  margin: var(--k-space-2, 8px) 0 0;
+  min-width: 0;
+  padding: var(--k-space-2, 8px) 0 0;
+}
+
+.station-connect-whose legend {
+  float: left;
+  font-weight: 600;
+  width: 100%;
+}
+
+.station-connect-whose .station-connect-footer {
+  display: flex;
+  flex-wrap: wrap;
+  margin: 0;
+}
+
+.station-connect-whose .station-connect-btn {
+  flex: 0 1 auto;
+  width: auto;
+}
+
+@media (max-width: 560px) {
+  .station-connect-whose .station-connect-btn {
+    flex: 1 1 100%;
+  }
+}
+
+.station-connect-whose .station-connect-row__meta {
+  clear: both;
+  margin-block: var(--k-space-1, 4px) var(--k-space-2, 8px);
+  white-space: normal;
+}
+
 .station-connect-scope-editor__group {
   display: flex;
   flex-direction: column;
@@ -979,7 +1028,7 @@
 .station-connect-page {
   display: flex;
   flex-direction: column;
-  gap: var(--space-4, 16px);
+  gap: var(--k-space-4, 16px);
   min-width: 0;
   color: var(--text-primary, #e5e5e5);
 }
@@ -987,7 +1036,7 @@
 .station-connect-open {
   display: flex;
   flex-direction: column;
-  gap: var(--space-3, 12px);
+  gap: var(--k-space-3, 12px);
 }
 
 .station-connect-open h3 {
@@ -1058,7 +1107,7 @@
 .station-connect-open-form__fields {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
-  gap: var(--space-3, 12px);
+  gap: var(--k-space-3, 12px);
 }
 
 .station-connect-page .station-connect-field__label {
@@ -1070,7 +1119,7 @@
 .station-connect-choices {
   display: flex;
   flex-direction: column;
-  gap: var(--space-3, 12px);
+  gap: var(--k-space-3, 12px);
   min-width: 0;
   margin: 0;
   padding: 0;
@@ -1079,7 +1128,7 @@
 
 .station-connect-choices__legend {
   padding: 0;
-  margin-bottom: var(--space-3, 12px);
+  margin-bottom: var(--k-space-3, 12px);
   color: var(--text-primary, #e5e5e5);
   font-size: var(--k-text-md, 1rem);
   font-weight: 600;
@@ -1088,9 +1137,9 @@
 .station-connect-choice {
   display: flex;
   align-items: flex-start;
-  gap: var(--space-3, 12px);
+  gap: var(--k-space-3, 12px);
   min-block-size: 44px;
-  padding: var(--space-3, 12px) var(--space-4, 16px);
+  padding: var(--k-space-3, 12px) var(--k-space-4, 16px);
   border: var(--k-border-thin, 1px) solid
     var(--k-line, var(--border-primary, #333));
   border-radius: var(--k-radius-md, 8px);

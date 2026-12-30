@@ -47,7 +47,8 @@ export interface ProjectLibraryTaskOutput {
 }
 
 export type ProjectLibraryItem =
-  ProjectLibraryUpload | ProjectLibraryTaskOutput;
+  | ProjectLibraryUpload
+  | ProjectLibraryTaskOutput;
 
 export interface ProjectLibraryPage {
   version: typeof PROJECT_LIBRARY_V1;

@@ -1,0 +1,7 @@
+{
+  "revision": "53369c3bc2040437fb4b0aa491723e79a907e2c1",
+
+  "notes": [
+    {"path":"docs/user/automations.md","note":"Verified AutomationStepList and automationReasons cover post-to-thread and new GitHub trigger labels; user automation flows unchanged.","inputs":["docs/user/automations.md","src-ui/src/__tests__/AgentSchedule.test.tsx","src-ui/src/components/AutomationStepList.tsx","src-ui/src/components/chat-dock/AgentScheduleNotes.tsx"]}
+  ]
+}

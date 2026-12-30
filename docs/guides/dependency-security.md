@@ -15,6 +15,13 @@ remain in place. Registry disclosure is not a source-test failure.
 The central [scheduled scan](../../.github/workflows/dependency-advisory.yml)
 runs all six npm full/production views and both Cargo locks every six hours
 and on explicit dispatch. The native step runs even after an npm finding.
+The same run asks whether the `gh` that Station fetches for people without it
+(`scripts/github-tool-advisory.mjs`) is named in one of
+[GitHub's published notices](https://github.com/cli/cli/security/advisories).
+If it is, `VERSION`, sizes and checksums in
+[`github-tool.ts`](../../src-server/services/setup/github-tool.ts) need a newer
+release; Station replaces the copy it fetched after its next update.
+
 A failure opens or updates **Main pipeline red: Repo: Dependency advisory**
 through [Main: Health](../../.github/workflows/main-health.yml), assigned to
 `@briananderson1222`, the dependency-policy CODEOWNER. The issue links the exact
@@ -205,7 +212,7 @@ exception or establish an exploitable Station defect.
 
 Eleven alerts opened on 2026-12-22. The workspace now selects Better Auth
 1.7.16, axios 1.21 or later, es-toolkit 1.53.1 or later, domutils 4.1 or later
-and Hono 5.0.4. No exception was added.
+and Hono 4.13.28. No exception was added.
 
 | Advisory | Station's use |
 | --- | --- |
@@ -223,8 +230,7 @@ rendered Markdown and does not allow SVG or animation tags, so its settings
 removed the advisory's payload in 2.18.1 as well.
 
 Hono 4.13.28 fixes six advisories that Hono published on its own repository
-before GitHub's advisory database or npm listed them. The workspace has since
-selected Hono 5.0.4. The most serious is
+before GitHub's advisory database or npm listed them. The most serious is
 [streams left running after a HEAD request](https://github.com/honojs/hono/security/advisories/GHSA-mw99-gmf7-9h45).
 The [scheduler route tests](../../src-server/routes/operations/__tests__/scheduler.routes.test.ts)
 check that such a request releases its subscription. A clean audit therefore
@@ -310,7 +316,7 @@ the installed bytes by a `remediations` record in the
 
 The workspace moved to the official node-forge 1.4.3 release and removed
 the patch, its `patchedDependencies` entry, its secret-scan allowlist and the
-`remediations` record. The lockfile now resolves 1.4.4. Release 1.4.1 contains upstream commit
+`remediations` record. The lockfile now resolves 1.5.0. Release 1.4.1 contains upstream commit
 `2bce9d477a2f` ("Require canonical DigestInfo in RSA PKCS#1 v1.5 verify"),
 which re-encodes the DigestInfo and requires a byte-identical canonical DER
 value with or without the NULL parameter, also rejecting the nested-element
@@ -477,11 +483,10 @@ policy is changed.
 
 ## Shell quoting and MCP credential issuer advisories (2026-10)
 
-The workspace pins `shell-quote` 1.11.0, `@modelcontextprotocol/client` 2.6.0
-in the root and Shared importer, and `@modelcontextprotocol/sdk` 1.32.3.
-Exact overrides cover transitive client/SDK consumers. Those client and server
-pins require `@modelcontextprotocol/core` 2.6.0. The survey override still
-pins its own server dependency at 2.5.0.
+The workspace pins `shell-quote` 1.11.0, `@modelcontextprotocol/client` 2.5.0
+in the root and Shared importer, and `@modelcontextprotocol/sdk` 1.32.2.
+Exact overrides cover transitive client/SDK consumers. The client and server
+both require `@modelcontextprotocol/core` 2.5.0.
 No Station code imports core directly.
 
 The [shell-quote advisory](https://github.com/advisories/GHSA-pqg4-j6r4-53mv)
@@ -604,9 +609,9 @@ no test runs the deferred serializers. An exporter package that cannot load now
 fails inside VoltAgent's existing processor setup, which drops VoltOps export
 quietly, as it already did for an exporter that could not be constructed.
 
-The stream finish tests pin Core 2.11.0 and AI SDK 6.0.347. The installed
+The stream finish tests pin Core 2.11.0 and AI SDK 6.0.354. The installed
 CommonJS and ESM entry points for `ai` and `ai/test` matched the registry
-archive verified against the lockfile. Between 6.0.346 and 6.0.347, only the
+archive verified against the lockfile. Between 6.0.347 and 6.0.354, only the
 version constant changed in the `ai` entry points. The `ai/test` entry points
 were byte-identical.
 
@@ -713,16 +718,12 @@ semantic enforcement. Its 30-minute job limit is deliberate headroom over a
 10m55 successful security-extended analysis, not an unbounded retry window. It
 runs on a disposable hosted runner and deliberately uses
 `upload: never`: this repository does **not** claim that GitHub ingests or
-displays the result. The analysis runs once per landing, on the merge-group
-candidate; on pull-request events its required context reports skipped while
-dependency review still runs. A merge group runs its candidate's own workflow
-files, so a pull request whose merge-base diff touches `.github/` also gets
-the base-defined analysis on the pull request, before it can be queued. A
-small `gate-change` job decides that with Git plumbing only (no candidate
-file is checked out or run), and any classification failure runs the
-analysis. A daily schedule (`11 9 * * *` UTC) and manual
-dispatch analyse `main` and warm its TRAP cache; a red scheduled run opens
-**Main pipeline red: PR: Security analysis** through `main-health.yml`.
+displays the result. The heavy CodeQL analysis runs on coalesced pushes to
+`main`, on a daily schedule (`11 9 * * *` UTC), and on manual dispatch, warming
+the default-branch TRAP cache and enforcing stale baseline removal; a red run
+on `main` opens **Main pipeline red: PR: Security analysis** through
+`main-health.yml`. On pull-request and merge-group events, `CodeQL JavaScript
+and TypeScript` reports skipped while `Dependency review` still runs.
 
 When a CodeQL SARIF file is available locally, validate its evidence before
 using it in a review:
@@ -737,9 +738,8 @@ valid rule references, result messages, and severity resolved from the result
 or its referenced rule. Structural evidence failures and unbaselined error-level
 results block. Exact error entries in `scripts/codeql-error-baseline.json` are
 reported as baselined; warning/note results are advisory. A nonempty result list
-therefore need not fail. Stale baseline entries fail on the scheduled or
-dispatched run on `main` but warn on merge-group checks, which read the
-protected base baseline. The owner is
+therefore need not fail. Stale baseline entries fail on `push`, `schedule`, and `workflow_dispatch` runs
+on `main` (and warn on candidate checks). The owner is
 [`codeql-sarif-policy.mjs`](../../scripts/codeql-sarif-policy.mjs). A clean
 completed scan may legitimately have an empty result list.
 
@@ -1060,7 +1060,8 @@ is needed during such a complete publication outage.
 
 The isolated [source-policy workflow](../../.github/workflows/source-verification-policy.yml)
 also receives `statuses:write`. It checks out trusted policy, never candidate
-code, and publishes only `Source verification policy` from existing GitHub run
+code, and publishes only `Source verification policy` and
+[`Landing proof`](testing.md#landing-without-the-merge-queue) from existing GitHub run
 and job evidence. `PR: CI` calls it after core source checks and before optional
 delivery work for source-changing PR events. On merge groups the
 `Merge-queue regression` job shares its runner with the publisher. It has

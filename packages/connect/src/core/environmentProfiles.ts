@@ -19,7 +19,8 @@ export interface EndpointCompatibilityContext {
 }
 
 export type EndpointCompatibility =
-  { compatible: true } | { compatible: false; reason: ConnectionFailureReason };
+  | { compatible: true }
+  | { compatible: false; reason: ConnectionFailureReason };
 
 /**
  * station#1776 — copy rewritten from the user's point of view. Every string

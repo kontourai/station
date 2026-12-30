@@ -135,11 +135,14 @@ The request and response types are in
 [`@kontourai/station-contracts/troubleshoot`](../../packages/contracts/src/troubleshoot.ts).
 
 - **Admission.** The `/api/diagnostics` family's POST tier applies
-  (`orchestration:operate`), so a read-only paired device is refused. The
+  (`orchestration:operate`), so a read-only paired device is refused. On a
+  personal Station, a caller limited to Project roles gets 403
+  `station_owner_only` before the handler runs. The
   handler refuses every agent caller, including Station's internal principal,
   with 403.
 - **Caller role.** `owner` when the caller is the operator in person or one of
-  the operator's own paired devices; otherwise `member`. The playbook uses this
+  the operator's own paired devices with owner-device standing; otherwise
+  `member`. The playbook uses this
   to decide who may post an issue from the host.
 - **Surface.** The request's `surface`, else the client-origin header's
   reported surface, else `unknown`. Display-only.

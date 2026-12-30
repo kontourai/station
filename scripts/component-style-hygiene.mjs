@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import ts from 'typescript-api';
+import { appearingMessage } from './lib/appearing-message.mjs';
 import { execFileSyncBounded } from './lib/bounded-capture.mjs';
 import { packageDialogRole } from './lib/literal-dialog-ratchet.mjs';
 import { reportLiteralStyles } from './lib/literal-style-advisory.mjs';
@@ -58,6 +59,12 @@ const RETIRED_BUTTON_PROPS = Object.freeze({
   variant: new Set(['link', 'danger-outline', 'success']),
   size: new Set(['lg', 'large']),
 });
+// The buttons of all rows have one height and one inset, set on the shared
+// Button (`views/page-layout.css`). A native button in a row's control brings
+// its own and stands out of line. A switch is the Toggle's own element, and the
+// options of the shared segmented control sit in a track of the row's height.
+const ROW_TAG = /^PageRow$|\.PageRow$/;
+const ROW_CONTROL_PART = /\bsegmented__option\b/;
 // One fix per finding kind, so a message never suggests the element that
 // triggered it.
 const REMEDIES = Object.freeze({
@@ -72,6 +79,8 @@ const REMEDIES = Object.freeze({
     'a solid accent fill reads var(--st-accent) (and var(--st-on-accent) for its text), so a custom accent reaches it.',
   'callout-action':
     'a callout offers one link action (Button variant="ghost" tone="link"), never a filled primary button or a second control.',
+  'raw-row-button':
+    'a button in a row is the shared Button, so all rows have one button height.',
   'raw-checkbox':
     'use Toggle for a setting, a visual choice for layout, or Checkbox for multi-selection.',
   'raw-picker':
@@ -82,6 +91,10 @@ const REMEDIES = Object.freeze({
     'the kit Select renders a native select. Use a shared choice menu, visual options or a searchable picker.',
   'alert-with-action':
     'use ErrorState with an action (variant="compact" inline). If the action is not a recovery (dismiss, conflict choice, navigation), baseline it with a reason in the PR.',
+  'loose-message':
+    'a message that appears after an action or event uses AttachedNotice on its control, WriteOutcome beside its button, or a toast. If it is there when the page opens and stays, put it inside <LastingState>.',
+  'inserted-notice':
+    'this block pushes the page when it appears. Use AttachedNotice on its control, or let it replace the content that failed (a list or its error). If it is there when the page opens and stays, put it inside <LastingState>.',
   'literal-alert': 'use ErrorState for errors or ReadFailure for failed reads.',
 });
 
@@ -626,6 +639,16 @@ function literalAttributeText(initializer) {
   return literal?.text;
 }
 
+/** The source of an element's `className`, or nothing. */
+function classText(opening, ast) {
+  const attribute = opening.attributes.properties.find(
+    (candidate) =>
+      ts.isJsxAttribute(candidate) &&
+      candidate.name.getText(ast) === 'className',
+  );
+  return attribute?.initializer?.getText(ast) ?? '';
+}
+
 function hasLiteralRole(opening, ast, pattern) {
   return opening.attributes.properties.some(
     (attribute) =>
@@ -761,6 +784,8 @@ export function inspectComponentStyle(file, source) {
   function visit(node, alert = undefined) {
     const write = countAlerts && alertRoleWrite(node);
     if (write) findings.push({ kind: 'literal-alert', key: write });
+    const message = appearingMessage(node, file);
+    if (message) findings.push(message);
     if (ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) {
       if (countAlerts && hasAlertRole(node))
         findings.push({
@@ -844,6 +869,26 @@ export function inspectComponentStyle(file, source) {
           for (let extra = 1; extra < controls; extra += 1)
             findings.push({ kind: 'callout-action', key: `${tag}:extra` });
         }
+      }
+      if (ROW_TAG.test(tag) && file.startsWith('src-ui/src/')) {
+        const control = node.attributes.properties.find(
+          (attribute) =>
+            ts.isJsxAttribute(attribute) &&
+            attribute.name.getText(ast) === 'control' &&
+            attribute.initializer,
+        );
+        const buttons = (child) => {
+          if (
+            (ts.isJsxOpeningElement(child) ||
+              ts.isJsxSelfClosingElement(child)) &&
+            child.tagName.getText(ast) === 'button' &&
+            !hasLiteralRole(child, ast, /^switch$/) &&
+            !ROW_CONTROL_PART.test(classText(child, ast))
+          )
+            findings.push({ kind: 'raw-row-button', key: 'button' });
+          ts.forEachChild(child, buttons);
+        };
+        if (control) buttons(control.initializer);
       }
       // The kit wraps a native select. Count it separately so replacing a
       // raw select with the wrapper cannot consume a raw-select allowance.
@@ -1025,20 +1070,28 @@ if (invokedDirectly(import.meta.url)) {
     );
   }
   console.log(`Component/style hygiene: ${added.length} new finding(s).`);
-  const countAlerts = (files) =>
+  const countKind = (files, kinds) =>
     Object.values(files).reduce(
       (total, counts) =>
         total +
         Object.entries(counts).reduce(
           (count, [key, value]) =>
-            key.startsWith('literal-alert:') ? count + value : count,
+            kinds.includes(key.split(':', 1)[0]) ? count + value : count,
           0,
         ),
       0,
     );
-  console.log(
-    `Literal alerts outside state owners: ${countAlerts(current)} (baseline ${countAlerts(baseline.files)}).`,
-  );
+  for (const [label, ...kinds] of [
+    ['Literal alerts outside state owners', 'literal-alert'],
+    [
+      'Appearing messages outside shared pieces',
+      'loose-message',
+      'inserted-notice',
+    ],
+  ])
+    console.log(
+      `${label}: ${countKind(current, kinds)} (baseline ${countKind(baseline.files, kinds)}).`,
+    );
   if (added.length) process.exitCode = 1;
   try {
     reportLiteralStyles();

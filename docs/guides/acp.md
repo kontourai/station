@@ -29,17 +29,20 @@ The tool opens the existing engine-specific pane. Complete the steps there:
    the installer could not find (named only when it is on a short list of
    known programs, since the text is the installer's own), no network, no
    permission to write to its install folder, Windows blocking a PowerShell
-   script the installer needs, or, for output it does not recognise, "the
-   installer stopped (exit N)". Only whole lines are read, and npm's own
+   script the installer needs, a question nobody can answer here, or, for
+   output it does not recognise, "the installer stopped (exit N)". Only whole lines are read, and npm's own
    warnings are set aside when it printed an error. The next steps are
    **Try again**, **Get Node.js** (for a missing `npm` or Node.js) and
-   **Choose another engine**; for a blocked script they are **Install guide**,
-   **Choose another engine** and, under the menu, **Try again**, since Station
-   leaves the Windows setting alone. The terminal keeps the raw output, and says
-   when earlier output was not kept. After a good install the output stays on
+   **Choose another engine**; for a blocked script or a question they are
+   **Install guide**, **Choose another engine** and, under the menu, **Try
+   again**, since Station leaves the Windows setting alone and can’t answer. The terminal keeps the raw output, folded behind
+   **What the installer printed**, and says when earlier output was not kept. After a good install the output stays on
    the page, folded, and read only. The cause comes from the install-terminal read's `failure`
    field (`EngineInstallFailure`); a host that does not send it keeps the plain
-   "Installation ended" line.
+   "Installation ended" line. An installer can also end badly after it has done
+   its work, for example because it could not edit a shell profile. When the
+   program was missing before, is there now and answers `--version`, the read
+   says `installed` instead, and setup goes on as after a good install.
 2. Choose **Connect**. If sign-in is required, open the sign-in panel and use
    its offered method. Grok and Kiro CLI offer a device-code terminal login
    only after the installed CLI's help advertises the reviewed flag.
@@ -57,20 +60,48 @@ The tool opens the existing engine-specific pane. Complete the steps there:
    prompt, existing tools and tool restrictions. Selection is not delivery
    proof. Then start its chat, or return to the originating chat for a check.
 
-Closing setup leaves the chat intact. Only the Station operator can start, watch or stop an installer, from the Station computer or from one of the operator’s own paired devices. Station checks the credential each request carries, not who is at the keyboard, so a program holding the operator’s credential can do the same. Agents, Station Control and automations can read setup and open this page, but never start an installer. The device also needs
-permission to run and view terminals; that notice links to **Device access**.
+Closing setup leaves the chat intact. Only the Station operator can start,
+watch or stop an installer. Use the Station computer or the operator’s own
+paired device with permission to operate chats and run and view terminals.
+Station checks the credential on each request, so a program holding the
+operator’s credential can do the same. Agents, Station Control and automations
+can read setup and open this page, but never start an installer. The terminal
+permission notice links to **Device access**.
 Only Station’s own reviewed recipes (built-in engines, Claude Code and Codex)
 can run this way. Public/plugin listings retain their own inspection/install
-paths. Every installer starts with a clean environment, so it doesn’t see Station’s
+paths. Installers run in the system’s own shell (`/bin/sh`, or Windows
+PowerShell in System32), and a `winget` recipe starts App Installer’s own
+program by its full path. Station looks for them when you press Install. If one
+isn’t there, nothing starts and the engine’s install guide is offered. Every
+installer starts with a clean environment, so it doesn’t see Station’s
 keys or the tokens in your shell, and npm reads empty user and global config
 with the public registry; only your npm `prefix` carries over. An installer
 still runs as the account Station runs as, with that account’s access to your
-files. Installer requests are serialized per engine (npm installs run one at a
-time across engines, until the installing process and its children are gone), carry a durable
-operation id in the terminal record, and reuse that record after a lost
-response. Stop names the exact attempt, and checks who is asking again just
-before it ends the process.
-The terminal host enforces a 15-minute lifetime even while no core is attached;
+files. Station installs one thing at a time, whatever it is. While something is
+being installed, another **Install** says what is, and can be pressed again as
+soon as that is over. Every device of the operator shows the same installation
+and can stop it, also when it was started on another one. Stop ends the process
+and everything it started. When Station can’t tell whether that has worked, it
+says so and offers **Check again**; you can also say yourself that the installer
+has ended. An installer goes on while Station restarts where its terminal host
+does, and Station doesn’t restart for its own update while one runs. After a lost
+connection the page looks how it stands and starts nothing by itself. Signing in
+to an engine waits only while that engine is being installed.
+Station’s own recipes tell an installer not to ask where it has a way to.
+One whose last line is a question, and that prints nothing for 20 seconds, is
+stopped, since the terminal is read only. On Windows the installer doesn’t get
+the `PSModulePath` of the PowerShell that started Station: PowerShell 7’s
+folders keep Windows PowerShell from loading the command most installers check
+their download with.
+Git is installed the same way, as the id `git`, when **Changes** needs it and
+the computer has none: Apple's own window on a Mac, winget for the person's
+account on Windows, and on Linux the distribution's command behind the system's
+password window. The card says beforehand what else comes with it. Where Linux
+has no such window Station shows the command to copy and starts nothing. The
+command finds only the system's own programs. Git counts as
+there only when it answers, asked with the same small environment: on a Mac whose licence for Apple's tools isn't
+accepted, Station shows the command that accepts it.
+The terminal host enforces a 30-minute lifetime even while no core is attached;
 an older host that cannot negotiate that bound refuses before the installer
 starts.
 The catalog is an owner-scoped projection, not a dump of commands,
@@ -106,7 +137,9 @@ command makes it unavailable on the first check.
 
 ## What is ACP?
 
-An ACP engine runs its own agent loop. Station manages the conversation,
+On a personal Station, both the person asking and the chat owner must be the
+Station owner for an ACP turn to run. An ACP engine runs its own agent loop.
+Station manages the conversation,
 routes approval requests and streams updates to the UI. Each saved engine
 connection has one [default Agent](#agent-list). Session modes are choices
 on that connection.
@@ -728,11 +761,11 @@ How the events behave:
   figure is a running total; when a unit has one, it is the total for that
   unit and turn figures are not added on top. A subagent's
   `turn_completion` is not the turn's cost. Costs are folded per unit and
-  never added to the USD `reportedCostUsd`; the context meter's label and the
-  conversation statistics show them in the engine's unit (`0.0745 credits`).
-- **Context reading.** `contextPercent` feeds the context meter and the
-  statistics when the engine reports no token pair; a token pair outranks it.
-- **MCP servers.** The conversation statistics list the engine's servers.
+  never added to the USD `reportedCostUsd`; the context meter's label and
+  Details › Usage show them in the engine's unit (`0.0745 credits`).
+- **Context reading.** `contextPercent` feeds the context meter and
+  Details › Usage when the engine reports no token pair; a token pair outranks it.
+- **MCP servers.** Details › Setup lists the engine's servers.
   A `needs-auth` server offers Sign in and a `failed` one Reconnect on a live
   session whose engine can reconnect: the adapter marks an
   `engine-mcp.status` report `reconnect: true` only when the session's engine
@@ -1492,7 +1525,10 @@ mechanism, not a general HTTP passthrough channel.
 
 ## Slash Commands
 
-A slash command is sent as **plain prompt text** unless the live session
+Your own commands come first: Station fills them in and sends their text (see
+[Commands](commands.md)). `/engine:<name>` always means the engine's own.
+
+An engine's slash command is sent as **plain prompt text** unless the live session
 routes it as the engine's own request
 ([acp-command-routes.ts](../../src-server/providers/adapters/acp-command-routes.ts),
 contract `@kontourai/station-contracts/engine-commands`). A route applies only
@@ -1548,8 +1584,10 @@ GET /api/orchestration/providers/acp/commands
 This calls the adapter's `getCommands()` (`ProviderAdapterShape`), aggregating
 commands advertised by Sessions currently held in that adapter, deduplicated
 by command name. It is not a durable catalog of every configured connection;
-with no held Session it can be empty. The UI's command-autocomplete hook reads
-this generic provider surface.
+with no held Session it can be empty. Each entry's `connectionIds` names the
+engine connections that list it. The UI's command-autocomplete hook reads this
+generic provider surface when the chat opens and again when the `/` menu opens,
+and offers only the commands of the chat's own engine connection.
 
 ### Accepted gap: per-keystroke argument autocomplete
 
@@ -1797,6 +1835,11 @@ which kiro-cli
 
 If the binary is installed but not on the server's PATH, use an absolute path in `command`.
 
+On Windows npm installs a program as a `.cmd`. Station reads which program is
+behind it and starts that one, never a shell. It knows npm's launchers,
+Cursor's and Junie's; for any other it says so, and `command` needs the program
+itself.
+
 ### Probe does not establish availability
 
 The reason shown in Station (`lastError.message`) is written for people: it names the engine, says a time-out as the wait that ran out ("didn't answer within a minute"), and says a command that cannot be found or run, including one with its arguments typed into the command, in words. The raw error is in the server log. An engine whose built-in entry sets a `minimumVersion` and whose installed version is older says so instead (`lastError.code` `engine-update-required`), with the update step. Check server logs for `[ACPProcess]` entries and `ACPProbe failed` warnings. Common causes:
@@ -1807,7 +1850,7 @@ The reason shown in Station (`lastError.message`) is written for people: it name
 
 ### Agent not appearing in the New Chat picker
 
-A connection surfaces as an External agent with the same clean ID once its probe has handshaked at least once. Adding or installing a connection saves its config first and registers the engine and its Agent only when that probe succeeds; a failed first add keeps the config, answers with the probe's `status` and `lastError`, and stays out of `GET /api/acp/connections`. Repeat the same add (the setup dialog's **Retry check**) after fixing the cause: it re-probes and registers on success. Saved connections that never registered are listed by `GET /api/acp/connections/unregistered` (shown as **Not connected yet** cards), and `POST /api/acp/connections/:id/check` re-probes one from its saved config, also after a restart, registering it on success; an edit through `PUT /api/acp/connections/:id` re-probes and registers the same way. When the first probe of a never-connected engine runs out of the request budget (a cold start), the add answers `status: probing` and the same probe continues in the background on the cold first-contact budget, outside the configuration queue; `GET /api/acp/status` reports its progress. A background probe that gives a saved, unregistered connection its first handshake (that continuation or the periodic sweep) registers the engine and its Agent through the configuration queue, and only if the saved config still matches the config it probed; otherwise the result is dropped. A registry reload keeps a continuation that is still running for an unchanged config. Startup probes only registered connections, so after a restart a saved, never-registered connection is not checked until something adds it to the probe set again: adding it again, its **Retry check**, or a registry reload, which re-reads every saved connection (from then on the periodic check can register it). Once registered, probe state changes availability, never Agent existence. If a connection that has handshaked is missing, inspect `config/agent-registry.json` and the connection lifecycle error.
+A connection surfaces as an External agent with the same clean ID once its probe has handshaked at least once. Adding or installing a connection saves its config first and registers the engine and its Agent only when that probe succeeds; a failed first add keeps the config, answers with the probe's `status` and `lastError`, and stays out of `GET /api/acp/connections`. Repeat the same add (the setup dialog's **Connect again**) after fixing the cause: it re-probes and registers on success. Saved connections that never registered are listed by `GET /api/acp/connections/unregistered` (shown as **Not connected yet** cards), and `POST /api/acp/connections/:id/check` re-probes one from its saved config, also after a restart, registering it on success; an edit through `PUT /api/acp/connections/:id` re-probes and registers the same way. When the first probe of a never-connected engine runs out of the request budget (a cold start), the add answers `status: probing` and the same probe continues in the background on the cold first-contact budget, outside the configuration queue; `GET /api/acp/status` reports its progress. A background probe that gives a saved, unregistered connection its first handshake (that continuation or the periodic sweep) registers the engine and its Agent through the configuration queue, and only if the saved config still matches the config it probed; otherwise the result is dropped. A registry reload keeps a continuation that is still running for an unchanged config. Startup probes only registered connections, so after a restart a saved, never-registered connection is not checked until something adds it to the probe set again: adding it again, its **Connect again**, or a registry reload, which re-reads every saved connection (from then on the periodic check can register it). Once registered, probe state changes availability, never Agent existence. If a connection that has handshaked is missing, inspect `config/agent-registry.json` and the connection lifecycle error.
 
 ### Sign-in shows as not checked
 
@@ -1821,6 +1864,12 @@ in: some engines refuse only at the first prompt. An `auth_required` refusal
 (from a chat or a probe) and a finished Station sign-in are shown in the
 engine's sign-in panel but never gate readiness, because only a later answered
 prompt clears a refusal.
+
+A first contact the engine refuses for its sign-in ends with
+`lastError.code: 'engine-sign-in-required'`, so adding it opens the sign-in instead
+of reporting a failure. When a sign-in Station ran ends well, Station contacts the
+engine again by itself and registers one that never answered before, whichever
+screen started the sign-in.
 
 Some engines refuse to start at all when signed out: Kiro CLI prints "Not
 logged in. … run `kiro-cli login` first." on stderr and exits before

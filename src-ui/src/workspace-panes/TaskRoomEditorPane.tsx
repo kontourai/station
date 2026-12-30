@@ -19,14 +19,17 @@ import {
   useLayoutEffect,
   useRef,
   useState,
+  useSyncExternalStore,
 } from 'react';
 import { Button } from '../components/Button';
 import { LazyMarkdown } from '../components/chat/LazyMarkdown';
 import { SkeletonBlock } from '../components/state';
+import { AttachedNotice, triesFrom } from '../components/state/AttachedNotice';
 import { WarningNote } from '../components/state/WarningNote';
 import { navigationStore } from '../contexts/navigation-store';
 import { UnsavedGuardOwnerContext } from '../contexts/UnsavedGuardOwnerContext';
 import { useUnsavedGuard } from '../hooks/useUnsavedGuard';
+import { sendingHeld, subscribeAccessDoubt } from '../lib/accessDoubt';
 import {
   browserEpochMs,
   clearInteractiveWorkspacePerformanceBookkeeping,
@@ -40,7 +43,6 @@ import {
 } from '../performance/interactive-workspace-performance-hooks';
 import { useProjectTaskRoomContext } from './ProjectTaskRoomContext';
 import { projectTaskRoomEditorPaneId } from './ProjectTaskRoomPresence';
-import { TaskPlanNotice } from './TaskPlanNotice';
 import type { WorkspacePaneHostRuntime } from './workspacePaneHostRuntime';
 
 import './TaskRoomComposer.css';
@@ -60,10 +62,13 @@ export function TaskRoomEditorPane({
   runtime,
   instanceId,
   startInPreview = false,
+  description = '',
   BriefMarkdown = LazyMarkdown,
 }: {
   taskId: string;
   startInPreview?: boolean;
+  /** What the Task was made with. It stands here until somebody edits it. */
+  description?: string;
   BriefMarkdown?: React.ComponentType<{
     children: string;
     loadingProjection?: React.ReactNode;
@@ -80,7 +85,11 @@ export function TaskRoomEditorPane({
   const plan = usePlanProjectTaskRoomEditMutation(taskId);
   const batch = useSubmitProjectTaskRoomBatchMutation(taskId);
   const [text, setText] = useState('');
+  /** The person emptied or replaced the description: it does not come back. */
+  const [begun, setBegun] = useState(false);
   const [editing, setEditing] = useState(!startInPreview);
+  /** The failures so far when the person first pressed Retry. */
+  const [retriedAt, setRetriedAt] = useState<number>();
   const [authoritativeText, setAuthoritativeText] = useState('');
   const [appliedDocument, setAppliedDocument] =
     useState<AuthoritativeRoomDocument>();
@@ -253,6 +262,7 @@ export function TaskRoomEditorPane({
     lastDocumentIdentity.current = undefined;
     pendingPerformanceApply.current = undefined;
     queryApplicationInitialized.current = false;
+    setBegun(false);
     setPossibleEffect(undefined);
     setRefused(undefined);
     setRejection(undefined);
@@ -308,6 +318,11 @@ export function TaskRoomEditorPane({
       : undefined;
   const displayedDocument = appliedDocument ?? queryDocument;
   const documentLoaded = displayedDocument !== undefined;
+  // Not saved as the Plan before somebody changes it.
+  const shownText =
+    documentLoaded && !begun && !text && !authoritativeText
+      ? description
+      : text;
   const documentRevision = displayedDocument?.revision;
   cursorContext.current = JSON.stringify([
     taskId,
@@ -613,7 +628,7 @@ export function TaskRoomEditorPane({
       observedDocument.revision !== displayedDocument.revision ||
       observedDocument.text !== displayedDocument.text
     ) {
-      setRejection('The brief changed. Review it before retrying.');
+      setRejection('The plan changed. Review it before retrying.');
       return;
     }
     const submittedText = text;
@@ -742,6 +757,8 @@ export function TaskRoomEditorPane({
         : (reason ?? 'Station refused this exact edit.'),
     );
   }
+  // While it is open who is here, the text waits unsaved, as when offline.
+  const personOpen = useSyncExternalStore(subscribeAccessDoubt, sendingHeld);
   const saveLatest = useRef(save);
   saveLatest.current = save;
   const retryLatest = useRef(retry);
@@ -765,18 +782,19 @@ export function TaskRoomEditorPane({
     return () => window.clearTimeout(timer);
   }, [refused, accessEnded]);
   useEffect(() => {
-    if (!unanswered || !authorizationCurrent || refused) return;
+    if (!unanswered || !authorizationCurrent || refused || personOpen) return;
     // The same edit under the same id is stored once, however often it is sent.
     const timer = window.setTimeout(
       () => void retryLatest.current(),
       Math.min(450 * 2 ** (unanswered - 1), 15_000),
     );
     return () => window.clearTimeout(timer);
-  }, [unanswered, authorizationCurrent, refused]);
+  }, [unanswered, authorizationCurrent, refused, personOpen]);
   useEffect(() => {
     if (
       !rejection ||
       capacityRefusal ||
+      personOpen ||
       !dirty ||
       !writable ||
       possibleEffect ||
@@ -794,13 +812,14 @@ export function TaskRoomEditorPane({
           applyAuthoritativeDocumentRef.current(refreshed);
         setRejection(undefined);
       } catch {
-        setRejection('Autosave couldn’t refresh the brief.');
+        setRejection('Autosave couldn’t refresh the plan.');
       }
     }, 450);
     return () => window.clearTimeout(timer);
   }, [
     rejection,
     capacityRefusal,
+    personOpen,
     dirty,
     writable,
     possibleEffect,
@@ -811,6 +830,7 @@ export function TaskRoomEditorPane({
     void text;
     if (
       !dirty ||
+      personOpen ||
       !writable ||
       possibleEffect ||
       rejection ||
@@ -824,6 +844,7 @@ export function TaskRoomEditorPane({
   }, [
     text,
     dirty,
+    personOpen,
     writable,
     possibleEffect,
     rejection,
@@ -833,27 +854,27 @@ export function TaskRoomEditorPane({
   ]);
   const status =
     document.isLoading || room.isLoading
-      ? 'Loading brief…'
+      ? 'Loading plan…'
       : !authorizationCurrent
-        ? 'You no longer have access to this Task. The document is read-only.'
+        ? 'You no longer have access to this Task. The plan is read-only.'
         : accessEnded
-          ? 'This brief is read-only now.'
+          ? 'This plan is read-only now.'
           : possibleEffect
-            ? 'Saving brief…'
+            ? 'Saving plan…'
             : document.isError
-              ? 'This brief is read-only until it refreshes.'
+              ? 'This plan is read-only until it refreshes.'
               : document.data?.kind === 'gap'
-                ? 'The brief is out of date. Reload it before editing.'
+                ? 'The plan is out of date. Reload it before editing.'
                 : document.data?.kind === 'unavailable'
-                  ? 'The brief is unavailable. Editing is disabled.'
+                  ? 'The plan is unavailable. Editing is disabled.'
                   : !roomAvailable
-                    ? 'The Task room is unavailable. This document is read-only.'
+                    ? 'The Task room is unavailable. This plan is read-only.'
                     : !readable
-                      ? 'You don’t have access to read this document.'
+                      ? 'You don’t have access to read this plan.'
                       : !writable
-                        ? 'This document is read-only.'
+                        ? 'This plan is read-only.'
                         : settlement === 'unchanged'
-                          ? 'Your draft matches the saved brief.'
+                          ? 'Your draft matches the saved plan.'
                           : settlement === 'committed'
                             ? 'Saved'
                             : settlement === 'duplicate'
@@ -863,12 +884,12 @@ export function TaskRoomEditorPane({
                                 : rejection
                                   ? 'Save refused. Your draft is retained for retry.'
                                   : dirty
-                                    ? 'Saving brief…'
+                                    ? 'Saving plan…'
                                     : '';
   return (
     <section className="task-room-editor" aria-label="Task room editor">
       <div className="task-room-brief-heading">
-        {startInPreview && <h2>Brief</h2>}
+        {startInPreview && <h2>Plan</h2>}
         {startInPreview && (
           <Button
             onClick={() => {
@@ -876,27 +897,32 @@ export function TaskRoomEditorPane({
               setEditing(!editing);
             }}
           >
-            {editing ? 'View brief' : 'Edit brief'}
+            {editing ? 'View plan' : 'Edit plan'}
           </Button>
         )}
-        {(document.isError || document.data?.kind === 'unavailable') && (
-          <TaskPlanNotice
-            title="Couldn't load the latest brief"
-            attempt={document.errorUpdateCount}
-            action={
-              // While editing, Reload brief below does this.
-              editing ? undefined : (
-                <Button
-                  size="sm"
-                  disabled={document.isFetching}
-                  onClick={() => void document.refetch()}
-                >
-                  Retry
-                </Button>
-              )
-            }
-          />
-        )}
+        <AttachedNotice
+          place="over"
+          notice={
+            document.isError || document.data?.kind === 'unavailable'
+              ? {
+                  tone: 'warning',
+                  text: "Couldn't load the latest plan",
+                  attempt: triesFrom(retriedAt, document.errorUpdateCount),
+                  // While editing, Reload plan below does this.
+                  action: editing
+                    ? undefined
+                    : {
+                        label: 'Retry',
+                        pending: document.isFetching,
+                        onClick: () => {
+                          setRetriedAt((at) => at ?? document.errorUpdateCount);
+                          void document.refetch();
+                        },
+                      },
+                }
+              : null
+          }
+        />
       </div>
       {startInPreview && editing && writable && (
         <p className="task-room-hint">Changes save automatically.</p>
@@ -915,12 +941,12 @@ export function TaskRoomEditorPane({
       ) : null}
       {!editing && (
         <div className="task-room-brief-rendered">
-          {text ? (
+          {shownText ? (
             <BriefMarkdown
               softBreaks={false}
-              loadingProjection={<SkeletonBlock label="Loading brief" />}
+              loadingProjection={<SkeletonBlock label="Loading plan" />}
             >
-              {text}
+              {shownText}
             </BriefMarkdown>
           ) : !documentLoaded || !documentAuthorityCurrent ? null : (
             <p>
@@ -930,18 +956,19 @@ export function TaskRoomEditorPane({
         </div>
       )}
       <div hidden={!editing}>
-        <label htmlFor={`task-room-editor-${id}`}>Task brief</label>
+        <label htmlFor={`task-room-editor-${id}`}>Plan</label>
         <textarea
           id={`task-room-editor-${id}`}
           ref={editorRef}
           data-station-performance-surface="task-editor"
           data-station-task-id={taskId}
           data-station-working-revision={documentRevision}
-          value={text}
+          value={shownText}
           onChange={(event) => {
             const enteredEpochMs = browserEpochMs();
             const nextText = event.currentTarget.value;
             retryCount.current = 0;
+            setBegun(true);
             setText(nextText);
             setRejection(undefined);
             setCapacityRefusal(undefined);
@@ -1005,7 +1032,7 @@ export function TaskRoomEditorPane({
             onClick={() => void document.refetch()}
             disabled={document.isFetching}
           >
-            Reload brief
+            Reload plan
           </button>
         )}
       </div>
@@ -1068,7 +1095,7 @@ function roomCapacityRefusal(
  */
 const ROOM_CAPACITY_REFUSAL_COPY: Record<RoomCapacityRefusal, string> = {
   'document-full':
-    'Not saved: this Task document is full, and deleting text does not make room. Your unsaved text is only in this editor.',
+    'Not saved: this plan is full, and deleting text does not make room. Your unsaved text is only in this editor.',
   'evidence-ledger-full':
-    "Not saved: Station's revision history is full, so no Task document edits can be saved. Your unsaved text is only in this editor.",
+    "Not saved: Station's revision history is full, so no plan can be changed. Your unsaved text is only in this editor.",
 };

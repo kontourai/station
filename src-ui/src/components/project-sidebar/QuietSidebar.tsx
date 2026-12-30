@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { type ComponentProps, useEffect, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { AfterFirstView } from '../../app-shell/AfterFirstView';
 import { idleAfterHomeStartPaint } from '../../app-shell/after-home-paint';
@@ -22,6 +22,7 @@ import { ProjectSidebarApps } from './ProjectSidebarApps';
 import { QuietRow } from './QuietRow';
 import { SidebarAccountControl } from './SidebarAccountControl';
 import './QuietSidebar.css';
+import { Keycap } from '../Keycap';
 
 /**
  * Runs `use` with the route preloader, which loads once Home has painted or a
@@ -34,14 +35,16 @@ const withRoutePreload =
 
 /**
  * The quiet sidebar's parts (`docs/design/first-release-navigation.md`,
- * `navigation-06` to `navigation-11`): New chat, Automations, Apps and the
- * footer. `ProjectSidebar` keeps the frame, the header, the Home row and the
+ * `navigation-06` to `navigation-11`): New chat, Apps and the footer.
+ * `ProjectSidebar` keeps the frame, the header, the place rows and the
  * Projects list, and loads this chunk after them.
  */
 interface QuietSidebarPartProps {
   hideHeading?: boolean;
+  /** What the Projects heading says about its rows' age. */
+  projectsAge?: ComponentProps<typeof ProjectSidebarApps>['projectsAge'];
   shortcutsFolded?: boolean;
-  part: 'new-chat' | 'places' | 'apps' | 'footer';
+  part: 'new-chat' | 'apps' | 'footer';
   collapsed: boolean;
   isMobile: boolean;
   navigate: (path: string) => void;
@@ -68,6 +71,17 @@ function QuietFooter({
   onAfterNavigate,
 }: Omit<QuietSidebarPartProps, 'part'>) {
   const view = resolveViewFromPath(activePath);
+  // Warms every destination row's page once Home has painted and the browser
+  // is idle, so a first visit does not wait on its code.
+  const onHome = activePath === '/';
+  useEffect(
+    () =>
+      idleAfterHomeStartPaint(
+        onHome,
+        withRoutePreload((m) => m.warmDestinations()),
+      ),
+    [onHome],
+  );
   const [needsAttention, setNeedsAttention] = useState(false);
   const { pinned } = useSidebarPins();
   const item = customizeItemForView(view);
@@ -197,7 +211,7 @@ function QuietNewChat({
         hint && !collapsed ? (
           <>
             {/* A space, so the words on screen read "New chat Ctrl+T". */}{' '}
-            <kbd className="sidebar__quiet-hint">{hint}</kbd>
+            <Keycap className="sidebar__quiet-hint">{hint}</Keycap>
           </>
         ) : null
       }
@@ -234,41 +248,5 @@ export default function QuietSidebarPart({
       </>
     );
   }
-  if (part === 'footer') return <QuietFooter {...props} />;
-  return <QuietPlaces {...props} />;
-}
-
-/**
- * Automations. It also warms every destination row's page once Home has
- * painted and the browser is idle, so a first visit does not wait on its code.
- */
-function QuietPlaces(props: Omit<QuietSidebarPartProps, 'part'>) {
-  const onHome = props.activePath === '/';
-  useEffect(
-    () =>
-      idleAfterHomeStartPaint(
-        onHome,
-        withRoutePreload((m) => m.warmDestinations()),
-      ),
-    [onHome],
-  );
-  const automations = APP_DESTINATION_REGISTRY.get('schedule');
-  if (!automations) return null;
-  const current =
-    APP_DESTINATION_REGISTRY.getDestinationForView(
-      resolveViewFromPath(props.activePath),
-    )?.id === automations.id;
-  return (
-    <QuietRow
-      label={automations.label()}
-      icon={SIDEBAR_ICONS.schedule}
-      current={current}
-      collapsed={props.collapsed}
-      onSelect={() => {
-        props.navigate(automations.route);
-        if (props.isMobile) props.onAfterNavigate?.();
-      }}
-      onIntent={withRoutePreload((m) => m.preloadRoute(automations.route))}
-    />
-  );
+  return <QuietFooter {...props} />;
 }

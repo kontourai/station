@@ -16,7 +16,8 @@ export class GatewayError extends Error {
 }
 
 type GatewayGeneration =
-  { type: 'text'; text: string } | { type: 'finish'; finish: GatewayFinish };
+  | { type: 'text'; text: string }
+  | { type: 'finish'; finish: GatewayFinish };
 
 export class LocalV1Gateway {
   private active = 0;

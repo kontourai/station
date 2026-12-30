@@ -13,7 +13,7 @@ import {
 import { afterEach, expect, test } from 'vitest';
 import { trackTempDirs } from '../../__test-utils__/temp-dirs.js';
 import { replaceRuntimeTemplateVariables } from '../../runtime/agents/runtime-template-variables.js';
-import { ConfigLoader } from '../config-loader.js';
+import { ConfigLoader, DEFAULT_SYSTEM_PROMPT } from '../config-loader.js';
 
 const makeTempDir = trackTempDirs();
 const loaders: ConfigLoader[] = [];
@@ -59,7 +59,7 @@ test('clearing every setting leaves a Station that behaves like a new one', asyn
   expect(differing).toEqual([]);
 });
 
-test('clearing only the template variables still tells an agent its name', async () => {
+test('resetting template variables restores the Assistant name and leaves shared instructions blank', async () => {
   const home = makeTempDir('station-reset-');
   const fresh = await open(home).loadAppConfig();
   await open(home).updateAppConfig({
@@ -72,10 +72,8 @@ test('clearing only the template variables still tells an agent its name', async
   await open(home).updateAppConfig({ templateVariables: null } as never);
 
   const config = await open(home).loadAppConfig();
-  const prompt = replaceRuntimeTemplateVariables(
-    config.systemPrompt ?? '',
-    config,
-  );
+  expect(config.systemPrompt).toBe('');
+  const prompt = replaceRuntimeTemplateVariables(DEFAULT_SYSTEM_PROMPT, config);
   expect(prompt).toContain('You are Station,');
   expect(prompt).not.toContain('{{AGENT_NAME}}');
 });

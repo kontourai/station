@@ -56,19 +56,21 @@ that proposed it, so an approved job runs on that chat's own engine.
 
 ## Rules
 
-- **Permissions.** A run acts as the automation's recorded creator
+- **Permissions.** On a personal Station only the owner or an agent acting
+  for the owner can set up a job that runs. A run acts as the recorded creator
   (`createdBy`), under the conversation's normal approval mode, with no stored
-  full-access grant. A run that stops for an approval surfaces as needs-you.
+  full-access grant. A job set up with limited device access keeps that limit
+  (`createdBy.standing: 'narrowed'`). A run that stops for approval surfaces
+  as needs-you.
   A person may target a conversation they may send to; an agent's request may
   target only its own conversation, and never a dedicated one
   (`automation-target-stays-in-own-conversation`). The inbox applies the
   continuation rule again when each run is placed.
-- **Acting on an existing automation.** Editing (any field), running,
-  enabling, disabling or deleting an automation that has a target is
-  admitted against its **stored** target, whatever the request names: a
-  person must be able to send to that conversation (for a dedicated one not
-  started yet, only its creator), and an agent may act only on automations
-  targeting its own conversation. A changed target is admitted as well.
+- **Acting on a job with a target.** To edit, run or enable it, the owner
+  must be able to send to its stored target and any new target. Only the
+  creator can use a dedicated target before the chat starts. Station checks
+  permission to end the chat when someone disables or deletes the job.
+  An agent can act only on jobs targeting its own conversation.
 - **Reading runs.** A claim records the target it ran against, including a
   dedicated target's agent and workspace fingerprint. Once that run starts a
   dedicated conversation, Station records the conversation id for that run.
@@ -76,8 +78,10 @@ that proposed it, so an approved job runs on that chat's own engine.
   if the job is later retargeted. An agent may read only its own conversation;
   a person must be able to read the recorded conversation. An unstarted
   dedicated target without a conversation is readable only by its creator.
-  Run-derived job fields are withheld when they would combine unreadable runs,
-  and statistics count only readable runs. Older runs with no recorded target
+  Run-derived job fields are withheld when they would combine unreadable runs;
+  the list of recent outcomes shows such a run as unknown among the readable
+  ones. Runs belong to one automation, never to another of the same name.
+  Statistics count only readable runs. Older runs with no recorded target
   are readable only by the job's creator who can also read its current target;
   agents cannot read those runs. For a creatorless, untargeted legacy job,
   the local operator retains access to those records.
@@ -86,9 +90,12 @@ that proposed it, so an approved job runs on that chat's own engine.
   notifications. Scheduler notices have no durable conversation audience, so
   this also applies to untargeted jobs and readers who could see the job.
   Read the admitted job or run for details.
-- **Creator.** `createdBy` is set when the automation is created (or when a
-  job without one gains a target) and never changed by an edit. There is no
-  ownership transfer: to act as someone else, that person creates their own.
+- **Creator.** An edit leaves an existing `createdBy` in place. On a personal
+  Station a job marked `wontRun` belongs to someone else or has no known
+  creator. The owner can disable or delete it, or choose **Take over** in
+  person with at least Standard access. Station skips missed runs and,
+  if the old chat is out of reach, starts a dedicated chat with the same
+  Agent. See [whose jobs run](../reference/api.md#whose-jobs-run).
 - **No replay.** A target refuses a monitor and any `retryCount` above 0. A
   run that may have reached an engine settles `indeterminate` and is never
   repeated; a restart that hands the same key over again gets the inbox's
@@ -102,13 +109,17 @@ that proposed it, so an approved job runs on that chat's own engine.
   dead owner's advanced, definitely-not-invoked manual retry to the executor
   with its original run and attempt budget. Live or unprovable owners remain
   fenced; a possibly invoked attempt is recorded indeterminate, not replayed.
-- **Settlement.** The run waits for its turn's terminal event, up to 30
-  minutes (`AUTOMATION_RUN_POLICY.turnDeadlineMs`). A completed turn is a
+- **Settlement.** The run waits for its turn's terminal event while the turn
+  may work, up to 30 minutes (`AUTOMATION_RUN_POLICY.turnDeadlineMs`). Time it
+  waits for a person's answer doesn't count, so the
+  schedule goes on saying "Waiting for you" and starts no further run of its
+  own meanwhile. A completed turn is a
   success; an aborted or cancelled one, or one that ended in an engine error
   (`runtime.error`, except a Codex error it retries within the turn), is a
   failure; still running at the deadline is indeterminate, and the turn
   continues in the conversation. An ending Station could not store
   (`turnObservationLost`), with no terminal after it, is indeterminate at once.
+  An engine that exits without ending the turn makes the run a failure.
 - **Capacity.** A targeted run takes a permit from its own pool
   (`SCHEDULER_EXECUTION_LIMITS.maxConcurrentConversationHandoffs`, 4) and
   gives it back once its turn is queued on the conversation, or its dedicated
@@ -129,6 +140,12 @@ that proposed it, so an approved job runs on that chat's own engine.
   `every` schedule shorter than 6 hours is never more than one interval
   late; the cutoff bounds cron, one-time and long-interval schedules after
   Station was off. Legacy jobs keep run-latest-once.
+- **Queued too long.** A run that is still in its chat's queue after 30
+  minutes, behind an open question or other work, is taken out and recorded
+  skipped (`skipped: 'chat-waiting'` or `'chat-busy'`), with its reason in the
+  run list. It isn't a failure and sends no notification, so runs of several
+  automations in one chat don't pile up and all start after one answer. What an
+  earlier process of Station left in a queue is held to the same limit.
 - **`notifyStart`** is accepted for compatibility and ignored. The UI does
   not offer it.
 

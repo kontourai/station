@@ -86,7 +86,11 @@ const LEGACY_MANIFEST_LABELS = [
 ] as const;
 
 type LegacyServiceManifestDisposition =
-  'absent' | 'new' | 'already' | 'recovered' | 'refused';
+  | 'absent'
+  | 'new'
+  | 'already'
+  | 'recovered'
+  | 'refused';
 
 interface LegacyServiceManifestQuarantineResult {
   readonly kind: LegacyServiceManifestDisposition;

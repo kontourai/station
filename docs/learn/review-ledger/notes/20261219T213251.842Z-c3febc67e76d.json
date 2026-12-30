@@ -1,0 +1,7 @@
+{
+  "revision": "354ff3d895b73b6b49a89d0fadcb18d2944635f0",
+
+  "notes": [
+    {"path":"docs/guides/keyboard-shortcuts.md","note":"GlobalFind changed only the label of linked pull request result rows; its keys, keycaps and shortcut behaviour described here are unchanged.","inputs":["docs/guides/keyboard-shortcuts.md","src-ui/src/components/search/GlobalFind.tsx"]}
+  ]
+}

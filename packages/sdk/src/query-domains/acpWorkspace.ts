@@ -19,6 +19,8 @@ import {
 export type { ACPConnectionRegistryEntry, ACPPublicRegistrySourceStatus };
 
 export interface ACPConnectionInfo {
+  /** Independent of the availability check. The operator can read the diagnosis. */
+  lastChatStartFailure?: { at: string; detail?: string };
   id: string;
   registryId?: string;
   installerId?: string;
@@ -264,7 +266,7 @@ export async function fetchUnregisteredACPConnections(): Promise<
 }
 
 /**
- * Retry check: re-probe a saved connection from its saved config and
+ * Connect again: re-probe a saved connection from its saved config and
  * register it when it connects. Answers its status (`probing` while a first
  * start continues on the server).
  */
@@ -622,6 +624,8 @@ class EngineDidNotConnectError extends Error {
   constructor(
     readonly engineName: string,
     readonly lastError: { message: string; phase: string; code?: string },
+    /** The saved connection, for the step that repairs it. */
+    readonly connectionId?: string,
   ) {
     super(
       `${engineName} did not connect. ${lastError.phase}: ${lastError.message}`,
@@ -660,7 +664,11 @@ export async function connectAndMaterializeACPRegistryEngine(
     // registered no Agent, and its `data` carries the probe's reason.
     const failure = result.data?.lastError;
     if (failure) {
-      throw new EngineDidNotConnectError(result.data?.name ?? id, failure);
+      throw new EngineDidNotConnectError(
+        result.data?.name ?? id,
+        failure,
+        result.data?.id ?? id,
+      );
     }
     throw new Error(
       'Engine connection was saved, but no Agent receipt was returned.',
@@ -808,7 +816,8 @@ export function useCreateACPConnectionMutation(
 
 /** An entry id, or an id with the command confirmed for a public listing. */
 export type ACPRegistryInstallRequest =
-  string | { id: string; confirmCommand?: ACPRegistryConfirmedCommand };
+  | string
+  | { id: string; confirmCommand?: ACPRegistryConfirmedCommand };
 
 export function useInstallACPConnectionRegistryEntryMutation(
   options?: ACPWriteOptions<ACPRegistryInstallRequest>,

@@ -16,9 +16,12 @@ const INITIAL_ATTEMPT_DELAY_MS = 500;
 const INITIAL_RETRY_DELAY_MS = 750;
 const MAX_RETRY_DELAY_MS = 5_000;
 const RATE_LIMITED_RETRY_DELAY_MS = 10_000;
+/** What a question that is still under way elsewhere gets to finish. */
+const HELD_ATTEMPT_GRACE_MS = 1_000;
 
 export type PendingPairingProgress =
-  { status: 'waiting-for-approval' } | { status: 'waiting-for-connection' };
+  | { status: 'waiting-for-approval' }
+  | { status: 'waiting-for-connection' };
 
 export type PendingPairingExchangeResult = Awaited<
   ReturnType<typeof exchangeDevicePairing>
@@ -331,6 +334,8 @@ export function createPendingPairingCompletion(
     let browserSession = flight.pending.browserSession;
     let retryDelayMs = INITIAL_RETRY_DELAY_MS;
     let nextAttemptAt = deps.now() + INITIAL_ATTEMPT_DELAY_MS;
+    let gaveGrace = false;
+    const { accountId } = flight.pending;
 
     try {
       while (true) {
@@ -339,6 +344,8 @@ export function createPendingPairingCompletion(
         }
         if (flight.controller.signal.aborted) return { status: 'aborted' };
         if (deps.now() >= flight.pending.expiresAt) {
+          if (accountId)
+            await deps.settleExchange(flight.pending, 'unconsumed');
           return terminal({ status: 'expired' });
         }
 
@@ -353,7 +360,22 @@ export function createPendingPairingCompletion(
             flight.pending,
             flight.controller.signal,
           );
-          if (claim === 'held') return indeterminate();
+          if (claim === 'held') {
+            if (!accountId) return indeterminate();
+            // The guest's page was reloaded while it asked, the network
+            // dropped, or a second tab is asking. Station spends a request
+            // once and refuses it after that, so asking again issues nothing
+            // twice; its answer says whether the request is still open.
+            if (
+              gaveGrace &&
+              !(await deps.settleExchange(flight.pending, 'unconsumed'))
+            )
+              return indeterminate();
+            if (!gaveGrace) nextAttemptAt = deps.now() + HELD_ATTEMPT_GRACE_MS;
+            gaveGrace = !gaveGrace;
+            continue;
+          }
+          gaveGrace = false;
           if (claim !== 'claimed') return { status: 'not-started' };
           flight.exchangeClaimed = true;
           const current = deps.readPending(
@@ -438,7 +460,8 @@ export function createPendingPairingCompletion(
             reportProgress(flight, 'waiting-for-approval');
             minimumDelayMs = RATE_LIMITED_RETRY_DELAY_MS;
           } else if (isTransportFailure(error)) {
-            return indeterminate();
+            if (!accountId) return indeterminate();
+            reportProgress(flight, 'waiting-for-connection');
           } else if (status === 403 && code === 'request_denied') {
             const reason = (error as { reason?: unknown } | null)?.reason;
             return terminal(
@@ -531,8 +554,9 @@ export function createPendingPairingCompletion(
     if (
       !existing &&
       (pending.exchangeAttempt ||
-        deps.readPending(pending.endpoint, pending.requestKind)
-          ?.exchangeAttempt)
+        (!pending.accountId &&
+          deps.readPending(pending.endpoint, pending.requestKind)
+            ?.exchangeAttempt))
     )
       return Promise.resolve({
         status: 'indeterminate',

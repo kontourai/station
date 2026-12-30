@@ -1102,8 +1102,10 @@ Station's pinned workspace dependencies.
 
 The required `PR title policy` commit status applies the same grammar to live
 squash titles using trusted workflow code. It validates all open main-target
-PRs sharing a head, so correcting one cannot hide another invalid title. Title/body edits rerun that small check,
-not source CI. A title correction cannot clear an actual source-check failure.
+PRs sharing a head, so correcting one cannot hide another invalid title.
+On open PRs, title and body edits rerun only that check. Edits after closure
+leave the title status unchanged. A title correction cannot clear a source-check
+failure.
 
 Commit subjects follow the Conventional Commits grammar enforced by the
 repository hooks:
@@ -1176,6 +1178,19 @@ gh api repos/kontourai/station/rules/branches/main
   cover native inputs only; a change confined to the rest of `src-ui/` or
   the bundled packages gets its iOS build from the main push, and a red one
   opens a `Main pipeline red: PR: iOS build` tracker.
+- **`Landing proof` is the evidence for landing without the merge queue.**
+  The trusted publisher sets this status next to `Source verification policy`.
+  It turns green only when one run on the exact head ran every landing check
+  and Windows and iOS proved the same head. GitHub counts a skipped required
+  check as passed, so the ruleset must require this name before the queue goes.
+  See [landing without the merge queue](testing.md#landing-without-the-merge-queue).
+- **A fork's change lands through a reviewed maintainer branch.** A fork's own
+  run cannot produce the landing proof. After reviewing the exact fork commit,
+  a maintainer fetches `refs/pull/<n>/head`, pushes that same commit to a branch
+  of this repository, and opens a pull request that names the original. The
+  commits and their authors stay as they are; add a `Co-authored-by` line if
+  the maintainer has to change something. All checks run there. Nothing copies
+  fork code automatically, and no secret reaches it before the review.
 - **Check the two common queue failures before arming.** For changes that
   can reach Home, inspect [first-paint feedback](#cold-home-first-paint) on
   the current head. For overlapping work, fetch main and run
@@ -1197,12 +1212,18 @@ gh api repos/kontourai/station/rules/branches/main
   owner can add the admin role to the bypass list of the `main requires green
   checks` ruleset, merge the repair after running its checks, then remove the
   bypass at once.
-- **Retry an iOS runner-acquisition failure.** When GitHub removes a PR
+- **Check the iOS attempts before requeuing.** A merge group can ask
+  GitHub for a Mac up to three times within the same run. It asks again
+  only if the previous job was cancelled without a runner or any steps.
+  A build that starts gets one attempt. Three missed allocations fail
+  `build-ios-verification` and leave the PR out of the queue.
+- **For older workflow runs**, when GitHub removes a PR
   because the required `build-ios-verification` job could not acquire a hosted
   macOS runner, landing automation can return the same human-enqueued head to
   the queue. It checks the job record and GitHub's acquisition annotation.
-  An actual failure in another check blocks retry. A still-running required
-  check or one cancelled at or after the removal can run on the next candidate.
+  An actual failure in another check blocks retry. A required check that is still
+  running, that GitHub has not created yet, or that was cancelled at or after the
+  removal can run on the next candidate.
   App-armed (`station-autoland`) PRs receive no automatic iOS retries.
   The dequeue report records each automatic attempt, up to two per head.
   Convert the PR to draft to opt out. If another candidate is still classifying
@@ -1397,8 +1418,8 @@ evidence-check registration, generated-output, documentation,
 verification-policy, lint, governance and typecheck invariants. It is not
 the full static/build chain or full Vitest corpus.
 Hosted CI splits that work: `fast-checks-plan` selects once, zero to sixteen planned
-`fast-checks-shard` jobs run the affected tests, and `fast-checks-statics` runs
-the fixed invariants and performance smoke. [Browser smoke](../testing/browser-smoke.md)
+`fast-checks-shard` jobs run the affected tests, and the `fast-checks-statics`
+matrix runs the fixed invariants and performance smoke alongside browser journeys. [Browser smoke](../testing/browser-smoke.md)
 enforces the entry CSS budget on runtime PRs and viable queue candidates.
 The `fast-checks` result combines job outcomes with exact-plan shard receipts;
 the required `Source verification policy` context reconciles it (the
@@ -1417,17 +1438,17 @@ locally merely because `main` moved.
 
 For a same-repository UI build change, check the **UI entry bundle delta
 (report only)** summary in `PR: CI`. It also runs the cold Home probe on
-two builds, the fetched tip of `main` and the PR merged into that tip.
-If the fetched tip is unavailable or does not descend from the event's base,
-the comparison uses the event's base. A merge conflict stops measurement
-before either install. Look for the
+two builds, the PR's head and its merge base with `main`. Both are fixed
+commits, so the answer stays true while `main` moves. Growth that only the
+combination with other landings causes shows in the merge queue and on
+[main](testing.md#landing-without-the-merge-queue). Look for the
 request and normalized byte deltas, including growth outside the entry chunk.
 For a failure, inspect the per-asset changes in the log. Defer unnecessary
 startup imports or use the approval path below for intentional growth.
 The entry bundle report stays advisory. A confirmed cold Home regression
 fails the PR's `fast-checks` aggregate unless the exact head has owner approval.
-A missing or failed measurement gives no evidence and leaves the decision to
-the queue. Leave headroom on both budgets where possible. Chunk boundaries
+A missing or failed measurement gives no evidence: the queue decides, and
+`Landing proof` stays pending. Leave headroom on both budgets where possible. Chunk boundaries
 and compressed sizes can shift as other work lands or joins the group.
 
 The `Cold Home first paint` check in `PR: CI` builds the merge group's exact
@@ -1464,6 +1485,40 @@ Then run the same probe from the candidate worktree:
 npm run install:playwright:ci
 npm run ui:first-paint -- <base-worktree>/dist-ui-first-paint dist-ui-first-paint [report.json]
 ```
+
+#### What every page loads
+
+[vite-start-packs.ts](../../scripts/vite-start-packs.ts) decides which built file
+holds which module. Everything that every page needs goes into the page's first
+script, `main`, and packs in the order they are needed: `start-guard`,
+`start-connect`, `start-shell` (Home and the sidebar), `start-chat` and
+`start-rest`. The event stream and outbound queue can start immediately.
+Focus reporting and speech services share `start-after`, which Home requests
+after the first view or sooner if someone interacts with the page.
+
+Left to itself the bundler gave each shared module a file of its own, and Home
+asked for 198 scripts before it could paint. Everything else goes with exactly
+the late parts that need it, so a page never loads a file it has no use for.
+
+- **A part that no page goes without** belongs in `START_PACKS`, in the pack for
+  the moment it is needed. A part that only some pages use does not: there it
+  would cost every other page its bytes.
+- **Safe mode stands apart.** `start-guard` holds the check of Home and Chat and
+  the Safe mode page, and may import nothing from a pack after it: code that
+  fails in one of those files must not take the way out along.
+- **Pages outside the workspace** (signing in, a shared answer, a guest's Tasks)
+  load none of this. What a start has in common with them is in `start-entry` and
+  `start-guest`. The build finds these pages by their folders, `views/account` and
+  `views/share`, and stops if one brings Home or Chat along.
+- **A listed part stays in its own pack.** The build stops when something before it
+  imports it as well, because then its faults would break there.
+- **The build stops** then, and when a listed part is no longer loaded with
+  `import()`, when a start part brings highlighting, Markdown, the terminal,
+  documents or graphs along (`NEVER_AT_THE_START`), or when two files import each other. Such
+  a circle can run code in the wrong order and leave the page white.
+- **Do not load an index late.** `await import('@kontourai/station-sdk')` brings
+  every name the package passes on. Import the name normally when it is in the
+  first script anyway, or load the module that declares it.
 
 If a feature needs more JavaScript before Home paints, explain the increase
 in its PR and get the owner's approval. A designated maintainer applies

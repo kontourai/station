@@ -1,0 +1,25 @@
+{
+  "revision": "103691100c8bee105dffbba9fc326a8ec4ee2e7b",
+
+  "notes": [
+    {"path":"docs/architecture.md","note":"The SDK's root entry now also names the type of a Board's write, PersonalLayoutWrite, beside the hooks that take it; no value and no other name changed. Searched this page for the SDK's exports and for writes to Boards; nothing it says about them changed.","inputs":["docs/architecture.md","packages/sdk/src/index.ts"]},
+
+    {"path":"docs/design/knowledge-recall-ui.md","note":"The SDK's root entry now also names the type of a Board's write, PersonalLayoutWrite, beside the hooks that take it; no value and no other name changed. Searched this page for the SDK's exports and for writes to Boards; nothing it says about them changed.","inputs":["docs/design/knowledge-recall-ui.md","packages/sdk/src/index.ts"]},
+
+    {"path":"docs/design/pane-host-contract.md","note":"Read the table on what the Board leaned on: hooks, components and intents are as described. The root entry gained the type of a Board's write, which is no part of the host contract.","inputs":["docs/design/pane-host-contract.md","packages/sdk/src/index.ts"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"The SDK's root entry now also names the type of a Board's write, PersonalLayoutWrite, beside the hooks that take it; no value and no other name changed. Searched this page for the SDK's exports and for writes to Boards; nothing it says about them changed.","inputs":["docs/guides/responsive-ui.md","packages/sdk/src/index.ts"]},
+
+    {"path":"docs/guides/theming.md","note":"The SDK's root entry now also names the type of a Board's write, PersonalLayoutWrite, beside the hooks that take it; no value and no other name changed. Searched this page for the SDK's exports and for writes to Boards; nothing it says about them changed.","inputs":["docs/guides/theming.md","packages/sdk/src/index.ts"]},
+
+    {"path":"docs/patterns/backend.md","note":"The SDK's root entry now also names the type of a Board's write, PersonalLayoutWrite, beside the hooks that take it; no value and no other name changed. Searched this page for the SDK's exports and for writes to Boards; nothing it says about them changed.","inputs":["docs/patterns/backend.md","packages/sdk/src/index.ts"]},
+
+    {"path":"docs/patterns/frontend.md","note":"The SDK's root entry now also names the type of a Board's write, PersonalLayoutWrite, beside the hooks that take it; no value and no other name changed. Searched this page for the SDK's exports and for writes to Boards; nothing it says about them changed.","inputs":["docs/patterns/frontend.md","packages/sdk/src/index.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Read useDeletePersonalLayoutMutation and usePromotePersonalLayoutMutation against personalLayouts.ts: a slug, or layoutSlug with requestScope and keepalive, as the page says. The type of that object can now be imported from the root entry.","inputs":["docs/reference/sdk.md","packages/sdk/src/index.ts"]},
+
+    {"path":"examples/meeting-transcription/README.md","note":"The SDK's root entry now also names the type of a Board's write, PersonalLayoutWrite, beside the hooks that take it; no value and no other name changed. Searched this page for the SDK's exports and for writes to Boards; nothing it says about them changed.","inputs":["examples/meeting-transcription/README.md","packages/sdk/src/index.ts"]},
+
+    {"path":"packages/sdk/README.md","note":"Read what the README says about the root entry and its subpaths: unchanged. The root entry now also names the type PersonalLayoutWrite, beside the hooks that take it.","inputs":["packages/sdk/README.md","packages/sdk/src/index.ts"]}
+  ]
+}

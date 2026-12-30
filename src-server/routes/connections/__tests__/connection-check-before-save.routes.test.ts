@@ -3,6 +3,7 @@ import type { AddressInfo } from 'node:net';
 import { Hono } from 'hono';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { readJson as json } from '../../../__test-utils__/read-json.js';
+import { settledRows } from '../../../__test-utils__/settled-rows.js';
 import {
   bindRuntimeLocalOperator,
   type RuntimeAuthenticatedRequestPrincipal,
@@ -67,7 +68,12 @@ const INTERNAL: RuntimeAuthenticatedRequestPrincipal = {
 };
 
 type Who =
-  'operator' | 'own-device' | 'other-device' | 'internal' | 'agent' | 'nobody';
+  | 'operator'
+  | 'own-device'
+  | 'other-device'
+  | 'internal'
+  | 'agent'
+  | 'nobody';
 const PRINCIPALS: Record<
   Exclude<Who, 'nobody'>,
   RuntimeAuthenticatedRequestPrincipal
@@ -299,7 +305,7 @@ describe('POST /check: check a provider before it is kept', () => {
           config: { baseUrl: `${shown}?tenant=HIDDEN`, apiKey: BAD_KEY },
         },
       ]);
-      const listed = (await json(await app.request('/models'))).data[0];
+      const listed = (await settledRows(app, '/models')).data[0];
       expect(JSON.stringify(listed)).not.toContain('HIDDEN');
       // Listing asked the provider with its saved key; the check must not.
       seen.length = 0;
@@ -1239,7 +1245,7 @@ describe.each([
       const reread = await json(await app.request('/zai-echo'));
       expect(modelIds(reread.data.config)).toEqual(['glm-5.3', 'glm-5.3-air']);
 
-      const inventory = await json(await app.request('/models'));
+      const inventory = await settledRows(app, '/models');
       expect(
         modelIds(
           inventory.data.find(
@@ -1322,7 +1328,7 @@ async function readFiveRoutes(
   });
   const createdBody = await json(created);
   const reread = await json(await app.request('/zai-echo'));
-  const inventory = await json(await app.request('/models'));
+  const inventory = await settledRows(app, '/models');
   const legacyResponse = await app.request('/legacy/zai-echo/models');
   const legacy = await json(legacyResponse);
   const optionIds = (config: any) =>

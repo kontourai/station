@@ -98,7 +98,8 @@ export interface StationSurfaceTextViolation {
 }
 
 export type BrandingThemeViolation =
-  BrandOverrideViolation | StationSurfaceTextViolation;
+  | BrandOverrideViolation
+  | StationSurfaceTextViolation;
 
 function stationSurfaceTextViolations(
   mode: BrandingThemeMode,
@@ -541,6 +542,17 @@ export function resolveCachedBrandingTheme(
   try {
     const { overrides } = resolveBrandingTheme(JSON.parse(raw));
     return MODES.some((mode) => overrides[mode]) ? overrides : null;
+  } catch {
+    return null;
+  }
+}
+
+/** The name this Station had last, so that a slow answer changes nothing. */
+export const BRANDING_NAME_STORAGE_KEY = 'station-branding-name-v1';
+
+export function rememberedBrandingName(): string | null {
+  try {
+    return localStorage.getItem(BRANDING_NAME_STORAGE_KEY);
   } catch {
     return null;
   }

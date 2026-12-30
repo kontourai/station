@@ -1,0 +1,93 @@
+{
+  "revision": "948480d0334d7e855d4ef499fef3adb1dc4139ef",
+
+  "notes": [
+    {"path":".changeset/README.md","note":"pnpm-workspace.yaml changed overrides, the koffi allowBuilds pin, the MCP client patch registration, and the node-forge override. Workspace membership and the Changesets discovery rules in this README are unchanged.","inputs":[".changeset/README.md","pnpm-workspace.yaml"]},
+
+    {"path":"docs/architecture/module-map.md","note":"The MCP client spawn patch moved from 2.5.0 to 2.6.0 with the same stdio callback. Module ownership is unchanged. Historical notes that cite the 2.5.0 patch stay as history.","inputs":["docs/architecture/module-map.md","docs/guides/development.md","patches/modelcontextprotocol-client-2.5.0.patch","patches/modelcontextprotocol-client-2.6.0.patch"]},
+
+    {"path":"docs/conformance/tool-policy-delivery.md","note":"Updated the current lockfile SDK from 0.3.346 to 0.3.358. Installed sdk.d.ts still documents omitted settingSources loading all filesystem settings, and still exposes requestId, decisionReason, matchedAskRule, and classifier_approvable. Historical provider probes were not rerun.","inputs":["docs/conformance/tool-policy-delivery.md","package.json#/dependencies/@anthropic-ai~1claude-agent-sdk","pnpm-lock.yaml#/packages/@anthropic-ai~1claude-agent-sdk@0.3.346","pnpm-lock.yaml#/packages/@anthropic-ai~1claude-agent-sdk@0.3.358"]},
+
+    {"path":"docs/decisions/engine-workload-memory-on-macos.md","note":"development.md only changed the MCP client pin sentence from 2.5.0 to 2.6.0. The macOS memory-sampling decision is unchanged.","inputs":["docs/decisions/engine-workload-memory-on-macos.md","docs/guides/development.md"]},
+
+    {"path":"docs/design/ai-sdk-engine-consolidation.md","note":"Updated the installed AI SDK citation to 6.0.354. The listed loop primitives remain present in the installed type definitions. Workspace membership is unchanged.","inputs":["docs/design/ai-sdk-engine-consolidation.md","package.json","pnpm-workspace.yaml"]},
+
+    {"path":"docs/design/ai-sdk-engine.md","note":"Updated the current Station ai install citation from 6.0.346 to 6.0.354. packages/agent-runtime still pins ai 6.0.300. The proposal status is unchanged.","inputs":["docs/design/ai-sdk-engine.md","package.json"]},
+
+    {"path":"docs/design/conduit-runtime-integration.md","note":"package.json moved @kontourai/conduit from 0.8.0 to 0.9.0, which this design already cites as the Conduit tag. The adapter ownership claims are unchanged.","inputs":["docs/design/conduit-runtime-integration.md","package.json#/dependencies/@kontourai~1conduit"]},
+
+    {"path":"docs/design/extensibility-audit.md","note":"packages/sdk/package.json only raised the TanStack Query and React types floors. SDK export and extensibility claims in this audit are unchanged.","inputs":["docs/design/extensibility-audit.md","packages/sdk/package.json"]},
+
+    {"path":"docs/design/harness-conduit-alignment.md","note":"tool-policy-delivery.md now names Claude Agent SDK 0.3.358 as the current lockfile selection. This proposal's harness mapping is unchanged, and no provider probe was rerun.","inputs":["docs/design/harness-conduit-alignment.md","docs/conformance/tool-policy-delivery.md","package.json"]},
+
+    {"path":"docs/design/inference-fleet.md","note":"package.json moved conduit to 0.9.0 and relay to 0.9.2. The historical 0.2.1/0.6.0 tables remain dated observations. Current Station conduit use is still the agent-host hook seam.","inputs":["docs/design/inference-fleet.md","package.json#/dependencies/@kontourai~1conduit","package.json#/dependencies/@kontourai~1relay"]},
+
+    {"path":"docs/design/pnpm-workspace-installation.md","note":"Allowlist, workspace overrides, and the SBOM inventory now name koffi 3.5.1. The managed install owner, inert lifecycle policy, and workspace layout claims are unchanged.","inputs":["docs/design/pnpm-workspace-installation.md","config/dependency-lifecycle-allowlist.json","pnpm-workspace.yaml","scripts/__tests__/release-sbom-generation.test.ts"]},
+
+    {"path":"docs/design/process-supervisor.md","note":"development.md now names the MCP client 2.6.0 spawn patch. Supervisor ownership and restart claims are unchanged.","inputs":["docs/design/process-supervisor.md","docs/guides/development.md"]},
+
+    {"path":"docs/guides/code-hygiene.md","note":"oxlint moved from 1.97.0 to 1.99.0. The guide still points at the Veritas hygiene plugin and config/code-hygiene.oxlint.json, with no version pin.","inputs":["docs/guides/code-hygiene.md","package.json#/devDependencies/oxlint"]},
+
+    {"path":"docs/guides/delegation-attempt-claims.md","note":"pnpm-workspace.yaml override and patch registration changed. This guide's delegation-attempt claims do not depend on those pins.","inputs":["docs/guides/delegation-attempt-claims.md","pnpm-workspace.yaml"]},
+
+    {"path":"docs/guides/dependency-security.md","note":"Lockfile now resolves node-forge 1.5.0. Koffi allowlist integrity is the verified 3.5.1 tarball. Stream-finish tests now pin AI SDK 6.0.354; 6.0.347 to 6.0.354 changed only the VERSION constant in the ai entry points, and all eight flush cases passed. Dated 1.4.x advisory tables stay historical.","inputs":["docs/guides/dependency-security.md","config/dependency-lifecycle-allowlist.json","pnpm-lock.yaml#/packages","pnpm-lock.yaml#/snapshots","pnpm-workspace.yaml","src-server/runtime/frameworks/__tests__/__fixtures__/voltagent-stream-finish-flush.mts","src-server/runtime/frameworks/__tests__/voltagent-stream-finish-flush.process.test.ts"]},
+
+    {"path":"docs/guides/desktop-build.md","note":"Koffi lock entry moved from 3.5.0 to 3.5.1. The loader still takes the per-platform @koromix prebuild first, and a macOS koffi sizeof call succeeded. Windows installation remains untested here.","inputs":["docs/guides/desktop-build.md","pnpm-lock.yaml#/packages/koffi@3.5.0","pnpm-lock.yaml#/packages/koffi@3.5.1"]},
+
+    {"path":"docs/guides/development.md","note":"The pinned MCP client sentence now names 2.6.0. Installed ESM and CJS spawn callbacks are present, and Survey plus the docs stdio tests used that callback path. Basis Pane package floors changed without altering the documented setup commands.","inputs":["docs/guides/development.md","packages/basis-pane/package.json","packages/board-pane/package.json","patches/modelcontextprotocol-client-2.5.0.patch","patches/modelcontextprotocol-client-2.6.0.patch"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"pnpm-workspace.yaml override and patch changes do not alter this guide's transfer-controller claims.","inputs":["docs/guides/home-transfer-controller.md","pnpm-workspace.yaml"]},
+
+    {"path":"docs/guides/private-runner-partition.md","note":"pnpm-workspace.yaml override and patch changes do not alter this guide's runner-partition claims.","inputs":["docs/guides/private-runner-partition.md","pnpm-workspace.yaml"]},
+
+    {"path":"docs/guides/product-law-authoring.md","note":"pnpm-workspace.yaml override and patch changes do not alter this guide's product-law authoring claims.","inputs":["docs/guides/product-law-authoring.md","pnpm-workspace.yaml"]},
+
+    {"path":"docs/guides/repository-layout.md","note":"Workspace membership is unchanged. Override and patch registration updates do not change the documented layout.","inputs":["docs/guides/repository-layout.md","pnpm-workspace.yaml"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"jsdom moved from 31.0.1 to 31.3.0. This guide's jsdom statements describe test coverage, not a jsdom version pin.","inputs":["docs/guides/responsive-ui.md","package.json#/devDependencies/jsdom"]},
+
+    {"path":"docs/guides/testing.md","note":"development.md now names MCP client 2.6.0. Playwright remains 1.66.0 with the five 1.66.0 workflow images. Testing lane ownership is unchanged.","inputs":["docs/guides/testing.md","docs/guides/development.md"]},
+
+    {"path":"docs/guides/theming.md","note":"shiki moved from 4.6.1 to a 4.8.2 resolution. This guide describes token and primitive ownership and does not pin a Shiki version.","inputs":["docs/guides/theming.md","package.json#/dependencies/shiki"]},
+
+    {"path":"docs/guides/work-board-security.md","note":"pnpm-workspace.yaml override and patch changes do not alter this guide's work-board security claims.","inputs":["docs/guides/work-board-security.md","pnpm-workspace.yaml"]},
+
+    {"path":"docs/guides/workspace-packages.md","note":"Workspace membership is unchanged. The override and patch updates do not change the documented package roles.","inputs":["docs/guides/workspace-packages.md","pnpm-workspace.yaml"]},
+
+    {"path":"docs/patterns/frontend.md","note":"TanStack Query resolved to 5.109.0. The frontend pattern still imports useQueryClient from @tanstack/react-query and does not pin a patch version.","inputs":["docs/patterns/frontend.md","package.json#/dependencies/@tanstack~1react-query"]},
+
+    {"path":"docs/privacy-policy.md","note":"Lockfile packages and snapshots changed with the dependency refresh. This policy's data-flow claims do not name the bumped package versions.","inputs":["docs/privacy-policy.md","pnpm-lock.yaml#/packages","pnpm-lock.yaml#/snapshots"]},
+
+    {"path":"docs/reference/cedar-policy.md","note":"Updated the packaged Cedar WASM pin from 4.15.0 to 4.16.0. LICENSE and NOTICE hashes still match cedar-policy/cedar v4.16.0. Evaluator limits in this reference are otherwise unchanged.","inputs":["docs/reference/cedar-policy.md","package.json#/dependencies/@cedar-policy~1cedar-wasm"]},
+
+    {"path":"docs/reference/cli.md","note":"The SBOM inventory test now expects koffi 3.5.1. The CLI reference still says the package declares koffi for Windows registry reads and does not pin 3.5.0.","inputs":["docs/reference/cli.md","scripts/__tests__/release-sbom-generation.test.ts"]},
+
+    {"path":"docs/reference/config.md","note":"@strands-agents/sdk resolved to 1.30.0. The runtime setting table still names strands as a framework choice and does not pin the SDK version.","inputs":["docs/reference/config.md","package.json#/dependencies/@strands-agents~1sdk"]},
+
+    {"path":"docs/reference/play-data-safety.md","note":"Lockfile packages and snapshots changed with the dependency refresh. This Play data-safety page does not name the bumped package versions.","inputs":["docs/reference/play-data-safety.md","pnpm-lock.yaml#/packages","pnpm-lock.yaml#/snapshots"]},
+
+    {"path":"docs/reference/sdk.md","note":"packages/sdk/package.json raised TanStack Query and React types floors. The SDK export map and react-query re-export claims are unchanged.","inputs":["docs/reference/sdk.md","packages/sdk/package.json"]},
+
+    {"path":"docs/reference/shared.md","note":"Shared now depends on koffi 3.5.1 and MCP client 2.6.0. The managed-policy Windows reader and connectMCP negotiation claims remain accurate; no Windows registry proof was run here.","inputs":["docs/reference/shared.md","packages/shared/package.json#/dependencies/@modelcontextprotocol~1client","packages/shared/package.json#/dependencies/koffi"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"@simplewebauthn/server moved from 14.2.0 to 14.2.1. This threat model does not pin that package version.","inputs":["docs/security/remote-access-threat-model.md","package.json#/dependencies/@simplewebauthn~1server"]},
+
+    {"path":"examples/builder-delivery-viewer/README.md","note":"The example raised TanStack Query and React types floors. The README does not pin those versions, and the example's documented role is unchanged.","inputs":["examples/builder-delivery-viewer/README.md","examples/builder-delivery-viewer/package.json"]},
+
+    {"path":"examples/fieldwork-review/README.md","note":"The fieldwork lock importer still resolves @kontourai/fieldwork 0.15.2. The example README's fieldwork pin claim is unchanged; TanStack Query is a devDependency floor only.","inputs":["examples/fieldwork-review/README.md","pnpm-lock.yaml#/importers/examples~1fieldwork-review/dependencies/@kontourai~1fieldwork"]},
+
+    {"path":"examples/mcp-ui-demo/README.md","note":"MCP ext-apps resolved to 2.2.0 and server to 2.6.0. The README still points at @modelcontextprotocol/ext-apps/server and does not pin 2.1.0.","inputs":["examples/mcp-ui-demo/README.md","package.json#/dependencies/@modelcontextprotocol~1ext-apps","package.json#/dependencies/@modelcontextprotocol~1server","pnpm-lock.yaml#/packages/@modelcontextprotocol~1ext-apps@2.1.0","pnpm-lock.yaml#/packages/@modelcontextprotocol~1ext-apps@2.2.0"]},
+
+    {"path":"packages/shared/README.md","note":"development.md now names MCP client 2.6.0. Shared README export and build claims are unchanged.","inputs":["packages/shared/README.md","docs/guides/development.md"]},
+
+    {"path":"packages/telemetry-broker/README.md","note":"The broker pin for @hono/node-server moved from 2.1.13 to 2.2.0 to match the root resolution. The README's receiver journey does not name that patch version.","inputs":["packages/telemetry-broker/README.md","packages/telemetry-broker/package.json"]},
+
+    {"path":"packaging/licenses/cedar/README.md","note":"Updated the Cedar license heading and upstream tag from 4.15.0 to 4.16.0. Vendored LICENSE and NOTICE SHA-256 values still match v4.16.0, and the npm tarball still omits those files.","inputs":["packaging/licenses/cedar/README.md","package.json#/dependencies/@cedar-policy~1cedar-wasm"]},
+
+    {"path":"packaging/node-pty-prebuilds/README.md","note":"The lifecycle allowlist koffi entry moved to 3.5.1. This README's node-pty prebuild and allowlist agreement claims are unchanged.","inputs":["packaging/node-pty-prebuilds/README.md","config/dependency-lifecycle-allowlist.json"]},
+
+    {"path":"scripts/__tests__/fixtures/sbom/README.md","note":"The SBOM generation test now expects koffi 3.5.1 in the four inventories. This fixture README's SPDX schema claims are unchanged.","inputs":["scripts/__tests__/fixtures/sbom/README.md","scripts/__tests__/release-sbom-generation.test.ts"]},
+
+    {"path":"src-server/AGENTS.md","note":"development.md only changed the MCP client pin sentence. Server agent routing and integrity-owner rules are unchanged.","inputs":["src-server/AGENTS.md","docs/guides/development.md"]}
+  ]
+}

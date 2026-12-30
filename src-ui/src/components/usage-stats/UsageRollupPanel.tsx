@@ -20,12 +20,13 @@ import {
   UsageProvider,
   UsageReceiptRecord,
 } from './UsageRecords';
+import { UsageRowName } from './UsageRowName';
 import { UsageTable } from './UsageTable';
 import { UsageViewChart } from './UsageViewChart';
 import {
   formatUsageValue,
   groupLabels,
-  usageGroupLabel,
+  usageGroupLabels,
   usageRowValue,
 } from './usage-view-model';
 import './UsageRollupPanel.css';
@@ -106,6 +107,7 @@ function ReportedTokens({
       />
     );
   const top = measured.sort((a, b) => b.value - a.value).slice(0, 5);
+  const labelOf = usageGroupLabels(rows, group);
   const label = `Reported tokens by ${groupLabels[group].toLowerCase()}`;
   return (
     <div className="usage-rollup__comparison">
@@ -140,14 +142,12 @@ function ReportedTokens({
         }
         marks={top.map(({ row, value }) => ({
           key: row.key,
-          label: row.key.startsWith(`${group}:`)
-            ? usageGroupLabel(row, group)
-            : row.key,
+          label: row.key.startsWith(`${group}:`) ? labelOf(row) : row.key,
           icon:
             group === 'provider' && row.key.startsWith('provider:') ? (
               <BrandIcon
                 size={20}
-                name={usageGroupLabel(row, group)}
+                name={labelOf(row)}
                 engineId={
                   parseEngineId(row.key.slice('provider:'.length)) ?? undefined
                 }
@@ -216,6 +216,7 @@ export function UsageRollupPanel({ embedded = false }: { embedded?: boolean }) {
       row.pricingStatus === 'partial',
   );
   const receipts = data?.receipts ?? [];
+  const labelOf = usageGroupLabels(rows, groupBy);
   const emptyWindow =
     !rows.length &&
     !data?.taskOutcomes?.length &&
@@ -317,7 +318,11 @@ export function UsageRollupPanel({ embedded = false }: { embedded?: boolean }) {
                             provider={row.key.slice(groupBy.length + 1)}
                           />
                         ) : (
-                          row.key.slice(groupBy.length + 1)
+                          <UsageRowName
+                            row={row}
+                            group={groupBy}
+                            name={labelOf(row)}
+                          />
                         )
                       ) : (
                         row.key

@@ -678,7 +678,12 @@ export const MessageContent = memo(function MessageContentWithApps(
  * `trust-all` / `deny`).
  */
 type ApprovalAction =
-  'once' | 'trust' | 'trust-server' | 'trust-rule' | 'trust-all' | 'deny';
+  | 'once'
+  | 'trust'
+  | 'trust-server'
+  | 'trust-rule'
+  | 'trust-all'
+  | 'deny';
 
 function approvalActionForOption(
   option: InputRequestDecisionOption,
@@ -699,12 +704,14 @@ function approvalActionForOption(
 export function DecisionButtons({
   body,
   busy,
+  allowDisabled,
   inFlight = false,
   chosen,
   onChoose,
 }: {
   body: InputRequestDecisionBody;
   busy: boolean;
+  allowDisabled?: boolean;
   inFlight?: boolean;
   chosen?: ApprovalAction;
   onChoose: (action: ApprovalAction) => void;
@@ -714,6 +721,7 @@ export function DecisionButtons({
     <DecisionActionRow
       body={body}
       busy={busy}
+      allowDisabled={allowDisabled}
       inFlight={inFlight}
       chosen={chosen}
       onChoose={onChoose}
@@ -734,12 +742,18 @@ export function DecisionActionRow({
   chosen,
   onChoose,
   allowOnceDisabled = false,
+  allowLockedReason,
+  allowDisabled = false,
 }: {
   body: InputRequestDecisionBody;
   busy: boolean;
   inFlight: boolean;
   chosen?: ApprovalAction;
   allowOnceDisabled?: boolean;
+  /** Why no allow can be chosen yet; every grant in the menu says it. */
+  allowLockedReason?: string;
+  /** Nobody can approve here, once or for the session; Deny stays. */
+  allowDisabled?: boolean;
   onChoose: (action: ApprovalAction) => void;
 }) {
   useDecisionSurface('tool-approval-decision');
@@ -765,7 +779,8 @@ export function DecisionActionRow({
         once ? (
           <Button
             variant="primary"
-            disabled={busy || allowOnceDisabled}
+            data-allows=""
+            disabled={busy || allowOnceDisabled || allowDisabled}
             // A session grant is an allow too; its overflow item cannot show
             // progress, so the primary allow carries it.
             pending={inFlight && chosen !== 'deny'}
@@ -779,7 +794,9 @@ export function DecisionActionRow({
       overflow={sessionGrants.map((option) => ({
         key: option.id,
         label: option.label,
-        disabled: busy,
+        disabled: busy || allowOnceDisabled || allowDisabled,
+        disabledReason:
+          allowOnceDisabled && !allowDisabled ? allowLockedReason : undefined,
         onSelect: () => onChoose(approvalActionForOption(option)),
       }))}
     />

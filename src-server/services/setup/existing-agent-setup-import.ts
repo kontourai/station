@@ -126,7 +126,11 @@ type EffectState =
   | 'compensated'
   | 'indeterminate';
 type RollbackState =
-  'available' | 'applied' | 'conflict' | 'failed' | 'indeterminate';
+  | 'available'
+  | 'applied'
+  | 'conflict'
+  | 'failed'
+  | 'indeterminate';
 type EffectRecord = {
   id: string;
   action: 'import' | 'skip';
@@ -202,6 +206,15 @@ function integer(value: unknown, max: number): value is number {
   );
 }
 
+/**
+ * A file's `dev` or `ino`. Windows numbers files past the safe integers once a
+ * slot on the disk was used again often enough; a JSON file keeps those
+ * numbers exactly as `lstat` gave them.
+ */
+function fileNumber(value: unknown): value is number {
+  return typeof value === 'number' && Number.isInteger(value) && value >= 0;
+}
+
 function digest(value: unknown): value is string {
   return typeof value === 'string' && /^[a-f0-9]{64}$/u.test(value);
 }
@@ -209,8 +222,8 @@ function digest(value: unknown): value is string {
 function directoryBinding(value: unknown): value is DirectoryBinding {
   return (
     exactRecord(value, ['dev', 'ino', 'nlink', 'size', 'mtimeMs', 'ctimeMs']) &&
-    integer(value.dev, Number.MAX_SAFE_INTEGER) &&
-    integer(value.ino, Number.MAX_SAFE_INTEGER) &&
+    fileNumber(value.dev) &&
+    fileNumber(value.ino) &&
     integer(value.nlink, Number.MAX_SAFE_INTEGER) &&
     integer(value.size, Number.MAX_SAFE_INTEGER) &&
     typeof value.mtimeMs === 'number' &&
@@ -239,8 +252,8 @@ function sourceBinding(value: unknown): value is SourceBinding {
     boundedString(value.name, 256) &&
     integer(value.size, MAX_FILE_BYTES) &&
     digest(value.digest) &&
-    integer(value.dev, Number.MAX_SAFE_INTEGER) &&
-    integer(value.ino, Number.MAX_SAFE_INTEGER) &&
+    fileNumber(value.dev) &&
+    fileNumber(value.ino) &&
     typeof value.mtimeMs === 'number' &&
     Number.isFinite(value.mtimeMs) &&
     boundedString(value.skillName, SETUP_IMPORT_MAX_TARGET_NAME_LENGTH) &&

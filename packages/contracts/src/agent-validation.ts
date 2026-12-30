@@ -100,14 +100,27 @@ const SURFACE_TO_MATRIX_KEY: Record<
   commands: 'commands',
 };
 
+/**
+ * What an engine that can't look up skills does with them, said the same way
+ * on the engine's page and in an agent's settings.
+ */
+export function skillsNotLookedUpSentence(
+  matrix: EngineCapabilityMatrix,
+  name: string,
+): string {
+  return matrix.commands.state !== 'unsupported'
+    ? `${name} can't look up your skills by itself. You can still call one with /.`
+    : `${name} doesn't get your skills.`;
+}
+
 const MESSAGE_BUILDERS: Record<
   AgentCapabilitySurface,
-  (engineDisplayName: string) => string
+  (engineDisplayName: string, matrix: EngineCapabilityMatrix) => string
 > = {
   prompt: (name) => `${name} can't receive instructions from Station`,
-  skills: (name) => `${name} can't receive skills from Station`,
+  skills: (name, matrix) => skillsNotLookedUpSentence(matrix, name),
   tools: (name) => `${name} can't receive tool servers from Station`,
-  commands: (name) => `${name} can't run Station-defined slash commands`,
+  commands: (name) => `${name} can't run commands from Station`,
 };
 
 /** Authored instructions may use a system field or ordinary first-turn text. */
@@ -140,7 +153,7 @@ export function agentEngineValidationFindings(
       findings.push({
         capability: surface,
         engineId: matrix.engineId,
-        message: MESSAGE_BUILDERS[surface](engineDisplayName),
+        message: MESSAGE_BUILDERS[surface](engineDisplayName, matrix),
       });
     }
   }

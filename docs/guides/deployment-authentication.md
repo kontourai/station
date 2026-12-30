@@ -31,6 +31,13 @@ clips its projected expiry. Revoking either grant or provider session invalidate
 witness; missing provider currentness or trusted native facts fail closed. Capturing or
 checking a witness does not consume another request proof.
 
+An open live stream asks the witness before each frame, so signing somebody out ends
+their streams at the next record. With a provider that has no witness, a stream of one
+of its sessions ends itself within five minutes and the app reconnects from where it
+was, asking the provider afresh: after signing somebody out there, it can take up to
+five minutes. The planned end is announced with a last `station:reconnect` frame
+(`{ "afterMs": n }`), which the SDK's `fetchSSE` treats as no failure.
+
 Task relationship routes compose current transport authority with a live local-account
 session or supported account-bound Device standing witness. Account members may read
 only individually shared Task incarnations in a currently readable Project; a shared
@@ -106,19 +113,26 @@ on in **Settings → Advanced → System → Project sharing with local accounts
 Feature Preview. When accounts are off, select **Show setup** under
 **Accounts and sign-in**. This enables **Project sharing setting**
 (`project-sharing-setting`), also available in **Settings → Advanced →
-Feature previews**. Select a sign-in address and choose **Review change**,
-then **Open review** to confirm the restart separately. While the preview is off
+Feature previews**. Select a sign-in address and choose **Review change**.
+The native app opens the system dialog. In a browser, choose **Open review**
+to confirm the restart on the separate page. While the preview is off
 the route refuses with `feature_preview_disabled`, but a saved choice stays in
 force, so turning the preview off never signs invited people out.
 
 - **Who and confirmation.** The operator can request a change with an operator
   credential or a home-possession Device. A paired Device with `access:manage`
   alone or a Project administrator cannot request one. App-origin scripts
-  with the host browser session can request a review but cannot decide it. Open the
+  with the host browser session can request a review but cannot decide it. In a browser, open the
   separate confirmation page and approve the displayed choice. On the same
   machine, the browser's transaction-bound consent session permits that review;
   the page's one-use nonce and origin keep app-origin scripts from deciding it.
   The listener and browser must be able to use the consent session on its host.
+  In the native app, the confirmation action instead opens the existing OS
+  consent dialog over the authenticated Station connection. It does not require
+  exposing the separate consent port to the phone. Browser review over Tailscale
+  still requires a separate HTTPS consent mapping, selected through the
+  dynamic publication preview or legacy `STATION_TRUSTED_CONSENT_ORIGIN`; see
+  [reaching the consent origin](deployment.md#reaching-the-consent-origin-over-https).
   This is not a passkey or proof that a person is present: a local script with
   the operator credential can automate the review and decision. A device-bound
   operator passkey session is not accepted by this setting yet.
@@ -132,14 +146,45 @@ force, so turning the preview off never signs invited people out.
   `ALLOWED_ORIGINS` entry. For any other proxy address, add it to
   `ALLOWED_ORIGINS` and open Settings through that UI ingress. This is
   configuration and ingress evidence, not proof another device can reach it.
-  The localhost choice works only on this computer.
+  The localhost choice works only on this computer. When it is the only
+  address offered, Settings selects none and says so: a reachable address
+  comes only from Tailscale Serve (**Reachable from Connect a device**) or an
+  HTTPS entry of `ALLOWED_ORIGINS`.
 - **Applying.** Confirmation stages the change in
   `<STATION_HOME>/config/account-sharing.json` and asks the
   [process supervisor](../design/process-supervisor.md) to hand off to a new
   generation. A staged choice is not eligible for boot until the handoff
-  starts draining. Open requests drain and clients reconnect. A Station started
+  starts draining. Open requests drain and clients reconnect. Running agent
+  turns stop, as in any restart, and the review says so. A Station started
   without the supervisor (`STATION_DIRECT_LAUNCH=1`, `--watch`, the desktop
-  sidecar) refuses the change instead of applying half of it.
+  sidecar) refuses the change instead of applying half of it. On such a
+  Station Settings keeps the switch off and locked and says why on the row.
+  In a browser it names the two starts that go through the supervisor,
+  `station start` and `station service run`. The desktop app's built-in
+  server is such a sidecar, and the app ships no `station` command and does
+  not install the service itself yet, so inside the app the row says that it
+  is not possible in the app yet and that a Station installed as a service
+  can do it.
+  When the active choice matches an armed pending change, Settings shows
+  **Saving**. If the new process has yet to commit it after 30 seconds, the
+  row says **Still checking** and refreshes every 15 seconds while visible.
+  If a review fails before anything can be decided, Settings says why and keeps
+  the draft. If Station stops responding, Settings checks automatically and
+  clears the connection notice when it can read the setting again. An app
+  connected at a different hostname from the configured approval origin is
+  told which address to use.
+  If a reply is lost or a restart takes time, Settings checks the active
+  choice and the last recorded outcome. After a minute it restores the draft
+  and continues checking every 15 seconds while the page is visible. These
+  checks never submit a change. Starting another review first checks whether
+  the change already took effect or a restart is still pending.
+  An unused confirmation expires at its deadline. If the review was opened,
+  Settings keeps checking because a decision may already be on its way.
+  If the app closes during review, the device can restore the proposed
+  setting for the same operator and Station until the request expires.
+  Settings checks the current choice and offered addresses before showing
+  the draft. **Review change** requests a new dialog. The app never saves a
+  decision or the review secret with the draft.
 - **Rollback.** The new generation marks the change as attempted before it uses
   it, and commits it only after it starts. If the change fails to load (for
   example, an account store whose authority secret is missing), Station starts
@@ -147,8 +192,10 @@ force, so turning the preview off never signs invited people out.
   the next start discards the change and uses the previous one. A refused or
   unanswered restart attempts to withdraw the unarmed change. If withdrawal
   cannot be confirmed, the pending state remains visible; an unarmed choice is
-  never adopted. A published arm whose directory sync fails has an uncertain
-  durability outcome, so check the setting after restart.
+  never adopted. Settings checks every 15 seconds while a change is waiting
+  to start. If it never starts, select the change and choose **Review change**
+  again. If Station cannot confirm that it saved the change, Settings
+  checks the outcome after restart.
 - **File custody.** On POSIX, the `config` directory and the setting file must
   be owned by the current user and private; symlinks, hard-linked files and
   special files are refused. Existing nonprivate directories need operator
@@ -438,7 +485,8 @@ below.
 
 `GET /api/account-auth` returns the provider descriptor, including its version.
 `GET /api/account-auth/session` authenticates and returns the current person,
-issuer, expiry and verified contacts. It exposes neither a session token nor
+issuer, expiry, verified contacts and the Station's name, if one was set. It
+exposes neither a session token nor
 the private session record ID. With no adapter configured, these routes return
 501. A missing/invalid account returns 401; provider unavailability returns 503.
 
@@ -465,15 +513,59 @@ Unknown operations return 404. Bodies are limited to 32 KiB, responses use
 budget before adapter invocation. The adapter must also enforce its account-
 and operation-specific abuse controls.
 
-Each account request reserves one of 120 attempts per peer per minute.
-A successful session read moves its charge to a separate allowance of
-240 reads per minute for the verified person on that peer. Within that
-allowance, a teammate's successful Brief and Chat checks leave attempts
-available for others. Failed, excess and pending checks stay charged to
-the peer. Enough of those can temporarily block everyone using the same
-address. A 429 response includes `Retry-After` in seconds.
+Each address has 120 account requests a minute, and only one read is free:
 
-Opening a shared Task checks the account for Chat, Brief and reply access.
+| Request | Charged to |
+| --- | --- |
+| `GET /api/account-auth`, the description the sign-in page loads | Nothing |
+| `GET /api/account-auth/session` that verifies | The person at that address, 240 a minute |
+| The same read when it fails, is still pending, or exceeds those 240 | The address |
+| Everything else, including any other `GET` such as a provider callback | The address |
+
+Over the limit the answer is 429, with `Retry-After` in seconds. Two things
+still work: the description, so the sign-in page loads, and a session read that
+verifies, so someone already signed in stays signed in. Signing in does not:
+enough failed attempts from one address make everyone there wait for the minute
+to end.
+
+On protected routes Station verifies an account session before it holds
+anything against the address. After ten invalid sessions in a minute, further
+invalid ones from that address get 429. A session that verifies is admitted.
+
+Station also bounds how many checks each caller has with the adapter:
+
+| Session | At once | Shared by |
+| --- | --- | --- |
+| Verified and not yet expired | 64 | That session only |
+| Any other | 8 | Its address |
+
+- A verified session is remembered until it expires (at most a day), so someone
+  returning after a break keeps their own places. Each person has their own
+  share of what is remembered, and the total is bounded too.
+- One address cannot use another's places. In every limit here, IPv6 callers
+  count by their /64. Private,
+  link-local and loopback addresses count one by one, because unrelated devices
+  share a /64 there, as on a tailnet.
+- A session read that cannot be checked because the provider is unavailable
+  answers 503 even when the address is over its limit, so the account page keeps
+  retrying rather than reading the limit as a refusal.
+- A place is held until the adapter answers, even if the caller has gone. An
+  adapter should honor the request's `signal`; one that never answers keeps the
+  place for a minute.
+- After ten invalid sessions in a minute an address is slowed: each further
+  invalid check keeps its place for four times as long as it took, up to a
+  second. A slow adapter then gets a few calls a second from that address, and a
+  fast one is hardly slowed. The address is not refused, because the next
+  session may be valid.
+- A check that cannot start within five seconds, or finds 64 already waiting,
+  returns 503. That is not counted as an invalid session.
+
+The address is the direct connection's. For people using Station's own page it
+is the one that page's server saw. Station ignores forwarding headers from any
+other proxy, so everyone behind such a proxy shares one address here.
+
+Opening a shared Task checks whether the account can read **Plan** and
+**Chat** and send replies.
 Checks queued together for the same Station and person share one request.
 Once that request starts, later checks need a fresh response. This lets
 the browser discard protected results if the account changed during a read.
@@ -513,6 +605,24 @@ the signed-in account and paired Device. This returns only `bootRequested`
 and `canManage`. The [account-bound Device gate](../../src-server/runtime/bootstrap/account-bound-device-gate.ts)
 does not admit personal tokens for this check, plugin inventory, or writes
 to recovery settings. The Device still needs the ordinary read scope.
+
+#### A page's write is for one person
+
+Every tab of a browser shares one account sign-in. So that nobody's words go out
+under the next person's name, a page on the Station's own address names the
+person its Station last confirmed on each write, in `X-Station-Written-For`.
+
+- If somebody else is signed in by then, Station answers 409
+  `written_for_somebody_else` before any route has done anything. The page asks
+  who is there, and the words stay with their writer. The exception is a Task's
+  document: what was typed there in the last seconds is lost if the page starts
+  over for somebody else.
+- The owner's own login or device that became the owner's is the same person.
+- Signing in and out, public requests and the operator's passkey session are not
+  held to it. Without the header, as from the `station` command, the app and
+  connected Stations, nothing changes.
+- The name is a guard against a mix-up. It never decides who is asking or what
+  they may do. An open terminal or voice connection stays with who opened it.
 
 ### Account-bound collaborator Devices
 
@@ -607,23 +717,26 @@ and unsharing stay operator-only. Protected reads set
 portable Project incarnation. Membership is rechecked before delivery and each
 streamed chunk. The audited administration endpoints below and the scoped
 [Project agent and tool-library routes](../reference/api.md#project-tool-library)
-are additional Project mutations admitted here. Admins and Owners may author
-constrained agents and request permitted tool sources; only Owners change
-Project tool policy. The same routes let a member read the
+let authorized members request permitted tool sources. On a personal Station,
+only the Station owner can create or change Agents, change Project tool policy
+or discover tool sources. The same routes let a member read the
 [maintainers](agent-configuration.md#name-a-maintainer) and saved teams of Agents
 they can see, and accept or decline an Agent offered to them. A maintainer can
 also suspend, resume and hand over that Agent without being an Admin. Only
 Admins and Owners change saved teams. Exact Project Room leaves separately admit discussion,
 presence, typing (`discuss`), the member directory and the one live stream for
-a Project's channels (`view`, #4798), note edits, channel create/rename/topic/archive (`edit`) and explicit
-Agent requests under their current membership actions and transport permission;
-each channel serves the same per-room leaves under `/channels/:channelId`. A Room Agent request also requires Project
-`view`, host execution permission and a verified Project execution root; its Task
+a Project's channels (`view`, #4798), note edits and channel creation, renaming,
+topic changes and archiving (`edit`). Each channel serves the same per-room
+leaves under `/channels/:channelId`. Only the Station owner can make a Room
+Agent request. A member's role or a device's `coding:exec` never allows it.
+The request also requires
+Project `view`, host execution permission and a verified Project execution root; its Task
 context contains only already-shared summaries, even for an operator. Direct
 Agent/orchestration HTTP member turns remain refused. Unrelated personal configuration,
 plugin, terminal, coding, secret and orchestration surfaces remain denied even
-if the Device scope is broader. Existing unbound local/operator Devices retain
-their prior behavior. Existing Tailnet person bindings remain a separate
+if the Device scope is broader. Existing unbound Devices are the operator's
+(on a Station with another person, once the operator confirms them in
+Devices); without owner standing they never act as the operator in person. Existing Tailnet person bindings remain a separate
 personal-device mechanism; they do not become Project membership through this
 account contract.
 
@@ -712,6 +825,13 @@ origin. A Project role never grants it. `GET .../access/enablement` reports
 which of these applies to the caller.
 Stale revisions and replaced Project scopes refuse rather than overwrite.
 
+When you remove a member, **People and access** offers to cancel open links
+that name no recipient and open invitations that member sent. The box starts
+checked. To cancel them in the same API request, send `cancelInvitations: true`
+with `status: "revoked"`. Leaving links open does not let the removed person
+rejoin with an old link. Invitations they sent work again only if they regain
+the access needed to invite.
+
 Administration views and invitation tokens recheck current account, Device,
 Project incarnation, and management permission before delivery and each queued
 body chunk. A committed mutation is not retried if its response becomes
@@ -749,7 +869,7 @@ projections rather than pretending they contain full configuration. Unknown
 versions, extra fields and malformed member views fail validation.
 
 Shared Task list/history/document/publication reads are implemented separately from that
-restricted base Project projection. Collaborative Brief editing, general
+restricted base Project projection. Collaborative editing of the Task plan, general
 host tool and compute-offer access, and two-person browser/native qualification remain
 separate work discussed in [#483](https://github.com/kontourai/station/issues/483),
 [#488](https://github.com/kontourai/station/issues/488) and
@@ -758,14 +878,15 @@ separate work discussed in [#483](https://github.com/kontourai/station/issues/48
 
 ## Invite and manage people from a Project
 
-For feedback on a brief, open **Share** on the Task. If Project sharing
+For feedback on a Task’s **Plan**, open **Share** on the Task. If Project sharing
 is off, an authorized operator can choose **Enable sharing**.
 Complete any passkey review. This makes you the Project owner and leaves
 the Task private.
 
-Check the brief and messages for sensitive text. **Share Task** publishes
-the title, status, brief and past and future messages from people to everyone
-who can view the Project. People who join later can read them too. Private
+Check the plan and messages for sensitive text. The sharing dialog calls
+the contents of **Plan** the “brief”. **Share Task** publishes the title,
+status, plan and all past and future messages from people to everyone who
+can view the Project. People who join later can read them too. Private
 Sessions, tool events and attachment details stay hidden.
 
 With the **Task collaboration** preview on, choose **Review audience** first.
@@ -776,7 +897,7 @@ grant access once accepted. You need access to the Project member list.
 Choose **Share Task** to confirm. Station checks the title, acting account,
 membership revisions and pending invitations again. If it cannot confirm
 sharing, check the current state and reopen the review. An older host may
-need an update. The review does not freeze the brief, history or future
+need an update. The review does not freeze the plan, history or future
 membership.
 
 After publishing, choose **Invite**. Expand the published Tasks
@@ -875,6 +996,22 @@ revocation remain in **Settings → Advanced → System**. A guest Project admin
 invitations. Only the Station operator can approve that browser. Account
 access, Device permissions, Project roles and shared compute stay separate.
 
+When someone accepts an invitation, Station sends one silent Inbox notice
+to each Project owner and to the person who sent the link, provided they
+still have access to the Project. An owner who sent the link gets one notice.
+The new member gets none.
+
+To stop sharing a Project, revoke each person's access and cancel every open
+invitation. The Project still shows as shared, and the messages in its channels
+stay for you to read. Tasks that are still shared would be visible to anybody
+you invite later.
+
+**Revoke access** names the invitation links that are still open and, unless
+you choose otherwise, cancels them too. An invitation made before the removal
+no longer lets that person in. To bring them back, choose **Restore access** or
+send a new invitation. A link without an address works for whoever has it, so
+cancel every one you no longer need.
+
 ## Browser invitation entry
 
 `/account/join#invitation=<token>` previews the current Project, inviter and
@@ -906,6 +1043,9 @@ if the invitation is unavailable. Station clears that invitation from this tab
 and checks your current account and browser. You can also bookmark a member
 link to return directly to a shared Task.
 
+If you were invited and open the Station's plain address, choose **Were you
+invited?** and sign in. If you're already signed in, your own page opens.
+
 On a local username and password invitation, choose **Existing account** or
 **Create an account**. Choose **Create account** to sign in with the new
 username, or **Passkey** if offered. Check the signed-in account, Project and
@@ -915,8 +1055,10 @@ sign-in follow the provider's own steps.
 
 If this browser needs approval, choose **Set up browser** if shown. Check
 the browser name and choose **Request access**. Share the six-digit number
-only with the person who runs the Station. Opening the form sends no request. Once
-approved, a Project link opens that Project. A Task link opens its Brief.
+only with the person who runs the Station. Opening the form sends no request.
+You can reload or come back in the same browser while you wait: the page shows
+the same number until the request expires, then offers **Ask again**. Once
+approved, a Project link opens that Project. A Task link opens its **Plan**.
 Choose **Chat** to read the discussion. Your own replies are marked **You**.
 When replies are enabled, you can send one from either tab.
 If the [presence preview](#let-a-guest-show-who-is-here) is available, open
@@ -938,7 +1080,7 @@ The link grants no access and opening it sends no message or Agent request.
 
 Choose **Tasks** to go back to this Project, then **Projects**
 to switch Projects. Select a name to open it. The Task always
-opens on Brief, including when you return from the list. When a Task
+opens on **Plan**, including when you return from the list. When a Task
 becomes unavailable, Station checks access again. Choose **Browse shared
 Tasks** beside the Project name to see what remains available.
 
@@ -984,7 +1126,7 @@ the same reply without posting a second copy. Reloading the page or losing
 access to the Task clears the draft.
 
 Bookmarking the open Task preserves its destination. Reopening checks the
-current Project and exact publication again. A saved Brief edit appears
+current Project and exact publication again. Saved changes to **Plan** appear
 without a page reload. When the operator revokes sharing, Station closes
 the publication stream and connected guests lose the open view. Publishing
 the same Task again requires choosing its new entry or following a new link.
@@ -996,11 +1138,11 @@ rechecks the exact signed-in principal around each read, removes stale query
 authority when the Station or account changes, and returns to Device approval
 when that grant is revoked. It never mounts the personal Station provider tree
 or treats a personal Device receipt as guest access. Selecting a Project also
-opens a bounded list of published Tasks, their Brief and Chat, and the
-separately authorized Project access view. Shared content requires current
+opens a bounded list of published Tasks, each with **Plan** and **Chat**,
+and the separately authorized Project access view. Shared content requires current
 publication and membership, revalidated through guarded response delivery;
 base Project metadata alone grants neither. Guest entry does not grant editing
-rights to the published Brief or general access to host tools, files or
+rights to the published plan or general access to host tools, files or
 terminals. Optional native opening, compatible
 platform downloads and installation continuation are required follow-up
 acceptance discussed in [#488](https://github.com/kontourai/station/issues/488) and

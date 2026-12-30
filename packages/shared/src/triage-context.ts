@@ -151,6 +151,9 @@ export function createTriageRunDirectory(
   if (existsSync(runDir))
     throw new Error('Refusing to reuse an existing triage run.');
   mkdirSync(runDir, { mode: 0o700 });
+  // On Windows it has only its parent's rights so far, and the check below
+  // asks for its own.
+  ensureWindowsDirectoriesTrusted(runWindowsTrustCommand, [runDir]);
   assertOwnerDirectory(runDir, true);
   return runDir;
 }
@@ -350,7 +353,9 @@ function validDoctorFacts(doctor: TriageDoctorFacts): boolean {
 
 export type TriageAgent = 'codex' | 'claude';
 export type TriageAgentAvailability =
-  'available' | 'unavailable' | 'not-probed';
+  | 'available'
+  | 'unavailable'
+  | 'not-probed';
 
 /**
  * Where this machine's Station runtime keeps its logs, for an agent working
@@ -646,7 +651,10 @@ export function validateTriageContext(value: TriageContext): void {
 export const TROUBLESHOOT_CONTEXT_SCHEMA = 'station-troubleshoot-context';
 export type TroubleshootCallerRole = 'owner' | 'member';
 export type TroubleshootContextSurface =
-  'desktop' | 'web' | 'mobile' | 'unknown';
+  | 'desktop'
+  | 'web'
+  | 'mobile'
+  | 'unknown';
 
 /** The in-app troubleshoot run's context.json, schema v1. */
 export interface TroubleshootContext {

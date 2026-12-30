@@ -2,7 +2,7 @@ import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, expect, test, vi } from 'vitest';
 import { trackTempDirs } from '../../__test-utils__/temp-dirs.js';
-import { LanceDBProvider } from '../lancedb-provider.js';
+import { LanceDBProvider, vectorsFolder } from '../lancedb-provider.js';
 
 const makeTempDir = trackTempDirs();
 afterEach(() => vi.unstubAllEnvs());
@@ -66,4 +66,41 @@ test('knows whether other Stations may use its folder too', () => {
   expect(shared(join(home, 'elsewhere'))).toBe(false);
   expect(shared(`${home}-2`)).toBe(true);
   expect(shared(makeTempDir('station-shared-'))).toBe(true);
+});
+
+test('a category of a Project is stored, found and removed on every system', async () => {
+  const dataDir = makeTempDir('station-vectors-');
+  const provider = new LanceDBProvider({ dataDir });
+  const [notes, files] = ['project-pier:notes', 'project-pier:project-files'];
+  for (const [namespace, docId] of [
+    [notes, 'ferry'],
+    [files, 'printer'],
+  ] as const) {
+    expect(await provider.namespaceExists(namespace)).toBe(false);
+    await provider.createNamespace(namespace);
+    await provider.addDocuments(namespace, [text(docId)]);
+  }
+  // As the next start of Station finds it.
+  const next = new LanceDBProvider({ dataDir });
+  const found = async (namespace: string) =>
+    (await next.search(namespace, [1, 0], 5)).map(({ text }) => text);
+  expect(await found(notes)).toEqual(['about ferry']);
+  expect(await found(files)).toEqual(['about printer']);
+  await next.deleteNamespace(notes);
+  expect(await next.namespaceExists(notes)).toBe(false);
+  expect(await found(files)).toEqual(['about printer']);
+});
+
+test('only Windows gets another folder name, so nobody else loses an old one', () => {
+  const folder = (namespace: string, platform: NodeJS.Platform) =>
+    vectorsFolder('data', namespace, platform);
+  for (const platform of ['darwin', 'linux'] as const)
+    expect(folder('project-pier:notes', platform)).toBe(
+      join('data', 'project-pier:notes'),
+    );
+  expect(folder('project-pier:notes', 'win32')).toBe(
+    join('data', 'project-pier%3Anotes'),
+  );
+  // Documents of the standard category were stored there before, too.
+  expect(folder('project-pier', 'win32')).toBe(join('data', 'project-pier'));
 });

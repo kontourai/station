@@ -74,7 +74,7 @@ describe('UnsentMessages', () => {
       />,
     );
     const dismissButtons = screen.getAllByRole('button', {
-      name: 'Dismiss unsent message',
+      name: 'Discard unsent message',
     });
     fireEvent.click(dismissButtons[0]);
 

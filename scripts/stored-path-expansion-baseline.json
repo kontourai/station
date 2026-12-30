@@ -231,6 +231,26 @@
       "reason": "Existence/skip check before the canonicalize() call on the next line (the second of the two matching steps). No filesystem access itself."
     },
     {
+      "entry": "src-server/services/orchestration/attached-session-follow-service.ts :: workingDirectory :: : project.workingDirectory,",
+      "category": 1,
+      "reason": "projectsKeepingOut: a string compared with an earlier one of the same list to notice a change. Never used as a path."
+    },
+    {
+      "entry": "src-server/services/orchestration/attached-session-follow-service.ts :: workingDirectory :: ? [project.workingDirectory]",
+      "category": 2,
+      "reason": "chatIsOutsideForCertain: each folder is the per-poll map key for paths.answered() and paths.canonical(), which AttachedPollPaths.prepare() filled from lexicalPath() = resolve(expandTilde(path)). The raw value never reaches the filesystem."
+    },
+    {
+      "entry": "src-server/services/orchestration/attached-session-follow-service.ts :: workingDirectory :: project.copyEngineChats === false && project.workingDirectory",
+      "category": 1,
+      "reason": "Existence check in chatIsOutsideForCertain before the row above. No filesystem access itself."
+    },
+    {
+      "entry": "src-server/services/orchestration/attached-session-follow-service.ts :: workingDirectory :: storedWorkingDirectory: project.workingDirectory,",
+      "category": 1,
+      "reason": "Kept as stored on purpose, for the comparison in projectsKeepingOut only; the folder used is workingDirectory, resolved in the same object."
+    },
+    {
       "entry": "src-server/services/projects/project-creation-service.ts :: workingDirectory :: const { slug, workingDirectory } = record.request;",
       "category": 1,
       "reason": "ProjectCreationService.begin() only asks whether the request named a folder at all. A named folder is never made, read or removed by an attempt; only the default folder is, which defaultedProjectWorkingDirectory() returns already expanded."
@@ -421,6 +441,11 @@
       "reason": "Expanded upstream: resolveServiceCommand (packages/cli/src/commands/service-command.ts) sets workingDirectory from fs.realpathSync(codeRoot.root), or from path.join(installRoot, \"current\") where installRoot is derived from that same realpath, so the value is always absolute and never holds \"~\"."
     },
     {
+      "entry": "packages/cli/src/commands/service-windows.ts :: workingDirectory :: command.workingDirectory,",
+      "category": 2,
+      "reason": "Expanded upstream, as the row above: resolveServiceCodeLocation (packages/cli/src/commands/service-command.ts) derives it from fs.realpathSync(codeRoot.root), so it never holds \"~\". Here it is only checked for a percent sign before the task's command is written."
+    },
+    {
       "entry": "src-server/routes/projects/project-identity-routes.ts :: workingDirectory :: input.workingDirectory === undefined",
       "category": 1,
       "reason": "Presence check that decides whether the attach request names a folder (and so needs the folder authority); the value never reaches the filesystem here."
@@ -489,6 +514,26 @@
       "entry": "src-server/services/projects/project-folder-guests.ts :: workingDirectory :: const { workingDirectory, knowledgeNamespaces } =",
       "category": 2,
       "reason": "Collected with the other chosen folders, and expanded with resolve(expandTilde(...)) where guestsInProjectFolder first looks at the filesystem."
+    },
+    {
+      "entry": "packages/cli/src/commands/projects-outside-home.ts :: workingDirectory :: const stored = project?.workingDirectory;",
+      "category": 2,
+      "reason": "Expanded two statements later: `folder` resolves the value with `~` replaced by the user's home, which is a parameter so that the test never reads the real one."
+    },
+    {
+      "entry": "src-server/services/projects/project-identity-service.ts :: workingDirectory :: config.workingDirectory === undefined ||",
+      "category": 1,
+      "reason": "Existence check on the attach request: without a path Station made the folder itself, so there is nothing to compare. No filesystem access."
+    },
+    {
+      "entry": "src-server/services/projects/project-identity-service.ts :: workingDirectory :: project.workingDirectory === config.workingDirectory;",
+      "category": 1,
+      "reason": "Exact retry comparison of the stored spelling with the authored one, kept verbatim on purpose. verifyDirectory expands the path before every filesystem and Git read."
+    },
+    {
+      "entry": "src-server/services/projects/project-service.ts :: workingDirectory :: input.workingDirectory = await this.makeFolder(name, slug, newFolder);",
+      "category": 1,
+      "reason": "A write, not a read: the absolute path of the folder Station has just made."
     }
   ]
 }

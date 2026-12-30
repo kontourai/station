@@ -1,3 +1,4 @@
+import { pullRequestWording } from '@kontourai/station-contracts/conversation-pull-request-links';
 import {
   type AnySessionInventoryGroupPage,
   type AnySessionInventoryProjection,
@@ -11,6 +12,7 @@ import {
   type SessionInventoryV2GroupPage,
   type SessionInventoryV2Projection,
   type SessionInventoryV2Row,
+  type StationSessionOutputRow,
 } from '@kontourai/station-contracts/session-inventory';
 
 export function mergeSessionInventoryGroupPages(
@@ -75,7 +77,10 @@ export type SessionInventorySelection = {
   itemKey?: string;
 };
 export type SessionInventoryAction =
-  'inspect-output' | 'keep-file' | 'keep-pr' | 'open-work-item';
+  | 'inspect-output'
+  | 'keep-file'
+  | 'keep-pr'
+  | 'open-work-item';
 
 export type SessionInventoryViewItem = {
   key: string;
@@ -125,7 +130,10 @@ const labels: Readonly<Record<SessionInventoryV2GroupId, string>> = {
   decisions: 'Decisions',
   outputs: 'Outputs',
   'work-items': 'Work items',
-  'verification-delivery': 'Verification & delivery',
+  // What a Flow's steps found (gate and policy verdicts, gate evaluations):
+  // Release 05's word, so the Task and Details name it alike. Never
+  // "Verified" or "Checked", which say someone other than the agent looked.
+  'verification-delivery': 'Step results',
   sources: 'Sources',
   kept: 'Kept',
   attention: 'Attention',
@@ -175,11 +183,24 @@ function stateCopy(
     return `No ${label.toLocaleLowerCase()} were recorded for this scope.`;
   return gapCopies[group.state];
 }
+
+export function sessionOutputLabel({
+  label,
+  descriptor,
+}: StationSessionOutputRow['output']): string {
+  if (label) return label;
+  if (descriptor.kind === 'workspace-file') return descriptor.relativePath;
+  const { owner, name } = descriptor.repository;
+  return `${owner}/${name} ${pullRequestWording(descriptor).reference}`;
+}
+
 function itemLabel(row: SessionInventoryV2Row): string {
   switch (row.kind) {
     case 'thread-authored-input':
+      // A file sent with a message is named, so a list of them reads as one.
       return row.inputKind === 'attachment'
-        ? 'Attachment'
+        ? row.attachmentDescriptors.map(({ name }) => name).join(', ') ||
+            'Attachment'
         : row.inputKind === 'steer'
           ? 'Steer'
           : 'Authored message';
@@ -196,12 +217,7 @@ function itemLabel(row: SessionInventoryV2Row): string {
     case 'station-delegation':
       return 'Delegation';
     case 'station-session-output':
-      return (
-        row.output.label ??
-        (row.output.descriptor.kind === 'workspace-file'
-          ? row.output.descriptor.relativePath
-          : 'Pull request')
-      );
+      return sessionOutputLabel(row.output);
     case 'flow-gate-verdict':
       return `Gate ${row.verdict}`;
     case 'flow-policy-verdict':

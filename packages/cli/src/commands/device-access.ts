@@ -393,7 +393,8 @@ export function parseDeviceRemovalArgs(
 
 /** Asks the operator; `null` when there is nobody to ask (no terminal). */
 export type DeviceRemovalConfirm =
-  ((question: string) => Promise<boolean>) | null;
+  | ((question: string) => Promise<boolean>)
+  | null;
 
 /**
  * Both verbs end the device's record of access and are not undone by rerunning

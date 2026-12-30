@@ -44,6 +44,7 @@ import { createWorktreeOutputSettlementRoutes } from '../../../routes/orchestrat
 import { createProjectWorktreeRoutes } from '../../../routes/projects/project-worktree-routes.js';
 import { setRuntimeAuthenticatedRequestPrincipal } from '../../../security/runtime-request-security.js';
 import { runAsStationServer } from '../../../security/station-server-scope.js';
+import { LOCAL_OPERATOR_PRINCIPAL_ID } from '../../../services/identity/principal-resolver.js';
 import { OrchestrationService } from '../../../services/orchestration/orchestration-service.js';
 import { createSessionAgentResolver } from '../../../services/orchestration/session-agent-resolution.js';
 import { createProjectKeptWorktreeReader } from '../../../services/projects/project-kept-worktrees.js';
@@ -71,7 +72,7 @@ function git(cwd: string, ...args: string[]): string {
 
 describe('Project worktrees through the chat route', () => {
   const stationOrigin = 'http://worktree-chat.test';
-  const owner = 'chat-owner';
+  const owner = LOCAL_OPERATOR_PRINCIPAL_ID;
   const agent = agentId('example-agent');
   const provider = 'scripted';
   const runtimes: StationRuntime[] = [];
@@ -469,6 +470,7 @@ describe('Project worktrees through the chat route', () => {
 
   test.each([
     { worktreeBase: 'not-git', locked: false },
+    { worktreeBase: 'jj', locked: false },
     { worktreeBase: 'commit', locked: false },
     { worktreeBase: 'commit', locked: true },
   ] as const)(
@@ -476,9 +478,10 @@ describe('Project worktrees through the chat route', () => {
     async ({ worktreeBase, locked }) => {
       const fixture = projectFixture();
       const workingDirectory =
-        worktreeBase === 'commit'
-          ? fixture.repo
-          : join(fixture.repo, '..', 'folder');
+        worktreeBase === 'not-git'
+          ? join(fixture.repo, '..', 'folder')
+          : fixture.repo;
+      if (worktreeBase === 'jj') mkdirSync(join(fixture.repo, '.jj'));
       if (worktreeBase === 'not-git') mkdirSync(workingDirectory);
       const runtime = new StationRuntime({
         projectHomeDir: fixture.home,
@@ -703,7 +706,7 @@ describe('Project worktrees through the chat route', () => {
     };
     station.store
       .worktreeOutputSettlementStore()
-      .recordCleanupPreservation('first-chat', 'submodules');
+      .recordCleanupPreservation('first-chat', { reason: 'submodules' });
     const firstRow = expect.objectContaining({
       conversationId: 'first-chat',
       cleanupPreservedReason: 'submodules',
@@ -851,6 +854,12 @@ describe('Project worktrees through the chat route', () => {
         baseBranch: 'main',
         turnRunning: false,
         branchCheckedOutElsewhere: false,
+        unsaved: {
+          commits: 1,
+          files: 2,
+          ignored: 1,
+          names: ['local.env', 'notes.txt'],
+        },
       },
     });
 

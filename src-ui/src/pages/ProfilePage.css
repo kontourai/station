@@ -69,6 +69,12 @@
   gap: 2px;
 }
 
+/* An App that shows the sign-in can answer late: the name, title and address
+   it brings have their place already, so nothing below them moves. */
+.profile-card__info[data-app-sign-in] {
+  min-block-size: calc(var(--k-text-xl) * var(--k-leading-tight) + 2lh + 4px);
+}
+
 .profile-card__name-row {
   display: flex;
   align-items: baseline;
@@ -216,36 +222,6 @@
   margin-top: var(--k-space-2);
   font-size: var(--k-text-xs);
   color: var(--k-text-muted);
-}
-
-.profile-usage-graph__usage-bars {
-  display: flex;
-  align-items: end;
-  gap: 0.45rem;
-  height: 56px;
-}
-
-.profile-usage-graph__usage-bars span {
-  display: block;
-  width: 10px;
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--accent-primary) 18%, transparent);
-}
-
-.profile-usage-graph__usage-bars span:nth-child(1) {
-  height: 18px;
-}
-
-.profile-usage-graph__usage-bars span:nth-child(2) {
-  height: 34px;
-}
-
-.profile-usage-graph__usage-bars span:nth-child(3) {
-  height: 26px;
-}
-
-.profile-usage-graph__usage-bars span:nth-child(4) {
-  height: 44px;
 }
 
 .profile-badge {

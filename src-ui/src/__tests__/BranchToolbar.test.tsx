@@ -28,6 +28,8 @@ const hookArgs = {
   checkout: [] as unknown[],
   commit: [] as unknown[],
   push: [] as unknown[],
+  /** Whether the chats were read, once per render. */
+  chats: [] as boolean[],
 };
 
 interface RepoLike {
@@ -109,6 +111,20 @@ vi.mock('@kontourai/station-sdk', async (importOriginal) => ({
     hookArgs.branches = args;
     return state.branches;
   },
+  useOrchestrationSessionsQuery: ({
+    enabled,
+    select,
+  }: {
+    enabled: boolean;
+    select: (sessions: unknown[]) => unknown;
+  }) => {
+    hookArgs.chats.push(enabled);
+    return {
+      data: enabled
+        ? select([{ threadId: 'claude:tides', displayTitle: 'Harbor tides' }])
+        : undefined,
+    };
+  },
   useGitCheckoutMutation: (...args: unknown[]) => {
     hookArgs.checkout = args;
     return {
@@ -189,6 +205,7 @@ const notice = () =>
 const said = () => notice()?.textContent ?? null;
 
 beforeEach(() => {
+  hookArgs.chats.length = 0;
   state.pushError = null;
   forgetCommitChoices();
   state.commitError = null;
@@ -215,6 +232,49 @@ describe('BranchToolbar', () => {
   test('shows the current branch from git status', () => {
     render(<BranchToolbar projectSlug="acme" workingDir="/repo" />);
     expect(screen.getByText('main')).toBeTruthy();
+  });
+
+  describe('in a repository that uses jj', () => {
+    const inJj = (changes: string[]) => {
+      state.repos = {
+        data: {
+          ...SINGLE_REPO,
+          repos: SINGLE_REPO.repos.map((repo) => ({
+            ...repo,
+            branch: 'HEAD',
+            versionControl: 'jj',
+          })),
+        },
+        isLoading: false,
+        error: null,
+      };
+      state.statusByRoot = {
+        '/repo': {
+          ...makeStatus('HEAD'),
+          versionControl: 'jj',
+          changes,
+          unpushed: 0,
+        },
+      };
+      render(<BranchToolbar projectSlug="acme" workingDir="/repo" />);
+    };
+    const advice =
+      'This repository uses jj. Commit and push with jj, or ask an agent.';
+
+    test('"jj" stands where the branch stands, and nothing offers git’s commit, push or branches', () => {
+      inJj([' M a.ts']);
+      expect(screen.getByText('jj')).toBeTruthy();
+      expect(screen.queryByText('HEAD')).toBeNull();
+      expect(screen.getByText(advice)).toBeTruthy();
+      expect(screen.queryAllByRole('button')).toEqual([]);
+      expect(screen.queryAllByRole('textbox')).toEqual([]);
+    });
+
+    test('says nothing about committing when there is nothing to commit', () => {
+      inJj([]);
+      expect(screen.getByText('jj')).toBeTruthy();
+      expect(screen.queryByText(advice)).toBeNull();
+    });
   });
 
   test('renders branches in the switcher menu', () => {
@@ -269,6 +329,30 @@ describe('BranchToolbar', () => {
     resetCheckout.mockClear();
     fireEvent.click(screen.getByRole('button', { name: /Switch branch/ }));
     expect(resetCheckout).toHaveBeenCalledOnce();
+  });
+
+  test('a branch of an agent has its chat’s title, read only once the group is open, and is switched to by its own name', () => {
+    const left = `station/session/claude-tides-${'a'.repeat(32)}`;
+    state.branches = {
+      ...state.branches,
+      data: [
+        ...state.branches.data,
+        { name: left, sha: 'ccc', date: '3 days ago', current: false },
+      ],
+    };
+    render(<BranchToolbar projectSlug="acme" workingDir="/repo" />);
+    fireEvent.click(screen.getByRole('button', { name: /Switch branch/ }));
+    expect(screen.queryByTitle(left)).toBeNull();
+    expect(hookArgs.chats).not.toContain(true);
+
+    fireEvent.click(
+      screen.getByRole('menuitem', { name: '1 branch of an agent' }),
+    );
+    expect(hookArgs.chats.at(-1)).toBe(true);
+    const row = screen.getByTitle(left);
+    expect(row.textContent).toBe('Harbor tides3 days ago');
+    fireEvent.click(row);
+    expect(checkoutMutate).toHaveBeenCalledWith({ branch: left });
   });
 
   test('folders that already share a branch are told, with the way out below', () => {
@@ -328,7 +412,11 @@ describe('BranchToolbar', () => {
     const repoB = [{ projectSlug: 'acme', workingDir: '/workspace/repo-b' }];
     expect(hookArgs.branches).toEqual(repoB);
     expect(hookArgs.checkout).toEqual(repoB);
-    expect(hookArgs.commit).toEqual(repoB);
+    // The commit also says what to do once it is recorded.
+    expect(hookArgs.commit).toEqual([
+      ...repoB,
+      { onSuccess: expect.any(Function) },
+    ]);
     expect(hookArgs.push).toEqual(repoB);
   });
 
@@ -571,7 +659,9 @@ describe('BranchToolbar', () => {
       />
     );
     const { rerender } = render(bar());
-    const row = screen.getByText('1 commit not pushed').parentElement!;
+    const row = screen
+      .getByText('1 commit not pushed')
+      .closest<HTMLElement>('.branch-toolbar__unpushed')!;
     fireEvent.click(within(row).getByRole('button', { name: 'Push' }));
     expect(pushMutate).toHaveBeenCalledTimes(1);
     act(() => pushMutate.mock.calls[0]![1].onSuccess());

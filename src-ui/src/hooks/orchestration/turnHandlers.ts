@@ -319,6 +319,9 @@ export function handleTurnStartedEvent(
         ...withRecordedAttachments(pending, event.attachments),
         turnId: event.turnId,
         sourceEventId: event.eventId,
+        ...(event.fullAccessRefused
+          ? { fullAccessRefused: event.fullAccessRefused }
+          : {}),
       };
     } else {
       // Other clients (and replay) have no optimistic composer row. Restore
@@ -333,6 +336,9 @@ export function handleTurnStartedEvent(
         timestamp: Date.parse(event.createdAt),
         turnId: event.turnId,
         sessionId: event.threadId,
+        ...(event.fullAccessRefused
+          ? { fullAccessRefused: event.fullAccessRefused }
+          : {}),
         ...(isStationCheckBackTurn(event) ? { stationCheckBack: true } : {}),
         ...(isStationMemoryContinuationTurn(event)
           ? { stationMemoryContinuation: true }

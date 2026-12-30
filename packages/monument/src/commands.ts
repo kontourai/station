@@ -86,7 +86,8 @@ export interface TurnDedupReleaseCommand {
   readonly now: number;
 }
 export type TurnDedupSettleResult =
-  { readonly kind: 'applied' } | { readonly kind: 'stale' };
+  | { readonly kind: 'applied' }
+  | { readonly kind: 'stale' };
 
 export interface TurnDedupReadCommand {
   readonly type: 'turnDedup.read';
@@ -123,7 +124,8 @@ export interface TurnBoundaryCreateCommand {
   readonly now: string;
 }
 export type TurnBoundaryCreateResult =
-  { readonly kind: 'applied' } | { readonly kind: 'busy' };
+  | { readonly kind: 'applied' }
+  | { readonly kind: 'busy' };
 
 export interface TurnBoundaryPrepareCommand {
   readonly type: 'turnBoundary.prepare';
@@ -149,7 +151,8 @@ export interface TurnBoundaryBeginInvocationCommand {
 }
 /** An applied retry acknowledges the same begin; it never authorizes a second effect. */
 export type TurnBoundaryBeginInvocationResult =
-  { readonly kind: 'applied' } | { readonly kind: 'refused' };
+  | { readonly kind: 'applied' }
+  | { readonly kind: 'refused' };
 
 export interface TurnBoundaryResumePreparedCommand {
   readonly type: 'turnBoundary.resumePrepared';
@@ -166,7 +169,8 @@ export interface TurnBoundaryResumePreparedCommand {
   readonly now: string;
 }
 export type TurnBoundaryResumePreparedResult =
-  { readonly kind: 'applied' } | { readonly kind: 'refused' };
+  | { readonly kind: 'applied' }
+  | { readonly kind: 'refused' };
 
 export interface PreparedSettlementInput {
   readonly boundaryId: string;
@@ -190,7 +194,8 @@ export interface TurnBoundaryRecordDefinitiveRefusalCommand
 }
 
 export type PreparedSettlementResult =
-  { readonly kind: 'applied' } | { readonly kind: 'refused' };
+  | { readonly kind: 'applied' }
+  | { readonly kind: 'refused' };
 
 /** Latched owned acceptance; neither acknowledgement authorizes another effect. */
 export interface TurnBoundaryAcceptInvocationCommand {
@@ -368,7 +373,8 @@ export interface RequestKeyCompleteCommand {
   readonly result: string;
 }
 export type RequestKeyWriteResult =
-  { readonly kind: 'applied' } | { readonly kind: 'missing' };
+  | { readonly kind: 'applied' }
+  | { readonly kind: 'missing' };
 
 export interface RequestKeyReleaseCommand {
   readonly type: 'requestKeys.release';
@@ -519,7 +525,7 @@ export interface InboxCancelCommand {
   readonly inboxId: string;
   readonly key: string;
   readonly now: number;
-  /** The caller replaced this queued input with another recorded input. */
+  /** The caller replaced this queued or refused input with another recorded input. */
   readonly retireKey?: true;
 }
 export type InboxCancelResult =
@@ -545,6 +551,10 @@ export interface InboxListCommand {
 /** Every `queued`, `placing` or `unconfirmed` entry of every inbox (recovery). */
 export interface InboxListOpenCommand {
   readonly type: 'inbox.listOpen';
+}
+/** Every `refused` entry still kept, of every inbox. */
+export interface InboxListRefusedCommand {
+  readonly type: 'inbox.listRefused';
 }
 /** Forget every entry of one inbox, settled or not (its conversation is gone). */
 export interface InboxForgetCommand {
@@ -635,6 +645,7 @@ export interface KernelResults {
   'inbox.read': InboxReadResult;
   'inbox.list': InboxListResult;
   'inbox.listOpen': InboxListResult;
+  'inbox.listRefused': InboxListResult;
   'inbox.forget': InboxForgetResult;
   'inbox.resolveUnconfirmed': InboxWriteResult;
 }
@@ -680,6 +691,7 @@ export type KernelCommand =
   | InboxReadCommand
   | InboxListCommand
   | InboxListOpenCommand
+  | InboxListRefusedCommand
   | InboxForgetCommand
   | InboxResolveUnconfirmedCommand;
 

@@ -8,12 +8,8 @@
 .developer-view .developer-tab {
   padding: 0;
 }
-.developer-view__loading {
-  padding: var(--space-4, 1rem);
-  color: var(--text-secondary);
-}
 .developer-tab {
-  padding: var(--space-4, 1rem);
+  padding: var(--k-space-4);
 }
 .developer-tab__pre {
   overflow: auto;
@@ -22,18 +18,21 @@
 .developer-tab__controls {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-3, 0.75rem);
-  margin-block-end: var(--space-4, 1rem);
+  gap: var(--k-space-3);
+  margin-block-end: var(--k-space-4);
 }
 .developer-tab__controls label {
   display: grid;
-  gap: var(--space-1, 0.25rem);
+  gap: var(--k-space-1);
+}
+.developer-tab__time-range {
+  margin-block-end: var(--k-space-4);
 }
 .developer-tab__logs {
   display: grid;
-  gap: var(--space-2, 0.5rem);
+  gap: var(--k-space-2);
   margin: 0;
-  padding-inline-start: var(--space-5, 1.5rem);
+  padding-inline-start: var(--k-space-5);
 }
 .developer-tab__logs code {
   overflow-wrap: anywhere;
@@ -46,19 +45,19 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: var(--space-3, 0.75rem);
+  gap: var(--k-space-3);
   flex-wrap: wrap;
-  margin-block-end: var(--space-3, 0.75rem);
+  margin-block-end: var(--k-space-3);
 }
 .developer-tab__stats {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-4, 1rem);
-  margin: 0 0 var(--space-4, 1rem);
+  gap: var(--k-space-4);
+  margin: 0 0 var(--k-space-4);
 }
 .developer-tab__stat {
   display: grid;
-  gap: var(--space-1, 0.25rem);
+  gap: var(--k-space-1);
 }
 .developer-tab__stat dt {
   color: var(--text-secondary);

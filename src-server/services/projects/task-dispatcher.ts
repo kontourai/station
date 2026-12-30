@@ -26,6 +26,7 @@ import {
 } from '../../security/coding-authority.js';
 import { errorMessage } from '../../utils/error-message.js';
 import type { StartOwnerAttribution } from '../orchestration/session-owner-attribution.js';
+import type { ChangeAuthor } from './task-change-author.js';
 import type { TaskWorktreeRefusal } from './worktree-provisioning-service.js';
 
 /**
@@ -58,6 +59,8 @@ type MonitorTaskDispatchIntent = Readonly<{
 }>;
 
 export type DispatchIntent = TaskDispatchInput & {
+  /** Who hands the Task to its agent, for the record of its changes. */
+  readonly author?: ChangeAuthor;
   /**
    * #2436: the caller's authority to start this Task's session at full
    * access (`runtimeConfig.modelOptions.approvalMode: 'never'`). Required so
@@ -127,7 +130,19 @@ export type DispatchOutcome =
  * terminally indeterminate until graph reconciliation confirms it.
  */
 export interface TaskDispatcher {
-  dispatch(taskId: string, intent: DispatchIntent): Promise<DispatchOutcome>;
+  // A property, so that a caller's intent is compared strictly.
+  readonly dispatch: (
+    taskId: string,
+    intent: DispatchIntent,
+  ) => Promise<DispatchOutcome>;
+}
+
+/** The dispatcher as the product sees it: a start changes the Task, so it says who does it. */
+export interface AuthoredTaskDispatcher {
+  readonly dispatch: (
+    taskId: string,
+    intent: DispatchIntent & { readonly author: ChangeAuthor },
+  ) => Promise<DispatchOutcome>;
 }
 
 /** Opaque durable reservation passed only among Dispatcher collaborators. */

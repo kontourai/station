@@ -6,8 +6,10 @@ import type { ManagedPolicyUpdatesLimit } from '@kontourai/station-contracts/man
 import type { ServerEventName } from '@kontourai/station-contracts/runtime-events';
 import type { StationRoutesResponse } from '@kontourai/station-contracts/station-routes';
 import type {
+  DataFolderDisclosure,
   HomeRecoveryDisclosure,
   HostResourceSnapshot,
+  KeepAwakeStatus,
   ServerUpdateRunningTurns,
 } from '@kontourai/station-contracts/system-status';
 import type { TerminalCapability } from '@kontourai/station-shared/terminal-capability';
@@ -29,6 +31,8 @@ export interface SystemStatusDeps {
    * again. Absent, the status routes keep their own.
    */
   discovery?: StatusDiscovery;
+  /** Whether this computer is kept awake; absent leaves the read unmounted. */
+  keepAwake?: { status(): KeepAwakeStatus };
   /** Workload budget routes; absent leaves them unmounted (404). */
   workload?: WorkloadRouteDeps;
   /**
@@ -38,6 +42,8 @@ export interface SystemStatusDeps {
    */
   resolveStationRoutes?: () => Promise<StationRoutesResponse>;
   getHomeRecovery?: () => HomeRecoveryDisclosure;
+  /** Whether others on this computer get into the data folder. */
+  dataFolder?: { disclosure(): DataFolderDisclosure | undefined };
   getBootHistory?: () => Promise<{
     records: BootHistoryRecord[];
     currentUptimeSeconds: number;

@@ -422,6 +422,70 @@ describe('ACP Routes', () => {
     expect(ctx.acpBridge.addConnection).not.toHaveBeenCalled();
   });
 
+  test('only the operator sees the reason a chat failed to start, independently of the probe', async () => {
+    const { ctx, home } = await createFilesystemRuntimeContext();
+    const create = await asOperator(createACPRoutes(ctx)).request(
+      '/connections',
+      {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          id: 'fixture',
+          name: 'Fixture',
+          command: 'fixture-cli',
+        }),
+      },
+    );
+    expect(create.status).toBe(200);
+    const { ACPManager } = await import('../../../services/acp/acp-manager.js');
+    const manager = new ACPManager({}, home);
+    ctx.acpBridge = manager;
+    const failure = { at: '2026-12-27T09:00:00Z', detail: 'Missing library' };
+    manager.recordChatStart('fixture', failure);
+    const read = async (who: 'member' | 'agent' | 'operator' | 'bound') => {
+      const app = new Hono();
+      app.use('*', async (c, next) => {
+        if (who === 'member')
+          setRuntimeAuthenticatedRequestPrincipal(c.req.raw, {
+            kind: 'credential',
+            credential: 'member-device',
+            authority: 'device-credential',
+            deviceId: 'other',
+            deviceKind: 'device',
+            source: 'bearer',
+          });
+        else
+          setRuntimeAuthenticatedRequestPrincipal(c.req.raw, {
+            ...(who === 'agent' ? { kind: 'internal' as const } : {}),
+            credential: 'operator-credential',
+            authority: 'operator-credential',
+            source: 'bearer',
+          });
+        if (who === 'agent' || who === 'bound')
+          bindStationControlRequestAuthority(c.req.raw, {
+            kind: 'caller',
+            boundOperator: true,
+            caller: { sessionId: 'fixture', assurance: 'bound' },
+          });
+        await next();
+      });
+      app.route('/', createACPRoutes(ctx));
+      const response = await app.request('/connections');
+      expect(response.status).toBe(200);
+      const body = await json(response);
+      if (who !== 'operator')
+        expect(JSON.stringify(body)).not.toContain(failure.detail);
+      return body.data.find((row: { id: string }) => row.id === 'fixture')
+        .lastChatStartFailure;
+    };
+    expect(await read('operator')).toEqual(failure);
+    for (const who of ['agent', 'bound', 'member'] as const)
+      expect(await read(who)).toEqual({ at: failure.at });
+    expect(JSON.stringify(manager.getStatus())).not.toContain(failure.detail);
+    manager.recordChatStart('fixture');
+    expect(await read('operator')).toBeUndefined();
+  });
+
   test('GET /connections returns connection list', async () => {
     const ctx = createMockRuntimeContext();
     const app = asOperator(createACPRoutes(ctx as any));
@@ -1634,7 +1698,7 @@ describe('ACP Routes', () => {
     expect(failed.agent).toBeUndefined();
     expect((await json(await app.request('/connections'))).data).toEqual([]);
 
-    // Retry check re-posts the same entry; once the probe handshakes the
+    // Connect again re-posts the same entry; once the probe handshakes the
     // engine registers, its Agent materializes, and the list serves it.
     outcome.ok = true;
     const retried = await json(

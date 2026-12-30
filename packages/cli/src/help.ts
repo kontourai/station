@@ -20,6 +20,7 @@ import {
 import { REVIEW_EVIDENCE_OPERATOR_OPERATIONS } from '@kontourai/station-contracts/review-evidence';
 import { SCHEDULER_OPERATOR_OPERATIONS } from '@kontourai/station-contracts/scheduler';
 import { resolveStationRuntimeContext } from '@kontourai/station-shared/runtime-path-resolver';
+import { PEOPLE_USAGE } from './commands/environment-people.js';
 import { terminalApprovalDecisions } from './commands/operate/keys.js';
 import {
   bundledAvailabilityNote,
@@ -86,8 +87,6 @@ const VERBS: Record<string, VerbSpec> = {
       'Options:',
       '  --clean               Wipe and rebuild before starting',
       '  --force               Skip confirmation prompt (use with --clean)',
-      '  --allow-shared-home   Start even though another live instance owns this home',
-      '                        (default: refuse — concurrent writers silently lose data)',
       '  --allow-default-home-clean',
       '                        Explicitly allow deleting the selected channel default home',
       '  --build               Force rebuild before starting',
@@ -474,12 +473,13 @@ const VERBS: Record<string, VerbSpec> = {
       'station environment show',
       'station environment credential show|rotate [--force]',
       'station environment reset [--force]',
-      'station environment offer [--scope=<scope,…>] [--require-approval] [--browser-url=<web-origin>] [--tailscale] [--tailscale-serve-port=<port>]',
+      'station environment offer [--scope=<scope,…>] [--require-approval|--my-device|--bind-person] [--browser-url=<web-origin>] [--tailscale] [--tailscale-serve-port=<port>]',
       ...ENVIRONMENT_ACCESS_ACTIONS.map(({ usage }) => usage),
       'station environment operator passkeys [list] [--json] [--api-base=<loopback-url>|--station=<name>]',
       'station environment operator passkeys approve <code> [--device=<id-prefix>] [--api-base=<loopback-url>|--station=<name>]',
       'station environment operator passkeys deny <code> [--api-base=<loopback-url>|--station=<name>]',
       'station environment operator passkeys revoke <passkey-id> [--api-base=<loopback-url>|--station=<name>]',
+      ...PEOPLE_USAGE,
       'station environment hosts',
       'station environment list',
       'station environment show <id>',
@@ -506,6 +506,8 @@ const VERBS: Record<string, VerbSpec> = {
       // `station environment --help` denied the verb the Computers page tells
       // users to run. `offer` above had the same usage-but-not-actions gap.
       'peers',
+      // Who can connect and their access tokens, for an owner without the app.
+      'people',
     ],
     detail: [
       'Approving asks for the six-digit number the device shows. Scripts pass --number with --force.',
@@ -548,7 +550,7 @@ const VERBS: Record<string, VerbSpec> = {
     usage: [
       'station telemetry status',
       'station telemetry confirm [--tier lite|off]',
-      'station telemetry set <kontour|operator> <off|anonymous|lite|full>',
+      'station telemetry set <kontour|operator> <off|daily|full>',
       'station telemetry set publisher:<id> <off|lite|full>',
       'station telemetry producers create <name> [--allow-remote] [--expires-in-days=<n>] [--token-file=<path>]',
       'station telemetry producers list',
@@ -558,7 +560,7 @@ const VERBS: Record<string, VerbSpec> = {
     targets: true,
     group: 'Configuration',
     detail: [
-      'anonymous is an alias for lite only for kontour and operator; saved tiers and --json stay lite.',
+      'daily is the daily report to kontour or operator; the saved value and --json say lite.',
       'Plugin Lite contains plugin-chosen counts and can encode identifiers.',
       'DO_NOT_TRACK forces Off. Full requires the current disclosure acknowledgement.',
       'A producer token is accepted only on POST /v1/agent-events, /v1/traces and /v1/logs.',
@@ -1371,6 +1373,7 @@ const VERBS: Record<string, VerbSpec> = {
       'station setup-bundle preview <file.station-setup.json> [--conflict-policy=skip|overwrite]',
       'station setup-bundle import <file.station-setup.json> [--conflict-policy=skip|overwrite]',
       '  Use --expected-plan-digest=<digest> to require the plan returned by preview.',
+      '  Use --take-back to bring back a deleted Project with the Tasks and chats it left.',
       'Enable Portable setup bundles in Settings → Advanced → Feature previews.',
     ],
   },

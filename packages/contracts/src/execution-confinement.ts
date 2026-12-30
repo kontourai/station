@@ -35,7 +35,9 @@ export type ConfinementLevel = 'host' | 'os-profile' | 'container' | 'microvm';
  *   nothing at all).
  */
 export type ConfinementPosture =
-  'confined' | 'no-mechanism' | 'configured-but-failed';
+  | 'confined'
+  | 'no-mechanism'
+  | 'configured-but-failed';
 
 /**
  * How a confined process reaches its workspace:
@@ -163,6 +165,11 @@ export interface ExecutionConfinementRecord {
    * #4769): the network was open.
    */
   network?: 'restricted';
+  /**
+   * How many single files of the person's home folder the sandbox left out
+   * because there were too many to put back (bubblewrap). Absent for none.
+   */
+  leftOutFiles?: number;
 }
 
 /**
@@ -326,7 +333,8 @@ export function parseEgressHostRule(text: string): EgressHostRule | undefined {
  * with port 443 unless one is named.
  */
 export type ConfinedNetworkSetting =
-  { mode: 'full' } | { mode: 'restricted'; allowedHosts: readonly string[] };
+  | { mode: 'full' }
+  | { mode: 'restricted'; allowedHosts: readonly string[] };
 
 /** The most `allowedHosts` entries the setting may list. */
 export const MAX_CONFINED_NETWORK_ALLOWED_HOSTS = 256;
@@ -435,7 +443,9 @@ export type ConfinementRefusalCode = (typeof CONFINEMENT_REFUSAL_CODES)[number];
  *   report after a start says whether it applied.
  */
 export type ConfinementPreflightMechanismState =
-  'available' | 'unavailable' | 'engine-reported';
+  | 'available'
+  | 'unavailable'
+  | 'engine-reported';
 
 /**
  * Which starts a checked credential answer covers.

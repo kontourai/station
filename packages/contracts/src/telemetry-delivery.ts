@@ -186,6 +186,8 @@ export interface ProductTelemetryDeliveryStatus {
     eventCount: number;
   } | null;
   lastFailure: TelemetryRequestFailure | null;
+  /** Since when nothing was acknowledged; null while it is. Absent on older servers. */
+  failingSince?: string | null;
   probe: TelemetryConnectionProbeStatus;
   /**
    * #4521: set when the machine's managed policy turned telemetry off, so
@@ -203,6 +205,11 @@ export interface OtelExportDeliveryStatus {
   lastAttemptAt: string | null;
   lastAcceptedAt: string | null;
   lastFailureAt: string | null;
+  /**
+   * Since when the collector has not taken these, by what was really sent or by
+   * Station's own check; null while it does. Absent on older servers.
+   */
+  failingSince?: string | null;
 }
 
 export interface OtelTelemetryDeliveryStatus {
@@ -216,6 +223,11 @@ export interface OtelTelemetryDeliveryStatus {
     | 'stopped'
     | 'restart-required';
   endpointConfigured: boolean;
+  /**
+   * The host this process sends to, wherever the address was set; never its
+   * path, credentials or query. Absent without one and on older servers.
+   */
+  host?: string;
   identity: 'unconfigured' | 'pending' | 'ready' | 'failed';
   /** Exporter/collector acceptance does not prove downstream persistence or querying. */
   downstreamDelivery: 'unverified';

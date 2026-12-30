@@ -864,3 +864,75 @@ test('keeps the attempt held when an unsent claim cannot be given back', async (
   expect(exchange).not.toHaveBeenCalled();
   expect((await restoreHeldPairingExchanges()).held).toHaveLength(1);
 });
+
+describe('a signed-in guest waits for approval', () => {
+  const guest = pending({
+    accountId: 'human:deployment:guest',
+    clientInstanceId: '11111111-1111-4111-8111-111111111111',
+    requireAccountBinding: true,
+    requiredAccountBinding: {
+      issuer: 'station:test',
+      subject: 'guest',
+      displayName: 'Casey',
+    },
+  });
+  const refused = (code: string) =>
+    Object.assign(new Error(code), { status: 409, code });
+
+  test('a question cut off by a reload is asked again and the wait goes on', async () => {
+    expect(await claimPendingPairingExchange(guest)).toBe('claimed');
+    const exchange = vi
+      .fn<ExchangePendingPairing>()
+      .mockRejectedValueOnce(refused('request_not_confirmed'))
+      .mockResolvedValue(pairedResult());
+    const { complete } = harness(exchange);
+    expect((await complete(guest, completionOptions())).status).toBe('paired');
+    expect(exchange).toHaveBeenCalledTimes(2);
+  });
+
+  test('a request Station already spent still ends in a review', async () => {
+    expect(await claimPendingPairingExchange(guest)).toBe('claimed');
+    const exchange = vi
+      .fn<ExchangePendingPairing>()
+      .mockRejectedValue(refused('offer_unavailable'));
+    const { complete } = harness(exchange);
+    expect((await complete(guest, completionOptions())).status).toBe(
+      'indeterminate',
+    );
+    expect(exchange).toHaveBeenCalledOnce();
+  });
+
+  test('a dropped connection is waited out', async () => {
+    const exchange = vi
+      .fn<ExchangePendingPairing>()
+      .mockRejectedValueOnce(
+        Object.assign(new Error('Failed to fetch'), { transport: true }),
+      )
+      .mockResolvedValue(pairedResult());
+    const progress = vi.fn();
+    const { complete } = harness(exchange);
+    expect(
+      (await complete(guest, completionOptions({ onProgress: progress })))
+        .status,
+    ).toBe('paired');
+    expect(progress).toHaveBeenCalledWith({ status: 'waiting-for-connection' });
+  });
+
+  test('an expired request leaves nothing behind that blocks the next one', async () => {
+    const late = { ...guest, expiresAt: 0 };
+    expect(await claimPendingPairingExchange(late)).toBe('claimed');
+    const { complete } = harness();
+    expect((await complete(late, completionOptions())).status).toBe('expired');
+    expect((await restoreHeldPairingExchanges()).held).toEqual([]);
+  });
+
+  test('a device without an account is still held for review', async () => {
+    expect(await claimPendingPairingExchange(pending())).toBe('claimed');
+    const exchange = vi.fn<ExchangePendingPairing>();
+    const { complete } = harness(exchange);
+    expect((await complete(pending(), completionOptions())).status).toBe(
+      'indeterminate',
+    );
+    expect(exchange).not.toHaveBeenCalled();
+  });
+});

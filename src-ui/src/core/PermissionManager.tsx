@@ -11,13 +11,14 @@ import {
 import { PermissionRequestModal } from '../components/modals/PermissionRequestModal';
 import { useApiBase } from '../contexts/ApiBaseContext';
 import { useNativeConsentBroker } from '../platform/native/useNativeConsentBroker';
+import type { ReviewedPermission } from './permission-vocabulary';
 
 // ── Types ──────────────────────────────────────────────
 
 interface ConsentRequest {
   pluginName: string;
   displayName: string;
-  permissions: PluginPermissionPrompt[];
+  permissions: ReviewedPermission[];
   /**
    * archive#4288. `true` when the plugin is NOT installed yet and the answer
    * decides whether it gets installed at all. Approving records nothing here:
@@ -27,6 +28,7 @@ interface ConsentRequest {
    */
   decisionOnly: boolean;
   recovery?: boolean;
+  reinstall?: boolean;
   resolve: (granted: boolean) => void;
 }
 
@@ -46,8 +48,8 @@ interface PermissionContextType {
   requestInstallConsent: (
     pluginName: string,
     displayName: string,
-    permissions: PluginPermissionPrompt[],
-    options?: { action: 'recover' },
+    permissions: ReviewedPermission[],
+    options?: { action: 'recover' | 'reinstall' },
   ) => Promise<boolean>;
   /** Grant permissions on the server */
   grantPermissions: (
@@ -96,8 +98,8 @@ export function PermissionManager({ children }: { children: ReactNode }) {
     (
       pluginName: string,
       displayName: string,
-      permissions: PluginPermissionPrompt[],
-      options?: { action: 'recover' },
+      permissions: ReviewedPermission[],
+      options?: { action: 'recover' | 'reinstall' },
     ): Promise<boolean> => {
       return new Promise((resolve) => {
         setPending({
@@ -105,7 +107,8 @@ export function PermissionManager({ children }: { children: ReactNode }) {
           displayName,
           permissions,
           decisionOnly: true,
-          recovery: options?.action === 'recover',
+          recovery: options !== undefined,
+          reinstall: options?.action === 'reinstall',
           resolve,
         });
       });

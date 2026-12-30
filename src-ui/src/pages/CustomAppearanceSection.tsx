@@ -612,7 +612,6 @@ function ScopedCustomAppearanceSection({
         <PageSection
           region
           title="Background"
-          className="appearance__section"
           description="Scenes follow your theme in light and dark mode."
         >
           <BackgroundControls
@@ -651,7 +650,7 @@ function ScopedCustomAppearanceSection({
         </PageSection>
       )}
       <PageSection
-        className="appearance__section appearance-custom"
+        className="appearance-custom"
         title="Custom"
         description={
           studioEnabled

@@ -17,7 +17,10 @@ import { type QueryConfig, useApiQuery } from '../query-core';
 // Product behavior must never branch on this display-only projection.
 
 export type ResourcePostureKind =
-  'healthy' | 'degraded' | 'critical' | 'unavailable';
+  | 'healthy'
+  | 'degraded'
+  | 'critical'
+  | 'unavailable';
 
 export interface ResourcePostureVM {
   /** Absent on older hosts. Resource samples have their own observation time. */

@@ -23,8 +23,15 @@ import {
 import type { ProjectMemoryStore } from './project-memory-store.js';
 
 export interface ProjectSessionContextSource {
-  /** What a new Session in this Project starts from; `undefined` for none. */
-  resolve(projectSlug: string): Promise<ProjectSessionContext | undefined>;
+  /**
+   * What a new Session in this Project starts from; `undefined` for none.
+   * The memory index goes in only with `includeMemory`, which the caller sets
+   * for a Session whose owner may read the Project's memory; absent, none.
+   */
+  resolve(
+    projectSlug: string,
+    options?: { includeMemory?: boolean },
+  ): Promise<ProjectSessionContext | undefined>;
 }
 
 export function createProjectSessionContextSource(deps: {
@@ -33,11 +40,11 @@ export function createProjectSessionContextSource(deps: {
   memoryEnabled?(): boolean;
 }): ProjectSessionContextSource {
   return {
-    async resolve(projectSlug) {
+    async resolve(projectSlug, options = {}) {
       const project = deps.getProject(projectSlug);
       if (!project) return undefined;
       const notes =
-        deps.memoryEnabled?.() === false
+        options.includeMemory !== true || deps.memoryEnabled?.() === false
           ? []
           : await deps.memory.listSummaries(projectSlug);
       return composeProjectSessionContext({

@@ -535,7 +535,7 @@ describe('chat-24 transcript markers', () => {
         }),
       );
       expect(container.textContent).toContain(
-        'Model switched from gpt-b to gpt-a',
+        'Model switched from GPT B to GPT A',
       );
       expect(markers(container, 'model')).toHaveLength(0);
     });
@@ -646,7 +646,7 @@ describe('chat-24 transcript markers', () => {
       expect(first).toBeDefined();
       expect(markers(container, 'model')).toHaveLength(0);
       expect(container.textContent).toContain(
-        'Model switched from gpt-a to gpt-b',
+        'Model switched from GPT A to GPT B',
       );
     });
   });
@@ -690,7 +690,7 @@ describe('chat-24 transcript markers', () => {
         }),
       );
       expect(markers(container, 'model')[0]?.textContent).toBe(
-        'Model: Sonnet Reported →  to Opus ReportedSame engine, same memory.',
+        'Model: Claude Sonnet Reported →  to Claude Opus ReportedSame engine, same memory.',
       );
     });
 
@@ -742,7 +742,7 @@ describe('chat-24 transcript markers', () => {
             { asked: 'opus', by: SONNET },
           ]),
           // The first turn shows which Opus this chat was asking for.
-        ).toEqual(['Asked for Opus 5.6, Sonnet 5.6 answered']);
+        ).toEqual(['Asked for Claude Opus 5.6, Claude Sonnet 5.6 answered']);
       });
 
       test('says so again when it starts again', () => {
@@ -753,9 +753,9 @@ describe('chat-24 transcript markers', () => {
             { asked: 'opus', by: SONNET },
           ]),
         ).toEqual([
-          'Asked for Opus, Sonnet 5.6 answered',
-          'Model: Sonnet 5.6 →  to Opus 5.6Same engine, same memory.',
-          'Asked for Opus 5.6, Sonnet 5.6 answered',
+          'Asked for Opus, Claude Sonnet 5.6 answered',
+          'Model: Claude Sonnet 5.6 →  to Claude Opus 5.6Same engine, same memory.',
+          'Asked for Claude Opus 5.6, Claude Sonnet 5.6 answered',
         ]);
       });
 
@@ -962,7 +962,7 @@ describe('chat-24 transcript markers', () => {
     test('a reroute line naming no turn as the last row before the stream: no live pill', () => {
       const { container } = liveAfter({ scope: 'turn' });
       expect(container.textContent).toContain(
-        'Model switched from gpt-a to gpt-c',
+        'Model switched from GPT A to GPT C',
       );
       expect(markers(container, 'model')).toHaveLength(0);
     });

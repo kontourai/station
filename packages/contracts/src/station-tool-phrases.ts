@@ -323,6 +323,18 @@ const STATION_TOOL_PHRASES: Readonly<Record<string, PhraseEntry>> = {
   send_to_session: entry('Sent to', 'Sending to', 'Send to', (context) =>
     session(context, ['sessionId']),
   ),
+  watch_pull_request: entry(
+    'Watched',
+    'Watching',
+    'Watch',
+    fixed('a GitHub pull request'),
+  ),
+  watch_workflow_run: entry(
+    'Watched',
+    'Watching',
+    'Watch',
+    fixed('a GitHub workflow run'),
+  ),
   watch_pull_request_status: entry(
     'Watched',
     'Watching',
@@ -701,6 +713,10 @@ const STATION_TOOL_PHRASES: Readonly<Record<string, PhraseEntry>> = {
       return `a ${wording.noun}`;
     },
   ),
+  declare_file: entry('Delivered', 'Delivering', 'Deliver', ({ args }) => {
+    const path = text(args, 'path');
+    return path?.split(/[\\/]/u).at(-1) || 'a file';
+  }),
   get_task_brief: read(fixed('the Task brief')),
   task_summary_update: entry(
     'Updated',

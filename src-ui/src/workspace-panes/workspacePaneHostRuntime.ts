@@ -2,7 +2,8 @@ import type { WorkspacePaneInstanceId } from '@kontourai/station-contracts/works
 
 type WorkspacePaneCloseReason = 'dirty' | 'pending';
 type WorkspacePaneBeforeCloseResult =
-  'allow' | { confirm: WorkspacePaneCloseReason };
+  | 'allow'
+  | { confirm: WorkspacePaneCloseReason };
 
 export interface WorkspacePaneRuntimeCallbacks {
   mount(): void | Promise<void>;

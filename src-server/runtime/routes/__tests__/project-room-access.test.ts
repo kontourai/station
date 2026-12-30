@@ -54,6 +54,7 @@ async function fixture() {
     authority: () => authority,
     current: () => transport,
     allows: () => true,
+    runsAgents: (_request, id) => id === owner.id,
   });
   const service = new ProjectRoomService(rooms.store, access);
   close.push(() => service.close());
@@ -76,7 +77,7 @@ async function fixture() {
   };
 }
 
-test('real Room operations use current author, Project incarnation and separate discuss/edit/execute membership', async () => {
+test('real Room operations use current author, Project incarnation and separate discuss/edit membership, and only the owner runs Agents', async () => {
   const f = await fixture(),
     request = new Request('http://station.test/api/projects/example/room');
   const enabled = await f.membership.service.enable(
@@ -99,8 +100,15 @@ test('real Room operations use current author, Project incarnation and separate 
   const discovered = await f.service.discover(request, 'example');
   expect(discovered.data).toMatchObject({
     actor: { id: member.id, displayName: 'Jamie' },
-    capabilities: { view: true, discuss: true, edit: true, execute: true },
+    // Everything else is theirs; running an Agent is only the owner's.
+    capabilities: { view: true, discuss: true, edit: true, execute: false },
   });
+  await expect(
+    f.access.withAction(request, 'example', 'execute', member.id, () => 'ran'),
+  ).rejects.toBeInstanceOf(ProjectMembershipRefusal);
+  expect(
+    await f.access.current(request, enabled.scope, member.id, 'execute'),
+  ).toBe(false);
   const guards = {
     expectedRoomId: discovered.data.roomId,
     expectedProjectId: f.project.id,

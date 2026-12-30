@@ -12,7 +12,7 @@ import {
   createTaskBasisQueryModule,
   type StationBasisCompositionInvariantError,
 } from './task-basis-module.js';
-import type { TaskGraphService } from './task-graph-service.js';
+import type { AuthoredTaskGraph } from './task-graph-service.js';
 import { TaskOutputModule } from './task-output-module.js';
 import type { TaskGateEvaluationReferenceRead } from './task-tool-result-reference-read-adapter.js';
 import { createTaskToolResultReferenceReadAdapter } from './task-tool-result-reference-read-adapter.js';
@@ -24,7 +24,7 @@ import { createTaskToolResultReferenceReadAdapter } from './task-tool-result-ref
  */
 export function createTaskBasisRuntimeComposition(input: {
   homeDir: string;
-  taskGraphService: TaskGraphService;
+  taskGraphService: AuthoredTaskGraph;
   sessionQueries: SessionQueryModule;
   hosted?: () => boolean;
   canReadSession: (

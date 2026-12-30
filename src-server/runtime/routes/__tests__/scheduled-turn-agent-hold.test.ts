@@ -9,9 +9,22 @@ const temp = trackTempDirs();
 test('a suspended Agent’s scheduled run never reaches its model, and runs again once resumed', async () => {
   const store = new AgentStewardshipStore(temp('scheduled-hold-'));
   const generateText = vi.fn(async () => ({ text: 'Done' }));
+  let release!: () => void;
+  const reload = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  let loading = true;
   const adapter = createScheduledTurnAdapter(
     new Map([['reviewer', { generateText }]]),
     (slug) => store.assertMayWork(slug),
+    {
+      getAgentConfigurationRevision: () => (loading ? null : 2),
+      buildRuntimeContext: () =>
+        ({
+          agentSpecs: new Map(),
+          agentConfigurationReload: () => (loading ? reload : undefined),
+        }) as unknown as import('../../types.js').RuntimeContext,
+    },
   );
   const run = () =>
     adapter.invoke({
@@ -41,9 +54,12 @@ test('a suspended Agent’s scheduled run never reaches its model, and runs agai
       async () => {},
     );
 
+  const pending = run();
   await change('suspend', 0);
+  loading = false;
+  release();
   // Not invoked, rather than uncertain: the scheduler may safely run it later.
-  expect(await run()).toEqual({
+  expect(await pending).toEqual({
     kind: 'definitely-not-invoked',
     error: expect.stringContaining('suspended'),
   });

@@ -6,7 +6,8 @@ import {
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { _getApiBase, addProjectLayoutFromPlugin } from '../api';
 import { apiErrorMessage } from '../api-core';
-import { authenticatedFetch } from '../client/http';
+import { envelopeError } from '../client/api-error-message';
+import { authenticatedFetch, readJsonBody } from '../client/http';
 import type { MutationOptions } from '../query-core';
 
 function invalidatePluginQueries(
@@ -41,6 +42,8 @@ function invalidatePluginGraphQueries(
 export async function reloadPlugins(): Promise<{
   success: boolean;
   loaded?: number;
+  /** Apps whose providers did not load; what they had before stays. */
+  notLoaded?: string[];
 }> {
   const apiBase = await _getApiBase();
   const response = await authenticatedFetch(`${apiBase}/api/plugins/reload`, {
@@ -49,6 +52,7 @@ export async function reloadPlugins(): Promise<{
   const result = (await response.json()) as {
     success: boolean;
     loaded?: number;
+    notLoaded?: string[];
     error?: string;
   };
   if (!result.success) {
@@ -60,6 +64,8 @@ export async function reloadPlugins(): Promise<{
 export type { PluginInstallConsent } from '../client/plugins';
 
 import {
+  confirmInterruptedPluginChange,
+  deletePluginFilesPutAside,
   type PluginInstallConsent,
   type PluginRecoveryInput,
   recoverPlugin,
@@ -176,7 +182,13 @@ export function usePluginRegistryPreviewMutation() {
  * completes. The plain string form is unchanged for every existing caller.
  */
 export type PluginLifecycleTarget =
-  string | { name: string; proposalId?: string };
+  | string
+  | {
+      name: string;
+      proposalId?: string;
+      /** Removal only: the row's `removalRevision`, as the person saw it. */
+      revision?: string;
+    };
 
 export function pluginLifecycleTargetName(
   target: PluginLifecycleTarget,
@@ -232,9 +244,10 @@ export function usePluginRemoveMutation() {
   return useMutation({
     mutationFn: async (target: PluginLifecycleTarget) => {
       const name = pluginLifecycleTargetName(target);
+      const revision = typeof target === 'string' ? '' : target.revision;
       const apiBase = await _getApiBase();
       const response = await authenticatedFetch(
-        `${apiBase}/api/plugins/${encodeURIComponent(name)}`,
+        `${apiBase}/api/plugins/${encodeURIComponent(name)}${revision ? `?revision=${revision}` : ''}`,
         { method: 'DELETE', ...proposalBody(target) },
       );
       const result = await response.json();
@@ -253,6 +266,8 @@ export function usePluginRemoveMutation() {
       if (typeof target !== 'string' && target.proposalId)
         invalidatePluginProposalQueries(queryClient);
     },
+    // A refused removal often means that this window shows an old row.
+    onError: () => queryClient.invalidateQueries({ queryKey: ['plugins'] }),
   });
 }
 
@@ -516,15 +531,13 @@ export async function requestPluginRegistryInstallAction(
             method: 'DELETE',
           },
         );
-  const result = await response.json();
+  const result = await readJsonBody(response);
   // Install and uninstall both answer the designed saved `202`; a saved
   // uninstall finishes unloading on the next reconciliation.
   const accepted =
     readPluginLifecycleResponse(response.status, result).state !== 'refused';
   if (!accepted) {
-    throw new Error(
-      apiErrorMessage(result, result.message || `${action} failed`),
-    );
+    throw envelopeError(response, result, `${action} failed`);
   }
   return result as PluginInstallResult;
 }
@@ -592,6 +605,29 @@ export function useAddProjectLayoutFromPluginMutation(
     onError: (error, variables) => {
       options?.onError?.(error, variables);
     },
+  });
+}
+
+/** A person confirms that no other Station is changing this plugin. */
+export function useConfirmInterruptedPluginChangeMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ name, change }: { name: string; change: string }) =>
+      confirmInterruptedPluginChange(await _getApiBase(), name, change),
+    // A refusal can mean the row is out of date, so read it again either way.
+    onSettled: () => invalidatePluginQueries(queryClient),
+    retry: false,
+  });
+}
+
+/** A person deletes the earlier files Station put aside for a plugin. */
+export function useDeletePluginFilesPutAsideMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (name: string) =>
+      deletePluginFilesPutAside(await _getApiBase(), name),
+    onSettled: () => invalidatePluginQueries(queryClient),
+    retry: false,
   });
 }
 

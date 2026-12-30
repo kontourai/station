@@ -1,0 +1,7 @@
+{
+  "revision": "172f765f0e454cf0cb0ef0d63ba3e58e3340d1f1",
+
+  "notes": [
+    {"path":"docs/guides/testing.md","note":"Read the passages on how tests are selected from the paths they read. The cited scan test only gained one classified entry, for a launcher test that lists the folders it makes itself, and that test now anchors its two repository files as the scan prefers. How the scan selects tests is unchanged.","inputs":["docs/guides/testing.md","scripts/__tests__/path-read-pin-boundary.test.ts"]}
+  ]
+}

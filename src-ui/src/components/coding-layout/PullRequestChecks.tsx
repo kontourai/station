@@ -30,7 +30,10 @@ import { RelativeTime } from '../pull-requests/RelativeTime';
 
 type CheckSource = { target: PullRequestReviewTarget; headSha: string };
 type DisplayState =
-  PullRequestCheckState | 'blocked' | 'approval' | 'superseded';
+  | PullRequestCheckState
+  | 'blocked'
+  | 'approval'
+  | 'superseded';
 function displayState(check: PullRequestCheck): DisplayState {
   if (check.superseded) return 'superseded';
   if (check.approvalRequired) return 'approval';
@@ -383,9 +386,9 @@ export function PullRequestChecks({
       {settled.length > 0 && (
         <details className="pull-request-review__settled">
           <DisclosureSummary>
-            {needsAttention.length === 0 ? 'Show' : 'Show the other'}{' '}
-            {settled.length} {listWords(settledStates)}{' '}
-            {plural(settled.length, 'check').replace(/^\d+ /, '')}
+            {settled.length === 1
+              ? `Show the ${listWords(settledStates)} check`
+              : `${needsAttention.length === 0 ? 'Show' : 'Show the other'} ${settled.length} ${listWords(settledStates)} checks`}
           </DisclosureSummary>
           <CheckList
             source={source}

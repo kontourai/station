@@ -765,6 +765,10 @@ function codexMcpServerStatus(
   };
 }
 
+/** Codex types a call that changes files; it names no kind for the others. */
+const codexToolKind = (item: Record<string, unknown>) =>
+  item.type === 'fileChange' ? { toolKind: 'edit' as const } : {};
+
 function handleCodexItemStarted(
   record: CodexSessionRecord,
   params: unknown,
@@ -802,6 +806,7 @@ function handleCodexItemStarted(
     itemId,
     toolCallId: itemId,
     toolName,
+    ...codexToolKind(params.item),
     arguments: deriveToolArguments(params.item),
   });
 }
@@ -862,6 +867,7 @@ function handleCodexItemCompleted(
       itemId,
       toolCallId: itemId,
       toolName,
+      ...codexToolKind(item),
       status: mapToolCompletionStatus(extractToolStatus(item)),
       output: preview.value,
       ...(preview.receipt ? { outputReceipt: preview.receipt } : {}),

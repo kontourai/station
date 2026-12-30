@@ -57,23 +57,24 @@ In framed shell routes, `PageFrame` owns gutters, `PageSection` owns titled sect
 - [Messages that appear](../docs/patterns/frontend.md#styling-and-responsive-behavior) attach to their control, look like notices, move nothing.
 - Walk from real entry to saved result. Compare a shipped sibling. Keep one primary action and a way back.
 - In a temporary home, test defaults then [combined previews](../docs/guides/testing.md#combined-preview-journey). Reload, verify switches, record paths.
-- Check long values at Compact 125% and editable phone fields at 90% (16px floor). Open folded controls. Review [Gallery measurements](../docs/guides/testing.md#gallery-product-assertions).
+- Check long values at Compact 125% and editable phone fields at 90% (16px floor). Open folded controls. See [Gallery measurements](../docs/guides/testing.md#gallery-product-assertions).
 - Use [test-audit](../.agents/skills/test-audit/SKILL.md) for behavior regressions. Record before, after and gaps. Run [deslop](../.agents/skills/deslop/SKILL.md) on the staged diff.
 
 Panes use published `@kontourai/station-sdk` exports and subpaths, `@kontourai/ui/react` and `@kontourai/station-contracts`. Never import `src-ui`.
 
 | Pattern | Shell (`src-ui`) | Pane packages |
 | --- | --- | --- |
-| Standard action | `Button` (`components/Button`) | `ActionControl` from `@kontourai/station-sdk/action-control`; not the SDK barrel `Button`, which defaults to `type="submit"` |
-| Error with retry | `ErrorState` (`components/state`) with an `action`; `variant="compact"` inline | `ErrorState` from `@kontourai/station-sdk/error-state`, same props |
-| Empty | `Empty`; `FilteredEmpty` when a filter hides results | `Empty` from `@kontourai/ui/react` (shell-only `FilteredEmpty`: give `Empty` a clear-filter action) |
-| Loading | `SkeletonList` (rows), `SkeletonBlock` (region); a conversation's first load uses `ConversationLoadingStage` | `Skeleton` from `@kontourai/ui/react` |
+| Standard action | `Button` (`components/Button`) | `ActionControl` from `@kontourai/station-sdk/action-control`; not the SDK barrel `Button` (defaults to `type="submit"`) |
+| Error with retry | `ErrorState` (`components/state`) with `action`; inline `variant="compact"` | `ErrorState` from `@kontourai/station-sdk/error-state`, same props |
+| Message after an action | `AttachedNotice` on its control; `WriteOutcome` by its button | Ask first |
+| Empty | `Empty`; `FilteredEmpty` when a filter hides results | `Empty` from `@kontourai/ui/react` (filtered: with a clear-filter action) |
+| Loading | `SkeletonList` (rows), `SkeletonBlock` (region); a conversation's first load: `ConversationLoadingStage` | `Skeleton` from `@kontourai/ui/react` |
 | State, kind or count | `StatusChip`, `Tag`, `Count` (`components/`) | `StatusBadge` or `Badge` from `@kontourai/ui/react` |
-| Dialog | `Dialog`; `ConfirmModal` for a confirmation | `host.confirm(...)` for a confirmation; no pane dialog owner yet, so ask before adding one |
-| Disclosure | `DisclosureToggle` for a folded list section | No published primitive; a native `button` with `aria-expanded` |
-| Key/value, table | No primitive; semantic `dl`/`table` with `--k-*` tokens | Same |
+| Dialog | `Dialog`; `ConfirmModal` for a confirmation | `host.confirm(...)` to confirm; ask before adding another |
+| Disclosure | `DisclosureToggle` for a folded list section | A native `button` with `aria-expanded` |
+| Key/value, table | Semantic `dl`/`table` with `--k-*` tokens | Same |
 
-`ui-css-slop:ratchet` caps literal spacing, uppercase, tracking, reduced type sizes and chip roots. `lint:component-style` caps alert roles outside state owners, including in Connect. Use `ReadFailure` or `ErrorState`.
+`ui-css-slop:ratchet` caps literal or uneven spacing, uppercase, tracking, reduced type sizes and chip roots. `lint:component-style` caps alert roles outside state owners, including in Connect. Use `ReadFailure` or `ErrorState`.
 
 Layout, touch targets and dialogs: [responsive UI](../docs/guides/responsive-ui.md). Data ownership, tones and styling: [frontend patterns](../docs/patterns/frontend.md).
 

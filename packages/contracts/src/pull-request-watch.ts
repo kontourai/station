@@ -110,7 +110,8 @@ export type TaskPullRequestWatchMode = 'on' | 'off';
 
 /** What a person sends to change a Task's choice; `project` clears it. */
 export type TaskPullRequestWatchModeInput =
-  TaskPullRequestWatchMode | 'project';
+  | TaskPullRequestWatchMode
+  | 'project';
 
 export const TASK_PULL_REQUEST_WATCH_MODE_INPUTS: readonly TaskPullRequestWatchModeInput[] =
   ['on', 'off', 'project'];
@@ -207,7 +208,10 @@ export function pullRequestReadyForPerson(
 
 /** What a watched Task's agent may not do; Station refuses it. */
 export type PullRequestWatchRefusalKind =
-  'arm-auto-merge' | 'merge' | 'force-push' | 'ci-config';
+  | 'arm-auto-merge'
+  | 'merge'
+  | 'force-push'
+  | 'ci-config';
 
 /** One refused (or, for CI configuration, person-asked) agent action. */
 export interface PullRequestWatchRefusal {
@@ -282,3 +286,46 @@ export const PULL_REQUEST_WATCH_REFUSAL_WORDS: Record<
   'force-push': 'Force-push',
   'ci-config': 'Change CI configuration',
 };
+
+/**
+ * Durable, event-driven watches registered by a verified Session so an agent
+ * sleeps at 0 tokens and wakes on matching Telltale / webhook events without
+ * polling loops.
+ */
+export const REACTIVE_WATCH_KINDS = ['pull-request', 'workflow-run'] as const;
+export type ReactiveWatchKind = (typeof REACTIVE_WATCH_KINDS)[number];
+
+export const REACTIVE_PR_WATCH_UNTIL = ['checks', 'merged', 'closed'] as const;
+export type ReactivePullRequestWatchUntil =
+  (typeof REACTIVE_PR_WATCH_UNTIL)[number];
+
+export type ReactiveWatchState = 'armed' | 'terminal' | 'cancelled';
+
+export interface ReactivePullRequestWatchFilter {
+  pullRequestNumber: number;
+  until: ReactivePullRequestWatchUntil;
+  headSha?: string;
+}
+
+export interface ReactiveWorkflowRunWatchFilter {
+  workflowPath?: string;
+  runId?: string;
+  headBranch?: string;
+  headSha?: string;
+  conclusions?: readonly string[];
+  oneShot?: boolean;
+}
+
+export interface ReactiveWatchRecord {
+  id: string;
+  kind: ReactiveWatchKind;
+  sessionId: string;
+  conversationId: string;
+  repository: string;
+  filter: ReactivePullRequestWatchFilter | ReactiveWorkflowRunWatchFilter;
+  state: ReactiveWatchState;
+  createdAt: string;
+  updatedAt: string;
+  lastEventKey?: string;
+  terminalReason?: string;
+}

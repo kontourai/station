@@ -48,6 +48,26 @@ fn check_client_package() {
     }
 }
 
+/// Tauri hands its merged `--config` files on in TAURI_CONFIG, and its bundler
+/// passes that variable to WiX. In tests with neutral packages the MSI check
+/// failed with 32,766 and 49,162 characters and passed with 32,000. That is no
+/// exact limit, so stop at half of what passed.
+const LONGEST_WINDOWS_TAURI_CONFIG: usize = 16_000;
+
+fn check_windows_tauri_config_length() {
+    if std::env::var("CARGO_CFG_TARGET_OS").as_deref() != Ok("windows") {
+        return;
+    }
+    let config = std::env::var("TAURI_CONFIG").unwrap_or_default();
+    // Windows counts UTF-16 units. Print the length, never the contents.
+    let length = config.encode_utf16().count();
+    println!("station-tauri-config-length={length}");
+    assert!(
+        length <= LONGEST_WINDOWS_TAURI_CONFIG,
+        "TAURI_CONFIG has {length} characters; more than {LONGEST_WINDOWS_TAURI_CONFIG} can break the Windows MSI check. Shorten the --config files"
+    );
+}
+
 fn build_host_installer() {
     let script = "scripts/build-desktop-host-installer.mjs";
     println!("cargo:rerun-if-changed=../{script}");
@@ -64,6 +84,7 @@ fn build_host_installer() {
 
 fn main() {
     check_client_package();
+    check_windows_tauri_config_length();
     if std::env::var_os("CARGO_FEATURE_MANAGED_HOST").is_some() {
         build_host_installer();
     }

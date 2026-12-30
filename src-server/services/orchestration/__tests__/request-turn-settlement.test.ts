@@ -77,6 +77,7 @@ describe('#3071: the four inbox-row summaries, as the fold emits them', () => {
     const summary = summarize(INTERRUPTED_WITH_ORPHANED_APPROVAL_EVENTS);
     expect(summary).toEqual({
       ...INTERRUPTED_WITH_SETTLED_APPROVAL_SUMMARY,
+      interruptedWork: 'working',
       eventCount: INTERRUPTED_WITH_ORPHANED_APPROVAL_EVENTS.length,
     });
     expect(lifecycle(INTERRUPTED_WITH_ORPHANED_APPROVAL_EVENTS)).toEqual({
@@ -85,6 +86,7 @@ describe('#3071: the four inbox-row summaries, as the fold emits them', () => {
       previousLifecycleState: 'needs_input',
       transitionReason: 'runtime_exit',
       transitionSource: 'system_recovery',
+      interruptedWork: 'working',
       pendingReview: false,
     });
     expect(

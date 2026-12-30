@@ -1,0 +1,7 @@
+{
+  "revision": "dfded9f63d7f17d9995979420ad9fdc717b32fed",
+
+  "notes": [
+    {"path":"docs/design/project-membership.md","note":"Rechecked against the test change: adds a Tailscale person member case; this page's claims are unaffected.","inputs":["src-server/services/projects/__tests__/task-room-shared-agent.test.ts"]}
+  ]
+}

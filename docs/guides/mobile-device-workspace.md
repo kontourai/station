@@ -3,8 +3,9 @@
 The Device pane shows an iOS simulator or Android emulator running on one of
 your Station's device hosts. You and authorized Agents can watch and use the
 same screen. To reserve a USB test phone or a cloud device, use the
-[Device lab preview](#reserve-a-fresh-device). Its viewer is for people
-with Project administration access.
+[Device lab preview](#reserve-a-fresh-device). On a personal Station the
+Device routes are for the Station owner. Project roles alone cannot open
+them, even for a device shared with the Project.
 
 Limits, refusal codes, the single-frame API and evidence live in the
 [Device reference](../reference/browser-and-devices.md#devices).
@@ -103,7 +104,7 @@ the device from the last position set in Station.
 Devices belong to the operator. Choose **Manage devices** in the local
 picker and continue through setup.
 
-- Share a device with a Project so its admins and owners can view and drive it.
+- Share a device with a Project to make it available for work in that Project.
 - Turn on agent device access to let bound Agents use the `device_*` tools.
   Sessions with network restrictions never receive these tools because a
   device has its own network outside the session's sandbox.
@@ -112,6 +113,7 @@ For a running Android emulator, Station checks which virtual device is
 using its port. If the sharing status is unknown, choose **Check sharing**
 before making changes.
 
+Station stops the live video if it can no longer verify the viewer's access.
 Turning agent access off also revokes Agents' current access. See
 [Agent tools](../reference/browser-and-devices.md#view-control-and-end-a-session)
 for the full rules.
@@ -129,9 +131,8 @@ Advanced → Feature previews** on a personal Station.
 
 1. In **Device → Device lab → Providers**, the operator allows **Local**,
    **USB phone** or a remote service. Allowing an integration saves no credentials.
-2. Under **Accounts**, choose the owner. A Project admin or owner can supply
-   a Project key without an existing device share. The operator can also
-   create an operator account or local pool, select a Project, and choose
+2. Under **Accounts**, choose the owner. As the Station operator, supply
+   a Project key or create an operator account or local pool. Select a Project and choose
    **Share with**. Repeat for each Project. New remote accounts default to
    the host OS keychain. If it is unavailable, unlock it or explicitly choose
    **Private file on host**. For an idle file account,
@@ -161,7 +162,7 @@ sharing. Use a local pool when Projects need isolation.
 
 Open **Usage** to check today's remaining minutes for each account or pool.
 Choose **This Station** as the operator to see which Projects requested them.
-A Project sees its own requests and the shared balance. The allowance resets
+The Project view shows its own requests and the shared balance. The allowance resets
 at midnight UTC. Failed starts and early returns still use the minutes requested.
 
 See [provider requirements and limits](../reference/browser-and-devices.md#device-lab-preview)

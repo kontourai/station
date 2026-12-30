@@ -238,7 +238,10 @@ export const AUTOMATION_RUN_POLICY = {
    * long intervals) after Station was off.
    */
   latenessCutoffMs: 6 * 60 * 60 * 1000,
-  /** How long a targeted run waits for its turn to finish before settling. */
+  /**
+   * How long a targeted run may wait in its chat's queue, and then how long
+   * its turn may work. Time spent waiting for a person's answer doesn't count.
+   */
   turnDeadlineMs: 30 * 60 * 1000,
 } as const;
 
@@ -352,10 +355,31 @@ export const SCHEDULER_RECENT_OUTCOMES_LIMIT = 12;
 /**
  * How one finished run ended, by occurrence (a run that retried is one):
  * `worked`, `failed`, `skipped` (a late occurrence recorded missed instead
- * of run, see `SchedulerLogEntry.skipped`), or `unknown` (Station cannot
- * tell whether the run reached the engine).
+ * of run, see `SchedulerLogEntry.skipped`), `interrupted` (Station restarted
+ * during it, see `SchedulerLogEntry.interrupted`), or `unknown` (Station
+ * cannot tell whether the run reached the engine).
  */
-export type SchedulerRunOutcome = 'worked' | 'failed' | 'skipped' | 'unknown';
+export type SchedulerRunOutcome =
+  | 'worked'
+  | 'failed'
+  | 'skipped'
+  | 'interrupted'
+  | 'unknown';
+
+/** Refused: only the Station's owner may set up or start a job. */
+export const SCHEDULER_JOB_OWNER_ONLY = 'automation_owner_only';
+/** Refused: the job won't run until the owner takes it over. */
+export const SCHEDULER_JOB_WONT_RUN = 'automation_wont_run';
+/** Taking a job over refused: a run of it is still going. */
+export const SCHEDULER_JOB_RUNNING = 'automation_running';
+/** Taking a job over refused: which Agent answers in its chat is not known. */
+export const SCHEDULER_JOB_AGENT_UNKNOWN = 'automation_agent_unknown';
+
+/**
+ * Why a job won't run although nothing is wrong with it: somebody other than
+ * the Station's owner set it up, or Station can't tell whether the owner did.
+ */
+export type SchedulerJobWontRun = 'another-person' | 'no-creator';
 
 export interface SchedulerJob {
   /** Internal slug: the identity routes, runs and stats are keyed by. */
@@ -381,6 +405,21 @@ export interface SchedulerJob {
   /** Read-only on list results. A Project hold prevents runs without changing `enabled`. */
   projectHold?: 'unavailable' | 'paused-or-archived' | 'preview-off';
   /**
+   * Read-only on list results: no run starts, whatever `enabled` says, until
+   * the Station's owner takes the job over.
+   */
+  wontRun?: SchedulerJobWontRun;
+  /**
+   * Read-only: how a job somebody else, or nobody, was recorded for became the
+   * owner's. `taken-over`: they did it. `alone`: Station did, because nobody
+   * else was here. `from` is who was recorded before, if anybody.
+   */
+  ownerSince?: Readonly<{
+    at: string;
+    how: 'taken-over' | 'alone';
+    from?: string;
+  }>;
+  /**
    * Server-recorded creator every run acts as (#2377 slice D: untargeted
    * jobs too; #5126: a Project job's Task too). Who may change or run a job
    * is decided by it for every job. Read-only.
@@ -401,7 +440,7 @@ export interface SchedulerJob {
    * The latest finished runs, oldest first, at most
    * `SCHEDULER_RECENT_OUTCOMES_LIMIT`; `more` says older ones exist. Absent
    * when the outcomes are not known to this reader (an older Station, or
-   * runs it may not read). Read-only.
+   * none of the runs may be read); one run it may not read is `unknown`. Read-only.
    */
   recentOutcomes?: Readonly<{
     outcomes: readonly SchedulerRunOutcome[];
@@ -434,6 +473,11 @@ export interface SchedulerJob {
     reasonCode?: SchedulerLogEntry['failureCode'];
     reasonsDiffered?: boolean;
   }>;
+  /**
+   * Present on a job that is turned off and whose chat was deleted. It cannot
+   * be turned on until it has another place to run. Read-only.
+   */
+  pausedBecause?: 'chat-deleted';
   enabled: boolean;
   retryCount?: number;
   retryDelaySecs?: number;
@@ -483,9 +527,19 @@ export interface SchedulerLogEntry {
   /**
    * `late`: a targeted occurrence Station recorded missed instead of running
    * it, because it was older than `AUTOMATION_RUN_POLICY.latenessCutoffMs`.
-   * Not a failure: it neither notifies nor counts toward fatigue.
+   * `chat-waiting`, `chat-busy`: the run stayed in its chat's queue until its
+   * limit, behind a question nobody answered or behind other work, and was
+   * taken out. Not a failure: none of them notifies or counts toward fatigue.
    */
-  skipped?: 'late';
+  skipped?: 'late' | 'chat-waiting' | 'chat-busy';
+  /**
+   * Station restarted during this run; `state` is `indeterminate`. What the
+   * run was doing then: `waiting` for a person's answer, or `working`. Station
+   * never starts it again by itself. When a person continues it in its chat,
+   * `state` is `running` until that ends; then the run takes its result and
+   * this goes away. Not a failure: it doesn't count toward fatigue.
+   */
+  interrupted?: keyof typeof import('./session-attention.js').RESTART_INTERRUPTION_SENTENCES;
 }
 
 export interface AddJobOpts {
@@ -531,7 +585,16 @@ export interface AddJobOpts {
 export type SchedulerAutomationCreator = Readonly<{
   userId: string;
   principal?: import('./principal').PrincipalRef;
-  ownerAttribution?: 'verified-bound' | 'unattributed-agent';
+  ownerAttribution?:
+    | 'verified-bound'
+    | 'verified-narrowed'
+    | 'unattributed-agent';
+  /**
+   * Owner decision RD-1: created from a paired device without owner
+   * standing, so each run is sent with that standing and never runs with the
+   * operator's elevated agent powers.
+   */
+  standing?: 'narrowed';
 }>;
 
 export interface UpdateJobOpts {
@@ -598,6 +661,13 @@ export interface SchedulerStats {
 }
 
 export interface SchedulerStatus {
+  /**
+   * Whether a job this person sets up would run. Absent: an older Station,
+   * which takes one from anybody.
+   */
+  maySetUp?: boolean;
+  /** Offer take-over only on true. The write checks the caller and job again. */
+  mayTakeOver?: boolean;
   providers: Record<
     string,
     SchedulerProviderStatus & { id: string; displayName: string }
@@ -657,6 +727,10 @@ export interface SchedulerEvent {
     | 'job.retrying'
     | 'job.deferred'
     | 'job.missed'
+    /** A run was taken out of its chat's queue: see `SchedulerLogEntry.skipped`. */
+    | 'job.skipped'
+    /** A run a restart interrupted: recorded, going on in its chat, or ended. */
+    | 'job.interrupted'
     | 'monitor.observed'
     | 'monitor.actionable'
     | 'monitor.blocked'
@@ -679,4 +753,17 @@ export interface SchedulerEvent {
   /** Bounded monitor outcome; no source body or secret material. */
   monitorOutcome?: import('./external-monitor').ExternalMonitorOutcome;
   monitorState?: import('./external-monitor').ExternalMonitorState;
+}
+
+/**
+ * Whether an automation needs the person: Station paused it after failures,
+ * or it is on and its latest run failed. It no longer does once a run works,
+ * somebody turns it off or, when paused, turns it on again.
+ */
+export function automationNeedsPerson(
+  job: Pick<SchedulerJob, 'enabled' | 'consecutiveFailures' | 'pausedItself'>,
+): boolean {
+  return Boolean(
+    job.pausedItself || (job.enabled && (job.consecutiveFailures ?? 0) > 0),
+  );
 }

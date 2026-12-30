@@ -28,7 +28,6 @@ import {
 import { useForegroundProject } from '../hooks/projectForeground';
 import { useGitStatus } from '../hooks/useGitStatus';
 import { useIsMobile } from '../hooks/useIsMobile';
-import { useSurfaceVisibilityFlags } from '../hooks/useSurfaceVisibilityFlags';
 import { deviceSettingsStore } from '../lib/device-settings-store';
 import { settledHeight, useSettledHeightRef } from '../lib/settled-height';
 import { regionSurfaceOfDescriptor } from '../regions/region-surface-panes';
@@ -53,9 +52,9 @@ import { useProjectDestination } from './project-page/ProjectNavigation';
 import { ProjectOverviewSection } from './project-page/ProjectOverviewSection';
 import { ProjectRoom } from './project-page/ProjectRoom';
 import { ProjectSourcesSection } from './project-settings/ProjectSourcesSection';
-import { LazyWorkMap } from './work-follow-up/LazyWorkMap';
 import './project-page-frame.css';
 import './ProjectPage.css';
+import { branchLabel, branchPhrase } from '../utils/branchLabel';
 
 const loadLibrary = () =>
   import('./project-page/ProjectLibrarySection').then(
@@ -81,7 +80,7 @@ export function ProjectPage({
     projectQuery.isPending ||
     !projectQuery.data
   ) {
-    return <ProjectLoadState query={projectQuery} />;
+    return <ProjectLoadState slug={slug} query={projectQuery} />;
   }
 
   if (projectQuery.isMemberProject) {
@@ -137,7 +136,6 @@ function ProjectOperatorPage({
     useProjectDestination(slug);
   const roomScreen = useIsMobile() && destination === 'room';
   const overview = page === 'overview' && destination !== 'room';
-  const workMap = useSurfaceVisibilityFlags().has('work-follow-up');
   const extensionAccess = useStationExtensionsAccess();
   // #801: the page renders as soon as the *project* query settles, so a
   // layouts fetch still in flight used to reach the section as an empty array
@@ -159,7 +157,7 @@ function ProjectOperatorPage({
       : undefined;
   const git = useGitStatus(slug, project.workingDirectory);
   const gitStatus = git.isError ? undefined : git.data;
-  const branch = gitStatus?.isRepo ? gitStatus.branch : undefined;
+  const branch = gitStatus?.isRepo ? branchLabel(gitStatus) : undefined;
   // The header's branch tag arrives with the git read and pushed the views
   // right. While that read is out its slot holds the width the tag last
   // settled at on this device (lib/settled-height.ts). The memory lives here,
@@ -344,7 +342,6 @@ function ProjectOperatorPage({
             <ProjectHeldBanner slug={slug} lifecycle={project.lifecycle} />
           )}
           <section className="project-page__content">
-            {overview && workMap && <LazyWorkMap slug={slug} />}
             {overview && (
               <ProjectOverviewSection
                 project={project}
@@ -357,6 +354,7 @@ function ProjectOperatorPage({
               <ProjectRoom
                 slug={slug}
                 projectId={project.id}
+                folder={project.workingDirectory}
                 requestScope={requestScope}
                 variant="full"
                 onOpenRoom={openRoom}
@@ -383,7 +381,9 @@ function ProjectOperatorPage({
                   slug={slug}
                   projectId={project.id}
                   folder={project.workingDirectory}
-                  branch={gitStatus?.isRepo ? gitStatus.branch : undefined}
+                  branch={
+                    gitStatus?.isRepo ? branchPhrase(gitStatus) : undefined
+                  }
                   actions={
                     <>
                       <Button onClick={() => setShowAddPane(true)}>

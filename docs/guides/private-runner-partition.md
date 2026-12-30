@@ -35,7 +35,8 @@ the Linux rate. The Windows check runs on the provider only in the merge queue.
 The iOS build of a commit that already landed on `main` runs on GitHub.
 
 PR checks normally share three static-check slots and five test-shard slots,
-sized for GitHub's pool. With `depot` or `blacksmith` each PR run gets its own,
+sized for GitHub's pool. Trains (`train/…` branches) share two and eight of
+their own. With `depot` or `blacksmith` each PR run gets its own,
 so PRs do not wait for each other and use more paid minutes at once.
 
 To go back to GitHub's runners, which are free for this public repository:
@@ -55,7 +56,7 @@ passing them to GitHub, so switch back before that happens.
 A provider's image is not GitHub's. A job must install what it uses, such as a
 default Rust toolchain. Depot's machines also carry an AWS identity, so the
 browser suites start Station with `AWS_EC2_METADATA_DISABLED=true`; otherwise
-Bedrock finds that identity and is refused.
+a Bedrock connection finds that identity and is refused.
 
 These jobs name a GitHub-hosted image directly and ignore the switch:
 
@@ -73,6 +74,8 @@ These jobs name a GitHub-hosted image directly and ignore the switch:
 - The full test run behind `Main: Qualification` and releases.
   Some process and network tests depend on the machine: on Depot `lsof` prints a
   warning they read as an unclean result.
+- The cold Home measurement on `main` (`Main cold Home start`). It runs after a
+  landing, so no pull request waits for it.
 - The secret scan, whose shared workflow treats every self-hosted runner as a
   physical host that needs a capacity lease.
 

@@ -5,11 +5,13 @@ import {
 } from '@kontourai/station-sdk/client';
 import { useQuery } from '@tanstack/react-query';
 import { browserTimeZone } from '../../components/scheduler/scheduleValue';
-import { SkeletonBlock } from '../../components/state';
 import { usePreviewSchedule } from '../../hooks/useScheduler';
 import { scheduleSentence } from '../../lib/scheduleSentence';
-import { runInstant } from '../../utils/runTime';
+import { inAnotherZone, runInstant } from '../../utils/runTime';
+import { AwaitedText } from './AwaitedText';
 import '../ScheduleView.css';
+
+const DAY_MS = 86_400_000;
 
 export function scheduleMoment(time: number, timezone?: string): string {
   return runInstant(time, {
@@ -30,6 +32,11 @@ interface ReadBackProps {
     isCurrent(): boolean;
   };
   previewEnabled?: boolean;
+  /**
+   * The editor's reading: the rule and its next runs both in the schedule's
+   * zone, so the hour a person types is the hour they read. Without it the
+   * next runs are on the reader's clock, as in the list and the week.
+   */
   showScheduleZone?: boolean;
 }
 
@@ -101,13 +108,19 @@ function ReadBack({
     schedule,
     showScheduleZone ? timezone : browserTimeZone(),
   );
+  const whose =
+    !showScheduleZone && inAnotherZone(schedule, browserTimeZone())
+      ? ' your time'
+      : '';
+  const moment = (time: number) =>
+    scheduleMoment(time, showScheduleZone ? timezone : undefined);
   function describeNextRun() {
     if (holdReason) return holdReason;
     if (paused) {
       const resumeTime = schedule.kind === 'cron' ? dates[0] : undefined;
       return resumeTime === undefined
         ? 'No runs while paused.'
-        : `No runs while paused. Resumes with the next ${scheduleMoment(resumeTime, timezone)}.`;
+        : `No runs while paused. Resumes with the next ${moment(resumeTime)}${whose}.`;
     }
     if (finished) return undefined;
     if (schedule.kind === 'at') return 'Runs once';
@@ -122,8 +135,16 @@ function ReadBack({
     }
     if (previewEnabled === false) return undefined;
     if (dates.length)
-      return `Next: ${dates.map((time) => scheduleMoment(time, timezone)).join(' · ')}`;
-    if (isLoading) return <SkeletonBlock count={1} label="Loading next runs" />;
+      return `Next: ${dates.map(moment).join(' · ')}${whose && `,${whose}`}`;
+    if (isLoading)
+      return (
+        <AwaitedText
+          label="Loading next runs"
+          likely={`Next: ${[1, 2, 3]
+            .map((day) => moment(Date.now() + day * DAY_MS))
+            .join(' · ')}`}
+        />
+      );
     if (isError) return 'Couldn’t read the next runs.';
     return undefined;
   }
@@ -134,11 +155,7 @@ function ReadBack({
         {sentence}
         {showScheduleZone && timezone && ` · ${timezone}`}
       </p>
-      {typeof detail === 'string' ? (
-        <p className="schedule-read-back__next">{detail}</p>
-      ) : (
-        detail
-      )}
+      {detail && <p className="schedule-read-back__next">{detail}</p>}
     </div>
   );
 }

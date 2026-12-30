@@ -3,17 +3,33 @@ import { homedir, platform } from 'node:os';
 import { isAbsolute, join } from 'node:path';
 import type { Prerequisite } from '@kontourai/station-contracts/tool';
 import { execFileChildWorkload as execFile } from '@kontourai/station-shared/child-workload';
+import { windowsSystemUtilityPath } from '@kontourai/station-shared/windows-system-utility';
+import { allowedEnvironment } from '../../services/engines/installer-environment.js';
 import { ensureEngineSpawnTmpDir } from '../../services/infra/engine-spawn-tmpdir.js';
+import { stationToolFolders } from '../../services/setup/station-tools.js';
+import {
+  defaultTerminalShell,
+  terminalShellInstalled,
+} from '../../services/terminal/terminal-shells.js';
 import { throwIfAborted } from '../../utils/bounded-async.js';
 import { scrubBootInternalSecrets } from '../../utils/child-process-environment.js';
 import { expandTilde } from '../../utils/paths.js';
 import { currentNpmPrefix, npmPrefixBinDirectory } from './npm-prefix.js';
+import { shareCliProbe } from './shared-cli-probe.js';
 import { cliInvocation } from './windows-cli-invocation.js';
 
 const CLI_PROBE_TIMEOUT_MS = 10_000;
+/**
+ * How long an engine's program may take to say that it is there. Each reader
+ * has its own, shorter patience; the program goes on meanwhile, so a slow one
+ * counts once it answers instead of being stopped and asked anew for ever.
+ */
+const READINESS_PROBE_TIMEOUT_MS = 30_000;
 const LOGIN_PATH_RESOLVE_TIMEOUT_MS = 5_000;
 
 export type CliAuthState = 'authenticated' | 'unauthenticated' | 'unknown';
+/** `silent`: the program said nothing in its time, so it may be asked again. */
+type CliAuthAnswer = CliAuthState | 'silent';
 
 export interface CliCommandResult {
   stdout: string;
@@ -93,6 +109,7 @@ export function wellKnownInstallDirCandidates(): string[] {
         : []),
       ...(process.env.APPDATA ? [join(process.env.APPDATA, 'npm')] : []),
       ...prefixBin,
+      ...stationToolFolders(),
     ];
   }
   const home = homedir();
@@ -102,9 +119,11 @@ export function wellKnownInstallDirCandidates(): string[] {
     '/usr/local/bin',
     `${home}/.local/bin`,
     `${home}/.opencode/bin`,
+    `${home}/.kilo/bin`,
     `${home}/.nix-profile/bin`,
     `${home}/.local/share/mise/shims`,
     ...prefixBin,
+    ...stationToolFolders(),
   ];
 }
 
@@ -149,7 +168,14 @@ function extractSentinelValue(output: string): string {
 // the existing PATH lookup stays untouched.
 export async function resolveLoginShellPath(): Promise<string> {
   if (isWindows()) return '';
-  const shell = process.env.SHELL || '/bin/zsh';
+  const shell = defaultTerminalShell({
+    platform: process.platform,
+    env: { SHELL: process.env.SHELL },
+    // A `SHELL` that is set is this person's choice, even a broken one.
+    installed: (candidate) =>
+      candidate === process.env.SHELL || terminalShellInstalled(candidate),
+  })?.shell;
+  if (!shell) return '';
   const script = `printf '${LOGIN_PATH_START_SENTINEL}%s${LOGIN_PATH_END_SENTINEL}' "$PATH"`;
   try {
     const { stdout } = await execFile(shell, ['-ic', script], {
@@ -329,8 +355,11 @@ const REGISTRY_PATH_KEYS: readonly { key: string; user: boolean }[] = [
 type RegistryQuery = (key: string) => Promise<string>;
 
 const queryWindowsRegistry: RegistryQuery = async (key) => {
-  const { stdout } = await execFile('reg', ['query', key, '/v', 'Path'], {
+  // Windows' own, by its fixed place, with only what it needs to start.
+  const reg = windowsSystemUtilityPath('reg', process.env);
+  const { stdout } = await execFile(reg, ['query', key, '/v', 'Path'], {
     encoding: 'utf-8',
+    env: allowedEnvironment('win32', process.env),
     timeout: LOGIN_PATH_RESOLVE_TIMEOUT_MS,
     killSignal: 'SIGKILL',
     windowsHide: true,
@@ -583,6 +612,21 @@ function findCliBinaryWithoutLoginShell(command: string): string | null {
   return null;
 }
 
+/**
+ * What to start for an engine's program, without a shell. Windows looks a bare
+ * name up as `.exe` only, so an engine npm installed (`codex.cmd`) is "not
+ * found" by the name it is typed with: the program {@link findCliBinary} finds
+ * is started, through its launcher, as a chat starts it. Elsewhere the child's
+ * own PATH answers for a bare name, as before.
+ */
+export function cliProgramInvocation(
+  command: string,
+  args: readonly string[],
+): { command: string; args: string[] } {
+  const program = isWindows() ? (findCliBinary(command) ?? command) : command;
+  return cliInvocation(program, args);
+}
+
 // Async twin of findCliBinary. The only thing it adds is AWAITING the
 // augmented-PATH resolution (including the login-shell PATH) instead of
 // racing it -- use it from async call sites so a slow-to-resolve login shell
@@ -640,10 +684,12 @@ export async function runCliCommand(
      * mask one with an empty value), e.g. an ambient key a profile run drops.
      */
     omitEnv?: readonly string[];
+    /** All the child sees, in place of the inherited variables. */
+    onlyEnv?: Readonly<Record<string, string>>;
   },
 ): Promise<CliCommandResult | null> {
   try {
-    const augmented = await augmentedSpawnEnv();
+    const augmented = await augmentedSpawnEnv(bounds?.onlyEnv);
     const env = envOverlay
       ? scrubBootInternalSecrets({
           ...augmented,
@@ -652,7 +698,7 @@ export async function runCliCommand(
         })
       : { ...augmented };
     for (const key of bounds?.omitEnv ?? []) delete env[key];
-    const invocation = cliInvocation(command, args);
+    const invocation = cliProgramInvocation(command, args);
     const { stdout, stderr } = await execFile(
       invocation.command,
       invocation.args,
@@ -700,6 +746,28 @@ export async function runCliCommand(
     }
     return null;
   }
+}
+
+/**
+ * {@link runCliCommand} for a readiness check, with one run shared by the
+ * readers that ask for it together.
+ */
+export function runReadinessProbe(
+  command: string,
+  args: string[],
+  signal?: AbortSignal,
+  envOverlay?: Record<string, string>,
+): Promise<CliCommandResult | null> {
+  return shareCliProbe(
+    (program, given, stop, env) =>
+      runCliCommand(program, given, stop, env, {
+        timeoutMs: READINESS_PROBE_TIMEOUT_MS,
+      }),
+    command,
+    args,
+    signal,
+    envOverlay,
+  );
 }
 
 function extractAuthBoolean(value: unknown): boolean | undefined {
@@ -759,6 +827,13 @@ export function parseCliAuthState(
   return 'unknown';
 }
 
+export function cliAuthAnswer(
+  result: CliCommandResult,
+  command: string,
+): CliAuthAnswer {
+  return result.timedOut ? 'silent' : parseCliAuthState(result, command);
+}
+
 export async function buildCliRuntimePrerequisites(input: {
   command: string;
   /** Effective absolute path when the engine has an explicit program choice. */
@@ -783,7 +858,7 @@ export async function buildCliRuntimePrerequisites(input: {
    * which makes a passing "unauthenticated" assertion prove nothing.
    */
   findBinary?: (command: string) => string | null;
-  detectAuthState?: () => Promise<CliAuthState>;
+  detectAuthState?: () => Promise<CliAuthAnswer>;
   /**
    * Set when the runtime has no sign-in check at all, so `unknown` is the
    * expected answer rather than a failed check. The login row then says
@@ -877,7 +952,7 @@ export async function buildCliRuntimePrerequisites(input: {
     return prerequisites;
   }
 
-  const execute = input.runCommand ?? runCliCommand;
+  const execute = input.runCommand ?? runReadinessProbe;
   // Version and authentication are independent, read-only probes. Running
   // them concurrently keeps slow user-managed CLI launchers from doubling
   // connection inventory latency. Some runtimes use the version command as
@@ -903,6 +978,16 @@ export async function buildCliRuntimePrerequisites(input: {
     versionProbe,
     authProbe,
   ]);
+  if (versionResult?.timedOut) {
+    // Silence is not a program that fails, whoever chose it: ask again.
+    prerequisites[0] = {
+      ...prerequisites[0],
+      description: `${program} did not answer in time.`,
+      status: 'error',
+      reason: 'timed_out',
+    };
+    return prerequisites;
+  }
   if (configuredProgram && versionResult?.code !== 0) {
     prerequisites[0] = {
       ...prerequisites[0],
@@ -943,9 +1028,9 @@ export async function buildCliRuntimePrerequisites(input: {
   }
 
   const authState = authDetector
-    ? (authResult as CliAuthState)
+    ? (authResult as CliAuthAnswer)
     : authResult
-      ? parseCliAuthState(authResult as CliCommandResult, input.command)
+      ? cliAuthAnswer(authResult as CliCommandResult, input.command)
       : 'unknown';
 
   // Detect only and no sign-in answer from files: Station has not asked, which
@@ -985,13 +1070,16 @@ export async function buildCliRuntimePrerequisites(input: {
         ? signedInDescription
         : authState === 'unauthenticated'
           ? signedOutDescription
-          : `${program} authentication could not be verified safely.`,
+          : authState === 'silent'
+            ? `${program} did not say in time whether it is signed in.`
+            : `${program} authentication could not be verified safely.`,
     status:
       authState === 'authenticated'
         ? 'installed'
         : authState === 'unauthenticated'
           ? 'missing'
           : 'error',
+    ...(authState === 'silent' ? { reason: 'timed_out' as const } : {}),
     category: 'required',
     installGuide: {
       steps: [input.authStep],

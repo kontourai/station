@@ -6,7 +6,7 @@
  * opt-in for switching when one runs out, off by default.
  */
 
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 
 type Usage =
@@ -70,9 +70,7 @@ vi.mock('@kontourai/station-sdk', () => ({
     isError: false,
   }),
   useApplyCredentialProfileMutation: () => ({
-    mutate: applyMutate,
-    isPending: false,
-    error: null,
+    mutateAsync: applyMutate,
     variables: undefined,
   }),
   useSetCredentialRecoveryAutomaticPolicyMutation: () => ({
@@ -302,7 +300,7 @@ describe('a subscription provider’s page', () => {
     expect(screen.queryByRole('link', { name: 'Add account' })).toBeNull();
   });
 
-  test('the account in use is tagged, and another can be used after a confirmation', () => {
+  test('the account in use is tagged, and another can be used after a confirmation', async () => {
     const view = render(<SubscriptionPage engineId="claude" />);
 
     expect(
@@ -322,20 +320,23 @@ describe('a subscription provider’s page', () => {
     expect(
       screen.getByText(/may be billed.*default for everyone on this Station/),
     ).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Check and switch' }));
-    expect(applyMutate).toHaveBeenCalledExactlyOnceWith(
-      {
-        id: 'claude',
-        ref: 'work',
-        confirmed: true,
-      },
-      expect.anything(),
+    let answer = (_: unknown) => {};
+    applyMutate.mockReturnValue(
+      new Promise((resolve) => {
+        answer = resolve;
+      }),
     );
+    fireEvent.click(screen.getByRole('button', { name: 'Check and switch' }));
+    expect(applyMutate).toHaveBeenCalledExactlyOnceWith({
+      id: 'claude',
+      ref: 'work',
+      confirmed: true,
+    });
     expect(refetchAccounts).not.toHaveBeenCalled();
     refetchAccounts.mockImplementation(() => {
       state.active = 'work';
     });
-    applyMutate.mock.calls[0][1].onSuccess();
+    await act(async () => answer({}));
     expect(refetchAccounts).toHaveBeenCalledOnce();
     view.rerender(<SubscriptionPage engineId="claude" />);
     expect(

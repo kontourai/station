@@ -29,6 +29,7 @@ import { sessionReadAuthorityFromRequest } from '@kontourai/station-contracts/te
 import type { Prerequisite } from '@kontourai/station-contracts/tool';
 import { Hono } from 'hono';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { testUsesOwnerIds } from '../../../__test-utils__/station-owner.js';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { materializeEngineAgent } from '../../../domain/agent-registry.js';
 import { ConfigLoader } from '../../../domain/config-loader.js';
@@ -63,6 +64,9 @@ import { createStarterSessionOwner } from '../../../services/starter-work/starte
 import { createLogger } from '../../../utils/logger.js';
 import { createGlobalConversationRoutes } from '../../chat/conversations.js';
 import { createOrchestrationRoutes } from '../orchestration.js';
+
+// The dock's user is the Station's owner, under the id 'operator'.
+testUsesOwnerIds('operator');
 
 const CURRENT_API = 'http://adopted-dock.test';
 
@@ -979,7 +983,10 @@ describe('#3429: a continued attached conversation opens in the dock', () => {
   });
 
   type Kind =
-    'project folder' | 'folder inside the project' | 'worktree' | 'No project';
+    | 'project folder'
+    | 'folder inside the project'
+    | 'worktree'
+    | 'No project';
   test.each([
     ['claude', 'project folder'],
     ['codex', 'project folder'],

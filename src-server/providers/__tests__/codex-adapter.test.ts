@@ -13,7 +13,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { PassThrough, Writable } from 'node:stream';
 import { FIRST_TURN_INSTRUCTIONS_COMPOSED_METADATA_KEY } from '@kontourai/station-contracts/provider';
-import { afterEach, describe, expect, test, vi } from 'vitest';
+import { afterEach, describe, expect, onTestFinished, test, vi } from 'vitest';
 import { trackTempDirs } from '../../__test-utils__/temp-dirs.js';
 import {
   builtinStationControlServerPath,
@@ -25,6 +25,7 @@ import {
   revokeStationControlMcpToken,
   verifyStationControlMcpToken,
 } from '../../runtime/mcp/station-control-mcp-token.js';
+import { LOCAL_OPERATOR_PRINCIPAL_ID } from '../../services/identity/principal-resolver.js';
 import { stationChatWorkspaceRoot } from '../../services/infra/managed-engine-workspace.js';
 import { EventBus } from '../../services/orchestration/event-bus.js';
 import { EventStore } from '../../services/orchestration/event-store.js';
@@ -848,7 +849,9 @@ describe('CodexAdapter', () => {
     });
     await respond(refreshedProcess, refresh);
     expect(processFactory).toHaveBeenCalledTimes(3);
+    // #6857: a saved account runs on its own login, never an inherited one.
     expect(processFactory).toHaveBeenNthCalledWith(1, {
+      CODEX_ACCESS_TOKEN: '',
       CODEX_HOME: '/profile',
     });
     // The global read passes no profile environment (no arguments at all).
@@ -1216,6 +1219,13 @@ describe('CodexAdapter', () => {
       ),
     });
     vi.spyOn(adapter, 'getPrerequisites').mockResolvedValue([]);
+    // A Station keeps its chats in an event store; the restart reads the
+    // chat's recorded owner from it.
+    const directory = makeSessionWorkspace('codex-quota-restart-');
+    const eventStore = new EventStore(join(directory, 'orchestration.sqlite'));
+    onTestFinished(() => {
+      eventStore.close();
+    });
     const service = new OrchestrationService({
       adapterRegistry: {
         get: (provider) => (provider === 'codex' ? adapter : undefined),
@@ -1223,6 +1233,7 @@ describe('CodexAdapter', () => {
         register: () => {},
       },
       eventBus: new EventBus(),
+      eventStore,
       logger: { debug: vi.fn(), warn: vi.fn() },
     });
     const threadId = 'credential-profile-quota-restart';
@@ -1231,7 +1242,11 @@ describe('CodexAdapter', () => {
       input: {
         provider: 'codex',
         threadId,
-        metadata: { connectionId: 'codex-a' },
+        // The chat is the owner's: a coding engine starts for its owner.
+        metadata: {
+          connectionId: 'codex-a',
+          userId: LOCAL_OPERATOR_PRINCIPAL_ID,
+        },
       },
     });
     await vi.waitFor(() => {
@@ -1336,7 +1351,10 @@ describe('CodexAdapter', () => {
       method: 'session.started',
       sessionId: threadId,
       initialState: 'created',
-      metadata: { connectionId: 'codex-a' },
+      metadata: {
+        connectionId: 'codex-a',
+        userId: LOCAL_OPERATOR_PRINCIPAL_ID,
+      },
     } as any);
     eventStore.upsertSession({
       provider: 'codex',
@@ -7009,6 +7027,7 @@ describe('CodexAdapter', () => {
 
       expect(processFactory).toHaveBeenCalledWith(
         {
+          CODEX_ACCESS_TOKEN: '',
           CODEX_HOME: profileHome,
           STATION_WORKLOAD_SESSION_ID: 'thread-profile-with-tools',
         },
@@ -7339,6 +7358,7 @@ describe('CodexAdapter', () => {
       await expect(read).resolves.toMatchObject({ kind: 'snapshot' });
       expect(processFactory).toHaveBeenCalledWith({
         ANTHROPIC_BASE_URL: 'http://127.0.0.1:8318',
+        CODEX_ACCESS_TOKEN: '',
         CODEX_HOME: '/profiles/a',
       });
     });
@@ -7404,6 +7424,7 @@ describe('CodexAdapter', () => {
             OPENAI_BASE_URL: 'http://127.0.0.1:9000',
             OPENAI_API_KEY: '',
             CONNECTION_ONLY: 'kept',
+            CODEX_ACCESS_TOKEN: '',
             CODEX_HOME: credentialProfileAppHomeDir('codex', 'proxy', homeDir),
             STATION_WORKLOAD_SESSION_ID: 'thread-profile-overlay',
           },

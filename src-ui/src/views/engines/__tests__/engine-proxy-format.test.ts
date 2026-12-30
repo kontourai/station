@@ -112,31 +112,30 @@ describe('needsFormatAsk', () => {
   });
 });
 
-describe('proxyRouteFor with the answers a check just found', () => {
-  test('uses the answers it is given in place of the stored ones, and still needs the key', () => {
+describe('proxyRouteFor with saved evidence', () => {
+  test('needs both saved format support and a key', () => {
     const found = {
       'openai-chat': 'answers',
       'openai-responses': 'answers',
       'anthropic-messages': 'answers',
     } as const;
     const keyed = provider({ apiFormat: 'detect' });
-    const keyless = provider({ apiFormat: 'detect', apiKeyConfigured: false });
+    const confirmed = provider({ apiFormat: 'detect' }, {}, found);
+    const keyless = provider(
+      { apiFormat: 'detect', apiKeyConfigured: false },
+      {},
+      found,
+    );
 
     expect(
-      proxyRouteFor(keyed, 'claude', 'Claude Code', { failing: false }, found)
+      proxyRouteFor(confirmed, 'claude', 'Claude Code', { failing: false })
         .state,
     ).toBe('usable');
     expect(
       proxyRouteFor(keyed, 'claude', 'Claude Code', { failing: false }).state,
     ).toBe('blocked');
     expect(
-      proxyRouteFor(
-        keyless,
-        'claude',
-        'Claude Code',
-        { failing: false },
-        found,
-      ),
+      proxyRouteFor(keyless, 'claude', 'Claude Code', { failing: false }),
     ).toEqual({
       state: 'blocked',
       reason: 'Engines can only be routed through a proxy that has a key',

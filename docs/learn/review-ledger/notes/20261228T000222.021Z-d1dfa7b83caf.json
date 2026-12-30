@@ -1,0 +1,7 @@
+{
+  "revision": "9665174b9250189c4da9665b74b81e322bd0e188",
+
+  "notes": [
+    {"path":"docs/guides/testing.md","note":"Read the passages on repository scans and on tests that read by path: a test that walks a real directory is a scan or is listed with its reason, as described. The cited test's list gained one entry, for a stand-in for Git that looks only into its own temporary folder.","inputs":["docs/guides/testing.md","scripts/__tests__/path-read-pin-boundary.test.ts"]}
+  ]
+}

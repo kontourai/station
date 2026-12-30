@@ -149,7 +149,8 @@ const BASE64 =
 
 type AppFile = { path: string; executable: boolean; bytes: Buffer };
 type Payload =
-  { platform: 'ios'; files: AppFile[] } | { platform: 'android'; apk: Buffer };
+  | { platform: 'ios'; files: AppFile[] }
+  | { platform: 'android'; apk: Buffer };
 export type StagedDeviceArtifact = {
   handle: string;
   platform: 'ios' | 'android';

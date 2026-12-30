@@ -13,6 +13,7 @@ import { describeStationFailure } from '../../utils/stationFailure';
 import { Button } from '../Button';
 import { Checkbox } from '../Checkbox';
 import { PageCallout } from '../PageCallout';
+import { LastingState } from '../state';
 import { AttachedNotice } from '../state/AttachedNotice';
 import { useCommitChoices } from './commit-choices';
 import './CommitChooser.css';
@@ -78,15 +79,22 @@ export function CommitChooser({
   onCommitted: (result: CommitResult) => void;
 }) {
   const changes = useCodingChangesQuery(location);
-  const commit = useGitCommitMutation(location);
-  const [message, setMessage] = useState('');
   const [filter, setFilter] = useState('');
   const { apiBase } = useApiBase();
   const {
+    message,
+    setMessage,
     choices,
     choose: remember,
     recordedTicks,
   } = useCommitChoices(apiBase, location);
+  const settle = () => {
+    recordedTicks();
+    setMessage('');
+  };
+  // Also when another folder's commit box stands here by the time it is done:
+  // the message and the ticks are kept for the folder this commit went to.
+  const commit = useGitCommitMutation(location, { onSuccess: settle });
   const headingId = useId();
 
   const all = changes.data?.files ?? [];
@@ -257,8 +265,7 @@ export function CommitChooser({
             revision,
             paths: new Set(chosen.map(({ path }) => path)),
           });
-          recordedTicks();
-          setMessage('');
+          settle();
           onCommitted({
             title: `Committed ${files(chosen.length)}`,
             ...(changedByHook.length > 0 && {
@@ -426,12 +433,14 @@ export function CommitChooser({
           }
         />
       </div>
-      {changes.data && revision === null && (
-        <PageCallout calloutId="commit-station-old" ariaLabel="Commit">
-          This Station is too old to commit chosen files. Update it, or commit
-          from a terminal.
-        </PageCallout>
-      )}
+      <LastingState>
+        {changes.data && revision === null && (
+          <PageCallout calloutId="commit-station-old" ariaLabel="Commit">
+            This Station is too old to commit chosen files. Update it, or commit
+            from a terminal.
+          </PageCallout>
+        )}
+      </LastingState>
     </section>
   );
 }

@@ -1,39 +1,300 @@
-/* #2459: the Agents pane's scope toggle and notes. Lazy chunk only. */
-
 .agents-pane {
-  display: flex;
+  min-width: 0;
   min-height: 0;
   flex: 1;
-  flex-direction: column;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding-inline: var(--k-space-2);
 }
-
-/* The scope strip is the shared `<Tabs fill>` (page-layout.css); the list
-   under it is its tabpanel and the part that scrolls. */
-.agents-pane__body {
-  display: flex;
-  min-height: 0;
-  flex: 1;
-  flex-direction: column;
-}
-
-.agents-pane__scope-chat {
-  overflow: hidden;
+.agents-pane__list {
+  list-style: none;
+  padding: 0;
   margin: 0;
-  /* Aligned with the section labels below it. */
-  padding: var(--k-space-2) var(--k-space-2) 0;
+}
+.agent-line {
+  --agent-inset: var(--k-space-2);
+  --agent-action: var(--touch-target-min, 44px);
+  --agent-pad: calc(var(--k-space-3) / 2);
+  --agent-time: calc(var(--k-text-sm) * var(--st-leading-tight));
+  --agent-glyph: var(--k-space-5);
+  --agent-indent: var(--k-space-5);
+  position: relative;
+  display: flex;
+  gap: var(--k-space-1);
+  align-items: center;
+  flex-wrap: wrap;
+  margin-inline-start: calc(var(--agent-depth, 0) * var(--agent-indent));
+  border-bottom: 1px solid var(--k-line);
+}
+.agent-line:has(+ .agent-line[data-nested="true"]) {
+  border-color: transparent;
+}
+/* Anchor the elbow to the nested icon even when a result spans two lines. */
+.agent-line[data-nested="true"] .agent-line__glyph::before {
+  content: "";
+  position: absolute;
+  inset-inline-end: calc(100% + var(--k-space-1));
+  inset-block-end: 50%;
+  width: calc(var(--agent-indent) - var(--agent-glyph) / 2 - var(--k-space-1));
+  height: var(--agent-glyph);
+  border-inline-start: var(--k-border-thin) solid var(--k-line-strong);
+  border-bottom: var(--k-border-thin) solid var(--k-line-strong);
+  border-end-start-radius: var(--k-radius-sm);
+}
+.agent-line__open {
+  display: flex;
+  gap: var(--k-space-2);
+  min-width: 0;
+  flex: 1;
+  align-self: stretch;
+  align-items: flex-start;
+  min-height: 52px;
+  background: transparent;
+  border: none;
+  text-align: start;
+  font: inherit;
+  color: var(--k-text);
+  padding: var(--agent-pad) var(--agent-inset);
+  border-radius: var(--k-radius-sm);
+}
+/* Give the arrow the same column as Stop without shrinking the open target. */
+.agent-line__open:has(.agent-line__action) {
+  padding-inline-end: 0;
+}
+.agent-line__action {
+  display: grid;
+  place-items: center;
+  align-self: stretch;
+  flex: none;
+  width: var(--agent-action);
+  margin-inline-start: var(--k-space-1);
   color: var(--k-text-muted);
+}
+.agent-rows:is([data-layout="stacked"], [data-layout="columns"]) {
+  .agent-line {
+    --agent-glyph: var(--st-control-h);
+    --agent-indent: var(--k-space-6);
+  }
+}
+.agent-line__open:enabled:hover {
+  background: var(--k-panel-raised);
+}
+.agent-line__open:disabled {
+  opacity: 1;
+}
+.agent-line__glyph {
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex: none;
+  align-self: start;
+  margin-block-start: var(--k-space-1);
+  width: var(--agent-glyph);
+  height: var(--agent-glyph);
+  border-radius: var(--st-radius-control);
+  background: var(--st-selected);
+  color: var(--k-action);
+}
+.agent-line__glyph[data-delegated="true"] {
+  background: var(--st-info-soft);
+  color: var(--st-info-ink);
+}
+.agent-line__glyph svg {
+  width: var(--k-space-4);
+  height: var(--k-space-4);
+}
+.agent-rows .agent-line .chat-input__stop-btn:not(:hover, :focus-visible) {
+  /* Leave the touch area intact while keeping the ring off the divider. */
+  outline: var(--k-border-thin) solid var(--k-line);
+  outline-offset: calc(-1 * (var(--k-space-1) + var(--k-border-thin)));
+  background: transparent;
+  color: var(--st-danger-ink);
+}
+.agent-line__body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  flex: 1;
+  min-width: 0;
+  line-height: var(--st-leading-tight);
+  gap: var(--k-space-1);
+}
+.agent-line__name,
+.agent-line__body strong {
+  overflow-wrap: anywhere;
+}
+.agent-line__body strong {
+  font:
+    var(--st-w-strong) var(--st-heading) / var(--st-leading-tight)
+    var(--k-font-ui);
+}
+.agent-line__heading {
+  display: flex;
+  align-items: start;
+  justify-content: space-between;
+  gap: var(--k-space-2);
+}
+/* Only the title line extends over the action. Stop remains a sibling
+   with its own hit target. A disclosure is part of the open button. */
+.agent-line__body:has(.agent-line__elapsed) {
+  --action-space: calc(var(--agent-action) + var(--k-space-1));
+  margin-inline-end: calc(-1 * var(--action-space));
+  grid-template-columns: minmax(0, 1fr) var(--action-space);
+  column-gap: 0;
+}
+.agent-line__body > * {
+  grid-column: 1;
+}
+.agent-line__body > .agent-line__heading {
+  grid-column: 1 / -1;
+}
+.agent-line:has(.agent-line__elapsed) > .chat-input__stop-btn {
+  align-self: flex-start;
+  margin-block-start: calc(
+    var(--agent-pad) +
+    var(--agent-time) +
+    var(--k-space-1)
+  );
+}
+.agent-line__open:has(.agent-line__elapsed) .agent-line__action {
+  margin-block-start: calc(var(--agent-time) + var(--k-space-1));
+}
+.agent-line__linked,
+.agents-pane__linked {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--k-space-1);
+}
+.agents-pane__linked {
+  align-items: flex-start;
+}
+.agent-line__linked svg,
+.agents-pane__linked svg {
+  width: var(--k-space-4);
+  height: var(--k-space-4);
+  flex: none;
+}
+.agent-line__elapsed,
+.agent-line__details,
+.agent-line__meta {
   font-size: var(--k-text-sm);
-  text-overflow: ellipsis;
+  color: var(--k-text-muted);
+}
+.agent-line__elapsed {
+  line-height: var(--agent-time);
+  min-inline-size: var(--agent-action);
+  text-align: end;
   white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.agent-line__meta,
+.agent-line__route {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--k-space-1) var(--k-space-2);
+}
+.agent-line__state {
+  font-weight: var(--st-w-strong);
+}
+.agent-line__kind {
+  border-inline-start: var(--k-border-thin) solid var(--k-line-strong);
+  padding-inline-start: var(--k-space-2);
+}
+.agent-line__route {
+  min-width: 0;
+}
+.agent-line__route:has(.agent-line__model) {
+  flex-basis: 100%;
+}
+.agent-line__meta .brand-icon:not(.brand-icon--identicon) {
+  border: 0;
+  background: transparent;
+}
+.agent-line__meta .brand-icon :is(svg, .brand-icon__mask) {
+  width: 100%;
+  height: 100%;
+}
+.agent-line__meta .brand-icon svg[fill="none"] {
+  fill: none;
+}
+.agent-line__engine,
+.agent-line__model {
+  display: inline-flex;
+  gap: var(--k-space-1);
+  align-items: center;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+/* In the sheet the leading glyph identifies the kind of work. The
+   activity ring beside the clock matches the Active heading. */
+.agent-line__timing {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--k-space-1);
+}
+.agent-line__timing .live-status-glyph {
+  display: none;
+}
+.agent-rows:is([data-layout="compact"], [data-layout="tight"]) {
+  .agent-line__timing {
+    padding-block-start: calc(var(--k-space-1) / 2);
+    color: var(--st-info-ink);
+  }
+  .agent-line__timing .live-status-glyph {
+    display: inline-grid;
+  }
+  .agent-line__elapsed {
+    min-inline-size: 0;
+  }
+  .agent-line__kind,
+  .agent-line[data-status="running"][data-waiting="false"] .agent-line__state {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    white-space: nowrap;
+    clip-path: inset(50%);
+    padding: 0;
+    border: 0;
+  }
+  .agent-line__meta,
+  .agent-line__route {
+    column-gap: var(--k-space-3);
+  }
+  .agent-line__linked {
+    color: var(--st-info-ink);
+    font-weight: var(--st-w-medium);
+  }
+  .agents-pane__note.agents-pane__linked {
+    margin-block: var(--k-space-1);
+    text-wrap: balance;
+  }
+}
+.agent-rows[data-layout="tight"] {
+  .agent-line {
+    --agent-inset: var(--k-space-1);
+  }
+  .agent-line__action {
+    margin-inline-start: 0;
+  }
 }
 
-.agents-pane__section-qualifier {
-  color: var(--text-tertiary);
-  font-weight: 500;
-  letter-spacing: 0;
-  text-transform: none;
+.agent-line[data-status="running"] .agent-line__state {
+  color: var(--st-info-ink);
 }
-
+.agent-line[data-status="failed"] .agent-line__state {
+  display: inline-flex;
+  gap: var(--k-space-1);
+  align-items: center;
+  color: var(--st-danger-ink);
+}
+.agent-line[data-waiting="true"] .agent-line__state {
+  color: var(--st-warning-ink);
+  font-weight: 600;
+}
+.agent-line .child-work-row__hint {
+  flex-basis: 100%;
+}
 .agents-pane__note {
   margin: 0;
   padding: var(--space-1) var(--space-2);
@@ -42,30 +303,33 @@
   font-size: var(--k-text-sm);
 }
 
-/* "All chats": what is running and finished, by kind, above the groups. */
-.agents-pane__summary {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--k-space-1) var(--k-space-3);
+.agents-pane__section h3 {
   margin: 0;
-  padding: var(--k-space-2) var(--k-space-2) 0;
-  color: var(--k-text-muted);
+  background: var(--k-panel-raised);
+  border-bottom: var(--k-border-thin) solid var(--k-line);
+}
+.agents-pane__section .disclosure-toggle {
+  inline-size: 100%;
+  min-block-size: var(--touch-target-min, 32px);
+  padding: var(--k-space-1) var(--k-space-2);
   font-size: var(--k-text-sm);
 }
-
-.agents-pane__summary + .background-tasks-sheet__section {
-  margin-top: var(--k-space-2);
+.agents-pane__section .disclosure-toggle__label {
+  display: flex;
+  flex: 1;
+  gap: var(--k-space-2);
+  align-items: center;
+  flex-wrap: wrap;
+  --work-group-label-size: var(--k-text-sm);
 }
-
-/* The two counts that ask for a look; the words carry the meaning. */
-.agents-pane__summary [data-count="needs-you"] {
-  color: var(--k-caution);
-  font-weight: 600;
+.agents-pane__section .work-group-label {
+  margin-inline-end: auto;
 }
-
-.agents-pane__summary [data-count="failed"] {
-  color: var(--k-negative);
-  font-weight: 600;
+.agents-pane__section [data-count="needs-you"] {
+  color: var(--st-warning-ink);
+}
+.agents-pane__section [data-count="failed"] {
+  color: var(--st-danger-ink);
 }
 
 /* What a delegate brought back: its last words, then its pull request. */
@@ -89,72 +353,8 @@
   font-size: var(--k-text-sm);
 }
 
-/* One chat's work in "All chats". */
-.agents-pane__group-header {
-  display: flex;
+.agent-line > .agents-pane__branches {
+  flex-basis: 100%;
   min-width: 0;
-  align-items: flex-start;
-  gap: var(--k-space-1);
-  padding: var(--k-space-2) var(--k-space-2) var(--k-space-1);
-}
-
-.agents-pane__group-toggle {
-  min-width: 32px;
-  min-height: 32px;
-  justify-content: center;
-  border-radius: var(--k-radius-sm);
-}
-
-.agents-pane__group-toggle:hover {
-  background: var(--k-panel-raised);
-}
-
-.agents-pane__group-text {
-  display: flex;
-  min-width: 0;
-  flex: 1;
-  flex-direction: column;
-  padding-top: var(--k-space-1);
-}
-
-.agents-pane__group-heading {
-  display: flex;
-  min-width: 0;
-  margin: 0;
-  font: inherit;
-}
-
-.agents-pane__group-title {
-  overflow: hidden;
-  max-width: 100%;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  color: var(--k-text);
-  font: inherit;
-  font-size: var(--k-text-sm);
-  font-weight: 600;
-  text-align: left;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-button.agents-pane__group-title {
-  cursor: pointer;
-}
-
-button.agents-pane__group-title:hover {
-  text-decoration: underline;
-}
-
-.agents-pane__group-meta {
-  overflow: hidden;
-  color: var(--k-text-muted);
-  font-size: var(--k-text-sm);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.agents-pane__group + .agents-pane__group {
-  border-top: 1px solid var(--k-line);
+  padding: 0 var(--k-space-3) var(--k-space-2);
 }

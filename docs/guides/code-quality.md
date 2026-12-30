@@ -29,8 +29,8 @@ npm run hooks:install    # git config core.hooksPath .githooks
 change surface feeds, using the hook's scope deciders. Run it before editing;
 its output selects evidence and prints guidance but does not execute those
 checks or grant permission to publish. For `.tsx`/`.css` under `src-ui/src` or
-a pane package it also names the gallery screens whose module graph loads the
-path and the commands to capture just those
+a pane package it also reports Gallery coverage and the commands to capture
+the selected screens. Add `--detail` for per-path IDs and standalone commands
 ([gallery product assertions](testing.md#gallery-product-assertions)).
 
 ## During implementation
@@ -86,12 +86,24 @@ historical measurements, not deadlines or guarantees on the current host. The ho
 | `node scripts/prepush-main-conflict.mjs` | instant | nothing: it warns, naming the files, when the pushed commit does not merge cleanly into the `origin/main` this checkout last fetched, because CI's `PR source admission` then runs no source check. That `main` may be stale, so it never refuses, and it is silent when `origin/main` is unknown |
 | `npm run lint:check` | ~4s | a lint, formatting, or organize-imports error |
 | `npm run proof:repo-governance` | ~4s | a governance-proof violation. Until 2026-09-14 this proof was composed only by `full:regression:raw`, which no pull-request, push or merge-queue trigger reaches, so two violations landed on `main` while the Nightly that owned them was itself red |
-| `node scripts/check-prepush-push-range.mjs` | 1–5 s measured on a loaded host (load 18–29), no heavy-check slot | on the pushed commit, never the working tree: trailing whitespace or a conflict marker in the lines it adds since its merge base with `origin/main` (the merge queue's `git diff --check`, with the pushed commit's `.gitattributes`), or a raw `mkdtemp` in a test file above its baseline (#2421). It also *warns*, never refuses, about a new export no other module seems to name (`path: export NAME is not named in any other file`): a heuristic for the one unused-export case CI kept failing, which differs from CI's code-health gate, so it prints the gate's command (`node scripts/code-health-gate.mjs --base=<merge base>`) as the judge. When the pushed range merges commits the local `origin/main` does not contain (`origin/main` is behind, or a branch not yet on `main` was merged), whitespace and the ratchet are still judged and new exports are not checked. A step that cannot reach a verdict (no merge base, a diff too large to read, a crash) warns and lets the push through |
+| `node scripts/check-prepush-push-range.mjs` | 1–5 s measured on a loaded host (load 18–29), no heavy-check slot | on the pushed commit, never the working tree: a name of this computer, trailing whitespace or a conflict marker in the lines it adds since its merge base with `origin/main` (the merge queue's `git diff --check`, with the pushed commit's `.gitattributes`), or a raw `mkdtemp` in a test file above its baseline (#2421). It also *warns*, never refuses, about a new export no other module seems to name (`path: export NAME is not named in any other file`): a heuristic for the one unused-export case CI kept failing, which differs from CI's code-health gate, so it prints the gate's command (`node scripts/code-health-gate.mjs --base=<merge base>`) as the judge. When the pushed range merges commits the local `origin/main` does not contain (`origin/main` is behind, or a branch not yet on `main` was merged), local names, whitespace and the ratchet are still checked and new exports are not checked. A step that cannot reach a verdict (no merge base, a diff too large to read, a crash) warns and lets the push through |
 | `node scripts/check-prepush-docs-freshness.mjs` | 5–9 s measured on a loaded host | a recorded documentation review that `docs:freshness:check` reports stale, only when the pushed commit is the checked-out commit, the working tree has no uncommitted change and no untracked file under `docs/learn/review-ledger/`, and the branch has recorded a review (a pushed range adds or changes a file there): a note outdated by a later edit of a cited source, or a cited page missed. CI's `docs:truth:gate` refuses the same case in `docs:foundations:test`. Otherwise it warns and says why: no review recorded yet (so notes are not forced before the change is final), or uncommitted or untracked ledger changes. It does not check at all, and says so, when the pushed commit is not checked out, when there is no merge base, when the pushed range merges commits the local `origin/main` does not contain, or when the check crashes, is killed or times out. `STATION_DOCS_FRESHNESS=advisory git push` (the check's own mode variable) turns its stale entries into an advisory warning, so work in progress can be pushed; CI still runs the check and fails until the reviews are recorded. The list is capped at 30 entries; it prints the `docs:review:record` remedy |
 | `node scripts/check-prepush-orchestration-transfer.mjs` | scoped; requires a verified baseline at the merge base when orchestration transport inputs change | missing, stale, incomplete, or over-budget two-baseline-plus-candidate transfer evidence |
 | `node scripts/check-prepush-static-gates.mjs` | ~7s before the windowsHide ratchet (~4s) joined, and only when the push changes something these gates read | a UI-contract ratchet or content-gate violation (#3208), or a new child-process launch without `windowsHide` |
 | `node scripts/check-prepush-sdk-barrel.mjs` | ~6s, and only when the push changes the SDK's own sources | an SDK export missing from the public barrel (#3629) |
 | `node scripts/commit-message-gate.mjs --prepush-stdin` | instant | a commit subject in the push range that breaks the conventional grammar the forthcoming deploy-ledger changelog (station#4572) will generate from |
+
+**If the hook reports “a name of this computer”**, check the file and line
+it prints. Replace the name with an invented example. For a false positive,
+allow just that line for this push with
+`STATION_ALLOW_LOCAL_NAME=docs/example.md:42 git push`.
+
+The check reads added text on the pushed branch. It looks for this computer’s
+names, your login in a home path, literal hosts in `~/.ssh/config` and, when
+available, network and device names from `tailscale status --json`. Missing
+settings leave fewer names to check. Common labels such as “server” and
+“studio” can stand alone. The check runs locally and omits matching text from
+its report. It cannot inspect pictures or identify names unknown to this computer.
 
 Before the first check, and after the last, the hook runs
 [`prepush-pass-record.mjs`](../../scripts/lib/prepush-pass-record.mjs)
@@ -212,8 +224,7 @@ normalized JS reference stays visible in every ordinary build. [#6061](https://g
 The [entry bundle delta report](../../scripts/ui-bundle-delta-report.mjs)
 runs on same-repository PRs alongside `fast-checks`. It scopes itself before
 installing, using UI sources, workspace dependencies and build inputs. It
-compares the fetched `main` tip with the PR merged into that tip, falling
-back to the event base if the tip is missing or unrelated. Each build has
+compares the PR's head with its merge base. Each build has
 its own dependency install. The hosted job reports the normalized gzip
 delta and reuses both builds for the
 [cold Home probe](development.md#cold-home-first-paint). The aggregate blocks
@@ -236,11 +247,14 @@ If the CSS ceiling needs more room, raise it in 1,000-byte steps to restore
 
 The local hook intentionally does not require a branch to contain the current
 `origin/main`. GitHub's required merge queue synthesizes the candidate from the
-latest protected base and runs `fast-checks`, CodeQL, dependency review, and
+latest protected base and runs `fast-checks`, dependency review, and
 the Windows portable floor, plus the stable iOS verification context, on that
-exact merge-group SHA. A contributor can therefore push one reviewed branch
+exact merge-group SHA (heavy CodeQL runs post-merge on `main` pushes and daily
+schedule). A contributor can therefore push one reviewed branch
 identity while `main` keeps moving; the server-side queue, not repeated local
-merges and test runs, owns composition freshness.
+merges and test runs, owns composition freshness. The checks for
+[landing without the queue](testing.md#landing-without-the-merge-queue) judge
+the combination on `main` instead, after each landing.
 
 
 ## Code-health prevention
@@ -407,8 +421,8 @@ full `docs:truth:gate` as required evidence, including recorded review
 freshness for source-only changes: a stale record blocks when the change's own
 diff touches it ([keep reviews fresh](documentation-review-ledger.md#keep-reviews-fresh)).
 The separate **Repository source scans** job is not a required check on a pull
-request. In the merge queue the required `Merge-queue regression` check fails
-when it fails. It only reports freshness. It installs the pinned Chromium on GitHub Actions because
+request, but `Landing proof` needs it. In the merge queue the required
+`Merge-queue regression` check fails when it fails. It only reports freshness. It installs the pinned Chromium on GitHub Actions because
 the overlay scan measures every discovered dialog panel in a real browser.
 For a local run, use `npm run install:playwright` before `npm run test:repo-scans`
 or point `PLAYWRIGHT_BROWSERS_PATH` at an existing matching installation.

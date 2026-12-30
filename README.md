@@ -1,6 +1,6 @@
 # Station
 
-**Code from anywhere. On your own, or with your team.**
+**Your coding agents, within reach.**
 
 [![Docs](https://img.shields.io/badge/docs-kontourai.github.io-blue)](https://kontourai.github.io/station/)
 [![Site](https://img.shields.io/badge/site-station.kontourai.io-blue)](https://station.kontourai.io)
@@ -65,13 +65,15 @@ speaks the Agent Client Protocol can be added. See the
 
 ## Inspect the receipt
 
-An agent can say “I’m done. Tests passed.” For recorded evidence, enable
-**Task review** and open **Overview → Verification evidence** on the Task.
+When an agent says “Tests passed,” choose **Keep**. Under **Overview → Ready to
+review**, select **Inspect evidence** beside the answer to see what supports it.
+For recorded gates and reviews, enable **Task review** and open **Details →
+Verification evidence**.
 
 | Open a recorded check | What you can inspect |
 | --- | --- |
 | Kept Flow gate | The original verdict and the standing of the evaluation and its evidence. A route-back can name the step to revisit. A blocked gate can require a human-accepted exception. |
-| Independent review | The exact base and HEAD commits reviewed. Zero findings with an unfinished reviewer displays **Review incomplete**. Findings are advisory. |
+| Independent review | Check the base and HEAD commits and whether requirements changed. **Review incomplete** means some reviewers did not finish. Findings are advisory. |
 
 Station’s own contributor checks also produce
 [verification receipts](docs/reference/verification-receipts.md) pinned to a

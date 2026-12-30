@@ -6,16 +6,16 @@ import { relativeTimeAgo } from '../../utils/relativeTime';
 import { durationText, runInstant } from '../../utils/runTime';
 import { WORK_STATUS_WORDS } from '../../utils/work-status-words';
 import { Button } from '../Button';
-import { HideableHeldReadNote } from '../notifications/HideableHeldReadNote';
 import { StatusChip } from '../StatusChip';
 import {
   Empty,
+  HeldReadNote,
   ReadFailure,
   SkeletonBlock,
   useRetainedReadFailure,
 } from '../state';
 import { RunOutputDialog } from './RunOutputDialog';
-import { occurrenceOf, runMatchesLink } from './runLink';
+import { lateRunDue, occurrenceOf, runMatchesLink } from './runLink';
 import { useDeepLinkRunFocus } from './useDeepLinkRunFocus';
 import { useRunOutput } from './useRunOutput';
 import './JobDetail.css';
@@ -155,19 +155,14 @@ export function JobDetail({
   // Focus lands on the named run once, and only while it is still unclaimed.
   useDeepLinkRunFocus(autoOpenRun, targetRunId, focusedRunRef, linkArrival);
 
-  // Runs held from an earlier answer keep their place under the one held note
-  // ("From 4:52 PM · Refresh", or "Offline · from 4:52 PM"); the failure row is
-  // only for a read with nothing to show.
+  // Runs held from an earlier answer keep their place under a line that says
+  // how old they are; the failure row is only for a read with nothing to show.
   const historyNotice =
     reversedRuns.length > 0 ? (
-      <HideableHeldReadNote
+      <HeldReadNote
+        alone
         since={runsQuery.dataUpdatedAt}
         failed={Boolean(historyFailure)}
-        warning={{
-          id: `automation-run-history:${providerId ?? ''}:${name}`,
-          label: `Run history for ${displayName} could not be refreshed`,
-          facts: [historyFailure?.detail],
-        }}
         retrying={historyFailure?.retrying ?? false}
         onRefresh={
           historyFailure?.retryable ? () => void runsQuery.refetch() : undefined
@@ -203,11 +198,16 @@ export function JobDetail({
         </thead>
         <tbody>
           {reversedRuns.map((r) => {
-            const visual =
-              r.metadata?.schedulerState === 'indeterminate'
+            const visual = r.metadata?.interrupted
+              ? {
+                  tone: 'attention' as const,
+                  label: WORK_STATUS_WORDS.interrupted,
+                }
+              : r.metadata?.schedulerState === 'indeterminate'
                 ? runStatusVisual('outcome_unknown')
                 : runStatusVisual(r.status);
             const focused = r.runId === targetRunId;
+            const due = lateRunDue(r);
             return (
               <Fragment key={r.runId}>
                 <tr
@@ -225,7 +225,11 @@ export function JobDetail({
                   data-run-id={r.runId}
                   tabIndex={focused ? -1 : undefined}
                 >
-                  <td>{runInstant(Date.parse(r.startedAt), { date: true })}</td>
+                  <td>
+                    {runInstant(Date.parse(r.startedAt), { date: true })}
+                    {due &&
+                      ` (was due ${runInstant(Date.parse(due), { date: true })})`}
+                  </td>
                   {/* No aria-label/title here: the status word is now visible
                     text inside the cell, and an element name overrides its
                     contents — labelling this "Failed" would have hidden the

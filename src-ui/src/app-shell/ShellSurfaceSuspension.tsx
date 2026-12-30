@@ -1,10 +1,7 @@
 import { type ReactNode, useMemo } from 'react';
 import { usePaneRelations } from '../contexts/PaneRelationsContext';
 import { SuspendRegionSurfaces } from '../contexts/RegionModelContext';
-import {
-  CENTER_OWNED_SURFACES,
-  useLayoutChatPlacement,
-} from './chat-placement';
+import { CENTER_OWNED_SURFACES, usePageOwnsChat } from './chat-placement';
 
 const NO_SURFACES: readonly string[] = [];
 
@@ -17,7 +14,7 @@ const NO_SURFACES: readonly string[] = [];
  * suspended re-derives the hosts instead of remounting them.
  */
 function useShellSuspendedSurfaces(): readonly string[] {
-  const centerOwnsChat = useLayoutChatPlacement() === 'center';
+  const centerOwnsChat = usePageOwnsChat();
   const { hiddenSurfaces } = usePaneRelations();
   return useMemo(() => {
     if (!centerOwnsChat) return hiddenSurfaces;

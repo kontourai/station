@@ -1,4 +1,9 @@
 import { createContext } from 'react';
+import type { PendingApprovalRequest } from '../../hooks/orchestration/pendingRequestRows';
+
+export const QuestionCardsContext = createContext<
+  readonly PendingApprovalRequest[]
+>([]);
 
 /**
  * True while the transcript on screen is this client's recent copy and its

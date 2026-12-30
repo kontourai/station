@@ -1,12 +1,14 @@
-import { chmod, mkdir, readdir, writeFile } from 'node:fs/promises';
+import { chmod, mkdir, readdir, utimes, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import {
+  claudeLoginChangedAt,
   detectClaudeAuthState,
   parseClaudeAuthStatus,
 } from '../claude-auth.js';
 import { runCliCommand } from '../cli-auth.js';
+import { forgetCliProbes } from '../shared-cli-probe.js';
 
 const makeTempDir = trackTempDirs();
 
@@ -58,6 +60,7 @@ vi.mock('node:child_process', async (original) => {
 });
 
 beforeEach(() => {
+  forgetCliProbes();
   secure.platform = 'darwin';
   secure.userInfoFailure = false;
   secure.calls = [];
@@ -97,6 +100,39 @@ describe('detectClaudeAuthState', () => {
         'Claude Code-credentials',
       ],
     ]);
+  });
+
+  test('asks the Keychain once for everyone, also after a refusal, until something changed', async () => {
+    const ask = () =>
+      detectClaudeAuthState({ USER: 'fixture-user' }, '/missing');
+    // The person said no to the dialog.
+    secure.failure = { code: 128 };
+    await expect(Promise.all([ask(), ask()])).resolves.toEqual([
+      'unknown',
+      'unknown',
+    ]);
+    await expect(ask()).resolves.toBe('unknown');
+    expect(secure.calls).toHaveLength(1);
+
+    // Check, or a change to the engine.
+    forgetCliProbes();
+    secure.failure = undefined;
+    secure.result = JSON.stringify({
+      claudeAiOauth: { refreshToken: 'fixture-token' },
+    });
+    await expect(ask()).resolves.toBe('authenticated');
+    await expect(ask()).resolves.toBe('authenticated');
+    expect(secure.calls).toHaveLength(2);
+  });
+
+  test('a login that is not there is looked for again', async () => {
+    const ask = () =>
+      detectClaudeAuthState({ USER: 'fixture-user' }, '/missing');
+    await expect(ask()).resolves.toBe('unauthenticated');
+    secure.result = JSON.stringify({
+      claudeAiOauth: { refreshToken: 'fixture-token' },
+    });
+    await expect(ask()).resolves.toBe('authenticated');
   });
 
   test.each([' fixture-user ', 'invalid/account'])(
@@ -556,3 +592,28 @@ describe.skipIf(process.platform === 'win32')(
     });
   },
 );
+
+describe('claudeLoginChangedAt', () => {
+  test('reads when the Keychain entry was written, and never the login', async () => {
+    const home = await makeTempDir('claude-login-changed-');
+    secure.result =
+      '    "cdat"<timedate>=0x3230  "20261201080000Z\\000"\n' +
+      '    "mdat"<timedate>=0x3230  "20261224193015Z\\000"\n';
+    expect((await claudeLoginChangedAt({}, home))?.toISOString()).toBe(
+      '2026-12-24T19:30:15.000Z',
+    );
+    expect(secure.calls).toHaveLength(1);
+    expect(secure.calls[0]).not.toContain('-w');
+  });
+
+  test('without a Keychain entry, reads when the file was written', async () => {
+    const home = await makeTempDir('claude-login-changed-');
+    expect(await claudeLoginChangedAt({}, home)).toBeUndefined();
+    await mkdir(join(home, '.claude'));
+    const file = join(home, '.claude', '.credentials.json');
+    await writeFile(file, '{}');
+    const at = new Date('2026-12-24T19:30:00.000Z');
+    await utimes(file, at, at);
+    expect(await claudeLoginChangedAt({}, home)).toEqual(at);
+  });
+});

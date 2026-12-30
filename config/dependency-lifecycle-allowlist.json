@@ -180,7 +180,7 @@
         "proof": "no-build-fallback"
       },
       "purl": "pkg:npm/koffi@3.5.1",
-      "reviewedAt": "2026-12-24",
+      "reviewedAt": "2026-12-29",
       "expiresAt": "2027-02-02",
       "recheck": "dependency refresh, advisory, or platform build change",
       "triggers": [

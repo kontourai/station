@@ -3,7 +3,9 @@
  * contention and owner loss without depending on a particular DOM runtime.
  */
 export type WorkspacePaneHostPersistenceStatus =
-  'owned' | 'contended' | 'unavailable';
+  | 'owned'
+  | 'contended'
+  | 'unavailable';
 
 export interface WorkspacePaneHostLockManager {
   request(

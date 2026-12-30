@@ -195,6 +195,17 @@ export const conversationQueries = {
       staleTime: 10 * 1000,
     };
   },
+  /**
+   * The chats saved as files. A key of its own: they change only by hand
+   * (rename, delete), so live work never makes the host read them again.
+   */
+  fileChats: (target?: ConnectionReadTarget) => {
+    target = captureConnectionReadTarget(target);
+    return {
+      queryKey: connectionQueryKey('conversation-file-chats', target),
+      staleTime: 5 * 60 * 1000,
+    };
+  },
 };
 
 export const orchestrationQueries = {

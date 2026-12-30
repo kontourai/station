@@ -43,16 +43,16 @@ const plan =
 async function writePlan(page: Page, desired: string) {
   await page.getByRole('tab', { name: 'Plan', exact: true }).click();
   const editor = page.getByRole('region', { name: 'Task room editor' });
-  await editor.getByRole('button', { name: 'Edit brief', exact: true }).click();
+  await editor.getByRole('button', { name: 'Edit plan', exact: true }).click();
   const input = editor.getByRole('textbox', {
-    name: 'Task brief',
+    name: 'Plan',
     exact: true,
   });
   await expect(input).toBeEditable();
   await input.click();
   await input.fill(desired);
   await expect(input).toHaveValue(desired);
-  await editor.getByRole('button', { name: 'View brief', exact: true }).click();
+  await editor.getByRole('button', { name: 'View plan', exact: true }).click();
   await expect(
     editor.getByRole('status').filter({ hasText: /^Saved$/ }),
   ).toHaveText('Saved', {
@@ -159,7 +159,7 @@ async function shots(page: Page, testInfo: TestInfo, prefix: string) {
       const probes = [
         ['Review tab', page.getByRole('tab', { name: 'Review', exact: true })],
         ['Share', page.getByRole('button', { name: 'Share', exact: true })],
-        ['Brief', page.getByRole('button', { name: 'Brief', exact: true })],
+        ['Summary', page.getByRole('button', { name: 'Summary', exact: true })],
         ...(await page
           .locator('.review-evidence .review-chip, .review-image .review-chip')
           .all()

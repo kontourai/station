@@ -15,9 +15,15 @@
  * there is no other way to deterministically reproduce a CLI-side timeout.
  */
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  writeFileSync,
+} from 'node:fs';
 import { createRequire } from 'node:module';
-import { tmpdir } from 'node:os';
+import { hostname, tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { AssignmentClaimService } from '../../evidence/assignment-claim-service.js';
@@ -44,6 +50,8 @@ const ASSIGNMENT_PROVIDER_CLI = join(
   'cli',
   'assignment-provider.js',
 );
+
+const STATION_ID = 'b1f0c7d2-0000-4000-8000-000000000001';
 
 const tmpDirs: string[] = [];
 
@@ -124,15 +132,19 @@ function seedOtherActorClaim(
 
 function createService(options: {
   workspace: string;
+  /** Defaults to a new home. */
+  home?: string;
+  stationId?: string;
   assignmentClaimService?: Pick<
     AssignmentClaimService,
     'claim' | 'release' | 'status'
   >;
 }): { service: TaskGraphService; taskGraphPath: string } {
-  const projectHomeDir = makeTempDir('station-tasks-claim-');
+  const projectHomeDir = options.home ?? makeTempDir('station-tasks-claim-');
   const service = new TaskGraphService(projectHomeDir, {
     assignmentClaimService: options.assignmentClaimService,
     resolveProjectWorkspace: () => options.workspace,
+    stationId: () => options.stationId ?? STATION_ID,
   });
   return { service, taskGraphPath: join(projectHomeDir, 'task-graph.json') };
 }
@@ -321,7 +333,71 @@ describe('TaskGraphService dispatch-as-claim (#584)', () => {
     );
     expect(status.claimed).toBe(true);
     expect(status.actorKey).toBe(
-      `station:${result.dispatch.sessionId}:${require('node:os').hostname()}`,
+      `station:${result.dispatch.sessionId}:${STATION_ID}`,
+    );
+  });
+
+  test("a claim names the Station by its id, not the computer, in the Project folder and in Station's own record", async () => {
+    const workspace = makeTempDir('station-workspace-');
+    const { service, taskGraphPath } = createService({
+      workspace,
+      assignmentClaimService: new AssignmentClaimService(),
+    });
+    const task = await service.createTask({
+      projectId: 'project-alpha',
+      title: 'Named by id',
+      workItemRef: 'github:kontourai/station#585',
+    });
+    await dispatchTaskForTest(service, task.id, {});
+
+    const written = readdirSync(workspace, {
+      recursive: true,
+      withFileTypes: true,
+    })
+      .filter((entry) => entry.isFile())
+      .map((entry) =>
+        readFileSync(join(entry.parentPath, entry.name), 'utf-8'),
+      );
+    expect(written.join('\n')).toContain(STATION_ID);
+    for (const text of written)
+      expect(text).not.toContain(JSON.stringify(hostname()));
+    expect(readPersistedDispatch(taskGraphPath, task.id).claim.actor.host).toBe(
+      STATION_ID,
+    );
+  });
+
+  test('a claim written with another value is still released with that value', async () => {
+    const workspace = makeTempDir('station-workspace-');
+    const home = makeTempDir('station-tasks-claim-');
+    const assignmentClaimService = new AssignmentClaimService();
+    const artifactRoot = join(workspace, '.kontourai', 'flow-agents');
+    const subjectId = 'github:kontourai/station#586';
+    const before = createService({
+      workspace,
+      home,
+      assignmentClaimService,
+      stationId: 'an-earlier-value',
+    });
+    const task = await before.service.createTask({
+      projectId: 'project-alpha',
+      title: 'Claimed earlier',
+      workItemRef: subjectId,
+    });
+    const { dispatch } = await dispatchTaskForTest(before.service, task.id, {});
+    expect(readAssignmentStatus(artifactRoot, subjectId).actorKey).toBe(
+      `station:${dispatch.sessionId}:an-earlier-value`,
+    );
+
+    const { service, taskGraphPath } = createService({
+      workspace,
+      home,
+      assignmentClaimService,
+    });
+    await service.updateTaskStatus(task.id, 'canceled');
+
+    expect(readAssignmentStatus(artifactRoot, subjectId).claimed).toBe(false);
+    expect(readPersistedDispatch(taskGraphPath, task.id).claim.outcome).toBe(
+      'released',
     );
   });
 
@@ -819,7 +895,7 @@ describe('TaskGraphService dispatch-as-claim (#584)', () => {
     const status = readAssignmentStatus(artifactRoot, subjectId);
     expect(status.claimed).toBe(true);
     expect(status.actorKey).toBe(
-      `station:${second.dispatch.sessionId}:${require('node:os').hostname()}`,
+      `station:${second.dispatch.sessionId}:${STATION_ID}`,
     );
 
     // The FIRST dispatch record reflects its claim was superseded/released.
@@ -1093,7 +1169,7 @@ describe('TaskGraphService dispatch-as-claim (#584)', () => {
       const status = readAssignmentStatus(artifactRoot, subjectId);
       expect(status.claimed).toBe(true);
       expect(status.actorKey).toBe(
-        `station:${dispatchA.dispatch.sessionId}:${require('node:os').hostname()}`,
+        `station:${dispatchA.dispatch.sessionId}:${STATION_ID}`,
       );
       expect(readPersistedDispatch(taskGraphPath, taskA.id).claim.outcome).toBe(
         'claimed',

@@ -19,10 +19,17 @@
  * `packages/sdk/src/__tests__/client-entry-portability.test.ts`.
  */
 
-import { ACCOUNT_AUTHENTICATION_FAILURE_HEADER } from '@kontourai/station-contracts/application-session';
 import {
+  ACCOUNT_AUTHENTICATION_FAILURE_HEADER,
+  WRITTEN_FOR_HEADER,
+  WRITTEN_FOR_SOMEBODY_ELSE_CODE,
+} from '@kontourai/station-contracts/application-session';
+import {
+  AUTH_RATE_LIMITED_ERROR_CODE,
   type ConnectionRetryClassification,
   isTerminalConnectionStatus,
+  plannedReconnectDelayMs,
+  SSE_PLANNED_RECONNECT_EVENT,
 } from '@kontourai/station-contracts/http';
 import {
   envelopeCode,
@@ -39,6 +46,11 @@ import {
   StationRequestTimeoutError,
   unlessDeadline,
 } from './request-deadline';
+import {
+  getSseRelease,
+  StationStreamReleasedError,
+  subscribeSseRelease,
+} from './sse-release';
 import {
   forgetStationOrigin,
   hasStationEnvelopeMarker,
@@ -72,6 +84,11 @@ export interface ClientRequestOptions {
    * by the operation rather than inferred from the verb.
    */
   readOnly?: boolean;
+  /**
+   * Lets a write already sent outlive the page, for one that must go out while
+   * the page is closing. A native or relay transport may not honour it.
+   */
+  keepalive?: boolean;
   /** Credential used only for explicit protected Station requests. */
   credential?: string;
   /** Origin the credential belongs to. Credentials are never sent elsewhere. */
@@ -558,7 +575,20 @@ export type ClientCredential = {
    * is synchronous returns nothing and nothing changes.
    */
   onUnauthorized?: () => void | Promise<void>;
-  /** Account-session refusal does not revoke or erase the independently approved Device credential. */
+  /**
+   * Records that this Station refused the credential without judging it: the
+   * address has too many failed attempts (429 `authentication_rate_limited`).
+   * Only a request whose credential was not accepted can get that answer, so
+   * access is in doubt until another read settles it. Also called when it
+   * refused a write because somebody else is signed in now (`writtenFor`).
+   * Never called for an ordinary rate limit, an outage or a public request.
+   */
+  onAccessUnsettled?: () => void;
+  /**
+   * Records that this Station refused the account session: a 401, or a 429 it
+   * marks as the account's. That does not revoke or erase the independently
+   * approved Device credential.
+   */
   onAccountUnauthorized?: () => void | Promise<void>;
   /**
    * Records that this Station accepted an authenticated request, and names the
@@ -568,6 +598,11 @@ export type ClientCredential = {
    * "THIS ADDRESS accepted us" are different facts.
    */
   onAuthenticated?: (url: string) => void | Promise<void>;
+  /**
+   * The person this Station last confirmed to the host, which every write then
+   * names. The Station refuses it once somebody else is signed in.
+   */
+  writtenFor?: string;
   /** Fail closed for mutations while a remote environment is stale. */
   mutationAllowed?: () => boolean;
 };
@@ -1159,13 +1194,64 @@ async function awaitCredentialReport(
   }
 }
 
+/** Reads a copy, so the caller still gets the whole response. */
+const hasCode = async (response: Response, code: string) =>
+  envelopeCode(await readJsonBody(response.clone())) === code;
+
+/** Names whom a write is for, where the host knows it. */
+function withWrittenFor(
+  headers: Record<string, string> | undefined,
+  method: string,
+  url: string,
+  configured: ClientCredential | undefined,
+): Record<string, string> | undefined {
+  return configured?.writtenFor &&
+    !SAFE_HTTP_METHODS.has(method.toUpperCase()) &&
+    sameOrigin(url, configured.origin)
+    ? {
+        ...headers,
+        [WRITTEN_FOR_HEADER]: encodeURIComponent(configured.writtenFor),
+      }
+    : headers;
+}
+
+function isAccountFailure(response: Response): boolean {
+  return (
+    response.headers.get(ACCOUNT_AUTHENTICATION_FAILURE_HEADER) === 'account'
+  );
+}
+
 async function reportUnauthorized(
   url: string,
   response: Response,
   configured: ClientCredential | undefined,
   opts?: ClientRequestOptions,
 ): Promise<void> {
-  if (response.status !== 401 || opts?.authentication === 'omit') return;
+  if (opts?.authentication === 'omit') return;
+  if (response.status === 429) {
+    if (
+      configured &&
+      sameOrigin(url, configured.origin) &&
+      (await hasCode(response, AUTH_RATE_LIMITED_ERROR_CODE))
+    ) {
+      // The account session was judged before the limit applied, so this says
+      // as much as its 401 does.
+      if (isAccountFailure(response))
+        await awaitCredentialReport(configured.onAccountUnauthorized?.());
+      else configured.onAccessUnsettled?.();
+    }
+    return;
+  }
+  if (response.status === 409) {
+    if (
+      configured?.writtenFor &&
+      sameOrigin(url, configured.origin) &&
+      (await hasCode(response, WRITTEN_FOR_SOMEBODY_ELSE_CODE))
+    )
+      configured.onAccessUnsettled?.();
+    return;
+  }
+  if (response.status !== 401) return;
   if (configured && sameOrigin(url, configured.origin)) {
     // Awaited so the response boundary is ordered after the transition this
     // report causes. A store that serializes writes across documents (Web
@@ -1175,7 +1261,7 @@ async function reportUnauthorized(
     // moment the accepted response resolves") held only where the store
     // happened to be synchronous. Bounded — see `awaitCredentialReport`.
     await awaitCredentialReport(
-      response.headers.get(ACCOUNT_AUTHENTICATION_FAILURE_HEADER) === 'account'
+      isAccountFailure(response)
         ? configured.onAccountUnauthorized?.()
         : configured.onUnauthorized?.(),
     );
@@ -1381,10 +1467,15 @@ async function dispatchAuthenticatedFetch(
     throw new StationCredentialConflictError(url);
   }
   const requestInit = { ...(init ?? {}) };
-  const originHeaders = withClientProtocolHeader(
-    withClientOriginHeaders(headerRecord, true),
+  const originHeaders = withWrittenFor(
+    withClientProtocolHeader(
+      withClientOriginHeaders(headerRecord, true),
+      url,
+      request !== fetch,
+    ),
+    method,
     url,
-    request !== fetch,
+    configured,
   );
   if (originHeaders) requestInit.headers = originHeaders;
   const transportInit = nativeTransportInit(
@@ -1517,6 +1608,7 @@ async function sendWithResolvedCredential(
   const init: RequestInit = {
     method,
     ...(requestOptions?.redirect ? { redirect: requestOptions.redirect } : {}),
+    ...(requestOptions?.keepalive ? { keepalive: true } : {}),
   };
   if (requestOptions?.signal) init.signal = requestOptions.signal;
   const assertAuthority = bindRequestAuthority(url, requestOptions, configured);
@@ -1537,10 +1629,15 @@ async function sendWithResolvedCredential(
     configured?.transport && sameOrigin(url, configured.origin)
       ? configured.transport
       : fetch;
-  const protocolHeaders = withClientProtocolHeader(
-    init.headers as Record<string, string> | undefined,
+  const protocolHeaders = withWrittenFor(
+    withClientProtocolHeader(
+      init.headers as Record<string, string> | undefined,
+      url,
+      request !== fetch,
+    ),
+    method,
     url,
-    request !== fetch,
+    configured,
   );
   if (protocolHeaders) init.headers = protocolHeaders;
   const dispatchInit = nativeTransportInit(
@@ -1666,6 +1763,7 @@ async function mutateBody(
   const init: RequestInit = {
     method,
     ...(requestOptions?.redirect ? { redirect: requestOptions.redirect } : {}),
+    ...(requestOptions?.keepalive ? { keepalive: true } : {}),
   };
   if (requestOptions?.signal) init.signal = requestOptions.signal;
   if (headers) {
@@ -1684,10 +1782,15 @@ async function mutateBody(
     configured?.transport && sameOrigin(url, configured.origin)
       ? configured.transport
       : fetch;
-  const protocolHeaders = withClientProtocolHeader(
-    init.headers as Record<string, string> | undefined,
+  const protocolHeaders = withWrittenFor(
+    withClientProtocolHeader(
+      init.headers as Record<string, string> | undefined,
+      url,
+      request !== fetch,
+    ),
+    method,
     url,
-    request !== fetch,
+    configured,
   );
   if (protocolHeaders) init.headers = protocolHeaders;
   const dispatchInit = nativeTransportInit(
@@ -1731,6 +1834,11 @@ export interface FetchSseMessage {
 }
 
 export interface FetchSseOptions extends ClientRequestOptions {
+  /**
+   * The stream a page keeps when its host releases secondary streams. See
+   * `setSseRelease`.
+   */
+  primary?: boolean;
   /** Opening deadline until response headers arrive; defaults to 30s. Null/0 disables it. Body lifetime is governed by stallTimeoutMs. */
   timeoutMs?: number | null;
   signal?: AbortSignal;
@@ -1801,6 +1909,8 @@ export interface FetchSseOptions extends ClientRequestOptions {
    * (`response.ok`), so an HTTP-status failure such as a 500 fires `onError`
    * but not `onOpen` either. This is that signal — "automatic retries are
    * active again", not a promise the next attempt will succeed.
+   *
+   * It also fires when a released stream resumes (see `setSseRelease`).
    */
   onRetry?: () => void;
 }
@@ -2251,6 +2361,15 @@ export function fetchSSE(
   let wake: (() => void) | null = null;
   let activeAttempt: AbortController | null = null;
   let restartPending = false;
+  const released = () => {
+    const release = getSseRelease();
+    return release === 'all' || (release === 'secondary' && !opts.primary);
+  };
+  let resume: (() => void) | undefined;
+  const removeRelease = subscribeSseRelease(() => {
+    if (released()) activeAttempt?.abort(new StationStreamReleasedError());
+    else resume?.();
+  });
   const retry = () => wake?.();
   const restart = () => {
     if (controller.signal.aborted || restartPending) return;
@@ -2278,6 +2397,16 @@ export function fetchSSE(
         abort();
         break;
       }
+      if (released()) {
+        const gate = waitForWakeOrAbort(controller.signal);
+        resume = gate.wake;
+        await gate.promise;
+        resume = undefined;
+        // Coming back is not a failure: connect now, from a fresh ladder.
+        restartPending = true;
+        if (!controller.signal.aborted && !released()) opts.onRetry?.();
+        continue;
+      }
       if (restartPending) {
         restartPending = false;
         retryDelay = baseRetryDelay;
@@ -2288,6 +2417,9 @@ export function fetchSSE(
       let attemptMessages = 0;
       let attemptOpenedAt: number | undefined;
       let classification: ConnectionRetryClassification | null = null;
+      // Set when the server announced it is ending this stream on purpose.
+      let plannedReconnectMs: number | undefined;
+      let accountEnded = false;
       try {
         const headers = { ...(opts.headers ?? {}) };
         headers.Accept = 'text/event-stream';
@@ -2343,10 +2475,18 @@ export function fetchSSE(
         // predicate `consumeSseResponse` uses to decide whether to consume
         // the body, so the callback's name is true for every caller.
         if (response.ok) opts.onOpen?.(response);
+        // Signing in again brings this stream back, so it is not terminal.
+        else accountEnded = isAccountFailure(response);
         await consumeSseResponse(
           response,
           attemptSignal,
           (message) => {
+            // A transport frame, not the caller's: the stream is about to end
+            // so that it can be decided afresh.
+            if (message.event === SSE_PLANNED_RECONNECT_EVENT) {
+              plannedReconnectMs = plannedReconnectDelayMs(message.data);
+              return false;
+            }
             const accepted = opts.onMessage(message) !== false;
             if (accepted) attemptMessages++;
             return accepted;
@@ -2368,18 +2508,34 @@ export function fetchSSE(
             ? undefined
             : (opts.stallTimeoutMs ?? 75_000),
         );
-        if (!controller.signal.aborted) {
+        if (!controller.signal.aborted && plannedReconnectMs === undefined) {
           throw new Error('SSE stream ended unexpectedly');
         }
       } catch (error) {
+        const { reason } = attemptController.signal;
+        if (
+          !controller.signal.aborted &&
+          reason instanceof StationStreamReleasedError
+        ) {
+          // Updates from here on are missed, so callers owe a catch-up.
+          opts.onError?.(reason);
+          continue;
+        }
+        // An end the server announced, then a cut connection: still planned.
+        const planned =
+          plannedReconnectMs !== undefined &&
+          !controller.signal.aborted &&
+          !restartPending;
         if (!controller.signal.aborted && restartPending) {
           restartPending = false;
           retryDelay = baseRetryDelay;
           retryCount = 0;
           continue;
         }
-        if (!controller.signal.aborted) {
-          classification = classifySseFailure(error);
+        if (!controller.signal.aborted && !planned) {
+          classification = accountEnded
+            ? 'transient'
+            : classifySseFailure(error);
           if (classification === 'transient') {
             // station#1848: the DELAY has to restart with the budget, not just
             // the count — without it the ladder only ever climbs for the
@@ -2444,6 +2600,26 @@ export function fetchSSE(
       } finally {
         if (activeAttempt === attemptController) activeAttempt = null;
       }
+      // A planned end: no failure, no backoff. Come back after the delay the
+      // server asked for, from the same `Last-Event-ID`.
+      if (
+        plannedReconnectMs !== undefined &&
+        !controller.signal.aborted &&
+        !restartPending
+      ) {
+        const pause = interruptibleDelay(
+          plannedReconnectMs,
+          controller.signal,
+          plannedReconnectMs,
+        );
+        wake = pause.wake;
+        try {
+          await pause.promise;
+        } finally {
+          wake = null;
+        }
+        continue;
+      }
       if (controller.signal.aborted) break;
       if (restartPending) {
         restartPending = false;
@@ -2490,9 +2666,11 @@ export function fetchSSE(
         baseRetryDelay,
       );
       wake = backoff.wake;
+      addCredentialChangeListener(origin, backoff.wake);
       try {
         await backoff.promise;
       } finally {
+        removeCredentialChangeListener(origin, backoff.wake);
         wake = null;
       }
       if (restartPending) {
@@ -2507,6 +2685,7 @@ export function fetchSSE(
     try {
       removePageHide?.();
     } finally {
+      removeRelease();
       opts.signal?.removeEventListener('abort', abort);
     }
   });

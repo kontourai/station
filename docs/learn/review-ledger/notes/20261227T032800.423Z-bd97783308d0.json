@@ -1,0 +1,7 @@
+{
+  "revision": "1ff753bdcdd69dc4f213780401e910563ad542b8",
+
+  "notes": [
+    {"path":"docs/reference/api.md","note":"Read the new sentences against notifyProjectMemberJoined: category, readers, silent delivery and the people page as target are as described.","inputs":["docs/reference/api.md"]}
+  ]
+}

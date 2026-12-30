@@ -8,7 +8,7 @@
 > [Task action runtime](../../src-server/runtime/automation-actions-runtime.ts), and
 > [isolated repair controller](../../src-server/services/automation/repair-controller.ts).
 > The [operator routes](../../src-server/routes/operations/automations.ts)
-> (#4513) list, create, edit, enable, disable and delete `dispatch-task` rules
+> (#4513) list, create, edit, enable, disable and delete `dispatch-task` and `post-to-thread` rules
 > and poll sources, list open episodes, retry an exhausted one and record a
 > person's answer at a stepped run's question ([Steps](#steps)); the
 > operator repair API does the same setup for isolated-repair rules. The
@@ -23,7 +23,10 @@
 > [the automations decision](../decisions/automations-unify-schedules.md),
 > Automations is the product surface for scheduled work: a scheduler job with
 > an optional target runs each time as a turn in a conversation, on any engine,
-> and agent check-backs are listed with it. That part ships. The GitHub event
+> and agent check-backs are listed with it. On a personal Station, only the
+> Station owner can set up or start a job. If Station cannot establish that a job is the owner's, it
+> waits for the owner to take it over. A job created from a device with
+> limited access keeps that limit on each run. The GitHub event
 > sources now have the default-off observation and bounded Task-action previews
 > described below. An isolated repair/publication API preview is also available; broader sources and full management UI remain proposed. They extend
 > the same Automations surface.
@@ -47,6 +50,26 @@ creates no Task and publishes no branch. The separately enabled actions preview
 can dispatch explicitly granted matching rules into bounded Tasks. Sources and rules
 remain operator-managed private configuration; enabling the preview alone does
 not configure a source or grant an action.
+
+For an enabled `github-webhook` source, Station also receives
+[signed GitHub events](../guides/inbound-webhooks.md). A verified Session can
+use `watch_workflow_run` or `watch_pull_request` under the actions preview.
+The observation preview alone cannot wake a Session. A check watch needs
+a matching head and observed required checks. An unavailable forge read
+cannot establish success. The inbox deduplicates pending wakes by delivery
+key across a restart. Offline Station instances need a subsequent delivery
+or redelivery to observe an event they missed.
+
+A granted `post-to-thread` rule targets an existing conversation of the
+Station owner's and can record a recovery notice through `closeOn`. Station
+refuses another person's chat, and one whose owner it does not know yet, when
+the rule is made, changed or enabled. It asks again at each run, before it
+marks the chat, holds it or changes its approval setting. The rule's row then
+says that it writes nothing, and why. It waits until the chat has no
+other turn. Its time, turn and token limits start with its own turn, so
+neither they nor turning the rule off stops anybody else's work there. A rule
+whose event grows too old first ends as `no_turn`. An untrusted trigger
+retains the automation hold.
 
 The runtime reads its own Station home's `security/automations.json`, validates
 both source grants and every rule that is not `off`, and polls on the existing
@@ -276,7 +299,9 @@ What is not held:
 - Operator configuration tools (`update_agent`, `update_config`,
   `install_skill`, `create_integration` and the like): a later Session of a
   held chat that acts for the operator can use them as any operator chat
-  can. They change Station's configuration, not another chat.
+  can, except in a turn sent or steered from a device paired with limited
+  access, which is refused and told why. They change Station's configuration,
+  not another chat.
 - The session inventory: attachment names, tool names, output items and
   child Session ids.
 - What the chat's own Agent writes to its own Task (summary, records,
@@ -903,6 +928,7 @@ stepped run", which would hand the turn to an adapter's own default client.
 | `step_mandate_damaged` | `failed` | The steps stored with the run are not the steps its rule states. | Check the Station's automation data; retry the episode. |
 | `step_budget_exhausted` | `failed` | The run reached a turn, token or wall limit before the next step, including a limit lowered while waiting. | Review the Task and adjust the rule before retrying an eligible episode. |
 | `step_approval_mode_stated` | `refused` | A stored stepped rule states an approval mode. | Remove `approvalMode` from the rule. |
+| `turn_end_not_found` | `failed` | A run in a chat reached its time limit, nothing of it runs there, and the end of its turn isn't recorded. | Look at the chat; the rule can start again. |
 | `turn_start_unconfirmed`, `dispatch_response_unknown` | `indeterminate` | A start or a step's turn was handed over and nothing confirmed it. Never sent again. | Look at the Task's chat; resolve the episode in Settings. |
 
 Restart behaviour. Every write involved is idempotent:
@@ -1052,7 +1078,7 @@ A held claim writes its reason to the delivery row as `suppressed(reason)`:
 `rate-limited`, `rule-active-limit`, `concurrency-limit` or `episode-active`
 while the action waits (the row moves on when it starts), and
 `episode-exhausted` or `episode-indeterminate` when it never will. A refused
-intent keeps its own reason on the row (`policy_changed`, `stale_event`,
+intent keeps its own reason on the row (`policy_changed`, `stale_event`, `no_turn`,
 `admission_refused`), never a generic `policy_unavailable`. A pending intent
 whose rule names a Project that no longer exists is refused as
 `project_unavailable` (the row's decision keeps the Project value), and the
@@ -1167,6 +1193,13 @@ are materialized only after admission and worker-stop verification. Provider
 and App references are separate, and external secret-tool reads are bounded
 asynchronous process groups.
 
+A repair that stops blocks its Task and keeps why (`TaskRecord.repairStop`).
+Until Station's relay passes on a model request, nothing ran: the attempt ends
+as `failed`, its episode closes and the next event starts afresh. After that the
+result is unknown and the episode is fenced. On Windows a repair rule cannot go
+`live`, and a retained intent is refused as `docker_repairs_on_windows` before a
+Task exists or a credential is read.
+
 Unknown worker or publication effects remain indeterminate. Recovery inspects
 only the planned container name and exact owner/run labels and never relaunches
 an unknown attempt. Explicit operator resolution can release global admission
@@ -1179,8 +1212,8 @@ The container [qualification command](../guides/agent-efficiency.md#qualify-the-
 uses a real pinned CLI and synthetic Responses. The caller fixture uses a real
 Task graph and Git source/patch application, with fixture worker and GitHub
 transports. Neither establishes live inference/billing or hosted operation.
-The ordinary Docker bridge permits outbound traffic; desktop UID mapping and
-Windows execution remain unverified. No source or action is enabled by
+The ordinary Docker bridge permits outbound traffic; desktop UID mapping remains
+unverified. No source or action is enabled by
 installation. CI's `QUALIFICATION_REPAIR_AGENT` selector is unchanged; Station's
 poller is configured independently and requires no AI key in GitHub CI.
 

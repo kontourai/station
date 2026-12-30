@@ -1,7 +1,7 @@
 import { agentId } from '@kontourai/station-contracts/agent-identity';
 import type { ConversationListItem } from '@kontourai/station-contracts/orchestration';
 import { describe, expect, test } from 'vitest';
-import { sideChatParentId, withoutListedSideChats } from '../side-chats';
+import { sideChatParentId } from '../side-chats';
 
 const FORKED_AT = '2026-12-01T10:00:00.000Z';
 
@@ -48,15 +48,5 @@ describe('side chat rows', () => {
     expect(sideChatParentId(row('fork', { source: 'parent' }))).toBeUndefined();
     expect(sideChatParentId(row('plain'))).toBeUndefined();
     expect(sideChatParentId(undefined)).toBeUndefined();
-  });
-
-  test('a list leaves out a side chat whose parent it also lists, and keeps one whose parent it does not', () => {
-    const parent = row('parent');
-    const side = row('side', { source: 'parent', relation: 'side-chat' });
-    const fork = row('fork', { source: 'parent' });
-    const orphan = row('orphan', { source: 'gone', relation: 'side-chat' });
-    expect(
-      withoutListedSideChats([side, parent, fork, orphan]).map((r) => r.id),
-    ).toEqual(['parent', 'fork', 'orphan']);
   });
 });

@@ -22,7 +22,13 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 
-/** Names kept on Windows, in the case Windows itself uses. */
+/**
+ * Names kept on Windows, in the case Windows itself uses. Not `PSModulePath`:
+ * installers run in Windows PowerShell, and a Station started from PowerShell 7
+ * would hand over that one's module folders. `Get-FileHash`, with which most
+ * installers check their download, then does not load. Without the variable
+ * Windows PowerShell uses its own folders.
+ */
 const WINDOWS_NAMES = [
   'SystemRoot',
   'windir',
@@ -38,7 +44,6 @@ const WINDOWS_NAMES = [
   'ProgramFiles',
   'ProgramFiles(x86)',
   'ProgramData',
-  'PSModulePath',
   'OS',
   'PROCESSOR_ARCHITECTURE',
   'NUMBER_OF_PROCESSORS',
@@ -84,10 +89,11 @@ function ensureEmptyNpmConfig(directory: string): {
   return { userconfig, globalconfig };
 }
 
-export function buildInstallerEnvironment(
-  input: InstallerEnvironmentInput,
+/** The allow-listed names of `source`, without a search path. */
+export function allowedEnvironment(
+  platform: NodeJS.Platform,
+  source: NodeJS.ProcessEnv,
 ): Record<string, string> {
-  const { platform, source } = input;
   const windows = platform === 'win32';
   const env: Record<string, string> = {};
   const lookup = (name: string): string | undefined => {
@@ -101,6 +107,15 @@ export function buildInstallerEnvironment(
     const value = lookup(name);
     if (value !== undefined && value !== '') env[name] = value;
   }
+  return env;
+}
+
+export function buildInstallerEnvironment(
+  input: InstallerEnvironmentInput,
+): Record<string, string> {
+  const { platform, source } = input;
+  const windows = platform === 'win32';
+  const env = allowedEnvironment(platform, source);
   // Windows reads the name case-insensitively, so one canonical `Path`.
   env[windows ? 'Path' : 'PATH'] = input.path;
   if (!windows && !env.HOME) env.HOME = homedir();

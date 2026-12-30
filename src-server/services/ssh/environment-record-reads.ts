@@ -61,7 +61,7 @@ export function identityToRestore(homeDir: string): string | undefined {
     return pairedDevicesIdentity(homeDir);
   } catch (error) {
     throw new EnvironmentSecurityRecordError(
-      'Station’s identity file (security/environment.json) is missing, and its list of paired devices (security/paired-devices.json) is damaged, so Station can’t tell which identity it had. Put both files back from the same backup, then check Devices with access: devices removed since then are back. To start over without paired devices, move security/paired-devices.json away and start Station again.',
+      'Station’s identity file (security/environment.json) is missing, and its list of paired devices (security/paired-devices.json) is damaged, so Station can’t tell which identity it had. Put the whole security folder back from the same backup, then check Devices with access: devices removed since then are back. To start over without paired devices, move security/paired-devices.json away and start Station again.',
       { cause: error },
     );
   }

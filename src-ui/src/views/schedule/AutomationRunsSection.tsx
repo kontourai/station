@@ -1,8 +1,11 @@
 import type { SchedulerJob } from '@kontourai/station-contracts/scheduler';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Button } from '../../components/Button';
-import { CheckGlyph, WarningGlyph } from '../../components/icons/Glyph';
-import { HideableHeldReadNote } from '../../components/notifications/HideableHeldReadNote';
+import {
+  ArrowRightGlyph,
+  CheckGlyph,
+  WarningGlyph,
+} from '../../components/icons/Glyph';
 import { PageSection } from '../../components/PageSection';
 import { jobLabel } from '../../components/scheduler/jobName';
 import { RunOutputDialog } from '../../components/scheduler/RunOutputDialog';
@@ -11,6 +14,7 @@ import { useDeepLinkRunFocus } from '../../components/scheduler/useDeepLinkRunFo
 import { useRunOutput } from '../../components/scheduler/useRunOutput';
 import {
   Empty,
+  HeldReadNote,
   ReadFailure,
   SkeletonBlock,
   useRetainedReadFailure,
@@ -32,7 +36,7 @@ import {
   skippedReason,
   WAITING_FOR_YOU,
 } from './automationRuns';
-import { OutcomeCells, OutcomeLegend } from './ScheduleAutomationList';
+import { OutcomeCells, OutcomeLegend } from './OutcomeStrip';
 import type { useRunDestinations } from './useAutomationActions';
 
 /** Runs the log shows before "Show more". */
@@ -44,6 +48,7 @@ const OUTCOME_WORDS: Record<AutomationRun['outcome'], string> = {
   worked: 'Worked',
   failed: 'Failed',
   skipped: 'Skipped',
+  interrupted: WORK_STATUS_WORDS.interrupted,
   unknown: 'Outcome unknown',
   running: WORK_STATUS_WORDS.working,
 };
@@ -123,7 +128,9 @@ function RunRow({
     <li
       ref={focused ? focusRef : undefined}
       tabIndex={focused ? -1 : undefined}
-      className={`automation-page__run automation-page__run--${row.outcome}`}
+      // A run with somewhere to go is a link row: on a phone the whole row
+      // is its link, with a trailing chevron (page-layout.css).
+      className={`automation-page__run automation-page__run--${row.outcome}${destination ? ' page-link-row' : ''}`}
       data-run-id={row.id}
     >
       <span className="automation-page__run-glyph">
@@ -131,11 +138,20 @@ function RunRow({
       </span>
       <span className="automation-page__run-when">{when}</span>
       <span className="automation-page__run-what">
-        <strong>{outcome}</strong>
-        {row.manual && row.outcome !== 'skipped' ? ' · run now' : ''}
-        {row.run.attempt > 1 ? ` · on try ${row.run.attempt}` : ''}
+        <span className="automation-page__run-outcome">
+          <strong>{outcome}</strong>
+          {row.manual && row.outcome !== 'skipped' ? ' · run now' : ''}
+          {row.run.attempt > 1 ? ` · on try ${row.run.attempt}` : ''}
+        </span>
+        {row.dueAt && (
+          <span className="automation-page__muted">
+            Was due {runMoment(Date.parse(row.dueAt))}.
+          </span>
+        )}
         {row.outcome === 'skipped' && (
-          <span className="automation-page__muted">{skippedReason()}</span>
+          <span className="automation-page__muted">
+            {skippedReason(row.run)}
+          </span>
         )}
         {row.reason && (
           <span className="automation-page__muted automation-page__run-reason">
@@ -144,13 +160,16 @@ function RunRow({
         )}
       </span>
       <span className="automation-page__run-end">
-        <span className="automation-page__run-length">
-          {row.outcome === 'skipped' ? '—' : durationText(row.durationSecs)}
-        </span>
+        {row.outcome !== 'skipped' && row.durationSecs !== undefined && (
+          <span className="automation-page__run-length">
+            {durationText(row.durationSecs)}
+          </span>
+        )}
         {destination ? (
           <Button
             variant="ghost"
             tone="link"
+            className="page-link-row__target"
             aria-label={`${when}, ${outcome.toLowerCase()}, ${step?.toLowerCase()}`}
             onClick={() =>
               destination.kind === 'chat'
@@ -160,7 +179,10 @@ function RunRow({
                   : void destinations.openTask(row)
             }
           >
-            {step}
+            <span className="page-link-row__label">{step}</span>
+            <span className="page-link-row__chevron" aria-hidden="true">
+              <ArrowRightGlyph />
+            </span>
           </Button>
         ) : null}
       </span>
@@ -178,6 +200,7 @@ export function AutomationRunsSection({
   runTarget,
   linkArrival,
   destinations,
+  history,
   waitingChats = NO_CHATS,
 }: {
   job: SchedulerJob;
@@ -187,6 +210,8 @@ export function AutomationRunsSection({
   /** The page's `useLinkArrival` for `runTarget`. */
   linkArrival: number;
   destinations: ReturnType<typeof useRunDestinations>;
+  /** What else happened to it, below its runs. */
+  history?: React.ReactNode;
   /** Chats that ask this person something. */
   waitingChats?: ReadonlySet<string>;
 }) {
@@ -222,8 +247,7 @@ export function AutomationRunsSection({
 
   // A read that failed with nothing cached to show is the family's failure row
   // and Retry, alone in the card. Runs held from an earlier answer keep their
-  // place, with the one held note above them ("From 4:52 PM · Refresh", or
-  // "Offline · from 4:52 PM" with no action).
+  // place. The heading shows their age and offers Refresh when available.
   const failureNotice = failure ? (
     <ReadFailure
       className="automation-page__notice"
@@ -233,15 +257,9 @@ export function AutomationRunsSection({
     />
   ) : null;
   const heldNote = (
-    <HideableHeldReadNote
-      className="automation-page__notice"
+    <HeldReadNote
       since={query.dataUpdatedAt}
       failed={Boolean(failure)}
-      warning={{
-        id: 'automation-runs',
-        label: 'Runs could not be refreshed',
-        facts: [failure?.detail],
-      }}
       retrying={failure?.retrying ?? false}
       onRefresh={failure?.retryable ? () => void query.refetch() : undefined}
     />
@@ -256,15 +274,16 @@ export function AutomationRunsSection({
   else
     body = (
       <>
-        {heldNote}
-        <div className="automation-page__strip">
-          <OutcomeCells
-            outcomes={outcomes}
-            label={summary}
-            className="automation-strip--page"
-          />
-          <span className="automation-page__muted">{summary}</span>
-        </div>
+        {finished.length > 0 && (
+          <div className="automation-page__strip">
+            <OutcomeCells
+              outcomes={outcomes}
+              label={summary}
+              className="automation-strip--page"
+            />
+            <span className="automation-page__muted">{summary}</span>
+          </div>
+        )}
         <ul className="automation-page__runs" aria-label="Runs">
           {visible.map((row) => (
             <RunRow
@@ -295,11 +314,14 @@ export function AutomationRunsSection({
   return (
     <PageSection
       title="Runs"
+      note={rows.length > 0 && heldNote}
       className="automation-page__card"
       actions={
-        <OutcomeLegend
-          jobs={[{ ...job, recentOutcomes: { outcomes, more: false } }]}
-        />
+        finished.length > 0 && (
+          <OutcomeLegend
+            jobs={[{ ...job, recentOutcomes: { outcomes, more: false } }]}
+          />
+        )
       }
     >
       {runMissing && (
@@ -320,6 +342,7 @@ export function AutomationRunsSection({
         />
       )}
       {body}
+      {history}
       <RunOutputDialog output={output} subtitle={jobLabel(job)} />
     </PageSection>
   );

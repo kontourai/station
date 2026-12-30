@@ -64,9 +64,8 @@ import {
   useTaskGraphQuery,
 } from '@kontourai/station-sdk';
 import {
-  lazy,
+  Fragment,
   type ReactNode,
-  Suspense,
   useCallback,
   useContext,
   useEffect,
@@ -82,7 +81,7 @@ import {
   TrustInspectorContent,
   WorkflowPlanInspectorContent,
 } from '../components/coding-layout/CodingInspectorPanel';
-import { CodingTerminalPane } from '../components/coding-layout/CodingTerminalPane';
+import { DockedTerminalPane } from '../components/coding-layout/DockedTerminalPane';
 import { FileTreePanel } from '../components/coding-layout/FileTreePanel';
 import { selectWorkflowPlanSession } from '../components/coding-layout/planSession';
 import { FlowRunConsole } from '../components/flow/FlowRunConsole';
@@ -90,6 +89,7 @@ import {
   deriveWorkflowPlanArtifact,
   toWorkflowPlanArtifact,
 } from '../components/flow/WorkflowPlanPanel';
+import { inItsPlace, latePart } from '../components/LazyBoundary';
 import {
   describeReadFailure,
   Empty,
@@ -115,6 +115,7 @@ import {
   isCanonicalBuiltinCodingOccurrence,
   isCanonicalBuiltinWorkspacePaneDescriptor,
 } from './builtinWorkspacePaneCanonical';
+import { ChatElsewhere, ChatFolderUnknown, GoneCopy } from './ChatFolderStates';
 import { CodingChatPane } from './CodingChatPane';
 import {
   createFilePreviewPaneInstance,
@@ -126,9 +127,16 @@ import {
   subscribeFilePreviewPaneState,
 } from './filePreviewPaneStateStorage';
 import type { OpenFilePreviewIntent } from './openFilePreviewIntent';
+import { isSeparateCopy, PlacedTool } from './PanelPlace';
 import { ProjectTaskRoomConversation } from './ProjectTaskRoomConversation';
-import { FencedRelatedPane, RelatedPaneStrip } from './RelatedPaneStrip';
+import {
+  FencedRelatedPane,
+  RelatedPaneStrip,
+  useChatFilePreview,
+} from './RelatedPaneStrip';
 import { TaskRoomEditorPane } from './TaskRoomEditorPane';
+import { usePanelFolder } from './usePanelFolder';
+import { usePanelThread } from './usePanelThread';
 import { useWorkspacePaneBoundIdentity } from './useWorkspacePaneBoundIdentity';
 import { WorkspacePaneBindingUnavailable } from './WorkspacePaneBindingUnavailable';
 import { useWorkspacePaneHostOpenAction } from './WorkspacePaneHostOpenContext';
@@ -148,16 +156,26 @@ import {
 
 import { VISUAL_REPLY_PANE_RENDERER } from './visual-reply-pane';
 
-const VisualReplyPane = lazy(() =>
-  import('./VisualReplyPane').then(({ VisualReplyPane }) => ({
-    default: VisualReplyPane,
-  })),
+const VisualReplyPane = latePart(
+  () =>
+    import('./VisualReplyPane').then(({ VisualReplyPane }) => ({
+      default: VisualReplyPane,
+    })),
+  inItsPlace(
+    'the visual reply',
+    <SkeletonBlock label="Loading visual reply" />,
+  ),
 );
 
-const LazyFilePreviewPane = lazy(() =>
-  import('./FilePreviewPane').then(({ FilePreviewPane }) => ({
-    default: FilePreviewPane,
-  })),
+const LazyFilePreviewPane = latePart(
+  () =>
+    import('./FilePreviewPane').then(({ FilePreviewPane }) => ({
+      default: FilePreviewPane,
+    })),
+  inItsPlace(
+    'the file',
+    <SkeletonBlock count={3} label="Loading bounded file preview" />,
+  ),
 );
 
 export interface BuiltinWorkspacePaneProps {
@@ -405,17 +423,16 @@ function CodingFileBrowserPane({
     route,
   ]);
   const openPreviewInRegion = useOpenRelatedFilePreview(opener);
-  // Up remounts a docked tree. Restore only its own Project file, never a
-  // thread's working tree or a layout that can use a different directory.
+  // Up remounts a docked tree. Restore only its own Project's file, and only
+  // beside the folder it was opened from.
   const relations = usePaneRelations();
   const target =
     !layoutSlug && opener ? relations.transientFor(opener)?.target : undefined;
-  const relatedPath =
+  const related =
     target?.kind === 'file' &&
     target.projectId === projectId &&
-    target.projectSlug === projectSlug &&
-    target.thread === null
-      ? target.path
+    target.projectSlug === projectSlug
+      ? { path: target.path, thread: target.thread }
       : null;
   const { openFilePreviewIntent, setLayout } = useNavigation();
   const [selectedPath, setSelectedPath] = useState<string | null>(null);
@@ -428,7 +445,7 @@ function CodingFileBrowserPane({
       setSelectedPath(openFilePreviewIntent.path);
   }, [openFilePreviewIntent, projectSlug]);
   const openFile = useCallback(
-    (intent: OpenFilePreviewIntent) => {
+    (intent: OpenFilePreviewIntent, thread: string | null) => {
       setSelectedPath(intent.path);
       // Docked Files and a direct Files route both lack a layout host
       // for the preview. Keep the current route intact.
@@ -438,11 +455,14 @@ function CodingFileBrowserPane({
           projectSlug: intent.projectSlug,
           path: intent.path,
           ...(intent.lineRange ? { lineRange: intent.lineRange } : {}),
+          ...(thread ? { thread } : {}),
         }).then((outcome) => {
           // A refused open says why; Cancel on an unsaved-changes guard is
           // the user's own answer and needs no notice.
           if (!outcome.ok && outcome.reason !== 'guard-cancelled')
-            toastStore.show(describeRelatedOpenRefusal(outcome.reason));
+            toastStore.show(describeRelatedOpenRefusal(outcome.reason), {
+              tone: 'warning',
+            });
         });
         return;
       }
@@ -475,12 +495,15 @@ function CodingFileBrowserPane({
             projectSlug: intent.projectSlug,
             path: intent.path,
             ...(intent.lineRange ? { lineRange: intent.lineRange } : {}),
+            ...(thread ? { thread } : {}),
             wrap: true,
           },
         ),
       );
       if (!outcome.ok)
-        toastStore.show(describeWorkspacePaneOpenRefusal(outcome.reason));
+        toastStore.show(describeWorkspacePaneOpenRefusal(outcome.reason), {
+          tone: 'warning',
+        });
     },
     [
       layoutSlug,
@@ -516,13 +539,27 @@ function CodingFileBrowserPane({
       />
     );
   }
-  return (
+  const files = (
+    folder: string,
+    { thread = null, onFolderMissing }: Partial<ToolPlacement> = {},
+  ) => (
     <FileTreePanel
       projectSlug={projectSlug}
-      workingDir={workingDir}
-      selectedPath={selectedPath ?? relatedPath}
-      onFileSelect={openFile}
+      workingDir={folder}
+      onFolderMissing={onFolderMissing}
+      {...(thread ? { thread } : {})}
+      selectedPath={
+        selectedPath ??
+        // The same path in another folder is another file.
+        (related?.thread === thread ? related.path : null)
+      }
+      onFileSelect={(intent) => openFile(intent, thread)}
     />
+  );
+  return (
+    <DockedTool projectSlug={projectSlug} projectFolder={workingDir}>
+      {files}
+    </DockedTool>
   );
 }
 
@@ -609,12 +646,91 @@ function CodingDiffPane({ instance }: BuiltinWorkspacePaneProps) {
       />
     );
   }
-  return (
+  const changes = (
+    folder: string,
+    { thread, onFolderMissing }: Partial<ToolPlacement> = {},
+  ) => (
     <CodingDiffPaneBody
       projectSlug={projectSlug}
-      workingDir={workingDir}
+      workingDir={folder}
+      {...(thread ? { thread } : {})}
+      onFolderMissing={onFolderMissing}
       onOpenLinkedAsPane={openLinkedAsPane}
     />
+  );
+  return (
+    <DockedTool projectSlug={projectSlug} projectFolder={workingDir}>
+      {changes}
+    </DockedTool>
+  );
+}
+
+interface ToolPlacement {
+  /** The chat's Session, when it works outside the Project's own folder. */
+  thread: string | null;
+  /** Its folder is no longer on the disk. */
+  onFolderMissing: (() => void) | undefined;
+}
+
+interface DockedToolProps {
+  projectSlug: string;
+  projectFolder: string;
+  children: (folder: string, placement?: ToolPlacement) => ReactNode;
+}
+
+/**
+ * Files or Changes: they work where the open chat beside them works, and in
+ * the Project's folder when there is none (`usePanelThread`).
+ */
+function DockedTool(props: DockedToolProps) {
+  const thread = usePanelThread();
+  if (thread?.elsewhere) return <ChatElsewhere />;
+  if (thread?.pending)
+    return <SkeletonBlock count={3} label="Finding this chat’s folder" />;
+  if (thread?.unknown) return <ChatFolderUnknown {...thread.unknown} />;
+  if (thread && thread.projectSlug === props.projectSlug)
+    return <ChatTool conversationId={thread.conversationId} {...props} />;
+  const { children, ...place } = props;
+  return (
+    <PlacedTool {...place} folder={place.projectFolder}>
+      {children(place.projectFolder)}
+    </PlacedTool>
+  );
+}
+
+function ChatTool({
+  conversationId,
+  children,
+  ...project
+}: DockedToolProps & { conversationId: string }) {
+  const place = usePanelFolder(conversationId, project.projectFolder);
+  const [missing, setMissing] = useState<string | null>(null);
+  if (place.state === 'pending')
+    return <SkeletonBlock count={3} label="Finding this chat’s folder" />;
+  if (place.state === 'failed')
+    return <ChatFolderUnknown error={place.error} retry={place.retry} />;
+  const { folder, thread, chatTitle } = place;
+  const copy = isSeparateCopy(folder, project.projectFolder);
+  return (
+    <PlacedTool {...project} folder={folder} chatTitle={chatTitle}>
+      {copy && missing === folder ? (
+        <GoneCopy
+          projectSlug={project.projectSlug}
+          folder={folder}
+          onBack={() => setMissing(null)}
+        />
+      ) : (
+        // One instance for each folder: a tool remembers what was chosen in
+        // it, and that must not carry over to another chat's copy.
+        <Fragment key={folder}>
+          {children(folder, {
+            thread,
+            // The tools explain a missing Project folder themselves.
+            onFolderMissing: copy ? () => setMissing(folder) : undefined,
+          })}
+        </Fragment>
+      )}
+    </PlacedTool>
   );
 }
 
@@ -664,11 +780,7 @@ function CodingTerminalWorkspacePane({ instance }: BuiltinWorkspacePaneProps) {
     );
   }
   return (
-    <CodingTerminalPane
-      presentation="pane"
-      projectSlug={projectSlug}
-      workingDir={workingDir}
-    />
+    <DockedTerminalPane projectSlug={projectSlug} workingDir={workingDir} />
   );
 }
 
@@ -809,6 +921,7 @@ function FilePreviewWorkspacePane(props: BuiltinWorkspacePaneProps) {
 }
 
 function FilePreviewWorkspaceReader({ instance }: BuiltinWorkspacePaneProps) {
+  const chatPreview = useChatFilePreview(String(instance.instanceId));
   const identity = useResolvedPaneIdentity(instance, false);
   const stateKey = instance.stateKey;
   // SUBSCRIBED, not read at render time (#2085). The read was never stale —
@@ -838,25 +951,27 @@ function FilePreviewWorkspaceReader({ instance }: BuiltinWorkspacePaneProps) {
     );
   return (
     <div className="related-pane">
-      <RelatedPaneStrip instanceId={String(instance.instanceId)} />
-      <Suspense
-        fallback={
-          <SkeletonBlock count={3} label="Loading bounded file preview" />
-        }
-      >
-        <LazyFilePreviewPane
-          projectSlug={identity.project.slug}
-          stateKey={instance.stateKey}
-          state={state}
-        />
-      </Suspense>
+      {!chatPreview?.phone && (
+        <RelatedPaneStrip instanceId={String(instance.instanceId)} />
+      )}
+      <LazyFilePreviewPane
+        chatPreview={chatPreview}
+        projectSlug={identity.project.slug}
+        stateKey={instance.stateKey}
+        state={state}
+      />
     </div>
   );
 }
 
-const LazyPullRequestReviewPanel = lazy(() =>
-  import('../components/coding-layout/PullRequestReviewPanel').then(
-    ({ PullRequestReviewPanel }) => ({ default: PullRequestReviewPanel }),
+const LazyPullRequestReviewPanel = latePart(
+  () =>
+    import('../components/coding-layout/PullRequestReviewPanel').then(
+      ({ PullRequestReviewPanel }) => ({ default: PullRequestReviewPanel }),
+    ),
+  inItsPlace(
+    'the pull request review',
+    <SkeletonBlock label="Opening pull request review" />,
   ),
 );
 
@@ -886,25 +1001,25 @@ function PullRequestWorkspacePane({ instance }: BuiltinWorkspacePaneProps) {
       />
     );
   return (
-    <Suspense fallback={<SkeletonBlock label="Opening pull request review" />}>
-      <LazyPullRequestReviewPanel
-        target={{
-          provider: pullRequestProviderForHost(key.host),
-          host: key.host,
-          owner: key.owner,
-          repository: key.repository,
-          ref: key.ref,
-          project: identity.project.slug,
-        }}
-      />
-    </Suspense>
+    <LazyPullRequestReviewPanel
+      target={{
+        provider: pullRequestProviderForHost(key.host),
+        host: key.host,
+        owner: key.owner,
+        repository: key.repository,
+        ref: key.ref,
+        project: identity.project.slug,
+      }}
+    />
   );
 }
 
-const LazyLayoutWorkspacePane = lazy(() =>
-  import('./LayoutWorkspacePane').then(({ LayoutWorkspacePane }) => ({
-    default: LayoutWorkspacePane,
-  })),
+const LazyLayoutWorkspacePane = latePart(
+  () =>
+    import('./LayoutWorkspacePane').then(({ LayoutWorkspacePane }) => ({
+      default: LayoutWorkspacePane,
+    })),
+  inItsPlace('the layout', <SkeletonBlock count={3} label="Loading Layout" />),
 );
 
 /**
@@ -914,17 +1029,15 @@ const LazyLayoutWorkspacePane = lazy(() =>
  * never docks a Layout should not download it to have it in the table.
  */
 function LayoutWorkspacePaneEntry({ instance }: BuiltinWorkspacePaneProps) {
-  return (
-    <Suspense fallback={<SkeletonBlock count={3} label="Loading Layout" />}>
-      <LazyLayoutWorkspacePane instance={instance} />
-    </Suspense>
-  );
+  return <LazyLayoutWorkspacePane instance={instance} />;
 }
 
-const LazyAgentsWorkspacePane = lazy(() =>
-  import('./AgentsWorkspacePane').then(({ AgentsWorkspacePane }) => ({
-    default: AgentsWorkspacePane,
-  })),
+const LazyAgentsWorkspacePane = latePart(
+  () =>
+    import('./AgentsWorkspacePane').then(({ AgentsWorkspacePane }) => ({
+      default: AgentsWorkspacePane,
+    })),
+  inItsPlace('Agents'),
 );
 
 /**
@@ -933,17 +1046,15 @@ const LazyAgentsWorkspacePane = lazy(() =>
  * it there is nothing here to resolve or refuse.
  */
 function AgentsWorkspacePaneEntry() {
-  return (
-    <Suspense fallback={<SkeletonBlock count={3} label="Loading Agents" />}>
-      <LazyAgentsWorkspacePane />
-    </Suspense>
-  );
+  return <LazyAgentsWorkspacePane />;
 }
 
-const LazyDeviceWorkspacePane = lazy(() =>
-  import('./DeviceWorkspacePane').then(({ DeviceWorkspacePane }) => ({
-    default: DeviceWorkspacePane,
-  })),
+const LazyDeviceWorkspacePane = latePart(
+  () =>
+    import('./DeviceWorkspacePane').then(({ DeviceWorkspacePane }) => ({
+      default: DeviceWorkspacePane,
+    })),
+  inItsPlace('the device', <SkeletonBlock count={3} label="Loading Device" />),
 );
 
 /**
@@ -966,51 +1077,63 @@ function DeviceWorkspacePaneEntry(props: BuiltinWorkspacePaneProps) {
         description="This pane isn’t set up as the Device snapshot view."
       />
     );
-  return (
-    <Suspense fallback={<SkeletonBlock count={3} label="Loading Device" />}>
-      <LazyDeviceWorkspacePane />
-    </Suspense>
-  );
+  return <LazyDeviceWorkspacePane />;
 }
 
-const LazyHomeWorkspacePane = lazy(() =>
-  import('../views/home/HomeWorkspacePane').then(({ HomeWorkspacePane }) => ({
-    default: HomeWorkspacePane,
-  })),
+const LazyHomeWorkspacePane = latePart(
+  () =>
+    import('../views/home/HomeWorkspacePane').then(({ HomeWorkspacePane }) => ({
+      default: HomeWorkspacePane,
+    })),
+  inItsPlace('Home'),
 );
 
-const LazyBoardWorkspacePane = lazy(() =>
-  import('../views/board/BoardWorkspacePane').then(
-    ({ BoardWorkspacePane }) => ({
-      default: BoardWorkspacePane,
-    }),
-  ),
+const LazyBoardWorkspacePane = latePart(
+  () =>
+    import('../views/board/BoardWorkspacePane').then(
+      ({ BoardWorkspacePane }) => ({
+        default: BoardWorkspacePane,
+      }),
+    ),
+  inItsPlace('the Board'),
 );
 
-const LazySpatialBoardWorkspacePane = lazy(() =>
-  import('./SpatialBoardWorkspacePane').then(
-    ({ SpatialBoardWorkspacePane }) => ({
-      default: SpatialBoardWorkspacePane,
-    }),
+const LazySpatialBoardWorkspacePane = latePart(
+  () =>
+    import('./SpatialBoardWorkspacePane').then(
+      ({ SpatialBoardWorkspacePane }) => ({
+        default: SpatialBoardWorkspacePane,
+      }),
+    ),
+  inItsPlace(
+    'the Work Board',
+    <SkeletonBlock count={3} label="Loading Work Board" />,
   ),
 );
 
 // Basis is a task-local disclosure pane. Keep its Surface viewer and SDK
 // dependencies out of every workspace host that merely enumerates built-ins.
-const LazyBasisWorkspacePane = lazy(() =>
-  import('./BasisWorkspacePane').then(({ BasisWorkspacePane }) => ({
-    default: BasisWorkspacePane,
-  })),
+const LazyBasisWorkspacePane = latePart(
+  () =>
+    import('./BasisWorkspacePane').then(({ BasisWorkspacePane }) => ({
+      default: BasisWorkspacePane,
+    })),
+  inItsPlace('Basis'),
 );
 
 // Epic #2323 S3. Lazy for two reasons: the preview (and the in-process
 // draft loader behind it) is its own chunk that a host which never opens it
 // should not download, and nothing about a draft may load before its pane is
 // actually opened.
-const LazyPluginDraftPreviewPane = lazy(() =>
-  import('./PluginDraftPreviewPane').then(({ PluginDraftPreviewPane }) => ({
-    default: PluginDraftPreviewPane,
-  })),
+const LazyPluginDraftPreviewPane = latePart(
+  () =>
+    import('./PluginDraftPreviewPane').then(({ PluginDraftPreviewPane }) => ({
+      default: PluginDraftPreviewPane,
+    })),
+  inItsPlace(
+    'the plugin preview',
+    <SkeletonBlock count={3} label="Loading Plugin preview" />,
+  ),
 );
 
 function PluginDraftWorkspacePaneEntry({
@@ -1025,21 +1148,11 @@ function PluginDraftWorkspacePaneEntry({
         identity={{ state: 'pane-instance-invalid' }}
       />
     );
-  return (
-    <Suspense
-      fallback={<SkeletonBlock count={3} label="Loading Plugin preview" />}
-    >
-      <LazyPluginDraftPreviewPane projectSlug={identity.project.slug} />
-    </Suspense>
-  );
+  return <LazyPluginDraftPreviewPane projectSlug={identity.project.slug} />;
 }
 
 function BasisWorkspacePaneEntry(props: BuiltinWorkspacePaneProps) {
-  return (
-    <Suspense fallback={<SkeletonBlock count={3} label="Loading Basis" />}>
-      <LazyBasisWorkspacePane {...props} />
-    </Suspense>
-  );
+  return <LazyBasisWorkspacePane {...props} />;
 }
 
 function SpatialBoardWorkspacePaneEntry(props: BuiltinWorkspacePaneProps) {
@@ -1050,11 +1163,7 @@ function SpatialBoardWorkspacePaneEntry(props: BuiltinWorkspacePaneProps) {
         description="This pane isn’t set up as the Work Board."
       />
     );
-  return (
-    <Suspense fallback={<SkeletonBlock count={3} label="Loading Work Board" />}>
-      <LazySpatialBoardWorkspacePane {...props} />
-    </Suspense>
-  );
+  return <LazySpatialBoardWorkspacePane {...props} />;
 }
 
 // Home binds no Project, so it never consults `useWorkspacePaneBoundIdentity`
@@ -1063,11 +1172,7 @@ function SpatialBoardWorkspacePaneEntry(props: BuiltinWorkspacePaneProps) {
 // is: Home is the root route's own chunk, and a Project host that never
 // mounts Home should not download it to have it in the table.
 function HomeWorkspacePaneEntry(props: BuiltinWorkspacePaneProps) {
-  return (
-    <Suspense fallback={<SkeletonBlock count={3} label="Loading Home" />}>
-      <LazyHomeWorkspacePane {...props} />
-    </Suspense>
-  );
+  return <LazyHomeWorkspacePane {...props} />;
 }
 
 // The Console Board (archive#4142): the component lives in
@@ -1078,17 +1183,18 @@ function HomeWorkspacePaneEntry(props: BuiltinWorkspacePaneProps) {
 // chunk (Console Kit's BoardView and board.css ride in it), and a host
 // that never mounts it should not download it to have it in the table.
 function BoardWorkspacePaneEntry(props: BuiltinWorkspacePaneProps) {
-  return (
-    <Suspense fallback={<SkeletonBlock count={3} label="Loading the Board" />}>
-      <LazyBoardWorkspacePane {...props} />
-    </Suspense>
-  );
+  return <LazyBoardWorkspacePane {...props} />;
 }
 
-const LazyTerminalSessionPane = lazy(() =>
-  import('./TerminalSessionPane').then((m) => ({
-    default: m.TerminalSessionPane,
-  })),
+const LazyTerminalSessionPane = latePart(
+  () =>
+    import('./TerminalSessionPane').then((m) => ({
+      default: m.TerminalSessionPane,
+    })),
+  inItsPlace(
+    'the terminal',
+    <SkeletonBlock count={3} label="Loading terminal" />,
+  ),
 );
 function TerminalSessionWorkspacePaneEntry({
   instance,
@@ -1099,11 +1205,7 @@ function TerminalSessionWorkspacePaneEntry({
         identity={{ state: 'pane-instance-invalid' }}
       />
     );
-  return (
-    <Suspense fallback={<SkeletonBlock count={3} label="Loading terminal" />}>
-      <LazyTerminalSessionPane instance={instance} />
-    </Suspense>
-  );
+  return <LazyTerminalSessionPane instance={instance} />;
 }
 
 const builtinWorkspacePaneRegistry: Record<
@@ -1123,9 +1225,7 @@ const builtinWorkspacePaneRegistry: Record<
   [WORKSPACE_BROWSER_PREVIEW_PANE_RENDERER_NAME]: BrowserPreviewWorkspacePane,
   [WORKSPACE_FILE_PREVIEW_PANE_RENDERER_NAME]: FilePreviewWorkspacePane,
   [VISUAL_REPLY_PANE_RENDERER]: (props) => (
-    <Suspense fallback={<SkeletonBlock label="Loading visual reply" />}>
-      <VisualReplyPane instance={props.instance} />
-    </Suspense>
+    <VisualReplyPane instance={props.instance} />
   ),
   [WORKSPACE_PLUGIN_DRAFT_PANE_RENDERER_NAME]: PluginDraftWorkspacePaneEntry,
   [WORKSPACE_PULL_REQUEST_PANE_RENDERER_NAME]: PullRequestWorkspacePane,

@@ -125,7 +125,9 @@ A repeated approved routine is tied to its review decision. The
 [skill editor](../../../src-ui/src/views/settings/MemorySkillDraft.tsx)
 checks eligibility again before exporting the local file.
 [`ChatMemoryPolicy`](../../../src-server/knowledge-store/chat-memory-policy.ts)
-binds settings to owner and conversation across engine changes. A restricted
+binds settings to owner and conversation across engine changes. When older
+devices of the same owner saved different choices, the strictest applies
+(Temporary, then Read-only, then Normal). A restricted
 first send saves its choice before dispatch. Attributed proposals require
 Normal mode for every source session. A Task room binding overrides the
 private choice and restricts registered sources to the recorded Project.
@@ -133,9 +135,12 @@ private choice and restricts registered sources to the recorded Project.
 The registry and adapter reject paths
 that alias another author-private root, with authorization and path identity
 rechecked at response delivery. Corpus receives Station's coordination lock and
-home-identity check; ordinary access does not enable purge. Pending proposals
-are not records and do not enter the index. This does not provide distillation
-or erasure. [Memory tests](../../../src-server/knowledge-store/__tests__/memory-root.test.ts)
+home-identity check. Pending proposals are not records and do not enter the
+index. Only the owner's `deleteMemory` purges. Corpus's lasting mark on what was
+deleted is the journal: [`MemoryDeletionCleanup`](../../../src-server/knowledge-store/memory-deletion-cleanup.ts)
+reads it after a deletion, at every start and on retries, and removes the index
+rows and the words in the review records. This does not provide distillation.
+[Memory tests](../../../src-server/knowledge-store/__tests__/memory-root.test.ts)
 and [route tests](../../../src-server/routes/knowledge/__tests__/memory.routes.test.ts)
 exercise local fixtures; they do not qualify a live model provider.
 
@@ -156,7 +161,10 @@ Project ID saved at confirmation to the Session record and current Project.
 The owner’s explicit brief can include entries from multiple Projects.
 [Station chat](../../../src-server/routes/chat/chat-primary-stream.ts) and
 [external engine dispatch](../../../src-server/services/orchestration/orchestration-service.ts)
-check the current owner, preview and chat policy at invocation. For Claude Code,
+check the current owner, preview and chat policy at invocation. Station's
+[chat preparation](../../../src-server/routes/chat/chat-request-preparation.ts)
+leaves private memory, personal answers and feedback guidelines out of replies
+that others can read. For Claude Code,
 Codex and ACP, only the owner's first typed turn in a fresh local session qualifies.
 Station keeps the brief out of the authored message and replay metadata. Engines
 may keep it in their own conversation history.
@@ -218,6 +226,13 @@ is reported as unknown and replaced on its next write. The search route checks r
 access, re-reads each record, returns an excerpt only while the record's current body
 still contains it, refills withheld hits from further down the ranking (up to 1,000), and
 reports readable stale roots and withheld records beside the results.
+`removeByRecord` overwrites what it removes and answers `false` while the text can still
+be in the file; a record removed during a rebuild does not return with it.
+[`forgetChatsInIndex`](../../../src-server/knowledge-index/forget-chats.ts) does this for
+deleted chats.
+[`ChatsLeftInIndex`](../../../src-server/services/orchestration/chats-left-in-index.ts) keeps
+their ids in the event store until the index has answered, and asks again on a
+timer and at every start.
 Scoped recall excludes retired and expired records. With the preview off, an
 unchanged retired record can still appear in indexed results.
 

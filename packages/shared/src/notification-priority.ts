@@ -30,7 +30,11 @@
  * not move any existing category's rank or TTL.
  */
 export type NotificationOutcome =
-  'needs-input' | 'failed' | 'running' | 'done' | 'info';
+  | 'needs-input'
+  | 'failed'
+  | 'running'
+  | 'done'
+  | 'info';
 
 /** Higher number = more important — leads a composed push or summary. */
 export const NOTIFICATION_OUTCOME_PRIORITY: Record<
@@ -124,6 +128,8 @@ export const NOTIFICATION_TTL_MS: Record<NotificationOutcome, number> = {
 const CATEGORY_OUTCOME: Record<string, NotificationOutcome> = {
   'approval-request': 'needs-input',
   'job-failure': 'failed',
+  // A restart cut an automation off, and it has no chat to say so in.
+  'job-interrupted': 'failed',
   // station#1225: a turn that finishes/fails — see
   // `turn-completion-notifications.ts`; the delivery router decides which
   // surfaces it interrupts. These are the first categories to

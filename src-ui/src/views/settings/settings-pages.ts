@@ -33,7 +33,8 @@ export const SETTINGS_PAGES = [
   {
     id: 'privacy',
     title: 'Privacy & sharing',
-    sections: ['telemetry', 'answer-shares', 'plugin-visibility'],
+    sections: ['telemetry', 'plugin-visibility'],
+    behind: ['usage-numbers', 'answer-shares', 'own-monitoring'],
   },
   { id: 'knowledge', title: 'Your knowledge', sections: ['knowledge'] },
   {
@@ -57,11 +58,22 @@ export const SETTINGS_PAGES = [
   id: string;
   title: string;
   sections: readonly SettingsSectionId[];
+  /** One click further: reached from a row of this page, not shown on it. */
+  behind?: readonly SettingsSectionId[];
 }[];
 
 export function settingsPageForSection(section: string) {
   return SETTINGS_PAGES.find((page) =>
-    (page.sections as readonly string[]).includes(section),
+    [...page.sections, ...('behind' in page ? page.behind : [])].some(
+      (id) => id === section,
+    ),
+  );
+}
+
+/** The page a section is one click behind, for its way back. */
+export function settingsPageBehind(section: string) {
+  return SETTINGS_PAGES.find(
+    (page) => 'behind' in page && page.behind.some((id) => id === section),
   );
 }
 

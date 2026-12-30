@@ -14,7 +14,11 @@ export type ModelInventoryConnectionKind = 'model' | 'agent';
 export type ModelInventoryLocality = 'local' | 'remote' | 'unknown';
 export type ModelInventoryAvailability = 'available' | 'stale';
 export type ModelInventoryFreshness =
-  'live' | 'cached' | 'configured' | 'built-in' | 'stale-snapshot';
+  | 'live'
+  | 'cached'
+  | 'configured'
+  | 'built-in'
+  | 'stale-snapshot';
 
 export interface ModelInventoryExecutionIdentity {
   runtime: ModelInventoryComponentIdentity;
@@ -64,7 +68,10 @@ export interface CanonicalModelIdentityReference {
  * alone -- review round on #1208.
  */
 export type ModelRouteFamily =
-  'anthropic' | 'bedrock' | 'claude' | 'openrouter';
+  | 'anthropic'
+  | 'bedrock'
+  | 'claude'
+  | 'openrouter';
 
 export interface CuratedModelRoute {
   family: ModelRouteFamily;

@@ -56,7 +56,8 @@ interface ActiveSubscription {
 }
 
 type PluginOperationalEventSubscriptionReconcileOutcome =
-  { kind: 'applied'; active: number } | { kind: 'unavailable' };
+  | { kind: 'applied'; active: number }
+  | { kind: 'unavailable' };
 
 export interface PluginOperationalEventSubscriptionService {
   start(): Promise<PluginOperationalEventSubscriptionReconcileOutcome>;

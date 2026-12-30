@@ -62,7 +62,11 @@ function world(options: { examineMax?: number; dir?: string } = {}) {
     } as never);
   };
   type End =
-    'completed' | 'cancelled' | 'aborted' | 'failed' | 'retriable-failed';
+    | 'completed'
+    | 'cancelled'
+    | 'aborted'
+    | 'failed'
+    | 'retriable-failed';
   const begin = (threadId: string, n: number) =>
     store.appendEvent({
       threadId,

@@ -61,7 +61,10 @@ export const WORKSPACE_BROWSER_PREVIEW_PANE_DESCRIPTOR =
   parsedWorkspaceBrowserPreviewPaneDescriptor;
 
 export type WorkspaceBrowserPreviewStatus =
-  'external-action-ready' | 'loading' | 'rendering-unverified' | 'unavailable';
+  | 'external-action-ready'
+  | 'loading'
+  | 'rendering-unverified'
+  | 'unavailable';
 
 /**
  * The `1.0` Browser Preview state's history field: always `unavailable`,
@@ -73,7 +76,9 @@ export type WorkspaceBrowserPreviewStatus =
 export type WorkspaceBrowserPreviewHistoryCapability = 'unavailable';
 
 export type WorkspaceBrowserPreviewViewportPreference =
-  'desktop' | 'mobile' | 'responsive';
+  | 'desktop'
+  | 'mobile'
+  | 'responsive';
 
 /**
  * Exact identities supplied by a later owning workspace binding. These are

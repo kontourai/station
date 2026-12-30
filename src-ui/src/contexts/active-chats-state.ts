@@ -200,7 +200,10 @@ export type ChatContentPart = {
     | 'auto-approved'
     | 'user-approved'
     | 'user-denied'
-    | 'policy-denied';
+    | 'policy-denied'
+    | 'expired';
+  /** See `MessagePart.approvalDecidedBy`. */
+  approvalDecidedBy?: string;
   activityAt?: string;
   /** See `MessagePart.startedAt`. */
   startedAt?: string;
@@ -229,6 +232,8 @@ export type ChatMessage = {
   timestamp?: number;
   /** See `ChatMessage.steerInterruptedRun` in types.ts. */
   steerInterruptedRun?: boolean;
+  /** See `ChatMessage.fullAccessRefused` in types.ts. */
+  fullAccessRefused?: import('@kontourai/station-contracts/runtime-events').FullAccessRefusal;
   steer?: true;
   /** See `ChatMessage.stationCheckBack` in types.ts. */
   stationCheckBack?: boolean;
@@ -301,8 +306,6 @@ export interface BackgroundTaskNotice {
  *   turn finishes"). It goes once no turn is in flight.
  * - `turn-started`: waits for the turn to start. It goes once the open turn
  *   is known, or once no turn is in flight.
- * - `retry-settled`: the queued-retry notice. The outbox projection removes it
- *   once nothing waits to be sent (`outboundQueueProjection.ts`).
  * - `dismissed`: a failure the person must be able to read and act on, or a
  *   fact that stays true. Only dismissal (or opening another conversation)
  *   ends it; a send failure still loses its Retry after a later send.
@@ -311,7 +314,10 @@ export interface BackgroundTaskNotice {
  * table in docs/design/chat-composer.md (Ephemeral notices) lists each kind.
  */
 export type EphemeralEnd =
-  'next-send' | 'turn-idle' | 'turn-started' | 'retry-settled' | 'dismissed';
+  | 'next-send'
+  | 'turn-idle'
+  | 'turn-started'
+  | 'dismissed';
 
 export type EphemeralMessage = ChatMessage & {
   /** What ends this notice; see {@link EphemeralEnd}. */
@@ -319,9 +325,9 @@ export type EphemeralMessage = ChatMessage & {
   action?: {
     label: string;
     handler: () => void;
-    /** Ask first with the shared unconfirmed-message discard. */
-    confirm?: 'unconfirmed-discard';
   };
+  /** A lesser way on, drawn after `action`. */
+  secondAction?: { label: string; handler: () => void };
   terminalSession?: boolean;
   /** #1796: rendered by `FullAccessRefusalCard`, never as Markdown. */
   fullAccessRefusal?: FullAccessRefusalNotice;
@@ -337,12 +343,6 @@ export type EphemeralMessage = ChatMessage & {
    */
   sendFailure?: boolean;
   deliveryNotice?: import('../utils/messageDeliveryState').ConversationDeliveryNotice;
-  /**
-   * This notice says a send was queued to be retried by itself and carries the
-   * one way to discard it. A short dock hides the transcript, so the composer
-   * repeats it (with that action) while the chat is still queued.
-   */
-  queuedRetry?: boolean;
   id?: string;
   timestamp?: number;
   /** archive#1292: the one flag every ephemeral-notice reader checks. Always
@@ -504,6 +504,7 @@ export type ChatUIState = {
     createdAt: number;
     status: 'pending' | 'invoking' | 'accepted' | 'failed' | 'may-have-started';
     lastError?: string;
+    refusalCode?: import('@kontourai/station-contracts/model-provider-ambiguous').RelayPreEffectRefusalCode;
     /** Preserved by the durable queue projection for pre-send merge undo. */
     mergedTurns?: Array<{ content: string }>;
     /** Station's newest delivery-lookup answer for this row's key. */
@@ -567,6 +568,8 @@ export type ChatUIState = {
    * pending state with nothing pending behind it.
    */
   stopPending?: boolean;
+  /** The reply Stop belongs to, until the transcript catches up. Never persisted. */
+  stoppingTurnId?: string;
   /**
    * review: the per-turn idempotency key of a dispatch that has
    * been sent but whose `turn.started` has not arrived yet. Stop sends it with
@@ -797,6 +800,12 @@ export type ChatUIState = {
   orchestrationHistoryRevision?: number;
   messages?: ChatMessage[];
   ephemeralMessages?: EphemeralMessage[];
+  /**
+   * Why the command in the box was not sent, shown on the box while it still
+   * holds that line. One at a time; each press on Send replaces it. Not
+   * persisted.
+   */
+  commandNotice?: { line: string; text: string; attempt: number };
   toolCalls?: ToolCallState[];
   streamingMessage?: StreamingMessage;
   model?: string;
@@ -1556,7 +1565,10 @@ export function activeChatHasWork(chat: {
   conversationId?: string;
   unsentMessages?: unknown[];
   messages?: unknown[];
+  replay?: unknown;
 }): boolean {
+  // A replay plays back a chat that is listed itself; nobody put anything in.
+  if (chat.replay) return false;
   return isDurableActiveChat(chat) || Boolean(chat.messages?.length);
 }
 
@@ -1692,10 +1704,10 @@ export function serializeActiveChats(
  * user believes their text is safe. Bounded oldest-first, with the drop
  * reported (see `boundQueuedMessages`); a ceiling that discards without
  * saying so would be exactly the kind of silent loss this lane exists to
- * remove.
+ * remove. Five messages of the greatest length fit.
  */
 export const QUEUED_MESSAGES_MAX_COUNT = 50;
-export const QUEUED_MESSAGES_MAX_BYTES = 64 * 1024;
+export const QUEUED_MESSAGES_MAX_BYTES = 2_000_000;
 
 /**
  * Applies those ceilings, dropping from the FRONT (the oldest, next-to-drain
@@ -1792,6 +1804,12 @@ export function mergeChatUpdates(
     ...(nextUpdates.orchestrationTurnOpen === false
       ? { openTurnStartedAt: undefined }
       : {}),
+    // It answers one line: gone once something else is written there.
+    ...(nextUpdates.input &&
+    current.commandNotice &&
+    nextUpdates.input.trim() !== current.commandNotice.line
+      ? { commandNotice: undefined }
+      : {}),
   };
   // #2309: a chat's activity record never regresses. Every writer (the
   // store's carrier seam, an open-resolution patch, a snapshot) passes
@@ -1835,6 +1853,18 @@ export function mergeChatUpdates(
     chat.sendAwaitingTurnStart = undefined;
   }
   if (!chat.sendAwaitingTurnStart) chat.sendAwaitingPriorTurnId = undefined;
+  // Only the stopped reply may wait for its final row. A new send or a
+  // different execution takes the status line immediately.
+  if (chat.stoppingTurnId) {
+    const turnId = chat.conversationActivity ? openTurnId : chat.openTurnId;
+    if (
+      chat.conversationId !== current.conversationId ||
+      chat.currentSessionId !== current.currentSessionId ||
+      chat.sendAwaitingTurnStart ||
+      (turnId && turnId !== chat.stoppingTurnId)
+    )
+      chat.stoppingTurnId = undefined;
+  }
   // A settled Stop names one turn; once the record shows a different open
   // turn (or none), the note has done its job.
   if (
@@ -2161,12 +2191,10 @@ export function createEphemeralMessageState(
     action?: {
       label: string;
       handler: () => void;
-      /** Ask first with the shared unconfirmed-message discard. */
-      confirm?: 'unconfirmed-discard';
     };
+    secondAction?: { label: string; handler: () => void };
     sendFailure?: boolean;
     deliveryNotice?: import('../utils/messageDeliveryState').ConversationDeliveryNotice;
-    queuedRetry?: boolean;
     childWorkKey?: string;
     extensionStatus?: 'compaction' | 'clear';
     backgroundTaskNotice?: BackgroundTaskNotice;

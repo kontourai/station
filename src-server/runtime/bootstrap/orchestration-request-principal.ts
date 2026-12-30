@@ -1,13 +1,27 @@
 /**
- * The canonical orchestration request-principal resolver, extracted verbatim
- * from `runtime-routes.ts` so the routes module AND the authority
- * observation (#481 groundwork) resolve through the ONE composition — never
- * a parallel identity derivation. Behavior is unchanged: precedence is
- * WhoIs ingress identity, then the verified operator authority fact, then a
- * device person binding / device session identity; the deployment-account
- * principal (when the request carries a valid account credential) wins over
- * the personal fallbacks exactly as before. A resolution failure throws
- * `PrincipalUnresolvedError` — never a default identity.
+ * The canonical orchestration request-principal resolver, extracted from
+ * `runtime-routes.ts` so the routes module AND the authority observation
+ * (#481 groundwork) resolve through the ONE composition — never a parallel
+ * identity derivation.
+ *
+ * Authority model v2 (RD-1, RD-2, RD-10): a transport only carries a proof,
+ * and the proof names a principal.
+ *
+ * - A delegation credential is the remote Station that holds it
+ *   (`station:<id>`), whatever else the request carries.
+ * - The operator credential, home possession, and a device bound to the
+ *   operator (owner standing, or any device approved as "This is my device")
+ *   are the operator. A Tailscale WhoIs identity on the same request is only
+ *   a proof, and never re-identifies the operator's own position.
+ * - A device bound to a person is that person; a WhoIs identity that names
+ *   someone else refuses the request.
+ * - A WhoIs identity with no device or operator proof is that person.
+ *
+ * There is no anonymous device principal on a personal Station. The
+ * deployment-account principal (when the request carries a valid account
+ * credential) wins over the personal fallbacks exactly as before. A
+ * resolution failure throws `PrincipalUnresolvedError`, never a default
+ * identity.
  */
 
 import type {
@@ -24,7 +38,11 @@ import {
   hasOwnerDeviceStanding,
 } from '../../security/runtime-request-security.js';
 import { stationControlRequestAuthority } from '../../security/station-control-request-authority.js';
-import { principalForDeviceBinding } from '../../services/access/device-binding-principal.js';
+import {
+  type DeviceBoundPrincipal,
+  deviceBoundPrincipal,
+  principalForDeviceBinding,
+} from '../../services/access/device-binding-principal.js';
 import {
   type DeploymentAuthenticationService,
   deploymentAccountPrincipal,
@@ -34,14 +52,17 @@ import {
   DEVICE_IDENTITY_PROVIDER,
   identifyIngress,
 } from '../../services/identity/identity-source.js';
+import { remoteStationPrincipal } from '../../services/identity/principal-kinds.js';
 import {
   PrincipalUnresolvedError,
   principalForRecordedSessionOwner,
   resolvePrincipal as resolveStationPrincipal,
 } from '../../services/identity/principal-resolver.js';
+import type { DevicePairingService } from '../../services/ssh/device-pairing-service.js';
 import type { EnvironmentSecurityService } from '../../services/ssh/environment-security-service.js';
 import { memoizePerRequest } from '../../utils/memoize-per-request.js';
 import { tenantExecutionContextForRequest } from './runtime-tenant-context.js';
+import { stationForRequest } from './station-connection-gate.js';
 
 function isAccountDeviceBinding(
   binding: DevicePrincipalBinding,
@@ -63,42 +84,44 @@ function deviceIdentity(
 /**
  * The principal a request authenticated by this paired device's own
  * credential resolves to through the resolver below, when that request
- * carries no ingress (WhoIs) identity and no deployment-account session: the
- * device's person binding when it is a tailnet binding; else the operator
- * when the credential was minted with home-possession (`locality`, the
- * desktop app's local grant and the local browser UI's bootstrap — the
- * resolver reads the same stamp from the request); otherwise the device
- * itself. Background work acting for a device (the agent-activity publisher
- * reading what that phone may see, notification focus and audience) uses
- * this so it reads exactly what the device's own requests read, never a
- * process-wide identity. `locality` is required so no caller can forget it
- * (`DevicePairingService.deviceLocality`).
+ * carries no deployment-account session: the operator when the credential
+ * was minted with home-possession (`locality`, the desktop app's local grant
+ * and the local browser UI's bootstrap); otherwise whoever the device is
+ * bound to (RD-2, {@link deviceBoundPrincipal}): its person, the remote
+ * Station of a delegation credential, or the operator. Background work
+ * acting for a device (the agent-activity publisher reading what that phone
+ * may see, notification focus and audience) uses this so it reads exactly
+ * what the device's own requests read, never a process-wide identity.
+ * `locality` is required so no caller can forget it
+ * (`DevicePairingService.deviceLocality`). Personal Stations only.
  */
 export function pairedDevicePrincipal(
-  device: Pick<PairedDevice, 'id' | 'name' | 'principalBinding'>,
+  device: Pick<
+    PairedDevice,
+    'id' | 'name' | 'kind' | 'principalBinding' | 'ownerConfirmation'
+  >,
   locality: 'home-possession' | undefined,
   /** Owner standing (`DevicePairingService.deviceHasOwnerStanding`). */
   ownerDevice = false,
+  /** RD-10: its calls named it another Station (`isNamedAsStation`). */
+  namedAsStation = false,
 ): PrincipalRef {
-  const binding = device.principalBinding;
-  const operatorAuthority =
+  if (namedAsStation) return remoteStationPrincipal(device);
+  const bound: DeviceBoundPrincipal = deviceBoundPrincipal(device);
+  if (bound.kind === 'remote-station') return bound.principal;
+  if (
+    (bound.kind === 'person' || bound.kind === 'unconfirmed') &&
+    locality !== 'home-possession'
+  )
+    return bound.principal;
+  return resolveStationPrincipal(
+    null,
+    'personal',
     locality === 'home-possession'
       ? { locality }
-      : ownerDevice && !binding
-        ? ({ ownerDevice: true } as const)
-        : undefined;
-  return resolveStationPrincipal(
-    binding && !('kind' in binding)
-      ? {
-          provider: binding.provider,
-          subject: binding.subject,
-          displayName: binding.subject,
-        }
-      : operatorAuthority
-        ? null
-        : deviceIdentity(device),
-    'personal',
-    operatorAuthority,
+      : ownerDevice
+        ? { ownerDevice: true }
+        : { operatorBoundDevice: true },
     undefined,
     { resolveOperatorDisplay: () => getCachedUser().alias },
   );
@@ -147,10 +170,21 @@ export function credentialPrincipal(
 
 export interface OrchestrationRequestPrincipalDeps {
   accountSessionOwnsPerson?(request: Request): boolean;
+  /**
+   * RD-10: whether a call that names itself a Station may count as one
+   * (`headerMayNameStation`). Absent, a header never names a Station; a
+   * connection stored as a Station's is one without asking.
+   */
+  stationMayNameItself?(request: Request): boolean;
   environmentSecurityService: Pick<
     EnvironmentSecurityService,
     'identifyDevice'
-  >;
+  > & {
+    /** Notes a device that names itself as a Station (RD-10). */
+    readonly devicePairing?: Partial<
+      Pick<DevicePairingService, 'recordNamedAsStation'>
+    >;
+  };
   deploymentAuthentication?: Pick<
     DeploymentAuthenticationService,
     'resolvePrincipal'
@@ -182,10 +216,25 @@ export interface OrchestrationRequestPrincipalDeps {
  */
 export function createOrchestrationRequestPrincipalResolver(
   deps: OrchestrationRequestPrincipalDeps,
-): (c: {
+): (c: OrchestrationRequestPrincipalContext) => PrincipalRef {
+  return memoizePerRequest(
+    createFreshOrchestrationRequestPrincipalResolver(deps),
+  );
+}
+
+export type OrchestrationRequestPrincipalContext = {
   env: unknown;
   req: { raw: Request; header(name: string): string | undefined };
-}) => PrincipalRef {
+};
+
+/**
+ * The same resolution, asked again on every call: who the request is now,
+ * from the records as they stand. A live stream compares it with what the
+ * memoized resolver captured when it opened (`isRequestAskerUnchanged`).
+ */
+export function createFreshOrchestrationRequestPrincipalResolver(
+  deps: OrchestrationRequestPrincipalDeps,
+): (c: OrchestrationRequestPrincipalContext) => PrincipalRef {
   const { environmentSecurityService, hostedTenantRegistry } = deps;
   const deploymentAuthentication = deps.deploymentAuthentication
     ? {
@@ -204,8 +253,37 @@ export function createOrchestrationRequestPrincipalResolver(
     if (!device) return null;
     return deviceIdentity(device);
   };
-  return memoizePerRequest((c) => {
+  return (c) => {
     const runtimePrincipal = getRuntimeAuthenticatedRequestPrincipal(c.req.raw);
+    // RD-10: another Station's call is that Station, never a person: a
+    // delegation connection, or a call that names itself a Station where
+    // that can only take access away (`stationForRequest`). A person who
+    // sends the header stays that person.
+    const station = stationForRequest(
+      c.req.raw,
+      (credential) => environmentSecurityService.identifyDevice(credential),
+      deps.stationMayNameItself ?? (() => false),
+    );
+    if (station) {
+      // A device record that names itself stays that Station for what reads
+      // the record later without a request. Best-effort bookkeeping.
+      if (station.kind !== 'delegation')
+        try {
+          environmentSecurityService.devicePairing?.recordNamedAsStation?.(
+            station.id,
+          );
+        } catch {
+          // The note only takes access away later; this request is already
+          // that Station, so a failed write changes nothing it may do.
+        }
+      try {
+        return remoteStationPrincipal(station);
+      } catch {
+        throw new PrincipalUnresolvedError(
+          'the Station connection names no valid remote Station',
+        );
+      }
+    }
     // #2893 pilot: a proven native Device request resolves to its matching
     // authenticated account principal and nothing else.
     const nativeDevice = deps.resolveNativeDevice?.(c.req.raw);
@@ -259,9 +337,48 @@ export function createOrchestrationRequestPrincipalResolver(
         });
       }
     }
+    const personal = hostedTenantRegistry === undefined;
+    const device =
+      runtimePrincipal?.authority === 'device-credential'
+        ? environmentSecurityService.identifyDevice(runtimePrincipal.credential)
+        : undefined;
+    // RD-10: a delegation credential is the remote Station that holds it,
+    // never a person, whatever ingress identity rode along with it (also
+    // decided above, by `stationForRequest`).
+    if (device?.kind === 'delegation') {
+      try {
+        return remoteStationPrincipal(device);
+      } catch {
+        throw new PrincipalUnresolvedError(
+          'the delegation credential names no valid remote Station',
+        );
+      }
+    }
+    const binding = device?.principalBinding;
+    // RD-2 migration: an unbound device the operator has not confirmed on a
+    // Station with another person acts as itself, never the operator, and a
+    // tailnet login riding along does not make it that person either.
+    const unconfirmedDevice =
+      personal &&
+      device?.ownerConfirmation === 'unconfirmed' &&
+      binding === undefined &&
+      runtimePrincipal?.locality !== 'home-possession';
     const ownerDevice =
-      hostedTenantRegistry === undefined &&
+      personal &&
+      !unconfirmedDevice &&
       hasOwnerDeviceStanding(runtimePrincipal);
+    // RD-2: a device approved without a person binding is the operator's
+    // ("This is my device"), narrowed by its pairing scope. Owner standing is
+    // the same binding with a host shell, and keeps its own fact. The
+    // operator's own access token reads the same: theirs, narrowed by its
+    // scope. A token always names its owner, so one without a person is that.
+    const operatorBoundDevice =
+      personal &&
+      !ownerDevice &&
+      device != null &&
+      device.kind === 'device' &&
+      binding === undefined &&
+      !unconfirmedDevice;
     const operatorAuthority =
       runtimePrincipal?.locality === 'home-possession'
         ? { locality: runtimePrincipal.locality }
@@ -269,19 +386,21 @@ export function createOrchestrationRequestPrincipalResolver(
           ? ({ verifiedOperatorCredential: true } as const)
           : ownerDevice
             ? ({ ownerDevice: true } as const)
-            : undefined;
-    // An owner device is the owner's own position: a tailnet login seen on
-    // the way in does not re-identify it as someone else. A device tied to a
-    // person never holds owner standing, so its binding checks below apply.
+            : operatorBoundDevice
+              ? ({ operatorBoundDevice: true } as const)
+              : undefined;
+    // The operator's own position (their credential, home possession, or a
+    // device bound to them) is the operator: a tailnet login seen on the way
+    // in is only a proof and does not re-identify it as someone else. A
+    // device tied to a person keeps the binding checks below.
+    // Personal Stations only: a hosted Station has no operator, so there the
+    // verified person seen on the way in is still who the request is.
     const ingressIdentity =
-      deps.accountSessionOwnsPerson?.(c.req.raw) || ownerDevice
+      deps.accountSessionOwnsPerson?.(c.req.raw) ||
+      unconfirmedDevice ||
+      (personal && operatorAuthority !== undefined && binding === undefined)
         ? null
         : identifyIngress(c);
-    const device =
-      runtimePrincipal?.authority === 'device-credential'
-        ? environmentSecurityService.identifyDevice(runtimePrincipal.credential)
-        : undefined;
-    const binding = device?.principalBinding;
     if (
       binding &&
       (hostedTenantRegistry !== undefined ||
@@ -304,10 +423,22 @@ export function createOrchestrationRequestPrincipalResolver(
             ingressIdentity.subject,
           )
         : undefined;
-    const account = deploymentAuthentication?.resolvePrincipal(
-      c.req.raw,
-      verifiedPerson ? [verifiedPerson] : [],
-    );
+    // The operator's own proof (their credential, an operator session, home
+    // possession) is the operator, whatever account sign-in rides along; a
+    // device signed in to an account is that account's person.
+    const operatorProof =
+      personal &&
+      runtimePrincipal !== undefined &&
+      runtimePrincipal.kind !== 'internal' &&
+      (runtimePrincipal.authority === 'operator-credential' ||
+        runtimePrincipal.authority === 'operator-session' ||
+        runtimePrincipal.locality === 'home-possession');
+    const account = operatorProof
+      ? undefined
+      : deploymentAuthentication?.resolvePrincipal(
+          c.req.raw,
+          verifiedPerson ? [verifiedPerson] : [],
+        );
     if (account) return account;
     // #3586: a personal access token tied to an account acts as that
     // account without a session; the pairing service resolved it only
@@ -320,6 +451,13 @@ export function createOrchestrationRequestPrincipalResolver(
         deps.currentRelationshipAccountDevice?.(c.req.raw, binding) === true)
     )
       return verifiedPerson;
+    // RD-2: on a personal Station an account-bound device with no current
+    // account is nobody; there is no anonymous device principal to fall
+    // back to.
+    if (personal && binding && isAccountDeviceBinding(binding))
+      throw new PrincipalUnresolvedError(
+        'the account-bound device has no current account',
+      );
     return resolveStationPrincipal(
       (binding && !('kind' in binding)
         ? {
@@ -334,5 +472,5 @@ export function createOrchestrationRequestPrincipalResolver(
       tenantExecutionContextForRequest(c.req.raw),
       { resolveOperatorDisplay: () => getCachedUser().alias },
     );
-  });
+  };
 }

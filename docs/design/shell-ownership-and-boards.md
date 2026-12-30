@@ -34,7 +34,7 @@
 > **Amended for the first release.** The
 > [first-release navigation design](first-release-navigation.md) replaces D3's
 > panel with a quiet sidebar, which is now the only sidebar: New chat, then
-> Home and Automations above Projects, an Apps section with one row per Layout
+> Home, Chats and Automations above Projects, an Apps section with one row per Layout
 > you own and Discover last, and labelled Customize and Settings rows pinned to
 > the bottom, and any Customize item a person pins as a row of their own under
 > Automations. The `quiet-sidebar` Feature Preview and the panel it replaced
@@ -176,22 +176,24 @@ listed channel. Opening one navigates to the room's address.
 Clicking a collapsed project opens a popup with its Layouts followed by
 **Open project**. Layout and Board-availability reads are enabled only for visible
 expanded views or an explicitly opened rail popup. Failed Layout reads show
-Retry rather than treating cached data as current. The Projects list itself
-follows the same rule: a failed first read is one compact row with Retry (none
-after a refusal retrying cannot change), a failed refresh keeps the held rows
-under a quiet note with Refresh, an offline device says **Offline** instead of
-a failure, and a confirmed empty answer says **Nothing here yet**. The rail
-shows a single mark for the failure, a Retry button only when Retry can help.
-While Station can't be reached, Projects and Apps stay quiet: the connection
-state speaks for them, and they load again when Station returns.
-Escape, focus leaving,
-outside pointer input, navigation and changing sidebar presentation dismiss
+Retry when another attempt can help. If the first Projects read fails, the
+sidebar shows one compact row and the rail shows a single mark. A failed
+refresh keeps the rows and shows their age in the heading. **Retry** and
+**Refresh** appear only when another attempt can help. The expanded list
+says **No projects yet** after a confirmed empty answer. A device awaiting
+owner confirmation shows setup instructions instead.
+
+While Station can't be reached, the Station button says **Offline**. Projects
+and Apps show the age of any saved rows, such as **As of 4:52 PM**. They show
+a shared time once and load again when Station returns.
+
+Escape, focus leaving, outside pointer input, navigation and changing sidebar presentation dismiss
 the popup. The header's sidebar control toggles the desktop rail or the
 mobile drawer. The header retains breadcrumbs, its Layout picker,
 notifications and Station controls, and ends with its region controls. The
-phone drawer follows the same places-only rule as the desktop map. Conversations
-are reached through the chat bar's **Inbox**, rather than a second recent-chat
-list in the drawer. The
+phone drawer follows the same places-only rule as the desktop map. **Chats**
+opens the Chats page or, with the Chat workspace preview off, the dock.
+The drawer has no separate list of recent chats. The
 account control moved to the footer
 ([pane workspace plan](../plans/pane-workspace.md)); the phone's `⋯` menu keeps
 a Profile row while the drawer is closed.
@@ -228,9 +230,10 @@ actions on desktop, web and mobile. Its accessible name and tooltip report
 available update details, app download progress and restart readiness, with an
 indicator when attention is needed. Notifications stay in the header.
 
-By default, open chats and drafts appear in the chat dock and its inbox.
-The [Chat workspace preview](chat-composer.md#chat-workspace-preview) lists
-chats under their projects and keeps drafts in the chat composer. The obsolete section-visibility
+With the [Chat workspace preview](chat-composer.md#chat-workspace-preview)
+off, the sidebar’s Chats row opens the chat list in a bottom dock or on a
+phone. A side dock opens without a list. With the preview on, the Chats
+page owns the list. The obsolete section-visibility
 controls are removed from Appearance. Older device settings and preference
 backups retain their stored section values for compatibility.
 
@@ -291,7 +294,7 @@ quiet sidebar (`navigation-06`, `-07`, `-10`, `-11`). It was built behind a
 - **New chat** leads the sidebar as an action, never a current row. It makes
   the dock's own New chat request and shows Chat when no dock is listening;
   its hint is the dock's New chat shortcut as bound now.
-- **Home and Automations** are the only places above Projects.
+- **Home, Chats and Automations** are the only places above Projects.
   Automations moves out of the footer because it is daily work, not setup.
 - **Apps** follows Projects with one row per Layout you own, each with its own
   icon (today's Boards are these Layouts), then **Discover**, which opens
@@ -342,12 +345,16 @@ quiet sidebar (`navigation-06`, `-07`, `-10`, `-11`). It was built behind a
   (`useCustomizeGroups`), so the dot and the page that explains it share one
   derivation.
 - The **collapsed rail** keeps every row as an icon: New chat, Home,
-  Automations, project initials, app icons, Discover, Customize with its dot,
+  Chats, Automations, project initials, app icons, Discover, Customize with its dot,
   and Settings, with Updates and the account below them. The **phone drawer**
   has the same structure, and its New chat closes the drawer before it opens
   the chat. Focus then goes to the chat's composer, or its first control,
   not back to the menu button; closing the drawer any other way still
   returns focus to the button.
+  One rule draws every icon here and in the expanded panel: one box (20px on the
+  rail, 18px beside a name), one line width and one ink, only the open page's
+  stronger. On the rail the rows have one height and one centre line, and a dot
+  sits on the box's corner (`narrow-panel.geometry.test.tsx` measures both).
 - Discover is the add path for apps. The default-off `apps-library` preview
   still offers its launcher through **Your apps** at the top of the expanded
   Apps section and in the phone drawer, not on the rail, until the Apps
@@ -405,8 +412,8 @@ from its authorized Session. The collapsed map opens the same channel list as
 an expanded Project and keeps one tab stop across its rows.
 
 Local connection and recovery facts are owned by the Station control and remain
-readable offline. Short client outcomes use toasts and local recent-message recall;
-that recall is separate from the projected attention count. App and server update
+readable offline. Short client outcomes use toasts, which are not kept once they
+leave the screen and are in no attention count. App and server update
 actions share the sidebar Updates panel while retaining separate mechanisms.
 
 Independent-review receipts and the "run independent review" action move

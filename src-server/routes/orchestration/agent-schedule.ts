@@ -66,6 +66,7 @@ import {
   stationControlRefusalBody,
   stationControlScopeRefusal,
 } from '../../tools/station-control-policy.js';
+import { callerActsForRecordedOwner } from '../../tools/station-control-shared.js';
 import type { JobProposalApproval } from '../operations/scheduler.js';
 import { addJobSchema } from '../schemas/schema-definitions/scheduler.js';
 
@@ -170,6 +171,23 @@ export interface AgentSchedulePerson {
   mayRead(conversationId: string): boolean;
   /** Whether this person may send to (and so act on) the conversation. */
   mayMutate(conversationId: string): boolean;
+  /**
+   * Whether they may cancel, decline or switch off what goes there. Absent:
+   * who may send may.
+   */
+  mayEnd?(conversationId: string): boolean;
+  /** Whether this is the owner, and a part of the chat is somebody else's. */
+  writesInSomebodyElses?(conversationId: string): boolean;
+}
+
+/** {@link AgentSchedulePerson.mayEnd}, or who may send where it is absent. */
+export function personMayEnd(
+  person: AgentSchedulePerson,
+  conversationId: string,
+): boolean {
+  return person.mayEnd
+    ? person.mayEnd(conversationId)
+    : person.mayMutate(conversationId);
 }
 
 export interface AgentScheduleRoutesDeps {
@@ -438,7 +456,7 @@ export function createAgentScheduleRoutes(deps: AgentScheduleRoutesDeps) {
     // read) is not proposable, so a person is never asked to approve a job
     // that would run an Agent this chat could not reach itself.
     if (job.data.agent) {
-      const ownerId = caller.policy.principal?.elevationEligible
+      const ownerId = callerActsForRecordedOwner(caller.policy.principal)
         ? caller.policy.principal.id
         : undefined;
       let target: StationControlResolvedDispatchTarget | undefined;
@@ -456,7 +474,7 @@ export function createAgentScheduleRoutes(deps: AgentScheduleRoutesDeps) {
     if (projectId !== undefined && deps.projectSchedulesEnabled?.() !== true)
       return proposalRefusal(c, 'job_proposal_project_unavailable', 503);
     if (projectId !== undefined) {
-      const ownerId = caller.policy.principal?.elevationEligible
+      const ownerId = callerActsForRecordedOwner(caller.policy.principal)
         ? caller.policy.principal.id
         : undefined;
       let target: StationControlResolvedDispatchTarget | undefined;
@@ -515,7 +533,7 @@ export function createAgentScheduleRoutes(deps: AgentScheduleRoutesDeps) {
   const personFor = (
     c: Context,
     conversationId: string,
-    need: 'read' | 'mutate',
+    need: 'read' | 'mutate' | 'end',
   ): AgentSchedulePerson | Response => {
     if (requestMayBeAnAgent(c.req.raw))
       return c.json(
@@ -528,7 +546,9 @@ export function createAgentScheduleRoutes(deps: AgentScheduleRoutesDeps) {
       !person ||
       !(need === 'read'
         ? person.mayRead(conversationId)
-        : person.mayMutate(conversationId))
+        : need === 'end'
+          ? personMayEnd(person, conversationId)
+          : person.mayMutate(conversationId))
     )
       return c.json({ success: false, error: 'Not found' }, 404, NO_STORE);
     return person;
@@ -630,9 +650,9 @@ export function createAgentScheduleRoutes(deps: AgentScheduleRoutesDeps) {
   });
 
   /** The conversation's wake-up a person's request names, or a 404. */
-  const personWakeUp = (c: Context) => {
+  const personWakeUp = (c: Context, need: 'mutate' | 'end') => {
     const conversationId = c.req.param('conversationId') ?? '';
-    const person = personFor(c, conversationId, 'mutate');
+    const person = personFor(c, conversationId, need);
     if (person instanceof Response) return person;
     const record = deps.store?.wakeUp(c.req.param('wakeUpId') ?? '');
     if (!record || record.conversationId !== conversationId || !deps.delivery)
@@ -642,7 +662,7 @@ export function createAgentScheduleRoutes(deps: AgentScheduleRoutesDeps) {
 
   // Cancel and Decline are the same act: the wake-up will not be sent.
   const cancelByPerson = (c: Context) => {
-    const found = personWakeUp(c);
+    const found = personWakeUp(c, 'end');
     if (found instanceof Response) return found;
     return c.json(
       {
@@ -670,7 +690,7 @@ export function createAgentScheduleRoutes(deps: AgentScheduleRoutesDeps) {
   app.post(
     '/agent-schedule/:conversationId/wake-ups/:wakeUpId/approve',
     (c) => {
-      const found = personWakeUp(c);
+      const found = personWakeUp(c, 'mutate');
       if (found instanceof Response) return found;
       const result = found.delivery.approve(
         found.record.id,
@@ -704,7 +724,7 @@ export function createAgentScheduleRoutes(deps: AgentScheduleRoutesDeps) {
     '/agent-schedule/:conversationId/job-proposals/:proposalId/decline',
     (c) => {
       const conversationId = c.req.param('conversationId');
-      const person = personFor(c, conversationId, 'mutate');
+      const person = personFor(c, conversationId, 'end');
       if (person instanceof Response) return person;
       const record = deps.store?.jobProposal(c.req.param('proposalId'));
       if (!record || record.conversationId !== conversationId)

@@ -4,7 +4,10 @@ import type {
 } from '@kontourai/station-contracts/project-membership';
 
 type Fix =
-  'sharing-settings' | 'project-people' | 'retry' | { signInUrl: string };
+  | 'sharing-settings'
+  | 'project-people'
+  | 'retry'
+  | { signInUrl: string };
 type Availability =
   | { kind: 'hidden' | 'enabled' }
   | { kind: 'disabled'; reason: string; fix?: Fix };

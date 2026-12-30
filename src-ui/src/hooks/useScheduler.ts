@@ -40,6 +40,7 @@ export {
   useSchedulerProviders,
   useSchedulerStats,
   useSchedulerStatus,
+  useTakeOverJob,
   useToggleJob,
 } from '@kontourai/station-sdk';
 
@@ -69,6 +70,8 @@ export function getSchedulerEventInvalidationKeys(
     case 'job.completed':
     case 'job.failed':
     case 'job.retrying':
+    case 'job.skipped':
+    case 'job.interrupted':
       return [['scheduler'], ['runs']];
     default:
       return [['scheduler']];
@@ -188,6 +191,7 @@ export function useSchedulerEvents(enabled = true) {
                   variant: 'primary',
                 },
               ],
+              'success',
             );
             invalidateSchedulerEventQueries(qc, evt.event);
           } else if (evt.event === 'job.failed') {
@@ -210,6 +214,7 @@ export function useSchedulerEvents(enabled = true) {
                     variant: 'secondary',
                   },
                 ],
+                'error',
               );
             }
             recentErrorRef.current.delete(evt.job);
@@ -221,6 +226,13 @@ export function useSchedulerEvents(enabled = true) {
               runningRef.current.delete(evt.job);
               clearRunTimeout(evt.job);
             }
+            invalidateSchedulerEventQueries(qc, evt.event);
+          } else if (
+            evt.event === 'job.skipped' ||
+            evt.event === 'job.interrupted'
+          ) {
+            runningRef.current.delete(evt.job);
+            clearRunTimeout(evt.job);
             invalidateSchedulerEventQueries(qc, evt.event);
           } else if (evt.event === 'job.missed') {
             missedRef.current.set(evt.job, evt.missedCount ?? 1);

@@ -95,7 +95,6 @@ export function useChatDockState({
     [chatFontSize, setDeviceSetting],
   );
 
-  const [showChatSettings, setShowChatSettings] = useState(false);
   const [showNewChatModal, setShowNewChatModal] = useState(false);
   const [showSessionPicker, setShowSessionPicker] = useState(false);
 
@@ -166,8 +165,6 @@ export function useChatDockState({
   return {
     chatFontSize,
     setChatFontSize,
-    showChatSettings,
-    setShowChatSettings,
     showNewChatModal,
     setShowNewChatModal,
     showSessionPicker,

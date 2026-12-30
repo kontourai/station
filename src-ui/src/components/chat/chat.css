@@ -211,7 +211,7 @@
   height: var(--st-icon);
 }
 
-/* The notice's one action: the shared small button, under the words, at a
+/* A notice's actions: the shared small button, under the words, at a
    finger's height where the pointer is one. Two classes, so the shared
    button's own height cannot undo the floor in either stylesheet order. */
 .ephemeral-message .ephemeral-message__action {
@@ -775,6 +775,28 @@ button.tool-call__line:hover {
   padding-inline-end: 32px;
   color: var(--k-text-muted);
   font-size: var(--k-text-sm);
+}
+
+/* Station's own note under the message it is about: a quiet notice, so it is
+   neither read as the sender's words nor lost on the chat's picture. */
+.message-noted > .message-row {
+  margin-bottom: var(--k-space-1);
+}
+
+.message__full-access-note {
+  width: fit-content;
+  max-width: var(--st-narrow-width, min(70%, 60ch));
+  margin: 0 0 16px auto;
+  padding: var(--k-space-1) var(--k-space-3);
+  border: 1px solid var(--k-line);
+  border-radius: var(--st-radius-control);
+  background: var(--k-panel);
+  color: var(--k-text-muted);
+  font-size: var(--k-text-sm);
+}
+
+.message__full-access-note--agent {
+  margin-inline: 0 auto;
 }
 
 /* A steer that stopped the running step says so inside its own bubble, on
@@ -1627,12 +1649,6 @@ button.tool-call__line:hover {
   font-variant-numeric: tabular-nums;
 }
 
-/* The queued notice's Discard confirmation: in the transcript notice a row
-   of its own under its Discard…; in the composer, its popover's content. */
-.ephemeral-message__confirm {
-  margin-top: var(--k-space-2);
-}
-
 /* The phone sheet lists a user message's actions directly. */
 /* A fieldset (a group of buttons, not a menu) without its default chrome. */
 .message-details__menu {
@@ -1751,6 +1767,20 @@ button.tool-call__line:hover {
   z-index: 1;
   flex: none;
   height: 0;
+}
+
+/* Takes no room: the notice lies over the transcript, on the box's top edge. */
+.chat-command-notice {
+  position: relative;
+  z-index: 1;
+  flex: none;
+  height: 0;
+}
+/* No transcript to lie over (a very short dock): over the box itself. */
+.chat-dock__body[data-composer-priority]
+  > .chat-command-notice
+  > .attached-notice--top {
+  inset-block: 0 auto;
 }
 
 .chat-scroll-to-bottom-host > .chat-scroll-to-bottom {

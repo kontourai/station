@@ -55,7 +55,9 @@ import {
   type Notification,
   type NotificationEnvelopeV1,
   TURN_COMPLETION_NOTIFICATION_SOURCE,
+  TURN_FILES_CHANGED_METADATA_KEY,
 } from '@kontourai/station-contracts/notification';
+import { ENGINE_SIGN_IN_REQUIRED_CODE } from '@kontourai/station-contracts/provider';
 import {
   type CanonicalRuntimeEvent,
   describeAcpTurnStopFailure,
@@ -158,6 +160,14 @@ export interface TurnCompletionNotificationOptions {
    */
   resolveProjectId?: (threadId: string) => string | undefined;
   resolveChatTitle?: (threadId: string) => string | undefined;
+  /**
+   * How many files the turn changed, stamped on the record so the Inbox can
+   * say what came of it. `undefined`: the engine did not say.
+   */
+  readTurnFilesChanged?: (
+    threadId: string,
+    turnId: string,
+  ) => number | undefined;
   /** See {@link TurnCompletionOrchestrationService.readFinishedAlertHold}. */
   readFinishedAlertHold?: (threadId: string) => readonly string[];
   /** Defaults to {@link FINISHED_ALERT_CONFIRM_MS}. */
@@ -253,8 +263,7 @@ const HOLD_RELEVANT_METHODS: ReadonlySet<string> = new Set([
 ]);
 
 /**
- * #2589: whether the agent-activity card carries this terminal, so the phone
- * alert channels can leave it to the card (`isCardAlerted`). Two facts:
+ * #2589: whether the agent-activity card shows this terminal. Two facts:
  *
  * - The session is listed: an ephemeral session is never on the card.
  * - The terminal leaves the session in a phase the card shows. The lifecycle
@@ -264,7 +273,7 @@ const HOLD_RELEVANT_METHODS: ReadonlySet<string> = new Set([
  *   (`idle`) reads Done and a `runtime.error` (`failed`) reads Failed. A
  *   test pins this against the real fold and card phase.
  *
- * Fail-soft to `false`: an unmarked notification still alerts.
+ * Fail-soft to `false`. A phone rings by the notification either way.
  */
 export function turnTerminalOnActivityCard(
   orchestrationService: Pick<
@@ -308,10 +317,12 @@ async function deliverTurnCompletionPush(input: {
   threadId: string;
   turnId: string;
   outcome: TurnOutcome;
-  failureCode?: typeof MODEL_PROVIDER_AMBIGUOUS_CODE;
+  failureCode?:
+    | typeof MODEL_PROVIDER_AMBIGUOUS_CODE
+    | typeof ENGINE_SIGN_IN_REQUIRED_CODE;
   /**
    * See {@link turnTerminalOnActivityCard}. Absent leaves the notification
-   * unmarked, so it alerts: the internal-stop redispatch failure below is
+   * unmarked: the internal-stop redispatch failure below is
    * not a terminal event the card folds.
    */
   onActivityCard?: boolean;
@@ -323,6 +334,7 @@ async function deliverTurnCompletionPush(input: {
   cutOff?: boolean;
   resolveProjectId?: (threadId: string) => string | undefined;
   resolveChatTitle?: (threadId: string) => string | undefined;
+  readTurnFilesChanged?: TurnCompletionNotificationOptions['readTurnFilesChanged'];
 }): Promise<'scheduled' | 'skipped_no_recipient' | 'skipped_external'> {
   const {
     orchestrationService,
@@ -349,6 +361,13 @@ async function deliverTurnCompletionPush(input: {
   // turn to devices whose owner cannot open it.
   if (presenceSubject === undefined) return 'skipped_no_recipient';
   const chatTitle = input.resolveChatTitle?.(threadId);
+  // Decoration only, like the Project above.
+  let filesChanged: number | undefined;
+  try {
+    filesChanged = input.readTurnFilesChanged?.(threadId, turnId);
+  } catch {
+    filesChanged = undefined;
+  }
   const chat = chatTitle ? `“${chatTitle}”` : 'the chat';
   const next = {
     done: 'see the result',
@@ -365,6 +384,7 @@ async function deliverTurnCompletionPush(input: {
   const failed = outcome === 'failed' || outcome === 'reply-failed';
   const ambiguous =
     failed && input.failureCode === MODEL_PROVIDER_AMBIGUOUS_CODE;
+  const signIn = failed && input.failureCode === ENGINE_SIGN_IN_REQUIRED_CODE;
   // System source, not `agent`: Station observed this terminal; no agent
   // sent it, and an agent source claims a verified station-control caller
   // (`assurance`) that does not exist here. It also keeps the per-agent
@@ -393,20 +413,24 @@ async function deliverTurnCompletionPush(input: {
           : 'turn-completed',
       title: ambiguous
         ? 'Your agent couldn’t start'
-        : outcome === 'failed'
-          ? 'Your agent needs attention'
-          : outcome === 'reply-failed'
-            ? "Your agent's reply failed"
-            : outcome === 'stopped'
-              ? 'Your agent stopped'
-              : cutOff
-                ? "Your agent's reply was cut off"
-                : outcome === 'replied'
-                  ? 'Your agent replied'
-                  : 'Your agent finished',
+        : signIn
+          ? 'Your agent needs a new sign-in'
+          : outcome === 'failed'
+            ? 'Your agent needs attention'
+            : outcome === 'reply-failed'
+              ? "Your agent's reply failed"
+              : outcome === 'stopped'
+                ? 'Your agent stopped'
+                : cutOff
+                  ? "Your agent's reply was cut off"
+                  : outcome === 'replied'
+                    ? 'Your agent replied'
+                    : 'Your agent finished',
       body: ambiguous
         ? MODEL_PROVIDER_AMBIGUOUS_SENTENCE
-        : `Open ${chat} to ${cutOff ? 'see where the reply stopped' : next}.`,
+        : signIn
+          ? `Its engine's sign-in has expired. Open ${chat} to sign in and go on.`
+          : `Open ${chat} to ${cutOff ? 'see where the reply stopped' : next}.`,
       priority:
         outcome === 'failed' || outcome === 'reply-failed' ? 'high' : 'normal',
       dedupeTag: `turn-completion:${threadId}:${turnId}`,
@@ -415,8 +439,11 @@ async function deliverTurnCompletionPush(input: {
         sessionKind: SESSION_KIND,
         threadId,
         turnId,
-        ...(ambiguous ? { failureCode: MODEL_PROVIDER_AMBIGUOUS_CODE } : {}),
+        ...(ambiguous || signIn ? { failureCode: input.failureCode } : {}),
         ...(chatTitle ? { chatTitle } : {}),
+        ...(filesChanged !== undefined
+          ? { [TURN_FILES_CHANGED_METADATA_KEY]: filesChanged }
+          : {}),
         ...(onActivityCard ? { [ON_ACTIVITY_CARD_METADATA_KEY]: true } : {}),
       },
     },
@@ -938,6 +965,7 @@ export function wireTurnCompletionNotifications(
         cutOff: writing.cutOff === true,
         resolveProjectId: options.resolveProjectId,
         resolveChatTitle: options.resolveChatTitle,
+        readTurnFilesChanged: options.readTurnFilesChanged,
       });
     } catch (error) {
       if (writingFinishes.get(threadId) !== writing) return;
@@ -1512,7 +1540,8 @@ export function wireTurnCompletionNotifications(
             turnId: event.turnId,
             outcome,
             ...(event.method === 'runtime.error' &&
-            event.code === MODEL_PROVIDER_AMBIGUOUS_CODE
+            (event.code === MODEL_PROVIDER_AMBIGUOUS_CODE ||
+              event.code === ENGINE_SIGN_IN_REQUIRED_CODE)
               ? { failureCode: event.code }
               : {}),
             onActivityCard: turnTerminalOnActivityCard(
@@ -1521,6 +1550,7 @@ export function wireTurnCompletionNotifications(
             ),
             resolveProjectId: options.resolveProjectId,
             resolveChatTitle: options.resolveChatTitle,
+            readTurnFilesChanged: options.readTurnFilesChanged,
           });
           turnCompletionNotificationOps.add(1, { outcome, result });
         } catch (error) {

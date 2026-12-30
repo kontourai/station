@@ -21,7 +21,7 @@ const composerControls = ({
   setup(builder) {
     const modules: Record<string, string> = {
       UnconfirmedDiscardConfirm:
-        'export const UnconfirmedDiscardConfirm=()=>null; export const useUnconfirmedDiscardDisclosure=()=>({});',
+        'export const UnconfirmedDiscardConfirm=()=>null; export const useUnconfirmedDiscard=()=>({});',
     };
     const names = [
       'ComposerIconAction',
@@ -42,6 +42,8 @@ const composerControls = ({
       );
     }
     for (const name of names) modules[name] = `export const ${name}=()=>null;`;
+    modules.ComposerIconAction +=
+      ' export const PortableDraftsTrigger=()=>null;';
     modules.ModelSelector = 'export const ModelSelectorAutocomplete=()=>null;';
     if (autopilot) {
       modules['chat-workspace-preview'] =

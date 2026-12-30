@@ -84,6 +84,11 @@
       "reason": "Shared transcript approval answering."
     },
     {
+      "file": "src-ui/src/views/task-workspace/TaskNext.tsx",
+      "requires": ["stop"],
+      "reason": "The Task page's next step shows the working agent and stops its turn through the shared control."
+    },
+    {
       "file": "src-ui/src/views/task-workspace/TaskPendingApproval.tsx",
       "requires": ["approval"],
       "reason": "The operator Task page answers requests on its current execution through the shared chat handler."
@@ -181,7 +186,7 @@
     {
       "file": "src-ui/src/components/chat-dock/ChatWorkspaceLists.tsx",
       "requires": ["inbox"],
-      "reason": "Chat workspace preview desktop list and palette adapter."
+      "reason": "Chat workspace preview chat palette adapter."
     },
     {
       "file": "src-ui/src/components/chat-dock/MobileInboxPanel.tsx",
@@ -237,6 +242,11 @@
       "file": "src-ui/src/components/conversation/RecordConversationBody.tsx",
       "requires": ["stop", "failure"],
       "reason": "Activity and imported records compose shared controls."
+    },
+    {
+      "file": "src-ui/src/pages/inbox/WorkingNow.tsx",
+      "requires": ["stop"],
+      "reason": "The Inbox lists running chats, each with the shared Stop."
     }
   ],
   "modules": [
@@ -329,8 +339,8 @@
     {
       "file": "src-ui/src/components/home/HomeStartComposer.tsx",
       "rule": "G1",
-      "symbols": ["useAgents"],
-      "reason": "Initial-draft host-shell catalog before any conversation exists."
+      "symbols": ["useAgents", "useHostRequestAuthorityScope"],
+      "reason": "Initial-draft host-shell catalog and scope before any conversation exists; a Start that waits compares that Station with the one it was pressed on and goes to no other."
     },
     {
       "file": "src-ui/src/components/modals/NewChatModal.tsx",
@@ -516,13 +526,6 @@
       "reason": "Forwarded hint restrictions, unchanged, to MessageContent and the shared domain translator. This metadata grants no operation."
     },
     {
-      "file": "src-ui/src/components/chat/TaskProposalCard.tsx",
-      "rule": "G3",
-      "symbols": ["raw failure sink"],
-      "fingerprints": ["de6f1a833cf79caea921"],
-      "reason": "Typed task-document/revision capacity refusal uses the server-owned capacity sentence; unknown failures use fixed copy."
-    },
-    {
       "file": "src-ui/src/components/conversation/ConversationBody.tsx",
       "rule": "G3",
       "symbols": ["raw failure sink"],
@@ -679,6 +682,10 @@
   ],
   "failureSurfaces": [
     {
+      "file": "src-ui/src/components/chat/TaskProposalCard.tsx",
+      "reason": "Task proposal and issue failures use the shared Station translator."
+    },
+    {
       "file": "src-ui/src/views/standing-agents/StandingAgentsView.tsx",
       "reason": "Standing Agent setup and home chat failures use the Station formatter."
     },
@@ -688,10 +695,6 @@
     },
     {
       "file": "src-ui/src/components/CoreUpdateLaunchCheck.tsx",
-      "reason": "Safe visible request failures and durable error publishers consume the shared translator."
-    },
-    {
-      "file": "src-ui/src/components/UsageTelemetryDisclosure.tsx",
       "reason": "Safe visible request failures and durable error publishers consume the shared translator."
     },
     {
@@ -923,7 +926,7 @@
       "reason": "Safe visible request failures and durable error publishers consume the shared translator."
     },
     {
-      "file": "src-ui/src/hooks/useSessionManagementMenu.ts",
+      "file": "src-ui/src/components/chat-dock/ChatRowDialogs.tsx",
       "reason": "Safe visible request failures and durable error publishers consume the shared translator."
     },
     {

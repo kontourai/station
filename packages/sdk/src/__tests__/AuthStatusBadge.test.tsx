@@ -149,3 +149,52 @@ describe('AuthStatusBadge renew dialog', () => {
     }
   });
 });
+
+describe('what the badge says', () => {
+  const show = (
+    auth: Partial<ReturnType<typeof import('../hooks/context').useAuth>>,
+    props = { expanded: true },
+  ) =>
+    render(
+      <SDKContext.Provider
+        value={{
+          apiBase: '',
+          contexts: {
+            auth: {
+              useAuth: () => ({
+                status: 'valid',
+                user: null,
+                expiresAt: null,
+                provider: 'Acme',
+                renew: async () => {},
+                isRenewing: false,
+                ...auth,
+              }),
+            },
+          },
+          hooks: {},
+        }}
+      >
+        <AuthStatusBadge {...props} />
+      </SDKContext.Provider>,
+    );
+
+  test('it waits in words, and offers to ask again only after silence', () => {
+    const checkAgain = vi.fn();
+    const checking = show({ status: 'checking', checkAgain });
+    expect(checking.container.textContent).toBe('Checking your sign-in…');
+    checking.unmount();
+    show({ status: 'no-answer', checkAgain });
+    expect(screen.getByRole('status').textContent).toBe('No answer from Acme');
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(checkAgain).toHaveBeenCalledOnce();
+  });
+
+  test.each([
+    ['valid', 'Acme · Signed in'],
+    ['expired', 'Acme · Sign-in expired'],
+    ['missing', 'Acme · Not signed in'],
+  ] as const)('%s reads "%s", with no lock', (status, words) => {
+    expect(show({ status }).container.textContent).toBe(words);
+  });
+});

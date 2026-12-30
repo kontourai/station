@@ -13,6 +13,7 @@ import { putProject } from '../../../domain/__tests__/file-storage-test-helpers.
 import { FileStorageAdapter } from '../../../domain/file-storage-adapter.js';
 import { ProjectDeletionCleanup } from '../../../services/projects/project-deletion-cleanup.js';
 import {
+  ProjectLibraryBusyError,
   ProjectLibraryPathError,
   ProjectLibraryUploads,
 } from '../../../services/projects/project-library-uploads.js';
@@ -363,6 +364,67 @@ describe('Delete', () => {
   });
 
   test.each([
+    ['usable before', undefined],
+    ['paused before', 'paused'],
+    ['archived before', 'archived'],
+  ] as const)(
+    'a Delete that fails leaves a Project %s as it was',
+    async (_, before) => {
+      let broken = true;
+      const { app, projects, lifecycle, jobs, running } = await harness({
+        duringScheduleRead: async () => {
+          if (broken) throw new Error('The schedules could not be read');
+        },
+      });
+      if (before) await lifecycle.hold('atlas', before);
+      const stored = projects.getProject('atlas').lifecycle;
+      expect(stored?.state).toBe(before);
+
+      const response = await app.request('/atlas', { method: 'DELETE' });
+      expect(response.status).toBe(400);
+      expect((await json(response)).error).toContain('schedules');
+      expect(projects.getProject('atlas').lifecycle).toEqual(stored);
+      expect(lifecycle.heldProjectIds().has('id-atlas')).toBe(
+        before !== undefined,
+      );
+      expect(jobs.size).toBe(3);
+
+      broken = false;
+      expect((await app.request('/atlas', { method: 'DELETE' })).status).toBe(
+        200,
+      );
+      expect(running.size).toBe(0);
+    },
+  );
+
+  test('a hold somebody else set meanwhile outlives a failed Delete', async () => {
+    const { app, projects, lifecycle } = await harness({
+      duringScheduleRead: async () => {
+        await lifecycle.apply('atlas', 'resume');
+        await lifecycle.hold('atlas', 'archived');
+        throw new Error('The schedules could not be read');
+      },
+    });
+    expect((await app.request('/atlas', { method: 'DELETE' })).status).toBe(
+      400,
+    );
+    expect(projects.getProject('atlas').lifecycle?.state).toBe('archived');
+  });
+
+  test('says when a failed update left a copy, without its place', async () => {
+    const { app, home } = await harness();
+    const olderCopies = async () =>
+      (await json(await app.request('/atlas/deletion-preview'))).data.keeps
+        .olderCopies;
+    const kept = join(home, 'service', 'kept-data', 'an-update');
+    await mkdir(kept, { recursive: true });
+    await writeFile(join(kept, 'record.json'), '{}');
+    expect(await olderCopies()).toBe(false);
+    await mkdir(join(kept, 'earlier'));
+    expect(await olderCopies()).toBe('somewhere');
+  });
+
+  test.each([
     ['its own checkout', 'atlas'],
     ['the checkout of another Project', 'pier'],
   ])(
@@ -551,24 +613,37 @@ describe('Delete', () => {
     expect([...jobs.keys()]).toEqual(['digest', 'report', 'elsewhere']);
   });
 
-  test('a Library folder that cannot be moved refuses Delete, and leaves no order behind', async () => {
-    const { app, home, storage, library, jobs } = await harness({
-      library: true,
-    });
-    vi.spyOn(library!, 'removeProject').mockRejectedValue(
-      new ProjectLibraryPathError('Library path changed'),
-    );
-    const response = await app.request('/atlas', { method: 'DELETE' });
-    expect(response.status).toBe(409);
-    expect((await json(response)).error).toContain('nothing was deleted');
-    expect(storage.getProject('atlas').id).toBe('id-atlas');
-    expect([...jobs.keys()]).toEqual(['digest', 'report', 'elsewhere']);
-    expect(
-      JSON.parse(
-        await readFile(join(home, 'config', 'project-deletions.json'), 'utf8'),
-      ),
-    ).toEqual([]);
-  });
+  test.each([
+    [409, new ProjectLibraryPathError('Library path changed'), 'Try again.'],
+    [
+      503,
+      new ProjectLibraryBusyError('Library folder busy'),
+      "Somebody is using this Project's files right now",
+    ],
+  ] as const)(
+    'a Library folder that cannot be moved refuses Delete, and leaves no order behind (%s)',
+    async (status, refusal, says) => {
+      const { app, home, storage, library, jobs } = await harness({
+        library: true,
+      });
+      vi.spyOn(library!, 'removeProject').mockRejectedValue(refusal);
+      const response = await app.request('/atlas', { method: 'DELETE' });
+      expect(response.status).toBe(status);
+      const { error } = await json(response);
+      expect(error).toContain('nothing was deleted');
+      expect(error).toContain(says);
+      expect(storage.getProject('atlas').id).toBe('id-atlas');
+      expect([...jobs.keys()]).toEqual(['digest', 'report', 'elsewhere']);
+      expect(
+        JSON.parse(
+          await readFile(
+            join(home, 'config', 'project-deletions.json'),
+            'utf8',
+          ),
+        ),
+      ).toEqual([]);
+    },
+  );
 
   test('a failed cleanup leaves Delete committed, and is written down for the next start', async () => {
     const { app, home, jobs } = await harness({ failedCleanup: true });
@@ -622,6 +697,7 @@ describe('Delete', () => {
         automations: null,
         agents: 0,
         checkout: false,
+        olderCopies: false,
         knowledgeLibraries: [],
       },
       guests: [],

@@ -248,7 +248,7 @@ could establish.
 | | Strands (TypeScript) | AI SDK |
 | --- | --- | --- |
 | Layer | Agent framework: owns the loop, with hooks, conversation and session managers, multi-agent graph and swarm, A2A, a Cedar policy engine and OpenTelemetry | Model access, streaming and tool calling, with a basic tool loop |
-| Loop primitives | Agent loop and hook events | `streamText` and `generateText` with `stopWhen` and `stepCountIs`, `prepareStep`, `onStepFinish`, `experimental_repairToolCall`, tool `needsApproval`, and `ToolLoopAgent` (all present in Station's installed `ai@6.0.346` type definitions) |
+| Loop primitives | Agent loop and hook events | `streamText` and `generateText` with `stopWhen` and `stepCountIs`, `prepareStep`, `onStepFinish`, `experimental_repairToolCall`, tool `needsApproval`, and `ToolLoopAgent` (all present in Station's installed `ai@6.0.354` type definitions) |
 | Providers | Native Anthropic, Bedrock, Google and OpenAI, plus the AI SDK bridge | Broad first-party providers and OpenAI-compatible endpoints |
 | UI streaming | No standard protocol | UI message stream protocol |
 | API stability | 1.x stable since 1.0.0 (2026-04-30) | Majors more often (6.0.0 on 2025-12-22, 7.0.0 on 2026-06-25) |

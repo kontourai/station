@@ -337,6 +337,21 @@ export class OperatorSessionService {
     return true;
   }
 
+  /**
+   * Somebody signed in or out on this device: whoever confirmed with a passkey
+   * there before says nothing about who holds it now.
+   */
+  endOnDevice(deviceId: string): void {
+    if (!this.deps.registry.existing()?.removeDeviceSessions(deviceId)) return;
+    this.deps.logger?.info('Operator session ended', {
+      event: 'station.operator.session_ended',
+      reason: 'account_changed',
+      device: createHmac('sha256', this.deps.epoch())
+        .update(deviceId)
+        .digest('base64url'),
+    });
+  }
+
   passkeys() {
     return this.deps.registry.existing()?.listActive() ?? [];
   }
@@ -396,12 +411,14 @@ export function isOperatorSessionLeaf(method: string, path: string): boolean {
         /^\/api\/outside-agent\/(redirect|cors)-origins\/change$/.test(
           path,
         ))) ||
-    // Changing a device's access and renaming it are the same class of
-    // change: an operator session confirms either with a passkey.
+    // An operator session confirms changes to device access and answers
+    // about the owner of a device or login with a passkey.
     (method === 'POST' &&
-      /^\/api\/pairing\/devices\/[^/]+\/(?:scope|name|machine-load)$/.test(
-        path,
-      )) ||
+      (path === '/api/pairing/logins/owner' ||
+        path === '/api/pairing/logins/remove' ||
+        /^\/api\/pairing\/devices\/[^/]+\/(?:scope|name|owner|machine-load)$/.test(
+          path,
+        ))) ||
     // Adding an allowed address asks for a passkey; removing one only narrows
     // who may call this Station, so like a denial it asks for none.
     (method === 'POST' &&
@@ -414,6 +431,7 @@ export function isOperatorSessionLeaf(method: string, path: string): boolean {
         /^\/api\/pairing\/people\/[^/]+\/tokens\/[^/]+$/.test(path) ||
         /^\/api\/pairing\/operator-passkeys\/[^/]+$/.test(path))) ||
     (method === 'PUT' && /^\/api\/pairing\/people\/[^/]+\/group$/.test(path)) ||
-    (method === 'POST' && /^\/api\/pairing\/people\/[^/]+\/tokens$/.test(path))
+    (method === 'POST' &&
+      /^\/api\/pairing\/people\/[^/]+\/tokens(?:\/[^/]+\/keep)?$/.test(path))
   );
 }

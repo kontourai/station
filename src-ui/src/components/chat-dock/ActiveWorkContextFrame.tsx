@@ -1,22 +1,14 @@
 import type { GitStatusResult } from '@kontourai/station-sdk';
-import { useContext, useRef } from 'react';
-import { usePaneRelations } from '../../contexts/PaneRelationsContext';
-import { useRegionModelOptional } from '../../contexts/RegionModelContext';
-import { UnsavedGuardOwnerContext } from '../../contexts/UnsavedGuardOwnerContext';
 import type { ChatSession, FileAttachment } from '../../types';
 import type { MarkdownLinkContextValue } from '../chat/MarkdownLinkContext';
-import {
-  dockHoldsConversation,
-  linkOpener,
-  openConversationPath,
-} from '../chat/openConversationPath';
-import { sessionRunsInProjectDirectory } from '../chat/sessionDirectory';
+import { useConversationFileOpener } from '../chat/useConversationFileOpener';
 import {
   ResponsiveDialogCloseButton,
   ResponsiveDialogSurface,
 } from '../ResponsiveDialogSurface';
 import { Empty } from '../state';
 import './ActiveWorkContextFrame.css';
+import { branchHeading, branchLabel } from '../../utils/branchLabel';
 
 export type ActiveWorkPanel = 'files' | 'context';
 
@@ -27,8 +19,6 @@ interface ActiveWorkContextFrameProps {
   gitStatus: GitStatusResult | null | undefined;
   /** The conversation whose files these are, as its transcript links open. */
   link: MarkdownLinkContextValue;
-  /** `gitStatus` was read in the session's directory, not the checkout. */
-  readsSessionDirectory: boolean;
   returnFocusTarget?: HTMLElement | null;
   onClose: () => void;
   onOpenProjectContext: () => void;
@@ -82,56 +72,17 @@ function collectAttachedContext(session: ChatSession): FileAttachment[] {
   );
 }
 
-/**
- * Opens a changed file where the conversation's own file links open, reading
- * the directory the list came from. Null when nothing here can show it.
- */
-function useChangedFileOpener(
-  link: MarkdownLinkContextValue,
-  readsSessionDirectory: boolean,
-): ((path: string) => void) | null {
-  const model = useRegionModelOptional();
-  const relations = usePaneRelations();
-  const owner = useContext(UnsavedGuardOwnerContext);
-  const modelRef = useRef(model);
-  modelRef.current = model;
-  const outsideCheckout =
-    readsSessionDirectory &&
-    !sessionRunsInProjectDirectory(
-      link.sessionDirectory,
-      link.projectRoots?.[0],
-    );
-  const thread = outsideCheckout ? (link.threadId ?? undefined) : undefined;
-  if (outsideCheckout && !thread) return null;
-  if (
-    !dockHoldsConversation(model, link) &&
-    (outsideCheckout || !link.openPathInMain)
-  )
-    return null;
-  return (path) =>
-    openConversationPath({
-      link,
-      model,
-      latestModel: () => modelRef.current,
-      relations,
-      opener: linkOpener(link, owner),
-      path,
-      thread,
-    });
-}
-
 export function ActiveWorkContextFrame({
   panel,
   isMobile,
   session,
   gitStatus,
   link,
-  readsSessionDirectory,
   returnFocusTarget,
   onClose,
   onOpenProjectContext,
 }: ActiveWorkContextFrameProps) {
-  const openFile = useChangedFileOpener(link, readsSessionDirectory);
+  const openFile = useConversationFileOpener(link);
   const attachments = collectAttachedContext(session);
   const panelContent = (
     <aside
@@ -151,9 +102,12 @@ export function ActiveWorkContextFrame({
           gitStatus={gitStatus}
           onOpenFile={
             openFile &&
-            ((path) => {
+            ((path, trigger) => {
               if (isMobile) onClose();
-              openFile(path);
+              openFile(
+                path,
+                isMobile ? (returnFocusTarget ?? trigger) : trigger,
+              );
             })
           }
         />
@@ -197,10 +151,18 @@ function FilesPanel({
   onOpenFile,
 }: {
   gitStatus: GitStatusResult | null | undefined;
-  onOpenFile: ((path: string) => void) | null;
+  onOpenFile: ((path: string, trigger: HTMLElement) => void) | null;
 }) {
   // A folder with no Git repository is a fact about the project, not a failure
   // to read: one line, and nothing to retry.
+  if (gitStatus?.isRepo === false && gitStatus.folderMissing)
+    return (
+      <Empty
+        variant="compact"
+        label="This chat’s folder is gone"
+        description="It was removed, so there are no changes to show."
+      />
+    );
   if (gitStatus && !gitStatus.isRepo) {
     return (
       <Empty variant="compact" label="This project has no Git repository" />
@@ -230,7 +192,8 @@ function FilesPanel({
     <ul className="active-work-frame__files">
       {gitStatus.changes.map((change) => {
         const entry = changedFileEntry(change);
-        const canNavigate = onOpenFile !== null && entry.editorPath !== null;
+        const { editorPath } = entry;
+        const canNavigate = onOpenFile !== null && editorPath !== null;
         return (
           <li key={change}>
             <button
@@ -242,8 +205,8 @@ function FilesPanel({
                   ? `Open ${entry.displayPath}`
                   : `Changed file ${entry.displayPath}`
               }
-              onClick={() => {
-                if (entry.editorPath) onOpenFile?.(entry.editorPath);
+              onClick={(event) => {
+                if (canNavigate) onOpenFile(editorPath, event.currentTarget);
               }}
               title={
                 !onOpenFile
@@ -284,8 +247,8 @@ function TaskContextPanel({
           <dd>{session.title || 'Untitled task'}</dd>
         </div>
         <div>
-          <dt>Branch</dt>
-          <dd>{gitStatus?.isRepo ? gitStatus.branch : 'Unavailable'}</dd>
+          <dt>{branchHeading(gitStatus?.isRepo ? gitStatus : undefined)}</dt>
+          <dd>{gitStatus?.isRepo ? branchLabel(gitStatus) : 'Unavailable'}</dd>
         </div>
         <div>
           <dt>Changed files</dt>

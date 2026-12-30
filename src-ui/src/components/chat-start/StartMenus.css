@@ -1,0 +1,124 @@
+.start-menu__list {
+  overflow-y: auto;
+  min-height: 0;
+  /* The list, not the panel, scrolls: the phone sheet lifts the shared
+     panel's height cap, and the filter and header must stay in view. */
+  max-height: min(55dvh, 440px);
+  padding-bottom: var(--k-space-2);
+}
+.start-menu__hint {
+  margin: var(--k-space-2) var(--start-menu-inset);
+  color: var(--k-text-muted);
+  font-size: var(--k-text-sm);
+}
+.start-menu__hint--path {
+  display: flex;
+  align-items: baseline;
+  gap: var(--k-space-1);
+  min-width: 0;
+  white-space: nowrap;
+}
+.start-menu__hint-lead {
+  flex: none;
+}
+.start-menu__hint--path .new-chat-modal__cwd-breadcrumb {
+  flex: 1 1 auto;
+}
+.start-menu__hint--path .new-chat-modal__dir-parent {
+  white-space: nowrap;
+}
+
+/* Every project row is a 44px target, on every pointer. */
+.start-menu__list .new-chat-modal__dropdown-item {
+  min-height: 44px;
+  padding-inline: var(--start-menu-inset);
+  /* A row's badge never touches its folder. */
+  gap: var(--k-space-2);
+}
+/* The name keeps its width and the folder gives way: a long folder used to
+   squeeze the name's box below its text, which then drew over the folder. */
+.start-menu__list .new-chat-modal__dropdown-item-main {
+  flex: 1 1 auto;
+}
+.start-menu__list .new-chat-modal__dropdown-item-label {
+  flex: 0 0 auto;
+  max-width: 60%;
+}
+/* An icon and a colour dot take the same 24px column, so names line up. */
+.start-menu__mark {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+}
+.start-menu__list .new-chat-modal__dropdown-item-label > span:last-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* In the Agent menu a row keeps its Model beside the name at every width:
+   the sheet is the row's whole width, so the phone list's stacked row (the
+   Model pill alone on a second line) only cost height here. */
+.start-menu__list .new-chat-modal__agent-row {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+.start-menu__list .new-chat-modal__agent-side {
+  flex-wrap: nowrap;
+  padding: var(--k-space-1) var(--start-menu-inset) var(--k-space-1)
+    var(--k-space-1);
+}
+/* The model name is the column's text, so its right edge, not its 10px
+   button padding, meets the inset the header's close button ends on. */
+.start-menu__list .new-chat-modal__agent-side .new-chat-modal__model-trigger {
+  margin-right: calc(-1 * var(--k-space-2));
+  padding-inline: 0 var(--k-space-2);
+}
+.start-menu__list .new-chat-modal__group-label,
+.start-menu__list .new-chat-modal__compat-warning {
+  padding-inline: var(--start-menu-inset);
+}
+/* Loading, empty and error states are boxes of their own: inset them like
+   the filter above, or the docked phone sheet runs them into its edges. */
+.start-menu__list > .error-state,
+.start-menu__list > .empty,
+.start-menu__list > .skeleton-list {
+  margin-inline: var(--start-menu-inset);
+}
+.start-menu__list .new-chat-modal__agent-side .button--link {
+  min-height: 44px;
+}
+.start-menu__list .new-chat-modal__model-trigger {
+  max-width: min(40vw, 200px);
+  min-height: 44px;
+  border-color: transparent;
+  background: transparent;
+  color: var(--k-text-muted);
+}
+.start-menu__list .new-chat-modal__agent {
+  /* The Model column brings its own space, so the name line gets the rest. */
+  padding: var(--k-space-3) 0 var(--k-space-3) var(--start-menu-inset);
+}
+
+.start-menu__overlay[data-sheet]
+  .start-menu__list:not(:has(+ .responsive-surface-actions)) {
+  padding-bottom: max(var(--k-space-2), var(--safe-bottom, 0px));
+}
+
+/* The menu's own action under its list: Create project, Manage fleet. */
+.start-menu__panel > .start-menu__actions {
+  display: flex;
+  padding: var(--k-space-2) var(--start-menu-inset)
+    max(var(--k-space-2), var(--safe-bottom, 0px));
+  border-top: var(--k-border-thin) solid var(--k-line);
+}
+
+.start-menu__actions > button {
+  width: 100%;
+  min-height: 44px;
+}
+/* The filter's text shares the rows' edge. */
+.start-menu__list .new-chat-modal__dropdown-search {
+  padding-inline: var(--start-menu-inset);
+}

@@ -1,0 +1,215 @@
+/* Home's charts. Every size answers to the width Home has (the container in
+   `HomeView.css`), never the window's, so an open side panel narrows them the
+   way a phone does. Their heights are there too, where the frames share them. */
+.home-stats__pane {
+  container: home-chart / inline-size;
+  display: flex;
+  flex-direction: column;
+  gap: var(--k-space-3);
+  min-inline-size: 0;
+  padding: var(--k-space-3) var(--k-space-4);
+}
+/* What it says in place of its chart sits in the middle of that place. */
+.home-stats__pane > .error-state {
+  margin: auto;
+}
+.home-stats__pane .empty.empty--compact {
+  inline-size: fit-content;
+  max-inline-size: 100%;
+  margin: auto;
+  padding-inline: 0;
+}
+.home-stats__pane > .skeleton-block {
+  flex: 1;
+  padding: 0;
+}
+/* One row: the name, what there is to say, and the next step. */
+.home-stats__pane:not([data-full]) {
+  justify-content: center;
+}
+.home-stats__heading {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: var(--k-space-3);
+}
+.home-stats__heading > * {
+  grid-column: 1;
+}
+.home-stats__heading h3 {
+  margin: 0;
+  overflow: hidden;
+  font-size: var(--st-prose);
+  font-weight: var(--st-w-medium);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.home-stats__heading h3:has(> strong) {
+  color: var(--k-text-muted);
+  font-size: var(--st-body);
+  font-weight: inherit;
+  line-height: 2rem;
+}
+.home-stats__heading strong {
+  margin-inline-end: var(--k-space-1);
+  color: var(--k-text);
+  font-size: var(--st-hero);
+  font-weight: var(--st-w-strong);
+  font-variant-numeric: tabular-nums;
+}
+/* The figure's line is there before the figure is. */
+.home-stats__pane[data-full] h3 {
+  min-block-size: 2rem;
+  line-height: 2rem;
+}
+.home-stats__heading p {
+  margin: 0;
+  overflow: hidden;
+  color: var(--k-text-muted);
+  font-size: var(--st-body);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.home-stats__action {
+  grid-row: 1 / span 2;
+  grid-column: 2;
+}
+.home-stats__bars--runs {
+  /* Beside its name, not across a wide page from it. */
+  max-inline-size: 36rem;
+}
+.home-stats__pane > .home-stats__bars {
+  flex: 1;
+  align-content: start;
+}
+
+/* Bars: a name, the bar and one number, aligned down the list. */
+.home-stats__bars {
+  display: grid;
+  grid-template-columns: minmax(4rem, 34%) minmax(0, 1fr) auto;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.home-stats__bars--runs {
+  grid-template-columns: minmax(4rem, 1fr) auto auto;
+}
+
+.home-stats__bars li,
+.home-stats__row {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+}
+
+.home-stats__row {
+  align-items: center;
+  column-gap: var(--k-space-3);
+  min-block-size: max(28px, var(--touch-target-min, 0px));
+  color: var(--k-text);
+  font-size: var(--k-text-sm);
+  text-decoration: none;
+}
+
+a.home-stats__row:hover .home-stats__bar-name {
+  text-decoration: underline;
+}
+
+/* A name is always readable whole: touch has no hover to show the rest. */
+.home-stats__bar-name {
+  overflow: visible;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+.home-stats__bar-value {
+  color: var(--k-text-muted);
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+  white-space: nowrap;
+}
+
+.home-stats__row .automations-strip {
+  flex-wrap: nowrap;
+  gap: var(--k-border-thick);
+  overflow: hidden;
+}
+
+.home-stats__row .automations-strip__cell {
+  inline-size: 9px;
+}
+
+.home-stats__table {
+  overflow-x: auto;
+}
+
+.home-stats__table table {
+  inline-size: 100%;
+  border-collapse: collapse;
+  font-size: var(--k-text-sm);
+}
+
+.home-stats__table :is(th, td) {
+  padding: var(--k-space-1) var(--k-space-2);
+  border-block-end: var(--k-border-thin) solid var(--k-line);
+  font-weight: normal;
+  text-align: start;
+}
+
+.home-stats__table thead th {
+  color: var(--k-text-muted);
+}
+
+.home-stats__table td {
+  font-variant-numeric: tabular-nums;
+}
+
+/* The plot takes whatever height the card beside it gives the row. */
+.home-stats__pane > .day-columns {
+  flex: 1;
+  grid-template-rows: auto minmax(0, 1fr);
+}
+
+/* Narrower than this a name beside its strip is only its first word. */
+@container home-chart (inline-size < 22rem) {
+  .home-stats__heading :is(h3, p) {
+    white-space: normal;
+  }
+  .home-stats__bars--runs {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .home-stats__bars--runs .home-stats__bar-name {
+    grid-column: 1 / -1;
+  }
+  /* Its runs stand under its name, not under the mark. */
+  .home-stats__bars--runs .automations-strip {
+    margin-inline-start: calc(2rem + var(--k-space-3));
+  }
+  .home-stats__bars--runs .home-stats__row {
+    row-gap: var(--k-space-1);
+    align-content: center;
+    padding-block: var(--k-space-1);
+  }
+}
+/* The mark's column is as wide as the lists' above, so names line up. */
+.home-stats__icon {
+  display: inline-flex;
+  flex: none;
+  justify-content: center;
+  inline-size: 2rem;
+  color: var(--k-text-muted);
+}
+.home-stats__icon > svg {
+  inline-size: var(--st-icon-sm);
+  block-size: var(--st-icon-sm);
+}
+.home-stats__bar-name:has(> .home-stats__icon) {
+  display: flex;
+  align-items: center;
+  gap: var(--k-space-3);
+}
+.home-stats__icon + span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}

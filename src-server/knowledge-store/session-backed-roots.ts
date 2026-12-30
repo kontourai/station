@@ -17,7 +17,10 @@ import type { KnowledgeStoreProvider } from './knowledge-store-provider.js';
  *   closed: it returns nothing.
  */
 export type KnowledgeRootReadKind =
-  'shared' | 'session-backed' | 'author-private' | 'unavailable';
+  | 'shared'
+  | 'session-backed'
+  | 'author-private'
+  | 'unavailable';
 
 export function classifyKnowledgeRoot(
   root: KnowledgeStoreRoot,

@@ -154,7 +154,12 @@ export interface StoredWatchRefusal {
 }
 
 export type StoredDeliveryState =
-  'pending' | 'submitting' | 'queued' | 'sent' | 'superseded' | 'dismissed';
+  | 'pending'
+  | 'submitting'
+  | 'queued'
+  | 'sent'
+  | 'superseded'
+  | 'dismissed';
 
 export interface StoredDelivery {
   id: string;
@@ -181,7 +186,11 @@ export interface DeliverySummary {
 }
 
 export type StoredBatchState =
-  'submitting' | 'queued' | 'sent' | 'refused' | 'cancelled';
+  | 'submitting'
+  | 'queued'
+  | 'sent'
+  | 'refused'
+  | 'cancelled';
 
 export interface StoredBatch {
   key: string;
@@ -189,7 +198,8 @@ export interface StoredBatch {
   generation: number;
   state: StoredBatchState;
   message: string;
-  actor: { userId: string };
+  /** `outsideText`: see `Candidate`; kept for a message handed over again. */
+  actor: { userId: string; outsideText?: true };
   reasonCode?: string;
   createdAt: string;
   settledAt?: string;
@@ -858,6 +868,17 @@ export class PullRequestFeedbackStore {
           claim.condition?.state !== 'closed' &&
           canRead(claim.conversationId),
       ).length;
+  }
+
+  /** The short name of its Project, for each review. */
+  reviewedProjects(): string[] {
+    return (
+      this.db
+        .prepare(
+          'SELECT project_slug FROM head_reviews WHERE project_slug IS NOT NULL',
+        )
+        .all() as { project_slug: string }[]
+    ).map((row) => row.project_slug);
   }
 
   hasReviews(projectSlug: string): boolean {

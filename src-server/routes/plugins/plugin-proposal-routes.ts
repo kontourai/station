@@ -23,6 +23,7 @@
  * internal caller class and only as display provenance; `reportedBy` says
  * whether Station's own runtime vouched for them (review M3).
  */
+
 import { lstatSync } from 'node:fs';
 import { join } from 'node:path';
 import type {
@@ -33,8 +34,8 @@ import type {
 import { isCanonicalPluginId } from '@kontourai/station-contracts/plugin';
 import type { PrincipalRef } from '@kontourai/station-contracts/principal';
 import { type Context, Hono } from 'hono';
+import { isOperatorWithStanding } from '../../security/narrowed-operator-device.js';
 import { isPrincipalScopedAgentRequest } from '../../security/station-control-request-authority.js';
-import { LOCAL_OPERATOR_PRINCIPAL_ID } from '../../services/identity/principal-resolver.js';
 import {
   type PluginLifecycleProposalService,
   type PluginProposalCompletion,
@@ -59,6 +60,7 @@ import {
 } from '../schemas/schemas.js';
 import { isStationPluginOperator } from './plugin-operator-authority.js';
 import {
+  holdsPluginChangeScope,
   isInternalControlCaller,
   isNonPersonCaller,
   personOnly,
@@ -165,7 +167,9 @@ function resolveCaller(
 }
 
 function isOperator(deps: PluginProposalRouteDeps, c: Context): boolean {
-  return resolveCaller(deps, c)?.id === LOCAL_OPERATOR_PRINCIPAL_ID;
+  const caller = resolveCaller(deps, c);
+  // RD-1: the operator acting with the operator's standing.
+  return caller !== null && isOperatorWithStanding(c.req.raw, caller.id);
 }
 
 /**
@@ -176,7 +180,11 @@ function isOperator(deps: PluginProposalRouteDeps, c: Context): boolean {
  * review).
  */
 function isOperatorPerson(deps: PluginProposalRouteDeps, c: Context): boolean {
-  return !isNonPersonCaller(c.req.raw) && isOperator(deps, c);
+  return (
+    !isNonPersonCaller(c.req.raw) &&
+    isOperator(deps, c) &&
+    holdsPluginChangeScope(c)
+  );
 }
 
 /**

@@ -64,6 +64,7 @@ import type {
   TaskFollowUpObservation,
 } from '../work-item-providers/task-follow-up-store.js';
 import { TRACKER_GUIDANCE } from './task-brief-tracker-guidance.js';
+import { taskDescriptionBeforePlan } from './task-room-context.js';
 
 export class TaskContextAdmissionError extends Error {
   constructor(cause: unknown) {
@@ -85,20 +86,20 @@ export const TASK_BRIEF_MAX_CHARS = 16000;
 
 // Per-part caps, so the fixed parts cannot crowd the records out. The
 // summary is shown whole (its own cap is a write-time refusal), so two caps
-// are new with it: the labels line, and a smaller share for the Task
-// document once a summary exists. Quoting adds characters to every part, so
+// are new with it: the labels line, and a smaller share for the Plan
+// once a summary exists. Quoting adds characters to every part, so
 // the caps alone no longer leave room for a record at every part's worst.
 // The newest standing record's line is therefore reserved: when the fixed
-// parts leave less than it needs, what the Task document shows shrinks
+// parts leave less than it needs, what the Plan shows shrinks
 // first (cut with a note, or left out with a note, but never replaced by a
 // longer note), then what the summary shows, down to a cut marker (review
 // rounds 2 to 4; task-brief.test.ts pins both steps).
 const TITLE_MAX = 512;
 const GOAL_MAX = 1000;
-/** The Task document's text: the seeded brief, before any summary exists. */
-const DOCUMENT_MAX = 2500;
-/** Once a summary exists it carries what is true now; the seed matters less. */
-const DOCUMENT_WITH_SUMMARY_MAX = 800;
+/** The Plan, before any summary exists. It says the goal itself. */
+const DOCUMENT_MAX = 3500;
+/** Once a summary exists it carries what is true now; the Plan matters less. */
+const DOCUMENT_WITH_SUMMARY_MAX = 1800;
 const COMMENT_EXCERPT_MAX = 400;
 const COMMENTS_MAX = 5;
 const LABELS_MAX = 20;
@@ -139,7 +140,8 @@ const LISTING_MAX_CHARS = 120_000;
  * outcome: the read threw or timed out.
  */
 export type TaskBriefObservation =
-  WorkItemObservationResult | { status: 'not-read'; reason: string };
+  | WorkItemObservationResult
+  | { status: 'not-read'; reason: string };
 
 /**
  * One Session of the Task, from recorded facts only: the status word
@@ -149,7 +151,7 @@ export type TaskBriefObservation =
 export interface TaskBriefSessionFacts {
   sessionId: string;
   provider?: string;
-  /** The ladder word (`Running`, `Needs input`, `Done`, …). */
+  /** The ladder word (`Running`, `Question`, `Done`, …). */
   status?: string;
   /** Turns the Session's digest counts. */
   turnCount?: number;
@@ -787,9 +789,13 @@ export function buildTaskBrief(input: TaskBriefInput): TaskBriefSnapshot {
     task.id,
     task.createdAt,
   ] as const;
+  const description = taskDescriptionBeforePlan(
+    task.description,
+    input.document.kind === 'available' ? input.document.text : '',
+  );
   const digestInput = {
     title,
-    description: task.description,
+    description,
     documentRevision,
     documentText:
       input.document.kind === 'available' ? input.document.text : null,
@@ -834,11 +840,11 @@ export function buildTaskBrief(input: TaskBriefInput): TaskBriefSnapshot {
     'Context Station attached for this Session, built from the Task as it stood when this brief was made (at dispatch, on handoff, or by a `get_task_brief` call). It does not update itself; call `get_task_brief` for the current state.',
     '',
     `Task id: ${task.id}`,
-    `Task document revision: ${documentRevision ?? `unavailable (${cut(oneLine(input.document.kind === 'unavailable' ? input.document.reason : ''), 160)})`}`,
+    `Plan revision: ${documentRevision ?? `unavailable (${cut(oneLine(input.document.kind === 'unavailable' ? input.document.reason : ''), 160)})`}`,
     BY_TASK,
     quotedLine(`Title: ${title}`),
-    ...(task.description.trim()
-      ? [quotedLine(`Goal: ${oneLine(task.description)}`, GOAL_MAX)]
+    ...(description.trim()
+      ? [quotedLine(`Goal: ${oneLine(description)}`, GOAL_MAX)]
       : []),
   ];
   const workItem = renderWorkItem(task, observation);
@@ -855,13 +861,13 @@ export function buildTaskBrief(input: TaskBriefInput): TaskBriefSnapshot {
   const documentMax = memory?.summary
     ? DOCUMENT_WITH_SUMMARY_MAX
     : DOCUMENT_MAX;
-  const DOCUMENT_CUT_NOTE = '(cut; the Task document has the rest)';
+  const DOCUMENT_CUT_NOTE = '(cut; the Plan has the rest)';
   const DOCUMENT_LEFT_OUT_NOTE =
-    '(left out to fit this brief; the Task document has it)';
+    '(left out to fit this brief; the Plan has it)';
   const renderDocument = (max: number) => {
     if (!documentText) return [];
     const heading = [
-      '## Task document',
+      '## Plan',
       task.workItemRef ? BY_TASK_AND_TRACKER : BY_TASK,
     ];
     // Whole when it fits, or cut with a note (`quotedWithin`) when the cut

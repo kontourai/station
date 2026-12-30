@@ -88,7 +88,7 @@ export default function OnboardingConnections({
           <LazyBoundary
             load={loadNativeRelayRouteSetupFooter}
             componentProps={{}}
-            pending={null}
+            quiet
           />
         ) : undefined
       }

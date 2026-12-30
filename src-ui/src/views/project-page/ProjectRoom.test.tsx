@@ -1,5 +1,7 @@
 /** @vitest-environment jsdom */
 
+import { ACCOUNT_AUTHENTICATION_FAILURE_HEADER } from '@kontourai/station-contracts/application-session';
+import { PROJECT_ROOM_PROJECT_NOT_FOUND_CODE } from '@kontourai/station-contracts/project-room';
 import { _setApiBase } from '@kontourai/station-sdk';
 import { randomCorrelationId } from '@kontourai/station-shared/random-id';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -12,16 +14,35 @@ import {
   waitFor,
   within,
 } from '@testing-library/react';
+import { IDBFactory, IDBObjectStore } from 'fake-indexeddb';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 
 // The coordinator (#5063) has its own tests; these rooms run with its
 // preview off, as a Station that never turned it on.
+// Drafts belong to a confirmed person (`personalDraft.ts`).
+vi.mock(
+  '../../contexts/AuthorityPersistenceContext',
+  async (importOriginal) => ({
+    ...(await importOriginal<
+      typeof import('../../contexts/AuthorityPersistenceContext')
+    >()),
+    useAuthorityPersistence: () => ({
+      status: 'verified',
+      namespace: 'ns',
+      observation: {
+        environmentId: 'env-1',
+        principal: { kind: 'human', id: 'ada' },
+      },
+    }),
+  }),
+);
 vi.mock('../../hooks/useSurfaceVisibilityFlags', () => ({
   useSurfaceVisibilityFlags: () => new Set<string>(),
 }));
 
 import { setClientCredentialResolver } from '../../../../packages/sdk/src/client/http';
 import { navigationStore } from '../../contexts/navigation-store';
+import { _resetOutboundQueueStorage } from '../../lib/outboundQueue';
 import { ProjectRoom } from './ProjectRoom';
 
 const roomId = '11111111-1111-4111-8111-111111111111';
@@ -322,6 +343,8 @@ function mount(authority = 'one', draftRecoveryKey?: string) {
 }
 beforeEach(() => {
   sessionStorage.clear();
+  vi.stubGlobal('indexedDB', new IDBFactory());
+  _resetOutboundQueueStorage();
   agentWrites = [];
   agentRetentions = [];
   agentOperations = [];
@@ -367,7 +390,7 @@ const roomStorage = () =>
   Object.keys(sessionStorage).filter((key) =>
     key.startsWith('station-project-room:'),
   );
-test('an unsent message waits in the conversation, survives reload for an exact retry, then authority switch retires it', async () => {
+test('an unsent message waits in the conversation, survives reload for an exact retry, and is not shown after an authority switch', async () => {
   failWrite = true;
   const a = mount();
   const composer = await screen.findByRole<HTMLTextAreaElement>('textbox', {
@@ -393,21 +416,20 @@ test('an unsent message waits in the conversation, survives reload for an exact 
   const conversation = screen.getByRole('list', { name: 'Conversation' });
   expect(within(conversation).getByText('Team update')).toBeTruthy();
   expect(composer.value).toBe('');
+  // The next message does not wait for this one.
   expect(
     screen.getByRole<HTMLButtonElement>('button', { name: 'Recap Project' })
       .disabled,
-  ).toBe(true);
+  ).toBe(false);
   a.unmount();
   const b = mount();
-  await screen.findByRole('button', { name: 'Retry same message' });
+  await screen.findByRole('button', { name: 'Send now' });
   expect(writes).toHaveLength(1);
-  fireEvent.click(screen.getByRole('button', { name: 'Retry same message' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Send now' }));
   await waitFor(() => expect(writes).toHaveLength(2));
   expect(writes[1]).toEqual(writes[0]);
   await waitFor(() =>
-    expect(
-      screen.queryByRole('button', { name: 'Retry same message' }),
-    ).toBeNull(),
+    expect(screen.queryByRole('button', { name: 'Send now' })).toBeNull(),
   );
   expect(
     within(screen.getByRole('list', { name: 'Conversation' })).getAllByText(
@@ -459,9 +481,7 @@ test('a send whose acknowledgement was lost settles once the room shows its inte
   await waitFor(() => expect(writes).toHaveLength(1));
   // The server committed the intent; history shows it, so nothing is retried.
   await waitFor(() => expect(roomStorage()).toEqual([]));
-  expect(
-    screen.queryByRole('button', { name: 'Retry same message' }),
-  ).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Send now' })).toBeNull();
   expect(
     within(screen.getByRole('list', { name: 'Conversation' })).getAllByText(
       'Committed but unacknowledged',
@@ -970,7 +990,7 @@ test.each([
       expect(screen.queryByText("Couldn't load history")).toBeNull(),
     );
     expect(input.value).toBe('Half a thought');
-    // A clear no still ends the room and clears the draft.
+    // A clear no still ends the room. The draft waits for its writer.
     vi.stubGlobal('fetch', (async () =>
       Response.json(
         { error: { code: 'x' } },
@@ -979,9 +999,95 @@ test.each([
     fireEvent.click(
       screen.getByRole('button', { name: 'Refresh conversation' }),
     );
-    await screen.findByText(/Room access changed/);
+    expect((await screen.findByText(/Room access changed/)).textContent).toBe(
+      'Room access changed. Check access to continue. Your draft is kept in this tab for you.',
+    );
     expect(screen.queryByText('Shared team content')).toBeNull();
     expect(input.isConnected).toBe(false);
+    cleanup();
+    vi.stubGlobal('fetch', original);
+    mount();
+    expect(
+      (
+        await screen.findByRole<HTMLTextAreaElement>('textbox', {
+          name: 'Message the project',
+        })
+      ).value,
+    ).toBe('Half a thought');
+  },
+);
+
+test.each([
+  ['nothing was typed', ''],
+  // More than the tab keeps for one room.
+  ['the draft is too long to keep', 'x'.repeat(64_001)],
+])('says nothing about a kept draft when %s', async (_case, value) => {
+  mount();
+  const input = await screen.findByRole<HTMLTextAreaElement>('textbox', {
+    name: 'Message the project',
+  });
+  if (value) fireEvent.change(input, { target: { value } });
+  await waitFor(() => expect(streams.length).toBeGreaterThan(0));
+  act(() =>
+    streams[0].enqueue(
+      new TextEncoder().encode(
+        'event: revoked\ndata: {"reason":"access_changed"}\n\n',
+      ),
+    ),
+  );
+  expect((await screen.findByText(/Room access changed/)).textContent).toBe(
+    'Room access changed. Check access to continue.',
+  );
+});
+
+test.each([
+  [
+    'the account was signed out',
+    () =>
+      Response.json(
+        { error: { code: 'account_authentication_invalid' } },
+        {
+          status: 401,
+          headers: { [ACCOUNT_AUTHENTICATION_FAILURE_HEADER]: 'account' },
+        },
+      ),
+    /Room unavailable/,
+  ],
+  [
+    'the Project is gone',
+    () =>
+      Response.json(
+        { error: { code: PROJECT_ROOM_PROJECT_NOT_FOUND_CODE } },
+        { status: 404 },
+      ),
+    /This Project isn't on this Station/,
+  ],
+] as const)(
+  'a room closed because %s stays closed during an outage, until a read succeeds',
+  async (_case, refuse, closed) => {
+    messages = [storedMessage(1, 'Shared team content')];
+    const { client } = mount();
+    await screen.findByText('Shared team content');
+    const answering = globalThis.fetch;
+    const read = () =>
+      act(() => client.refetchQueries({ queryKey: ['project-room'] }));
+    vi.stubGlobal('fetch', (async () => refuse()) as typeof fetch);
+    await read();
+    await screen.findByText(closed);
+    for (const fail of [
+      async () => Response.json({ error: { code: 'x' } }, { status: 503 }),
+      async () => {
+        throw new TypeError('Failed to fetch');
+      },
+    ]) {
+      vi.stubGlobal('fetch', fail as typeof fetch);
+      await read();
+      expect(screen.getByText(closed)).toBeTruthy();
+      expect(screen.queryByText('Shared team content')).toBeNull();
+    }
+    vi.stubGlobal('fetch', answering);
+    await read();
+    await screen.findByText('Shared team content');
   },
 );
 
@@ -1256,16 +1362,25 @@ test('Recap Project preserves an unrelated draft and reply; human discussion nev
   fireEvent.click(recap);
   expect(composer.value).toBe('Keep my draft');
   fireEvent.click(screen.getByRole('button', { name: 'Send message' }));
-  await waitFor(() => expect(composer.value).toBe(''));
-  expect(writes).toEqual([expect.objectContaining({ text: 'Keep my draft' })]);
+  // The composer clears once queued, before the message reaches the server.
+  await waitFor(() => {
+    expect(writes).toEqual([
+      expect.objectContaining({ text: 'Keep my draft' }),
+    ]);
+    expect(composer.value).toBe('');
+    expect(recap.disabled).toBe(false);
+  });
   expect(agentWrites).toEqual([]);
-  expect(recap.disabled).toBe(false);
   fireEvent.click(recap);
   const recapText = composer.value;
   fireEvent.click(screen.getByRole('button', { name: 'Send message' }));
-  await waitFor(() => expect(composer.value).toBe(''));
-  expect(writes).toHaveLength(2);
-  expect(writes[1].text).toBe(recapText);
+  await waitFor(() => {
+    expect(writes.map((write) => write.text)).toEqual([
+      'Keep my draft',
+      recapText,
+    ]);
+    expect(composer.value).toBe('');
+  });
   expect(agentWrites).toEqual([]);
 });
 
@@ -1336,6 +1451,18 @@ test('lost Agent acknowledgement reload retries immutable intent, never automati
       ['cancel', 'reconcile'].includes(operation),
     ),
   ).toEqual(['cancel']);
+});
+test('an Agent can be asked while the browser store has not answered', async () => {
+  const never = vi
+    .spyOn(IDBObjectStore.prototype, 'get')
+    .mockImplementation(() => ({}) as IDBRequest);
+  try {
+    mount();
+    await askAgent();
+    await waitFor(() => expect(agentWrites).toHaveLength(1));
+  } finally {
+    never.mockRestore();
+  }
 });
 test('Agent handles retire on authority loss and permission-only readers cannot invoke', async () => {
   const ui = mount();
@@ -1539,12 +1666,15 @@ test('every send from an open thread replies to its root, not only the first', a
   };
   await sendReply('First reply');
   await sendReply('Second reply');
-  expect(writes.map((write) => write.replyTo)).toEqual([
-    root.messageId,
-    root.messageId,
-  ]);
+  // The second is shown at once, and goes when the first is answered.
+  await waitFor(() =>
+    expect(writes.map((write) => write.replyTo)).toEqual([
+      root.messageId,
+      root.messageId,
+    ]),
+  );
   // Both stay in the thread, under its count.
-  expect(screen.getByText('2 replies')).toBeTruthy();
+  expect(await screen.findByText('2 replies')).toBeTruthy();
 });
 
 test('a thread link to a root older than the newest window pages back to it', async () => {
@@ -1700,6 +1830,47 @@ test('a Project this Station does not have reads as missing, not as an unavailab
   expect(screen.queryByRole('button', { name: 'Open room' })).toBeNull();
 });
 
+test('a Project whose setup was cut off finishes and opens by itself, channels included', async () => {
+  const original = vi.mocked(fetch).getMockImplementation()!;
+  let finished = false;
+  vi.mocked(fetch).mockImplementation(async (input, init) => {
+    const { pathname } = new URL(String(input));
+    if (pathname === '/api/projects/team/identity/prepare') {
+      finished = true;
+      return Response.json({
+        success: true,
+        data: {
+          identity: {
+            schemaVersion: 1,
+            id: 'prj_team',
+            repos: [{ kind: 'local-only', id: 'local:team' }],
+            createdAt: at,
+            updatedAt: at,
+          },
+          association: {
+            portableProjectId: 'prj_team',
+            localProjectId: 'project',
+            localProjectSlug: 'team',
+          },
+        },
+      });
+    }
+    if (
+      !finished &&
+      (pathname === '/api/projects/team/room' ||
+        pathname === '/api/projects/team/channels')
+    )
+      return Response.json(
+        { error: { code: 'project_identity_not_prepared' } },
+        { status: 409 },
+      );
+    return original(input, init);
+  });
+  mount();
+  await screen.findByRole('textbox', { name: 'Message the project' });
+  expect(screen.queryByText('Channels unavailable')).toBeNull();
+});
+
 // #4855 round 3: a coarse clock, and a late Agent acknowledgement.
 test('a thread seek keeps paging when successive reads share a timestamp', async () => {
   // A privacy-rounded clock gives quick reads the same `dataUpdatedAt`; the
@@ -1814,6 +1985,7 @@ test('a draft stored before revisions existed is still cleared by a late acknowl
   // recipient, no `revision`. The key is the thread's own draft key.
   sessionStorage.setItem(
     `station-room-draft:${JSON.stringify([
+      'env=env-1|person=ada',
       requestScope.authorityKey,
       requestScope.apiBase,
       'project',
@@ -1868,6 +2040,7 @@ test('an immediate Enter on a legacy thread draft submits the migrated revision,
   const rootMessage = storedMessage(1, 'Immediate legacy root');
   messages = [rootMessage];
   const draftKey = `station-room-draft:${JSON.stringify([
+    'env=env-1|person=ada',
     requestScope.authorityKey,
     requestScope.apiBase,
     'project',

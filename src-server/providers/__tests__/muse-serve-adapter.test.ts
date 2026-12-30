@@ -38,6 +38,7 @@ import { assembleTurnProvenanceEnvelopes } from '@kontourai/station-shared/turn-
 import { afterAll, afterEach, describe, expect, test, vi } from 'vitest';
 import { GateTestAdapter } from '../../__test-utils__/orchestration-gate-test-harness.js';
 import { trackTempDirs } from '../../__test-utils__/temp-dirs.js';
+import { LOCAL_OPERATOR_PRINCIPAL_ID } from '../../services/identity/principal-resolver.js';
 import {
   installSessionTmpDirPolicy,
   sessionTmpDirPath,
@@ -984,18 +985,40 @@ describe('#2452 muse serve: turn terminals', () => {
     expect(of(h.events, 'turn.completed')).toEqual([]);
   });
 
+  test('a message sent before the last output of an ended host is read goes to a new host', async () => {
+    const h = harness();
+    await stationTurnOpen(h);
+    const [ended] = h.hosts;
+    const before = ended.sent.length;
+    // Something it left behind holds its output open: only the limit ends it.
+    ended.exitCode = 3;
+    ended.emit('exit', 3);
+    h.adapter
+      .sendTurn({ threadId: THREAD, input: 'again' })
+      .catch(() => undefined);
+    await vi.waitFor(() => expect(h.hosts).toHaveLength(2));
+    expect(ended.sent).toHaveLength(before);
+    expect(of(h.events, 'runtime.error')).toEqual([
+      expect.objectContaining({
+        turnId: STATION_TURN,
+        code: MUSE_SERVE_HOST_EXITED_CODE,
+      }),
+    ]);
+  });
+
   test.each(['/workspace/probe/repo', '/workspace/elsewhere'])(
     'the next send after a host exit checks the resumed workspace %s',
     async (workspaceRoot) => {
       const h = harness();
       await stationTurnOpen(h);
-      h.hosts[0].stderr.write('boom\n');
-      h.hosts[0].exit(3);
+      // Why it ended is read only after the exit, and still told.
+      h.hosts[0].exit(3, 'boom\n');
       await settle();
       expect(of(h.events, 'runtime.error')).toEqual([
         expect.objectContaining({
           turnId: STATION_TURN,
           code: MUSE_SERVE_HOST_EXITED_CODE,
+          message: expect.stringContaining('Last output: boom'),
         }),
       ]);
       const sending = h.adapter.sendTurn({ threadId: THREAD, input: 'again' });
@@ -2688,17 +2711,23 @@ describe('#1952 Muse Code 1.4.18: steering a running serve turn', () => {
       });
       service.initialize();
       await service.whenSessionRecoveryCompleted();
+      // The Station's owner's session and steer: a coding engine works only
+      // for them, so only the session's own capability can refuse it here.
       service.seedSessionRecord({
         threadId: THREAD,
         provider: 'muse',
         status: 'running',
+        ownerUserId: LOCAL_OPERATOR_PRINCIPAL_ID,
       });
       await expect(
-        service.dispatch({
-          type: 'steerTurn',
-          threadId: THREAD,
-          input: STEER_TEXT,
-        }),
+        service.dispatch(
+          {
+            type: 'steerTurn',
+            threadId: THREAD,
+            input: STEER_TEXT,
+          },
+          { userId: LOCAL_OPERATOR_PRINCIPAL_ID },
+        ),
       ).resolves.toMatchObject({
         outcome: 'unsupported-engine',
         threadId: THREAD,

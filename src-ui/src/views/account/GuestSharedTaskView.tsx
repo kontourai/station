@@ -85,7 +85,7 @@ async function authorizedRead<Value>(
 function documentState(kind: string) {
   if (kind === 'too-large') return 'Shared document is too large to display.';
   if (kind === 'unavailable') return 'Shared document is unavailable.';
-  return 'This Task document is no longer shared.';
+  return 'This Task is no longer shared.';
 }
 
 export function GuestSharedTaskView({
@@ -116,7 +116,7 @@ export function GuestSharedTaskView({
     },
     [onSelectShare],
   );
-  const [tab, setTab] = useState('Brief');
+  const [tab, setTab] = useState('Plan');
   const taskTriggers = useRef(new Map<string, HTMLLIElement>());
   const onScopeLostRef = useRef(onScopeLost);
   onScopeLostRef.current = onScopeLost;
@@ -443,7 +443,7 @@ export function GuestSharedTaskView({
                 }
                 onSelect={() => {
                   selectShare(summary.shareId);
-                  setTab('Brief');
+                  setTab('Plan');
                 }}
               />
             </li>
@@ -504,27 +504,27 @@ export function GuestSharedTaskView({
                 latest={historyProjection.records.at(-1)?.sequence}
                 brief={
                   <>
-                    {tab === 'Brief' && document.isPending && (
+                    {tab === 'Plan' && document.isPending && (
                       <SkeletonList count={2} label="Reading shared document" />
                     )}
-                    {tab === 'Brief' && document.isError && (
+                    {tab === 'Plan' && document.isError && (
                       <p role="alert">Shared document is unavailable.</p>
                     )}
                     {document.isSuccess && document.data.kind === 'snapshot' ? (
                       <div
                         className="account-entry__shared-document task-room-brief-rendered"
-                        hidden={tab !== 'Brief'}
+                        hidden={tab !== 'Plan'}
                       >
                         <LazyMarkdown
                           skipHtml
                           loadingProjection={
-                            <SkeletonBlock label="Loading brief" />
+                            <SkeletonBlock label="Loading plan" />
                           }
                         >
                           {document.data.text}
                         </LazyMarkdown>
                       </div>
-                    ) : document.isSuccess && tab === 'Brief' ? (
+                    ) : document.isSuccess && tab === 'Plan' ? (
                       <p role="status">{documentState(document.data.kind)}</p>
                     ) : null}
                   </>

@@ -274,7 +274,12 @@ const MCP_TOOL_NAME = /^mcp__(.+?)__(.+)$/;
  *   (`bypassPermissions`).
  */
 export type ToolRequestSessionGrant =
-  'matching' | 'tool' | 'edit-mode' | 'read-folder' | 'folder' | 'none';
+  | 'matching'
+  | 'tool'
+  | 'edit-mode'
+  | 'read-folder'
+  | 'folder'
+  | 'none';
 
 /** The request fields a session grant depends on (Claude's `canUseTool`). */
 export type ToolRequestGrantInput = {
@@ -479,7 +484,7 @@ const MODES_WITHOUT_EDIT_MODE_GRANT: ReadonlySet<string> = new Set([
   'bypassPermissions',
 ]);
 /** Claude Code's file-editing tools; `acceptEdits` covers all of them. */
-const CLAUDE_FILE_EDIT_TOOLS: ReadonlySet<string> = new Set([
+export const CLAUDE_FILE_EDIT_TOOLS: ReadonlySet<string> = new Set([
   'Edit',
   'Write',
   'MultiEdit',

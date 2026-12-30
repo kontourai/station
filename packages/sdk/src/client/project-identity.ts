@@ -118,7 +118,10 @@ function readProjectIdentityView(
  * never read: two failures can share every word and mean different things.
  */
 export type ProjectIdentityReadFailure =
-  'not-prepared' | 'denied' | 'not-found-unverified' | 'unavailable';
+  | 'not-prepared'
+  | 'denied'
+  | 'not-found-unverified'
+  | 'unavailable';
 
 export function projectIdentityReadFailure(
   error: unknown,

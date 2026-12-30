@@ -21,6 +21,7 @@
  */
 import type { TenantExecutionContext } from '@kontourai/station-contracts/tenancy';
 import type { Context, MiddlewareHandler } from 'hono';
+import { isNarrowedDeviceRequest } from '../../security/narrowed-operator-device.js';
 import { getRuntimeAuthenticatedRequestPrincipal } from '../../security/runtime-request-security.js';
 import { openNativeStationControlRequestRun } from '../mcp/station-control-native-tools.js';
 
@@ -54,6 +55,8 @@ export function createRequestStationControlMiddleware(deps: {
     const tenant = deps.tenantFor(c.req.raw);
     const run = openNativeStationControlRequestRun({
       principalId,
+      // RD-1: the run has the powers of the device that sent the request.
+      narrowed: isNarrowedDeviceRequest(c.req.raw),
       ...(tenant ? { tenantExecutionContext: tenant } : {}),
     });
     try {

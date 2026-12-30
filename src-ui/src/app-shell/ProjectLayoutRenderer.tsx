@@ -71,9 +71,10 @@ import {
 import { trackMcpAppDisplayModeDecision } from '../workspace-panes/mcpAppDisplayModeTelemetry';
 import { PluginWorkspacePaneSDKBoundary } from '../workspace-panes/PluginWorkspacePaneSDKBoundary';
 import { ProjectWorkspacePaneModal } from '../workspace-panes/ProjectWorkspacePaneCatalog';
+import { PanesBesideChatContext } from '../workspace-panes/panesBesideChatContext';
 import { relatedPaneCaller } from '../workspace-panes/relatedPanesHost';
 import { useResolvedWorkspacePaneCatalog } from '../workspace-panes/resolvedWorkspacePaneCatalog';
-import { TurnOnLayout } from '../workspace-panes/TurnOnLayout';
+import { TurnedOffReason, TurnOnLayout } from '../workspace-panes/TurnOnLayout';
 import { WorkspacePaneHost } from '../workspace-panes/WorkspacePaneHost';
 import type {
   WorkspacePaneHostCatalogRequest,
@@ -972,6 +973,7 @@ function LayoutStackHost({
         paneEntry.rendererGate,
         paneEntry.rendererResolution,
         paneEntry.layout,
+        paneEntry.app,
       );
       // No Git repository is a fact about the project, not a failure of the
       // pane: one line and the one step that fixes it.
@@ -999,12 +1001,25 @@ function LayoutStackHost({
       return (
         <Empty
           label={`${paneEntry.descriptor.name} ${presentation.turnedOff ? 'is turned off' : 'unavailable'}`}
-          description={`${presentation.reasonLabel}${presentation.actionLabel ? ` Next: ${presentation.actionLabel}.` : ''}`}
+          description={
+            presentation.turnedOff ? (
+              // With a layout to turn on, the reason stands over its button.
+              presentation.turnedOff.layout ? undefined : (
+                <TurnedOffReason {...presentation} />
+              )
+            ) : (
+              `${presentation.reasonLabel}${presentation.actionLabel ? ` Next: ${presentation.actionLabel}.` : ''}`
+            )
+          }
           action={
             presentation.reviewExtensions ? (
               <StationExtensionsAccess onlyWhenOff />
             ) : presentation.turnedOff?.layout ? (
-              <TurnOnLayout layout={presentation.turnedOff.layout} />
+              <TurnOnLayout layout={presentation.turnedOff.layout}>
+                <p className="empty__description">
+                  <TurnedOffReason {...presentation} />
+                </p>
+              </TurnOnLayout>
             ) : presentation.state === 'temporarily-unavailable' &&
               !presentation.pending ? (
               <TroubleshootAction
@@ -1193,35 +1208,42 @@ function LayoutStackHost({
       }
     >
       {document ? (
-        <WorkspacePaneHost
-          document={document}
-          runtime={workspacePaneRuntime.current}
-          compact={compact}
-          // Past the wide fold a pane the host opens itself (a File Preview
-          // from Files) lands beside Chat like a rail pick: the entry is
-          // corrected in place, never pushed (#3040).
-          navigationSelection={wide ? 'replace' : 'explicit'}
-          // A drill-in is its page: the pane and nothing else. No tab strip, no
-          // save notice, no pane-actions chrome — the stack's breadcrumb, rail
-          // and ⋯ carry what the reader needs (`CodingWorkbench`).
-          presentation="chromeless"
-          onPersistenceStatusChange={onHostPersistenceChange}
-          onDocumentChange={handleHostDocumentChange}
-          onOpenCatalog={requestCatalog}
-          onOpenActionChange={captureHostOpen}
-          popOut={popOut}
-          operationalEventContext={operationalEventContext}
-          operationalAvailability={operationalAvailability}
-          admitRestoredInstance={admitRestoredInstance}
-          admitOpenInstance={admitOpenInstance}
-          onInstanceRemoved={onInstanceRemoved}
-          presentationLabel={presentationLabel}
-          renderPane={(instance, presentation) =>
-            hostRendersCodingPane(wide, renderPanes, instance.instanceId, null)
-              ? renderCodingPane(instance, presentation)
-              : null
-          }
-        />
+        <PanesBesideChatContext.Provider value={centerChat}>
+          <WorkspacePaneHost
+            document={document}
+            runtime={workspacePaneRuntime.current}
+            compact={compact}
+            // Past the wide fold a pane the host opens itself (a File Preview
+            // from Files) lands beside Chat like a rail pick: the entry is
+            // corrected in place, never pushed (#3040).
+            navigationSelection={wide ? 'replace' : 'explicit'}
+            // A drill-in is its page: the pane and nothing else. No tab strip, no
+            // save notice, no pane-actions chrome — the stack's breadcrumb, rail
+            // and ⋯ carry what the reader needs (`CodingWorkbench`).
+            presentation="chromeless"
+            onPersistenceStatusChange={onHostPersistenceChange}
+            onDocumentChange={handleHostDocumentChange}
+            onOpenCatalog={requestCatalog}
+            onOpenActionChange={captureHostOpen}
+            popOut={popOut}
+            operationalEventContext={operationalEventContext}
+            operationalAvailability={operationalAvailability}
+            admitRestoredInstance={admitRestoredInstance}
+            admitOpenInstance={admitOpenInstance}
+            onInstanceRemoved={onInstanceRemoved}
+            presentationLabel={presentationLabel}
+            renderPane={(instance, presentation) =>
+              hostRendersCodingPane(
+                wide,
+                renderPanes,
+                instance.instanceId,
+                null,
+              )
+                ? renderCodingPane(instance, presentation)
+                : null
+            }
+          />
+        </PanesBesideChatContext.Provider>
       ) : null}
       <ProjectWorkspacePaneModal
         show={catalogRequest !== null && hostOpen !== null}

@@ -30,7 +30,10 @@ import {
   bindDurableAgent,
   durableAgentDefinition,
 } from './durable-agent-invocation.js';
-import { stationTemplatePrompt } from './runtime-template-variables.js';
+import {
+  assistantTemplate,
+  stationTemplatePrompt,
+} from './runtime-template-variables.js';
 import { STATION_CAPABILITY_DISCOVERY_GUIDANCE } from './station-capability-discovery.js';
 
 interface RuntimeDefaultAgentContext {
@@ -319,9 +322,12 @@ export async function bootstrapRuntimeDefaultAgent(
   }
 
   const rawPrompt = [
-    context.appConfig.systemPrompt || context.defaultSystemPrompt,
+    context.appConfig.systemPrompt,
+    assistantTemplate(context.defaultSystemPrompt, context.appConfig),
     STATION_CAPABILITY_DISCOVERY_GUIDANCE,
-  ].join('\n\n');
+  ]
+    .filter(Boolean)
+    .join('\n\n');
   const defaultInstructions = () => context.replaceTemplateVariables(rawPrompt);
   // archive#914: one store, constructed once and shared. The agent used to be built
   // without a memory adapter while a *separate* `FileMemoryAdapter` was

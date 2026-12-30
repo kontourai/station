@@ -6,6 +6,7 @@
 .github/actionlint.yaml @briananderson1222
 .github/labels.json @briananderson1222
 scripts/actionlint-gate.mjs @briananderson1222
+scripts/browser-journeys-report.mjs @briananderson1222
 scripts/lib/ci-runners.mjs @briananderson1222
 scripts/ci-workflow-governance.mjs @briananderson1222
 scripts/dependency-advisory-policy.mjs @briananderson1222
@@ -42,3 +43,5 @@ scripts/verify-android-aab-signature.mjs @briananderson1222
 scripts/verify-release-checksums.sh @briananderson1222
 schemas/release-artifact-manifest.schema.json @briananderson1222
 src-desktop/tauri.conf.json @briananderson1222
+install.sh @briananderson1222
+install.ps1 @briananderson1222

@@ -115,7 +115,12 @@ export type TaskBenchmarkStartingPoint =
   | { state: 'unpinned'; reason: TaskBenchmarkUnpinnedReason };
 
 export type TaskBenchmarkTextField =
-  'suiteName' | 'description' | 'title' | 'prompt' | 'successCriteria' | 'tags';
+  | 'suiteName'
+  | 'description'
+  | 'title'
+  | 'prompt'
+  | 'successCriteria'
+  | 'tags';
 
 /** A blocked value. The matched text is never echoed back. */
 export interface TaskBenchmarkPrivacyFinding {

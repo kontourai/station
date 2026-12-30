@@ -1,7 +1,15 @@
+.task-proposal,
+.task-proposal__link-notice {
+  max-inline-size: 40rem;
+}
+/* The compact card already reserves the same space as its loading state. */
+.task-proposal__link-notice.attached-notice--line {
+  min-block-size: 0;
+}
 .task-proposal {
   display: grid;
   gap: var(--k-space-3);
-  padding: var(--k-space-4);
+  padding: var(--k-space-3) var(--k-space-4);
   border: 1px solid var(--k-line-strong);
   border-radius: var(--k-radius-md);
   background: var(--k-panel-raised);
@@ -16,10 +24,96 @@
   margin: 0;
 }
 .task-proposal h3 {
-  font-size: var(--k-text-lg);
+  font-size: var(--k-text-md);
 }
 .task-proposal h4 {
-  font-size: var(--k-text-md);
+  margin-block-end: var(--k-space-1);
+  font-size: var(--k-text-sm);
+}
+/* One line in place of the card once it is answered. */
+.task-proposal--created,
+.task-proposal--declined {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  padding-block: var(--k-space-1);
+}
+/* Reserve the confirmed label's width while the link is checked. */
+.task-proposal__result {
+  display: inline-grid;
+}
+.task-proposal__result::before,
+.task-proposal__result > span {
+  grid-area: 1 / 1;
+}
+.task-proposal__result::before {
+  content: attr(data-confirmed);
+  visibility: hidden;
+}
+.task-proposal--created[data-confirmed="true"] {
+  border-color: color-mix(in srgb, var(--k-positive) 45%, var(--k-line));
+}
+.task-proposal--created[data-confirmed="true"] .live-status-glyph {
+  color: var(--k-positive);
+}
+.task-proposal--declined {
+  background: transparent;
+  color: var(--k-text-muted);
+}
+.task-proposal--created > [role="alert"] {
+  grid-column: 1 / -1;
+}
+.task-proposal__answer {
+  display: flex;
+  align-items: center;
+  gap: var(--k-space-2);
+}
+/* The note stands beside the buttons while both fit. If not, the buttons go
+   below it together and share the row, as on a phone: the note takes all the
+   room it can beside them, so they only grow in a row of their own. */
+.task-proposal__foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--k-space-2);
+}
+.task-proposal__foot > .task-proposal__note {
+  flex: 999 1 14rem;
+}
+.task-proposal__actions {
+  display: flex;
+  flex: 1 1 auto;
+  flex-wrap: wrap;
+  gap: var(--k-space-2);
+}
+.task-proposal__actions > .button {
+  flex: 1 1 0;
+  /* Never narrower than its words, "Creating Task…" included. */
+  min-width: max-content;
+  white-space: nowrap;
+}
+/* Part of what is agreed to, but not what it is about. */
+.task-proposal__first {
+  display: flex;
+  gap: var(--k-space-1);
+  color: var(--k-text-muted);
+  font-size: var(--k-text-sm);
+}
+.task-proposal__first > span {
+  flex: none;
+}
+.task-proposal__first > div {
+  min-width: 0;
+}
+.task-proposal__first [data-folded] {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+/* Its words start where the text's do. */
+.task-proposal__first .button--link {
+  border-inline-start-width: 0;
+  padding-inline-start: 0;
 }
 .task-proposal__eyebrow,
 .task-proposal__note {

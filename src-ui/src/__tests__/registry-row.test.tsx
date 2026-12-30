@@ -146,9 +146,9 @@ describe('renderSettingRow', () => {
 
     test('number: undefined value keeps the input empty and shows the default as the placeholder', () => {
       const def = stringDef({
-        key: 'defaultMaxTurns' as any,
+        key: 'defaultChatFontSize',
         descriptor: { kind: 'number', min: 1, integer: true },
-        label: 'Default max turns',
+        label: 'Default chat font size',
         defaultValue: 200,
       });
       render(
@@ -159,7 +159,7 @@ describe('renderSettingRow', () => {
         }),
       );
       const input = screen.getByLabelText(
-        'Default max turns',
+        'Default chat font size',
       ) as HTMLInputElement;
       expect(input.value).toBe('');
       expect(input.placeholder).toBe('200');
@@ -167,9 +167,9 @@ describe('renderSettingRow', () => {
 
     test('number: an explicit placeholder wins over a stringified default', () => {
       const def = stringDef({
-        key: 'defaultMaxOutputTokens' as any,
+        key: 'defaultChatFontSize',
         descriptor: { kind: 'number', min: 1, integer: true },
-        label: 'Default max output tokens',
+        label: 'Default chat font size',
         placeholder: 'no cap',
         defaultValue: 123,
       });
@@ -181,7 +181,7 @@ describe('renderSettingRow', () => {
         }),
       );
       const input = screen.getByLabelText(
-        'Default max output tokens',
+        'Default chat font size',
       ) as HTMLInputElement;
       expect(input.placeholder).toBe('no cap');
     });
@@ -189,9 +189,9 @@ describe('renderSettingRow', () => {
 
   test('number kind renders a number input honoring min/max and a placeholder for an absent value', () => {
     const def = stringDef({
-      key: 'defaultMaxOutputTokens' as any,
+      key: 'defaultChatFontSize',
       descriptor: { kind: 'number', min: 1, integer: true },
-      label: 'Default max output tokens',
+      label: 'Default chat font size',
       placeholder: 'no cap',
     });
     render(
@@ -202,7 +202,7 @@ describe('renderSettingRow', () => {
       }),
     );
     const input = screen.getByLabelText(
-      'Default max output tokens',
+      'Default chat font size',
     ) as HTMLInputElement;
     expect(input.type).toBe('number');
     expect(input.value).toBe('');
@@ -261,21 +261,6 @@ describe('renderSettingRow', () => {
       'auto',
       'never',
     ]);
-  });
-
-  test('#4402: the step limit row speaks of Station’s engine, not its frameworks', () => {
-    const def = APP_SETTINGS_REGISTRY.find(
-      (entry) => entry.key === 'defaultMaxTurns',
-    )!;
-    const { container } = render(
-      renderSettingRow({
-        definition: def,
-        value: undefined,
-        onChange: vi.fn(),
-      }),
-    );
-    expect(container.textContent).not.toMatch(/VoltAgent|Strands/);
-    expect(container.textContent).toContain('Station’s own engine');
   });
 
   // archive#1557: provenance no longer disables anything. It says where the
@@ -350,14 +335,14 @@ describe('renderSettingRow', () => {
 
     test('number: clearing the input calls onChange(null), never NaN, 0, or ""', () => {
       const def = stringDef({
-        key: 'defaultMaxTurns' as any,
+        key: 'defaultChatFontSize',
         descriptor: { kind: 'number', min: 1, integer: true },
-        label: 'Default max turns',
+        label: 'Default chat font size',
       });
       const onChange = vi.fn();
       render(renderSettingRow({ definition: def, value: 42, onChange }));
       const input = screen.getByLabelText(
-        'Default max turns',
+        'Default chat font size',
       ) as HTMLInputElement;
       fireEvent.change(input, { target: { value: '' } });
       expect(onChange).toHaveBeenCalledWith(null);
@@ -368,14 +353,14 @@ describe('renderSettingRow', () => {
 
     test('number: typing a value calls onChange with a real Number, not a string', () => {
       const def = stringDef({
-        key: 'defaultMaxTurns' as any,
+        key: 'defaultChatFontSize',
         descriptor: { kind: 'number', min: 1, integer: true },
-        label: 'Default max turns',
+        label: 'Default chat font size',
       });
       const onChange = vi.fn();
       render(renderSettingRow({ definition: def, value: undefined, onChange }));
       const input = screen.getByLabelText(
-        'Default max turns',
+        'Default chat font size',
       ) as HTMLInputElement;
       fireEvent.change(input, { target: { value: '25' } });
       expect(onChange).toHaveBeenCalledWith(25);

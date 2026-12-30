@@ -43,33 +43,45 @@ import {
   type RoomConversationRow,
 } from '../components/room/RoomConversation';
 import { RoomThreadSummary } from '../components/room/RoomThreadSummary';
+import { sendDoubt } from '../components/room/sendDoubt';
 import { useMarkRoomRead } from '../components/room/useMarkRoomRead';
-import { roomDraftKey, useRoomDraft } from '../components/room/useRoomDraft';
+import { useNoAnswerYet } from '../components/room/useNoAnswerYet';
+import { useRoomDraft } from '../components/room/useRoomDraft';
 import { useWritingOn } from '../components/room/useWritingOn';
 import { SplitPaneCompanion } from '../components/SplitPaneCompanion';
 import { Empty, ErrorState, SkeletonBlock } from '../components/state';
+import { LiveStatusGlyph } from '../components/status/LiveStatusGlyph';
 import { useHostRequestAuthorityScope } from '../contexts/ApiBaseContext';
 import { openChatsStore } from '../contexts/open-chats-store';
+import { useOnline } from '../hooks/useOnline';
 import { useSurfaceVisibilityFlags } from '../hooks/useSurfaceVisibilityFlags';
 import { useTaskRoomAttachments } from '../hooks/useTaskRoomAttachments';
 import { useUnsavedGuard } from '../hooks/useUnsavedGuard';
+import { whenSendingAllowed } from '../lib/accessDoubt';
 import { messageProjectAgent } from '../lib/messageProjectAgent';
+import { usePersonalDraftKey } from '../lib/personalDraft';
 import { describeStationFailure } from '../utils/stationFailure';
 import { useProjectTaskRoomContext } from './ProjectTaskRoomContext';
 import { TaskRoomAttachmentImages } from './TaskRoomAttachmentImages';
 import { type TaskAgentIntent, TaskRoomComposer } from './TaskRoomComposer';
+import { untilAnswered } from './until-answered';
+import { useAgentNeeds } from './useAgentNeeds';
 
 function RoomAnswer({
   text,
-  expanded,
+  expanded: choice,
   onToggle,
 }: {
   text: string;
-  expanded: boolean;
-  onToggle(): void;
+  expanded: boolean | undefined;
+  onToggle(expanded: boolean): void;
 }) {
   const body = useRef<HTMLDivElement>(null);
-  const [overflowing, setOverflowing] = useState(expanded);
+  const [overflowing, setOverflowing] = useState(choice === true);
+  // Punctuation only affects the fold. It never creates a request for input.
+  const expanded =
+    choice ??
+    (overflowing && /[?\uFF1F\u061F][*_~"’”')\]]*$/.test(text.trimEnd()));
   useLayoutEffect(() => {
     void text;
     const element = body.current;
@@ -91,7 +103,7 @@ function RoomAnswer({
         ref={body}
         className={`task-room-answer${expanded ? '' : ' task-room-answer--preview'}${clamped ? ' task-room-answer--clamped' : ''}`}
         onFocusCapture={() => {
-          if (clamped) onToggle();
+          if (clamped) onToggle(true);
         }}
       >
         <LazyMarkdown
@@ -106,7 +118,7 @@ function RoomAnswer({
           className="task-room-expand"
           size="sm"
           aria-expanded={expanded}
-          onClick={onToggle}
+          onClick={() => onToggle(!expanded)}
         >
           {expanded ? 'Show less' : 'Show more'}
         </Button>
@@ -185,17 +197,52 @@ function useTaskRoomHistory(
   };
 }
 
+const codeOf = (error: unknown) =>
+  (error as { code?: unknown } | null | undefined)?.code as string | undefined;
+/** Station said that this reply went nowhere. */
+const REPLY_NOT_SENT: ReadonlySet<string> = new Set([
+  'task_room_context_unavailable',
+  'task_room_reply_refused',
+  'receiver_execution_authority_changed',
+]);
+/** An earlier try, or the agent's start, has not finished: it will. */
+const REPLY_BUSY: ReadonlySet<string> = new Set([
+  'client_turn_in_flight',
+  'provider_session_starting',
+  'turn_start_busy',
+]);
+/** The agent has the reply; asked again, Station posts it in the room. */
+class ReplyUnpublishedError extends Error {}
+
+/** Whether the same reply, sent again, can still find its answer. */
+function comesRightByItself(error: unknown) {
+  if (error instanceof ReplyUnpublishedError) return true;
+  if (REPLY_BUSY.has(codeOf(error) ?? '')) return true;
+  const status = (error as { status?: unknown } | null | undefined)?.status;
+  const code = codeOf(error);
+  if (code && REPLY_NOT_SENT.has(code)) return false;
+  return (
+    typeof status !== 'number' ||
+    status < 400 ||
+    status >= 500 ||
+    status === 408
+  );
+}
+
 export function ProjectTaskRoomConversation({
   taskId,
   projectSlug,
   taskCreatedAt,
   threadAddress,
   active = true,
+  done = false,
 }: {
   taskId: string;
   projectSlug?: string;
   taskCreatedAt?: string;
   active?: boolean;
+  /** A done Task still takes notes, and says so where one is written. */
+  done?: boolean;
   threadAddress?: {
     id: string | undefined;
     open(id: string | undefined): void;
@@ -227,17 +274,16 @@ export function ProjectTaskRoomConversation({
       : undefined
     : localThread;
   // A thread's unsent reply survives leaving the Task and a reload; keyed by
-  // the reload partition (not the per-reload authority epoch), Task and
-  // Session so it never reaches another agent (#4810 review 1).
-  const [reply, setReply] = useRoomDraft(
-    roomDraftKey(
-      scope?.draftRecoveryKey ?? scope?.authorityKey,
-      scope?.apiBase,
-      taskId,
-      thread,
-      'task-thread',
-    ),
+  // its writer, the reload partition (not the per-reload authority epoch), Task
+  // and Session so it never reaches another person or agent (#4810 review 1).
+  const replyKey = usePersonalDraftKey(
+    scope?.draftRecoveryKey ?? scope?.authorityKey,
+    scope?.apiBase,
+    taskId,
+    thread,
+    'task-thread',
   );
+  const [reply, setReply] = useRoomDraft(replyKey);
 
   const replyAttachments = useTaskRoomAttachments(
     taskId,
@@ -268,10 +314,18 @@ export function ProjectTaskRoomConversation({
       );
   };
   const replyOperation = useRef<string | undefined>(undefined);
-  const [expanded, setExpanded] = useState<Set<number>>(new Set());
+  const stopReplying = useRef<AbortController>(undefined);
+  /** What was sent, to send exactly that again while its fate is unknown. */
+  const sentReply = useRef<
+    Parameters<typeof continueDelegatedTask>[2] | undefined
+  >(undefined);
+  useEffect(() => () => stopReplying.current?.abort(), []);
+  const [expanded, setExpanded] = useState<Map<number, boolean>>(new Map());
   const [kept, setKept] = useState<Set<string>>(new Set());
   const references = useTaskTurnReferencesQuery(taskId);
-  const [uncertain, setUncertain] = useState(false);
+  // The reply in the box: nobody knows whether the agent has it, or the agent
+  // has it and only the room does not.
+  const [doubt, setDoubt] = useState<'unconfirmed' | 'unpublished'>();
   const keep = useCreateTaskReferenceMutation();
   const running =
     shared?.live?.participants.filter(
@@ -279,6 +333,7 @@ export function ProjectTaskRoomConversation({
         participant.publication === 'published' &&
         participant.actor.kind === 'agent',
     ) ?? [];
+  const agentNeeds = useAgentNeeds();
   // The Agent whose live work continues this execution's thread (#4800):
   // the room's own live participant record, never a guess.
   const workingOn = (sessionId: string) =>
@@ -322,24 +377,30 @@ export function ProjectTaskRoomConversation({
     readable ? { kind: 'task-room', taskId } : undefined,
     shownThrough,
   );
+  const mounted = useRef(true);
+  // Before `AccessDoubtGate` lifts the hold as it leaves.
+  useLayoutEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
   const followup = useMutation({
     mutationFn: async () => {
       if (!scope?.isCurrent() || !thread || !taskCreatedAt)
         throw new Error('Task connection changed.');
-      let attachments: Awaited<ReturnType<typeof replyAttachments.prepare>>;
-      try {
-        attachments = await replyAttachments.prepare();
-      } catch (error) {
-        throw Object.assign(new Error(describeStationFailure(error).body), {
-          code: 'task_room_reply_refused',
-        });
-      }
-      if (!scope.isCurrent()) throw new Error('Task connection changed.');
-      replyOperation.current ??= randomCorrelationId();
-      const result = await continueDelegatedTask(
-        scope.apiBase,
-        thread,
-        {
+      let input = doubt ? sentReply.current : undefined;
+      if (!input) {
+        let attachments: Awaited<ReturnType<typeof replyAttachments.prepare>>;
+        try {
+          attachments = await replyAttachments.prepare();
+        } catch (error) {
+          throw Object.assign(new Error(describeStationFailure(error).body), {
+            code: 'task_room_reply_refused',
+          });
+        }
+        replyOperation.current ??= randomCorrelationId();
+        input = {
           message: reply.trim() || 'See attached files.',
           taskRoomReply: {
             taskId,
@@ -348,45 +409,82 @@ export function ProjectTaskRoomConversation({
             attachBrief,
             ...(attachments.length ? { attachments } : {}),
           },
+        };
+      }
+      await whenSendingAllowed();
+      // Gone with its page: somebody else may be here now.
+      if (!mounted.current || !scope.isCurrent())
+        throw new Error('Task connection changed.');
+      const exactly = input;
+      sentReply.current = exactly;
+      const stop = new AbortController();
+      stopReplying.current = stop;
+      // Station recognises the same reply by its operation, so asking again
+      // neither starts the agent twice nor posts the reply twice.
+      const answer = await untilAnswered({
+        send: async () => {
+          const result = await continueDelegatedTask(
+            scope.apiBase,
+            thread,
+            exactly,
+            { requestScope: scope },
+          );
+          if (result.taskRoomReplyDelivery === 'unpublished')
+            throw new ReplyUnpublishedError();
+          return result;
         },
-        { requestScope: scope },
-      );
+        isRefusal: (error) => !comesRightByItself(error),
+        stillMeant: () => mounted.current && scope.isCurrent(),
+        stop: stop.signal,
+        answerWithinMs: 60_000,
+      });
+      if (stop.signal.aborted) return 'discarded' as const;
       if (!scope.isCurrent()) throw new Error('Task connection changed.');
-      if (result.sessionId !== thread)
+      if (answer.kind === 'refused') throw answer.error;
+      if (answer.kind === 'unanswered')
+        throw answer.lastError ?? new Error('Station did not answer.');
+      if (answer.value.sessionId !== thread)
         throw new Error(
           'The agent continued in a different Session. Open full run to inspect it.',
         );
-      return result;
+      return 'arrived' as const;
     },
-    onSuccess: (result) => {
-      if (result.taskRoomReplyDelivery === 'unpublished') {
-        writing.ended('not-sent');
-        setUncertain(true);
-        setNotice(
-          "Not delivered to room · The agent received your reply, but it couldn't be posted here. Check the full run before resending.",
-        );
-        return;
-      }
+    onSuccess: (outcome) => {
+      if (outcome === 'discarded') return;
       writing.ended('sent');
       setReply('');
       replyAttachments.clear();
       replyOperation.current = undefined;
-      setUncertain(false);
-      setNotice('Reply sent to the same agent session.');
+      setDoubt(undefined);
+      setNotice('');
       refresh();
       void requests.refetch();
     },
     onError: (error) => {
-      const code = 'code' in error ? error.code : undefined;
-      const notSent =
-        code === 'task_room_context_unavailable' ||
-        code === 'task_room_reply_refused' ||
-        code === 'receiver_execution_authority_changed';
       writing.ended('not-sent');
-      setUncertain(!notSent);
-      setNotice(
-        `Not delivered · ${describeStationFailure(error).body}${notSent ? '' : ' Check the full run before resending.'}`,
-      );
+      if (error instanceof ReplyUnpublishedError) {
+        setDoubt('unpublished');
+        setNotice('');
+        return;
+      }
+      if (codeOf(error) === 'client_turn_input_conflict') {
+        // The brief that goes with the reply changed since, so sending it
+        // again would be a new reply: only the person decides that.
+        replyOperation.current = undefined;
+        setDoubt(undefined);
+        setNotice(
+          'The brief changed before Station answered, and the agent may already have this reply. Look at the thread before you send it again.',
+        );
+        refresh();
+        return;
+      }
+      if (REPLY_NOT_SENT.has(codeOf(error) ?? '')) {
+        setDoubt(undefined);
+        setNotice(`Not delivered · ${describeStationFailure(error).body}`);
+        return;
+      }
+      setDoubt('unconfirmed');
+      setNotice('');
     },
   });
   const followupPending = useRef(followup.isPending);
@@ -395,12 +493,13 @@ export function ProjectTaskRoomConversation({
     writable &&
     (!!reply.trim() || replyAttachments.files.length > 0) &&
     !replyAttachments.busy &&
-    !followup.isPending &&
-    !uncertain;
+    !followup.isPending;
+  const online = useOnline();
   const writing = useWritingOn({
+    writer: replyKey,
     sending: followup.isPending,
-    // An unclear reply stays in the box, read-only, and what follows joins it.
-    held: false,
+    // A reply in doubt stays in the box exactly as sent; the rest waits.
+    held: !!doubt,
     draft: reply,
     fill: (text) => setReply(text),
     send: () => {
@@ -408,10 +507,23 @@ export function ProjectTaskRoomConversation({
       return canReply;
     },
   });
+  const noAnswerYet = useNoAnswerYet(followup.isPending);
+  const discardReply = () => {
+    stopReplying.current?.abort();
+    // What was written after it was not discarded.
+    setReply(writing.since);
+    writing.clear();
+    replyAttachments.clear();
+    replyOperation.current = undefined;
+    setDoubt(undefined);
+    setNotice('');
+  };
   const { DiscardModal, guard } = useUnsavedGuard(
     !!reply || !!writing.since || replyAttachments.files.length > 0,
     () => {
-      if (followupPending.current) return false;
+      // Leaving for good ends the tries as well.
+      stopReplying.current?.abort();
+      followupPending.current = false;
       setReply('');
       writing.clear();
       replyAttachments.clear();
@@ -649,14 +761,11 @@ export function ProjectTaskRoomConversation({
             body: (
               <RoomAnswer
                 text={record.body.text}
-                expanded={expanded.has(record.sequence)}
-                onToggle={() =>
-                  setExpanded((current) => {
-                    const next = new Set(current);
-                    if (next.has(record.sequence)) next.delete(record.sequence);
-                    else next.add(record.sequence);
-                    return next;
-                  })
+                expanded={expanded.get(record.sequence)}
+                onToggle={(open) =>
+                  setExpanded((current) =>
+                    new Map(current).set(record.sequence, open),
+                  )
                 }
               />
             ),
@@ -674,6 +783,7 @@ export function ProjectTaskRoomConversation({
                   disabled={followup.isPending}
                   onOpen={() => changeThread(execution.sessionId)}
                   working={workingOn(execution.sessionId)}
+                  needs={agentNeeds(execution.sessionId)?.words}
                 />
               ) : undefined,
             actions: (
@@ -735,65 +845,80 @@ export function ProjectTaskRoomConversation({
   };
   const runningRows = running.length ? (
     <div className="task-room-live">
-      {running.map((participant) => (
-        <div
-          className="task-room-running"
-          role="status"
-          key={participant.actor.actorId}
-        >
-          <RoomAvatar name={participant.actor.label} agent />
-          <div className="task-room-running__main">
-            {participant.work.workState === 'blocked' ? (
-              <span className="task-room-running__line">
-                <strong>{participant.actor.label}</strong>
-                <span>Answer couldn't be posted</span>
-              </span>
-            ) : (
-              <span className="task-room-running__text">
+      {running.map((participant) => {
+        const needs = agentNeeds(participant.work.sessionId);
+        return (
+          <div
+            className="task-room-running"
+            role="status"
+            key={participant.actor.actorId}
+          >
+            <RoomAvatar name={participant.actor.label} agent />
+            <div className="task-room-running__main">
+              {participant.work.workState === 'blocked' ? (
                 <span className="task-room-running__line">
                   <strong>{participant.actor.label}</strong>
-                  <span>is {participant.work.workState}</span>
-                  <span className="task-room-live-dots" aria-hidden="true">
-                    <span />
-                    <span />
-                    <span />
-                  </span>
+                  <span>Answer couldn't be posted</span>
                 </span>
-                <TaskRoomRunningMeta work={participant.work} />
-              </span>
-            )}
-            <span className="task-room-running__actions">
-              {participant.work.workState === 'blocked' ? (
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => void openRun(participant.work.sessionId)}
-                >
-                  Open full run
-                </Button>
               ) : (
-                <>
+                <span className="task-room-running__text">
+                  <span className="task-room-running__line">
+                    <strong>{participant.actor.label}</strong>
+                    {needs ? (
+                      <span className="task-room-running__needs">
+                        <LiveStatusGlyph kind="needs-you" />
+                        {needs.words}
+                      </span>
+                    ) : (
+                      <>
+                        <span>is {participant.work.workState}</span>
+                        <span
+                          className="task-room-live-dots"
+                          aria-hidden="true"
+                        >
+                          <span />
+                          <span />
+                          <span />
+                        </span>
+                      </>
+                    )}
+                  </span>
+                  <TaskRoomRunningMeta work={participant.work} />
+                </span>
+              )}
+              <span className="task-room-running__actions">
+                {participant.work.workState === 'blocked' ? (
                   <Button
                     variant="ghost"
                     size="sm"
                     onClick={() => void openRun(participant.work.sessionId)}
                   >
-                    Watch
+                    Open full run
                   </Button>
-                  <ConversationStopControl
-                    intent={{ kind: 'task', name: participant.actor.label }}
-                    capability={stopCapability}
-                    stopPending={stop.isPending}
-                    onCancel={() =>
-                      stop.mutateAsync(participant.work.sessionId)
-                    }
-                  />
-                </>
-              )}
-            </span>
+                ) : (
+                  <>
+                    <Button
+                      variant={needs ? 'secondary' : 'ghost'}
+                      size="sm"
+                      onClick={() => void openRun(participant.work.sessionId)}
+                    >
+                      {needs?.action ?? 'Watch'}
+                    </Button>
+                    <ConversationStopControl
+                      intent={{ kind: 'task', name: participant.actor.label }}
+                      capability={stopCapability}
+                      stopPending={stop.isPending}
+                      onCancel={() =>
+                        stop.mutateAsync(participant.work.sessionId)
+                      }
+                    />
+                  </>
+                )}
+              </span>
+            </div>
           </div>
-        </div>
-      ))}
+        );
+      })}
     </div>
   ) : undefined;
   const previousThread = useRef(thread);
@@ -803,12 +928,12 @@ export function ProjectTaskRoomConversation({
     replyAttachments.clear();
     replyOperation.current = undefined;
     setAttachBrief(true);
-    setUncertain(false);
+    setDoubt(undefined);
     setNotice('');
   }, [replyAttachments, thread]);
 
   const changeThread = (next?: string) => {
-    if (next === thread || followupPending.current) return;
+    if (next === thread || (followupPending.current && !noAnswerYet)) return;
     guard(() => {
       if (followupPending.current) return;
       if (threadAddress) threadAddress.open(next);
@@ -835,7 +960,7 @@ export function ProjectTaskRoomConversation({
                 <h3>{threadRecords[0]?.actor.label ?? 'Agent'} · Thread</h3>
                 <IconButton
                   aria-label="Close thread"
-                  disabled={followup.isPending}
+                  disabled={followup.isPending && !noAnswerYet}
                   onClick={() => changeThread()}
                 >
                   <CloseGlyph />
@@ -849,6 +974,19 @@ export function ProjectTaskRoomConversation({
               />
               <RoomComposer
                 id="task-thread-reply"
+                notice={
+                  notice
+                    ? { tone: 'warning', text: notice }
+                    : noAnswerYet || doubt
+                      ? sendDoubt({
+                          sent: doubt === 'unpublished' ? 'unposted' : 'reply',
+                          trying: followup.isPending,
+                          waiting: writing.waiting > 0,
+                          online,
+                          onDiscard: discardReply,
+                        })
+                      : null
+                }
                 className="task-room-thread-composer"
                 label="Reply to this agent"
                 placeholder="Reply in thread…"
@@ -871,48 +1009,33 @@ export function ProjectTaskRoomConversation({
                 queuesWhilePending={!!writing.next.trim()}
                 pending={followup.isPending}
                 sendLabel="Send reply"
-                readOnly={!writable || uncertain}
+                readOnly={!writable || (!!doubt && !followup.isPending)}
                 attachments={{
                   port: replyAttachments,
-                  locked: !writable || followup.isPending || uncertain,
+                  locked: !writable || followup.isPending || !!doubt,
                   owner: `${thread}|${scope?.authorityKey}`,
                 }}
-                tools={
+                edge={
                   <label className="task-room-brief-choice">
                     <input
                       type="checkbox"
                       checked={attachBrief}
-                      disabled={followup.isPending || uncertain}
+                      disabled={followup.isPending || !!doubt}
                       onChange={(event) => setAttachBrief(event.target.checked)}
                     />
                     Include brief
                   </label>
                 }
                 below={
-                  <>
-                    {attachBrief &&
-                      requests.data?.context?.text.includes(
-                        'Brief shortened to fit',
-                      ) && (
-                        <p className="room-composer__status" role="status">
-                          The brief exceeds 16,000 characters. A shortened
-                          version with a notice will be attached.
-                        </p>
-                      )}
-                    {notice && (
-                      <p className="room-composer__status" role="status">
-                        {notice}{' '}
-                        {uncertain && (
-                          <Button
-                            size="sm"
-                            onClick={() => void openRun(thread)}
-                          >
-                            Open full run
-                          </Button>
-                        )}
-                      </p>
-                    )}
-                  </>
+                  attachBrief &&
+                  requests.data?.context?.text.includes(
+                    'Brief shortened to fit',
+                  ) && (
+                    <p className="room-composer__status" role="status">
+                      The brief exceeds 16,000 characters. A shortened version
+                      with a notice will be attached.
+                    </p>
+                  )
                 }
               />
             </section>
@@ -956,8 +1079,14 @@ export function ProjectTaskRoomConversation({
                     variant="prominent"
                     className="task-room-welcome"
                     icon={<MessageGlyph />}
-                    label="What’s next for this Task?"
-                    description="Leave a note for the room or ask an agent to work on this Task."
+                    label={
+                      done ? 'This Task is done' : 'What’s next for this Task?'
+                    }
+                    description={
+                      done
+                        ? 'You can still leave a note.'
+                        : 'Leave a note for the room or ask an agent to work on this Task.'
+                    }
                   />
                 ) : runningRows ? undefined : (
                   list.empty
@@ -983,6 +1112,7 @@ export function ProjectTaskRoomConversation({
           readable={capabilities?.historyRead === true}
           agentIntent={agentIntent}
           onAgentIntentHandled={clearAgentIntent}
+          done={done}
         />
       </SplitPaneCompanion>
       <DiscardModal />

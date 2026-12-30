@@ -180,7 +180,7 @@ describe('PendingApprovalStrip announcements (#2344)', () => {
       ]),
     );
     expect(liveRegion().textContent).toBe(
-      'Needs input: Session storage on SQLite…',
+      'Question: Session storage on SQLite…',
     );
   });
 });

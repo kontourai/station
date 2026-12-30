@@ -23,7 +23,15 @@
 }
 
 .file-tree-panel__search {
+  display: flex;
+  align-items: center;
+  gap: var(--k-space-1);
   padding: 2px 8px 6px;
+}
+
+/* Under a panel's row, where nothing stands between them. */
+.file-tree-panel__search--first {
+  padding-block-start: var(--k-space-2);
 }
 
 .file-tree-panel__search-input {
@@ -104,13 +112,19 @@
   padding-left: calc(8px + var(--k-text-sm) + 4px + var(--depth, 0) * 12px);
 }
 
-.file-tree-row:not(.file-tree-row--note):hover {
+.file-tree-row:not(.file-tree-row--note, [data-context-menu-open]):hover {
   background: var(--bg-hover);
 }
 
-.file-tree-row--selected {
+.file-tree-row--selected,
+.file-tree-row[data-context-menu-open] {
   background: var(--bg-selected, var(--bg-hover));
   color: var(--text-primary);
+}
+
+.file-tree-row[data-context-menu-open] {
+  outline: 1px solid var(--k-action);
+  outline-offset: -1px;
 }
 
 /* One column for both, so names on one level share their left edge. */

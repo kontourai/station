@@ -11,8 +11,7 @@
     "scripts/**/*.ts",
     "scripts/**/*.tsx",
     "scripts/**/*.mts",
-    "scripts/**/*.cts",
-    "src-server/hono-5-request-compat.d.ts"
+    "scripts/**/*.cts"
   ],
   "exclude": [
     "node_modules",

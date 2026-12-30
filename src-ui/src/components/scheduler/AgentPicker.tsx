@@ -5,6 +5,7 @@ import {
   useAgents,
 } from '../../contexts/AgentsContext';
 import { agentRunsOn } from '../../lib/agentRunsOn';
+import { waitLabel } from '../../utils/readiness-wait';
 import { agentRunnability } from '../agent-runnability';
 import { AgentIcon } from '../icons/AgentIcon';
 import { SearchableChoice } from '../SearchableChoice';
@@ -71,7 +72,7 @@ export function AgentPicker({
     // Still arriving. The control itself is what is waiting, so the shared
     // placeholder stands in for it — labelled rather than spelled out in a
     // bespoke sentence (SHELL-13; enforced by `check-prepush-static-gates`).
-    return <SkeletonList count={1} label="Loading agents" />;
+    return <SkeletonList count={1} compact label="Loading agents" />;
   }
 
   if (!agentsLoaded && !eligible.length) {
@@ -161,7 +162,13 @@ export function AgentPicker({
           icon: <AgentIcon agent={agent} size={28} />,
           disabled: !usable,
           detail: usable ? (
-            `${agentRunsOn(agent).text}${tools > 0 ? ` · ${tools} tools` : ''}`
+            [
+              agentRunsOn(agent).text,
+              tools > 0 && `${tools} tools`,
+              waitLabel(agent),
+            ]
+              .filter(Boolean)
+              .join(' · ')
           ) : (
             <span className="agent-picker__option-reason">
               Not runnable here — {runnability.reason}

@@ -133,7 +133,10 @@ export const LIVE_SURFACE_DEVICE_BUTTONS: readonly LiveSurfaceDeviceButton[] = [
  * must turn a frame to show it upright, which is `LiveSurfaceFrameHeader.rotation`.
  */
 export type LiveSurfaceOrientation =
-  'portrait' | 'landscape-left' | 'portrait-upside-down' | 'landscape-right';
+  | 'portrait'
+  | 'landscape-left'
+  | 'portrait-upside-down'
+  | 'landscape-right';
 
 export const LIVE_SURFACE_ORIENTATIONS: readonly LiveSurfaceOrientation[] = [
   'portrait',
@@ -814,7 +817,9 @@ export interface LiveSurfaceStreamState {
 }
 
 export type LiveSurfaceInputChannelState =
-  'connected' | 'reconnecting' | 'down';
+  | 'connected'
+  | 'reconnecting'
+  | 'down';
 export type LiveSurfaceVideoMode = 'live' | 'snapshot-poll';
 /**
  * - `decoder-unavailable`: the stream needs a local decoder (Android's H.264)
@@ -822,7 +827,8 @@ export type LiveSurfaceVideoMode = 'live' | 'snapshot-poll';
  * - `decoder-failed`: the decoder was found but could not keep running.
  */
 export type LiveSurfaceVideoDegradedReason =
-  'decoder-unavailable' | 'decoder-failed';
+  | 'decoder-unavailable'
+  | 'decoder-failed';
 
 /** The producer-owned part of a stream state record (see above). */
 export interface LiveSurfaceProducerStatus {

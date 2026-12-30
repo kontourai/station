@@ -19,7 +19,8 @@ With **Private memory** enabled, choose **Private memory** from **More start
 options** or an existing chat’s **More** menu to decide
 what a chat can use or remember. All modes keep chat history. If Station
 confirms a first message with a restricted setting was never delivered,
-choose **Retry** to resend it with the same setting.
+choose **Send now** when available. If Station refused the message and
+offers **Send again**, that also keeps your memory setting.
 
 ## Choose a Project, Task, or direct chat
 
@@ -89,8 +90,9 @@ Keep p95 API latency under 200 ms through the next release.
 ### Troubleshoot Projects and Tasks
 
 When something can't load, use the button beside the message. A room that is
-already open keeps its messages and your draft while you try again. This table
-lists only the messages whose next step isn't on the screen.
+already open keeps its messages and your draft while you try again. A room
+Station has closed to you stays closed until Station says you can open it. This
+table lists only the messages whose next step isn't on the screen.
 
 | Message | What to do |
 | --- | --- |
@@ -189,11 +191,12 @@ and keeps the Task out of Ready to merge, and so does a pull request it could
 not read. A Task someone marked blocked stays in Needs you whatever its pull
 requests say.
 Each card shows one status line and one next action. The Project page's
-Tasks section switches between this board and a list. Home and the Chats
-inbox use the board's words and lanes for what a Task's run and the Task
-itself say. They do not read its pull requests, so a Task the board files by
-a pull request (In review, Ready to merge, PR merged) reads differently
-there.
+Tasks section switches between this board and a list. The Chats inbox uses the
+board's words and lanes for what a Task's run and the Task itself say. Home
+counts a Project's open Tasks and those that wait: blocked or ready for review.
+Neither reads a Task's pull requests, so a Task the board files by one (In
+review, Ready to merge, PR merged, or MR merged for a GitLab merge request)
+reads differently there.
 
 A Task can **watch the pull requests** kept on it, when its Project's
 **Pull requests** setting is on or the Task's own **Watch pull requests** is
@@ -220,7 +223,9 @@ inline and offers **Download** for the rest.
 - **Add files** or **Add a folder** uploads into the Project. A folder keeps its
   layout; hidden files (such as `.git` or `.env`) and installed-package folders are
   skipped. Each file can be up to 25 MB, with up to 2,000 uploads and 2 GiB
-  of uploaded data in each Project.
+  of uploaded data in each Project. If you lose access during an upload,
+  Station stops sending the remaining files. Check the Library to see
+  which files arrived before you try again.
 - To remove an upload, open its **More actions** menu and choose **Remove…**.
   Confirm to delete the Library copy. The original file stays in your folder.
   If removal fails, check the file list before trying again.
@@ -277,9 +282,13 @@ showing a row preserves its last-known status. Observations are released when
 the conversation is absent from the loaded inventory and no row or reader
 references it, or its authority query cache is cleared. A released reader cannot
 recreate an observation when its pending read settles. Other conversations and
-Stations retain their own observations. Use **Resync** on the
-conversation, or **Retry** when the inbox says it could not refresh, to request
-fresh observations.
+Stations retain their own observations. Use **Resync** on the conversation
+to request fresh observations. In the Inbox, choose **Refresh** beside the
+age of the saved rows or **Retry** if the first read failed. These actions
+appear only when another attempt can help.
+
+Work you handed to another Station also says **Last known:** when that Station
+stops answering. Its next answer brings the current status back.
 
 The pending-message list above the composer also shows follow-ups Station
 holds in the open conversation's server inbox, marked **Held by Station**,
@@ -301,10 +310,14 @@ keeps those checks running; a started answer confirms delivery and removes the
 retry notice. After three consecutive failed delivery reads, automatic checks
 pause. The message stays saved and reads **May have reached the agent**. Its
 inbox row keeps the status its conversation gives it and adds **Last message
-may not have arrived** with **Check**. **Check** asks once and shows the result; it
-does not resend. If Station confirms it never received the message, **Retry**
-sends it using the same key. **More delivery actions → Copy message** preserves its text for recovery.
-Uncertain delivery remains fenced to prevent duplicate work.
+may not have arrived** with **Check**. In the chat, choose **Check if it
+arrived**. Both actions check once without resending. To keep a copy of the
+text, choose **More delivery actions → Copy message**.
+
+If Station confirms it never received the message, **Send now** retries it
+with the same key. When a refused message offers **Send again**, that action
+sends the saved text and files with a new key. To change the text first,
+choose **Edit** in the message menu, then **Send now** when ready.
 
 Native steering has engine-defined placement. Station-owned steering waits for
 an observed tool boundary in that turn. The outlined steer bubble reports a
@@ -343,6 +356,13 @@ Example: a test result is evidence. The rule requiring that test is a gate. The
 record saying which command ran and whether it passed is the receipt. A
 workflow can use a route-back to send a failed test result to the step that
 can fix it.
+
+When a Flow run in a Project has used up its attempts, it stops and waits for a
+person. It then shows in the **Inbox** of whoever may accept an exception in
+that Project. The entry names the step that stopped and opens the run. The run's
+page lists everything that is missing, and that is where the exception is
+accepted, with a reason. The step then counts as passed: Station checks the run
+right away, and it goes on. The entry leaves once somebody accepts or the run goes on.
 
 - A **degraded capability** is a bounded feature Station runs without,
   reported with a specific reason and remediation instead of failing silently

@@ -7,10 +7,11 @@ import { beforeEach, describe, expect, test, vi } from 'vitest';
 
 const saveRating = vi.fn();
 const deleteRating = vi.fn();
+const refetchRatings = vi.fn();
 const ratings: unknown[] = [];
 
 vi.mock('@kontourai/station-sdk', () => ({
-  useFeedbackRatingsQuery: () => ({ data: ratings }),
+  useFeedbackRatingsQuery: () => ({ data: ratings, refetch: refetchRatings }),
   useSaveFeedbackRatingMutation: () => ({ mutateAsync: saveRating }),
   useDeleteFeedbackRatingMutation: () => ({ mutateAsync: deleteRating }),
 }));
@@ -90,6 +91,8 @@ test('failed reason writes keep the entered feedback visible and do not pretend 
   fireEvent.change(input, { target: { value: 'Keep this reason' } });
   fireEvent.keyDown(input, { key: 'Enter' });
   expect(await screen.findByText('Rating not saved')).toBeTruthy();
+  // What is stored is read again without a press.
+  expect(refetchRatings).toHaveBeenCalledOnce();
   expect(
     (screen.getByPlaceholderText('Why? (optional)') as HTMLInputElement).value,
   ).toBe('Keep this reason');

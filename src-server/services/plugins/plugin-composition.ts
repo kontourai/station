@@ -78,7 +78,10 @@ export interface PluginCompositionProfile {
 }
 
 type PluginCompositionInspectionStatus =
-  'active' | 'pending' | 'failed' | 'shadowed';
+  | 'active'
+  | 'pending'
+  | 'failed'
+  | 'shadowed';
 
 type PluginCompositionInspectionReason =
   | 'staging'

@@ -76,7 +76,8 @@ export const COORDINATOR_ACTOR = {
 
 /** How a turn ended, read from its stored terminal event. */
 export type CoordinatorTurnTerminal =
-  { kind: 'completed' } | { kind: 'failed'; reason: string };
+  | { kind: 'completed' }
+  | { kind: 'failed'; reason: string };
 
 export interface ProjectRoomCoordinatorPorts {
   /** The `project-room-coordinator` preview, read at each use. */
@@ -99,6 +100,8 @@ export interface ProjectRoomCoordinatorPorts {
     },
     key: string,
     authorize: () => boolean,
+    /** The person who pressed Start. */
+    startedBy: string,
   ): Promise<{ id: string; createdAt: string }>;
   dispatchTask(input: {
     taskId: string;
@@ -584,6 +587,7 @@ export class ProjectRoomCoordinator {
           },
           row.rowId,
           authorize,
+          starter,
         );
         taskId = task.id;
       } catch (error) {

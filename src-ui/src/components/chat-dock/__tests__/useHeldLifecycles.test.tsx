@@ -37,7 +37,17 @@ describe('useHeldLifecycles — no row jumps from status churn', () => {
     expect(shown).toEqual(['Running', 'Running', 'Running', 'Running']);
   });
 
-  test('a change that holds is shown once the hold elapses', () => {
+  test('a chat somebody has just written to says at once that it works', () => {
+    const { result, rerender } = renderHook(
+      ({ items }) => useHeldLifecycles(items),
+      { initialProps: { items: [item('a', 'Ready'), item('b', 'Draft')] } },
+    );
+    const working = [item('a', 'Running'), item('b', 'Running')];
+    rerender({ items: working });
+    expect(result.current).toBe(working);
+  });
+
+  test('the end of its work is shown once the hold elapses', () => {
     vi.useFakeTimers();
     const { result, rerender } = renderHook(
       ({ items }) => useHeldLifecycles(items),
@@ -49,6 +59,28 @@ describe('useHeldLifecycles — no row jumps from status churn', () => {
       vi.advanceTimersByTime(LIFECYCLE_HOLD_MS);
     });
     expect(result.current[0]!.lifecycleLabel).toBe('Completed');
+  });
+
+  test('after a reload Station’s first word on a saved chat is shown at once, and its end is held', () => {
+    vi.useFakeTimers();
+    // This device's saved chat knows no session yet and reads as resting.
+    const saved = item('a', 'Recent');
+    const from = (lifecycleLabel: HomeLifecycleLabel) => ({
+      ...item('a', lifecycleLabel),
+      orchestrationThreadId: 'session-a',
+    });
+    const { result, rerender } = renderHook(
+      ({ items }) => useHeldLifecycles(items),
+      { initialProps: { items: [saved] } },
+    );
+    rerender({ items: [from('Running')] });
+    expect(result.current[0]!.lifecycleLabel).toBe('Running');
+    rerender({ items: [from('Ready')] });
+    expect(result.current[0]!.lifecycleLabel).toBe('Running');
+    act(() => {
+      vi.advanceTimersByTime(LIFECYCLE_HOLD_MS);
+    });
+    expect(result.current[0]!.lifecycleLabel).toBe('Ready');
   });
 
   test('a state that asks the user to act is shown at once', () => {
@@ -93,7 +125,7 @@ const row = (lifecycleLabel: HomeLifecycleLabel) =>
     lifecycleLabel,
   }) as HomeWorkItem;
 
-describe('held lifecycles through the Needs you / Running / Idle lanes', () => {
+describe('held lifecycles through the Needs you / Running / Just finished lanes', () => {
   test('Needs you is never delayed, entering or leaving', () => {
     vi.useFakeTimers();
     const { result, rerender } = renderHook(
@@ -111,7 +143,7 @@ describe('held lifecycles through the Needs you / Running / Idle lanes', () => {
     expect(result.current).toBe('needsYou');
   });
 
-  test('Running -> Idle holds in Running, then moves once', () => {
+  test('Running -> at rest holds in Running, then moves once', () => {
     vi.useFakeTimers();
     const { result, rerender } = renderHook(
       ({ items }) => useLaneOf(items, 'a'),
@@ -122,6 +154,6 @@ describe('held lifecycles through the Needs you / Running / Idle lanes', () => {
     act(() => {
       vi.advanceTimersByTime(LIFECYCLE_HOLD_MS);
     });
-    expect(result.current).toBe('idle');
+    expect(result.current).toBe('settled');
   });
 });

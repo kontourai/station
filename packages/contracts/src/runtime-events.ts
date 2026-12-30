@@ -157,8 +157,13 @@ export type ServerEventName =
  * every connected client on the identity-free broadcast route
  * (`src-server/routes/orchestration/events.ts`).
  *
- * - `'broadcast'` — the payload carries only ambient facts (a provider name,
- *   a status enum, a version, a count). Safe for any listener.
+ * - `'broadcast'` — the payload carries only ambient facts about this
+ *   Station that name no one's work (a version, a status enum, fixed cache
+ *   categories). Safe for any listener, another person and another Station
+ *   included.
+ * - `'operator'` — the payload carries the Station owner's own facts (their
+ *   engines' sign-in health, their Agents, their update administration)
+ *   but no one's work. Relayed to the operator's streams only (RD-7).
  * - `'scoped'` — the payload carries a `threadId`, `turnId`, `sessionId`, a
  *   user id, a project/file path, prompt/message content, or anything else
  *   that identifies a particular user's work. NOT safe to broadcast; the
@@ -166,7 +171,7 @@ export type ServerEventName =
  *   recognizes by name (today: the notification family, the approval
  *   family, and `UI_NAVIGATE`), and denies it by default otherwise.
  */
-export type BroadcastSafety = 'broadcast' | 'scoped';
+export type BroadcastSafety = 'broadcast' | 'operator' | 'scoped';
 
 /**
  * station#3567: the route used to decide relay-or-deny with a hand-maintained
@@ -210,8 +215,11 @@ export type BroadcastSafety = 'broadcast' | 'scoped';
 export const SERVER_EVENT_BROADCAST_SAFETY: {
   readonly [K in ServerEventName]: BroadcastSafety;
 } = {
-  [SERVER_EVENTS.ACP_STATUS]: 'broadcast',
-  [SERVER_EVENTS.AGENTS_CHANGED]: 'broadcast',
+  // `{connected, connections:[{id, status}]}`: the owner's engine connection
+  // ids. The owner's alone.
+  [SERVER_EVENTS.ACP_STATUS]: 'operator',
+  // `{count}`: how many Agents the owner has. The owner's alone.
+  [SERVER_EVENTS.AGENTS_CHANGED]: 'operator',
   [SERVER_EVENTS.ANSWER_ASSESSMENT_UPDATED]: 'scoped',
   [SERVER_EVENTS.ANSWER_NARRATIVE_UPDATED]: 'scoped',
   // Approval lifecycle payloads carry an approvalId bound to a specific
@@ -219,8 +227,11 @@ export const SERVER_EVENT_BROADCAST_SAFETY: {
   // gate, never unconditionally.
   [SERVER_EVENTS.APPROVAL_OPENED]: 'scoped',
   [SERVER_EVENTS.APPROVAL_RESOLVED]: 'scoped',
+  // `{timestamp}`: a new build of this Station's app exists.
   [SERVER_EVENTS.BUILD_UPDATED]: 'broadcast',
+  // `{source: 'config'}`: something in the configuration changed; no value.
   [SERVER_EVENTS.CONFIG_CHANGED]: 'broadcast',
+  // `{hash}`: the Station's core was updated to this build.
   [SERVER_EVENTS.CORE_UPDATED]: 'broadcast',
   // `{ keys: string[] }` — fixed invalidation categories ('agents',
   // 'projects', ...), never an id.
@@ -286,14 +297,19 @@ export const SERVER_EVENT_BROADCAST_SAFETY: {
   [SERVER_EVENTS.PLUGINS_UPDATES_AVAILABLE]: 'scoped',
   // Names one plugin; the `plugins:` relay gate projects it per subscriber.
   [SERVER_EVENTS.PLUGINS_BROWSER_ADMISSION_CHANGED]: 'scoped',
-  [SERVER_EVENTS.RUNTIME_HEALTH_CHANGED]: 'broadcast',
+  // `{provider, status}`: whether one of the owner's engine accounts needs
+  // signing in again. The owner's alone.
+  [SERVER_EVENTS.RUNTIME_HEALTH_CHANGED]: 'operator',
   // `ServerUpdateState`: this install's versions, release-check result,
   // update progress (launcher reason codes and the staging installer's last
   // error line) and the apply-when-idle version. No thread, session, user or
   // conversation: the same install facts the `/api/system/core-update` read
   // routes serve. The running turns a restart would interrupt are NOT in it;
   // they carry titles and are read per caller from `/core-update/running-turns`.
-  [SERVER_EVENTS.SERVER_UPDATE_CHANGED]: 'broadcast',
+  // RD-7: the owner's update policy and administration, including how many
+  // of their turns a restart waits for. The owner's alone.
+  [SERVER_EVENTS.SERVER_UPDATE_CHANGED]: 'operator',
+  // `{source: 'config'}`: the system status may have changed; no value.
   [SERVER_EVENTS.SYSTEM_STATUS_CHANGED]: 'broadcast',
   // `{ path: string }` — not identity-carrying content by itself, but every
   // recipient ACTS on it (their own UI navigates). A hosted deployment has
@@ -558,6 +574,16 @@ export function turnResourceAdmissionIntent(event: {
     : 'queued_background';
 }
 
+/**
+ * Why a turn ran without the full access its chat has:
+ * - `device`: the device that sent it, or left it with Station, can't use it;
+ * - `outside`: nobody at this Station sent it (a webhook, a rule, Discord);
+ * - `choice`: Station sent it by itself, and whoever chose full access here may
+ *   no longer choose it.
+ */
+export const FULL_ACCESS_REFUSALS = ['device', 'outside', 'choice'] as const;
+export type FullAccessRefusal = (typeof FULL_ACCESS_REFUSALS)[number];
+
 export interface TurnStartedEvent
   extends CanonicalRuntimeEventBase,
     CoordinatorForegroundTurnContext {
@@ -603,6 +629,11 @@ export interface TurnStartedEvent
    * agent's tool call, the CLI, and every turn recorded before this field.
    */
   authoredBy?: 'person';
+  /**
+   * This chat has full access, but whoever sent this turn can't use it, so
+   * the turn ran with the normal approvals. Only Station sets it.
+   */
+  fullAccessRefused?: FullAccessRefusal;
   /** Distinguishes input appended inside an already-running turn. */
   inputKind?: 'steer';
   /**
@@ -1449,7 +1480,12 @@ export interface ModelReroutedEvent extends CanonicalRuntimeEventBase {
  * protocol has no MCP status). Never a claim that it started or connected.
  */
 export type EngineMcpServerState =
-  'starting' | 'ready' | 'failed' | 'needs-auth' | 'disabled' | 'configured';
+  | 'starting'
+  | 'ready'
+  | 'failed'
+  | 'needs-auth'
+  | 'disabled'
+  | 'configured';
 
 /** One MCP server as the engine reports it. Engine-attributed, never Station's own view. */
 /** The longest MCP server name an engine status names; a longer one is dropped. */
@@ -1542,7 +1578,11 @@ export interface FlowRunAttachedEvent extends CanonicalRuntimeEventBase {
 }
 
 export type FlowGateVerdict =
-  'pass' | 'route-back' | 'block' | 'wait' | 'not-evaluated';
+  | 'pass'
+  | 'route-back'
+  | 'block'
+  | 'wait'
+  | 'not-evaluated';
 
 /** The older empty-outcome fallback looked like a pass without naming a gate. */
 export function isUnevaluatedFlowGateObservation(event: {
@@ -1676,7 +1716,10 @@ export interface PolicyStopVerdictEvent extends CanonicalRuntimeEventBase {
 }
 
 export type PlatformMutationOutcome =
-  'allowed' | 'warned' | 'blocked' | 'failed';
+  | 'allowed'
+  | 'warned'
+  | 'blocked'
+  | 'failed';
 
 /**
  * Emitted by the platform-mutation gate (S3 item 4) when an agent-driven
@@ -1710,7 +1753,9 @@ export interface PlatformMutationEvent extends CanonicalRuntimeEventBase {
 }
 
 export type WorkflowStateTrigger =
-  'session-start' | 'gate-verdict' | 'completion';
+  | 'session-start'
+  | 'gate-verdict'
+  | 'completion';
 
 /** Which process is authorized to mutate a bound workflow sidecar. */
 export type WorkflowSidecarOwnership = 'station-owned' | 'read-only-join';

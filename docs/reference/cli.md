@@ -159,7 +159,7 @@ Current command availability, with background in the [CLI product design](../des
 | Tier | Verbs | Bundled `station` | `./station` |
 |------|-------|-------------------|-------------|
 | Client | `chat`, `agents`, `sessions`, `approvals`, `security`, `operate`, `projects`, `tasks`, `skills`, every surface verb, `registry`, `stations`, `target`, `triage`, `setup existing`/`hosted`, `config`, `checkpoints`, `export`/`import`, `plugin`, `environment access request`, `environment access devices`/`scope`/`revoke`/`remove` (explicit administration grant) | yes | yes |
-| Host-local | `open`, `doctor`, `environment show`, `environment credential show`, `environment offer`, `environment access list`/`approve`/`deny`, `environment operator passkeys`, interactive `service`, `service status`/`start`/`stop` | yes, existing local installation required for local authority | yes |
+| Host-local | `open`, `doctor`, `environment show`, `environment credential show`, `environment offer`, `environment access list`/`approve`/`deny`, `environment operator passkeys`, `environment people`, interactive `service`, `service status`/`start`/`stop` | yes, existing local installation required for local authority | yes |
 | Host mutation | `environment credential rotate`, `environment reset`, `environment peers`, service install/uninstall | repository launcher required | yes |
 | Contributor | `build`, `dev`, `fresh`, `home`, `link`, `restart`, `shortcut`, `start`, `stop`, `supervisor`, `upgrade` | fails, naming `./station <command>` | yes |
 
@@ -305,36 +305,33 @@ exits with an error and leaves the service alone.
 
 ## Native installation
 
-For an available signed portable release ring, this macOS/Linux path installs
-that exact release and starts Station without a manual clone. Check the
+On macOS and Linux this installs the newest signed Stable release and starts
+Station, with no GitHub account and no build. Check the
 [release list](https://github.com/kontourai/station/releases) and
 [release-ring guide](../guides/release-rings.md) for availability; desktop
 channel tags and npm package tags are separate distribution surfaces:
 
 ```bash
-sh -c 'set -eu; file=$(mktemp "${TMPDIR:-/tmp}/station-install.XXXXXX"); trap '\''rm -f "$file"'\'' EXIT HUP INT TERM; token=$(gh auth token); GH_TOKEN="$token" gh api repos/kontourai/station/contents/install.sh -H "Accept: application/vnd.github.raw+json" >"$file"; chmod 600 "$file"; GH_TOKEN="$token" sh "$file"'
+curl -fsSL https://raw.githubusercontent.com/kontourai/station/main/install.sh | sh
 ```
 
-The authenticated one-liner uses an existing GitHub CLI login for release
-verification. It verifies the
-stable-ring manifest,
-checksum, and archive attestations before parsing or using them; there is no
-anonymous or unsigned fallback. Beta and `preview` are retired and refused.
-For an accepted candidate, pin `STATION_VERSION=vX.Y.Z-rc.N`; it uses Stable
-identity and the base product version. See [release rings](../guides/release-rings.md)
-for candidate acceptance, recovery and revocation guidance.
+It verifies the release's signed manifest against keys pinned in the script,
+then the archive's signed size and SHA-256. There is no unsigned path, and a
+missing Stable release never becomes a Nightly install. Beta and `preview` are
+retired and refused. For an accepted candidate, pin `STATION_VERSION=vX.Y.Z-rc.N`;
+it uses Stable identity and the base product version. See
+[release rings](../guides/release-rings.md) for candidate acceptance, recovery
+and revocation guidance.
 
-The checksum-addressed releases live under `~/.station/installs/stable/releases`,
+The releases live under `~/.station/installs/stable/versions/<version>`,
 `current` points atomically to the active release, and `~/.local/bin/station`
 is the stable launcher. Runtime data remains isolated under
 `~/.station/instances/stable` and survives an ordinary uninstall.
 
-The separate `STATION_INSTALL_PUBLIC_MANIFEST_URL` path also accepts
-platform-v2 archives on macOS/Linux. Those install under
-`installs/<channel>/versions/<version>` and use bundled Node.js without a host
-build. Verification can download a pinned Node.js when neither the host nor
-an installed archive supplies one. See the
-[archive install contract](../guides/release-channel-ports.md#prebuilt-archives-and-source-releases)
+Each version brings its own Node.js. Verification can download a pinned
+Node.js when neither the host nor an installed version supplies one.
+`STATION_INSTALL_PUBLIC_MANIFEST_URL` names another signed manifest. See the
+[archive install contract](../guides/release-channel-ports.md#prebuilt-archives)
 for prerequisites, retention and service limits. On Windows, `install.ps1`
 installs the `station-server-win32-x64.zip` archive from a signed public
 manifest the same way, with a `current` junction and a `station.cmd`
@@ -343,8 +340,7 @@ launcher; see
 
 ```bash
 # Pin a release; rerun the ordinary command later to upgrade.
-STATION_VERSION=v0.2.0 \
-  sh -c 'set -eu; file=$(mktemp "${TMPDIR:-/tmp}/station-install.XXXXXX"); trap '\''rm -f "$file"'\'' EXIT HUP INT TERM; token=$(gh auth token); GH_TOKEN="$token" gh api repos/kontourai/station/contents/install.sh -H "Accept: application/vnd.github.raw+json" >"$file"; chmod 600 "$file"; GH_TOKEN="$token" sh "$file"'
+curl -fsSL https://raw.githubusercontent.com/kontourai/station/main/install.sh | STATION_VERSION=v0.2.0 sh
 
 # Remove program files and stop the installed instance, preserving data.
 STATION_CHANNEL=stable "${STATION_ROOT:-$HOME/.station}/installs/stable/current/install.sh" uninstall
@@ -900,7 +896,7 @@ publisher's choice through its authenticated configuration API:
 station telemetry status
 station telemetry confirm --station=<name>
 station telemetry confirm --tier off --station=<name>
-station telemetry set kontour anonymous
+station telemetry set kontour daily
 station telemetry set kontour off
 station telemetry set operator full
 station telemetry outbox --publisher operator
@@ -929,11 +925,11 @@ for permitted characters, reserved keys, and the retained legacy form.
 
 Plugin publishers default Off. Choose Lite or Full explicitly after reviewing the opt-in prompt; a notice receipt does not enable sending. Plugin Lite contains plugin-chosen counts which can encode identifiers.
 
-For `kontour` and `operator`, `anonymous` is an alias for `lite`; both inputs
-save `lite`. Plugin publishers accept `off|lite|full`, never `anonymous`.
+For `kontour` and `operator`, `daily` is the word for `lite`; both inputs
+save `lite`. Plugin publishers accept `off|lite|full`.
 
 Status prints each destination's plain sharing label, with built-in Lite shown
-as `Anonymous usage counts (anonymous)`. Plugin Lite remains
+as `Daily report (daily)`. Plugin Lite remains
 `Plugin usage counts (lite)`. Off and Full retain `off` and `full` in parentheses.
 Do Not Track and pending review use readable explanations. Kontour Detailed saving requires its own current acknowledgement when its build
 destination is configured. The CLI does not create that acknowledgement. The normal target and credential flags apply; `--json`
@@ -946,9 +942,9 @@ Operator environment-limited status also explains that restoring Full delivery r
 explicit config choice (`station telemetry set operator full`) and acknowledgement
 in Settings; a legacy environment true plus a receipt no longer enables Full.
 The outbox command prints the local 30-day/5-MiB payload ledger, optionally
-filtered by publisher. Non-desktop `station start` and `service run` print one combined anonymous-usage
-notice in the terminal after readiness when the pre-launch state lacks a current
-receipt; unattended starts retain the first-start notice in
+filtered by publisher. Non-desktop `station start` and `service run` print one
+notice about the daily report in the terminal after readiness while nobody has
+chosen, or while an earlier yes is asked about once more; unattended starts retain the first-start notice in
 their logs. These commands do not configure a receiver. See [Usage telemetry](usage-telemetry.md).
 
 `station telemetry producers` manages the tokens external telemetry producers
@@ -1627,7 +1623,8 @@ condition holds or `--timeout` (1–86400 seconds, default 3600) runs out.
 | 130 | `cancelled` (Ctrl-C) |
 
 A turn that a Station restart cut off is reported as `restart-interrupted`,
-with its `interruptedTurn`. It is never reported as settled, and never as a
+with its `interruptedTurn`, and says so in the words the chat uses ("Station
+restarted before you answered."). It is never reported as settled, and never as a
 silent idle, because nothing proves its work completed. With no cursor, it is
 reported only while it is still the Session's newest turn end and nothing is
 running.
@@ -2739,7 +2736,12 @@ station monitoring events [--start=<epoch-ms|iso>] [--end=<epoch-ms|iso>] [--use
 
 Without `--start`/`--end`, `station monitoring events` streams live monitoring
 events as JSON lines. `--limit` applies to a bounded read only — passing it
-alone does not turn the live stream into a historical query.
+alone does not turn the live stream into a historical query. The CLI sends
+`--user-id` only on bounded reads. On a personal Station, only the operator
+acting in person with full standing can select
+another person's events with `--user-id`. Callers limited to Project roles
+must omit `--user-id` on those reads or Station returns 403.
+The stream ends if the caller's identity or access changes.
 
 ### `setup-bundle`
 
@@ -2759,6 +2761,9 @@ Preview reports creations, existing entries, conflicts, Agent tool names and
 warnings without writing records. Both preview and import accept `--conflict-policy=overwrite`
 for explicit updates. To require that the file, policy and plan still match
 your preview, pass its `digest` as `--expected-plan-digest=<digest>` to import.
+If a deleted Project of the same short name left something, both report a
+conflict and say what: "“Pier” was here before. Its 3 Tasks and 5 chats will
+belong to it again." Add `--take-back` to bring it back with them.
 Existing records are skipped by default. A missing
 Layout can be added to an existing Project. Conflicts block writes. If a write
 fails after others complete, the import reports the completed entries and exits
@@ -3093,6 +3098,10 @@ station group session-sync <group> --file=sync.json
 Create reads a bounded local JSON file and records the plan under its operation
 ID. Run dispatches ready Tasks through Station and can spend provider credits.
 Ctrl-C requests interruption. Inspect retained state with `session-get`.
+If a completion could not be recorded, the command explains which session
+is waiting. With `--json`, read `completionIssue.message`. Inspection retries
+the record without starting work. Use `session-run` on the same group to
+continue after a successful repair.
 Cancellation closes admission and requests a stop for confirmed initial turns.
 Sync reads a bounded JSON file containing the operation ID, run ID, folded
 context, and deadline. It can spend provider credits on completed retained
@@ -3115,7 +3124,7 @@ station service status [--instance=<name>] [--home=<dir>] [--base=<dir>] [--port
 station service stop [--instance=<name>] [--home=<dir>] [--base=<dir>] [--port=<n>] [--ui-port=<n>] [--json]
 station service uninstall [--instance=<name>] [--home=<dir>] [--base=<dir>] [--port=<n>] [--ui-port=<n>]
 station service run [--instance=<name>] [--home=<dir>] [--base=<dir>] [--port=<n>] [--ui-port=<n>] [--host=<address>] [--allowed-origin=<origin>]...
-station service recover [--home=<dir>] [--base=<dir>] [--use=<earlier|current>] [--remove-kept=<id>] [--json]
+station service recover [--instance=<name>] [--home=<dir>] [--base=<dir>] [--use=<earlier|current>] [--remove-kept=<id>] [--json]
 ```
 
 `run` is the foreground supervisor used by installed OS units and containers.
@@ -3130,11 +3139,11 @@ writes policy and a live installer reservation before starting the backend,
 restoring prior policy if backend startup fails.
 
 The container image's existing `service run` invocation self-claims a fresh
-home without a policy-registration step. Direct `command-station.js` is still
-unfenced and must not be described as exclusive ownership when sharing a
-writable home.
-`station start` remains the detached lifecycle command with its separate
-shared-home checks and overrides.
+home without a policy-registration step. Direct `command-station.js` makes no
+such claim, but takes the home's one lock like every other start, so it never
+runs beside another Station on that home.
+`station start` remains the detached lifecycle command; it starts nothing while
+another Station runs on the home, and there is no option to go around that.
 
 The default service uses the selected channel's runtime home and generated
 server/UI ports (`~/.station/instances/stable`, `18141`, and `18000` for
@@ -3176,7 +3185,8 @@ version `install.sh` made active (on Linux and macOS), the unit runs the
 archive's bundled Node.js through `<install root>/current` (and puts
 `current/runtime/bin` on its `PATH`) with the fixed service launcher that
 `service install` copies to `<install root>/runtime/station-launcher.mjs`; the
-launcher runs the active version. For the version `install.ps1` made active
+launcher runs the active version. After an update that file picks the launcher
+the update brought, or the one before it. For the version `install.ps1` made active
 (on Windows, #2675 W3), `service install` also copies that version's
 `runtime\node.exe` to `<install root>\runtime\node.exe`, and the task's
 `cmd.exe` wrapper runs that copy with the launcher, from `<install
@@ -3191,7 +3201,10 @@ The unit keeps the ports it was installed with: an installer run that names
 another port explicitly refuses rather than ignoring it. A registered unit
 that is not running (stopped, or waiting to be restarted after a crash) is
 stopped for the switch and left stopped, and the installer starts no separate
-Station beside it; `service start` starts it on the new version. Every unit
+Station beside it; `service start` starts it on the new version. The installer
+looks for services in the data folder it recorded. If the service launcher runs
+from this install root for another data folder, `station upgrade`, the installer
+and its `uninstall` change nothing and say how to go on. Every unit
 sets `STATION_SERVICE_MANAGED=1`, and systemd waits 165 seconds
 (`TimeoutStopSec`) before it kills the unit: the launcher gives `service run`
 65 seconds to stop, then kills it and runs that version's own `station stop`.
@@ -3208,10 +3221,11 @@ trial. The backup holds Station's own state: every entry but the service
 manifests (including native-engine effect custody under `service/engine-effects/`),
 `instances.json`, logs, monitoring, quarantine, `tmp` and the update
 restore marker `update-restore.json` (which the service and its updates own),
-versioned re-acquirable `media-tools/` and `engines/` (pinned engine installs),
-the default project directories under
-`workspaces/`, real acquired working-copy
-directories at `repository-acquisitions/<request UUID>/checkout-N`, and the
+downloads in `media-tools/`, `engines/` and `tools/`,
+the project directories an earlier Station made under
+`workspaces/`, its acquired working-copy
+directories at `repository-acquisitions/<request UUID>/checkout-N` with their
+separate copies in `checkout-N-worktrees`, and the
 browser's `browser/chromium` and `browser/profiles`: an update neither copies
 nor rolls them back. Acquisition receipts and mutation files remain backed-up
 Station state. Checkout edits and new attempts made during a trial remain in
@@ -3228,7 +3242,22 @@ root (for example `browser` pointing at another volume) is kept as that link,
 and what it points to is neither snapshotted nor rolled back. The trial has 240 seconds to prove its
 identity; if it does, the update commits and `current` follows it. If it does
 not, the launcher restores the backup, including `.station-home-schema.json`,
-and restarts the previous version. A trial gets at most two attempts, and a
+and restarts the previous version. A new version that crashes at every start
+goes back after the third time, without waiting for the 240 seconds; one that
+finds its port taken is tried for the whole time. One that keeps moving on, such
+as through a large database, gets more time with each step, but no more than
+four hours in all. `station service recover --use=earlier` ends a trial that
+still runs, at any point of it, and goes back to the data from before the update.
+What its last start came to is kept as `lastStart` with the update in `service-state.json` and in
+`GET /core-update/service-update`. So are `startedAt`, `backedUpAt` and
+`trialStartedAt`, and after a way back `restored`: `yes` when the data from
+before the update was put back, `not-needed` when nothing had touched it, `no`
+when it could not be or you chose the newer data. During a trial, and
+while the earlier version is stopped, the page server's `/api/system/readiness` answer has an `update` with its `requestId`,
+versions, `phase`, `attempts` and `at`, the step the start is in with its count
+if it has one, and nothing else of that record. While the earlier version is
+stopped, the step `silent` means that it doesn't answer and is being ended; on
+Windows it isn't told. A trial gets at most two attempts, and a
 launcher that is killed at any point finishes the same update when it starts
 again. A restore that fails is retried up to three times (each failure
 restarts the unit). After that the update needs a decision: the launcher keeps
@@ -3265,6 +3294,10 @@ stops anything left by record. For a Windows archive service, `service uninstall
 completes the same stop sequence before removing the task and its wrapper.
 If the launcher process itself is killed, nothing starts it again until the
 next logon or `service start`.
+A folder with a `%` in its name is refused, because Windows would read it as a
+variable. A service installed from an administrator's terminal can only be
+changed from one. Over SSH into Windows, `station` can fail after an update with "untrusted
+mount point"; run the command in a terminal on that computer instead.
 `station service status` shows the update (`update` in `--json`), names
 `station service recover` when a decision is needed, and lists kept copies with
 their size and how to remove them. While an update is unfinished, the service's
@@ -3281,9 +3314,73 @@ unpacks the new version, switches nothing, and prints that version's own
 it. It does the same when that install's update record is gone but a backup is
 there. Run this installer again afterwards.
 
-The launcher file is copied at `station service install`, and an update runs
-under the launcher and restore that were installed before it. So the first
-update to a release with a fix to either still runs without that fix.
+An update runs under the launcher and restore that were there before it, so the
+update to a release with a fix to either still runs without that fix. Once the
+new version is committed, it puts its own launcher beside the one before, and
+that one runs from the service's next start on. A version that an installer
+switched to while the service stood still does the same once it serves. When no
+Station comes to serve under the new launcher in two starts of the service, or
+it cannot be loaded, the launcher before takes over by itself. One that hangs is
+ended after an hour, or after five with an update on the way, which uses up a
+start. One that blocks completely is not
+noticed: restart the service twice, and the launcher before runs. On Windows a
+launcher that ends gives way at once, but one that runs on without Station ever
+serving uses up one start each time the task starts, so the one before runs
+from the third. The next update gives a launcher that was given up its two
+starts again. `station service install` sets the installed version's launcher
+anew.
+
+Releases before this one replaced the launcher only at `station service
+install`. The update from such a release still has 240 seconds in all to come up,
+however slow the computer is; when that is not enough, it goes back to the
+version before, with the data as it was. Try again when the computer is less
+busy. Every update after that one waits for a start that moves on.
+
+#### Return to the earlier version during an update
+
+An update usually ends by itself, or goes back by itself, within four hours at
+the latest. When it makes no progress and you don't want to wait, end it on the
+computer that Station runs on. This puts back the version and the data from
+before the update. Changes made since then are kept in a copy, not in Station.
+
+1. **Find the installation.** List the Station services of your account:
+
+   ```bash
+   launchctl list | grep io.kontourai.station.          # macOS
+   systemctl --user list-units --all 'station-*'        # Linux
+   ```
+
+   ```powershell
+   Get-ScheduledTask -TaskName 'KontourStation-*'       # Windows
+   ```
+
+   The name is what follows `io.kontourai.station.`, `station-` or
+   `KontourStation-`. Its data folder is `~/.station/instances/stable` for
+   Stable and `~/.station/instances/nightly` for Nightly, unless you chose
+   another one.
+2. **Confirm that it is the one.** Use the command of that installation,
+   `station` or `station-nightly`:
+
+   ```bash
+   station service status --instance=<name> --base="<data folder>"
+   ```
+
+   Its `update` line must name the two versions that the update page shows, for
+   example `1.4.0 -> 1.5.0: trial`. If the line is missing or names others,
+   this is another installation: go back to step 1. If it says
+   `NEEDS A DECISION`, see [settle a failed update](#settle-a-failed-update).
+3. **Go back.**
+
+   ```bash
+   station service recover --instance=<name> --base="<data folder>" --use=earlier
+   ```
+
+   It stops the service, puts the earlier data back, says where the copy of the
+   newer data is, and starts the service again. When the update was finished a
+   moment before, it changes nothing and says so. When `--instance` and the data
+   folder don't belong together, it refuses.
+
+The page connects again by itself. The same version is offered again later.
 
 #### Settle a failed update
 
@@ -3309,7 +3406,8 @@ offered: for example, when the update changed the data's format and the version
 the service goes back to cannot read it, or when the disk is too full, with
 how much to free. With `--use` it stops the service through its service
 manager, applies the choice, says where the other copy is, and starts the
-service again. While the update is still running it only says so.
+service again. While the update is still running it only says so, except for
+`--use=earlier`, which [ends the update](#return-to-the-earlier-version-during-an-update).
 `--json` prints the choices as JSON.
 
 If Station stops while it applies a choice, run `service recover` again. When
@@ -3343,8 +3441,9 @@ Until a choice is made, `service start`, `service install`, `service uninstall`,
 service** in the desktop app's menu. The installer switches nothing: it unpacks
 the new version beside the old one and prints the command to run.
 
-This protection has not been proven on Windows yet: no complete failed update
-has been run there with the real service and Task Scheduler.
+On Windows, an update that goes back by itself and one ended by hand have run
+with the real service. Settling one whose earlier data could not be put back has
+not been tried there.
 
 A device connected to such a server can start the same update. Open
 **Updates** in the sidebar or go to **Settings → Advanced → System**.
@@ -3502,11 +3601,13 @@ origins on an `origins` line.
 | --- | --- | --- | --- |
 | macOS | LaunchAgent in `~/Library/LaunchAgents/` | after reboot and login | `<STATION_HOME>/logs/*-service.{out,err}.log` |
 | Linux | systemd user unit in `~/.config/systemd/user/` | user-manager startup, including reboot without login | `journalctl --user -u station-<instance>.service` |
-| Windows | Task Scheduler task, `ONLOGON`, `LIMITED`, no time limit, no battery rules | installing user's logon | `<STATION_HOME>\logs\*-service.{out,err}.log` |
+| Windows | Task Scheduler task at your own sign-in, `LIMITED`, no time limit, no battery rules; needs no administrator | installing user's logon | `<STATION_HOME>\logs\*-service.{out,err}.log` |
 | No service manager (container, or Linux without a systemd user session) | foreground `service run` with an atomic home claim | when invoked after winning the claim; waits while another live owner holds the home | supervisor stdout/stderr and `<STATION_HOME>/logs/<instance>.log` |
 
 `service status` reports the OS unit, lifecycle instance/processes, and both
-server/UI identity endpoints. `--json` emits the same data for automation. An
+server/UI identity endpoints. After a failed start a `last starts` line says how
+many failed in a row and at which step the last one ended. `--json` emits the
+same data for automation, with `failedStarts` for the last. An
 installed but inactive or unreachable service exits non-zero.
 
 `--features` was removed (#3909); the [`runtime` setting](config.md) is the
@@ -3682,8 +3783,8 @@ station start [--port=<n>] [--ui-port=<n>] [--host=<address>] [--clean] [--force
 
 | Flag | Default | Description |
 |------|---------|-------------|
-| `--port=<n>` | worktree-derived development port (or explicit release channel port) | API server port |
-| `--ui-port=<n>` | worktree-derived development port (or explicit release channel port) | UI static file server port |
+| `--port=<n>` | worktree-derived development port (or explicit release channel port); with another folder and no port named, the next free one | API server port |
+| `--ui-port=<n>` | worktree-derived development port (or explicit release channel port); chosen like `--port` with another folder | UI static file server port |
 | `--host=<address>` | existing lifecycle default (`127.0.0.1` under a managed policy without `remote` clients) | Bind address for API, voice, UI, and consent. Terminal upgrades use the API listener. A concrete API bind also exposes the same API on `127.0.0.1` at the same port for local control and the UI proxy, without accepting local-only credentials from LAN peers. Dogfood uses `127.0.0.1`. Under a [managed policy](../guides/managed-policy.md#network-exposure) without `remote` clients, a non-loopback address is refused, and so is a non-loopback `STATION_HOST` in the environment. |
 | `--clean` | — | Clean the selected Station home before starting |
 | `--force` | — | Skip the confirmation prompt for destructive cleanup |
@@ -3691,7 +3792,7 @@ station start [--port=<n>] [--ui-port=<n>] [--host=<address>] [--clean] [--force
 | `--build` | — | Force rebuild before starting (even if dist exists) |
 | `--safe-mode` | — | Start the shell in [Safe mode](../guides/plugins.md#safe-mode) with plugin browser code paused. The operator can leave Safe mode from the recovery screen. |
 | `--watch` | — | Development mode: server under `tsx watch`, UI as the Vite dev server proxying to it; loopback only, builds nothing. See [Development](../guides/development.md#running-a-second-station-in-development-mode) |
-| `--home=<dir>` | current `STATION_HOME` or `<STATION_ROOT>/instances/<channel>` | Runtime home for this instance — isolated **and** persistent. It never changes shared profiles; cannot be combined with `--temp-home` or `--base` |
+| `--home=<dir>` | current `STATION_HOME` or `<STATION_ROOT>/instances/<channel>` | Runtime home for this instance — isolated **and** persistent. It never changes shared profiles; cannot be combined with `--temp-home` or `--base`. On Windows, another program (such as Codex) can open a folder that lies directly in your user folder, such as `C:\Users\me\Station`, to other accounts again. Station then makes it private again at each start, which takes longer with many files |
 | `--base=<dir>` | current `STATION_HOME` or `<STATION_ROOT>/instances/<channel>` | The same runtime-only setting as `--home` |
 | `--temp-home` | — | Create and use a temporary home under the system temp directory (`TMPDIR`). If that candidate is under the `tmp/` tree of `STATION_HOME` or the resolved Station root (an agent Station spawns has its `TMPDIR` there: `<home>/tmp/engine-spawn`, which Station reaps by age, or with the Chat images from the host setting on a per-session directory removed when the session exits), or is inside such a per-session directory in Station's short root (`<system temp>/stn-<uid>/<pid>-<digest>`, used instead of `<home>/tmp/session-tmp` when the home is too long to leave room for Unix socket paths), or is refused as a runtime home, it is removed and the home is created under `/tmp/station` instead; a refused retry is reported with the original refusal. On Windows the refusal stands |
 | `--instance=<name>` | derived from `{cwd, base, ports}` | Stable instance name for targeted stop/restart flows |
@@ -3744,6 +3845,11 @@ A supervised instance's identity is its instance id and the boot id its
 start minted, which every core generation inherits. The UI listener checks a
 backend's readiness against those two, not the build sha, because a handoff
 may serve a rebuilt bundle; a direct start still checks the sha.
+
+When a start takes longer, `start` says once, after ten seconds, that Station is
+still starting. Ctrl+C then stops the Station this command started and nothing
+else; a second Ctrl+C ends the command at once. On a slow computer a server that
+was not ready in time is started again with more time.
 
 ```bash
 station start
@@ -3868,8 +3974,7 @@ move.
 `dev-<sanitized-basename>-<hash8(resolved-path)>`; an explicit
 `STATION_DEV_INSTANCE` uses `dev-<sanitized-seed>` instead. Recreating a worktree
 at the same path reuses its home. Reusing an explicit seed across worktrees
-deliberately selects the same home. Use the actual identity printed by `dev`;
-this command does not accept `--allow-shared-home`.
+deliberately selects the same home. Use the actual identity printed by `dev`.
 
 ```bash
 station dev                       # deterministic ports from this worktree's path
@@ -3903,13 +4008,19 @@ station environment show
 station environment credential show
 station environment credential rotate [--force]
 station environment reset [--force]
-station environment offer [--scope=<scope,…>] [--require-approval] [--browser-url=<web-origin>] [--tailscale] [--tailscale-serve-port=<port>] [--client-channel=<stable|nightly>] [--payload-only]
+station environment offer [--scope=<scope,…>] [--require-approval|--my-device|--bind-person|--payload-only] [--browser-url=<web-origin>] [--tailscale] [--tailscale-serve-port=<port>] [--client-channel=<stable|nightly>]
 station environment operator passkeys [list] [--json] [--api-base=<loopback-url>|--station=<name>]
 station environment operator passkeys approve <code> [--device=<id-prefix>] [--api-base=<loopback-url>|--station=<name>]
 station environment operator passkeys deny <code> [--api-base=<loopback-url>|--station=<name>]
 station environment operator passkeys revoke <passkey-id> [--api-base=<loopback-url>|--station=<name>]
+station environment people [list] [--json] [--api-base=<loopback-url>|--station=<name>]
+station environment people keep <token-id> [--api-base=<loopback-url>|--station=<name>]
+station environment people revoke <token-id> [--force] [--api-base=<loopback-url>|--station=<name>]
+station environment people sign-ins [--json] [--api-base=<loopback-url>|--station=<name>]
+station environment people mine <sign-in> [--api-base=<loopback-url>|--station=<name>]
+station environment people not-mine <sign-in> [--api-base=<loopback-url>|--station=<name>]
 station environment access list [--api-base=<loopback-url>|--station=<name>]
-station environment access approve <request-id> [--number=<six digits> --force] [--scope=<scope,…>] [--bind-person|--bind-account|--personal-device] [--api-base=<loopback-url>|--station=<name>]
+station environment access approve <request-id> [--number=<six digits> --force] [--scope=<scope,…>] [--my-device|--bind-person|--bind-account|--personal-device] [--api-base=<loopback-url>|--station=<name>]
 station environment access deny [<request-id-or-offer-id>|--latest] [--force] [--api-base=<loopback-url>|--station=<name>]
 station environment access devices [--json] [--api-base=<url>|--station=<name>]
 station environment access scope <device-id|id-prefix|name> (--add=<scope,…>|--remove=<scope,…>|--set=<scope,…>) [--dry-run] [--api-base=<url>|--station=<name>]
@@ -3932,7 +4043,9 @@ station environment peers remove <environment-id>
 - `environment show` prints the schema version, stable environment ID, and the
   non-secret marker `"credential":"configured"`. It only reads, as does
   `environment credential show`: a Station that has never started has no
-  identity yet, and both commands then say to start it first.
+  identity yet, and both commands then say to start it first. While a Station
+  is starting on this home they wait for it, at most 90 seconds, and say so on
+  stderr.
 - `environment credential show` prints the raw
   credential so it can be entered in Station Connect's masked field. Do not
   redirect, log, screenshot, or paste this output into a URL.
@@ -3988,17 +4101,21 @@ station environment peers remove <environment-id>
   such as `relay:manage`, `access:approve` or `consent:decide`; those permissions
   need their separate operator promotion. Running commands and full Device
   access remain supported explicit grants.
-  Creating the invitation approves its selected access: the recipient can
-  redeem it once before expiry without a second approval. `--scope` replaces
-  Standard with the named space- or comma-separated scopes. `--browser-url`
+  The CLI asks whose phone it is. Type `mine` to approve your own device in
+  advance or `theirs` to review the request on the host. Enter cancels.
+  For a non-interactive offer, pass `--my-device` or `--bind-person` for the
+  same choices. Choosing `theirs` leaves the identity decision to approval.
+  Even with advance approval, a signed-in account or a Tailscale sign-in
+  that Station hasn't confirmed as yours needs review.
+  `--scope` replaces Standard with the named space- or comma-separated scopes. `--browser-url`
   adds an HTTP(S) browser invitation pointing at the web UI address you supply,
   keeping its one-time proof in the fragment. Supply the web address, which can
   differ from the API listener but must proxy that same Station. Browser
   invitations pair through the web origin; the command does not guess a port.
-  `--require-approval` retains the request-and-host-confirmation flow. Neither form gives an invited
-  Device the host's private browser-administration authority.
+  `--require-approval` skips the question and requires host confirmation.
+  An invitation never gives a Device the host's private browser-administration authority.
   `--payload-only` is the desktop SSH launcher's machine flow: it names no
-  scope, so the Station issues its default grant.
+  scope, skips the question and still requires approval.
 - `environment access request` is the requester side of device pairing: it asks a
   remote Station for access, waits for an operator to approve it there, then
   stores the issued bearer credential in the OS keyring and registers a
@@ -4028,7 +4145,11 @@ station environment peers remove <environment-id>
   each request asks for (`asksFor`), and `approve` names it before confirming.
   `approve --scope=<scope,…>` keeps only those of the requested scopes; it can
   only narrow the request, and cannot be combined with `--bind-account`.
-  Without `--scope`, the device gets what it asked for.
+  Without `--scope`, the device gets what it asked for without **Run commands**
+  and **Skip approval prompts**, and the command says what it left out. A
+  permission the operator put in a pairing code stays. A request for only those
+  two needs `--scope`. Your own device that may open a terminal can do both
+  either way. For the sign-in choices, see [Recognize a verified person across devices](#recognize-a-verified-person-across-devices).
 - `access devices`/`scope` manage what each paired device may do. A local
   operator uses the proved host channel; a saved paired Station uses its own
   device credential, including at a loopback endpoint. Remote administration
@@ -4039,6 +4160,10 @@ station environment peers remove <environment-id>
   changing other scopes (including `approval:full-access`), revocation and
   removing revoked records. Its holder cannot grant or remove `access:devices`
   on any device, create offers, administer people/accounts or provision peers.
+  A holder acting for a person cannot change a device of the operator's, and a
+  holder without owner standing (other than the host browser) cannot give a
+  device of the operator's both `orchestration:operate` and `terminal:operate`
+  (`approval_requires_operator`).
   `access scopes` needs no Station and prints the local vocabulary. `access devices` lists the live
   paired devices with id, name, last seen and scopes. `access scope` adds,
   removes or sets scopes on one device, named by its id, a unique id prefix,
@@ -4184,8 +4309,11 @@ tree kill, which ends the server without its drain. The request and the
 signal share one 40-second budget, and the whole stop of a supervised
 instance, its UI listener and the final check included, is bounded at about
 55 seconds, inside `station service run`'s 60-second shutdown deadline. A
-supervisor that never answers is killed within that; its core then exits
-through its closed IPC channel. An instance started
+supervisor that takes the request and says nothing for 5 seconds may only be
+busy: it is asked once more, with 10 seconds to answer, and one that answers
+then has the same time to finish as any other. When it is silent again, the
+command says "Station doesn't answer, ending it" and kills it; its core then
+exits through its closed IPC channel. An instance started
 directly (by an earlier CLI, or with `STATION_DIRECT_LAUNCH=1`) is stopped as
 before.
 
@@ -4220,8 +4348,8 @@ started without the supervisor is refused with the `station start --force`
 remedy.
 
 A restart interrupts every agent turn that is running: engines do not survive
-the swap, and each of those chats shows **Interrupted when Station restarted**
-afterwards.
+the swap, and each of those chats shows **Station restarted while this was running**
+or **Station restarted before you answered** afterwards.
 Before the handoff, `restart` prints how many turns are running and will be
 interrupted, with up to ten of the titles this device may read and a count of
 the rest. It reads them from the instance
@@ -4408,10 +4536,14 @@ service state, temporary files, live instance records, provider-owned
 `engine-profiles/`, and the top-level quarantine directory are excluded.
 Native-engine effect custody in
 `service/engine-effects/` stays with the current home across update rollback and is also
-excluded from backups. Re-acquirable `media-tools/` downloads and
-pinned `engines/` installs are also excluded; a restored home requires host
+excluded from backups. Station also excludes downloads in `media-tools/`,
+`engines/` and `tools/`. A restored home requires host
 tools or fresh download consent.
 See [media backup and rollback](../guides/local-speech.md#backup-and-update-rollback).
+Files of Projects whose folder lies outside the home are not in the backup, as in
+`~/Station` or a folder you chose. The command ends by saying how many Projects
+that concerns and names one; `--json` lists them all in `projectsOutside` with
+`name` and `folder`. Back up those folders as well.
 Defaults are 100,000 entries (files and directories), 20 GiB total,
 and 2 GiB per file. This is a private local copy, not an encrypted export or a
 transfer of execution authority.
@@ -4423,6 +4555,11 @@ station home backup [--output=<directory>] [--home=<dir>] [--base=<dir>] [--json
 If `--output` is omitted, Station creates a timestamped sibling of the home.
 Choose a new directory outside the home. Station checks the location of the
 parent directory on disk, including ancestors reached through links.
+
+On Windows, a drive that can't keep others out, such as many USB sticks, still
+takes the backup. Station first says that whoever has the drive can read it,
+with your keys. The automatic backup before an update never goes to such a
+drive.
 
 New backups use `station.home-backup/v2` and retain empty directories as well
 as file content. Restore them with a CLI that supports v2; older tools refuse
@@ -4599,6 +4736,13 @@ retain their exact-ref validation. It skips the npm, tsx,
 Rust and `@kontourai/*` pin checks and the toolchain fix commands: an archive
 cannot build itself and ships no source manifest.
 
+A missing `git` is a fail for a source checkout, which updates itself with it,
+and a warn from an archive: chats, files and terminals work without git, while
+comparing and undoing an agent's changes, worktrees and anything from a Git
+address need it. On a Mac, `/usr/bin/git` without Apple's developer tools
+counts as missing, and doctor does not start it, so macOS does not ask to
+install them.
+
 The `Terminal PTY (node-pty)` check reports whether the `node-pty` native
 module loads from the checkout. When it does not — typically a Linux host that
 installed without a C++ toolchain — the check is a **warn**, not a fail:
@@ -4611,6 +4755,16 @@ confinement, and Station's own artifact verification. Do not substitute
 `npm rebuild node-pty`: it executes the package's lifecycle scripts directly,
 skipping every one of those checks. Agent execution does not use
 `node-pty` and is unaffected either way.
+
+`Last starts` appears as a fail-level check when Station's last start on this
+home failed: how many times in a row, the step it ended at and when. The next
+start that succeeds removes it.
+
+`Older chats` appears when chats were started on devices Station no longer
+knows, because they were deleted earlier or its list of devices was lost. It
+says how many, without titles. Station can't tell whose these chats are, so it
+keeps them and doesn't show them to anybody. The number is counted once, at the
+first start after the update.
 
 For each running instance, `Terminal shell host (<instance>)` passes when its
 supervisor granted the core `workloads` (read from the supervisor's status),
@@ -5406,6 +5560,7 @@ recorded in the pre-registry `<home>/service/*.json` manifest on first install.
 | Variable | Used by | Description |
 |----------|---------|-------------|
 | `STATION_SERVER_PORT` | lifecycle | Server port override read by the lifecycle parser; `--port=<n>` takes precedence. |
+| `STATION_PORTS_DERIVED` | lifecycle | Set to `1` by a checkout's launcher when it derived the ports itself. `station start` in another folder may then take the next free ones. Not an operator setting. |
 | `STATION_UI_PORT` | lifecycle | UI port override read by the lifecycle parser; `--ui-port=<n>` takes precedence. |
 | `STATION_ROOT` | shared app data | App-owned root for saved-Station metadata, cache, channel installs, and runtime containers. Defaults to `~/.station`; never a runtime cleanup target. |
 | `STATION_DIRECT_LAUNCH` | lifecycle | `1` starts the server directly instead of under the process supervisor; see [`start`](#start). |
@@ -5554,7 +5709,13 @@ local Station before presenting its operator credential, and the confirmation
 names the verified subject. Type the number shown on the requesting device. Non-interactive use requires `--number` and `--force`.
 
 The option is valid only for approval of a server-verified identity. It adds no
-Project membership or device scope. Without it, approval remains device-only.
+Project membership or device scope. For a Tailscale request without an
+account candidate, Station uses the answer already recorded for that sign-in.
+If it needs an answer, type `mine` (`--my-device`) or `theirs` (`--bind-person`).
+Enter cancels. Without a terminal, supply the flag as well as `--number` and
+`--force`. Choose `mine` only for your own sign-in. Everything under that
+sign-in acts as you and can run commands on the host. An ordinary request
+without either identity pairs the device as yours.
 The CLI requires the server's binding acknowledgment and reports older servers
 that approved access without recognizing the option. Revoke the paired device
 to revoke its binding; existing grants are not silently linked.
@@ -5565,12 +5726,14 @@ and issuer; neither value is accepted from a CLI flag. Account binding requires
 that account to sign in again on the requesting Device. The current pilot can
 view Projects the account may access; editing and running work are unavailable.
 It does not grant Project membership or personal access.
-For a request with an account candidate, the operator must choose exactly one
-of `--bind-account`, `--bind-person` (when verified Tailscale identity is also
-available), or `--personal-device`. The last choice grants an ordinary Device
-the selected scope until revocation; it does not require account relogin and is
-not limited by that account's Project membership. A stale or revoked account
-candidate fails without retrying as ordinary device approval.
+If the request requires account binding, use `--bind-account`. Otherwise,
+when both an account and a verified Tailscale sign-in appear, use
+`--bind-person` for the sign-in or ask the person to open the invitation
+without Tailscale to bind the account. For your own device only, you may
+choose `--personal-device` instead when account binding is optional. After
+sign-out the device acts as you with the approved scopes until revoked.
+A stale or revoked account candidate fails without retrying as ordinary
+device approval.
 
 
 ### Portable Project identity and attachment
@@ -5586,7 +5749,8 @@ station projects execution-root website-server --repo-id=github.com/example/webs
 ```
 
 `prepare-identity` explicitly prepares a missing identity and prints its portable
-snapshot. Use `station projects identity website --station=laptop` for a read-only
+snapshot. It refuses, and writes nothing, when the Project's folder is not there
+or its repository can't be told; the message says what to do. Use `station projects identity website --station=laptop` for a read-only
 export of an already prepared identity. Output contains the portable identity;
 local paths, local Project IDs and access grants are not exported. Mutating
 commands disclose their selected Station on stderr so JSON stdout stays usable.

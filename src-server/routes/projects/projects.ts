@@ -30,9 +30,10 @@ import {
 import type { PluginManifest } from '@kontourai/station-contracts/plugin';
 import {
   describeProjectSlugConflict,
-  findProjectSlugConflict,
+  nextAvailableProjectSlug,
   type ProjectConfig,
   type ProjectRunLocations,
+  type ProjectSlugConflict,
 } from '@kontourai/station-contracts/project';
 import type { ProjectChatDefaultsView } from '@kontourai/station-contracts/project-chat-defaults';
 import {
@@ -100,6 +101,7 @@ import {
   managedApprovalCeilingRefusalBody,
   managedCeilingRefuses,
 } from '../../security/managed-approval-ceiling.js';
+import { isOperatorActingInPerson } from '../../security/narrowed-operator-device.js';
 import {
   grantedPairingScope,
   type PairingScopeContextStore,
@@ -136,8 +138,9 @@ import type { ProjectDeletionCleanup } from '../../services/projects/project-del
 import { readProjectDeletion } from '../../services/projects/project-deletion-preview.js';
 import { hasWorkRecords } from '../../services/projects/project-deletion-stores.js';
 import {
+  type FolderReader,
   guestsInProjectFolder,
-  hasCheckout,
+  projectCheckout,
 } from '../../services/projects/project-folder-guests.js';
 import {
   discoverProjectIconCandidates,
@@ -145,12 +148,18 @@ import {
 } from '../../services/projects/project-icon-discovery.js';
 import { ProjectIdentityService } from '../../services/projects/project-identity-service.js';
 import {
+  ProjectLibraryBusyError,
   ProjectLibraryPathError,
   ProjectLibraryPermissionError,
   ProjectLibraryUnavailableError,
   type ProjectLibraryUploads,
 } from '../../services/projects/project-library-uploads.js';
 import type { ProjectLifecycleService } from '../../services/projects/project-lifecycle-service.js';
+import { ProjectMembershipRefusal } from '../../services/projects/project-membership-store.js';
+import {
+  PLACE_PROBLEMS,
+  ProjectPlaceError,
+} from '../../services/projects/project-places.js';
 import {
   describeProjectResolution,
   type ProjectManifestRecordReader,
@@ -168,6 +177,7 @@ import {
   ProjectFullAccessDefaultRefusal,
   type ProjectService,
 } from '../../services/projects/project-service.js';
+import { ShortNameInUseError } from '../../services/projects/project-short-names.js';
 import { resolveProjectWorkspacePath } from '../../services/projects/project-workspace-path.js';
 import {
   RepositoryAcquisitionConflict,
@@ -185,7 +195,7 @@ import {
 import { createKeyedSerialQueue } from '../../utils/keyed-serial-queue.js';
 import { createLogger } from '../../utils/logger.js';
 import { pathAccessFailure } from '../../utils/path-access-failure.js';
-import { expandTilde } from '../../utils/paths.js';
+import { expandTilde, shortenHome } from '../../utils/paths.js';
 import { projectLayoutCatalogItems } from '../plugins/plugin-identity-enumeration.js';
 import {
   errorMessage,
@@ -201,14 +211,19 @@ import {
   projectUpdateSchema,
   validate,
 } from '../schemas/schemas.js';
+import { keptHomeDataFor } from '../system/kept-home-data.js';
 import {
   layoutRepositoryId,
   withDerivedWorkingDirectory,
   withoutPersistedWorkingDirectory,
 } from './layout-working-directory.js';
 import { createOperatorSetupRoutes } from './operator-setup-routes.js';
+import { createProjectAnswers, memberProjectView } from './project-answers.js';
 import { createProjectIdentityRoutes } from './project-identity-routes.js';
-import { admitProjectLayoutWrite } from './project-layout-admission.js';
+import {
+  admitProjectLayoutWrite,
+  projectFolderRefusal,
+} from './project-layout-admission.js';
 import { createRepositoryAcquisitionRoutes } from './repository-acquisition-routes.js';
 import {
   createWorkspacePanePreviewRoutes,
@@ -340,8 +355,9 @@ interface ProjectRouteDeps {
   sessionWorkspaceDirectory?: SessionWorkspaceDirectory;
   /** The frame origin, only when this request's client can reach it. */
   visualFileFrameOrigin?: (c: Context) => string | undefined;
-  /** Restricts the Project catalogue for an authenticated shared member. */
+  /** Restricts the catalogue to a member’s Projects or answers directly. */
   memberProjectAdmissions?: (c: Context) => Promise<
+    | Response
     | readonly {
         scope: ProjectMembershipScope;
         actions: readonly ProjectMemberAction[];
@@ -356,6 +372,17 @@ interface ProjectRouteDeps {
     | null
     | undefined
   >;
+  /**
+   * v2 (E-20): whether a member caller owns the Project, so it may delete
+   * it. Only consulted when {@link memberProjectAdmission} names a member.
+   */
+  memberIsProjectOwner?: (c: Context, slug: string) => Promise<boolean>;
+  /**
+   * Whether this caller is the Station's owner in person, with full standing
+   * (not a person, not the owner's narrowed device). Deleting a Project is
+   * final and the owner's alone; absent, the Project rules above decide.
+   */
+  mayDeleteProject?: (c: Context) => Promise<boolean>;
   projectCatalogueCurrent?: (
     c: Context,
     admittedScopes: readonly ProjectMembershipScope[],
@@ -407,6 +434,8 @@ interface ProjectRouteDeps {
   countProjectSessions?: (slug: string) => number;
   /** Where the Tasks of any Project work. */
   workspaceRoots?: () => readonly string[];
+  /** Overridden in tests; otherwise Station's one helper process. */
+  folders?: FolderReader;
   /** Channels and people, for the question before Delete and its refusal. */
   projectChannels?: (
     project: Pick<ProjectConfig, 'id'>,
@@ -419,6 +448,10 @@ interface ProjectRouteDeps {
   hasProjectTerminalHistory?: (
     project: Pick<ProjectConfig, 'id'>,
   ) => Promise<boolean>;
+  /** Schedules that work in the Project and don't belong to it. */
+  countSchedulesIn?: (
+    project: Pick<ProjectConfig, 'id' | 'slug'>,
+  ) => Promise<number>;
   countProjectAutomations?: (
     project: Pick<ProjectConfig, 'id' | 'slug'>,
   ) => number;
@@ -524,6 +557,7 @@ function projectMutationStatus(
   if (error instanceof FileStorageNotFoundError) return 404;
   if (error instanceof FileStorageUnavailableError) return 503;
   // Delete refused before anything was removed.
+  if (error instanceof ProjectLibraryBusyError) return 503;
   if (error instanceof ProjectLibraryPermissionError) return 503;
   if (error instanceof ProjectLibraryPathError) return 409;
   if (error instanceof ProjectLibraryUnavailableError) return 503;
@@ -549,6 +583,13 @@ function projectMutationMessage(error: unknown): string {
   if (error instanceof FileStorageUnavailableError) {
     return 'Project storage is unavailable';
   }
+  if (error instanceof ProjectLibraryBusyError)
+    return "Somebody is using this Project's files right now, so nothing was deleted. Try again in a moment.";
+  if (
+    error instanceof ProjectLibraryPermissionError &&
+    process.platform === 'win32'
+  )
+    return "Windows didn't let Station move this Project's files. Somebody may still be using them, or Station has no permission. Nothing was deleted. If it keeps happening, check the folder's permissions.";
   if (error instanceof ProjectLibraryPermissionError)
     return "Station doesn't have permission to move this Project's Library folder, so nothing was deleted. Check the folder's permissions and try again.";
   if (error instanceof ProjectLibraryPathError)
@@ -595,22 +636,6 @@ const BIND_REFUSAL_STATUS: Record<BindProjectResourceRefusalCode, 400 | 409> = {
  */
 const PROJECT_WORKSPACE_ISOLATION_SCOPE = PAIRING_SCOPE_ORCHESTRATION_OPERATE;
 
-function memberProjectView(
-  project: Pick<ProjectConfig, 'id' | 'slug' | 'name' | 'icon' | 'description'>,
-  actions: readonly ProjectMemberAction[],
-) {
-  return {
-    version: 'station.member-project/v1' as const,
-    kind: 'member-project' as const,
-    id: project.id,
-    slug: project.slug,
-    name: project.name,
-    ...(project.icon ? { icon: project.icon } : {}),
-    ...(project.description ? { description: project.description } : {}),
-    actions: [...actions],
-  };
-}
-
 /**
  * `GET /api/projects`: the Project catalogue a request may receive — every
  * Project for the operator's own requests, and for an authenticated shared
@@ -630,6 +655,7 @@ export function createProjectCatalogueReader(
   return async (c) => {
     try {
       const admissions = await deps.memberProjectAdmissions?.(c);
+      if (admissions instanceof Response) return admissions;
       const readable = admissions?.map(({ scope }) => scope);
       const allowed = readable
         ? new Set(
@@ -645,6 +671,7 @@ export function createProjectCatalogueReader(
       const currentAdmissions = allowed
         ? ((await deps.memberProjectAdmissions?.(c)) ?? [])
         : undefined;
+      if (currentAdmissions instanceof Response) return currentAdmissions;
       const currentScopes = currentAdmissions?.map(({ scope }) => scope);
       const currentReadable = currentScopes
         ? new Set(
@@ -700,6 +727,13 @@ export function createProjectCatalogueReader(
           : false,
       );
     } catch (error: unknown) {
+      // Anonymous or unresolved callers have no Project rules. Paired
+      // Stations admitted by the Station gate keep their catalogue.
+      if (
+        error instanceof ProjectMembershipRefusal &&
+        error.code === 'forbidden'
+      )
+        return c.json({ success: false, error: 'Forbidden' }, 403);
       logger.error('Project storage list failed', {
         error: error instanceof Error ? error.message : 'non-Error thrown',
       });
@@ -750,6 +784,15 @@ export function createProjectRoutes(
     ),
   );
   const resolution = deps.resolution;
+  const answers = createProjectAnswers<Context>(deps.memberProjectAdmission);
+  /** What went wrong, without naming a folder to anybody but the owner. */
+  const mutationMessage = (c: Context, error: unknown) =>
+    answers.message(
+      c,
+      c.req.param('slug') ?? '',
+      projectMutationMessage(error),
+    );
+
   const listProjectCatalogue = createProjectCatalogueReader(
     projectService,
     deps,
@@ -980,7 +1023,7 @@ export function createProjectRoutes(
     if (!layoutUsesRepositoryWorkspace(layout)) return undefined;
     const supplied = body.config?.workingDirectory;
     if (supplied === undefined || supplied === derived) return undefined;
-    return `A ${layout.type === 'coding' ? 'coding' : 'repository-bound'} layout's config.workingDirectory is derived from its project and cannot be set independently. Project '${projectSlug}' resolves to ${derived ? `'${derived}'` : 'no working directory'}; change the project's working directory instead.`;
+    return projectFolderRefusal(projectSlug, layout.type);
   }
 
   /**
@@ -997,22 +1040,14 @@ export function createProjectRoutes(
    * The declared set comes from the manifest RECORD. When there is none, the
    * shape checks still run and the declared-id check is skipped.
    *
-   * **That skip rests on a coincidence of two facts, not on a rule** — say so
-   * rather than stating the conclusion (archive#1503 delta review, R3). It is
-   * safe only while BOTH hold:
-   *
-   *   1. Nothing backfills a manifest sidecar for an EXISTING project.
-   *      `ensureProjectManifest` has exactly one caller today, inside
-   *      `ProjectService.createProject`.
-   *   2. That caller cannot carry an anchor — `createProject` overwrites
-   *      `knowledgeNamespaces` with the built-ins (see R2 at the call site).
-   *
-   * The resolver's own docblock notes that essentially every project on disk
-   * predates manifests, so the population under this skip is large. **The day
-   * any write path backfills a sidecar for an existing project, every
-   * compat-era project that accepted an anchor here becomes `unreadable` at
-   * once.** Whoever adds that backfill owes this branch a re-validation pass
-   * over existing `knowledgeNamespaces`, not just a new call site.
+   * That skip is safe because an identity is never written over an anchor it
+   * does not name: `createProject` sets the built-in namespaces, which have no
+   * anchor, and `ProjectManifestStore.completeProjectManifest`, the one way an
+   * existing Project gets its identity, compares the stored anchors with the
+   * repository it found and refuses if one is missing (archive#1503). A new
+   * way to write an identity owes the same check: essentially every Project on
+   * disk predates manifests, and one that carries an unnamed anchor would
+   * become `unreadable` at once.
    */
   function refuseInvalidRepoAnchors(
     slug: string,
@@ -1136,6 +1171,13 @@ export function createProjectRoutes(
         );
   }
 
+  function mayChooseProjectFolder(c: Context): boolean {
+    return mayChooseWorkingDirectory(
+      c.req.raw,
+      grantedPairingScope(c as unknown as PairingScopeContextStore),
+    );
+  }
+
   /**
    * #2412 review: a Project's working directory is what every coding route
    * is confined to, so whoever may set it decides where the coding routes
@@ -1168,13 +1210,7 @@ export function createProjectRoutes(
     } else if (!requested) {
       return undefined;
     }
-    if (
-      mayChooseWorkingDirectory(
-        c.req.raw,
-        grantedPairingScope(c as unknown as PairingScopeContextStore),
-      )
-    )
-      return undefined;
+    if (mayChooseProjectFolder(c)) return undefined;
     projectOps.add(1, { op: 'working_directory_denied' });
     return c.json(
       {
@@ -1183,6 +1219,34 @@ export function createProjectRoutes(
         persisted: false,
         error:
           "Only this Station's operator, or a device the operator allowed to run commands, can choose a Project's folder. Nothing was saved.",
+      },
+      403,
+    );
+  }
+
+  /**
+   * Turning on the copying of other tools' chats reads conversations of the
+   * person whose computer this is, so it takes the authority choosing the
+   * Project's folder takes. Turning it off, or sending the value the Project
+   * has, takes none. At create the folder itself is already guarded.
+   */
+  async function refuseUngrantedChatCopying(
+    c: Context,
+    slug: string,
+    body: Record<string, unknown>,
+  ): Promise<Response | undefined> {
+    if (body.copyEngineChats !== true) return undefined;
+    if ((await projectService.getProject(slug)).copyEngineChats !== false)
+      return undefined;
+    if (mayChooseProjectFolder(c)) return undefined;
+    projectOps.add(1, { op: 'copy_engine_chats_denied' });
+    return c.json(
+      {
+        success: false,
+        code: 'copy-engine-chats-not-granted',
+        persisted: false,
+        error:
+          "Only this Station's operator, or a device the operator allowed to run commands, can turn on copying chats from other tools. Nothing was saved.",
       },
       403,
     );
@@ -1258,12 +1322,32 @@ export function createProjectRoutes(
     }
   });
 
-  app.get('/creation-requests', (c) =>
-    c.json({
-      success: true,
-      data: { available: isOperatorInPersonNotAgent(c.req.raw) },
-    }),
-  );
+  /**
+   * Whether this caller can keep a creation request here. Asked with a name,
+   * also where that Project's folder would go. Nothing is made by asking.
+   */
+  const creationPlace = async (c: Context) => {
+    const available = isOperatorActingInPerson(c.req.raw);
+    const name = c.req.query('name');
+    if (!available || name === undefined || !projectService.places)
+      return c.json({ success: true, data: { available } });
+    try {
+      const folder = await projectService.places.propose({
+        name,
+        parent: c.req.query('parent'),
+      });
+      return guardProjectResponse(
+        c.json({ success: true, data: { available, folder } }),
+        async () => isOperatorActingInPerson(c.req.raw),
+      );
+    } catch (error) {
+      logger.warn('Where a new Project would go is unknown', {
+        error: errorMessage(error),
+      });
+      return c.json({ success: true, data: { available } });
+    }
+  };
+  app.get('/creation-requests', (c) => creationPlace(c));
 
   app.get('/creation-requests/:id', async (c) => {
     if (!isOperatorInPersonNotAgent(c.req.raw))
@@ -1385,6 +1469,15 @@ export function createProjectRoutes(
         undefined,
       );
       if (folderRefusal) return folderRefusal;
+      // Choosing where a folder is made is choosing a folder.
+      if (body.parentDirectory) {
+        const refused = await refuseUngrantedWorkingDirectoryWrite(
+          c,
+          { workingDirectory: body.parentDirectory },
+          undefined,
+        );
+        if (refused) return refused;
+      }
       if (
         body.defaultApprovalMode === 'never' &&
         !mayRaiseFullAccessDefault(c)
@@ -1438,8 +1531,16 @@ export function createProjectRoutes(
         project = await publish(undefined, request);
       }
       projectOps.add(1, { op: 'create' });
-      return c.json({ success: true, data: project }, 201);
+      return c.json(
+        { success: true, data: await answers.project(c, project) },
+        201,
+      );
     } catch (error: unknown) {
+      if (error instanceof ProjectPlaceError)
+        return c.json(
+          { success: false, error: PLACE_PROBLEMS[error.problem] },
+          400,
+        );
       if (error instanceof ProjectCreationRunning)
         return c.json(
           {
@@ -1462,6 +1563,8 @@ export function createProjectRoutes(
           409,
         );
       }
+      if (error instanceof ShortNameInUseError)
+        return c.json(error.answer(), 409);
       // 4-HOME-007: a name collision and a lost CAS race are both 409s from
       // the storage layer, and reporting both as "Project storage changed
       // before the operation could commit" told a user creating a second
@@ -1469,10 +1572,16 @@ export function createProjectRoutes(
       // computed from the store that just refused the write, through the same
       // contracts helper the modal's pre-POST check uses.
       if (error instanceof FileStorageAlreadyExistsError) {
-        const conflict = findProjectSlugConflict(
-          error.takenSlug,
-          storageAdapter.listProjects().map((project) => project.slug),
-        ) ?? { takenSlug: error.takenSlug, suggestedSlug: error.takenSlug };
+        const suggestedSlug = projectService.shortNames
+          ? await projectService.shortNames.free(error.takenSlug)
+          : nextAvailableProjectSlug(
+              error.takenSlug,
+              storageAdapter.listProjects().map((project) => project.slug),
+            );
+        const conflict: ProjectSlugConflict = {
+          takenSlug: error.takenSlug,
+          suggestedSlug,
+        };
         const name =
           typeof body.name === 'string' && body.name.trim()
             ? body.name.trim()
@@ -1532,7 +1641,10 @@ export function createProjectRoutes(
       const { order } = getBody(c) as { order: string[] };
       const projects = await projectService.reorderProjects(order);
       projectOps.add(1, { op: 'reorder' });
-      return c.json({ success: true, data: projects });
+      const data = await Promise.all(
+        projects.map((project) => answers.project(c, project)),
+      );
+      return c.json({ success: true, data });
     } catch (error: unknown) {
       return c.json(
         { success: false, error: projectMutationMessage(error) },
@@ -1656,9 +1768,14 @@ export function createProjectRoutes(
     async (c) => {
       try {
         const slug = param(c, 'slug');
-        const { rulesAdopted, rulesDismissed, ...body } = normalizeProjectBody(
-          getBody(c),
-        );
+        const {
+          rulesAdopted,
+          rulesDismissed,
+          // Says something about a new Project only.
+          slugFromName: _slugFromName,
+          parentDirectory: _parentDirectory,
+          ...body
+        } = normalizeProjectBody(getBody(c));
         if (
           Object.hasOwn(body, 'instructionsMigratedAt') ||
           Object.hasOwn(body, 'legacyRulesResolution') ||
@@ -1723,13 +1840,22 @@ export function createProjectRoutes(
           async () => projectService.getProject(slug),
         );
         if (folderRefusal) return folderRefusal;
+        const chatCopyingRefusal = await refuseUngrantedChatCopying(
+          c,
+          slug,
+          body,
+        );
+        if (chatCopyingRefusal) return chatCopyingRefusal;
         const updated = await projectService.updateProject(slug, body, {
           mayRaiseFullAccessDefault: mayRaiseFullAccessDefault(c),
           rulesAdopted: rulesAdopted === true,
           ...(rulesDismissed === true ? { rulesDismissed: true } : {}),
         });
         projectOps.add(1, { op: 'update' });
-        return c.json({ success: true, data: updated });
+        return c.json({
+          success: true,
+          data: await answers.project(c, updated),
+        });
       } catch (error: unknown) {
         if (error instanceof ProjectFullAccessDefaultRefusal)
           return fullAccessDefaultRefusal(c);
@@ -1738,8 +1864,16 @@ export function createProjectRoutes(
             { ...managedSettingRefusalBody(error), persisted: false },
             403,
           );
+        // A missing revision or failed compare-and-swap precedes publication.
         return c.json(
-          { success: false, error: projectMutationMessage(error) },
+          {
+            success: false,
+            error: await mutationMessage(c, error),
+            ...(error instanceof FileStorageConflictError ||
+            error instanceof FileStorageNotFoundError
+              ? { persisted: false }
+              : {}),
+          },
           projectMutationStatus(error),
         );
       }
@@ -1789,7 +1923,7 @@ export function createProjectRoutes(
         return c.json({ success: true, data: result });
       } catch (error: unknown) {
         return c.json(
-          { success: false, error: projectMutationMessage(error) },
+          { success: false, error: await mutationMessage(c, error) },
           projectMutationStatus(error),
         );
       }
@@ -1797,11 +1931,15 @@ export function createProjectRoutes(
   );
 
   const guests = (project: Pick<ProjectConfig, 'id' | 'slug'>) =>
-    guestsInProjectFolder(project, {
-      homeDir: projectHomeDir,
-      storage: storageAdapter,
-      workspaceRoots: deps.workspaceRoots?.() ?? [],
-    });
+    guestsInProjectFolder(
+      project,
+      {
+        homeDir: projectHomeDir,
+        storage: storageAdapter,
+        workspaceRoots: deps.workspaceRoots?.() ?? [],
+      },
+      deps.folders,
+    );
 
   /** #5069: the counts Delete's confirmation states, from the records it acts on. */
   app.get('/:slug/deletion-preview', async (c) => {
@@ -1833,7 +1971,11 @@ export function createProjectRoutes(
           deps.hasProjectTerminalHistory &&
           (() => deps.hasProjectTerminalHistory!(project)),
         workRecords: () => hasWorkRecords(projectHomeDir, project),
-        checkout: () => hasCheckout(projectHomeDir, project),
+        checkout: () => projectCheckout(projectHomeDir, project, deps.folders),
+        folder:
+          project.workingDirectory &&
+          shortenHome(expandTilde(project.workingDirectory)),
+        olderCopies: () => keptHomeDataFor(c.req.raw, projectHomeDir),
         guests: () => guests(project),
         tasks: bound(deps.countProjectTasks, project),
         sessions: bound(deps.countProjectSessions, slug),
@@ -1841,6 +1983,8 @@ export function createProjectRoutes(
           deps.projectChannels &&
           (() => deps.projectChannels!(project, c.req.raw)),
         automations: bound(deps.countProjectAutomations, project),
+        schedulesHere:
+          deps.countSchedulesIn && (() => deps.countSchedulesIn!(project)),
         agents:
           deps.listAgents &&
           (async () =>
@@ -1874,9 +2018,25 @@ export function createProjectRoutes(
   // Stop work before removal. A failed revision check must leave schedules intact.
   app.delete('/:slug', async (c) => {
     let release: (() => void) | undefined;
+    let releaseHold: (() => Promise<void>) | undefined;
     try {
       const slug = param(c, 'slug');
-      if ((await deps.memberProjectAdmission?.(c, slug)) !== undefined)
+      if (deps.mayDeleteProject && !(await deps.mayDeleteProject(c)))
+        return c.json(
+          {
+            success: false,
+            code: 'project_delete_owner_only',
+            error:
+              "Only this Station's owner can delete a Project, on their computer or a device of theirs with full access.",
+          },
+          403,
+        );
+      // v2 (E-20): deleting a Project needs its owner, or the operator.
+      const memberAdmission = await deps.memberProjectAdmission?.(c, slug);
+      if (
+        memberAdmission !== undefined &&
+        !(memberAdmission && (await deps.memberIsProjectOwner?.(c, slug)))
+      )
         return c.json({ success: false, error: 'Project not found' }, 404);
       const project = storageAdapter.getProject(slug);
       // Two at once would each undo the other's hold and note.
@@ -1888,9 +2048,12 @@ export function createProjectRoutes(
         );
       // Before the hold: a refused Delete leaves the Project as it was.
       await deps.deletionCleanup?.ready();
-      const unlessUnreadable = <T>(what: string, read: () => T): T | null => {
+      const unlessUnreadable = async <T>(
+        what: string,
+        read: () => T | Promise<T>,
+      ): Promise<T | null> => {
         try {
-          return read();
+          return await read();
         } catch (error) {
           logger.warn(`Whether a Project can be deleted is unknown: ${what}`, {
             error: errorMessage(error),
@@ -1899,9 +2062,9 @@ export function createProjectRoutes(
         }
       };
       const refusal = projectDeletionRefusal({
-        guests: unlessUnreadable('folders', () => guests(project)),
+        guests: await unlessUnreadable('folders', () => guests(project)),
         ...(deps.projectChannels && {
-          channels: unlessUnreadable('channels', () =>
+          channels: await unlessUnreadable('channels', () =>
             deps.projectChannels!(project, c.req.raw),
           ),
         }),
@@ -1910,6 +2073,8 @@ export function createProjectRoutes(
       const held = deps.projectLifecycle
         ? await deps.projectLifecycle.hold(slug, 'paused')
         : undefined;
+      if (held)
+        releaseHold = () => deps.projectLifecycle!.releaseHold(project, held);
       const revision = storageAdapter.projectRevision(slug);
       if (held && !isDeepStrictEqual(revision.value, held))
         throw new FileStorageConflictError('Project changed while pausing');
@@ -1967,6 +2132,7 @@ export function createProjectRoutes(
           error: errorMessage(error),
         }),
       );
+      releaseHold = undefined;
       deps.projectLifecycle?.forget(slug);
       projectOps.add(1, { op: 'delete' });
       // Its schedules go here too. Until then they hold: their Project is missing.
@@ -1981,8 +2147,14 @@ export function createProjectRoutes(
         );
       return c.json({ success: true, data: { cleaned } }, 200);
     } catch (error: unknown) {
+      // A Delete that failed leaves the Project as usable as it was.
+      await releaseHold?.().catch((failure: unknown) =>
+        logger.error('A Project stays on hold after a failed deletion', {
+          error: errorMessage(failure),
+        }),
+      );
       return c.json(
-        { success: false, error: projectMutationMessage(error) },
+        { success: false, error: await mutationMessage(c, error) },
         projectMutationStatus(error),
       );
     } finally {
@@ -2241,9 +2413,11 @@ export function createProjectRoutes(
     slug: string,
     layout: LayoutConfig,
   ) {
-    if ((await deps.memberProjectAdmission?.(c, slug)) !== undefined)
-      return undefined;
-    return derivedLayoutWorkingDirectory(slug, layout);
+    return answers.folder(
+      c,
+      slug,
+      await derivedLayoutWorkingDirectory(slug, layout),
+    );
   }
 
   async function mapLayoutRead(
@@ -2493,10 +2667,13 @@ export function createProjectRoutes(
           updatedAt: new Date().toISOString(),
         };
         await revision.replace(updated);
-        return c.json({ success: true, data: updated });
+        return c.json({
+          success: true,
+          data: await answers.project(c, updated),
+        });
       } catch (error) {
         return c.json(
-          { success: false, error: projectMutationMessage(error) },
+          { success: false, error: await mutationMessage(c, error) },
           projectMutationStatus(error),
         );
       }
@@ -2556,10 +2733,13 @@ export function createProjectRoutes(
           updatedAt: new Date().toISOString(),
         };
         await revision.replace(updated);
-        return c.json({ success: true, data: updated });
+        return c.json({
+          success: true,
+          data: await answers.project(c, updated),
+        });
       } catch (error) {
         return c.json(
-          { success: false, error: projectMutationMessage(error) },
+          { success: false, error: await mutationMessage(c, error) },
           projectMutationStatus(error),
         );
       }
@@ -2600,10 +2780,13 @@ export function createProjectRoutes(
           updatedAt: new Date().toISOString(),
         };
         await revision.replace(updated);
-        return c.json({ success: true, data: updated });
+        return c.json({
+          success: true,
+          data: await answers.project(c, updated),
+        });
       } catch (error) {
         return c.json(
-          { success: false, error: projectMutationMessage(error) },
+          { success: false, error: await mutationMessage(c, error) },
           projectMutationStatus(error),
         );
       }
@@ -2663,7 +2846,10 @@ export function createProjectRoutes(
       await projectRevision.createLayout(persisted.slug, persisted);
       projectOps.add(1, { op: 'add_layout' });
       const created: LayoutReadView = {
-        ...withDerivedWorkingDirectory(persisted, derived),
+        ...withDerivedWorkingDirectory(
+          persisted,
+          await answers.folder(c, slug, derived),
+        ),
         ...layoutReadDeclaration(
           persisted,
           layoutPluginBindingWithheld(persisted, {
@@ -2675,12 +2861,12 @@ export function createProjectRoutes(
     } catch (error: unknown) {
       if (error instanceof FileStorageConflictError) {
         return c.json(
-          { success: false, error: projectMutationMessage(error) },
+          { success: false, error: await mutationMessage(c, error) },
           409,
         );
       }
       return c.json(
-        { success: false, error: projectMutationMessage(error) },
+        { success: false, error: await mutationMessage(c, error) },
         projectMutationStatus(error),
       );
     }
@@ -2786,14 +2972,25 @@ export function createProjectRoutes(
       // An author's retired key is a 400 they can act on, not the storage
       // failure the generic arm below would report it as.
       if (error instanceof RetiredLayoutKeyError) {
-        return c.json({ success: false, error: errorMessage(error) }, 400);
+        const text = await answers.message(
+          c,
+          param(c, 'slug'),
+          errorMessage(error),
+        );
+        return c.json({ success: false, error: text }, 400);
       }
       const message = errorMessage(error);
       if (!message.startsWith('Invalid ')) {
         const failure = projectReadFailure(error, 'Layout');
         return c.json({ success: false, error: failure.error }, failure.status);
       }
-      return c.json({ success: false, error: message }, 400);
+      return c.json(
+        {
+          success: false,
+          error: await answers.message(c, param(c, 'slug'), message),
+        },
+        400,
+      );
     }
   });
 
@@ -2939,9 +3136,7 @@ export function createProjectRoutes(
         const data: LayoutReadView = {
           ...withDerivedWorkingDirectory(
             answered,
-            (await deps.memberProjectAdmission?.(c, slug)) === undefined
-              ? derived
-              : undefined,
+            await answers.folder(c, slug, derived),
           ),
           ...layoutReadDeclaration(
             persisted,
@@ -2953,7 +3148,7 @@ export function createProjectRoutes(
       } catch (error: unknown) {
         const message = errorMessage(error);
         return c.json(
-          { success: false, error: projectMutationMessage(error) },
+          { success: false, error: await mutationMessage(c, error) },
           projectMutationStatus(
             error,
             message.includes('not found') ? 404 : 400,
@@ -2987,7 +3182,7 @@ export function createProjectRoutes(
       return c.json({ success: true }, 200);
     } catch (error: unknown) {
       return c.json(
-        { success: false, error: projectMutationMessage(error) },
+        { success: false, error: await mutationMessage(c, error) },
         projectMutationStatus(error),
       );
     }
@@ -3024,8 +3219,15 @@ export function createProjectRoutes(
     slug: string,
     layoutId: string,
     canSeePlugin?: (pluginId: string) => boolean,
-    reservedId?: string,
-    expectedProjectId?: string,
+    {
+      reservedId,
+      expectedProjectId,
+      beforeWrite,
+    }: {
+      reservedId?: string;
+      expectedProjectId?: string;
+      beforeWrite?: () => void;
+    } = {},
   ) {
     assertSafeLayoutPathSegment('project slug', slug);
     if (
@@ -3100,6 +3302,7 @@ export function createProjectRoutes(
     // completes before any Layout effect, so a Project CAS conflict cannot
     // leave a created Layout behind or make retry choose another slug.
     if (pluginManifest) {
+      beforeWrite?.();
       await registerPluginNamespaces(
         storageAdapter,
         slug,
@@ -3159,6 +3362,7 @@ export function createProjectRoutes(
       if (diagnostics.length > 0)
         throw Object.assign(new Error(diagnostics[0].message), { diagnostics });
     }
+    beforeWrite?.();
     await projectRevision.createLayout(layout.slug, layout);
     projectOps.add(1, {
       op: 'apply_catalog_layout',
@@ -3171,9 +3375,10 @@ export function createProjectRoutes(
     slug: string,
     layoutId: string,
     c: Context,
+    beforeWrite?: () => void,
   ) {
     const apply = () =>
-      applyCatalogLayout(slug, layoutId, viewerPluginSight(c));
+      applyCatalogLayout(slug, layoutId, viewerPluginSight(c), { beforeWrite });
     return layoutId.startsWith('plugin:')
       ? catalogApplies.run(JSON.stringify([projectHomeDir, slug]), apply)
       : apply();
@@ -3182,19 +3387,23 @@ export function createProjectRoutes(
   // One apply path for enabled installed built-ins and plugin layouts.
   app.post(
     '/:slug/layouts/apply',
-    validate(projectLayoutApplySchema),
+    validate(projectLayoutApplySchema, { writeRefusal: true }),
     async (c) => {
+      // Namespace preparation can already change the Project before the view exists.
+      let started = false;
       try {
         const { layoutId, creationRequestId, retryUncertain } = getBody(c);
         if (creationRequestId && !isOperatorInPersonNotAgent(c.req.raw))
           return c.json(
             {
               success: false,
+              persisted: false,
               error: 'Starter recovery requires the Station operator.',
             },
             403,
           );
         const slug = param(c, 'slug');
+        started = !!creationRequestId;
         const applied =
           layoutId === 'builtin:tasks' && !creationRequestId
             ? {
@@ -3216,15 +3425,16 @@ export function createProjectRoutes(
                           slug,
                           layoutId,
                           viewerPluginSight(c),
-                          reservedId,
-                          expectedProjectId,
+                          { reservedId, expectedProjectId },
                         )
                       ).layout,
                     retryUncertain === true,
                   ),
                   existing: false,
                 }
-              : await applyProjectCatalogLayout(slug, layoutId, c);
+              : await applyProjectCatalogLayout(slug, layoutId, c, () => {
+                  started = true;
+                });
         return c.json(
           {
             success: true,
@@ -3243,14 +3453,23 @@ export function createProjectRoutes(
             },
             409,
           );
+        const refusal = started ? {} : { persisted: false };
         if (error instanceof FileStorageConflictError) {
           return c.json(
-            { success: false, error: projectMutationMessage(error) },
+            {
+              success: false,
+              error: await mutationMessage(c, error),
+              ...refusal,
+            },
             409,
           );
         }
         return c.json(
-          { success: false, error: projectMutationMessage(error) },
+          {
+            success: false,
+            error: await mutationMessage(c, error),
+            ...refusal,
+          },
           projectMutationStatus(error),
         );
       }
@@ -3294,7 +3513,7 @@ export function createProjectRoutes(
         );
       } catch (error: unknown) {
         return c.json(
-          { success: false, error: projectMutationMessage(error) },
+          { success: false, error: await mutationMessage(c, error) },
           projectMutationStatus(error),
         );
       }

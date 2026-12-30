@@ -1,7 +1,10 @@
 import { randomUUID } from 'node:crypto';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import { humanPrincipal } from '@kontourai/station-contracts/principal';
+import {
+  humanPrincipal,
+  type PrincipalRef,
+} from '@kontourai/station-contracts/principal';
 import type {
   ProjectTaskRoomGrant,
   ProjectTaskRoomGrantKind,
@@ -16,6 +19,7 @@ import {
 import { readJson } from '../../../__test-utils__/read-json.js';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import type { ProviderSessionStartInput } from '../../../providers/adapter-shape.js';
+import { LOCAL_OPERATOR_PRINCIPAL_ID } from '../../../services/identity/principal-resolver.js';
 import { FileDelegationAttemptClaimStore } from '../../../services/orchestration/delegation-attempt-claim-store.js';
 import { EventBus } from '../../../services/orchestration/event-bus.js';
 import { EventStore } from '../../../services/orchestration/event-store.js';
@@ -306,7 +310,13 @@ test('real delegation refuses revoked Task authority at provider effects and lea
       agent: { slug: 'researcher' },
     }),
   });
-  const principal = humanPrincipal('test', 'alice', 'Alice');
+  // The Station's owner asks: a coding engine runs only for them, so the
+  // positive control needs the owner; the Task authority is what is revoked.
+  const principal: PrincipalRef = {
+    id: LOCAL_OPERATOR_PRINCIPAL_ID,
+    kind: 'human',
+    display: 'Alice',
+  };
   const module = new TaskRoomWorkModule(join(directory, 'work.json'));
   const inspector = new DatabaseSync(join(directory, 'events.sqlite'), {
     readOnly: true,

@@ -223,8 +223,7 @@ test.describe('project icons', () => {
     // --- Set the icon in settings: upload a generic image, Save ----------
     const png = genericIconPng();
     const expectedIcon = `data:image/png;base64,${png.toString('base64')}`;
-    await page.goto(`/projects/${projectSlug}/edit`);
-    await page.getByRole('link', { name: 'Basic info', exact: true }).click();
+    await page.goto(`/projects/${projectSlug}/settings?section=general`);
     await page.getByRole('button', { name: 'Choose project icon' }).click();
     await page
       .getByTestId('project-settings-icon-upload')
@@ -273,7 +272,7 @@ test.describe('project icons', () => {
     const browserHealth = await monitorBrowserHealth(page);
     await page.goto('/');
     const sidebarIcon = page.locator(
-      `[title="Open ${projectName} workspace"] .sidebar__project-icon img`,
+      `[title="Open ${projectName}"] .sidebar__project-icon img`,
     );
     await expect(sidebarIcon).toHaveAttribute('src', expectedIcon, {
       timeout: 20_000,

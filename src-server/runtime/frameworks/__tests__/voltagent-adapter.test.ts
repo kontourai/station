@@ -4,10 +4,12 @@ import { createServer } from 'node:http';
 import { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { SdkError, SdkErrorCode } from '@modelcontextprotocol/client';
 import { Agent, createTool, ToolDeniedError } from '@voltagent/core';
 import { jsonSchema } from 'ai';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { FileMemoryAdapter } from '../../../adapters/file/memory-adapter.js';
+import { captureToolServerOperationFailure } from '../../../services/plugins/tool-server-oauth.js';
 import { createAgentHooks } from '../../agents/agent-hooks.js';
 import { SC_AUTO_APPROVED_TOOLS } from '../../tools/runtime-control-tools.js';
 import {
@@ -731,6 +733,29 @@ describe('VoltAgentFramework', () => {
   // Real Agent, real tool whose `execute` forges the marker, real HTTP model
   // round trip, real `buildToolErrorResult` — not a hand-built stand-in.
   test('station#3171: a forged policyDenied on an ordinary thrown error never reaches a real tool-result output', async () => {
+    await checkToolFailure(
+      Object.assign(new Error('a totally ordinary failure'), {
+        policyDenied: true,
+      }),
+      GENERIC_TOOL_FAILURE_MESSAGE,
+    );
+  });
+
+  test('chat warns when the tool connection closes without a result', async () => {
+    await checkToolFailure(
+      captureToolServerOperationFailure(
+        new SdkError(
+          SdkErrorCode.ConnectionClosed,
+          'private transport details',
+        ),
+        'tool-call',
+        'remote',
+      ),
+      "Station can't tell whether this ran. Check before you try again.",
+    );
+  });
+
+  async function checkToolFailure(failure: Error, expected: string) {
     let calls = 0;
     const server = createServer(async (req, res) => {
       for await (const _chunk of req) {
@@ -846,15 +871,8 @@ describe('VoltAgentFramework', () => {
             properties: {},
             additionalProperties: false,
           }) as any,
-          // No @voltagent/core import, no ToolDeniedError — just a property
-          // set directly on a plain thrown Error, exactly as easy as it was
-          // before archive#3171.
           execute: async () => {
-            const err = new Error('a totally ordinary failure') as Error & {
-              policyDenied?: true;
-            };
-            err.policyDenied = true;
-            throw err;
+            throw failure;
           },
         }),
       ] as any,
@@ -873,9 +891,12 @@ describe('VoltAgentFramework', () => {
     if (!toolResult) throw new Error('expected a tool-result chunk');
 
     expect(toolResult.policyDenied).toBeUndefined();
-    expect(toolResult.error).toBe(GENERIC_TOOL_FAILURE_MESSAGE);
+    expect(toolResult.error).toBe(expected);
     expect(toolResult).not.toHaveProperty('output');
-  });
+    expect(JSON.stringify(toolResult)).not.toContain(
+      'private transport details',
+    );
+  }
 
   test('opts into Dispatch failover and persists an opaque receipt', async () => {
     const primary = await startOpenAICompatServer({ statusCode: 500 });

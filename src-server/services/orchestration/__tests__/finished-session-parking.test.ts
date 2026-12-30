@@ -21,6 +21,7 @@ import {
   createGateTestRegistry,
   GateTestAdapter,
 } from '../../../__test-utils__/orchestration-gate-test-harness.js';
+import { testUsesOwnerIds } from '../../../__test-utils__/station-owner.js';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import type {
   ProviderSendTurnInput,
@@ -223,7 +224,10 @@ class EngineProcessAdapter extends GateTestAdapter {
   }
 }
 
+// The person at their own Station; resumed and automated turns of their
+// chats run as this recorded owner.
 const OWNER = { userId: 'owner-user' };
+testUsesOwnerIds(OWNER.userId);
 
 const person: ClientOrigin = {
   version: 1,

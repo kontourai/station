@@ -7,9 +7,6 @@
  * at all. Driven through the REAL `streamPrimaryAgentChat`.
  */
 import { EventEmitter } from 'node:events';
-import { mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 import { SpanStatusCode, trace } from '@opentelemetry/api';
 import {
   BasicTracerProvider,
@@ -17,20 +14,21 @@ import {
   SimpleSpanProcessor,
 } from '@opentelemetry/sdk-trace-base';
 import { Hono } from 'hono';
-import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { beforeEach, describe, expect, test, vi } from 'vitest';
 import { MonitoringEmitter } from '../../../monitoring/emitter.js';
 import type { MonitoringEvent } from '../../../monitoring/schema.js';
 import { K, OP, SPAN } from '../../../monitoring/schema.js';
 import { captureRuntimeConfigurationLease } from '../../../runtime/plugins/runtime-configuration-lease.js';
 import { streamPrimaryAgentChat } from '../chat-primary-stream.js';
 import { ChatTurnDedupStore } from '../chat-turn-dedup.js';
+import { trackChatEventStores } from './chat-event-stores.js';
 
 async function* emptyStream() {
   /* no chunks */
 }
 
 describe('streamPrimaryAgentChat outward stream and completion', () => {
-  let dir: string;
+  const openStore = trackChatEventStores('chat-primary-stream-trace-');
   let dedupStore: ChatTurnDedupStore;
   let observed: MonitoringEvent[];
   let memoryAdapter: Record<string, unknown>;
@@ -113,8 +111,7 @@ describe('streamPrimaryAgentChat outward stream and completion', () => {
   };
 
   beforeEach(() => {
-    dir = mkdtempSync(join(tmpdir(), 'chat-primary-stream-trace-'));
-    dedupStore = new ChatTurnDedupStore(join(dir, 'chat-turn-dedup.json'));
+    dedupStore = new ChatTurnDedupStore(openStore());
     observed = [];
     const conversations = new Map<string, { id: string }>();
     memoryAdapter = {
@@ -128,10 +125,6 @@ describe('streamPrimaryAgentChat outward stream and completion', () => {
       getMessages: vi.fn(async () => []),
       getConversations: vi.fn(async () => []),
     };
-  });
-
-  afterEach(() => {
-    rmSync(dir, { recursive: true, force: true });
   });
 
   test('persisted inherited tool restrictions refuse a chat continuation', async () => {

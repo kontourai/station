@@ -302,7 +302,7 @@ function useSetupSubmit(
           state.draft.command,
           state.draft.name,
         );
-      // Editing: an unchanged form, or Retry check, re-checks the saved
+      // Editing: an unchanged form, or Connect again, re-checks the saved
       // engine. The update would save nothing and probe nothing.
       const recheckSaved =
         editConnection &&
@@ -424,7 +424,7 @@ export function useACPConnectionSetup({
     : null;
   const added = state.addedConnection;
   // A poll fetched before this add answered describes an earlier attempt
-  // (Retry check reuses the id), so only a newer poll may end the wait.
+  // (Connect again reuses the id), so only a newer poll may end the wait.
   const pollIsCurrent =
     probeStatusesUpdatedAt !== undefined &&
     state.completedAt !== null &&

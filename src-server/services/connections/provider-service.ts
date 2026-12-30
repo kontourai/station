@@ -6,12 +6,17 @@ import type { ProviderConnectionConfig } from '@kontourai/station-contracts/tool
 import { DEFAULT_OLLAMA_BASE_URL } from '../../constants.js';
 import type { IStorageAdapter } from '../../domain/storage-adapter.js';
 import { createLLMProvider } from '../../providers/connection-factories.js';
-import { resolveExactModelSelector } from '../../providers/llm/model-catalog.js';
+import {
+  resolveExactModelSelector,
+  type SafeModelCatalog,
+  safeListModelCatalog,
+} from '../../providers/llm/model-catalog.js';
 import type { ILLMProvider } from '../../providers/llm/model-provider-types.js';
 import { providerOps } from '../../telemetry/metrics.js';
 import { createLogger } from '../../utils/logger.js';
 import { boundConnectionUnusableMessage } from './bound-connection-usability.js';
 import { LaunchabilityRevision } from './launchability-revision.js';
+import { ModelNotOfferedError } from './model-not-offered-error.js';
 import { ModelProviderAmbiguousError } from './model-provider-ambiguous-error.js';
 import { settleCredentialRevision } from './provider-format-evidence.js';
 
@@ -345,9 +350,7 @@ export class ProviderService {
           .listProviderConnections()
           .find((c) => c.id === providerId);
         const label = connection?.name?.trim() || providerId;
-        throw new Error(
-          `Model '${conversationModel}' is not available on provider connection '${label}'. Choose a model available on that connection.`,
-        );
+        throw new ModelNotOfferedError(conversationModel, label);
       }
     }
 
@@ -520,6 +523,49 @@ export class ProviderService {
       throw error;
     }
     return undefined;
+  }
+
+  /**
+   * The connection that a model chosen for Station's own agent runs on: the
+   * Agent's own one, else the default, as `resolveProvider` picks it.
+   */
+  async connectionForModelOverride(opts: {
+    projectSlug?: string;
+    agentModelConnectionId?: string;
+  }): Promise<string | undefined> {
+    return (
+      this.resolveAgentBoundProviderId(opts.agentModelConnectionId) ??
+      (await this.resolveDefaultProviderId(opts.projectSlug))
+    );
+  }
+
+  /**
+   * One connection's own list of models; `unavailable` when it gave none.
+   * `emptyIsAnswer`: an empty list means that it serves no model. Only a
+   * server that may not list what it serves says otherwise about itself.
+   * `unreachable` names a connection where nobody answers, at once or within
+   * `timeoutMs`.
+   */
+  async readModelCatalog(
+    providerId: string,
+    timeoutMs?: number,
+  ): Promise<
+    SafeModelCatalog & { emptyIsAnswer: boolean; unreachable?: string }
+  > {
+    const connection = this.storageAdapter
+      .listProviderConnections()
+      .find(({ id, enabled }) => id === providerId && enabled);
+    const provider = connection ? createLLMProvider(connection) : null;
+    const catalog = await safeListModelCatalog(provider, [], timeoutMs);
+    return {
+      ...catalog,
+      emptyIsAnswer: provider?.emptyCatalogMeaning !== 'no-catalog',
+      ...(connection &&
+      catalog.source === 'unavailable' &&
+      (catalog.noConnection || catalog.silent)
+        ? { unreachable: connection.name?.trim() || connection.id }
+        : {}),
+    };
   }
 
   async resolveModelForProvider(

@@ -34,11 +34,14 @@
  * over; the named-file pins are what bound the exposure.
  */
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
-import { join, relative } from 'node:path';
+import { join, relative, sep } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { describe, expect, test } from 'vitest';
 
 /** Repository root, from this file's location. */
-const REPO_ROOT = new URL('../../../../', import.meta.url).pathname;
+const REPO_ROOT = fileURLToPath(new URL('../../../../', import.meta.url));
+/** As the lists below write it, on Windows as well. */
+const inRepo = (file: string) => relative(REPO_ROOT, file).split(sep).join('/');
 
 /**
  * Every root a consumer of these identifiers could live in, each with files
@@ -177,9 +180,7 @@ describe('orchestration source invariants — scan integrity', () => {
 
   test('every scanned root is reached, proven by named files rather than a count', () => {
     for (const root of SCANNED_ROOTS) {
-      const found = collectSources(root.dir).map((file) =>
-        relative(REPO_ROOT, file),
-      );
+      const found = collectSources(root.dir).map((file) => inRepo(file));
       expect(found.length).toBeGreaterThan(0);
       for (const required of root.mustContain) {
         expect(found).toContain(required);
@@ -211,7 +212,7 @@ describe('station#1778 — the server-side `lifecycleState ?? running` spelling'
   test('no file outside the owner writes that spelling', () => {
     const offenders: string[] = [];
     for (const file of allScannedSources()) {
-      const path = relative(REPO_ROOT, file);
+      const path = inRepo(file);
       if (path === FOLD_OWNER) continue;
       if (stripComments(readFileSync(file, 'utf8')).includes(FOLD_COPY)) {
         offenders.push(path);
@@ -326,7 +327,7 @@ describe('station#1778 — the required member is not exempted by a cast', () =>
   test('no `as` type position names a decorated wire shape', () => {
     const offenders: string[] = [];
     for (const file of allScannedSources()) {
-      const path = relative(REPO_ROOT, file);
+      const path = inRepo(file);
       const source = stripComments(readFileSync(file, 'utf8'));
       for (const position of asTypePositions(source)) {
         for (const shape of DECORATED_SHAPES) {
@@ -408,7 +409,7 @@ describe('station#1778 — SDK wire boundaries normalize what they assert', () =
           )
         );
       })
-      .map((file) => relative(REPO_ROOT, file));
+      .map((file) => inRepo(file));
   }
 
   test('the scan finds the modules it is meant to govern (directional control)', () => {

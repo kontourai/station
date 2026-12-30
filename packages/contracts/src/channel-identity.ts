@@ -148,7 +148,10 @@ export interface ChannelDeviceKeyCertificate {
 }
 
 export type ChannelKeyRevocationReason =
-  'device-lost' | 'device-retired' | 'member-departed' | 'compromise-suspected';
+  | 'device-lost'
+  | 'device-retired'
+  | 'member-departed'
+  | 'compromise-suspected';
 
 export const CHANNEL_KEY_REVOCATION_REASONS = [
   'device-lost',
@@ -518,7 +521,9 @@ export function resolveChannelCertification(
 }
 
 export type ChannelAuthorizationStatus =
-  'authorized' | 'unauthorized' | 'unknown';
+  | 'authorized'
+  | 'unauthorized'
+  | 'unknown';
 
 export type ChannelUnauthorizedReason =
   | 'agent-key-mismatch'

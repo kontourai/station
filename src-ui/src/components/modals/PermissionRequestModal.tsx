@@ -1,35 +1,50 @@
-import type {
-  PermissionTier,
-  PluginPermissionPrompt,
-} from '@kontourai/station-contracts/plugin';
-import { describePermission } from '../../core/permission-vocabulary';
+import type { PermissionTier } from '@kontourai/station-contracts/plugin';
+import {
+  describePermission,
+  type ReviewedPermission,
+  TIER_LABEL,
+} from '../../core/permission-vocabulary';
 import { useDecisionSurface } from '../../lib/custom-appearance/decision-surfaces';
 import { Button } from '../Button';
 import { Dialog } from '../Dialog';
 
 const TIER_STYLES: Record<
   PermissionTier,
-  { label: string; color: string; bg: string; border: string }
+  { color: string; bg: string; border: string }
 > = {
   passive: {
-    label: 'Passive',
     color: 'var(--success-text)',
     bg: 'var(--success-bg)',
     border: 'var(--success-border)',
   },
   active: {
-    label: 'Active',
     color: 'var(--warning-text)',
     bg: 'var(--warning-bg)',
     border: 'var(--warning-border)',
   },
   trusted: {
-    label: 'Trusted',
     color: 'var(--error-text)',
     bg: 'var(--error-bg)',
     border: 'var(--error-border)',
   },
 };
+
+/** Follows the plugin's name. An empty list is said, not left as "requires:". */
+function requestIntroduction(request: {
+  permissions: readonly unknown[];
+  decisionOnly?: boolean;
+  recovery?: boolean;
+  reinstall?: boolean;
+}): string {
+  if (!request.decisionOnly) return ' is requesting the following permissions:';
+  const requires =
+    request.permissions.length > 0 ? 'requires:' : 'needs no new approval.';
+  if (request.reinstall)
+    return ` will use the code and data Station kept. Installing it again ${requires}`;
+  if (request.recovery)
+    return ` has retained files awaiting activation. Recovery ${requires}`;
+  return ` has not been installed yet. Installing it ${requires}`;
+}
 
 export function PermissionRequestModal({
   request,
@@ -39,36 +54,45 @@ export function PermissionRequestModal({
   request: {
     pluginName: string;
     displayName?: string;
-    permissions: PluginPermissionPrompt[];
+    permissions: ReviewedPermission[];
     decisionOnly?: boolean;
     recovery?: boolean;
+    /** A recovery of a plugin whose removal or update did not finish. */
+    reinstall?: boolean;
   };
   onApprove: () => void | Promise<void>;
   onDeny: () => void;
 }) {
   useDecisionSurface('permission-request-modal');
+  // Only a request for permissions is denied. With none, this is an ordinary
+  // confirmation, and its action is the main choice.
+  const asks = request.permissions.length > 0;
   return (
     <Dialog
       title={
-        request.recovery
-          ? 'Recover this plugin?'
-          : request.decisionOnly
-            ? 'Install this plugin?'
-            : 'Permission Request'
+        request.reinstall
+          ? 'Install this plugin again?'
+          : request.recovery
+            ? 'Recover this plugin?'
+            : request.decisionOnly
+              ? 'Install this plugin?'
+              : 'Permission Request'
       }
       onClose={onDeny}
-      closeLabel="Close permission request"
+      closeLabel={asks ? 'Close permission request' : 'Close'}
       size="sm"
       footer={
         <>
           <Button variant="secondary" onClick={onDeny}>
-            Deny
+            {asks ? 'Deny' : 'Cancel'}
           </Button>
-          <Button onClick={onApprove}>
+          <Button variant={asks ? 'secondary' : 'primary'} onClick={onApprove}>
             {request.decisionOnly
-              ? request.recovery
-                ? 'Recover plugin'
-                : 'Install'
+              ? request.reinstall
+                ? 'Install again'
+                : request.recovery
+                  ? 'Recover plugin'
+                  : 'Install'
               : request.permissions.some((p) => p.tier === 'trusted')
                 ? 'Review trusted access'
                 : 'Approve'}
@@ -84,26 +108,24 @@ export function PermissionRequestModal({
         }}
       >
         <strong>{request.displayName || request.pluginName}</strong>
-        {request.decisionOnly
-          ? request.recovery
-            ? ' has retained files awaiting activation. Recovery requires:'
-            : ' has not been installed yet. Installing it requires:'
-          : ' is requesting the following permissions:'}
+        {requestIntroduction(request)}
       </p>
 
-      <div
+      <ul
         style={{
           display: 'flex',
           flexDirection: 'column',
           gap: '8px',
-          marginBottom: '1.25rem',
+          listStyle: 'none',
+          margin: '0 0 1.25rem',
+          padding: 0,
         }}
       >
         {request.permissions.map((p) => {
           const style = TIER_STYLES[p.tier];
           return (
-            <div
-              key={p.permission}
+            <li
+              key={`${p.dependency ?? ''}:${p.permission}`}
               style={{
                 padding: '10px 12px',
                 borderRadius: 8,
@@ -123,15 +145,19 @@ export function PermissionRequestModal({
                   background: style.bg,
                   color: style.color,
                   border: `1px solid ${style.border}`,
+                  // The widest tier sets the column, so the names line up.
+                  minWidth: '4.75rem',
+                  boxSizing: 'border-box',
+                  textAlign: 'center',
                   textTransform: 'uppercase',
                   letterSpacing: '0.5px',
                 }}
               >
-                {style.label}
+                {TIER_LABEL[p.tier]}
               </span>
-              <div>
+              <div style={{ minWidth: 0, overflowWrap: 'anywhere' }}>
                 <div style={{ fontSize: 'var(--st-body)', fontWeight: 500 }}>
-                  {p.permission}
+                  {describePermission(p.permission)}
                 </div>
                 <div
                   style={{
@@ -139,13 +165,16 @@ export function PermissionRequestModal({
                     color: 'var(--text-muted)',
                   }}
                 >
-                  {describePermission(p.permission)}
+                  {p.dependency && `Dependency ${p.dependency}: `}
+                  <code style={{ fontFamily: 'var(--font-mono)' }}>
+                    {p.permission}
+                  </code>
                 </div>
               </div>
-            </div>
+            </li>
           );
         })}
-      </div>
+      </ul>
 
       {request.permissions.some((p) => p.tier === 'trusted') && (
         <div

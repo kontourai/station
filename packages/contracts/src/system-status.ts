@@ -245,7 +245,10 @@ export type SelfUpdateUnavailableCode = 'service-managed' | 'supervised';
 
 /** Where a launcher-run update transaction is while it is unfinished. */
 export type ServiceUpdatePhase =
-  'stopping' | 'backing-up' | 'trial' | 'restoring';
+  | 'stopping'
+  | 'backing-up'
+  | 'trial'
+  | 'restoring';
 
 /**
  * What a service-update request asks the service to do (#3851 slice 4):
@@ -267,6 +270,30 @@ export type ServiceUpdateIntent = 'stage' | 'apply' | 'update';
  * - `installing`: extracting, self-checking and sealing the version.
  */
 export type ServiceStagePhase = 'downloading' | 'verifying' | 'installing';
+
+/** One update as the launcher records it; the optional fields are newer. */
+export interface ServiceUpdateAttempt {
+  requestId: string | null;
+  fromVersion: string;
+  targetVersion: string;
+  /** When the launcher took it over and began to stop Station. */
+  startedAt?: string;
+  /** When the copy of the data was complete that a way back puts in place. */
+  backedUpAt?: string;
+  /** When the new version was last started. */
+  trialStartedAt?: string;
+  /**
+   * What the new version's last failed start came to, in one sentence without
+   * paths; absent when none failed.
+   */
+  lastStart?: string;
+}
+
+/**
+ * Whether the data from before the update is in place again: `not-needed` when
+ * nothing had touched it. Absent from launchers before it was kept.
+ */
+export type ServiceUpdateRestored = 'yes' | 'not-needed' | 'no';
 
 /**
  * The service launcher's update progress for a prebuilt-archive install
@@ -316,38 +343,31 @@ export type ServiceUpdateProgress =
       totalBytes?: number;
     }
   | { state: 'staged'; requestId: string; version: string; stagedAt: string }
-  | {
+  | (ServiceUpdateAttempt & {
       state: 'updating';
-      requestId: string | null;
       phase: ServiceUpdatePhase;
-      fromVersion: string;
-      targetVersion: string;
       attempts: number;
-    }
-  | {
-      state: 'committed';
-      requestId: string | null;
-      fromVersion: string;
-      targetVersion: string;
-      finishedAt: string;
-    }
-  | {
+      /**
+       * Where the new version's start is, when it said so. While `stopping`:
+       * the step `silent`, when the earlier version doesn't answer and is
+       * being ended.
+       */
+      at?: { step: string; done?: number; total?: number };
+    })
+  | (ServiceUpdateAttempt & { state: 'committed'; finishedAt: string })
+  | (ServiceUpdateAttempt & {
       state: 'rolled-back' | 'failed';
-      requestId: string | null;
-      fromVersion: string;
-      targetVersion: string;
       reason: string;
+      restored?: ServiceUpdateRestored;
       finishedAt: string;
-    }
-  | {
+    })
+  | (ServiceUpdateAttempt & {
       state: 'needs-operator';
-      requestId: string | null;
-      fromVersion: string;
-      targetVersion: string;
       reason: string;
+      restored?: ServiceUpdateRestored;
       restoreAttempts: number;
       finishedAt: string;
-    }
+    })
   | {
       state: 'up-to-date';
       requestId: string;
@@ -463,6 +483,44 @@ export type HomeRecoveryDisclosure =
       authorityTransferred: false;
     };
 
+/**
+ * Other accounts on this computer can open Station's data folder, and Station
+ * couldn't close it. Told to the owner only, and absent otherwise.
+ */
+export interface DataFolderDisclosure {
+  /**
+   * `keys`: a real other account owns the folder that keys are written into.
+   * `someone`: it owns the whole data folder. `network`: it is on a network
+   * drive. `drive`: its drive keeps no rights. In these, Station changes
+   * nothing. `owner`: it belongs to an account that no longer exists here, and
+   * Station couldn't take it over. `refused`: Windows didn't let Station close
+   * it. `unsure`: Station couldn't even see who can open it. `others`: nothing
+   * but `others` is wrong.
+   */
+  reason:
+    | 'keys'
+    | 'someone'
+    | 'network'
+    | 'drive'
+    | 'owner'
+    | 'refused'
+    | 'unsure'
+    | 'others';
+  /** What it is about: the folder, or something in it. */
+  path: string;
+  /** The other account of `keys` and `someone`, when Windows can name it. */
+  name?: string;
+  /** Files of real other accounts inside. They stay as they are. */
+  others?: {
+    /** Only when all of them belong to one account that has a name. */
+    name?: string;
+    /** Not when some of them were gone at the last look. */
+    files?: number;
+    /** One whose rights Windows changed when the folder around it was closed. */
+    changed?: string;
+  };
+}
+
 /** Where an effective workload memory budget came from. */
 export type WorkloadBudgetSource = 'environment' | 'settings' | 'default';
 
@@ -537,7 +595,9 @@ export interface WorkloadBudgetStatus {
  * `other` for anything else.
  */
 export type WorkloadScopeCleanupErrorKind =
-  'bus_unavailable' | 'command_failed' | 'other';
+  | 'bus_unavailable'
+  | 'command_failed'
+  | 'other';
 
 /** One scope whose cleanup has failed at least once and not settled. */
 export interface WorkloadScopeCleanupFailure {
@@ -599,7 +659,9 @@ export interface WorkloadScopePressure {
 }
 
 export type WorkloadHolderUnplacedReason =
-  'holder-unavailable' | 'not-in-scope' | 'holder-gone';
+  | 'holder-unavailable'
+  | 'not-in-scope'
+  | 'holder-gone';
 
 export interface StorageReportStore {
   path: string;
@@ -689,4 +751,35 @@ export function parseStationMachineFacts(
     ...(logicalCpuCount ? { logicalCpuCount } : {}),
   };
   return Object.keys(facts).length > 0 ? facts : undefined;
+}
+
+/** What this Station is running that keeps its computer awake. */
+export interface KeepAwakeWork {
+  /** Chats writing a reply or with an agent's background task running. */
+  chats: number;
+  automations: number;
+  /** Station's own long jobs, such as installs and clones. */
+  jobs: number;
+}
+
+/**
+ * `GET /api/system/keep-awake`: whether Station is keeping its computer awake
+ * now, and for what. The state is one of:
+ *
+ * - `awake`: held; the screen may still turn off.
+ * - `idle`: nothing that counts is running.
+ * - `off`: the setting is off.
+ * - `battery`: work is running on battery at or below `batteryFloorPercent`.
+ * - `starting`: asked for, not confirmed yet.
+ * - `unavailable`: this computer refused or has no way to do it; Station
+ *   tries again by itself.
+ */
+export interface KeepAwakeStatus {
+  state: 'awake' | 'idle' | 'off' | 'battery' | 'starting' | 'unavailable';
+  work: KeepAwakeWork;
+  batteryFloorPercent: number;
+  /** The computer's own battery; absent when it has none or cannot say. */
+  battery?: { discharging: boolean; percent: number };
+  /** Node's name for the Station computer's system, such as `darwin`. */
+  platform: string;
 }

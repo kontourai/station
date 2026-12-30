@@ -280,7 +280,10 @@ export async function fetchSessionInventoryInputCapability(
  *   its own outcome is the only evidence left.
  */
 export type SessionInventoryInputHostSupport =
-  'checking' | 'supported' | 'unsupported' | 'unknown';
+  | 'checking'
+  | 'supported'
+  | 'unsupported'
+  | 'unknown';
 
 /**
  * The outcome of the latest "check again" on an unsupported host:
@@ -291,7 +294,9 @@ export type SessionInventoryInputHostSupport =
  *   (an older host, or a deployment that never serves it).
  */
 export type SessionInventoryInputHostRecheck =
-  'idle' | 'checking' | 'still-unsupported';
+  | 'idle'
+  | 'checking'
+  | 'still-unsupported';
 
 /**
  * Input bodies are fetched only for the selected item under current

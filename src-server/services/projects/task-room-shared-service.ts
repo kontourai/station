@@ -63,6 +63,8 @@ type Owners = Pick<
     request: Request,
     taskId: string,
   ): ReturnType<Admission['readBrief']>;
+  /** An agent is given the Task's Plan as it stands. */
+  planGiven?(taskId: string): void;
   resultAuthority(
     reference: SharedResultRef,
     binding: SharedAgentBinding,
@@ -352,8 +354,13 @@ export function sharedTaskRequester(
       // The journal reads fresh context only after ruling out an accepted
       // operation. A later resolution cannot invalidate an exact replay.
       let invalidSelection = false;
+      const giveBrief = async () => {
+        const brief = await sources.readBrief(request, taskId);
+        if (brief) sources.planGiven?.(taskId);
+        return brief;
+      };
       const readBrief = async () => {
-        if (!intent.review) return sources.readBrief(request, taskId);
+        if (!intent.review) return giveBrief();
         const reference = intent.context.results[0];
         const authority = reference && resultAuthority(reference);
         if (!sources.review || !reference || !authority) {
@@ -373,7 +380,7 @@ export function sharedTaskRequester(
         );
         invalidSelection = !selected;
         if (selected?.kind !== 'open' || !reviewCurrent()) return;
-        return sources.readBrief(request, taskId);
+        return giveBrief();
       };
       const accepted = await reserveSharedTaskAgent({
         access: sources.access,

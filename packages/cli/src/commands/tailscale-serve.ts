@@ -154,7 +154,9 @@ function magicDnsOrigin(statusJson: string): string {
 }
 
 type ServeMapping =
-  { kind: 'none' } | { kind: 'proxy'; proxy: string } | { kind: 'foreign' };
+  | { kind: 'none' }
+  | { kind: 'proxy'; proxy: string }
+  | { kind: 'foreign' };
 
 function expectedWebListener(origin: string, servePort: number): string {
   return `${new URL(origin).hostname}:${servePort}`;

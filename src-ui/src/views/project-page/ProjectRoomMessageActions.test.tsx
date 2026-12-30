@@ -20,6 +20,23 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 
 // The coordinator (#5063) has its own tests; these rooms run with its
 // preview off, as a Station that never turned it on.
+// Drafts belong to a confirmed person (`personalDraft.ts`).
+vi.mock(
+  '../../contexts/AuthorityPersistenceContext',
+  async (importOriginal) => ({
+    ...(await importOriginal<
+      typeof import('../../contexts/AuthorityPersistenceContext')
+    >()),
+    useAuthorityPersistence: () => ({
+      status: 'verified',
+      namespace: 'ns',
+      observation: {
+        environmentId: 'env-1',
+        principal: { kind: 'human', id: 'ada' },
+      },
+    }),
+  }),
+);
 vi.mock('../../hooks/useSurfaceVisibilityFlags', () => ({
   useSurfaceVisibilityFlags: () => new Set<string>(),
 }));

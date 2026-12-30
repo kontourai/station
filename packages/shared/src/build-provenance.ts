@@ -7,7 +7,10 @@
  * environment value when the artifact has no stamp.
  */
 export type BuildTimestampState =
-  'available' | 'development' | 'missing' | 'invalid';
+  | 'available'
+  | 'development'
+  | 'missing'
+  | 'invalid';
 
 export type BuildTimestampPresentation = Readonly<{
   state: BuildTimestampState;

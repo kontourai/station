@@ -4,14 +4,18 @@
  * Attributes normalized gzip growth by comparing the candidate's entry bundle
  * with its base. Runs on same-repository PRs in the report-only
  * ui-bundle-delta job. The cold Home probe reuses those builds and writes
- * regression=true for fast-checks to enforce before the authoritative
- * queue comparison (station#6061).
+ * regression=true for fast-checks to enforce (station#6061).
+ *
+ * `first-paint` says what is known about the start size: `pass`,
+ * `regression`, or `not-applicable` when no UI build input changed. It stays
+ * empty when a build or the probe failed, and `Landing proof` refuses that.
+ * On main the range is everything since the newest green landing.
  *
  * Scoping runs before dependency installation. If a measurement fails,
  * the job reports why in a notice.
  *
- * Hosted runs compose the PR with the fetched base. Local runs measure
- * the working tree. Each side builds with its OWN node_modules: `@kontourai/*`
+ * Both sides are fixed commits, the head and its merge base, so the answer
+ * stays true while main moves. Local runs measure the working tree. Each side builds with its OWN node_modules: `@kontourai/*`
  * workspace packages resolve through node_modules into the tree's
  * `packages/`, so a borrowed node_modules measures a plausible, wrong number
  * (station#2776). Both builds run in observe mode, so an over-budget CSS build
@@ -19,8 +23,7 @@
  * `measureEntryBundle`, so the two numbers share one definition.
  */
 import { spawnSync } from 'node:child_process';
-import { randomUUID } from 'node:crypto';
-import { appendFileSync, rmSync } from 'node:fs';
+import { appendFileSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { execFileSyncBounded } from './lib/bounded-capture.mjs';
@@ -31,6 +34,7 @@ import { measureEntryBundle } from './ui-bundle-budget.mjs';
 
 /**
  * Everything the Vite build reads, from `vite.config.ts`: root `src-ui`, the
+ * build plugins and the other files the config imports, the
  * `@shared` alias, and the workspace packages aliased straight to their
  * TypeScript sources. Manifests and patches are inputs too — a dependency
  * bump changes the bundle without touching a single source file.
@@ -44,10 +48,20 @@ export const UI_BUILD_INPUT_PREFIXES = Object.freeze([
   'packages/basis-pane/src/',
   'packages/board-pane/src/',
   'packages/contracts/src/',
+  'packages/shared/src/',
+]);
+
+/** Files by the start of their name: build plugins, and the probe itself. */
+const UI_BUILD_INPUT_STEMS = Object.freeze([
+  'packages/cli/src/commands/ui-proxy-prefixes.',
+  'scripts/vite-',
+  'scripts/ui-first-paint.',
+  'scripts/lib/ui-first-paint-',
 ]);
 
 const UI_BUILD_INPUT_FILES = Object.freeze([
   'vite.config.ts',
+  'src-desktop/tauri.conf.json',
   'package.json',
   'package-lock.json',
   'pnpm-lock.yaml',
@@ -68,8 +82,8 @@ export function isUiBuildInput(path) {
     return false;
   if (UI_BUILD_INPUT_FILES.includes(normalized)) return true;
   // Trailing slashes are load-bearing: `src-ui/` must not match `src-uix/`.
-  return UI_BUILD_INPUT_PREFIXES.some((prefix) =>
-    normalized.startsWith(prefix),
+  return [...UI_BUILD_INPUT_PREFIXES, ...UI_BUILD_INPUT_STEMS].some((start) =>
+    normalized.startsWith(start),
   );
 }
 
@@ -85,16 +99,11 @@ function describeField(label, baseBytes, candidateBytes) {
   return `${label} ${formatSignedBytes(candidateBytes - baseBytes)} B (${numberFormat.format(baseBytes)} → ${numberFormat.format(candidateBytes)})`;
 }
 
-export function formatDeltaLine({
-  base,
-  candidate,
-  baseSha,
-  composed = false,
-}) {
+export function formatDeltaLine({ base, candidate, baseSha }) {
   return (
     `UI entry bundle: ${describeField('JS', base.entryJsGzipBytes, candidate.entryJsGzipBytes)}, ` +
     `${describeField('CSS', base.entryCssGzipBytes, candidate.entryCssGzipBytes)} ` +
-    `gzip vs ${composed ? 'PR base' : 'merge-base'} ${baseSha.slice(0, 12)}`
+    `gzip vs merge-base ${baseSha.slice(0, 12)}`
   );
 }
 
@@ -161,30 +170,13 @@ export function runDeltaReport(deps) {
     };
   }
 
-  if (deps.comparisonBase) {
-    try {
-      const target = deps.comparisonBase();
-      return withComposedCandidate(target, baseSha, (root) =>
-        measurePair(deps, matched, target, root),
-      );
-    } catch (error) {
-      return {
-        kind: 'unmeasured',
-        line: formatUnmeasuredLine(
-          `could not compose the PR with its base (${errorMessage(error)})`,
-        ),
-      };
-    }
-  }
   return measurePair(deps, matched, baseSha);
 }
 
-/** @param {string} [root] */
-function measurePair(deps, matched, baseSha, root) {
-  const composed = root !== undefined;
+function measurePair(deps, matched, baseSha) {
   let candidate;
   try {
-    candidate = deps.measureCandidate(root);
+    candidate = deps.measureCandidate();
   } catch (error) {
     return {
       kind: 'unmeasured',
@@ -196,21 +188,19 @@ function measurePair(deps, matched, baseSha, root) {
 
   let base;
   try {
-    base = composed
-      ? deps.measureBase(baseSha, root)
-      : deps.measureBase(baseSha);
+    base = deps.measureBase(baseSha);
   } catch (error) {
     return {
       kind: 'unmeasured',
       line: formatUnmeasuredLine(
-        `${composed ? 'PR base' : 'merge-base'} ${baseSha.slice(0, 12)} could not be built and measured (${errorMessage(error)})`,
+        `merge-base ${baseSha.slice(0, 12)} could not be built and measured (${errorMessage(error)})`,
       ),
     };
   }
 
   return {
     kind: 'delta',
-    line: `${formatDeltaLine({ base, candidate, baseSha, composed })}; inputs: ${describeMatches(matched)}`,
+    line: `${formatDeltaLine({ base, candidate, baseSha })}; inputs: ${describeMatches(matched)}`,
   };
 }
 
@@ -272,43 +262,22 @@ function installBuildAndMeasure(root) {
   return measureEntryBundle(join(root, DELTA_BUILD_DIR));
 }
 
-// Full-history checkout can be much newer than the queued PR event. Use
-// that tip only on a fast-forward of the event base, never an unrelated ref.
-function comparisonBase(ref, env) {
-  const pinned = git(['rev-parse', '--verify', `${ref}^{commit}`]);
-  if (env.GITHUB_BASE_REF !== 'main') return pinned;
-  try {
-    const tip = git([
-      'rev-parse',
-      '--verify',
-      'refs/remotes/origin/main^{commit}',
-    ]);
-    return git(['merge-base', pinned, tip]) === pinned ? tip : pinned;
-  } catch {
-    // Missing remote ref or unrelated history. The event base is pinned.
-    return pinned;
-  }
+function writeFirstPaint(state) {
+  if (process.env.GITHUB_OUTPUT)
+    appendFileSync(process.env.GITHUB_OUTPUT, `first-paint=${state}\n`);
 }
 
-function withComposedCandidate(target, fork, measure) {
-  if (target === fork) return measure(process.cwd());
-  // Resolve conflicts before either install. Build a disposable checkout
-  // without moving HEAD or writing the user's index, even on failure.
-  const tree = git(['merge-tree', '--write-tree', target, 'HEAD']);
-  const root = join(
-    process.env.RUNNER_TEMP || tmpdir(),
-    `station-ui-pr-${randomUUID()}`,
+function probeFoundRegression() {
+  return (
+    Boolean(process.env.GITHUB_OUTPUT) &&
+    readFileSync(process.env.GITHUB_OUTPUT, 'utf8')
+      .split('\n')
+      .includes('regression=true')
   );
-  git(['worktree', 'add', '--detach', '--no-checkout', root, 'HEAD']);
-  try {
-    git(['-C', root, 'read-tree', '--reset', '-u', tree]);
-    return measure(root);
-  } finally {
-    git(['worktree', 'remove', '--force', root]);
-  }
 }
 
-function measureComparisonBase(baseSha, candidateRoot = process.cwd()) {
+function measureComparisonBase(baseSha) {
+  const candidateRoot = process.cwd();
   const root = join(
     process.env.RUNNER_TEMP || tmpdir(),
     `station-ui-bundle-base-${baseSha.slice(0, 12)}`,
@@ -327,9 +296,10 @@ function measureComparisonBase(baseSha, candidateRoot = process.cwd()) {
   git(['worktree', 'add', '--force', '--detach', root, baseSha]);
   try {
     const measurement = installBuildAndMeasure(root);
-    // Both independently installed production builds exist only here. Keep
-    // the exact queue check authoritative, including its approval handling.
-    if (process.env.GITHUB_EVENT_NAME === 'pull_request_target') {
+    // Both independently installed production builds exist only here.
+    if (
+      ['pull_request_target', 'push'].includes(process.env.GITHUB_EVENT_NAME)
+    ) {
       try {
         runNpm(['run', 'install:playwright:ci'], candidateRoot, process.env);
         runNpm(
@@ -339,11 +309,18 @@ function measureComparisonBase(baseSha, candidateRoot = process.cwd()) {
             '--',
             join(root, DELTA_BUILD_DIR),
             join(candidateRoot, DELTA_BUILD_DIR),
+            ...(process.env.STATION_FIRST_PAINT_REPORT
+              ? [process.env.STATION_FIRST_PAINT_REPORT]
+              : []),
           ],
           candidateRoot,
           process.env,
         );
+        writeFirstPaint('pass');
       } catch (error) {
+        // The probe writes regression=true itself. Any other failure measured
+        // nothing, so `first-paint` stays empty.
+        if (probeFoundRegression()) writeFirstPaint('regression');
         console.log(
           '::warning title=Cold Home preflight::Confirmed growth blocks admission without owner approval. Check the probe log for a regression or measurement error. ' +
             escapeCommandData(errorMessage(error)),
@@ -365,13 +342,9 @@ export function defaultDeps(env = process.env) {
   const baseRef = env.STATION_UI_BUNDLE_DELTA_BASE || 'origin/main';
   return {
     baseRef,
-    comparisonBase:
-      env.GITHUB_EVENT_NAME === 'pull_request_target'
-        ? () => comparisonBase(baseRef, env)
-        : undefined,
     mergeBase: (ref) => git(['merge-base', ref, 'HEAD']),
     changedPaths: (baseSha) => changedPathsSince(baseSha),
-    measureCandidate: (root = process.cwd()) => installBuildAndMeasure(root),
+    measureCandidate: () => installBuildAndMeasure(process.cwd()),
     measureBase: measureComparisonBase,
   };
 }
@@ -403,6 +376,9 @@ if (invokedDirectly(import.meta.url)) {
       line: formatUnmeasuredLine(errorMessage(error)),
     };
   }
+  // Only this exact answer means "nothing to measure"; an unlisted or
+  // unreadable change is `unmeasured` and writes nothing.
+  if (outcome.kind === 'skipped') writeFirstPaint('not-applicable');
   report(outcome);
   // Reporting only: once started, this step does not fail.
   process.exitCode = 0;

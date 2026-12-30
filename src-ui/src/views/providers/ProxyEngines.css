@@ -1,0 +1,5 @@
+.proxy-engine__link {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: var(--touch-target-min, 0px);
+}

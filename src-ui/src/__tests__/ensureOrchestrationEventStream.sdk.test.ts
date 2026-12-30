@@ -35,7 +35,11 @@ let sequence = 0;
 const cleanups: (() => void)[] = [];
 
 type TransportMode =
-  'healthy' | 'body-stall' | 'headers-stall' | 'slow' | 'repeat-stall';
+  | 'healthy'
+  | 'body-stall'
+  | 'headers-stall'
+  | 'slow'
+  | 'repeat-stall';
 
 function setup(mode: TransportMode, productionRetries = false) {
   resetSessionReadModelRefreshForTests();

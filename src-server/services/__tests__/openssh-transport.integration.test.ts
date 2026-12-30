@@ -8,6 +8,7 @@ import {
 } from '@kontourai/station-contracts';
 import { afterAll, beforeAll, describe, expect, test, vi } from 'vitest';
 import WebSocket from 'ws';
+import { freeTestPort } from '../../__test-utils__/no-running-station.js';
 import { SshEnvironmentService } from '../ssh/ssh-environment-service.js';
 import {
   type HermeticOpenSshFixture,
@@ -37,12 +38,6 @@ async function listenOnLoopback(): Promise<{
         server.close((error) => (error ? reject(error) : resolve())),
       ),
   };
-}
-
-async function reserveReleasedPort(): Promise<number> {
-  const reservation = await listenOnLoopback();
-  await reservation.close();
-  return reservation.port;
 }
 
 function readWebSocket(url: string): Promise<unknown> {
@@ -77,7 +72,7 @@ describe.sequential('hermetic system OpenSSH transport', () => {
 
   test('crosses ProxyJump and a collision-safe loopback forward for Station protocols', async () => {
     const collision = await listenOnLoopback();
-    const fallbackPort = await reserveReleasedPort();
+    const fallbackPort = await freeTestPort();
     const states: unknown[] = [];
     const adapter = fixture.createAdapter({
       trust: 'trusted',

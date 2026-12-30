@@ -2,6 +2,7 @@ import type { AutomationTaskProjection } from './automation';
 import type { ClientOrigin } from './client-origin.js';
 import type { VerifiedWorkspaceRevision } from './execution-preparation.js';
 import type { HtmlReplyReference } from './html-reply.js';
+import type { IsolatedRepairStop } from './isolated-repair.js';
 import type { EngineId, ProviderSession } from './provider.js';
 import type { TaskPullRequestWatchMode } from './pull-request-watch.js';
 import { isObjectRecord } from './record-guard.js';
@@ -641,6 +642,11 @@ export interface TaskWorkChatPresentation {
   readonly workChatConversationIds?: readonly string[];
   /** A readable room request dispatched. This says nothing about a live turn. */
   readonly hasDispatchedRoomRequest?: true;
+  /**
+   * `workChatConversationIds` holds every chat of the Task. Set only for the
+   * Station's own operator, so its absence tells anyone else nothing.
+   */
+  readonly allWorkChatsReadable?: true;
 }
 
 export interface TaskRecord {
@@ -745,6 +751,12 @@ export interface TaskRecord {
    * store that carries it.
    */
   pullRequestWatchHold?: TaskPullRequestWatchHold;
+  /**
+   * Why Station moved this Task to `blocked`: its isolated repair stopped.
+   * Cleared when the Task's status changes. Older Station builds refuse a
+   * Task store that carries it.
+   */
+  repairStop?: IsolatedRepairStop;
   /** Deliverable hierarchy, independent of execution Sessions and status. */
   parent?: TaskIdentity;
   relationshipRevision?: number;
@@ -839,7 +851,10 @@ export interface TaskAssignmentClaimActor {
  *   so it is retried, never silently marked released (review finding #3).
  */
 export type TaskAssignmentClaimOutcome =
-  'claimed' | 'blocked' | 'unavailable' | 'released';
+  | 'claimed'
+  | 'blocked'
+  | 'unavailable'
+  | 'released';
 
 /**
  * Only present when `outcome === 'blocked'` (review finding #4).
@@ -899,7 +914,11 @@ export interface TaskDispatchRecord {
  *   missing, project workspace not resolvable, malformed output).
  */
 export type TaskClaimState =
-  'none' | 'free' | 'claimed-by-me' | 'claimed-by-other' | 'unavailable';
+  | 'none'
+  | 'free'
+  | 'claimed-by-me'
+  | 'claimed-by-other'
+  | 'unavailable';
 
 export interface TaskClaimStatus {
   state: TaskClaimState;
@@ -1479,4 +1498,85 @@ export function readTaskProposal(text: string): TaskProposal | null {
 
 export function taskProposalBrief(proposal: TaskProposal): string {
   return `## Goal\n\n${proposal.goal}\n\n## Done when\n\n${proposal.doneWhen.map((item) => `- [ ] ${item}`).join('\n')}\n\n## Suggested first step\n\n${proposal.firstStep}`;
+}
+
+/** A person in a Task's history. Never their sign-in: it can be a login. */
+export interface TaskHistoryPerson {
+  /** The name they had chosen when they made the change. */
+  name?: string;
+  /** The reader. They are called "you", whatever their name is. */
+  you?: true;
+  /** This Station's own operator. */
+  owner?: true;
+  /** Left, and asked for their name to go. */
+  former?: true;
+}
+
+/** Who made a change to a Task. */
+export type TaskHistoryActor =
+  | ({ kind: 'person' } & TaskHistoryPerson)
+  | {
+      kind: 'agent';
+      id?: string;
+      name?: string;
+      /** The person its Session acts for. Not "asked by". */
+      for?: TaskHistoryPerson;
+      /** The Session is what the tool call said. Station could not confirm it. */
+      unverified?: true;
+    }
+  | { kind: 'automation'; name?: string; setUpBy?: TaskHistoryPerson }
+  | { kind: 'station'; reason?: string }
+  /** Station cannot know. */
+  | { kind: 'unknown' };
+
+export interface TaskHistoryText {
+  field: string;
+  before?: string;
+  after?: string;
+  /** Somebody removed both. */
+  removed?: true;
+  /**
+   * Something was linked or taken off. What it is stays unsaid: this reader may
+   * not be allowed to open it. A `plan` without a text or a `link` was too long
+   * to keep.
+   */
+  link?: 'added' | 'taken_off';
+  /** What was linked, for a reader who may open it. */
+  opens?:
+    | { kind: 'chat'; conversationId: string; title?: string }
+    | { kind: 'task'; taskId: string; title: string };
+}
+
+/** One save of a Task. */
+export interface TaskHistoryEntry {
+  id: string;
+  at: string;
+  /** `restored` and `gap`: a backup of the Task or of this history came back. */
+  kind: 'change' | 'restored' | 'gap';
+  by: TaskHistoryActor;
+  texts: TaskHistoryText[];
+  status?: { before?: TaskStatus; after: TaskStatus };
+  /** The agent that had the Task after this change. */
+  agent?: { id: string; name?: string };
+  /** Station stopped before it could tell whether this was saved. */
+  unconfirmed?: true;
+  textsRemovedBy?: TaskHistoryActor;
+}
+
+/** `GET /api/tasks/:taskId/history`, for whoever may read the Task. */
+export interface TaskHistory {
+  task: TaskIdentity;
+  /** Newest first. */
+  entries: TaskHistoryEntry[];
+  total: number;
+  /** Pass it as `before` for the entries before these. Absent: none. */
+  before?: number;
+  /** Every change of state, oldest first, whatever page was asked for. */
+  states: Pick<TaskHistoryEntry, 'at' | 'by' | 'agent' | 'status'>[];
+  /** False for a Task older than its history. */
+  complete: boolean;
+  /** Whether this reader may remove old and new texts. */
+  canRemoveTexts: boolean;
+  /** A review keeps a version of the Plan. Removing a text does not reach it. */
+  planKeptForReview?: true;
 }

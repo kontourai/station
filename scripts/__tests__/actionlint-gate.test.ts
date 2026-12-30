@@ -24,6 +24,22 @@ import {
   WINDOWS_PR_EVIDENCE_UPLOAD_ACTION,
 } from '../actionlint-gate.mjs';
 
+test('preserves pending Guardian reconciliations and rejects cancellation', () => {
+  const entry = readWorkflowDocuments().find(
+    ({ file }) => file === '.github/workflows/main-guardian.yml',
+  );
+  if (!entry) throw new Error('Missing Guardian workflow');
+  const [lint] = legacyActionlintSources([entry]);
+  expect(lint.source).not.toContain('queue: max');
+  const unsafe = structuredClone(entry);
+  (unsafe.document as { concurrency: Record<string, unknown> }).concurrency[
+    'cancel-in-progress'
+  ] = true;
+  expect(() => legacyActionlintSources([unsafe])).toThrow(
+    /Unreviewed FIFO concurrency/,
+  );
+});
+
 test('only adapts the reviewed Gallery capture queue for legacy actionlint', () => {
   const entry = readWorkflowDocuments().find(
     ({ file }) => file === '.github/workflows/gallery-pr-check.yml',
@@ -354,6 +370,24 @@ describe('persistent runner policy', () => {
     message:
       'base-controlled PR workflows must not add unreviewed custom actions or reusable execution',
   };
+
+  test.each(['replace-arm64', 'replace-x64'])(
+    'rejects an unguarded or detached archive alias %s',
+    (id) => {
+      for (const field of ['if', 'strategy', 'steps']) {
+        const workflows = portableArchiveWorkflowFixture();
+        const job = workflows[0].document.jobs[id] as unknown as Record<
+          string,
+          unknown
+        >;
+        job[field] = field === 'if' ? 'always()' : structuredClone(job[field]);
+        expect(persistentRunnerPolicyFindings(workflows)).toContainEqual({
+          ...UNREVIEWED_ACTION,
+          jobId: id,
+        });
+      }
+    },
+  );
 
   test('admits the exact portable archive upload', () => {
     expect(
@@ -1073,7 +1107,7 @@ describe('persistent runner policy', () => {
       [
         'fast-checks-shard',
         'fast-checks-shard must provision pinned and checksummed actionlint before its tests',
-        'pr-admission, fast-checks-plan, actionlint-artifact',
+        'classify, pr-admission, fast-checks-plan, actionlint-artifact',
         'ci.yml fast-checks-shard must be admitted only by a successful, non-legacy fast-checks-plan',
       ],
       [
@@ -1635,11 +1669,13 @@ describe('persistent runner policy', () => {
     const OVERRIDE =
       'base-controlled PR job permission overrides must declare only permissions: { contents: read }';
 
-    test('declares exactly contents: read and actions: read on the push-only job', () => {
+    test('declares exactly its read grants on the push-only job', () => {
       const [{ document }] = primaryCiJobFixture('classify', () => {});
       expect(document.jobs.classify.permissions).toEqual({
         contents: 'read',
         actions: 'read',
+        'pull-requests': 'read',
+        statuses: 'read',
       });
     });
 
@@ -2504,16 +2540,14 @@ describe('persistent runner policy', () => {
     },
   );
 
-  // CodeQL analyses each landing once, in its merge group (the PR-event run
-  // repeated it on every push), plus on the PR when gate-change finds a
-  // .github/ change. Pinned literals, independent of the gate.
+  // CodeQL analyses main on coalesced pushes, daily schedule, and manual
+  // dispatch rather than blocking PRs or merge groups. Pinned literals,
+  // independent of the gate.
   const SECURITY_FILE = '.github/workflows/security-analysis.yml';
   const CODEQL_GUARD_MESSAGE =
-    'security-analysis CodeQL must keep its exact job guard: run in the merge group, on schedule and on dispatch, and on pull_request_target unless gate-change succeeded with analyse=false';
-  const GATE_CHANGE_MESSAGE =
-    'security-analysis gate-change must keep its exact base-controlled, git-only, fail-closed classification';
+    'security-analysis CodeQL must keep its exact job guard: run on main push, schedule and dispatch, never in a cancelled run';
   const CODEQL_GUARD =
-    "!cancelled() && (github.event_name != 'pull_request_target' || needs.gate-change.result != 'success' || needs.gate-change.outputs.analyse != 'false')";
+    "!cancelled() && (github.event_name == 'push' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')";
   const SECURITY_WORKFLOW_MESSAGE =
     'security-analysis must retain the exact base-controlled workflow shape, triggers, permissions, and concurrency';
   const ghExpr = (inner: string) => `\${{ ${inner} }}`;
@@ -2524,10 +2558,13 @@ describe('persistent runner policy', () => {
       .filter(({ file }: { file: string }) => file === SECURITY_FILE)
       .map(({ message }: { message: string }) => message);
 
-  test('the checked-in security workflow gates PR-level CodeQL on gate-change and runs it daily on main (false-positive control)', () => {
+  test('the checked-in security workflow runs CodeQL on main push, daily schedule and manual dispatch (false-positive control)', () => {
     const document = securityAnalysisWorkflowDocument();
     expect(document.jobs.codeql.if).toBe(ghExpr(CODEQL_GUARD));
-    expect(document.jobs.codeql.needs).toBe('gate-change');
+    expect(document.jobs.codeql.needs).toBeUndefined();
+    expect((document.on as Record<string, unknown>).push).toEqual({
+      branches: ['main'],
+    });
     expect((document.on as Record<string, unknown>).schedule).toEqual([
       { cron: '11 9 * * *' },
     ]);
@@ -2538,25 +2575,19 @@ describe('persistent runner policy', () => {
     ['dropped', undefined],
     ['always()', ghExpr('always()')],
     [
-      'the pre-gate-change PR skip',
+      're-enabling merge_group CodeQL',
       ghExpr("github.event_name != 'pull_request_target'"),
     ],
     [
-      'blind to .github/ changes',
+      'dropping main push from the guard',
       ghExpr(
-        "!cancelled() && (github.event_name != 'pull_request_target' || needs.gate-change.result != 'success')",
+        "!cancelled() && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')",
       ),
     ],
     [
-      'skipping on a failed classifier',
+      'without !cancelled()',
       ghExpr(
-        "!cancelled() && (github.event_name != 'pull_request_target' || needs.gate-change.outputs.analyse == 'true')",
-      ),
-    ],
-    [
-      'without a status function',
-      ghExpr(
-        "github.event_name != 'pull_request_target' || needs.gate-change.result != 'success' || needs.gate-change.outputs.analyse != 'false'",
+        "github.event_name == 'push' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'",
       ),
     ],
   ])('rejects a CodeQL job guard that is %s', (_name, guard) => {
@@ -2566,93 +2597,28 @@ describe('persistent runner policy', () => {
     expect(securityMessages(document)).toContain(CODEQL_GUARD_MESSAGE);
   });
 
-  test('rejects CodeQL without its gate-change dependency', () => {
+  test('rejects an unexpected unreviewed job added to security-analysis', () => {
     const document = securityAnalysisWorkflowDocument();
-    delete document.jobs.codeql.needs;
+    document.jobs['extra-job'] = {
+      'runs-on': 'ubuntu-24.04',
+      steps: [{ run: 'echo hi' }],
+    };
     expect(securityMessages(document)).toContain(
-      'security-analysis must retain the exact base-policy and candidate checkouts, pinned CodeQL actions, and sole base-policy shell',
+      'security-analysis must not add unreviewed jobs',
     );
   });
 
   test.each([
     [
-      'a candidate checkout',
-      (job: Record<string, unknown>) => {
-        (job.steps as Array<Record<string, unknown>>).unshift({
-          uses: 'actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1',
-        });
-      },
-    ],
-    [
-      'a classification that answers false on error',
-      (job: Record<string, unknown>) => {
-        const [step] = job.steps as Array<Record<string, string>>;
-        step.run = step.run.replace('analyse=true\n', 'analyse=false\n');
-      },
-    ],
-    [
-      'a narrowed path set',
-      (job: Record<string, unknown>) => {
-        const [step] = job.steps as Array<Record<string, string>>;
-        step.run = step.run.replace(
-          '-- .github/\n',
-          '-- .github/workflows/security-analysis.yml\n',
-        );
-      },
-    ],
-    [
-      'a two-dot diff against the moving base',
-      (job: Record<string, unknown>) => {
-        const [step] = job.steps as Array<Record<string, string>>;
-        step.run = step.run.replace(
-          '"$merge_base" "$HEAD_SHA" -- .github/',
-          '"$BASE_SHA" "$HEAD_SHA" -- .github/',
-        );
-      },
-    ],
-    [
-      'a candidate-controlled head repository',
-      (job: Record<string, unknown>) => {
-        const [step] = job.steps as Array<
-          Record<string, Record<string, string>>
-        >;
-        step.env.REPOSITORY_URL = ghExpr(
-          'github.event.pull_request.head.repo.html_url',
-        );
-      },
-    ],
-    [
-      'a secret',
-      (job: Record<string, unknown>) => {
-        const [step] = job.steps as Array<
-          Record<string, Record<string, string>>
-        >;
-        step.env.TOKEN = ghExpr('secrets.GITHUB_TOKEN');
-      },
-    ],
-  ])('rejects a gate-change job with %s', (_name, mutate) => {
-    const document = securityAnalysisWorkflowDocument();
-    const job = document.jobs['gate-change'] as Record<string, unknown>;
-    // Non-vacuity: each mutation must actually change the job.
-    const before = JSON.stringify(job);
-    mutate(job);
-    expect(JSON.stringify(job)).not.toBe(before);
-    expect(securityMessages(document)).toContain(GATE_CHANGE_MESSAGE);
-  });
-
-  test('rejects security-analysis without its gate-change job', () => {
-    const document = securityAnalysisWorkflowDocument();
-    delete document.jobs['gate-change'];
-    expect(securityMessages(document)).toContain(
-      'security-analysis is missing a reviewed job',
-    );
-  });
-
-  test.each([
-    [
-      'the per-push main trigger restored',
+      'the main push trigger dropped',
       (on: Record<string, unknown>) => {
-        on.push = { branches: ['main'] };
+        delete on.push;
+      },
+    ],
+    [
+      'the main push trigger widened to another branch',
+      (on: Record<string, unknown>) => {
+        on.push = { branches: ['main', 'release'] };
       },
     ],
     [
@@ -4841,6 +4807,37 @@ describe('pull-request and merge-queue workflows restore shared caches only', ()
     return step;
   }
 
+  test.each([
+    'confirm-first',
+    'confirm-second',
+    'confirm-third',
+    'ios-verdict',
+  ])('refuses any extra step in the no-checkout job %s', (jobId) => {
+    const document = doc(IOS);
+    document.jobs[jobId].steps.push({ run: 'echo unexpected' });
+    expect(
+      persistentRunnerPolicyFindings([{ file: IOS, document }]),
+    ).toContainEqual(
+      expect.objectContaining({
+        jobId,
+        message: expect.stringContaining('explicitly check out'),
+      }),
+    );
+  });
+
+  test.each(['ios-second', 'ios-third'])(
+    'refuses an independent cache restore in %s',
+    (jobId) => {
+      const document = doc(IOS);
+      document.jobs[jobId].steps = structuredClone(
+        document.jobs[IOS_JOB].steps,
+      );
+      expect(cacheFindings(IOS, document)).toEqual([
+        { file: IOS, jobId, message: RESTORE },
+      ]);
+    },
+  );
+
   test('the reviewed iOS restore and the trusted warmer pass unchanged (false-positive control)', () => {
     // The restore is really there: without this, a deleted restore would make
     // the empty-findings assertion below vacuous.
@@ -4933,9 +4930,13 @@ describe('pull-request and merge-queue workflows restore shared caches only', ()
   ])('rejects %s in the listed iOS job', (_name, step) => {
     const document = doc(IOS);
     document.jobs[IOS_JOB].steps.push(structuredClone(step));
-    expect(cacheFindings(IOS, document)).toEqual([
-      { file: IOS, jobId: IOS_JOB, message: WRITE },
-    ]);
+    expect(cacheFindings(IOS, document)).toEqual(
+      [IOS_JOB, 'ios-second', 'ios-third'].map((jobId) => ({
+        file: IOS,
+        jobId,
+        message: WRITE,
+      })),
+    );
   });
 
   test('rejects a cache save in a merge-queue-only workflow outside the base-controlled set', () => {
@@ -5018,9 +5019,13 @@ describe('pull-request and merge-queue workflows restore shared caches only', ()
   ])('rejects a restore not pinned to the reviewed SHA (%s)', (uses) => {
     const document = doc(IOS);
     iosRestoreStep(document).uses = uses;
-    expect(cacheFindings(IOS, document)).toEqual([
-      { file: IOS, jobId: IOS_JOB, message: RESTORE },
-    ]);
+    expect(cacheFindings(IOS, document)).toEqual(
+      [IOS_JOB, 'ios-second', 'ios-third'].map((jobId) => ({
+        file: IOS,
+        jobId,
+        message: RESTORE,
+      })),
+    );
   });
 });
 
@@ -5123,7 +5128,10 @@ describe('untrusted-workflow cache policy follows callees and allowlists actions
       uses('kontourai/station/.github/actions/setup-verified-pnpm@').length,
     ).toBeGreaterThan(0);
     expect(uses('github/codeql-action/init@')).toHaveLength(1);
-    expect(uses('actions/cache/restore@')).toHaveLength(4);
+    // Three Chromium jobs and three aliases of one iOS restore.
+    const restores = uses('actions/cache/restore@');
+    expect(restores).toHaveLength(6);
+    expect(new Set(restores).size).toBe(4);
     // The one live untrusted -> reusable-workflow edge, and the cache it would
     // reach if its guard ever stopped excluding untrusted events.
     expect(docOf(workflows, CI).jobs['full-regression'].uses).toBe(`./${FULL}`);
@@ -5419,18 +5427,20 @@ describe('untrusted-workflow cache policy follows callees and allowlists actions
     for (const { file, document } of workflows) {
       if (!isUntrusted(document)) continue;
       for (const [jobId, job] of Object.entries(document.jobs)) {
-        for (const step of job.steps ?? []) {
+        for (const [index, step] of (job.steps ?? []).entries()) {
           if (!String(step.uses).startsWith('actions/setup-node@')) continue;
           checked += 1;
           expect(step.with?.['package-manager-cache'], `${file} ${jobId}`).toBe(
             false,
           );
+          // Mutating an anchored step affects every job that references it.
+          const expected = Object.entries(document.jobs)
+            .filter(([, candidate]) => candidate.steps?.includes(step))
+            .map(([jobId]) => ({ file, jobId, message: AUTO_CACHE }));
           for (const value of [undefined, true, 'true']) {
             const mutated = real();
-            const target = docOf(mutated, file).jobs[jobId].steps?.find(
-              (candidate) =>
-                String(candidate.uses).startsWith('actions/setup-node@'),
-            ) as Step;
+            const jobToMutate = docOf(mutated, file).jobs[jobId];
+            const target = jobToMutate.steps?.[index] as Step;
             if (value === undefined)
               delete target.with?.['package-manager-cache'];
             else
@@ -5438,7 +5448,7 @@ describe('untrusted-workflow cache policy follows callees and allowlists actions
                 'package-manager-cache'
               ] = value;
             expect(cacheFindings(mutated), `${file} ${jobId} ${value}`).toEqual(
-              [{ file, jobId, message: AUTO_CACHE }],
+              expected,
             );
           }
         }

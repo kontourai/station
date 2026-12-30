@@ -6,7 +6,7 @@ Guided engine installers use server-owned terminal launches with a persisted
 operation id and finite lifetime. They run under the reserved `.engine-install`
 scope. Anyone may be allowed to watch one, but `TerminalSessions` denies
 `operate` for that scope at the service seam, so no client can type into an
-installer, and only the Station operator in person is admitted to attach. Stop is the installer route's own close: it checks its caller again inside the service's queue, after the record is selected and before the process is stopped, and the launch must still be the attempt the caller named. A launch whose output could not be written is marked failed, but it stays active until its process tree is confirmed gone (the shell exiting is not that, and a cleanup that ended in an error is not either), and the installer route counts it as running until then. A pane that is only being read shows no shell-ended strip when its page already says how it ended (`quietEnd`), and no phone key bar.
+installer, and only the Station operator in person is admitted to attach. Stop is the installer route's own close: it checks its caller again inside the service's queue, after the record is selected and before the process is stopped, and the launch must still be the attempt the caller named. Since nobody can type into one, Station itself closes an installer whose last line is a question and that prints nothing more for 20 seconds (`installer-attempts.ts`). A launch whose output could not be written is marked failed, but it stays active until its process tree is confirmed gone (the shell exiting is not that, and a cleanup that ended in an error is not either), and the installer route counts it as running until then. A pane that is only being read shows no shell-ended strip when its page already says how it ended (`quietEnd`), and no phone key bar.
 Every installer starts with a replacement environment
 (`ShellLaunch.environment: 'replace'`) built from a per-system allow-list, at
 both the in-process and the supervised shell host. Protocol 1.4 adds
@@ -195,9 +195,9 @@ cutover.
 Owner decision (2026-10-31): every one of the operator's own paired devices is
 the operator for terminals: a browser through a same-origin proxy, a tailnet
 name or the relay's HTTP route, and the Desktop, iOS and Android shells. A
-device tied to no person, not a delegation grant and not a personal token is
-the operator's own ([`isOperatorsOwnDevice`](../../src-server/security/coding-authority.ts));
-members stay refused. The [threat model](../security/remote-access-threat-model.md#terminal-socket-on-operator-devices-3994)
+device tied to no person counts as the operator's own unless it awaits
+ownership confirmation. The [device check](../../src-server/security/coding-authority.ts)
+excludes delegation grants, personal tokens and members. The [threat model](../security/remote-access-threat-model.md#terminal-socket-on-operator-devices-3994)
 records the admission and its residual risks.
 
 - **Through the UI server.** The CLI's [UI server](../../packages/cli/src/commands/lifecycle.ts)
@@ -209,7 +209,10 @@ records the admission and its residual risks.
   [single-use 30-second ticket](../../src-server/services/terminal/terminal-tickets.ts)
   through ordinary HTTP admission; the socket offers it as a subprotocol and
   the [gateway](../../src-server/services/terminal/terminal-gateway.ts)
-  redeems it before allocating anything. The first-frame path and its pending
+  redeems it before allocating anything. A change of user or loss of access
+  invalidates the ticket. The gateway also checks open sockets on heartbeat
+  and closes them with `1008 terminal_access_ended` when access ends. The
+  terminal process keeps running. The first-frame path and its pending
   budget are gone, closing the slot-holding gap the previous section described.
   Native shells mint through their host transport; no Rust WebSocket bridge.
 - **Fairness and liveness (#4077).** 64 sockets, eight per identity, eight
@@ -220,7 +223,8 @@ records the admission and its residual risks.
 - **Server-resolved programs.** Socket `open` takes a launch profile name
   (`shell`, or an `agent` connection and live mode) that the server resolves
   from saved configuration, a `legacyTerminalId` for the one-time history
-  import, and nothing else. A missing PTY backend reports `pty-unavailable`
+  import, and nothing else. A missing PTY backend, or a host without any
+  shell Station looks for, reports `pty-unavailable`
   with the server's reason, so Coding falls back to `POST /api/coding/exec`.
   A `cwd` operation (operate authority) feeds Send to chat.
 - **Legacy consumers re-pointed.** Engine sign-in starts a server-owned
@@ -304,8 +308,14 @@ directly. The guard retains custody after a natural leader exit until the
 parent's bounded output accounting finishes. It releases the Job only when
 output is uncapped and complete and no termination was requested; background
 children then keep running, as on POSIX. Incomplete output ends the Job even
-after a natural leader exit. If the server process dies, the guard ends the
-Job. The guard is the archive's staged, digest-checked
+after a natural leader exit. The guard keeps no copy of the command's pipes, so
+their end shows that the output is complete, and the exit is reported at once.
+Only when a child still holds the output, or the journal is catching up, does
+the exit wait, for one second at most. A guard that stands still is ended
+after 60 seconds at the start of a command, 10 seconds after its end or 30
+seconds after Stop, and its Job with it. The start then fails; a command whose
+end wasn't reported counts as failed and says so in its output. If the server
+process dies, the guard ends the Job. The guard is the archive's staged, digest-checked
 `station-windows-owned-guard.exe`, or one compiled with the .NET Framework
 compiler from the source tree the server runs from. Without either (an
 install that has neither), the command runs outside a Job as before: it is
@@ -745,9 +755,11 @@ starts a plain child process. Owner-run sessions keep working as before.
 Every session has a server-generated `terminalId` that is unique across the
 instance; today's ids are unique only within a project and are replaced. The
 session also records `(projectId, bindingKey)`, its authorization scope, where
-`bindingKey` is a thread, a worktree, or the project itself. The server
-resolves the working directory from the binding: thread worktree, else the
-configured project working directory. A client may request a subdirectory,
+`bindingKey` is a thread, a conversation, a worktree, or the project itself.
+The server resolves the working directory from the binding: thread worktree, the
+folder a conversation's current Session works in, else the configured project
+working directory. A Terminal beside a chat with a separate copy uses that
+chat's conversation binding, and offers the Project's running shells beside it. A client may request a subdirectory,
 which is accepted only if it resolves inside that root. Every operation
 authorizes the caller's principal against the session's project, so a socket
 can never act on a session it was not granted.
@@ -817,7 +829,7 @@ replacement or full rebuild from retained history discards the cached size
 and reconstructs it in history order. An unsized prefix uses the viewer's
 size until a recorded size arrives.
 
-Retention is configurable in Settings › Host options (implemented, #3994):
+Settings › Host options has one switch, **Keep terminal history**. The [configuration reference](../reference/config.md) lists the directory, age and size limits. Station continues to apply saved limits.
 
 | Setting (`AppConfig` key) | Default | Range | Notes |
 | --- | --- | --- | --- |
@@ -854,10 +866,11 @@ reads the real DACLs on Windows.
 ### Transport
 
 One authenticated WebSocket per client at `/api/terminal/socket` on the main
-origin, multiplexing every terminal the client has open as channels. This
-costs one of the browser's per-origin HTTP/1.1 connections (see
-[ADR 0018](../adr/0018-sse-is-the-realtime-transport-because-resume-rides-last-event-id.md))
-and retires `port + 1` and `GET /api/system/terminal-port`. Auth is a
+origin, multiplexing every terminal the client has open as channels. Browsers
+count WebSockets apart from the per-origin HTTP/1.1 connections that event
+streams use (see
+[ADR 0018](../adr/0018-sse-is-the-realtime-transport-because-resume-rides-last-event-id.md)).
+This retires `port + 1` and `GET /api/system/terminal-port`. Auth is a
 single-use ticket minted over HTTP and redeemed before the upgrade (part b2;
 the first-frame gate is gone), with `terminal:operate` joined by a new
 `terminal:observe`.

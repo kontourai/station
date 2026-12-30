@@ -43,6 +43,7 @@ function makeDeps(overrides: Partial<AttachedSessionAdoptionDeps> = {}) {
   const deps: AttachedSessionAdoptionDeps = {
     adapterRegistry: { get: () => undefined },
     logger: { warn: () => {} },
+    canAdoptSession: () => true,
     canReadSessionForCommand: () => true,
     tenantContextFor: () => undefined,
     liveSessions: () => {

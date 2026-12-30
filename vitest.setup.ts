@@ -7,10 +7,12 @@ import {
   preserveJobEventEnvironment,
   scrubEventScopedEnvironment,
 } from './scripts/lib/ci-event-environment.mjs';
+import { scaleLivenessMs } from './scripts/lib/liveness-scale.mjs';
 import {
   GROUP_MANIFEST_DIR_ENV,
   MANIFEST_DIR_ENV,
 } from './scripts/lib/qualification-failure-manifest.mjs';
+import { refuseRunningStation } from './src-server/__test-utils__/no-running-station.js';
 import { enableFixtureSqliteSynchronousOffForTest } from './src-server/utils/sqlite-fixture-durability.js';
 
 /**
@@ -25,10 +27,9 @@ import { enableFixtureSqliteSynchronousOffForTest } from './src-server/utils/sql
 preserveJobEventEnvironment(process.env);
 scrubEventScopedEnvironment(process.env);
 
-// The host-pressure liveness factor (#3302) scaled the timeouts this worker
-// was started with; it must not also change what a test observes. Tests that
-// assert a default bound would otherwise pass on an idle host and fail on a
-// busy one. A test that needs a factor sets it explicitly.
+// Use the same host-pressure factor as Vitest (#3302) before clearing it.
+// Tests of the scaling helpers must see their defaults on any host.
+const domWaitMs = scaleLivenessMs(10_000);
 delete process.env.STATION_LIVENESS_SCALE;
 delete process.env.STATION_LIVENESS_SCALE_RESOLVED;
 
@@ -51,262 +52,25 @@ process.env.STATION_LOG_REPEAT_LIMIT = '0';
 
 installNodeHttpCompatibility();
 
-/**
- * Testing Library's `waitFor` / `findBy*` give up after 1,000 ms by default.
- * That figure is a latency assertion nobody wrote, in the same class as the
- * inherited 5 s `testTimeout` the config below replaced (#1531): a jsdom suite
- * that mounts a real provider tree and awaits a lazy chunk can exceed one
- * second on a loaded runner while being entirely correct, and the corpus has
- * 261 files that wait this way. The wait now scales with the test budget --
- * a genuine hang still fails inside `testTimeout`, just not in the time it
- * takes a busy machine to do real work.
- *
- * Only under jsdom: the DOM package is not loaded for node-environment
- * suites, and importing it there would drag a DOM into every server worker.
- * Negative waits (`expect(findBy…).rejects`) pass their own shorter timeout
- * already; the ones that did not would become slower, not wrong, and the
- * corpus has none (grep'd at the time of writing).
- */
-const patchedMatchMedia = new WeakSet<object>();
-const pointerCaptureByElement = new WeakMap<Element, Set<number>>();
+refuseRunningStation();
 
-// Vitest deletes every window key it copied, in strict mode. A test that
-// defines `matchMedia` without `configurable: true` leaves a property that
-// delete cannot remove, and the worker exits after the tests have passed.
-installDeletableMatchMediaDefines();
-
+// Only jsdom suites need Testing Library. A short per-test timeout can
+// override the scaled Vitest default. Leave time for waitFor and findBy*
+// to report the missing element before Vitest ends the test.
 if (typeof document !== 'undefined') {
-  const { configure } = await import('@testing-library/dom');
-  configure({ asyncUtilTimeout: 10_000 });
-  installJsdom31TestDefaults();
-}
-
-/**
- * jsdom 31.1 added `matchMedia` and pointer capture. The suite was written
- * against 31.0, where neither existed:
- *
- * - The device stated no color-scheme preference, so System rendered dark
- *   (`systemPrefersLight` is false when the light query does not match).
- *   jsdom now answers `(prefers-color-scheme: light)` with `matches: true`.
- *   That default lives on the window prototype so a test can replace
- *   `window.matchMedia` and a later `delete` restores dark, not light.
- * - `setPointerCapture` throws `NotFoundError` for every pointer id except
- *   the mouse (1). Pinch and drag handlers call it for touch ids and used
- *   to no-op. Capture is recorded here so `hasPointerCapture` agrees with
- *   the call; jsdom still does not retarget events.
- * - `(prefers-reduced-motion: reduce)` now answers `matches: false`. The
- *   transcript jump treated a missing answer as instant while
- *   `prefersReducedMotion()` stayed false. A list with `media: 'not all'`
- *   and `matches: false` keeps both.
- */
-function installJsdom31TestDefaults(): void {
-  installDarkColorSchemeDefault();
-  installBestEffortPointerCapture();
-  installFakeTimerFrameBridge();
-}
-
-function jsdomWindow(): Window | undefined {
-  const holder = globalThis as { jsdom?: { window?: Window } };
-  return holder.jsdom?.window;
-}
-
-/**
- * jsdom 31 drives animation frames from one `setTimeout`. `vi.useFakeTimers`
- * replaces that timer, and restoring real timers drops it while the scheduler
- * still believes a frame is queued, so later frames never run. Tests also fake
- * `setTimeout` and then await a real frame. Drive frames from the timers
- * captured here, which fake timers do not replace.
- */
-function installFakeTimerFrameBridge(): void {
-  const win = jsdomWindow() as
-    | (Window & {
-        _document?: {
-          _getInclusiveDescendantDocuments?: () => RenderingDocument[];
-        };
-        _renderingScheduler?: unknown;
-      })
-    | undefined;
-  const root = win?._document;
-  if (!win || !root) return;
-
-  const nativeSetTimeout = globalThis.setTimeout;
-  const nativeClearTimeout = globalThis.clearTimeout;
-  let timer: ReturnType<typeof setTimeout> | null = null;
-  let pendingFrame = false;
-  let stylePending = false;
-
-  const documents = (): RenderingDocument[] =>
-    root._getInclusiveDescendantDocuments?.() ?? [root as RenderingDocument];
-
-  const update = () => {
-    timer = null;
-    const now = performance.now();
-    const docs = documents();
-    if (stylePending) {
-      stylePending = false;
-      for (const doc of docs) doc._runResizeSteps?.();
-      for (const doc of docs) doc._evaluateMediaQueriesAndReportChanges?.();
-    }
-    if (pendingFrame) {
-      pendingFrame = false;
-      for (const doc of docs) doc._defaultView?._finishRenderingUpdate?.(now);
-    }
-  };
-
-  const schedule = () => {
-    if (timer === null) timer = nativeSetTimeout(update, 1000 / 60);
-  };
-
-  win._renderingScheduler = {
-    requestFrame() {
-      pendingFrame = true;
-      schedule();
-    },
-    cancelFrame() {
-      pendingFrame = false;
-      if (!stylePending && timer !== null) {
-        nativeClearTimeout(timer);
-        timer = null;
-      }
-    },
-    requestStyleUpdate() {
-      stylePending = true;
-      schedule();
-    },
-  };
-}
-
-type RenderingDocument = {
-  _defaultView?: { _finishRenderingUpdate?: (now: number) => void };
-  _runResizeSteps?: () => void;
-  _evaluateMediaQueriesAndReportChanges?: () => void;
-};
-
-/**
- * Vitest's jsdom environment copies `matchMedia` onto the worker global and
- * deletes that copy during teardown. Tests replace it with
- * `Object.defineProperty`, whose descriptor defaults to non-configurable, and
- * the teardown `delete` then throws. Keep every later definition deletable.
- */
-function installDeletableMatchMediaDefines(): void {
-  const nativeDefine = Object.defineProperty;
-  Object.defineProperty = (target, property, descriptor) => {
-    if (
-      property === 'matchMedia' &&
-      descriptor &&
-      typeof descriptor === 'object' &&
-      descriptor.configurable !== true
-    ) {
-      descriptor = { ...descriptor, configurable: true };
-    }
-    return nativeDefine(target, property, descriptor);
-  };
-}
-
-function installDarkColorSchemeDefault(): void {
-  const owner = jsdomWindow() ?? window;
-  const native = owner.matchMedia;
-  if (typeof native !== 'function' || patchedMatchMedia.has(native)) return;
-
-  function matchMedia(this: Window, query: string): MediaQueryList {
-    const normalized = String(query).toLowerCase().replace(/\s+/g, '');
-    if (
-      normalized === '(prefers-color-scheme:light)' ||
-      normalized === 'prefers-color-scheme:light'
-    ) {
-      return staticMediaQueryList(query, false);
-    }
-    if (
-      normalized === '(prefers-color-scheme:dark)' ||
-      normalized === 'prefers-color-scheme:dark'
-    ) {
-      return staticMediaQueryList(query, true);
-    }
-    if (
-      normalized === '(prefers-reduced-motion:reduce)' ||
-      normalized === 'prefers-reduced-motion:reduce'
-    ) {
-      return staticMediaQueryList('not all', false);
-    }
-    // `this` is Vitest's worker global, not the jsdom Window. jsdom rejects
-    // the call unless it receives its own window.
-    return native.call(jsdomWindow() ?? this, query);
-  }
-
-  patchedMatchMedia.add(matchMedia);
-  Reflect.deleteProperty(window, 'matchMedia');
-  const prototype = Object.getPrototypeOf(window);
-  Object.defineProperty(
-    prototype && prototype !== Object.prototype ? prototype : window,
-    'matchMedia',
-    {
-      configurable: true,
-      writable: true,
-      value: matchMedia,
-    },
-  );
-}
-
-function staticMediaQueryList(media: string, matches: boolean): MediaQueryList {
-  return {
-    media,
-    matches,
-    onchange: null,
-    addListener() {},
-    removeListener() {},
-    addEventListener() {},
-    removeEventListener() {},
-    dispatchEvent() {
-      return false;
-    },
-  } as MediaQueryList;
-}
-
-function installBestEffortPointerCapture(): void {
-  const proto = globalThis.Element?.prototype;
-  if (!proto?.setPointerCapture) return;
-  if (pointerCaptureByElement.has(proto)) return;
-  pointerCaptureByElement.set(proto, new Set());
-
-  const nativeSet = proto.setPointerCapture;
-  const nativeRelease = proto.releasePointerCapture;
-
-  proto.setPointerCapture = function setPointerCapture(pointerId: number) {
-    try {
-      nativeSet.call(this, pointerId);
-    } catch (error) {
-      if (!isMissingPointer(error)) throw error;
-    }
-    pointersFor(this).add(pointerId);
-  };
-
-  proto.releasePointerCapture = function releasePointerCapture(
-    pointerId: number,
-  ) {
-    pointersFor(this).delete(pointerId);
-    try {
-      nativeRelease.call(this, pointerId);
-    } catch (error) {
-      if (!isMissingPointer(error)) throw error;
-    }
-  };
-
-  proto.hasPointerCapture = function hasPointerCapture(pointerId: number) {
-    return pointersFor(this).has(pointerId);
-  };
-}
-
-function pointersFor(element: Element): Set<number> {
-  let ids = pointerCaptureByElement.get(element);
-  if (!ids) {
-    ids = new Set();
-    pointerCaptureByElement.set(element, ids);
-  }
-  return ids;
-}
-
-function isMissingPointer(error: unknown): boolean {
-  return error instanceof DOMException && error.name === 'NotFoundError';
+  const { configure, getConfig } = await import('@testing-library/dom');
+  const { beforeEach } = await import('vitest');
+  configure({ asyncUtilTimeout: domWaitMs });
+  beforeEach(({ task }) => {
+    if (task.timeout <= 0) return;
+    const { asyncUtilTimeout } = getConfig();
+    // Reserve one second for diagnostics, at most half of a short test.
+    const margin = Math.min(1_000, task.timeout / 2);
+    const limit = Math.floor(task.timeout - margin);
+    if (asyncUtilTimeout <= limit) return;
+    configure({ asyncUtilTimeout: limit });
+    return () => configure({ asyncUtilTimeout });
+  });
 }
 
 /**

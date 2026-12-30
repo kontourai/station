@@ -1,10 +1,11 @@
 import { randomUUID } from 'node:crypto';
-import { statSync } from 'node:fs';
-import { mkdir } from 'node:fs/promises';
-import { join, resolve } from 'node:path';
+import { existsSync, statSync } from 'node:fs';
+import { mkdir, readdir, rmdir } from 'node:fs/promises';
+import { dirname, join, resolve } from 'node:path';
 import { BUILTIN_KNOWLEDGE_NAMESPACES } from '@kontourai/station-contracts/knowledge';
 import {
   DEFAULT_PROJECT_COORDINATOR_EFFORT,
+  nextAvailableProjectSlug,
   PROJECT_BRIEF_RECORD_FIELDS,
   PROJECT_ICON_PROBLEM_MESSAGES,
   type ProjectConfig,
@@ -32,6 +33,7 @@ import {
   withoutLockedProjectOverrides,
 } from '../../domain/managed-settings.js';
 import {
+  FileStorageAlreadyExistsError,
   FileStorageUnavailableError,
   type ProjectStoredFileRevision,
 } from '../../domain/project-file-transactions.js';
@@ -49,6 +51,8 @@ import {
   requireProjectRepository,
 } from './git-read-repository.js';
 import type { ProjectManifestStore } from './project-manifest-store.js';
+import type { ProjectPlaces } from './project-places.js';
+import type { ProjectShortNames } from './project-short-names.js';
 
 const logger = createLogger({ name: 'project-service' });
 
@@ -361,6 +365,24 @@ export function defaultedProjectWorkingDirectory(
   return resolve(expandTilde(stationOwnedWorkspaceDirectory(slug, home)));
 }
 
+/** The folder of a Project that names none. */
+export interface NewFolder {
+  /** Where it is made. Absent: where the last one was. */
+  parent?: string;
+  /** What an attempt that was cut off had made. */
+  folder?: string;
+  /** Told its name before it is made. */
+  announce?: (folder: string) => void;
+}
+
+async function isEmptyFolder(path: string): Promise<boolean> {
+  try {
+    return (await readdir(path)).length === 0;
+  } catch {
+    return false;
+  }
+}
+
 export class ProjectService {
   /**
    * `manifests` is optional so a caller that only needs project CRUD (tests,
@@ -382,10 +404,22 @@ export class ProjectService {
   constructor(
     private storageAdapter: IStorageAdapter,
     private manifests?: Pick<ProjectManifestStore, 'ensureProjectManifest'> &
-      Partial<Pick<ProjectManifestStore, 'readRecord' | 'manifestPath'>>,
+      Partial<
+        Pick<
+          ProjectManifestStore,
+          | 'readRecord'
+          | 'manifestPath'
+          | 'deriveIdentity'
+          | 'completeProjectManifest'
+        >
+      >,
     private stationDefaultWorkspaceIsolation?: () => Promise<
       WorkspaceIsolationMode | undefined
     >,
+    /** Whether something of a deleted Project still names a short name. */
+    readonly shortNames?: ProjectShortNames,
+    /** Where Station makes a Project's folder. */
+    readonly places?: ProjectPlaces,
   ) {}
 
   /**
@@ -492,16 +526,98 @@ export class ProjectService {
     this.repositoryDisplays.set(key, { stamp, remote });
   }
 
-  async createProject(
+  /**
+   * `shortName` says where `config.slug` comes from:
+   * - `chosen` (as when absent): somebody asked for this one, so it is refused
+   *   while anything of an earlier Project still names it;
+   * - `from-name`: it was only made from the name. The name stays, and the
+   *   Project gets the next free short name;
+   * - `take-back`: somebody brings an earlier Project back, and knows that what
+   *   it left will belong to it again.
+   *
+   * `newFolder` is about a Project that names no folder of its own.
+   */
+  createProject(
     config: ProjectCreate,
     reservedId?: string,
+    shortName: 'chosen' | 'from-name' | 'take-back' = 'chosen',
+    newFolder?: NewFolder,
+  ): Promise<ProjectConfig> {
+    return this.oneAtATime(() =>
+      this.create(config, reservedId, shortName, newFolder),
+    );
+  }
+
+  private creating: Promise<unknown> = Promise.resolve();
+
+  /** So that a second creation sees the name the first one took. */
+  private oneAtATime<T>(create: () => Promise<T>): Promise<T> {
+    const created = this.creating.then(create);
+    this.creating = created.catch(() => undefined);
+    return created;
+  }
+
+  private async create(
+    config: ProjectCreate,
+    reservedId: string | undefined,
+    shortName: 'chosen' | 'from-name' | 'take-back',
+    newFolder: NewFolder = {},
   ): Promise<ProjectConfig> {
     assertWritableProjectIcon(config.icon);
-    // #4517: a project may not choose a setting the managed policy locks.
-    const project = await this.prepareProjectConfig(
-      projectUpdatesWithoutLockedFields(config),
-      reservedId,
+    let made: string | undefined;
+    let project: ProjectConfig;
+    try {
+      // #4517: a project may not choose a setting the managed policy locks.
+      project = await this.prepareProjectConfig(
+        projectUpdatesWithoutLockedFields(config),
+        reservedId,
+        shortName,
+        {
+          ...newFolder,
+          announce: (folder) => {
+            made = folder;
+            newFolder.announce?.(folder);
+          },
+        },
+      );
+      await this.publishNewProject(project);
+    } catch (error) {
+      // Only an empty one, and a saved request looks after its own.
+      if (made && !newFolder.announce && !this.worksIn(made))
+        await rmdir(made).catch(() => {});
+      throw error;
+    }
+    if (made && newFolder.parent) this.places?.remember(newFolder.parent);
+    projectOps.add(1, { operation: 'create' });
+    // Readers never see a field a lock hides, the create response included,
+    // and every response names the same repository a later read would.
+    return this.withRepositoryDisplay(withoutLockedProjectOverrides(project));
+  }
+
+  /**
+   * Publishes a new Project together with its identity, so that a stop leaves
+   * both or neither. Where the identity can't be worked out beforehand, or
+   * other files lie in the Project's place, the Project comes first.
+   */
+  private async publishNewProject(project: ProjectConfig): Promise<void> {
+    const publish = this.storageAdapter.createProjectWithIdentity?.bind(
+      this.storageAdapter,
     );
+    const place = this.manifests?.manifestPath?.(project.slug);
+    if (
+      this.manifests?.deriveIdentity &&
+      publish &&
+      !(place && existsSync(dirname(place)))
+    ) {
+      const derived = await this.manifests
+        .deriveIdentity(project)
+        .catch(() => undefined);
+      if (derived?.ok) {
+        await publish(project, derived.identity);
+        projectManifestBackfills.add(1, { outcome: 'created' });
+        return;
+      }
+    }
     await this.storageAdapter.createProject(project);
     // The manifest is derived from the project record that was just written,
     // so it is created AFTER the project exists on disk. `ensureProjectManifest`
@@ -521,7 +637,13 @@ export class ProjectService {
     // `unbound`.
     if (this.manifests) {
       try {
-        await this.manifests.ensureProjectManifest(project);
+        const made = await this.manifests.ensureProjectManifest(project);
+        // Not an error to the caller either, but it left no trace at all.
+        if (made.outcome === 'unavailable')
+          logger.warn(
+            'Project was created without an identity; it is prepared once a page needs it',
+            { project: project.slug, reason: made.reason },
+          );
       } catch (error) {
         projectManifestBackfills.add(1, { outcome: 'failed' });
         logger.warn(
@@ -530,13 +652,25 @@ export class ProjectService {
         );
       }
     }
-    projectOps.add(1, {
-      operation: 'create',
-      project: project.slug || project.id,
-    });
-    // Readers never see a field a lock hides, the create response included,
-    // and every response names the same repository a later read would.
-    return this.withRepositoryDisplay(withoutLockedProjectOverrides(project));
+  }
+
+  /**
+   * Gives a Project the identity it was cut off from. Answers why not, for
+   * whoever has to finish it by hand.
+   */
+  async completeProject(
+    slug: string,
+  ): Promise<
+    | { state: 'complete' | 'completed' }
+    | { state: 'incomplete'; reason: string }
+  > {
+    const result = await this.manifests?.completeProjectManifest?.(
+      this.storageAdapter.getProject(slug),
+    );
+    if (!result || result.outcome === 'existing') return { state: 'complete' };
+    return result.outcome === 'unavailable'
+      ? { state: 'incomplete', reason: result.reason }
+      : { state: 'completed' };
   }
 
   async createAttachedProject(
@@ -551,20 +685,74 @@ export class ProjectService {
       throw new FileStorageUnavailableError(
         'This storage adapter cannot atomically attach a portable Project.',
       );
-    const project = await this.prepareProjectConfig(config);
-    await create(project, identity);
-    projectOps.add(1, {
-      operation: 'create',
-      project: project.slug || project.id,
+    const project = await this.oneAtATime(async () => {
+      const prepared = await this.prepareProjectConfig(
+        config,
+        undefined,
+        'chosen',
+      );
+      await create(prepared, identity);
+      return prepared;
     });
+    projectOps.add(1, { operation: 'create' });
     // Readers never see a field a lock hides, the create response included.
     // Its only caller keeps the id and slug, so no repository label here.
     return withoutLockedProjectOverrides(project);
   }
 
+  /**
+   * A Project of this name is there under a numbered short name, because of an
+   * earlier one. It is refused like any other name that is taken.
+   */
+  private refuseSameName(base: string): void {
+    const there = (this.shortNames?.projects() ?? []).some((slug) => {
+      if (!slug.startsWith(`${base}-`)) return false;
+      try {
+        const { name } = this.storageAdapter.getProject(slug);
+        return slugifyProjectName(name) === base;
+      } catch {
+        // One that can't be read must not stop every other one.
+        return false;
+      }
+    });
+    if (there)
+      throw new FileStorageAlreadyExistsError(
+        'A Project with this name already exists',
+        base,
+      );
+  }
+
+  private worksIn(folder: string): boolean {
+    try {
+      return this.storageAdapter
+        .listProjects()
+        .some(({ workingDirectory }) => workingDirectory === folder);
+    } catch {
+      return true;
+    }
+  }
+
+  /** A visible folder; without places to choose from, one in the data folder. */
+  private async makeFolder(
+    name: string,
+    slug: string,
+    { parent, folder, announce }: NewFolder = {},
+  ): Promise<string> {
+    if (this.places) {
+      // An attempt that was cut off made it, and it is still empty.
+      if (folder && (await isEmptyFolder(folder))) return folder;
+      return this.places.claim({ name, parent }, announce);
+    }
+    const workspace = defaultedProjectWorkingDirectory(slug);
+    await mkdir(workspace, { recursive: true });
+    return workspace;
+  }
+
   private async prepareProjectConfig(
     config: ProjectCreate,
-    reservedId?: string,
+    reservedId: string | undefined,
+    shortName: 'chosen' | 'from-name' | 'take-back',
+    newFolder?: NewFolder,
   ): Promise<ProjectConfig> {
     // #2144 slice 2, same rule as `updateProject`: `null` on a
     // settings-override field means "no override", not "store null". The two
@@ -593,6 +781,7 @@ export class ProjectService {
     // Rebound, not reassigned: a reassigned parameter keeps its declared
     // (nullable) type, and every read below must see the narrowed one.
     if (config.defaultAgent === null) delete normalized.defaultAgent;
+    if (normalized.copyEngineChats === true) delete normalized.copyEngineChats;
     const input = normalized;
 
     // Derive name from working directory basename if not provided
@@ -610,14 +799,22 @@ export class ProjectService {
     let slug = input.slug?.trim();
     if (!slug) {
       const base = slugifyProjectName(name);
-      const existingSlugs = new Set(
-        this.storageAdapter.listProjects().map((project) => project.slug),
-      );
-      slug = base;
-      let suffix = 2;
-      while (existingSlugs.has(slug)) {
-        slug = `${base}-${suffix++}`;
-      }
+      slug =
+        (await this.shortNames?.free(base)) ??
+        nextAvailableProjectSlug(
+          base,
+          this.storageAdapter.listProjects().map((project) => project.slug),
+        );
+    } else if (
+      this.shortNames &&
+      shortName !== 'take-back' &&
+      // A Project that is there is refused by the storage, by its name.
+      !this.shortNames.projects().includes(slug)
+    ) {
+      if (shortName === 'from-name') {
+        this.refuseSameName(slug);
+        slug = await this.shortNames.free(slug);
+      } else await this.shortNames.assertFree(slug);
     }
 
     const isolation = await this.effectiveWorkspaceIsolation(
@@ -630,9 +827,7 @@ export class ProjectService {
       if (isolation === 'worktree') {
         await assertProjectWorktreeDirectory(slug, undefined);
       } else {
-        const workspace = defaultedProjectWorkingDirectory(slug);
-        await mkdir(workspace, { recursive: true });
-        input.workingDirectory = resolve(expandTilde(workspace));
+        input.workingDirectory = await this.makeFolder(name, slug, newFolder);
       }
     } else if (isolation === 'worktree') {
       await assertProjectWorktreeDirectory(slug, requestedDirectory);
@@ -727,6 +922,7 @@ export class ProjectService {
       updated.legacyRulesResolution = 'dismissed';
     }
     if (updates.defaultAgent === null) delete updated.defaultAgent;
+    if (updated.copyEngineChats === true) delete updated.copyEngineChats;
     if (updated.defaultEnvironment?.kind === 'current') {
       delete updated.defaultEnvironment;
     }
@@ -746,7 +942,7 @@ export class ProjectService {
       await assertProjectWorktreeDirectory(slug, updated.workingDirectory);
     }
     await revision.replace(updated);
-    projectOps.add(1, { operation: 'update', project: slug });
+    projectOps.add(1, { operation: 'update' });
     // The response is a read: it hides what `getProject` hides (#4517).
     return this.withRepositoryDisplay(withoutLockedProjectOverrides(updated));
   }
@@ -767,7 +963,7 @@ export class ProjectService {
     if (lifecycle) updated.lifecycle = lifecycle;
     else delete updated.lifecycle;
     await revision.replace(updated);
-    projectOps.add(1, { operation: 'lifecycle', project: slug });
+    projectOps.add(1, { operation: 'lifecycle' });
     return updated;
   }
 
@@ -779,8 +975,7 @@ export class ProjectService {
         ? this.storageAdapter.projectRevision(project)
         : project;
     await revision.remove();
-    const slug = revision.value.slug;
-    projectOps.add(1, { operation: 'delete', project: slug });
+    projectOps.add(1, { operation: 'delete' });
   }
 
   /**

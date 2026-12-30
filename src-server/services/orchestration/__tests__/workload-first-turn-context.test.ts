@@ -7,6 +7,7 @@
  * real event store.
  */
 import { randomUUID } from 'node:crypto';
+import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { engineId } from '@kontourai/station-contracts/agent-identity';
 import {
@@ -26,6 +27,7 @@ import type {
 } from '../../../providers/adapter-shape.js';
 import type { IProviderAdapterRegistry } from '../../../providers/provider-interfaces.js';
 import { AsyncEventQueue } from '../../../providers/sessions/async-event-queue.js';
+import { LOCAL_OPERATOR_PRINCIPAL_ID } from '../../identity/principal-resolver.js';
 import { EventBus } from '../event-bus.js';
 import { EventStore } from '../event-store.js';
 import { OrchestrationService } from '../orchestration-service.js';
@@ -82,6 +84,7 @@ class FakeAdapter implements ProviderAdapterShape {
     const session: ProviderSession = {
       provider: 'codex',
       threadId: input.threadId,
+      ...(input.cwd ? { cwd: input.cwd } : {}),
       status: 'ready',
       createdAt: now,
       updatedAt: now,
@@ -132,6 +135,8 @@ async function waitFor(check: () => boolean) {
 }
 
 const makeTempDir = trackTempDirs();
+/** The person at their own Station: a coding engine starts for its owner. */
+const OWNER = { userId: LOCAL_OPERATOR_PRINCIPAL_ID };
 
 describe('Station first-turn workload context', () => {
   let tmp: string;
@@ -165,11 +170,20 @@ describe('Station first-turn workload context', () => {
   async function startSession(
     orchestration: OrchestrationService,
     threadId: string,
+    cwd?: string,
   ) {
-    await orchestration.dispatch({
-      type: 'startSession',
-      input: { threadId, provider: 'codex' },
-    });
+    await orchestration.dispatch(
+      {
+        type: 'startSession',
+        input: {
+          threadId,
+          provider: 'codex',
+          ...(cwd ? { cwd } : {}),
+          metadata: { ...OWNER },
+        },
+      },
+      OWNER,
+    );
   }
 
   async function send(
@@ -179,10 +193,13 @@ describe('Station first-turn workload context', () => {
     input: string,
   ) {
     const calls = adapter.sendTurn.mock.calls.length;
-    await orchestration.dispatch({
-      type: 'sendTurn',
-      input: { threadId, input },
-    });
+    await orchestration.dispatch(
+      {
+        type: 'sendTurn',
+        input: { threadId, input },
+      },
+      OWNER,
+    );
     await waitFor(() =>
       eventStore
         .listEvents(threadId)
@@ -209,6 +226,32 @@ describe('Station first-turn workload context', () => {
     expect(limits).toHaveBeenCalledWith('thread-budget');
     const second = await send(orchestration, adapter, 'thread-budget', 'Again');
     expect(second?.input).toBe('Again');
+  });
+
+  test('an engine that starts inside a jj repository is told so once, and one in a git repository is not', async () => {
+    const adapter = new FakeAdapter(false);
+    const orchestration = start(adapter, undefined);
+    const jj = join(tmp, 'harbor');
+    const git = join(jj, 'vendored');
+    mkdirSync(join(jj, '.jj'), { recursive: true });
+    mkdirSync(join(jj, '.git'));
+    mkdirSync(join(jj, 'src'));
+    mkdirSync(join(git, '.git'), { recursive: true });
+
+    await startSession(orchestration, 'thread-jj', join(jj, 'src'));
+    const first = await send(orchestration, adapter, 'thread-jj', 'Hello');
+    expect(first?.input).toBe(
+      'This repository uses jj. Use jj, not git, to commit, switch or push.\nHello',
+    );
+    expect(first?.displayInput).toBe('Hello');
+    expect(
+      (await send(orchestration, adapter, 'thread-jj', 'Again'))?.input,
+    ).toBe('Again');
+
+    await startSession(orchestration, 'thread-git', git);
+    expect(
+      (await send(orchestration, adapter, 'thread-git', 'Hello'))?.input,
+    ).toBe('Hello');
   });
 
   test('an engine that started a new session (acp.session-started-fresh) is told its budget again, once', async () => {
@@ -281,7 +324,10 @@ describe('Station first-turn workload context', () => {
         threadId: successor,
         sessionId: successor,
         initialState: 'created',
-        metadata: resumed ? { nativeSessionResumed: true } : {},
+        // An engine reports the start's metadata back, its owner included.
+        metadata: resumed
+          ? { ...OWNER, nativeSessionResumed: true }
+          : { ...OWNER },
       });
       await waitFor(() =>
         eventStore

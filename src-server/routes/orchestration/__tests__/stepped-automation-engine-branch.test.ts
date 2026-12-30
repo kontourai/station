@@ -21,6 +21,7 @@ import { sessionReadAuthorityFromRequest } from '@kontourai/station-contracts/te
 import { Hono } from 'hono';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { readJson } from '../../../__test-utils__/read-json.js';
+import { TEST_AUTHOR } from '../../../__test-utils__/task-change-author.js';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import type {
   ProviderAdapterMetadata,
@@ -32,6 +33,7 @@ import { OllamaAdapter } from '../../../providers/adapters/ollama-adapter.js';
 import { AsyncEventQueue } from '../../../providers/sessions/async-event-queue.js';
 import { scheduledDedicatedStartPort } from '../../../runtime/routes/conversation-start-ports.js';
 import { setRuntimeAuthenticatedRequestPrincipal } from '../../../security/runtime-request-security.js';
+import { LOCAL_OPERATOR_PRINCIPAL_ID } from '../../../services/identity/principal-resolver.js';
 import { FileDelegationAttemptClaimStore } from '../../../services/orchestration/delegation-attempt-claim-store.js';
 import { EventBus } from '../../../services/orchestration/event-bus.js';
 import { EventStore } from '../../../services/orchestration/event-store.js';
@@ -49,7 +51,9 @@ import { createTaskRoutes } from '../tasks.js';
 
 const CURRENT_API = 'http://stepped-engine-branch.test';
 const ENVIRONMENT_ID = 'environment-current';
-const OWNER = 'owner';
+// The Automation runtime dispatches a rule's run as the Station's owner
+// (`automation-actions-runtime.ts`); the UI and chat callers here are the owner.
+const OWNER = LOCAL_OPERATOR_PRINCIPAL_ID;
 const STATION_ENGINE = 'station-agent' as EngineId;
 const TEXT_ENGINE = 'fixture-text' as EngineId;
 
@@ -294,6 +298,7 @@ describe('where a stepped automation run’s engine is chosen (#5869)', () => {
     const outcome = await world.dispatcher.dispatch(taskId, {
       agentId: 'writer',
       fullAccessGrant: null,
+      author: TEST_AUTHOR,
       ownerUserId: OWNER,
       sourceSurface: 'automation-rule',
       steppedAutomationStart: {
@@ -351,6 +356,7 @@ describe('where a stepped automation run’s engine is chosen (#5869)', () => {
       const outcome = await world.dispatcher.dispatch(taskId, {
         agentId: 'writer',
         fullAccessGrant: null,
+        author: TEST_AUTHOR,
         ownerUserId: OWNER,
         sourceSurface: 'automation-rule',
         steppedAutomationStart: {
@@ -377,6 +383,7 @@ describe('where a stepped automation run’s engine is chosen (#5869)', () => {
     const outcome = await world.dispatcher.dispatch(taskId, {
       agentId: 'writer',
       fullAccessGrant: null,
+      author: TEST_AUTHOR,
       ownerUserId: OWNER,
       sourceSurface: 'automation-rule',
     });
@@ -663,6 +670,7 @@ describe('where a stepped automation run’s engine is chosen (#5869)', () => {
     const outcome = await world.dispatcher.dispatch(taskId, {
       agentId: 'writer',
       fullAccessGrant: null,
+      author: TEST_AUTHOR,
       ownerUserId: OWNER,
       sourceSurface: 'automation-rule',
       steppedAutomationStart: {
@@ -719,6 +727,7 @@ describe('where a stepped automation run’s engine is chosen (#5869)', () => {
     const outcome = await world.dispatcher.dispatch(taskId, {
       agentId: 'writer',
       fullAccessGrant: null,
+      author: TEST_AUTHOR,
       ownerUserId: OWNER,
       sourceSurface: 'automation-rule',
       steppedAutomationStart: { provider: ollama.provider, modelId: 'm' },

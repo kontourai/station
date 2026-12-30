@@ -32,6 +32,7 @@ import {
   failedScreenFields,
   MAX_SECOND_CAPTURES,
   type ScreenResult,
+  withLostFiles,
 } from '../../tests/helpers/gallery-screen-attempt';
 import { auditGalleryScreen } from '../../tests/helpers/gallery-ui-audit';
 import { judge } from '../gallery-ui-findings.mjs';
@@ -46,6 +47,7 @@ import { judge } from '../gallery-ui-findings.mjs';
 // Station in reach (`useOwnFailure`, which has its own tests). A static render
 // runs no effects, so the fixture shows the state it settles in.
 vi.mock('../../src-ui/src/hooks/useOwnFailure', () => ({
+  useStationReachable: () => true,
   useOwnFailure: (failed: boolean) => failed,
 }));
 
@@ -80,9 +82,9 @@ beforeAll(async () => {
   const { LazyBoundaryError, LazyBoundaryPlacementProvider } = await import(
     LAZY_BOUNDARY_MODULE
   );
-  lazyRow = renderToStaticMarkup(
-    createElement(LazyBoundaryError, { onRetry: () => {} }),
-  );
+  const again = () => {};
+  const action = { label: 'Retry', onClick: again, needs: false, again };
+  lazyRow = renderToStaticMarkup(createElement(LazyBoundaryError, { action }));
   expect(lazyRow).toContain('lazy-boundary__error');
   lazySidebarFailures = (['row', 'rail'] as const)
     .map((placement) =>
@@ -91,7 +93,7 @@ beforeAll(async () => {
           LazyBoundaryPlacementProvider,
           { value: placement },
           createElement(LazyBoundaryError, {
-            onRetry: () => {},
+            action,
             surface: { id: 'sidebar-apps', label: 'apps' },
           }),
         ),
@@ -169,7 +171,9 @@ interface FixtureScreen {
     | 'render-error'
     | 'cross-origin'
     | 'open-dialog'
-    | 'leaves-with-history-change';
+    | 'leaves-with-history-change'
+    | 'quiet'
+    | 'cancelled-once';
   failChunk?: number[];
   abortAfterMs?: number;
   /** Milliseconds the server holds this screen's navigation response. */
@@ -229,7 +233,14 @@ describe('the capture loop against a real page', { timeout: 60_000 }, () => {
     document.body.dataset.ready = '1';
   };
   const done = () => { document.body.dataset.ready = '1'; };
-  if (mode === 'render-error') fail();
+  // A part that shows nothing when its file is lost: no error surface.
+  if (mode === 'quiet') import('/assets/Lazy-abcdefgh.js').then(done, done);
+  // A request that is cancelled, after which the same file arrives.
+  else if (mode === 'cancelled-once')
+    fetch('/assets/Lazy-abcdefgh.js')
+      .catch(() => import('/assets/Lazy-abcdefgh.js'))
+      .then(done, fail);
+  else if (mode === 'render-error') fail();
   else if (mode === 'cross-origin') {
     const script = document.createElement('script');
     script.src = ${JSON.stringify(`${otherOrigin}/assets/Lazy-abcdefgh.js`)};
@@ -288,6 +299,8 @@ describe('the capture loop against a real page', { timeout: 60_000 }, () => {
     });
     const results = new Map<string, ScreenResult<unknown>>();
     const logs: string[] = [];
+    /** One entry for each request that really was aborted. */
+    const aborted: string[] = [];
     const chunk = '**/assets/Lazy-abcdefgh.js';
     try {
       await captureScreens(page, screens, {
@@ -296,12 +309,18 @@ describe('the capture loop against a real page', { timeout: 60_000 }, () => {
           return {
             capture: async (photo) => {
               if (screen.failChunk?.includes(attempt))
-                await page.route(chunk, async (route: Route) => {
-                  await new Promise((resolve) =>
-                    setTimeout(resolve, screen.abortAfterMs ?? 0),
-                  );
-                  await route.abort('aborted');
-                });
+                await page.route(
+                  chunk,
+                  async (route: Route) => {
+                    await new Promise((resolve) =>
+                      setTimeout(resolve, screen.abortAfterMs ?? 0),
+                    );
+                    await route.abort('aborted');
+                    aborted.push(screen.name);
+                  },
+                  // The page asks again at once, and that request gets the file.
+                  screen.mode === 'cancelled-once' ? { times: 1 } : {},
+                );
               await page.goto(
                 `${origin}/screen/${screen.name}?mode=${screen.mode}&delay=${screen.navigationDelayMs ?? 0}`,
               );
@@ -336,7 +355,12 @@ describe('the capture loop against a real page', { timeout: 60_000 }, () => {
             settleWindowMs: 0,
             evidence: () => {
               const { records, omitted } = failedRequests.snapshot();
-              return { failedRequests: records, omitted, consoleErrors: [] };
+              return {
+                failedRequests: records,
+                omitted,
+                consoleErrors: [],
+                lostOwnFiles: failedRequests.lostOwnFiles(),
+              };
             },
           };
         },
@@ -350,7 +374,7 @@ describe('the capture loop against a real page', { timeout: 60_000 }, () => {
       stopObserving();
       await context.close();
     }
-    return { results, logs };
+    return { results, logs, aborted };
   }
 
   it('captures a lost chunk download again and passes it as a transient', async () => {
@@ -367,6 +391,47 @@ describe('the capture loop against a real page', { timeout: 60_000 }, () => {
       },
     });
     expect(logs[0]).toMatch(/^::warning title=Gallery transient app error::/);
+  });
+
+  it("reports one of Station's own files that is lost although the screen comes up", async () => {
+    const { results, logs, aborted } = await capture(
+      [
+        { name: 'lost-once', mode: 'quiet', failChunk: [1] },
+        { name: 'lost-twice', mode: 'quiet', failChunk: [1, 2] },
+        { name: 'cancelled', mode: 'cancelled-once', failChunk: [1] },
+        { name: 'whole', mode: 'quiet' },
+      ],
+      async () => ({ findings: [] }),
+    );
+    const outcome = (name: string) => {
+      const result = results.get(name);
+      if (!result?.final.ok) throw new Error(`${name} did not come up`);
+      const { findings } = withLostFiles(
+        result.final.audit as { findings: { identity: string }[] },
+        result as never,
+      );
+      return [
+        result.attempts,
+        result.lostFiles?.second,
+        findings.map(({ identity }) => identity),
+      ];
+    };
+    expect(outcome('lost-once')).toEqual([2, 'passed', []]);
+    expect(outcome('lost-twice')).toEqual([
+      2,
+      'lost-again',
+      ['lost-file:/assets/Lazy-<hash>.js'],
+    ]);
+    expect(outcome('cancelled')).toEqual([1, undefined, []]);
+    expect(outcome('whole')).toEqual([1, undefined, []]);
+    expect(aborted).toEqual([
+      'lost-once',
+      'lost-twice',
+      'lost-twice',
+      'cancelled',
+    ]);
+    expect(logs).toHaveLength(2);
+    expect(logs[0]).toContain('lost-once came up without Lazy-<hash>.js');
   });
 
   it('fails a screen whose lazy chunk is lost on both captures as a chunk failure, with no layout findings', async () => {

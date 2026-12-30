@@ -15,7 +15,9 @@ import {
 import type { WorkspacePaneHostDocumentV1 } from './workspace-pane-host.js';
 
 export type CodingEvidenceCompositionControl =
-  'legacy' | 'compare' | 'composition';
+  | 'legacy'
+  | 'compare'
+  | 'composition';
 export type CodingEvidencePaneCategory = 'plan' | 'readiness' | 'trust';
 
 export interface CodingEvidencePaneInput {

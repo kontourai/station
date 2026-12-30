@@ -28,7 +28,10 @@
  *    fails with that as its stated reason; it never sits in `starting`
  *    pretending a code is coming.
  */
-import { augmentedSpawnEnv } from '../../providers/auth/cli-auth.js';
+import {
+  augmentedSpawnEnv,
+  cliProgramInvocation,
+} from '../../providers/auth/cli-auth.js';
 import { createLogger } from '../../utils/logger.js';
 import {
   spawnOwnedChild,
@@ -49,10 +52,11 @@ import {
   mechanismEvidence,
 } from './engine-login-capabilities.js';
 import {
+  afterSignIn,
   type LoginAttemptRegistry,
   type LoginPin,
   loginAttempts,
-  type SignInAgain,
+  type SignInOutcome,
 } from './login-attempts.js';
 
 const logger = createLogger({ name: 'device-code-login' });
@@ -106,7 +110,7 @@ export type DeviceCodeStartResult =
   /** The manager was closed for runtime shutdown; nothing was started. */
   | { readonly kind: 'closed'; readonly reason: string };
 
-/** The child-process surface this module uses — narrow so tests can stand it up. */
+/** The child-process surface a sign-in uses — narrow so tests can stand it up. */
 export interface DeviceCodeChildProcess {
   readonly stdout: NodeJS.ReadableStream | null;
   readonly stderr: NodeJS.ReadableStream | null;
@@ -136,29 +140,37 @@ export interface DeviceCodeLoginDeps {
   schedule: (run: () => void, delayMs: number) => () => void;
 }
 
+/** Starts a sign-in's program as Station's own, without a terminal. */
+export function spawnSignInProgram(
+  command: string,
+  args: readonly string[],
+  options: { env: NodeJS.ProcessEnv },
+): DeviceCodeChildProcess {
+  const start = cliProgramInvocation(command, args);
+  const { proc, release } = spawnOwnedChild(start.command, start.args, {
+    env: options.env,
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+  let stopping = false;
+  proc.once('close', () => {
+    if (!stopping) release();
+  });
+  return {
+    stdout: proc.stdout,
+    stderr: proc.stderr,
+    on: proc.on.bind(proc),
+    stop: () => {
+      stopping = true;
+      return terminateProcessTree(proc, {
+        graceMs: DEVICE_CODE_KILL_GRACE_MS,
+      }).then(release);
+    },
+  };
+}
+
 function defaultDeviceCodeLoginDeps(): DeviceCodeLoginDeps {
   return {
-    spawnLogin: (command, args, options) => {
-      const { proc, release } = spawnOwnedChild(command, args, {
-        env: options.env,
-        stdio: ['ignore', 'pipe', 'pipe'],
-      });
-      let stopping = false;
-      proc.once('close', () => {
-        if (!stopping) release();
-      });
-      return {
-        stdout: proc.stdout,
-        stderr: proc.stderr,
-        on: proc.on.bind(proc),
-        stop: () => {
-          stopping = true;
-          return terminateProcessTree(proc, {
-            graceMs: DEVICE_CODE_KILL_GRACE_MS,
-          }).then(release);
-        },
-      };
-    },
+    spawnLogin: spawnSignInProgram,
     baseEnv: () => augmentedSpawnEnv(),
     capabilities: (engine) => engineLoginCapabilities(engine),
     verify: (engine, profileDir, homeEnv) =>
@@ -199,6 +211,11 @@ const DEVICE_CODE_RECORD_RETENTION_MS = 10 * 60_000;
 const ANSI_PATTERN =
   // biome-ignore lint/suspicious/noControlCharactersInRegex: terminal escape sequences are exactly what this strips
   /\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)|\x1b\[[0-?]*[ -/]*[@-~]|\x1b[@-Z\\-_]/g;
+
+/** What a program printed, as text: without colours, links and cursor moves. */
+export function withoutTerminalSequences(output: string): string {
+  return output.replace(ANSI_PATTERN, '');
+}
 
 /**
  * A short, human-transcribable approval code: RFC 8628's user code, as both
@@ -267,7 +284,7 @@ export interface DeviceCodePrompt {
 export function parseDeviceCodePrompt(
   output: string,
 ): DeviceCodePrompt | undefined {
-  const lines = output.replace(ANSI_PATTERN, '').split(/\r?\n/);
+  const lines = withoutTerminalSequences(output).split(/\r?\n/);
   let verificationUri: string | undefined;
   for (const line of lines) {
     const trimmed = line.trim();
@@ -303,7 +320,7 @@ interface LoginSession {
   readonly attemptId?: string;
   /** The target this attempt was started against; every later step uses it. */
   readonly pin?: LoginPin;
-  readonly again?: SignInAgain;
+  readonly outcome?: SignInOutcome;
   child?: DeviceCodeChildProcess;
   /** Set the moment a terminal phase is decided, so a later exit cannot revise it. */
   settled: boolean;
@@ -322,7 +339,7 @@ interface PendingStart {
   readonly key: string;
   readonly attemptId?: string;
   readonly pin?: LoginPin;
-  readonly again?: SignInAgain;
+  readonly outcome?: SignInOutcome;
   cancelled?: DeviceCodeLoginRecord;
 }
 
@@ -429,7 +446,7 @@ export class DeviceCodeLoginManager {
    * environment its sessions run under (nothing, when it has no override), so
    * the CLI signs in where a chat will look for the credential.
    *
-   * `again`: the engine itself refused a message on this account for its
+   * `outcome.refused`: the engine itself refused a message on this account for its
    * sign-in. Its status may still answer "signed in" then, so that answer
    * protects nothing any more and doesn't stop the sign-in.
    */
@@ -440,7 +457,7 @@ export class DeviceCodeLoginManager {
     homeEnv?: Record<string, string>,
     attemptId?: string,
     pin?: LoginPin,
-    again?: SignInAgain,
+    outcome?: SignInOutcome,
   ): Promise<DeviceCodeStartResult> {
     this.#prune();
     if (
@@ -473,7 +490,7 @@ export class DeviceCodeLoginManager {
       key,
       ...(attemptId ? { attemptId } : {}),
       ...(pin ? { pin } : {}),
-      ...(again ? { again } : {}),
+      ...(outcome ? { outcome } : {}),
     };
     this.#pending.add(pending);
     try {
@@ -519,7 +536,7 @@ export class DeviceCodeLoginManager {
       isCurrent,
     );
     if (interruptedDuringVerification) return interruptedDuringVerification;
-    if (current === 'authenticated' && !pending.again) {
+    if (current === 'authenticated' && !pending.outcome?.refused) {
       return {
         kind: 'already-signed-in',
         reason: `This credential profile is already signed in to ${engine}, so Station did not start a login that would replace that account.`,
@@ -551,7 +568,7 @@ export class DeviceCodeLoginManager {
       ...(homeEnv ? { homeEnv } : {}),
       ...(pending.attemptId ? { attemptId: pending.attemptId } : {}),
       ...(pending.pin ? { pin: pending.pin } : {}),
-      ...(pending.again ? { again: pending.again } : {}),
+      ...(pending.outcome ? { outcome: pending.outcome } : {}),
       settled: false,
       cancelTimers: [],
       record: {
@@ -604,6 +621,8 @@ export class DeviceCodeLoginManager {
           engine,
           baseEnv,
           homeEnv ?? enrolmentHomeEnv(engine, profileDir),
+          process.platform,
+          homeEnv === undefined,
         ),
       });
     } catch {
@@ -802,11 +821,13 @@ export class DeviceCodeLoginManager {
       verification = { state: 'unknown' };
     }
     if (session.settled) return;
-    if (session.again && code !== 0) verification = { state: 'unknown' };
+    if (session.outcome?.refused && code !== 0)
+      verification = { state: 'unknown' };
     // `start` only proceeds for a profile the engine reported signed out, so
     // `authenticated` here is this login's own result, not a prior credential.
     if (verification.state === 'authenticated') {
-      session.again?.onSignedIn();
+      await afterSignIn(session.outcome);
+      if (session.settled) return;
       this.#settle(session, {
         ...session.record,
         phase: 'completed',

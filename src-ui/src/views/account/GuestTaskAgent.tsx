@@ -564,7 +564,7 @@ function AgentPanel({
           } else {
             setNotice(
               response.reason === 'context'
-                ? 'Review the latest Brief and answers before sending again.'
+                ? 'Review the latest plan and answers before sending again.'
                 : 'Request limit reached. Try a shorter question or ask the host.',
             );
           }
@@ -574,7 +574,7 @@ function AgentPanel({
         setNotice(
           action === 'withdraw'
             ? 'Check the request. It may have started.'
-            : 'Check the current brief and agent before trying again.',
+            : 'Check the current plan and agent before trying again.',
         );
         recheck();
         if (pending) void status.refetch();
@@ -681,7 +681,7 @@ function AgentPanel({
               )}
             </div>
             <details>
-              <summary>Task brief · Shared with contributors</summary>
+              <summary>Plan · Shared with contributors</summary>
               <strong>{brief.title}</strong>
               {brief.description && <p>{brief.description}</p>}
               <pre>{brief.text}</pre>

@@ -1,0 +1,28 @@
+.chat-view-choice {
+  --page-row-field-width: auto;
+  flex: none;
+}
+
+.chat-view-choice .segmented__option {
+  padding-inline: var(--k-space-1);
+}
+
+/* Cover the reader at its existing size so its scroll position survives. */
+.chat-dock__workspace:has(> .chats-split[data-open] [data-chat-map]) {
+  position: relative;
+}
+.chats-split[data-open] .chat-dock-inbox[data-chat-map] {
+  position: absolute;
+  inset: 0;
+  width: auto;
+  z-index: 1;
+  background: var(--k-bg);
+}
+.chats-split[data-open]:has([data-chat-map]) > .chats-split__footer,
+.chats-split[data-open]:has([data-chat-map]) ~ .chat-dock__reader {
+  visibility: hidden;
+}
+
+.chat-list-bar:has(.chat-view-choice) .chat-list-bar__shortcut {
+  display: none;
+}

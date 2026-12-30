@@ -1,0 +1,31 @@
+{
+  "revision": "5ba46e6203fc4a1e44656a3b39c9b01b4e6dff6a",
+
+  "notes": [
+    {"path":"docs/guides/connections.md","note":"Traced the Sign-in panel through the route, CLI help and status checks. Grok and both Kiro CLI routes use a confirmed shared logout on the host. Kiro device sign-in uses supported social flags. The no-CLI Kiro connection keeps its own login. Verification uses stand-ins only.","inputs":["docs/guides/connections.md","src-server/routes/connections/acp-sign-in.ts","src-server/services/acp/engine-auth-status.ts","src-server/services/acp/engine-sign-in.ts","src-ui/src/components/engine-sign-in/EngineSignInPanel.tsx","src-ui/src/views/agent-editor/useAgentsViewModel.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Reviewed method and attempt decoding, the explicit sign-out mutation and confirmation field, and the panel caller. Successful sign-out refreshes status without running the signed-in callback.","inputs":["docs/reference/sdk.md","packages/sdk/src/engine-sign-in.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Checked the optional sign-out discriminator, shared account label and method fields against the engine sign-in contracts, route responses and SDK decoder. The existing login shape and Station-managed login remain separate.","inputs":["docs/reference/contracts.md","packages/contracts/src/engine-sign-in.ts"]},
+
+    {"path":"docs/design/mcp-subregistry-curation.md","note":"Checked the machine relationships guide and MCP subregistry design against the connection guide. The change is confined to reviewed local CLI actions. It leaves registry curation and Station connections unchanged.","inputs":["docs/guides/connections.md"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Checked the machine relationships guide and MCP subregistry design against the connection guide. The change is confined to reviewed local CLI actions. It leaves registry curation and Station connections unchanged.","inputs":["docs/guides/connections.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Reviewed the integration guide and SDK instructions against this addition. The public import, strict decoder, host request scope and existing sign-in callers remain valid.","inputs":["docs/reference/sdk.md"]},
+
+    {"path":"packages/sdk/AGENTS.md","note":"Reviewed the integration guide and SDK instructions against this addition. The public import, strict decoder, host request scope and existing sign-in callers remain valid.","inputs":["docs/reference/sdk.md"]},
+
+    {"path":"docs/glossary.md","note":"Reviewed the glossary, integration guide and contracts instructions. Additional fields describe existing CLI account actions without adding a new public package entry or changing the engine and connection terminology.","inputs":["docs/reference/contracts.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Reviewed the glossary, integration guide and contracts instructions. Additional fields describe existing CLI account actions without adding a new public package entry or changing the engine and connection terminology.","inputs":["docs/reference/contracts.md"]},
+
+    {"path":"packages/contracts/AGENTS.md","note":"Reviewed the glossary, integration guide and contracts instructions. Additional fields describe existing CLI account actions without adding a new public package entry or changing the engine and connection terminology.","inputs":["docs/reference/contracts.md"]},
+
+    {"path":"docs/design/harness-conduit-alignment.md","note":"Compared the supported engines table and harness design with the built-in descriptors. The same Grok and Kiro engines still use ACP. The change adds reviewed login commands without changing how sessions launch.","inputs":["src-server/providers/llm/builtin-acp-engines.ts"]},
+
+    {"path":"docs/user/engines.md","note":"Compared the supported engines table and harness design with the built-in descriptors. The same Grok and Kiro engines still use ACP. The change adds reviewed login commands without changing how sessions launch.","inputs":["src-server/providers/llm/builtin-acp-engines.ts"]},
+
+    {"path":"src-server/providers/__tests__/fixtures/acp-engine-profiles/README.md","note":"Checked the profile README against the terminal harness. The script supplies help and status responses, and simulated terminal exits control the attempts. No capture, vendor credential, or live interoperability claim was added.","inputs":["src-server/services/acp/__tests__/engine-sign-in.process.test.ts"]}
+  ]
+}

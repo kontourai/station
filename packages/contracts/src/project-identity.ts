@@ -255,7 +255,8 @@ export interface ProjectLocalOnlyResource {
 }
 
 export type ProjectRepoResource =
-  ProjectGitRepoResource | ProjectLocalOnlyResource;
+  | ProjectGitRepoResource
+  | ProjectLocalOnlyResource;
 
 /**
  * A knowledge root. `root.path` (when `kind === 'repo'`) is REPO-RELATIVE —
@@ -375,6 +376,13 @@ export const PROJECT_IDENTITY_NOT_PREPARED_CODE =
   'project_identity_not_prepared' as const;
 export type ProjectIdentityNotPreparedCode =
   typeof PROJECT_IDENTITY_NOT_PREPARED_CODE;
+
+/**
+ * A Project's identity can't be written now, because Station would have to
+ * guess it. Nothing was written. `details.obstacle` says what is in the way.
+ */
+export const PROJECT_SETUP_UNFINISHED_CODE =
+  'project_setup_unfinished' as const;
 
 /** The receiving environment owns this mapping; slugs are never portable keys. */
 export interface ProjectIdentityAssociation {
@@ -1140,7 +1148,8 @@ export type ProjectSelectionAmbiguityCode =
   | 'sole-resource-declared-secondary';
 
 export type ProjectPrimarySelectionFailureCode =
-  ProjectSelectionAmbiguityCode | 'no-resources-declared';
+  | ProjectSelectionAmbiguityCode
+  | 'no-resources-declared';
 
 export type ProjectPrimarySelection =
   | { ok: true; resource: ProjectRepoResource }
@@ -1220,7 +1229,9 @@ export function selectPrimaryResource(
  * sites to introduce a second channel that can drift from the first.
  */
 export type ProjectManifestDiagnosticCode =
-  'manifest-invalid' | 'schema-version-unknown' | ProjectSelectionAmbiguityCode;
+  | 'manifest-invalid'
+  | 'schema-version-unknown'
+  | ProjectSelectionAmbiguityCode;
 
 export interface ProjectManifestDiagnostic {
   code: ProjectManifestDiagnosticCode;
@@ -1456,7 +1467,10 @@ function rejectFilesystemPath(
  * copy that drifts is a directory traversal out of the repo the operator named.
  */
 export type RepoRelativePathProblem =
-  'not-a-string' | 'not-relative' | 'escapes-repo' | 'empty-segment';
+  | 'not-a-string'
+  | 'not-relative'
+  | 'escapes-repo'
+  | 'empty-segment';
 
 export function repoRelativePathProblem(
   value: unknown,

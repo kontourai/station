@@ -1081,6 +1081,7 @@ describe.skipIf(process.platform === 'win32')(
     test.each([
       ['/srv/harbor.git', 'a folder on the computer Station runs on'],
       ['../harbor.git', 'a folder on the computer Station runs on'],
+      ['C:\\srv\\harbor.git', 'a folder on the computer Station runs on'],
       ['file:///srv/harbor.git', 'a folder on the computer Station runs on'],
       ['http://git.example.test/harbor.git', 'another kind of address'],
       ['ext::sh', 'another kind of address'],

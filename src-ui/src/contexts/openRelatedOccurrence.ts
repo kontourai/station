@@ -68,7 +68,9 @@ import type { OpenPaneRefusal } from './useOpenInRegion';
  */
 
 export type RelatedOpenRefusal =
-  OpenPaneRefusal | PaneRelationsRefusal | 'guard-cancelled';
+  | OpenPaneRefusal
+  | PaneRelationsRefusal
+  | 'guard-cancelled';
 
 export type RelatedOpenDisposition = 'opened' | 'focused' | 'replaced';
 

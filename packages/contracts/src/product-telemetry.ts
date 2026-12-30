@@ -9,12 +9,31 @@ export const PRODUCT_TELEMETRY_ACKNOWLEDGEMENT_CAPABILITY =
   'productTelemetryAcknowledgement';
 
 // Revision 2 corrects the disclosure's earlier overstatement of anonymity.
-export const FULL_DISCLOSURE_WORDING_REVISION = 2;
+// Revision 3 calls the daily part of it a report, no longer "anonymous", and
+// says of each event what is sent and what is not (DETAILED_EVENT_WORDS).
+export const FULL_DISCLOSURE_WORDING_REVISION = 3;
+
+/**
+ * Only something added needs a new question: more that is sent, a new event, or
+ * words that promise less. Sending less never does. The consent revisions below
+ * change with every field and word, though, so a change that only removes
+ * something has to accept the revision before it as well.
+ *
+ * The words the daily report was agreed to under. Raise it when they change in
+ * a way that matters to the answer: Station then asks everybody who said yes
+ * once more, and sends nothing for them until they answer. It is part of the
+ * consent only, never of what is sent.
+ *
+ * Revision 2 no longer calls the report "anonymous".
+ */
+export const LITE_DISCLOSURE_WORDING_REVISION = 2;
 
 export const TELEMETRY_TIERS = ['off', 'lite', 'full'] as const;
 export type TelemetryTier = (typeof TELEMETRY_TIERS)[number];
 export type TelemetryPublisherId =
-  'kontour' | 'operator' | `publisher:${string}`;
+  | 'kontour'
+  | 'operator'
+  | `publisher:${string}`;
 export function isTelemetryPublisherId(
   value: unknown,
 ): value is TelemetryPublisherId {
@@ -67,16 +86,6 @@ export interface TelemetryTierResolution {
     | 'user'
     | 'disclosure'
     | 'environment';
-}
-
-/**
- * Whether a resolution forbids every send, a tier-lowered reason included:
- * Do Not Track, or a managed policy that turns telemetry off.
- */
-export function telemetrySendingForbidden(
-  resolution: Pick<TelemetryTierResolution, 'reason'> | undefined,
-): boolean {
-  return resolution?.reason === 'DNT' || resolution?.reason === 'managed';
 }
 
 /** A publisher's effective resolution alongside its separately saved choice. */
@@ -502,6 +511,32 @@ export const USAGE_TELEMETRY_EVENTS = {
 } as const;
 
 export type ProductTelemetryEventName = keyof typeof USAGE_TELEMETRY_EVENTS;
+
+/**
+ * What a person reads before they choose Detailed: each event Station sends,
+ * what is sent of it and what is not. Part of the consent, never of the wire:
+ * the descriptions above belong to the revision receivers check, so they stay.
+ *
+ * Each speaks of its own event: the daily report beside it may hold more, such
+ * as the ids of public apps. An event without words here is not sent, whatever
+ * else records it. To start
+ * sending one, or more of one, write the words first; that asks everybody who
+ * chose Detailed once more.
+ */
+export const DETAILED_EVENT_WORDS = {
+  station_started: 'Station started.',
+  engine_turn:
+    'An engine finished an answer, was stopped or failed. The event says which kind of engine and which of the three, not the model, the chat or what was written.',
+  session_recovery:
+    'An engine failed in a chat, for example at a usage limit, and Station dealt with it. The events say what kind of failure it was, what Station decided and how each step went, not which engine or chat, nor the error text.',
+  client_connected:
+    'The desktop app, a browser or the command line connected to Station. The event says which of the three, not which device or who.',
+  setting_category_changed:
+    'A setting of this Station was changed. The event says whether it was about usage numbers or something else, not which setting or its value.',
+  plugin_installed:
+    'An app was installed, new or once more. The event doesn’t say which one.',
+  plugin_removed: 'An app was removed. The event doesn’t say which one.',
+} as const satisfies Partial<Record<ProductTelemetryEventName, string>>;
 export type UsageTelemetryEvent = ProductTelemetryEventName;
 type UsageTelemetrySemVer =
   | `${number}.${number}.${number}`

@@ -182,11 +182,13 @@ export interface ChatMessage {
   /** The send was refused or failed, and its optimistic user row may be gone. */
   sendFailure?: boolean;
   terminalSession?: boolean;
+  continueInNewChat?: { targetAgent?: string };
   action?: {
     label: string;
     handler: () => void;
-    confirm?: 'unconfirmed-discard';
   };
+  /** A lesser way on, drawn after `action`. */
+  secondAction?: { label: string; handler: () => void };
   deliveryNotice?: import('./utils/messageDeliveryState').ConversationDeliveryNotice;
   /** Child identity on a local completion notice, for inline-card deduplication. */
   childWorkKey?: string;
@@ -199,6 +201,8 @@ export interface ChatMessage {
    * step it stopped otherwise reads as cancelled for no reason.
    */
   steerInterruptedRun?: boolean;
+  /** Why this turn ran without the chat's full access; the bubble says so. */
+  fullAccessRefused?: import('@kontourai/station-contracts/runtime-events').FullAccessRefusal;
   steer?: true;
   /**
    * A check-back Station sent into the chat (the agent scheduled it): sent
@@ -232,7 +236,7 @@ export interface ChatMessage {
   rewound?: boolean;
   /**
    * The interrupted-turn boundary this row reports: the restart notice, or
-   * the stopped row that says "Station restarted mid-turn" in its place.
+   * the stopped row that says the same in its place.
    * Continue keys its send on it.
    */
   interruptedTurnBoundaryId?: string;
@@ -326,7 +330,10 @@ export interface ChatMessage {
       | 'auto-approved'
       | 'user-approved'
       | 'user-denied'
-      | 'policy-denied';
+      | 'policy-denied'
+      | 'expired';
+    /** See `MessagePart.approvalDecidedBy`. */
+    approvalDecidedBy?: string;
     activityAt?: string;
     /** When the call started (ISO), from its `tool.started`; see `MessagePart.startedAt`. */
     startedAt?: string;
@@ -471,6 +478,7 @@ export interface ChatSession {
     createdAt: number;
     status: 'pending' | 'invoking' | 'accepted' | 'failed' | 'may-have-started';
     lastError?: string;
+    refusalCode?: import('@kontourai/station-contracts/model-provider-ambiguous').RelayPreEffectRefusalCode;
     /** See ChatUIState.outboundQueuedTurns (active-chats-state.ts). */
     deliveryCheck?: {
       outcome: import('@kontourai/station-contracts/orchestration').TurnDeliveryOutcome;
@@ -505,6 +513,8 @@ export interface ChatSession {
   approvalPostureSequence?: number;
   /** See ChatUIState.stopPending (active-chats-state.ts) — not persisted. */
   stopPending?: boolean;
+  /** The reply Stop belongs to, until the transcript catches up. Never persisted. */
+  stoppingTurnId?: string;
   model?: string;
   modelSource?: EffectiveModelSource;
   executionAgentId?: string;
@@ -635,7 +645,12 @@ export type AppConfig = Partial<
 
 /** The Station page's sections; their paths and words live in `views/station/station-sections.ts`. */
 export type StationSection =
-  'overview' | 'fleet' | 'devices' | 'people' | 'stations' | 'saved';
+  | 'overview'
+  | 'fleet'
+  | 'devices'
+  | 'people'
+  | 'stations'
+  | 'saved';
 
 export type SkillFilter = 'written' | 'added' | 'apps' | 'command';
 
@@ -681,6 +696,7 @@ export type NavigationView =
   | { type: 'appearance' }
   | { type: 'profile' }
   | { type: 'notifications' }
+  | { type: 'all-work' }
   | { type: 'task'; taskId: string }
   // archive#4079: the board face, reached by URL only (no sidebar
   // item this slice — see docs/design/... and page-frame-registry.ts).
@@ -712,7 +728,11 @@ export type NavigationView =
   | { type: 'not-found'; path: string };
 
 export type DeveloperTab =
-  'logs' | 'system' | 'telemetry' | 'memory' | 'archive';
+  | 'logs'
+  | 'system'
+  | 'telemetry'
+  | 'memory'
+  | 'archive';
 
 export type DockMode = 'left' | 'bottom' | 'right';
 

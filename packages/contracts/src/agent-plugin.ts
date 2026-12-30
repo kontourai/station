@@ -81,10 +81,19 @@ export interface StationPluginSecretReferenceV1 {
 }
 
 export type PluginCommandIcon =
-  'agent' | 'chat' | 'command' | 'plugin' | 'project' | 'search';
+  | 'agent'
+  | 'chat'
+  | 'command'
+  | 'plugin'
+  | 'project'
+  | 'search';
 
 export type PluginCommandRequirement =
-  'active-chat' | 'plugin-server' | 'project' | 'session' | 'task';
+  | 'active-chat'
+  | 'plugin-server'
+  | 'project'
+  | 'session'
+  | 'task';
 
 interface PluginCommandArgumentBase {
   label: string;

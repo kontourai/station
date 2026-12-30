@@ -3,6 +3,7 @@ import {
   useGitBranchesQuery,
   useGitCheckoutMutation,
   useGitPushMutation,
+  useOrchestrationSessionsQuery,
   useReposQuery,
 } from '@kontourai/station-sdk';
 import { StationHttpError } from '@kontourai/station-sdk/client';
@@ -16,9 +17,16 @@ import {
   useState,
 } from 'react';
 import { useGitStatus } from '../../hooks/useGitStatus';
+import { branchLabel } from '../../utils/branchLabel';
+import {
+  isStationBranch,
+  stationBranchLabel,
+  titlesByBranchName,
+} from '../../utils/station-branches';
 import { describeStationFailure } from '../../utils/stationFailure';
 import {
   ArrowDownGlyph,
+  ArrowRightGlyph,
   ArrowUpGlyph,
   BranchGlyph,
   CheckGlyph,
@@ -118,7 +126,11 @@ export function BranchToolbar({
   const status = useGitStatus(projectSlug, repoRoot);
   // #2412: every git read and write names the Project and the active repo.
   const repoLocation = repoRoot ? { projectSlug, workingDir: repoRoot } : null;
-  const branchesQuery = useGitBranchesQuery(repoLocation);
+  // jj keeps git on no branch: there is none to switch, and a commit or push
+  // made with git would not be the person's own jj change.
+  const jj =
+    (status.data?.isRepo ? status.data : activeRepo)?.versionControl === 'jj';
+  const branchesQuery = useGitBranchesQuery(jj ? null : repoLocation);
   const checkout = useGitCheckoutMutation(repoLocation);
   const push = useGitPushMutation(repoLocation);
 
@@ -146,6 +158,7 @@ export function BranchToolbar({
   const [menuOpen, setMenuOpen] = useState(false);
   const [activeIndex, setActiveIndex] = useState(0);
   const [newBranchMode, setNewBranchMode] = useState(false);
+  const [showAgentBranches, setShowAgentBranches] = useState(false);
   const [newBranchName, setNewBranchName] = useState('');
   const menuId = useId();
   const rootRef = useRef<HTMLDivElement>(null);
@@ -165,12 +178,42 @@ export function BranchToolbar({
   // branch chip's title carries the folder.
   const showSwitcher = repos.length > 1;
 
-  const branches = branchesQuery.data ?? [];
+  const allBranches = branchesQuery.data ?? [];
+  // What agents left stands apart, folded, after the person's own branches.
+  const agentBranches = allBranches.filter(
+    ({ name }) => name !== currentBranch && isStationBranch(name),
+  );
+  const branches = [
+    ...allBranches.filter((branch) => !agentBranches.includes(branch)),
+    ...(showAgentBranches ? agentBranches : []),
+  ];
+  // Read only once somebody looks at them. The list has what one may read.
+  const { data: titleRows } = useOrchestrationSessionsQuery({
+    enabled: menuOpen && showAgentBranches,
+    select: titlesByBranchName,
+  });
+  const chatTitles = useMemo(() => new Map(titleRows), [titleRows]);
+  /** Where the group's own row stands among the rows the arrow keys visit. */
+  const groupIndex = allBranches.length - agentBranches.length;
+  const rows = branches.length + (agentBranches.length > 0 ? 1 : 0);
+  const branchAt = (row: number) =>
+    agentBranches.length > 0 && row > groupIndex
+      ? branches[row - 1]
+      : branches[row];
 
   // Move focus into the branch menu when it opens so arrow keys work.
   useEffect(() => {
     if (menuOpen && !newBranchMode) menuRef.current?.focus();
   }, [menuOpen, newBranchMode]);
+
+  // The focus stays on the menu, so the row it stands for is kept in sight.
+  const activeRowId = `${menuId}-row-${activeIndex}`;
+  useEffect(() => {
+    if (menuOpen)
+      document.getElementById(activeRowId)?.scrollIntoView?.({
+        block: 'nearest',
+      });
+  }, [menuOpen, activeRowId]);
 
   // Focus the new-branch input when entering create mode.
   useEffect(() => {
@@ -199,6 +242,7 @@ export function BranchToolbar({
     // What the last choice met lay where the list is about to open.
     if (checkout.error) checkout.reset();
     setNewBranchMode(false);
+    setShowAgentBranches(false);
     setActiveIndex(
       Math.max(
         0,
@@ -244,13 +288,21 @@ export function BranchToolbar({
     if (newBranchMode) return;
     if (e.key === 'ArrowDown') {
       e.preventDefault();
-      setActiveIndex((i) => Math.min(branches.length - 1, i + 1));
+      menuRef.current?.focus();
+      setActiveIndex((i) => Math.min(rows - 1, i + 1));
     } else if (e.key === 'ArrowUp') {
       e.preventDefault();
+      menuRef.current?.focus();
       setActiveIndex((i) => Math.max(0, i - 1));
     } else if (e.key === 'Enter' || e.key === ' ') {
+      // A row reached with Tab answers for itself.
+      if (e.target !== menuRef.current) return;
       e.preventDefault();
-      const branch = branches[activeIndex];
+      if (agentBranches.length > 0 && activeIndex === groupIndex) {
+        setShowAgentBranches((shown) => !shown);
+        return;
+      }
+      const branch = branchAt(activeIndex);
       if (branch) selectBranch(branch.name);
     }
   };
@@ -317,7 +369,7 @@ export function BranchToolbar({
       : null;
   const error = (heldElsewhere ? null : checkout.error) || branchesQuery.error;
   /** The other folder this one already shares its branch with. */
-  const sharedWith = branches.find(
+  const sharedWith = allBranches.find(
     ({ name }) => name === currentBranch,
   )?.openIn;
 
@@ -332,10 +384,16 @@ export function BranchToolbar({
   // The commit row exists while there may be something to commit. Only a
   // resolved, clean read takes it away; a loading or errored read keeps it,
   // because neither has earned the claim that there is nothing to do.
-  const showCommitRow = showCommit && !isClean && repoLocation !== null;
+  const showCommitRow = showCommit && !jj && !isClean && repoLocation !== null;
   // With nothing left to commit, the next step stands where the list was.
   const showPushRow =
-    showCommit && isClean && unpushed > 0 && !noRemote && repoLocation !== null;
+    showCommit &&
+    !jj &&
+    isClean &&
+    unpushed > 0 &&
+    !noRemote &&
+    repoLocation !== null;
+  const showJjRow = showCommit && jj && (!isClean || unpushed > 0);
   const row = showCommitRow ? 'commit' : showPushRow ? 'push' : 'none';
   /** Kept here because a commit that empties the tree takes the row away. */
   const [committed, setCommitted] = useState<
@@ -397,7 +455,8 @@ export function BranchToolbar({
         : behind > 0
           ? `The remote is ${commits(behind)} ahead. Pull in a terminal, then push again.`
           : errorMessage(push.error),
-    onDismiss: () => push.reset(),
+    // In its own row it covers nothing; over the next one it can be put away.
+    onDismiss: showPushRow ? undefined : () => push.reset(),
   };
 
   const hasActions = !!repoRoot;
@@ -412,6 +471,7 @@ export function BranchToolbar({
       { setUpstream: true },
       {
         onSuccess: () => {
+          if (checkout.error) checkout.reset();
           // The row that asked for it leaves with the last commit.
           focusChipWhenRowLeaves.current = true;
           setCommitted({
@@ -503,7 +563,7 @@ export function BranchToolbar({
                           </span>
                           <span className="branch-toolbar__repo-item-branch">
                             <BranchGlyph className="branch-toolbar__repo-item-branch-icon" />{' '}
-                            {repo.branch}
+                            {branchLabel(repo)}
                           </span>
                         </span>
                       </span>
@@ -536,188 +596,254 @@ export function BranchToolbar({
           )}
 
           {/* ── Branch switcher ──────────────────────────────────────── */}
-          <div className="branch-toolbar__switcher">
-            <button
-              ref={triggerRef}
-              type="button"
-              className="branch-toolbar__chip branch-toolbar__branch-trigger"
-              aria-haspopup="menu"
-              aria-expanded={menuOpen}
-              aria-controls={menuOpen ? menuId : undefined}
-              aria-label={
-                currentBranch
-                  ? `Current branch: ${currentBranch}. Switch branch`
-                  : 'Switch branch'
-              }
-              title={
-                activeRepo
-                  ? `${activeRepo.name} · ${currentBranch ?? 'no branch'}`
-                  : undefined
-              }
-              disabled={checkout.isPending || !hasActions}
-              onClick={() => (menuOpen ? setMenuOpen(false) : openMenu())}
-              onKeyDown={onTriggerKeyDown}
-            >
+          {jj ? (
+            <span className="branch-toolbar__chip branch-toolbar__chip--fixed">
               <BranchGlyph className="branch-toolbar__branch-icon" />
-              <span className="branch-toolbar__chip-name">
-                {checkout.isPending
-                  ? 'Switching…'
-                  : (currentBranch ?? 'No branch')}
-              </span>
-              <ArrowDownGlyph className="choice-caret" />
-            </button>
-
-            {menuOpen && (
-              <div
-                id={menuId}
-                ref={menuRef}
-                className="branch-toolbar__menu"
-                role="menu"
-                aria-label="Branches"
-                tabIndex={-1}
-                onKeyDown={onMenuKeyDown}
+              <span className="branch-toolbar__chip-name">jj</span>
+            </span>
+          ) : (
+            <div className="branch-toolbar__switcher">
+              <button
+                ref={triggerRef}
+                type="button"
+                className="branch-toolbar__chip branch-toolbar__branch-trigger"
+                aria-haspopup="menu"
+                aria-expanded={menuOpen}
+                aria-controls={menuOpen ? menuId : undefined}
+                aria-label={
+                  currentBranch
+                    ? `Current branch: ${currentBranch}. Switch branch`
+                    : 'Switch branch'
+                }
+                title={
+                  activeRepo
+                    ? `${activeRepo.name} · ${currentBranch ?? 'no branch'}`
+                    : undefined
+                }
+                disabled={checkout.isPending || !hasActions}
+                onClick={() => (menuOpen ? setMenuOpen(false) : openMenu())}
+                onKeyDown={onTriggerKeyDown}
               >
-                {branchesQuery.isLoading && (
-                  <SkeletonList
-                    count={3}
-                    withIcon={false}
-                    label="Loading branches"
-                  />
-                )}
-                {/* archive#771: a failed branch list also settles as
+                <BranchGlyph className="branch-toolbar__branch-icon" />
+                <span className="branch-toolbar__chip-name">
+                  {checkout.isPending
+                    ? 'Switching…'
+                    : (currentBranch ?? 'No branch')}
+                </span>
+                <ArrowDownGlyph className="choice-caret" />
+              </button>
+
+              {menuOpen && (
+                <div
+                  id={menuId}
+                  ref={menuRef}
+                  className="branch-toolbar__menu"
+                  role="menu"
+                  aria-label="Branches"
+                  aria-activedescendant={activeRowId}
+                  tabIndex={-1}
+                  onKeyDown={onMenuKeyDown}
+                >
+                  {branchesQuery.isLoading && (
+                    <SkeletonList
+                      count={3}
+                      withIcon={false}
+                      label="Loading branches"
+                    />
+                  )}
+                  {/* archive#771: a failed branch list also settles as
                     `branches = []`; say so instead of the indistinguishable
                     "No branches" — the inline error banner below the toolbar
                     already carries `branchesQuery.error`, but this is the
                     surface a user opening the menu actually stares at. */}
-                {!branchesQuery.isLoading && branchesQuery.isError && (
-                  <div className="branch-toolbar__menu-status" role="alert">
-                    Couldn't load branches.{' '}
-                    <button
-                      type="button"
-                      className="button button--link"
-                      onClick={() => branchesQuery.refetch()}
-                    >
-                      Retry
-                    </button>
-                  </div>
-                )}
-                {!branchesQuery.isLoading &&
-                  !branchesQuery.isError &&
-                  branches.length === 0 && (
-                    <div className="branch-toolbar__menu-status">
-                      No branches
-                    </div>
-                  )}
-                {branches.map((branch, index) => (
-                  <button
-                    key={branch.name}
-                    type="button"
-                    role="menuitemradio"
-                    aria-checked={branch.name === currentBranch}
-                    className={`branch-toolbar__menu-item${
-                      index === activeIndex
-                        ? ' branch-toolbar__menu-item--active'
-                        : ''
-                    }`}
-                    onMouseEnter={() => setActiveIndex(index)}
-                    onClick={() => selectBranch(branch.name)}
-                  >
-                    <span
-                      className="branch-toolbar__menu-item-check"
-                      aria-hidden="true"
-                    >
-                      {branch.name === currentBranch ? <CheckGlyph /> : null}
-                    </span>
-                    <span className="branch-toolbar__menu-item-name">
-                      {branch.name}
-                    </span>
-                    {branch.openIn && (
-                      <span className="branch-toolbar__menu-item-note">
-                        {`${branch.name === currentBranch ? 'Also open' : 'Open'} in ${folderNamed(branch.openIn)}`}
-                      </span>
-                    )}
-                  </button>
-                ))}
-
-                {/* Stays in sight however long the list is: the way out. */}
-                <div className="branch-toolbar__menu-foot">
-                  <div className="branch-toolbar__menu-divider" />
-
-                  {sharedWith && (
-                    <div className="branch-toolbar__menu-status">
-                      {`Changes committed here and in ${folderNamed(sharedWith)} go to the same branch. Make a new branch to keep them apart.`}
-                    </div>
-                  )}
-
-                  {newBranchMode ? (
-                    <form
-                      className="branch-toolbar__new-branch"
-                      onSubmit={(e) => {
-                        e.preventDefault();
-                        createBranch();
-                      }}
-                    >
-                      <input
-                        ref={newBranchInputRef}
-                        type="text"
-                        className="branch-toolbar__new-branch-input"
-                        aria-label="New branch name"
-                        placeholder="new-branch-name"
-                        value={newBranchName}
-                        onChange={(e) => setNewBranchName(e.target.value)}
-                      />
+                  {!branchesQuery.isLoading && branchesQuery.isError && (
+                    <div className="branch-toolbar__menu-status" role="alert">
+                      Couldn't load branches.{' '}
                       <button
-                        type="submit"
-                        className="branch-toolbar__new-branch-create"
-                        disabled={!newBranchName.trim()}
+                        type="button"
+                        className="button button--link"
+                        onClick={() => branchesQuery.refetch()}
                       >
-                        Create
+                        Retry
                       </button>
-                    </form>
-                  ) : (
-                    <button
-                      type="button"
-                      role="menuitem"
-                      className="branch-toolbar__menu-item branch-toolbar__menu-item--new"
-                      onClick={() => setNewBranchMode(true)}
-                    >
-                      <span
-                        className="branch-toolbar__menu-item-check"
-                        aria-hidden="true"
-                      >
-                        +
-                      </span>
-                      <span className="branch-toolbar__menu-item-name">
-                        New branch…
-                      </span>
-                    </button>
+                    </div>
                   )}
+                  {!branchesQuery.isLoading &&
+                    !branchesQuery.isError &&
+                    allBranches.length === 0 && (
+                      <div className="branch-toolbar__menu-status">
+                        No branches
+                      </div>
+                    )}
+                  {Array.from({ length: rows }, (_, row) => {
+                    const branch = branchAt(row);
+                    if (agentBranches.length > 0 && row === groupIndex)
+                      return (
+                        <button
+                          key="agent-branches"
+                          id={`${menuId}-row-${row}`}
+                          type="button"
+                          role="menuitem"
+                          aria-expanded={showAgentBranches}
+                          className={`branch-toolbar__menu-item branch-toolbar__menu-item--group${
+                            row === activeIndex
+                              ? ' branch-toolbar__menu-item--active'
+                              : ''
+                          }`}
+                          onFocus={() => setActiveIndex(row)}
+                          onMouseEnter={() => setActiveIndex(row)}
+                          onClick={() =>
+                            setShowAgentBranches((shown) => !shown)
+                          }
+                        >
+                          <span
+                            className="branch-toolbar__menu-item-check"
+                            aria-hidden="true"
+                          >
+                            {showAgentBranches ? (
+                              <ArrowDownGlyph />
+                            ) : (
+                              <ArrowRightGlyph />
+                            )}
+                          </span>
+                          <span className="branch-toolbar__menu-item-name">
+                            {agentBranches.length === 1
+                              ? '1 branch of an agent'
+                              : `${agentBranches.length} branches of agents`}
+                          </span>
+                        </button>
+                      );
+                    if (!branch) return null;
+                    return (
+                      <button
+                        key={branch.name}
+                        id={`${menuId}-row-${row}`}
+                        title={branch.name}
+                        type="button"
+                        role="menuitemradio"
+                        aria-checked={branch.name === currentBranch}
+                        className={`branch-toolbar__menu-item${
+                          row === activeIndex
+                            ? ' branch-toolbar__menu-item--active'
+                            : ''
+                        }${
+                          isStationBranch(branch.name)
+                            ? ' branch-toolbar__menu-item--agent'
+                            : ''
+                        }`}
+                        onFocus={() => setActiveIndex(row)}
+                        onMouseEnter={() => setActiveIndex(row)}
+                        onClick={() => selectBranch(branch.name)}
+                      >
+                        <span
+                          className="branch-toolbar__menu-item-check"
+                          aria-hidden="true"
+                        >
+                          {branch.name === currentBranch ? (
+                            <CheckGlyph />
+                          ) : null}
+                        </span>
+                        <span className="branch-toolbar__menu-item-name">
+                          {isStationBranch(branch.name)
+                            ? stationBranchLabel(branch.name, chatTitles)
+                            : branch.name}
+                        </span>
+                        {isStationBranch(branch.name) && !branch.openIn && (
+                          <span className="branch-toolbar__menu-item-note">
+                            {branch.date}
+                          </span>
+                        )}
+                        {branch.openIn && (
+                          <span className="branch-toolbar__menu-item-note">
+                            {`${branch.name === currentBranch ? 'Also open' : 'Open'} in ${folderNamed(branch.openIn)}`}
+                          </span>
+                        )}
+                      </button>
+                    );
+                  })}
+
+                  {/* Stays in sight however long the list is: the way out. */}
+                  <div className="branch-toolbar__menu-foot">
+                    <div className="branch-toolbar__menu-divider" />
+
+                    {sharedWith && (
+                      <div className="branch-toolbar__menu-status">
+                        {`Changes committed here and in ${folderNamed(sharedWith)} go to the same branch. Make a new branch to keep them apart.`}
+                      </div>
+                    )}
+
+                    {newBranchMode ? (
+                      <form
+                        className="branch-toolbar__new-branch"
+                        onSubmit={(e) => {
+                          e.preventDefault();
+                          createBranch();
+                        }}
+                      >
+                        <input
+                          ref={newBranchInputRef}
+                          type="text"
+                          className="branch-toolbar__new-branch-input"
+                          aria-label="New branch name"
+                          placeholder="new-branch-name"
+                          value={newBranchName}
+                          onChange={(e) => setNewBranchName(e.target.value)}
+                        />
+                        <button
+                          type="submit"
+                          className="branch-toolbar__new-branch-create"
+                          disabled={!newBranchName.trim()}
+                        >
+                          Create
+                        </button>
+                      </form>
+                    ) : (
+                      <button
+                        type="button"
+                        role="menuitem"
+                        className="branch-toolbar__menu-item branch-toolbar__menu-item--new"
+                        onClick={() => setNewBranchMode(true)}
+                      >
+                        <span
+                          className="branch-toolbar__menu-item-check"
+                          aria-hidden="true"
+                        >
+                          +
+                        </span>
+                        <span className="branch-toolbar__menu-item-name">
+                          New branch…
+                        </span>
+                      </button>
+                    )}
+                  </div>
                 </div>
-              </div>
-            )}
-          </div>
+              )}
+            </div>
+          )}
 
           {/* ── Push: an icon that counts what is ahead ─────────────── */}
-          <button
-            type="button"
-            className="branch-toolbar__push"
-            aria-label={pushName}
-            title={
-              noRemote
-                ? 'This checkout has no remote configured, so there is nowhere to push.'
-                : pushName
-            }
-            disabled={push.isPending || !hasActions || noRemote}
-            onClick={pushBranch}
-          >
-            <ArrowUpGlyph />
-            {(unpushed > 0 || behind > 0) && (
-              <span className="branch-toolbar__sync" aria-hidden="true">
-                {unpushed > 0 ? `${unpushed}` : ''}
-                {behind > 0 ? `↓${behind}` : ''}
-              </span>
-            )}
-          </button>
+          {!jj && (
+            <button
+              type="button"
+              className="branch-toolbar__push"
+              aria-label={pushName}
+              title={
+                noRemote
+                  ? 'This checkout has no remote configured, so there is nowhere to push.'
+                  : pushName
+              }
+              disabled={push.isPending || !hasActions || noRemote}
+              onClick={pushBranch}
+            >
+              <ArrowUpGlyph />
+              {(unpushed > 0 || behind > 0) && (
+                <span className="branch-toolbar__sync" aria-hidden="true">
+                  {unpushed > 0 ? `${unpushed}` : ''}
+                  {behind > 0 ? `↓${behind}` : ''}
+                </span>
+              )}
+            </button>
+          )}
         </div>
         <AttachedNotice
           place="over"
@@ -757,9 +883,17 @@ export function BranchToolbar({
         />
       )}
 
+      {showJjRow && (
+        <p className="branch-toolbar__jj">
+          This repository uses jj. Commit and push with jj, or ask an agent.
+        </p>
+      )}
+
       {showPushRow && (
         <div className="branch-toolbar__unpushed">
-          <span>{`${commits(unpushed)} not pushed`}</span>
+          <AttachedNotice notice={notPushed}>
+            {`${commits(unpushed)} not pushed`}
+          </AttachedNotice>
           <Button
             variant="primary"
             size="sm"
@@ -769,11 +903,6 @@ export function BranchToolbar({
           >
             Push
           </Button>
-          <AttachedNotice
-            place="over"
-            className="branch-toolbar__refused"
-            notice={notPushed}
-          />
         </div>
       )}
 

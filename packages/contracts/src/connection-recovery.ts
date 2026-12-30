@@ -4,11 +4,17 @@
  * attachments, credential material, account identity, or a raw error.
  */
 export type ConnectionRecoveryFailureKind =
-  'authentication' | 'rate-limit' | 'capacity' | 'unknown';
+  | 'authentication'
+  | 'rate-limit'
+  | 'capacity'
+  | 'unknown';
 
 /** The owner of the exhausted capacity, never an account selector. */
 export type ConnectionRecoveryScope =
-  'account' | 'provider' | 'server' | 'unknown';
+  | 'account'
+  | 'provider'
+  | 'server'
+  | 'unknown';
 
 export interface ConnectionRecoveryTiming {
   /** Preferred provider-declared reset time. */
@@ -38,7 +44,9 @@ export interface ConnectionRecoveryCapability {
 
 /** Truthful adapter declaration for selected credential-profile application. */
 export type CredentialProfileApplicationCapability =
-  'hot_apply' | 'restart_resume' | 'unsupported';
+  | 'hot_apply'
+  | 'restart_resume'
+  | 'unsupported';
 
 /** Returns the fail-closed projection for an optional adapter declaration. */
 export function resolveCredentialProfileApplicationCapability(
@@ -137,7 +145,12 @@ export function isAutomaticCredentialRecoveryEnabled(
 }
 
 export type CredentialProfileApplicationOutcome =
-  'staged' | 'adopted' | 'failed' | 'rolled_back' | 'rejected' | 'unsupported';
+  | 'staged'
+  | 'adopted'
+  | 'failed'
+  | 'rolled_back'
+  | 'rejected'
+  | 'unsupported';
 
 /**
  * Persisted, non-secret credential-profile state. Credential values belong to
@@ -170,7 +183,11 @@ export interface CredentialRecoveryGroupProjection {
 }
 
 export type ConnectionRecoveryDecision =
-  'retry-now' | 'wait-until-reset' | 'reconnect' | 'manual' | 'unsupported';
+  | 'retry-now'
+  | 'wait-until-reset'
+  | 'reconnect'
+  | 'manual'
+  | 'unsupported';
 
 export type ConnectionRecoveryOutcome =
   | 'armed'
@@ -219,7 +236,8 @@ export interface ConnectionRecoveryIntent {
 
 /** Bounded reasons why automatic recovery cannot establish admission. */
 export type RecoveryAdmissionRefusalReason =
-  'scan-unavailable' | 'reconciliation-indeterminate';
+  | 'scan-unavailable'
+  | 'reconciliation-indeterminate';
 
 /** Shared API/CLI session detail projection; intentionally content-free. */
 export interface ConnectionRecoveryProjection {
@@ -286,8 +304,8 @@ export interface UsageLimitContinueOnOptions {
 /**
  * #3157: why a usage-limit intent did not resume on its own. A `manual`
  * intent carries `auto-resume-off`. A `canceled` intent carries
- * `superseded`, `request-pending`, `session-ended` or `user-canceled` when one
- * of those retired it; other cancellations (a Stop, shutdown) carry no reason.
+ * `superseded`, `request-pending`, `session-ended`, `access-ended` or
+ * `user-canceled` when one of those retired it; other cancellations (a Stop, shutdown) carry no reason.
  */
 export type ConnectionRecoveryOutcomeReason =
   /** The user has not turned on automatic resume after usage limits. */
@@ -298,6 +316,8 @@ export type ConnectionRecoveryOutcomeReason =
   | 'request-pending'
   /** The Session closed or no longer exists. */
   | 'session-ended'
+  /** The device or Station the conversation is for has no access any more. */
+  | 'access-ended'
   /** The user chose Cancel auto-resume on the banner while it waited. */
   | 'user-canceled';
 

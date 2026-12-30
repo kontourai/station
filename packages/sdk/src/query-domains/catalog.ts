@@ -87,6 +87,8 @@ export interface IntegrationViewModel extends ToolDef {
   /** Local installation identity, available on a saved server's detail read. */
   instanceId?: string;
   executionReview?: string;
+  /** The saved version this read shows. */
+  revision?: string;
   origin?: import('@kontourai/station-contracts/tool').ToolOrigin;
   /** Names of configured secret env vars; values and backing refs never cross the API. */
   secretEnvKeys?: string[];
@@ -136,7 +138,12 @@ export interface IntegrationLifecycleResult extends IntegrationViewModel {
 }
 
 export type RegistryCatalogTab =
-  'agents' | 'skills' | 'integrations' | 'plugins' | 'layouts' | 'kits';
+  | 'agents'
+  | 'skills'
+  | 'integrations'
+  | 'plugins'
+  | 'layouts'
+  | 'kits';
 
 export type {
   KitExperience,
@@ -412,11 +419,17 @@ export function useAddReviewedRegistryToolServerMutation() {
   );
 }
 
+type SaveIntegrationInput = IntegrationViewModel & {
+  isNew: boolean;
+  /** The detail read's `revision`; a save over a newer version is refused. */
+  expectedRevision?: string;
+};
+
 export function useSaveIntegrationMutation(
-  options?: MutationOptions<void, IntegrationViewModel & { isNew: boolean }>,
+  options?: MutationOptions<void, SaveIntegrationInput>,
 ) {
   return useApiMutation(
-    async (input: IntegrationViewModel & { isNew: boolean }) => {
+    async (input: SaveIntegrationInput) => {
       // The ordinary integrations projection may carry server-only metadata.
       // In particular, a prior response shape exposed this field, but only
       // the dedicated access:manage projection may author/read it.
@@ -425,8 +438,7 @@ export function useSaveIntegrationMutation(
         isNew,
         secretEnvBindingIds: _secretEnvBindingIds,
         ...data
-      } = input as IntegrationViewModel & {
-        isNew: boolean;
+      } = input as SaveIntegrationInput & {
         secretEnvBindingIds?: unknown;
       };
       return requestIntegration<{ enabled: boolean } | undefined>(

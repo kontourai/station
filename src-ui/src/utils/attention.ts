@@ -1,10 +1,15 @@
 import {
   isAcknowledgeableAttentionKind,
+  isEngineRequest,
   isNeedsYouAttentionItem,
-  isPendingAttentionItem,
+  type NeedsYouRead,
+  needsYou,
 } from '@kontourai/station-contracts/attention';
 import { engineDisplayLabel } from '@kontourai/station-contracts/engine-display';
-import { ENGINE_SIGN_IN_REQUIRED_CODE } from '@kontourai/station-contracts/provider';
+import {
+  ENGINE_SESSION_BINDING_DEAD_CODE,
+  ENGINE_SIGN_IN_REQUIRED_CODE,
+} from '@kontourai/station-contracts/provider';
 import type {
   ApprovalAttentionItem,
   AttentionItem,
@@ -66,49 +71,26 @@ export function isAcknowledgeableAttentionItem(item: AttentionItem): boolean {
   return isAcknowledgeableAttentionKind(item.kind);
 }
 
-/**
- * archive#3214: the client-side mirror of the ONE predicate that decides what
- * "pending" means — `AttentionProjectionService.list`'s
- * `items.filter((item) => !item.acknowledgedAt)`
- * (`src-server/services/projects/attention-projection.ts:230`), whose result
- * ships as `AttentionProjection.pendingCount` and is what the header bell
- * badge renders.
- *
- * It exists only because a client-side NARROWING produces a subset the server
- * cannot know about, so the subset's pending count has to be recomputed here.
- * Nothing may use it to re-derive the unnarrowed total: that number is read
- * off `pendingCount` (see `useAttentionInbox`), so the page and the badge
- * cannot disagree by construction rather than by two predicates coincidentally
- * agreeing.
- *
- * archive#3222 promoted the filter itself to `pendingAttentionItems`: the
- * notification tray renders the pending SUBSET rather than counting it, and a
- * second `!item.acknowledgedAt` spelled in the component is the drift this
- * module exists to prevent.
- */
-export function pendingAttentionItems(items: AttentionItem[]): AttentionItem[] {
-  // #2064: the predicate itself moved to the contract, where the server's
-  // `pendingCount` and the per-project counts read it too — three surfaces,
-  // one declaration, instead of three `!item.acknowledgedAt` spellings that
-  // agree today.
-  return items.filter(isPendingAttentionItem);
-}
-
-/** See `pendingAttentionItems` — the same one predicate, counted. */
-export function countPendingAttention(items: AttentionItem[]): number {
-  return pendingAttentionItems(items).length;
-}
-
 /** Shared by the Inbox page, the bell list and the bell badge. */
-export function needsYouAttentionTotal(
-  attention:
-    | { items: readonly AttentionItem[]; needsYouCount?: number }
-    | undefined,
-): number {
+export function needsYouAttentionTotal(read: NeedsYouRead | undefined): number {
+  return needsYou(read).requests;
+}
+
+/** Whether something that failed is among what `needsYouAttentionTotal` counts. */
+export function hasFailedAttention(
+  attention: Parameters<typeof needsYouAttentionTotal>[0],
+): boolean {
   return (
-    attention?.needsYouCount ??
-    attention?.items.filter(isNeedsYouAttentionItem).length ??
-    0
+    (attention?.automationsNeedingYou ?? 0) > 0 ||
+    Boolean(
+      attention?.items?.some(
+        (item) =>
+          item.kind === 'session-failed' &&
+          isNeedsYouAttentionItem(item) &&
+          // Nothing failed there: it waits for a sign-in.
+          !isEngineRequest(item),
+      ),
+    )
   );
 }
 
@@ -153,53 +135,6 @@ function mirroredNotificationIds(items: readonly AttentionItem[]) {
 }
 
 /**
- * archive#3214: the parenthesised count beside "Needs attention", and the
- * whole point of this being a function is that the number has to name its own
- * scope.
- *
- * The page used to print the count of the FILTERED list under the same label
- * the bell badge wears for the FULL pending set, so applying any filter made
- * the header contradict the badge the reader had just clicked. Neither number
- * was wrong; the label was, because it did not say which population it meant.
- *
- * So: with nothing narrowed there is one population and one number, which is
- * the badge's own `pendingCount`. With the shown set narrowed there are two,
- * and both are shown as a pair — matching the "Showing X of Y items" summary
- * this page already renders directly above the heading. The pair is rendered
- * whenever the shown set is narrower, including when the two agree: a bare
- * "(3)" that silently means either "3 in total" or "3 in this view" depending
- * on state the reader cannot see is exactly the defect being removed.
- *
- * `narrowed` is deliberately not named `filtered`: archive#3222 brought the
- * notification tray onto this helper, and the tray narrows by TRUNCATION (it
- * has room for five rows under a badge that may read nine), not by a filter
- * bar. Both are the same fact — the rows on screen are not the whole pending
- * set — and both must produce the pair, so the parameter names the fact rather
- * than one mechanism that causes it.
- *
- * `null` means render the bare label: nothing narrowed and nothing pending,
- * which is also when the badge itself disappears.
- *
- * `pendingVisible` is deliberately NOT clamped to `pendingTotal`. Within one
- * `/api/attention` response the two are computed from the same array by the
- * same predicate, so a pair reading "(5 of 3)" could only mean the server's
- * definition of pending had drifted from `countPendingAttention`'s — a clamp
- * would hide that behind a plausible number instead of showing it.
- */
-export function attentionCountLabel({
-  narrowed,
-  pendingTotal,
-  pendingVisible,
-}: {
-  narrowed: boolean;
-  pendingTotal: number;
-  pendingVisible: number;
-}): string | null {
-  if (narrowed) return `${pendingVisible} of ${pendingTotal}`;
-  return pendingTotal > 0 ? `${pendingTotal}` : null;
-}
-
-/**
  * What a failed session says when nothing recorded WHY it failed. One
  * constant, imported by the attention surfaces, the session detail pane and
  * the chat dock alike, so the notification and the session it opens cannot
@@ -238,10 +173,18 @@ export interface SessionFailureExplanation {
   signInEngine?: string;
 }
 
+/** The engine an ended sign-in stopped, as the person knows it. */
+export const signInNeededName = (item: SessionFailedAttentionItem): string =>
+  item.engineName ??
+  engineDisplayLabel(item.engine ?? '') ??
+  item.engine ??
+  'An engine';
+
 export function explainSessionFailure(
   item: SessionFailedAttentionItem,
 ): SessionFailureExplanation {
-  const engine = item.engine && engineDisplayLabel(item.engine);
+  const engine =
+    item.engineName ?? (item.engine && engineDisplayLabel(item.engine));
   if (
     item.failureCode === ENGINE_SIGN_IN_REQUIRED_CODE &&
     item.engine &&
@@ -253,6 +196,12 @@ export function explainSessionFailure(
       signInEngine: item.engine,
     };
   }
+  if (item.failureCode === ENGINE_SESSION_BINDING_DEAD_CODE)
+    return {
+      cause:
+        'The engine lost its session for this chat. Send your message again to go on.',
+      details: item.body,
+    };
   const provider = describeProviderDefaultFailure(item.body ?? '', item.code);
   if (!provider) {
     if (

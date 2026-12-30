@@ -11,6 +11,7 @@
  * pipe: the injected chunks are written to the adapter's fetch stream as the
  * route would write them.
  */
+import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
@@ -19,6 +20,7 @@ import {
   MCPLocalConnectionCustody,
 } from '@kontourai/station-shared/mcp';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { testUsesOwnerIds } from '../../../__test-utils__/station-owner.js';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { StationAgentAdapter } from '../../../providers/adapters/station-agent-adapter.js';
 import { ApprovalRegistry } from '../../../services/approvals/approval-registry.js';
@@ -56,26 +58,31 @@ async function eventually<T>(read: () => T | undefined): Promise<T> {
 }
 
 describe('#3284 MCP elicitation through a Station turn', () => {
+  // The person answering the form in their own chat is the Station's owner.
+  testUsesOwnerIds('owner-user');
   // Registered before the afterEach below, so it removes the directory after
   // the event store and connection are closed, and on failure too.
   const makeTempDir = trackTempDirs();
   let tmp: string;
+  let turn: AbortController;
   let connection: MCPConnection;
   let eventStore: EventStore;
   let service: OrchestrationService;
   let adapter: StationAgentAdapter;
+  let approvalRegistry: ApprovalRegistry;
   let askDetails: (options: Record<string, unknown>) => Promise<unknown>;
   let callback: ReturnType<typeof createElicitationCallback>;
   let endStream: () => void;
 
   beforeEach(async () => {
     tmp = makeTempDir('mcp-elicitation-turn-');
+    turn = new AbortController();
     connection = await connectMCP({
       id: 'fixture',
       kind: 'mcp',
       transport: 'stdio',
       command: process.execPath,
-      args: [FIXTURE],
+      args: [FIXTURE, '--record-form', join(tmp, 'form.log')],
     });
     const spec = {
       name: 'Agent',
@@ -90,7 +97,7 @@ describe('#3284 MCP elicitation through a Station turn', () => {
           kind: 'mcp',
           transport: 'stdio',
           command: process.execPath,
-          args: [FIXTURE],
+          args: [FIXTURE, '--record-form', join(tmp, 'form.log')],
         }),
         getProjectHomeDir: () => tmp,
       } as any,
@@ -116,7 +123,7 @@ describe('#3284 MCP elicitation through a Station turn', () => {
     askDetails = (options) => tool.execute({}, options);
 
     const eventBus = new EventBus();
-    const approvalRegistry = new ApprovalRegistry(logger, { eventBus });
+    approvalRegistry = new ApprovalRegistry(logger, { eventBus });
     const injectable = new InjectableStream();
     callback = createElicitationCallback(
       spec,
@@ -156,12 +163,15 @@ describe('#3284 MCP elicitation through a Station turn', () => {
     adapter = new StationAgentAdapter({
       apiBase: 'http://127.0.0.1:1',
       hasAgent: () => true,
-      fetch: vi.fn<typeof fetch>().mockResolvedValue(
-        new Response(body, {
+      fetch: vi.fn<typeof fetch>().mockImplementation(async (_url, init) => {
+        init?.signal?.addEventListener('abort', () => turn.abort(), {
+          once: true,
+        });
+        return new Response(body, {
           status: 200,
           headers: { 'Content-Type': 'text/event-stream' },
-        }),
-      ),
+        });
+      }),
       approvalRegistry,
       eventBus,
     });
@@ -332,21 +342,107 @@ describe('#3284 MCP elicitation through a Station turn', () => {
     });
   });
 
+  test('a Station form expiry records its cause and sends cancel to the server', async () => {
+    const register = approvalRegistry.registerForAnswer.bind(approvalRegistry);
+    const registration = vi
+      .spyOn(approvalRegistry, 'registerForAnswer')
+      .mockImplementationOnce((id, options) => {
+        if (typeof options !== 'object' || options.timeoutMs !== 3_600_000)
+          throw new Error('Expected the one-hour form timeout');
+        return register(id, { ...options, timeoutMs: 150 });
+      });
+    try {
+      const { result, opened } = await openForm(turn);
+      expect(received(await result)).toEqual({
+        action: 'cancel',
+        content: null,
+      });
+      const resolution = await eventually(() =>
+        eventStore
+          .listEvents(THREAD)
+          .map(({ payload }) => payload)
+          .find(
+            (event) =>
+              event.method === 'request.resolved' &&
+              event.requestId === opened.requestId,
+          ),
+      );
+      expect(resolution).toMatchObject({
+        status: 'expired',
+        response: { reason: 'mcp-form-hour-elapsed' },
+      });
+    } finally {
+      registration.mockRestore();
+    }
+  });
+
   test('stopping the turn cancels the open form', async () => {
-    const abort = new AbortController();
-    const { result, opened } = await openForm(abort);
-    abort.abort('turn stopped');
-    expect(received(await result)).toEqual({ action: 'cancel', content: null });
+    const { result, opened, command } = await openForm(turn);
+    const record = join(tmp, 'form.log');
+    writeFileSync(`${record}.hold`, '');
+    const lines = () => readFileSync(record, 'utf8').trim().split('\n');
+    const events = () =>
+      eventStore.listEvents(THREAD).map(({ payload }) => payload);
+    const stopped = result.then(
+      () => 'finished',
+      (error: Error) => error.name,
+    );
+    expect(lines()).toEqual(['details missing']);
+    await expect(
+      adapter.interruptTurn(THREAD, opened.turnId),
+    ).resolves.toMatchObject({
+      outcome: 'cancelled',
+    });
+    expect(turn.signal.aborted).toBe(true);
+    await vi.waitFor(() =>
+      expect(lines()).toEqual(['details missing', 'details cancel']),
+    );
+    expect(await stopped).toBe('AbortError');
+    expect(lines()).not.toContain('late result');
+    await vi.waitFor(() => {
+      expect(events()).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({
+            method: 'request.resolved',
+            requestId: opened.requestId,
+            status: 'cancelled',
+          }),
+          expect.objectContaining({
+            method: 'turn.aborted',
+            turnId: opened.turnId,
+          }),
+        ]),
+      );
+    });
     await expect(
       service.dispatch({
-        type: 'respondToRequest',
-        threadId: opened.threadId,
-        requestId: opened.requestId,
-        expectedRequestEventId: opened.eventId,
+        ...command,
         decision: 'accept',
         content: { name: 'Late' },
       }),
-    ).rejects.toThrow();
+    ).rejects.toThrow('This request has already been resolved.');
+    writeFileSync(`${record}.release`, '');
+    await vi.waitFor(() =>
+      expect(lines()).toEqual([
+        'details missing',
+        'details cancel',
+        'late result',
+      ]),
+    );
+    // A round trip on the same connection puts the late response behind us.
+    await connection.client.listTools();
+    expect(events().filter((e) => e.method === 'turn.started')).toHaveLength(1);
+    expect(events().filter((e) => e.method === 'request.opened')).toHaveLength(
+      1,
+    );
+    expect(
+      events().some(
+        (e) =>
+          e.method === 'turn.completed' ||
+          e.method === 'runtime.error' ||
+          e.method === 'content.text-delta',
+      ),
+    ).toBe(false);
   });
 
   test('a call with no turn bridge never shows a form or invents an answer', async () => {

@@ -4,6 +4,7 @@ import type {
   ProjectMembershipScope,
 } from '@kontourai/station-contracts/project-membership';
 import type { ProjectRoomActor } from '@kontourai/station-contracts/project-room';
+import { ProjectIdentityNotPreparedError } from '../../domain/project-file-transactions.js';
 import { parseProjectPortableIdentity } from '../../domain/project-identity-record.js';
 import type { IStorageAdapter } from '../../domain/storage-adapter.js';
 import { assertSafeLayoutPathSegment } from '../../domain/storage-adapter.js';
@@ -38,6 +39,12 @@ interface Dependencies {
   authority(request: Request): ProjectMembershipAuthority;
   current(request: Request): boolean;
   /**
+   * Waits out "cannot tell" (a sign-in being asked again) before a live
+   * room's frame: true to go on, false when it changed or stayed unknown.
+   * `current` then tells the two apart.
+   */
+  decided?(request: Request): Promise<boolean>;
+  /**
    * The sign-in behind the request, when the deployment has one. `refresh`
    * asks its provider again, since every other check here reads the last
    * answer; `silent` says that answer was none at all.
@@ -48,6 +55,12 @@ interface Dependencies {
   };
   /** Current transport and independent execution permission, not membership. */
   allows(request: Request, slug: string, action: ProjectMemberAction): boolean;
+  /**
+   * Whether this person runs Agents here at all. An Agent works on the Station
+   * owner's account and computer, so a Project role or a device's grant is never
+   * enough. Shared Task agents, which the owner set up for others, don't ask.
+   */
+  runsAgents(request: Request, principalId: string): boolean;
 }
 const actorFor = (principal: PrincipalRef): ProjectRoomActor => {
   if (principal.kind !== 'human')
@@ -76,12 +89,22 @@ export function createProjectRoomAccess(
     request: Request,
     slug: string,
     permitted: readonly ProjectMemberAction[],
+    actorId: string,
   ): ProjectRoomCapabilities => ({
     view: permitted.includes('view') && current(request, slug, 'view'),
     discuss: permitted.includes('discuss') && current(request, slug, 'discuss'),
     edit: permitted.includes('edit') && current(request, slug, 'edit'),
-    execute: permitted.includes('execute') && current(request, slug, 'execute'),
+    execute:
+      permitted.includes('execute') &&
+      deps.runsAgents(request, actorId) &&
+      current(request, slug, 'execute'),
   });
+  /** Refuses whoever isn't the owner, whatever their role and device allow. */
+  const mayAct = (
+    request: Request,
+    actorId: string,
+    action: ProjectMemberAction,
+  ) => action !== 'execute' || deps.runsAgents(request, actorId);
   async function personal<T>(
     request: Request,
     slug: string,
@@ -100,6 +123,7 @@ export function createProjectRoomAccess(
     const actor = actorFor((await authority.current()).principal);
     if (
       (expectedActorId && actor.id !== expectedActorId) ||
+      !mayAct(request, actor.id, action) ||
       !current(request, slug, action)
     )
       throw new ProjectMembershipRefusal('forbidden');
@@ -109,7 +133,10 @@ export function createProjectRoomAccess(
     const result = await revision.withCurrentRead(async (project) => {
       try {
         const record = deps.manifests.readRecord(slug);
-        if (!record) throw new ProjectMembershipRefusal('conflict');
+        if (!record)
+          throw new ProjectIdentityNotPreparedError(
+            `Project '${slug}' has no identity yet`,
+          );
         const identity = parseProjectPortableIdentity(record);
         const scope: ProjectMembershipScope = {
           stationId: deps.stationId,
@@ -129,7 +156,12 @@ export function createProjectRoomAccess(
           operation(
             scope,
             finalActor,
-            caps(request, slug, ['view', 'discuss', 'edit', 'execute']),
+            caps(
+              request,
+              slug,
+              ['view', 'discuss', 'edit', 'execute'],
+              finalActor.id,
+            ),
             assertCurrent,
           );
         return {
@@ -142,7 +174,8 @@ export function createProjectRoomAccess(
       } catch (error) {
         if (
           error instanceof ProjectMembershipRefusal ||
-          error instanceof ProjectRoomRefusal
+          error instanceof ProjectRoomRefusal ||
+          error instanceof ProjectIdentityNotPreparedError
         )
           return { ok: false as const, error };
         throw error;
@@ -173,7 +206,10 @@ export function createProjectRoomAccess(
     const membership = deps.membership;
     if (!membership) throw new ProjectMembershipRefusal('forbidden');
     const actor = actorFor((await member.current()).principal);
-    if (expectedActorId && actor.id !== expectedActorId)
+    if (
+      (expectedActorId && actor.id !== expectedActorId) ||
+      !mayAct(request, actor.id, action)
+    )
       throw new ProjectMembershipRefusal('forbidden');
     const scope = await membership.requireProjectRead(slug, member);
     return membership.withProjectAction(
@@ -189,7 +225,7 @@ export function createProjectRoomAccess(
         return operation(
           scope,
           actorFor(live.principal),
-          caps(request, slug, admitted.member.actions),
+          caps(request, slug, admitted.member.actions, live.principal.id),
           assertCurrent,
         );
       },
@@ -203,7 +239,11 @@ export function createProjectRoomAccess(
     action: ProjectMemberAction,
   ): Promise<boolean> {
     try {
-      if (!current(request, scope.localProjectSlug, action)) return false;
+      if (
+        !mayAct(request, actorId, action) ||
+        !current(request, scope.localProjectSlug, action)
+      )
+        return false;
       const member = await deps.member(request);
       if (member)
         return deps.membership
@@ -257,7 +297,17 @@ export function createProjectRoomAccess(
     async current(request, scope, actorId, action) {
       // This device's own access ending is a clear no, whoever is silent.
       if (!deps.current(request)) return false;
+      // First the question to the sign-in service, since everything below
+      // reads its last answer: without one, whoever called asks again later.
       await deps.account?.refresh(request);
+      if (deps.account?.silent(request))
+        throw new ProjectAccessUnansweredError();
+      // Any other "cannot tell" is waited out. If it stays, it's no answer
+      // either; only a known change is a no.
+      if (deps.decided && !(await deps.decided(request))) {
+        if (deps.current(request)) throw new ProjectAccessUnansweredError();
+        return false;
+      }
       const allowed = await admitted(request, scope, actorId, action);
       if (!allowed && deps.account?.silent(request))
         throw new ProjectAccessUnansweredError();

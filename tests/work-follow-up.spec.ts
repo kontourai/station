@@ -64,11 +64,11 @@ test.beforeAll(async () => {
           );
           const ports: Record<string, string> = {
             ApiBaseContext:
-              'export const useHostRequestAuthorityScope=()=>window.scope',
+              'export const useHostRequestAuthorityScope=()=>window.scope; export const useApiBase=()=>({apiBase:window.scope.apiBase})',
             NavigationContext:
-              'export const useNavigationActions=()=>({}); export const useNavigation=()=>({navigate:(path,options)=>document.body.dataset.route=JSON.stringify([path,options])})',
+              'export const useNavigationActions=()=>({}); export const useNavigation=()=>({navigate:(path,options)=>document.body.dataset.route=JSON.stringify([path,options])}); export const useNavigationOptional=()=>null; export const isPlainLeftClick=()=>true',
             useSurfaceVisibilityFlags:
-              'export const useSurfaceVisibilityFlags=()=>new Set(["work-follow-up"])',
+              'const flags=new Set(["work-follow-up"]); export const useSurfaceVisibilityFlags=()=>flags; export const useSurfaceVisibility=()=>({flags,previewsLoading:false})',
             useOpenInRegion: 'export const useOpenPullRequestInRegion=()=>null',
           };
           builder.onResolve(
@@ -94,7 +94,7 @@ test.beforeAll(async () => {
 });
 for (const width of [390, 1440])
   for (const theme of ['dark', 'light']) {
-    test(`Work map at ${width} in ${theme} follows a feature into its room and saves a reminder`, async ({
+    test(`Follow-ups at ${width} in ${theme} follows a feature into its room and saves a reminder`, async ({
       page,
     }, testInfo) => {
       await page.setViewportSize({ width, height: 900 });
@@ -269,7 +269,7 @@ for (const width of [390, 1440])
         await page.addStyleTag({ content: `${css}main{padding:12px}` });
         await page.addScriptTag({ content: script });
         await page
-          .getByRole('button', { name: 'Work map', exact: true })
+          .getByRole('button', { name: 'Follow-ups', exact: true })
           .click();
       };
       await mount();

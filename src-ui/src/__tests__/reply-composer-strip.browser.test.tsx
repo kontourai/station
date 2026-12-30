@@ -259,7 +259,7 @@ for (const [width, viewport] of [...WIDTHS, ['320', SMALL_PHONE] as const]) {
     try {
       await settledAtTail(page);
       const shipped = await draft(page);
-      expect(shipped.placeholder).toMatch(/^Type a message/);
+      expect(shipped.placeholder).toMatch(/^Write a message/);
       // The words Station ships fit the field at this width.
       expect(shipped.placeholderWidth).toBeLessThanOrEqual(shipped.room);
       expect(shipped.overflows).toBe(false);

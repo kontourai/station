@@ -1,9 +1,8 @@
 import { currentDeviceNoun } from '@kontourai/station-connect/current-device';
+import { ENGINE_SIGN_IN_REQUIRED_CODE } from '@kontourai/station-contracts/provider';
 import {
   useEngineConnectionsQuery,
   useModelConnectionsQuery,
-  useReconnectACPConnectionMutation,
-  useTestAgentConnectionMutation,
 } from '@kontourai/station-sdk';
 import {
   useEngineAccountsQuery,
@@ -12,14 +11,19 @@ import {
 import { useId, useMemo } from 'react';
 import { AllowanceMeter } from '../../components/AllowanceMeter';
 import { Button } from '../../components/Button';
+import { asksForSignIn } from '../../components/engine-sign-in/account-sign-in-engine';
+import { EngineSignInButton } from '../../components/engine-sign-in/EngineSignInButton';
 import { InlineLink } from '../../components/InlineLink';
 import { BrandIcon } from '../../components/icons/BrandIcon';
+import { RefreshGlyph } from '../../components/icons/Glyph';
+import { LazyBoundary } from '../../components/LazyBoundary';
 import { PageGroup, PageGroupList } from '../../components/PageGroup';
 import { PageRow } from '../../components/PageRow';
 import { StatusChip } from '../../components/StatusChip';
 import {
   Empty,
   ErrorState,
+  LastingState,
   Skeleton,
   SkeletonList,
 } from '../../components/state';
@@ -28,6 +32,7 @@ import { Toggle } from '../../components/Toggle';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { useNavigation } from '../../contexts/NavigationContext';
 import {
+  type ACPConnectionInfo,
   useACPConnectionRegistry,
   useACPConnections,
   useUnregisteredACPConnections,
@@ -40,6 +45,7 @@ import { useNewChatDefaultEngineId } from '../../hooks/useNewChatDefaultEngineId
 import { useSetEngineEnabled } from '../../hooks/useSetEngineEnabled';
 import { useSystemStatus } from '../../hooks/useSystemStatus';
 import { allowancePercent } from '../../lib/accountAllowance';
+import { computerName } from '../../utils/computerName';
 import { connectionEngineId } from '../../utils/execution';
 import { joinNames } from '../../utils/joinNames';
 import { describeStationFailure } from '../../utils/stationFailure';
@@ -51,6 +57,7 @@ import {
   subscriptionName,
 } from '../providers/provider-rows';
 import { everyAddedEngineOff } from './added-engines';
+import { CHECK_SENDS, REPAIR_LABEL } from './engine-repair';
 import {
   buildEngineRows,
   ENGINE_GROUP_ORDER,
@@ -61,6 +68,7 @@ import {
   type RunsThrough,
   rowsInGroup,
 } from './engine-rows';
+import { useEngineRepair } from './useEngineRepair';
 import '../customize/customize.css';
 import './EnginesPage.css';
 
@@ -101,6 +109,9 @@ const GROUP_WORDS: Record<
     description: 'Not added yet',
   },
 };
+
+const loadStationTools = () =>
+  import('./StationTools').then((module) => ({ default: module.StationTools }));
 
 type ApiScope = NonNullable<ReturnType<typeof useHostRequestAuthorityScope>>;
 
@@ -218,6 +229,7 @@ function triedAt(iso: string | undefined): string | undefined {
 
 function EngineRow({
   row,
+  failure,
   isDefault,
   scope,
   addingId,
@@ -225,25 +237,25 @@ function EngineRow({
   policyLocked,
 }: {
   row: EngineRowModel;
+  failure?: ACPConnectionInfo['lastChatStartFailure'];
   isDefault: boolean;
   scope: ApiScope | undefined;
   addingId: string | null;
   onAdd: (row: EngineRowModel) => void;
   policyLocked: boolean;
 }) {
-  const reconnect = useReconnectACPConnectionMutation({ requestScope: scope });
-  const recheck = useTestAgentConnectionMutation({ requestScope: scope });
+  const repairing = useEngineRepair(scope);
   const { setEnabled, pendingId, error } = useSetEngineEnabled();
   const policyReasonId = useId();
+  const sendsId = useId();
   const policyReason = row.policy
     ? row.reason
     : policyLocked
       ? 'Managed by your organization.'
       : undefined;
   const found = row.group === 'found';
-  const pending = reconnect.isPending || recheck.isPending;
+  const { pending } = repairing;
   const tried = triedAt(row.lastTriedAt);
-  const retryFailed = reconnect.isError || recheck.isError;
   const facts =
     row.group === 'attention'
       ? [row.reason, tried ? `Last tried ${tried}.` : null]
@@ -253,6 +265,10 @@ function EngineRow({
         ? row.reason
         : engineFacts(row);
   const retry = row.attention?.retry;
+  const repair = retry === 'check' ? 'check' : 'connect';
+  const signIn = row.connection
+    ? asksForSignIn(row.connection)
+    : row.signInNeeded === true;
   return (
     <PageRow
       {...(found ? {} : { to: engineRoute(row.id) })}
@@ -304,7 +320,14 @@ function EngineRow({
           </Button>
         ) : (
           <span className="engines-page__fixes">
-            {row.attention?.fix && (
+            {signIn && (
+              <EngineSignInButton
+                size="sm"
+                engineId={row.id}
+                engineName={row.name}
+              />
+            )}
+            {!signIn && row.attention?.fix && (
               <InlineLink
                 to={row.attention.fix.to}
                 className="engines-page__why"
@@ -313,18 +336,17 @@ function EngineRow({
                 {row.attention.fix.label}
               </InlineLink>
             )}
-            {retry && (
+            {!signIn && retry && (
               <Button
                 size="sm"
                 disabled={pending || !scope}
-                aria-label={`Retry check, ${row.name}`}
-                onClick={() => {
-                  if (!scope?.isCurrent()) return;
-                  if (retry === 'acp') reconnect.mutate(row.id);
-                  else if (row.connection) recheck.mutate(row.connection.id);
-                }}
+                aria-label={`${REPAIR_LABEL[repair]}, ${row.name}`}
+                aria-describedby={repair === 'check' ? sendsId : undefined}
+                onClick={() =>
+                  repairing.run(repair, { id: row.id, acp: retry === 'acp' })
+                }
               >
-                {pending ? 'Checking…' : 'Retry check'}
+                <RefreshGlyph /> {pending ? 'Checking…' : REPAIR_LABEL[repair]}
               </Button>
             )}
             {row.group === 'attention' && (
@@ -354,9 +376,28 @@ function EngineRow({
         )
       }
     >
+      {failure && (
+        <LastingState>
+          <div className="engines-page__launch">
+            Last chat start failed{' '}
+            <time dateTime={failure.at}>{triedAt(failure.at)}</time>
+            {failure.detail && (
+              <details>
+                <summary>Details</summary>
+                {failure.detail}
+              </details>
+            )}
+          </div>
+        </LastingState>
+      )}
       {row.runsThrough && row.group !== 'attention' && (
         <p className="page-row__facts">
           <RunsThroughFacts row={row} through={row.runsThrough} scope={scope} />
+        </p>
+      )}
+      {!signIn && retry === 'check' && (
+        <p id={sendsId} className="page-row__facts">
+          {CHECK_SENDS}
         </p>
       )}
       {policyLocked && !row.policy && policyReason && (
@@ -369,20 +410,13 @@ function EngineRow({
           {describeStationFailure(error.cause).body}
         </p>
       )}
-      {retryFailed && (
+      {repairing.failed && (
         <p className="page-row__facts">Station couldn't run the check.</p>
       )}
     </PageRow>
   );
 }
 
-/**
- * Engines: what Station can run, grouped by what can run now. An engine is in
- * "What can run now" only once Station checked it (a verified sign-in, or a
- * passed provider check for its own engine), so READY no longer means only that
- * a program was found. Engines Station found on the computer sit last, one
- * click from Add.
- */
 export function EnginesPage() {
   const { navigate } = useNavigation();
   const scope = useHostRequestAuthorityScope();
@@ -394,7 +428,7 @@ export function EnginesPage() {
   const { data: unregistered = [] } = useUnregisteredACPConnections();
   const managedStateFor = useManagedEngineStateFor();
   const defaultEngineId = useNewChatDefaultEngineId();
-  const hostName = useDevicePresentation()?.hostName;
+  const hostName = computerName(useDevicePresentation());
   const { add, addingId, addError } = useAddFoundEngine(hostName, () => {
     void connections.refetch();
     void status.refetch();
@@ -409,6 +443,8 @@ export function EnginesPage() {
           id: connection.id,
           name: connection.name,
           slow: connection.status === 'slow',
+          signInNeeded:
+            connection.lastError?.code === ENGINE_SIGN_IN_REQUIRED_CODE,
           enabled: connection.enabled,
           ...(connection.registryId
             ? { registryId: connection.registryId }
@@ -460,6 +496,33 @@ export function EnginesPage() {
         />
       </div>
     );
+  // Always last: what stands beside the engines never comes before them.
+  const tools = scope ? (
+    <LazyBoundary
+      key={`${scope.apiBase}:${scope.authorityKey}`}
+      load={loadStationTools}
+      componentProps={{
+        scope,
+        stationName: hostName ?? currentDeviceNoun().stationComputer,
+      }}
+      surface={{ id: 'station-tools', label: 'the tools on this Station' }}
+      pending={null}
+    />
+  ) : null;
+
+  const everyOff = everyAddedEngineOff(
+    connections.data ?? [],
+    (connection) => managedStateFor(connection)?.disallowed === true,
+  );
+  const { sentence, providerLink } = nothingCanStartWords({
+    everyEngineOff: everyOff,
+    providersAdded: (providers.data?.length ?? 0) > 0,
+  });
+  const providerAction = providers.data && (
+    <InlineLink className="engines-page__why" to={providerLink.to}>
+      {providerLink.label}
+    </InlineLink>
+  );
   if (rows.length === 0)
     return (
       <div className="engines-page">
@@ -467,14 +530,12 @@ export function EnginesPage() {
           variant="compact"
           label="Add an engine to get started"
           description="Engines Station finds or you add show here."
+          action={providerAction}
         />
+        {tools}
       </div>
     );
 
-  const everyOff = everyAddedEngineOff(
-    connections.data ?? [],
-    (connection) => managedStateFor(connection)?.disallowed === true,
-  );
   return (
     <div className="engines-page">
       {ENGINE_GROUP_ORDER.map((group) => {
@@ -484,14 +545,19 @@ export function EnginesPage() {
         if (inGroup.length === 0 && group !== 'running') return null;
         const words = GROUP_WORDS[group];
         const description =
-          group === 'off' && inGroup.some((row) => row.policy)
-            ? offWordsWithPolicy()
-            : words.description;
+          group === 'running' &&
+          inGroup.some((row) => row.status.tone !== 'positive')
+            ? undefined
+            : group === 'off' && inGroup.some((row) => row.policy)
+              ? offWordsWithPolicy()
+              : words.description;
         return (
           <div key={group} className="engines-page__group">
             <PageGroup
               label={words.label}
-              description={description || undefined}
+              description={
+                inGroup.length ? description || undefined : undefined
+              }
             >
               {inGroup.length === 0 ? (
                 <Empty
@@ -499,12 +565,8 @@ export function EnginesPage() {
                   label={
                     everyOff ? 'Every engine is off' : 'Nothing can run yet'
                   }
-                  description={
-                    nothingCanStartWords({
-                      everyEngineOff: everyOff,
-                      providersAdded: (providers.data?.length ?? 0) > 0,
-                    }).sentence
-                  }
+                  description={sentence}
+                  action={providerAction}
                 />
               ) : (
                 <PageGroupList>
@@ -512,6 +574,10 @@ export function EnginesPage() {
                     <EngineRow
                       key={`${row.group}:${row.id}`}
                       row={row}
+                      failure={
+                        acp.find((item) => item.id === row.id)
+                          ?.lastChatStartFailure
+                      }
                       isDefault={row.id === defaultEngineId}
                       scope={scope}
                       addingId={addingId}
@@ -532,6 +598,7 @@ export function EnginesPage() {
         );
       })}
       {addError && <ErrorState variant="compact" title={addError} />}
+      {tools}
     </div>
   );
 }

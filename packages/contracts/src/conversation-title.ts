@@ -158,3 +158,6 @@ export function stationPromptName(
     ? `${task} \u00b7 review comments`
     : automationRunPromptName(text);
 }
+
+/** What a chat is called while nothing names it: in every list, alert and card. */
+export const UNTITLED_CHAT_TITLE = 'New chat';

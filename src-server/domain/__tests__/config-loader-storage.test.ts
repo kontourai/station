@@ -1,6 +1,7 @@
 // @vitest-environment node
 
 import {
+  cpSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
@@ -99,6 +100,97 @@ describe('bundled tool server publication', () => {
       expect(existsSync(safe)).toBe(false);
     },
   );
+
+  describe('what is turned off after an update', () => {
+    const tools = (...names: string[]) => ({ disabledTools: names });
+    /** Shipped first, the person's own change, and shipped with the update. */
+    const cases: [
+      string,
+      Partial<ToolDef>,
+      Partial<ToolDef>,
+      Partial<ToolDef>,
+      { known: Partial<ToolDef>; unknown: Partial<ToolDef> },
+    ][] = [
+      [
+        'turned off by the person',
+        {},
+        { enabled: false },
+        { enabled: true },
+        { known: { enabled: false }, unknown: { enabled: false } },
+      ],
+      [
+        'turned on by the person',
+        { enabled: false },
+        { enabled: true },
+        { enabled: false },
+        { known: { enabled: true }, unknown: { enabled: false } },
+      ],
+      [
+        'pulled back by the author',
+        { enabled: true },
+        {},
+        { enabled: false },
+        { known: { enabled: false }, unknown: { enabled: false } },
+      ],
+      [
+        'turned on by the author',
+        { enabled: false },
+        {},
+        { enabled: true },
+        { known: { enabled: true }, unknown: { enabled: false } },
+      ],
+      [
+        // The person turned "a" on again and "b" off; the author pulls "c" back.
+        'single tools',
+        tools('a', 'same'),
+        tools('b', 'same'),
+        tools('a', 'c'),
+        { known: tools('b', 'c'), unknown: tools('a', 'b', 'c', 'same') },
+      ],
+    ];
+    test.each(
+      cases.flatMap(([name, first, person, next, expected]) =>
+        (['known', 'unknown'] as const).map(
+          (before) =>
+            [name, before, first, person, next, expected[before]] as const,
+        ),
+      ),
+    )(
+      '%s, what was installed being %s',
+      async (_name, before, first, person, next, expected) => {
+        const path = bundle('server', ['1'], first);
+        const stored = () => JSON.parse(readFileSync(path, 'utf8')) as ToolDef;
+        await publish();
+        if (Object.keys(person).length)
+          await saveIntegrationConfig(home, 'server', {
+            ...stored(),
+            ...person,
+          });
+        const previous = join(home, 'previous');
+        cpSync(source, previous, { recursive: true });
+        bundle('server', ['2'], next);
+        await publishPluginIntegrations({
+          projectHomeDir: home,
+          pluginName: 'fixture-bundle',
+          stage: (staging) => copyPluginIntegrations(source, staging),
+          stagePrevious: (staging) => {
+            if (before === 'unknown') throw new Error('damaged');
+            return copyPluginIntegrations(previous, staging);
+          },
+        });
+        const { args, enabled, disabledTools } = stored();
+        expect({
+          args,
+          on: enabled !== false,
+          disabledTools: [...(disabledTools ?? [])].sort(),
+        }).toEqual({
+          args: ['2'],
+          on: expected.enabled !== false,
+          disabledTools: expected.disabledTools ?? [],
+        });
+      },
+    );
+  });
 
   test('publication refuses an invalid update and preserves the previous definition bytes', async () => {
     const path = bundle('fixture-server', ['--mode', 'read-only']);

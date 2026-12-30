@@ -6,11 +6,19 @@ import type {
   NeedsInputAttentionItem,
 } from '@kontourai/station-contracts/attention';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react';
 import { assert, beforeEach, expect, test, vi } from 'vitest';
 import { PreviewProvider } from '../../../contexts/PreviewContext';
+import { publishStationReachability } from '../../../hooks/useOwnFailure';
 import { mountedDecisionSurfaces } from '../../../lib/custom-appearance/decision-surfaces';
 import { NeedsInputReply } from '../NeedsInputReply';
+import { STILL_MS } from '../still-before-allow';
 
 const api = vi.hoisted(() => ({ context: vi.fn(), send: vi.fn() }));
 vi.mock('@kontourai/station-sdk/input-reply', () => ({
@@ -99,6 +107,74 @@ test('an inline reply composer can grow inside an attention card', () => {
   } finally {
     style.remove();
   }
+});
+
+test('an answer can go on being written while the Station is away, and is sent only once it was asked again', async () => {
+  mount();
+  const box = () => screen.getByRole('textbox') as HTMLTextAreaElement;
+  const send = () =>
+    screen.getByRole('button', { name: 'Send answer' }) as HTMLButtonElement;
+  await waitFor(() => expect(box().disabled).toBe(false));
+  const first = box();
+  fireEvent.change(first, { target: { value: 'The archive' } });
+  await waitFor(() => expect(send().disabled).toBe(false));
+  try {
+    act(() => publishStationReachability(false, undefined, true));
+    expect(send().disabled).toBe(true);
+    expect(first.disabled).toBe(false);
+    fireEvent.change(first, { target: { value: 'The archive bucket' } });
+
+    let answer!: (value: unknown) => void;
+    api.context.mockReturnValueOnce(
+      new Promise((resolve) => {
+        answer = resolve;
+      }),
+    );
+    act(() => publishStationReachability(true));
+    await waitFor(() => expect(api.context).toHaveBeenCalledTimes(2));
+    // Being asked again: the same box, still open, and still nothing to send.
+    expect(box()).toBe(first);
+    expect(first.disabled).toBe(false);
+    expect(send().disabled).toBe(true);
+    await act(async () =>
+      answer({
+        state: 'open',
+        reference,
+        agentId: 'reviewer',
+        conversationId: 'conversation',
+        engineId: 'claude',
+        capabilities: [],
+      }),
+    );
+    await waitFor(() => expect(send().disabled).toBe(false));
+    expect(first.value).toBe('The archive bucket');
+    expect(api.send).not.toHaveBeenCalled();
+    // Its button has only just come back.
+    fireEvent.click(send());
+    expect(api.send).not.toHaveBeenCalled();
+    await new Promise((resolve) => setTimeout(resolve, STILL_MS + 20));
+    api.send.mockResolvedValueOnce({});
+    fireEvent.click(send());
+    await waitFor(() => expect(api.send).toHaveBeenCalledOnce());
+    expect(api.send.mock.calls[0]?.[1]).toMatchObject({
+      message: 'The archive bucket',
+    });
+  } finally {
+    act(() => publishStationReachability(true));
+  }
+});
+
+test('a question opened after an outage loads as always, and is answered at once', async () => {
+  act(() => publishStationReachability(false, undefined, true));
+  act(() => publishStationReachability(true));
+  mount();
+  expect(screen.queryByText('Answer when Station is back')).toBeNull();
+  const draft = screen.getByRole('textbox');
+  await waitFor(() => expect(draft.hasAttribute('disabled')).toBe(false));
+  fireEvent.change(draft, { target: { value: 'Use staging' } });
+  api.send.mockResolvedValueOnce({});
+  fireEvent.click(screen.getByRole('button', { name: 'Send answer' }));
+  await waitFor(() => expect(api.send).toHaveBeenCalledOnce());
 });
 
 test('real shared composer locks an uncertain draft and retries the identical bound answer', async () => {

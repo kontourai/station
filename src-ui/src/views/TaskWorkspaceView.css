@@ -229,6 +229,10 @@
   padding: 1rem;
 }
 
+.task-room-panel > .task-workspace__section + .task-workspace__section {
+  margin-block-start: var(--k-space-4);
+}
+
 .task-workspace__section-heading {
   display: flex;
   align-items: flex-start;
@@ -382,14 +386,13 @@
 }
 
 .task-workspace__answer-reference > span:first-child {
+  overflow-wrap: anywhere;
   font-weight: 650;
 }
 
-.task-workspace__answer-reference > span:last-child {
-  overflow-wrap: anywhere;
-  /* Identity remains compact, but must meet AA on both row backgrounds. */
+.task-workspace__answer-reference > span:nth-child(2) {
+  /* Must meet AA on both row backgrounds. */
   color: var(--text-primary);
-  font-family: var(--font-mono);
   font-size: var(--k-text-sm);
 }
 
@@ -735,19 +738,6 @@
   background: var(--bg-primary);
 }
 
-/* The delete confirmation is a portaled alert dialog, so it is an overlay: the
-   shared overlay surface, line, radius and shadow. Its geometry stays the
-   card's. It has no danger border of its own any more: the destructive
-   action is the confirming button. */
-.task-outputs__confirmation {
-  margin: 0.85rem 0 0;
-  padding: 0.8rem;
-  border: 1px solid var(--st-line);
-  border-radius: var(--st-radius-card);
-  background: var(--st-overlay);
-  box-shadow: var(--st-elev-2);
-}
-
 .task-outputs__feedback--success {
   border-color: var(--success-border);
 }
@@ -762,9 +752,7 @@
 
 .task-outputs__query-error p,
 .task-outputs__download-only p,
-.task-outputs__preview p,
-.task-outputs__confirmation p,
-.task-outputs__confirmation h4 {
+.task-outputs__preview p {
   margin: 0 0 0.65rem;
 }
 
@@ -777,6 +765,10 @@
 }
 
 .task-outputs__item {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  column-gap: var(--k-space-3);
   min-width: 0;
   padding: 0.8rem;
   border: 1px solid var(--border-primary);
@@ -784,44 +776,70 @@
   background: var(--bg-primary);
 }
 
-.task-outputs__summary {
-  display: grid;
-  grid-template-columns: minmax(10rem, 1.5fr) repeat(2, minmax(0, auto));
-  gap: 0.35rem 0.75rem;
-  min-width: 0;
+/* The name with its actions at the right; everything else runs below both. */
+.task-outputs__item > :not(.task-outputs__summary, .task-outputs__actions) {
+  grid-column: 1 / -1;
 }
 
-.task-outputs__summary strong,
-.task-outputs__summary span,
-.task-outputs__summary time {
+.task-outputs__summary {
+  display: grid;
+  gap: calc(var(--k-space-1) / 2);
   min-width: 0;
   overflow-wrap: anywhere;
 }
 
 .task-outputs__summary strong {
   color: var(--text-primary);
+  font-size: var(--k-text-sm);
 }
 
 .task-outputs__summary span,
-.task-outputs__summary time {
-  color: var(--text-muted);
-  font-family: var(--font-mono);
-  font-size: var(--k-text-sm);
-  line-height: 1.4;
+.task-outputs__facts {
+  color: var(--k-text-muted);
+  font-size: var(--st-meta);
 }
 
-.task-outputs__summary span:nth-of-type(3),
-.task-outputs__summary span:nth-of-type(4),
-.task-outputs__summary time {
-  grid-column: 1 / -1;
+.task-outputs__facts > summary {
+  position: relative;
+  inline-size: fit-content;
+  padding-block: var(--k-space-1);
+  cursor: pointer;
 }
 
-.task-outputs__actions,
-.task-outputs__confirmation-actions {
+.task-outputs__facts > dl {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: var(--k-space-1) var(--k-space-3);
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.task-outputs__facts dd {
+  margin: 0;
+}
+
+/* What can be done with it, beside each other; a review's form and its notice
+   take the row below. */
+.task-outputs__handle {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.5rem;
-  margin-top: 0.7rem;
+  gap: var(--k-space-2);
+}
+
+.task-outputs__review {
+  display: contents;
+}
+
+.task-outputs__review > :not(.button) {
+  flex-basis: 100%;
+}
+
+/* Within a row these are parts of it, not boxes in a box. */
+.task-outputs__item > .task-outputs__preview,
+.task-outputs__item > .task-outputs__download-only {
+  padding: 0;
+  border: 0;
+  background: none;
 }
 
 .task-outputs__preview pre {
@@ -836,15 +854,10 @@
   line-height: 1.5;
 }
 
-.task-outputs__confirmation label {
-  display: grid;
-  gap: 0.35rem;
-  color: var(--text-muted);
-  font-size: var(--st-meta);
-}
-
-.task-outputs__confirmation input {
-  width: min(100%, 28rem);
+/* The instruction and a wrapped refusal share the space below the input. */
+.task-outputs__confirmation {
+  min-block-size: 4lh;
+  margin-top: var(--k-space-4);
 }
 
 /* The Task room and its workspace on a phone: the one mobile breakpoint
@@ -853,6 +866,7 @@
 @media (max-width: 768px), (max-height: 540px) and (pointer: coarse) {
   .task-room-message-actions > .button,
   .task-room-running__actions .button,
+  .task-outputs__item .button,
   .task-room-expand {
     min-height: calc(var(--k-space-6) + var(--k-space-3));
   }
@@ -864,7 +878,14 @@
     width: 100%;
   }
   .page__actions .task-room-avatars {
-    margin-inline: 0 auto;
+    margin-inline: 0;
+  }
+  /* The title says more than the mark every Task has. */
+  .page__header .task-room-title .customize-detail-title__tile {
+    display: none;
+  }
+  .page__header .task-room-title {
+    text-wrap: balance;
   }
   .task-room-tabs.page__tabs {
     gap: 0;
@@ -945,21 +966,6 @@
   .task-workspace__content-actions .button {
     width: 100%;
   }
-
-  .task-outputs__summary {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .task-outputs__summary span:nth-of-type(3),
-  .task-outputs__summary span:nth-of-type(4),
-  .task-outputs__summary time {
-    grid-column: auto;
-  }
-
-  .task-outputs__actions .button,
-  .task-outputs__confirmation-actions .button {
-    flex: 1 1 8rem;
-  }
 }
 
 .task-outputs__review-fields {
@@ -998,11 +1004,6 @@
 .task-outputs__review-fields textarea:focus-visible {
   outline: var(--k-border-thick) solid var(--k-focus);
   outline-offset: var(--k-space-1);
-}
-
-.task-outputs__feedback .button {
-  min-height: calc(var(--k-space-6) + var(--k-space-3));
-  white-space: normal;
 }
 
 /* #4003: in the Brief tab, the linked item heads the Task document and the
@@ -1219,6 +1220,35 @@
   outline-offset: 2px;
 }
 
+/* High enough for two lines, so the notice covers nothing below it. */
+.task-memory__told {
+  min-block-size: 3rem;
+  margin-block-start: var(--k-space-2);
+}
+
+/* One line: the answer gives way, never who gave it. All of the answer is
+   under "Answered and retired". */
+.task-memory__said {
+  display: flex;
+  gap: var(--k-space-2);
+}
+
+.task-memory__said > :first-child {
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.task-memory__said > :last-child {
+  flex: none;
+}
+
+/* The one thing to do at an open question. */
+.task-memory__ask {
+  margin-block-start: var(--k-space-2);
+}
+
 .task-memory__note,
 .task-memory__hint {
   margin: 0;
@@ -1351,6 +1381,13 @@
   overflow-wrap: anywhere;
   min-height: 44px;
   padding: 0;
+}
+.task-room-title .customize-detail-title {
+  /* A long title wraps beside its icon, not below it. */
+  flex-wrap: nowrap;
+}
+.task-room-title .customize-detail-title__tile {
+  flex: none;
 }
 .task-room-title-edit {
   display: inline-flex;
@@ -1487,11 +1524,6 @@
 .task-room-rail-content {
   font-size: var(--k-text-sm);
   overflow-wrap: anywhere;
-}
-.task-room-rail-content__body > section > h3 {
-  font-size: var(--k-text-sm);
-  color: var(--k-text-faint);
-  margin: 0 0 var(--k-space-2);
 }
 .task-room-rail-content p {
   margin: 0;
@@ -1831,7 +1863,7 @@
   overflow-x: auto;
 }
 
-.task-room-rail-content__body :is(h1, h2, h3, h4, h5, h6) {
+.task-room-goal :is(h1, h2, h3, h4, h5, h6) {
   font-size: inherit;
   font-weight: 600;
   margin: 0;
@@ -1904,13 +1936,6 @@
   min-height: 0;
   padding: 0;
 }
-.task-room-rail-content .empty {
-  padding: 0;
-  border: 0;
-  background: transparent;
-  text-align: start;
-}
-
 .task-room-message-actions > .button,
 .task-room-running > .button,
 .task-room-expand {
@@ -2062,6 +2087,15 @@
 .task-room-running__line strong {
   color: var(--k-text);
 }
+.task-room-running__needs {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--k-space-1);
+  color: var(--k-text);
+}
+.task-room-running__needs .live-status-glyph {
+  color: var(--st-accent);
+}
 .task-room-running__text {
   display: flex;
   flex-direction: column;
@@ -2125,13 +2159,14 @@
   white-space: pre-wrap;
 }
 
-.task-room-header-controls,
-.task-room-attention {
+.task-room-header-controls {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
   gap: var(--k-space-2);
   min-width: 0;
+  /* Their notices lie over the page instead of moving it. */
+  position: relative;
 }
 
 .page__header:has(.task-room-header-controls[data-phone]) {
@@ -2141,7 +2176,6 @@
 
 .task-room-header-controls[data-phone] {
   flex: 1;
-  position: relative;
 }
 
 .task-room-header-controls[data-phone]
@@ -2152,8 +2186,12 @@
   min-height: 44px;
 }
 
+/* As wide as its words. The rest stands at the other end, so nothing there
+   moves when the words change. */
 .task-room-header-controls[data-phone] .task-room-status {
-  flex: 1;
+  flex: 0 1 auto;
+  min-width: 0;
+  margin-inline-end: auto;
 }
 
 .task-room-header-controls[data-phone] .task-room-status-pill,
@@ -2178,21 +2216,68 @@
   content: "";
 }
 
-.task-room-status[data-status-group="in_progress"]
+.task-room-status:is([data-now="active"], [data-now="positive"])
   .task-room-status-pill::before {
   background: var(--k-active);
 }
 
-.task-room-status[data-status-group="blocked"] .task-room-status-pill::before {
+.task-room-status[data-now="caution"] .task-room-status-pill::before {
   background: var(--k-caution);
 }
 
-.task-room-attention {
-  padding: var(--k-space-2) var(--k-space-3);
+/* What needs the person: the chat lists' "!" in the accent colour. */
+.task-room-status:is([data-status-group="blocked"], [data-now="attention"])
+  .task-room-status-pill::before {
+  width: auto;
+  height: auto;
+  border-radius: 0;
+  background: none;
+  color: var(--st-accent);
+  font-weight: var(--st-w-strong);
+  content: "!";
+}
+
+.task-room-status[data-now="broken"] .task-room-status-pill::before {
+  background: var(--k-negative);
+}
+
+.task-room-status-now {
+  min-width: 0;
+  text-align: start;
+}
+
+/* From the left, so nothing jumps when the second line arrives. */
+.task-room-header-controls[data-phone] .task-room-status-pill {
+  justify-content: flex-start;
+  padding-inline: var(--k-space-2);
+}
+.task-room-header-controls[data-phone] .task-room-status-now {
+  display: grid;
+  flex: 1;
+  line-height: var(--k-leading-tight);
+}
+
+.task-room-header-controls[data-phone] .task-room-status-now > :last-child {
+  font-size: var(--st-meta);
+  overflow: hidden;
+  color: var(--k-text-muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Small, below the controls' end. It has no action, so presses go through. */
+.task-room-header-controls > .task-room-stream-notice {
+  --attached-notice-line: 0px;
+  inset-inline: auto 0;
+}
+.task-room-header-controls
+  > .task-room-stream-notice
+  > .attached-notice__strip {
+  pointer-events: none;
 }
 
 .task-room-header-notices {
-  padding-inline: var(--k-space-3);
+  padding-inline: var(--k-space-4);
 }
 
 .task-room-header-notices:empty {
@@ -2223,20 +2308,6 @@
   font-size: var(--k-text-sm);
 }
 
-.task-overview {
-  width: min(100%, 760px);
-  margin-inline: 0;
-}
-
-.task-overview > .page-columns__main {
-  gap: var(--k-space-4);
-}
-
-.task-room-rail-content__body {
-  display: grid;
-  gap: var(--k-space-4);
-}
-
 .task-room-rail-content [data-phone] .task-room-checklist label {
   min-height: 44px;
   align-items: center;
@@ -2244,25 +2315,6 @@
 
 .task-room-checklist label {
   display: flex;
-  align-items: baseline;
+  align-items: flex-start;
   gap: var(--k-space-2);
-}
-
-.task-activity-list {
-  display: grid;
-  gap: var(--k-space-2);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.task-activity-list > li {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  align-items: baseline;
-  gap: var(--k-space-2);
-}
-
-.task-activity-list time {
-  color: var(--k-text-muted);
 }

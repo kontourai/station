@@ -84,14 +84,14 @@ export function FoundEngines({
   found,
   onAddProject,
   onConnectElse,
-  onSetUpEngine,
+  installedHere,
   nothingInstalled,
 }: {
   found: ReturnType<typeof useFoundEngines>;
   onAddProject: () => void;
   onConnectElse: () => void;
-  /** Open the engine page's Add flow for a built-in engine Station found but has not added. */
-  onSetUpEngine: (connectionId: string) => void;
+  /** The engine this page just installed: Station adds it by itself. */
+  installedHere?: string;
   /**
    * Nothing is installed and the engine cards above ask for a choice: the links
    * are the two ways out of that choice, not the usual three.
@@ -134,7 +134,7 @@ export function FoundEngines({
               />
             </div>
           }
-          componentProps={{ found, onSetUpEngine }}
+          componentProps={{ found, installedHere }}
         />
       ) : null}
       {nothingInstalled?.failed && !nothingInstalled.checking ? (

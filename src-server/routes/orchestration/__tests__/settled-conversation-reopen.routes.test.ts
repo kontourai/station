@@ -87,7 +87,10 @@ function harness(
     dispatchWithReceipt,
     hasReadableSession: async () => true,
     canUserReadSession: () => true,
+    ownerWritesInSomebodyElses: () => false,
+    canUserEndSession: () => true,
     canUserMutateSession: () => true,
+    currentConversationSessionId: (id: string) => id,
   };
   const app = new Hono();
   app.use('*', async (c, next) => {

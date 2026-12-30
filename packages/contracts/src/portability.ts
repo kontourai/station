@@ -78,6 +78,8 @@ export interface PortabilityImportLedgerEntry {
 }
 
 export type AppConfigGuidanceKeys =
-  'systemPrompt' | 'templateVariables' | 'approvalGuardian';
+  | 'systemPrompt'
+  | 'templateVariables'
+  | 'approvalGuardian';
 
 export type ExportableAppConfig = Pick<AppConfig, AppConfigGuidanceKeys>;

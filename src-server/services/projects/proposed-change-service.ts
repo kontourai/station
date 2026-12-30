@@ -485,22 +485,11 @@ export class ProposedChangeService {
     return this.decide(id, 'rejected', input);
   }
 
-  async bulkApprove(
-    input: ProposedChangeBulkDecisionInput,
-  ): Promise<ProposedChange[]> {
-    return this.bulkDecide('approved', input);
-  }
-
+  /** Several at once only to reject: a change is approved after it was read. */
   async bulkReject(
     input: ProposedChangeBulkDecisionInput,
   ): Promise<ProposedChange[]> {
-    return this.bulkDecide('rejected', input);
-  }
-
-  private async bulkDecide(
-    decision: ProposedChangeDecisionStatus,
-    input: ProposedChangeBulkDecisionInput,
-  ): Promise<ProposedChange[]> {
+    const decision = 'rejected';
     const bulkDecisionId = randomUUID();
     if (new Set(input.ids).size !== input.ids.length) {
       throw new ProposedChangeValidationError(['ids must be unique']);
@@ -633,6 +622,30 @@ export class ProposedChangeService {
         change.status === 'pending' &&
         (!projectId || change.projectId === projectId),
     ).length;
+  }
+
+  /**
+   * Drops the changes these Sessions proposed, with the text they hold, and
+   * the file's earlier version. A change is only ever replaced by one of its
+   * own Session, so none that stays points at one that goes. Safe to repeat.
+   */
+  async forget(sessionIds: readonly string[]): Promise<void> {
+    await this.mutate((data) => {
+      const changes = data.changes.filter(
+        ({ sessionId }) => !sessionIds.includes(sessionId),
+      );
+      return {
+        result: undefined,
+        ...(changes.length < data.changes.length ? { next: { changes } } : {}),
+      };
+    });
+    const release = await this.acquireMutationLock(`${this.filePath}.mutation`);
+    try {
+      this.store.forgetPrevious();
+    } finally {
+      await release();
+    }
+    this.recordQueueDepth();
   }
 
   private read(): ProposedChangeStoreData {

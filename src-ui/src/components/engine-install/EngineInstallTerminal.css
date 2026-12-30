@@ -10,6 +10,21 @@
   margin: 0;
 }
 
+/* The state first and Stop beside it, on a phone too: `ActionRow` would put the
+   state under its button there. */
+.engine-install-running {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--k-space-2);
+}
+
+/* The row that says it runs stands apart from what it prints; in a dialog the
+   column's own gap does. */
+:not(.engine-install--dialog) > .engine-install-running {
+  margin-block-end: var(--k-space-3);
+}
+
 /* The folded heading is the same label as the failure caption: same size,
    same colour. Both classes, so it outranks `.disclosure-toggle`'s own
    `font: inherit` whichever stylesheet loads first. */

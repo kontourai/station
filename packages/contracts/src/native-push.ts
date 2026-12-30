@@ -64,17 +64,19 @@ export interface NativePushIosRegistrationRequest {
   /**
    * ActivityKit push-to-start token, lowercase hex, 64..200 characters. The
    * Station never asks for a per-activity token: every update and end goes
-   * to the registration's broadcast channel.
+   * to the registration's broadcast channel. Absent where the phone shows no
+   * Live Activities (switched off, or below iOS 18); then `alertToken` must be
+   * there, and the phone gets alerts without a card.
    */
-  token: string;
+  token?: string;
   packageName: NativePushIosBundle;
   platform: 'ios';
   /** Which APNs the token belongs to (a debug build is `sandbox`). */
   apnsEnvironment: 'production' | 'sandbox';
   /**
    * The app's regular APNs device token (lowercase hex, 64..200
-   * characters), for notification alerts (#2589). Optional: a phone that
-   * sends none gets Live Activities only, and a registration without one is
+   * characters), for notification alerts (#2589). Without it a phone gets
+   * Live Activities only, which then alert themselves; a registration without one is
    * stored exactly as before. It is replaced (or dropped) by every
    * registration, like `token`.
    */
@@ -82,7 +84,8 @@ export interface NativePushIosRegistrationRequest {
 }
 
 export type NativePushRegistrationRequest =
-  NativePushAndroidRegistrationRequest | NativePushIosRegistrationRequest;
+  | NativePushAndroidRegistrationRequest
+  | NativePushIosRegistrationRequest;
 
 export interface NativePushRegistrationResponse {
   /**

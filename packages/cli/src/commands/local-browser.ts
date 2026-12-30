@@ -151,6 +151,8 @@ async function readBrowserTarget(
 export async function runOpenCommand(
   args: string[],
   dependencies: {
+    /** Before anything in the data folder is used. */
+    askAbout?: (home: string) => void;
     readRegistry?: typeof readInstanceRegistry;
     isLive?: typeof entryOwnedByLiveProcess;
     mintToken?: typeof mintLocalBrowserToken;
@@ -184,6 +186,7 @@ export async function runOpenCommand(
   const home = admitStationRuntimeHome(
     typeof parsed.flags.home === 'string' ? parsed.flags.home : PROJECT_HOME,
   );
+  dependencies.askAbout?.(home);
   const registry = (dependencies.readRegistry ?? readInstanceRegistry)(home);
   const matches = Object.entries(registry.instances).filter(
     ([id, entry]) =>

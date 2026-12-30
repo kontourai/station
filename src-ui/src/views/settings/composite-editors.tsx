@@ -11,19 +11,28 @@
  * runtime throw (an unclassified composite silently renders nothing).
  *
  * `ApprovalGuardianEditor` (low-traffic — most Stations never touch
- * approval guardian settings) is lazy-loaded via `React.lazy`;
+ * approval guardian settings) is loaded late via `latePart`;
  * `BuiltinEngineRow` internally lazy-loads its own `EnginePicker` modal
  * on demand instead.
  */
-import { type ComponentType, lazy } from 'react';
+
+import { type ComponentType } from 'react';
+import { inItsPlace, latePart } from '../../components/LazyBoundary';
+import { SkeletonBlock } from '../../components/state';
 import { BuiltinEngineRow } from './BuiltinEngineRow';
 import { DistributionProfileField } from './DistributionProfileField';
 import type { RegistryRowComponentProps } from './registry-row-types';
+import { TelemetryKeyRow } from './TelemetryKeyRow';
 
-const LazyApprovalGuardianEditor = lazy(() =>
-  import('./ApprovalGuardianEditor').then((m) => ({
-    default: m.ApprovalGuardianEditor,
-  })),
+const LazyApprovalGuardianEditor = latePart(
+  () =>
+    import('./ApprovalGuardianEditor').then((m) => ({
+      default: m.ApprovalGuardianEditor,
+    })),
+  inItsPlace(
+    'the approval guardian',
+    <SkeletonBlock label="Loading the approval guardian" />,
+  ),
 );
 
 /**
@@ -43,9 +52,8 @@ export const COMPOSITE_EDITORS: Readonly<
  * - `agentConnections`: per-agent connection override dictionary — belongs
  *   with the entity it configures (docs/design/settings-architecture.md's
  * "Entity" scope rule), not the global Station scope section.
- * - `telemetryTier`: StationConfigSection renders TelemetryTierSettings with
- *   the live per-publisher disclosure state; a generic composite row lacks
- *   that effective DNT/disclosure context. Only the generic row is deferred.
+ * - `telemetryTier`: the Privacy pages draw one choice for each receiver, with
+ *   what is in force there; a generic composite row lacks that context.
  * - `templateVariables`: already has a working bespoke editor in
  *   `AgentDefaultsSection.tsx` (not routed through the generic registry-row
  *   path at all) — deferred here only for this completeness classification,
@@ -115,4 +123,6 @@ export const CUSTOM_ROW_RENDERERS: Readonly<
 > = {
   ...COMPOSITE_EDITORS,
   builtinAgentEngineConnectionId: BuiltinEngineRow,
+  otelTelemetryKeyRef: TelemetryKeyRow,
+  productTelemetryKeyRef: TelemetryKeyRow,
 };

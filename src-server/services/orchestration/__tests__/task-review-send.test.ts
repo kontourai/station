@@ -1,6 +1,7 @@
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import type { CanonicalRuntimeEvent } from '@kontourai/station-contracts/runtime-events';
+import { SESSION_ENDED_REJECTION_CODE } from '@kontourai/station-contracts/session-lifecycle';
 import type { TaskRecord } from '@kontourai/station-contracts/task-graph';
 import { deriveThreadState } from '@kontourai/station-contracts/task-review';
 import { INTERNAL_SESSION_READ_SCOPE } from '@kontourai/station-contracts/tenancy';
@@ -16,6 +17,7 @@ import type {
   ProviderTurnStartResult,
 } from '../../../providers/adapter-shape.js';
 import { inboxPlacementStartPort } from '../../../runtime/routes/conversation-start-ports.js';
+import { LOCAL_OPERATOR_PRINCIPAL_ID } from '../../identity/principal-resolver.js';
 import { derivedConversationTitle } from '../conversation-title.js';
 import { EventBus } from '../event-bus.js';
 import { EventStore } from '../event-store.js';
@@ -29,7 +31,8 @@ import { ThreadInboxDelivery } from '../thread-inbox.js';
 
 const makeTempDir = trackTempDirs();
 const LEAD = 'review-lead';
-const OWNER = 'human:local:owner';
+/** The lead's recorded owner: the Station's owner, who leads the Task. */
+const OWNER = LOCAL_OPERATOR_PRINCIPAL_ID;
 const write = {
   taskId: 'task-review',
   taskCreatedAt: '2026-10-25T00:00:00.000Z',
@@ -106,7 +109,10 @@ function boot(path: string, indeterminate: boolean | 'refused' = false): World {
       service.inspectTurnDelivery(id, key, INTERNAL_SESSION_READ_SCOPE),
     start: async (placement) => {
       if (indeterminate === 'refused')
-        throw new Error('Start refused before effect');
+        // A refusal with a known reason: one without is tried again first.
+        throw Object.assign(new Error('Start refused before effect'), {
+          code: SESSION_ENDED_REJECTION_CODE,
+        });
       if (indeterminate) return { outcome: 'indeterminate' };
       // Production's start port (#4512 dispatch origin included); only the
       // foreground execution behind it is this direct dispatch.
@@ -234,10 +240,11 @@ async function emit(
     ).toBe(true),
   );
 }
+/** Started as a Task dispatch starts its lead: the owner in `metadata.userId`. */
 async function lead(w: ReturnType<typeof boot>) {
   await w.service.dispatch({
     type: 'startSession',
-    input: { threadId: LEAD, provider: 'claude' },
+    input: { threadId: LEAD, provider: 'claude', metadata: { userId: OWNER } },
   });
   await emit(w, 'session.started', {
     sessionId: LEAD,
@@ -510,10 +517,11 @@ describe('Task review send over the durable inbox', () => {
   });
   test('a lead without a recorded owner is unavailable before Sent', async () => {
     const w = boot(join(makeTempDir('review-send-'), 'events.sqlite'));
-    await w.service.dispatch({
-      type: 'startSession',
-      input: { threadId: LEAD, provider: 'claude' },
-    });
+    // The owner starts it, but the engine's start record names nobody.
+    await w.service.dispatch(
+      { type: 'startSession', input: { threadId: LEAD, provider: 'claude' } },
+      { userId: OWNER },
+    );
     await emit(w, 'session.started', { sessionId: LEAD, metadata: {} });
     const id = thread(w);
     expect(await send(w, id)).toMatchObject({

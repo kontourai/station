@@ -1,5 +1,6 @@
 import { activityDeepLink } from '@kontourai/station-contracts/surface-deep-link';
 import { describe, expect, test } from 'vitest';
+import { APP_DESTINATION_REGISTRY } from '../app-shell/destination-registry';
 import {
   getLegacyPathRedirect,
   getParentView,
@@ -58,9 +59,7 @@ const LEGACY_PATH_CASES = [
     '/automations/daily%20digest?run=schedule%3Ax',
   ],
   ['/manage', '/agents'],
-  // #765 D2: bare /tasks has no collection view; tasks surface on Home.
-  ['/tasks', '/'],
-  ['/tasks/', '/'],
+  ['/tasks/', '/tasks'],
   // #2065: Review is a layout kind a Project places, so the bare spellings —
   // and the retired queue's own two — land on the attention inbox, the one
   // surface that still lists review work across Projects.
@@ -184,6 +183,7 @@ const CANONICAL_VIEWS = [
   { type: 'appearance' },
   { type: 'profile' },
   { type: 'notifications' },
+  { type: 'all-work' },
   { type: 'task', taskId: 'task/one' },
   { type: 'board', reference: { kind: 'session', id: 'session/one' } },
   {
@@ -210,7 +210,8 @@ const CANONICAL_VIEWS = [
   { type: 'personal-board', boardSlug: 'daily brief' },
 ] as const satisfies readonly NavigationView[];
 type EnumeratedViewType =
-  (typeof CANONICAL_VIEWS)[number]['type'] | 'not-found';
+  | (typeof CANONICAL_VIEWS)[number]['type']
+  | 'not-found';
 true satisfies NavigationView['type'] extends EnumeratedViewType ? true : false;
 
 describe('app-shell routing', () => {
@@ -651,23 +652,17 @@ describe('app-shell routing', () => {
     ).toEqual({ type: 'home' });
   });
 
-  test('resolveViewFromPath rejects missing or malformed Task ids as 404s', () => {
-    // #765 D2: the redirect layer canonicalises bare /tasks to Home before
-    // this resolver ever runs (LEGACY_PATH_CASES above), so direct navigation
-    // no longer dead-ends on "No view matches /tasks". At THIS layer the bare
-    // path stays a 404 rather than inventing a task-collection view — and a
-    // real task deep link must never be redirected away from its id.
-    expect(getLegacyPathRedirect('/tasks')).toBe('/');
-    expect(getLegacyPathRedirect('/tasks/')).toBe('/');
+  test('All Tasks has its own page and command, preserving Task deep links', () => {
+    const command = APP_DESTINATION_REGISTRY.getPalette().find(
+      (entry) => entry.label() === 'All Tasks',
+    );
+    expect(command?.route).toBe('/tasks');
+    expect(getLegacyPathRedirect('/tasks')).toBeNull();
+    expect(getLegacyPathRedirect('/tasks/')).toBe('/tasks');
     expect(getLegacyPathRedirect('/tasks/alpha')).toBeNull();
-    expect(resolveViewFromPath('/tasks')).toEqual({
-      type: 'not-found',
-      path: '/tasks',
-    });
-    expect(resolveViewFromPath('/tasks/')).toEqual({
-      type: 'not-found',
-      path: '/tasks/',
-    });
+    expect(resolveViewFromPath('/tasks')).toEqual({ type: 'all-work' });
+    expect(resolveViewFromPath('/tasks/')).toEqual({ type: 'all-work' });
+    expect(getPathForView({ type: 'all-work' })).toBe('/tasks');
     expect(resolveViewFromPath('/tasks/%E0%A4%A')).toEqual({
       type: 'not-found',
       path: '/tasks/%E0%A4%A',

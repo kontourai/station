@@ -1,3 +1,4 @@
+import { taskWorkKey } from '@kontourai/station-contracts/attention';
 import type {
   ConversationOpenResolution,
   OrchestrationSessionDetail,
@@ -11,7 +12,11 @@ import {
   conversationAcknowledgementKey,
   type IsOwnerDevice,
 } from '../../services/orchestration/conversation-acknowledgement-store.js';
-import type { ConversationWorkStateStore } from '../../services/orchestration/conversation-work-state-store.js';
+import {
+  type ConversationWorkStateStore,
+  INBOX_ENTRY_SNOOZE_PREFIX,
+} from '../../services/orchestration/conversation-work-state-store.js';
+import { chatOrTaskSnoozeKey } from '../../services/projects/personal-snoozes.js';
 import {
   stationControlOutOfScopeRefusal,
   stationControlRefusalBody,
@@ -33,8 +38,17 @@ const change = z.union([
       snapshot: z.number().int().nonnegative().safe(),
     })
     .strict(),
+  z
+    .object({ pinned: z.boolean(), ago: z.number().int().nonnegative().safe() })
+    .strict(),
 ]);
 const hiding = z.object({ hidden: z.boolean() }).strict();
+
+interface WorkTask {
+  id: string;
+  conversationId?: string;
+  updatedAt: string;
+}
 
 /** The refusal code for a settle of a conversation that waits on the person. */
 const CONVERSATION_NEEDS_YOU_CODE = 'conversation_needs_you';
@@ -113,6 +127,8 @@ export function createConversationWorkStateRoutes(deps: {
     | 'readSnoozes'
     | 'snoozeSnapshot'
     | 'setSnooze'
+    | 'readPins'
+    | 'setPin'
     | 'readHidden'
     | 'setHidden'
     | 'readAutoSettled'
@@ -148,6 +164,15 @@ export function createConversationWorkStateRoutes(deps: {
     caller: { sessionId: string; conversationId?: string },
   ): boolean;
   current(request: Request): boolean;
+  /**
+   * The Tasks this request may read, so a Task can be snoozed and pinned like
+   * a chat. A Task with a chat of its own shares that chat's snooze, not its
+   * pin: the list shows both. Absent, no Task can be.
+   */
+  tasks?: {
+    live(request: Request): readonly WorkTask[];
+    read(request: Request, taskId: string): WorkTask | undefined;
+  };
   /**
    * #5105: whether the read names the chats settled because their pull
    * requests merged: both of its previews on, on a self-hosted Station.
@@ -198,13 +223,29 @@ export function createConversationWorkStateRoutes(deps: {
         403,
       );
     c.header('Cache-Control', 'private, no-store');
+    const kept = deps.store.readSnoozes(key);
+    const snoozes: Record<string, { until: number | null; revision: number }> =
+      {};
+    for (const [id, { until, revision }] of Object.entries(kept))
+      if (!id.startsWith(INBOX_ENTRY_SNOOZE_PREFIX))
+        snoozes[id] = { until, revision };
+    for (const task of deps.tasks?.live(c.req.raw) ?? []) {
+      const shared = kept[chatOrTaskSnoozeKey(task.id, task.conversationId)];
+      const own = taskWorkKey(task.id);
+      if (shared)
+        snoozes[own] = { until: shared.until, revision: shared.revision };
+      // From before the Task had a chat.
+      else delete snoozes[own];
+    }
     return c.json({
       success: true,
       data: {
         settled: deps.store.read(key),
         hidden: deps.store.readHidden(key),
-        snoozes: deps.store.readSnoozes(key),
+        snoozes,
         snoozeSnapshot: deps.store.snoozeSnapshot(),
+        pins: deps.store.readPins(key),
+        ...(deps.tasks ? { keepsTasks: true as const } : {}),
         ...(deps.autoSettled?.()
           ? { autoSettled: deps.store.readAutoSettled(key) }
           : {}),
@@ -227,10 +268,14 @@ export function createConversationWorkStateRoutes(deps: {
     const parsed = change.safeParse(await c.req.json().catch(() => null));
     if (!parsed.success)
       return c.json(
-        { success: false, error: 'Invalid settlement or snooze change' },
+        { success: false, error: 'Invalid settlement, snooze or pin change' },
         400,
       );
-    if (!(await deps.canRead(id, deps.authorityFor(c.req.raw))))
+    const task =
+      !('settled' in parsed.data) && id.startsWith(taskWorkKey(''))
+        ? deps.tasks?.read(c.req.raw, id.slice(taskWorkKey('').length))
+        : undefined;
+    if (!task && !(await deps.canRead(id, deps.authorityFor(c.req.raw))))
       return c.json({ success: false, error: 'Conversation not found' }, 404);
     const defaultTools = deps.defaultToolsCaller?.(c.req.raw);
     if (
@@ -270,7 +315,7 @@ export function createConversationWorkStateRoutes(deps: {
       if (
         !deps.store.setSnooze(
           key,
-          id,
+          task ? chatOrTaskSnoozeKey(task.id, task.conversationId) : id,
           parsed.data.snoozeUntil,
           parsed.data.expectedRevision,
           parsed.data.snapshot,
@@ -280,8 +325,14 @@ export function createConversationWorkStateRoutes(deps: {
           { success: false, error: 'Snooze changed on Station' },
           409,
         );
-    } else
-      deps.store.set(key, id, parsed.data.settled, new Date().toISOString());
+    } else if ('pinned' in parsed.data)
+      deps.store.setPin(
+        key,
+        id,
+        parsed.data.pinned,
+        Math.max(0, Date.now() - parsed.data.ago),
+      );
+    else deps.store.set(key, id, parsed.data.settled, new Date().toISOString());
     return c.json({ success: true });
   });
   app.put('/:id/inbox-hidden', async (c) => {

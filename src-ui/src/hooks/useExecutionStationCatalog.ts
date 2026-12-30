@@ -10,6 +10,7 @@ import {
 import { getAuthorityObservation } from '@kontourai/station-sdk/authority-observation';
 import { useQuery } from '@tanstack/react-query';
 import { useHostRequestAuthorityScope } from '../contexts/ApiBaseContext';
+import { computerName } from '../utils/computerName';
 import {
   executionRoutes,
   peerPlacementRefusals,
@@ -17,6 +18,7 @@ import {
   sshPlacementRefusals,
 } from '../utils/executionPlacement';
 import { useDevicePresentation } from './useDevicePresentation';
+import { useIsStationMember } from './useStationPolicyReadOnly';
 
 export type ExecutionStation = {
   id: string;
@@ -72,7 +74,8 @@ export function useExecutionStations({
 } = {}) {
   const scope = useHostRequestAuthorityScope();
   const device = useDevicePresentation();
-  const enabled = Boolean(scope?.isCurrent());
+  const member = useIsStationMember();
+  const enabled = !member && Boolean(scope?.isCurrent());
   const environments = useSshEnvironmentsQuery({ enabled });
   const peers = usePeerCredentialsQuery({
     enabled,
@@ -107,14 +110,15 @@ export function useExecutionStations({
     authority.isError ||
     grant?.kind === 'operator' ||
     grant?.grantedScopes.includes(PAIRING_SCOPE_ORCHESTRATION_OPERATE);
-  const saved = environments.isSuccess ? (environments.data ?? []) : [];
+  const saved =
+    enabled && environments.isSuccess ? (environments.data ?? []) : [];
   const { ambiguous, peerStations } = executionRoutes(
     saved,
-    peers.isSuccess && environments.isSuccess ? peers.data : undefined,
+    enabled && peers.isSuccess && environments.isSuccess
+      ? peers.data
+      : undefined,
   );
-  // The name the Station button shows: one name for one computer.
-  const currentName =
-    device?.stationName?.trim() || device?.hostName || 'This Station';
+  const currentName = computerName(device) ?? 'This Station';
   const stations: ExecutionStation[] = [
     { id: 'current', name: currentName, kind: 'current' },
   ];
@@ -152,13 +156,15 @@ export function useExecutionStations({
       (peers.isSuccess || peers.isError) &&
       (authority.isSuccess || authority.isError),
     peers,
-    stationsUnavailable: environments.isError || peers.isError,
+    stationsUnavailable: enabled && (environments.isError || peers.isError),
     retryStations: () =>
-      Promise.all([
-        environments.refetch(),
-        peers.refetch(),
-        authority.refetch(),
-      ]),
+      enabled
+        ? Promise.all([
+            environments.refetch(),
+            peers.refetch(),
+            authority.refetch(),
+          ])
+        : Promise.resolve([]),
   };
 }
 

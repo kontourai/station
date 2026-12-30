@@ -99,20 +99,20 @@ afterEach(() => {
 
 describe('PUT /config/app with a managed policy', () => {
   test('refuses a locked setting with 403 and the one sentence, and writes nothing', async () => {
-    const s = await station({ defaultMaxTurns: 7 });
+    const s = await station({ terminalHistoryMaxAgeDays: 7 });
     installManagedAppSettings(
-      policy({ defaultMaxTurns: { value: 40, locked: true } }),
+      policy({ terminalHistoryMaxAgeDays: { value: 40, locked: true } }),
     );
     const before = s.raw();
     const response = await s.routes.request(
       '/config/app',
-      put({ defaultMaxTurns: 9, checkoutStaleAfterDays: 4 }),
+      put({ terminalHistoryMaxAgeDays: 9, terminalHistoryMaxTerminalMiB: 4 }),
     );
     expect(response.status).toBe(403);
     expect(await response.json()).toEqual({
       success: false,
       code: 'managed_setting_locked',
-      key: 'defaultMaxTurns',
+      key: 'terminalHistoryMaxAgeDays',
       error: DENIAL,
     });
     // The whole request is refused, the unlocked key included.
@@ -120,28 +120,28 @@ describe('PUT /config/app with a managed policy', () => {
 
     const cleared = await s.routes.request(
       '/config/app',
-      put({ defaultMaxTurns: null }),
+      put({ terminalHistoryMaxAgeDays: null }),
     );
     expect(cleared.status).toBe(403);
-    expect(s.stored().defaultMaxTurns).toBe(7);
+    expect(s.stored().terminalHistoryMaxAgeDays).toBe(7);
   });
 
   test('resending the locked value is a no-op, and other settings save', async () => {
-    const s = await station({ defaultMaxTurns: 7 });
+    const s = await station({ terminalHistoryMaxAgeDays: 7 });
     installManagedAppSettings(
-      policy({ defaultMaxTurns: { value: 40, locked: true } }),
+      policy({ terminalHistoryMaxAgeDays: { value: 40, locked: true } }),
     );
     const response = await s.routes.request(
       '/config/app',
-      put({ defaultMaxTurns: 40, checkoutStaleAfterDays: 4 }),
+      put({ terminalHistoryMaxAgeDays: 40, terminalHistoryMaxTerminalMiB: 4 }),
     );
     expect(response.status).toBe(200);
     const body = (await response.json()) as ConfigBody;
-    expect(body.data.defaultMaxTurns).toBe(40);
+    expect(body.data.terminalHistoryMaxAgeDays).toBe(40);
     // The policy value never reaches the user's file.
     expect(s.stored()).toMatchObject({
-      defaultMaxTurns: 7,
-      checkoutStaleAfterDays: 4,
+      terminalHistoryMaxAgeDays: 7,
+      terminalHistoryMaxTerminalMiB: 4,
     });
   });
 
@@ -218,14 +218,14 @@ describe('PUT /config/app with a managed policy', () => {
   test('a managed default stays changeable', async () => {
     const s = await station({});
     installManagedAppSettings(
-      policy({ defaultMaxTurns: { value: 40, locked: false } }),
+      policy({ terminalHistoryMaxAgeDays: { value: 40, locked: false } }),
     );
     const response = await s.routes.request(
       '/config/app',
-      put({ defaultMaxTurns: 12 }),
+      put({ terminalHistoryMaxAgeDays: 12 }),
     );
     expect(response.status).toBe(200);
-    expect(s.stored().defaultMaxTurns).toBe(12);
+    expect(s.stored().terminalHistoryMaxAgeDays).toBe(12);
   });
 
   test('the log-level endpoint refuses a locked logLevel the same way', async () => {
@@ -254,21 +254,21 @@ describe('PUT /config/app with a managed policy', () => {
 describe('GET /config/app with a managed policy', () => {
   test('returns the managed values and names the managed source, value-free', async () => {
     const s = await station({
-      defaultMaxTurns: 7,
+      terminalHistoryMaxAgeDays: 7,
       workspaceCheckpoints: false,
     });
     installManagedAppSettings(
       policy({
-        defaultMaxTurns: { value: 40, locked: true },
-        checkoutStaleAfterDays: { value: 9, locked: false },
+        terminalHistoryMaxAgeDays: { value: 40, locked: true },
+        terminalHistoryMaxTerminalMiB: { value: 9, locked: false },
         workspaceCheckpoints: { value: true, locked: false },
       }),
     );
     const body = (await (
       await s.routes.request('/config/app')
     ).json()) as ConfigBody;
-    expect(body.data.defaultMaxTurns).toBe(40);
-    expect(body.data.checkoutStaleAfterDays).toBe(9);
+    expect(body.data.terminalHistoryMaxAgeDays).toBe(40);
+    expect(body.data.terminalHistoryMaxTerminalMiB).toBe(9);
     expect(body.data.workspaceCheckpoints).toBe(false);
     const managed = (locked: boolean) => ({
       source: 'managed',
@@ -276,17 +276,19 @@ describe('GET /config/app with a managed policy', () => {
       organization: 'Acme',
       supportUrl: 'https://help.example/station',
     });
-    expect(body.provenance.defaultMaxTurns).toEqual(managed(true));
-    expect(body.provenance.checkoutStaleAfterDays).toEqual(managed(false));
+    expect(body.provenance.terminalHistoryMaxAgeDays).toEqual(managed(true));
+    expect(body.provenance.terminalHistoryMaxTerminalMiB).toEqual(
+      managed(false),
+    );
     expect(body.provenance.workspaceCheckpoints).toEqual({ source: 'file' });
   });
 });
 
 describe('the agent tool path', () => {
   test('station-control update_config meets the same refusal', async () => {
-    const s = await station({ defaultMaxTurns: 7 });
+    const s = await station({ terminalHistoryMaxAgeDays: 7 });
     installManagedAppSettings(
-      policy({ defaultMaxTurns: { value: 40, locked: true } }),
+      policy({ terminalHistoryMaxAgeDays: { value: 40, locked: true } }),
     );
     vi.stubGlobal(
       'fetch',
@@ -320,9 +322,9 @@ describe('the agent tool path', () => {
       update_config: registered.update_config!.handler,
     });
     const result = await tools.update_config!({
-      updates: { defaultMaxTurns: 9 },
+      updates: { terminalHistoryMaxAgeDays: 9 },
     });
     expect(result.content[0]!.text).toContain(DENIAL);
-    expect(s.stored().defaultMaxTurns).toBe(7);
+    expect(s.stored().terminalHistoryMaxAgeDays).toBe(7);
   });
 });

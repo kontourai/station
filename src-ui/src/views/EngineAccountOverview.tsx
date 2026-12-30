@@ -4,7 +4,6 @@ import type {
 } from '@kontourai/station-contracts/engine-accounts';
 import type { UsageRollup } from '@kontourai/station-contracts/usage-rollup';
 import { useDevicePresentation } from '@kontourai/station-sdk';
-import { getAuthorityObservation } from '@kontourai/station-sdk/authority-observation';
 import {
   type EngineAccount,
   type EngineAccountLogin,
@@ -18,7 +17,6 @@ import {
   useProviderAllowanceMutation,
 } from '@kontourai/station-sdk/engine-accounts';
 import { randomCorrelationId } from '@kontourai/station-shared/random-id';
-import { useQuery } from '@tanstack/react-query';
 import { useEffect, useId, useRef, useState } from 'react';
 import { AccountWindows } from '../components/AccountWindows';
 import { Button } from '../components/Button';
@@ -40,9 +38,14 @@ import { WarningNote } from '../components/state/WarningNote';
 import { Toggle } from '../components/Toggle';
 import { useHostRequestAuthorityScope } from '../contexts/ApiBaseContext';
 import { useBackgroundStatusReconciliation } from '../hooks/useBackgroundStatusReconciliation';
+import {
+  useCanManageAccess,
+  useHostAuthorityObservation,
+} from '../hooks/useCanManageAccess';
 import { useCoarseNow } from '../hooks/useCoarseNow';
 import { formatCost, useShowEstimatedCosts } from '../lib/cost-formatting';
 import { openExternalLink } from '../platform/openExternalLink';
+import { computerName } from '../utils/computerName';
 import {
   formatDateTime,
   formatDuration,
@@ -66,28 +69,13 @@ const ENGINE_ACCOUNT_LABELS: Record<EngineAccountEngine, string> = {
  * query between them), so neither mounts before the answer is known.
  */
 function useAccountAccess() {
-  const scope = useHostRequestAuthorityScope();
-  const authority = useQuery({
-    queryKey: ['engine-account-authority', scope?.apiBase, scope?.authorityKey],
-    queryFn: ({ signal }) => {
-      if (!scope) throw new Error('Connect to this Station.');
-      return getAuthorityObservation(scope.apiBase, {
-        requestScope: scope,
-        signal,
-      });
-    },
-    enabled: !!scope,
-    staleTime: 0,
-    gcTime: 0,
-    retry: false,
-  });
+  const { scope, authority } = useHostAuthorityObservation();
+  const canManage = useCanManageAccess();
   const grant = authority.data?.grant;
   return {
     scope,
     authority,
-    canManage:
-      grant?.kind === 'operator' ||
-      grant?.grantedScopes.includes('access:manage') === true,
+    canManage,
     canLogin:
       grant?.kind === 'operator' ||
       grant?.grantedScopes.includes('engine:login') === true,
@@ -106,11 +94,14 @@ export function EngineAccountCard({
   connectionId,
   engine,
   engineOn = true,
+  signsInAtTop = false,
 }: {
   connectionId: string;
   engine: EngineAccountEngine;
   /** False when the engine is turned off: Station neither asks it nor signs it in. */
   engineOn?: boolean;
+  /** The page's own button signs the default account in: no second one here. */
+  signsInAtTop?: boolean;
 }) {
   const access = useAccountAccess();
   const { scope, authority } = access;
@@ -139,6 +130,7 @@ export function EngineAccountCard({
       canChangeProviderAllowance={access.canChangeProviderAllowance}
       canLogin={access.canLogin}
       engineOn={engineOn}
+      signsInAtTop={signsInAtTop}
     />
   );
 }
@@ -151,6 +143,7 @@ function AccountCard({
   canChangeProviderAllowance,
   canLogin,
   engineOn,
+  signsInAtTop,
 }: {
   connectionId: string;
   engine: EngineAccountEngine;
@@ -159,6 +152,7 @@ function AccountCard({
   canChangeProviderAllowance: boolean;
   canLogin: boolean;
   engineOn: boolean;
+  signsInAtTop: boolean;
 }) {
   // Set only by Add account: the new account is shown, so it can be signed in,
   // until the person goes back to the one in use.
@@ -185,7 +179,7 @@ function AccountCard({
   // Named as Home names it: the engine, not the company.
   const engineName =
     engine === 'claude' ? 'Claude Code' : ENGINE_ACCOUNT_LABELS[engine];
-  const hostName = useDevicePresentation(scope.apiBase)?.hostName;
+  const hostName = computerName(useDevicePresentation(scope.apiBase));
   const active = accounts.data?.activeProfileRef ?? null;
   const ref =
     justAdded !== undefined &&
@@ -236,6 +230,8 @@ function AccountCard({
       </PageSection>
     );
   const signedIn = account?.authState === 'authenticated';
+  /** The page's top says what is wrong with this account and mends it. */
+  const signedInAbove = signsInAtTop && ref === null && active === null;
   const checked = relativeTimeAgoFromIso(usage.data?.fetchedAt, now);
   const plan = usage.data?.planLabel;
   const description = !engineOn
@@ -323,7 +319,7 @@ function AccountCard({
             </Button>
           </p>
         )}
-        {account && !signedIn && (
+        {account && !signedIn && !signedInAbove && (
           <div className="engine-account-overview__account">
             <strong>
               {account.authState === 'unauthenticated'
@@ -339,7 +335,7 @@ function AccountCard({
             </Button>
           </div>
         )}
-        {account && (
+        {account && !signedInAbove && (
           <AccountLogin
             key={ref ?? 'default'}
             account={account}

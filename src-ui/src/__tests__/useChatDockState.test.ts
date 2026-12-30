@@ -38,7 +38,7 @@ describe('useChatDockState', () => {
     localStorage.clear();
     vi.spyOn(window, 'getComputedStyle').mockReturnValue({
       getPropertyValue: (prop: string) => {
-        if (prop === '--chat-dock-header-height') return String(HEADER_HEIGHT);
+        if (prop === '--dock-closed-size') return String(HEADER_HEIGHT);
         if (prop === '--app-toolbar-height') return String(TOOLBAR_HEIGHT);
         return '';
       },

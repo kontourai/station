@@ -191,7 +191,7 @@ describe('agentEngineDescriptor', () => {
         connectionName: 'OpenCode',
         model: 'GLM-4.7',
       }),
-    ).toEqual({ name: 'OpenCode', model: 'GLM-4.7' });
+    ).toEqual({ name: 'OpenCode', model: 'GLM 4.7' });
     // The explicit engine connection type is sufficient.
     expect(
       agentEngineDescriptor({
@@ -255,7 +255,7 @@ describe('agentEngineDescriptor', () => {
         connectionName: 'OpenCode',
         model: 'GLM-4.7',
       }),
-    ).toEqual({ name: 'OpenCode', model: 'GLM-4.7' });
+    ).toEqual({ name: 'OpenCode', model: 'GLM 4.7' });
   });
 });
 

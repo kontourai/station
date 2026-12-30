@@ -20,7 +20,7 @@ function Welcome({ onShowChat }: LayoutComponentProps) {
     <main className="demo-shell">
       <h1 className="demo-title">👋 Welcome to Station</h1>
       <p className="demo-intro">
-        This example plugin demonstrates agent discovery, authentication state,
+        This example plugin demonstrates agent discovery, the sign-in it shows,
         chat navigation, and local notes.
       </p>
 
@@ -38,7 +38,7 @@ function Welcome({ onShowChat }: LayoutComponentProps) {
           </ul>
         </Card>
 
-        <Card title="🔐 Auth" value={authSummary}>
+        <Card title="👤 Sign-in" value={authSummary}>
           <p className="demo-card-copy demo-card-copy--flush">
             {provider && user?.alias
               ? `Signed in as ${user.name || user.alias}`

@@ -1,0 +1,7 @@
+{
+  "revision": "7e3c46225686dc61d22eda0f2ae7497c4f501652",
+
+  "notes": [
+    {"path":"docs/guides/starter-work.md","note":"The only change to docs/learn/media.json since e06341cbb4 is the digest and capturedRevision of one picture, operator-s3-paired-after-sign-in.png, taken again at phone width. The guide names no such picture; every entry and value it cites in media.json is byte for byte as before.","inputs":["docs/guides/starter-work.md","docs/learn/media.json"]}
+  ]
+}

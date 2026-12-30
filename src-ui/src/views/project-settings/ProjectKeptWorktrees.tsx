@@ -13,7 +13,7 @@ import { WorktreeDiscardControl } from '../../components/chat-dock/WorktreeDisca
 import { useWarningVisibility } from '../../components/notifications/hidden-warnings';
 import { PageRow } from '../../components/PageRow';
 import { StatusChip } from '../../components/StatusChip';
-import { Empty, ErrorState, SkeletonList } from '../../components/state';
+import { Empty, ErrorState } from '../../components/state';
 import { WarningNote } from '../../components/state/WarningNote';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { useNavigation } from '../../contexts/NavigationContext';
@@ -23,13 +23,8 @@ import { formatBytes } from '../../utils/formatBytes';
 import { projectWorktreesQueryKey } from '../../utils/projectWorktreesQueryKey';
 import { relativeTimeAgoFromIso } from '../../utils/relativeTime';
 import { WORK_STATUS_WORDS } from '../../utils/work-status-words';
+import { worktreePreservationLabel } from '../../utils/worktree-preservation';
 import './ProjectKeptWorktrees.css';
-
-const PRESERVATION_LABEL = {
-  submodules: 'Kept for submodules',
-  'unsafe-config': 'Kept because of Git settings',
-  'status-unavailable': 'Kept because changes could not be checked',
-};
 
 const FOLDER_STATE_LABEL = {
   present: null,
@@ -256,6 +251,18 @@ export function ProjectKeptWorktrees({
         folderState === 'unread' || folderState === 'not-checked',
     );
 
+  const listed = Boolean(data?.kept.length || data?.unrecorded.length);
+  // The last one discarded here is an answer worth reading, so it stays.
+  const [everListed, setEverListed] = useState(false);
+  if (listed && !everListed) setEverListed(true);
+  const nothingToTell =
+    !data ||
+    (!listed &&
+      !everListed &&
+      !(truncated || unread || keptUnchecked || data.unrecordedLimited));
+  // Most Projects have none, so the wait for the answer is not shown either.
+  if (nothingToTell && !result.isError) return null;
+
   return (
     <section
       className="project-kept-worktrees"
@@ -284,7 +291,6 @@ export function ProjectKeptWorktrees({
           Retry worktree sizes
         </Button>
       )}
-      {result.isPending && <SkeletonList count={2} label="Loading worktrees" />}
       {result.isRefetchError && !hidden && (
         <WarningNote
           onHide={onHide}
@@ -338,7 +344,10 @@ export function ProjectKeptWorktrees({
         const preservation =
           row.folderState === 'present' &&
           row.cleanupPreservedReason &&
-          PRESERVATION_LABEL[row.cleanupPreservedReason];
+          worktreePreservationLabel({
+            reason: row.cleanupPreservedReason,
+            unsaved: row.cleanupUnsaved,
+          });
         const describedBy =
           descriptionId &&
           [

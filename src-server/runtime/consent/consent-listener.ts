@@ -33,7 +33,8 @@
  *  4. an authenticated consent session: the device-session cookie proving
  *     the operator or a consent:decide-promoted device
  *     ({@link consentDecisionAuthority}), or the transaction-bound
- *     session cookie;
+ *     session cookie. Neither counts for this Station's own requests while
+ *     somebody is signed in with an account in that browser;
  *  5. the one-use render nonce, consumed atomically;
  *  6. a still-pending transaction whose target revalidates unchanged.
  *
@@ -76,6 +77,7 @@ import {
 import { consentDecisionOps } from '../../telemetry/metrics.js';
 import type { Logger } from '../../utils/logger.js';
 import { sanitizedTransportError } from '../../utils/outward-error.js';
+import { OWNER_DEVICE_SIGNED_IN_SENTENCE } from '../bootstrap/account-bound-device-gate.js';
 import { parseDeviceSessionCookie } from '../bootstrap/runtime-http.js';
 import {
   closeStableListener,
@@ -207,6 +209,8 @@ form.addEventListener('submit', async event => {
         ? ${JSON.stringify(pairingApprovalCopy.incomplete)}
         : body.error === 'target_changed'
           ? 'This changed since you asked. Nothing was applied; open a new request.'
+          : body.error === 'account_signed_in'
+            ? ${JSON.stringify(OWNER_DEVICE_SIGNED_IN_SENTENCE)}
           : body.error === 'session_ended'
             ? 'Your operator session ended; sign in again. Nothing was applied.'
             : body.error === 'commit_refused' && body.detail
@@ -298,7 +302,7 @@ function reviewPage(
 <h1>${escapeHtml(description.title)}</h1>
 ${comparison}${warnings}
 ${description.title !== description.summary ? `<p>${escapeHtml(description.summary)}</p>` : ''}
-<ul>${items}</ul>
+${items ? `<ul>${items}</ul>` : ''}
 <form method="post" action="./${encodeURIComponent(transaction.id)}/decide${partition ? `?scope=${encodeURIComponent(partition)}` : ''}" ${passkey ? `novalidate data-success="${escapeHtml(transaction.target.kind === 'outside-agent-approval' ? 'Approval recorded. Access activates only when the requesting client completes sign-in.' : 'Applied. Return to Station.')}" data-options="${escapeHtml(JSON.stringify(passkey.options))}"` : ''}>
 <input type="hidden" name="nonce" value="${escapeHtml(nonce)}">
 ${numberField}${details}${warning}
@@ -318,6 +322,12 @@ interface ConsentListenerDeps {
    */
   passkeys?: OperatorPasskeyEnrollmentService;
   sessions?: OperatorSessionService;
+  /**
+   * Whether somebody is signed in with an account in the browser that asks,
+   * by the rule Station's own addresses use. This Station's requests are then
+   * not decided there, whatever the device or its review cookie may do.
+   */
+  accountSignedIn?: (request: Request) => boolean;
 }
 
 function parseConsentSessionCookie(
@@ -341,17 +351,31 @@ function parseConsentSessionCookie(
 type ListenerAuthority = ConsentDecisionAuthority;
 
 /**
+ * A person's own requests live in a partition of their own, are bound to them
+ * and stay theirs to decide; only this Station's are its owner's.
+ */
+const signedInElsewhere = (
+  deps: ConsentListenerDeps,
+  request: Request,
+  partition: string,
+): boolean =>
+  partition === deps.channel.tenantId &&
+  deps.accountSignedIn?.(request) === true;
+
+/**
  * Resolves the caller's decision authority for one transaction, or null.
  * Device-session credential first (operator identity or a consent:decide
  * promotion); the transaction-bound consent session second.
  */
 function resolveListenerAuthority(
   deps: ConsentListenerDeps,
-  cookieHeader: string | undefined,
+  request: Request,
   transactionId: string,
   partition: string,
   store: ConsentListenerStore,
 ): ListenerAuthority | null {
+  if (signedInElsewhere(deps, request, partition)) return null;
+  const cookieHeader = request.headers.get('cookie') ?? undefined;
   const deviceCredential = parseDeviceSessionCookie(
     cookieHeader,
     (candidate) =>
@@ -485,6 +509,8 @@ export function registerConsentRoutes(
       const transaction = store.get(deps.channel.tenantId, c.req.param('id'));
       if (transaction?.ceremony !== 'webauthn') return next();
       c.header('Cache-Control', 'no-store');
+      if (signedInElsewhere(deps, c.req.raw, deps.channel.tenantId))
+        return c.json({ error: 'account_signed_in' }, 403);
       const origin = deps.channel.trustedOrigin;
       if (
         !origin ||
@@ -591,6 +617,11 @@ export function registerConsentRoutes(
     }
     const transaction = store.get(deps.channel.tenantId, id);
     if (transaction?.ceremony === 'webauthn') {
+      if (signedInElsewhere(deps, c.req.raw, deps.channel.tenantId))
+        return c.html(
+          statusPage('Only for the owner', OWNER_DEVICE_SIGNED_IN_SENTENCE),
+          403,
+        );
       const origin = deps.channel.trustedOrigin;
       const actor = stepUpSession(c.req.header('cookie'));
       if (
@@ -636,12 +667,17 @@ export function registerConsentRoutes(
     }
     const authority = resolveListenerAuthority(
       deps,
-      c.req.header('cookie'),
+      c.req.raw,
       id,
       partition,
       store,
     );
     if (authority === null) {
+      if (signedInElsewhere(deps, c.req.raw, partition))
+        return c.html(
+          statusPage('Only for the owner', OWNER_DEVICE_SIGNED_IN_SENTENCE),
+          403,
+        );
       // No transaction detail leaks to an unauthenticated caller — not even
       // whether the id exists.
       return c.html(
@@ -781,12 +817,18 @@ export function registerConsentRoutes(
     // 4: an authenticated consent session.
     const authority = resolveListenerAuthority(
       deps,
-      c.req.header('cookie'),
+      c.req.raw,
       id,
       partition,
       store,
     );
     if (authority === null) {
+      if (signedInElsewhere(deps, c.req.raw, partition))
+        return refuse(
+          'account_signed_in',
+          'Only for the owner',
+          OWNER_DEVICE_SIGNED_IN_SENTENCE,
+        );
       return refuse(
         'unauthenticated',
         'Sign in to Station first',
@@ -920,6 +962,10 @@ export function registerConsentRoutes(
       channel: deps.channel,
       credentials: deps.credentials,
       logger: deps.logger,
+      refusalBesideAccount: (request) =>
+        signedInElsewhere(deps, request, deps.channel.tenantId)
+          ? OWNER_DEVICE_SIGNED_IN_SENTENCE
+          : undefined,
     });
   }
 
@@ -929,6 +975,10 @@ export function registerConsentRoutes(
       channel: deps.channel,
       credentials: deps.credentials,
       logger: deps.logger,
+      refusalBesideAccount: (request) =>
+        signedInElsewhere(deps, request, deps.channel.tenantId)
+          ? statusPage('Only for the owner', OWNER_DEVICE_SIGNED_IN_SENTENCE)
+          : undefined,
     });
 
   app.all('*', consentNotFound);

@@ -28,7 +28,9 @@ import {
 } from './plugin-runtime-artifact.js';
 
 export type PluginCommandRequirementResolution =
-  'available' | 'missing' | 'unavailable';
+  | 'available'
+  | 'missing'
+  | 'unavailable';
 
 export type PluginCommandEffectAdmissionResult =
   | { kind: 'admitted'; receipt: PluginCommandEffectReceipt }

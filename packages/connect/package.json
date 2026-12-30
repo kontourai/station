@@ -12,6 +12,7 @@
     "./native-relay-link": "./src/core/nativeRelayLink.ts",
     "./relay-ice": "./src/core/relayIceConfiguration.ts",
     "./device-label": "./src/core/deviceLabel.ts",
+    "./device-owner-card": "./src/react/DeviceOwnerCard.tsx",
     "./current-device": "./src/core/currentDevice.ts",
     ".": {
       "types": "./dist/index.d.ts",
@@ -72,7 +73,7 @@
     "@testing-library/react": "^16.3.3",
     "@types/qrcode": "^1.5.6",
     "@types/react": "^19.3.4",
-    "jsdom": "^31.3.0",
+    "jsdom": "^31.0.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "typescript": "7.0.2",

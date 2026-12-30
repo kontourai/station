@@ -5,6 +5,7 @@ import {
   CheckGlyph,
   CopyGlyph,
   DiscardGlyph,
+  EditGlyph,
   MessageGlyph,
   PinGlyph,
   RefreshGlyph,
@@ -42,7 +43,7 @@ export function InboxDetailsActions({ identity, chat }: InboxDetailsMenu) {
       {chat?.actions.map((action) =>
         action.kind === 'snooze' && !action.isSnoozed ? (
           <fieldset key={action.id} className="menu-group">
-            <legend className="menu-group__label">Snooze until</legend>
+            <legend className="menu-group__label">{action.heading}</legend>
             {action.choices().map((choice) => (
               <Button
                 key={choice.label}
@@ -131,6 +132,7 @@ function InboxCommandButton({
     done: CheckGlyph,
     reopen: RefreshGlyph,
     discard: DiscardGlyph,
+    rename: EditGlyph,
   };
   const Glyph = icons[action.icon];
   return (

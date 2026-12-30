@@ -17,6 +17,11 @@ vi.mock('@kontourai/station-sdk', () => ({
     refetch: async () => ({ data: recovery.data }),
     isFetching: false,
   }),
+  useConfirmInterruptedPluginChangeMutation: () => ({
+    mutate: vi.fn(),
+    isPending: false,
+    error: null,
+  }),
   usePluginRecoveryMutation: () => ({ mutateAsync: vi.fn(), isPending: false }),
 }));
 vi.mock('@tanstack/react-query', () => ({
@@ -99,7 +104,10 @@ test('an installation reports the recorded policy in the past tense', () => {
 });
 
 test.each([
-  [{ state: 'none' } as const, 'No verified source claim.'],
+  [
+    { state: 'none' } as const,
+    'Station can’t confirm where this plugin came from.',
+  ],
   [{ state: 'unavailable' } as const, 'could not be read'],
   [undefined, 'did not report source verification'],
 ])(
@@ -192,7 +200,7 @@ test('a preview with no verified claim says so instead of staying silent', () =>
     />,
   );
   expect(section().textContent).toContain(
-    'No verified source claim. Station has no verified source, signer or pin for this package.',
+    'Station can’t confirm where this plugin came from.',
   );
 });
 
@@ -240,6 +248,6 @@ test('the recovery review shows the recovery view’s receipt, not the list row�
   expect(section().textContent).toContain(
     'Recorded when this installation was verified.',
   );
-  expect(section().textContent).not.toContain('No verified source claim');
+  expect(section().textContent).not.toContain('can’t confirm where');
   recovery.data = undefined;
 });

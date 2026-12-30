@@ -5,6 +5,7 @@
  * Nothing is saved until the check passes.
  */
 
+import type { ModelConnectionConfig } from '@kontourai/station-contracts/tool';
 import {
   fireEvent,
   render,
@@ -98,6 +99,7 @@ vi.mock('../contexts/ApiBaseContext', () => ({
   useHostRequestAuthorityScope: () => ({
     apiBase: 'http://station.test',
     authorityKey,
+    isCurrent: () => true,
   }),
 }));
 vi.mock('../contexts/NavigationContext', () => {
@@ -119,12 +121,13 @@ function renderPage(
   saved: Array<{
     id: string;
     type: string;
+    name?: string;
     config: Record<string, unknown>;
   }> = [],
 ) {
   return render(
     <AddProviderPage
-      saved={saved as never}
+      saved={saved.map((item) => savedRecord(item))}
       detected={{ ollama: false, bedrock: false }}
     />,
   );
@@ -135,7 +138,9 @@ function choose(name: string) {
 }
 
 /** What the save returns: the record the Station holds, which carries no key. */
-function savedRecord(overrides: Record<string, unknown> = {}) {
+function savedRecord(
+  overrides: Record<string, unknown> = {},
+): ModelConnectionConfig {
   return {
     id: 'saved-id',
     kind: 'model',
@@ -158,6 +163,7 @@ beforeEach(() => {
   navigateMock.mockReset();
   checkAsync.mockReset();
   saveAsync.mockReset();
+  routeMutate.mockReset();
   testAsync.mockReset();
   state.signedIn = [];
   state.engines = [];
@@ -251,14 +257,118 @@ describe('Add provider: pick a service', () => {
     expect(screen.queryByRole('button', { name: 'Ollama' })).toBeNull();
   });
 
-  test('a service found on this computer opens at its check', () => {
+  test.each([
+    'hub',
+    'proxy',
+    'gateway',
+    'CLIProxy',
+    'CLIProxyAPI',
+    'litellm',
+    'LM Studio',
+  ])('searching %s finds the way to add a hub', (query) => {
+    renderPage();
+    fireEvent.change(screen.getByLabelText('Find a provider'), {
+      target: { value: query },
+    });
+    expect(screen.getByRole('button', { name: 'Hub or proxy' })).toBeTruthy();
+  });
+
+  test('a hub comes first, with the shared plug, and the services stay below it', () => {
+    renderPage();
+    const regions = screen
+      .getAllByRole('region')
+      .map((region) => region.getAttribute('aria-label') ?? region.textContent);
+    expect(regions[0]).toContain('One address for many models');
+    expect(screen.getByRole('button', { name: 'Claude API' })).toBeTruthy();
+    const row = screen
+      .getByRole('button', { name: 'Hub or proxy' })
+      .closest('.page-row') as HTMLElement;
+    expect(row.querySelector('.hub-icon svg')).toBeTruthy();
+    expect(row.textContent).toContain(
+      'CLIProxy, LiteLLM or another gateway. Check which engines can use it.',
+    );
+  });
+
+  test('a link to the hub setup opens at its address', () => {
+    window.history.replaceState(
+      {},
+      '',
+      '/customize/providers/new?service=proxy',
+    );
+    // Another hub is no reason to send the person to it.
+    renderPage([
+      {
+        id: 'first',
+        type: 'openai-compat',
+        config: { baseUrl: 'http://localhost:8317', isProxy: true },
+      },
+    ]);
+    expect(
+      screen.getByRole('textbox', {
+        name: 'Address',
+        description: /Station connects from its own computer/,
+      }),
+    ).toBeTruthy();
+  });
+
+  test('a detected Ollama server needs an address before Station checks it', async () => {
     window.history.replaceState(
       {},
       '',
       '/customize/providers/new?service=ollama',
     );
-    renderPage();
-    expect(screen.getByRole('button', { name: 'Check and add' })).toBeTruthy();
+    checkAsync.mockResolvedValue({
+      status: 'unreachable',
+      checkedAt: '2026-12-29T15:00:00Z',
+      models: [],
+      testMessage: 'not-sent',
+    });
+    render(<AddProviderPage saved={[]} detected={{ ollama: true }} />);
+    const address = screen.getByLabelText('Address');
+    const button = screen.getByRole('button', {
+      name: 'Check and add',
+    }) as HTMLButtonElement;
+    expect(screen.getByDisplayValue('http://localhost:11434')).toBe(address);
+    fireEvent.click(screen.getByRole('button', { name: 'Advanced' }));
+    fireEvent.change(screen.getByLabelText('Name'), {
+      target: { value: 'Local lab' },
+    });
+    fireEvent.change(screen.getByLabelText('Default model'), {
+      target: { value: 'local-model' },
+    });
+    expect(button.disabled).toBe(false);
+
+    fireEvent.change(address, { target: { value: '   ' } });
+    fireEvent.submit(address.closest('form') as Element);
+    expect(checkAsync).not.toHaveBeenCalled();
+    expect(address.getAttribute('placeholder')).toContain('localhost:11434');
+    expect(button.disabled).toBe(true);
+    expect(address.getAttribute('aria-describedby')).toBe(
+      screen.getByText(/Add the server's address/).id,
+    );
+
+    const baseUrl = 'http://ollama.test:11434';
+    fireEvent.change(address, { target: { value: baseUrl } });
+    fireEvent.click(button);
+    await screen.findByText(
+      `Station could not reach ${baseUrl}. Nothing was saved.`,
+    );
+    expect(checkAsync).toHaveBeenCalledTimes(1);
+    expect(checkAsync.mock.calls[0][0].connection).toMatchObject({
+      type: 'ollama',
+      name: 'Local lab',
+      config: { baseUrl, defaultModel: 'local-model' },
+    });
+    expect(saveAsync).not.toHaveBeenCalled();
+
+    fireEvent.change(address, { target: { value: '' } });
+    fireEvent.blur(address);
+    expect(screen.getByText(/Add the server's address/)).toBeTruthy();
+    expect(screen.queryByText(/Station could not reach/)).toBeNull();
+    expect(screen.getByDisplayValue('Local lab')).toBeTruthy();
+    expect(screen.getByDisplayValue('local-model')).toBeTruthy();
+    expect(checkAsync).toHaveBeenCalledTimes(1);
+    expect(saveAsync).not.toHaveBeenCalled();
   });
 });
 
@@ -560,7 +670,7 @@ describe('Add provider: check first, save after', () => {
       testMessage: 'not-sent',
     });
     renderPage();
-    choose('Proxy or gateway');
+    choose('Hub or proxy');
     fireEvent.change(screen.getByLabelText('Address'), {
       target: { value: 'http://localhost:8317/v1' },
     });
@@ -584,18 +694,18 @@ describe('Add provider: check first, save after', () => {
 
   test('a proxy says "it", not its category, when it lists no models', () => {
     renderPage();
-    choose('Proxy or gateway');
+    choose('Hub or proxy');
     expect(
       screen.getByText(
         /If it lists no models, the check sends one short test message, which it may charge for\./,
       ),
     ).toBeTruthy();
-    expect(document.body.textContent).not.toContain('If Proxy or gateway');
+    expect(document.body.textContent).not.toContain('If Hub or proxy');
   });
 
   test('a proxy is saved with its marker, and its key may be left out', async () => {
     renderPage();
-    choose('Proxy or gateway');
+    choose('Hub or proxy');
     const button = screen.getByRole('button', {
       name: 'Check and add',
     }) as HTMLButtonElement;
@@ -621,7 +731,7 @@ describe('Add provider: check first, save after', () => {
 
   test('a proxy with no address to read shows no list of where to find a key', () => {
     renderPage();
-    choose('Proxy or gateway');
+    choose('Hub or proxy');
     expect(screen.queryByText('Where to find the key')).toBeNull();
     expect(screen.queryByText(/Create a new key/)).toBeNull();
   });
@@ -944,7 +1054,7 @@ describe('Add provider: a save that did not answer', () => {
     expect(alert.textContent).not.toContain('sk-secretsecret');
   });
 
-  describe('through the Proxy or gateway way', () => {
+  describe('through the Hub or proxy way', () => {
     const ADDRESS = 'http://localhost:8317/v1';
     const fillProxy = (key: string) => {
       fireEvent.change(screen.getByLabelText('Address'), {
@@ -957,7 +1067,7 @@ describe('Add provider: a save that did not answer', () => {
     };
     const openProxy = () => {
       renderPage();
-      choose('Proxy or gateway');
+      choose('Hub or proxy');
       fillProxy(KEY);
     };
 
@@ -971,7 +1081,7 @@ describe('Add provider: a save that did not answer', () => {
       openProxy();
 
       await screen.findByText(
-        /Station couldn't confirm whether Proxy was added\./,
+        /Station couldn't confirm whether Hub was added\./,
         undefined,
         { timeout: 6000 },
       );
@@ -981,7 +1091,7 @@ describe('Add provider: a save that did not answer', () => {
         data: [
           savedRecord({
             id: sentId(),
-            name: 'Proxy',
+            name: 'Hub',
             config: {
               baseUrl: ADDRESS,
               isProxy: true,
@@ -993,7 +1103,7 @@ describe('Add provider: a save that did not answer', () => {
       }));
       fillProxy('second-placeholder-key');
 
-      await screen.findByText(/Proxy is in your providers now/, undefined, {
+      await screen.findByText(/Hub is in your providers now/, undefined, {
         timeout: 6000,
       });
       expect(saveAsync).toHaveBeenCalledTimes(2);
@@ -1291,8 +1401,7 @@ describe('Add provider: Amazon Bedrock keeps its three ways in', () => {
 });
 
 describe('Add provider: custom endpoint (customize-10)', () => {
-  const KEY_LABEL = 'Key';
-  const open = (way = 'Proxy or gateway') => {
+  const open = (way = 'Hub or proxy') => {
     renderPage();
     // The custom endpoint is its own exit, below the catalogue.
     choose(way === 'Custom endpoint' ? 'Add a custom endpoint' : way);
@@ -1398,30 +1507,15 @@ describe('Add provider: custom endpoint (customize-10)', () => {
     expect(checkAsync).not.toHaveBeenCalled();
   });
 
-  test('3: the keyless-proxy rule is said before the check, beside the key field', () => {
-    open();
-    const key = screen.getByLabelText(KEY_LABEL);
-    expect(
-      screen.getByText(
-        /Engines can only be routed through a proxy that has a key\./,
-      ).id,
-    ).toBe(
-      key
-        .getAttribute('aria-describedby')
-        ?.split(' ')
-        .find((id) => id) ?? '',
-    );
-  });
-
-  test('D5: the key field is named Key, and what is optional about it is its hint', () => {
+  test('the Key hint distinguishes a keyless Station address from engine routing', () => {
     open();
     const key = screen.getByLabelText('Key');
     const hint = screen.getByText(
-      'Only if the server needs one. Engines can only be routed through a proxy that has a key.',
+      'Station can use an address without a key. Claude Code and Codex can only be routed through one that has a key.',
     );
-    // The hint sits in the key's own field, under it.
+    expect(key.getAttribute('aria-describedby')?.split(' ')).toContain(hint.id);
     expect(hint.closest('.field')?.contains(key)).toBe(true);
-    expect(screen.queryByLabelText(/if the server needs one/i)).toBeNull();
+    expect(checkAsync).not.toHaveBeenCalled();
   });
 
   test('D6: the format group is titled like a field, with the kit label class', () => {
@@ -1449,6 +1543,22 @@ describe('Add provider: custom endpoint (customize-10)', () => {
   test('the second step is named for both fields it asks', () => {
     open();
     expect(screen.getByLabelText('2. Address and key')).toBeTruthy();
+  });
+
+  test('a second hub nobody named gets a name of its own', async () => {
+    renderPage([
+      { id: 'a', type: 'openai-compat', name: 'hub', config: {} },
+      { id: 'b', type: 'openai-compat', name: 'Hub 2', config: {} },
+    ]);
+    choose('Hub or proxy');
+    fireEvent.change(screen.getByLabelText('Address'), {
+      target: { value: 'http://localhost:4000' },
+    });
+    press();
+    await waitFor(() => expect(saveAsync).toHaveBeenCalled());
+    const { connection } = saveAsync.mock.calls[0][0];
+    expect(connection.name).toBe('Hub 3');
+    expect(['a', 'b']).not.toContain(connection.id);
   });
 
   test('the name is asked first, and an empty one falls back to what the way is called', async () => {
@@ -1480,11 +1590,17 @@ describe('Add provider: what the format check found, once saved', () => {
   });
   /** Adds an address by the way named, as the check (and the Station) answered it. */
   async function addAddress(
-    way: 'Proxy or gateway' | 'Custom endpoint',
+    /** `undefined` when the link already opened it. */
+    way: 'Hub or proxy' | 'Custom endpoint' | undefined,
     formats?: Record<string, string>,
     saved: Record<string, unknown> = {},
+    given: { engines?: unknown[]; record?: Record<string, unknown> } = {},
+    atAddress?: () => void,
   ) {
-    state.engines = [engine('claude', 'Claude Code'), engine('codex', 'Codex')];
+    state.engines = given.engines ?? [
+      engine('claude', 'Claude Code'),
+      engine('codex', 'Codex'),
+    ];
     checkAsync.mockResolvedValue({
       status: 'passed',
       checkedAt: 'now',
@@ -1495,23 +1611,35 @@ describe('Add provider: what the format check found, once saved', () => {
       testMessage: 'not-sent',
       ...(formats ? { formats } : {}),
     });
-    saveAsync.mockResolvedValue(
-      savedRecord({
-        name: 'CLIProxy',
-        config: {
-          baseUrl: 'http://localhost:8317',
-          apiKeyConfigured: true,
-          ...saved,
-        },
-      }),
-    );
-    renderPage();
-    choose(way === 'Custom endpoint' ? 'Add a custom endpoint' : way);
+    const record = savedRecord({
+      name: 'CLIProxy',
+      readinessEvidence: {
+        evidenceVersion: 1,
+        level: 'prerequisite-ready',
+        observedAt: '2026-12-01T10:00:00Z',
+        freshness: 'fresh',
+        summary: '',
+        smoke: { status: 'not-tested', freshness: 'unknown', turnLimit: 1 },
+        check: { status: 'passed', formats },
+      },
+      config: {
+        baseUrl: 'http://localhost:8317',
+        apiKeyConfigured: true,
+        ...saved,
+      },
+      ...given.record,
+    });
+    saveAsync.mockResolvedValue(record);
+    const view = renderPage();
+    if (way) choose(way === 'Custom endpoint' ? 'Add a custom endpoint' : way);
+    atAddress?.();
     fireEvent.change(screen.getByLabelText('Address'), {
       target: { value: 'http://localhost:8317' },
     });
     fireEvent.click(screen.getByRole('button', { name: 'Check and add' }));
-    await screen.findByRole('heading', { name: /Connected./ });
+    await screen.findByRole('heading', { name: /Connected\.|is saved, but/ });
+    view.rerender(<AddProviderPage saved={[record]} detected={{}} />);
+    return view;
   }
   const rowOf = (name: string) =>
     screen.getByText(name).closest('.page-row') as HTMLElement;
@@ -1529,7 +1657,7 @@ describe('Add provider: what the format check found, once saved', () => {
       { apiFormat: 'detect' },
     );
     const row = rowOf('Claude Code');
-    expect(within(row).getByText('Answers')).toBeTruthy();
+    expect(within(row).getByText('Format supported')).toBeTruthy();
     expect(within(row).queryByText('Not offered')).toBeNull();
     expect(
       within(row).getByRole('button', { name: 'Route Claude Code here' }),
@@ -1547,7 +1675,7 @@ describe('Add provider: what the format check found, once saved', () => {
       { apiFormat: 'detect' },
     );
     const codex = rowOf('Codex');
-    expect(within(codex).getByText('Answers')).toBeTruthy();
+    expect(within(codex).getByText('Format supported')).toBeTruthy();
     expect(codex.textContent).toContain('Needs OpenAI Responses format');
     expect(
       within(codex).getByRole('button', { name: 'Route Codex here' }),
@@ -1563,7 +1691,7 @@ describe('Add provider: what the format check found, once saved', () => {
 
   test('a proxy gets the same rows', async () => {
     await addAddress(
-      'Proxy or gateway',
+      'Hub or proxy',
       { ...all, 'anthropic-messages': 'answers' },
       { isProxy: true },
     );
@@ -1594,6 +1722,229 @@ describe('Add provider: what the format check found, once saved', () => {
     );
     const row = rowOf('Claude Code');
     expect(within(row).queryByRole('button')).toBeNull();
+    expect(within(row).queryByText('Format supported')).toBeNull();
+    expect(within(row).getByText('Needs a key')).toBeTruthy();
+    expect(
+      within(row).getByRole('link', { name: 'Add a key' }).getAttribute('href'),
+    ).toBe('/customize/providers/saved-id');
+  });
+
+  test.each([
+    ['failed', 'The hub timed out.'],
+    ['unknown', 'Station received no result for the check after saving.'],
+  ])(
+    'a %s recheck gives one recovery action and no routes',
+    async (state, reason) => {
+      if (state === 'failed')
+        testAsync.mockResolvedValue({
+          healthy: false,
+          reason: 'The hub timed out.',
+        });
+      else testAsync.mockRejectedValue(new Error('Disconnected'));
+      await addAddress(
+        'Hub or proxy',
+        { ...all, 'anthropic-messages': 'answers' },
+        { isProxy: true },
+      );
+      expect(screen.getByRole('alert').textContent).toContain(reason);
+      expect(
+        screen.queryByRole('region', { name: 'What can use it' }),
+      ).toBeNull();
+      expect(screen.queryByRole('button', { name: /^Route / })).toBeNull();
+      fireEvent.click(screen.getByRole('button', { name: 'Open provider' }));
+      expect(navigateMock).toHaveBeenCalledWith(
+        '/customize/providers/saved-id',
+      );
+      expect(routeMutate).not.toHaveBeenCalled();
+    },
+  );
+
+  test('a disabled hub has one recovery action even if its check passed', async () => {
+    await addAddress(
+      'Hub or proxy',
+      { ...all, 'anthropic-messages': 'answers' },
+      { isProxy: true },
+      { record: { enabled: false } },
+    );
+    expect(screen.getByRole('alert').textContent).toContain(
+      'CLIProxy is turned off.',
+    );
+    expect(screen.queryByText(/Connected\./)).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Route / })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Open provider' }));
+    expect(navigateMock).toHaveBeenCalledWith('/customize/providers/saved-id');
+    expect(routeMutate).not.toHaveBeenCalled();
+  });
+
+  test.each([
+    {
+      when: 'the engine is not on this Station',
+      engines: [],
+      chip: 'Not added',
+      words: "Claude Code isn't added to this Station.",
+    },
+    {
+      when: 'the engine is turned off',
+      engines: [{ ...engine('claude', 'Claude Code'), enabled: false }],
+      chip: 'Turned off',
+      words: 'Claude Code is turned off.',
+    },
+  ])(
+    'an address that answers is not offered to Claude Code when $when',
+    async ({ engines, chip, words }) => {
+      await addAddress(
+        'Hub or proxy',
+        { ...all, 'anthropic-messages': 'answers' },
+        { isProxy: true },
+        { engines },
+      );
+      const row = rowOf('Claude Code');
+      expect(within(row).getByText(chip)).toBeTruthy();
+      expect(row.textContent).toContain(words);
+      expect(within(row).queryByText('Format supported')).toBeNull();
+      expect(
+        screen.queryByRole('button', { name: 'Route Claude Code here' }),
+      ).toBeNull();
+      expect(routeMutate).not.toHaveBeenCalled();
+    },
+  );
+
+  test.each(['removed', 'key replaced'] as const)(
+    'a pending route closes when its saved evidence disappears (%s)',
+    async (change) => {
+      const view = await addAddress(
+        'Hub or proxy',
+        { ...all, 'anthropic-messages': 'answers' },
+        { isProxy: true },
+      );
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Route Claude Code here' }),
+      );
+      expect(screen.getByRole('dialog')).toBeTruthy();
+      const replaced = savedRecord({
+        name: 'CLIProxy',
+        config: {
+          baseUrl: 'http://localhost:8317',
+          isProxy: true,
+          apiKeyConfigured: true,
+        },
+        readinessEvidence: { check: { status: 'passed' } },
+      });
+      view.rerender(
+        <AddProviderPage
+          saved={change === 'removed' ? [] : [replaced]}
+          detected={{}}
+        />,
+      );
+      expect(screen.queryByRole('dialog')).toBeNull();
+      expect(screen.queryByRole('button', { name: /^Route / })).toBeNull();
+      expect(screen.getByRole('alert').textContent).toContain(
+        'check the saved address and its formats again',
+      );
+      expect(document.body.textContent).not.toMatch(
+        /claude-sonnet-4-5|gpt-5|Connected\./,
+      );
+      expect(routeMutate).not.toHaveBeenCalled();
+    },
+  );
+
+  test('a route names what it clears, saves nothing when cancelled, and says so when it is done', async () => {
+    const custom = {
+      ...engine('claude', 'Claude Code'),
+      config: { envConfigured: ['TOKEN'], defaultModel: 'sonnet' },
+    };
+    await addAddress(
+      'Hub or proxy',
+      { ...all, 'anthropic-messages': 'answers' },
+      { isProxy: true },
+      { engines: [custom] },
+    );
+    const ask = () =>
+      fireEvent.click(
+        within(rowOf('Claude Code')).getByRole('button', {
+          name: 'Route Claude Code here',
+        }),
+      );
+    ask();
+    const dialog = screen.getByRole('dialog');
+    expect(dialog.textContent).toContain('Route Claude Code through CLIProxy?');
+    expect(dialog.textContent).toContain(
+      "It also clears Claude Code's saved environment variables and default model.",
+    );
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    expect(routeMutate).not.toHaveBeenCalled();
+
+    ask();
+    fireEvent.click(
+      within(screen.getByRole('dialog')).getByRole('button', {
+        name: 'Route Claude Code here',
+      }),
+    );
+    expect(routeMutate).toHaveBeenCalledTimes(1);
+    expect(routeMutate.mock.calls[0][0].connection.config).toEqual({
+      proxyConnectionId: 'saved-id',
+    });
+  });
+
+  test('the engine whose page sent the person here stays the one this is for', async () => {
+    window.history.replaceState(
+      {},
+      '',
+      '/customize/providers/new?service=proxy&engine=codex',
+    );
+    await addAddress(
+      undefined,
+      {
+        'openai-chat': 'answers',
+        'openai-responses': 'answers',
+        'anthropic-messages': 'answers',
+      },
+      { isProxy: true },
+      {},
+      () => expect(screen.getByText(/^For Codex\. /)).toBeTruthy(),
+    );
+    const routes = screen
+      .getAllByRole('button', { name: /^Route .* here$/ })
+      .map((button) => button.textContent);
+    expect(routes).toEqual(['Route Codex here', 'Route Claude Code here']);
+    const first = screen.getByRole('button', { name: 'Route Codex here' });
+    expect(first.classList.contains('button--primary')).toBe(true);
+    expect(
+      first.compareDocumentPosition(rowOf("Station's own engine")) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    // Nothing is attached by having come from there.
+    expect(routeMutate).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Back to Codex' }));
+    expect(navigateMock).toHaveBeenCalledWith('/customize/engines/codex');
+  });
+
+  test('two saved engines of one type each have a row, and only the chosen one is changed', async () => {
+    await addAddress(
+      'Hub or proxy',
+      { ...all, 'anthropic-messages': 'answers' },
+      { isProxy: true },
+      {
+        engines: [
+          engine('claude', 'Claude Code'),
+          { ...engine('claude', 'Claude Code (work)'), id: 'claude-work' },
+        ],
+      },
+    );
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Route Claude Code (work) here' }),
+    );
+    const dialog = screen.getByRole('dialog');
+    expect(dialog.textContent).toContain(
+      'Route Claude Code (work) through CLIProxy?',
+    );
+    fireEvent.click(
+      within(dialog).getByRole('button', {
+        name: 'Route Claude Code (work) here',
+      }),
+    );
+    expect(routeMutate).toHaveBeenCalledTimes(1);
+    expect(routeMutate.mock.calls[0][0].connection.id).toBe('claude-work');
   });
 
   test('a service preset keeps its two plain rows', async () => {

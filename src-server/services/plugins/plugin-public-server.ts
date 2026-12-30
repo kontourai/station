@@ -17,6 +17,7 @@ import {
 import type { Logger } from '../../utils/logger.js';
 import { assertExistingPathInside } from '../../utils/path-containment.js';
 import type { PackageMcpAdmissionJournal } from './package-mcp-admission.js';
+import { importPluginModule } from './plugin-module-import.js';
 import { assertPluginNameSegment } from './plugin-name.js';
 import {
   capturePluginRuntimeArtifactAsync,
@@ -508,7 +509,7 @@ export async function acquirePluginPublicServerModule(
           (pluginServerModuleGenerations.get(cacheKey) ?? 0) !== generation
         )
           return null;
-        const imported = await import(moduleUrl);
+        const imported = await importPluginModule(moduleUrl);
         const candidate = imported.default || imported;
         const hooks = (candidate?.hooks || imported.hooks) as
           | PluginServerHooks

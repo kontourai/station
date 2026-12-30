@@ -1,4 +1,7 @@
-import { deriveTaskLane } from '@kontourai/station-contracts/task-lane';
+import {
+  deriveTaskLane,
+  taskStateLine,
+} from '@kontourai/station-contracts/task-lane';
 import type {
   OrchestrationSessionSummary,
   TaskListRecord,
@@ -160,7 +163,7 @@ describe('the status ladder, from real server summaries', () => {
     expect(statusOf(APPROVAL_IN_OPEN_TURN)).toEqual({
       rung: 'approval',
       lane: 'needsYou',
-      line: 'Needs you',
+      line: 'Needs approval',
     });
   });
 
@@ -168,7 +171,7 @@ describe('the status ladder, from real server summaries', () => {
     expect(statusOf(QUESTION_IN_OPEN_TURN)).toEqual({
       rung: 'answer',
       lane: 'needsYou',
-      line: 'Needs you',
+      line: 'Question',
     });
   });
 
@@ -253,7 +256,7 @@ describe('the status ladder, from real server summaries', () => {
       tone: 'caution',
       // One number: how long it has been quiet (6m), not the turn's age
       // beside a second count baked into the word.
-      line: 'No progress · 6m 0s',
+      line: 'Quiet · 6m 0s',
     });
     // Never drawn as the healthy run it sits beside.
     const healthy = rowFor(RUNNING_TOOL);
@@ -400,7 +403,7 @@ describe('the status ladder, from real server summaries', () => {
       ],
     });
     expect(workStatus(items[0], NOW, facts.get(items[0].id)).line).toBe(
-      'Needs you',
+      'Needs approval',
     );
   });
 });
@@ -446,7 +449,7 @@ const TABLE: ReadonlyArray<
     'needs approval',
     { lifecycleLabel: 'Needs attention' },
     { attention: 'approval' },
-    'Needs you',
+    'Needs approval',
     'needsYou',
     'needsYou',
   ],
@@ -454,7 +457,7 @@ const TABLE: ReadonlyArray<
     'needs answer',
     { lifecycleLabel: 'Needs attention' },
     { attention: 'answer' },
-    'Needs you',
+    'Question',
     'needsYou',
     'needsYou',
   ],
@@ -562,7 +565,7 @@ const TABLE: ReadonlyArray<
     'running, but the watchdog reports no progress',
     { lifecycleLabel: 'Running', activeReason: 'turn', turnProgress: SILENCE },
     { activity: ACTIVITY },
-    'No progress · Bash · 6m 0s',
+    'Quiet · Bash · 6m 0s',
     'running',
     'running',
   ],
@@ -767,7 +770,7 @@ describe('status facts for chat, task and merged rows', () => {
 
   it('a chat holding a pending approval reads as needs-approval', () => {
     expect(build({ pendingApprovals: ['r1'], status: 'sending' }).line).toBe(
-      'Needs you',
+      'Needs approval',
     );
   });
 
@@ -806,10 +809,10 @@ describe('status facts for chat, task and merged rows', () => {
 
   it.each([
     ['todo', 'Task · To do', 'idle', 'idle'],
-    ['ready', 'Task · Not started', 'idle', 'idle'],
+    ['ready', 'Task · To do', 'idle', 'idle'],
     ['triage', 'Task · To do', 'idle', 'idle'],
-    // A stored "in progress" with no run is not started (#5057).
-    ['in_progress', 'Task · Not started', 'idle', 'idle'],
+    // Who is at work is not known here, so the status stands alone.
+    ['in_progress', 'Task · In progress', 'idle', 'idle'],
     ['review', 'Task · Marked for review', 'needsYou', 'waiting'],
     ['verification', 'Task · Marked for review', 'needsYou', 'waiting'],
     ['blocked', 'Task · Marked blocked', 'needsYou', 'blocked'],
@@ -862,7 +865,6 @@ describe('status facts for chat, task and merged rows', () => {
       updatedAt: '2026-09-30T10:00:00.000Z',
       workChatConversationIds: ['chat'],
     };
-    expect(build(null, [], [task]).line).toBe('Task · Not started');
     const row = build(null, [], [{ ...task, hasDispatchedRoomRequest: true }]);
     expect(row.item.taskSessionId).toBeUndefined();
     expect(workStatus(row.item, NOW, row.facts)).toMatchObject({
@@ -874,11 +876,11 @@ describe('status facts for chat, task and merged rows', () => {
   });
 
   it.each([
-    ['in_progress', 1, 'Task · Needs input', 'needsYou', 'answer'],
-    ['todo', 2, 'Task · Needs input', 'needsYou', 'answer'],
+    ['in_progress', 1, 'Task · Question', 'needsYou', 'answer'],
+    ['todo', 2, 'Task · Question', 'needsYou', 'answer'],
     // The answer is what a person can act on, ahead of the lock.
-    ['blocked', 1, 'Task · Needs input', 'needsYou', 'answer'],
-    ['in_progress', 0, 'Task · Not started', 'idle', 'idle'],
+    ['blocked', 1, 'Task · Question', 'needsYou', 'answer'],
+    ['in_progress', 0, 'Task · In progress', 'idle', 'idle'],
     // A finished Task's leftover question asks nobody.
     ['done', 3, 'Task · Done', 'finished', 'done'],
     ['canceled', 1, 'Task · Canceled', 'finished', 'stopped'],
@@ -957,6 +959,26 @@ describe('status facts for chat, task and merged rows', () => {
     });
 
     it.each([
+      [false, "Task · Repair didn't start"],
+      [true, 'Task · Repair stopped'],
+    ] as const)('a repair with ran=%s reads %s as blocked', (ran, line) => {
+      const task = taskWith('blocked');
+      const row = build(
+        null,
+        [],
+        [
+          {
+            ...task,
+            repairStop: { ran, reason: 'other', at: task.updatedAt },
+          },
+        ],
+      );
+      const expected = { line, lane: 'needsYou', rung: 'blocked' };
+      expect(workStatus(row.item, NOW, row.facts)).toMatchObject(expected);
+      expect(workStatus(row.item, NOW)).toMatchObject(expected);
+    });
+
+    it.each([
       // A stored "in progress" whose run failed: the board says Failed.
       [
         'in_progress',
@@ -980,7 +1002,7 @@ describe('status facts for chat, task and merged rows', () => {
         'todo',
         [run({ lifecycleState: 'running', hasActiveTurn: true })],
         'run-a',
-        'Task · Running',
+        'Task · Claude Code is working',
         'running',
         'running',
       ],
@@ -996,7 +1018,7 @@ describe('status facts for chat, task and merged rows', () => {
           }),
         ],
         'run-a',
-        'Task · Running',
+        'Task · Claude Code is working',
         'running',
         'running',
       ],
@@ -1014,7 +1036,7 @@ describe('status facts for chat, task and merged rows', () => {
         'todo',
         [run({ lifecycleState: 'blocked' })],
         'run-a',
-        'Task · Blocked',
+        'Task · Claude Code is blocked',
         'needsYou',
         'blocked',
       ],
@@ -1023,9 +1045,9 @@ describe('status facts for chat, task and merged rows', () => {
         'blocked',
         [run({ lifecycleState: 'needs_input' })],
         'run-a',
-        'Task · Waiting on you',
+        'Task · Claude Code needs your answer',
         'needsYou',
-        'waiting',
+        'answer',
       ],
     ] as const)(
       'a %s Task with its run reads as the board does',
@@ -1040,7 +1062,9 @@ describe('status facts for chat, task and merged rows', () => {
           session: currentExecution(sessionsById, sessionId),
           pullRequests: undefined,
         });
-        expect(line).toBe(`Task · ${board.word}`);
+        expect(line).toBe(
+          `Task · ${taskStateLine(status, board, 'Claude Code')}`,
+        );
         const items = buildHomeWorkItems({
           chats: {},
           sessions: [...sessions],
@@ -1099,13 +1123,13 @@ describe('status facts for chat, task and merged rows', () => {
         { conversationId: 'conv', orchestrationStatus: 'awaiting-approval' },
         [asConversation(APPROVAL_IN_OPEN_TURN)],
       ),
-    ).toMatchObject({ line: 'Needs you' });
+    ).toMatchObject({ line: 'Needs approval' });
     // The chat holds the approval first-hand; the session summary is stale.
     expect(
       build({ conversationId: 'conv', pendingApprovals: ['r1'] }, [
         asConversation(TURN_COMPLETED),
       ]),
-    ).toMatchObject({ line: 'Needs you' });
+    ).toMatchObject({ line: 'Needs approval' });
     // Nothing is owed: no kind is recorded under a label that is not
     // Needs attention.
     const settled = build({ conversationId: 'conv' }, [
@@ -1119,7 +1143,7 @@ describe('status facts for chat, task and merged rows', () => {
 
 describe('blocking forms from server summaries across work surfaces', () => {
   it.each([false, true])(
-    'shows Needs you and retains request precedence with chat=%s',
+    'says Question and retains request precedence with chat=%s',
     (withChat) => {
       // Shaped like the real writer: forms stay a pending review on the server.
       const summary = folded('approvalInOpenTurn', {
@@ -1148,11 +1172,11 @@ describe('blocking forms from server summaries across work surfaces', () => {
       const facts = buildWorkFacts({ items, chats, sessions: [summary] });
       expect(items).toHaveLength(1);
       expect(workStatus(items[0], NOW, facts.get(items[0].id)).word).toBe(
-        'Needs you',
+        'Question',
       );
       expect(sessionWorkStatus(summary, [], NOW)).toMatchObject({
         rung: 'answer',
-        word: 'Needs you',
+        word: 'Question',
       });
       const mixed = {
         ...summary,
@@ -1164,15 +1188,15 @@ describe('blocking forms from server summaries across work surfaces', () => {
       };
       expect(sessionWorkStatus(mixed, [], NOW)).toMatchObject({
         rung: 'approval',
-        word: 'Needs you',
+        word: 'Needs approval',
       });
       const mixedFacts = buildWorkFacts({ items, chats, sessions: [mixed] });
       expect(workStatus(items[0], NOW, mixedFacts.get(items[0].id)).word).toBe(
-        'Needs you',
+        'Needs approval',
       );
       expect(
         sessionWorkStatus({ ...summary, openRequestKinds: {} }, [], NOW),
-      ).toMatchObject({ rung: 'approval', word: 'Needs you' });
+      ).toMatchObject({ rung: 'approval', word: 'Needs approval' });
       expect(
         sessionWorkStatus(
           {
@@ -1189,4 +1213,75 @@ describe('blocking forms from server summaries across work surfaces', () => {
       ).toMatchObject({ rung: 'waiting', word: 'Needs you' });
     },
   );
+});
+
+it('an interrupted chat stays under Needs you when it is opened, and rests once the bell lists it no more', () => {
+  const session: OrchestrationSessionSummary = {
+    ...FOLD_FIXTURES.interrupted.summary,
+    threadId: 'cut-off',
+    provider: 'claude',
+    controlMode: 'station-owned',
+    createdAt: FOLD_SESSION_CREATED_AT,
+    updatedAt: '2026-09-30T10:01:00.000Z',
+    isLoaded: false,
+    isPersisted: true,
+    eventCount: 3,
+    answerability: { answerable: true },
+    hasActiveTurn: false,
+    conversationActivity: undefined,
+    status: 'closed',
+    lifecycleState: 'needs_input',
+    lifecycleChangedAt: '2026-09-30T10:01:00.000Z',
+    transitionReason: 'runtime_exit',
+    transitionSource: 'system_recovery',
+    interruptedWork: 'waiting',
+  };
+  const [item] = buildOrchestrationItems([session], []);
+  const facts = buildWorkFacts({ items: [item!], sessions: [session] }).get(
+    item!.id,
+  );
+  const at = Date.parse(session.lifecycleChangedAt!);
+  const status = (openRequests?: number) =>
+    workStatus({ ...item!, acknowledgedAt: at + 1 }, NOW, {
+      ...facts,
+      ...(openRequests === undefined ? {} : { openRequests }),
+    });
+  const waits = {
+    lane: 'needsYou',
+    word: 'Interrupted',
+    reason: 'Station restarted before you answered.',
+  };
+  expect(status()).toMatchObject(waits);
+  expect(status(1)).toMatchObject(waits);
+  expect(status(0)).toMatchObject({
+    lane: 'finished',
+    tone: 'neutral',
+    word: 'Interrupted',
+  });
+});
+
+it('work on another Station that doesn’t answer is last known, without a clock that goes on', () => {
+  const elsewhere = (statusUnavailable?: true) => {
+    const { item, facts } = rowFor(
+      folded('runningTool', {
+        delegation: {
+          taskId: 'task:1',
+          environmentKind: 'peer',
+          environmentId: 'workshop',
+          environmentName: 'Workshop',
+          targetKind: 'agent',
+          targetId: 'codex',
+          ...(statusUnavailable ? { statusUnavailable } : {}),
+        },
+      }),
+    );
+    return workStatus(item, NOW, facts);
+  };
+  const known = elsewhere();
+  const silent = elsewhere(true);
+  expect(known.word).not.toContain('Last known');
+  expect(silent.word).toBe(`Last known: ${known.word}`);
+  expect(silent.tone).toBe('neutral');
+  expect(silent.since).toBeUndefined();
+  expect(silent.lane).toBe(known.lane);
 });

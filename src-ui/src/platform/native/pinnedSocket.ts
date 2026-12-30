@@ -23,7 +23,10 @@ const OPEN = 1;
 const CLOSING = 2;
 const CLOSED = 3;
 type ReadyState =
-  typeof CONNECTING | typeof OPEN | typeof CLOSING | typeof CLOSED;
+  | typeof CONNECTING
+  | typeof OPEN
+  | typeof CLOSING
+  | typeof CLOSED;
 
 function encode(bytes: Uint8Array): string {
   let binary = '';

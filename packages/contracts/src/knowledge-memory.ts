@@ -37,10 +37,16 @@ export type MemoryRoutingReason =
 
 /** `unreviewed` is the label a claim keeps until a person decides it. */
 export type MemoryReviewLabel =
-  'unreviewed' | 'in-review' | 'confirmed' | 'corrected';
+  | 'unreviewed'
+  | 'in-review'
+  | 'confirmed'
+  | 'corrected';
 
 export type MemoryPosture =
-  'stated' | 'proposed' | 'hypothetical' | 'retracted';
+  | 'stated'
+  | 'proposed'
+  | 'hypothetical'
+  | 'retracted';
 
 /** One piece of evidence for a claim: the words it came from. */
 export interface MemorySourceExcerpt {
@@ -151,6 +157,17 @@ export interface MemoryRecall {
   withheld: number;
   /** Notes in the memory root that are not structured claims. */
   notes: { proposalId: string; title: string }[];
+}
+
+/** What deleting a memory does, for the question before it. */
+export interface MemoryDeletionPreview {
+  title: string;
+  /** Goes with the confirmation: nothing is deleted if anything changed since. */
+  revision: string;
+  /** Titles of memories that rest only on this one. */
+  alsoDeleted: string[];
+  /** Titles of memories that rest on it and on something else. */
+  kept: string[];
 }
 
 /** The background block a new session starts with. */

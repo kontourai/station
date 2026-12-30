@@ -1,6 +1,7 @@
 import { normalizeGitOrigin } from '@kontourai/station-contracts/git-remote-identity';
 import type { LayoutMetadataReadView } from '@kontourai/station-contracts/layout';
 import type { ProjectConfig } from '@kontourai/station-contracts/project';
+import { shownTaskWorkNow } from '@kontourai/station-contracts/task-lane';
 import { TASK_OVERVIEW_AUTO_RESOLVE_DEFAULT_DAYS } from '@kontourai/station-contracts/task-overview';
 import {
   type OrchestrationSessionSummary,
@@ -28,7 +29,7 @@ import { ProjectFolderCard } from './ProjectFolderCard';
 import { ProjectOverviewComposer } from './ProjectOverviewComposer';
 import { ProjectViewsCard } from './ProjectViewsCard';
 import { projectOverviewGroups } from './project-overview-model';
-import { TASK_TONE } from './taskStatusPresentation';
+import { TaskStateChip } from './TaskStateChip';
 import { useTaskBoardModel } from './useTaskBoardModel';
 import './ProjectOverviewSection.css';
 
@@ -110,25 +111,28 @@ export function ProjectOverviewSection({
   const openChat = (chat: OrchestrationSessionSummary) =>
     openSessionFromSummary(chat, show);
 
-  function taskRow(id: string, review = false) {
+  function taskRow(id: string) {
     const task = byTask.get(id);
     const placement = placements.get(id);
     const tone =
       board.presentations.get(id)?.tone ?? board.derivations.get(id)?.tone;
     if (!task || !placement || !tone) return null;
+    const derivation = board.derivations.get(id);
+    const now = derivation && shownTaskWorkNow(derivation);
+    // Nobody working says nothing about work that waits for a pull request.
+    const word =
+      now && (now.kind !== 'nobody' || placement.group === 'idle')
+        ? board.presentations.get(id)?.word
+        : undefined;
     const open = () => navigate(`/tasks/${encodeURIComponent(task.id)}`);
     return (
       <li key={task.id} className="project-overview__row">
         <button type="button" className="project-overview__open" onClick={open}>
           {task.title}
         </button>
-        {review ? (
-          <Button variant="ghost" onClick={open}>
-            Review
-          </Button>
-        ) : (
-          <StatusChip tone={TASK_TONE[tone].badge}>{placement.word}</StatusChip>
-        )}
+        <span className="project-overview__state">
+          <TaskStateChip tone={tone}>{word ?? placement.word}</TaskStateChip>
+        </span>
       </li>
     );
   }
@@ -173,7 +177,7 @@ export function ProjectOverviewSection({
                     actions={<Count value={waiting.length} />}
                   >
                     <ul className="project-overview__rows">
-                      {waiting.map((id) => taskRow(id, true))}
+                      {waiting.map((id) => taskRow(id))}
                     </ul>
                   </PageSection>
                 )}
@@ -193,10 +197,12 @@ export function ProjectOverviewSection({
                           >
                             {sessionTitle(chat)}
                           </button>
-                          <StatusChip tone="active">
-                            {chatStatuses.get(chat.threadId)?.word ??
-                              WORK_STATUS_WORDS.working}
-                          </StatusChip>
+                          <span className="project-overview__state">
+                            <StatusChip tone="active">
+                              {chatStatuses.get(chat.threadId)?.word ??
+                                WORK_STATUS_WORDS.working}
+                            </StatusChip>
+                          </span>
                         </li>
                       ))}
                     </ul>

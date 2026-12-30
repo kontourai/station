@@ -6,6 +6,7 @@ import {
   type TaskPlanProgress,
   taskPlanHaltWord,
   taskPlanProgressLabel,
+  taskPlanStepWords,
 } from '../utils/taskPlanProgress';
 import type { WorkStatus } from '../views/home/work-status';
 import './TaskPlanProgress.css';
@@ -60,13 +61,14 @@ export function useTaskPlanProgress(
 }
 
 /**
- * One fixed-height line: "Agent plan 3/5" and a thin bar. The fraction and
+ * One fixed-height line: "Step 4 of 5" and a thin bar. The numbers and
  * any halt word carry the meaning in text; the bar's tone only repeats it.
  */
 export function TaskPlanProgressLine({
   progress,
   className,
   announce = 'img',
+  short = false,
 }: {
   progress: TaskPlanProgress;
   /** A host's placement class; the line's own look stays here. */
@@ -77,6 +79,8 @@ export function TaskPlanProgressLine({
    * Activity row's subtitle), where a nested image's name may be skipped.
    */
   announce?: 'img' | 'text';
+  /** "3/5" and the bar on one line, for a row that already says the rest. */
+  short?: boolean;
 }) {
   const haltWord = taskPlanHaltWord(progress);
   const percent = Math.round((progress.done / progress.total) * 100);
@@ -91,18 +95,21 @@ export function TaskPlanProgressLine({
       }
       data-state={state}
       data-stale={progress.stale ? 'true' : undefined}
+      data-short={short || undefined}
       {...(announce === 'img'
         ? { role: 'img', 'aria-label': taskPlanProgressLabel(progress) }
         : {})}
-      title="Reported by the agent. Not evidence; it never completes the work."
+      title={`${taskPlanProgressLabel(progress)}. Not evidence; it never completes the work.`}
     >
       {announce === 'text' && (
         <span className="sr-only">{`, ${taskPlanProgressLabel(progress)}`}</span>
       )}
       <span className="task-plan-progress__text" aria-hidden="true">
-        Agent plan {progress.done}/{progress.total}
-        {haltWord ? ` · ${haltWord}` : ''}
-        {progress.stale ? ' · Earlier turn' : ''}
+        {short
+          ? `${progress.done}/${progress.total}`
+          : taskPlanStepWords(progress)}
+        {!short && haltWord ? ` · ${haltWord}` : ''}
+        {!short && progress.stale ? ' · Earlier turn' : ''}
       </span>
       <span className="task-plan-progress__track" aria-hidden="true">
         <span
@@ -129,6 +136,7 @@ export function SessionPlanProgress({
   apiBase?: string;
   className?: string;
   announce?: 'img' | 'text';
+  short?: boolean;
 }) {
   const read = sessionPlanProgressRead(status);
   return read === 'skip' ? null : (
@@ -142,12 +150,14 @@ function SessionPlanProgressRead({
   apiBase,
   className,
   announce,
+  short,
 }: {
   sessionId: string;
   live: boolean;
   apiBase?: string;
   className?: string;
   announce?: 'img' | 'text';
+  short?: boolean;
 }) {
   const progress = usePlanProgress(sessionId.trim(), {
     enabled: true,
@@ -159,6 +169,7 @@ function SessionPlanProgressRead({
       progress={progress}
       className={className}
       announce={announce}
+      short={short}
     />
   ) : null;
 }

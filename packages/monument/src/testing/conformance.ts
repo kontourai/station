@@ -27,7 +27,11 @@ import {
  */
 /** The machines a case drives. A host that keeps only some runs only those. */
 export type KernelConformanceArea =
-  'turnDedup' | 'turnBoundary' | 'requestKeys' | 'steerReceipts' | 'inbox';
+  | 'turnDedup'
+  | 'turnBoundary'
+  | 'requestKeys'
+  | 'steerReceipts'
+  | 'inbox';
 
 export interface KernelConformanceCase {
   readonly name: string;
@@ -3165,6 +3169,43 @@ const inbox: KernelConformanceCase[] = [
           await session.run({ type: 'inbox.read', inboxId: 'a', key: 'nope' }),
           { kind: 'absent' },
         );
+      }),
+  },
+  {
+    name: 'inbox: listRefused returns every refused entry of every inbox, until it is submitted again or cancelled',
+    areas: ['inbox'],
+    run: (harness) =>
+      withSession(harness, async (session) => {
+        for (const inboxId of ['z', 'a'])
+          for (const key of ['one', 'two']) {
+            await session.run(submit(`${inboxId}-${key}`, { inboxId }));
+            await session.run(claimNext('s', inboxId));
+            await session.run({
+              ...settle(`${inboxId}-${key}`, 'refused'),
+              inboxId,
+            });
+          }
+        await session.run(submit('waiting', { inboxId: 'a' }));
+        const refused = async () => {
+          const listed = await session.run({ type: 'inbox.listRefused' });
+          return listed.kind === 'entries'
+            ? listed.entries.map((entry) => `${entry.inboxId}/${entry.key}`)
+            : [];
+        };
+        assert.deepEqual(await refused(), [
+          'a/a-one',
+          'a/a-two',
+          'z/z-one',
+          'z/z-two',
+        ]);
+        await session.run(submit('a-one', { inboxId: 'a' }));
+        await session.run({
+          type: 'inbox.cancel',
+          inboxId: 'z',
+          key: 'z-two',
+          now: 4,
+        });
+        assert.deepEqual(await refused(), ['a/a-two', 'z/z-one']);
       }),
   },
   {

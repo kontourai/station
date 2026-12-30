@@ -103,7 +103,8 @@ export function createToolLibraryRoutes(deps: ToolLibraryRouteDeps) {
     c.header('Cache-Control', 'no-store');
     await next();
   });
-  app.onError((error, c) => {
+  app.onError((error, c) => failure(error, c));
+  function failure(error: Error, c: Context, refusal?: { persisted: false }) {
     if (
       error instanceof ToolLibraryRefusal ||
       error instanceof AgentStewardshipRefusal ||
@@ -112,6 +113,7 @@ export function createToolLibraryRoutes(deps: ToolLibraryRouteDeps) {
       return c.json(
         {
           success: false,
+          ...refusal,
           error: errorMessage(error),
           code: `tool_library_${error.code}`,
         },
@@ -122,16 +124,19 @@ export function createToolLibraryRoutes(deps: ToolLibraryRouteDeps) {
             : 503,
       );
     if (error instanceof z.ZodError || error instanceof SyntaxError)
-      return c.json({ success: false, error: 'Invalid tool request.' }, 400);
+      return c.json(
+        { success: false, ...refusal, error: 'Invalid tool request.' },
+        400,
+      );
     createLogger({ name: 'tool-library' }).error('Tool request failed', {
       error,
       cause: error.cause,
     });
     return c.json(
-      { success: false, error: 'Tool access is unavailable.' },
+      { success: false, ...refusal, error: 'Tool access is unavailable.' },
       503,
     );
-  });
+  }
   async function body(c: Context) {
     const value = await c.req.text();
     if (value.length > 100000)
@@ -184,7 +189,13 @@ export function createToolLibraryRoutes(deps: ToolLibraryRouteDeps) {
   });
   app.get('/catalog', async (c) => {
     const actor = await deps.actor(c, projectSlug(c));
-    const all = await deps.sources();
+    const operator = actor.access.station.operator;
+    // Somebody with no role in any Project (never added, or removed) is
+    // shown no sources at all.
+    const all =
+      operator || actor.project || actor.access.projects.length > 0
+        ? await deps.sources()
+        : [];
     const snapshot = deps.service.view(actor.project?.id);
     const requests = snapshot.requests;
     const sources = all
@@ -195,6 +206,9 @@ export function createToolLibraryRoutes(deps: ToolLibraryRouteDeps) {
       )
       .map((source) => ({
         ...source,
+        ...(operator || !source.origin
+          ? {}
+          : { origin: originForPerson(source.origin) }),
         sharedWithProjects:
           source.id !== 'station-control' &&
           snapshot.shared[source.id] !== false,
@@ -400,7 +414,12 @@ export function createToolLibraryRoutes(deps: ToolLibraryRouteDeps) {
       .filter(
         (row) =>
           actor.access.station.operator || row.projectId === actor.project?.id,
-      );
+      )
+      .map((row) => {
+        if (actor.access.station.operator) return row;
+        const { registryId: _registry, ...forPerson } = row;
+        return forPerson;
+      });
     return response(c, actor, requests);
   });
   app.post('/requests/:id/:action', async (c) => {
@@ -596,10 +615,14 @@ export function createToolLibraryRoutes(deps: ToolLibraryRouteDeps) {
     const attach = deps.attachSource;
     if (!attach)
       return c.json(
-        { success: false, error: 'Attachments are unavailable.' },
+        {
+          success: false,
+          persisted: false,
+          error: 'Attachments are unavailable.',
+        },
         404,
       );
-    const data = z
+    const schema = z
       .object({
         expectedActor: id,
         source: z.object({ id, instanceId: z.string().uuid() }).strict(),
@@ -615,14 +638,22 @@ export function createToolLibraryRoutes(deps: ToolLibraryRouteDeps) {
           .min(1)
           .max(100),
       })
-      .strict()
-      .parse(await body(c));
-    const caller = await deps.actor(c);
-    if (caller.access.principalId !== data.expectedActor)
-      throw new ToolLibraryRefusal(
-        'conflict',
-        'Your access changed. Reopen this view.',
-      );
+      .strict();
+    let data: z.infer<typeof schema>;
+    let caller: ToolLibraryActor;
+    try {
+      data = schema.parse(await body(c));
+      caller = await deps.actor(c);
+      if (caller.access.principalId !== data.expectedActor)
+        throw new ToolLibraryRefusal(
+          'conflict',
+          'Your access changed. Reopen this view.',
+        );
+    } catch (error) {
+      if (!(error instanceof Error)) throw error;
+      return failure(error, c, { persisted: false });
+    }
+    // From here on a previous target may already have been updated.
     const results: ToolAttachmentResult[] = [];
     for (const target of data.agents) {
       try {
@@ -737,4 +768,19 @@ export function createToolLibraryRoutes(deps: ToolLibraryRouteDeps) {
       response,
     });
   return app;
+}
+
+/**
+ * What somebody other than the operator reads of where a tool source comes
+ * from: its kind and the names shown, never an id, a version, a folder or an
+ * address on the owner's computer.
+ */
+function originForPerson(
+  origin: NonNullable<ToolLibrarySource['origin']>,
+): NonNullable<ToolLibrarySource['origin']> {
+  return {
+    kind: origin.kind,
+    ...(origin.registryName ? { registryName: origin.registryName } : {}),
+    ...(origin.pluginName ? { pluginName: origin.pluginName } : {}),
+  };
 }

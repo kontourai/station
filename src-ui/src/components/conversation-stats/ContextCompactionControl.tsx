@@ -2,6 +2,7 @@ import { useId, useState } from 'react';
 import { useContextCompaction } from '../../hooks/useContextCompaction';
 import { useUnsavedGuard } from '../../hooks/useUnsavedGuard';
 import { errorText } from '../../utils/errorText';
+import { modelIdentityLabel } from '../../utils/modelCapabilities';
 import { Button } from '../Button';
 import { ErrorState, SkeletonBlock } from '../state';
 import { Toggle } from '../Toggle';
@@ -141,12 +142,20 @@ export function ContextCompactionControl({
             query.data.operation.contextKind !== 'task-state' && (
               <details>
                 <summary>Summary generation measurements</summary>
-                <p>Model: {query.data.operation.model ?? 'unknown'}</p>
+                <p>
+                  Model:{' '}
+                  {query.data.operation.model
+                    ? modelIdentityLabel(query.data.operation.model)
+                    : 'unknown'}
+                </p>
                 {query.data.operation.generationAttempts?.length ? (
                   query.data.operation.generationAttempts.map((attempt) => (
                     <p key={attempt.attempt}>
                       Attempt {attempt.attempt}: {attempt.outcome} ·{' '}
-                      {attempt.model ?? 'unknown model'} ·{' '}
+                      {attempt.model
+                        ? modelIdentityLabel(attempt.model)
+                        : 'unknown model'}{' '}
+                      ·{' '}
                       {attempt.usage.state === 'observed'
                         ? `${attempt.usage.inputTokens} input / ${attempt.usage.outputTokens} output tokens`
                         : 'tokens unknown'}

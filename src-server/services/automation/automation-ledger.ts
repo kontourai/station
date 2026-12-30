@@ -91,6 +91,7 @@ import {
   type AutomationStepAnswerResult,
   type AutomationStepChoice,
   type AutomationSuppressionReason,
+  type AutomationUnknownResult,
   automationStepQuestionKey,
   isGitHubNewItemEventType,
 } from '@kontourai/station-contracts/automation';
@@ -209,6 +210,18 @@ CREATE TABLE IF NOT EXISTS automation_task_observations (
 );
 CREATE INDEX IF NOT EXISTS automation_task_observations_age
   ON automation_task_observations(received_ms);
+CREATE TABLE IF NOT EXISTS automation_thread_close_notices (
+  delivery_key TEXT NOT NULL,
+  rule_id TEXT NOT NULL,
+  episode_key TEXT NOT NULL,
+  episode_id TEXT NOT NULL,
+  thread_id TEXT NOT NULL,
+  message TEXT NOT NULL,
+  received_ms INTEGER NOT NULL,
+  PRIMARY KEY (delivery_key, rule_id)
+);
+CREATE INDEX IF NOT EXISTS automation_thread_close_notices_age
+  ON automation_thread_close_notices(received_ms);
 CREATE TABLE IF NOT EXISTS automation_rule_decisions (
   delivery_key TEXT NOT NULL,
   rule_id TEXT NOT NULL,
@@ -281,6 +294,13 @@ const START_FAILURES: Readonly<Record<string, AutomationStartFailure>> = {
   task_not_canceled: 'task-not-canceled',
   'step-wait-limit': 'step-wait-limit',
   untrusted_marks_unavailable: 'untrusted-marks-unavailable',
+  isolated_repair_not_started: 'repair-not-started',
+};
+
+/** An intent's recorded reason that its result is unknown, as shown. */
+const UNKNOWN_RESULTS: Readonly<Record<string, AutomationUnknownResult>> = {
+  isolated_repair_unconfirmed: 'repair-result-unknown',
+  isolated_repair_owner_ended: 'repair-result-unknown',
 };
 
 /**
@@ -598,12 +618,27 @@ export function amendedDeadline(
     : undefined;
 }
 
+export type ThreadCloseNotice = Readonly<{
+  ruleId: string;
+  episodeKey: string;
+  threadId: string;
+  message: string;
+}>;
+
+export type RetainedThreadCloseNotice = ThreadCloseNotice &
+  Readonly<{
+    deliveryKey: string;
+    episodeId: string;
+  }>;
+
 export interface AutomationLedger {
   listTaskObservations(): (TaskObservation & { deliveryKey: string })[];
   listPriorEpisodeTasks(
     intent: AutomationActionIntent,
   ): { taskId: string; createdAt: string }[];
   settleTaskObservation(deliveryKey: string, ruleId: string): void;
+  listThreadCloseNotices(): RetainedThreadCloseNotice[];
+  settleThreadCloseNotice(deliveryKey: string, ruleId: string): void;
   recordIntake(input: {
     delivery: RecordDeliveryInput;
     openings: readonly OpenEpisodeInput[];
@@ -614,6 +649,7 @@ export interface AutomationLedger {
     >[];
     decisions?: readonly RuleDecisionCandidate[];
     taskObservations?: readonly TaskObservation[];
+    threadCloseNotices?: readonly ThreadCloseNotice[];
     now: number;
   }): {
     recorded: RecordDeliveryOutcome;
@@ -647,6 +683,7 @@ export interface AutomationLedger {
   listActionIntents(
     scope?: Readonly<{
       actionKind?: AutomationActionIntent['action']['kind'];
+      actionKinds?: readonly AutomationActionIntent['action']['kind'][];
       steppedPending?: boolean;
       newItemPending?: boolean;
     }>,
@@ -928,11 +965,14 @@ function deliveryEffect(
     | AutomationRefusalReason
     | AutomationSuppressionReason
     | AutomationStartFailure
+    | AutomationUnknownResult
     | null;
 } {
   // A failed start says why when its reason is one a person can act on.
   if (state === 'failed')
     return { outcome: state, reason: START_FAILURES[reason ?? ''] ?? null };
+  if (state === 'indeterminate')
+    return { outcome: state, reason: UNKNOWN_RESULTS[reason ?? ''] ?? null };
   if (state !== 'refused') return { outcome: state, reason: null };
   if ((AUTOMATION_SUPPRESSION_REASONS as readonly unknown[]).includes(reason))
     return {
@@ -1292,6 +1332,7 @@ class SqliteAutomationLedger implements AutomationLedger {
     >[];
     decisions?: readonly RuleDecisionCandidate[];
     taskObservations?: readonly TaskObservation[];
+    threadCloseNotices?: readonly ThreadCloseNotice[];
     now: number;
   }) {
     return this.transaction(() => {
@@ -1341,6 +1382,23 @@ class SqliteAutomationLedger implements AutomationLedger {
             observation.label,
             input.now,
             closedEpisodeId ?? null,
+          );
+      }
+      for (const notice of input.threadCloseNotices ?? []) {
+        const closedEpisodeId = closedEpisodes.get(notice.episodeKey);
+        if (!closedEpisodeId) continue;
+        this.db
+          .prepare(
+            'INSERT OR IGNORE INTO automation_thread_close_notices (delivery_key, rule_id, episode_key, episode_id, thread_id, message, received_ms) VALUES (?, ?, ?, ?, ?, ?, ?)',
+          )
+          .run(
+            recorded.deliveryKey,
+            notice.ruleId,
+            notice.episodeKey,
+            closedEpisodeId,
+            notice.threadId,
+            notice.message.replaceAll('{{episodeId}}', closedEpisodeId),
+            input.now,
           );
       }
       let firstEpisodeId: string | undefined;
@@ -1573,6 +1631,7 @@ class SqliteAutomationLedger implements AutomationLedger {
   listActionIntents(
     scope: Readonly<{
       actionKind?: AutomationActionIntent['action']['kind'];
+      actionKinds?: readonly AutomationActionIntent['action']['kind'][];
       steppedPending?: boolean;
       newItemPending?: boolean;
     }> = {},
@@ -1581,10 +1640,15 @@ class SqliteAutomationLedger implements AutomationLedger {
       this.reconcileDeadClaims(Date.now());
       // What the caller cannot act on is left out here, in the query, so it
       // can never fill a scan ahead of work the caller can act on.
-      const kind = scope.actionKind
-        ? " AND json_extract(body, '$.action.kind') = ?"
+      const kinds = scope.actionKinds?.length
+        ? scope.actionKinds
+        : scope.actionKind
+          ? [scope.actionKind]
+          : [];
+      const kind = kinds.length
+        ? ` AND json_extract(body, '$.action.kind') IN (${kinds.map(() => '?').join(', ')})`
         : '';
-      const args = scope.actionKind ? [scope.actionKind] : [];
+      const args = [...kinds];
       type Row = { intent_id: string; state: string; body: string };
       const scan = (where: string) =>
         this.db
@@ -2093,6 +2157,29 @@ class SqliteAutomationLedger implements AutomationLedger {
     );
   }
 
+  listThreadCloseNotices(): RetainedThreadCloseNotice[] {
+    return this.read(
+      () =>
+        this.db
+          .prepare(
+            `SELECT delivery_key AS deliveryKey, rule_id AS ruleId, episode_key AS episodeKey,
+        episode_id AS episodeId, thread_id AS threadId, message
+        FROM automation_thread_close_notices ORDER BY rowid LIMIT 100`,
+          )
+          .all() as RetainedThreadCloseNotice[],
+    );
+  }
+
+  settleThreadCloseNotice(deliveryKey: string, ruleId: string): void {
+    this.transaction(() =>
+      this.db
+        .prepare(
+          'DELETE FROM automation_thread_close_notices WHERE delivery_key = ? AND rule_id = ?',
+        )
+        .run(deliveryKey, ruleId),
+    );
+  }
+
   intentForTask(
     taskId: string,
     sessionId?: string,
@@ -2132,7 +2219,7 @@ class SqliteAutomationLedger implements AutomationLedger {
   ): void {
     this.transaction(() => {
       const intent = this.readIntent(intentId);
-      if (!intent || intent.state !== 'pending') return;
+      if (intent?.state !== 'pending') return;
       this.db
         .prepare(
           `UPDATE automation_deliveries

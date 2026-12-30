@@ -60,7 +60,10 @@ const hoverSchema = z.object({
   ]),
 });
 export type LspOperation =
-  'definition' | 'references' | 'hover' | 'diagnostics';
+  | 'definition'
+  | 'references'
+  | 'hover'
+  | 'diagnostics';
 type LspQuery = { path: string; position?: Position };
 type Entry = {
   rpc: LspStdio;

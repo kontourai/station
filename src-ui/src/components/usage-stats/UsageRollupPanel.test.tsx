@@ -299,16 +299,47 @@ describe('UsageRollupPanel (station#4135)', () => {
 
   test('labels each grouping by its group identity rather than a receipt provider', () => {
     const originalRows = result.data.rows;
-    result.data.rows = [{ ...originalRows[0], key: 'day:2026-08-25' }];
+    result.data.rows = [
+      { ...originalRows[0], key: 'day:2026-08-25' },
+      { ...originalRows[0], key: 'day:unattributed' },
+    ];
     try {
       render(<UsageRollupPanel />);
       fireEvent.click(screen.getByRole('button', { name: 'Group, Provider' }));
       fireEvent.click(screen.getByRole('menuitemradio', { name: 'Day' }));
       fireEvent.click(screen.getByRole('button', { name: 'Tokens & costs' }));
+      // The table names a row as the chart above it does.
+      expect(screen.getByRole('button', { name: /^Aug 25 / })).toBeTruthy();
+      const table = screen.getByRole('table', { name: 'Tokens & costs' });
       expect(
-        screen.getByRole('rowheader', { name: '2026-08-25' }),
-      ).toBeTruthy();
-      expect(screen.queryByRole('rowheader', { name: 'codex' })).toBeNull();
+        within(table)
+          .getAllByRole('rowheader')
+          .map((row) => row.textContent),
+      ).toEqual(['Aug 25', 'Unattributed']);
+    } finally {
+      result.data.rows = originalRows;
+    }
+  });
+
+  test('a model row gives its exact ID on request, and only where the name hides it', () => {
+    const originalRows = result.data.rows;
+    result.data.rows = ['acme-large', 'vendor/plain.v2', 'unattributed'].map(
+      (id) => ({ ...originalRows[0], key: `model:${id}` }),
+    );
+    try {
+      render(<UsageRollupPanel />);
+      fireEvent.click(screen.getByRole('button', { name: 'Group, Provider' }));
+      fireEvent.click(screen.getByRole('menuitemradio', { name: 'Model' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Tokens & costs' }));
+      expect(
+        screen.getAllByRole('button', { name: /^More about/ }),
+      ).toHaveLength(1);
+      fireEvent.click(
+        screen.getByRole('button', { name: 'More about Acme Large' }),
+      );
+      expect(screen.getByRole('tooltip').textContent).toBe(
+        'Model ID: acme-large',
+      );
     } finally {
       result.data.rows = originalRows;
     }

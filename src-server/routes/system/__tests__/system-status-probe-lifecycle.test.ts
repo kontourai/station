@@ -59,7 +59,10 @@ const { checkOllamaAvailability } = await import(
 function deps() {
   return {
     getACPStatus: () => ({ connected: false, connections: [] }),
-    listProviderConnections: () => [],
+    // Credentials are looked for only where somebody added Bedrock.
+    listProviderConnections: () => [
+      { id: 'aws', type: 'bedrock', enabled: true, capabilities: ['llm'] },
+    ],
     checkOllamaAvailability,
     getAppConfig: () => ({
       region: 'us-east-1',

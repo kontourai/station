@@ -67,7 +67,7 @@ function CapabilityPath({
           <span>Define the outcome and completion criteria.</span>
         </li>
         <li>
-          <Button onClick={() => onView('Work chats')}>Linked chats</Button>
+          <Button onClick={() => onView('Work chats')}>Chats</Button>
           <span>Follow the linked Agent conversations.</span>
         </li>
         <li>

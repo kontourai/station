@@ -1017,8 +1017,8 @@ export function acpRuntimeCatalogStatus(
     return {
       source: 'none',
       reason: liveStatus?.handshakeObservedAt
-        ? "The engine's initialize handshake advertised no model catalog."
-        : 'No successful initialize handshake has been observed yet.',
+        ? "This engine doesn't tell Station which models it has. It chooses one itself."
+        : "Station hasn't connected to this engine yet.",
       models: [],
       builtInModels: [],
     };
@@ -1039,7 +1039,7 @@ export function acpProviderRoutingStatus(
   if (!liveStatus?.handshakeObservedAt) {
     return {
       source: 'none',
-      reason: 'No successful initialize handshake has been observed yet.',
+      reason: "Station hasn't connected to this engine yet.",
       providers: [],
     };
   }

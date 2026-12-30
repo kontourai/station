@@ -1,5 +1,9 @@
 /** @vitest-environment jsdom */
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import {
+  onlineManager,
+  QueryClient,
+  QueryClientProvider,
+} from '@tanstack/react-query';
 import { cleanup, fireEvent, screen, within } from '@testing-library/react';
 import { createRef } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -15,6 +19,7 @@ import { renderWithIsolatedConnections } from './renderWithIsolatedConnections';
  * offers all three.
  */
 afterEach(() => {
+  onlineManager.setOnline(true);
   cleanup();
   vi.restoreAllMocks();
 });
@@ -85,6 +90,16 @@ describe('the phone inbox asks again only when that can help', () => {
     expect(run).not.toHaveBeenCalled();
   });
 
+  it('a search over held chats distinguishes no matches from a load error', () => {
+    render(true);
+    fireEvent.click(screen.getByRole('button', { name: 'Search chats' }));
+    fireEvent.change(screen.getByRole('searchbox'), {
+      target: { value: 'harbor' },
+    });
+    expect(screen.getByText('No chats match “harbor”')).toBeTruthy();
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
   it('a refusal offers none of the three', async () => {
     render(false);
     const items = await openOverflow();
@@ -95,12 +110,11 @@ describe('the phone inbox asks again only when that can help', () => {
     expect(screen.queryByRole('button', { name: 'Refresh' })).toBeNull();
   });
 
-  it('offline with nothing on screen says exactly "Offline", with no time', () => {
-    vi.spyOn(window.navigator, 'onLine', 'get').mockReturnValue(false);
+  it('offline with nothing on screen the list says nothing of its own', () => {
+    onlineManager.setOnline(false);
     render(true, { tasks: [], heldSince: Date.parse('2026-08-17T16:52:00Z') });
-    expect(document.querySelector('.held-read-note')?.textContent).toBe(
-      'Offline',
-    );
+    expect(document.querySelector('.held-read-note')).toBeNull();
+    expect(screen.queryByText('No chats yet')).toBeNull();
   });
 
   it('a refresh that failed is said once, in the list: the toolbar status stays empty', () => {
@@ -111,11 +125,14 @@ describe('the phone inbox asks again only when that can help', () => {
     expect(document.querySelector('.list-refresh__pill')).toBeNull();
   });
 
-  it('offline with rows held says Offline with the time they are from', () => {
-    vi.spyOn(window.navigator, 'onLine', 'get').mockReturnValue(false);
+  it('offline with rows held the first heading says how old they are', () => {
+    onlineManager.setOnline(false);
     render(true, { heldSince: Date.parse('2026-08-17T16:52:00Z') });
-    expect(document.querySelector('.held-read-note')?.textContent).toMatch(
-      /^Offline · from /,
-    );
+    const notes = document.querySelectorAll('.held-read-note');
+    expect(notes).toHaveLength(1);
+    expect(notes[0]?.textContent).toMatch(/^As of /);
+    expect(
+      notes[0]?.closest('.chat-dock-inbox__section-header'),
+    ).not.toBeNull();
   });
 });

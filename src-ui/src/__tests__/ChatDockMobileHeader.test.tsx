@@ -22,22 +22,6 @@ import { renderWithIsolatedConnections } from './renderWithIsolatedConnections';
 // The switcher paints each project with the sidebar's colour
 // (`useProjectAccents`), which reads the Project list; this harness mounts
 // no query client for it.
-// The Conversation stats row reads the share through the stats query; this
-// harness mounts no query client, and the row's own derivation is under test,
-// not the query.
-const statsRead = vi.hoisted(() => ({
-  contextWindowPercentage: undefined as number | undefined,
-}));
-vi.mock('../contexts/StatsContext', () => ({
-  useStats: () => ({
-    stats:
-      statsRead.contextWindowPercentage === undefined
-        ? null
-        : { contextWindowPercentage: statsRead.contextWindowPercentage },
-    refetch: () => {},
-  }),
-}));
-
 vi.mock('../contexts/ProjectsContext', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../contexts/ProjectsContext')>()),
   useProjects: () => ({
@@ -118,7 +102,7 @@ function renderHeader(
     onClear?: ReturnType<typeof vi.fn<() => void>>;
     onTurnIntoTask?: () => void;
     onNewChat?: ReturnType<typeof vi.fn<() => void>>;
-    onOpenInventory?: (trigger: HTMLElement) => void;
+    onOpenSessionContext?: (trigger: HTMLElement | null) => void;
     sessionInventory?: { sessionId: string; chatStoreId: string };
     onToggleInbox?: ReturnType<typeof vi.fn<() => void>>;
     sessionProjectMismatchLabel?: string | null;
@@ -135,10 +119,7 @@ function renderHeader(
     backgroundTasksRunningCount?: number;
     copyActions?: DockMoreAction[];
     panelActions?: DockMoreAction[];
-    conversationStats?: {
-      liveUsage?: { contextTokens?: number; contextWindowTokens?: number };
-      onOpen: () => void;
-    };
+    othersNeedYou?: number;
     activeCount?: number;
     activeChatWorking?: boolean;
     unreadCount?: number;
@@ -211,6 +192,7 @@ function renderHeader(
             ? overrides.agentIdentity
             : { name: 'Codex', slug: 'codex' }
         }
+        othersNeedYou={overrides.othersNeedYou}
         activeCount={overrides.activeCount ?? 0}
         activeChatWorking={overrides.activeChatWorking}
         unreadCount={overrides.unreadCount ?? 0}
@@ -223,7 +205,7 @@ function renderHeader(
         onNewChat={overrides.onNewChat ?? vi.fn()}
         overflow={{
           onTurnIntoTask: overrides.onTurnIntoTask,
-          onOpenInventory: overrides.onOpenInventory,
+          onOpenSessionContext: overrides.onOpenSessionContext,
           sessionInventory: overrides.sessionInventory,
           onOpenConversation: vi.fn(),
           onOpenInbox: vi.fn(),
@@ -244,12 +226,6 @@ function renderHeader(
           backgroundTasksRunningCount: overrides.backgroundTasksRunningCount,
           copyActions: overrides.copyActions,
           panelActions: overrides.panelActions,
-          conversationStats: overrides.conversationStats && {
-            agentSlug: 'codex',
-            conversationId: 'c-1',
-            apiBase: 'http://station.test',
-            ...overrides.conversationStats,
-          },
         }}
       />
     </ChildChatPresentationContext.Provider>,
@@ -292,6 +268,9 @@ test.each([
     expect(Boolean(screen.queryByText(/CLI \(reported\)/))).toBe(visible);
   },
 );
+
+const markOf = (back: HTMLElement) =>
+  back.querySelector('.chats-mark')?.getAttribute('data-mark');
 
 describe('mobile conversation focus', () => {
   test('the dock phone sheet opens Orbit once and closes the menu', async () => {
@@ -340,10 +319,10 @@ describe('mobile conversation focus', () => {
       'Make project coordinator',
       'Copy chat ID',
       'Chats',
-      'New Task from this',
-      'Background tasks — 2 running',
+      'Make this a Task',
+      'Agents — 2 running',
       'Full screen',
-      'Chat settings',
+      'Details',
     ]);
     fireEvent.click(
       within(sheet).getByRole('menuitem', { name: 'Make project coordinator' }),
@@ -411,22 +390,22 @@ describe('mobile conversation focus', () => {
     expect(screen.getByRole('button', { name: 'Chats' })).toBeTruthy();
   });
   test('Back to Chats carries the one mark about the chats behind this one, said in words', () => {
-    renderHeader({ activeCount: 2, unreadCount: 3 });
+    renderHeader({ othersNeedYou: 1, activeCount: 2, unreadCount: 3 });
     const back = screen.getByRole('button', { name: 'Chats' });
     // The name is unchanged; what the mark means is the description, for a
     // screen reader, and the tooltip, for a pointer.
-    expect(describedBy(back)).toBe('2 other chats working, 3 unread');
-    expect(back.getAttribute('title')).toBe(
-      'Back to chats, 2 other chats working, 3 unread',
+    expect(describedBy(back)).toBe(
+      '1 other chat needs you, 2 working, 3 have new replies',
     );
-    // One mark, drawn for the eye only: the working dot, then the count.
-    const marks = back.querySelectorAll('.chats-back__behind');
+    expect(back.getAttribute('title')).toBe(
+      'Back to chats, 1 other chat needs you, 2 working, 3 have new replies',
+    );
+    // One mark, drawn for the eye only, for what matters most, and no number.
+    const marks = back.querySelectorAll('.chats-mark');
     expect(marks).toHaveLength(1);
     expect(marks[0].getAttribute('aria-hidden')).toBe('true');
-    expect(
-      Array.from(marks[0].children).map((child) => child.className),
-    ).toEqual(['chat-dock__working-glyph', 'count-pill count-pill--attention']);
-    expect(back.querySelector('.count-pill')?.textContent).toBe('3');
+    expect(marks[0].getAttribute('data-mark')).toBe('needs-you');
+    expect(marks[0].textContent).toBe('');
     // Chat actions no longer wears a mark of its own.
     const actions = screen.getByRole('button', { name: 'Chat actions' });
     expect(actions.getAttribute('aria-describedby')).toBeNull();
@@ -434,34 +413,34 @@ describe('mobile conversation focus', () => {
     expect(actions.textContent).toBe('⋯');
   });
 
-  test('a chat working behind this one draws the working dot alone', () => {
+  test('a chat working behind this one draws a working row’s turning ring', () => {
     renderHeader({ activeCount: 1 });
     const back = screen.getByRole('button', { name: 'Chats' });
-    expect(back.querySelector('.chat-dock__working-glyph')).not.toBeNull();
-    expect(back.querySelector('.count-pill')).toBeNull();
+    expect(markOf(back)).toBe('working');
     expect(describedBy(back)).toBe('1 other chat working');
   });
 
   test('the chat on screen working is not one of the chats behind it', () => {
     renderHeader({ activeCount: 1, activeChatWorking: true });
     const back = screen.getByRole('button', { name: 'Chats' });
-    expect(back.querySelector('.chats-back__behind')).toBeNull();
+    expect(back.querySelector('.chats-mark')).toBeNull();
     expect(back.getAttribute('aria-describedby')).toBeNull();
     expect(back.getAttribute('title')).toBe('Back to chats');
   });
 
-  test('this chat and another both working: the dot speaks for the other', () => {
+  test('this chat and another both working: the mark speaks for the other', () => {
     renderHeader({ activeCount: 2, activeChatWorking: true });
     const back = screen.getByRole('button', { name: 'Chats' });
-    expect(back.querySelector('.chat-dock__working-glyph')).not.toBeNull();
+    expect(markOf(back)).toBe('working');
     expect(describedBy(back)).toBe('1 other chat working');
   });
 
-  test('a long unread count is capped in the mark and exact in words', () => {
+  test('unread replies alone draw their own mark, and the number is only in words', () => {
     renderHeader({ unreadCount: 12 });
     const back = screen.getByRole('button', { name: 'Chats' });
-    expect(back.querySelector('.count-pill')?.textContent).toBe('9+');
-    expect(describedBy(back)).toBe('12 unread');
+    expect(markOf(back)).toBe('unread');
+    expect(back.querySelector('.chats-mark')?.textContent).toBe('');
+    expect(describedBy(back)).toBe('12 other chats have new replies');
   });
 
   test('nothing waiting means no mark and no description', () => {
@@ -469,7 +448,7 @@ describe('mobile conversation focus', () => {
     const back = screen.getByRole('button', { name: 'Chats' });
     expect(back.getAttribute('aria-describedby')).toBeNull();
     expect(back.getAttribute('title')).toBe('Back to chats');
-    expect(back.querySelector('.chats-back__behind')).toBeNull();
+    expect(back.querySelector('.chats-mark')).toBeNull();
   });
 
   test('the line under the title is the one the open chat shows', () => {
@@ -582,11 +561,11 @@ describe('mobile conversation focus', () => {
   test('Browse turns is a row of the sheet like the one under it, not a centred button among them', async () => {
     renderHeader({
       sessionInventory: { sessionId: 'session-1', chatStoreId: 'chat-1' },
-      onOpenInventory: vi.fn(),
+      onOpenSessionContext: vi.fn(),
     });
     await openActions();
     const turns = screen.getByRole('menuitem', { name: 'Browse turns' });
-    const inventory = screen.getByRole('menuitem', { name: 'Chat inventory' });
+    const inventory = screen.getByRole('menuitem', { name: 'Details' });
     // The sheet's row class alone styles a row: the shared button's own
     // classes centred this one and gave it the ghost button's muted ink.
     expect(turns.className).toBe(inventory.className);
@@ -605,9 +584,7 @@ describe('mobile conversation focus', () => {
     renderHeader({ showConnection: false });
     await openActions();
     expect(screen.queryByTestId('chat-dock-mobile-connection')).toBeNull();
-    expect(
-      screen.getByRole('menuitem', { name: 'Chat settings' }),
-    ).toBeTruthy();
+    expect(screen.getByRole('menuitem', { name: 'Details' })).toBeTruthy();
   });
   test('does not duplicate connection management while the app toolbar owns it', async () => {
     renderHeader({ showConnection: false });
@@ -681,7 +658,7 @@ describe('the mobile dock bar control set (#928 C2b)', () => {
   test('the ⋯ sheet offers no occupant switch item', async () => {
     renderHeader();
     await openActions();
-    await screen.findByRole('menuitem', { name: 'Chat settings' });
+    await screen.findByRole('menuitem', { name: 'Details' });
     expect(screen.queryByRole('menuitem', { name: /^Switch to/ })).toBeNull();
   });
 
@@ -717,24 +694,24 @@ describe('the mobile dock bar control set (#928 C2b)', () => {
 });
 
 /**
- * #2510: on a phone the dock's desktop "Background tasks" row does not
+ * #2510: on a phone the dock's desktop "Agents" row does not
  * render, so the ⋯ sheet carries it. The row calls the handler ChatDock
  * routes through `showBackgroundTasks` (the sheet on a bottom-only device)
  * and carries the desktop row's label shape. Removing the row fails the
  * first two tests; rendering it with no handler fails the third.
  */
-describe('the ⋯ sheet’s Background tasks row (#2510)', () => {
+describe('the ⋯ sheet’s Agents row (#2510)', () => {
   test('names the running count and opens background tasks', async () => {
     const onOpenBackgroundTasks = vi.fn<() => void>();
     renderHeader({ onOpenBackgroundTasks, backgroundTasksRunningCount: 2 });
     await openActions();
     const row = await screen.findByRole('menuitem', {
-      name: 'Background tasks — 2 running',
+      name: 'Agents — 2 running',
     });
     expect(row.getAttribute('aria-haspopup')).toBe('dialog');
     fireEvent.click(row);
     expect(onOpenBackgroundTasks).toHaveBeenCalledOnce();
-    // The sheet dismisses itself so the Background tasks sheet is on top.
+    // The sheet dismisses itself so the Agents sheet is on top.
     expect(screen.queryByRole('dialog', { name: 'Chat actions' })).toBeNull();
   });
   test('reads plainly when nothing is running', async () => {
@@ -744,68 +721,24 @@ describe('the ⋯ sheet’s Background tasks row (#2510)', () => {
     });
     await openActions();
     expect(
-      await screen.findByRole('menuitem', { name: 'Background tasks' }),
+      await screen.findByRole('menuitem', { name: 'Agents' }),
     ).toBeTruthy();
   });
   test('offers no row without a handler to open the surface', async () => {
     renderHeader();
     await openActions();
-    await screen.findByRole('menuitem', { name: 'Chat settings' });
-    expect(
-      screen.queryByRole('menuitem', { name: /^Background tasks/ }),
-    ).toBeNull();
+    await screen.findByRole('menuitem', { name: 'Details' });
+    expect(screen.queryByRole('menuitem', { name: /^Agents/ })).toBeNull();
   });
 });
 
-/**
- * The composer's context meter is easy never to see on a phone (the last chip
- * of a sideways-scrolling row with no scrollbar, hidden while typing on a
- * short screen), so the ⋯ sheet names it too and opens the same stats panel.
- * Removing the row fails the first test; dropping the live observation's
- * precedence or the stats fallback fails the second.
- */
-describe('the ⋯ sheet’s Conversation stats row', () => {
-  beforeEach(() => {
-    statsRead.contextWindowPercentage = undefined;
-  });
-  test('names the context share and opens Usage', async () => {
-    const onOpen = vi.fn<() => void>();
-    renderHeader({
-      conversationStats: {
-        liveUsage: { contextTokens: 191_400, contextWindowTokens: 1_000_000 },
-        onOpen,
-      },
-    });
-    await openActions();
-    const row = await screen.findByRole('menuitem', {
-      name: 'Usage — Context 19% used',
-    });
-    expect(row.getAttribute('aria-haspopup')).toBe('dialog');
-    fireEvent.click(row);
-    expect(onOpen).toHaveBeenCalledOnce();
-    expect(screen.queryByRole('dialog', { name: 'Chat actions' })).toBeNull();
-  });
-  test('falls back to the stats read without a live observation', async () => {
-    statsRead.contextWindowPercentage = 42.4;
-    renderHeader({ conversationStats: { onOpen: vi.fn() } });
-    await openActions();
-    expect(
-      await screen.findByRole('menuitem', {
-        name: 'Usage — Context 42% used',
-      }),
-    ).toBeTruthy();
-  });
-  test('reads plainly while the share is unknown', async () => {
-    renderHeader({ conversationStats: { onOpen: vi.fn() } });
-    await openActions();
-    expect(await screen.findByRole('menuitem', { name: 'Usage' })).toBeTruthy();
-  });
-  test('offers no row where the composer shows no meter', async () => {
-    renderHeader();
-    await openActions();
-    await screen.findByRole('menuitem', { name: 'Chat settings' });
-    expect(screen.queryByRole('menuitem', { name: /^Usage/ })).toBeNull();
-  });
+test('the actions sheet offers one Details entry for Setup, Usage and Work', async () => {
+  renderHeader({ onOpenSessionContext: vi.fn() });
+  await openActions();
+  expect(screen.getAllByRole('menuitem', { name: 'Details' })).toHaveLength(1);
+  expect(
+    screen.queryByRole('menuitem', { name: /^(Usage|Chat inventory)/ }),
+  ).toBeNull();
 });
 
 /**
@@ -829,7 +762,7 @@ describe('the ⋯ sheet’s Back to parent chat row (Side chats preview)', () =>
   test('an ordinary chat has no such row', async () => {
     renderHeader();
     await openActions();
-    await screen.findByRole('menuitem', { name: 'Chat settings' });
+    await screen.findByRole('menuitem', { name: 'Details' });
     expect(
       screen.queryByRole('menuitem', { name: /Back to parent chat/ }),
     ).toBeNull();
@@ -877,7 +810,7 @@ describe('the ⋯ sheet’s copy rows (mobile parity)', () => {
   test('offers no copy rows before the conversation binds', async () => {
     renderHeader();
     await openActions();
-    await screen.findByRole('menuitem', { name: 'Chat settings' });
+    await screen.findByRole('menuitem', { name: 'Details' });
     expect(
       screen.queryByRole('menuitem', { name: 'Copy thread ID' }),
     ).toBeNull();
@@ -887,33 +820,31 @@ describe('the ⋯ sheet’s copy rows (mobile parity)', () => {
   });
 });
 
-test('the phone chat actions offer New Task from this and dismiss the sheet before shaping', async () => {
+test('the phone chat actions offer Make this a Task and dismiss the sheet before shaping', async () => {
   const turnIntoTask = vi.fn();
   renderHeader({ onTurnIntoTask: turnIntoTask });
   await openActions();
   fireEvent.click(
-    await screen.findByRole('menuitem', { name: 'New Task from this' }),
+    await screen.findByRole('menuitem', { name: 'Make this a Task' }),
   );
   expect(turnIntoTask).toHaveBeenCalledTimes(1);
   expect(
-    screen.queryByRole('menuitem', { name: 'New Task from this' }),
+    screen.queryByRole('menuitem', { name: 'Make this a Task' }),
   ).toBeNull();
 });
 
-test('opens Chat inventory from the actions sheet, not a third bar control', async () => {
+test('opens Details from the actions sheet, not a third bar control', async () => {
   const open = vi.fn();
-  renderHeader({ onOpenInventory: open });
+  renderHeader({ onOpenSessionContext: open });
   // #4192: a third trailing control wrapped the bar onto a second line.
-  expect(screen.queryByRole('button', { name: 'Chat inventory' })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Details' })).toBeNull();
   await openActions();
-  fireEvent.click(
-    await screen.findByRole('menuitem', { name: 'Chat inventory' }),
-  );
+  fireEvent.click(await screen.findByRole('menuitem', { name: 'Details' }));
   // Focus returns to ⋯, the control the reader started from.
   expect(open).toHaveBeenCalledWith(
     screen.getByRole('button', { name: 'Chat actions' }),
   );
-  expect(screen.queryByRole('menuitem', { name: 'Chat inventory' })).toBeNull();
+  expect(screen.queryByRole('menuitem', { name: 'Details' })).toBeNull();
 });
 
 describe('full-screen and peek control (#4391)', () => {
@@ -1077,7 +1008,7 @@ describe('the bar’s actions in each state of the dock', () => {
     ]);
   });
 
-  test('from a draft the sheet still reaches Chat settings and the region’s other pane', async () => {
+  test('from a draft the sheet still reaches Details and the region’s other pane', async () => {
     const onOpenChatSettings = vi.fn<() => void>();
     const onSelectRegionPane = vi.fn<(id: string) => void>();
     const draft = {
@@ -1092,9 +1023,7 @@ describe('the bar’s actions in each state of the dock', () => {
     };
     renderHeader(draft);
     await openActions();
-    fireEvent.click(
-      await screen.findByRole('menuitem', { name: 'Chat settings' }),
-    );
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Details' }));
     expect(onOpenChatSettings).toHaveBeenCalledOnce();
     await openActions();
     fireEvent.click(

@@ -14,6 +14,7 @@ import {
   type ProviderSendTurnInput,
   SendTurnRefusedError,
 } from '../../../providers/adapter-shape.js';
+import { LOCAL_OPERATOR_PRINCIPAL_ID } from '../../identity/principal-resolver.js';
 import { EventBus } from '../event-bus.js';
 import { EventStore } from '../event-store.js';
 import { OrchestrationService } from '../orchestration-service.js';
@@ -21,6 +22,11 @@ import { SessionExecutionCoordinator } from '../session-execution-coordinator.js
 import { resolveWorkspaceIdentity } from '../workspace-identity.js';
 
 const THREAD = 'prepared-turn-owner';
+/**
+ * The chat's recorded owner: the Station's owner, as for a chat they started.
+ * Recovery after a crash resumes the chat for that owner.
+ */
+const OWNER = LOCAL_OPERATOR_PRINCIPAL_ID;
 const KEY = 'prepared-turn-key';
 const INPUT = '  keep these bytes\n';
 const AMBIENT = 'pinned context\n';
@@ -374,16 +380,26 @@ test('a non-persistent send cannot forward a caller-provided invocation identity
     logger: { debug() {}, warn() {} },
   });
   services.push(service);
-  await service.dispatch({
-    type: 'startSession',
-    input: { threadId: THREAD, provider: 'claude' },
-  });
+  await service.dispatch(
+    {
+      type: 'startSession',
+      input: {
+        threadId: THREAD,
+        provider: 'claude',
+        metadata: { userId: OWNER },
+      },
+    },
+    { userId: OWNER },
+  );
   const spoofed = {
     threadId: THREAD,
     input: INPUT,
     invocationId: 'untrusted-caller-invocation',
   };
-  await service.dispatch({ type: 'sendTurn', input: spoofed });
+  await service.dispatch(
+    { type: 'sendTurn', input: spoofed },
+    { userId: OWNER },
+  );
   expect(adapter.sent).toHaveLength(1);
   expect(adapter.sent[0]?.invocationId).toMatch(/^[a-f0-9-]{36}$/);
   expect(adapter.sent[0]?.invocationId).not.toBe(spoofed.invocationId);
@@ -418,7 +434,7 @@ test.each(['accepted', 'refused', 'unknown', 'ack-lost'] as const)(
       predecessor.close();
     }
     const store = new EventStore(path);
-    expect(store.findSessionOwnerUserId(THREAD)).toBe('prepared-owner');
+    expect(store.findSessionOwnerUserId(THREAD)).toBe(OWNER);
     stores.push(store);
     const adapter = new LiveResumeAdapter();
     adapter.result = outcome === 'ack-lost' ? 'accepted' : outcome;
@@ -430,11 +446,7 @@ test.each(['accepted', 'refused', 'unknown', 'ack-lost'] as const)(
     });
     services.push(service);
     service.initialize();
-    const owner = sessionReadAuthorityFromRequest(
-      'prepared-owner',
-      undefined,
-      undefined,
-    );
+    const owner = sessionReadAuthorityFromRequest(OWNER, undefined, undefined);
     const stranger = sessionReadAuthorityFromRequest(
       'prepared-stranger',
       undefined,
@@ -566,11 +578,7 @@ test('a revoked trusted Task context digest survives owner crash and blocks the 
     throw new Error('Required source context was withdrawn.');
   });
   service.bindMandatoryTaskContextVerifier(verifier);
-  const owner = sessionReadAuthorityFromRequest(
-    'prepared-owner',
-    undefined,
-    undefined,
-  );
+  const owner = sessionReadAuthorityFromRequest(OWNER, undefined, undefined);
   await expect(
     service.resumePreparedTurnIntent(THREAD, String(row.invocation_id), owner),
   ).rejects.toThrow('Required Task context changed');
@@ -602,11 +610,7 @@ test('resume refuses posture tightened after validation while its real coordinat
     logger: { debug() {}, warn() {} },
   });
   services.push(service);
-  const owner = sessionReadAuthorityFromRequest(
-    'prepared-owner',
-    undefined,
-    undefined,
-  );
+  const owner = sessionReadAuthorityFromRequest(OWNER, undefined, undefined);
   await service.readSession(THREAD, owner);
   let entered!: () => void;
   const atBarrier = new Promise<void>((resolve) => {
@@ -684,11 +688,7 @@ test.each([
       logger: { debug() {}, warn() {} },
     });
     services.push(service);
-    const owner = sessionReadAuthorityFromRequest(
-      'prepared-owner',
-      undefined,
-      undefined,
-    );
+    const owner = sessionReadAuthorityFromRequest(OWNER, undefined, undefined);
     await service.readSession(THREAD, owner);
     // Finish this runtime's startup repair before counting resume transactions.
     await service.whenSessionAttachmentSettled();
@@ -774,11 +774,7 @@ test('resume refuses a different live engine binding even when its native cursor
     logger: { debug() {}, warn() {} },
   });
   services.push(service);
-  const owner = sessionReadAuthorityFromRequest(
-    'prepared-owner',
-    undefined,
-    undefined,
-  );
+  const owner = sessionReadAuthorityFromRequest(OWNER, undefined, undefined);
   await service.readSession(THREAD, owner);
   const db = new DatabaseSync(path, { readOnly: true });
   const boundary = () =>
@@ -864,6 +860,33 @@ test.each(['accepted', 'early-terminal'] as const)(
     });
     services.push(service);
     service.initialize();
+    // The owner's chat, started as a person starts one. The engine reports
+    // the start with its metadata, as a real engine does, so the owner is on
+    // record before the owner sends.
+    await service.dispatch(
+      {
+        type: 'startSession',
+        input: {
+          threadId: THREAD,
+          provider: 'claude',
+          metadata: { userId: OWNER },
+        },
+      },
+      { userId: OWNER },
+    );
+    adapter.events.push({
+      method: 'session.started',
+      eventId: 'ack-loss-session-started',
+      provider: 'claude',
+      threadId: THREAD,
+      sessionId: THREAD,
+      createdAt: new Date().toISOString(),
+      initialState: 'created',
+      metadata: { userId: OWNER },
+    });
+    await vi.waitFor(() =>
+      expect(store.findSessionOwnerUserId(THREAD)).toBe(OWNER),
+    );
     const exec = DatabaseSync.prototype.exec;
     let injected = false;
     const spy = vi
@@ -896,7 +919,7 @@ test.each(['accepted', 'early-terminal'] as const)(
     };
     try {
       await expect(
-        service.dispatch({ type: 'sendTurn', input }),
+        service.dispatch({ type: 'sendTurn', input }, { userId: OWNER }),
       ).rejects.toMatchObject({ outcome: 'indeterminate' });
       expect(injected).toBe(true);
       expect(calls).toBe(1);
@@ -921,7 +944,7 @@ test.each(['accepted', 'early-terminal'] as const)(
         ).toEqual({ kind: 'available', active: false }),
       );
       await expect(
-        service.dispatch({ type: 'sendTurn', input }),
+        service.dispatch({ type: 'sendTurn', input }, { userId: OWNER }),
       ).rejects.toMatchObject({ outcome: 'indeterminate' });
       expect(calls).toBe(1);
       const retained = store.readPreparedTurnIntent(
@@ -1009,7 +1032,7 @@ test.each(['fresh', 'resume'] as const)(
       services.push(service);
       service.initialize();
       const owner = sessionReadAuthorityFromRequest(
-        'prepared-owner',
+        OWNER,
         undefined,
         undefined,
       );
@@ -1021,13 +1044,13 @@ test.each(['fresh', 'resume'] as const)(
               threadId: THREAD,
               provider: 'claude',
               cwd,
-              metadata: { userId: 'prepared-owner' },
+              metadata: { userId: OWNER },
             },
           },
-          { userId: 'prepared-owner' },
+          { userId: OWNER },
         );
         await vi.waitFor(() =>
-          expect(store.findSessionOwnerUserId(THREAD)).toBe('prepared-owner'),
+          expect(store.findSessionOwnerUserId(THREAD)).toBe(OWNER),
         );
       }
       const identity = await resolveWorkspaceIdentity(cwd, 'local');
@@ -1074,7 +1097,7 @@ test.each(['fresh', 'resume'] as const)(
                     ambientContext: AMBIENT,
                   },
                 },
-                { userId: 'prepared-owner' },
+                { userId: OWNER },
               );
         if (settlement === 'applied' || settlement === 'other-active')
           await expect(dispatch).rejects.toThrow('No provider-visible effect.');
@@ -1107,7 +1130,7 @@ test.each(['fresh', 'resume'] as const)(
                   ambientContext: AMBIENT,
                 },
               },
-              { userId: 'prepared-owner' },
+              { userId: OWNER },
             ),
           ).rejects.toMatchObject({ code: 'client_turn_settled' });
           expect(adapter.sent).toHaveLength(1);
