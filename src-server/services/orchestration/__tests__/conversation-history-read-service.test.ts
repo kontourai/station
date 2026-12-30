@@ -113,6 +113,102 @@ describe('ConversationHistoryReadService', () => {
     }
   });
 
+  test('a prior Session leaving the tenant during projection loses its title and counts', async () => {
+    const alpha = tenantId('alpha');
+    const hosted = sessionReadAuthorityFromRequest(
+      authority.userId,
+      { tenantId: alpha },
+      hostedRegistry,
+    );
+    const earlier = '2026-08-08T12:00:00.000Z';
+    const later = '2026-08-08T12:01:00.000Z';
+    for (const [threadId, createdAt, prompt] of [
+      ['root', earlier, 'Continue'],
+      ['successor', later, 'Current session title'],
+    ] as const) {
+      if (threadId === 'successor')
+        eventStore.reserveNextConversationSession({
+          conversationId: 'root',
+          predecessorSessionId: 'root',
+          proposedSessionId: threadId,
+          createdAt,
+        });
+      const base = { threadId, createdAt, provider: 'claude' };
+      eventStore.upsertSession({
+        ...base,
+        updatedAt: createdAt,
+        status: 'ready',
+        tenantExecutionContext: { tenantId: alpha, source: 'session' },
+      });
+      eventStore.appendEvent({
+        ...base,
+        eventId: `${threadId}-started`,
+        method: 'session.started',
+        sessionId: threadId,
+        metadata: {
+          userId: authority.userId,
+          agentSlug: 'claude',
+          environmentId: 'local',
+        },
+      });
+      eventStore.appendEvent({
+        ...base,
+        eventId: `${threadId}-turn`,
+        method: 'turn.started',
+        turnId: threadId,
+        prompt,
+      });
+    }
+    // Assign it after continuation so the successor has an independent title.
+    expect(
+      eventStore.recordGeneratedConversationTitle(
+        'root',
+        'Earlier session title',
+      ),
+    ).toBe(true);
+    const root = eventStore.readSessionByThread('root');
+    if (!root) throw new Error('Expected a seeded root');
+    const options = readServiceOptions(eventStore);
+    const peer = new EventStore(join(directory, 'orchestration.sqlite'));
+    try {
+      const reader = new ConversationHistoryReadService({
+        ...options,
+        canReadSession: (id) =>
+          eventStore.readSessionByThread(id)?.tenantExecutionContext
+            ?.tenantId === alpha,
+        observeAnswerability: vi
+          .fn(options.observeAnswerability)
+          .mockImplementationOnce(() => {
+            peer.upsertSession({
+              ...root,
+              tenantExecutionContext: {
+                tenantId: tenantId('bravo'),
+                source: 'session',
+              },
+            });
+            return options.observeAnswerability();
+          }),
+      });
+      const input = { authority: hosted, limit: 1 };
+      expect(reader.readPage(input).records[0]).toMatchObject({
+        threadId: 'successor',
+        title: 'Earlier session title',
+        messageCount: 2,
+        createdAt: earlier,
+      });
+      expect((await reader.list(input)).items).toMatchObject([
+        {
+          id: 'root',
+          title: 'Current session title',
+          messageCount: 1,
+          createdAt: later,
+        },
+      ]);
+    } finally {
+      peer.close();
+    }
+  });
+
   /** What every streamed event does: touch the session row, then append. */
   function streamEvent(threadId: string, index: number) {
     const createdAt = new Date(
