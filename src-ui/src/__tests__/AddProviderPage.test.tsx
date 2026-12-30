@@ -311,14 +311,64 @@ describe('Add provider: pick a service', () => {
     ).toBeTruthy();
   });
 
-  test('a service found on this computer opens at its check', () => {
+  test('a detected Ollama server needs an address before Station checks it', async () => {
     window.history.replaceState(
       {},
       '',
       '/customize/providers/new?service=ollama',
     );
-    renderPage();
-    expect(screen.getByRole('button', { name: 'Check and add' })).toBeTruthy();
+    checkAsync.mockResolvedValue({
+      status: 'unreachable',
+      checkedAt: '2026-12-29T15:00:00Z',
+      models: [],
+      testMessage: 'not-sent',
+    });
+    render(<AddProviderPage saved={[]} detected={{ ollama: true }} />);
+    const address = screen.getByLabelText('Address');
+    const button = screen.getByRole('button', {
+      name: 'Check and add',
+    }) as HTMLButtonElement;
+    expect(screen.getByDisplayValue('http://localhost:11434')).toBe(address);
+    fireEvent.click(screen.getByRole('button', { name: 'Advanced' }));
+    fireEvent.change(screen.getByLabelText('Name'), {
+      target: { value: 'Local lab' },
+    });
+    fireEvent.change(screen.getByLabelText('Default model'), {
+      target: { value: 'local-model' },
+    });
+    expect(button.disabled).toBe(false);
+
+    fireEvent.change(address, { target: { value: '   ' } });
+    fireEvent.submit(address.closest('form') as Element);
+    expect(checkAsync).not.toHaveBeenCalled();
+    expect(address.getAttribute('placeholder')).toContain('localhost:11434');
+    expect(button.disabled).toBe(true);
+    expect(address.getAttribute('aria-describedby')).toBe(
+      screen.getByText(/Add the server's address/).id,
+    );
+
+    const baseUrl = 'http://ollama.test:11434';
+    fireEvent.change(address, { target: { value: baseUrl } });
+    fireEvent.click(button);
+    await screen.findByText(
+      `Station could not reach ${baseUrl}. Nothing was saved.`,
+    );
+    expect(checkAsync).toHaveBeenCalledTimes(1);
+    expect(checkAsync.mock.calls[0][0].connection).toMatchObject({
+      type: 'ollama',
+      name: 'Local lab',
+      config: { baseUrl, defaultModel: 'local-model' },
+    });
+    expect(saveAsync).not.toHaveBeenCalled();
+
+    fireEvent.change(address, { target: { value: '' } });
+    fireEvent.blur(address);
+    expect(screen.getByText(/Add the server's address/)).toBeTruthy();
+    expect(screen.queryByText(/Station could not reach/)).toBeNull();
+    expect(screen.getByDisplayValue('Local lab')).toBeTruthy();
+    expect(screen.getByDisplayValue('local-model')).toBeTruthy();
+    expect(checkAsync).toHaveBeenCalledTimes(1);
+    expect(saveAsync).not.toHaveBeenCalled();
   });
 });
 

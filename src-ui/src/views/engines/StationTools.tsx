@@ -2,13 +2,13 @@ import { useGitReadiness } from '@kontourai/station-sdk/engine-setup';
 import { type ReactNode, useId, useState } from 'react';
 import { Button } from '../../components/Button';
 import { DisclosureToggle } from '../../components/DisclosureToggle';
+import { ConfirmInstallerEnded } from '../../components/engine-install/ConfirmInstallerEnded';
 import {
   GitHubSignOut,
   useGitHubAccount,
 } from '../../components/GitHubAccount';
 import { GitHubSignInCard } from '../../components/GitHubSignInCard';
 import { CopyCommand } from '../../components/git-install/CopyCommand';
-import { HasInstallerEnded } from '../../components/git-install/GitMissingCard';
 import { useGitInstall } from '../../components/git-install/useGitInstall';
 import {
   GitHubToolBar,
@@ -119,7 +119,6 @@ function GitRow({
   onArrived: () => void;
 }) {
   const git = useGitInstall({ scope, plan, ready, onArrived });
-  const [clearing, setClearing] = useState(false);
   const [showSteps, setShowSteps] = useState(false);
   const stepsId = useId();
   const row = {
@@ -135,66 +134,62 @@ function GitRow({
       />
     );
   return (
-    <>
-      <ToolRow
-        {...row}
-        // What comes with it is said before the press.
-        description={
-          <>
-            {git.comesWith ?? row.description}
-            {git.command ? (
-              <>
-                {' '}
-                <DisclosureToggle
-                  expanded={showSteps}
-                  onToggle={() => setShowSteps((value) => !value)}
-                  controls={stepsId}
-                >
-                  What will run
-                </DisclosureToggle>
-              </>
-            ) : null}
-          </>
-        }
-        status={
-          git.waiting ? (
-            <StatusChip tone="active" running role="status">
-              {git.waitingLabel}
-            </StatusChip>
-          ) : (
-            <StatusChip tone="caution">Not installed</StatusChip>
-          )
-        }
-        control={
-          git.unclear ? (
-            <Button size="sm" onClick={() => setClearing(true)}>
-              It has ended
-            </Button>
-          ) : git.waiting ? (
-            <Button size="sm" pending={git.stopping} onClick={git.stop}>
-              {git.stopLabel}
-            </Button>
-          ) : (
-            <Button size="sm" pending={git.isAsking} onClick={git.press}>
-              {git.label}
-            </Button>
-          )
-        }
-        notice={git.notice}
-      >
-        {showSteps && git.command ? (
-          <span id={stepsId} className="git-install__command">
-            <code>{git.command}</code>
-            <CopyCommand text={git.command} />
-          </span>
-        ) : null}
-      </ToolRow>
-      <HasInstallerEnded
-        isOpen={clearing}
-        onClose={() => setClearing(false)}
-        git={git}
-      />
-    </>
+    <ToolRow
+      {...row}
+      // What comes with it is said before the press.
+      description={
+        <>
+          {git.comesWith ?? row.description}
+          {git.command ? (
+            <>
+              {' '}
+              <DisclosureToggle
+                expanded={showSteps}
+                onToggle={() => setShowSteps((value) => !value)}
+                controls={stepsId}
+              >
+                What will run
+              </DisclosureToggle>
+            </>
+          ) : null}
+        </>
+      }
+      status={
+        git.waiting ? (
+          <StatusChip tone="active" running role="status">
+            {git.waitingLabel}
+          </StatusChip>
+        ) : (
+          <StatusChip tone="caution">Not installed</StatusChip>
+        )
+      }
+      control={
+        git.unclearNumber ? (
+          <ConfirmInstallerEnded
+            size="sm"
+            number={git.unclearNumber}
+            hostName={git.hostName}
+            onConfirm={git.clear}
+          />
+        ) : git.waiting ? (
+          <Button size="sm" pending={git.stopping} onClick={git.stop}>
+            {git.stopLabel}
+          </Button>
+        ) : (
+          <Button size="sm" pending={git.isAsking} onClick={git.press}>
+            {git.label}
+          </Button>
+        )
+      }
+      notice={git.notice}
+    >
+      {showSteps && git.command ? (
+        <span id={stepsId} className="git-install__command">
+          <code>{git.command}</code>
+          <CopyCommand text={git.command} />
+        </span>
+      ) : null}
+    </ToolRow>
   );
 }
 
