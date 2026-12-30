@@ -9,6 +9,7 @@ import {
   memo,
   type ReactNode,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -92,6 +93,7 @@ export interface InboxGroupListProps {
   onSelectRow?: (item: HomeWorkItem) => void;
   onHoldRow?: (item: HomeWorkItem) => void;
   selectedIds?: ReadonlySet<string> | null;
+  onSelectionPruned?: (remaining: Set<string>) => void;
   onSnoozeWake: InboxRowProps['onSnoozeWake'];
   /**
    * Mark done on this device (a dismissal, or hiding a third-party Session
@@ -213,6 +215,7 @@ export const InboxGroupList = memo(function InboxGroupList({
   onSelectRow,
   onHoldRow,
   selectedIds,
+  onSelectionPruned,
   requestedDetails,
   onConsumeDetails,
   onSnoozeWake,
@@ -324,20 +327,46 @@ export const InboxGroupList = memo(function InboxGroupList({
       );
     return reachable;
   };
-  // A sheet belongs to a row that is on screen. Once its row is gone
-  // (collapsed, folded away, discarded, snoozed) the open state is cleared,
-  // so the sheet cannot reopen unprompted when the row comes back.
-  const rowRendered = (rowId: string | null) =>
-    rowId !== null &&
-    groups.some((group) =>
-      renderedItems(group).some(
-        (item) =>
-          item.id === rowId ||
-          group.childrenById?.get(item.id)?.some((child) => child.id === rowId),
-      ),
+  // The same rows drive the disclosures, selection, swipe and Details.
+  const visibleIds = new Set<string>();
+  const autoOpened: string[] = [];
+  const rows = new Map(
+    groups.map((group) => {
+      const families = renderedItems(group).map((root) => {
+        const members = group.childrenById?.get(root.id) ?? [];
+        const needsYou = workAttentionCount(members, now, undefined, workFacts);
+        const required =
+          needsYou > 0 ||
+          members.some(
+            (member) =>
+              isCurrent(member) ||
+              (group.id !== 'snoozed' && hasUnsentText(member)),
+          );
+        const expanded = expandedFamilies.has(root.id);
+        const open = Boolean(map) || required || expanded;
+        if (!map && required && !expanded) autoOpened.push(root.id);
+        visibleIds.add(root.id);
+        if (open) for (const member of members) visibleIds.add(member.id);
+        return { root, members, needsYou, open, required };
+      });
+      return [group, families] as const;
+    }),
+  );
+  // An automatically opened family stays open after the request is answered.
+  useEffect(() => {
+    if (autoOpened.length)
+      setExpandedFamilies((prior) => new Set([...prior, ...autoOpened]));
+  }, [autoOpened]);
+  // Forget hidden choices before the tray can act, even if the rows return.
+  useLayoutEffect(() => {
+    if (!selectedIds?.size || !onSelectionPruned) return;
+    const remaining = new Set(
+      [...selectedIds].filter((id) => visibleIds.has(id)),
     );
-  const detailsRowRendered = rowRendered(detailsFor);
-  const swipedRowRendered = rowRendered(swipedFor);
+    if (remaining.size !== selectedIds.size) onSelectionPruned(remaining);
+  }, [selectedIds, visibleIds, onSelectionPruned]);
+  const detailsRowRendered = detailsFor !== null && visibleIds.has(detailsFor);
+  const swipedRowRendered = swipedFor !== null && visibleIds.has(swipedFor);
   useEffect(() => {
     if (detailsFor !== null && !detailsRowRendered) setDetailsFor(null);
   }, [detailsFor, detailsRowRendered]);
@@ -490,39 +519,12 @@ export const InboxGroupList = memo(function InboxGroupList({
       />
     );
   };
-  const renderRow = (group: MobileActivityGroup, item: HomeWorkItem) => (
-    <WorkItemFamily
-      key={item.id}
-      root={item}
-      members={group.childrenById?.get(item.id)}
-      now={now}
-      forceExpanded={group.childrenById
-        ?.get(item.id)
-        ?.some(
-          (member) =>
-            isCurrent(member) ||
-            (group.id !== 'snoozed' && hasUnsentText(member)),
-        )}
-      expanded={expandedFamilies.has(item.id)}
-      onExpandedChange={(open) =>
-        setExpandedFamilies((previous) => {
-          const next = new Set(previous);
-          if (open) next.add(item.id);
-          else next.delete(item.id);
-          return next;
-        })
-      }
-      onMembersHidden={() => {
-        if (
-          group.childrenById
-            ?.get(item.id)
-            ?.some((child) => child.id === detailsFor)
-        )
-          setDetailsFor(null);
-      }}
-      renderRow={(member) => renderItem(group, member)}
-    />
-  );
+  const toggleFamily = (id: string) =>
+    setExpandedFamilies((previous) => {
+      const next = new Set(previous);
+      if (!next.delete(id)) next.add(id);
+      return next;
+    });
   const isGroupExpanded = (group: MobileActivityGroup) =>
     !isSection(group) || folds?.sections[group.id] !== false;
   const savedOrder = collapsible?.order ?? [];
@@ -588,7 +590,7 @@ export const InboxGroupList = memo(function InboxGroupList({
   const total = (group: MobileActivityGroup) =>
     group.items.length + (group.older?.length ?? 0);
   const remaining = (group: MobileActivityGroup) =>
-    total(group) - renderedItems(group).length;
+    total(group) - rows.get(group)!.length;
   const continueSection = (group: MobileActivityGroup) => {
     if (group.id === 'earlier' || group.id === 'settled')
       setSettledVisibleCount((count) => count + SETTLED_PAGE_SIZE);
@@ -727,7 +729,21 @@ export const InboxGroupList = memo(function InboxGroupList({
                 </div>
               )}
 
-              {renderedItems(group).map((item) => renderRow(group, item))}
+              {rows
+                .get(group)!
+                .map(({ root, members, needsYou, open, required }) => (
+                  <WorkItemFamily
+                    key={root.id}
+                    root={root}
+                    members={members}
+                    needsYou={needsYou}
+                    open={open}
+                    onToggle={
+                      required ? undefined : () => toggleFamily(root.id)
+                    }
+                    renderRow={(member) => renderItem(group, member)}
+                  />
+                ))}
               {continues && isExpanded && remaining(group) > 0 && (
                 <SectionContinues
                   key={`${settledVisibleCount}:${olderShown.has(group.id)}`}

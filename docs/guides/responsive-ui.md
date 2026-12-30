@@ -1060,7 +1060,10 @@ The controls' space is kept, so nothing moves when they arrive.
 
 Chats floats **New chat** above the list. At narrow widths the Chats menu also
 holds Search and Filter. Filters combine Station, Project and status. Hold a conversation or
-choose **Select conversations** to select rows. The tray offers Snooze,
+choose **Select conversations** to select rows. Folding a section or a chat
+removes hidden rows from the selection. Rows that stay visible keep their
+selection. Reopening the group does not select those hidden rows again.
+The tray offers Snooze,
 Mark done and Pin; More holds Details, the IDs and Delete…. Mark done settles or dismisses each row as a single row would, and
 its notice offers one Undo (and ⌘Z) for them all.
 Starting or ending a selection moves no row

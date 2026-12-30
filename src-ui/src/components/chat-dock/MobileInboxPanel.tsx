@@ -512,6 +512,7 @@ function MobileInboxPanelImpl({
             groups={groups}
             actionsOnHold
             searching={Boolean(controller.query.trim())}
+            onSelectionPruned={writeSelected}
             onSelectRow={choose}
             onHoldRow={
               showMap
