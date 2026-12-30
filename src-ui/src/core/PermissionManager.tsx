@@ -28,6 +28,7 @@ interface ConsentRequest {
    */
   decisionOnly: boolean;
   recovery?: boolean;
+  reinstall?: boolean;
   resolve: (granted: boolean) => void;
 }
 
@@ -48,7 +49,7 @@ interface PermissionContextType {
     pluginName: string,
     displayName: string,
     permissions: ReviewedPermission[],
-    options?: { action: 'recover' },
+    options?: { action: 'recover' | 'reinstall' },
   ) => Promise<boolean>;
   /** Grant permissions on the server */
   grantPermissions: (
@@ -98,7 +99,7 @@ export function PermissionManager({ children }: { children: ReactNode }) {
       pluginName: string,
       displayName: string,
       permissions: ReviewedPermission[],
-      options?: { action: 'recover' },
+      options?: { action: 'recover' | 'reinstall' },
     ): Promise<boolean> => {
       return new Promise((resolve) => {
         setPending({
@@ -106,7 +107,8 @@ export function PermissionManager({ children }: { children: ReactNode }) {
           displayName,
           permissions,
           decisionOnly: true,
-          recovery: options?.action === 'recover',
+          recovery: options !== undefined,
+          reinstall: options?.action === 'reinstall',
           resolve,
         });
       });

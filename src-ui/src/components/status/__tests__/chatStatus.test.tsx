@@ -90,8 +90,29 @@ describe('deriveChatStatus — one status, by priority', () => {
     });
     expect(sending?.label).toBe('Sending');
     expect(sending?.details).toEqual([]);
+    expect(
+      deriveChatStatus({
+        ...base,
+        turnLive: true,
+        sendAwaitingTurnStart: true,
+        agentsRefreshing: true,
+      }),
+    ).toMatchObject({
+      label: 'Loading agents',
+      details: [
+        {
+          text: "Station is still loading your agents. Sending when they're ready.",
+        },
+      ],
+      action: 'details',
+    });
+    expect(
+      deriveChatStatus({ ...base, turnLive: true, agentsRefreshing: true })
+        ?.label,
+    ).not.toBe('Loading agents');
     const received = deriveChatStatus({
       ...base,
+      agentsRefreshing: true,
       turnLive: true,
       sendAwaitingTurnStart: true,
       stationHasSend: true,

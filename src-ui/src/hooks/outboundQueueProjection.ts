@@ -23,6 +23,7 @@ export interface OutboundQueuedTurnProjection {
   createdAt: number;
   status: 'pending' | 'invoking' | 'accepted' | 'failed' | 'may-have-started';
   lastError?: string;
+  refusalCode?: OutboundDispatchTurn['refusalCode'];
   /** Station's newest delivery-lookup answer for this row's key. */
   deliveryCheck?: OutboundDispatchTurn['deliveryCheck'];
   /**
@@ -197,6 +198,7 @@ export function projectOutboundQueueEntries(
           createdAt,
           status,
           lastError,
+          refusalCode,
           mergedTurns,
           deliveryCheck,
           station,
@@ -212,6 +214,7 @@ export function projectOutboundQueueEntries(
           createdAt,
           status,
           lastError,
+          refusalCode,
           mergedTurns,
           ...(deliveryCheck ? { deliveryCheck } : {}),
           ...(heldBy ? { heldElsewhere: true as const } : {}),

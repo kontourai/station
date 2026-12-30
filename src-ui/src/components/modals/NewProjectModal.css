@@ -490,9 +490,15 @@
   margin: 0;
 }
 
+/* One column that never wraps: in a column the hint's full width would be a
+   full height, which pushed the button into a second column off the screen. */
 [data-sheet] .new-project-modal__progress-actions {
-  flex-direction: column;
+  flex-flow: column nowrap;
   align-items: stretch;
+}
+
+[data-sheet] .new-project-modal__progress-actions .new-project-modal__hint {
+  flex-basis: auto;
 }
 
 [data-sheet] .new-project-modal__set-aside {

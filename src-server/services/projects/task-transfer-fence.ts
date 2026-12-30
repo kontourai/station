@@ -58,6 +58,7 @@ function isolatedTask(data: Graph, id: string) {
     task.closeOnMerge ||
     task.pullRequestWatch ||
     task.pullRequestWatchHold ||
+    task.repairStop ||
     !['todo', 'ready'].includes(task.status) ||
     data.tasks.some((t) => t.parent?.taskId === id) ||
     data.workChats.some((c) => c.task.taskId === id) ||

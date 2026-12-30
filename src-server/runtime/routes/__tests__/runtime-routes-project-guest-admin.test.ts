@@ -79,6 +79,7 @@ import { FileStorageAdapter } from '../../../domain/file-storage-adapter.js';
 import { KnowledgeStoreProvider } from '../../../knowledge-store/knowledge-store-provider.js';
 import { EXTERNAL_SURFACE_CAPABILITY_TABLE } from '../../../security/pairing-route-scopes.js';
 import { resolveStationBrowserOrigins } from '../../../security/station-browser-origins.js';
+import { LaunchabilityRevision } from '../../../services/connections/launchability-revision.js';
 import { ConsentChannelService } from '../../../services/consent/consent-channel.js';
 import { FeaturePreviewRegistry } from '../../../services/feature-previews/feature-preview-registry.js';
 import { createApplicationSessionRuntime } from '../../../services/identity/application-session-runtime.js';
@@ -542,6 +543,20 @@ describe('project guest administration over the production composition', () => {
     const graph = new TaskGraphService(homeDir, {
       resolveProjectWorkspace: () => undefined,
     });
+    const roomConnection = (id: string) =>
+      id === engineConnectionId('claude')
+        ? {
+            id,
+            name: 'Claude',
+            kind: 'agent',
+            type: 'claude',
+            enabled: true,
+            status: 'ready',
+            capabilities: ['agent-runtime'],
+            config: { provider: 'claude' },
+            prerequisites: [],
+          }
+        : null;
     const context = deepStub({
       projectMembership: membership.service,
       projectSharedTasks:
@@ -603,20 +618,21 @@ describe('project guest administration over the production composition', () => {
         ? {
             orchestrationService: sessions,
             getLiveAppConfig: () => ({}),
-            providerService: { listProviderConnections: () => [] },
+            providerService: Object.assign(new LaunchabilityRevision(), {
+              listProviderConnections: () => [],
+            }),
             connectionService: {
+              endWith: (end: () => void) => {
+                fixtureClosers.push(end);
+              },
               checkGatedModelConnectionIds: () => new Map(),
-              getConnection: async () => ({
-                id: 'claude',
-                name: 'Claude',
-                kind: 'agent',
-                type: 'claude',
-                enabled: true,
-                status: 'ready',
-                capabilities: ['agent-runtime'],
-                config: { provider: 'claude' },
-                prerequisites: [],
-              }),
+              getConnection: async (id: string) => roomConnection(id),
+              readConnection: async (id: string) => {
+                const connection = roomConnection(id);
+                return connection
+                  ? { status: 'found', connection }
+                  : { status: 'absent' };
+              },
             },
           }
         : {}),

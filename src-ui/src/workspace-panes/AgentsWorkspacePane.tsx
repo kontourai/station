@@ -1,4 +1,7 @@
-import type { ChildWorkItem } from '@kontourai/station-contracts/child-work';
+import {
+  type ChildWorkItem,
+  isReportableChildWorkModelId,
+} from '@kontourai/station-contracts/child-work';
 import type { OrchestrationSessionSummary } from '@kontourai/station-contracts/orchestration';
 import {
   useConversationInventoryQuery,
@@ -7,6 +10,7 @@ import {
 import { useQueryClient } from '@tanstack/react-query';
 import {
   type ComponentProps,
+  type ReactNode,
   useContext,
   useEffect,
   useMemo,
@@ -18,7 +22,11 @@ import {
   backgroundTaskElapsedMs,
   TaskRow,
 } from '../components/chat-dock/backgroundTaskRows';
+import { DisclosureToggle } from '../components/DisclosureToggle';
+import { LinkGlyph } from '../components/icons/Glyph';
+import { WorkGroupLabel } from '../components/inbox-row/WorkGroupLabel';
 import { AttachedNotice, Empty, SkeletonBlock } from '../components/state';
+import { LiveStatusGlyph } from '../components/status/LiveStatusGlyph';
 import type { StationConnection } from '../connections/station-connection';
 import { useAgents } from '../contexts/AgentsContext';
 import { useApiBase } from '../contexts/ApiBaseContext';
@@ -30,9 +38,12 @@ import { useShowSurface } from '../contexts/useShowSurface';
 import { ensureOrchestrationEventStream } from '../hooks/orchestration/ensureOrchestrationEventStream';
 import { useCatalogModelLabel } from '../hooks/useCatalogModelLabel';
 import { useChatAgents } from '../hooks/useChatAgentCounts';
+import { useCoarseNow } from '../hooks/useCoarseNow';
 import { useElapsedClock } from '../hooks/useElapsedClock';
+import { useListLayout } from '../hooks/useListLayout';
 import { sessionIconAgent } from '../utils/sessionDisplay';
 import { ChildWorkRow } from './agents/ChildWorkRow';
+import { agentCounts } from './agents/chatRollup';
 import {
   type ChildWorkRowModel,
   emptyStateFor,
@@ -43,6 +54,61 @@ import { DelegateBranches } from './agents/DelegateKeptWork';
 import { DelegateOutcome } from './agents/DelegateOutcome';
 import { useOpenChildWork } from './agents/useOpenChildWork';
 import './agents/AgentsWorkspacePane.css';
+
+// A request is useful when there is no observation, but it must remain
+// distinguishable from the model the engine actually reported.
+function delegateModel(session: OrchestrationSessionSummary | undefined) {
+  const reported = session?.reportedModel?.trim();
+  if (reported && isReportableChildWorkModelId(reported))
+    return { id: reported, configured: false };
+  const configured = session?.effectiveModel?.trim() || session?.model?.trim();
+  if (configured && isReportableChildWorkModelId(configured))
+    return { id: configured, configured: true };
+}
+
+function AgentSection({
+  label,
+  rows,
+  children,
+  showHeading,
+}: {
+  label: 'Active' | 'Finished';
+  rows: ChildWorkRowModel[];
+  children: ReactNode;
+  showHeading: boolean;
+}) {
+  const [folded, setFolded] = useState(false);
+  if (!rows.length) return null;
+  const active = label === 'Active';
+  const highlights = agentCounts(rows).parts.filter(
+    (part) => part.key === 'needs-you' || part.key === 'failed',
+  );
+  const expanded = !showHeading || !folded;
+  return (
+    <section className="agents-pane__section">
+      {showHeading && (
+        <h3>
+          <DisclosureToggle
+            expanded={expanded}
+            onToggle={() => setFolded(!folded)}
+          >
+            <LiveStatusGlyph
+              kind={active ? 'working' : 'archived'}
+              animate={false}
+            />
+            <WorkGroupLabel label={label} count={rows.length} />
+            {highlights.map((part) => (
+              <span key={part.key} data-count={part.key}>
+                {part.text}
+              </span>
+            ))}
+          </DisclosureToggle>
+        </h3>
+      )}
+      {expanded && children}
+    </section>
+  );
+}
 
 const EMPTY_SESSIONS: OrchestrationSessionSummary[] = [];
 
@@ -59,11 +125,14 @@ function TickingTaskRow(
   );
 }
 
-function TickingChildWorkRow(
-  props: Omit<ComponentProps<typeof ChildWorkRow>, 'now'>,
-) {
+function TickingChildWorkRow(props: ComponentProps<typeof ChildWorkRow>) {
   const now = useElapsedClock(props.row.item.status === 'running');
-  return <ChildWorkRow {...props} now={now} />;
+  return (
+    <ChildWorkRow
+      {...props}
+      now={props.row.item.status === 'running' ? now : props.now}
+    />
+  );
 }
 
 /**
@@ -103,6 +172,7 @@ function AgentsPane({
   runningFor,
   onNavigate,
 }: AgentsPaneProps) {
+  const { ref, layout } = useListLayout();
   const activeChat = useNavigation((state) => state.activeChat);
   const { apiBase } = useApiBase();
   const agents = useAgents();
@@ -111,12 +181,18 @@ function AgentsPane({
     station ? { readTarget: station } : undefined,
   );
   const sessions = sessionsQuery.data ?? EMPTY_SESSIONS;
-  const { chatKey, view, input, counts, global, tools } = useChatAgents(
+  const { chatKey, view, input, global, tools } = useChatAgents(
     runningFor ?? chatId ?? activeChat ?? null,
     sessions,
     station ?? apiBase,
     !!runningFor,
   );
+  const relativeNow = useCoarseNow(undefined, {
+    enabled:
+      !runningFor &&
+      (view.finished.length > 0 ||
+        view.running.some((row) => row.endedAtMs !== undefined)),
+  });
   const [expandedChat, setExpandedChat] = useState<string>();
   const expanded = !!chatKey && expandedChat === chatKey;
   // #2307, the mechanism ChatDock uses: register this authority's client
@@ -171,10 +247,6 @@ function AgentsPane({
     () => new Map(sessions.map((session) => [session.threadId, session])),
     [sessions],
   );
-  const delegateIcon = (threadId: string | undefined) => {
-    const session = threadId ? sessionByThread.get(threadId) : undefined;
-    return session ? sessionIconAgent(session, agents) : undefined;
-  };
   // The conversation list the chat inbox keeps: read when it is already
   // here, never requested for this pane.
   const { data: conversations } = useConversationInventoryQuery({
@@ -189,18 +261,22 @@ function AgentsPane({
     [conversations],
   );
 
+  const readsHost =
+    !station || (station.routeKind === 'host' && station.isCurrent());
   function renderRow(row: ChildWorkRowModel) {
     const delegated = row.item.producer === 'station-delegate';
-    const session = delegated
-      ? sessionByThread.get(row.item.childId)
-      : undefined;
-    const agent = delegated ? delegateIcon(row.item.childId) : undefined;
-    const conversation = delegated
-      ? inventoryByConversation.get(session?.conversationId ?? row.item.childId)
-      : undefined;
-    const readsHost =
-      !station || (station.routeKind === 'host' && station.isCurrent());
-    const result = delegated && !runningFor && (
+    const session =
+      delegated && !row.peerReceipt
+        ? sessionByThread.get(row.item.childId)
+        : undefined;
+    const agent = session ? sessionIconAgent(session, agents) : undefined;
+    const conversation =
+      delegated && !row.peerReceipt
+        ? inventoryByConversation.get(
+            session?.conversationId ?? row.item.childId,
+          )
+        : undefined;
+    const result = delegated && !row.peerReceipt && !runningFor && (
       <DelegateOutcome
         entry={
           row.card ??
@@ -218,9 +294,11 @@ function AgentsPane({
     return (
       <TickingChildWorkRow
         key={row.key}
+        now={relativeNow}
         row={row}
         station={station}
         agent={agent}
+        delegateModel={delegateModel(session)}
         branch={conversation?.observedWorkspace?.branch}
         compact={!runningFor}
         outcome={result}
@@ -269,9 +347,10 @@ function AgentsPane({
   }
   const nothing = !view.running.length && !view.finished.length;
   const pending = !!chatKey && sessionsQuery.data === undefined;
+  const showHeading = view.running.length + view.finished.length > 1;
   const older = Math.max(0, view.finished.length - 3);
   return (
-    <div className="agents-pane">
+    <div className="agents-pane" ref={ref} data-layout={layout}>
       {nothing && pending && !sessionsQuery.isError && (
         <SkeletonBlock count={3} label="Loading agent work" />
       )}
@@ -289,35 +368,55 @@ function AgentsPane({
               {subagentNotice.label} {subagentNotice.description}
             </p>
           )}
-          {view.running.length + view.finished.length > 1 && (
-            <p className="agents-pane__summary">
-              {counts.parts.map((part) => (
-                <span key={part.text} data-count={part.key}>
-                  {part.text}
-                </span>
-              ))}
-            </p>
-          )}
-          <ul className="agents-pane__list" aria-label="Agents in this chat">
-            {view.running.map(renderRow)}
-            {view.finished.slice(0, expanded ? undefined : 3).map(renderRow)}
-          </ul>
-          {older > 0 && (
-            <Button
-              size="sm"
-              variant="ghost"
-              aria-expanded={expanded}
-              onClick={() =>
-                setExpandedChat(expanded ? undefined : (chatKey ?? undefined))
-              }
+          <AgentSection
+            key={`active-${chatKey}`}
+            label="Active"
+            rows={view.running}
+            showHeading={showHeading}
+          >
+            {readsHost &&
+              view.running.some((row) => row.stopEndsParentTurn) && (
+                <p className="agents-pane__note agents-pane__linked">
+                  <LinkGlyph />
+                  Stopping a linked sub-agent would also stop its parent’s turn.
+                </p>
+              )}
+            <ul
+              className="agents-pane__list"
+              aria-label="Active agents in this chat"
             >
-              {expanded
-                ? 'Show fewer results'
-                : older === 1
-                  ? '1 older result'
-                  : `${older} older results`}
-            </Button>
-          )}
+              {view.running.map(renderRow)}
+            </ul>
+          </AgentSection>
+          <AgentSection
+            key={`finished-${chatKey}`}
+            label="Finished"
+            rows={view.finished}
+            showHeading={showHeading}
+          >
+            <ul
+              className="agents-pane__list"
+              aria-label="Finished agents in this chat"
+            >
+              {view.finished.slice(0, expanded ? undefined : 3).map(renderRow)}
+            </ul>
+            {older > 0 && (
+              <Button
+                size="sm"
+                variant="ghost"
+                aria-expanded={expanded}
+                onClick={() =>
+                  setExpandedChat(expanded ? undefined : (chatKey ?? undefined))
+                }
+              >
+                {expanded
+                  ? 'Show fewer results'
+                  : older === 1
+                    ? '1 older result'
+                    : `${older} older results`}
+              </Button>
+            )}
+          </AgentSection>
         </>
       )}
       <AttachedNotice

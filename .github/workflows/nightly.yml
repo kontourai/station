@@ -288,7 +288,7 @@ jobs:
         run: |
           [ "$OUTCOME" = success ] && exit 0
           if [ "$STAGE" = recovered ] && [ -z "$OUTCOME" ]; then
-            echo "::warning::A later Mac built this app, and GitHub lost the native stage's report. Whether the app starts its own server is not known tonight; see the last step of that Mac's build."
+            echo "::warning::A later runner recovered native staging, and GitHub lost the native stage's report. Whether the app starts its own server is not known tonight; see the last step of that Mac's build."
             exit 0
           fi
           echo "::error::The Mac app of this Nightly did not start its own server (outcome '$OUTCOME'). See the last step of the macOS build."
@@ -437,9 +437,10 @@ jobs:
       # A run-wide rerun lists only the jobs it repeated. Only attempt one
       # has the complete staging graph and can recover a missing Mac here.
       - id: stage
-        name: Check the individual builds before admitting a recovered Mac
+        name: Check the individual builds before admitting a recovered stage
         if: steps.plan.outputs.build == 'true' && github.run_attempt == '1'
         env:
+          VERSION_CODE: ${{ steps.version.outputs.version_code }}
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
@@ -477,7 +478,7 @@ jobs:
     if: ${{ always() && !cancelled() && github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && needs['test-gate'].result == 'success' && needs['test-gate'].outputs.source_sha == github.sha && needs['native-reservation'].result == 'success' && needs['native-reservation'].outputs.build == 'true' && needs['native-reservation'].outputs.published == 'false' && needs['native-reservation'].outputs.version_code != '' }}
     # Reusable workflows can only reduce the caller's token. Only the callee's
     # owner-gated publish job uses the write scope.
-    permissions: { contents: write }
+    permissions: { contents: write, actions: read }
     uses: ./.github/workflows/portable-nightly-publish.yml
     with:
       source_sha: ${{ needs.test-gate.outputs.source_sha }}
@@ -794,10 +795,10 @@ jobs:
           node scripts/nightly-retry.mjs "$jobs"
       # An abandoned Mac can leave the caller without a failure result.
       # Make this a failed producer for the next scheduled reservation check.
-      - name: Report an exhausted Mac allocation or unreadable staging result
-        if: needs.native-reservation.outputs.stage == 'no-mac' || needs.native-reservation.outputs.stage == 'unverified'
+      - name: Report an exhausted Apple allocation or unreadable staging result
+        if: needs.native-reservation.outputs.stage == 'ios' || needs.native-reservation.outputs.stage == 'no-mac' || needs.native-reservation.outputs.stage == 'unverified'
         run: |
-          echo '::error::Native staging did not produce a verified desktop build. See the reservation job.'
+          echo '::error::Native staging did not produce verified Apple builds. See the reservation job.'
           exit 1
       - name: Ask for the retry
         if: steps.decide.outputs.retry == 'true'

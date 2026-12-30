@@ -101,8 +101,8 @@ const helpLaunch = {
 };
 interface HeaderActionsProps {
   currentView?: NavigationView;
-  /** A phone's search button. The Station button stands before it, so that
-      "Offline" grows into the page's name and moves no button. */
+  /** The search. The Station button stands before it, so that a word such as
+   *  "Offline" grows into the free room and moves neither search nor bell. */
   search?: ReactNode;
   showHelp: boolean;
   /** Where focus goes when Help closes and its opener is gone. */

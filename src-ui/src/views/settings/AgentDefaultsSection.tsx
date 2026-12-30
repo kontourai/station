@@ -21,6 +21,7 @@ import {
   preferredChatRuntime,
   runtimeCatalogVisibleModels,
 } from '../../utils/execution';
+import { connectionMayStart } from '../../utils/readiness-wait';
 import {
   isManagedLock,
   ManagedFieldset,
@@ -42,9 +43,7 @@ function ProjectModelDefaults({
   const connections = useModelConnectionsQuery();
   const available = (connections.data ?? []).filter(
     (connection) =>
-      connection.kind === 'model' &&
-      connection.enabled &&
-      connection.status === 'ready',
+      connection.kind === 'model' && connectionMayStart(connection),
   );
   const provider = projectOverride.values.defaultLLMProvider;
   const providerId = typeof provider === 'string' ? provider : '';

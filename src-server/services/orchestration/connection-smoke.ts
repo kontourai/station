@@ -2,26 +2,52 @@ import crypto from 'node:crypto';
 import type { EngineId } from '@kontourai/station-contracts/provider';
 import type { CanonicalRuntimeEvent } from '@kontourai/station-contracts/runtime-events';
 import { INTERNAL_SESSION_READ_SCOPE } from '@kontourai/station-contracts/tenancy';
+import { redactSecrets } from '@kontourai/station-shared/redaction';
 import type { ProviderAdapterShape } from '../../providers/adapter-shape.js';
+import { providerFailureForCode } from '../../providers/provider-failure.js';
 import { raceWithSignal, throwIfAborted } from '../../utils/bounded-async.js';
 import { errorMessage } from '../../utils/error-message.js';
 import type {
   ConnectionSmokeRunInput,
   ConnectionSmokeRunResult,
 } from '../connections/connection-service.js';
+import {
+  answersEngineCheck,
+  ENGINE_CHECK_REQUEST,
+  type EngineCheckFailure,
+} from '../connections/engine-check-words.js';
 // Type-only import back into the service module: erased at runtime, so no
 // import cycle exists.
 import type { OrchestrationService } from './orchestration-service.js';
 import { StationItself } from './station-itself.js';
 
-function redactSmokeFailure(value: unknown): string {
-  return String(value)
-    .replace(/Bearer\s+\S+/gi, 'Bearer [redacted]')
+/** What the engine said, for "Details": shortened, without known credentials. */
+function shownDetail(value: unknown): string {
+  return redactSecrets(String(value))
     .replace(
       /(api[_-]?key|token|secret|password)(["'=:\s]+)\S+/gi,
       '$1$2[redacted]',
     )
     .slice(0, 500);
+}
+
+/** A sign-in or a limit is said in Station's words, whichever engine met it. */
+function causeOf(failure: {
+  kind?: unknown;
+  code?: unknown;
+  message: string;
+}): EngineCheckFailure['cause'] {
+  const kind =
+    failure.kind ??
+    (typeof failure.code === 'string'
+      ? providerFailureForCode(failure.code).kind
+      : undefined);
+  if (kind === 'auth') return 'auth';
+  return kind === 'rate_limited' ||
+    kind === 'quota_exhausted' ||
+    /\b(?:usage|rate|session) limit\b/i.test(failure.message)
+    ? 'limit'
+    : undefined;
 }
 
 interface ConnectionSmokeDeps {
@@ -106,12 +132,19 @@ export class ConnectionSmoke {
     input: ConnectionSmokeRunInput,
   ): Promise<ConnectionSmokeRunResult> {
     const startedAt = Date.now();
-    const timeoutError = new Error(
-      `The one-turn smoke did not complete within ${input.timeoutMs}ms.`,
-    );
+    const failed = (
+      failure: EngineCheckFailure & { detail?: string },
+    ): ConnectionSmokeRunResult => ({
+      ok: false,
+      durationMs: Date.now() - startedAt,
+      ...failure,
+      ...(input.modelId ? { model: input.modelId } : {}),
+    });
+    const timedOut = () =>
+      failed({ reasonCode: 'timeout', timeoutMs: input.timeoutMs });
     const controller = new AbortController();
     const timeout = setTimeout(
-      () => controller.abort(timeoutError),
+      () => controller.abort(new Error('The engine check took too long.')),
       input.timeoutMs,
     );
     const threadId = `station-smoke-${input.provider}-${crypto.randomUUID()}`;
@@ -129,8 +162,7 @@ export class ConnectionSmoke {
             ...(input.modelId ? { modelId: input.modelId } : {}),
             cwd: input.cwd,
             modelOptions: {
-              systemPrompt:
-                'This is a one-turn connectivity smoke. Do not use tools. Reply with exactly STATION_SMOKE_OK.',
+              systemPrompt: `This is a one-turn connectivity check. ${ENGINE_CHECK_REQUEST}`,
             },
             metadata: {
               ...input.metadata,
@@ -169,8 +201,7 @@ export class ConnectionSmoke {
               type: 'sendTurn',
               input: {
                 threadId,
-                input:
-                  'Reply with exactly STATION_SMOKE_OK. Do not call tools or modify anything.',
+                input: ENGINE_CHECK_REQUEST,
                 ...(input.modelId ? { modelId: input.modelId } : {}),
                 signal: controller.signal,
               },
@@ -181,14 +212,7 @@ export class ConnectionSmoke {
           controller.signal,
         );
         if (!turn || !('turnId' in turn)) {
-          return {
-            ok: false,
-            durationMs: Date.now() - startedAt,
-            reasonCode: 'turn-failed',
-            reason: 'The runtime did not acknowledge the smoke turn.',
-            action: 'Check the runtime logs and try the explicit smoke again.',
-            ...(input.modelId ? { model: input.modelId } : {}),
-          };
+          return failed({ reasonCode: 'turn-failed', notTaken: true });
         }
         turnStarted = true;
         const deadline = startedAt + input.timeoutMs;
@@ -199,32 +223,23 @@ export class ConnectionSmoke {
             (event) => event.method === 'runtime.error',
           );
           if (runtimeError?.method === 'runtime.error') {
-            return {
-              ok: false,
-              durationMs: Date.now() - startedAt,
+            return failed({
               reasonCode: 'turn-failed',
-              reason: redactSmokeFailure(runtimeError.message),
-              action:
-                'Resolve the runtime or authentication error, then run the explicit smoke again.',
-              ...(input.modelId ? { model: input.modelId } : {}),
-            };
+              cause: causeOf(runtimeError),
+              detail: shownDetail(runtimeError.message),
+            });
           }
           const aborted = events.find(
             (event) =>
               event.method === 'turn.aborted' && event.turnId === turn.turnId,
           );
           if (aborted?.method === 'turn.aborted') {
-            return {
-              ok: false,
-              durationMs: Date.now() - startedAt,
+            return failed({
               reasonCode: 'cancelled',
-              reason: `The smoke turn was cancelled: ${redactSmokeFailure(
-                aborted.reason,
-              )}`,
-              action:
-                'Wait for the runtime to become idle and run the smoke again.',
-              ...(input.modelId ? { model: input.modelId } : {}),
-            };
+              ...(aborted.reason
+                ? { detail: shownDetail(aborted.reason) }
+                : {}),
+            });
           }
           const completed = events.find(
             (event) =>
@@ -239,30 +254,13 @@ export class ConnectionSmoke {
               .map((part) => part.text ?? '')
               .join('')
               .trim();
-            if (!projectedOutput) {
-              return {
-                ok: false,
-                durationMs: Date.now() - startedAt,
-                reasonCode: 'empty-response',
-                reason:
-                  'The smoke turn completed without an assistant response.',
-                action:
-                  'Check the selected model and runtime logs, then run the smoke again.',
-                ...(input.modelId ? { model: input.modelId } : {}),
-              };
-            }
-            if (projectedOutput !== 'STATION_SMOKE_OK') {
-              return {
-                ok: false,
-                durationMs: Date.now() - startedAt,
+            if (!projectedOutput)
+              return failed({ reasonCode: 'empty-response' });
+            if (!answersEngineCheck(projectedOutput))
+              return failed({
                 reasonCode: 'unexpected-response',
-                reason:
-                  'The assistant response did not exactly match the required smoke confirmation.',
-                action:
-                  'Check the selected model or runtime instructions, then run the explicit smoke again.',
-                ...(input.modelId ? { model: input.modelId } : {}),
-              };
-            }
+                detail: shownDetail(projectedOutput),
+              });
             return {
               ok: true,
               durationMs: Date.now() - startedAt,
@@ -274,37 +272,18 @@ export class ConnectionSmoke {
             controller.signal,
           );
         }
-        return {
-          ok: false,
-          durationMs: Date.now() - startedAt,
-          reasonCode: 'timeout',
-          reason: `The one-turn smoke did not complete within ${input.timeoutMs}ms.`,
-          action:
-            'Check the runtime process and network, then retry with the documented 60-second maximum.',
-          ...(input.modelId ? { model: input.modelId } : {}),
-        };
+        return timedOut();
       } catch (error) {
-        if (controller.signal.aborted) {
-          return {
-            ok: false,
-            durationMs: Date.now() - startedAt,
-            reasonCode: 'timeout',
-            reason: timeoutError.message,
-            action:
-              'Check the runtime process and network, then retry with the documented 60-second maximum.',
-            ...(input.modelId ? { model: input.modelId } : {}),
-          };
-        }
-        return {
-          ok: false,
-          durationMs: Date.now() - startedAt,
+        if (controller.signal.aborted) return timedOut();
+        const message = errorMessage(error);
+        return failed({
           reasonCode: turnStarted ? 'turn-failed' : 'start-failed',
-          reason: redactSmokeFailure(errorMessage(error)),
-          action: sessionStarted
-            ? 'Check the runtime response and run the explicit smoke again.'
-            : 'Check runtime prerequisites and authentication, then run the explicit smoke again.',
-          ...(input.modelId ? { model: input.modelId } : {}),
-        };
+          cause: causeOf({
+            ...(error as { kind?: unknown; code?: unknown } | null),
+            message,
+          }),
+          detail: shownDetail(message),
+        });
       }
     })().finally(() => clearTimeout(timeout));
     // The user-supplied timeout bounds the diagnostic turn. Resource ownership
@@ -397,19 +376,13 @@ export class ConnectionSmoke {
     }
     const durationMs = Date.now() - startedAt;
     if (cleanupError) {
-      return {
-        ok: false,
-        durationMs,
+      return failed({
         reasonCode: 'cleanup-failed',
-        reason:
-          'The diagnostic ended, but Station could not confirm runtime cleanup within its bounded grace.' +
-          (result.ok
-            ? ''
-            : ` Original diagnostic (${result.reasonCode}): ${result.reason}`),
-        action:
-          'Recover the diagnostic runtime session before running another smoke.',
-        ...(input.modelId ? { model: input.modelId } : {}),
-      };
+        ...(result.ok ? {} : { first: result }),
+        detail:
+          (!result.ok && result.detail) ||
+          shownDetail(errorMessage(cleanupError)),
+      });
     }
     this.deps.deleteThread(threadId);
     this.deps.invalidateSessionOwner(threadId);

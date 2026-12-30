@@ -48,6 +48,36 @@ const opened = (requestId: string, payload: Record<string, unknown>) =>
   } as never);
 
 describe('#3390 input request transcript record', () => {
+  it.each(['mcp-form-hour-elapsed', 'turn-interrupted', undefined])(
+    'identifies only the recorded form timeout in history (%s)',
+    (reason) => {
+      const messages = projectRuntimeEventsToMessages([
+        ev({
+          method: 'turn.started',
+          turnId: 'turn-1',
+          prompt: 'Write it',
+          provider: 'station-agent',
+        }),
+        {
+          ...opened('form-1', { inputRequest: form }),
+          provider: 'station-agent',
+        },
+        ev({
+          method: 'request.resolved',
+          provider: 'station-agent',
+          requestId: 'form-1',
+          status: 'expired',
+          response: reason ? { reason } : undefined,
+        } as never),
+      ]);
+      const [record] = records(messages);
+      expect(record?.outcome).toBe('expired');
+      expect(record?.formExpiredAfterHour).toBe(
+        reason === 'mcp-form-hour-elapsed' ? true : undefined,
+      );
+    },
+  );
+
   it('opens pending and records a form answered on another device', () => {
     const open = opened('form-1', { inputRequest: form });
     const before = projectRuntimeEventsToMessages([

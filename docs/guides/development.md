@@ -1492,7 +1492,10 @@ npm run ui:first-paint -- <base-worktree>/dist-ui-first-paint dist-ui-first-pain
 holds which module. Everything that every page needs goes into the page's first
 script, `main`, and packs in the order they are needed: `start-guard`,
 `start-connect`, `start-shell` (Home and the sidebar), `start-chat` and
-`start-rest`.
+`start-rest`. The event stream and outbound queue can start immediately.
+Focus reporting and speech services share `start-after`, which Home requests
+after the first view or sooner if someone interacts with the page.
+
 Left to itself the bundler gave each shared module a file of its own, and Home
 asked for 198 scripts before it could paint. Everything else goes with exactly
 the late parts that need it, so a page never loads a file it has no use for.

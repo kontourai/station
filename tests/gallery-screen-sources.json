@@ -640,6 +640,11 @@
     "agent-editor": ["src-ui/src/views/AgentsView.tsx"],
     "agent-editor-not-runnable": ["src-ui/src/views/AgentsView.tsx"],
     "mobile-home": ["src-ui/src/views/HomeView.tsx"],
+    "home-start-dark-mobile": ["src-ui/src/views/HomeView.tsx"],
+    "home-start-light-mobile": ["src-ui/src/views/HomeView.tsx"],
+    "home-start-typed-125-320": ["src-ui/src/views/HomeView.tsx"],
+    "home-start-typed-125-360": ["src-ui/src/views/HomeView.tsx"],
+    "home-start-typed-125-390": ["src-ui/src/views/HomeView.tsx"],
     "mobile-agents": [
       "src-ui/src/views/AgentsView.tsx",
       "src-ui/src/views/agent-editor/AgentsListPage.tsx",
@@ -2642,6 +2647,130 @@
       "src-ui/src/views/project-page/ProjectLibrarySection.tsx",
       "src-ui/src/views/project-page/ProjectLibrarySection.css",
       "src-ui/src/views/project-page/project-library-upload-plan.ts"
-    ]
+    ],
+    "hub-setup-choose-light-desktop": [
+      "src-ui/src/views/CustomizeSectionFrame.tsx",
+      "src-ui/src/views/providers/AddProviderPage.tsx"
+    ],
+    "hub-setup-choose-dark-mobile": [
+      "src-ui/src/views/CustomizeSectionFrame.tsx",
+      "src-ui/src/views/providers/AddProviderPage.tsx"
+    ],
+    "hub-setup-address-light-desktop": [
+      "src-ui/src/views/CustomizeSectionFrame.tsx",
+      "src-ui/src/views/providers/AddProviderPage.tsx"
+    ],
+    "hub-setup-address-dark-mobile": [
+      "src-ui/src/views/CustomizeSectionFrame.tsx",
+      "src-ui/src/views/providers/AddProviderPage.tsx"
+    ],
+    "hub-setup-attach-light-desktop": [
+      "src-ui/src/views/CustomizeSectionFrame.tsx",
+      "src-ui/src/views/providers/AddProviderPage.tsx",
+      "src-ui/src/views/providers/ProxyEngines.tsx"
+    ],
+    "hub-setup-attach-dark-mobile": [
+      "src-ui/src/views/CustomizeSectionFrame.tsx",
+      "src-ui/src/views/providers/AddProviderPage.tsx",
+      "src-ui/src/views/providers/ProxyEngines.tsx"
+    ],
+    "hub-setup-confirm-light-desktop": [
+      "src-ui/src/views/CustomizeSectionFrame.tsx",
+      "src-ui/src/views/providers/AddProviderPage.tsx",
+      "src-ui/src/views/providers/ProxyEngines.tsx"
+    ],
+    "hub-setup-confirm-dark-mobile": [
+      "src-ui/src/views/CustomizeSectionFrame.tsx",
+      "src-ui/src/views/providers/AddProviderPage.tsx",
+      "src-ui/src/views/providers/ProxyEngines.tsx"
+    ],
+    "hub-setup-attached-light-desktop": [
+      "src-ui/src/views/CustomizeSectionFrame.tsx",
+      "src-ui/src/views/providers/AddProviderPage.tsx",
+      "src-ui/src/views/providers/ProxyEngines.tsx"
+    ],
+    "hub-setup-attached-dark-mobile": [
+      "src-ui/src/views/CustomizeSectionFrame.tsx",
+      "src-ui/src/views/providers/AddProviderPage.tsx",
+      "src-ui/src/views/providers/ProxyEngines.tsx"
+    ],
+    "hub-setup-not-confirmed-light-desktop": [
+      "src-ui/src/views/CustomizeSectionFrame.tsx",
+      "src-ui/src/views/providers/AddProviderPage.tsx",
+      "src-ui/src/views/providers/ProxyEngines.tsx"
+    ],
+    "hub-setup-not-confirmed-dark-mobile": [
+      "src-ui/src/views/CustomizeSectionFrame.tsx",
+      "src-ui/src/views/providers/AddProviderPage.tsx",
+      "src-ui/src/views/providers/ProxyEngines.tsx"
+    ],
+    "hub-setup-engine-light-desktop": [
+      "src-ui/src/views/CustomizeSectionFrame.tsx",
+      "src-ui/src/views/AgentConnectionView.tsx",
+      "src-ui/src/views/engines/EngineRunsThrough.tsx"
+    ],
+    "hub-setup-engine-dark-mobile": [
+      "src-ui/src/views/CustomizeSectionFrame.tsx",
+      "src-ui/src/views/AgentConnectionView.tsx",
+      "src-ui/src/views/engines/EngineRunsThrough.tsx"
+    ],
+    "engine-check-unclear-light-desktop": [
+      "src-ui/src/views/CustomizeSectionFrame.tsx",
+      "src-ui/src/views/AgentConnectionView.tsx"
+    ],
+    "engine-check-unclear-dark-mobile": [
+      "src-ui/src/views/CustomizeSectionFrame.tsx",
+      "src-ui/src/views/AgentConnectionView.tsx"
+    ],
+    "engine-check-empty-light-desktop": [
+      "src-ui/src/views/CustomizeSectionFrame.tsx",
+      "src-ui/src/views/AgentConnectionView.tsx"
+    ],
+    "engine-check-empty-dark-mobile": [
+      "src-ui/src/views/CustomizeSectionFrame.tsx",
+      "src-ui/src/views/AgentConnectionView.tsx"
+    ],
+    "engine-check-list-light-desktop": [
+      "src-ui/src/views/CustomizeSectionFrame.tsx",
+      "src-ui/src/views/AgentConnectionView.tsx"
+    ],
+    "engine-check-list-dark-mobile": [
+      "src-ui/src/views/CustomizeSectionFrame.tsx",
+      "src-ui/src/views/AgentConnectionView.tsx"
+    ],
+    "engine-check-overview-light-desktop": [
+      "src-ui/src/views/customize/CustomizeLanding.tsx",
+      "src-ui/src/views/customize/CustomizeNav.tsx"
+    ],
+    "engine-check-overview-dark-mobile": [
+      "src-ui/src/views/customize/CustomizeLanding.tsx",
+      "src-ui/src/views/customize/CustomizeNav.tsx"
+    ],
+    "engine-check-sign-in-elsewhere-light-desktop": [
+      "src-ui/src/views/CustomizeSectionFrame.tsx",
+      "src-ui/src/views/AgentConnectionView.tsx"
+    ],
+    "engine-check-sign-in-elsewhere-dark-mobile": [
+      "src-ui/src/views/CustomizeSectionFrame.tsx",
+      "src-ui/src/views/AgentConnectionView.tsx"
+    ],
+    "engine-check-sign-in-refused-light-desktop": [
+      "src-ui/src/views/CustomizeSectionFrame.tsx",
+      "src-ui/src/views/AgentConnectionView.tsx"
+    ],
+    "engine-check-sign-in-refused-dark-mobile": [
+      "src-ui/src/views/CustomizeSectionFrame.tsx",
+      "src-ui/src/views/AgentConnectionView.tsx"
+    ],
+    "repair-stop-switch-dark-desktop": ["src-ui/src/views/SettingsView.tsx"],
+    "repair-stop-switch-dark-mobile": ["src-ui/src/views/SettingsView.tsx"],
+    "repair-stop-switch-light-desktop": ["src-ui/src/views/SettingsView.tsx"],
+    "repair-stop-switch-light-mobile": ["src-ui/src/views/SettingsView.tsx"],
+    "repair-stop-task-dark-desktop": ["src-ui/src/views/TaskWorkspaceView.tsx"],
+    "repair-stop-task-dark-mobile": ["src-ui/src/views/TaskWorkspaceView.tsx"],
+    "repair-stop-task-light-desktop": [
+      "src-ui/src/views/TaskWorkspaceView.tsx"
+    ],
+    "repair-stop-task-light-mobile": ["src-ui/src/views/TaskWorkspaceView.tsx"]
   }
 }

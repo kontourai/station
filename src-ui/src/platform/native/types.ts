@@ -84,6 +84,7 @@ export type NativeCommandName =
   | 'review-consent-natively'
   | 'agent-activity-status'
   | 'agent-activity-push-token'
+  | 'agent-activity-alert-token'
   | 'configure-agent-activity'
   | 'clear-agent-activity'
   | 'open-live-update-settings'
@@ -153,6 +154,19 @@ export type NativeAgentActivityPushToken =
       state: 'available';
       token: string;
       apnsEnvironment?: NativeApnsEnvironment;
+    };
+
+/**
+ * iOS: the app's own APNs token, which alerts are sent to. `denied` when the
+ * person does not allow Station's notifications.
+ */
+export type NativeAgentActivityAlertToken =
+  | { state: 'unconfigured' }
+  | { state: 'denied' }
+  | {
+      state: 'available';
+      token: string;
+      apnsEnvironment: NativeApnsEnvironment;
     };
 
 /**
@@ -328,7 +342,13 @@ export type HapticFeedbackKind =
 export type NativeCommandResult<T> =
   | { status: 'ok'; value: T }
   | { status: 'unsupported'; command: NativeCommandName; reason: string }
-  | { status: 'error'; command: NativeCommandName; message: string };
+  | {
+      status: 'error';
+      command: NativeCommandName;
+      message: string;
+      /** The host's machine-readable refusal, when it supplied one. */
+      code?: string;
+    };
 
 /** Lifecycle phase reported for the desktop-selected Station sidecar or service. */
 export type BundledServerPhase =
@@ -536,6 +556,13 @@ export interface NativePlatformAdapter {
   >;
   agentActivityPushToken(): Promise<
     NativeCommandResult<NativeAgentActivityPushToken>
+  >;
+  /**
+   * iOS only. Shows the system's permission prompt when the person was never
+   * asked, so only a press may be the first to call it.
+   */
+  agentActivityAlertToken(): Promise<
+    NativeCommandResult<NativeAgentActivityAlertToken>
   >;
   configureAgentActivity(
     registration: NativeAgentActivityRegistration,

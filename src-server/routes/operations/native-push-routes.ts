@@ -127,13 +127,15 @@ export function createNativePushRoutes(deps: NativePushRouteDeps) {
     if (
       body &&
       typeof body === 'object' &&
-      (body as { platform?: unknown }).platform === 'ios' &&
-      typeof (body as { token?: unknown }).token === 'string'
+      (body as { platform?: unknown }).platform === 'ios'
     ) {
-      const { alertToken } = body as { alertToken?: unknown };
+      const { token, alertToken } = body as {
+        token?: unknown;
+        alertToken?: unknown;
+      };
       body = {
         ...body,
-        token: (body as { token: string }).token.toLowerCase(),
+        ...(typeof token === 'string' ? { token: token.toLowerCase() } : {}),
         ...(typeof alertToken === 'string'
           ? { alertToken: alertToken.toLowerCase() }
           : {}),
@@ -147,7 +149,8 @@ export function createNativePushRoutes(deps: NativePushRouteDeps) {
     const request: NativePushRegistrationRequest =
       body.platform === 'ios'
         ? {
-            token: body.token,
+            // Absent on a phone that shows no Live Activities.
+            ...(body.token !== undefined ? { token: body.token } : {}),
             packageName: body.packageName,
             platform: 'ios',
             apnsEnvironment: body.apnsEnvironment,

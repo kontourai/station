@@ -165,9 +165,8 @@ export function startRuntimeACPConnections(context: {
       );
     })
     .then(async () => {
-      if (context.acpBridge.isConnected()) {
-        context.logger.info('[Runtime] ACP connections established');
-      }
+      if (!context.acpBridge.isConnected()) return;
+      context.logger.info('[Runtime] ACP connections established');
       try {
         await context.onReady?.();
       } catch (error: any) {

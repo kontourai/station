@@ -29,6 +29,7 @@ import {
 } from '@kontourai/station-contracts/engine-capability-matrix';
 import { engineDisplayLabel } from '@kontourai/station-contracts/engine-display';
 import type { AgentConnectionView } from '@kontourai/station-contracts/tool';
+import { connectionMayStart } from './readiness-wait';
 
 export interface EnginePickerOption {
   /** `null` names Station's own engine — every other engine names its live connection id. */
@@ -91,9 +92,9 @@ export function readyEngineOptions(input: {
     });
   }
   for (const connection of input.connections) {
-    if (connection.kind !== 'agent' || !connection.enabled) continue;
+    if (connection.kind !== 'agent') continue;
     if (!connection.capabilities.includes('agent-runtime')) continue;
-    if (connection.status !== 'ready') continue;
+    if (!connectionMayStart(connection)) continue;
     const matrix = resolveEngineCapabilityMatrix(connection.id, connection);
     if (matrix.engineId === 'station') continue;
     options.push({
@@ -130,7 +131,7 @@ export function unreadyEngineConnections(
       (connection) =>
         connection.kind === 'agent' &&
         connection.enabled &&
-        connection.status !== 'ready' &&
+        !connectionMayStart(connection) &&
         connection.capabilities.includes('agent-runtime'),
     )
     .map((connection) => ({

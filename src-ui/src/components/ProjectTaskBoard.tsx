@@ -516,6 +516,36 @@ function TaskCard({
   // The write behind Move to is set up once a card's menu has been opened, not
   // for every card on the board, and then stays to show how a move ended.
   if (menu && !menuUsed) setMenuUsed(true);
+  // How a move ended stands in place of a line of the card: beside its button,
+  // its last line, or its status.
+  const hasButton =
+    !list && (action.kind !== 'open-task' || action.label !== 'Open Task');
+  const facts =
+    !list &&
+    ((branch && branch !== projectBranch) ||
+      task.taskWorktreeUnknown ||
+      task.taskWorktree?.kept ||
+      task.agentId);
+  const moveIn = hasButton || facts ? 'facts' : 'status';
+  const moved = (place: typeof moveIn, line: ReactNode) =>
+    menuUsed && place === moveIn ? (
+      <TaskStatusMover task={task} handleRef={mover}>
+        {line}
+      </TaskStatusMover>
+    ) : (
+      line
+    );
+  const line = moved(
+    'facts',
+    <p className="task-card__meta">
+      {branch && branch !== projectBranch && (
+        <Tag className="tag--wrap">{branch}</Tag>
+      )}
+      {task.taskWorktreeUnknown && <Tag>Worktree unknown</Tag>}
+      {task.taskWorktree?.kept && <Tag>Worktree kept</Tag>}
+      {task.agentId && <span>{task.agentId}</span>}
+    </p>,
+  );
 
   return (
     <article
@@ -548,7 +578,7 @@ function TaskCard({
       }}
     >
       {list ? (
-        <span className="task-card__title" id={titleId}>
+        <span className="task-card__title" id={titleId} data-notice-stops="">
           {task.title}
         </span>
       ) : (
@@ -563,7 +593,10 @@ function TaskCard({
           {task.title}
         </a>
       )}
-      <TaskAgentLine derivation={derivation} presentation={presentation} />
+      {moved(
+        'status',
+        <TaskAgentLine derivation={derivation} presentation={presentation} />,
+      )}
       {plan && <TaskPlanProgressLine progress={plan} />}
       {derivation.feedbackNote && (
         <span className="task-card__feedback">
@@ -599,17 +632,14 @@ function TaskCard({
         </a>
       ) : (
         <div className="task-card__footer">
-          <p className="task-card__meta">
-            {branch && branch !== projectBranch && (
-              <Tag className="tag--wrap">{branch}</Tag>
-            )}
-            {task.taskWorktreeUnknown && <Tag>Worktree unknown</Tag>}
-            {task.taskWorktree?.kept && <Tag>Worktree kept</Tag>}
-            {task.agentId && <span>{task.agentId}</span>}
-          </p>
           {action.kind === 'mark-done' ? (
-            <MarkTaskDone task={task} buttonRef={markDone} />
-          ) : action.kind !== 'open-task' || action.label !== 'Open Task' ? (
+            <MarkTaskDone task={task} buttonRef={markDone}>
+              {line}
+            </MarkTaskDone>
+          ) : (
+            line
+          )}
+          {action.kind !== 'mark-done' && hasButton ? (
             <span className="task-card__action">
               <Button
                 size="sm"
@@ -625,7 +655,6 @@ function TaskCard({
           ) : null}
         </div>
       )}
-      {menuUsed && <TaskStatusMover task={task} handleRef={mover} />}
       {menu}
     </article>
   );
@@ -666,26 +695,30 @@ function useWaitingAnnouncement(
 function MarkTaskDone({
   task,
   buttonRef,
+  children,
 }: {
   task: TaskListRecord;
   buttonRef: Ref<HTMLButtonElement>;
+  children: ReactNode;
 }) {
   const { write: status, modal, move } = useTaskStatusMove(task);
   return (
-    <span className="task-card__action">
-      <Button
-        ref={buttonRef}
-        size="sm"
-        tabIndex={-1}
-        pending={status.pending}
-        disabled={status.state.kind === 'unconfirmed'}
-        aria-label={`Mark done ${task.title}`}
-        onClick={() => move('done')}
-      >
-        Mark done
-      </Button>
-      <TaskMoveNotice write={status} />
+    <>
+      <TaskMoveNotice write={status}>{children}</TaskMoveNotice>
+      <span className="task-card__action">
+        <Button
+          ref={buttonRef}
+          size="sm"
+          tabIndex={-1}
+          pending={status.pending}
+          disabled={status.state.kind === 'unconfirmed'}
+          aria-label={`Mark done ${task.title}`}
+          onClick={() => move('done')}
+        >
+          Mark done
+        </Button>
+      </span>
       {modal}
-    </span>
+    </>
   );
 }

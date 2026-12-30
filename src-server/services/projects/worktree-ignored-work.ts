@@ -156,6 +156,13 @@ async function projectHasSame(
   return !!other && own.equals(other);
 }
 
+export interface NamedFiles {
+  /** Files that a chat named or handed over: work, whoever made them. */
+  names: readonly string[];
+  /** SHA-256 of the delivered files whose content is stored with their chat. */
+  kept: ReadonlySet<string>;
+}
+
 /** Whether these are the bytes of a file in the commit, as a build copies it. */
 function isCommitted(own: Buffer, committed: ReadonlySet<string>): boolean {
   const [some = ''] = committed;
@@ -184,8 +191,7 @@ export async function ignoredWork(input: {
   entries: readonly string[];
   /** One with a repository of its own is named as a whole. */
   repositories: ReadonlySet<string>;
-  /** Files that a chat named or handed over: work, whoever made them. */
-  named: readonly string[];
+  named: NamedFiles;
   /** The object names of all files in the copy's commit. */
   readCommitted: () => Promise<ReadonlySet<string>>;
 }): Promise<{ ignored: string[]; buildFolders: string[] }> {
@@ -223,9 +229,15 @@ export async function ignoredWork(input: {
   };
   const isSaved = async (file: string, orCommitted: boolean) => {
     if (await projectHasSame(copy, project, file)) return true;
-    const own = orCommitted && (await readOwnFile(copy, file));
-    committed ??= own ? input.readCommitted() : undefined;
-    return !!own && isCommitted(own, await committed!);
+    const own =
+      (orCommitted || input.named.kept.size > 0) &&
+      (await readOwnFile(copy, file));
+    if (!own) return false;
+    if (input.named.kept.has(createHash('sha256').update(own).digest('hex')))
+      return true;
+    if (!orCommitted) return false;
+    committed ??= input.readCommitted();
+    return isCommitted(own, await committed);
   };
 
   const ignored: string[] = [];
@@ -282,7 +294,7 @@ export async function ignoredWork(input: {
   };
   const known = new Set(ignored);
   let namedFiles = 0;
-  for (const file of input.named) {
+  for (const file of input.named.names) {
     if (known.has(file) || !isIgnored(file)) continue;
     const there = await existsByName(join(copy, file));
     if (!there || there.isDirectory()) continue;

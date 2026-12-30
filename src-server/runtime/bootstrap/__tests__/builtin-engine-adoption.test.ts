@@ -43,17 +43,22 @@ describe('recordAdoptedBuiltinEngine', () => {
   test('records the adopted engine when the home has never chosen one', async () => {
     const { configLoader, mutateAppConfig, stored } = createRecorder();
 
-    await recordAdoptedBuiltinEngine({
+    const recorded = await recordAdoptedBuiltinEngine({
       configLoader,
       explicitConnectionId: undefined,
       binding: bindingFor('opencode'),
     });
 
+    expect(recorded).toBe('opencode');
     expect(mutateAppConfig).toHaveBeenCalledTimes(1);
     expect(stored).toEqual({ builtinAgentEngineConnectionId: 'opencode' });
   });
 
-  test.each([engineConnectionId('claude'), null])(
+  test.each([
+    engineConnectionId('claude'),
+    engineConnectionId('opencode'),
+    null,
+  ])(
     'keeps a choice of %s saved after the binding was resolved',
     async (chosen) => {
       // The snapshot said "nothing chosen"; the file no longer does.
@@ -66,11 +71,12 @@ describe('recordAdoptedBuiltinEngine', () => {
           builtinAgentEngineConnectionId: chosen,
         });
 
-        await recordAdoptedBuiltinEngine({
+        const recorded = await recordAdoptedBuiltinEngine({
           configLoader,
           explicitConnectionId: snapshot.builtinAgentEngineConnectionId,
           binding: bindingFor('opencode'),
         });
+        expect(recorded).toBeUndefined();
 
         expect(
           (await configLoader.loadAppConfig()).builtinAgentEngineConnectionId,

@@ -24,6 +24,12 @@ import {
 import { acquireFileMutationLockAsync } from '@kontourai/station-shared/lifecycle-events';
 import { Hono } from 'hono';
 import { afterEach, expect, test, vi } from 'vitest';
+import { captureLoggerLines } from '../../__test-utils__/logger-capture.js';
+import {
+  denyMarkerWrite,
+  denyRoomAccess,
+  roomDenials,
+} from '../../__test-utils__/room-file-permissions.js';
 import { trackTempDirs } from '../../__test-utils__/temp-dirs.js';
 import { FileStorageAdapter } from '../../domain/file-storage-adapter.js';
 import { FileStorageUnavailableError } from '../../domain/project-file-transactions.js';
@@ -1912,10 +1918,10 @@ test('message files: a record that cannot be read at all (EISDIR) fails closed (
   );
 });
 
-test.skipIf(process.getuid?.() === 0)(
-  'message files: a record the Station may not read (EACCES) fails closed, and recovers once readable (#4852)',
-  async () => {
-    const { chmodSync, existsSync } = await import('node:fs');
+test.each(roomDenials)(
+  'message files: a record the Station may not read (EACCES) fails closed, and recovers once readable (#4852) [%s]',
+  async (denial) => {
+    const { existsSync } = await import('node:fs');
     const h = await harness();
     const f = await aliceFiles(h);
     const damaged = await bobsRecord(h, f);
@@ -1924,9 +1930,9 @@ test.skipIf(process.getuid?.() === 0)(
     }[];
     const sent = await f.send([gone]);
     // Uploads re-check the store, so the damage happens after this upload.
-    chmodSync(damaged.path, 0o000);
+    const blob = await aliceBlob(f, gone!.id);
+    const restore = denyRoomAccess(denial, damaged.path, 0o000, 'readFileSync');
     try {
-      const blob = await aliceBlob(f, gone!.id);
       expect(await f.remove(sent.messageId)).toBe(200);
       expect(existsSync(blob)).toBe(true);
       await unavailable(
@@ -1935,14 +1941,13 @@ test.skipIf(process.getuid?.() === 0)(
           attachments: [pngVariant('more.png', 'more')],
         }),
       );
-      chmodSync(damaged.path, 0o600);
-      expect(
-        Array.isArray(await f.upload(pngVariant('after.png', 'after'))),
-      ).toBe(true);
-      expect(existsSync(blob)).toBe(false);
     } finally {
-      chmodSync(damaged.path, 0o600);
+      restore();
     }
+    expect(
+      Array.isArray(await f.upload(pngVariant('after.png', 'after'))),
+    ).toBe(true);
+    expect(existsSync(blob)).toBe(false);
   },
 );
 
@@ -2161,11 +2166,12 @@ test.each(['ambiguous', 'short', 'overlong'])(
   },
 );
 
-test.skipIf(process.getuid?.() === 0)(
-  'message files: when the block cannot be written down, the next upload and a restarted store still refuse (#4852 review)',
-  async () => {
-    const { chmodSync, existsSync, mkdirSync, rmSync, writeFileSync } =
-      await import('node:fs');
+test.each(roomDenials)(
+  'message files: when the block cannot be written down, the next upload and a restarted store still refuse (#4852 review) [%s]',
+  async (denial) => {
+    const { existsSync, mkdirSync, rmSync, writeFileSync } = await import(
+      'node:fs'
+    );
     const h = await harness();
     const f = await aliceFiles(h);
     const damaged = await bobsRecord(h, f);
@@ -2180,7 +2186,7 @@ test.skipIf(process.getuid?.() === 0)(
     // block marker cannot be published.
     const staging = join(f.root, 'staging');
     mkdirSync(staging, { recursive: true });
-    chmodSync(staging, 0o500);
+    const restore = denyMarkerWrite(denial, staging);
     try {
       expect(await f.remove(message.messageId)).toBe(200);
       expect(existsSync(blob)).toBe(true);
@@ -2202,7 +2208,7 @@ test.skipIf(process.getuid?.() === 0)(
         ),
       ).rejects.toBeInstanceOf(ProjectRoomFilesUnavailable);
     } finally {
-      chmodSync(staging, 0o700);
+      restore();
     }
     // Repaired (the record removed): uploads resume and the kept release is
     // reclaimed.
@@ -2214,10 +2220,10 @@ test.skipIf(process.getuid?.() === 0)(
   },
 );
 
-test.skipIf(process.getuid?.() === 0)(
-  'message files: unlink failure must not discard release accounting and all retry custody',
-  async () => {
-    const { chmodSync, existsSync, readdirSync } = await import('node:fs');
+test.each(roomDenials)(
+  'message files: unlink failure must not discard release accounting and all retry custody [%s]',
+  async (denial) => {
+    const { existsSync, readdirSync } = await import('node:fs');
     const { dirname } = await import('node:path');
     const h = await harness();
     const f = await aliceFiles(h);
@@ -2226,7 +2232,13 @@ test.skipIf(process.getuid?.() === 0)(
     }[];
     const blob = await aliceBlob(f, file!.id);
     const dir = dirname(blob);
-    chmodSync(dir, 0o500);
+    const restore = denyRoomAccess(
+      denial,
+      dir,
+      0o500,
+      'unlinkSync',
+      (path) => path === blob,
+    );
     try {
       expect(await f.remove((await f.send([file])).messageId)).toBe(200);
       expect(existsSync(blob)).toBe(true);
@@ -2240,7 +2252,7 @@ test.skipIf(process.getuid?.() === 0)(
       );
       expect(bindings).toHaveLength(1);
     } finally {
-      chmodSync(dir, 0o700);
+      restore();
     }
   },
 );
@@ -2275,10 +2287,10 @@ test('message files: lock timeout is an unavailable response, no mutation, then 
   expect(Array.isArray(await f.upload(png('after.png')))).toBe(true);
 }, 20000);
 
-test.skipIf(process.getuid?.() === 0)(
-  'message files: unreadable binding directory blocks all release and admission',
-  async () => {
-    const { chmodSync, existsSync } = await import('node:fs');
+test.each(roomDenials)(
+  'message files: unreadable binding directory blocks all release and admission [%s]',
+  async (denial) => {
+    const { existsSync } = await import('node:fs');
     const { dirname } = await import('node:path');
     const h = await harness();
     const f = await aliceFiles(h);
@@ -2287,7 +2299,12 @@ test.skipIf(process.getuid?.() === 0)(
       id: string;
     }[];
     const blob = await aliceBlob(f, gone!.id);
-    chmodSync(dirname(damaged.path), 0o000);
+    const restore = denyRoomAccess(
+      denial,
+      dirname(damaged.path),
+      0o000,
+      'readdirSync',
+    );
     try {
       expect(await f.remove((await f.send([gone])).messageId)).toBe(200);
       expect(existsSync(blob)).toBe(true);
@@ -2298,7 +2315,7 @@ test.skipIf(process.getuid?.() === 0)(
         }),
       );
     } finally {
-      chmodSync(dirname(damaged.path), 0o700);
+      restore();
     }
   },
 );
@@ -3113,9 +3130,9 @@ test('mentions (#4799): the read summary marks a room whose unread messages name
 });
 
 // Independent round-5 review probes. No production seam is added.
-test.skipIf(process.getuid?.() === 0)(
-  'message files: a blob directory that cannot be traversed keeps the record and its charge until deletion is proven, and recovers once readable (#4852 review)',
-  async () => {
+test.each(roomDenials)(
+  'message files: a blob directory that cannot be traversed keeps the record and its charge until deletion is proven, and recovers once readable (#4852 review) [%s]',
+  async (denial) => {
     const fs = await import('node:fs');
     const { dirname } = await import('node:path');
     const h = await harness();
@@ -3130,12 +3147,18 @@ test.skipIf(process.getuid?.() === 0)(
       `${file!.id}.json`,
     );
     const sent = await f.send([file]);
-    fs.chmodSync(dir, 0o000);
+    const restore = denyRoomAccess(
+      denial,
+      dir,
+      0o000,
+      'lstatSync',
+      (path) => path === blob,
+    );
     let status: number;
     try {
       status = await f.remove(sent.messageId);
     } finally {
-      fs.chmodSync(dir, 0o700);
+      restore();
     }
     console.log(
       'R5_INACCESSIBLE_UNLINK',
@@ -3152,9 +3175,9 @@ test.skipIf(process.getuid?.() === 0)(
   },
 );
 
-test.skipIf(process.getuid?.() === 0)(
-  'message files: the same process keeps refusing after marker writes work again, until the record is repaired (#4852 review)',
-  async () => {
+test.each(roomDenials)(
+  'message files: the same process keeps refusing after marker writes work again, until the record is repaired (#4852 review) [%s]',
+  async (denial) => {
     const fs = await import('node:fs');
     const h = await harness();
     const f = await aliceFiles(h);
@@ -3165,11 +3188,11 @@ test.skipIf(process.getuid?.() === 0)(
     const sent = await f.send([gone]);
     fs.writeFileSync(damaged.path, '{');
     const staging = join(f.root, 'staging');
-    fs.chmodSync(staging, 0o500);
+    const restore = denyMarkerWrite(denial, staging);
     try {
       expect(await f.remove(sent.messageId)).toBe(200);
     } finally {
-      fs.chmodSync(staging, 0o700);
+      restore();
     }
     expect(fs.existsSync(join(f.root, 'reclamation-blocked.json'))).toBe(false);
     const bob = await h.discover('bob');
@@ -3186,9 +3209,9 @@ test.skipIf(process.getuid?.() === 0)(
   },
 );
 
-test.skipIf(process.getuid?.() === 0)(
-  'message files: an unreadable binding directory blocks admission and deletion, then recovers (#4852 review)',
-  async () => {
+test.each(roomDenials)(
+  'message files: an unreadable binding directory blocks admission and deletion, then recovers (#4852 review) [%s]',
+  async (denial) => {
     const fs = await import('node:fs');
     const { dirname } = await import('node:path');
     const h = await harness();
@@ -3199,7 +3222,12 @@ test.skipIf(process.getuid?.() === 0)(
     }[];
     const sent = await f.send([file]);
     const blob = await aliceBlob(f, file!.id);
-    fs.chmodSync(dirname(damaged.path), 0o000);
+    const restore = denyRoomAccess(
+      denial,
+      dirname(damaged.path),
+      0o000,
+      'readdirSync',
+    );
     try {
       await f.remove(sent.messageId);
       await unavailable(
@@ -3210,16 +3238,16 @@ test.skipIf(process.getuid?.() === 0)(
       );
       expect(fs.existsSync(blob)).toBe(true);
     } finally {
-      fs.chmodSync(dirname(damaged.path), 0o700);
+      restore();
     }
     expect(Array.isArray(await f.upload(png('recovered.png')))).toBe(true);
     expect(fs.existsSync(blob)).toBe(false);
   },
 );
 
-test.skipIf(process.getuid?.() === 0)(
-  'message files: admission refuses even when its diagnostic cannot be written (#4852 review)',
-  async () => {
+test.each(roomDenials)(
+  'message files: admission refuses even when its diagnostic cannot be written (#4852 review) [%s]',
+  async (denial) => {
     const fs = await import('node:fs');
     const h = await harness();
     const f = await aliceFiles(h);
@@ -3228,7 +3256,7 @@ test.skipIf(process.getuid?.() === 0)(
     const intact = fs.readFileSync(damaged.path, 'utf8');
     fs.writeFileSync(damaged.path, '{');
     const staging = join(f.root, 'staging');
-    fs.chmodSync(staging, 0o500);
+    const restore = denyMarkerWrite(denial, staging);
     try {
       const response = await h.request('alice', '/attachments', 'POST', {
         ...guard(f.a),
@@ -3239,7 +3267,7 @@ test.skipIf(process.getuid?.() === 0)(
       );
       await unavailable(response);
     } finally {
-      fs.chmodSync(staging, 0o700);
+      restore();
     }
     fs.writeFileSync(damaged.path, intact);
     expect(Array.isArray(await f.upload(png('recovered.png')))).toBe(true);
@@ -3313,9 +3341,9 @@ test('message files: every upload scans every record of a larger store and notic
   );
 });
 
-test.skipIf(process.getuid?.() === 0)(
-  'message files: a store directory that cannot be looked up is unavailable, not absent (#4852 review)',
-  async () => {
+test.each(roomDenials)(
+  'message files: a store directory that cannot be looked up is unavailable, not absent (#4852 review) [%s]',
+  async (denial) => {
     const fs = await import('node:fs');
     const { dirname } = await import('node:path');
     const h = await harness();
@@ -3323,7 +3351,13 @@ test.skipIf(process.getuid?.() === 0)(
     const damaged = await bobsRecord(h, f);
     const bindings = join(f.root, 'bindings');
     // Listable but not searchable: each key directory's lookup is EACCES.
-    fs.chmodSync(bindings, 0o400);
+    const restore = denyRoomAccess(
+      denial,
+      bindings,
+      0o400,
+      'lstatSync',
+      (path) => dirname(path) === bindings,
+    );
     let response: Response;
     let records: { path: string; reason: string }[];
     try {
@@ -3336,7 +3370,7 @@ test.skipIf(process.getuid?.() === 0)(
         ? JSON.parse(fs.readFileSync(marker, 'utf8')).records
         : [];
     } finally {
-      fs.chmodSync(bindings, 0o700);
+      restore();
     }
     await unavailable(response!);
     expect(records!).toContainEqual({
@@ -3376,7 +3410,7 @@ test('message files: a linked bindings root pauses uploads until it is a plain d
 
 test('message files: a non-empty repair/ left by an earlier build blocks uploads and releases, and nothing in it is applied or deleted (#4852 review)', async () => {
   const fs = await import('node:fs');
-  const { dirname } = await import('node:path');
+  const { basename, dirname } = await import('node:path');
   const h = await harness();
   const f = await aliceFiles(h);
   const damaged = await bobsRecord(h, f);
@@ -3389,8 +3423,8 @@ test('message files: a non-empty repair/ left by an earlier build blocks uploads
   // What the 03fd8507 build's inbox could hold: an unclaimed corrected
   // record and a claimed one for Bob's file.
   const repair = join(f.root, 'repair');
-  const key = join(repair, dirname(damaged.path).split('/').pop()!);
-  const name = damaged.path.split('/').pop()!;
+  const key = join(repair, basename(dirname(damaged.path)));
+  const name = basename(damaged.path);
   const claimed = `${name}.claimed-${String(Date.now()).padStart(15, '0')}-${randomUUID()}`;
   fs.mkdirSync(key, { recursive: true });
   fs.writeFileSync(join(key, name), intact);
@@ -3443,9 +3477,9 @@ test('message files: an empty repair/ left by an earlier build is fine (#4852 re
   expect(fs.existsSync(join(f.root, 'reclamation-blocked.json'))).toBe(false);
 });
 
-test.skipIf(process.getuid?.() === 0)(
-  'message files: a linked or unreadable repair/ is storage unavailable (#4852 review)',
-  async () => {
+test.each(roomDenials)(
+  'message files: a linked or unreadable repair/ is storage unavailable (#4852 review) [%s]',
+  async (denial) => {
     const fs = await import('node:fs');
     const h = await harness();
     const f = await aliceFiles(h);
@@ -3472,12 +3506,12 @@ test.skipIf(process.getuid?.() === 0)(
     fs.unlinkSync(repair);
     // An empty directory that cannot be listed.
     fs.mkdirSync(repair);
-    fs.chmodSync(repair, 0o000);
+    const restore = denyRoomAccess(denial, repair, 0o000, 'readdirSync');
     try {
       await unavailable(await attempt());
       expect(reasons()).toContainEqual({ path: repair, reason: 'EACCES' });
     } finally {
-      fs.chmodSync(repair, 0o700);
+      restore();
     }
     fs.rmdirSync(repair);
     expect((await attempt()).status).toBe(200);
@@ -3828,11 +3862,10 @@ test('message files: an exclusive staging write never touches a file it did not 
   expect(fs.readFileSync(path, 'utf8')).toBe('prior-owner');
 });
 
-test.skipIf(process.getuid?.() === 0)(
-  'message files: when the diagnostic cannot be written, the server log still names each damaged record (#4852 review)',
-  async () => {
+test.each(roomDenials)(
+  'message files: when the diagnostic cannot be written, the server log still names each damaged record (#4852 review) [%s]',
+  async (denial) => {
     const fs = await import('node:fs');
-    const { installLoggerLineSink } = await import('../../utils/logger.js');
     const h = await harness();
     const f = await aliceFiles(h);
     const damaged = await bobsRecord(h, f);
@@ -3842,13 +3875,8 @@ test.skipIf(process.getuid?.() === 0)(
     const sent = await f.send([gone]);
     fs.writeFileSync(damaged.path, '{');
     const staging = join(f.root, 'staging');
-    fs.chmodSync(staging, 0o500);
-    const lines: string[] = [];
-    installLoggerLineSink({
-      writeLine(line) {
-        lines.push(line);
-      },
-    });
+    const restore = denyMarkerWrite(denial, staging);
+    const capture = captureLoggerLines();
     let response: Response;
     try {
       expect(await f.remove(sent.messageId)).toBe(200);
@@ -3857,21 +3885,21 @@ test.skipIf(process.getuid?.() === 0)(
         attachments: [png('paused.png')],
       });
     } finally {
-      installLoggerLineSink(undefined);
-      fs.chmodSync(staging, 0o700);
+      capture.stop();
+      restore();
     }
     // The room is told only the generic code; the path is operator-only.
-    const body = JSON.stringify(await response!.clone().json());
-    expect(body).not.toContain(damaged.path);
+    const body = await response!.clone().text();
+    expect(body).not.toContain(JSON.stringify(damaged.path).slice(1, -1));
     await unavailable(response!);
     expect(fs.existsSync(join(f.root, 'reclamation-blocked.json'))).toBe(false);
-    expect(
-      lines.some(
-        (line) =>
-          line.includes(damaged.path) &&
-          line.includes('no readable blob reference'),
-      ),
-    ).toBe(true);
+    expect(capture.at('warn')).toContainEqual(
+      expect.objectContaining({
+        records: expect.arrayContaining([
+          { path: damaged.path, reason: 'no readable blob reference' },
+        ]),
+      }),
+    );
   },
 );
 
@@ -3903,9 +3931,9 @@ test('message files: the diagnostic words each item by its kind (#4852 review)',
   expect(bindingsOnly).not.toContain('repair/');
 });
 
-test.skipIf(process.getuid?.() === 0)(
-  'message files: a bindings root linked through an untraversable target is unavailable and keeps its bytes (#4852 review)',
-  async () => {
+test.each(roomDenials)(
+  'message files: a bindings root linked through an untraversable target is unavailable and keeps its bytes (#4852 review) [%s]',
+  async (denial) => {
     const fs = await import('node:fs');
     const h = await harness();
     const f = await aliceFiles(h);
@@ -3920,7 +3948,13 @@ test.skipIf(process.getuid?.() === 0)(
     const target = join(parent, 'bindings');
     fs.renameSync(bindings, target);
     fs.symlinkSync(target, bindings, 'dir');
-    fs.chmodSync(parent, 0o000);
+    const restore = denyRoomAccess(
+      denial,
+      parent,
+      0o000,
+      'statSync',
+      (path) => path === bindings,
+    );
     let lookupCode: string | undefined;
     let response: Response;
     try {
@@ -3935,7 +3969,7 @@ test.skipIf(process.getuid?.() === 0)(
       });
       expect(await f.remove(sent.messageId)).toBe(200);
     } finally {
-      fs.chmodSync(parent, 0o700);
+      restore();
     }
     expect(lookupCode).toBe('EACCES');
     await unavailable(response!);

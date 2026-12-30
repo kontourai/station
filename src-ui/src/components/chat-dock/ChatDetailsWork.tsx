@@ -28,6 +28,7 @@ import { formatDateTime } from '../../utils/relativeTime';
 import { KeepAnswerInTask } from '../../workspace-panes/KeepAnswerInTask';
 import { LazySessionOutputInspector } from '../../workspace-panes/LazySessionOutputInspector';
 import { SessionInventoryItemDetails } from '../../workspace-panes/SessionInventoryItemDetails';
+import { useOutputFileOpener } from '../../workspace-panes/useOutputFileOpener';
 import '../../workspace-panes/SessionInventory.css';
 import { ActionOverflowMenu } from '../ActionOverflowMenu';
 import { InventoryCount } from '../AtLeastCount';
@@ -164,10 +165,12 @@ function ChangedFiles({
 
 function ProducedRow({
   item,
+  onCloseDetails,
   requestScope,
   projectId,
 }: {
   item: SessionInventoryViewItem;
+  onCloseDetails?: () => void;
   requestScope: ApiRequestScope & { isCurrent: () => boolean };
   projectId?: string;
 }) {
@@ -185,6 +188,14 @@ function ProducedRow({
   const row = item.row;
   const output =
     row?.kind === 'station-session-output' ? row.output : undefined;
+  const isFile = output?.descriptor.kind === 'workspace-file';
+  const openFile = useOutputFileOpener(output, onCloseDetails);
+  const pending = (
+    <SkeletonBlock
+      count={1}
+      label={isFile ? 'Opening file' : 'Loading output'}
+    />
+  );
   const work = row?.kind === 'station-session-work-item' ? row : undefined;
   const sessionId = output?.ref.sessionId ?? work?.sessionId ?? '';
   const turnId = output?.turnId ?? work?.turnId ?? '';
@@ -219,7 +230,7 @@ function ProducedRow({
             ? [
                 {
                   key: 'inspect',
-                  label: 'Inspect output',
+                  label: isFile ? 'Open' : 'Inspect output',
                   haspopup: 'dialog' as const,
                   onSelect: (trigger: HTMLElement) => {
                     if (requestScope.isCurrent()) setInspectTrigger(trigger);
@@ -269,6 +280,14 @@ function ProducedRow({
           row={row}
           requestScope={requestScope}
           returnFocusTarget={inspectTrigger}
+          pending={pending}
+          openInFolder={
+            openFile
+              ? () => {
+                  if (requestScope.isCurrent()) openFile(inspectTrigger);
+                }
+              : undefined
+          }
           onClose={() => setInspectTrigger(undefined)}
         />
       )}
@@ -830,6 +849,7 @@ export function ChatDetailsWork({
                         key={item.key}
                         item={item}
                         requestScope={authority}
+                        onCloseDetails={onCloseDetails}
                         projectId={
                           conversationCanMutate ? projectId : undefined
                         }

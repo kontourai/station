@@ -162,6 +162,12 @@
   color: var(--k-caution);
 }
 
+/* The words leave room for their mark, so a narrow card breaks the sentence
+   and never puts the mark on a line of its own. */
+.customize-card__problem > svg + span {
+  max-inline-size: calc(100% - 1em - var(--k-space-2));
+}
+
 .customize-card__next a,
 .customize-card__problem a,
 .customize-card__fix,
@@ -235,6 +241,11 @@
   color: var(--k-text-muted);
   cursor: progress;
   text-decoration: none;
+}
+
+.customize-card__fix-note {
+  flex-basis: 100%;
+  color: var(--k-text-muted);
 }
 
 .customize-card__fix-error {

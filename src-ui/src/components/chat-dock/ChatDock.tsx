@@ -77,11 +77,7 @@ import {
   beginConversationHandoffUiState,
   refuseConversationHandoffUiState,
 } from './conversationHandoffUiState';
-import {
-  inboxFailedReads,
-  inboxRetryable,
-  refreshInboxActionList,
-} from './inboxRetry';
+import { inboxRetryable, refreshInboxActionList } from './inboxRetry';
 import '../chat/TaskShaping.css';
 import './ChatDockDeepLinkOpening.css';
 import { resolveEngineCapabilityMatrix } from '@kontourai/station-contracts/engine-capability-matrix';
@@ -1154,7 +1150,6 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     status: orchestrationSessionsStatus,
     isError: orchestrationSessionsFailed,
     error: orchestrationSessionsError,
-    dataUpdatedAt: orchestrationSessionsUpdatedAt,
     refetch: refetchOrchestrationSessions,
     isFetchedAfterMount: orchestrationSessionsFetchedAfterMount,
   } = orchestrationSessionsQuery;
@@ -1208,48 +1203,11 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     !agentsLoaded;
   const remoteInboxFailed =
     remoteInboxSessions.isError && !remoteInboxUnavailable;
-  // Which reads failed, not just whether one did: the warning over the held
-  // rows is keyed on them (#6245).
-  const inboxFailedReadList = useMemo(
-    () =>
-      inboxFailedReads({
-        orchestration: {
-          failed: orchestrationSessionsFailed,
-          error: orchestrationSessionsError,
-          retainedAt: orchestrationSessionsUpdatedAt,
-        },
-        inventory: {
-          failed: inventory?.isError ?? false,
-          error: inventory?.error,
-          retainedAt: inventory?.dataUpdatedAt,
-        },
-        tasks: {
-          failed: durableTasks.isError,
-          error: durableTasks.error,
-          retainedAt: durableTasks.dataUpdatedAt,
-        },
-        remote: {
-          failed: remoteInboxFailed,
-          error: remoteInboxSessions.error,
-          retainedAt: remoteInboxSessions.dataUpdatedAt,
-        },
-      }),
-    [
-      orchestrationSessionsFailed,
-      orchestrationSessionsError,
-      orchestrationSessionsUpdatedAt,
-      inventory?.isError,
-      inventory?.error,
-      inventory?.dataUpdatedAt,
-      durableTasks.isError,
-      durableTasks.error,
-      durableTasks.dataUpdatedAt,
-      remoteInboxFailed,
-      remoteInboxSessions.error,
-      remoteInboxSessions.dataUpdatedAt,
-    ],
-  );
-  const taskItemsFailed = inboxFailedReadList.length > 0;
+  const taskItemsFailed =
+    orchestrationSessionsFailed ||
+    inventory?.isError ||
+    durableTasks.isError ||
+    remoteInboxFailed;
   const refetchInventory = inventory?.refetch;
   const refetchTasks = durableTasks.refetch;
   const refetchRemote = remoteInboxSessions.refetch;
@@ -1285,7 +1243,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
   });
   // Fed by `WorkListsUpdatingProbe` below and read only by the inbox status.
   const [inboxUpdating] = useState(createUpdatingSource);
-  // The newest answer any of the lists gave: what "From 4:52 PM" says when a
+  // The newest answer any of the lists gave: what "As of 4:52 PM" says when a
   // later refresh fails and the rows are the ones already held.
   const inboxHeldSince = Math.max(
     inventory?.dataUpdatedAt ?? 0,
@@ -1302,7 +1260,6 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     () => ({
       retryable: inboxRetryableNow,
       failed: taskItemsFailed,
-      failedReads: inboxFailedReadList,
       pending: taskItemsPending,
       updating: inboxUpdating,
       refresh: requestAuthority ? inboxRefresh : undefined,
@@ -1312,7 +1269,6 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
       inboxRetryableNow,
       inboxHeldSince,
       taskItemsFailed,
-      inboxFailedReadList,
       taskItemsPending,
       inboxUpdating,
       inboxRefresh,
@@ -3510,6 +3466,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
               )
               .map((candidate) => ({
                 ...candidate,
+                stillAnswering: executionSelection.stillAnsweringFor(candidate),
                 models: executionSelection
                   .executionModelsForAgent(candidate)
                   .map((model) =>
@@ -8130,7 +8087,6 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                             authority: requestAuthority,
                             pending: taskItemsPending,
                             loadError: taskItemsFailed,
-                            failedReads: inboxFailedReadList,
                             heldSince: inboxHeldSince,
                             retryable: inboxRetryableNow,
                             updating: inboxUpdating,

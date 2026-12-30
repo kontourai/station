@@ -76,13 +76,8 @@ const releaseClaimInputSchema = z
   })
   .strict();
 
-const CLAIM_WORK_DESCRIPTION = [
-  'Say what you are working on in your Project (or the global space, if your Session has no Project), so other Sessions see it in list_project_activity and in the Station UI and do not duplicate it.',
-  'Name a work item (workItemRef), paths, or both, with an optional one-line note. The claim is yours: your own Session is the claimant, and you cannot claim for another.',
-  `It is information, not a lock: anyone may still work on it, and others may claim the same item. It expires after ttlSeconds (default ${WORK_CLAIM_DEFAULT_TTL_SECONDS}) unless you renew it, and it stops showing once your Session ends.`,
-  'Claiming a work item you already hold renews that claim and replaces its note and paths.',
-  'Returns the claim with its claimId, for renew_claim and release_claim.',
-].join(' ');
+const CLAIM_WORK_DESCRIPTION =
+  'Tell peers what this Session is working on via Station and list_project_activity in this Project (global if none). Give workItemRef, paths or both. Claims are advisory. Others can claim the same work. Reclaiming an item renews it and replaces its note and paths. Claims disappear on expiry or Session end. Use the returned claimId with renew_claim or release_claim.';
 
 const RENEW_CLAIM_DESCRIPTION = [
   'Extend one of your own claims: it now expires ttlSeconds from now.',

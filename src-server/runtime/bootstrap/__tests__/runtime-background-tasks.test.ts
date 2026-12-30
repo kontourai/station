@@ -85,6 +85,24 @@ describe('startRuntimeACPConnections', () => {
     expect(onReady).toHaveBeenCalledOnce();
   });
 
+  test('does not reload Agents after a start with no connected engine', async () => {
+    const { logger, acpBridge } = harness();
+    acpBridge.isConnected.mockReturnValue(false);
+    const onReady = vi.fn();
+    startRuntimeACPConnections({
+      loadACPConfig: async () => ({ connections: [] }),
+      acpBridge: acpBridge as any,
+      logger: logger as any,
+      listProvidersFn: (() => []) as any,
+      onReady,
+    });
+    await vi.waitFor(() =>
+      expect(acpBridge.isConnected).toHaveBeenCalledOnce(),
+    );
+    expect(acpBridge.startAll).toHaveBeenCalledWith([], 'background');
+    expect(onReady).not.toHaveBeenCalled();
+  });
+
   test('reports ACP-ready reconciliation failure without relabeling startup as failed', async () => {
     const { logger, acpBridge } = harness();
     startRuntimeACPConnections({

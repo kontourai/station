@@ -31,6 +31,7 @@ import {
 } from '../../security/managed-engine-limits.js';
 import { ACPManager } from '../../services/acp/acp-bridge.js';
 import { engineLaunchFactsFor } from '../../services/acp/acp-engine-descriptors.js';
+import { onEngineAccountChanged } from '../../services/acp/engine-auth-status.js';
 import {
   EngineCredentials,
   registerEngineCredentials,
@@ -74,6 +75,7 @@ import {
 } from '../../services/secrets/secret-binding-administration.js';
 import type { EnvironmentSecurityService } from '../../services/ssh/environment-security-service.js';
 import { SshEnvironmentService } from '../../services/ssh/ssh-environment-service.js';
+import { errorMessage } from '../../utils/error-message.js';
 import { NovaSonicProvider } from '../../voice/providers/nova-sonic.js';
 import { VoiceSessionService } from '../../voice/voice-session.js';
 import {
@@ -465,6 +467,18 @@ export function createRuntimeServiceBundle(
         ?.enabled !== false,
   );
 
+  const engineChecks = new FileConnectionSmokeEvidenceStore(
+    context.projectHomeDir,
+  );
+  onEngineAccountChanged((connectionId) => {
+    engineChecks.forget(connectionId).catch((error: unknown) => {
+      context.logger.warn('An old engine check could not be removed', {
+        connectionId,
+        error: errorMessage(error),
+      });
+    });
+  });
+
   connectionService = factories.createConnectionService
     ? factories.createConnectionService(
         providerService,
@@ -517,7 +531,7 @@ export function createRuntimeServiceBundle(
         (updates) => context.configLoader.updateAppConfig(updates),
         context.orchestrationEventStore.createCredentialApplicationFactory(),
         runtimeAuthHealthMonitor,
-        new FileConnectionSmokeEvidenceStore(context.projectHomeDir),
+        engineChecks,
         [
           providerService,
           context.configLoader,

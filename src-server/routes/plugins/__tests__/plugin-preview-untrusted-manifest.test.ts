@@ -164,7 +164,11 @@ describe('POST /preview reads the staged plugin.json through the bounded reader 
     },
   );
 
-  test('refuses a plugin.json symlinked to /dev/zero promptly', async () => {
+  test('refuses a plugin.json symlinked to /dev/zero promptly', async (ctx) => {
+    ctx.skip(
+      process.platform === 'win32',
+      'The fixture requires the POSIX /dev/zero device.',
+    );
     const root = makeRoot();
     const source = join(root, 'sym-zero');
     mkdirSync(source);
@@ -175,7 +179,11 @@ describe('POST /preview reads the staged plugin.json through the bounded reader 
     expect(stagingLeftovers(root)).toEqual([]);
   });
 
-  test('returns promptly for a FIFO plugin.json and a symlink to a FIFO', async () => {
+  test('returns promptly for a FIFO plugin.json and a symlink to a FIFO', async (ctx) => {
+    ctx.skip(
+      process.platform === 'win32',
+      'The fixture requires mkfifo and POSIX named pipes.',
+    );
     const root = makeRoot();
     const fifo = join(root, 'fifo');
     execFileSync('mkfifo', [fifo], {});
@@ -242,7 +250,11 @@ describe('POST /preview reads the staged plugin.json through the bounded reader 
     expect(stagingLeftovers(root)).toEqual([]);
   });
 
-  test('removes the staging tree when the source copy fails part-way', async () => {
+  test('removes the staging tree when the source copy fails part-way', async (ctx) => {
+    ctx.skip(
+      process.platform === 'win32',
+      'Windows chmod 000 does not deny file reads.',
+    );
     const root = makeRoot();
     const source = join(root, 'unreadable-source');
     mkdirSync(source);
@@ -271,7 +283,11 @@ describe('staging a source with an unreadable directory (#2342 review)', () => {
   // case does not exist there.
   test.skipIf(process.getuid?.() === 0)(
     'is refused, cleaned up, and the process survives',
-    async () => {
+    async (ctx) => {
+      ctx.skip(
+        process.platform === 'win32',
+        'Windows chmod 000 does not deny directory access.',
+      );
       const root = makeRoot();
       const source = join(root, 'unreadable-source');
       mkdirSync(join(source, 'locked'), { recursive: true });

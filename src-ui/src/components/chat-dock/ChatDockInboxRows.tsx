@@ -116,6 +116,7 @@ import {
   ChatRowAgent,
   ChatRowCorners,
   ChatRowFacts,
+  ChatRowRecency,
 } from '../inbox-row/ChatRowCorners';
 import { useChatRowDetails } from '../inbox-row/ChatRowDetails';
 
@@ -887,16 +888,15 @@ function InboxRowSummary({
         ) : status.rung !== 'running' &&
           !headline?.coversTime &&
           item.updatedAt > 0 ? (
-          // Sub-agent work with no open turn shows its recency here, in the
-          // desktop row's compact form (`3m`, never "ago") (#6137).
-          <span className="inbox-row__time">
-            {relativeTime(
+          <ChatRowRecency
+            className="inbox-row__time"
+            at={
               status.rung === 'done' || status.rung === 'cutOff'
                 ? (item.terminalAt ?? item.updatedAt)
-                : item.updatedAt,
-              now,
-            )}
-          </span>
+                : item.updatedAt
+            }
+            now={now}
+          />
         ) : null}
       </span>
       <CompactStatusExplanation

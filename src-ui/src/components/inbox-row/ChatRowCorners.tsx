@@ -66,6 +66,27 @@ export function ChatRowAgent({
   ) : null;
 }
 
+// The compact clock stays visible. Speak its meaning once so a past
+// update cannot be mistaken for the elapsed time of a running turn.
+export function ChatRowRecency({
+  at,
+  now,
+  className,
+}: {
+  at: number;
+  now: number;
+  className?: string;
+}) {
+  return (
+    <>
+      <span aria-hidden="true" className={className}>
+        {relativeTime(at, now)}
+      </span>
+      <span className="sr-only">{relativeTime(at, now, 'explicit')}</span>
+    </>
+  );
+}
+
 export function ChatRowCorners({
   item,
   status,
@@ -200,18 +221,11 @@ export function ChatRowCorners({
               Check at {clockTime(Date.parse(item.nextWakeUpAt), now)}
             </span>
           ) : showRecency ? (
-            <>
-              <span className="inbox-row__time" aria-hidden="true">
-                {relativeTime(item.terminalAt ?? item.updatedAt, now)}
-              </span>
-              <span className="sr-only">
-                {relativeTime(
-                  item.terminalAt ?? item.updatedAt,
-                  now,
-                  'explicit',
-                )}
-              </span>
-            </>
+            <ChatRowRecency
+              at={item.terminalAt ?? item.updatedAt}
+              now={now}
+              className="inbox-row__time"
+            />
           ) : null}
         </span>
       </span>{' '}

@@ -567,6 +567,7 @@ describe('desktop Rust relevance for the Windows PR floor', () => {
     'scripts/prepare-desktop-rust-resources.mjs',
     'scripts/lib/desktop-node-runtime.mjs',
     'scripts/lib/portable-server-archive.mjs',
+    'scripts/lib/download-build-input.mjs',
     'config/portable-server-node-runtime.json',
   ])('compiles for %s', (changedPath) => {
     expect(classifyDesktopRustChangedPaths([changedPath]).relevant).toBe(true);

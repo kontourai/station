@@ -123,7 +123,11 @@ export function ComposerRunControl({
   const separator = label.lastIndexOf(' · ');
   const displayedModel =
     modelLabel ?? (separator < 0 ? undefined : label.slice(separator + 3));
-  const displayedAgent = modelLabel ? agentLabel : label.slice(0, separator);
+  const displayedAgent = modelLabel
+    ? agentLabel
+    : separator < 0
+      ? undefined
+      : label.slice(0, separator);
   const namesAgent = agentFirst && Boolean(displayedAgent);
   // The trigger reads a `route/model` label as its model; the accessible
   // name, the tooltip and the panel keep the route.
@@ -140,8 +144,8 @@ export function ComposerRunControl({
   const labelRef = useRef<HTMLSpanElement>(null);
   useAgentAlone(
     labelRef,
-    namesAgent
-      ? [displayedAgent, shownModel, shownEffort].join(' · ')
+    agentFirst && !loadingLabel
+      ? [label, shownModel, shownEffort].join(' · ')
       : undefined,
   );
   const contentId = useId();
@@ -220,12 +224,12 @@ export function ComposerRunControl({
           className="composer-run-control"
           caption={null}
           value={
-            !displayedModel ? (
+            !displayedModel && !agentFirst ? (
               label
             ) : (
               <span
                 ref={labelRef}
-                className={`composer-run-control__label${namesAgent ? ' composer-run-control__label--agent-first' : ''}`}
+                className={`composer-run-control__label${agentFirst ? ' composer-run-control__label--agent-first' : ''}`}
               >
                 {/* A new chat leads with who will answer. In a reply the mark
                     says it, so the scarce text goes to the Model. The
@@ -236,19 +240,23 @@ export function ComposerRunControl({
                     {!namesAgent && ' · '}
                   </span>
                 )}
-                <span className="composer-run-control__model">
-                  {namesAgent && ' · '}
-                  {parts?.family ? (
-                    <>
-                      <span key={shownModel} ref={fitModelFamily}>
-                        {parts.family}
-                      </span>
-                      {parts.rest}
-                    </>
-                  ) : (
-                    shownModel
-                  )}
-                </span>
+                {displayedModel ? (
+                  <span className="composer-run-control__model">
+                    {namesAgent && ' · '}
+                    {parts?.family ? (
+                      <>
+                        <span key={shownModel} ref={fitModelFamily}>
+                          {parts.family}
+                        </span>
+                        {parts.rest}
+                      </>
+                    ) : (
+                      shownModel
+                    )}
+                  </span>
+                ) : (
+                  <span className="composer-run-control__agent">{label}</span>
+                )}
                 {shownEffort && (
                   <span className="composer-run-control__effort">
                     {' · '}

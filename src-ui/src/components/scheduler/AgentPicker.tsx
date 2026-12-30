@@ -5,6 +5,7 @@ import {
   useAgents,
 } from '../../contexts/AgentsContext';
 import { agentRunsOn } from '../../lib/agentRunsOn';
+import { waitLabel } from '../../utils/readiness-wait';
 import { agentRunnability } from '../agent-runnability';
 import { AgentIcon } from '../icons/AgentIcon';
 import { SearchableChoice } from '../SearchableChoice';
@@ -161,7 +162,13 @@ export function AgentPicker({
           icon: <AgentIcon agent={agent} size={28} />,
           disabled: !usable,
           detail: usable ? (
-            `${agentRunsOn(agent).text}${tools > 0 ? ` · ${tools} tools` : ''}`
+            [
+              agentRunsOn(agent).text,
+              tools > 0 && `${tools} tools`,
+              waitLabel(agent),
+            ]
+              .filter(Boolean)
+              .join(' · ')
           ) : (
             <span className="agent-picker__option-reason">
               Not runnable here — {runnability.reason}

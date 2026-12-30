@@ -141,7 +141,9 @@ deletion evidence.
 
 When removal fails while the journal still selects the reviewed generation,
 Station checks the pointer before cancelling its retirement fence. It restores
-a missing pointer and leaves an unchanged one in place. The uninstall
+a missing pointer and leaves an unchanged one in place. If the pointer cannot be
+written, the fence is still cancelled, because the journal remains the selection
+authority and the next operation rebuilds the pointer. The uninstall
 transaction can then restore contributions under fresh admission so the
 operator can retry removal. A conflicting materialization, data scope or
 artifact digest keeps admission closed.
@@ -368,7 +370,20 @@ the data scope. It does not fetch dependencies or rebuild retained code. Missing
 managed dependencies must be installed first; pending dependencies must be
 recovered first, from leaves to parent. Changed bytes, grants, dependency
 selections, or activation evidence require a new preview or a reviewed original
-source. A previously ready installation is not a pending recovery candidate.
+source. A previously ready installation is not a pending recovery candidate,
+except when Station ended while removing or replacing it.
+
+That installation stays fenced and its row carries `changeInterrupted`. Once the
+process that fenced it has provably ended, a person can finish the removal, or
+recover the retained code through the same preview and fresh permission decision.
+Where Station cannot prove that, the row carries `changeUnconfirmed` instead, and the
+operator must first send that value to `POST /api/plugins/:name/confirm-interrupted-change`.
+Only that removal or replacement takes the fence over, so the plugin stays off until
+one succeeds, and a failed attempt restores no contributions. A change still running
+in another process is never taken over. The proof and its limits are in
+[the module notes](../architecture/modules/plugins.md#packagemcpadmissionjournal).
+A selection whose files were deleted lists as rejected with `manifest-missing`; removal
+and installation work from the journal's record of it.
 
 A provider or app setting saved while a plugin activates makes the runtime
 refuse that reload. The same activation then reloads again, up to three passes

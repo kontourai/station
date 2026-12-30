@@ -16,6 +16,7 @@ import { initialStartupIsActive } from './startup-presentation';
  */
 let presses = 0;
 let arrival: { link: string | null; at: number } | undefined;
+let traversed = false;
 
 function currentLink(): string | null {
   return new URLSearchParams(window.location.search).get('run');
@@ -23,9 +24,15 @@ function currentLink(): string | null {
 
 /** Note the committed location: a changed link starts a new arrival now. */
 export function noteLocationCommitted(): void {
+  traversed = false;
   const link = currentLink();
   if (arrival && arrival.link === link) return;
   arrival = { link, at: presses };
+}
+
+/** The browser's Back or Forward brought the person to this location. */
+export function arrivedByTraversal(): boolean {
+  return traversed;
 }
 
 /** The current press count. */
@@ -50,6 +57,13 @@ if (typeof document !== 'undefined' && typeof window !== 'undefined') {
   document.addEventListener('keydown', count, true);
   // Back and Forward commit a location too (the store's own pushes dispatch
   // this as well, after noting the commit itself).
-  window.addEventListener('popstate', noteLocationCommitted, true);
+  window.addEventListener(
+    'popstate',
+    (event) => {
+      noteLocationCommitted();
+      traversed = event.isTrusted;
+    },
+    true,
+  );
   noteLocationCommitted();
 }

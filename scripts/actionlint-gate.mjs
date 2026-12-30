@@ -607,7 +607,7 @@ function intelMacosPnpmFindings(file, jobId, job) {
       typeof step?.uses === 'string' &&
       (step.uses.toLowerCase().startsWith('pnpm/setup@') ||
         (file === '.github/workflows/portable-server-archives.yml' &&
-          jobId === 'archive' &&
+          ['archive', 'replace-x64', 'replace-arm64'].includes(jobId) &&
           step.uses === VERIFIED_PNPM_SETUP_ACTION)),
   );
   const { labels } = resolvedRunnerLabels(job);
@@ -919,17 +919,40 @@ const PORTABLE_SERVER_ARCHIVE_UPLOAD = Object.freeze({
       '${{ runner.temp }}/portable-server/station-server-${{ matrix.target }}.${{ matrix.format }}\n' +
       // biome-ignore lint/suspicious/noTemplateCurlyInString: literal GitHub expression.
       '${{ runner.temp }}/portable-server/station-server-${{ matrix.target }}.${{ matrix.format }}.json\n',
-    // A rerun rebuilds every target, also those the first attempt uploaded.
-    overwrite: true,
+    // biome-ignore lint/suspicious/noTemplateCurlyInString: literal GitHub expression.
+    overwrite: "${{ github.run_attempt != '1' }}",
     'if-no-files-found': 'error',
     'retention-days': 7,
   },
 });
 
-function isExactPortableServerArchiveUpload(file, jobId, step) {
+// Only the original job and its two Nightly-only, single-row aliases may
+// use this upload. The aliases must run exactly the reviewed archive steps.
+function isArchiveAlias(jobId, jobs) {
+  if (!['replace-x64', 'replace-arm64'].includes(jobId)) return false;
+  const job = jobs[jobId];
+  const target = jobId.replace('replace-', 'darwin-');
+  const row = jobs.archive?.strategy?.matrix?.include?.find(
+    (entry) => entry.target === target,
+  );
+  return (
+    row &&
+    job.steps === jobs.archive.steps &&
+    job.defaults === jobs.archive.defaults &&
+    job['runs-on'] === jobs.archive['runs-on'] &&
+    hasExactKeys(job.strategy, ['matrix']) &&
+    hasExactKeys(job.strategy.matrix, ['include']) &&
+    job.strategy?.matrix?.include?.length === 1 &&
+    job.strategy.matrix.include[0] === row &&
+    job.if ===
+      `!cancelled() && github.run_attempt == '1' && vars.STATION_RETRY_PAUSED == '' && github.workflow_ref == 'kontourai/station/.github/workflows/nightly.yml@refs/heads/main' && inputs.ring == 'nightly' && inputs.ref == github.sha && inputs.version != '' && (inputs.replace == '${target}' || inputs.replace == 'darwin-arm64,darwin-x64')`
+  );
+}
+
+function isExactPortableServerArchiveUpload(file, jobId, step, jobs) {
   if (
     file !== PORTABLE_SERVER_ARCHIVES_WORKFLOW ||
-    jobId !== PORTABLE_SERVER_ARCHIVES_JOB
+    (jobId !== PORTABLE_SERVER_ARCHIVES_JOB && !isArchiveAlias(jobId, jobs))
   )
     return false;
   const expected = PORTABLE_SERVER_ARCHIVE_UPLOAD;
@@ -3677,7 +3700,7 @@ function baseControlledPrWorkflowFindings(file, document, prCapable = false) {
           step.uses.startsWith('actions/upload-artifact@')
         ) &&
         !isExactWindowsPrEvidenceUpload(file, jobId, step) &&
-        !isExactPortableServerArchiveUpload(file, jobId, step) &&
+        !isExactPortableServerArchiveUpload(file, jobId, step, jobs) &&
         !isReviewedCacheRestore(file, jobId, step, jobs) &&
         !(
           file === SECURITY_ANALYSIS_WORKFLOW &&
@@ -4013,7 +4036,7 @@ const PR_SOURCE_FIFO_GROUPS = {
 };
 export function legacyActionlintSources(workflows) {
   const expected = {
-    '.github/workflows/browser-specs.yml': 'browser-specs-by-hand',
+    '.github/workflows/browser-specs.yml': `\${{ inputs.short && 'browser-specs-short' || 'browser-specs-by-hand' }}`,
     '.github/workflows/focused-tests.yml': 'browser-specs-by-hand',
     '.github/workflows/delivery-validation.yml': 'station-background-compute',
     '.github/workflows/full-regression.yml': BACKGROUND_QUALIFICATION_GROUP,

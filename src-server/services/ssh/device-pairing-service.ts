@@ -4511,16 +4511,15 @@ export class DevicePairingService {
     return current?.registrationId ?? null;
   }
 
-  /**
-   * Drops an iOS registration's alert token (APNs answered that it no
-   * longer reaches the app) while it is still `expectedAlertToken`; the
-   * registration and its Live Activity stay.
-   */
-  clearNativePushAlertToken(
+  /** APNs rejected one token. Only losing the last one retires the registration. */
+  clearNativePushIosToken(
     deviceId: string,
-    expectedAlertToken: string,
+    sent: NativePushIosRegistration,
+    field: 'token' | 'alertToken',
   ): boolean {
-    return this.#nativePushIos.clearAlertToken(deviceId, expectedAlertToken);
+    const changed = this.#nativePushIos.clearToken(deviceId, sent, field);
+    if (changed) this.#notifyNativePushRetired();
+    return changed;
   }
 
   /**

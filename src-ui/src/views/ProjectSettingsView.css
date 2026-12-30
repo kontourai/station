@@ -252,6 +252,7 @@
 
 .project-settings__back.inline-link {
   display: inline-flex;
+  justify-self: start;
   align-items: center;
   min-block-size: 44px;
   gap: var(--k-space-1);
@@ -368,6 +369,18 @@
   overflow: hidden auto;
   /* Room for the focus ring of a control scrolled to either edge. */
   scroll-padding-block: var(--k-space-2);
+}
+
+/* Tab can land on a field already inside the scrollport but behind a
+   wrapped toast. Leave two touch rows and their gutters for the warning
+   without taking space from the form or moving it when a toast arrives. */
+:root:has(.toast-stack:not([data-exit-only]))
+  .project-settings__editor--phone
+  .project-settings__scroll {
+  scroll-padding-block-start: min(
+    50%,
+    calc(2 * var(--st-touch) + var(--k-space-6))
+  );
 }
 
 .project-settings__editor > .section-navigation {

@@ -732,6 +732,19 @@ export const APP_CONFIG_SEED = {
   structureModel: '',
 } as const;
 
+/** Shared by the server and CLI when creating config/app.json. */
+export function newHomeAppConfig(): AppConfig {
+  return {
+    ...APP_CONFIG_SEED,
+    templateVariables: APP_CONFIG_SEED.templateVariables.map((entry) => ({
+      ...entry,
+    })),
+    // Existing files without this compatibility record must stay that way.
+    firstRun: { status: 'pending' },
+    attachedSessionsOutsideProjects: false,
+  };
+}
+
 /**
  * Keys whose loaded value the loader may have written itself, paired with
  * the seed to compare against. Read by `buildAppConfigProvenance`.

@@ -36,8 +36,11 @@ export type ReadBack =
   | 'not-applied';
 
 export type SettleProgress =
-  /** Past the first moments: the control says so in words. */
-  | { kind: 'slow'; stationAway: boolean }
+  /**
+   * Past the first moments: the control says so in words. `lost`: its request
+   * ended without an answer, so nobody is known to be working on it.
+   */
+  | { kind: 'slow'; stationAway: boolean; lost: boolean }
   /** Nothing can settle it. `tellable`: whether a read could show the effect. */
   | { kind: 'waited'; tellable: boolean };
 
@@ -296,13 +299,14 @@ export async function settleWrite<R>({
           tellable: !readsSignIn && found !== 'untellable',
         });
       else if (Date.now() - began >= slowAfterMs)
-        tell({ kind: 'slow', stationAway: !answered });
+        tell({ kind: 'slow', stationAway: !answered, lost: !open });
       let wait = pausesMs[Math.min(look, pausesMs.length - 1)] ?? 30_000;
       // It is said in time, not at the next look after it.
       const untilSlow = slowAfterMs - (Date.now() - began);
       if (!waited && untilSlow > 0 && untilSlow < wait) {
         await pause(untilSlow);
-        if (!returned && !said) tell({ kind: 'slow', stationAway: !answered });
+        if (!returned && !said)
+          tell({ kind: 'slow', stationAway: !answered, lost: !open });
         wait -= untilSlow;
       }
       await pause(wait);

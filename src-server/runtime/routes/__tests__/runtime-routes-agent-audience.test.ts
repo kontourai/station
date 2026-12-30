@@ -57,6 +57,7 @@ import {
   wireApprovalInboxNotifications,
 } from '../../../services/approvals/approval-inbox.js';
 import { ApprovalRegistry } from '../../../services/approvals/approval-registry.js';
+import { LaunchabilityRevision } from '../../../services/connections/launchability-revision.js';
 import { FeaturePreviewRegistry } from '../../../services/feature-previews/feature-preview-registry.js';
 import {
   DeploymentAuthenticationService,
@@ -475,8 +476,14 @@ describe('configureRuntimeRoutes: an Agent is listed and usable only by its audi
       getVoltAgent: () => ({ getAgents: async () => [] }),
       applyAgentConfigurationMutation: undefined,
       getLiveAppConfig: () => ({}),
-      providerService: deepStub({ listProviderConnections: () => [] }),
+      providerService: Object.assign(new LaunchabilityRevision(), {
+        listProviderConnections: () => [],
+      }),
       connectionService: deepStub({
+        endWith: (dispose: () => void) => {
+          closers.unshift(dispose);
+        },
+        accountsInUse: async () => new Map<string, string | undefined>(),
         checkGatedModelConnectionIds: () => new Set<string>(),
         listRuntimeConnections: async (): Promise<AgentConnectionView[]> => [
           {

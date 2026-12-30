@@ -223,6 +223,36 @@ describe('declare_pull_request tool', () => {
   });
 });
 
+test('declare_file sends the path to its own leaf and nothing that names a session', async () => {
+  const client = await connect();
+  const file = { path: '/work/out/report.html', label: 'Quarterly report' };
+  const reply = await client.guide('declare_file', {
+    ...file,
+    sessionId: 'someone-elses',
+    turnId: 'turn-9',
+  });
+  expect(recorded.filter((entry) => entry.internal)).toEqual([
+    {
+      path: '/api/orchestration/station-control/declare-file',
+      internal: true,
+      body: file,
+    },
+  ]);
+  expect(JSON.parse(reply.result.content[0].text)).toEqual({
+    status: 'declared',
+  });
+  recorded.length = 0;
+  const empty = await client.guide('declare_file', { path: '' });
+  expect(empty.error !== undefined || empty.result?.isError === true).toBe(
+    true,
+  );
+  expect(recorded.filter((entry) => entry.internal)).toEqual([]);
+  expect(
+    stationControlToolCatalog().find((entry) => entry.name === 'declare_file'),
+  ).toMatchObject({ group: 'Tasks', readOnly: false });
+  await client.close();
+});
+
 test('guide MCP validates batch bounds before any REST write and forwards exact per-project targets', async () => {
   const client = await connect();
   const target = {

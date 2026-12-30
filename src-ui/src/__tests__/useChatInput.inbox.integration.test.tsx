@@ -14,7 +14,15 @@ import {
   within,
 } from '@testing-library/react';
 import { useSyncExternalStore } from 'react';
-import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  onTestFinished,
+  test,
+  vi,
+} from 'vitest';
 import {
   AGENT,
   CONVERSATION,
@@ -34,6 +42,7 @@ import {
   _setOutboundQueueStorage,
   outboundDispatch,
 } from '../lib/outboundQueue';
+import { publishStationAnswers } from '../lib/stationOnline';
 
 const connection = vi.hoisted(() => ({ status: 'connected' }));
 const requestScope = vi.hoisted(() => ({
@@ -265,6 +274,8 @@ describe('mounted composer inbox handoff (test-scoped caller)', () => {
       // row is released for Station's lookup and replayed on reconnect.
       let online = path === 'direct send';
       vi.spyOn(navigator, 'onLine', 'get').mockImplementation(() => online);
+      publishStationAnswers(false);
+      onTestFinished(() => publishStationAnswers(true));
       connection.status = online ? 'connected' : 'disconnected';
       const posts: string[] = [];
       vi.stubGlobal(
@@ -359,6 +370,8 @@ describe('mounted composer inbox handoff (test-scoped caller)', () => {
     let online = false;
     let submissions = 0;
     vi.spyOn(navigator, 'onLine', 'get').mockImplementation(() => online);
+    publishStationAnswers(false);
+    onTestFinished(() => publishStationAnswers(true));
     connection.status = 'disconnected';
     vi.stubGlobal('fetch', (input: RequestInfo | URL, init?: RequestInit) => {
       if (!online) return Promise.reject(new TypeError('network unavailable'));

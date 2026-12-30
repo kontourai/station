@@ -105,9 +105,11 @@ If that lookup fails while released rows remain unresolved, each mounted flush
 hook checks again after 2 seconds, then 4 seconds. After three consecutive
 failed lookups, automatic checks pause and the message remains saved as delivery
 unconfirmed, with Check available for an explicit lookup. A valid answer resets that failure
-count. Each renderer keeps its own local retry schedule. Hiding the document, a browser offline
-event, lost connection health or `pagehide` cancels the retry and resets its
-backoff. A lookup that was out when that happened is not one of the three
+count. Each renderer keeps its own local retry schedule. Hiding the document,
+losing connection health or receiving `pagehide` cancels the retry and resets
+its backoff. A browser offline event triggers a check. A Station that still
+answers can keep processing messages. A lookup that was out when the retry
+was cancelled is not one of the three
 failures, whatever became of its request: an answer that arrives after it is
 not used, so nothing about the message was learned. Unmount or an authority change also cancels the old schedule. Returning
 to visible, online and connected starts a check immediately with fresh backoff.
@@ -127,9 +129,10 @@ chat with nothing in the outbox, one on another Station, and one with a turn
 running keep their own status, and the notice clears at the next successful
 read of the queue.
 A first send with a private memory choice of `read-only` or `temporary`
-always needs an explicit **Send now** after confirmed non-delivery. The outbox
-keeps its message key and choice together and uses the restricted chat
-route again. It never falls back to a Normal chat.
+always needs an explicit action after confirmed non-delivery. **Send now**
+keeps the original key. **Send again**, when offered after a refusal, uses a
+new key. Both keep the original memory choice and use the restricted chat
+route again. Neither falls back to a Normal chat.
 
 For ordinary sends the lookup examines released rows, and rows whose app was closed, at the next
 launch or reconnect: never received → sent again with the same key; started →
@@ -208,6 +211,13 @@ Sends carrying attachments or a visual skill keep their existing request and
 staging rules. Station-authored Continue messages retain their derived key and
 never borrow the composer's files or become a new-key steer while a turn runs.
 A definitive settled-key refusal requires a new deliberate user request.
+
+When Station refuses a queued message because the agent changed, its start
+was cancelled or the model was unavailable, **Send again** replaces the row
+in place with a fresh delivery key. It keeps the text, files, destination and
+execution choices. **Edit** also replaces the refused key, but saving the edit
+leaves the draft waiting for **Send now**. Both actions retire the old key in
+the same write. An ambiguous provider requires provider recovery instead.
 
 Configuration edits are excluded from the outbound chat queue by default. Station has no single
 configuration-mutation protocol: agent, connection, plugin, and system edits
@@ -354,10 +364,14 @@ HTTP worker cache and checks for updates at launch and on returning to the tab.
 When the controller changes, the open page compares its own files with the ones
 the server's page names. If they differ, it offers **Reload to update** in a row
 above the workspace. A page that already loaded the new build shows nothing. You
-choose when to reload. While you are offline,
-**Read saved copies** gets its own row. Workspace controls and an open phone
-Chat dock start below both rows. On a short phone screen, the dock can cover
-the notices while the keyboard is open to keep the composer visible.
+choose when to reload. Workspace controls and an open phone Chat dock start
+below that row. On a short phone screen, the dock can cover it while the
+keyboard is open to keep the composer visible.
+
+Losing the connection adds no row. The Station button says **Offline**, and its
+menu gives the reason and offers **Read saved copies** when this browser keeps
+some. "Offline" needs a Station that doesn't answer: one on the same computer
+stays connected without the internet, and its lists keep loading.
 
 A page loaded from the anonymous fallback reloads on reconnect to obtain the
 current runtime bootstrap. Once somebody has used it, it says **Online

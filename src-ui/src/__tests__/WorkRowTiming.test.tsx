@@ -233,6 +233,24 @@ describe('work row timing', () => {
     expect(within(row).queryByText('12m')).toBeNull();
   });
 
+  it.each([
+    [0, 'now', 'just now'],
+    [5 * 60_000, '5m', '5m ago'],
+  ] as const)(
+    'announces the last update once on a mobile Inbox row aged %i ms',
+    (age, visible, spoken) => {
+      renderSheetHost(
+        workItem({ lifecycleLabel: 'Ready', updatedAt: NOW - age }),
+      );
+      const row = screen.getByRole('button', {
+        // The agent is named after the time, at the end of the row's first line.
+        name: new RegExp(`^Shared row title.*Idle ${spoken} Claude Code$`),
+      });
+      const clock = within(row).getByText(visible, { exact: true });
+      expect(clock.getAttribute('aria-hidden')).toBe('true');
+    },
+  );
+
   it.each(['mobile Inbox', 'desktop Inbox'])(
     'shows recency for sub-agent work with no open turn in %s (#6137)',
     (surface) => {

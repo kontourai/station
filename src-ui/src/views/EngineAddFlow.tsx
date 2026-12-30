@@ -436,12 +436,12 @@ function EngineAddCatalog({
                 control={
                   <Button
                     size="sm"
-                    aria-label={`Retry check ${connection.name}`}
+                    aria-label={`Connect again ${connection.name}`}
                     onClick={() =>
                       onChoose({ kind: 'recheck', connection, custom })
                     }
                   >
-                    Retry check
+                    Connect again
                   </Button>
                 }
               />

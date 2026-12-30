@@ -2,6 +2,7 @@ import { MODEL_PROVIDER_AMBIGUOUS_CODE } from '@kontourai/station-contracts/mode
 import type { ConnectionConfig } from '@kontourai/station-contracts/tool';
 import React, { useCallback, useRef, useState } from 'react';
 import type { AgentData } from '../../contexts/AgentsContext';
+import type { AgentModelEntry } from '../../hooks/useAgentModelCatalog';
 import { useCoarseNow } from '../../hooks/useCoarseNow';
 import {
   type ExecutionStation,
@@ -68,6 +69,7 @@ import {
 import '../chat/chat.css';
 import '../control-surfaces.css';
 import './StartComposer.css';
+import './StartMenus.css';
 import './StartStationMenu.css';
 
 /**
@@ -554,8 +556,11 @@ export function StartModelPicker({
   projectSelected,
   footer,
   keepOpenOnSelect,
+  stillAnswering,
 }: {
   profile?: AgentData;
+  /** Whose models may still be missing in `models`. */
+  stillAnswering?: AgentModelEntry['stillAnswering'];
   onEnvironmentChange?: (environmentId: string) => void;
   /** A Project is selected: SSH Stations are not offered (see executionPlacement). */
   projectSelected?: boolean;
@@ -596,6 +601,7 @@ export function StartModelPicker({
         projectSelected={projectSelected}
         footer={footer}
         keepOpenOnSelect={keepOpenOnSelect}
+        stillAnswering={stillAnswering}
       />
     );
   return (
@@ -613,6 +619,7 @@ export function StartModelPicker({
       profile={profile}
       footer={footer}
       keepOpenOnSelect={keepOpenOnSelect}
+      stillAnswering={stillAnswering}
     />
   );
 }
@@ -646,6 +653,7 @@ function StartModelPickerSurface(
           slug,
           name: props.profile?.name ?? 'This agent',
           models: props.models,
+          stillAnswering: props.stillAnswering,
         },
       ]}
       agentSlug={slug}
@@ -743,6 +751,7 @@ function StationScopedModelPicker(
     <StartModelPickerSurface
       {...props}
       models={models}
+      stillAnswering={remote ? undefined : props.stillAnswering}
       loading={remote ? catalog.loading : props.loading}
       environment={environment}
       resetLabel={modelResetSourceLabel(

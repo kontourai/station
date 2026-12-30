@@ -596,6 +596,7 @@ vi.mock('@kontourai/station-sdk', () => ({
   }),
   useApplyCredentialProfileMutation: () => ({
     mutate: applyMutate,
+    mutateAsync: async (input: unknown) => applyMutate(input),
     isPending: false,
     error: applyMutationError,
     data: null,
@@ -713,7 +714,7 @@ describe('AgentConnectionView', () => {
               status: {
                 state: 'unauthenticated',
                 source: 'refusal',
-                checkable: false,
+                checkable: true,
               },
               methods: signInMethodsError ? undefined : [],
               ...(signInMethodsError
@@ -760,6 +761,7 @@ describe('AgentConnectionView', () => {
     defaultChoices.canChange = false;
     defaultChoices.record.mockClear();
     resetMutate.mockClear();
+    checkConnection.mockClear();
     save.mockReset();
     claim.mockReset();
     holdSave = false;
@@ -1682,7 +1684,7 @@ describe('AgentConnectionView', () => {
       .getByRole('heading', { name: /^Not connected yet/ })
       .closest('section') as HTMLElement;
     expect(
-      within(saved).getByRole('button', { name: 'Retry check Kiro CLI' }),
+      within(saved).getByRole('button', { name: 'Connect again Kiro CLI' }),
     ).toBeTruthy();
     // One repair for the id: no second Add anywhere, and no second Retry.
     expect(screen.queryByRole('button', { name: 'Add Kiro CLI' })).toBeNull();
@@ -2235,7 +2237,7 @@ describe('AgentConnectionView', () => {
       <AgentConnectionView selectedRuntimeId="opencode" onNavigate={vi.fn()} />,
     );
 
-    fireEvent.click(screen.getByRole('button', { name: 'Retry check' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Connect again' }));
     expect(reconnectMutate).toHaveBeenCalledWith('opencode');
   });
 
@@ -2269,8 +2271,8 @@ describe('AgentConnectionView', () => {
       {
         state: 'off',
         engine: { enabled: false, status: 'disabled' },
-        shows: ['Check again'],
-        hides: ['Retry check', 'Check connection', 'New chat'],
+        shows: ['Check sign-in'],
+        hides: ['Connect again', 'Check connection', 'New chat'],
       },
       {
         state: 'ready',
@@ -2279,14 +2281,14 @@ describe('AgentConnectionView', () => {
           status: 'ready',
           setup: { state: 'ready', detected: true, configured: true },
         },
-        shows: ['Check again', 'Check connection', 'New chat'],
-        hides: ['Retry check'],
+        shows: ['Check sign-in', 'Check connection', 'New chat'],
+        hides: ['Connect again'],
       },
       {
         state: 'failing',
         engine: { enabled: true, status: 'degraded' },
-        shows: ['Retry check'],
-        hides: ['Check again', 'Check connection', 'New chat'],
+        shows: ['Connect again'],
+        hides: ['Check sign-in', 'Check again', 'Check connection', 'New chat'],
       },
     ])(
       'an $state engine offers one check, not two: $shows',
@@ -2307,33 +2309,37 @@ describe('AgentConnectionView', () => {
       },
     );
 
-    test('a failing engine page lists only Retry check among its checks, and not the message that Check connection sends', async () => {
+    test('a failing engine page lists only Connect again among its checks, and not the message that Check connection sends', async () => {
       await open();
-      await screen.findByRole('button', { name: 'Retry check' });
+      await screen.findByRole('button', { name: 'Connect again' });
       const checks = screen
         .getAllByRole('button')
         .map((button) => (button.textContent ?? '').trim())
-        .filter((label) => /check/i.test(label));
-      expect(checks).toEqual(['Retry check']);
-      expect(screen.queryByText(/Sends one short message/)).toBeNull();
+        .filter((label) => /check|connect again/i.test(label));
+      expect(checks).toEqual(['Connect again']);
+      expect(screen.queryByText(/sends one short message/)).toBeNull();
     });
 
-    test('points to Retry check, which is on the page, and offers no Check again beside it', async () => {
+    test('points to Connect again, which is on the page, and offers no Check sign-in beside it', async () => {
       await open();
       const line = await screen.findByText(/didn't list its sign-in options/);
       expect(line.textContent).toContain(
-        'Choose Retry check to ask once more.',
+        'Choose Connect again to ask once more.',
       );
-      expect(line.textContent).not.toContain('Check again');
-      expect(screen.getByRole('button', { name: 'Retry check' })).toBeTruthy();
-      expect(screen.queryByRole('button', { name: 'Check again' })).toBeNull();
+      expect(line.textContent).not.toContain('Check sign-in');
+      expect(
+        screen.getByRole('button', { name: 'Connect again' }),
+      ).toBeTruthy();
+      expect(
+        screen.queryByRole('button', { name: 'Check sign-in' }),
+      ).toBeNull();
     });
 
-    test('Retry check asks for the sign-in options again, not only the reconnect', async () => {
+    test('Connect again asks for the sign-in options again, not only the reconnect', async () => {
       await open();
       await screen.findByText(/didn't list its sign-in options/);
       const before = signInChecks.length;
-      fireEvent.click(screen.getByRole('button', { name: 'Retry check' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Connect again' }));
       expect(reconnectMutate).toHaveBeenCalledWith('opencode');
       await waitFor(() => expect(signInChecks.length).toBeGreaterThan(before));
       await waitFor(() =>
@@ -2553,7 +2559,7 @@ describe('AgentConnectionView', () => {
     );
 
     expect(
-      await screen.findByRole('button', { name: 'Check again' }),
+      await screen.findByRole('button', { name: 'Check sign-in' }),
     ).toBeTruthy();
     await new Promise((resolve) => setTimeout(resolve, 50));
     expect(posted.filter((path) => path.endsWith('/sign-in/check'))).toEqual(
@@ -2561,10 +2567,10 @@ describe('AgentConnectionView', () => {
     );
   });
 
-  // A Ready engine has one check action. Retry check is the repair for a
+  // A Ready engine has one check action. Connect again is the repair for a
   // failed check; beside Check connection it was a second button for the
   // same question.
-  test('a Ready command engine offers Check connection, not Retry check', async () => {
+  test('a Ready command engine offers Check connection, not Connect again', async () => {
     acpBridgeConnections = [{ id: 'opencode', name: 'OpenCode' }];
     connectionQueryData = {
       id: 'opencode',
@@ -2586,7 +2592,7 @@ describe('AgentConnectionView', () => {
     expect(
       screen.getByRole('button', { name: 'Check connection' }),
     ).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'Retry check' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Connect again' })).toBeNull();
   });
 
   // #5871: New chat beside the check opens New chat on this engine through
@@ -2645,7 +2651,7 @@ describe('AgentConnectionView', () => {
     lab.unmount();
     expect(screen.getByText('Try again in a moment.')).toBeTruthy();
     expect(screen.queryByText('Timed out after 10000ms')).toBeNull();
-    expect(screen.getByRole('button', { name: 'Retry check' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Connect again' })).toBeTruthy();
     // A custom engine (no catalogue entry names it) can be edited too.
     expect(screen.getByRole('button', { name: 'Edit setup' })).toBeTruthy();
   });
@@ -2802,7 +2808,7 @@ describe('AgentConnectionView', () => {
     expect(
       screen.getByRole('button', { name: 'Sign in to Lab Engine' }),
     ).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Retry check' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Connect again' }));
     await waitFor(() => expect(acpCheck).toHaveBeenCalledWith('lab'));
 
     connectionQueryError = null;
@@ -2841,7 +2847,7 @@ describe('AgentConnectionView', () => {
     ).toBeTruthy();
   });
 
-  test('Add engine lists a saved engine that never connected, and Retry check runs in place', async () => {
+  test('Add engine lists a saved engine that never connected, and Connect again runs in place', async () => {
     unregisteredConnections = [failedAdd];
     acpCheck.mockReturnValue(new Promise(() => {}));
     await render(
@@ -2853,7 +2859,7 @@ describe('AgentConnectionView', () => {
       .closest('section') as HTMLElement;
     expect(within(saved).getByText('Lab Engine')).toBeTruthy();
     fireEvent.click(
-      within(saved).getByRole('button', { name: 'Retry check Lab Engine' }),
+      within(saved).getByRole('button', { name: 'Connect again Lab Engine' }),
     );
 
     await waitFor(() => expect(acpCheck).toHaveBeenCalledWith('lab'));
@@ -2880,7 +2886,7 @@ describe('AgentConnectionView', () => {
       <AgentConnectionView selectedRuntimeId="codex" onNavigate={vi.fn()} />,
     );
 
-    expect(screen.queryByRole('button', { name: 'Retry check' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Connect again' })).toBeNull();
   });
 
   test('a refused reconnect reports the engine observation in place', async () => {
@@ -2908,7 +2914,7 @@ describe('AgentConnectionView', () => {
     );
 
     refetchAgentConnections.mockClear();
-    fireEvent.click(screen.getByRole('button', { name: 'Retry check' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Connect again' }));
     expect(screen.getByText('Try again in a moment.')).toBeTruthy();
     // The status beside it is re-read, so it does not keep claiming Ready.
     expect(refetchAgentConnections).toHaveBeenCalled();
@@ -3291,45 +3297,140 @@ describe('AgentConnectionView', () => {
       );
       expect(checkConnection).not.toHaveBeenCalled();
       fireEvent.click(within(dialog).getByRole('button', { name: 'Check' }));
-      expect(checkConnection).toHaveBeenCalledWith({
-        id: 'claude',
-        confirmed: true,
-      });
+      expect(checkConnection).toHaveBeenCalledWith(
+        { id: 'claude', confirmed: true },
+        expect.anything(),
+      );
     });
 
-    test.each([
-      ['passed', 'Connected. Claude Code answered.'],
-      [
-        'failed',
-        "Claude Code didn't answer. Check its settings under Advanced, then try again.",
-      ],
-    ] as const)(
-      'B8: a %s check says one status line at the top of the main column',
-      async (status, words) => {
-        const tested = '2026-12-01T10:00:00.000Z';
-        smokeData = { smoke: { status, testedAt: tested } };
-        const { container } = await openClaude({
-          readinessEvidence: {
-            evidenceVersion: 1,
-            level: 'catalog-ready',
-            observedAt: tested,
+    const TESTED = '2026-12-01T10:00:00.000Z';
+    /** Claude Code as Station's record of its last check leaves it. */
+    const openChecked = (
+      smoke: Record<string, unknown>,
+      detail?: string,
+      testedAt = TESTED,
+    ) => {
+      smokeData = {
+        smoke: { ...smoke, testedAt, ...(detail ? { detail } : {}) },
+      };
+      return openClaude({
+        readinessEvidence: {
+          evidenceVersion: 1,
+          level: 'catalog-ready',
+          observedAt: TESTED,
+          freshness: 'fresh',
+          summary: '',
+          smoke: {
             freshness: 'fresh',
-            summary: '',
-            smoke: {
-              status,
-              freshness: 'fresh',
-              testedAt: tested,
-              turnLimit: 1,
-            },
+            testedAt: TESTED,
+            turnLimit: 1,
+            ...smoke,
           },
-        });
-        const line = screen.getByText(words);
-        expect(line.getAttribute('role')).toBe('status');
-        expect(
-          container.querySelector('.page-columns__main')?.firstElementChild,
-        ).toBe(line);
-      },
-    );
+        },
+      });
+    };
+
+    test('B8: a passed check says one status line at the top of the main column', async () => {
+      const { container } = await openChecked({ status: 'passed' });
+      const line = screen.getByText('Connected. Claude Code answered.');
+      expect(line.getAttribute('role')).toBe('status');
+      expect(
+        container.querySelector('.page-columns__main')?.firstElementChild,
+      ).toBe(line);
+    });
+
+    test('a failed check says why once, and Check again sends one message at once however often it is pressed', async () => {
+      const reason = "Claude Code couldn't start. Look under Advanced.";
+      await openChecked({
+        status: 'failed',
+        reasonCode: 'start-failed',
+        reason,
+      });
+      expect(screen.getAllByText(reason)).toHaveLength(1);
+      expect(
+        screen.getByText(
+          'Check again sends one short message, which can cost a little.',
+        ),
+      ).toBeTruthy();
+      expect(
+        screen.queryByRole('button', { name: /Check connection/ }),
+      ).toBeNull();
+      const again = screen.getByRole('button', { name: 'Check again' });
+      fireEvent.click(again);
+      fireEvent.click(again);
+      expect(screen.queryByRole('dialog')).toBeNull();
+      expect(checkConnection).toHaveBeenCalledExactlyOnceWith(
+        { id: 'claude', confirmed: true },
+        expect.anything(),
+      );
+    });
+
+    test('a failed check opens the part of the page its sentence names', async () => {
+      await openChecked({
+        status: 'failed',
+        reasonCode: 'start-failed',
+        reason: "Claude Code couldn't start. Look under Advanced.",
+      });
+      const callout = screen.getByRole('region', {
+        name: 'Claude Code readiness',
+      });
+      expect(
+        within(callout).queryByRole('button', { name: 'Models' }),
+      ).toBeNull();
+      expect(
+        within(callout).queryByRole('button', { name: 'Details' }),
+      ).toBeNull();
+      const [link, toggle] = screen.getAllByRole('button', {
+        name: 'Advanced',
+      });
+      expect(toggle.getAttribute('aria-expanded')).toBe('false');
+      fireEvent.click(link);
+      expect(toggle.getAttribute('aria-expanded')).toBe('true');
+      expect(document.activeElement).toBe(toggle);
+    });
+
+    test('an unclear answer can be used, and Details shows what the engine said', async () => {
+      const { container } = await openChecked(
+        {
+          status: 'failed',
+          reasonCode: 'unexpected-response',
+          reason: 'Claude Code answered, but not as asked.',
+        },
+        'Hello! How can I help?',
+      );
+      expect(
+        screen.getByRole('heading', { name: 'Unclear answer' }),
+      ).toBeTruthy();
+      expect(container.querySelector('.page-callout--error')).toBeNull();
+      expect(screen.getByRole('button', { name: 'New chat' })).toBeTruthy();
+      expect(screen.queryByText('Hello! How can I help?')).toBeNull();
+      const details = screen.getByRole('button', { name: 'Details' });
+      // The shared disclosure: its caret turns with the state it announces.
+      expect(details.querySelector('.disclosure-toggle__caret')).toBeTruthy();
+      expect(details.getAttribute('aria-expanded')).toBe('false');
+      fireEvent.click(details);
+      expect(details.getAttribute('aria-expanded')).toBe('true');
+      expect(
+        document.getElementById(details.getAttribute('aria-controls') ?? '')
+          ?.textContent,
+      ).toBe('Hello! How can I help?');
+      fireEvent.click(details);
+      expect(details.getAttribute('aria-expanded')).toBe('false');
+      expect(screen.queryByText('Hello! How can I help?')).toBeNull();
+    });
+
+    test('what an engine said to an earlier check is not shown beside a later one', async () => {
+      await openChecked(
+        {
+          status: 'failed',
+          reasonCode: 'unexpected-response',
+          reason: 'Claude Code answered, but not as asked.',
+        },
+        'Hello! How can I help?',
+        '2026-12-01T09:00:00.000Z',
+      );
+      expect(screen.queryByRole('button', { name: 'Details' })).toBeNull();
+    });
 
     test('the default model saves with the existing environment names and launch settings', async () => {
       const config = {
@@ -4045,10 +4146,11 @@ describe('AgentConnectionView', () => {
       expect(screen.getByText('Use Work for Claude Code?')).toBeTruthy();
       expect(applyMutate).not.toHaveBeenCalled();
       fireEvent.click(screen.getByRole('button', { name: 'Check and switch' }));
-      expect(applyMutate).toHaveBeenCalledWith(
-        { id: 'claude', ref: 'work', confirmed: true },
-        expect.anything(),
-      );
+      expect(applyMutate).toHaveBeenCalledExactlyOnceWith({
+        id: 'claude',
+        ref: 'work',
+        confirmed: true,
+      });
     });
 
     test('the account check cancels without a billable request when access changes', async () => {
@@ -4938,8 +5040,8 @@ describe('AgentConnectionView', () => {
     expect(screen.queryByRole('button', { name: 'Add variable' })).toBeNull();
   });
 
-  // Retry check repairs a failed check; it cannot lift a policy refusal.
-  test('a policy-refused engine that is otherwise ready offers no Retry check', async () => {
+  // Connect again repairs a failed check; it cannot lift a policy refusal.
+  test('a policy-refused engine that is otherwise ready offers no Connect again', async () => {
     managedPolicy.summary = {
       organization: 'Acme',
       supportUrl: null,
@@ -4966,7 +5068,7 @@ describe('AgentConnectionView', () => {
       <AgentConnectionView selectedRuntimeId="opencode" onNavigate={vi.fn()} />,
     );
     expect(detailStatus().tile).toBe('Not allowed');
-    expect(screen.queryByRole('button', { name: 'Retry check' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Connect again' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'New chat' })).toBeNull();
   });
 
@@ -5043,7 +5145,13 @@ test('guided proxy setup saves a reference and checks only saved settings', asyn
   fireEvent.change(screen.getByRole('combobox', { name: 'Provider' }), {
     target: { value: 'proxy-home' },
   });
-  // The scope warning is in view before this change can be saved.
+  expect(save).not.toHaveBeenCalled();
+  fireEvent.click(
+    within(screen.getByRole('dialog')).getByRole('button', {
+      name: 'Route Codex',
+    }),
+  );
+  // The scope warning stays in view on the page, too.
   expect(
     within(runsThroughCard()).getByText(
       'Changing providers affects every Codex chat on this Station, including ones already open.',
@@ -5129,6 +5237,14 @@ test('the warning about existing chats stays in view on a saved proxy and when o
   fireEvent.change(within(panel).getByRole('combobox', { name: 'Provider' }), {
     target: { value: 'proxy-work' },
   });
+  const question = screen.getByRole('dialog');
+  expect(question.textContent).toContain('Route Codex through work?');
+  expect(question.textContent).toContain(
+    "It also clears Codex's saved environment variables.",
+  );
+  fireEvent.click(
+    within(question).getByRole('button', { name: 'Route Codex' }),
+  );
   expect(within(panel).getByText(warning)).toBeTruthy();
   expect(await within(panel).findByText('Saved')).toBeTruthy();
   const sent = JSON.parse(JSON.stringify(save.mock.lastCall?.[0]));

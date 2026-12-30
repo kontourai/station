@@ -10,7 +10,7 @@
 import type { ACPEngineInstallRecipe } from '@kontourai/station-contracts/acp';
 import type { DevicePresentation } from '@kontourai/station-contracts/system-status';
 import { useState } from 'react';
-import { useBackgroundStatusReconciliation } from '../../hooks/useBackgroundStatusReconciliation';
+import { useLookAfterLeaving } from '../../hooks/useBackgroundStatusReconciliation';
 import { copyToClipboard } from '../../lib/clipboard';
 import { openExternalLink } from '../../platform/openExternalLink';
 import { Button } from '../Button';
@@ -41,17 +41,10 @@ export function EngineInstallHint({
   const [copied, setCopied] = useState(false);
   const [copyFailed, setCopyFailed] = useState(false);
   const command = recipe?.command;
-  useBackgroundStatusReconciliation({
-    active: Boolean(onCheckAgain && !checking),
+  const leave = useLookAfterLeaving({
+    look: () => onCheckAgain?.(),
+    busy: checking,
     resetKey: name,
-    initialDelayMs: null,
-    recheckOnFocus: true,
-    recheckOnVisible: true,
-    recheckOnOnline: false,
-    eventDebounceMs: 1_500,
-    check: () => {
-      onCheckAgain?.();
-    },
   });
   return (
     <fieldset
@@ -75,6 +68,7 @@ export function EngineInstallHint({
               className={copyFailed ? 'copy-affordance--failed' : undefined}
               aria-label={`Copy the ${name} install command`}
               onClick={() => {
+                leave();
                 void copyToClipboard(command).then((ok) => {
                   setCopied(ok);
                   setCopyFailed(!ok);
@@ -101,6 +95,7 @@ export function EngineInstallHint({
             rel="noopener noreferrer"
             onClick={(event) => {
               event.preventDefault();
+              leave();
               void openExternalLink(recipe.docsUrl as string);
             }}
           >

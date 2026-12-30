@@ -16,6 +16,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, expect, test, vi } from 'vitest';
 import type { ChatMessage } from '../../../types';
+import { MarkdownLinkContext } from '../../chat/MarkdownLinkContext';
 import { ChatDetailsWork } from '../ChatDetailsWork';
 
 const authority = vi.hoisted(() => ({
@@ -164,6 +165,7 @@ function mount(rows = outcomeRows, answers: readonly ChatMessage[] = []) {
           item: earlierOutput.output,
           kind: 'text',
           text: 'Original report',
+          folderFile: 'same',
         },
       });
     const session = url.pathname.split('/').at(-2);
@@ -192,17 +194,29 @@ function mount(rows = outcomeRows, answers: readonly ChatMessage[] = []) {
     { id: 'm1', role: 'user', content: 'Continue', sessionId },
     ...answers,
   ] as unknown as ChatMessage[];
+  const openPathInMain = vi.fn();
   render(
     <QueryClientProvider client={client}>
-      <ChatDetailsWork
-        sessionId={sessionId}
-        messages={messages}
-        hostInventory
-        conversationCanMutate
-      />
+      <MarkdownLinkContext.Provider
+        value={{
+          threadId: sessionId,
+          conversationId: earlier,
+          projectId: 'project-1',
+          projectSlug: 'project-1',
+          dockProjectSlug: 'project-1',
+          openPathInMain,
+        }}
+      >
+        <ChatDetailsWork
+          sessionId={sessionId}
+          messages={messages}
+          hostInventory
+          conversationCanMutate
+        />
+      </MarkdownLinkContext.Provider>
     </QueryClientProvider>,
   );
-  return { reads };
+  return { reads, openPathInMain };
 }
 
 test('each tool-call outcome opens only its own calls', async () => {
@@ -230,7 +244,7 @@ test('Files sent and Plans list only their own rows', async () => {
 });
 
 test('Before handoff reads on demand and inspects an unlabelled file in its original session', async () => {
-  const { reads } = mount();
+  const { reads, openPathInMain } = mount();
   const toggle = await screen.findByRole('button', {
     name: 'Before handoff 1',
   });
@@ -242,9 +256,10 @@ test('Before handoff reads on demand and inspects an unlabelled file in its orig
   fireEvent.click(
     outputs.getByRole('button', { name: 'Actions for reports/earlier.txt' }),
   );
-  fireEvent.click(screen.getByRole('menuitem', { name: 'Inspect output' }));
-  const dialog = await screen.findByRole('dialog', { name: 'Session output' });
+  fireEvent.click(screen.getByRole('menuitem', { name: 'Open' }));
+  const dialog = await screen.findByRole('dialog', { name: 'earlier.txt' });
   expect(await within(dialog).findByText('Original report')).toBeTruthy();
+  expect(openPathInMain).not.toHaveBeenCalled();
   expect(reads.filter((path) => path.endsWith('/inspect'))).toEqual([
     `/api/orchestration/sessions/${earlier}/outputs/earlier-event/inspect`,
   ]);

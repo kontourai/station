@@ -455,7 +455,8 @@ export function BranchToolbar({
         : behind > 0
           ? `The remote is ${commits(behind)} ahead. Pull in a terminal, then push again.`
           : errorMessage(push.error),
-    onDismiss: () => push.reset(),
+    // In its own row it covers nothing; over the next one it can be put away.
+    onDismiss: showPushRow ? undefined : () => push.reset(),
   };
 
   const hasActions = !!repoRoot;
@@ -470,6 +471,7 @@ export function BranchToolbar({
       { setUpstream: true },
       {
         onSuccess: () => {
+          if (checkout.error) checkout.reset();
           // The row that asked for it leaves with the last commit.
           focusChipWhenRowLeaves.current = true;
           setCommitted({
@@ -889,7 +891,9 @@ export function BranchToolbar({
 
       {showPushRow && (
         <div className="branch-toolbar__unpushed">
-          <span>{`${commits(unpushed)} not pushed`}</span>
+          <AttachedNotice notice={notPushed}>
+            {`${commits(unpushed)} not pushed`}
+          </AttachedNotice>
           <Button
             variant="primary"
             size="sm"
@@ -899,11 +903,6 @@ export function BranchToolbar({
           >
             Push
           </Button>
-          <AttachedNotice
-            place="over"
-            className="branch-toolbar__refused"
-            notice={notPushed}
-          />
         </div>
       )}
 

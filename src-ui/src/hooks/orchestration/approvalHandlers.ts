@@ -6,7 +6,7 @@ import {
   decisionOptionResponse,
   inputRequestFormRecord,
   inputRequestFromRequestEvent,
-  inputRequestOutcome,
+  inputRequestSettlement,
   inputRequestSummary,
   inputRequestUrlFromRequestEvent,
   isCardAnsweredRequestEvent,
@@ -613,7 +613,7 @@ export function handleRequestResolvedEvent(
   if (!chat) return;
   settleInputRequestRecordPart(
     event,
-    (kind) => inputRequestOutcome(kind, event.status),
+    (kind) => inputRequestSettlement(kind, event),
     station,
   );
 

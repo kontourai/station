@@ -6,6 +6,7 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from '@testing-library/react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 
@@ -13,9 +14,12 @@ const state = vi.hoisted(() => ({
   // Named so a missing review load fails on a readable assertion.
   refetch: vi.fn().mockName('recovery review loader'),
   recover: vi.fn(),
+  confirm: vi.fn(),
+  confirmError: null as Error | null,
   approve: vi.fn(),
   hostApproval: vi.fn().mockName('trusted host approval'),
   invalidate: vi.fn(),
+  rows: vi.fn(),
   data: undefined as any,
 }));
 vi.mock('@kontourai/station-sdk', () => ({
@@ -24,13 +28,25 @@ vi.mock('@kontourai/station-sdk', () => ({
     refetch: state.refetch,
     isFetching: false,
   }),
+  useConfirmInterruptedPluginChangeMutation: () => ({
+    mutate: state.confirm,
+    reset: vi.fn(),
+    isPending: false,
+    error: state.confirmError,
+  }),
   usePluginRecoveryMutation: () => ({
     mutateAsync: state.recover,
     isPending: false,
   }),
 }));
 vi.mock('@tanstack/react-query', () => ({
-  useQueryClient: () => ({ invalidateQueries: state.invalidate }),
+  useQueryClient: () => ({
+    invalidateQueries: state.invalidate,
+    getQueriesData: () => [[['plugins'], state.rows()]],
+  }),
+}));
+vi.mock('../../../hooks/useDevicePresentation', () => ({
+  useDevicePresentation: () => ({ deviceClass: 'host', hostName: 'desk' }),
 }));
 vi.mock('../../../core/PermissionManager', () => ({
   usePermissions: () => ({
@@ -39,10 +55,12 @@ vi.mock('../../../core/PermissionManager', () => ({
   }),
 }));
 
+import { describePermission } from '../../../core/permission-vocabulary';
 import {
   ACTIVATION_POLL_CEILING_MS,
   ACTIVATION_POLL_INTERVAL_MS,
   PluginRecoveryPanel,
+  STATUS_POLL_INTERVAL_MS,
 } from '../PluginRecoveryPanel';
 
 const plugin = {
@@ -57,6 +75,10 @@ const plugin = {
 };
 beforeEach(() => {
   vi.clearAllMocks();
+  state.confirmError = null;
+  state.rows.mockReturnValue([
+    { name: 'fixture', installationReadiness: { state: 'ready' } },
+  ]);
   state.data = {
     recoveryRevision: 'review-1',
     contentDigest: 'digest-1',
@@ -99,6 +121,158 @@ async function reviewLoaded() {
   });
 }
 
+test('a change Station did not finish offers to finish removing or install again, and says nothing is running', async () => {
+  state.recover.mockResolvedValue({
+    success: true,
+    plugin: { name: 'fixture', version: '1.0.0' },
+    permissions: { autoGranted: [], pendingConsent: [], dependencies: [] },
+  });
+  const onRemove = vi.fn();
+  const onOutcome = vi.fn();
+  render(
+    <PluginRecoveryPanel
+      plugin={{
+        ...plugin,
+        installationReadiness: { state: 'unavailable' },
+        changeInterrupted: true,
+      }}
+      onRemove={onRemove}
+      onOutcome={onOutcome}
+    />,
+  );
+  await reviewLoaded();
+  expect(screen.getByText('Didn’t finish')).toBeTruthy();
+  expect(
+    screen.getByText(
+      'Station stopped while removing or updating this plugin, so it is off.',
+    ),
+  ).toBeTruthy();
+  expect(
+    screen.getByText(
+      'Install it again from the code and data Station kept, or finish removing it.',
+    ),
+  ).toBeTruthy();
+  // The two ways out lead, and reading the list again comes last.
+  await screen.findByRole('button', { name: 'Install again' });
+  expect(
+    screen
+      .getAllByRole('button')
+      .map((button) => button.textContent)
+      .slice(-4),
+  ).toEqual(['Install again', 'Finish removing', 'Details']);
+  // The facts are folded, and name a permission by what it allows.
+  expect(screen.queryByText(/^Permissions:/)).toBeNull();
+  expect(
+    screen.queryByRole('region', { name: 'Source verification' }),
+  ).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Details' }));
+  const permissions = screen.getByText(/^Permissions:/).textContent;
+  expect(permissions).toContain(describePermission('agents.invoke'));
+  expect(permissions).not.toContain('agents.invoke');
+  expect(screen.getByText('Dependencies: child')).toBeTruthy();
+  expect(
+    screen.getByRole('region', { name: 'Source verification' }),
+  ).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Finish removing' }));
+  expect(onRemove).toHaveBeenCalledWith('fixture');
+  expect(state.recover).not.toHaveBeenCalled();
+  fireEvent.click(await screen.findByRole('button', { name: 'Install again' }));
+  await waitFor(() =>
+    expect(onOutcome).toHaveBeenCalledWith({
+      type: 'success',
+      text: 'Fixture was installed again and is active.',
+    }),
+  );
+  expect(state.approve.mock.calls[0]!.at(-1)).toEqual({ action: 'reinstall' });
+});
+
+test('a change Station cannot prove was abandoned offers nothing until a person confirms it', async () => {
+  const unconfirmed = {
+    ...plugin,
+    installationReadiness: { state: 'unavailable' as const },
+    changeUnconfirmed: 'change-1',
+    dataFolder: '/data/station',
+  };
+  const view = render(
+    <PluginRecoveryPanel plugin={unconfirmed} onRemove={vi.fn()} />,
+  );
+  expect(
+    screen.getByText(
+      'Station can’t tell whether another Station is still working on this plugin.',
+    ),
+  ).toBeTruthy();
+  for (const name of ['Finish removing', 'Remove plugin', 'Install again'])
+    expect(screen.queryByRole('button', { name })).toBeNull();
+  expect(state.refetch).not.toHaveBeenCalled();
+  fireEvent.click(
+    screen.getByRole('button', { name: 'Confirm no other Station…' }),
+  );
+  // It says which Station is meant, and not being sure decides nothing.
+  const question = within(
+    await screen.findByRole('dialog', {
+      name: 'Is Station open on another computer with this same data folder?',
+    }),
+  );
+  expect(question.getByText('/data/station')).toBeTruthy();
+  fireEvent.click(question.getByRole('button', { name: 'I’m not sure' }));
+  expect(question.getByText(/on a shared drive/)).toBeTruthy();
+  // Opening the question decides nothing.
+  expect(state.confirm).not.toHaveBeenCalled();
+  fireEvent.click(await screen.findByRole('button', { name: 'No, only here' }));
+  expect(state.confirm).toHaveBeenCalledOnce();
+  expect(state.confirm.mock.calls[0]![0]).toEqual({
+    name: 'fixture',
+    change: 'change-1',
+  });
+  // As the real SDK call throws the server's answer.
+  const { confirmInterruptedPluginChange } = await import(
+    '@kontourai/station-sdk/client'
+  );
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(
+      async () =>
+        new Response(
+          JSON.stringify({
+            success: false,
+            error:
+              'Process 4321 is still running and may be working on this plugin. Close that Station, then try again.',
+          }),
+          { status: 409, headers: { 'Content-Type': 'application/json' } },
+        ),
+    ),
+  );
+  state.confirmError = await confirmInterruptedPluginChange(
+    'http://station.test',
+    'fixture',
+    'change-1',
+  ).then(
+    () => null,
+    (error: Error) => error,
+  );
+  vi.unstubAllGlobals();
+  view.rerender(
+    <PluginRecoveryPanel plugin={unconfirmed} onRemove={vi.fn()} />,
+  );
+  expect(await screen.findByText(/Process 4321 is still running/)).toBeTruthy();
+  view.rerender(
+    <PluginRecoveryPanel
+      plugin={{
+        ...unconfirmed,
+        changeUnconfirmed: undefined,
+        changeInterrupted: true,
+      }}
+      onRemove={vi.fn()}
+    />,
+  );
+  expect(
+    await screen.findByRole('button', { name: 'Finish removing' }),
+  ).toBeTruthy();
+  expect(
+    await screen.findByRole('button', { name: 'Install again' }),
+  ).toBeTruthy();
+});
+
 test('a recovery that activates the plugin asks for the trusted approval it still owes, once, and reports where the panel cannot', async () => {
   state.recover.mockResolvedValue({
     success: true,
@@ -130,6 +304,61 @@ test('a recovery that activates the plugin asks for the trusted approval it stil
     type: 'success',
     text: 'Fixture was recovered and is active.',
   });
+});
+
+test('does not call the plugin active while the list says it is not', async () => {
+  state.recover.mockResolvedValue({ success: true });
+  state.rows.mockReturnValue([
+    { name: 'fixture', installationReadiness: { state: 'unavailable' } },
+  ]);
+  const onOutcome = vi.fn();
+  render(
+    <PluginRecoveryPanel
+      plugin={plugin}
+      onRemove={vi.fn()}
+      onOutcome={onOutcome}
+    />,
+  );
+  await reviewLoaded();
+  fireEvent.click(
+    await screen.findByRole('button', { name: 'Recover plugin' }),
+  );
+  await waitFor(() =>
+    expect(onOutcome).toHaveBeenCalledWith({
+      type: 'success',
+      text: 'Fixture was recovered. This page shows when it is active.',
+    }),
+  );
+});
+
+test('says the plugin is active only after the list was read again, and once', async () => {
+  state.recover.mockResolvedValue({ success: true });
+  let refreshed!: () => void;
+  state.invalidate.mockReturnValueOnce(
+    new Promise<void>((resolve) => {
+      refreshed = resolve;
+    }),
+  );
+  const onOutcome = vi.fn();
+  render(
+    <PluginRecoveryPanel
+      plugin={plugin}
+      onRemove={vi.fn()}
+      onOutcome={onOutcome}
+    />,
+  );
+  await reviewLoaded();
+  fireEvent.click(
+    await screen.findByRole('button', { name: 'Recover plugin' }),
+  );
+  await waitFor(() => expect(state.invalidate).toHaveBeenCalledOnce());
+  // The row beside it still reads "Needs recovery".
+  expect(onOutcome).not.toHaveBeenCalled();
+  expect(screen.queryByText(/is active/)).toBeNull();
+
+  await act(async () => refreshed());
+  expect(onOutcome).toHaveBeenCalledOnce();
+  expect(screen.queryByText(/is active/)).toBeNull();
 });
 
 test('a declined trusted approval after recovery says the plugin still needs it', async () => {
@@ -357,7 +586,7 @@ test('a plugin the server is still activating says Activating, loads no recovery
   await reviewLoaded();
 });
 
-test('an activating row is re-read on an interval, stops at the ceiling and then offers a refresh', () => {
+test('an activating row is re-read often, says when it takes longer, and is then re-read seldom', () => {
   vi.useFakeTimers();
   try {
     render(
@@ -367,50 +596,50 @@ test('an activating row is re-read on an interval, stops at the ceiling and then
       />,
     );
     act(() => {
-      vi.advanceTimersByTime(ACTIVATION_POLL_INTERVAL_MS * 2);
-    });
-    expect(state.invalidate).toHaveBeenCalledTimes(2);
-    act(() => {
       vi.advanceTimersByTime(ACTIVATION_POLL_CEILING_MS);
     });
-    const atCeiling = state.invalidate.mock.calls.length;
-    // Reads at 2s, 4s, ... 14s; the 15s ceiling stops the interval.
-    expect(atCeiling).toBe(7);
-    expect(
-      screen.getByText(/still reported as activating\. Refresh status/),
-    ).toBeTruthy();
-    // No more reads, however long the view stays open.
+    // Reads at 2s, 4s, ... 14s.
+    expect(state.invalidate).toHaveBeenCalledTimes(7);
+    expect(screen.getByText(/taking longer than usual/)).toBeTruthy();
     act(() => {
-      vi.advanceTimersByTime(ACTIVATION_POLL_CEILING_MS * 4);
+      vi.advanceTimersByTime(STATUS_POLL_INTERVAL_MS * 3);
     });
-    expect(state.invalidate).toHaveBeenCalledTimes(atCeiling);
+    expect(state.invalidate).toHaveBeenCalledTimes(10);
   } finally {
     vi.useRealTimers();
   }
 });
 
-test('an activating row stops re-reading as soon as a read returns it without the flag', () => {
-  vi.useFakeTimers();
-  try {
-    const view = render(
-      <PluginRecoveryPanel
-        plugin={{ ...plugin, activationInFlight: true }}
-        onRemove={vi.fn()}
-      />,
-    );
-    act(() => {
-      vi.advanceTimersByTime(ACTIVATION_POLL_INTERVAL_MS * 2);
-    });
-    expect(state.invalidate).toHaveBeenCalledTimes(2);
-    view.rerender(<PluginRecoveryPanel plugin={plugin} onRemove={vi.fn()} />);
-    act(() => {
-      vi.advanceTimersByTime(ACTIVATION_POLL_CEILING_MS * 2);
-    });
-    expect(state.invalidate).toHaveBeenCalledTimes(2);
-  } finally {
-    vi.useRealTimers();
-  }
-});
+test.each([
+  ['needs recovery', {}],
+  ['did not finish', { changeInterrupted: true as const }],
+  ['is unconfirmed', { changeUnconfirmed: 'change-1' }],
+])(
+  'a row that %s follows what another window or Station does, with no button for it',
+  (_, over) => {
+    vi.useFakeTimers();
+    try {
+      const view = render(
+        <PluginRecoveryPanel
+          plugin={{ ...plugin, ...over }}
+          onRemove={vi.fn()}
+        />,
+      );
+      expect(screen.queryByRole('button', { name: /refresh/i })).toBeNull();
+      act(() => {
+        vi.advanceTimersByTime(STATUS_POLL_INTERVAL_MS * 2);
+      });
+      expect(state.invalidate).toHaveBeenCalledTimes(2);
+      view.unmount();
+      act(() => {
+        vi.advanceTimersByTime(STATUS_POLL_INTERVAL_MS * 2);
+      });
+      expect(state.invalidate).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  },
+);
 
 test('a row that turns activating after its review loaded drops Recover, and a fresh review loads once the flag clears', async () => {
   const view = render(

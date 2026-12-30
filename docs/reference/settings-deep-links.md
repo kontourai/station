@@ -38,6 +38,9 @@ See [the settings architecture](../design/settings-architecture.md#account-prefe
   explicit `overview` link shows all sections available to the caller.
 - `highlight` is the control id — the row the page scrolls to and highlights.
 
+Without `highlight`, a page opens at its top. The browser's Back and Forward
+return to the place where you left a page.
+
 For example, `/settings?view=appearance&highlight=text-size` focuses the
 current size. The arrow keys change the size on this device.
 

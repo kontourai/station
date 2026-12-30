@@ -39,6 +39,8 @@ export interface ServerLogsResult {
   scanBudgetExhausted: boolean;
   /** Station writes no log now, because others could read the files. */
   notKept?: 'unprotected';
+  /** Windows refused this start record because the journal has another owner. */
+  journalOwnerMismatch?: true;
 }
 
 export interface BootHistoryRecord {

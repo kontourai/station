@@ -300,10 +300,13 @@ Project Settings controls where work starts.
 Home, Project Overview and the chat dock share one start composer (`StartComposer`, driven in
 the dock by `NewChatModal`). The composer has a compact Agent & model
 control beside Start inside the message box. On compact Home, opening the box
-reveals the tools and the location line. When shown, the location line comes
-last. From 320px, the available tools (Attach, voice and More), Agent & model
-and Start normally fit in one row. Start keeps its whole label at the trailing
-edge. Agent & model takes the room the others leave and
+reveals the tools and, when available, the location line at the bottom.
+On a phone, new and ongoing chats share the **+** menu. **Attach files**
+comes first when available, followed by the actions for that box. The
+microphone stays beside **+**. On a computer, Attach, voice and More remain
+separate. From 320px, the available tools, Agent & model and **Start**
+normally fit in one row. Start keeps its whole label at the trailing edge.
+Agent & model takes the room the others leave and
 gives it up in order instead of wrapping. The model shows its short name
 first: a label of the form `provider-or-route/model` reads as its model
 ("zai-coding-plan/GLM-5.4" is **GLM-5.4**), and the route stays in the
@@ -328,15 +331,13 @@ marks, the Full access warning and the changed dot stay in every step. A new
 chat leads with its Agent's name. A custom Agent keeps its initials and colour
 as its mark. The model follows in quieter text on the same line.
 As the space narrows, the effort drops out first, then the model. If the
-Agent’s whole name no longer fits, its mark and the caret remain. Open the button to see the full selection and effort. A start with
-no Agent chosen, and a reply, show the mark and the model as above. An engine's
-"(recommended)" stays in the picker and the accessible name. The control measures the room it is left
-(a container query on its own slot, not the viewport), so a narrow dock
-behaves as a phone does: with three tools the
-name shows from about 390px and the marks alone below that. Its accessible
-name and hover title always carry the whole label. A phone shows no hover
-title; opening the control shows the whole label. On a touch screen the row's
-gaps shrink to give the name their room, and every icon keeps its 44px target.
+Agent’s whole name no longer fits, its mark and the caret remain. A separate
+engine mark stays beside the Agent when the two differ. With no Agent, the
+person icon opens **Run settings**. **Choose agent** and **Choose a model** give way
+to the marks when space is tight. If Start needs that choice, the prompt then
+appears above the row. Both the accessible name and hover title
+keep the full label. Open the button to see the whole selection and effort.
+Each control keeps a 44px touch target.
 With no workspace choice, the location line is the Station and the folder's
 help button (No project's **i**), always on one line. A box with nothing to say
 there, as on a project, has no such line; a notice then lies over its bottom
@@ -1461,9 +1462,10 @@ inbox overflow offers Refresh, which reconnects the same stream and re-reads the
 session list and conversation inventory; a failed read shows a direct retry
 beside the rows already held, only when trying again can help (a refusal such
 as a denied or missing authority offers none, and the overflow's Refresh and the
-phone's pull to refresh follow the same rule). While the device is offline the
-list says **Offline** instead of a failure, with **from {time}** only when rows
-are held.
+phone's pull to refresh follow the same rule). When Station stops answering,
+the Station button says **Offline**. If the list has saved rows, its first
+heading shows **As of {time}** without a refresh action. The list asks again
+when Station answers.
 
 A conversation's pane offers only what this caller can do there, as the
 server's open read for that conversation reports it. When it says this caller
@@ -1759,10 +1761,17 @@ These controls are owned by [ChatInputArea](../../src-ui/src/components/chat/Cha
 While a turn or its background work is running, its status leads the composer.
 Expand the activity pill to see armed check-backs and their Cancel controls.
 Reported running subagents show their engine's mark in the pill, one per
-engine, beside the count. In the dock the pill opens the chat's Agents list
-(the Agents pane or its phone sheet, described in the chat-scoped
-Agents amendment in placement.md). Each subagent opens in the same dock.
-The list shows its model and elapsed time when reported. A host with no Agents list keeps the pill's own activity
+engine, beside the count. In the dock the pill opens the chat’s [Agents list](placement.md)
+in the pane or phone sheet. Each subagent opens in the same dock.
+With multiple rows, you can fold **Active** and **Finished** separately.
+Running agents show elapsed time and finished agents show how long ago
+they ended when those times are available. Hold, right-click or hover
+over a row to see the reported times.
+
+The list shows each child’s own model when available. For a
+delegated chat, the reported model takes precedence. If only the requested
+model is known, the list labels it **Configured**. A child never inherits
+the parent’s model label. A host with no Agents list keeps the pill's own activity
 details, centered above the status pill. A writable child uses the regular message editor, Send arrow,
 Return-key preference and run identity control. Sending addresses the current
 child turn. A child that advertises image steering shows the usual paperclip for images and screenshots. The text-only child composer omits it. The child’s reported model is available in Agent & model.
@@ -2296,8 +2305,13 @@ If the answer is lost, it retains the original key for delivery inspection.
 This browser's durable outbox for
 the chat (a send that failed or got no answer, and copies queued in another
 window or one that closed) leads the same list, not a second list, and its rows
-keep their own Send now, Retry, Check and Discard actions. Order numbers follow the
-order Station sends its eligible held entries, 1 at the bottom. Legacy
+offer actions based on delivery state. **Check if it arrived** asks about an
+uncertain send. **Send now** retries a message Station never received. After
+a definitive refusal, **Send again** can send the same text and files with
+a fresh key. Editing that refusal saves a new draft for **Send now**.
+An ambiguous provider requires [provider recovery](offline-outbound-queue.md).
+Order numbers follow the order Station sends its eligible held entries, 1 at
+the bottom. Legacy
 review records do not authorize a send. Outbox rows carry no
 number: reconnect may hand one to Station while the turn is busy, and the
 relative delivery order is not known ahead. Needs review marks a row only the person can settle: a send that failed
@@ -2398,9 +2412,9 @@ simple per-device preference rather than claiming to detect an attached keyboard
 
 ### 3.2 Attachments
 
-- A new chat or New Task's start composer accepts file drops, clipboard images
-  and its paperclip picker, shows image thumbnails with removal controls, and
-  dictates through its mic, like a reply. Folder drops show a file-selection
+- To attach a file in a new chat or New Task, choose **+** then **Attach files**
+  on a phone or the paperclip on a computer. Both accept dropped files and
+  pasted images, show thumbnails with removal controls and offer dictation. Folder drops show a file-selection
   error; ordinary text paste keeps its normal behavior. It cannot know what the new chat's
   engine accepts, so Start hands the files to the chat it opens, which runs
   them through its own intake and staging before its first send. While they
@@ -2462,9 +2476,9 @@ simple per-device preference rather than claiming to detect an attached keyboard
 - The chip strip above the draft is the one place attachments are reviewed.
   An image thumbnail (reply, room and start composers) is a **Preview**
   button that opens the same previewer as an image in a sent message, with
-  prev/next across the draft's images. The paperclip always opens the file
-  picker and adds to what is attached; there is no separate attachments
-  panel and no bulk clear, since each chip has its own **Remove**.
+  prev/next across the draft's images. The paperclip and **Attach files**
+  open the file picker and add to what is attached. Each chip has its own
+  **Remove**.
 - An upload in progress is not an error. Its chip reads **Uploading N%**
   with a progress bar (or **Waiting to upload**) and **Stop**, and Send stays
   enabled. Sending (button or Return) while a file is still uploading holds

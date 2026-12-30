@@ -6,6 +6,7 @@ import {
   fireEvent,
   render,
   screen,
+  waitFor,
 } from '@testing-library/react';
 import { type ComponentType, useEffect, useRef } from 'react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
@@ -168,6 +169,31 @@ describe('recoverLazyBoundaries', () => {
     load.mockClear();
     await recover();
     expect(load).not.toHaveBeenCalled();
+  });
+
+  test('a quiet part retries a missing file but asks for help if rendering fails', async () => {
+    let broken = true;
+    const checks = chunk('checks', () => {
+      if (broken) throw new Error('broken check');
+      return <p>Checks ready</p>;
+    });
+    render(<LazyBoundary quiet load={checks.load} componentProps={{}} />);
+    await waitFor(() => expect(failedLazyBoundaries.size).toBe(1));
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(offered()).toEqual([]);
+
+    checks.state.up = true;
+    await recover();
+    const retry = await screen.findByRole('button', { name: 'Retry' });
+    expect(screen.getByRole('button', { name: 'Reload Station' })).toBeTruthy();
+
+    broken = false;
+    checks.load.mockClear();
+    await recover();
+    expect(checks.load).not.toHaveBeenCalled();
+    fireEvent.click(retry);
+    expect(await screen.findByText('Checks ready')).toBeTruthy();
+    expect(screen.queryByRole('alert')).toBeNull();
   });
 
   test('skips a part that closed while it was loading', async () => {

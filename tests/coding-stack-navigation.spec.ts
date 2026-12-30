@@ -1,11 +1,20 @@
 import { agentId } from '@kontourai/station-contracts/agent-identity';
 import {
+  parseSessionInventoryProjection,
+  SESSION_INVENTORY_CURRENT_GROUP_IDS,
+  SESSION_INVENTORY_VERSION,
+} from '@kontourai/station-contracts/session-inventory';
+import {
   WORKSPACE_CODING_DIFF_PANE_DESCRIPTOR_ID,
   WORKSPACE_CODING_FILE_BROWSER_PANE_DESCRIPTOR_ID,
   WORKSPACE_CODING_TERMINAL_PANE_DESCRIPTOR_ID,
 } from '@kontourai/station-contracts/workspace-coding-panels';
 import { expect, type Page } from '@playwright/test';
 import { buildLongSessionTurns } from './fixtures/long-session';
+import {
+  desktopChatDetailsTrigger,
+  phoneChatDetailsControls,
+} from './helpers/chat-inventory';
 import {
   codingNavigation,
   codingRailMode,
@@ -1278,6 +1287,134 @@ test.describe('Coding stack — wide (1440px): links and reloads', () => {
     await expectPreviewBesideChat();
     await expect(sidePanel(page)).toBeHidden();
   });
+
+  for (const width of [1440, 390])
+    test(`a delivered file opens where it can be seen, and its kept version in a window, at ${width}px`, async ({
+      page,
+    }) => {
+      const phone = width === 390;
+      await page.setViewportSize({ width, height: phone ? 844 : 900 });
+      await seedWithTranscriptLink(page);
+      const item = {
+        ref: { sessionId: 'session-1', eventId: 'delivered' },
+        turnId: 'turn-1',
+        toolCallId: 'call-1',
+        declaredAt: '2026-12-28T09:40:00.000Z',
+        descriptor: {
+          kind: 'workspace-file',
+          relativePath: 'src/app.ts',
+          digest: 'a'.repeat(64),
+          length: 25,
+        },
+      };
+      const owner = { owner: 'station.session-outputs', id: 'v1' };
+      const projection = parseSessionInventoryProjection({
+        version: SESSION_INVENTORY_VERSION,
+        scope: { kind: 'whole-session', sessionId: item.ref.sessionId },
+        groups: SESSION_INVENTORY_CURRENT_GROUP_IDS.map((id) => {
+          const items =
+            id === 'outputs'
+              ? [
+                  {
+                    kind: 'station-session-output',
+                    key: 'output:delivered',
+                    owner,
+                    relations: ['produced-by'],
+                    output: item,
+                  },
+                ]
+              : [];
+          return {
+            id,
+            owner,
+            state: items.length ? 'available' : 'empty',
+            count: { kind: 'exact', value: items.length },
+            items,
+            gaps: [],
+          };
+        }),
+      });
+      expect(projection).not.toBeNull();
+      await page.route(
+        '**/api/orchestration/sessions/session-1/inventory?**',
+        (route) => {
+          const query = new URL(route.request().url()).searchParams;
+          if (route.request().method() !== 'GET')
+            return rejectUnexpectedFixtureRequest(route);
+          // Opening the menu also checks whether an exact answer is available to keep.
+          if (
+            query.get('scope') === 'current-answer' &&
+            query.get('turnId') === item.turnId
+          )
+            return route.fulfill({ status: 404, json: { success: false } });
+          if (query.get('scope') !== 'whole-session')
+            return rejectUnexpectedFixtureRequest(route);
+          return route.fulfill({ json: { success: true, data: projection } });
+        },
+      );
+      let folderFile = 'same';
+      await page.route('**/session-1/outputs/delivered/inspect', (route) =>
+        route.fulfill({
+          json: {
+            success: true,
+            data: {
+              version: 'session-outputs/v1',
+              item,
+              kind: 'text',
+              text: 'export const app = true;\n',
+              folderFile,
+              keptRef: `sha256-${'a'.repeat(64)}`,
+            },
+          },
+        }),
+      );
+      await page.goto('/?dock=open&chat=conv-1');
+      const details = page.getByRole('dialog', {
+        name: 'Details',
+        exact: true,
+      });
+      const openDeliveredFile = async () => {
+        if (phone) {
+          const { chatActions, detailsRow } = phoneChatDetailsControls(page);
+          await chatActions.click({ timeout: 20_000 });
+          await detailsRow.click();
+        } else await desktopChatDetailsTrigger(page).click();
+        const work = details.getByRole('button', { name: 'Work', exact: true });
+        if ((await work.getAttribute('aria-expanded')) === 'false')
+          await work.click();
+        await details
+          .getByRole('button', { name: 'Actions for src/app.ts', exact: true })
+          .click();
+        await page.getByRole('menuitem', { name: 'Open', exact: true }).click();
+      };
+
+      await openDeliveredFile();
+      const source = page.getByRole('region', {
+        name: 'src/app.ts source',
+        exact: true,
+      });
+      await expect(source).toContainText('export const app = true;');
+      // It was opened from a list that covers the chat: that one is gone.
+      await expect(page.getByRole('dialog')).toHaveCount(0);
+      await source.click({ trial: true });
+
+      if (phone) await page.goBack();
+      else
+        await page.getByRole('button', { name: 'Hide File preview' }).click();
+      await expect(source).toBeHidden();
+
+      folderFile = 'gone';
+      await openDeliveredFile();
+      const kept = page.getByRole('dialog', { name: 'app.ts', exact: true });
+      await expect(kept).toContainText('This is the copy kept with the chat.');
+      await expect(kept).toContainText('export const app = true;');
+      await expect(
+        kept.getByRole('button', { name: 'Download' }),
+      ).toBeVisible();
+      await kept.getByRole('button', { name: 'Close app.ts' }).click();
+      await expect(details).toBeVisible();
+      await expect(source).toBeHidden();
+    });
 
   test('a fold the layout made comes back after a reload once the tool closes, and after leaving and returning', async ({
     page,

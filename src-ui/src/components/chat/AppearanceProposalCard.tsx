@@ -17,7 +17,7 @@ import { describeStationFailure } from '../../utils/stationFailure';
 import { ActionRow } from '../ActionRow';
 import { Button } from '../Button';
 import { useOptionalConversationConnection } from '../conversation/ConversationConnectionContext';
-import { ErrorState, SkeletonBlock } from '../state';
+import { AttachedNotice, SkeletonBlock } from '../state';
 import './AppearanceProposalCard.css';
 import { ProposalCard } from './ProposalCard';
 
@@ -159,7 +159,26 @@ export function AppearanceProposalCard({
         />
       }
     >
-      <p>Appearance proposed by your agent</p>
+      <AttachedNotice
+        notice={
+          error || query.isError
+            ? {
+                tone: 'warning',
+                text: 'Appearance not updated.',
+                detail: error,
+                action: {
+                  label: 'Retry',
+                  onClick: () => {
+                    setError(undefined);
+                    void query.refetch();
+                  },
+                },
+              }
+            : null
+        }
+      >
+        <p>Appearance proposed by your agent</p>
+      </AttachedNotice>
       <div className="appearance-proposal__visual">
         {shown?.visual?.background && (
           <img
@@ -203,23 +222,6 @@ export function AppearanceProposalCard({
       ) : null}
       {query.isPending && (
         <SkeletonBlock label="Checking appearance proposal" count={1} />
-      )}
-      {(error || query.isError) && (
-        <ErrorState
-          variant="compact"
-          title="Appearance proposal could not be updated"
-          description={error}
-          action={
-            <Button
-              onClick={() => {
-                setError(undefined);
-                void query.refetch();
-              }}
-            >
-              Retry
-            </Button>
-          }
-        />
       )}
     </ProposalCard>
   );

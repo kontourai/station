@@ -267,6 +267,22 @@ describe('config-loader-app', () => {
     expect(config.defaultModel).toBe(DEFAULT_MODEL);
   });
 
+  it('completes a file that holds only one setting, and keeps it', async () => {
+    const path = join(tempDir, 'config', 'app.json');
+    mkdirSync(join(tempDir, 'config'), { recursive: true });
+    writeFileSync(path, JSON.stringify({ stationName: 'Studio' }), 'utf-8');
+
+    const config = await loadAppConfigFile(tempDir);
+
+    expect(config).toMatchObject({
+      stationName: 'Studio',
+      defaultModel: DEFAULT_MODEL,
+      systemPrompt: '',
+    });
+    expect(config.firstRun).toBeUndefined();
+    expect(JSON.parse(readFileSync(path, 'utf-8'))).toEqual(config);
+  });
+
   it('refuses a forged app-config mutation authority', async () => {
     const config = await loadAppConfigFile(tempDir);
 

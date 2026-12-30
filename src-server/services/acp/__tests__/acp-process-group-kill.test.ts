@@ -1,7 +1,16 @@
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterAll, describe, expect, test, vi } from 'vitest';
+import {
+  afterAll,
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  test,
+  vi,
+} from 'vitest';
+import * as processes from '../../infra/process-utils.js';
 import { ACPProcess } from '../acp-process.js';
 
 /**
@@ -56,6 +65,116 @@ describe('ACPProcess.forceGroupKill reports what it did (#3422)', () => {
       warnings.some((entry) => /no pid recorded/i.test(entry.message)),
     ).toBe(true);
   });
+
+  const platform = Object.getOwnPropertyDescriptor(process, 'platform')!;
+  // Simulate POSIX kill(2) outcomes on every host. Windows cases below
+  // override the platform and never send a real signal.
+  beforeEach(() => {
+    Object.defineProperty(process, 'platform', { value: 'linux' });
+  });
+  afterEach(() => {
+    Object.defineProperty(process, 'platform', platform);
+    vi.restoreAllMocks();
+  });
+
+  test.each(['unreadable', 'reused', 'missing birth', 'owned'])(
+    'Windows stop checks the engine birth before signalling (%s)',
+    async (scenario) => {
+      Object.defineProperty(process, 'platform', { value: 'win32' });
+      const { logger } = loggerSpy();
+      const release = vi.fn();
+      const pid = 424245;
+      const birth = '2026-10-31T10:00:00.1234560Z';
+      const createdUs = processes.windowsBirthMicroseconds(birth)!;
+      const table = [
+        {
+          pid,
+          ppid: 1,
+          createdUs: scenario === 'reused' ? createdUs + 1n : createdUs,
+        },
+        { pid: pid + 1, ppid: pid, createdUs: createdUs - 1n },
+        { pid: pid + 2, ppid: pid, createdUs: createdUs + 1n },
+      ];
+      vi.spyOn(processes, 'listWindowsProcesses').mockResolvedValue(
+        scenario === 'unreadable' ? null : table,
+      );
+      const stop = vi
+        .spyOn(processes, 'killWindowsProcesses')
+        .mockResolvedValue(undefined);
+      const signal = vi.spyOn(process, 'kill').mockImplementation(() => {
+        if (stop.mock.calls.length)
+          throw Object.assign(new Error('gone'), { code: 'ESRCH' });
+        return true;
+      });
+      const acp = new ACPProcess({
+        command: 'node',
+        cwd,
+        logger,
+        createClient: () => ({}) as never,
+        probeIdentity: async () =>
+          stop.mock.calls.length ? { state: 'dead' } : { state: 'unavailable' },
+      });
+      Object.assign(acp, {
+        spawnedPid: pid,
+        spawnedBirth: scenario === 'missing birth' ? null : birth,
+        releaseOwnedChild: release,
+      });
+      await acp.forceGroupKill();
+      expect(signal).not.toHaveBeenCalledWith(-pid, 'SIGKILL');
+      if (scenario === 'owned') {
+        expect(stop).toHaveBeenCalledWith([pid, pid + 2], table, false);
+        expect(release).toHaveBeenCalledOnce();
+      } else {
+        expect(stop).not.toHaveBeenCalled();
+        expect(release).not.toHaveBeenCalled();
+      }
+    },
+  );
+
+  test.each(['exited', 'reused', 'unavailable'])(
+    'Windows destroy checks again when the engine leaves the table (%s)',
+    async (scenario) => {
+      Object.defineProperty(process, 'platform', { value: 'win32' });
+      const pid = 424245;
+      const release = vi.fn();
+      vi.spyOn(process, 'kill').mockReturnValue(true);
+      const census = vi
+        .spyOn(processes, 'listWindowsProcesses')
+        .mockResolvedValue([]);
+      const stop = vi
+        .spyOn(processes, 'killWindowsProcesses')
+        .mockResolvedValue(undefined);
+      const acp = new ACPProcess({
+        command: 'node',
+        cwd,
+        logger: loggerSpy().logger,
+        createClient: () => ({}) as never,
+        probeIdentity: async () => {
+          if (scenario === 'exited') return { state: 'dead' };
+          if (scenario === 'unavailable') return { state: 'unavailable' };
+          return {
+            state: 'exact',
+            identity: { pid, start: '2026-10-31T10:00:00.1234570Z' },
+          };
+        },
+      });
+      Object.assign(acp, {
+        proc: { pid },
+        spawnedPid: pid,
+        spawnedBirth: '2026-10-31T10:00:00.1234560Z',
+        releaseOwnedChild: release,
+      });
+      if (scenario === 'unavailable') {
+        await expect(acp.destroy()).rejects.toThrow('did not confirm exit');
+        expect(release).not.toHaveBeenCalled();
+      } else {
+        await expect(acp.destroy()).resolves.toBeUndefined();
+        expect(release).toHaveBeenCalledOnce();
+      }
+      expect(census).toHaveBeenCalledOnce();
+      expect(stop).not.toHaveBeenCalled();
+    },
+  );
 
   test('a kill failure the code cannot read as "already gone" is reported', async () => {
     const { warnings, logger } = loggerSpy();

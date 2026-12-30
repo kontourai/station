@@ -1,7 +1,7 @@
 /**
- * The new-chat composer's bar is one row at every width: attach, voice and
- * More at the leading edge, then Agent & model against Start at the trailing
- * edge. Agent & model gives its width up instead of taking a second row. A
+ * The new-chat composer keeps tools on the left (+ and voice on a phone,
+ * Attach, voice and More otherwise), then Agent & model beside Start.
+ * Agent & model gives up its width to keep one row. A
  * `route/model` label reads as its model. Drop the effort, then the model,
  * then the Agent name if it cannot fit in full. The marks, caret and the
  * control's accessible name and tooltip stay available.
@@ -271,9 +271,9 @@ test('the start picker shows only whole names on one line and keeps the full sel
           expect(bar.title).toBe(bar.name);
           expect(bar.overlap).toBe(false);
           const at = `${name}, ${width}px: ${JSON.stringify(bar)}`;
-          // With three tools the narrowest bars keep the mark and caret.
-          expect(bar.agent.shown, at).toBe(width >= 390);
-          if (width < 390) {
+          // With Attach and More under +, the Agent fits from 360px.
+          expect(bar.agent.shown, at).toBe(width >= 360);
+          if (width < 360) {
             expect(bar.marks.width, at).toBe(24);
             expect(bar.caret.width, at).toBe(14);
             expect(bar.model.shown, at).toBe(false);
@@ -312,7 +312,7 @@ test('the start picker shows only whole names on one line and keeps the full sel
           width: el.clientWidth,
           content: el.scrollWidth,
         }));
-        if (width >= 390)
+        if (width >= 360)
           expect(size.width).toBeGreaterThanOrEqual(size.content);
         else expect(size.width).toBe(0);
       }

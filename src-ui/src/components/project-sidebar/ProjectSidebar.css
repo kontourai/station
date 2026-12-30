@@ -185,8 +185,6 @@
   padding: 0;
   font-size: var(--k-text-sm);
   font-weight: 500;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
   /* --text-tertiary for the same measured reason as the chips (#2150). */
   color: var(--text-tertiary);
 }
@@ -203,6 +201,16 @@
   display: flex;
   margin: var(--k-space-2) 0 0;
   padding: var(--k-space-2) 0 0;
+}
+
+/* The name alone: the age beside it is a sentence. */
+.sidebar__section-label > :is(.sidebar__section-label-text, h2) {
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.sidebar__section-label-text {
+  flex: none;
 }
 
 .sidebar--collapsed .sidebar__section-label-text {

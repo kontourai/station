@@ -557,10 +557,9 @@ Both extensions, the native plugin, signing and IPA audits follow that single
 resolved answer. Missing profiles fail an enabled build; they never silently
 disable push. This is build configuration, not provider or device-delivery proof.
 
-This uses the existing iOS 18+ registration path, which currently requires
-Live Activities to be supported and enabled before registering even for alerts
-(`src-ui/src/platform/native/agentActivity.ts`). Enabling Stable does not add
-push to iOS 16/17 or an alert-only opt-in with Live Activities disabled.
+The lock-screen card needs iOS 18 with Live Activities on. Alerts do not: an
+iPhone where the card cannot show registers for alerts alone
+(`src-ui/src/platform/native/agentActivity.ts`).
 
 The exclusion originated in [#2664](https://github.com/kontourai/station/pull/2664)
 (commit `923c4a4d7f0`, #2513): its delivery scope was Beta/Nightly, with

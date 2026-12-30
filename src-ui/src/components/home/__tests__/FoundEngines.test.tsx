@@ -672,7 +672,7 @@ describe('Home — what Station found', () => {
     expect(sdk.add).not.toHaveBeenCalled();
   });
 
-  test('an engine installed from here is added by itself, once', async () => {
+  test('install adds once and opens sign-in when the first check answers', async () => {
     sdk.connections = [];
     sdk.detected = [CODEX_DETECTED_UNREGISTERED];
     const view = await renderChoices(<Harness installedHere="codex" />);
@@ -681,6 +681,29 @@ describe('Home — what Station found', () => {
       expect.anything(),
     );
     view.rerender(<Harness installedHere="codex" />);
+    expect(sdk.addNative).toHaveBeenCalledOnce();
+
+    act(() => {
+      sdk.addNative.mock.calls[0][1].onSuccess();
+    });
+    sdk.connections = [
+      engine({
+        id: 'codex',
+        name: 'Codex',
+        status: 'degraded',
+        readiness: 'checking',
+        setup: { state: 'configured', detected: false, configured: true },
+      }),
+    ];
+    view.rerender(<Harness installedHere="codex" />);
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.queryByTestId('account-sign-in-sheet')).toBeNull();
+
+    sdk.connections = [CODEX_SIGNED_OUT];
+    view.rerender(<Harness installedHere="codex" />);
+    expect(
+      (await screen.findByTestId('account-sign-in-sheet')).textContent,
+    ).toContain('Account sheet for codex (codex login)');
     expect(sdk.addNative).toHaveBeenCalledOnce();
   });
 

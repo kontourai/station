@@ -200,7 +200,10 @@ export type ChatContentPart = {
     | 'auto-approved'
     | 'user-approved'
     | 'user-denied'
-    | 'policy-denied';
+    | 'policy-denied'
+    | 'expired';
+  /** See `MessagePart.approvalDecidedBy`. */
+  approvalDecidedBy?: string;
   activityAt?: string;
   /** See `MessagePart.startedAt`. */
   startedAt?: string;
@@ -501,6 +504,7 @@ export type ChatUIState = {
     createdAt: number;
     status: 'pending' | 'invoking' | 'accepted' | 'failed' | 'may-have-started';
     lastError?: string;
+    refusalCode?: import('@kontourai/station-contracts/model-provider-ambiguous').RelayPreEffectRefusalCode;
     /** Preserved by the durable queue projection for pre-send merge undo. */
     mergedTurns?: Array<{ content: string }>;
     /** Station's newest delivery-lookup answer for this row's key. */

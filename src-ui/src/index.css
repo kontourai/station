@@ -1556,7 +1556,13 @@ button:hover:where(:not(:disabled, .is-unavailable)) {
 
 /* Keep Home's extra line for a first suggestion until the start box arrives. */
 .home-route-skeleton__start[data-new]::before {
-  margin-block-end: clamp(0px, (44rem - 100cqi) * 1000, 36px);
+  margin-block-end: clamp(
+    0px,
+    (64rem - 100cqi) *
+    1000,
+    44px +
+    var(--k-space-1)
+  );
 }
 
 .home-route-skeleton__composer {
@@ -7324,9 +7330,8 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
     padding-inline: var(--safe-left, 0px) var(--safe-right, 0px);
   }
 
-  /* Update and offline notices (OfflineReadingBoundary.css) take rows above
-     the app, so the viewport minus the app's height is their room, wrapped or
-     not. Older engines position fixed children from a size container; the
+  /* The update notice (OfflineReadingBoundary.css) takes a row above the app,
+     so the viewport minus the app's height is its room, wrapped or not. Older engines position fixed children from a size container; the
      bottom edge is the one it shares with the viewport, so the dock hangs
      from it. */
   #root:has(.offline-reading-launcher)
@@ -7478,8 +7483,8 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
     z-index: var(--layer-dock);
   }
 
-  /* Half and Full both cover the toolbar here and start under the notices. A
-     keyboard takes the notices' room first, so the composer keeps the whole
+  /* Half and Full both cover the toolbar here and start under the notice. A
+     keyboard takes the notice's room first, so the composer keeps the whole
      visible height. */
   #root:has(.offline-reading-launcher)
     .app__main:has(> .chat-dock--bottom:not(.is-collapsed)) {

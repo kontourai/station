@@ -1,6 +1,6 @@
 /* The start composer (Home, inline, and the dock's draft). No viewport
-   query: the bar is one row, [attach mic ⋯] then [Agent & model, Start], and
-   Agent & model gives its width up to keep it one (see the run unit below).
+   query here. Tools (+ and mic on phones) share a row with Agent & model
+   and Start. Names give way to marks before the controls wrap.
    Every target is 44px. */
 .start-composer {
   display: flex;
@@ -394,6 +394,13 @@
 .start-composer__box > .start-composer__start-reason {
   align-self: flex-end;
 }
+/* The field explains a required choice only when the picker has had to
+   hide the prompt. Both follow the same measurement, even after a font swap. */
+.start-composer__start-reason[data-choice]:not(
+  :has(~ .start-composer__bar .composer-run-control__label > [hidden])
+) {
+  display: none;
+}
 /* Keep the model wait on one line, including its reduced-motion label. */
 .start-composer__start-reason.skeleton-block {
   flex-direction: row;
@@ -491,37 +498,6 @@
 .start-menu__search {
   margin: var(--k-space-2) var(--start-menu-inset);
   min-height: 44px;
-}
-.start-menu__list {
-  overflow-y: auto;
-  min-height: 0;
-  /* The list, not the panel, scrolls: the phone sheet lifts the shared
-     panel's height cap, and the filter and header must stay in view. */
-  max-height: min(55dvh, 440px);
-  padding-bottom: var(--k-space-2);
-}
-.start-menu__hint {
-  margin: var(--k-space-2) var(--start-menu-inset);
-  color: var(--k-text-muted);
-  font-size: var(--k-text-sm);
-}
-.start-menu__hint--path {
-  display: flex;
-  align-items: baseline;
-  gap: 0.3em;
-  min-width: 0;
-  white-space: nowrap;
-}
-.start-menu__hint-lead {
-  flex: none;
-}
-.start-menu__hint--path .new-chat-modal__cwd-breadcrumb {
-  flex: 1 1 auto;
-}
-.start-menu__hint--path .new-chat-modal__dir-parent {
-  white-space: nowrap;
-}
-.start-menu__search {
   width: auto;
   box-sizing: border-box;
 }
@@ -560,76 +536,6 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-/* Every project row is a 44px target, on every pointer. */
-.start-menu__list .new-chat-modal__dropdown-item {
-  min-height: 44px;
-  /* A row's badge never touches its folder. */
-  gap: var(--k-space-2);
-}
-/* The name keeps its width and the folder gives way: a long folder used to
-   squeeze the name's box below its text, which then drew over the folder. */
-.start-menu__list .new-chat-modal__dropdown-item-main {
-  flex: 1 1 auto;
-}
-.start-menu__list .new-chat-modal__dropdown-item-label {
-  flex: 0 0 auto;
-  max-width: 60%;
-}
-/* An icon and a colour dot take the same 24px column, so names line up. */
-.start-menu__mark {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  justify-content: center;
-  width: 24px;
-  height: 24px;
-}
-.start-menu__list .new-chat-modal__dropdown-item-label > span:last-child {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-/* In the Agent menu a row keeps its Model beside the name at every width:
-   the sheet is the row's whole width, so the phone list's stacked row (the
-   Model pill alone on a second line) only cost height here. */
-.start-menu__list .new-chat-modal__agent-row {
-  grid-template-columns: minmax(0, 1fr) auto;
-}
-.start-menu__list .new-chat-modal__agent-side {
-  flex-wrap: nowrap;
-  padding: var(--k-space-1) var(--start-menu-inset) var(--k-space-1)
-    var(--k-space-1);
-}
-/* The model name is the column's text, so its right edge, not its 10px
-   button padding, meets the inset the header's close button ends on. */
-.start-menu__list .new-chat-modal__agent-side .new-chat-modal__model-trigger {
-  margin-right: calc(-1 * var(--k-space-2));
-  padding-inline: 0 var(--k-space-2);
-}
-.start-menu__list .new-chat-modal__group-label,
-.start-menu__list .new-chat-modal__compat-warning {
-  padding-inline: var(--start-menu-inset);
-}
-/* A sentence beside the heading, not part of it. */
-.new-chat-modal__group-note {
-  font-weight: 400;
-}
-.start-menu__list .new-chat-modal__dropdown-item {
-  padding-inline: var(--start-menu-inset);
-}
-/* Loading, empty and error states are boxes of their own: inset them like
-   the filter above, or the docked phone sheet runs them into its edges. */
-.start-menu__list > .error-state,
-.start-menu__list > .empty,
-.start-menu__list > .skeleton-list {
-  margin-inline: var(--start-menu-inset);
-}
-.start-menu__list .new-chat-modal__agent-side .button--link {
-  min-height: 44px;
-}
-.start-menu__list .new-chat-modal__model-trigger {
-  max-width: min(40vw, 200px);
-}
 /* A draft that came back while the field held other text. */
 .start-composer__held {
   display: flex;
@@ -655,15 +561,9 @@
   opacity: 1;
 }
 
-.start-menu__list .new-chat-modal__model-trigger {
-  min-height: 44px;
-  border-color: transparent;
-  background: transparent;
-  color: var(--k-text-muted);
-}
-.start-menu__list .new-chat-modal__agent {
-  /* The Model column brings its own space, so the name line gets the rest. */
-  padding: var(--k-space-3) 0 var(--k-space-3) var(--start-menu-inset);
+/* A sentence beside the heading, not part of it. */
+.new-chat-modal__group-note {
+  font-weight: 400;
 }
 /* Under the name, not the avatar: a 24px avatar plus the header's 8px gap. */
 .new-chat-modal__agent-purpose {
@@ -694,27 +594,6 @@
   width: 100% !important;
   border-width: 1px 0 0;
   border-radius: var(--k-radius-overlay) var(--k-radius-overlay) 0 0;
-}
-.start-menu__overlay[data-sheet]
-  .start-menu__list:not(:has(+ .responsive-surface-actions)) {
-  padding-bottom: max(var(--k-space-2), var(--safe-bottom, 0px));
-}
-
-/* The menu's own action under its list: Create project, Manage fleet. */
-.start-menu__panel > .start-menu__actions {
-  display: flex;
-  padding: var(--k-space-2) var(--start-menu-inset)
-    max(var(--k-space-2), var(--safe-bottom, 0px));
-  border-top: var(--k-border-thin) solid var(--k-line);
-}
-
-.start-menu__actions > button {
-  width: 100%;
-  min-height: 44px;
-}
-/* The filter's text shares the rows' edge. */
-.start-menu__list .new-chat-modal__dropdown-search {
-  padding-inline: var(--start-menu-inset);
 }
 
 .start-composer__box--file-drag {
@@ -764,9 +643,8 @@
 }
 /* Everywhere else the bar is one row at every width: the tools, then Agent &
    model, then the start action at the trailing edge. Agent & model takes the
-   room the others leave and gives it up instead of wrapping: its name ends
-   in an ellipsis, and where fewer than eight characters of it fit the control
-   is its marks and caret (ComposerRunControl.css). The control measures that
+   room the others leave and gives it up instead of wrapping: whole names give
+   way to the marks and caret (ComposerRunControl.css). The control measures that
    room, its own container, so a narrow dock behaves as a phone does. The
    container also takes the name out of the unit's width, which is then its
    start action beside the marks: only what cannot give width up (a removable
@@ -801,20 +679,14 @@
   --composer-label-collapse: var(--composer-run-label-min);
   --composer-run-collapsed-pull: var(--k-space-1);
 }
-/* A required choice must stay readable. If only the marks would fit,
-   let the choice and Start take the next row together. */
-.start-composer__run > .start-composer__chips[data-needs-model] {
-  font-size: var(--k-text-sm);
-  min-width: calc(var(--composer-run-marks-min) + var(--k-space-3) + 8.5ch);
+/* A prompt should read in full or give way to the picker mark. */
+.start-composer__chips[data-needs-agent]
+  .composer-run-control__agent-mark
+  > svg {
+  width: var(--k-space-5);
+  height: var(--k-space-5);
 }
-.start-composer__chips[data-needs-model] .composer-run-control__label {
-  max-height: 2lh;
-}
-.start-composer__chips[data-needs-model] .composer-run-control__model {
-  white-space: normal;
-  text-wrap: balance;
-}
-/* Make room for the Agent's name beside three 44px tools. */
+/* Keep the tools at 44px as the gaps shrink. */
 .start-composer__actions:has(> .start-composer__run),
 .start-composer__run {
   gap: clamp(var(--k-space-1), calc((100cqi - 360px) * 1000), var(--k-space-2));
@@ -960,7 +832,7 @@
 .start-composer[data-rest]:not([data-open]) {
   & .start-composer__edge > .attached-notice__rest,
   & .start-composer__tools,
-  & .start-composer__box > .start-composer__start-reason {
+  & .start-composer__box > .start-composer__start-reason:not([data-choice]) {
     display: none;
   }
   /* What stands under the open box would cover the page here: its few words
@@ -1015,6 +887,39 @@
 .start-composer[data-open] .start-composer__input {
   --composer-input-padding-block: calc((44px - 1lh) / 2);
 }
+/* The first job fits beside the question on a wide line. Leave room for
+   the controls below them until all three fit, even before the job loads. */
+.start-line:has(.start-composer[data-new])::before {
+  margin-block-end: clamp(
+    0px,
+    (64rem - 100cqi) *
+    1000,
+    44px +
+    var(--k-space-1)
+  );
+}
+.start-composer[data-rest][data-new]:not([data-open]) {
+  & > .start-composer__box {
+    flex-wrap: wrap;
+  }
+  & .start-composer__input:has(+ .start-suggestion) {
+    flex: none;
+    inline-size: 14em;
+  }
+  & .start-composer__bar {
+    min-inline-size: clamp(0px, (64rem - 100cqi) * 1000, 100%);
+  }
+}
+/* On Welcome the job always follows the field. Keep the bar in place when
+   the job arrives or gives way to the person's own message. */
+.start-composer--first-run[data-new] .start-composer__input {
+  min-height: calc(88px + var(--k-space-3));
+}
+.start-composer--first-run[data-new]
+  .start-composer__input:has(+ .start-suggestion) {
+  min-height: 44px;
+  height: 44px;
+}
 /* By its own width, not the window's: beside a chat it is as narrow as on a
    phone. */
 @container start-line (inline-size < 44rem) {
@@ -1022,12 +927,24 @@
   .start-line::before {
     block-size: calc(92px + 2 * var(--k-space-2) + 2 * var(--k-border-thin));
   }
-  /* Somebody new has a job suggested on a second line (`StartSuggestion.css`). */
-  .start-line:has(.start-composer[data-new])::before {
-    margin-block-end: 36px;
+  /* While a choice is missing, keep the page still as the tools appear
+     and the prompt moves between the button and the field. */
+  .start-line:has(.start-composer__start-reason[data-choice])::before {
+    box-sizing: content-box;
+    padding-block-end: calc(
+      var(--k-text-sm) *
+      var(--st-leading-tight) +
+      var(--k-space-1)
+    );
   }
-  .start-composer[data-new] .start-composer__input {
-    min-height: 80px;
+  /* While there is no suggestion, its line belongs to the field. */
+  .start-composer[data-new]:not(:has(.start-suggestion))
+    .start-composer__input {
+    min-height: calc(88px + var(--k-space-1));
+  }
+  .start-composer[data-rest][data-new]:not([data-open])
+    .start-composer__input:has(+ .start-suggestion) {
+    inline-size: 100%;
   }
   .start-composer[data-rest]:not([data-open]) {
     & > .start-composer__box {
@@ -1050,26 +967,28 @@
       flex: 1 1 0;
     }
   }
-  /* Both controls measure the inside of the composer, excluding its border.
-     When the Project name appears, give the model more of Start's padding. */
-  .start-composer[data-rest] {
-    --project-name-room: max(0px, calc((100cqi - 20rem) * 1000));
-  }
+  /* Above 20rem, leave more room for the model beside Start. */
   .start-composer[data-rest] .start-composer__start {
     min-inline-size: 44px;
+    --start-padding-cut: max(0px, calc((100cqi - 20rem) * 1000));
     padding-inline: max(
       var(--k-space-2),
       var(--k-space-3) -
-      var(--project-name-room)
+      var(--start-padding-cut)
     );
   }
   /* Leave room for the model and Start before flex wraps the row. */
   .start-composer[data-rest] .start-composer__project {
     min-inline-size: 44px;
-    max-inline-size: max(44px, 100% - 12rem);
+    --project-reserve: 13rem;
+    max-inline-size: max(44px, 100% - var(--project-reserve));
     padding-inline: var(--k-space-1);
     gap: var(--k-space-1);
-    /* At 20rem and below keep the Project icon and caret in place of a cut name. */
+    /* Let the space for No project grow with the reader's text size. */
+    --project-name-room: max(
+      0px,
+      calc((100cqi - var(--project-reserve) - 9em) * 1000)
+    );
     & .start-composer__project-name {
       max-inline-size: min(100%, var(--project-name-room));
     }
@@ -1078,12 +997,16 @@
       max-inline-size: max(0px, var(--st-icon-sm) - var(--project-name-room));
     }
   }
-  /* The tools come under that row, so Start stays under the finger. */
-  .start-composer[data-open] .start-composer__actions {
-    flex-wrap: wrap;
-  }
-  .start-composer[data-open] .start-composer__tools {
-    flex-basis: 100%;
-    order: 1;
+  /* Keep Project between the tools and the Agent when the field opens. */
+  .start-composer[data-open]
+    .start-composer__tools:not(:empty)
+    + .start-composer__project {
+    --project-reserve: 17rem;
+    max-inline-size: clamp(
+      44px,
+      var(--project-name-room),
+      100% -
+      var(--project-reserve)
+    );
   }
 }

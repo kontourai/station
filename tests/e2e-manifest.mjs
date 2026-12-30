@@ -685,6 +685,8 @@ export const PRODUCT_E2E_EXECUTION_PROFILE = {
     // browser session — the one every other spec's cookie is.
     'tests/paired-device-presentation.spec.ts',
     'tests/agents-copy-existing.spec.ts',
+    // Creates and deletes a Project with one Task.
+    'tests/failed-repair.spec.ts',
     'tests/agents-editor-roundtrip.spec.ts',
     // Saves and restores the operator’s Codex approval default on the shared Station.
     'tests/composer-capabilities.spec.ts',
@@ -978,6 +980,16 @@ export const e2eManifest = [
     primary: true,
     rationale:
       'The desktop and phone journeys read back the saved copy to verify that the source keeps its credential binding and the copy has none. At 390×844 the author cancels Delete, regains focus, then confirms removal of just the copy. The built-in Station Agent has no delete action.',
+    exceptions: [],
+  },
+  {
+    path: 'tests/failed-repair.spec.ts',
+    bucket: 'product',
+    surface: 'Automations',
+    tierTarget: 'full',
+    primary: true,
+    rationale:
+      'At 390 and 1440, a Feature Preview that cannot work on the Station’s computer says why beside its switch, which stays off, and a Task whose isolated repair stopped says what happened and what helps, with the report behind Details. Two answers of the real Station are altered on their way to the page: both need a Windows computer or a failed Docker run.',
     exceptions: [],
   },
   {
@@ -2558,7 +2570,7 @@ export const e2eManifest = [
     tierTarget: 'full',
     primary: true,
     rationale:
-      'The Coding layout as a navigation stack (#928 coding stack): Chat in the centre with its collapsible inbox, drill-in panes as history entries (browser Back/Forward, the stack bar and its chords), reload on a drill-in, reduced motion, and the phone keeping Chat in its dock. Past the wide fold (#3040, #3051): a rail pick opens the tool beside Chat without a history entry, the Terminal in a lower panel under both, keyboard resizing that survives a reload, per-conversation panels, the fold crossed with a draft kept, one bar with Chat’s verbs as named icons (#3046), the inbox folding for a tool and keeping the reader’s own choice, a file opened from Files landing beside Chat by replace, the folded inbox’s edge strip (hover, keyboard, the reader’s choice) and the fold judged again on resize.',
+      'The Coding layout as a navigation stack (#928 coding stack): Chat in the centre with its collapsible inbox, drill-in panes as history entries (browser Back/Forward, the stack bar and its chords), reload on a drill-in, reduced motion, and the phone keeping Chat in its dock. Past the wide fold (#3040, #3051): a rail pick opens the tool beside Chat without a history entry, the Terminal in a lower panel under both, keyboard resizing that survives a reload, per-conversation panels, the fold crossed with a draft kept, one bar with Chat’s verbs as named icons (#3046), the inbox folding for a tool and keeping the reader’s own choice, a file opened from Files landing beside Chat by replace, a delivered file opened from Details under Work at 1440 and 390 and its kept version in a window, the folded inbox’s edge strip (hover, keyboard, the reader’s choice) and the fold judged again on resize.',
     exceptions: [],
   },
   {
@@ -2908,6 +2920,16 @@ export const e2eManifest = [
     primary: true,
     rationale:
       'Profile is a routed surface pending product-bucket promotion review.',
+    exceptions: [],
+  },
+  {
+    path: 'tests/settings-app-restart.spec.ts',
+    bucket: 'extended',
+    surface: 'Settings',
+    tierTarget: 'full',
+    primary: true,
+    rationale:
+      'The app path of the Project sharing row is a browser fact: the Tauri runtime marker must be present before Settings loads, and the public sentence "Not possible in the app yet. A Station installed as a service can do it." must stand on that row, with the switch locked, on phone and computer, in light and dark. jsdom can mock the marker; only a browser run shows the rendered row and the pictures. Stand-in preview and setting data keep the row off, with no person and no address.',
     exceptions: [],
   },
   {

@@ -145,9 +145,13 @@ export interface MCPConnection {
   /**
    * The server's current catalog, which also shows that it still answers.
    * `undefined` when it offers none, or while other work is under way on the
-   * connection, which must not be judged by how soon it answers this.
+   * connection, which must not be judged by how soon it answers this. With
+   * `whileBusy` it is asked all the same.
    */
-  readTools?: (timeoutMs: number) => Promise<MCPToolInfo[] | undefined>;
+  readTools?: (
+    timeoutMs: number,
+    options?: { whileBusy?: boolean },
+  ) => Promise<MCPToolInfo[] | undefined>;
   localState?: () => ReturnType<MCPPreparedConnection['inspect']>;
 }
 
@@ -621,9 +625,12 @@ export function prepareMCPConnection(
               disconnect: handle.close,
               isUsable: () => current() && phase === 'connected',
               localState: handle.inspect,
-              readTools: async (timeoutMs) => {
+              readTools: async (timeoutMs, options) => {
                 assertCurrent();
-                if (!negotiation.serverCapabilities?.tools || pending.size)
+                if (
+                  !negotiation.serverCapabilities?.tools ||
+                  (pending.size && !options?.whileBusy)
+                )
                   return undefined;
                 const { tools: catalog } = await guardedClient.listTools(
                   undefined,

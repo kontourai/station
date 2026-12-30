@@ -259,10 +259,12 @@ A flick up opens Full, a moderate flick down moves down one level and never
 closes an open dock, and a fast flick down collapses it. The resize grip's
 arrow keys move one level for keyboards and assistive technology.
 
-The web update and offline reading actions take their own rows above the
-workspace. A full phone dock leaves those rows visible. On a short touch
-screen, the open dock covers the toolbar and can use the rows' space while
-the keyboard is open. See [offline reading](../design/offline-outbound-queue.md).
+The web update notice has its own row above the workspace. A full phone dock
+leaves it visible. On a short touch screen, the open dock covers the toolbar
+and can use the notice's space while the keyboard is open. Losing the
+connection adds no row. The **Offline** button opens the Station menu, where
+**Read saved copies** appears if copies are available. See
+[offline reading](../design/offline-outbound-queue.md).
 
 An open Project room gives up the height of any row that appears above it and
 takes it back when the row leaves, so its message box stays whole above the
@@ -315,6 +317,12 @@ launcher and mobile task context also portal to the dialog layer. A menu opened 
 toolbar's right end opens into their column; its dismiss backdrop stays below
 them. A modal dialog supersedes notification chrome. A notice clears the
 app toolbar and a full-screen Chat bar (`--notice-chat-bar-clearance`).
+Keep page header actions reachable even when hovering pauses a toast. In
+Project settings, measure the first row below the Project bar. A toast sits
+below Save and Discard on desktop and beside the Settings link on a phone
+when the browser can measure it. While a toast is present, the phone form
+leaves scroll padding for keyboard focus to clear a wrapped warning.
+Approval panels keep the full width.
 When an open bottom dock covers the toolbar on a short touch screen,
 measure from the bottom of the Chat bar alone (`--notice-chat-edge`).
 If the [notification stack](../design/notification-delivery.md) fails to
@@ -583,7 +591,9 @@ shows elapsed time, a scheduled time, or recency. On Chats, Inbox and Home rows,
 an active turn uses compact elapsed time such as `1m` or `1h 34m`.
 A running row with no recorded start leaves the time slot blank. Sub-agent
 work without an open turn shows its last activity instead, on phones and
-desktop alike. When the watchdog detects silence, the status reads **Quiet**
+desktop alike. The compact Inbox row shows `5m` for an update five minutes
+ago. Its accessible name says `5m ago` so the time is distinct from a running
+turn’s duration. When the watchdog detects silence, the status reads **Quiet**
 and the time slot shows
 elapsed and quiet time, as in `34m · quiet 5m`. If only the start of silence
 is known, the slot shows `quiet 5m`. Where the word stands right beside the

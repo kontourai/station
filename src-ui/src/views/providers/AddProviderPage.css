@@ -51,6 +51,12 @@
   gap: var(--k-space-4);
   min-width: 0;
 }
+.add-provider__choose > .provider-page__quiet > .inline-link {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: var(--touch-target-min, 0px);
+  min-inline-size: var(--touch-target-min, 0px);
+}
 .add-provider__more {
   display: flex;
   flex-wrap: wrap;
@@ -121,10 +127,13 @@
   font-size: var(--k-text-sm);
 }
 
-/* The primary action stays in reach: on a phone it sits above the chat dock. */
-.add-provider__actions {
+/* Keep Check and add above the dock. After saving, the route actions are
+   inside the list, so the navigation buttons must scroll with it. */
+.add-provider__key > .add-provider__actions {
   position: sticky;
   bottom: var(--dock-bottom-clearance, 0px);
+}
+.add-provider__actions {
   display: flex;
   flex-wrap: wrap;
   align-items: center;

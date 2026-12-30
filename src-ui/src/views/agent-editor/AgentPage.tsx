@@ -29,7 +29,6 @@ import { PageGroupList } from '../../components/PageGroup';
 import { PageRow } from '../../components/PageRow';
 import { PageFrameActions, usePageHeader } from '../../components/page-frame';
 import { StatusChip } from '../../components/StatusChip';
-import { ErrorState } from '../../components/state/ErrorState';
 import { Tabs, tabElementId, tabPanelElementId } from '../../components/Tabs';
 import { Tag } from '../../components/Tag';
 import type { AgentData } from '../../contexts/AgentsContext';
@@ -55,7 +54,6 @@ export function AgentPage({
   locked,
   dirty,
   outcome,
-  saveRefusal,
   sectionAction,
   save,
   onChat,
@@ -71,7 +69,6 @@ export function AgentPage({
   locked: boolean;
   dirty: boolean;
   outcome?: ReactNode;
-  saveRefusal?: string;
   sectionAction?: (tab: AgentPageTab) => ReactNode;
   save?: ReactNode;
   onChat?: () => void;
@@ -254,14 +251,6 @@ export function AgentPage({
           {outcome}
           {save}
         </PageFrameActions>
-      )}
-      {saveRefusal && (
-        <ErrorState
-          className="agent-page__save-refusal page-measure"
-          variant="compact"
-          mark="glyph"
-          title={saveRefusal}
-        />
       )}
       {phoneIndex ? (
         <PageGroupList>

@@ -40,6 +40,16 @@
   order: -2;
 }
 
+/* The reply's own words, and how a rating ended in their place. */
+.message-action-bar__line {
+  order: -1;
+  flex: 1;
+}
+.message-action-bar .attached-notice__strip .button {
+  display: inline-flex;
+  width: auto;
+}
+
 .message-action-bar__meta {
   order: -1;
   min-inline-size: 0;

@@ -115,6 +115,8 @@ export function lookupProcessBirthFingerprintCachedAsync(
     ProcessIdentityCacheDependencies,
 ): Promise<string | null>;
 export function clearProcessBirthFingerprintCache(): void;
+export function isWindowsRoundTripUtcIso(value: string): boolean;
+
 export function probeExactProcessIdentity(
   pid: number,
   dependencies?: ProcessIdentityDependencies,

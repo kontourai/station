@@ -16,6 +16,7 @@ import {
   fireEvent,
   render,
   screen,
+  within,
 } from '@testing-library/react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import type { BackgroundTaskEntry } from '../../contexts/background-tasks-store';
@@ -143,10 +144,18 @@ test('the pane lists the ACTIVE chat’s running and finished work', () => {
     'chat-1',
     'http://station.test',
   );
-  expect(screen.getByText('1 running')).toBeTruthy();
-  expect(screen.getByText('1 finished')).toBeTruthy();
-  expect(screen.getByText('Investigate flaky test')).toBeTruthy();
-  expect(screen.getByText('Rebuild index')).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Active · 1' })).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Finished · 1' })).toBeTruthy();
+  expect(
+    within(
+      screen.getByRole('list', { name: 'Active agents in this chat' }),
+    ).getByText('Investigate flaky test'),
+  ).toBeTruthy();
+  expect(
+    within(
+      screen.getByRole('list', { name: 'Finished agents in this chat' }),
+    ).getByText('Rebuild index'),
+  ).toBeTruthy();
   // Elapsed comes from `startedAt`, which IS carried.
   expect(screen.getByText(/1m 5s/)).toBeTruthy();
 });

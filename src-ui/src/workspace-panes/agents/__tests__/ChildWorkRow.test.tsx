@@ -156,8 +156,8 @@ test('a finished delegate whose latest reply was cut off reads Cut off, not Run 
 test('an unreported start and unreported usage render absent, not as zero', () => {
   const { container } = mount(row());
   const meta = container.querySelector('.child-work-row__meta')?.textContent;
-  // The model's absence is said once; the kind follows. No usage clause.
-  expect(meta).toBe('Model not reported · Subagent');
+  // The model's absence is said once, after the kind. No usage clause.
+  expect(meta).toBe('Subagent · Model not reported');
   // The status column carries the status alone: no start, so no elapsed.
   expect(statusColumn(container)?.textContent).toBe('Working');
   expect(statusColumn(container)?.querySelector('small')).toBeNull();
@@ -197,7 +197,7 @@ test('reported values print — including a reported zero', () => {
     100_000,
   );
   expect(container.querySelector('.child-work-row__meta')?.textContent).toBe(
-    'Model not reported · Explore',
+    'Explore · Model not reported',
   );
   // The elapsed time is the status column's, measured from the reported start.
   expect(statusColumn(container)?.textContent).toBe('Working1m 0s');
@@ -218,7 +218,7 @@ test('a settled child with no reported end shows no elapsed', () => {
     row({ status: 'completed' }, { startedAtMs: 40_000 }),
   );
   expect(container.querySelector('.child-work-row__meta')?.textContent).toBe(
-    'Model not reported · Subagent',
+    'Subagent · Model not reported',
   );
   expect(statusColumn(container)?.textContent).toBe('Run finished');
   expect(statusColumn(container)?.querySelector('small')).toBeNull();
@@ -797,12 +797,15 @@ const transcriptQuery = (overrides: Record<string, unknown> = {}) => ({
 test('#3163: an engine subagent shows its own reported model, with where it came from', () => {
   const { container } = mount(
     row({
+      kindLabel: 'general-purpose',
       model: { id: 'claude-sonnet-4-5-20250929', source: 'subagent-reply' },
     }),
   );
   const meta = container.querySelector('.child-work-row__meta');
-  // The model in the composer's words, then the kind — never the raw id.
-  expect(meta?.textContent).toBe('Claude Sonnet 4.5 20250929 · Subagent');
+  // The agent name precedes the model in the composer's words.
+  expect(meta?.textContent).toBe(
+    'general-purpose · Claude Sonnet 4.5 20250929',
+  );
   expect(meta?.getAttribute('title')).toBe(
     "Reported on the subagent's own reply",
   );
@@ -812,7 +815,7 @@ test('#3163: an engine subagent shows its own reported model, with where it came
 test('#3163: an unreported model says so, and nothing else stands in for it', () => {
   const { container } = mount(row({ kindLabel: 'general-purpose' }));
   const meta = container.querySelector('.child-work-row__meta');
-  expect(meta?.textContent).toBe('Model not reported · general-purpose');
+  expect(meta?.textContent).toBe('general-purpose · Model not reported');
   // No provenance claimed for a model nobody reported.
   expect(meta?.getAttribute('title')).toBeNull();
 });

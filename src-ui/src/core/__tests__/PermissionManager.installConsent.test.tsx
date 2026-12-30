@@ -48,11 +48,11 @@ const TRUSTED_ONLY = [
 function Harness({
   onResult,
   permissions,
-  recovery = false,
+  action,
 }: {
   onResult: (granted: boolean) => void;
   permissions: ReviewedPermission[];
-  recovery?: boolean;
+  action?: 'recover' | 'reinstall';
 }) {
   const { requestInstallConsent } = usePermissions();
   return (
@@ -63,7 +63,7 @@ function Harness({
           'demo-plugin',
           'Demo Plugin',
           permissions,
-          ...(recovery ? [{ action: 'recover' as const }] : []),
+          ...(action ? [{ action }] : []),
         ).then(onResult);
       }}
     >
@@ -74,7 +74,7 @@ function Harness({
 
 function ask(
   permissions: ReviewedPermission[] = TRUSTED_AND_ACTIVE,
-  recovery = false,
+  action?: 'recover' | 'reinstall',
 ) {
   const results: boolean[] = [];
   render(
@@ -82,7 +82,7 @@ function ask(
       <Harness
         onResult={(granted) => results.push(granted)}
         permissions={permissions}
-        recovery={recovery}
+        action={action}
       />
     </PermissionManager>,
   );
@@ -207,7 +207,7 @@ test.each([
           dependency: 'shared-tools',
         },
       ],
-      recovery,
+      recovery ? 'recover' : undefined,
     );
     const rows = within(await screen.findByRole('dialog')).getAllByRole(
       'listitem',
@@ -230,8 +230,40 @@ test('Escape denies the pending decision without granting permission', async () 
   expect(fetchMock).not.toHaveBeenCalled();
 });
 
+test('installing again is called that from the question to its answer', async () => {
+  const results = ask(TRUSTED_AND_ACTIVE, 'reinstall');
+  expect(
+    await screen.findByRole('dialog', { name: 'Install this plugin again?' }),
+  ).toBeTruthy();
+  expect(
+    screen.getByText(
+      /will use the code and data Station kept\. Installing it again requires:/,
+    ),
+  ).toBeTruthy();
+  expect(screen.queryByText(/recover/i)).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Install again' }));
+  await waitFor(() => expect(results).toEqual([true]));
+  expect(fetchMock).not.toHaveBeenCalled();
+});
+
+test.each([
+  ['install', undefined, /Installing it needs no new approval\./],
+  ['recovery', 'recover', /Recovery needs no new approval\./],
+  ['reinstall', 'reinstall', /Installing it again needs no new approval\./],
+] as const)(
+  'an %s with nothing to approve says so',
+  async (_name, action, says) => {
+    ask([], action);
+    expect(await screen.findByText(says)).toBeTruthy();
+    expect(screen.queryByText(/requires:/)).toBeNull();
+    // Nobody is asking for anything, so there is nothing to deny.
+    expect(screen.queryByRole('button', { name: 'Deny' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Cancel' })).toBeTruthy();
+  },
+);
+
 test('recovery review names retained activation and returns only a decision without granting trusted access', async () => {
-  const results = ask(TRUSTED_AND_ACTIVE, true);
+  const results = ask(TRUSTED_AND_ACTIVE, 'recover');
   expect(await screen.findByText('Recover this plugin?')).toBeTruthy();
   expect(
     screen.getByText(/has retained files awaiting activation/),

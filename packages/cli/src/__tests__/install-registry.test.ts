@@ -77,6 +77,10 @@ describe('install-registry helpers', () => {
       const appConfig = JSON.parse(
         readFileSync(join(home, 'config', 'app.json'), 'utf-8'),
       );
+      expect(appConfig).toMatchObject({
+        defaultModel: '',
+        firstRun: { status: 'pending' },
+      });
       expect(appConfig.registryUrl).toBe(
         'https://example.invalid/registry.json',
       );

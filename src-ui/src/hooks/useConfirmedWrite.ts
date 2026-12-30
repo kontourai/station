@@ -12,7 +12,7 @@
  *   effect (`readBack` answers `applied`). A read that merely lacks the effect
  *   (`absent`) proves nothing: the write may still be finishing, or the read
  *   may be stale.
- * - Proof it was refused: a 4xx carrying the refusal marker (`persisted:
+ * - Proof it was refused: an answer carrying the refusal marker (`persisted:
  *   false`), or a structured refusal the caller names in `refusal`. A status
  *   alone is never proof: the same 4xx can follow a write that landed, and a
  *   proxy answers 404 for a route that exists.
@@ -46,6 +46,8 @@ export type WriteState =
   | {
       kind: 'refused';
       said: string;
+      /** The same in the few words a card has room for. */
+      brief?: string;
       /** Whether trying again can change the answer. */
       retryable: boolean;
       /** What to do instead when it cannot, as a chip and an action. */
@@ -63,6 +65,7 @@ type ReadBack = 'applied' | 'absent' | 'unknown';
 interface Refusal {
   /** Replaces what the Station said in the hover, when it needs plain words. */
   said?: string;
+  brief?: string;
   retryable?: boolean;
   fix?: { chip: string; action: string };
 }
@@ -113,12 +116,7 @@ function unconfirmed(found: ReadBack): WriteState {
  * before storing anything. The SDK keeps the marker on the error it throws.
  */
 function refusedBeforeWriting(error: unknown): error is StationHttpError {
-  return (
-    error instanceof StationHttpError &&
-    error.status >= 400 &&
-    error.status < 500 &&
-    error.persisted === false
-  );
+  return error instanceof StationHttpError && error.persisted === false;
 }
 
 export function useConfirmedWrite<I, R = unknown>(options: Options<I, R>) {
@@ -226,6 +224,7 @@ export function useConfirmedWrite<I, R = unknown>(options: Options<I, R>) {
               (refusedBeforeWriting(error) && error.message
                 ? error.message
                 : errorText(error)),
+            ...(known.brief ? { brief: known.brief } : {}),
             retryable: known.retryable ?? !known.fix,
             ...(known.fix ? { fix: known.fix } : {}),
           };

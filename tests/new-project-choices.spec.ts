@@ -183,7 +183,8 @@ for (const width of [1440, 390]) {
   });
 }
 
-for (const width of [1440, 390]) {
+for (const width of [1440, 390, 320]) {
+  const phone = width < 1440;
   for (const theme of ['light', 'dark'] as const) {
     test(`clone progress and recovery at ${width} in ${theme}`, async ({
       page,
@@ -275,7 +276,7 @@ for (const width of [1440, 390]) {
         });
         await expect(steps.getByRole('listitem')).toHaveCount(3);
         const row = steps.locator('.new-project-steps__row').first();
-        expect((await row.boundingBox())?.height).toBe(width === 390 ? 44 : 40);
+        expect((await row.boundingBox())?.height).toBe(phone ? 44 : 40);
         const cancel = creating.getByRole('button', { name: 'Cancel clone' });
         const hint = creating.getByText(
           /^Keep this window open until setup finishes/,
@@ -283,6 +284,8 @@ for (const width of [1440, 390]) {
         expect((await hint.boundingBox())!.y).toBeLessThan(
           (await cancel.boundingBox())!.y,
         );
+        // The whole button, not an edge of it: a click would scroll to it.
+        await expect(cancel).toBeInViewport({ ratio: 1 });
         await expect(creating.getByRole('button')).toHaveCount(1);
         await cancel.press('Escape');
         await expect(creating).toBeVisible();
@@ -306,6 +309,9 @@ for (const width of [1440, 390]) {
         await expect(
           recovery.getByRole('button', { name: 'Finish setup' }),
         ).toHaveCount(0);
+        await expect(
+          recovery.getByRole('button', { name: 'Cancel clone' }),
+        ).toBeInViewport({ ratio: 1 });
         await recovery.screenshot({
           path: testInfo.outputPath(`recovery-running-${width}-${theme}.png`),
           animations: 'disabled',
@@ -349,7 +355,7 @@ for (const width of [1440, 390]) {
         const useFolder = creating.getByRole('button', {
           name: 'Use a folder instead',
         });
-        if (width === 390) {
+        if (phone) {
           await tryAgain.focus();
           await page.keyboard.press('Tab');
           await expect(useFolder).toBeFocused();
@@ -371,7 +377,7 @@ for (const width of [1440, 390]) {
           recovery.getByRole('button', { name: 'Open project anyway' }),
         ).toHaveCount(0);
         const aside = recovery.getByRole('button', { name: 'Set this aside' });
-        if (width === 390) {
+        if (phone) {
           const primary = recovery.getByRole('button', {
             name: 'Finish setup',
           });
@@ -394,7 +400,7 @@ for (const width of [1440, 390]) {
           await expect(aside).toBeFocused();
           expect(
             await page.evaluate(() => document.documentElement.scrollWidth),
-          ).toBeLessThanOrEqual(390);
+          ).toBeLessThanOrEqual(width);
         }
         await recovery.screenshot({
           path: testInfo.outputPath(`projects-05-${width}-${theme}.png`),

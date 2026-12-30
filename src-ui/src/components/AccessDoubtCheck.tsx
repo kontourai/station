@@ -7,13 +7,13 @@ import {
   notifyCredentialChanged,
   StationHttpError,
 } from '@kontourai/station-sdk/client';
-import { onlineManager } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { useHostRequestAuthorityScope } from '../contexts/ApiBaseContext';
 import { useAuthorityPersistence } from '../contexts/AuthorityPersistenceContext';
 import { raiseAccessDoubt, settleAccessDoubt } from '../lib/accessDoubt';
 import { onAccountChange } from '../lib/accountChange';
 import { buildAuthorityNamespace } from '../lib/authorityNamespace';
+import { holdStationReads } from '../lib/stationOnline';
 import { Button } from './Button';
 import { StationPreparingSurface } from './StationPreparingSurface';
 
@@ -55,14 +55,15 @@ export default function AccessDoubtCheck({
   latest.current = persistence;
   const [slow, setSlow] = useState(false);
   const [attempt, setAttempt] = useState(0);
+  const release = useRef<(() => void) | undefined>(undefined);
   useEffect(() => {
     // Background reads would only be refused too, and spend the attempts the
     // recheck needs. Paused reads keep their data and resume where they were.
-    onlineManager.setOnline(false);
+    release.current = holdStationReads();
     const timer = setTimeout(() => setSlow(true), OFFER_ACTIONS_MS);
     return () => {
       clearTimeout(timer);
-      onlineManager.setOnline(navigator.onLine !== false);
+      release.current?.();
     };
   }, []);
   useEffect(() => {
@@ -94,7 +95,7 @@ export default function AccessDoubtCheck({
         // else, or never confirmed, start over instead of uncovering it.
         if (namespace) return window.location.reload();
         if (!reobserve) return settleAccessDoubt(connectionId);
-        onlineManager.setOnline(true);
+        release.current?.();
         reobserve();
       } catch (error) {
         if (controller.signal.aborted) return;

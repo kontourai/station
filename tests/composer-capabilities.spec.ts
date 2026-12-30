@@ -468,7 +468,22 @@ const openStartComposer = (page: Page, label: 'desktop' | 'phone') =>
     ? openDockStartComposer(page)
     : openHomeStartComposer(page);
 
-/** Attach through the control a person uses: the paperclip and its picker. */
+async function attachmentControl(
+  page: Page,
+  composer: import('@playwright/test').Locator,
+  label: 'desktop' | 'phone',
+) {
+  if (label === 'desktop')
+    return composer.getByRole('button', { name: 'Attach files' });
+  await composer
+    .getByRole('button', { name: 'Composer actions', exact: true })
+    .click();
+  return page
+    .getByRole('menu', { name: 'Composer actions' })
+    .getByRole('menuitem', { name: /^Attach files/ });
+}
+
+/** Attach through the native picker in a new or ongoing chat. */
 async function attachThroughPicker(
   page: Page,
   button: import('@playwright/test').Locator,
@@ -834,7 +849,7 @@ for (const [label, viewport] of [
       .fill('read these notes');
     await attachThroughPicker(
       page,
-      composer.getByRole('button', { name: 'Attach files' }),
+      await attachmentControl(page, composer, label),
       NOTES,
     );
     const files = composer.getByRole('list', { name: 'Files for this chat' });
@@ -1219,18 +1234,11 @@ for (const [label, viewport] of [
 
     // Attach is not disabled by the running turn; a file joins the draft and
     // the composer says why it waits, with the way out beside it.
-    let attach = page
-      .locator('.chat-controls-row')
-      .getByRole('button', { name: 'Attach files' });
-    if (label === 'phone') {
-      // The phone bar folds Attach into its leading `+` (#6559).
-      await page
-        .getByRole('button', { name: 'Composer actions', exact: true })
-        .click();
-      attach = page
-        .getByRole('menu', { name: 'Composer actions' })
-        .getByRole('menuitem', { name: /^Attach files/ });
-    }
+    const attach = await attachmentControl(
+      page,
+      page.locator('.chat-input__capsule'),
+      label,
+    );
     await expect(attach).toBeEnabled();
     await attachThroughPicker(page, attach, NOTES);
     const reason = messageComposer.getByText(

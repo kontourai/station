@@ -36,6 +36,8 @@ export interface CatalogueWay {
   name: string;
   /** One line: what it is and how it signs in. */
   desc: string;
+  /** Other names people search for; the page does not show them. */
+  finds?: readonly string[];
   /** "New preset" and "Local". */
   tag?: 'New preset' | 'Local';
   setup: CatalogueSetup;
@@ -130,6 +132,35 @@ const MORE: CatalogueWay[] = [
 ];
 
 export const PROVIDER_CATALOGUE: CatalogueGroup[] = [
+  {
+    id: 'hub',
+    service: 'One address for many models',
+    ways: [
+      {
+        id: 'proxy',
+        name: 'Hub or proxy',
+        desc: 'CLIProxy, LiteLLM or another gateway. Check which engines can use it.',
+        finds: [
+          'Hub',
+          'Proxy',
+          'Gateway',
+          'Router',
+          'CLIProxy',
+          'CLIProxyAPI',
+          'LiteLLM',
+          'LM Studio',
+        ],
+        setup: {
+          kind: 'connection',
+          type: 'openai-compat',
+          needs: 'key',
+          proxy: true,
+          askAddress: true,
+          keyOptional: true,
+        },
+      },
+    ],
+  },
   {
     id: 'anthropic',
     service: 'Anthropic',
@@ -277,19 +308,6 @@ export const PROVIDER_CATALOGUE: CatalogueGroup[] = [
           type: 'ollama',
           needs: 'address',
           baseUrl: 'http://localhost:11434',
-        },
-      },
-      {
-        id: 'proxy',
-        name: 'Proxy or gateway',
-        desc: 'CLIProxy, LiteLLM, LM Studio · an address',
-        setup: {
-          kind: 'connection',
-          type: 'openai-compat',
-          needs: 'key',
-          proxy: true,
-          askAddress: true,
-          keyOptional: true,
         },
       },
     ],

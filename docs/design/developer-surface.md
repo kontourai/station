@@ -24,6 +24,11 @@ only while that tab is selected; its other tabs do not mount that subtree.
 [Logs](../../src-ui/src/views/developer/LogsTab.tsx) exposes optional five-second
 refresh, text/level filters, explicit time bounds, structured records, and scan
 coverage. Refresh is off initially. Records retain the server's redaction policy.
+On Windows, a supervised server that could not record its start because
+another account or the Administrators group owns the lifecycle journal
+shows a separate warning. The startup message names the file to rename.
+The Logs response carries only the warning flag. The daily server log can
+still be available. A new start that records successfully clears the warning.
 
 [System](../../src-ui/src/views/developer/SystemTab.tsx) separates instance and
 restart facts from [Performance](../../src-ui/src/views/developer/SystemPerformance.tsx)

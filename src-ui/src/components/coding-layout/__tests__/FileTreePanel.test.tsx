@@ -264,7 +264,7 @@ describe('FileTreePanel', () => {
     filesState.error = new StationHttpError(503, 'Unavailable');
     renderPanel();
     expect(screen.getByText('app.ts')).toBeTruthy();
-    expect(screen.getByText(/^From /)).toBeTruthy();
+    expect(screen.getByText(/^As of /)).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
     expect(refetchFiles).toHaveBeenCalledTimes(1);

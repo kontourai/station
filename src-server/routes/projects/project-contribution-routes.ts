@@ -74,14 +74,19 @@ export function createProjectContributionRoutes(
 ) {
   const app = new Hono();
   const manageCapacity = async (c: Context) => {
+    const refusal = c.req.method === 'PUT' ? { persisted: false } : {};
     const capacity = authority.capacity?.();
     if (!capacity)
       return c.json(
-        { success: false, error: 'Runner capacity is unavailable.' },
+        {
+          success: false,
+          ...refusal,
+          error: 'Runner capacity is unavailable.',
+        },
         404,
       );
     if (!authority.canManage(c.req.raw))
-      return c.json({ success: false, error: 'Forbidden' }, 403);
+      return c.json({ success: false, ...refusal, error: 'Forbidden' }, 403);
     const current = () =>
       authority.canManage(c.req.raw) && authority.capacity?.() === capacity;
     try {
@@ -90,11 +95,12 @@ export function createProjectContributionRoutes(
           ? capacity.update(getBody(c), current)
           : capacity.read();
       if (data === 'forbidden')
-        return c.json({ success: false, error: 'Forbidden' }, 403);
+        return c.json({ success: false, ...refusal, error: 'Forbidden' }, 403);
       if (data === 'conflict')
         return c.json(
           {
             success: false,
+            ...refusal,
             error: 'Runner settings changed. Refresh and try again.',
           },
           409,
@@ -110,7 +116,11 @@ export function createProjectContributionRoutes(
     }
   };
   app.get('/capacity', manageCapacity);
-  app.put('/capacity', validate(capacitySchema), manageCapacity);
+  app.put(
+    '/capacity',
+    validate(capacitySchema, { writeRefusal: true }),
+    manageCapacity,
+  );
   const reviewDisabled = (c: Context) =>
     c.json(
       new FeaturePreviewDisabledError(

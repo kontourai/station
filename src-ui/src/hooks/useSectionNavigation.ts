@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { pageScroll } from '../app-shell/useScrollRestoration';
 import { DIALOG_INDEXED_KEY } from '../components/dialog-history';
 import {
   navigationStore,
   TRANSCRIPT_CHAT_FRAGMENT_SOURCE_INDEX_KEY,
 } from '../contexts/navigation-store';
 import { pushStationHistoryEntry } from '../contexts/station-history-bridge';
+import { arrivedByTraversal } from '../lib/page-presses';
 import {
   dropReturnIntent,
   dropReturnIntentUnlessAt,
@@ -17,8 +19,8 @@ interface SectionNavigationOptions {
   sectionAliases?: Readonly<Record<string, string>>;
   /** A leaf reveal is consumed when someone intentionally chooses a section. */
   clearHighlightOnNavigate?: boolean;
-  /** Selected panels can take focus without scrolling the page chrome away. */
-  scrollOnNavigate?: boolean;
+  /** A section can scroll inside its own panel while the shell stays still. */
+  scrollPanel?: () => HTMLElement | null | undefined;
   /** A panel may own the section anchor while its heading receives focus. */
   focusIdForSection?: (section: string) => string;
 }
@@ -42,17 +44,13 @@ function defaultFocusId(section: string) {
   return `section-${section}`;
 }
 
-/** Its heading already stands where the person looks: nothing to scroll. */
-function startsInView(target: HTMLElement) {
-  const { top, height } = target.getBoundingClientRect();
-  const margin =
-    Number.parseFloat(getComputedStyle(target).scrollMarginTop) || 0;
-  // Two thirds: on a small phone a section starts just below the middle, under
-  // the page's name, search and section picker, which have to stay in reach.
-  return height > 0 && top >= margin && top <= (window.innerHeight * 2) / 3;
-}
-
-function focusSection(targetId: string, scroll: boolean) {
+/** Shows a page from `top` and moves the focus to it. */
+function openSection(
+  targetId: string,
+  top: number | undefined,
+  scrollPanel: SectionNavigationOptions['scrollPanel'],
+) {
+  let stopPanelRestore: (() => void) | undefined;
   const reveal = () => {
     const target = document.getElementById(targetId);
     if (!target) return false;
@@ -66,12 +64,10 @@ function focusSection(targetId: string, scroll: boolean) {
     // A dialog is handing focus back to its visible opener on this very
     // return: leave it there.
     if (returnIntentHolds(window.location)) return true;
-    if (
-      scroll &&
-      !startsInView(target) &&
-      typeof target.scrollIntoView === 'function'
-    ) {
-      target.scrollIntoView({ block: 'start' });
+    if (top !== undefined) {
+      const panel = scrollPanel?.();
+      if (panel) stopPanelRestore = pageScroll.openPanelAt(panel, top);
+      else pageScroll.openAt(top);
     }
     target.focus({ preventScroll: true });
     return true;
@@ -90,6 +86,7 @@ function focusSection(targetId: string, scroll: boolean) {
     timer = window.setTimeout(() => observer?.disconnect(), 5_000);
   });
   return () => {
+    stopPanelRestore?.();
     window.cancelAnimationFrame(frame);
     observer?.disconnect();
     if (timer !== undefined) window.clearTimeout(timer);
@@ -111,8 +108,8 @@ export function useSectionNavigation(
     [aliasesKey],
   );
   const clearHighlightOnNavigate = options.clearHighlightOnNavigate ?? false;
+  const scrollPanel = options.scrollPanel;
   const focusIdForSection = options.focusIdForSection ?? defaultFocusId;
-  const scrollOnNavigate = options.scrollOnNavigate ?? true;
   const allowedKey = allowedSections.join('\u0000');
   const allowed = useMemo(
     () => allowedKey.split('\u0000').filter(Boolean),
@@ -135,6 +132,22 @@ export function useSectionNavigation(
   // is looking at, so it must not pull focus off the control they just used.
   const focusedSectionRef = useRef<string | null>(null);
 
+  // A page opens at its top. Only Back and Forward bring a person to where they
+  // were. The shell handles returns from other routes except for nested panels.
+  const pageRef = useRef<string | null>(null);
+  const placeOf = useCallback(
+    (page: string, traversal: boolean) => {
+      const left = pageRef.current;
+      pageRef.current = page;
+      if (left === page) return undefined;
+      if (left === null && traversal && !scrollPanel) return undefined;
+      if (left !== null)
+        pageScroll.keep(`${pathname}?${left}`, scrollPanel?.() ?? undefined);
+      return traversal ? pageScroll.kept(`${pathname}?${page}`) : 0;
+    },
+    [pathname, scrollPanel],
+  );
+
   const syncFromLocation = useCallback(
     (event?: Event) => {
       // Back or Forward to anywhere but the announced return ends its intent.
@@ -142,6 +155,10 @@ export function useSectionNavigation(
       // Navigation dispatches popstate before the outgoing page unmounts.
       // Only the destination can validate its own section names.
       if (window.location.pathname !== pathname) {
+        const panel = scrollPanel?.();
+        if (panel && pageRef.current) {
+          pageScroll.keep(`${pathname}?${pageRef.current}`, panel);
+        }
         cancelFocusRef.current?.();
         return;
       }
@@ -170,19 +187,28 @@ export function useSectionNavigation(
         window.history.replaceState(window.history.state, '', url);
       }
 
+      const page = named ?? '';
+      const top = placeOf(page, event ? event.isTrusted : arrivedByTraversal());
       setActiveSection(next);
-      setHasSection(named !== null);
+      setHasSection(page !== '');
+      // The phone list and General share a fallback section but are different pages.
       const sameDestination =
-        event?.type === 'popstate' && focusedSectionRef.current === next;
+        event?.type === 'popstate' && focusedSectionRef.current === page;
       if (sameDestination) return;
       cancelFocusRef.current?.();
       // A catalog leaf owns focus for `highlight`; section focus must never
       // race it and steal the final destination.
-      const moveFocus = named && !hasHighlight;
+      const moveFocus = page && !hasHighlight;
       cancelFocusRef.current = moveFocus
-        ? focusSection(focusIdForSection(next), scrollOnNavigate)
+        ? openSection(focusIdForSection(next), top, scrollPanel)
         : undefined;
       if (moveFocus) focusedSectionRef.current = next;
+      else {
+        // The list of pages takes no focus. For a link to a field this ends a
+        // restore that still waits, before the field is brought into view.
+        if (!page) focusedSectionRef.current = null;
+        if (top !== undefined) pageScroll.openAt(top);
+      }
     },
     [
       aliases,
@@ -191,8 +217,9 @@ export function useSectionNavigation(
       legacyQueryKey,
       pathname,
       queryKey,
-      scrollOnNavigate,
       focusIdForSection,
+      placeOf,
+      scrollPanel,
     ],
   );
 
@@ -245,11 +272,12 @@ export function useSectionNavigation(
           ...state
         } = source ?? {};
         pushStationHistoryEntry(source == null ? null : state, url.toString());
+        const top = placeOf(section, false);
         setActiveSection(section || fallbackSection);
         setHasSection(Boolean(section));
         cancelFocusRef.current?.();
         cancelFocusRef.current = section
-          ? focusSection(focusIdForSection(section), scrollOnNavigate)
+          ? openSection(focusIdForSection(section), top, scrollPanel)
           : undefined;
         focusedSectionRef.current = section;
       }
@@ -260,8 +288,9 @@ export function useSectionNavigation(
       clearHighlightOnNavigate,
       legacyQueryKey,
       queryKey,
-      scrollOnNavigate,
       focusIdForSection,
+      placeOf,
+      scrollPanel,
     ],
   );
 

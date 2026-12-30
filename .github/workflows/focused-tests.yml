@@ -18,7 +18,7 @@ permissions:
   contents: read
   actions: read
 
-# Share the three Linux places with Browser specs across both workflows.
+# Share three Linux places with the ordinary Browser specs queue.
 concurrency:
   group: browser-specs-by-hand
   cancel-in-progress: false

@@ -442,6 +442,7 @@ describe('project contribution routes over the REAL auth path (execution offers 
       expect(await refusedByRoute.json()).toEqual({
         success: false,
         error: 'Forbidden',
+        ...(body === undefined ? {} : { persisted: false }),
       });
     }
     expect(

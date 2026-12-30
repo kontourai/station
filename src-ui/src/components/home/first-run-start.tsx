@@ -20,6 +20,7 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useEffectEvent,
   useMemo,
   useRef,
   useState,
@@ -205,6 +206,7 @@ export function FirstRunStartProvider({
   const [added, setAdded] = useState<{
     id: string;
     name: string;
+    stationKey: string | undefined;
     signedIn?: true;
   }>();
   const [adding, setAdding] = useState<string>();
@@ -309,6 +311,7 @@ export function FirstRunStartProvider({
         setAdded({
           id: signing.row.id,
           name: signing.row.name,
+          stationKey: signing.stationKey,
           signedIn: true,
         });
       setSigning(null);
@@ -319,23 +322,34 @@ export function FirstRunStartProvider({
   // An engine that was just added or signed in goes on by itself: its sign-in
   // opens when it needs one, and the message in the composer is for it. A
   // connected engine is there a moment after its sign-in, so this looks again.
+  // A saved connection may still be waiting for its first check. Keep the
+  // choice until that check can tell us whether to open the sign-in.
   const addedRow =
     added &&
+    enabled &&
+    added.stationKey === stationKey &&
     found.rows.find(
       (entry) =>
         entry.id === added.id &&
         entry.step !== 'add' &&
+        entry.step !== 'waiting' &&
         !(added.signedIn && entry.step === 'sign-in-needed'),
     );
+  // Inventory updates replace refetch. Keep the deadline tied to the choice.
+  const refreshAdded = useEffectEvent(refetch);
   useEffect(() => {
     if (!added || addedRow) return;
-    const beat = setInterval(refetch, 2500);
+    if (!enabled || added.stationKey !== stationKey) {
+      setAdded(undefined);
+      return;
+    }
+    const beat = setInterval(refreshAdded, 2500);
     const giveUp = setTimeout(() => setAdded(undefined), 60_000);
     return () => {
       clearInterval(beat);
       clearTimeout(giveUp);
     };
-  }, [added, addedRow, refetch]);
+  }, [added, addedRow, enabled, stationKey]);
   useEffect(() => {
     if (!addedRow) return;
     setAdded(undefined);
@@ -343,8 +357,8 @@ export function FirstRunStartProvider({
     if (addedRow.step === 'sign-in-needed' && addedRow.signIn) signIn(addedRow);
   }, [addedRow, chooseEngine, signIn]);
   const engineAdded = useCallback(
-    (id: string, name: string) => setAdded({ id, name }),
-    [],
+    (id: string, name: string) => setAdded({ id, name, stationKey }),
+    [stationKey],
   );
   const preparing = adding ?? added?.name;
   const value = useMemo<FirstRunStart | null>(

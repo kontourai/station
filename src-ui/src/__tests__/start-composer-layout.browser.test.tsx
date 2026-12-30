@@ -50,13 +50,13 @@ test('Start keeps Agent & model beside it, the trailing edge and the tools’ ro
       const toolbarBox = (await toolbar.boundingBox())!;
       const setupBox = (await setup.boundingBox())!;
       // Agent & model gives its width up, so the three share one row: the
-      // route leaves the name, and on a 320px phone the name leaves the
-      // control. Its accessible name keeps both.
+      // phone + leaves room for the model even at 320px. The accessible
+      // name keeps the route too.
       expect(toolbarBox.height).toBe(44);
       expect(buttonBox.y).toBe(toolsBox.y);
       expect(toolsBox.x + toolsBox.width).toBeLessThanOrEqual(setupBox.x);
       expect(await model.textContent()).toBe('glm-5.3-flash');
-      expect((await model.boundingBox())!.width > 0).toBe(width > 320);
+      expect((await model.boundingBox())!.width).toBeGreaterThan(0);
       expect(await setup.getAttribute('aria-label')).toBe(
         'zai-coding-plan/glm-5.3-flash',
       );

@@ -80,7 +80,7 @@ function chat(threadId: string, cwd: string) {
   };
 }
 
-const named = () => filesNamedInChats(store, folder);
+const named = () => [...filesNamedInChats(store, folder).names];
 
 test.each([
   ['The report is in out/report.html.', 'out/report.html'],

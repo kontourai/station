@@ -8,7 +8,11 @@ import {
   type TaskPullRequestFactsProjection,
 } from '@kontourai/station-contracts/task-lane';
 import { StationHttpError } from '@kontourai/station-sdk';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import {
+  QueryClient,
+  QueryClientProvider,
+  useQuery,
+} from '@tanstack/react-query';
 import {
   act,
   fireEvent,
@@ -774,13 +778,82 @@ describe('a card’s right-click', () => {
     choose('Blocked');
     const card = screen.getByRole('article');
     await vi.waitFor(() => expect(card.textContent).toContain('Not moved'));
-    expect(card.textContent).toContain(
-      "Status can't change while this Task starts.",
-    );
+    expect(card.textContent).toContain('Not moved: still starting.');
     writeStatus.mockResolvedValue({});
-    fireEvent.click(within(card).getByRole('button', { name: 'Move again' }));
+    rightClick('Work todo');
+    choose('Blocked');
     await vi.waitFor(() => expect(card.textContent).not.toContain('Not moved'));
     expect(writeStatus).toHaveBeenCalledTimes(2);
+  });
+
+  test('a refusal goes once the Task has started, and once it moves', async () => {
+    writeStatus.mockRejectedValue(
+      new StationHttpError(409, 'refused', {
+        code: 'task_status_locked',
+        persisted: false,
+        details: {},
+      }),
+    );
+    const show = (overrides: Partial<TaskRecord>) => {
+      const tasks = [task('todo', overrides)];
+      given({ tasks });
+      return <Harness tasks={tasks} />;
+    };
+    const { rerender } = render(show({ status: 'todo' }));
+    const says = () => screen.getByRole('article').textContent;
+    const refuse = async () => {
+      rightClick('Work todo');
+      choose('Blocked');
+      await vi.waitFor(() => expect(says()).toContain('Not moved'));
+    };
+    await refuse();
+    // The page learns that it is starting: that is what the notice says.
+    rerender(show({ status: 'todo', statusLocked: true }));
+    expect(says()).toContain('Not moved');
+    rerender(show({ status: 'todo' }));
+    expect(says()).not.toContain('Not moved');
+    await refuse();
+    rerender(show({ status: 'in_progress' }));
+    expect(says()).not.toContain('Not moved');
+  });
+
+  test('after a refusal the board fetches the Task as it is, and its card goes there', async () => {
+    writeStatus.mockRejectedValue(
+      new StationHttpError(409, 'refused', {
+        code: 'task_status_transition_refused',
+        persisted: false,
+        details: { from: 'in_progress', to: 'blocked' },
+      }),
+    );
+    let stored = [task('todo', { status: 'todo' })];
+    given({ tasks: stored });
+    const answers: (() => void)[] = [];
+    const read = vi.fn(async () => {
+      if (read.mock.calls.length > 1)
+        await new Promise<void>((answer) => void answers.push(answer));
+      return stored;
+    });
+    function Page() {
+      const { data } = useQuery({ queryKey: ['tasks', 'demo'], queryFn: read });
+      return data ? <Harness tasks={data} /> : null;
+    }
+    render(<Page />);
+    const lane = () =>
+      screen
+        .getByRole('article')
+        .closest('section')
+        ?.getAttribute('aria-label');
+    await screen.findByRole('article');
+    expect(lane()).toBe('To do');
+    // Another device moves it; this page doesn't know yet.
+    stored = [task('todo', { status: 'in_progress' })];
+    rightClick('Work todo');
+    choose('Blocked');
+    expect(await screen.findByText('Not moved: now In progress.')).toBeTruthy();
+    expect(read).toHaveBeenCalledTimes(2);
+    await act(async () => answers.forEach((answer) => void answer()));
+    await vi.waitFor(() => expect(lane()).toBe('In progress'));
+    expect(screen.getByRole('article').textContent).not.toContain('Not moved');
   });
 
   test.each([

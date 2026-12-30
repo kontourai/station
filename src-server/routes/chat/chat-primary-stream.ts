@@ -126,7 +126,7 @@ interface StreamPrimaryAgentChatArgs {
   plugin: string;
   input: string | ChatMessage[];
   /**
-   * Ambient, model-facing context (timezone, geolocation, …) sent
+   * Ambient, model-facing context (timezone, attached files, …) sent
    * out-of-band by the UI (archive#685). Composed into the model input only; the
    * persistence seams below keep receiving the typed `input`.
    */

@@ -330,7 +330,10 @@ export interface ChatMessage {
       | 'auto-approved'
       | 'user-approved'
       | 'user-denied'
-      | 'policy-denied';
+      | 'policy-denied'
+      | 'expired';
+    /** See `MessagePart.approvalDecidedBy`. */
+    approvalDecidedBy?: string;
     activityAt?: string;
     /** When the call started (ISO), from its `tool.started`; see `MessagePart.startedAt`. */
     startedAt?: string;
@@ -475,6 +478,7 @@ export interface ChatSession {
     createdAt: number;
     status: 'pending' | 'invoking' | 'accepted' | 'failed' | 'may-have-started';
     lastError?: string;
+    refusalCode?: import('@kontourai/station-contracts/model-provider-ambiguous').RelayPreEffectRefusalCode;
     /** See ChatUIState.outboundQueuedTurns (active-chats-state.ts). */
     deliveryCheck?: {
       outcome: import('@kontourai/station-contracts/orchestration').TurnDeliveryOutcome;

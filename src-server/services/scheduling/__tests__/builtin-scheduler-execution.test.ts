@@ -300,42 +300,67 @@ describe('executeSchedulerJobAttempt', () => {
     expect(settle).toHaveBeenCalledOnce();
   });
 
-  test('bounds an abort-ignoring Adapter, persists indeterminate once, and ignores a late success', async () => {
-    mkdirSync(join(tempDir, 'scheduler', 'logs'), { recursive: true });
-    let resolveLate!: (value: { kind: 'completed'; output: string }) => void;
-    const late = new Promise<{ kind: 'completed'; output: string }>(
-      (resolve) => {
-        resolveLate = resolve;
-      },
-    );
-    const settle = vi.fn().mockReturnValue({ kind: 'applied' });
-    const result = await executeSchedulerJobAttempt({
-      job: {
-        name: 'hung',
-        prompt: 'run',
-        enabled: true,
-        createdAt: new Date().toISOString(),
-      },
-      id: 'hung-1',
-      manual: false,
-      attempt: 1,
-      maxAttempts: 1,
-      startedAt: new Date().toISOString(),
-      receipt: receipt(join(tempDir, 'scheduler', 'logs', 'hung.log'), {
-        settle,
-      }),
-      turnAdapter: { invoke: vi.fn().mockImplementation(() => late) },
-      notificationService: null,
-      announcedRunIds,
-      broadcast: vi.fn(),
-      timeoutMs: 0,
-    });
-    expect(result).toMatchObject({ outcome: 'indeterminate', success: false });
-    expect(settle).toHaveBeenCalledOnce();
-    resolveLate({ kind: 'completed', output: 'too late' });
-    await Promise.resolve();
-    expect(settle).toHaveBeenCalledOnce();
-  });
+  test.each([
+    [undefined, '10 minutes'],
+    [60_000, '1 minute'],
+    [1_500, '1.5 seconds'],
+  ] as const)(
+    'bounds an abort-ignoring Adapter at %s, persists indeterminate once, and ignores a late success',
+    async (timeoutMs, duration) => {
+      vi.useFakeTimers();
+      try {
+        mkdirSync(join(tempDir, 'scheduler', 'logs'), { recursive: true });
+        let resolveLate!: (value: {
+          kind: 'completed';
+          output: string;
+        }) => void;
+        const late = new Promise<{ kind: 'completed'; output: string }>(
+          (resolve) => {
+            resolveLate = resolve;
+          },
+        );
+        const settle = vi.fn().mockReturnValue({ kind: 'applied' });
+        const running = executeSchedulerJobAttempt({
+          job: {
+            name: 'hung',
+            prompt: 'run',
+            enabled: true,
+            createdAt: new Date().toISOString(),
+          },
+          id: 'hung-1',
+          manual: false,
+          attempt: 1,
+          maxAttempts: 1,
+          startedAt: new Date().toISOString(),
+          receipt: receipt(join(tempDir, 'scheduler', 'logs', 'hung.log'), {
+            settle,
+          }),
+          turnAdapter: { invoke: vi.fn().mockImplementation(() => late) },
+          notificationService: null,
+          announcedRunIds,
+          broadcast: vi.fn(),
+          timeoutMs,
+        });
+        await vi.advanceTimersByTimeAsync(timeoutMs ?? 600_000);
+        const result = await running;
+        const error = `Station stopped waiting after ${duration}. Check the result before you run it again.`;
+        expect(result).toMatchObject({
+          outcome: 'indeterminate',
+          success: false,
+          error,
+        });
+        expect(settle).toHaveBeenCalledWith(
+          expect.objectContaining({ state: 'indeterminate', error }),
+        );
+        expect(settle).toHaveBeenCalledOnce();
+        resolveLate({ kind: 'completed', output: 'too late' });
+        await Promise.resolve();
+        expect(settle).toHaveBeenCalledOnce();
+      } finally {
+        vi.useRealTimers();
+      }
+    },
+  );
 
   test('forwards scheduler shutdown cancellation and settles an abort-ignoring invocation boundedly', async () => {
     mkdirSync(join(tempDir, 'scheduler', 'logs'), { recursive: true });

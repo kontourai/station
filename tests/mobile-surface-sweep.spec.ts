@@ -300,9 +300,10 @@ test.describe('Mobile surface sweep', () => {
   test('Agents and tool servers open a detail page and return to the same list', async ({
     page,
   }) => {
-    for (const { path, action, title, back } of [
+    for (const { path, read, action, title, back } of [
       {
         path: '/agents',
+        read: '/api/agents',
         action: page.getByRole('link', {
           name: 'E2E Sweep Agent',
           exact: true,
@@ -312,6 +313,7 @@ test.describe('Mobile surface sweep', () => {
       },
       {
         path: '/customize/tools',
+        read: '/integrations',
         action: page.getByRole('button', {
           name: 'Station Control',
           exact: true,
@@ -320,7 +322,15 @@ test.describe('Mobile surface sweep', () => {
         back: 'Tool servers',
       },
     ]) {
+      // Each test re-creates an Agent, so Station may still be reloading. Wait
+      // for the list's own answer: until then the page shows a skeleton.
+      const listed = page.waitForResponse(
+        (response) =>
+          response.request().method() === 'GET' &&
+          new URL(response.url()).pathname === read,
+      );
       await page.goto(path);
+      expect((await listed).ok(), `${read} answered`).toBe(true);
       const row = page.locator('.page-row').filter({ has: action });
       await expect(row).toBeVisible();
       expect((await row.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(

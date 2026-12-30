@@ -54,6 +54,8 @@ import {
   readActiveLocalStation,
 } from '@kontourai/station-shared/active-local-station';
 import { readExistingEnvironmentSecurityRecord } from '@kontourai/station-shared/environment-security-record';
+import { acquireStationHomeRuntimeLease } from '@kontourai/station-shared/station-home-lifecycle';
+import { ensureStationHomeSchemaSync } from '@kontourai/station-shared/station-home-schema';
 import { homeIsLocked } from '@kontourai/station-supervisor/home-lock';
 import {
   lastFailedStart,
@@ -996,8 +998,7 @@ async function runPeerCredentialCommand(
       throw usageError();
     }
     const environmentId = requireValueFlag(parsed.flags, 'environment-id');
-    await warnIfSshProfileTakesPrecedence(environmentId, dependencies, stderr);
-    const record = await store.upsert({
+    const peer = {
       environmentId,
       apiBase: requireValueFlag(parsed.flags, 'api-base'),
       credential: requireValueFlag(parsed.flags, 'credential'),
@@ -1005,8 +1006,20 @@ async function runPeerCredentialCommand(
       ...(typeof parsed.flags.label === 'string'
         ? { label: parsed.flags.label }
         : {}),
-    });
-    stdout(JSON.stringify(record));
+    };
+    // Keep restore from moving the home between initialization and the write.
+    const lease = acquireStationHomeRuntimeLease(dependencies.projectHome);
+    try {
+      ensureStationHomeSchemaSync(dependencies.projectHome);
+      await warnIfSshProfileTakesPrecedence(
+        environmentId,
+        dependencies,
+        stderr,
+      );
+      stdout(JSON.stringify(await store.upsert(peer)));
+    } finally {
+      lease.release();
+    }
     return true;
   }
 

@@ -114,7 +114,15 @@ function WorkspacePaneAvailabilityCard({
     );
   }
 
-  if (presentation.turnedOff)
+  if (presentation.turnedOff) {
+    const reason = (
+      <span className="workspace-pane-availability-list__summary">
+        <TurnedOffReason
+          reasonLabel={reasonLabel}
+          turnedOff={presentation.turnedOff}
+        />
+      </span>
+    );
     return (
       <li className="workspace-pane-availability-list__card">
         <div className="workspace-pane-availability-list__body">
@@ -129,18 +137,17 @@ function WorkspacePaneAvailabilityCard({
               {stateLabel}
             </span>
           </div>
-          <span className="workspace-pane-availability-list__summary">
-            <TurnedOffReason
-              reasonLabel={reasonLabel}
-              turnedOff={presentation.turnedOff}
-            />
-          </span>
-          {presentation.turnedOff.layout && (
-            <TurnOnLayout layout={presentation.turnedOff.layout} />
+          {presentation.turnedOff.layout ? (
+            <TurnOnLayout layout={presentation.turnedOff.layout}>
+              {reason}
+            </TurnOnLayout>
+          ) : (
+            reason
           )}
         </div>
       </li>
     );
+  }
 
   return (
     <li className="workspace-pane-availability-list__card">

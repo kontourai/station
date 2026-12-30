@@ -338,4 +338,28 @@ describe('prepareRuntimeStartup', () => {
 
     expect(storageAdapter.saveProviderConnection).not.toHaveBeenCalled();
   });
+
+  test('an Ollama that never answers does not hold up the start', async () => {
+    const checkOllamaAvailability = vi.fn(
+      () => new Promise<boolean>(() => undefined),
+    );
+    // Only this can end it: no clock is running that could give up for it.
+    await prepareRuntimeStartup({
+      projectHomeDir: '/tmp/project',
+      appConfig: { disableDefaultSkillRegistries: true },
+      storageAdapter: {
+        listProjects: () => [],
+        listProviderConnections: () => [],
+      } as any,
+      configLoader: { loadPluginOverrides: async () => ({}) },
+      skillService: { discoverSkills: async () => {} },
+      logger: { info: vi.fn(), warn: vi.fn(), debug: vi.fn() },
+      timers: [],
+      runStartupMigrations: async () => {},
+      checkOllamaAvailability,
+      createUsageAggregator: () =>
+        ({ fullRescan: vi.fn(async () => {}) }) as any,
+    });
+    expect(checkOllamaAvailability).toHaveBeenCalledOnce();
+  });
 });

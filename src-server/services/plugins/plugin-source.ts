@@ -686,6 +686,8 @@ function replacesOwnAgent(
   plugin: string,
   agentDir: string,
   slug: string,
+  isInstalled: (plugin: string) => boolean,
+  isAltered: (plugin: string) => boolean,
 ): boolean {
   if (
     !isCanonicalPluginId(plugin) ||
@@ -696,12 +698,15 @@ function replacesOwnAgent(
     const installed = readPluginManifestFileSync(
       join(pluginsDir, plugin, 'plugin.json'),
     ) as PluginManifest;
-    return (
-      installed.name === plugin &&
-      !!installed.agents?.some((agent) => agent.slug === slug)
-    );
+    // A manifest that leaves it out counts only while it is the installed one.
+    return installed.name === plugin &&
+      installed.agents?.some((agent) => agent.slug === slug)
+      ? true
+      : isAltered(plugin);
   } catch {
-    return false;
+    // The old manifest is damaged or gone. Station's own marker names the
+    // plugin this Agent belongs to, and replacing that plugin replaces it.
+    return isInstalled(plugin);
   }
 }
 
@@ -710,6 +715,11 @@ export function detectPluginConflicts(
   agentsDir: string,
   pluginsDir: string,
   logger: Logger,
+  /** Whether Station has this plugin, also when its files are not readable. */
+  isInstalled: (plugin: string) => boolean = (plugin) =>
+    existsSync(join(pluginsDir, plugin)),
+  /** Whether its files differ from what Station installed. */
+  isAltered: (plugin: string) => boolean = () => false,
 ): PluginConflict[] {
   const conflicts: PluginConflict[] = [];
 
@@ -718,7 +728,14 @@ export function detectPluginConflicts(
     const directory = join(agentsDir, slug);
     if (
       existsSync(join(directory, 'agent.json')) &&
-      !replacesOwnAgent(pluginsDir, manifest.name, directory, slug)
+      !replacesOwnAgent(
+        pluginsDir,
+        manifest.name,
+        directory,
+        slug,
+        isInstalled,
+        isAltered,
+      )
     ) {
       conflicts.push({
         type: 'agent',

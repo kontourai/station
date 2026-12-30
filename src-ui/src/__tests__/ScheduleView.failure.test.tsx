@@ -996,7 +996,7 @@ describe('ScheduleView scheduler failure banner (station#3252)', () => {
     const { rerender } = render(<ScheduleView />);
     expect(screen.getByText("Couldn't load automations")).toBeTruthy();
     expect(screen.getAllByRole('button', { name: 'Retry' })).toHaveLength(1);
-    expect(screen.queryByText(/^From /)).toBeNull();
+    expect(screen.queryByText(/^As of /)).toBeNull();
     // It is the family's compact row in the list's place: under the list's
     // own title, inside its section, never the page-filling card.
     const alert = screen.getByRole('alert');
@@ -1028,14 +1028,14 @@ describe('ScheduleView scheduler failure banner (station#3252)', () => {
     };
     afterEach(() => onlineManager.setOnline(true));
 
-    test('rows stay, with From {time} and Refresh; no card replaces the list', () => {
+    test('rows stay, with As of {time} and Refresh; no card replaces the list', () => {
       heldRows();
       render(<ScheduleView />);
       expect(screen.getByText('nightly-digest')).toBeTruthy();
       expect(screen.getByText('weekly-report')).toBeTruthy();
       expect(screen.queryByText("Couldn't load automations")).toBeNull();
       expect(screen.getByRole('status', { name: '' }).textContent).toMatch(
-        /^From .+·Refresh$/,
+        /^As of .+·Refresh$/,
       );
       // One answer, not the status notice as well.
       expect(
@@ -1048,16 +1048,13 @@ describe('ScheduleView scheduler failure banner (station#3252)', () => {
       expect(retryQueries.status).toHaveBeenCalledTimes(1);
     });
 
-    test('the note is the first thing under the All automations title, and Next 7 days stays as it was', () => {
+    test('the age is in the line of the All automations title, and Next 7 days stays as it was', () => {
       heldRows();
       render(<ScheduleView />);
-      const section = screen
-        .getByRole('heading', { name: 'All automations' })
-        .closest('section') as HTMLElement;
-      const body = section.querySelector('.page-section__body') as HTMLElement;
-      expect(body.firstElementChild?.classList.contains('held-read-note')).toBe(
-        true,
-      );
+      const title = screen.getByRole('heading', { name: 'All automations' });
+      expect(
+        title.nextElementSibling?.classList.contains('held-read-note'),
+      ).toBe(true);
       expect(document.querySelectorAll('.held-read-note')).toHaveLength(1);
       // Not above the page's other sections.
       const next = document.querySelector('.automations-section') as Element;
@@ -1095,7 +1092,7 @@ describe('ScheduleView scheduler failure banner (station#3252)', () => {
       ).toBeTruthy();
       expect(document.querySelectorAll('.held-read-note')).toHaveLength(1);
       expect(document.querySelector('.held-read-note')?.textContent).toMatch(
-        /^From .+·Refresh$/,
+        /^As of .+·Refresh$/,
       );
       expect(
         screen.queryByText(/couldn.t (refresh|load) run history/i),
@@ -1106,7 +1103,7 @@ describe('ScheduleView scheduler failure banner (station#3252)', () => {
       );
     });
 
-    test('only the runs read failed over cached runs: From {time} · Refresh, and Refresh reads the runs again', () => {
+    test('only the runs read failed over cached runs: As of {time} · Refresh, and Refresh reads the runs again', () => {
       seedTwoRunnableJobs();
       schedulerHooks.runs = [orphanRun()];
       const refetchRuns = runsRead({ error: new Error('runs down') });
@@ -1132,14 +1129,14 @@ describe('ScheduleView scheduler failure banner (station#3252)', () => {
       expect(document.querySelectorAll('.held-read-note')).toHaveLength(0);
     });
 
-    test('cached runs offline: Offline · from {time}, no button, no failure row', async () => {
+    test('cached runs offline: As of {time}, no button, no failure row', async () => {
       seedTwoRunnableJobs();
       schedulerHooks.runs = [orphanRun()];
       runsRead({});
       await act(async () => onlineManager.setOnline(false));
       render(<ScheduleView />);
       expect(document.querySelector('.held-read-note')?.textContent).toMatch(
-        /^Offline · from /,
+        /^As of [^·]+$/,
       );
       expect(screen.queryByRole('button', { name: 'Refresh' })).toBeNull();
       expect(screen.queryByText(/couldn.t (refresh|load)/i)).toBeNull();
@@ -1156,14 +1153,12 @@ describe('ScheduleView scheduler failure banner (station#3252)', () => {
       ).toBe('true');
     });
 
-    test('offline it reads Offline · from {time}, with no Refresh', async () => {
+    test('offline it reads As of {time}, with no Refresh', async () => {
       heldRows();
       await act(async () => onlineManager.setOnline(false));
       render(<ScheduleView />);
       expect(screen.getByText('nightly-digest')).toBeTruthy();
-      expect(screen.getByRole('status').textContent).toMatch(
-        /^Offline · from /,
-      );
+      expect(screen.getByRole('status').textContent).toMatch(/^As of [^·]+$/);
       expect(screen.queryByRole('button', { name: 'Refresh' })).toBeNull();
       expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
     });

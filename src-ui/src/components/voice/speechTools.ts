@@ -13,6 +13,7 @@ import {
   useQuery,
   useQueryClient,
 } from '@tanstack/react-query';
+import { useSettledWrite } from '../../hooks/useSettledWrite';
 
 export const SPEECH_COMPONENTS: Record<MediaToolComponent, string> = {
   'speech-model': 'Parakeet · English',
@@ -130,7 +131,9 @@ export function speechReadiness(answer: SpeechToolsAnswer): SpeechReadiness {
  * are keyed by that authority and sent under it, so a confirmation given for
  * one Station is refused, not redirected, after a switch.
  */
-export function useSpeechTools(scope: ApiRequestScope) {
+export function useSpeechTools(
+  scope: ApiRequestScope & { isCurrent?: () => boolean },
+) {
   const client = useQueryClient();
   const query = useQuery({
     ...speechToolsQuery(scope),
@@ -144,33 +147,59 @@ export function useSpeechTools(scope: ApiRequestScope) {
         : false,
   });
   const mutationKey = [...toolsKey(scope), 'download'];
-  const install = useMutation({
-    mutationKey,
-    mutationFn: (missing: MediaToolComponent[]) =>
-      downloadMediaTools(
+  const start = useSettledWrite({
+    write: async (missing: MediaToolComponent[]) => {
+      await downloadMediaTools(
         scope.apiBase,
         { consent: true, components: missing },
         { requestScope: scope },
-      ),
-    retry: false,
-    onSettled: () => client.invalidateQueries({ queryKey: toolsKey(scope) }),
+      );
+      await client.invalidateQueries({ queryKey: toolsKey(scope) });
+    },
+    // A transfer is external. Look for the components the person chose,
+    // never send a second download when the first answer was lost.
+    readBack: async (missing) => {
+      const { data, isError } = await query.refetch();
+      if (isError || data?.access !== 'operator') return 'unknown';
+      for (const component of missing) {
+        const tool = data.tools.find((row) => row.component === component);
+        if (!tool || tool.resolution.status === 'unsupported-platform')
+          return 'unknown';
+        if (tool.resolution.status !== 'ready' && !isDownloading(tool))
+          return tool.failure ? 'untellable' : 'absent';
+      }
+      return 'applied';
+    },
+    isCurrent: scope.isCurrent,
+    what: () => 'The speech download',
+    verb: 'started',
   });
-  const starting = useIsMutating({ mutationKey }) > 0;
-  const readiness: SpeechReadiness = query.isError
-    ? { status: 'unreachable' }
-    : query.data
-      ? speechReadiness(query.data)
-      : { status: 'loading' };
+  // Keep the shared admission until the read confirms the download too.
+  const install = useMutation({
+    mutationKey,
+    mutationFn: start.run,
+    retry: false,
+  });
+  const deciding = start.state.kind === 'waited';
+  const transfers = useIsMutating({ mutationKey });
+  const starting = start.pending || (transfers > 0 && !deciding);
+  const readiness: SpeechReadiness =
+    query.isError && !starting
+      ? { status: 'unreachable' }
+      : query.data
+        ? speechReadiness(query.data)
+        : { status: 'loading' };
   return {
     readiness,
     checking: query.isFetching,
     starting,
-    unconfirmed: install.isError,
+    outcome: start.state,
     check: () => void query.refetch(),
     /** Exactly the components whose size was shown beside the button. */
     download: (missing: MediaToolComponent[]) => {
       // Two open surfaces share one admission.
-      if (client.isMutating({ mutationKey }) === 0) install.mutate(missing);
+      if (deciding || client.isMutating({ mutationKey }) === 0)
+        install.mutate(missing);
     },
   };
 }

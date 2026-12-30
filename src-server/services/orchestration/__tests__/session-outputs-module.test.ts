@@ -88,6 +88,7 @@ function source(rows: ReturnType<typeof row>[]) {
       rows.find((candidate) => candidate.eventId === eventId),
     ),
     readSessionByThread: vi.fn(),
+    readDeliveredFile: vi.fn(),
     issueDeclaredOutputCursor: vi.fn((cursor: unknown) =>
       Buffer.from(JSON.stringify(cursor), 'utf8').toString('base64url'),
     ),

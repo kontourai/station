@@ -63,7 +63,8 @@
   display: grid;
   gap: var(--k-space-2);
   margin: 0;
-  padding: 0;
+  /* Leave room for a refusal that wraps below the last method. */
+  padding: 0 0 var(--k-space-2);
   list-style: none;
 }
 .engine-sign-in__methods li {
@@ -82,6 +83,11 @@
 .engine-sign-in__key > button {
   flex: none;
   white-space: nowrap;
+}
+/* Its message hangs from the button. */
+.engine-sign-in__sign-out {
+  position: relative;
+  display: grid;
 }
 .engine-sign-in__keys {
   display: grid;

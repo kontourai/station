@@ -1191,6 +1191,11 @@ describe('server build package portability', () => {
     );
     expect(runningCheck).toBeGreaterThanOrEqual(0);
     expect(runningCheck).toBeLessThan(firstDestructive);
+    // Station's server outlives the app, and Windows refuses to replace the
+    // program it runs in. The wait for it must also come first.
+    const serverWait = hooks.search(/^ {2}!insertmacro StationWaitForServer$/m);
+    expect(serverWait).toBeGreaterThan(runningCheck);
+    expect(serverWait).toBeLessThan(firstDestructive);
     for (const target of Object.values(windowsConfig.bundle.resources)) {
       expect(hooks).toMatch(
         new RegExp(`^ {2}RMDir \\/r "\\$INSTDIR\\\\${target}"$`, 'm'),

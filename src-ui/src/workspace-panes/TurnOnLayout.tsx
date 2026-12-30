@@ -1,5 +1,5 @@
 import { useRegistryLayoutActionMutation } from '@kontourai/station-sdk';
-import { useState } from 'react';
+import { type ReactNode, useState } from 'react';
 import { Button } from '../components/Button';
 import { InlineLink } from '../components/InlineLink';
 import { ResponsiveSurfaceActions } from '../components/ResponsiveDialogSurface';
@@ -21,27 +21,18 @@ import { usePluginManagementAuthority } from '../views/plugin-management/usePlug
  */
 export function TurnOnLayout({
   layout,
+  children,
 }: {
   layout: { id: string; name: string };
+  /** Why the pane is off. A refused turn-on stands in its place. */
+  children: ReactNode;
 }) {
   const action = useRegistryLayoutActionMutation();
   const [tries, setTries] = useState(0);
-  if (usePluginManagementAuthority() !== true) return null;
+  if (usePluginManagementAuthority() !== true) return <>{children}</>;
   return (
     <div className="turn-on-layout">
-      <ResponsiveSurfaceActions>
-        <Button
-          pending={action.isPending}
-          onClick={() => {
-            setTries((count) => (action.error ? count + 1 : 1));
-            action.mutate({ id: layout.id, action: 'enable' });
-          }}
-        >
-          Turn on {layout.name}
-        </Button>
-      </ResponsiveSurfaceActions>
       <AttachedNotice
-        place="over"
         notice={
           action.error
             ? {
@@ -54,7 +45,20 @@ export function TurnOnLayout({
               }
             : null
         }
-      />
+      >
+        {children}
+      </AttachedNotice>
+      <ResponsiveSurfaceActions>
+        <Button
+          pending={action.isPending}
+          onClick={() => {
+            setTries((count) => (action.error ? count + 1 : 1));
+            action.mutate({ id: layout.id, action: 'enable' });
+          }}
+        >
+          Turn on {layout.name}
+        </Button>
+      </ResponsiveSurfaceActions>
     </div>
   );
 }

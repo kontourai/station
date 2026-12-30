@@ -141,6 +141,25 @@ describe.skipIf(process.platform === 'win32')(
       );
     });
 
+    test('only the explicit Mac helper refusal reports a blocked sandbox', async () => {
+      const { open } = harness(
+        fakeChromium(
+          [
+            'sandbox initialization failed: Operation not permitted',
+            'aperitif: Failed to initialize sandbox',
+            'private crash report path',
+          ],
+          1,
+        ),
+      );
+      const response = await open();
+      expect(response.status).toBe(503);
+      expect(await response.json()).toEqual({
+        success: false,
+        code: 'browser-mac-sandbox-blocked',
+      });
+    });
+
     test('the FATAL line still classifies when later output overflows the stderr tail', async () => {
       const noise = Array.from(
         { length: 120 },
@@ -187,7 +206,14 @@ describe.skipIf(process.platform === 'win32')(
 
     test('any other launch death is "could not start", not an untyped 500', async () => {
       const { open, events } = harness(
-        fakeChromium(['[1:1:1104/0:ERROR:gpu_init.cc:1] something else'], 1),
+        fakeChromium(
+          [
+            'sandbox initialization failed: Operation not permitted',
+            'GPU process exited unexpectedly',
+            'SIGTRAP',
+          ],
+          1,
+        ),
       );
       const response = await open();
       expect(response.status).toBe(503);

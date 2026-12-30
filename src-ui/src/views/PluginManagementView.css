@@ -137,6 +137,16 @@
   color: var(--error-text);
 }
 
+/* Nothing to act on: calm, and the place may be long. */
+.plugins__put-aside {
+  flex-direction: column;
+  align-items: flex-start;
+  border-color: var(--border-primary);
+}
+.plugins__put-aside code {
+  overflow-wrap: anywhere;
+}
+
 /* ── Update Banner ── */
 .plugins__update-banner {
   display: flex;
@@ -937,7 +947,6 @@
   display: flex;
   flex-wrap: wrap;
   gap: 0.5rem;
-  margin-top: 1rem;
 }
 .plugins__recovery button {
   min-height: 44px;
