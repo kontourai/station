@@ -89,7 +89,9 @@ of the Agent Plugins Station-extension schema.
 
 An object-valued Station extension that fails its schema disables only
 Station-specific contributions; independently valid portable Skills and MCP
-servers can still load. A non-object namespace member, including an unknown
+servers can still load. A [review declaration](#no-code-reviews) keeps
+its Skills out of Agent discovery even when that declaration is invalid.
+A non-object namespace member, including an unknown
 namespace or the Station namespace, is a fatal manifest error in the
 [shared parser](../../packages/shared/src/agent-plugin-manifest.ts). This is
 different from the runtime's warning-and-ignore handling of a non-object
@@ -104,9 +106,19 @@ The portable part remains separate from that normalization result.
 A team can share the answer to “How should we review blocked work?”
 separately from who does the review. Start with the
 [editable package and two bindings](../../examples/unblock-review/README.md).
-Run [station plugin review](cli.md#plugin-review) before installation.
+Run [station plugin review](cli.md#plugin-review) outside the Station home.
 The command reads local files and prints the proposed choices. It never
 runs a Skill, makes a model request, changes a Project or starts a routine.
+
+**Leave the example uninstalled.** On a host with review support,
+ordinary plugin installation leaves the bundled Skills readable as
+package content. The [loader](../../src-server/services/plugins/agent-plugin-loader.ts)
+keeps them out of [Agent discovery](../../src-server/services/agents/skill-service.ts),
+including inherited Skills, explicit names and the legacy directory scan.
+This also applies to a malformed or newer `review` field. A local binding
+does not enable them or reserve their names against another source.
+Older hosts can expose all three Skills to Agents that inherit the catalog
+even without a binding.
 
 ### Author a review
 
@@ -274,7 +286,8 @@ inputs remains unimplemented.
 Station requires the recognized manifest and MCP `$schema` identifiers; it
 resolves those assets relative to the source/bundled server module rather than
 the caller's working directory, reuses compiled validators, and
-does not fetch schemas during load. Portable Skills are served read-only from
+does not fetch schemas during load. Outside [review packages](#no-code-reviews),
+portable Skills are served read-only from
 immediate `skills/*/SKILL.md` children with `agent-plugin:<name>` provenance,
 and a local Project Skill with the same name wins. MCP servers are projected
 from the live package as stable, owner-qualified Station ToolDefs rather than
