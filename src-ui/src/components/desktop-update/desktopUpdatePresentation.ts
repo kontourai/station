@@ -11,6 +11,7 @@ import type { UpdateNotice } from '../updates/updatesEvents';
  */
 export interface DesktopUpdateControlView {
   status: string | null;
+  offerOnly?: boolean;
   progress?: UpdateNotice['progress'];
 }
 
@@ -28,12 +29,9 @@ export function desktopUpdateControlView(
   const { phase, error } = state;
   switch (phase.status) {
     case 'available':
-      return {
-        status:
-          error?.context === 'download'
-            ? 'App download failed'
-            : 'App update available',
-      };
+      return error?.context === 'download'
+        ? { status: 'App download failed' }
+        : { status: 'App update available', offerOnly: true };
     case 'downloading': {
       const percent = downloadPercent(phase.downloadedBytes, phase.totalBytes);
       const text =

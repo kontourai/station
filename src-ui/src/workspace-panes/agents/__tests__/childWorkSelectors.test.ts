@@ -7,6 +7,7 @@
 
 import {
   type ChildWorkItem,
+  childWorkKey,
   createEmptyChildWorkRegistry,
 } from '@kontourai/station-contracts/child-work';
 import { describe, expect, test, vi } from 'vitest';
@@ -323,6 +324,52 @@ describe('nesting and time', () => {
       'new',
       'missing',
     ]);
+  });
+
+  test('finished families follow their latest end, using observation and start only for ordering', () => {
+    const time = (minute: number) =>
+      new Date(Date.UTC(2026, 9, 1, 0, minute)).toISOString();
+    const finished = { status: 'completed' as const };
+    const observed = engineItem('here', 'observed', {
+      ...finished,
+      startedAt: time(1),
+    });
+    const view = selectChatChildWork(
+      input(
+        [
+          delegate('family', {
+            ...finished,
+            parent: { taskId: 'here' },
+            endedAt: time(2),
+          }),
+        ],
+        [
+          engineItem('here', 'undated', finished),
+          engineItem('here', 'start only', { ...finished, startedAt: time(3) }),
+          observed,
+          engineItem('here', 'ended', { ...finished, endedAt: time(5) }),
+          engineItem('family', 'last child', {
+            status: 'failed',
+            endedAt: time(6),
+          }),
+        ],
+        {
+          settledObservedAt: { [childWorkKey(observed)]: Date.parse(time(4)) },
+        },
+      ),
+      'here',
+    );
+    expect(view.finished.map((row) => [row.item.childId, row.level])).toEqual([
+      ['family', 0],
+      ['last child', 1],
+      ['ended', 0],
+      ['observed', 0],
+      ['start only', 0],
+      ['undated', 0],
+    ]);
+    expect(
+      view.finished.slice(3).every((row) => row.endedAtMs === undefined),
+    ).toBe(true);
   });
 
   test('elapsed has a start only when one was reported or the spawning tool card carries one', () => {

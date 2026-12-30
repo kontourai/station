@@ -13,8 +13,8 @@
 }
 .agent-line {
   --agent-inset: var(--k-space-2);
-  --agent-action: var(--touch-target-min, 40px);
-  --agent-pad: var(--k-space-1);
+  --agent-action: var(--touch-target-min, 44px);
+  --agent-pad: calc(var(--k-space-3) / 2);
   --agent-time: calc(var(--k-text-sm) * var(--st-leading-tight));
   --agent-glyph: var(--k-space-5);
   --agent-indent: var(--k-space-5);
@@ -70,11 +70,10 @@
   margin-inline-start: var(--k-space-1);
   color: var(--k-text-muted);
 }
-.agents-pane:is([data-layout="stacked"], [data-layout="columns"]) {
+.agent-rows:is([data-layout="stacked"], [data-layout="columns"]) {
   .agent-line {
     --agent-glyph: var(--st-control-h);
     --agent-indent: var(--k-space-6);
-    --agent-pad: var(--k-space-2);
   }
 }
 .agent-line__open:enabled:hover {
@@ -104,7 +103,7 @@
   width: var(--k-space-4);
   height: var(--k-space-4);
 }
-.agents-pane .agent-line .chat-input__stop-btn:not(:hover, :focus-visible) {
+.agent-rows .agent-line .chat-input__stop-btn:not(:hover, :focus-visible) {
   /* Leave the touch area intact while keeping the ring off the divider. */
   outline: var(--k-border-thin) solid var(--k-line);
   outline-offset: calc(-1 * (var(--k-space-1) + var(--k-border-thin)));
@@ -236,10 +235,7 @@
 .agent-line__timing .live-status-glyph {
   display: none;
 }
-.agents-pane:is([data-layout="compact"], [data-layout="tight"]) {
-  .agent-line {
-    --agent-pad: calc(var(--k-space-3) / 2);
-  }
+.agent-rows:is([data-layout="compact"], [data-layout="tight"]) {
   .agent-line__timing {
     padding-block-start: calc(var(--k-space-1) / 2);
     color: var(--st-info-ink);
@@ -274,7 +270,7 @@
     text-wrap: balance;
   }
 }
-.agents-pane[data-layout="tight"] {
+.agent-rows[data-layout="tight"] {
   .agent-line {
     --agent-inset: var(--k-space-1);
   }

@@ -142,10 +142,23 @@
   white-space: nowrap;
 }
 
+/* Stop and the disclosure share the same column, even on a narrow sheet. */
+.child-work-row:has(> .child-work-row__stop) .child-work-row__main {
+  padding-inline-end: var(--k-space-2);
+}
+
+.child-work-row:has(> .child-work-row__stop) .child-work-row__chevron {
+  display: none;
+}
+
+.child-work-row__text > .station-run-label {
+  font-size: var(--k-text-sm);
+}
+
 .child-work-row__chevron {
   display: inline-flex;
   flex-shrink: 0;
-  width: 16px;
+  width: var(--touch-target-min, 44px);
   justify-content: center;
   color: var(--text-tertiary);
   font-size: var(--k-text-sm);
@@ -202,8 +215,8 @@
    read as three alarms. Full danger fill on hover and focus, as the composer. */
 :is(.child-work-row__stop, .agent-line) .chat-input__stop-btn {
   display: flex;
-  width: var(--touch-target-min, 40px);
-  height: var(--touch-target-min, 40px);
+  width: var(--agent-action, var(--touch-target-min, 44px));
+  height: var(--agent-action, var(--touch-target-min, 44px));
   align-items: center;
   justify-content: center;
   padding: 0;

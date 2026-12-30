@@ -821,6 +821,65 @@ test('marking the last thing done leaves no empty box, and Undo brings it back',
   expect(screen.getByText('Nightly build')).toBeTruthy();
 });
 
+function chooseProject(name: string) {
+  fireEvent.click(screen.getByRole('button', { name: /^Project,/ }));
+  fireEvent.click(screen.getByRole('menuitemradio', { name }));
+}
+
+test('only listed Projects and No project are remembered, even when a link or row adds another choice', () => {
+  const key = 'station.inbox-project.v1:inbox-owner';
+  attention = {
+    items: [approval('one', 'alpha'), approval('two')],
+    pendingCount: 2,
+  };
+  notifications = [stored({ metadata: { projectSlug: 'old-project' } })];
+  localStorage.setItem(key, 'beta');
+  try {
+    window.history.replaceState({}, '', '/inbox?project=from-link');
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <AuthorityPersistenceContext.Provider
+          value={{
+            status: 'verified',
+            namespace: 'inbox-owner',
+            observation: {
+              schemaVersion: 'station.authority-observation/v1',
+              environmentId: 'station',
+              principal: { kind: 'human', id: 'human:local:operator' },
+              grant: { kind: 'operator' },
+            },
+          }}
+        >
+          <InboxPage onNavigate={navigate} />
+        </AuthorityPersistenceContext.Provider>
+      </QueryClientProvider>,
+    );
+    expect(
+      screen.getByRole('button', { name: 'Project, from-link' }),
+    ).toBeTruthy();
+    chooseProject('from-link');
+    expect(localStorage.getItem(key)).toBe('beta');
+    chooseProject('old-project');
+    expect(window.location.search).toBe('?project=old-project');
+    expect(screen.getByText('Finished the report')).toBeTruthy();
+    expect(localStorage.getItem(key)).toBe('beta');
+    chooseProject('Alpha');
+    expect(localStorage.getItem(key)).toBe('alpha');
+    act(() => {
+      window.history.replaceState({}, '', '/inbox');
+      window.dispatchEvent(new PopStateEvent('popstate'));
+    });
+    expect(screen.getByText('Build approval one')).toBeTruthy();
+    expect(screen.queryByText('Build approval two')).toBeNull();
+    chooseProject('No project');
+    expect(localStorage.getItem(key)).toBe('none');
+    chooseProject('All projects');
+    expect(localStorage.getItem(key)).toBeNull();
+  } finally {
+    localStorage.removeItem(key);
+  }
+});
+
 test('a Project narrows both lists, and the address keeps it', () => {
   attention = {
     items: [
@@ -844,19 +903,15 @@ test('a Project narrows both lists, and the address keeps it', () => {
     }),
   ];
   mount();
-  const choose = (name: string) => {
-    fireEvent.click(screen.getByRole('button', { name: /^Project/ }));
-    fireEvent.click(screen.getByRole('menuitemradio', { name }));
-  };
   expect(pageHeading('Needs you 3')).toBeTruthy();
-  choose('Alpha');
+  chooseProject('Alpha');
   expect(window.location.search).toBe('?project=alpha');
   expect(pageHeading('Needs you 1')).toBeTruthy();
   expect(screen.getByText('Build approval one')).toBeTruthy();
   expect(screen.queryByText('Build approval two')).toBeNull();
   expect(screen.getByText('Alpha report')).toBeTruthy();
   expect(screen.queryByText('Beta report')).toBeNull();
-  choose('No project');
+  chooseProject('No project');
   expect(screen.getByText('Build approval three')).toBeTruthy();
   // Back and Forward follow the address.
   act(() => {
