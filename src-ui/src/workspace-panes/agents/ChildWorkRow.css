@@ -118,9 +118,6 @@
   display: inline-flex;
   flex: none;
   align-items: center;
-}
-
-.child-work-row > .child-work-row__stop {
   margin-inline-end: var(--k-space-1);
 }
 

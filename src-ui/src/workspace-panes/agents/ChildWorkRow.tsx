@@ -13,10 +13,8 @@ import {
   useStopProviderTaskMutation,
 } from '@kontourai/station-sdk';
 import { type CSSProperties, type ReactNode, useMemo, useState } from 'react';
-import { useChatWorkspacePreview } from '../../app-shell/chat-workspace-preview';
 import { ChildWorkActivity } from '../../components/chat/ChildWorkActivity';
 import { ChildWorkIdentity } from '../../components/chat/ChildWorkIdentity';
-import { DelegatedWorkCard } from '../../components/chat/DelegatedWorkCard';
 import { useOptionalConversationConnection } from '../../components/conversation/ConversationConnectionContext';
 import { ConversationStopControl } from '../../components/conversation/ConversationStopControl';
 import { BrandIcon } from '../../components/icons/BrandIcon';
@@ -122,10 +120,9 @@ export function ChildWorkRow({
   stationName,
   station,
   branch,
-  compact,
+  surface,
   outcome,
   footer,
-  inChatPanel,
 }: {
   /** The chat's Station when the list is that chat's sheet (see the pane). */
   station?: StationConnection;
@@ -134,10 +131,9 @@ export function ChildWorkRow({
   agent?: SessionIconAgent;
   delegateModel?: { id: string; configured: boolean };
   branch?: string;
-  compact?: boolean;
+  surface?: 'agents' | 'inspector';
   outcome?: ReactNode;
   footer?: ReactNode;
-  inChatPanel?: boolean;
   now: number;
   showProvenance: boolean;
   onOpenSession: (threadId: string) => void;
@@ -145,7 +141,6 @@ export function ChildWorkRow({
 }) {
   const modelName = useModelName();
   const target = useOptionalConversationConnection();
-  const chatWorkspace = useChatWorkspacePreview().enabled;
   const owningStationName = target?.station?.binding.stationName ?? stationName;
   const [expanded, setExpanded] = useState(false);
   const { item } = row;
@@ -166,13 +161,16 @@ export function ChildWorkRow({
   const stopRequested =
     (stopMutation.isPending || stopMutation.isSuccess) && !noActiveTask;
 
+  const workKind = childWorkKindOf(item);
+  const isAgent = workKind === 'agent';
+  const agentLine = surface && isAgent;
   const start = useMemo(
-    () => compact && absoluteTime(row.startedAtMs ?? 0),
-    [compact, row.startedAtMs],
+    () => agentLine && absoluteTime(row.startedAtMs ?? 0),
+    [agentLine, row.startedAtMs],
   );
   const end = useMemo(
-    () => compact && !running && absoluteTime(row.endedAtMs ?? 0),
-    [compact, running, row.endedAtMs],
+    () => agentLine && !running && absoluteTime(row.endedAtMs ?? 0),
+    [agentLine, running, row.endedAtMs],
   );
   const elapsedMs =
     row.startedAtMs === undefined
@@ -183,8 +181,6 @@ export function ChildWorkRow({
           ? row.endedAtMs - row.startedAtMs
           : undefined;
   const isDelegate = item.producer === 'station-delegate';
-  const workKind = childWorkKindOf(item);
-  const isAgent = workKind === 'agent';
   const agentName =
     isAgent && !isDelegate ? childWorkKindLabel(item, row.title) : undefined;
   // #3163: an engine subagent's OWN model, or the plain fact that its engine
@@ -265,49 +261,27 @@ export function ChildWorkRow({
       : undefined;
   // The activity query reads this host. A peer receipt or a foreign chat
   // cannot identify a local session, even if the thread IDs happen to match.
-  const delegateActivity =
+  const activity =
     running &&
-    isDelegate &&
-    (row.peerReceipt || unavailable ? (
-      <>
-        {peerStopHint && !compact && (
-          <span className="child-work-row__meta">{peerStopHint}</span>
-        )}
-        <ChildWorkActivity progress={item.progress} />
-      </>
-    ) : (
+    (isDelegate && !row.peerReceipt && !unavailable ? (
       <DelegateActivity threadId={item.childId} progress={item.progress} />
+    ) : (
+      <ChildWorkActivity
+        tool={isDelegate ? undefined : item.latestTool}
+        progress={item.progress}
+      />
     ));
   const stopHint = noActiveTask && (
     <span className="child-work-row__hint" role="status">
       Nothing to stop yet — try again.
     </span>
   );
-  if (chatWorkspace && inChatPanel) {
-    return (
-      <li>
-        <DelegatedWorkCard
-          item={item}
-          provider={row.provider}
-          stationName={machine ?? owningStationName}
-          title={row.title}
-          agent={agent}
-          runningActivity={delegateActivity || undefined}
-          observedElapsedMs={elapsedMs}
-          onOpen={open}
-          openUnavailable={!openable}
-          actions={stopAction}
-        />
-        {stopHint}
-      </li>
-    );
-  }
   // A finished delegate whose reply stopped at the output limit keeps its own
   // styling hook: it is not a finished child.
   const status = childWorkCutOff(item)
     ? 'cut-off'
     : childWorkDisplayStatus(item);
-  if (compact) {
+  if (agentLine) {
     const engineId = parseEngineId(row.provider);
     const engine = engineId
       ? (engineDisplayLabel(engineId) ?? 'Custom engine')
@@ -446,6 +420,7 @@ export function ChildWorkRow({
             {expanded && timing && (
               <span className="agent-line__details">{timing}</span>
             )}
+            {surface === 'inspector' && activity}
             {outcome}
             {!isDelegate && summary && (
               <span className="agents-pane__result">{summary}</span>
@@ -533,13 +508,11 @@ export function ChildWorkRow({
             </span>
           )}
           {machine && <StationRunLabel label={machine} />}
-          {running && isDelegate ? (
-            delegateActivity
-          ) : running ? (
-            <ChildWorkActivity
-              tool={item.latestTool}
-              progress={item.progress}
-            />
+          {peerStopHint && (
+            <span className="child-work-row__meta">{peerStopHint}</span>
+          )}
+          {running ? (
+            activity
           ) : summary || usage.length > 0 ? (
             <span className="child-work-row__summary-preview">
               {summary ?? usage.join(' · ')}

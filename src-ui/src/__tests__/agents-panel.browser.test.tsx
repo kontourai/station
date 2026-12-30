@@ -801,23 +801,18 @@ test.each(
           .getByText('Can’t stop here', { exact: true })
           .isVisible(),
       ).toBe(true);
-      const clocks = await inspector.evaluate(
-        (list, cards) =>
-          ['Review trail conditions', 'Save map tiles'].map((title) => {
-            const work = [...list.children].find((entry) =>
-              entry.textContent?.includes(title),
-            );
-            const clock = work?.querySelector(
-              cards
-                ? '.subagent-card__elapsed'
-                : '.child-work-row__status small',
-            );
-            if (!clock) throw new Error(`Missing time for ${title}`);
-            return clock.getBoundingClientRect().right;
-          }),
-        workspace,
-      );
-      expect(Math.abs(clocks[0] - clocks[1])).toBeLessThan(1);
+      const clocks = await inspector
+        .locator('.agent-line__elapsed')
+        .evaluateAll((times) =>
+          times.map((time) => time.getBoundingClientRect().right),
+        );
+      expect(clocks.length).toBeGreaterThanOrEqual(2);
+      expect(Math.max(...clocks) - Math.min(...clocks)).toBeLessThan(1);
+      expect(
+        await inspector.evaluate(
+          (list) => list.scrollWidth <= list.clientWidth,
+        ),
+      ).toBe(true);
       const stop = inspector.getByRole('button', {
         name: 'Stop Save map tiles',
       });
@@ -829,26 +824,25 @@ test.each(
           .getByRole('button', { name: 'Open chat', exact: true })
           .count(),
       ).toBe(0);
-      if (workspace) {
-        const save = inspector.getByRole('button', {
-          name: /^Open .*Save map tiles/,
+      const save = inspector.getByRole('button', {
+        name: /^Open .*Save map tiles/,
+      });
+      expect(
+        await save.evaluate(
+          (button) =>
+            button.closest('li')?.clientHeight === button.clientHeight,
+        ),
+      ).toBe(true);
+      expect(
+        await save
+          .locator('.agent-line__timing .live-status-glyph')
+          .isVisible(),
+      ).toBe(mobile);
+      if (out) {
+        await inspector.screenshot({
+          path: resolve(out, `${prefix}inspector-${width}-light.png`),
+          animations: 'disabled',
         });
-        const tapHeight = await save.evaluate((button) => {
-          const header = button.parentElement;
-          if (!header) throw new Error('Missing work row');
-          return header.clientHeight - button.clientHeight;
-        });
-        expect(tapHeight).toBe(0);
-        const details = inspector.getByRole('button', {
-          name: 'Details for Review trail conditions',
-        });
-        expect((await details.boundingBox())!.width).toBeGreaterThanOrEqual(44);
-        if (mobile) await details.tap();
-        else await details.press('Enter');
-        expect(await details.getAttribute('aria-expanded')).toBe('true');
-        expect(
-          await page.evaluate(() => Reflect.get(window, 'opened')),
-        ).toBeUndefined();
       }
       const openWork = inspector.getByRole('button', {
         name: /^Open .*Review trail conditions/,

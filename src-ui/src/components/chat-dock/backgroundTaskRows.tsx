@@ -6,10 +6,7 @@ import { StationRunLabel } from '../StationRunLabel';
 // sheet's — the row is the same row, and renaming its styling would have been
 // the only change a reader could see.
 
-import type {
-  ChildWorkDisplayStatus,
-  ChildWorkItem,
-} from '@kontourai/station-contracts/child-work';
+import type { ChildWorkDisplayStatus } from '@kontourai/station-contracts/child-work';
 import type { CanonicalRuntimeEvent } from '@kontourai/station-contracts/runtime-events';
 import {
   useInterruptDelegatedTaskMutation,
@@ -30,7 +27,6 @@ import {
   useRef,
   useState,
 } from 'react';
-import { useChatWorkspacePreview } from '../../app-shell/chat-workspace-preview';
 import type {
   BackgroundTaskEntry,
   BackgroundTaskState,
@@ -47,7 +43,6 @@ import {
 import { WORK_STATUS_WORDS } from '../../utils/work-status-words';
 import { BackgroundTaskActivity } from '../chat/BackgroundTaskActivity';
 import { ChildWorkIdentity } from '../chat/ChildWorkIdentity';
-import { DelegatedWorkCard } from '../chat/DelegatedWorkCard';
 import {
   AgentGlyph,
   ArrowDownGlyph,
@@ -152,7 +147,6 @@ const TURN_ENDS: ReadonlySet<string> = new Set([
 
 export function TaskRow({
   entry,
-  chatPanelChild,
   elapsedMs,
   outcomeChip,
   attention,
@@ -167,7 +161,6 @@ export function TaskRow({
   station,
 }: {
   entry: BackgroundTaskEntry;
-  chatPanelChild?: ChildWorkItem;
   /**
    * The row's work has a chat of its own: a tap opens it, as a
    * `ChildWorkRow` does, rather than expanding the row's details.
@@ -192,7 +185,6 @@ export function TaskRow({
   footer?: ReactNode;
   onOpenTranscript: (threadId: string, title?: string) => void;
 }) {
-  const chatWorkspace = useChatWorkspacePreview().enabled;
   const [expanded, setExpanded] = useState(false);
   const rowId = useId();
   const readTarget = station;
@@ -341,33 +333,6 @@ export function TaskRow({
       Could not stop this subagent. Try again.
     </span>
   );
-
-  if (chatWorkspace && chatPanelChild && opens) {
-    return (
-      <li>
-        <DelegatedWorkCard
-          item={chatPanelChild}
-          title={entry.title}
-          provider={childProvider}
-          agent={childAgent}
-          stationName={station?.stationName}
-          observedElapsedMs={elapsedMs}
-          runningActivity={
-            <BackgroundTaskActivity
-              entry={entry}
-              latestTool={latestTool}
-              elapsedMs={undefined}
-              kindShown
-            />
-          }
-          onOpen={onOpen}
-          actions={stopDelegate || stopProvider}
-        />
-        {delegateStopError}
-        {providerStopError}
-      </li>
-    );
-  }
 
   return (
     <li className="background-tasks-sheet__row">

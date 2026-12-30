@@ -23,13 +23,6 @@
   padding: var(--k-space-1) var(--k-space-2) var(--k-space-1) 0;
 }
 
-.subagent-card__controls > .subagent-card__disclosure {
-  width: 44px;
-  height: 44px;
-  justify-content: center;
-  gap: 0;
-}
-
 /* #4266: one header row (identity | title and status | time and chevron),
    all centred on that row; the preview or activity spans the columns after
    the identity below it. */
@@ -49,15 +42,6 @@
   font: inherit;
   text-align: left;
   cursor: pointer;
-}
-
-/* The separate Stop control can make the header taller than its text.
-   Keep the entire row beside it tappable without moving the clock. */
-.subagent-card__main:has(
-  + .subagent-card__controls > .subagent-card__disclosure
-) {
-  align-self: stretch;
-  align-content: start;
 }
 
 .subagent-card__main:hover {
@@ -266,7 +250,7 @@
   margin: 0;
 }
 
-.subagent-card__header:has([aria-expanded="true"]) .subagent-card__title {
+.subagent-card__main[aria-expanded="true"] .subagent-card__title {
   display: block;
   white-space: normal;
   overflow-wrap: anywhere;

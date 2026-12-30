@@ -6,7 +6,7 @@ import {
   childWorkKindOf,
 } from '@kontourai/station-contracts/child-work';
 import { engineDisplayLabel } from '@kontourai/station-contracts/engine-display';
-import { type ReactNode, useId, useState } from 'react';
+import { useId, useState } from 'react';
 import { useModelName } from '../../contexts/ModelNameContext';
 import { useElapsedClock } from '../../hooks/useElapsedClock';
 import {
@@ -20,14 +20,12 @@ import {
 } from '../../utils/child-work-display';
 import { markdownPreviewLine } from '../../utils/markdownPreviewLine';
 import { parseEpochMs } from '../../utils/parseEpochMs';
-import type { SessionIconAgent } from '../../utils/sessionDisplay';
 import { Button } from '../Button';
 import {
   childChatTarget,
   useChildChatNavigation,
 } from '../chat-dock/ChildChatNavigationContext';
 import { useOptionalConversationConnection } from '../conversation/ConversationConnectionContext';
-import { DisclosureToggle } from '../DisclosureToggle';
 import {
   ArrowDownGlyph,
   ArrowRightGlyph,
@@ -48,25 +46,11 @@ export function DelegatedWorkCard({
   provider,
   stationName,
   command,
-  title: displayTitle,
-  agent,
-  runningActivity,
-  observedElapsedMs,
-  actions,
-  onOpen,
-  openUnavailable,
 }: {
   item: ChildWorkItem;
   provider?: string;
   stationName?: string;
   command?: string;
-  title?: string;
-  agent?: SessionIconAgent;
-  runningActivity?: ReactNode;
-  observedElapsedMs?: number;
-  actions?: ReactNode;
-  onOpen?: (trigger: HTMLButtonElement) => void;
-  openUnavailable?: boolean;
 }) {
   const modelName = useModelName();
   const workKind = childWorkKindOf(item);
@@ -79,15 +63,12 @@ export function DelegatedWorkCard({
   const running = item.status === 'running';
   const startedAtMs = parseEpochMs(item.startedAt);
   const endedAtMs = parseEpochMs(item.endedAt);
-  const now = useElapsedClock(
-    running && startedAtMs !== undefined && observedElapsedMs === undefined,
-  );
+  const now = useElapsedClock(running && startedAtMs !== undefined);
 
   // Running: the live clock from the reported start. Settled: the reported
   // start and end, else the engine's own duration. Nothing reported: absent.
   const elapsedMs =
-    observedElapsedMs ??
-    (startedAtMs === undefined
+    startedAtMs === undefined
       ? running
         ? undefined
         : item.usage?.durationMs
@@ -95,11 +76,10 @@ export function DelegatedWorkCard({
         ? now - startedAtMs
         : endedAtMs !== undefined
           ? endedAtMs - startedAtMs
-          : item.usage?.durationMs);
+          : item.usage?.durationMs;
 
   const kindLabel = childWorkKindLabel(item);
   const title =
-    displayTitle ??
     item.title ??
     kindLabel ??
     (isAgent ? 'Subagent' : workKind === 'monitor' ? 'Monitor' : 'Command');
@@ -122,10 +102,6 @@ export function DelegatedWorkCard({
   // A cut-off child is not a finished one: it keeps its own styling.
   const statusKey = cutOff ? 'cut-off' : status;
 
-  // An inspector row already has its own Station-aware navigation.
-  // Only inline transcript cards need the separate child-chat action.
-  const openRow = openUnavailable ? undefined : onOpen;
-  const toggleDetails = () => setExpanded((current) => !current);
   const hasChat = Boolean(
     item.transcript ||
       item.result?.handle?.kind === 'session' ||
@@ -142,16 +118,13 @@ export function DelegatedWorkCard({
         <button
           type="button"
           className="subagent-card__main"
-          aria-expanded={openRow ? undefined : expanded}
-          aria-controls={!openRow && expanded ? detailId : undefined}
-          onClick={
-            openRow ? (event) => openRow(event.currentTarget) : toggleDetails
-          }
+          aria-expanded={expanded}
+          aria-controls={expanded ? detailId : undefined}
+          onClick={() => setExpanded((current) => !current)}
         >
-          {openRow && <span className="sr-only">Open </span>}
           <span className="subagent-card__glyph">
             {isAgent ? (
-              <ChildWorkIdentity provider={provider} agent={agent} />
+              <ChildWorkIdentity provider={provider} />
             ) : (
               <span className="subagent-card__command-glyph" aria-hidden="true">
                 <TerminalGlyph />
@@ -214,12 +187,10 @@ export function DelegatedWorkCard({
               </span>
             )}
             {running && isAgent ? (
-              (runningActivity ?? (
-                <ChildWorkActivity
-                  tool={item.latestTool}
-                  progress={item.progress}
-                />
-              ))
+              <ChildWorkActivity
+                tool={item.latestTool}
+                progress={item.progress}
+              />
             ) : !expanded && preview ? (
               <span className="subagent-card__preview">
                 {isAgent &&
@@ -242,47 +213,31 @@ export function DelegatedWorkCard({
                 {formatChildWorkElapsed(elapsedMs)}
               </span>
             )}
-            {!openRow && (
-              <span className="subagent-card__chevron" aria-hidden="true">
-                {expanded ? <ArrowDownGlyph /> : <ArrowRightGlyph />}
-              </span>
-            )}
+            <span className="subagent-card__chevron" aria-hidden="true">
+              {expanded ? <ArrowDownGlyph /> : <ArrowRightGlyph />}
+            </span>
           </span>
         </button>
-        {(openRow || (!onOpen && hasChat) || actions) && (
+        {hasChat && (
           <div className="subagent-card__controls">
-            {openRow && (
-              <DisclosureToggle
-                className="subagent-card__disclosure"
-                aria-label={`Details for ${title}`}
-                expanded={expanded}
-                controls={expanded ? detailId : undefined}
-                onToggle={toggleDetails}
-              >
-                <span className="sr-only">Details</span>
-              </DisclosureToggle>
-            )}
-            {!onOpen && hasChat && (
-              <Button
-                size="sm"
-                className="tap-target"
-                variant="secondary"
-                aria-describedby={titleId}
-                disabled={openUnavailable || !openChild || !connection}
-                onClick={(event) => {
-                  if (connection && openChild) {
-                    openChild({
-                      ...childChatTarget(item, connection),
-                      title,
-                      returnFocus: event.currentTarget,
-                    });
-                  }
-                }}
-              >
-                Open chat
-              </Button>
-            )}
-            {actions}
+            <Button
+              size="sm"
+              className="tap-target"
+              variant="secondary"
+              aria-describedby={titleId}
+              disabled={!openChild || !connection}
+              onClick={(event) => {
+                if (connection && openChild) {
+                  openChild({
+                    ...childChatTarget(item, connection),
+                    title,
+                    returnFocus: event.currentTarget,
+                  });
+                }
+              }}
+            >
+              Open chat
+            </Button>
           </div>
         )}
       </div>

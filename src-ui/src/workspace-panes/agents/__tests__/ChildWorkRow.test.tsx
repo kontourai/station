@@ -309,7 +309,7 @@ test.each([false, true])(
       >
         <ul>
           <ChildWorkRow
-            inChatPanel
+            surface="inspector"
             stationName="Parent computer"
             station={station}
             row={row(
@@ -337,7 +337,12 @@ test.each([false, true])(
       { ...conversationConnection('host'), isCurrent: () => false },
     ]) {
       view.rerender(work({ stop: 'delegate-interrupt' }, station));
-      const stop = screen.getByRole('button', { name: /to stop this work/ });
+      expect(
+        screen.getByRole('button', { name: /Survey the repo/ }),
+      ).toHaveProperty('disabled', true);
+      const stop = screen.getByRole('button', {
+        name: /^Open on .+ to stop this work$/,
+      });
       expect(stop).toHaveProperty('disabled', true);
     }
     expect(useOrchestrationSessionActivityQuery).not.toHaveBeenCalled();
