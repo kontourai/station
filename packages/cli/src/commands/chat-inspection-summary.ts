@@ -2,8 +2,10 @@ import {
   type ConversationListItem,
   withNormalizedAnswerability,
 } from '@kontourai/station-contracts/orchestration';
-import { getJson } from '@kontourai/station-sdk/client';
-import type { ChatRequestOptions } from './chat-mcp-tools.js';
+import { getJson, resolveChatOpen } from '@kontourai/station-sdk/client';
+import { ProtocolError } from '@modelcontextprotocol/server';
+import { z } from 'zod';
+import { type ChatRequestOptions, id } from './chat-mcp-tools.js';
 
 /** Point reads under the paired device's authority, including each linked chat. */
 export async function lookupChat(
@@ -26,6 +28,60 @@ export async function lookupChat(
     throw new Error('Could not resolve this chat.');
   return withNormalizedAnswerability(result.data);
 }
+
+export async function requireVisibleChat(
+  base: string,
+  chatId: string,
+  opts: ChatRequestOptions,
+  includeWorkspace = false,
+) {
+  const row = await lookupChat(base, chatId, opts, includeWorkspace);
+  if (!row) throw new ProtocolError(-32602, 'Choose a visible chat.');
+  return row;
+}
+
+export async function currentSessionId(
+  base: string,
+  chatId: string,
+  opts: ChatRequestOptions,
+) {
+  const chat = await resolveChatOpen(base, chatId, opts);
+  if (chat?.status !== 'resolved')
+    throw new ProtocolError(-32602, 'The chat has no current execution.');
+  return id.parse(chat.currentSessionId);
+}
+
+export const chatSummarySchema = z.looseObject({
+  chatId: z.string(),
+  link: z.string(),
+  createdAt: z.string().optional(),
+  hasActiveTurn: z.boolean().optional(),
+  activeTurnId: z.string().optional(),
+  title: z.string().nullish(),
+  source: z.string(),
+  agentSlug: z.string().optional(),
+  projectSlug: z.string().optional(),
+  engine: z.string().optional(),
+  model: z.string().optional(),
+  status: z.string().optional(),
+  branch: z.string().optional(),
+  pullRequests: z
+    .array(
+      z.object({
+        provider: z.string(),
+        host: z.string(),
+        repository: z.object({ owner: z.string(), name: z.string() }),
+        ref: z.string(),
+        state: z.string(),
+        url: z.string().optional(),
+      }),
+    )
+    .optional(),
+  updatedAt: z.string().optional(),
+  messageCount: z.number().optional(),
+  archived: z.boolean().optional(),
+  delegated: z.boolean().optional(),
+});
 
 /** Allowlist display fields. Store records can contain arbitrary metadata. */
 export function chatSummary(row: ConversationListItem) {
@@ -51,12 +107,12 @@ export function chatSummary(row: ConversationListItem) {
       ({ provider, host, repository, ref, status }) => ({
         provider,
         host,
-        repository,
+        repository: { owner: repository.owner, name: repository.name },
         ref,
         state:
           status.state === 'current' ? status.pullRequestState : status.state,
         url: status.state === 'current' ? status.url : undefined,
       }),
     ),
-  };
+  } satisfies z.output<typeof chatSummarySchema>;
 }

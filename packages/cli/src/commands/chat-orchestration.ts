@@ -9,12 +9,13 @@ import {
 } from '@kontourai/station-sdk/client';
 import { ProtocolError } from '@modelcontextprotocol/server';
 import { z } from 'zod';
-import { lookupChat } from './chat-inspection-summary.js';
+import { requireVisibleChat } from './chat-inspection-summary.js';
 import {
   type ChatRequestOptions,
   id,
   message,
   type RegisterChatTool,
+  turnIds,
   turnKey,
 } from './chat-mcp-tools.js';
 import { mergeChat, mergeInput } from './chat-orchestration-transfer.js';
@@ -40,9 +41,7 @@ async function executionTarget(
   },
   opts: ChatRequestOptions,
 ): Promise<ExecutionTarget> {
-  const chat = await lookupChat(base, chatId, opts);
-  if (!chat || chat.id !== chatId)
-    throw new ProtocolError(-32602, 'Choose a visible chat.');
+  const chat = await requireVisibleChat(base, chatId, opts);
   if (workspaceIsolation && !chat.projectSlug)
     throw new ProtocolError(
       -32602,
@@ -93,8 +92,7 @@ export async function handoffChat(
     opts,
   );
   return {
-    chatId: receipt.conversationId,
-    turnId: receipt.providerTurnId,
+    ...turnIds(receipt),
     handoff: receipt.handoff,
     clientTurnId: input.clientTurnId,
   };
@@ -224,8 +222,8 @@ export function registerOrchestration(
       { chatId, agentSlug, sourceAgentSlug, branchPointTurnId, clientTurnId },
       opts,
     ) => {
-      const chat = await lookupChat(base, chatId, opts);
-      if (!chat?.agentSlug || chat.id !== chatId)
+      const chat = await requireVisibleChat(base, chatId, opts);
+      if (!chat.agentSlug)
         throw new ProtocolError(
           -32602,
           'Choose a visible chat with a source agent.',

@@ -10,12 +10,13 @@ import {
 } from '@kontourai/station-sdk/client';
 import { ProtocolError } from '@modelcontextprotocol/server';
 import { z } from 'zod';
-import { lookupChat } from './chat-inspection-summary.js';
+import { currentSessionId, lookupChat } from './chat-inspection-summary.js';
 import {
   type ChatRequestOptions,
   id,
   message,
   type RegisterChatTool,
+  turnIds,
   turnKey,
 } from './chat-mcp-tools.js';
 import { registerSettings } from './chat-settings.js';
@@ -84,8 +85,7 @@ export function registerControls(register: RegisterChatTool, base: string) {
       );
       return {
         ...result,
-        chatId: result.conversationId,
-        turnId: result.providerTurnId,
+        ...turnIds(result),
       };
     },
     true,
@@ -139,8 +139,7 @@ export function registerControls(register: RegisterChatTool, base: string) {
       return chatId
         ? {
             ...result,
-            chatId: result.conversationId,
-            turnId: result.providerTurnId,
+            ...turnIds(result),
           }
         : result;
     },
@@ -179,10 +178,7 @@ export function registerControls(register: RegisterChatTool, base: string) {
           -32602,
           'A cursor requires the observed sessionId.',
         );
-      const chat = await resolveChatOpen(base, chatId, opts);
-      if (chat?.status !== 'resolved')
-        throw new ProtocolError(-32602, 'The chat has no current execution.');
-      const current = id.parse(chat.currentSessionId);
+      const current = await currentSessionId(base, chatId, opts);
       if (sessionId && current !== sessionId)
         return { chatId, sessionId: current, sessionChanged: true };
       const result = await waitForSession(

@@ -11,7 +11,7 @@ import {
   filters,
   listChats,
 } from './chat-discovery-inventory.js';
-import { chatSummary } from './chat-inspection-summary.js';
+import { chatSummary, chatSummarySchema } from './chat-inspection-summary.js';
 import {
   type ChatRequestOptions,
   cursor,
@@ -22,21 +22,6 @@ import {
 import type { ConversationTarget } from './conversation-mcp-targets.js';
 import { cliRequestScope } from './core-api.js';
 
-const chat = z.looseObject({
-  chatId: z.string(),
-  title: z.string().nullish(),
-  source: z.string(),
-  agentSlug: z.string().optional(),
-  projectSlug: z.string().optional(),
-  engine: z.string().optional(),
-  model: z.string().optional(),
-  status: z.string().optional(),
-  branch: z.string().optional(),
-  updatedAt: z.string().optional(),
-  messageCount: z.number().optional(),
-  archived: z.boolean().optional(),
-  delegated: z.boolean().optional(),
-});
 const searchInput = {
   query: z.string().trim().min(1).max(512),
   projectSlug: id.optional(),
@@ -157,7 +142,7 @@ export function registerDiscovery(
     (input, opts) => listChats(base, input, opts),
     false,
     {
-      chats: z.array(chat),
+      chats: z.array(chatSummarySchema),
       nextCursor: z.string().nullable(),
       coverage: z.enum(['complete', 'partial']),
     },
@@ -195,7 +180,7 @@ export function registerDiscovery(
     },
     false,
     {
-      matches: z.array(chat),
+      matches: z.array(chatSummarySchema),
       nextCursor: z.string().nullable(),
       coverage: z.enum(['complete', 'partial']),
       results: z.array(

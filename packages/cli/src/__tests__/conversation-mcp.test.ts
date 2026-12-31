@@ -268,6 +268,28 @@ test('requires a paired profile and live preview before opening stdio', async ()
   expect(fixture.transport).not.toHaveBeenCalled();
   expect(calls).toEqual([]);
 });
+test('list, search, read and lineage advertise the same chat summary', async () => {
+  await connect();
+  const { tools } = await client.listTools();
+  const fields = (name: string) =>
+    tools.find((tool) => tool.name === name)?.outputSchema?.properties;
+  const chat = fields('read_chat')?.chat;
+  expect(chat).toMatchObject({
+    properties: {
+      chatId: { type: 'string' },
+      source: { type: 'string' },
+      archived: { type: 'boolean' },
+      delegated: { type: 'boolean' },
+    },
+  });
+  expect(fields('list_chats')?.chats).toMatchObject({ items: chat });
+  expect(fields('search_chats')?.matches).toMatchObject({ items: chat });
+  expect(fields('get_chat_lineage')).toMatchObject({
+    chat,
+    nodes: { items: chat },
+  });
+});
+
 test('read-only excludes direct writes, reads a page, and honors live withdrawal', async () => {
   await connect();
   const tools = (await client.listTools()).tools;

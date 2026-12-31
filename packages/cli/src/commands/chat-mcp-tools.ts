@@ -1,3 +1,4 @@
+import type { ForegroundMessageReceipt } from '@kontourai/station-sdk/client';
 import type { Tool } from '@modelcontextprotocol/server';
 import { ProtocolError } from '@modelcontextprotocol/server';
 import { z } from 'zod';
@@ -17,6 +18,10 @@ export const turnKey = z
   .min(1)
   .max(128)
   .describe('A new unique key per message. Reuse only for an identical retry.');
+
+export function turnIds(receipt: ForegroundMessageReceipt) {
+  return { chatId: receipt.conversationId, turnId: receipt.providerTurnId };
+}
 
 export interface ChatRequestOptions {
   signal: AbortSignal;

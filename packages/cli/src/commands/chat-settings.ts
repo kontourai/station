@@ -2,17 +2,20 @@ import {
   continueExecutionMessage,
   getConversationWorkState,
   renameChat,
-  resolveChatOpen,
   setConversationWorkState,
   setSessionEngineMode,
 } from '@kontourai/station-sdk/client';
 import { ProtocolError } from '@modelcontextprotocol/server';
 import { z } from 'zod';
-import { lookupChat } from './chat-inspection-summary.js';
+import {
+  currentSessionId,
+  requireVisibleChat,
+} from './chat-inspection-summary.js';
 import {
   id,
   message,
   type RegisterChatTool,
+  turnIds,
   turnKey,
 } from './chat-mcp-tools.js';
 import { handoffChat } from './chat-orchestration.js';
@@ -33,8 +36,12 @@ export function registerSettings(register: RegisterChatTool, base: string) {
     'Change one chat property for the paired person. Use an empty title to reset, snoozeUntil in epoch ms or null to wake. Inbox actions require Open and Settled inbox access.',
     { chatId: id, change },
     async ({ chatId, change }, opts) => {
-      const chat = await lookupChat(base, chatId, opts, 'title' in change);
-      if (!chat) throw new ProtocolError(-32602, 'Choose a visible chat.');
+      const chat = await requireVisibleChat(
+        base,
+        chatId,
+        opts,
+        'title' in change,
+      );
       if ('title' in change) {
         if (
           !chat.agentSlug ||
@@ -105,10 +112,7 @@ export function registerSettings(register: RegisterChatTool, base: string) {
     },
     async ({ chatId, configuration }, opts) => {
       if ('modeId' in configuration) {
-        const chat = await resolveChatOpen(base, chatId, opts);
-        if (chat?.status !== 'resolved')
-          throw new ProtocolError(-32602, 'The chat has no current execution.');
-        const sessionId = id.parse(chat.currentSessionId);
+        const sessionId = await currentSessionId(base, chatId, opts);
         return {
           chatId,
           sessionId,
@@ -130,9 +134,8 @@ export function registerSettings(register: RegisterChatTool, base: string) {
         opts,
       );
       return {
-        chatId: result.conversationId,
+        ...turnIds(result),
         sessionId: result.sessionId,
-        turnId: result.providerTurnId,
         clientTurnId: result.clientTurnId,
       };
     },

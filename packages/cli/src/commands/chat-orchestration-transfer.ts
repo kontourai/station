@@ -6,7 +6,12 @@ import {
 import { ProtocolError } from '@modelcontextprotocol/server';
 import { z } from 'zod';
 import { lookupChat } from './chat-inspection-summary.js';
-import { type ChatRequestOptions, id, turnKey } from './chat-mcp-tools.js';
+import {
+  type ChatRequestOptions,
+  id,
+  turnIds,
+  turnKey,
+} from './chat-mcp-tools.js';
 
 export const mergeInput = {
   chatId: id.describe('Child chat containing the selected messages.'),
@@ -26,13 +31,7 @@ async function parentRelation(
     lookupChat(base, chatId, opts),
     lookupChat(base, targetChatId, opts),
   ]);
-  if (
-    !child ||
-    !parent ||
-    child.id !== chatId ||
-    parent.id !== targetChatId ||
-    child.projectSlug !== parent.projectSlug
-  )
+  if (!child || !parent || child.projectSlug !== parent.projectSlug)
     throw new ProtocolError(
       -32602,
       'Choose related chats in the same Project.',
@@ -113,11 +112,10 @@ export async function mergeChat(
     opts,
   );
   return {
-    chatId: receipt.conversationId,
+    ...turnIds(receipt),
     sourceChatId: chatId,
     relationship,
     messageIds,
-    turnId: receipt.providerTurnId,
     clientTurnId: receipt.clientTurnId,
   };
 }
