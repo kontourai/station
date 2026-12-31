@@ -92,6 +92,7 @@ describe('SessionPickerModal', () => {
     });
     expect(screen.getByText('Codex · Beta Project')).toBeTruthy();
     expect(screen.getByText('1 message')).toBeTruthy();
+    expect(screen.getByText('Partial chat history')).toBeTruthy();
     fireEvent.click(row);
     expect(onSelect).toHaveBeenCalledWith(
       expect.objectContaining(conversation),
@@ -133,6 +134,7 @@ describe('SessionPickerModal', () => {
       await screen.findByRole('button', { name: /Earlier review/ }),
     );
     expect(screen.getByDisplayValue('Earlier')).toBe(field);
+    expect(screen.queryByText('Partial chat history')).toBeNull();
     expect(onSelect).toHaveBeenCalledWith(expect.objectContaining(older));
     expect(screen.queryByRole('button', { name: 'Older chats' })).toBeNull();
   });

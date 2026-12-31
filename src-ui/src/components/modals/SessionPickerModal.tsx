@@ -5,6 +5,7 @@ import {
 import { useMemo } from 'react';
 import { relativeTimeFromIso } from '../../utils/relativeTime';
 import { Button } from '../Button';
+import { StatusChip } from '../StatusChip';
 import { HeldReadNote, ReadFailure, useRetainedReadFailure } from '../state';
 import { type AutoSelectItem, AutoSelectModal } from './AutoSelectModal';
 
@@ -90,7 +91,9 @@ export function SessionPickerModal({
             {inventoryQuery.loadingMore ? 'Loading…' : 'Older chats'}
           </Button>
         ) : inventoryQuery.partial ? (
-          <span role="status">Some chat history may be missing.</span>
+          <StatusChip role="status" tone="caution">
+            Partial chat history
+          </StatusChip>
         ) : undefined
       }
       error={

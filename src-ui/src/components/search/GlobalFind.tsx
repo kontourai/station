@@ -719,7 +719,9 @@ export function GlobalFind({
         />
       )}
       {wantChats && inventory.partial && (
-        <p role="status">Some chat history may be missing.</p>
+        <StatusChip role="status" tone="caution">
+          Partial chat history
+        </StatusChip>
       )}
       {moreRecentChats && (
         <Button

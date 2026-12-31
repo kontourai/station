@@ -22,6 +22,7 @@ import { Button } from '../Button';
 import { Dialog } from '../Dialog';
 import { PageGroupList } from '../PageGroup';
 import { PageRow } from '../PageRow';
+import { StatusChip } from '../StatusChip';
 import { Empty, ErrorState, SkeletonList } from '../state';
 import '../../views/page-layout.css';
 
@@ -297,7 +298,9 @@ function RecentChats({
         <Empty label={`You have no recent chats on ${profile.name}`} />
       )}
       {inventory.partial && (
-        <p role="status">Some chat history may be missing.</p>
+        <StatusChip role="status" tone="caution">
+          Partial chat history
+        </StatusChip>
       )}
       {inventory.hasMore && (
         <Button
