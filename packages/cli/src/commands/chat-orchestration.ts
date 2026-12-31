@@ -65,7 +65,7 @@ async function executionTarget(
   };
 }
 
-export const handoffOutput = {
+const handoffOutput = {
   chatId: z.string(),
   turnId: z.string(),
   clientTurnId: z.string(),
