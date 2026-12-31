@@ -92,7 +92,7 @@ test('paired chat MCP delegates, observes, and cancels a child only while author
     .mockResolvedValue({ ...child, status: 'running' });
   const interruptDelegatedTask = vi.fn().mockResolvedValue({
     ...child,
-    status: 'canceled',
+    status: 'running',
     interruptRequested: true,
     interruptOutcome: 'cooperative',
   });
