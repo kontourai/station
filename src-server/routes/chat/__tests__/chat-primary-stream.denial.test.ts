@@ -69,7 +69,9 @@ function readSSEEvents(body: string): Array<Record<string, unknown>> {
  * single tool call. Byte-shaped exactly like the archive#3113 tripwire's server, so
  * the only variable here is denial-vs-thrown-error.
  */
-async function startToolCallingServer(): Promise<TestServer> {
+async function startToolCallingServer(
+  onModelCall?: () => void,
+): Promise<TestServer> {
   let calls = 0;
   const server = createServer(async (req, res) => {
     for await (const _chunk of req) {
@@ -87,6 +89,7 @@ async function startToolCallingServer(): Promise<TestServer> {
       return;
     }
     calls += 1;
+    onModelCall?.();
     res.statusCode = 200;
     res.setHeader('content-type', 'text/event-stream');
     const id = `chatcmpl-${calls}`;
@@ -338,6 +341,87 @@ describe('station#3179: a live tool denial through a REAL Agent', () => {
   afterEach(async () => {
     while (servers.length) await servers.pop()?.close();
   });
+
+  test.each([
+    { stop: false, outcome: 'starts once' },
+    { stop: true, outcome: 'stays idle after cancellation' },
+  ])(
+    'a tool allowed after waiting for approval $outcome',
+    async ({ stop }) => {
+      const modelCall = vi.fn();
+      const server = await startToolCallingServer(modelCall);
+      servers.push(server);
+      const execute = vi.fn(async () => 'approved result');
+      const afterToolCall = vi.fn();
+      let allow!: () => void;
+      const decision = new Promise<true>((resolve) => {
+        allow = () => resolve(true);
+      });
+      const beforeToolCall = vi.fn(() => decision);
+      const agent = await createToolCallingAgent({
+        serverUrl: server.url,
+        execute,
+        hooks: { beforeToolCall, afterToolCall },
+      });
+      const stream = vi.spyOn(agent, 'streamText');
+      const monitoring = buildMonitoringEmitter();
+      const ctx = buildCtx({
+        memoryAdapter: buildMemoryAdapter(),
+        monitoringEmitter: monitoring.emitter,
+      });
+      const client = new AbortController();
+      const response = await buildApp(ctx, agent).request('/chat', {
+        method: 'POST',
+        signal: client.signal,
+      });
+      const approveWhenWaiting = async () => {
+        try {
+          await waitFor(
+            () => beforeToolCall.mock.calls.length > 0,
+            'tool gate',
+          );
+          expect(beforeToolCall).toHaveBeenCalledOnce();
+          expect(execute).not.toHaveBeenCalled();
+          const turn = stream.mock.calls[0]?.[1]?.abortSignal;
+          expect(turn?.aborted).toBe(false);
+          if (stop) client.abort();
+          // Check the signal actually passed to VoltAgent before allowing.
+          expect(turn?.aborted).toBe(stop);
+        } finally {
+          allow();
+        }
+      };
+      const [wire] = await Promise.all([response.text(), approveWhenWaiting()]);
+
+      // The HTTP response can end before the outstanding tool settles.
+      await waitFor(() => afterToolCall.mock.calls.length > 0, 'tool end');
+      expect(afterToolCall).toHaveBeenCalledOnce();
+      expect(afterToolCall.mock.calls[0]?.[0]).toMatchObject({
+        toolName: 'guarded_tool',
+        toolCallId: 'call_1',
+      });
+      expect(execute).toHaveBeenCalledTimes(stop ? 0 : 1);
+      expect(modelCall).toHaveBeenCalledTimes(stop ? 1 : 2);
+      const events = readSSEEvents(wire);
+      expect(events.some((event) => event.type === 'error')).toBe(false);
+      if (stop) {
+        expect(afterToolCall.mock.calls[0]?.[1]?.error).toMatchObject({
+          originalError: { name: 'AbortError' },
+        });
+        expect(events.filter((event) => event.type === 'finish')).toEqual([
+          expect.objectContaining({ finishReason: 'aborted' }),
+        ]);
+        expect(monitoring.completions.map((entry) => entry.reason)).toEqual([
+          'aborted',
+        ]);
+      } else {
+        expect(afterToolCall.mock.calls[0]?.[1]?.output).toBe(
+          'approved result',
+        );
+      }
+    },
+    30_000,
+  );
 
   test('a policy denial reaches the user as a denied tool-result and a turn that is not a completed success', async () => {
     const server = await startToolCallingServer();

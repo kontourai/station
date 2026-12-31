@@ -6,9 +6,11 @@ import {
 import { APICallError } from 'ai';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import {
+  createAuthorizedTurnCorrelation,
   INTERNAL_TURN_CORRELATION_HEADER,
   readAuthorizedTurnCorrelationHandoff,
   readMcpPromptOriginRelay,
+  readRelayAdmission,
   readSkillExperienceRelayContext,
   runWithAuthorizedTurnCorrelation,
 } from '../../runtime/conversation/authorized-turn-correlation.js';
@@ -546,6 +548,73 @@ describe('mapStationAgentStreamEvent — id-less tool chunks (station#1586 item 
 });
 
 describe('StationAgentAdapter', () => {
+  test('Stop settles an invoked relay while its SSE read remains pending', async () => {
+    const threadId = 'opening-stop';
+    const adapter = StationAgentAdapter.forLocalRuntime(49721, {
+      ...approvalDeps(),
+      hasAgent: () => true,
+    });
+    await adapter.startSession({
+      threadId,
+      provider: 'station-agent',
+      metadata: { agentId: 'reviewer' },
+    });
+    const correlation = createAuthorizedTurnCorrelation({
+      accountId: 'owner',
+      sessionId: threadId,
+      clientTurnId: 'client',
+    });
+    let close!: () => void;
+    let reading = false;
+    const body = new ReadableStream<Uint8Array>({
+      start(controller) {
+        close = () => controller.close();
+        controller.enqueue(new TextEncoder().encode(': turn-key\n\n'));
+      },
+      pull() {
+        reading = true;
+      },
+    });
+    const request = vi
+      .spyOn(globalThis, 'fetch')
+      .mockImplementation(async (_, init) => {
+        const key = new Headers(init?.headers).get(
+          INTERNAL_TURN_CORRELATION_HEADER,
+        );
+        const gate = readRelayAdmission(key ?? undefined);
+        if (!gate) throw new Error('Missing local relay admission');
+        gate.closed = true;
+        gate.invoked = true;
+        return new Response(body, {
+          headers: { 'content-type': 'text/event-stream' },
+        });
+      });
+    let attributed!: () => void;
+    const settled = new Promise<void>((resolve) => {
+      attributed = resolve;
+    });
+    try {
+      const send = runWithAuthorizedTurnCorrelation(correlation, () =>
+        adapter.sendTurn(
+          { threadId, input: 'Go', clientTurnId: 'client' },
+          { settled },
+        ),
+      ).finally(attributed);
+      await vi.waitFor(() => expect(reading).toBe(true));
+      const stop = adapter.interruptTurn(threadId, correlation.turnId);
+      await expect(send).resolves.toMatchObject({ turnId: correlation.turnId });
+      await expect(stop).resolves.toEqual({
+        outcome: 'cancelled',
+        turnId: correlation.turnId,
+      });
+      expect(adapter.localRelayTurn(threadId)).toBeUndefined();
+    } finally {
+      close();
+      request.mockRestore();
+      await adapter.stopSession(threadId);
+    }
+  });
+
   test.each([true, false, undefined])(
     'preserves explicit persistence intent %s without defaulting',
     async (persistSession) => {

@@ -319,6 +319,7 @@ function openSessionClient(
 export async function callNativeStationControlTool(
   name: string,
   args: Record<string, unknown>,
+  signal?: AbortSignal,
 ): Promise<unknown> {
   const correlation = currentAuthorizedTurnCorrelation();
   // A session turn wins; otherwise the request run this work belongs to.
@@ -336,6 +337,8 @@ export async function callNativeStationControlTool(
     throw new Error(
       'The station-control session belongs to another tenant execution context.',
     );
+  if (signal?.aborted)
+    throw new DOMException('The turn was stopped.', 'AbortError');
   if (!session.client) {
     const opening = openSessionClient(sessionId, session);
     session.client = opening;
@@ -344,6 +347,10 @@ export async function callNativeStationControlTool(
     });
   }
   const client = await session.client;
+  // Opening belongs to the session. A stopped turn must not dispatch
+  // when that shared client becomes available.
+  if (signal?.aborted)
+    throw new DOMException('The turn was stopped.', 'AbortError');
   if (!session.active) throw new Error('Station control session has stopped.');
   return client.request('tools/call', { name, arguments: args });
 }

@@ -1023,8 +1023,19 @@ test('two principals each reach the MCP server with their own token and cannot u
     );
     const whoami = tools.find((tool) => tool.name.endsWith('whoami'));
     expect(whoami, tools.map((tool) => tool.name).join(',')).toBeDefined();
-    const callAs = (principalId: string | undefined, value: string) => {
-      const run = () => whoami!.execute!({ value }, {} as never);
+    const callAs = (
+      principalId: string | undefined,
+      value: string,
+      abortController = new AbortController(),
+    ) => {
+      const run = () =>
+        whoami!.execute!(
+          { value },
+          {
+            abortController,
+            toolContext: { name: whoami!.name, callId: value, messages: [] },
+          },
+        );
       return principalId
         ? runWithAuthorizedTurnCorrelation(
             createAuthorizedTurnCorrelation({
@@ -1066,6 +1077,12 @@ test('two principals each reach the MCP server with their own token and cannot u
 
     await callAs(ALICE, 'alice-turn');
     await callAs(BOB, 'bob-turn');
+    // The per-person executor must carry Stop alongside the framework call id.
+    const stopped = new AbortController();
+    stopped.abort();
+    await expect(callAs(ALICE, 'stopped-turn', stopped)).rejects.toMatchObject({
+      name: 'AbortError',
+    });
     await callAs(ALICE, 'alice-again');
     expect(fixture.toolCalls).toEqual([
       { authorization: 'Bearer token-alice', value: 'alice-turn' },

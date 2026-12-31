@@ -303,6 +303,8 @@ export function createAgentHooks(deps: AgentHooksDeps): IAgentHooks & {
         interaction: 'managed',
         hasInteractiveApproval: !!requester,
       });
+      if (invocation.abortSignal?.aborted)
+        throw new DOMException('Tool call cancelled', 'AbortError');
       if (decision.behavior === 'allow') return true;
       if (decision.behavior === 'deny') return decision.denial;
       if (decision.behavior === 'ask' && requester) {
@@ -310,15 +312,22 @@ export function createAgentHooks(deps: AgentHooksDeps): IAgentHooks & {
           ? await requester(tool, decision.guardianReason)
           : await requester(tool);
         if (approved) {
+          if (invocation.abortSignal?.aborted)
+            throw new DOMException('Tool call cancelled', 'AbortError');
           // #3483: the person approved this call; the station-control
           // guard applies the same permission and reads this approval.
           const provenance = provenanceOf(tool);
-          if (provenance && invocation.conversationId)
-            recordPersonApprovedCall(
-              invocation.conversationId,
-              provenance.integrationId,
-              provenance.originalToolName,
-            );
+          const conversationId = invocation.conversationId;
+          if (provenance && conversationId) {
+            const record = () =>
+              recordPersonApprovedCall(
+                conversationId,
+                provenance.integrationId,
+                provenance.originalToolName,
+              );
+            if (invocation.onToolDispatch) invocation.onToolDispatch(record);
+            else record();
+          }
           return true;
         }
         toolDenials.add(1, { reason: 'user_denied' });

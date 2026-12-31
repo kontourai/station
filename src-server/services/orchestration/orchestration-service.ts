@@ -272,6 +272,7 @@ import {
 import type { MonitoringEmitter } from '../../monitoring/emitter.js';
 import { engineIdForAdapter } from '../../providers/adapter-identity.js';
 import type {
+  LocalRelayStart,
   ProviderAdapterShape,
   ProviderSessionStartInput,
   ProviderTaskStopResult,
@@ -12812,15 +12813,20 @@ export class OrchestrationService {
     adapter: ProviderAdapterShape,
     turnInput: ProviderSendTurnInput,
     steppedAutomation: boolean,
+    relayStart?: LocalRelayStart,
   ): Promise<ProviderTurnStartResult> {
-    if (!steppedAutomation) return adapter.sendTurn(turnInput);
+    const send = () =>
+      relayStart
+        ? adapter.sendTurn(turnInput, relayStart)
+        : adapter.sendTurn(turnInput);
+    if (!steppedAutomation) return send();
     const ground = adapter.metadata.steppedAutomation?.ground;
     if (!ground)
       throw new SendTurnRefusedError(
         'This engine may not run an automation in steps. Nothing was sent.',
         'conflict',
       );
-    return runSteppedTurn(ground, () => adapter.sendTurn(turnInput));
+    return runSteppedTurn(ground, send);
   }
 
   /**
@@ -14187,6 +14193,7 @@ export class OrchestrationService {
                       // `prepared` and the claim is released.
                       let providerAccepted = false;
                       let providerInvoked = false;
+                      let settleRelayStart: (() => void) | undefined;
                       let turnCorrelation:
                         | ReturnType<typeof createAuthorizedTurnCorrelation>
                         | undefined;
@@ -14553,11 +14560,26 @@ export class OrchestrationService {
                                 context.userId,
                                 submittedInput.input,
                               );
+                            // A stopped local relay can publish its start and terminal
+                            // before sendTurn returns. Hold the terminal only until the
+                            // start has received this dispatch's client attribution.
+                            const relayStart =
+                              turnCorrelation && adapter.localRelayTurn
+                                ? {
+                                    clientTurnId:
+                                      stampedClientKey ??
+                                      turnInput.clientTurnId,
+                                    settled: new Promise<void>((resolve) => {
+                                      settleRelayStart = resolve;
+                                    }),
+                                  }
+                                : undefined;
                             const sendAdapterTurn = () =>
                               this.sendTurnToAdapter(
                                 adapter,
                                 engineInput,
                                 steppedAutomationTurn,
+                                relayStart,
                               );
                             // #2377 slice D: the turn never inherits a
                             // dispatch route's server scope.
@@ -14872,6 +14894,8 @@ export class OrchestrationService {
                         claimOutcome = 'retain';
                         boundary.indeterminate(new Date().toISOString());
                         throw new SessionTurnStartIndeterminateError(error);
+                      } finally {
+                        settleRelayStart?.();
                       }
                     };
                     // #484 phase A follow-up: the receiver-owned offer/binding
@@ -15334,6 +15358,7 @@ export class OrchestrationService {
               internal?.beforeProviderInterrupt
                 ? assertInterruptCurrent
                 : undefined,
+              command.clientTurnId,
             );
           if (
             interrupted.outcome === 'cooperative' ||

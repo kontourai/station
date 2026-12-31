@@ -147,8 +147,8 @@ async function createNativeStationControlTools(
     isMCPAppsToolVisibleTo(tool, 'model'),
   );
   const loaded = catalog.map((tool) =>
-    toStationMCPTool(undefined, tool, logger, true, (args) =>
-      callNativeStationControlTool(tool.originalName, args ?? {}),
+    toStationMCPTool(undefined, tool, logger, true, (args, _route, signal) =>
+      callNativeStationControlTool(tool.originalName, args ?? {}, signal),
     ),
   );
   const identities = new Map(
@@ -1249,10 +1249,16 @@ function toStationMCPTool(
     ui: tool.ui,
     execute: async (args: Record<string, unknown>, execOptions?: unknown) => {
       const options = execOptions as ToolTurnOptions | undefined;
+      // A live framework controller must not mask a stopped native call.
+      const signals = [
+        options?.abortController?.signal,
+        options?.abortSignal,
+        options?.toolContext?.abortSignal,
+      ].filter((signal): signal is AbortSignal => signal !== undefined);
       const signal =
-        options?.abortController?.signal ??
-        options?.abortSignal ??
-        options?.toolContext?.abortSignal;
+        isNativeStationControl && signals.length > 1
+          ? AbortSignal.any(signals)
+          : signals[0];
       try {
         // #3284: the executor runs the call with the turn's route on the
         // connection it actually uses (a per-person connection is chosen per
@@ -1265,7 +1271,11 @@ function toStationMCPTool(
           ? result
           : requireToolServerResult(result, 'tool-call', tool.serverId, logger);
       } catch (error) {
-        if (!isNativeStationControl && signal?.aborted)
+        if (
+          signal?.aborted &&
+          (!isNativeStationControl ||
+            (error instanceof DOMException && error.name === 'AbortError'))
+        )
           throw new DOMException('Stream aborted by client', 'AbortError');
         throw captureToolServerOperationFailure(
           error,

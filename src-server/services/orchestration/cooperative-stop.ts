@@ -88,6 +88,9 @@ function interruptTurnResultFor(
 
 interface CooperativeStopTask {
   turnId: string;
+  // The adapter stops advertising a local target as soon as it aborts.
+  // Keep its identity until the in-flight acknowledgement settles.
+  relay?: { turnId: string; clientTurnId?: string };
   task: Promise<StopSettlement>;
   settleCompleted(): void;
 }
@@ -387,9 +390,21 @@ export class CooperativeStop {
     /** The Stop command came from a person (operator or device origin). */
     byPerson = false,
     beforeEffect?: () => void,
+    clientTurnId?: string,
   ): Promise<InterruptTurnResult> {
     beforeEffect?.();
     const existing = this.cooperativeStops.get(threadId);
+    const relay =
+      !beforeEffect && adapter.localRelayTurn
+        ? (adapter.localRelayTurn(threadId) ?? existing?.relay)
+        : undefined;
+    if (
+      relay &&
+      ((existing && existing.turnId !== relay.turnId) ||
+        (clientTurnId !== undefined && relay.clientTurnId !== clientTurnId) ||
+        (requestedTurnId !== undefined && relay.turnId !== requestedTurnId))
+    )
+      return { outcome: 'no-active-turn', threadId };
     if (existing) {
       if (beforeEffect && requestedTurnId !== existing.turnId)
         return { outcome: 'no-active-turn', threadId };
@@ -409,9 +424,11 @@ export class CooperativeStop {
     // — Stop must still find a codex turn that is deferred-retriable (see
     // that function's doc), or it silently no-ops in exactly the window a
     // user is most likely to reach for it.
-    const activeTurnId = interruptibleTurnIdForEvents(
-      this.deps.listSessionProjectionEvents(threadId),
-    );
+    const activeTurnId =
+      relay?.turnId ??
+      interruptibleTurnIdForEvents(
+        this.deps.listSessionProjectionEvents(threadId),
+      );
     if (!activeTurnId) {
       return { outcome: 'no-active-turn', threadId };
     }
@@ -425,6 +442,7 @@ export class CooperativeStop {
     });
     const state = {} as CooperativeStopTask;
     state.turnId = turnId;
+    state.relay = relay;
     state.settleCompleted = settleCompleted;
     state.task = this.runCooperativeStop(
       adapter,

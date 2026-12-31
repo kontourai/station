@@ -15,8 +15,10 @@ import {
 } from '../../runtime/agents/durable-agent-lifecycle.js';
 import {
   type AuthorizedTurnCorrelation,
+  type RelayAdmission,
   runWithAuthorizedTurnCorrelation,
 } from '../../runtime/conversation/authorized-turn-correlation.js';
+import { STREAM_ABORTED_BY_CLIENT } from '../../runtime/conversation/chat-error-marker.js';
 import {
   type NativeExecutionWorkspace,
   runWithNativeExecutionWorkspace,
@@ -158,6 +160,7 @@ interface StreamPrimaryAgentChatArgs {
   /** Exact authorized orchestration coordinate from Station's internal relay only. */
   turnCorrelation?: AuthorizedTurnCorrelation;
   relayTurnId?: string;
+  relayAdmission?: RelayAdmission;
   mcpPromptOrigin?: import('@kontourai/station-contracts/mcp-prompts').VerifiedMcpPromptOrigin;
   /**
    * #2589: the orchestration thread this turn relays for (the Station-agent
@@ -234,6 +237,7 @@ export function streamPrimaryAgentChat({
   projectSlug,
   turnCorrelation,
   relayTurnId,
+  relayAdmission,
   mcpPromptOrigin,
   orchestrationThreadId,
   memoryPitfall,
@@ -345,6 +349,9 @@ export function streamPrimaryAgentChat({
     let streamDrained = false;
     let spanError: Error | undefined;
     const abortController = new AbortController();
+    // Explicit Stop reaches the approved tool without waiting for HTTP
+    // disconnect. A durable foreground detach keeps its own lifetime.
+    const stopRelay = () => abortController.abort('interrupted');
     let dedupShortCircuited = false;
     // Populated only when the outer catch below fires — used to persist a
     // reload-safe failure marker when the turn produced zero output (archive#191
@@ -725,7 +732,14 @@ export function streamPrimaryAgentChat({
         agentInvoked = true;
         if (briefApplied) memoryBrief?.delivered();
         else memoryBrief?.abandoned();
-        return agent.streamText(input as string, streamOptions);
+        const pending = agent.streamText(input as string, streamOptions);
+        if (relayAdmission) {
+          relayAdmission.invoked = true;
+          relayAdmission.signal.addEventListener('abort', stopRelay, {
+            once: true,
+          });
+        }
+        return pending;
       };
       const invokedResult: IStreamResult = nativeForeground
         ? await nativeForeground.invoke(
@@ -741,26 +755,6 @@ export function streamPrimaryAgentChat({
             invokeAgent,
           )
         : await invokeAgent();
-      result = invokedResult;
-      if (relayTurnId) {
-        await streamWriter.write(
-          `${stationRelayInvocationComment(relayTurnId)}\n\n`,
-        );
-      }
-      requireCurrentRuntimeConfiguration(ctx, configurationLease);
-      ctx.agentStatus.set(slug, 'running');
-
-      emitChatAgentStart({
-        ctx,
-        slug,
-        conversationId: operationContext.conversationId || '',
-        userId: operationContext.userId || '',
-        traceId,
-        input,
-        model: (agent.model as { modelId?: string } | undefined)?.modelId,
-      });
-      await ensureChatAgentStatsInitialized({ ctx, slug });
-
       // archive#3179: these three handles exist only so a rejection on them
       // is not left unhandled — nothing awaits what `.catch()` returns. The
       // old body re-rejected (`abortController.signal.aborted ? undefined :
@@ -799,6 +793,50 @@ export function streamPrimaryAgentChat({
           operationContext,
         );
       };
+
+      // A resolved invocation counts even if Stop won the race to adopt its
+      // stream. The relay requires this evidence before any terminal frame.
+      const writeRelayInvocation = (turnId: string) =>
+        streamWriter.write(`${stationRelayInvocationComment(turnId)}\n\n`);
+      const writeAbortedFinish = () =>
+        streamWriter.write(
+          `data: ${JSON.stringify({ type: 'finish', finishReason: 'aborted' })}\n\n`,
+        );
+      if (abortController.signal.aborted) {
+        // A model can resolve after Stop. Close without pulling output or
+        // handing its usage to finalization. The invocation claim stays held.
+        completionReason = 'aborted';
+        try {
+          await invokedResult.fullStream[Symbol.asyncIterator]().return?.();
+        } catch (error) {
+          // Cleanup failure cannot change the outcome of a stopped turn.
+          ctx.logger.warn('Could not close stopped agent stream', {
+            agentId: slug,
+            conversationId,
+            error,
+          });
+        }
+        if (relayTurnId) await writeRelayInvocation(relayTurnId);
+        await writeAbortedFinish();
+        await StreamOrchestrator.writeSSEDone(streamWriter);
+        await saveCancellationMessage();
+        return;
+      }
+      result = invokedResult;
+      if (relayTurnId) await writeRelayInvocation(relayTurnId);
+      requireCurrentRuntimeConfiguration(ctx, configurationLease);
+      ctx.agentStatus.set(slug, 'running');
+
+      emitChatAgentStart({
+        ctx,
+        slug,
+        conversationId: operationContext.conversationId || '',
+        userId: operationContext.userId || '',
+        traceId,
+        input,
+        model: (agent.model as { modelId?: string } | undefined)?.modelId,
+      });
+      await ensureChatAgentStatsInitialized({ ctx, slug });
 
       ctx.logger.info('Agent stream started', {
         conversationId: operationContext.conversationId,
@@ -889,15 +927,27 @@ export function streamPrimaryAgentChat({
       const wrappedStream = stripOutputDeclarationHandles(
         injectableStream.wrap(invokedResult.fullStream),
       );
-      for await (const chunk of pipeline.run(wrappedStream)) {
-        requireCurrentRuntimeConfiguration(ctx, configurationLease);
-        // A model error after output has started arrives as an error PART,
-        // not a throw. Fail the turn through the same catch as a thrown
-        // error: the outward frame, the reload-safe marker, and a turn the
-        // dedup store never records as a success.
-        const errorPartCause = StreamOrchestrator.streamErrorPartCause(chunk);
-        if (errorPartCause !== undefined) throw errorPartCause;
-        await StreamOrchestrator.writeSSEChunk(streamWriter, chunk);
+      try {
+        for await (const chunk of pipeline.run(wrappedStream)) {
+          requireCurrentRuntimeConfiguration(ctx, configurationLease);
+          // A model error after output has started arrives as an error PART,
+          // not a throw. Fail the turn through the same catch as a thrown
+          // error: the outward frame, the reload-safe marker, and a turn the
+          // dedup store never records as a success.
+          const errorPartCause = StreamOrchestrator.streamErrorPartCause(chunk);
+          if (errorPartCause !== undefined) throw errorPartCause;
+          await StreamOrchestrator.writeSSEChunk(streamWriter, chunk);
+        }
+      } catch (error) {
+        // A model can end quietly, throw on abort, or yield one more chunk
+        // that the pipeline rejects. Finalize the partial output in each case.
+        if (
+          !abortController.signal.aborted ||
+          !(error instanceof Error) ||
+          (error.name !== 'AbortError' &&
+            error.message !== STREAM_ABORTED_BY_CLIENT)
+        )
+          throw error;
       }
 
       const results = await pipeline.finalize();
@@ -905,10 +955,7 @@ export function streamPrimaryAgentChat({
       // Station drain or restart cut the model off) still ends with [DONE],
       // so say how it ended first. A relaying engine otherwise reads the
       // partial reply as a completed turn.
-      if (abortController.signal.aborted)
-        await streamWriter.write(
-          `data: ${JSON.stringify({ type: 'finish', finishReason: 'aborted' })}\n\n`,
-        );
+      if (abortController.signal.aborted) await writeAbortedFinish();
       await requireStableRuntimeConfigurationAcross(
         ctx,
         configurationLease,
@@ -955,6 +1002,7 @@ export function streamPrimaryAgentChat({
       await StreamOrchestrator.writeSSEError(streamWriter, error);
       await StreamOrchestrator.writeSSEDone(streamWriter);
     } finally {
+      relayAdmission?.signal.removeEventListener('abort', stopRelay);
       const settle = async () => {
         stopKeepalive();
         // A turn that ended without invoking the agent (a replayed turn, a refusal, an

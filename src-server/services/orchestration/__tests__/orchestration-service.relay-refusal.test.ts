@@ -132,6 +132,14 @@ async function relay(
     assistantEngineState: input.assistantEngineState,
     settleBuiltinEngine: input.settleBuiltinEngine,
     getAgentConfigurationRevision: () => (input.reloading ? null : 0),
+    commitAgentConfigurationRead: async (
+      revision: number,
+      operation: () => Promise<unknown>,
+    ) => {
+      if (input.reloading || revision !== 0)
+        throw new Error('Unexpected relay configuration revision');
+      return operation();
+    },
     configLoader: {
       loadAgent: async () => spec,
       getProjectHomeDir: () => root,
@@ -211,11 +219,13 @@ async function relay(
       },
     });
   }
+  let approvalRegistry: ApprovalRegistry;
   const makeService = () => {
     const eventBus = new EventBus();
+    approvalRegistry = new ApprovalRegistry(logger, { eventBus });
     const options = {
       eventBus,
-      approvalRegistry: new ApprovalRegistry(logger, { eventBus }),
+      approvalRegistry,
       hasAgent: () => true,
     };
     const adapter = input.injected
@@ -357,6 +367,9 @@ async function relay(
 
   return {
     responses,
+    get approvalRegistry() {
+      return approvalRegistry;
+    },
     expectFinalizedOnce: () =>
       vi.waitFor(() =>
         expect(metricsLog).toEqual([
@@ -385,7 +398,11 @@ async function relay(
       beforeRelay = callback;
     },
     sdk,
-    send: (clientTurnId = 'relay-key') =>
+    send: (
+      clientTurnId = 'relay-key',
+      interactive = false,
+      clientKey?: string,
+    ) =>
       service
         .dispatchWithReceipt(
           {
@@ -393,11 +410,27 @@ async function relay(
             input: {
               threadId,
               clientTurnId,
+              ...(clientKey ? { clientKey } : {}),
               input: 'hello',
               ...(input.modelOverride ? { modelId: model } : {}),
             },
           },
-          { userId: owner },
+          {
+            userId: owner,
+            ...(interactive
+              ? {
+                  clientOrigin: {
+                    version: 1 as const,
+                    actor: { kind: 'operator' as const },
+                    reported: {
+                      version: 1 as const,
+                      surface: 'web' as const,
+                      build: null,
+                    },
+                  },
+                }
+              : {}),
+          },
         )
         .catch((error: unknown) => {
           if (
@@ -464,6 +497,164 @@ test('Stop cancels only the waiting message before the local relay prepares it',
   });
   expect(f.relayCalls()).toBe(1);
 });
+
+test.each(['opening', 'streaming'] as const)(
+  'Stop after approval prevents relay dispatch while %s and leaves the next turn usable',
+  async (stage) => {
+    const { createVoltAgentLifecycleHooks, toVoltAgentTool } = await import(
+      '../../../runtime/frameworks/voltagent-adapter.js'
+    );
+    const f = await relay({ active: true, appDefault: 'first' });
+    const registry = f.approvalRegistry;
+    const grant = vi.fn();
+    const execute = vi.fn(async () => 'done');
+    const tool = toVoltAgentTool({
+      name: 'review_decide',
+      description: 'Record a review',
+      execute,
+    });
+    const hooks = createVoltAgentLifecycleHooks('relay-agent', {
+      beforeToolCall: async (call, invocation) => {
+        const approved = await registry.register(call.toolCallId);
+        if (approved) invocation.onToolDispatch?.(grant);
+        return approved;
+      },
+    });
+    const attempts: Promise<unknown>[] = [];
+    const signals: AbortSignal[] = [];
+    let release!: () => void;
+    const wait = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    let approved = false;
+    const closed = vi.fn();
+    const pulled = vi.fn();
+    f.streamText.mockImplementation(async (_, { abortSignal }) => {
+      const index = signals.push(abortSignal);
+      const callId = `review-${index}`;
+      const options = {
+        conversationId: threadId,
+        context: new Map(),
+        toolContext: { name: tool.name, callId, messages: [], abortSignal },
+      };
+      const dispatch = async () => {
+        await hooks.onToolStart!({
+          tool,
+          context: options,
+          args: {},
+          options,
+        } as never);
+        if (index === 1) {
+          approved = true;
+          await wait;
+        }
+        return tool.execute!({}, options);
+      };
+      const attempt = dispatch();
+      attempts.push(attempt);
+      // Keep a rejection observable even if the HTTP stream is closed first.
+      const settled = Promise.allSettled([attempt]);
+      if (stage === 'opening') await settled;
+      const fullStream = (async function* () {
+        await settled;
+        pulled(index);
+        yield { type: 'text-delta', text: 'Fixture answer' };
+      })();
+      const close = fullStream.return.bind(fullStream);
+      fullStream.return = (value) => {
+        closed(index);
+        return close(value);
+      };
+      return { fullStream };
+    });
+
+    const storedKey = stage === 'streaming' ? 'handoff:stored' : 'first';
+    const clientKey = stage === 'streaming' ? 'handoff:displayed' : undefined;
+    const stopKey = clientKey ?? storedKey;
+    const sending = f.send(storedKey, true, clientKey);
+    try {
+      await vi.waitFor(() => expect(registry.has('review-1')).toBe(true));
+      expect(registry.resolve('review-1', true)).toBe(true);
+      await vi.waitFor(() => expect(approved).toBe(true));
+      if (stage === 'streaming') await sending;
+      else
+        expect(f.store.listEventPayloads(threadId, ['turn.started'])).toEqual(
+          [],
+        );
+      expect((await f.stop('other')).result).toMatchObject({
+        outcome: 'no-active-turn',
+      });
+      expect(signals[0]?.aborted).toBe(false);
+      const stopped = await f.stop(stopKey);
+      expect(stopped.result).toMatchObject({
+        outcome: 'cooperative',
+        turnId: expect.any(String),
+      });
+      expect(signals[0]?.aborted).toBe(true);
+    } finally {
+      release();
+      registry.cancel('review-1');
+    }
+    await expect(attempts[0]).rejects.toMatchObject({ name: 'AbortError' });
+    const { result } = await sending;
+    if (!result || !('turnId' in result))
+      throw new Error('Missing stopped turn');
+    await vi.waitFor(() =>
+      expect(
+        f.store.listEventPayloads(threadId, [
+          'turn.started',
+          'turn.aborted',
+          'turn.completed',
+          'runtime.error',
+        ]),
+      ).toMatchObject([
+        {
+          method: 'turn.started',
+          turnId: result.turnId,
+          clientTurnId: stopKey,
+          clientOrigin: { actor: { kind: 'operator' } },
+        },
+        {
+          method: 'turn.aborted',
+          turnId: result.turnId,
+          reason: 'interrupted',
+        },
+      ]),
+    );
+    if (stage === 'opening') {
+      await vi.waitFor(() => expect(closed).toHaveBeenCalledExactlyOnceWith(1));
+      expect(pulled).not.toHaveBeenCalled();
+    }
+    expect(grant).not.toHaveBeenCalled();
+    expect(execute).not.toHaveBeenCalled();
+    expect((await f.send(storedKey, true, clientKey)).result).toMatchObject({
+      turnId: result.turnId,
+    });
+    expect(f.relayCalls()).toBe(1);
+
+    const next = f.send('next', true);
+    try {
+      await vi.waitFor(() => expect(registry.has('review-2')).toBe(true));
+      expect((await f.stop(stopKey)).result).toMatchObject({
+        outcome: 'no-active-turn',
+      });
+      expect(signals[1]?.aborted).toBe(false);
+      expect(registry.resolve('review-2', true)).toBe(true);
+    } finally {
+      registry.cancel('review-2');
+    }
+    await expect(attempts[1]).resolves.toBe('done');
+    await next;
+    await vi.waitFor(() =>
+      expect(
+        f.store.listEventPayloads(threadId, ['turn.completed']),
+      ).toHaveLength(1),
+    );
+    expect(grant).toHaveBeenCalledOnce();
+    expect(execute).toHaveBeenCalledOnce();
+    expect(f.relayCalls()).toBe(2);
+  },
+);
 
 test('an Assistant assigned its first engine never switches a reserved relay to it', async () => {
   const adoption = { connectionId: 'codex' };
@@ -842,6 +1033,33 @@ test('the real relay keeps a setup failure after SSE opens unconfirmed across re
     code: 'client_turn_in_flight',
     stationEnvelope: true,
   });
+  expect(f.relayCalls()).toBe(1);
+});
+
+test('an invoked relay ending as aborted stays cancelled on retry', async () => {
+  const f = await relay({ active: true, appDefault: 'first' });
+  f.streamText.mockResolvedValueOnce({
+    fullStream: (async function* () {
+      yield { type: 'finish', finishReason: 'aborted' };
+    })(),
+  });
+  const accepted = await f.sdk.continue('relay-key');
+  await vi.waitFor(() =>
+    expect(f.store.listEventPayloads(threadId, ['turn.aborted'])).toEqual([
+      expect.objectContaining({
+        turnId: accepted.providerTurnId,
+        reason: 'cancelled',
+      }),
+    ]),
+  );
+  await f.expectFinalizedOnce();
+  expect(await f.sdk.continue('relay-key')).toMatchObject({
+    providerTurnId: accepted.providerTurnId,
+  });
+  expect(
+    f.store.listEventPayloads(threadId, ['turn.completed', 'runtime.error']),
+  ).toEqual([]);
+  expect(f.streamText).toHaveBeenCalledOnce();
   expect(f.relayCalls()).toBe(1);
 });
 

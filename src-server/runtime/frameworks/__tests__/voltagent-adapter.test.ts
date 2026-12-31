@@ -51,6 +51,37 @@ test('VoltAgent preserves loader-owned built-in identity into the policy hook', 
   );
 });
 
+test('Stop between native approval and dispatch leaves the executor idle', async () => {
+  const execute = vi.fn(async () => 'done');
+  const native = createTool({
+    name: 'write',
+    description: 'Write a note',
+    parameters: jsonSchema({ type: 'object', properties: {} }) as never,
+    execute,
+  });
+  const tool = toVoltAgentTool(native as never);
+  const controller = new AbortController();
+  const options = {
+    context: new Map(),
+    abortController: controller,
+    toolContext: { name: tool.name, callId: 'write-1', messages: [] },
+  };
+  const beforeToolCall = vi.fn(async () => true as const);
+  const hooks = createVoltAgentLifecycleHooks('writer', { beforeToolCall });
+  await hooks.onToolStart!({
+    tool,
+    context: options,
+    args: {},
+    options,
+  } as never);
+  expect(beforeToolCall).toHaveBeenCalledOnce();
+  controller.abort('Stop');
+  await expect(tool.execute!({}, options)).rejects.toMatchObject({
+    name: 'AbortError',
+  });
+  expect(execute).not.toHaveBeenCalled();
+});
+
 type TestServer = {
   url: string;
   close: () => Promise<void>;
