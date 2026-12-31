@@ -4,6 +4,7 @@ import {
   REMOTE_AUTH_PROTOCOL_VERSION,
 } from '@kontourai/station-contracts/environment-security';
 import { UNIFIED_SEARCH_V1 } from '@kontourai/station-contracts/unified-search';
+import { AUTHORITY_OBSERVATION_SCHEMA_VERSION } from '@kontourai/station-sdk/authority-observation';
 import { setClientCredentialResolver } from '@kontourai/station-sdk/client';
 import { Client, InMemoryTransport } from '@modelcontextprotocol/client';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
@@ -19,6 +20,7 @@ const fixture = vi.hoisted(() => ({
   transport: vi.fn(),
   credential: vi.fn(),
   enabled: true,
+  operate: true,
 }));
 vi.mock('@modelcontextprotocol/server/stdio', () => ({
   StdioServerTransport: function StdioServerTransport() {
@@ -50,6 +52,21 @@ vi.mock('../commands/profile-credentials.js', async (importOriginal) => ({
   getProfileCredentialStore: () => ({ get: fixture.credential }),
 }));
 
+function deviceAuthority() {
+  return Response.json({
+    schemaVersion: AUTHORITY_OBSERVATION_SCHEMA_VERSION,
+    environmentId: 'station',
+    principal: { kind: 'human', id: 'human:test:user' },
+    grant: {
+      kind: 'device',
+      deviceId: 'device',
+      grantedScopes: fixture.operate
+        ? ['orchestration:read', 'orchestration:operate']
+        : ['orchestration:read'],
+    },
+  });
+}
+
 const calls: Array<{ path: string; body: unknown }> = [];
 let client: Client;
 const run = (...args: string[]) =>
@@ -63,6 +80,7 @@ const call = (name: string, args: Record<string, unknown> = {}) =>
 beforeEach(() => {
   fixture.remote = 'https://remote.example.test';
   fixture.enabled = true;
+  fixture.operate = true;
   fixture.credential.mockReset().mockReturnValue('paired-only');
   calls.length = 0;
   vi.stubEnv('STATION_API_CREDENTIAL', 'ambient');
@@ -100,6 +118,7 @@ beforeEach(() => {
       const ok = (data: unknown) => Response.json({ success: true, data });
       if (path === '/api/feature-previews')
         return ok([{ id: 'conversation-mcp', enabled: fixture.enabled }]);
+      if (path === '/api/auth/authority') return deviceAuthority();
       calls.push({ path, body });
       if (target.pathname === '/agents/helper/conversations')
         return ok({
@@ -374,6 +393,38 @@ test('older chats page independently by agent and source', async () => {
     '/agents/helper/conversations?source=runtime&cursor=older%2B&limit=2',
   ]);
 });
+test('an unavailable device observation leaves history readable and blocks cached writes', async () => {
+  const fetchWithGrant = globalThis.fetch;
+  let available = true;
+  vi.stubGlobal('fetch', (url: string, init: RequestInit) =>
+    !available && new URL(url).pathname === '/api/auth/authority'
+      ? Response.json({ error: 'unavailable' }, { status: 503 })
+      : fetchWithGrant(url, init),
+  );
+  await connect('--access=control');
+  expect(
+    (await client.listTools()).tools.some((t) => t.name === 'send_message'),
+  ).toBe(true);
+  available = false;
+  expect(
+    (
+      await call('send_message', {
+        chatId: 'one',
+        message: 'do not send',
+        clientTurnId: 'blocked',
+      })
+    ).isError,
+  ).toBe(true);
+  expect(calls).toEqual([]);
+  const tools = (await client.listTools()).tools;
+  expect(tools.every((tool) => tool.annotations?.readOnlyHint)).toBe(true);
+  expect(tools.some((tool) => tool.name === 'read_conversation')).toBe(true);
+  expect(
+    (await call('read_conversation', { conversationId: 'one', limit: 2 }))
+      .isError,
+  ).not.toBe(true);
+});
+
 test('control sends only typed chat commands and targets an observed turn', async () => {
   await connect('--access=control');
   const tools = (await client.listTools()).tools;
@@ -508,6 +559,7 @@ test('scopes searches, writes and withdrawal independently across local and HTTP
       return ok([
         { id: 'conversation-mcp', enabled: !remote || fixture.enabled },
       ]);
+    if (pathname === '/api/auth/authority') return deviceAuthority();
     if (pathname === '/api/search')
       return ok({
         version: UNIFIED_SEARCH_V1,
@@ -543,8 +595,18 @@ test('scopes searches, writes and withdrawal independently across local and HTTP
   };
   expect(listing.structuredContent).toEqual({ items: content(listing) });
   expect(content(listing)).toEqual([
-    { stationId: fixture.name, access: 'read-only', available: true },
-    { stationId: 'remote', access: 'control', available: true },
+    {
+      stationId: fixture.name,
+      access: 'read-only',
+      effectiveAccess: 'read-only',
+      available: true,
+    },
+    {
+      stationId: 'remote',
+      access: 'control',
+      effectiveAccess: 'control',
+      available: true,
+    },
   ]);
   expect(content(page)).toMatchObject([
     {
@@ -566,6 +628,17 @@ test('scopes searches, writes and withdrawal independently across local and HTTP
   for (const target of [undefined, 'unknown', fixture.name])
     await expect(send(target)).rejects.toThrow(/stationId|Unknown tool/);
   expect((await send('remote')).isError).not.toBe(true);
+  fixture.operate = false;
+  expect(content(await call('list_stations'))[1]).toMatchObject({
+    access: 'control',
+    effectiveAccess: 'read-only',
+    available: true,
+  });
+  expect(
+    (await client.listTools()).tools.some((t) => t.name === 'send_message'),
+  ).toBe(false);
+  expect((await send('remote')).isError).toBe(true);
+  fixture.operate = true;
   fixture.enabled = false;
   expect((await send('remote')).isError).toBe(true);
   expect(

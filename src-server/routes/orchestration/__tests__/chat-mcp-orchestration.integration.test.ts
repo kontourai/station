@@ -6,17 +6,20 @@ import { Client, InMemoryTransport } from '@modelcontextprotocol/client';
 import { type Env, Hono } from 'hono';
 import { expect, test, vi } from 'vitest';
 import { serveConversationMcp } from '../../../../packages/cli/src/commands/conversation-mcp.js';
+import { cliRequestScope } from '../../../../packages/cli/src/commands/core-api.js';
 import {
   createGateTestRegistry,
   GateTestAdapter,
 } from '../../../__test-utils__/orchestration-gate-test-harness.js';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
+import { createOrchestrationRequestPrincipalResolver } from '../../../runtime/bootstrap/orchestration-request-principal.js';
 import { configureRuntimeHttp } from '../../../runtime/bootstrap/runtime-http.js';
 import { createStationOriginPolicy } from '../../../security/station-browser-origins.js';
 import { EventBus } from '../../../services/orchestration/event-bus.js';
 import { OrchestrationService } from '../../../services/orchestration/orchestration-service.js';
 import { EnvironmentSecurityService } from '../../../services/ssh/environment-security-service.js';
 import { createLogger } from '../../../utils/logger.js';
+import { createAuthRoutes } from '../../system/auth.js';
 import { createOrchestrationRoutes } from '../orchestration.js';
 
 const tempDir = trackTempDirs();
@@ -64,6 +67,15 @@ test('paired chat MCP delegates, observes, and cancels a child only while author
       originPolicy: createStationOriginPolicy({ configured: [] }),
     },
   });
+  app.route(
+    '/api/auth',
+    createAuthRoutes({
+      resolveRequestPrincipal: createOrchestrationRequestPrincipalResolver({
+        environmentSecurityService: security,
+      }),
+      security,
+    }),
+  );
   app.get('/api/feature-previews', (c) =>
     c.json({
       success: true,
@@ -139,19 +151,23 @@ test('paired chat MCP delegates, observes, and cancels a child only while author
         requestId: pending.requestId,
       });
     }
-    const reader = pair('read-only');
-    const control = pair('delegation');
-    let credential = reader.credential;
-    setClientCredentialResolver(() => ({ credential, origin: base }));
+    const control = pair('read-only');
+    const credential = control.credential;
+    setClientCredentialResolver(() => ({
+      credential,
+      origin: base,
+      requestAuthority: { ...cliRequestScope(base), isCurrent: () => true },
+    }));
     const [local, remote] = InMemoryTransport.createLinkedPair();
     transport.mockReturnValue(remote);
     await serveConversationMcp([
       { base, stationId: 'paired', access: 'control' },
     ]);
     await client.connect(local);
-    expect((await client.listTools()).tools.map(({ name }) => name)).toContain(
-      'delegate_task',
-    );
+    const names = async () =>
+      (await client.listTools()).tools.map(({ name }) => name);
+    expect(await names()).not.toContain('delegate_task');
+    expect(await names()).toContain('read_chat');
     const delegate = () =>
       client.callTool({
         name: 'delegate_task',
@@ -170,11 +186,16 @@ test('paired chat MCP delegates, observes, and cancels a child only while author
     const denied = await delegate();
     expect(denied.isError).toBe(true);
     expect(denied.content[0]).toMatchObject({
-      text: expect.stringContaining('403'),
+      text: expect.stringContaining('No action was sent'),
     });
     expect(delegateTask).not.toHaveBeenCalled();
 
-    credential = control.credential;
+    pairing.setDeviceScope(
+      control.device.id,
+      ['orchestration:read', 'orchestration:operate'],
+      { kind: 'presented-credential' },
+    );
+    expect(await names()).toContain('delegate_task');
     expect((await delegate()).structuredContent).toMatchObject({
       chatId: 'child',
       parentChatId: 'parent',
@@ -211,6 +232,12 @@ test('paired chat MCP delegates, observes, and cancels a child only while author
     expect(interruptDelegatedTask).toHaveBeenCalledExactlyOnceWith(
       expect.objectContaining({ taskId: 'child', turnId: 'first' }),
     );
+    pairing.setDeviceScope(control.device.id, ['orchestration:read'], {
+      kind: 'presented-credential',
+    });
+    expect((await delegate()).isError).toBe(true);
+    expect(delegateTask).toHaveBeenCalledTimes(1);
+    expect(await names()).not.toContain('delegate_task');
     pairing.revokeDevice(control.device.id, 'operator-credential');
     expect((await status()).isError).toBe(true);
     expect(observeDelegatedTask).toHaveBeenCalledTimes(1);

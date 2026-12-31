@@ -29,6 +29,7 @@ import {
 import { registerOrchestration } from './chat-orchestration.js';
 import {
   type ConversationTarget,
+  conversationAccess,
   conversationEnabled,
 } from './conversation-mcp-targets.js';
 import { cliRequestScope } from './core-api.js';
@@ -269,10 +270,24 @@ function response(result: unknown) {
 }
 
 export async function serveConversationMcp(targets: ConversationTarget[]) {
+  // Cache the two static tool definitions, never a device's grant.
   const stations = targets.map((target) => ({
     ...target,
-    tools: catalog(target),
+    'read-only': catalog({ ...target, access: 'read-only' }),
+    control: target.access === 'control' ? catalog(target) : undefined,
   }));
+  async function liveStation(
+    station: (typeof stations)[number],
+    signal: AbortSignal,
+  ) {
+    if (!(await conversationEnabled(station.base, signal))) return;
+    const access = await conversationAccess(station, signal);
+    return {
+      stationId: station.stationId,
+      access,
+      tools: station[access] ?? station['read-only'],
+    };
+  }
   const multiple = stations.length > 1;
   const server = new Server(
     { name: 'station-conversations', version: '2.0.0' },
@@ -282,13 +297,13 @@ export async function serveConversationMcp(targets: ConversationTarget[]) {
     const live = await Promise.all(
       stations.map(async (station) => {
         try {
-          return await conversationEnabled(station.base, signal);
+          return await liveStation(station, signal);
         } catch {
-          return false;
+          return undefined;
         }
       }),
     );
-    return stations.filter((_, index) => live[index]);
+    return live.filter((station) => station !== undefined);
   }
   if (
     !multiple &&
@@ -309,7 +324,7 @@ export async function serveConversationMcp(targets: ConversationTarget[]) {
       {
         name: 'list_stations',
         description:
-          'List configured Station IDs, requested access and current availability. Station device permissions still apply.',
+          'List configured Station IDs, requested access, current effective access and availability. Station device permissions still apply.',
         inputSchema: {
           type: 'object',
           properties: {},
@@ -372,11 +387,15 @@ export async function serveConversationMcp(targets: ConversationTarget[]) {
         throw new ProtocolError(-32602, 'Invalid tool arguments');
       const live = await available(signal);
       return response(
-        stations.map((s) => ({
-          stationId: s.stationId,
-          access: s.access,
-          available: live.includes(s),
-        })),
+        stations.map(({ stationId, access }) => {
+          const current = live.find((s) => s.stationId === stationId);
+          return {
+            stationId,
+            access,
+            effectiveAccess: current?.access,
+            available: !!current,
+          };
+        }),
       );
     }
     if (multiple && name === 'search_stations') {
@@ -385,7 +404,7 @@ export async function serveConversationMcp(targets: ConversationTarget[]) {
         throw new ProtocolError(-32602, 'Invalid tool arguments');
       return response(
         await Promise.all(
-          stations.map(async ({ stationId, base, tools }) => {
+          stations.map(async ({ stationId, base, 'read-only': tools }) => {
             try {
               if (await conversationEnabled(base, signal)) {
                 const result = await tools
@@ -422,11 +441,16 @@ export async function serveConversationMcp(targets: ConversationTarget[]) {
         -32602,
         'Choose a configured stationId from list_stations.',
       );
-    const tool = target.tools.get(name);
-    if (!tool) throw new ProtocolError(-32602, 'Unknown tool');
+    const configured = target[target.access]?.get(name);
+    if (!configured) throw new ProtocolError(-32602, 'Unknown tool');
     try {
-      if (!(await conversationEnabled(target.base, signal)))
-        return failure(disabled);
+      const current = await liveStation(target, signal);
+      if (!current) return failure(disabled);
+      const tool = current.tools.get(name);
+      if (!tool)
+        return failure(
+          'Control is unavailable for this paired device. Check Delegation access and refresh the tool list. No action was sent.',
+        );
       return response(await tool.run(multiple ? input : args, signal));
     } catch (error) {
       if (error instanceof ProtocolError) throw error;
@@ -437,7 +461,7 @@ export async function serveConversationMcp(targets: ConversationTarget[]) {
           ? error.status
           : undefined;
       return failure(
-        `Station request failed${status ? ` (HTTP ${status})` : ''}. Check access and connection.${tool.definition.annotations?.readOnlyHint ? '' : ' The outcome may be unknown. Check activity before retrying.'}`,
+        `Station request failed${status ? ` (HTTP ${status})` : ''}. Check access and connection.${configured.definition.annotations?.readOnlyHint ? '' : ' The outcome may be unknown. Check activity before retrying.'}`,
       );
     }
   });

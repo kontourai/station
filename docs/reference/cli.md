@@ -1301,8 +1301,11 @@ provenance can mean incomplete history. A link never grants access.
 ##### Control chats
 
 Grant the paired device **Delegation** in Station and restart the client with
-`--access=control`. Device permissions still apply to every request. Removing
-the device revokes access. Disabling the preview blocks new calls and leaves
+`--access=control`. The CLI checks the device grant when listing tools and
+before dispatching a control action. If Station cannot confirm Operate access,
+the CLI offers only read tools. Refresh the tool list after a permission change.
+A cached tool cannot send an action after a downgrade. Station still checks
+each request. Removing the device revokes access. Disabling the preview blocks new calls and leaves
 the pairing and any work already started in place.
 
 | Control tool | Behavior |
@@ -1355,7 +1358,8 @@ To allow actions on one, grant that device **Delegation** on its Station and
 change just its argument to `--include=laptop:control`. Restart the MCP app
 after changing the configuration. Each profile must have its own keyring entry.
 
-Use `list_stations` to get connection names, configured access and availability.
+Use `list_stations` to get connection names, configured `access`, current
+`effectiveAccess` on available Stations, and availability.
 Use the exact connection name as `stationId` on every single-Station call,
 including writes. `search_stations` sends the query to every configured Station
 with the preview enabled. Check each result for failures and source coverage.
