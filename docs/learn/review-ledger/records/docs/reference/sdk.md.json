@@ -1016,7 +1016,11 @@
 
     "src-ui/src/__tests__/action-control-focus.browser.test.tsx",
 
-    "packages/sdk/src/client/conversation-open-parser.ts"
+    "packages/sdk/src/client/conversation-open-parser.ts",
+
+    "packages/sdk/src/client/conversation-open.ts",
+
+    "packages/sdk/src/client/conversation-envelope.ts"
   ],
 
   "checks": [
