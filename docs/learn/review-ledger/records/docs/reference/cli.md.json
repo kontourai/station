@@ -348,7 +348,9 @@
 
     "src-ui/src/platform/native/conversationMcp.ts",
 
-    "src-ui/src/views/station/__tests__/ConversationMcpAccess.test.tsx"
+    "src-ui/src/views/station/__tests__/ConversationMcpAccess.test.tsx",
+
+    "packages/cli/src/__tests__/chat-inspection.test.ts"
   ],
 
   "checks": [
