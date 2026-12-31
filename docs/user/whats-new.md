@@ -2,6 +2,24 @@
 
 Nightly publications record what changed since the previous ship on that channel. This page is generated from the [deploy ledger](https://github.com/kontourai/station/blob/main/docs/reference/deploy-ledger.md). It lists up to 8 of the newest slices that carry a changelog. One slice covers every channel that shipped the same commit with the same feature and fix lines. The ledger keeps the gate result, the workflow run, and every older row.
 
+## 2026-12-31
+
+Nightly desktop `0.2.0-nightly.20261231` · Nightly for Android `0.2.0-nightly.20261231` · Nightly npm package `0.13.0-nightly.20261231.52923057779`
+
+[`890e2ce`](https://github.com/kontourai/station/commit/890e2ce25b4a52b287eb4a29ebc13bda43637204)
+
+### Fixes
+
+- [#7174](https://github.com/kontourai/station/pull/7174) fix(ui): keep Back steady while loading and clarify alert settings
+- [#7165](https://github.com/kontourai/station/pull/7165) fix(chat): open folded Details from the gear and select one chat on hold
+- [#7144](https://github.com/kontourai/station/pull/7144) fix(orchestration): revert startup build of the delivery key index
+- [#7144](https://github.com/kontourai/station/pull/7144) fix(history): recheck session scope across listed conversations
+- [#7174](https://github.com/kontourai/station/pull/7174) fix(inbox): clarify alert choices and verify approval receipts
+- [#7152](https://github.com/kontourai/station/pull/7152) fix(ci): verify Nightly Mac replacements on the selected runner and require each archive
+- [#7141](https://github.com/kontourai/station/pull/7141) fix(chat): show the resolved model name from the selected connection
+- [#7143](https://github.com/kontourai/station/pull/7143) fix(desktop): update zbus and zvariant to address D-Bus denial of service
+- [#7140](https://github.com/kontourai/station/pull/7140) fix(deps): resolve patched gRPC and minimatch versions for production
+
 ## 2026-12-30
 
 Nightly desktop `0.2.0-nightly.20261230.1` · Nightly for Android `0.2.0-nightly.20261230.1` · Nightly npm package `0.13.0-nightly.20261230.52808889785`
@@ -3037,20 +3055,3 @@ Command line only. Native staging did not finish.
 ### Features
 
 - [#7114](https://github.com/kontourai/station/pull/7114) feat: start again after a cut-off, simpler settings and commands on every engine
-
-## 2026-12-28
-
-Nightly desktop `0.2.0-nightly.20261228.1` · Nightly for Android `0.2.0-nightly.20261228.1`
-
-[`3e8867a`](https://github.com/kontourai/station/commit/3e8867ad387ac8e6e4887a1540d21ef52998d200)
-
-### Features
-
-- [#7112](https://github.com/kontourai/station/pull/7112) feat: messages stand at their control, a steadier Stop, and fifteen backlog issues
-- [#7111](https://github.com/kontourai/station/pull/7111) feat: one Privacy page, Projects where you find them, and automations that wait for you
-- [#7108](https://github.com/kontourai/station/pull/7108) feat: documents keep their text, readable model names in more places, and steadier starts and updates
-
-### Fixes
-
-- [#7109](https://github.com/kontourai/station/pull/7109) fix(plugins): give iPhone companions the available project pane height
-- [#7103](https://github.com/kontourai/station/pull/7103) fix(ci): let the secret scan retry stalled history fetches
