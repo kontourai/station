@@ -3081,7 +3081,22 @@ function folderWriterScreens(): Screen[] {
             for (const name of [other, '2 more']) {
               const action = status.getByRole('button', { name, exact: true });
               await action.click({ trial: true });
-              if (viewport === MOBILE) await expectTouchTarget(action, name);
+              if (viewport === MOBILE) {
+                await expectTouchTarget(action, name);
+                // A full-sized box can still have its lower half covered by text.
+                expect(
+                  await action.evaluate((button) => {
+                    const { x, y, width, height } =
+                      button.getBoundingClientRect();
+                    return [2, height / 2, height - 2].every((offset) =>
+                      button.contains(
+                        document.elementFromPoint(x + width / 2, y + offset),
+                      ),
+                    );
+                  }),
+                  `${name} receives taps across its height`,
+                ).toBe(true);
+              }
             }
           },
           true,

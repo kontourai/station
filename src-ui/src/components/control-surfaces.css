@@ -2380,26 +2380,12 @@
 .chat-input[data-phone-compact] .chat-input__writers {
   flex: 1;
 }
-/* With two links keep their labels together above the description.
-   Both hit areas still reach the bottom of the row. */
+/* Wrap the sentence beside the two controls. A second line beneath the
+   links would intercept the lower half of each phone target. */
 .chat-input[data-phone-compact]
   .chat-input__writers
-  > span:has(button + button) {
-  flex-wrap: wrap;
-  align-content: center;
-  row-gap: 0;
-}
-.chat-input[data-phone-compact]
-  .chat-input__writers
-  > span:has(button + button)
-  button.inline-link {
-  padding-block-end: 22px;
-  margin-block-end: -22px;
-}
-.chat-dock__body:not(:has(> .chat-messages[data-reader-away]))
-  > .chat-input[data-phone-compact]
-  .chat-input__writers {
-  background: transparent;
+  button.inline-link:has(+ button) {
+  max-width: min(16ch, 40%, 100% - 12em);
 }
 
 .chat-input__activity:has(.agent-schedule-notes) {
