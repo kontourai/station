@@ -12,6 +12,7 @@ use tauri::{ipc::Channel, Manager};
 pub(crate) struct Launch {
     command: PathBuf,
     script: PathBuf,
+    root: PathBuf,
 }
 
 fn installed(app_executable: &Path, resources: &Path) -> Option<Launch> {
@@ -22,7 +23,11 @@ fn installed(app_executable: &Path, resources: &Path) -> Option<Launch> {
             return None;
         }
     }
-    Some(Launch { command, script })
+    Some(Launch {
+        command,
+        script,
+        root: crate::service_state::resolve_station_root(),
+    })
 }
 
 fn pair(
@@ -39,7 +44,7 @@ fn pair(
         .args(["pair", origin, name])
         .env_remove("NODE_OPTIONS")
         .env_remove("NODE_PATH")
-        .env("STATION_ROOT", crate::service_state::resolve_station_root())
+        .env("STATION_ROOT", &launch.root)
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::null());
@@ -172,6 +177,7 @@ mod tests {
         let launch = Launch {
             command: PathBuf::from("/bin/sh"),
             script: temp.path().join("Station fixture"),
+            root: temp.path().join("custom root"),
         };
         for (output, exit, forwarded, succeeds) in [
             ("012345", 0, true, true),
@@ -180,7 +186,7 @@ mod tests {
             ("012", 0, false, false),
         ] {
             std::fs::write(&launch.script, format!(
-                r#"[ "$#" = 3 ] && [ "$1" = pair ] && [ "$2" = https://station.example ] && [ "$3" = editor ] || exit 2
+                r#"[ "${{STATION_ROOT##*/}}" = "custom root" ] && [ "$#" = 3 ] && [ "$1" = pair ] && [ "$2" = https://station.example ] && [ "$3" = editor ] || exit 2
 echo private >&2
 printf %s {output}
 exit {exit}"#

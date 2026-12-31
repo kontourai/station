@@ -1,4 +1,5 @@
 /** Desktop stdio entry. Only the pairing number crosses back to the WebView. */
+import { isAbsolute } from 'node:path';
 import { installNodeHttpCompatibility } from '@kontourai/station-shared/node-http-compat';
 import { serveConversationMcp } from './commands/conversation-mcp.js';
 import { bindConversationTargets } from './commands/conversation-mcp-targets.js';
@@ -33,11 +34,15 @@ async function main([action, origin, ...args]: string[]) {
     );
     return;
   }
-  if (action !== 'serve' || !origin) throw new Error('Invalid MCP invocation.');
+  const [root, ...flags] = args;
+  if (action !== 'serve' || !origin || !root || !isAbsolute(root))
+    throw new Error('Invalid MCP invocation.');
+  // The MCP client may inherit a different Station root from its own shell.
+  process.env.STATION_ROOT = root;
   // Keep the primary profile pinned to the Station that generated the config.
   const targets = bindConversationTargets(
     origin,
-    parseCoreArgs([action, ...args]),
+    parseCoreArgs([action, ...flags]),
   );
   await serveConversationMcp(targets);
 }

@@ -407,6 +407,9 @@ async function prepareDesktopResourceFixture(
   // Start the shipped entry from an unrelated client directory. An unpaired
   // profile must be refused by the real binding code before any keyring read.
   phase('desktop MCP probe');
+  const otherRoot = join(root, 'other-client-root');
+  mkdirSync(join(otherRoot, 'config'), { recursive: true });
+  writeFileSync(join(otherRoot, 'config', 'profiles.json'), 'invalid store');
   const mcp = await runDesktopFixtureCommand(
     root,
     signal,
@@ -415,6 +418,7 @@ async function prepareDesktopResourceFixture(
       join(serverOutput, 'station-mcp.js'),
       'serve',
       'http://127.0.0.1:47820',
+      join(root, 'MCP profiles'),
       '--station=unpaired',
       '--access=read-only',
     ],
@@ -422,7 +426,7 @@ async function prepareDesktopResourceFixture(
       cwd: root,
       env: {
         ...process.env,
-        STATION_ROOT: join(root, 'mcp-root'),
+        STATION_ROOT: otherRoot,
         STATION_HOME: join(root, 'mcp-home'),
       },
       expectedStatus: 1,

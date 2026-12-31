@@ -143,6 +143,7 @@ it('hides pairing commands as soon as the active credential goes stale', () => {
 });
 
 const nightly = {
+  root: '/Users/example/Station Profiles',
   command: '/Applications/Station Nightly.app/Contents/MacOS/station-node',
   script:
     '/Applications/Station Nightly.app/Contents/Resources/dist-server/station-mcp.js',
@@ -187,6 +188,7 @@ it('pairs through the desktop host and copies the installed paths as single argu
       nightly.script,
       'serve',
       state.base,
+      nightly.root,
       '--station=mcp-47820',
       '--access=read-only',
     ].join('\n'),
@@ -205,6 +207,7 @@ it('pairs through the desktop host and copies the installed paths as single argu
           nightly.script,
           'serve',
           state.base,
+          nightly.root,
           '--station=mcp-47820',
           '--access=control',
           '--include=peer:read-only',
@@ -225,6 +228,7 @@ it('keeps Windows paths intact and distinguishes an existing name from a refused
   state.invoke
     .mockResolvedValueOnce({
       command,
+      root: String.raw`C:\Users\Example\.station`,
       script: String.raw`C:\Program Files\Station\dist-server\station-mcp.js`,
     })
     .mockRejectedValueOnce('exists')
@@ -233,6 +237,9 @@ it('keeps Windows paths intact and distinguishes an existing name from a refused
   fireEvent.click(setup());
   fireEvent.click(await screen.findByRole('button', { name: 'Copy command' }));
   expect(state.copy).toHaveBeenLastCalledWith(command);
+  expect(
+    screen.getByText(/Disconnect this MCP server before updating/),
+  ).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: 'Pair this app' }));
   expect(await screen.findByText(/already saved/)).toBeTruthy();
   fireEvent.change(screen.getByLabelText('Connection name'), {
@@ -245,6 +252,7 @@ it('keeps Windows paths intact and distinguishes an existing name from a refused
 
 it.each([
   null,
+  { ...nightly, root: '../profile' },
   { ...nightly, script: './dist-server/station-mcp.js' },
   { ...nightly, command: '/other\n/station-node' },
 ])(

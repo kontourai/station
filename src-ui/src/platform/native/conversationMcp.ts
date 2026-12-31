@@ -5,6 +5,7 @@ import { invokeTauri, loadTauriChannel } from './tauriInvoke';
 export interface McpLaunch {
   command: string;
   script: string;
+  root: string;
 }
 
 function installedPath(value: unknown): value is string {
@@ -37,9 +38,14 @@ export async function desktopMcp(
     result &&
     installedPath(result.command) &&
     installedPath(result.script) &&
+    installedPath(result.root) &&
     /[\\/]station-node(?:\.exe)?$/.test(result.command) &&
     /[\\/]dist-server[\\/]station-mcp\.js$/.test(result.script)
   )
-    return { command: result.command, script: result.script };
+    return {
+      command: result.command,
+      script: result.script,
+      root: result.root,
+    };
   return null;
 }

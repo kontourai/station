@@ -3,6 +3,7 @@ import { Input } from '@kontourai/ui/react';
 import { useEffect, useId, useState } from 'react';
 import { Button } from '../../components/Button';
 import { DisclosureToggle } from '../../components/DisclosureToggle';
+import { SkeletonList } from '../../components/state';
 import { copyToClipboard } from '../../lib/clipboard';
 import {
   desktopMcp,
@@ -91,7 +92,7 @@ export default function ConversationMcpSetup({
   const group = useId();
   if (!open) return null;
   if (installed === undefined)
-    return <span role="status">Checking for the desktop server…</span>;
+    return <SkeletonList count={1} label="Loading MCP setup" />;
   async function pair() {
     setPairing('waiting');
     setNumber('');
@@ -104,7 +105,9 @@ export default function ConversationMcpSetup({
   }
   const command = bundled?.command ?? 'station';
   const args = [
-    ...(bundled ? [bundled.script, 'serve', origin] : ['mcp-clients', 'serve']),
+    ...(bundled
+      ? [bundled.script, 'serve', origin, bundled.root]
+      : ['mcp-clients', 'serve']),
     `--station=${profile}`,
     control ? '--access=control' : '--access=read-only',
     ...others.map((name) => `--include=${name}:read-only`),
@@ -131,6 +134,11 @@ export default function ConversationMcpSetup({
                 ? 'This computer uses the MCP server included with Station. Reconnect the app after Station updates.'
                 : 'Install the Station CLI on the computer running the MCP app.'}
             </span>
+            {bundled?.command.endsWith('.exe') && (
+              <strong>
+                Disconnect this MCP server before updating Station on Windows.
+              </strong>
+            )}
             <Button
               disabled={waiting}
               onClick={() => {
@@ -207,7 +215,7 @@ export default function ConversationMcpSetup({
                   )}
                   {pairing === 'paired' && 'Paired with read-only access.'}
                   {pairing === 'exists' &&
-                    'This name is already saved. Copy the configuration below if it belongs to this app, or choose a new name.'}
+                    'This name is already saved. If access was revoked or lost, pair under a new name and replace the app’s configuration.'}
                   {pairing === 'failed' &&
                     'Pairing did not complete. Check the request in Devices with access and try again.'}
                   {!pairing &&
@@ -239,8 +247,8 @@ export default function ConversationMcpSetup({
           <div className="station-nearby">
             <strong>2. Add a local MCP server</strong>
             <span>
-              Choose stdio in the app. Enter the command and one argument per
-              line, keeping spaces within paths.
+              Choose stdio and enter one argument per line, keeping spaces
+              within paths.
             </span>
             <CopyBlock key={command} label="command" text={command} />
             <label htmlFor={`${group}-include`}>

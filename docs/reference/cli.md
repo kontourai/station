@@ -1238,11 +1238,15 @@ installation, choose **Pair this app** and approve the matching number in
 into the other app’s local stdio settings, or copy the JSON configuration.
 Keep each path together as one argument, including any spaces.
 
-The bundled server updates with Station, including Nightly. Reconnect the MCP
-client to pick up an update. If you already paired a dedicated device for
-this app, enter that connection name and replace the old MCP configuration
-once. Pair again only if the credential is missing or revoked. Moving the
-installation or switching release channels requires copying the new paths.
+The bundled server updates with Station, including Nightly. On Windows,
+disconnect the MCP server before updating so the installer can replace the
+running program. Reconnect the client after the update on any platform.
+
+If you already paired a dedicated device for this app, enter its connection
+name and replace the old MCP configuration once. The arguments include the
+desktop’s profile directory. Copy the new paths if you move the installation
+or switch release channels. If the credential is missing or revoked, pair
+under a new name and replace the configuration in your client.
 
 For a client on another computer, connect to Station over HTTPS and select
 **Use Station CLI instead**. The CLI instructions also work from the web,
