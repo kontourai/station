@@ -306,7 +306,11 @@
 
     "scripts/verify-windows-updater-install.ps1",
 
-    "pnpm-lock.yaml#/packages/koffi@3.5.1"
+    "pnpm-lock.yaml#/packages/koffi@3.5.1",
+
+    "src-desktop/src/conversation_mcp.rs",
+
+    "packages/cli/src/desktop-mcp.ts"
   ],
 
   "checks": [
