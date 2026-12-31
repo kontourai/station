@@ -28,6 +28,9 @@ The public raw JSON URL can be read without authentication. Publishing workflows
 
 | Date (UTC) | Channel | Version | Ship SHA | Gate | Run |
 | --- | --- | --- | --- | --- | --- |
+| 2026-12-31T16:53:58Z | nightly-desktop | 0.2.0-nightly.20261231.1 | `6f8a08b` | native cohort final receipt complete | [run](https://github.com/kontourai/station/actions/runs/52993257523) |
+| 2026-12-31T16:53:58Z | nightly-android | 0.2.0-nightly.20261231.1 | `6f8a08b` | native cohort final receipt complete | [run](https://github.com/kontourai/station/actions/runs/52993257523) |
+| 2026-12-31T15:59:01Z | nightly-npm | 0.13.0-nightly.20261231.52993257523 | `6f8a08b` | Nightly exact gates success; npm registry gitHead equals source SHA | [run](https://github.com/kontourai/station/actions/runs/52993257523) |
 | 2026-12-31T08:44:01Z | nightly-desktop | 0.2.0-nightly.20261231 | `890e2ce` | native cohort final receipt complete | [run](https://github.com/kontourai/station/actions/runs/52923057779) |
 | 2026-12-31T08:44:01Z | nightly-android | 0.2.0-nightly.20261231 | `890e2ce` | native cohort final receipt complete | [run](https://github.com/kontourai/station/actions/runs/52923057779) |
 | 2026-12-31T07:37:06Z | nightly-npm | 0.13.0-nightly.20261231.52923057779 | `890e2ce` | Nightly exact gates success; npm registry gitHead equals source SHA | [run](https://github.com/kontourai/station/actions/runs/52923057779) |
@@ -747,6 +750,144 @@ The public raw JSON URL can be read without authentication. Publishing workflows
 | 2026-08-28T16:30:48Z | stable-npm | 0.7.0 | `b4fe42e` | npm trusted-publisher OIDC preflight success; changeset publish from refs/heads/main (b4fe42e5cc089fc95f8f513d549d78b82f198d96) | [run](https://github.com/kontourai/station/actions/runs/33188020921) |
 | 2026-08-28T16:25:30Z | stable-npm | 0.7.0 | `b4fe42e` | npm trusted-publisher OIDC preflight success; changeset publish from refs/heads/main (b4fe42e5cc089fc95f8f513d549d78b82f198d96) | [run](https://github.com/kontourai/station/actions/runs/33188020921) |
 | 2026-08-27T10:54:02Z | nightly-android | 0.1.2-nightly.2430 | `c4229f4` | no test gate existed for this ship: the nightly test gate landed after it (station#4565 merged 2026-08-27T16:04:07Z, this nightly job completed 2026-08-27T10:54:02Z) | [run](https://github.com/kontourai/station-archive/actions/runs/33064078473) |
+
+## 2026-12-31T16:53:58Z · nightly-desktop · 0.2.0-nightly.20261231.1
+
+- Ship SHA: `6f8a08b2b6410c66c1ada6cb05eb621e05197a9e`
+- Artifact built at: `2026-12-31T15:57:43.682Z` (not provider upload/record time)
+- Artifact: github-release:nightly-desktop (cohort-finalized)
+- Note: ios: TestFlight delivery success (run 52993257523)
+
+### Changelog
+
+Commits since `890e2ce` ([full sha](https://github.com/kontourai/station/commit/890e2ce25b4a52b287eb4a29ebc13bda43637204)):
+
+**Features**
+
+- [#7188](https://github.com/kontourai/station/pull/7188) feat(chat): share history paging with UI and align execution capabilities
+- [#7188](https://github.com/kontourai/station/pull/7188) feat(cli): manage paired Station chats and inspect their lineage over MCP
+
+**Fixes**
+
+- [#7188](https://github.com/kontourai/station/pull/7188) fix(chat): keep open validation out of Home and exercise the picker inventory request
+- [#7188](https://github.com/kontourai/station/pull/7188) fix(cli): keep the handoff output schema private to its registration
+- [#7188](https://github.com/kontourai/station/pull/7188) fix(mcp): bound advertised controls by the current paired device grant
+- [#7188](https://github.com/kontourai/station/pull/7188) fix(cli): normalize request answerability when resolving a chat
+- [#7188](https://github.com/kontourai/station/pull/7188) fix(ui): use shared status chips for partial chat history
+
+**Docs**
+
+- [#7188](https://github.com/kontourai/station/pull/7188) docs: verify the picker cache scope and navigation fixture
+- [#7188](https://github.com/kontourai/station/pull/7188) docs: track the shared chat response reader and open client
+- [#7188](https://github.com/kontourai/station/pull/7188) docs: confirm the handoff tool contract after export cleanup
+- [#7188](https://github.com/kontourai/station/pull/7188) docs: verify device access guidance against live MCP grants
+- [#7188](https://github.com/kontourai/station/pull/7188) docs: confirm chat schema test coverage for the CLI reference
+- [#7188](https://github.com/kontourai/station/pull/7188) docs: verify shared chat schemas and control receipts
+- [#7188](https://github.com/kontourai/station/pull/7188) docs: verify CLI inspection contract against normalized point reads
+- [#7188](https://github.com/kontourai/station/pull/7188) docs: verify partial inventory status against search and history guides
+- [#7188](https://github.com/kontourai/station/pull/7188) docs: record review of shared SDK and chat consumers
+- [#7188](https://github.com/kontourai/station/pull/7188) docs: explain chat identity and history across clients
+- [#7188](https://github.com/kontourai/station/pull/7188) docs: record chat MCP contract and implementation review
+
+**Other**
+
+- [#7188](https://github.com/kontourai/station/pull/7188) test(chat): seed the pane's recorded-chat cache without a host connection
+- [#7188](https://github.com/kontourai/station/pull/7188) test(cli): validate unknown MCP output properties before comparison
+- [#7188](https://github.com/kontourai/station/pull/7188) refactor(cli): share chat summary schemas, visibility and turn identities
+- [#7188](https://github.com/kontourai/station/pull/7188) test(sdk): read the last inventory page on the supported JS target
+- [#7188](https://github.com/kontourai/station/pull/7188) test(server): model cancellation as an interrupt request
+
+## 2026-12-31T16:53:58Z · nightly-android · 0.2.0-nightly.20261231.1
+
+- Ship SHA: `6f8a08b2b6410c66c1ada6cb05eb621e05197a9e`
+- Artifact built at: `2026-12-31T15:52:03.125Z` (not provider upload/record time)
+- Artifact: play-internal-aab:cohort-finalized
+- Note: ios: TestFlight delivery success (run 52993257523)
+
+### Changelog
+
+Commits since `890e2ce` ([full sha](https://github.com/kontourai/station/commit/890e2ce25b4a52b287eb4a29ebc13bda43637204)):
+
+**Features**
+
+- [#7188](https://github.com/kontourai/station/pull/7188) feat(chat): share history paging with UI and align execution capabilities
+- [#7188](https://github.com/kontourai/station/pull/7188) feat(cli): manage paired Station chats and inspect their lineage over MCP
+
+**Fixes**
+
+- [#7188](https://github.com/kontourai/station/pull/7188) fix(chat): keep open validation out of Home and exercise the picker inventory request
+- [#7188](https://github.com/kontourai/station/pull/7188) fix(cli): keep the handoff output schema private to its registration
+- [#7188](https://github.com/kontourai/station/pull/7188) fix(mcp): bound advertised controls by the current paired device grant
+- [#7188](https://github.com/kontourai/station/pull/7188) fix(cli): normalize request answerability when resolving a chat
+- [#7188](https://github.com/kontourai/station/pull/7188) fix(ui): use shared status chips for partial chat history
+
+**Docs**
+
+- [#7188](https://github.com/kontourai/station/pull/7188) docs: verify the picker cache scope and navigation fixture
+- [#7188](https://github.com/kontourai/station/pull/7188) docs: track the shared chat response reader and open client
+- [#7188](https://github.com/kontourai/station/pull/7188) docs: confirm the handoff tool contract after export cleanup
+- [#7188](https://github.com/kontourai/station/pull/7188) docs: verify device access guidance against live MCP grants
+- [#7188](https://github.com/kontourai/station/pull/7188) docs: confirm chat schema test coverage for the CLI reference
+- [#7188](https://github.com/kontourai/station/pull/7188) docs: verify shared chat schemas and control receipts
+- [#7188](https://github.com/kontourai/station/pull/7188) docs: verify CLI inspection contract against normalized point reads
+- [#7188](https://github.com/kontourai/station/pull/7188) docs: verify partial inventory status against search and history guides
+- [#7188](https://github.com/kontourai/station/pull/7188) docs: record review of shared SDK and chat consumers
+- [#7188](https://github.com/kontourai/station/pull/7188) docs: explain chat identity and history across clients
+- [#7188](https://github.com/kontourai/station/pull/7188) docs: record chat MCP contract and implementation review
+
+**Other**
+
+- [#7188](https://github.com/kontourai/station/pull/7188) test(chat): seed the pane's recorded-chat cache without a host connection
+- [#7188](https://github.com/kontourai/station/pull/7188) test(cli): validate unknown MCP output properties before comparison
+- [#7188](https://github.com/kontourai/station/pull/7188) refactor(cli): share chat summary schemas, visibility and turn identities
+- [#7188](https://github.com/kontourai/station/pull/7188) test(sdk): read the last inventory page on the supported JS target
+- [#7188](https://github.com/kontourai/station/pull/7188) test(server): model cancellation as an interrupt request
+
+## 2026-12-31T15:59:01Z · nightly-npm · 0.13.0-nightly.20261231.52993257523
+
+- Ship SHA: `6f8a08b2b6410c66c1ada6cb05eb621e05197a9e`
+- Artifact built at: `unknown` (no immutable artifact manifest binding)
+- Artifact: npm:@kontourai/station-cli@0.13.0-nightly.20261231.52993257523 (dist-tag nightly; artifactBuiltAt unknown)
+- Note: artifactBuiltAt is null: npm package has no native artifact manifest
+
+### Changelog
+
+Commits since `890e2ce` ([full sha](https://github.com/kontourai/station/commit/890e2ce25b4a52b287eb4a29ebc13bda43637204)):
+
+**Features**
+
+- [#7188](https://github.com/kontourai/station/pull/7188) feat(chat): share history paging with UI and align execution capabilities
+- [#7188](https://github.com/kontourai/station/pull/7188) feat(cli): manage paired Station chats and inspect their lineage over MCP
+
+**Fixes**
+
+- [#7188](https://github.com/kontourai/station/pull/7188) fix(chat): keep open validation out of Home and exercise the picker inventory request
+- [#7188](https://github.com/kontourai/station/pull/7188) fix(cli): keep the handoff output schema private to its registration
+- [#7188](https://github.com/kontourai/station/pull/7188) fix(mcp): bound advertised controls by the current paired device grant
+- [#7188](https://github.com/kontourai/station/pull/7188) fix(cli): normalize request answerability when resolving a chat
+- [#7188](https://github.com/kontourai/station/pull/7188) fix(ui): use shared status chips for partial chat history
+
+**Docs**
+
+- [#7188](https://github.com/kontourai/station/pull/7188) docs: verify the picker cache scope and navigation fixture
+- [#7188](https://github.com/kontourai/station/pull/7188) docs: track the shared chat response reader and open client
+- [#7188](https://github.com/kontourai/station/pull/7188) docs: confirm the handoff tool contract after export cleanup
+- [#7188](https://github.com/kontourai/station/pull/7188) docs: verify device access guidance against live MCP grants
+- [#7188](https://github.com/kontourai/station/pull/7188) docs: confirm chat schema test coverage for the CLI reference
+- [#7188](https://github.com/kontourai/station/pull/7188) docs: verify shared chat schemas and control receipts
+- [#7188](https://github.com/kontourai/station/pull/7188) docs: verify CLI inspection contract against normalized point reads
+- [#7188](https://github.com/kontourai/station/pull/7188) docs: verify partial inventory status against search and history guides
+- [#7188](https://github.com/kontourai/station/pull/7188) docs: record review of shared SDK and chat consumers
+- [#7188](https://github.com/kontourai/station/pull/7188) docs: explain chat identity and history across clients
+- [#7188](https://github.com/kontourai/station/pull/7188) docs: record chat MCP contract and implementation review
+
+**Other**
+
+- [#7188](https://github.com/kontourai/station/pull/7188) test(chat): seed the pane's recorded-chat cache without a host connection
+- [#7188](https://github.com/kontourai/station/pull/7188) test(cli): validate unknown MCP output properties before comparison
+- [#7188](https://github.com/kontourai/station/pull/7188) refactor(cli): share chat summary schemas, visibility and turn identities
+- [#7188](https://github.com/kontourai/station/pull/7188) test(sdk): read the last inventory page on the supported JS target
+- [#7188](https://github.com/kontourai/station/pull/7188) test(server): model cancellation as an interrupt request
 
 ## 2026-12-31T08:44:01Z · nightly-desktop · 0.2.0-nightly.20261231
 
