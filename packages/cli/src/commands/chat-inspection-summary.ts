@@ -8,18 +8,19 @@ import { z } from 'zod';
 import { type ChatRequestOptions, id } from './chat-mcp-tools.js';
 
 /** Point reads under the paired device's authority, including each linked chat. */
-export async function lookupChat(
+export async function chatPoint(
   base: string,
   chatId: string,
   opts: ChatRequestOptions,
   includeWorkspace = false,
-): Promise<ConversationListItem | null> {
+): Promise<ConversationListItem | 'missing' | null> {
   if (!chatId || chatId === '.' || chatId === '..') return null;
   const response = await getJson(
     `${base}/api/conversations/${encodeURIComponent(chatId)}${includeWorkspace ? '?includeWorkspace=true' : ''}`,
     opts,
   );
-  if (response.status === 403 || response.status === 404) return null;
+  if (response.status === 403) return null;
+  if (response.status === 404) return 'missing';
   const result = (await response.json()) as {
     success?: boolean;
     data?: ConversationListItem;
@@ -27,6 +28,16 @@ export async function lookupChat(
   if (!response.ok || !result.success || result.data?.id !== chatId)
     throw new Error('Could not resolve this chat.');
   return withNormalizedAnswerability(result.data);
+}
+
+export async function lookupChat(
+  base: string,
+  chatId: string,
+  opts: ChatRequestOptions,
+  includeWorkspace = false,
+) {
+  const row = await chatPoint(base, chatId, opts, includeWorkspace);
+  return row === 'missing' ? null : row;
 }
 
 export async function requireVisibleChat(
@@ -83,8 +94,11 @@ export const chatSummarySchema = z.looseObject({
   delegated: z.boolean().optional(),
 });
 
+export type InspectedChat = Pick<ConversationListItem, 'id' | 'source'> &
+  Partial<ConversationListItem>;
+
 /** Allowlist display fields. Store records can contain arbitrary metadata. */
-export function chatSummary(row: ConversationListItem) {
+export function chatSummary(row: InspectedChat) {
   return {
     chatId: row.id,
     title: row.title,

@@ -495,3 +495,104 @@ test('read-only activity follows the window and steering requires a user turn wi
     capabilities: { canSend: false, canSteer: false, canInterrupt: true },
   });
 });
+
+function attachedHistory(status: number, mode: string, currentId: string) {
+  const chatId = 'external:codex:fixture';
+  const point = `/api/conversations/${encodeURIComponent(chatId)}`;
+  const windowPath = `/api/orchestration/conversations/${encodeURIComponent(chatId)}/event-window`;
+  const fetch = vi.fn(async (url: string) => {
+    const path = new URL(url).pathname;
+    if (path === point) return Response.json({ success: false }, { status });
+    if (path === windowPath)
+      return ok({
+        conversationId: chatId,
+        currentSessionId: currentId,
+        events: [],
+        session: {
+          threadId: chatId,
+          provider: 'codex',
+          controlMode: mode,
+          displayTitle: 'Read externally',
+          attachedSource: { private: 'omit-this' },
+        },
+      });
+    if (path === `${point}/read`)
+      return ok({
+        conversationId: chatId,
+        access: 'person',
+        messageCount: 1,
+        messages: [
+          { role: 'assistant', id: 'm', sessionId: chatId, text: 'hello' },
+        ],
+        prevCursor: null,
+        nextCursor: null,
+        provenance: {
+          status: 'available',
+          currentSessionId: chatId,
+          sessions: [{ sessionId: chatId, provider: 'codex' }],
+          handoffs: [],
+        },
+      });
+    if (path.startsWith('/api/orchestration/session-reads/'))
+      return Response.json({ success: false }, { status: 404 });
+    return fetchChat(url);
+  });
+  vi.stubGlobal('fetch', fetch);
+  return { chatId, fetch, windowPath };
+}
+
+test('inspect an attached transcript with no agent detail without inferring control or a lineage root', async () => {
+  const { chatId, fetch, windowPath } = attachedHistory(
+    404,
+    'read-only-attached',
+    'external:codex:fixture',
+  );
+  const result = await call('read_chat', { chatId }, 'control');
+  expect(result).toMatchObject({
+    chat: {
+      chatId,
+      engine: 'codex',
+      messageCount: 1,
+      title: 'Read externally',
+    },
+    items: [{ text: 'hello' }],
+    capabilities: {
+      access: 'read-only',
+      canRename: false,
+      canSend: false,
+      canSteer: false,
+      canInterrupt: false,
+    },
+  });
+  expect(JSON.stringify(result)).not.toContain('omit-this');
+  expect(
+    fetch.mock.calls.filter(([url]) => new URL(url).pathname === windowPath),
+  ).toHaveLength(1);
+  const graph = await call('get_chat_lineage', { chatId });
+  expect(graph).toMatchObject({
+    chat: { chatId, messageCount: 1 },
+    coverage: 'partial',
+    execution: { currentSessionId: chatId },
+  });
+  expect(graph).not.toHaveProperty('rootChatId');
+  expect(
+    await lookupChat(base, chatId, {
+      signal: new AbortController().signal,
+      redirect: 'error',
+      maxResponseBytes: 4096,
+    }),
+  ).toBeNull();
+});
+
+test.each([
+  [403, 'read-only-attached', 'external:codex:fixture'],
+  [404, 'station-owned', 'external:codex:fixture'],
+  [404, 'read-only-attached', 'unrelated'],
+] as const)(
+  'refuses an inaccessible or mismatched attached chat (%i, %s, %s)',
+  async (status, mode, current) => {
+    const { chatId, fetch } = attachedHistory(status, mode, current);
+    await expect(call('read_chat', { chatId })).rejects.toThrow(/visible chat/);
+    expect(fetch).toHaveBeenCalledTimes(status === 403 ? 1 : 2);
+  },
+);

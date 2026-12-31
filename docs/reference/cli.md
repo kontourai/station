@@ -1293,6 +1293,11 @@ follows it.
 | `wait_for_chat` | Observe the current execution for up to 20 seconds. A timeout leaves it running. Pass back the observed `sessionId` with `afterEventCursor`. Start a fresh wait if `sessionChanged` is true. |
 | `get_task_status` | Inspect a delegated child's outcome and pending requests by child chat ID. |
 
+An externally attached chat can have a readable transcript without an
+assigned Station agent. When only its read-only session is available,
+`read_chat` reports read-only access and `get_chat_lineage` marks coverage
+as partial because fork metadata is missing.
+
 For example, send these arguments to `read_chat` after replacing the example
 ID with a chat returned by `list_chats`.
 

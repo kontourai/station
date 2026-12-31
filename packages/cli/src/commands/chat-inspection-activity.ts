@@ -9,7 +9,7 @@ import type { ProviderDurabilityProfile } from '@kontourai/station-contracts/pro
 
 /** Match the UI's sequence rule across concurrent reads. Open wins ties. */
 export function latestActivity(
-  row: ConversationListItem,
+  row: Pick<ConversationListItem, 'id' | 'activity'>,
   session?: OrchestrationSessionSummary,
   admission?: ConversationOpenResolution,
 ) {
