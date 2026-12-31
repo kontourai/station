@@ -4481,7 +4481,7 @@ export class StationRuntime {
     if (this.agentSpecs.get(slug)?.tools?.mcpServers?.length) {
       return { kind: 'reload-all' };
     }
-    const metadata = (await this.configLoader.listAgents()).find(
+    const metadata = (await this.configLoader.listAgents(undefined, slug)).find(
       (candidate) => candidate.slug === slug,
     );
     if (!metadata) return { kind: 'removed' };

@@ -507,7 +507,10 @@ describe('StationRuntime agent configuration revision', () => {
 
     await runtime.reloadPersistedAgentFromDisk('writer');
 
-    expect(runtime.configLoader.listAgents).toHaveBeenCalledOnce();
+    expect(runtime.configLoader.listAgents).toHaveBeenCalledExactlyOnceWith(
+      undefined,
+      'writer',
+    );
     expect(runtime.configLoader.loadAgent).toHaveBeenCalledExactlyOnceWith(
       'writer',
     );
