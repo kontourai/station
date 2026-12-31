@@ -767,8 +767,21 @@ describes admission, context and retry behavior.
 
 ## Setup
 
-The React-free `/client` entry exports
-`readConversation(apiBase, conversationId, query?, options?)` for compact,
+The React-free `/client` entry supports chat discovery with
+`listConversationInventory(apiBase, {source: 'runtime', limit, cursor})`.
+Follow `nextCursor` for that source. If `fileHistoryAvailable` is true,
+start a separate `{source: 'store', excludeRuntime: true}` traversal. Keep
+paging through empty pages that carry a cursor. Older hosts can ignore the
+selector and omit the flag. Keep the default mixed view for recent history.
+
+Use `resolveChatOpen(apiBase, conversationId, options?)` to resolve the current
+execution and caller access through the same response parser as the UI. A
+Station lookup miss returns null. Check the resolution status before using
+the current Session. `renameChat(apiBase, agentSlug, conversationId, title, options?)`
+uses the paired person's title route and returns only the resulting title.
+An empty title clears a manual name.
+
+Use `readConversation(apiBase, conversationId, query?, options?)` for compact,
 paginated conversation history. `query` accepts `cursor`, `aroundMessageId`,
 `from` (`'start'` or `'end'`, the newest page first) and `limit`. Its `ConversationReadPage` contract preserves message Session/model
 attribution and optional versioned continuity provenance. Provider handoffs

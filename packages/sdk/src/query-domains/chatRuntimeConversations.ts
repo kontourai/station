@@ -17,6 +17,7 @@ import {
   listAgentConversationPage,
   listAgentConversations,
   listConversationInventory,
+  renameChat,
 } from '../client/conversations';
 import type { ApiRequestScope } from '../client/http';
 import type { ConnectionReadTarget } from '../connection-read-target';
@@ -367,24 +368,7 @@ export async function renameConversation(
   /** An empty name clears the one a person gave an engine's chat. */
   title: string,
 ): Promise<{ title?: string }> {
-  const apiBase = await _getApiBase();
-  const response = await authenticatedFetch(
-    `${apiBase}/agents/${encodeURIComponent(agentSlug)}/conversations/${encodeURIComponent(conversationId)}`,
-    {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ title }),
-    },
-  );
-  const result = (await response.json()) as {
-    success: boolean;
-    data?: unknown;
-    error?: string;
-  };
-  if (!result.success) {
-    throw new Error(apiErrorMessage(result, 'Failed to rename conversation'));
-  }
-  return result.data as { title?: string };
+  return renameChat(await _getApiBase(), agentSlug, conversationId, title);
 }
 
 export async function regenerateConversationTitle(

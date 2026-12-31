@@ -228,6 +228,11 @@ to background admission.
 
 ### Delegated execution ownership
 
+A runtime inventory request can return `ConversationListItem.archived` and
+`delegated` for the selected Session. An omitted field means unknown.
+Archival refers to retention storage. Delegation describes how work started
+and grants no authority to control it.
+
 `AgentDelegationContext.parentSessionId` identifies the initiating execution
 Session in the host-resolved caller context. `parentConversationId` keeps its
 naming role. Lifecycle ownership uses the start's server-derived provenance and

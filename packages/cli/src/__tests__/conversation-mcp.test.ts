@@ -1,3 +1,8 @@
+import {
+  PUBLIC_HANDSHAKE_SCHEMA_VERSION,
+  PUBLIC_STATION_HANDSHAKE_PATH,
+  REMOTE_AUTH_PROTOCOL_VERSION,
+} from '@kontourai/station-contracts/environment-security';
 import { UNIFIED_SEARCH_V1 } from '@kontourai/station-contracts/unified-search';
 import { setClientCredentialResolver } from '@kontourai/station-sdk/client';
 import { Client, InMemoryTransport } from '@modelcontextprotocol/client';
@@ -65,6 +70,27 @@ beforeEach(() => {
     vi.fn(async (url: string, init: RequestInit) => {
       const target = new URL(url);
       expect(target.origin).toBe(fixture.base);
+      if (target.pathname === PUBLIC_STATION_HANDSHAKE_PATH)
+        return Response.json({
+          schemaVersion: PUBLIC_HANDSHAKE_SCHEMA_VERSION,
+          environmentId: 'station',
+          authentication: {
+            scheme: 'bearer',
+            protocolVersion: REMOTE_AUTH_PROTOCOL_VERSION,
+          },
+          transports: {
+            http: REMOTE_AUTH_PROTOCOL_VERSION,
+            sse: REMOTE_AUTH_PROTOCOL_VERSION,
+            websocket: REMOTE_AUTH_PROTOCOL_VERSION,
+          },
+          compatibility: {
+            serverVersion: '1.0.0',
+            protocolVersion: 1,
+            minClientProtocol: 1,
+          },
+          capabilities: { sessionPersonReads: true },
+        });
+
       expect(new Headers(init.headers).get('authorization')).toBe(
         'Bearer paired-only',
       );
@@ -80,12 +106,65 @@ beforeEach(() => {
           hasMore: true,
           nextCursor: 'next',
         });
+      if (path === '/api/conversations/one/open')
+        return ok({
+          status: 'resolved',
+          conversation: { id: 'one', agentSlug: 'helper', title: 'Sample' },
+          canContinue: false,
+          answerability: { answerable: true },
+          recoveryActions: [],
+          transcript: { available: true, owner: 'runtime', messageCount: 1 },
+          currentSessionId: 'ses',
+          activity: { openTurn: { threadId: 'ses', turnId: 'turn' } },
+        });
+      if (target.pathname === '/api/conversations/one')
+        return ok({
+          id: 'one',
+          agentSlug: 'helper',
+          titleSource: 'user',
+          canRename: true,
+        });
+      if (
+        path === '/agents/helper/conversations/one' &&
+        init.method === 'PATCH'
+      )
+        return ok({ title: body.title, privateField: 'omit' });
+      if (path === '/api/conversations/one/work-state' && init.method === 'PUT')
+        return ok({});
+      if (path === '/api/conversations/work-state')
+        return ok({
+          snoozeSnapshot: 7,
+          snoozes: { one: { until: null, revision: 4 } },
+        });
+      if (path === '/api/orchestration/sessions/ses/engine-mode')
+        return ok({ state: 'applied', modeId: 'plan' });
+      if (path.startsWith('/api/orchestration/session-reads/ses/wait?'))
+        return ok({
+          sessionId: 'ses',
+          state: 'running',
+          timedOut: true,
+          settled: false,
+          eventCursor: 4,
+          openTurnId: 'turn',
+        });
       if (path.startsWith('/api/conversations/one/read'))
         return ok({
           conversationId: 'one',
           messages: [{ text: 'hello' }],
           prevCursor: 'older',
         });
+      if (path === '/api/orchestration/chat' && body.whenBusy === 'queue')
+        return Response.json(
+          {
+            success: true,
+            data: {
+              outcome: 'queued',
+              clientTurnId: body.clientTurnId,
+              entry: { state: 'queued' },
+            },
+          },
+          { status: 202 },
+        );
       if (path.startsWith('/api/orchestration/chat'))
         return ok({
           conversationId: 'one',
@@ -190,7 +269,28 @@ test('requires a paired profile and live preview before opening stdio', async ()
 test('read-only excludes direct writes, reads a page, and honors live withdrawal', async () => {
   await connect();
   const tools = (await client.listTools()).tools;
-  expect(tools).toHaveLength(8);
+  expect(tools.map((t) => t.name).sort()).toEqual(
+    [
+      'list_agents',
+      'list_projects',
+      'read_agent',
+      'read_project',
+      'list_sessions',
+      'list_conversations',
+      'read_conversation',
+      'search_conversations',
+      'get_session_digest',
+      'wait_for_session',
+      'list_chats',
+      'search_chats',
+      'get_chat_lineage',
+      'read_chat',
+      'get_chat_digest',
+      'wait_for_chat',
+      'get_task_status',
+    ].sort(),
+  );
+  expect(tools.every((t) => t.outputSchema?.type === 'object')).toBe(true);
   expect(tools.every((t) => t.annotations?.readOnlyHint)).toBe(true);
   await expect(
     call('send_message', {
@@ -247,7 +347,30 @@ test('older chats page independently by agent and source', async () => {
 });
 test('control sends only typed chat commands and targets an observed turn', async () => {
   await connect('--access=control');
-  expect((await client.listTools()).tools).toHaveLength(12);
+  const tools = (await client.listTools()).tools;
+  expect(
+    tools
+      .filter((t) => !t.annotations?.readOnlyHint)
+      .map((t) => t.name)
+      .sort(),
+  ).toEqual(
+    [
+      'start_conversation',
+      'steer_turn',
+      'interrupt_turn',
+      'start_chat',
+      'send_message',
+      'steer_chat',
+      'interrupt_chat',
+      'update_chat',
+      'configure_chat',
+      'delegate_task',
+      'cancel_task',
+      'fork_chat',
+      'merge_chat',
+      'handoff_chat',
+    ].sort(),
+  );
   const input = { message: 'go', clientTurnId: 'unique' };
   await expect(
     call('start_conversation', {
@@ -389,6 +512,7 @@ test('scopes searches, writes and withdrawal independently across local and HTTP
     if (first.type !== 'text') throw new Error('Expected a text result');
     return JSON.parse(first.text);
   };
+  expect(listing.structuredContent).toEqual({ items: content(listing) });
   expect(content(listing)).toEqual([
     { stationId: fixture.name, access: 'read-only', available: true },
     { stationId: 'remote', access: 'control', available: true },
@@ -434,4 +558,153 @@ test('scopes searches, writes and withdrawal independently across local and HTTP
     expect(auth).toBe(
       origin === fixture.base ? 'Bearer local-only' : 'Bearer remote-only',
     );
+});
+
+test('chat controls follow the current execution, preserve retry keys and reject a superseded observation', async () => {
+  await connect('--access=control');
+  await client.listTools();
+  const input = { message: 'Investigate', clientTurnId: 'first' };
+  const started = await call('start_chat', {
+    agentSlug: 'helper',
+    model: 'sample',
+    ...input,
+  });
+  expect(started.structuredContent).toMatchObject({
+    chatId: 'one',
+    clientTurnId: 'first',
+    turnId: 'turn',
+  });
+  expect(calls[0].body).toMatchObject({
+    target: { agent: 'helper', model: { override: 'sample' } },
+    ...input,
+  });
+  const seen = await call('wait_for_chat', { chatId: 'one', timeoutMs: 10 });
+  expect(seen.structuredContent).toMatchObject({
+    sessionId: 'ses',
+    eventCursor: 4,
+    openTurnId: 'turn',
+    timedOut: true,
+    settled: false,
+  });
+  expect(
+    (
+      await call('wait_for_chat', {
+        chatId: 'one',
+        sessionId: 'stale',
+        afterEventCursor: 4,
+      })
+    ).structuredContent,
+  ).toEqual({ chatId: 'one', sessionId: 'ses', sessionChanged: true });
+  const active = { chatId: 'one', sessionId: 'ses', turnId: 'turn' };
+  await expect(
+    call('interrupt_chat', { ...active, turnId: 'old' }),
+  ).rejects.toThrow(/no longer current/);
+  await expect(
+    call('steer_chat', {
+      ...active,
+      sessionId: 'old',
+      clientInputId: 'second',
+      message: 'guide',
+    }),
+  ).rejects.toThrow(/no longer current/);
+  expect(calls.filter((c) => c.path.endsWith('/commands'))).toEqual([]);
+  expect(
+    (
+      await call('steer_chat', {
+        ...active,
+        clientInputId: 'second',
+        message: 'guide',
+      })
+    ).structuredContent,
+  ).toMatchObject({ chatId: 'one', clientInputId: 'second' });
+  expect(
+    (await call('interrupt_chat', active)).structuredContent,
+  ).toMatchObject({ ...active, result: { outcome: 'accepted' } });
+  expect(
+    calls.filter((c) => c.path.endsWith('/commands')).map((c) => c.body),
+  ).toEqual([
+    {
+      type: 'steerTurnOnce',
+      threadId: 'ses',
+      turnId: 'turn',
+      clientInputId: 'second',
+      input: 'guide',
+    },
+    { type: 'interruptTurn', threadId: 'ses', turnId: 'turn' },
+  ]);
+});
+
+test('send_message selects one chat and reports an accepted busy queue without retrying', async () => {
+  await connect('--access=control');
+  const args = { chatId: 'one', clientTurnId: 'unique', message: 'Next step' };
+  await expect(
+    call('send_message', { ...args, conversationId: 'different' }),
+  ).rejects.toThrow(/exactly one/);
+  expect(calls).toEqual([]);
+  expect(
+    (await call('send_message', { ...args, whenBusy: 'queue' }))
+      .structuredContent,
+  ).toMatchObject({ chatId: 'one', outcome: 'queued', clientTurnId: 'unique' });
+  expect(calls.filter((c) => c.body)).toEqual([
+    {
+      path: '/api/orchestration/chat',
+      body: {
+        conversationId: 'one',
+        target: { agent: 'helper' },
+        message: args.message,
+        clientTurnId: args.clientTurnId,
+        whenBusy: 'queue',
+      },
+    },
+  ]);
+});
+
+test('chat settings change one property at a time and retain snooze concurrency and manual title protection', async () => {
+  await connect('--access=control');
+  await client.listTools();
+  const update = (change: unknown) =>
+    call('update_chat', { chatId: 'one', change });
+  await expect(update({ title: 'New' })).rejects.toThrow(/replaceManualTitle/);
+  await expect(update({ settled: true, pinned: true })).rejects.toThrow(
+    /Invalid tool/,
+  );
+  expect(
+    (await update({ title: 'New', replaceManualTitle: true }))
+      .structuredContent,
+  ).toEqual({ chatId: 'one', updated: 'title', title: 'New' });
+  for (const change of [
+    { pinned: false },
+    { settled: true },
+    { snoozeUntil: null },
+  ]) {
+    expect((await update(change)).isError).not.toBe(true);
+  }
+  expect(calls.filter((c) => c.body).map((c) => c.body)).toEqual([
+    { title: 'New' },
+    { pinned: false, ago: 0 },
+    { settled: true },
+    { snoozeUntil: null, expectedRevision: 4, snapshot: 7 },
+  ]);
+  const configure = (configuration: unknown) =>
+    call('configure_chat', { chatId: 'one', configuration });
+  expect((await configure({ modeId: 'plan' })).structuredContent).toMatchObject(
+    { state: 'applied', modeId: 'plan' },
+  );
+  expect(
+    (
+      await configure({
+        model: 'sample',
+        message: 'Review',
+        clientTurnId: 'op',
+      })
+    ).structuredContent,
+  ).toMatchObject({ chatId: 'one', turnId: 'turn' });
+  expect(calls.at(-1)).toEqual({
+    path: '/api/orchestration/chat/one/continue',
+    body: {
+      message: 'Review',
+      clientTurnId: 'op',
+      model: { override: 'sample' },
+    },
+  });
 });
