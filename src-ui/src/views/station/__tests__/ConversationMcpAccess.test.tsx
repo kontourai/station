@@ -123,6 +123,7 @@ it('clears the open setup when the account changes on the same Station', async (
   fireEvent.click(
     await screen.findByRole('button', { name: 'Copy arguments' }),
   );
+  expect(await screen.findByText('Copied')).toBeTruthy();
   expect(state.copy).toHaveBeenLastCalledWith(
     expect.stringContaining('--access=read-only'),
   );
@@ -143,7 +144,7 @@ it('hides pairing commands as soon as the active credential goes stale', () => {
 });
 
 const nightly = {
-  root: '/Users/example/Station Profiles',
+  root: '/Users/example/Custom Home',
   command: '/Applications/Station Nightly.app/Contents/MacOS/station-node',
   script:
     '/Applications/Station Nightly.app/Contents/Resources/dist-server/station-mcp.js',
@@ -217,6 +218,7 @@ it('pairs through the desktop host and copies the installed paths as single argu
   });
   fireEvent.click(screen.getByRole('button', { name: /Use Station CLI/ }));
   fireEvent.click(screen.getByRole('button', { name: 'Copy arguments' }));
+  expect(await screen.findByText('Copied')).toBeTruthy();
   expect(state.copy).toHaveBeenLastCalledWith(
     'mcp-clients\nserve\n--station=mcp-47820\n--access=read-only',
   );

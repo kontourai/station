@@ -496,7 +496,11 @@ test('read-only activity follows the window and steering requires a user turn wi
   });
 });
 
-function attachedHistory(status: number, mode: string, currentId: string) {
+function attachedHistory(
+  status: number,
+  mode: string,
+  mismatch?: 'conversation' | 'current' | 'thread',
+) {
   const chatId = 'external:codex:fixture';
   const point = `/api/conversations/${encodeURIComponent(chatId)}`;
   const windowPath = `/api/orchestration/conversations/${encodeURIComponent(chatId)}/event-window`;
@@ -505,11 +509,11 @@ function attachedHistory(status: number, mode: string, currentId: string) {
     if (path === point) return Response.json({ success: false }, { status });
     if (path === windowPath)
       return ok({
-        conversationId: chatId,
-        currentSessionId: currentId,
+        conversationId: mismatch === 'conversation' ? 'other' : chatId,
+        currentSessionId: mismatch === 'current' ? 'other' : chatId,
         events: [],
         session: {
-          threadId: chatId,
+          threadId: mismatch === 'thread' ? 'other' : chatId,
           provider: 'codex',
           controlMode: mode,
           displayTitle: 'Read externally',
@@ -545,7 +549,6 @@ test('inspect an attached transcript with no agent detail without inferring cont
   const { chatId, fetch, windowPath } = attachedHistory(
     404,
     'read-only-attached',
-    'external:codex:fixture',
   );
   const result = await call('read_chat', { chatId }, 'control');
   expect(result).toMatchObject({
@@ -585,14 +588,20 @@ test('inspect an attached transcript with no agent detail without inferring cont
 });
 
 test.each([
-  [403, 'read-only-attached', 'external:codex:fixture'],
-  [404, 'station-owned', 'external:codex:fixture'],
-  [404, 'read-only-attached', 'unrelated'],
+  [403, 'read-only-attached', undefined],
+  [404, 'station-owned', undefined],
+  [404, 'read-only-attached', 'current'],
+  [404, 'read-only-attached', 'thread'],
+  [404, 'read-only-attached', 'conversation'],
 ] as const)(
   'refuses an inaccessible or mismatched attached chat (%i, %s, %s)',
-  async (status, mode, current) => {
-    const { chatId, fetch } = attachedHistory(status, mode, current);
-    await expect(call('read_chat', { chatId })).rejects.toThrow(/visible chat/);
+  async (status, mode, mismatch) => {
+    const { chatId, fetch } = attachedHistory(status, mode, mismatch);
+    await expect(call('read_chat', { chatId })).rejects.toThrow(
+      mismatch === 'conversation'
+        ? /Unexpected chat event window/
+        : /visible chat/,
+    );
     expect(fetch).toHaveBeenCalledTimes(status === 403 ? 1 : 2);
   },
 );
