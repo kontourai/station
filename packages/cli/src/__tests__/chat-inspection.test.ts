@@ -5,6 +5,7 @@ import {
 } from '@kontourai/station-contracts/environment-security';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { registerInspection } from '../commands/chat-inspection.js';
+import { lookupChat } from '../commands/chat-inspection-summary.js';
 import { chatRegistry } from '../commands/chat-mcp-tools.js';
 
 const base = 'http://127.0.0.1:47181';
@@ -253,6 +254,33 @@ async function call(
   if (!tool) throw new Error('Missing inspection tool');
   return tool.run({ chatId: 'a', ...args }, new AbortController().signal);
 }
+
+test('point reads normalize missing and incomplete claims and keep attributed observations', async () => {
+  const opts = {
+    signal: new AbortController().signal,
+    redirect: 'error',
+    maxResponseBytes: 4096,
+  } as const;
+  const observation = {
+    answerable: false,
+    qualification: 'provider_absent',
+    observedBy: 'peer',
+    observedAt: '2026-10-01T02:01:12.000Z',
+  };
+  const lookup = (answerability?: unknown) => {
+    vi.stubGlobal('fetch', async (url: string) =>
+      new URL(url).pathname === '/api/conversations/a'
+        ? ok({ ...chat, answerability })
+        : fetchChat(url),
+    );
+    return lookupChat(base, 'a', opts);
+  };
+  expect((await lookup())?.answerability).toEqual({ answerable: true });
+  expect((await lookup({ answerable: false }))?.answerability).toEqual({
+    answerable: true,
+  });
+  expect((await lookup(observation))?.answerability).toEqual(observation);
+});
 
 test('read_chat defaults to recent messages with bounded text and current workspace', async () => {
   const result = await call('read_chat', { maxCharsPerItem: 3 });

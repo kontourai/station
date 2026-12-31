@@ -1,4 +1,7 @@
-import type { ConversationListItem } from '@kontourai/station-contracts/orchestration';
+import {
+  type ConversationListItem,
+  withNormalizedAnswerability,
+} from '@kontourai/station-contracts/orchestration';
 import { getJson } from '@kontourai/station-sdk/client';
 import type { ChatRequestOptions } from './chat-mcp-tools.js';
 
@@ -21,7 +24,7 @@ export async function lookupChat(
   };
   if (!response.ok || !result.success || result.data?.id !== chatId)
     throw new Error('Could not resolve this chat.');
-  return result.data;
+  return withNormalizedAnswerability(result.data);
 }
 
 /** Allowlist display fields. Store records can contain arbitrary metadata. */
