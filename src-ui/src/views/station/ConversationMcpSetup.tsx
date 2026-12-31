@@ -131,7 +131,7 @@ export default function ConversationMcpSetup({
           <>
             <span>
               {bundled
-                ? 'This computer uses the MCP server included with Station. Reconnect the app after Station updates.'
+                ? 'The MCP server updates with Station. Reconnect the app after each update.'
                 : 'Install the Station CLI on the computer running the MCP app.'}
             </span>
             {bundled?.command.endsWith('.exe') && (

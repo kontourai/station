@@ -4,6 +4,7 @@ import {
   REMOTE_AUTH_PROTOCOL_VERSION,
 } from '@kontourai/station-contracts/environment-security';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { registerControls } from '../commands/chat-controls.js';
 import { registerInspection } from '../commands/chat-inspection.js';
 import { lookupChat } from '../commands/chat-inspection-summary.js';
 import { chatRegistry } from '../commands/chat-mcp-tools.js';
@@ -250,6 +251,7 @@ async function call(
 ) {
   const { tools, register } = chatRegistry(access);
   registerInspection(register, base, access);
+  registerControls(register, base);
   const tool = tools.get(name);
   if (!tool) throw new Error('Missing inspection tool');
   return tool.run({ chatId: 'a', ...args }, new AbortController().signal);
@@ -506,7 +508,18 @@ function attachedHistory(
   const windowPath = `/api/orchestration/conversations/${encodeURIComponent(chatId)}/event-window`;
   const fetch = vi.fn(async (url: string) => {
     const path = new URL(url).pathname;
-    if (path === point) return Response.json({ success: false }, { status });
+    if (path === point || path === `${point}/open`)
+      return Response.json({ success: false }, { status });
+    if (
+      path ===
+      `/api/orchestration/session-reads/${encodeURIComponent(chatId)}/wait`
+    )
+      return ok({
+        sessionId: chatId,
+        state: 'idle',
+        eventCursor: 7,
+        settled: true,
+      });
     if (path === windowPath)
       return ok({
         conversationId: mismatch === 'conversation' ? 'other' : chatId,
@@ -556,6 +569,7 @@ test('inspect an attached transcript with no agent detail without inferring cont
       chatId,
       engine: 'codex',
       messageCount: 1,
+      messageCountSource: 'transcript',
       title: 'Read externally',
     },
     items: [{ text: 'hello' }],
@@ -573,7 +587,7 @@ test('inspect an attached transcript with no agent detail without inferring cont
   ).toHaveLength(1);
   const graph = await call('get_chat_lineage', { chatId });
   expect(graph).toMatchObject({
-    chat: { chatId, messageCount: 1 },
+    chat: { chatId, messageCount: 1, messageCountSource: 'transcript' },
     coverage: 'partial',
     execution: { currentSessionId: chatId },
   });
@@ -585,6 +599,32 @@ test('inspect an attached transcript with no agent detail without inferring cont
       maxResponseBytes: 4096,
     }),
   ).toBeNull();
+});
+
+test('waiting observes the attached session without extending mode-change access', async () => {
+  const { chatId, fetch, windowPath } = attachedHistory(
+    404,
+    'read-only-attached',
+  );
+  expect(await call('wait_for_chat', { chatId })).toMatchObject({
+    chatId,
+    sessionId: chatId,
+    sessionChanged: false,
+    eventCursor: 7,
+    settled: true,
+  });
+  expect(
+    fetch.mock.calls.filter(([url]) => new URL(url).pathname === windowPath),
+  ).toHaveLength(1);
+  fetch.mockClear();
+  await expect(
+    call(
+      'configure_chat',
+      { chatId, configuration: { modeId: 'plan' } },
+      'control',
+    ),
+  ).rejects.toThrow(/no current execution/);
+  expect(fetch).toHaveBeenCalledTimes(1);
 });
 
 test.each([
@@ -603,5 +643,11 @@ test.each([
         : /visible chat/,
     );
     expect(fetch).toHaveBeenCalledTimes(status === 403 ? 1 : 2);
+    fetch.mockClear();
+    await expect(call('wait_for_chat', { chatId })).rejects.toThrow();
+    expect(fetch).toHaveBeenCalledTimes(status === 403 ? 1 : 2);
+    expect(
+      fetch.mock.calls.some(([url]) => new URL(url).pathname.endsWith('/wait')),
+    ).toBe(false);
   },
 );

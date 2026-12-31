@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { lineagePage } from './chat-inspection-lineage.js';
-import { chatSummarySchema } from './chat-inspection-summary.js';
+import { chatSummary, chatSummarySchema } from './chat-inspection-summary.js';
 import {
   chatDigest,
   chatView,
@@ -97,7 +97,7 @@ export function registerInspection(
       ]);
       return {
         ...graph,
-        chat: { ...graph.chat, messageCount: page.messageCount },
+        chat: chatSummary(row, page),
         execution: executionHistory(page),
       };
     },

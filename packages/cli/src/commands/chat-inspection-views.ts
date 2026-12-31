@@ -156,6 +156,41 @@ async function runtimePage(
 // Attached sessions can have a transcript without an assigned Station agent.
 // A missing chat detail never grants access. Only the exact authorized,
 // read-only event window can describe such a session for inspection.
+async function attachedWindow(
+  base: string,
+  q: ViewQuery,
+  opts: ChatRequestOptions,
+) {
+  if (!q.chatId.startsWith('external:')) return;
+  const window = await runtimePage(base, q, opts);
+  if (
+    window.currentSessionId === q.chatId &&
+    window.session.threadId === q.chatId &&
+    window.session.controlMode === 'read-only-attached'
+  )
+    return window;
+}
+
+export async function currentSessionId(
+  base: string,
+  chatId: string,
+  opts: ChatRequestOptions,
+  purpose: 'wait' | 'configure',
+) {
+  const chat = await resolveChatOpen(base, chatId, opts);
+  if (chat === null && purpose === 'wait') {
+    const attached = await attachedWindow(
+      base,
+      { chatId, view: 'summary' },
+      opts,
+    );
+    if (attached) return attached.currentSessionId;
+  }
+  if (chat?.status !== 'resolved')
+    throw new ProtocolError(-32602, 'The chat has no current execution.');
+  return id.parse(chat.currentSessionId);
+}
+
 export async function inspectionTarget(
   base: string,
   q: ViewQuery,
@@ -167,14 +202,10 @@ export async function inspectionTarget(
 }> {
   const row = await chatPoint(base, q.chatId, opts, includeWorkspace);
   if (row && row !== 'missing') return { row };
-  if (row === 'missing' && q.chatId.startsWith('external:')) {
-    const attached = await runtimePage(base, q, opts);
-    const { session } = attached;
-    if (
-      attached.currentSessionId === q.chatId &&
-      session.threadId === q.chatId &&
-      session.controlMode === 'read-only-attached'
-    ) {
+  if (row === 'missing') {
+    const attached = await attachedWindow(base, q, opts);
+    if (attached) {
+      const { session } = attached;
       return {
         attached,
         row: {
@@ -314,7 +345,7 @@ export async function chatView(
   const parentId =
     fork?.sourceConversationId ?? session?.delegation?.parentTaskId;
   const parent = parentId ? await lookupChat(base, parentId, opts) : null;
-  const summary = chatSummary(row);
+  const summary = chatSummary(row, page);
   return {
     chat: {
       ...summary,
@@ -324,7 +355,6 @@ export async function chatView(
           ? Boolean(turn)
           : row.hasActiveTurn
         : undefined,
-      messageCount: page.messageCount,
       turnCount: digest?.session.turnCount,
       status: session?.lifecycleState ?? summary.status,
       engine: session?.provider ?? summary.engine,

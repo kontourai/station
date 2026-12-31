@@ -1296,7 +1296,13 @@ follows it.
 An externally attached chat can have a readable transcript without an
 assigned Station agent. When only its read-only session is available,
 `read_chat` reports read-only access and `get_chat_lineage` marks coverage
-as partial because fork metadata is missing.
+as partial because fork metadata is missing. `wait_for_chat` can observe
+that session when its identity matches the chat. It grants no control.
+
+Check `messageCountSource` before comparing counts. Runtime inventory
+estimates messages from turn starts and completions. For the number of
+readable messages, use the `transcript` count from `read_chat` or the focus
+chat in `get_chat_lineage`.
 
 For example, send these arguments to `read_chat` after replacing the example
 ID with a chat returned by `list_chats`.

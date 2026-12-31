@@ -1,11 +1,12 @@
 import {
   type ConversationListItem,
+  type ConversationReadPage,
   withNormalizedAnswerability,
 } from '@kontourai/station-contracts/orchestration';
-import { getJson, resolveChatOpen } from '@kontourai/station-sdk/client';
+import { getJson } from '@kontourai/station-sdk/client';
 import { ProtocolError } from '@modelcontextprotocol/server';
 import { z } from 'zod';
-import { type ChatRequestOptions, id } from './chat-mcp-tools.js';
+import { type ChatRequestOptions } from './chat-mcp-tools.js';
 
 /** Point reads under the paired device's authority, including each linked chat. */
 export async function chatPoint(
@@ -51,17 +52,6 @@ export async function requireVisibleChat(
   return row;
 }
 
-export async function currentSessionId(
-  base: string,
-  chatId: string,
-  opts: ChatRequestOptions,
-) {
-  const chat = await resolveChatOpen(base, chatId, opts);
-  if (chat?.status !== 'resolved')
-    throw new ProtocolError(-32602, 'The chat has no current execution.');
-  return id.parse(chat.currentSessionId);
-}
-
 export const chatSummarySchema = z.looseObject({
   chatId: z.string(),
   link: z.string(),
@@ -90,6 +80,12 @@ export const chatSummarySchema = z.looseObject({
     .optional(),
   updatedAt: z.string().optional(),
   messageCount: z.number().optional(),
+  messageCountSource: z
+    .enum(['inventory', 'transcript'])
+    .optional()
+    .describe(
+      'Runtime inventory estimates from turn events. Use read_chat for the readable transcript count.',
+    ),
   archived: z.boolean().optional(),
   delegated: z.boolean().optional(),
 });
@@ -98,7 +94,11 @@ export type InspectedChat = Pick<ConversationListItem, 'id' | 'source'> &
   Partial<ConversationListItem>;
 
 /** Allowlist display fields. Store records can contain arbitrary metadata. */
-export function chatSummary(row: InspectedChat) {
+export function chatSummary(
+  row: InspectedChat,
+  page?: Pick<ConversationReadPage, 'messageCount'>,
+) {
+  const messageCount = page?.messageCount ?? row.messageCount;
   return {
     chatId: row.id,
     title: row.title,
@@ -113,7 +113,13 @@ export function chatSummary(row: InspectedChat) {
     model: row.model ?? row.acceptedModel,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
-    messageCount: row.messageCount,
+    messageCount,
+    messageCountSource:
+      messageCount === undefined
+        ? undefined
+        : page?.messageCount !== undefined
+          ? 'transcript'
+          : 'inventory',
     hasActiveTurn: row.hasActiveTurn,
     activeTurnId: row.activity?.openTurn?.turnId,
     branch: row.observedWorkspace?.branch,

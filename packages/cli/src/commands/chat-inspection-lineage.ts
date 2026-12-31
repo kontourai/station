@@ -174,7 +174,6 @@ export async function lineagePage(
     throw new Error('Lineage changed or cursor is invalid. Restart the query.');
   const end = offset + query.limit;
   return {
-    chat: chatSummary(focus),
     ...(rootChatId ? { rootChatId } : {}),
     nodes: nodes.slice(offset, end),
     edges: edges.slice(offset, end),
