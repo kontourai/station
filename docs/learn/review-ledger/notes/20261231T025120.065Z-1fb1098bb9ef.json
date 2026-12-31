@@ -1,0 +1,155 @@
+{
+  "revision": "f7851852186be41744bd7325b9c1881aff3daec1",
+
+  "notes": [
+    {"path":"docs/reference/contracts.md","note":"Checked the pending stream case against the adapter and cooperative stop. A verified invocation can settle without the next read. The fixture uses no new external protocol.","inputs":["src-server/providers/__tests__/station-agent-adapter.test.ts"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"The optional second send argument and local target method concern only the in-process relay. Existing adapters can still use one argument. No persisted or public wire shape changes.","inputs":["src-server/providers/adapter-shape.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"The optional second send argument and local target method concern only the in-process relay. Existing adapters can still use one argument. No persisted or public wire shape changes.","inputs":["src-server/providers/adapter-shape.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Traced admission through physical invocation, start attribution and abort. A wrong turn is refused. A verified local call can stop before the stream header. Session lookup, history and attachment policy remain unchanged.","inputs":["src-server/providers/adapters/station-agent-adapter.ts"]},
+
+    {"path":"docs/design/ai-sdk-engine.md","note":"Traced admission through physical invocation, start attribution and abort. A wrong turn is refused. A verified local call can stop before the stream header. Session lookup, history and attachment policy remain unchanged.","inputs":["src-server/providers/adapters/station-agent-adapter.ts"]},
+
+    {"path":"docs/guides/knowledge.md","note":"Traced admission through physical invocation, start attribution and abort. A wrong turn is refused. A verified local call can stop before the stream header. Session lookup, history and attachment policy remain unchanged.","inputs":["src-server/providers/adapters/station-agent-adapter.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Traced admission through physical invocation, start attribution and abort. A wrong turn is refused. A verified local call can stop before the stream header. Session lookup, history and attachment policy remain unchanged.","inputs":["src-server/providers/adapters/station-agent-adapter.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked late stream disposal, relay evidence and the aborted finish. A stopped pipeline finishes without a failure marker. A provider error with no local abort still follows the error path. Durable disconnect handling stays separate.","inputs":["src-server/routes/chat/chat-primary-stream.ts"]},
+
+    {"path":"docs/design/ai-sdk-engine.md","note":"Checked late stream disposal, relay evidence and the aborted finish. A stopped pipeline finishes without a failure marker. A provider error with no local abort still follows the error path. Durable disconnect handling stays separate.","inputs":["src-server/routes/chat/chat-primary-stream.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Checked late stream disposal, relay evidence and the aborted finish. A stopped pipeline finishes without a failure marker. A provider error with no local abort still follows the error path. Durable disconnect handling stays separate.","inputs":["src-server/routes/chat/chat-primary-stream.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked late stream disposal, relay evidence and the aborted finish. A stopped pipeline finishes without a failure marker. A provider error with no local abort still follows the error path. Durable disconnect handling stays separate.","inputs":["src-server/routes/chat/chat-primary-stream.ts"]},
+
+    {"path":"docs/reference/env-vars.md","note":"Checked late stream disposal, relay evidence and the aborted finish. A stopped pipeline finishes without a failure marker. A provider error with no local abort still follows the error path. Durable disconnect handling stays separate.","inputs":["src-server/routes/chat/chat-primary-stream.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Only a matching relay turn passes local admission to the primary stream. No new public input, identity, credential, endpoint or remote access grant is introduced.","inputs":["src-server/routes/chat/chat.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Only a matching relay turn passes local admission to the primary stream. No new public input, identity, credential, endpoint or remote access grant is introduced.","inputs":["src-server/routes/chat/chat.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Only a matching relay turn passes local admission to the primary stream. No new public input, identity, credential, endpoint or remote access grant is introduced.","inputs":["src-server/routes/chat/chat.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Only a matching relay turn passes local admission to the primary stream. No new public input, identity, credential, endpoint or remote access grant is introduced.","inputs":["src-server/routes/chat/chat.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Only a matching relay turn passes local admission to the primary stream. No new public input, identity, credential, endpoint or remote access grant is introduced.","inputs":["src-server/routes/chat/chat.ts"]},
+
+    {"path":"docs/conformance/tool-policy-delivery.md","note":"The hook checks for cancellation after policy and after approval. Wrapped tools record a person’s approval at dispatch. Denial, origin, registration and policy selection are unchanged.","inputs":["src-server/runtime/agents/agent-hooks.ts"]},
+
+    {"path":"docs/design/mcp-subregistry-curation.md","note":"The hook checks for cancellation after policy and after approval. Wrapped tools record a person’s approval at dispatch. Denial, origin, registration and policy selection are unchanged.","inputs":["src-server/runtime/agents/agent-hooks.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"The hook checks for cancellation after policy and after approval. Wrapped tools record a person’s approval at dispatch. Denial, origin, registration and policy selection are unchanged.","inputs":["src-server/runtime/agents/agent-hooks.ts"]},
+
+    {"path":"docs/reference/config.md","note":"The hook checks for cancellation after policy and after approval. Wrapped tools record a person’s approval at dispatch. Denial, origin, registration and policy selection are unchanged.","inputs":["src-server/runtime/agents/agent-hooks.ts"]},
+
+    {"path":"docs/reference/skill-experiences.md","note":"The optional invocation marker lives on the private admission object. Skill origin, forwarded context and authorized session identity are unchanged.","inputs":["src-server/runtime/conversation/authorized-turn-correlation.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked the lifecycle hook, native and wrapped executors and durable replay. A stopped tool cannot spend a pending approval at dispatch. The model interface, configuration and prompt composition remain unchanged.","inputs":["src-server/runtime/frameworks/voltagent-adapter.ts"]},
+
+    {"path":"docs/decisions/pull-request-guide-generation.md","note":"Checked the lifecycle hook, native and wrapped executors and durable replay. A stopped tool cannot spend a pending approval at dispatch. The model interface, configuration and prompt composition remain unchanged.","inputs":["src-server/runtime/frameworks/voltagent-adapter.ts"]},
+
+    {"path":"docs/design/ai-sdk-engine-consolidation.md","note":"Checked the lifecycle hook, native and wrapped executors and durable replay. A stopped tool cannot spend a pending approval at dispatch. The model interface, configuration and prompt composition remain unchanged.","inputs":["src-server/runtime/frameworks/voltagent-adapter.ts"]},
+
+    {"path":"docs/design/ai-sdk-engine.md","note":"Checked the lifecycle hook, native and wrapped executors and durable replay. A stopped tool cannot spend a pending approval at dispatch. The model interface, configuration and prompt composition remain unchanged.","inputs":["src-server/runtime/frameworks/voltagent-adapter.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked the lifecycle hook, native and wrapped executors and durable replay. A stopped tool cannot spend a pending approval at dispatch. The model interface, configuration and prompt composition remain unchanged.","inputs":["src-server/runtime/frameworks/voltagent-adapter.ts"]},
+
+    {"path":"docs/design/conduit-runtime-integration.md","note":"Checked the lifecycle hook, native and wrapped executors and durable replay. A stopped tool cannot spend a pending approval at dispatch. The model interface, configuration and prompt composition remain unchanged.","inputs":["src-server/runtime/frameworks/voltagent-adapter.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Checked the lifecycle hook, native and wrapped executors and durable replay. A stopped tool cannot spend a pending approval at dispatch. The model interface, configuration and prompt composition remain unchanged.","inputs":["src-server/runtime/frameworks/voltagent-adapter.ts"]},
+
+    {"path":"docs/guides/visual-assistance.md","note":"Checked the lifecycle hook, native and wrapped executors and durable replay. A stopped tool cannot spend a pending approval at dispatch. The model interface, configuration and prompt composition remain unchanged.","inputs":["src-server/runtime/frameworks/voltagent-adapter.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Checked the lifecycle hook, native and wrapped executors and durable replay. A stopped tool cannot spend a pending approval at dispatch. The model interface, configuration and prompt composition remain unchanged.","inputs":["src-server/runtime/frameworks/voltagent-adapter.ts"]},
+
+    {"path":"deploy/public-ingress/README.md","note":"Native calls combine operation and tool cancellation signals. An already stopped call cannot proceed after client acquisition. External servers retain their existing route and signal precedence. Exposure and caller policy do not change.","inputs":["src-server/runtime/mcp/mcp-manager.ts"]},
+
+    {"path":"docs/architecture.md","note":"Native calls combine operation and tool cancellation signals. An already stopped call cannot proceed after client acquisition. External servers retain their existing route and signal precedence. Exposure and caller policy do not change.","inputs":["src-server/runtime/mcp/mcp-manager.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Native calls combine operation and tool cancellation signals. An already stopped call cannot proceed after client acquisition. External servers retain their existing route and signal precedence. Exposure and caller policy do not change.","inputs":["src-server/runtime/mcp/mcp-manager.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Native calls combine operation and tool cancellation signals. An already stopped call cannot proceed after client acquisition. External servers retain their existing route and signal precedence. Exposure and caller policy do not change.","inputs":["src-server/runtime/mcp/mcp-manager.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Native calls combine operation and tool cancellation signals. An already stopped call cannot proceed after client acquisition. External servers retain their existing route and signal precedence. Exposure and caller policy do not change.","inputs":["src-server/runtime/mcp/mcp-manager.ts"]},
+
+    {"path":"docs/guides/deployment.md","note":"Native calls combine operation and tool cancellation signals. An already stopped call cannot proceed after client acquisition. External servers retain their existing route and signal precedence. Exposure and caller policy do not change.","inputs":["src-server/runtime/mcp/mcp-manager.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Native calls combine operation and tool cancellation signals. An already stopped call cannot proceed after client acquisition. External servers retain their existing route and signal precedence. Exposure and caller policy do not change.","inputs":["src-server/runtime/mcp/mcp-manager.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Native calls combine operation and tool cancellation signals. An already stopped call cannot proceed after client acquisition. External servers retain their existing route and signal precedence. Exposure and caller policy do not change.","inputs":["src-server/runtime/mcp/mcp-manager.ts"]},
+
+    {"path":"docs/reference/shared.md","note":"Native calls combine operation and tool cancellation signals. An already stopped call cannot proceed after client acquisition. External servers retain their existing route and signal precedence. Exposure and caller policy do not change.","inputs":["src-server/runtime/mcp/mcp-manager.ts"]},
+
+    {"path":"examples/self-configuring-agent/README.md","note":"Native calls combine operation and tool cancellation signals. An already stopped call cannot proceed after client acquisition. External servers retain their existing route and signal precedence. Exposure and caller policy do not change.","inputs":["src-server/runtime/mcp/mcp-manager.ts"]},
+
+    {"path":"docs/design/ai-sdk-engine-consolidation.md","note":"The optional dispatch callback lets wrapped tools defer approval until live execution. Existing hook callers may omit it. It creates no public extension or model-facing grant.","inputs":["src-server/runtime/types.ts"]},
+
+    {"path":"docs/design/ai-sdk-engine.md","note":"The optional dispatch callback lets wrapped tools defer approval until live execution. Existing hook callers may omit it. It creates no public extension or model-facing grant.","inputs":["src-server/runtime/types.ts"]},
+
+    {"path":"docs/design/orchestration-decomposition-map.md","note":"Stop consults the optional local relay target before relying on projected activity. Duplicate requests for the same target share settlement, while different turns and client keys are rejected. Adapters without this capability keep their existing path.","inputs":["src-server/services/orchestration/cooperative-stop.ts"]},
+
+    {"path":"docs/adr/0012-decorate-session-summaries-with-read-time-answerability.md","note":"Checked local start attribution and interrupt matching against session, project and notification claims. The dispatch settles before a terminal event receives client attribution. Access checks, receipt scope and pending approval choices are unchanged. The inspect-request captures still expand and collapse Details without deciding.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/architecture.md","note":"Checked local start attribution and interrupt matching against session, project and notification claims. The dispatch settles before a terminal event receives client attribution. Access checks, receipt scope and pending approval choices are unchanged. The inspect-request captures still expand and collapse Details without deciding.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/architecture/abstraction-review.md","note":"Checked local start attribution and interrupt matching against session, project and notification claims. The dispatch settles before a terminal event receives client attribution. Access checks, receipt scope and pending approval choices are unchanged. The inspect-request captures still expand and collapse Details without deciding.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked local start attribution and interrupt matching against session, project and notification claims. The dispatch settles before a terminal event receives client attribution. Access checks, receipt scope and pending approval choices are unchanged. The inspect-request captures still expand and collapse Details without deciding.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/architecture/modules/runtime-and-infra.md","note":"Checked local start attribution and interrupt matching against session, project and notification claims. The dispatch settles before a terminal event receives client attribution. Access checks, receipt scope and pending approval choices are unchanged. The inspect-request captures still expand and collapse Details without deciding.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/decisions/engine-workload-memory-on-macos.md","note":"Checked local start attribution and interrupt matching against session, project and notification claims. The dispatch settles before a terminal event receives client attribution. Access checks, receipt scope and pending approval choices are unchanged. The inspect-request captures still expand and collapse Details without deciding.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/approval-posture-server-ordered.md","note":"Checked local start attribution and interrupt matching against session, project and notification claims. The dispatch settles before a terminal event receives client attribution. Access checks, receipt scope and pending approval choices are unchanged. The inspect-request captures still expand and collapse Details without deciding.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/channel-home-authority.md","note":"Checked local start attribution and interrupt matching against session, project and notification claims. The dispatch settles before a terminal event receives client attribution. Access checks, receipt scope and pending approval choices are unchanged. The inspect-request captures still expand and collapse Details without deciding.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/connections-onboarding.md","note":"Checked local start attribution and interrupt matching against session, project and notification claims. The dispatch settles before a terminal event receives client attribution. Access checks, receipt scope and pending approval choices are unchanged. The inspect-request captures still expand and collapse Details without deciding.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/event-content-spill.md","note":"Checked local start attribution and interrupt matching against session, project and notification claims. The dispatch settles before a terminal event receives client attribution. Access checks, receipt scope and pending approval choices are unchanged. The inspect-request captures still expand and collapse Details without deciding.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/harness-conduit-alignment.md","note":"Checked local start attribution and interrupt matching against session, project and notification claims. The dispatch settles before a terminal event receives client attribution. Access checks, receipt scope and pending approval choices are unchanged. The inspect-request captures still expand and collapse Details without deciding.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/notification-delivery.md","note":"Checked local start attribution and interrupt matching against session, project and notification claims. The dispatch settles before a terminal event receives client attribution. Access checks, receipt scope and pending approval choices are unchanged. The inspect-request captures still expand and collapse Details without deciding.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/orchestration-decomposition-map.md","note":"Checked local start attribution and interrupt matching against session, project and notification claims. The dispatch settles before a terminal event receives client attribution. Access checks, receipt scope and pending approval choices are unchanged. The inspect-request captures still expand and collapse Details without deciding.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/portable-project-identity.md","note":"Checked local start attribution and interrupt matching against session, project and notification claims. The dispatch settles before a terminal event receives client attribution. Access checks, receipt scope and pending approval choices are unchanged. The inspect-request captures still expand and collapse Details without deciding.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Checked local start attribution and interrupt matching against session, project and notification claims. The dispatch settles before a terminal event receives client attribution. Access checks, receipt scope and pending approval choices are unchanged. The inspect-request captures still expand and collapse Details without deciding.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Checked local start attribution and interrupt matching against session, project and notification claims. The dispatch settles before a terminal event receives client attribution. Access checks, receipt scope and pending approval choices are unchanged. The inspect-request captures still expand and collapse Details without deciding.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Checked local start attribution and interrupt matching against session, project and notification claims. The dispatch settles before a terminal event receives client attribution. Access checks, receipt scope and pending approval choices are unchanged. The inspect-request captures still expand and collapse Details without deciding.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/learn/media/inspect-request.png","note":"Checked local start attribution and interrupt matching against session, project and notification claims. The dispatch settles before a terminal event receives client attribution. Access checks, receipt scope and pending approval choices are unchanged. The inspect-request captures still expand and collapse Details without deciding.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/learn/media/inspect-request.webm","note":"Checked local start attribution and interrupt matching against session, project and notification claims. The dispatch settles before a terminal event receives client attribution. Access checks, receipt scope and pending approval choices are unchanged. The inspect-request captures still expand and collapse Details without deciding.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Checked local start attribution and interrupt matching against session, project and notification claims. The dispatch settles before a terminal event receives client attribution. Access checks, receipt scope and pending approval choices are unchanged. The inspect-request captures still expand and collapse Details without deciding.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Checked local start attribution and interrupt matching against session, project and notification claims. The dispatch settles before a terminal event receives client attribution. Access checks, receipt scope and pending approval choices are unchanged. The inspect-request captures still expand and collapse Details without deciding.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked local start attribution and interrupt matching against session, project and notification claims. The dispatch settles before a terminal event receives client attribution. Access checks, receipt scope and pending approval choices are unchanged. The inspect-request captures still expand and collapse Details without deciding.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Checked local start attribution and interrupt matching against session, project and notification claims. The dispatch settles before a terminal event receives client attribution. Access checks, receipt scope and pending approval choices are unchanged. The inspect-request captures still expand and collapse Details without deciding.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Checked local start attribution and interrupt matching against session, project and notification claims. The dispatch settles before a terminal event receives client attribution. Access checks, receipt scope and pending approval choices are unchanged. The inspect-request captures still expand and collapse Details without deciding.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/env-vars.md","note":"Checked local start attribution and interrupt matching against session, project and notification claims. The dispatch settles before a terminal event receives client attribution. Access checks, receipt scope and pending approval choices are unchanged. The inspect-request captures still expand and collapse Details without deciding.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked local start attribution and interrupt matching against session, project and notification claims. The dispatch settles before a terminal event receives client attribution. Access checks, receipt scope and pending approval choices are unchanged. The inspect-request captures still expand and collapse Details without deciding.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Checked local start attribution and interrupt matching against session, project and notification claims. The dispatch settles before a terminal event receives client attribution. Access checks, receipt scope and pending approval choices are unchanged. The inspect-request captures still expand and collapse Details without deciding.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/station-docs.md","note":"Checked local start attribution and interrupt matching against session, project and notification claims. The dispatch settles before a terminal event receives client attribution. Access checks, receipt scope and pending approval choices are unchanged. The inspect-request captures still expand and collapse Details without deciding.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Checked local start attribution and interrupt matching against session, project and notification claims. The dispatch settles before a terminal event receives client attribution. Access checks, receipt scope and pending approval choices are unchanged. The inspect-request captures still expand and collapse Details without deciding.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked local start attribution and interrupt matching against session, project and notification claims. The dispatch settles before a terminal event receives client attribution. Access checks, receipt scope and pending approval choices are unchanged. The inspect-request captures still expand and collapse Details without deciding.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/user/workspace-checkpoints.md","note":"Checked local start attribution and interrupt matching against session, project and notification claims. The dispatch settles before a terminal event receives client attribution. Access checks, receipt scope and pending approval choices are unchanged. The inspect-request captures still expand and collapse Details without deciding.","inputs":["src-server/services/orchestration/orchestration-service.ts"]}
+  ]
+}
