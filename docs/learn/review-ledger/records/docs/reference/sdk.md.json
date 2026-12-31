@@ -1014,7 +1014,9 @@
 
     "packages/sdk/src/__tests__/analytics-refresh.test.tsx",
 
-    "src-ui/src/__tests__/action-control-focus.browser.test.tsx"
+    "src-ui/src/__tests__/action-control-focus.browser.test.tsx",
+
+    "packages/sdk/src/client/conversation-open-parser.ts"
   ],
 
   "checks": [
