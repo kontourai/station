@@ -2556,20 +2556,6 @@ test.each([false, true])(
             : input instanceof URL
               ? input.href
               : input.url;
-        const request = new URL(url, window.location.origin);
-        if (
-          request.pathname === '/api/conversations' &&
-          request.searchParams.get('source') === 'runtime'
-        ) {
-          return Response.json({
-            success: true,
-            data: {
-              items: [conversation],
-              hasMore: false,
-              fileHistoryAvailable: false,
-            },
-          });
-        }
         if (url.endsWith('/api/conversations/other-conversation/open')) {
           if (deferred)
             await new Promise<void>((resolve) => {
@@ -2588,6 +2574,15 @@ test.each([false, true])(
       expect(deviceSettingsStore.get('chatDockProjectSlug')).toBe('pulse');
       renderInProviders(<RouteScopedChatPane />);
       await act(async () => {});
+      act(() =>
+        paneQueryClient!.setQueryData(
+          conversationQueries.inventory(undefined, 'runtime').queryKey,
+          {
+            pages: [{ items: [conversation], hasMore: false }],
+            pageParams: [undefined],
+          },
+        ),
+      );
       // Without a list beside the chat (a phone here), finding one is a dialog.
       fireEvent.keyDown(document, { key: 'o', ctrlKey: true });
       const { control: otherChat } = await findDialogWithControl(
