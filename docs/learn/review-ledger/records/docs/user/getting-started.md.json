@@ -452,7 +452,15 @@
 
     "src-ui/src/__tests__/answer-quotes.test.ts",
 
-    "src-ui/src/components/OfflineSavedCopies.tsx"
+    "src-ui/src/components/OfflineSavedCopies.tsx",
+
+    "src-ui/src/components/chat/FolderWriterNotice.tsx",
+
+    "src-ui/src/components/conversation/ConversationBody.tsx",
+
+    "src-ui/src/components/chat-dock/useSessionWorktreeDiscard.ts",
+
+    "src-ui/src/__tests__/SessionContextCard.dock.test.tsx"
   ],
 
   "checks": [
