@@ -79,6 +79,13 @@ test('unsupported providers and pages refuse while command failures give a fixed
 test.each([
   [{ code: 'ENOENT' }, 'repository_cli_missing'],
   [{ stderr: 'gh: Bad credentials (HTTP 401)' }, 'repository_sign_in_required'],
+  [
+    {
+      stderr:
+        'gh: To use GitHub CLI in a GitHub Actions workflow, set the GH_TOKEN environment variable.',
+    },
+    'repository_sign_in_required',
+  ],
 ])('publishes provider recovery code %j', async (failure, code) => {
   const transport = vi
     .fn()
@@ -223,6 +230,14 @@ test.each([
   ['{"id":42,"login":"maya"}', 200, { success: true, data: { login: 'maya' } }],
   [
     { stderr: 'gh: Bad credentials (HTTP 401)' },
+    200,
+    { success: true, data: { login: null } },
+  ],
+  [
+    {
+      stderr:
+        'gh: To use GitHub CLI in a GitHub Actions workflow, set the GH_TOKEN environment variable.',
+    },
     200,
     { success: true, data: { login: null } },
   ],

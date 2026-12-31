@@ -839,6 +839,141 @@ describe('main-guardian-incident', () => {
     ).toBe(true);
   });
 
+  it('closes dynamic fast-checks shard incidents when a smaller sharded main run is verified green, but refuses empty or failing shard sets', async () => {
+    const failedShardRun = createRunFixture({
+      id: 9011,
+      headSha: FAILED_SHA_1,
+      jobs: [
+        {
+          id: 90111,
+          name: 'fast-checks shard 9',
+          conclusion: 'failure',
+          steps: [{ name: 'Run fast-checks shard', conclusion: 'failure' }],
+          logBody: 'FAIL src-server/example.test.ts\n',
+        },
+        {
+          id: 90112,
+          name: 'fast-checks',
+          conclusion: 'failure',
+          steps: [
+            {
+              name: 'Require every fast-checks part job to succeed',
+              conclusion: 'failure',
+            },
+          ],
+          logBody: 'fast-checks-shard: failure\n',
+        },
+        {
+          id: 90113,
+          name: 'Main landing verdict',
+          conclusion: 'failure',
+          steps: [{ name: 'Require fast-checks', conclusion: 'failure' }],
+          logBody: 'failed\n',
+        },
+      ],
+    });
+    const recovery = createRunFixture({
+      id: 9012,
+      headSha: RECOVERED_SHA,
+      conclusion: 'success',
+      jobs: [
+        {
+          id: 90121,
+          name: 'fast-checks statics',
+          conclusion: 'success',
+          logBody: '',
+          steps: [
+            { name: 'Run fast CI lane', conclusion: 'success' },
+            {
+              name: 'Verify critical browser journeys before merge',
+              conclusion: 'success',
+            },
+          ],
+        },
+        {
+          id: 90122,
+          name: 'fast-checks',
+          conclusion: 'success',
+          logBody: '',
+          steps: [
+            { name: 'Mark fast-checks provisional', conclusion: 'skipped' },
+          ],
+        },
+        {
+          id: 90123,
+          name: 'Main landing verdict',
+          conclusion: 'success',
+          logBody: '',
+          steps: [],
+        },
+      ],
+    });
+    const fake = createFakeGitHubApi({
+      runs: {
+        9011: failedShardRun,
+        9012: recovery,
+      },
+    });
+    const recorded = await recordFailure({
+      repository: REPOSITORY,
+      runId: 9011,
+      token: TEST_TOKEN,
+      fetch: fake.fetch,
+      now: () => FIXED_EPOCH,
+      generateToken: () => 'intake-token-shard',
+    });
+
+    const verify = () =>
+      recordGreen({
+        repository: REPOSITORY,
+        greenSha: RECOVERED_SHA,
+        token: TEST_TOKEN,
+        fetch: fake.fetch,
+        now: () => new Date(FIXED_EPOCH.getTime() + 300_000),
+      });
+
+    // Zero executed fast-checks shards (empty plan) cannot close a shard failure.
+    expect((await verify()).closed).toEqual([]);
+
+    // A skipped or failing shard job in the recovery run refuses closure.
+    recovery.jobs.push(
+      {
+        id: 90124,
+        name: 'fast-checks shard 1',
+        conclusion: 'success',
+        logBody: '',
+        steps: [],
+      },
+      {
+        id: 90125,
+        name: 'fast-checks shard 2',
+        conclusion: 'skipped',
+        logBody: '',
+        steps: [],
+      },
+    );
+    expect((await verify()).closed).toEqual([]);
+
+    // Non-shard jobs from the incident (Main landing verdict) must still pass.
+    recovery.jobs[4].conclusion = 'success';
+    recovery.jobs[2].conclusion = 'skipped';
+    expect((await verify()).closed).toEqual([]);
+
+    // With 2 passing shards (fewer than the failed shard 9) and Main landing
+    // verdict passing, the incident closes cleanly as verified-green.
+    recovery.jobs[2].conclusion = 'success';
+    const closed = await verify();
+    expect(closed.closed).toEqual([
+      {
+        issueNumber: recorded.issueNumber,
+        episodeKey: recorded.episodeKey,
+        outcomeKind: 'verified-green',
+        fixSha: RECOVERED_SHA,
+      },
+    ]);
+    expect(fake.issues[0]?.state).toBe('closed');
+  });
+
   it('refuses malformed or truncated listings and never forwards credentials to a foreign next page', async () => {
     for (const [payload, next, reason] of [
       [{}, '', 'Invalid incident issue listing'],
