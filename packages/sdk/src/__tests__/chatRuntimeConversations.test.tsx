@@ -601,7 +601,8 @@ describe('conversation inventory query controls', () => {
     for (const cursor of ['store:', 'store:f1', undefined]) {
       await act(async () => {
         const page = await result.current.loadMore();
-        expect(page.data?.pages.at(-1)?.nextCursor).toBe(cursor);
+        const loaded = page.data?.pages ?? [];
+        expect(loaded[loaded.length - 1]?.nextCursor).toBe(cursor);
       });
     }
     await waitFor(() => expect(result.current.hasMore).toBe(false));
