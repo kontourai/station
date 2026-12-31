@@ -517,7 +517,7 @@
     "@voltagent/cli": "^0.1.21",
     "better-call": "1.4.5",
     "esbuild": "^0.28.2",
-    "fallow": "^3.59.1",
+    "fallow": "^4.1.0",
     "glob": "^15.0.9",
     "js-tiktoken": "1.0.21",
     "jsdom": "^31.0.1",
