@@ -13,7 +13,11 @@ import {
 } from '@kontourai/station-sdk/client';
 import { ProtocolError } from '@modelcontextprotocol/server';
 import { z } from 'zod';
-import { activityItem } from './chat-inspection-activity.js';
+import {
+  activityItem,
+  latestActivity,
+  supportsSteering,
+} from './chat-inspection-activity.js';
 import { chatSummary, lookupChat } from './chat-inspection-summary.js';
 import {
   type ChatRequestOptions,
@@ -231,13 +235,14 @@ export async function chatView(
     resolved?.currentSessionId ??
     window?.currentSessionId ??
     history.currentSessionId;
+  const activity = latestActivity(row, window?.session, admission ?? undefined);
   const current = [
     history.currentSessionId,
     window?.currentSessionId,
     window?.session.threadId,
-    row.activity?.currentThreadId,
+    activity?.currentThreadId,
+    activity?.openTurn?.threadId,
   ].every((value) => !value || value === sessionId);
-  const activity = resolved?.activity ?? row.activity;
   const turn =
     current && activity?.openTurn?.threadId === sessionId
       ? activity?.openTurn
@@ -305,8 +310,13 @@ export async function chatView(
     capabilities: {
       access,
       canRename: access === 'control' && row.canRename === true,
-      canSend: control && admission?.canContinue === true,
-      canSteer: canGuide,
+      canSend: control && !turn && admission?.canContinue === true,
+      canSteer:
+        canGuide &&
+        turn?.trigger !== 'provider' &&
+        supportsSteering(
+          resolved?.execution?.durability ?? session?.durability,
+        ),
       canInterrupt: canGuide,
     },
     recentRuns:

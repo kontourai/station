@@ -55,6 +55,8 @@ let truncated = false;
 let hidden = false;
 let canContinue = true;
 let active = false;
+let windowActivity: object | undefined;
+let placement: object | undefined;
 
 function fetchChat(url: string) {
   const target = new URL(url);
@@ -112,6 +114,8 @@ function fetchChat(url: string) {
         threadId: 's1',
         provider: 'codex',
         controlMode: 'station-owned',
+        conversationActivity: windowActivity,
+        durability: placement && { steerPlacement: placement },
         cwd: '/project',
         workspaceIsolation: {
           mode: 'worktree',
@@ -227,6 +231,8 @@ beforeEach(() => {
   hidden = false;
   canContinue = true;
   active = false;
+  windowActivity = undefined;
+  placement = { state: 'native' };
   vi.stubGlobal(
     'fetch',
     vi.fn(async (url: string) => fetchChat(url)),
@@ -399,4 +405,65 @@ test('control requires the paired caller grant and the current open turn for gui
   expect(await call('read_chat', { view: 'summary' }, 'control')).toMatchObject(
     { capabilities: { canSend: false, canInterrupt: false, canSteer: false } },
   );
+});
+
+test('newer activity closes a stale open turn while equal or unrelated snapshots leave the resolved turn in place', async () => {
+  active = true;
+  const closed = {
+    conversationId: 'a',
+    currentThreadId: 's1',
+    asOfSequence: 90,
+  };
+  windowActivity = closed;
+  expect(await call('read_chat', {}, 'control')).toMatchObject({
+    chat: { hasActiveTurn: false },
+    capabilities: { canSteer: false, canInterrupt: false },
+  });
+  for (const override of [{ asOfSequence: 89 }, { conversationId: 'other' }]) {
+    windowActivity = { ...closed, ...override };
+    expect(await call('read_chat', {}, 'control')).toMatchObject({
+      chat: { activeTurnId: 'active' },
+      capabilities: { canSteer: true, canInterrupt: true },
+    });
+  }
+  windowActivity = { ...closed, currentThreadId: 's2' };
+  expect(await call('read_chat', {}, 'control')).toMatchObject({
+    execution: { sessionChanged: true },
+    capabilities: { canSend: false, canSteer: false, canInterrupt: false },
+  });
+});
+
+test('read-only activity follows the window and steering requires a user turn with supported placement', async () => {
+  const openTurn = {
+    threadId: 's1',
+    turnId: 'latest',
+    startedAt: '2026-10-01T02:02:12.000Z',
+  };
+  const latest = {
+    conversationId: 'a',
+    currentThreadId: 's1',
+    asOfSequence: 90,
+    openTurn,
+  };
+  windowActivity = latest;
+  expect(await call('read_chat')).toMatchObject({
+    chat: { activeTurnId: 'latest', hasActiveTurn: true },
+    capabilities: { canSteer: false, canInterrupt: false },
+  });
+  for (placement of [undefined, { state: 'none' }, { state: 'emulated' }]) {
+    expect(await call('read_chat', {}, 'control')).toMatchObject({
+      capabilities: { canSend: false, canSteer: false, canInterrupt: true },
+    });
+  }
+  placement = { state: 'emulated', boundary: 'station-observed' };
+  expect(await call('read_chat', {}, 'control')).toMatchObject({
+    capabilities: { canSend: false, canSteer: true, canInterrupt: true },
+  });
+  windowActivity = {
+    ...latest,
+    openTurn: { ...openTurn, trigger: 'provider' },
+  };
+  expect(await call('read_chat', {}, 'control')).toMatchObject({
+    capabilities: { canSend: false, canSteer: false, canInterrupt: true },
+  });
 });

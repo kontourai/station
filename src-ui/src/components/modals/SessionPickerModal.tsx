@@ -4,6 +4,7 @@ import {
 } from '@kontourai/station-sdk';
 import { useMemo } from 'react';
 import { relativeTimeFromIso } from '../../utils/relativeTime';
+import { Button } from '../Button';
 import { HeldReadNote, ReadFailure, useRetainedReadFailure } from '../state';
 import { type AutoSelectItem, AutoSelectModal } from './AutoSelectModal';
 
@@ -28,6 +29,7 @@ export function SessionPickerModal({
   activeConversationIds = [],
 }: SessionPickerModalProps) {
   const inventoryQuery = useConversationInventoryQuery({
+    source: 'runtime',
     enabled: isOpen,
     retry: false,
   });
@@ -73,7 +75,24 @@ export function SessionPickerModal({
       placeholder="Search chats…"
       items={items}
       loading={inventoryQuery.isLoading && !failure}
-      emptyMessage="No conversations found"
+      emptyMessage={
+        inventoryQuery.partial || inventoryQuery.hasMore
+          ? 'No chats on this page'
+          : 'No conversations found'
+      }
+      footer={
+        inventoryQuery.hasMore ? (
+          <Button
+            variant="secondary"
+            disabled={inventoryQuery.isFetching}
+            onClick={() => void inventoryQuery.loadMore()}
+          >
+            {inventoryQuery.loadingMore ? 'Loading…' : 'Older chats'}
+          </Button>
+        ) : inventoryQuery.partial ? (
+          <span role="status">Some chat history may be missing.</span>
+        ) : undefined
+      }
       error={
         failure &&
         (conversations.length ? (

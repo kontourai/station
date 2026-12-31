@@ -384,6 +384,58 @@ export async function listConversationInventory(
   return result.data ?? { items: [], hasMore: false };
 }
 
+export interface ChatInventoryPage {
+  items: ConversationListItem[];
+  nextCursor: string | null;
+  /** An older host or a missing continuation prevented a complete history read. */
+  partial: boolean;
+}
+
+/**
+ * Page recorded chats first, then any remaining personal files. Pass the
+ * opaque cursor back unchanged, even after an empty page. Older hosts can
+ * return a mixed personal page without advertising the file history.
+ */
+export async function listChatInventory(
+  apiBase: string,
+  options?: Omit<ConversationInventoryOptions, 'source'> & {
+    source?: 'runtime' | 'history';
+  },
+): Promise<ChatInventoryPage> {
+  const runtimeOnly = options?.source === 'runtime';
+  const cursor = options?.cursor;
+  if (
+    cursor !== undefined &&
+    (!/^(store|runtime):.{0,4096}$/.test(cursor) ||
+      (runtimeOnly && cursor.startsWith('store:')))
+  )
+    throw new RangeError('Invalid chat cursor.');
+  const source = cursor?.startsWith('store:') ? 'store' : 'runtime';
+  const after = cursor?.slice(source.length + 1) || undefined;
+  const page = await listConversationInventory(apiBase, {
+    ...options,
+    source,
+    excludeRuntime: source === 'store',
+    cursor: after,
+  });
+  const nextCursor = page.hasMore
+    ? page.nextCursor && page.nextCursor !== after
+      ? `${source}:${page.nextCursor}`
+      : null
+    : !runtimeOnly && source === 'runtime' && page.fileHistoryAvailable === true
+      ? 'store:'
+      : null;
+  return {
+    items: runtimeOnly
+      ? page.items.filter((item) => item.source === 'runtime')
+      : page.items,
+    nextCursor,
+    partial:
+      (page.hasMore && !nextCursor) ||
+      (source === 'runtime' && page.fileHistoryAvailable === undefined),
+  };
+}
+
 /**
  * Marks the exact version of a globally-addressable conversation as opened.
  * `updatedAt` must be the value returned by the inventory, never a client

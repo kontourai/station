@@ -117,12 +117,14 @@ beforeEach(() => {
           currentSessionId: 'ses',
           activity: { openTurn: { threadId: 'ses', turnId: 'turn' } },
         });
+      if (target.pathname === '/api/conversations/legacy')
+        return ok({ id: 'legacy', agentSlug: 'helper', titleSource: 'user' });
       if (target.pathname === '/api/conversations/one')
         return ok({
           id: 'one',
           agentSlug: 'helper',
           titleSource: 'user',
-          canRename: true,
+          canRename: target.searchParams.get('includeWorkspace') === 'true',
         });
       if (
         path === '/agents/helper/conversations/one' &&
@@ -664,6 +666,12 @@ test('chat settings change one property at a time and retain snooze concurrency 
   await client.listTools();
   const update = (change: unknown) =>
     call('update_chat', { chatId: 'one', change });
+  await expect(
+    call('update_chat', {
+      chatId: 'legacy',
+      change: { title: 'New', replaceManualTitle: true },
+    }),
+  ).rejects.toThrow(/rename access/);
   await expect(update({ title: 'New' })).rejects.toThrow(/replaceManualTitle/);
   await expect(update({ settled: true, pinned: true })).rejects.toThrow(
     /Invalid tool/,

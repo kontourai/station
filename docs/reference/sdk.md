@@ -774,6 +774,13 @@ start a separate `{source: 'store', excludeRuntime: true}` traversal. Keep
 paging through empty pages that carry a cursor. Older hosts can ignore the
 selector and omit the flag. Keep the default mixed view for recent history.
 
+For a single cursor across both sources, use `listChatInventory(apiBase,
+{cursor, limit})` or `useConversationInventoryQuery({source: 'history'})`.
+Use `source: 'runtime'` for recorded chats only. The hook deduplicates by
+conversation ID, keeps each Station and access scope separate, and reports
+`partial` when the host cannot establish coverage. `hasMore` means there is
+a page to request with `loadMore()`. The default query keeps the recent mix.
+
 Use `resolveChatOpen(apiBase, conversationId, options?)` to resolve the current
 execution and caller access through the same response parser as the UI. A
 Station lookup miss returns null. Check the resolution status before using

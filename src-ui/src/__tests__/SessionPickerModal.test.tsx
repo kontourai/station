@@ -99,6 +99,44 @@ describe('SessionPickerModal', () => {
     await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
   });
 
+  test('keeps the search while selecting a chat from an older runtime page', async () => {
+    const older = {
+      ...conversation,
+      id: 'continued-chat',
+      title: 'Earlier review',
+      archived: true,
+      delegated: true,
+    };
+    const { onSelect } = openPicker(
+      Response.json({
+        success: true,
+        data: {
+          items: [conversation],
+          hasMore: true,
+          nextCursor: 'more',
+          fileHistoryAvailable: true,
+        },
+      }),
+      Response.json({
+        success: true,
+        data: {
+          items: [older],
+          hasMore: false,
+          fileHistoryAvailable: true,
+        },
+      }),
+    );
+    const field = screen.getByRole('textbox');
+    fireEvent.change(field, { target: { value: 'Earlier' } });
+    fireEvent.click(await screen.findByRole('button', { name: 'Older chats' }));
+    fireEvent.click(
+      await screen.findByRole('button', { name: /Earlier review/ }),
+    );
+    expect(screen.getByDisplayValue('Earlier')).toBe(field);
+    expect(onSelect).toHaveBeenCalledWith(expect.objectContaining(older));
+    expect(screen.queryByRole('button', { name: 'Older chats' })).toBeNull();
+  });
+
   test('retries a failed inventory read without closing the picker or losing the search', async () => {
     const { onClose } = openPicker(unavailable(), inventory());
     const search = screen.getByRole('textbox');

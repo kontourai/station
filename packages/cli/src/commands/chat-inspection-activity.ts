@@ -1,4 +1,43 @@
-import type { OrchestrationSequencedEvent } from '@kontourai/station-contracts/orchestration';
+import type {
+  ConversationListItem,
+  ConversationOpenResolution,
+  ConversationTurnActivity,
+  OrchestrationSequencedEvent,
+  OrchestrationSessionSummary,
+} from '@kontourai/station-contracts/orchestration';
+import type { ProviderDurabilityProfile } from '@kontourai/station-contracts/provider';
+
+/** Match the UI's sequence rule across concurrent reads. Open wins ties. */
+export function latestActivity(
+  row: ConversationListItem,
+  session?: OrchestrationSessionSummary,
+  admission?: ConversationOpenResolution,
+) {
+  let latest: ConversationTurnActivity | undefined;
+  for (const candidate of [
+    row.activity,
+    session?.conversationActivity,
+    admission?.conversation.activity,
+    admission?.status === 'resolved' ? admission.activity : undefined,
+  ]) {
+    if (
+      candidate?.conversationId === row.id &&
+      (!latest || candidate.asOfSequence >= latest.asOfSequence)
+    )
+      latest = candidate;
+  }
+  return latest;
+}
+
+export function supportsSteering(profile?: ProviderDurabilityProfile) {
+  const placement = profile?.steerPlacement;
+  return (
+    placement?.state === 'native' ||
+    (placement?.state === 'emulated' &&
+      (placement.boundary === 'station-observed' ||
+        placement.boundary === 'engine-defined'))
+  );
+}
 
 function fields(value: unknown): Record<string, unknown> {
   return value && typeof value === 'object' && !Array.isArray(value)

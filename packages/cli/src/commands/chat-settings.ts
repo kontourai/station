@@ -38,7 +38,7 @@ export function registerSettings(register: RegisterChatTool, base: string) {
       if ('title' in change) {
         if (
           !chat.agentSlug ||
-          chat.canRename === false ||
+          chat.canRename !== true ||
           (chat.titleSource === 'user' && !change.replaceManualTitle)
         )
           throw new ProtocolError(

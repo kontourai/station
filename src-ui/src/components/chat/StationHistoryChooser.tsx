@@ -171,6 +171,7 @@ function RecentChats({
   const [opening, setOpening] = useState(false);
   const [draft, setDraft] = useState(false);
   const inventory = useConversationInventoryQuery({
+    source: 'runtime',
     readTarget: connection.readTarget,
     gcTime: 0,
     retry: false,
@@ -292,8 +293,11 @@ function RecentChats({
             />
           ))}
         </PageGroupList>
-      ) : (
+      ) : inventory.partial || inventory.hasMore ? null : (
         <Empty label={`You have no recent chats on ${profile.name}`} />
+      )}
+      {inventory.partial && (
+        <p role="status">Some chat history may be missing.</p>
       )}
       {inventory.hasMore && (
         <Button

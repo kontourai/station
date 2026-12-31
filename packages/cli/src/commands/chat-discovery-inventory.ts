@@ -1,6 +1,6 @@
 import type { ConversationListItem } from '@kontourai/station-contracts/orchestration';
 import { SESSION_LIFECYCLE_STATES } from '@kontourai/station-contracts/session-lifecycle';
-import { listConversationInventory } from '@kontourai/station-sdk/client';
+import { listChatInventory } from '@kontourai/station-sdk/client';
 import { ProtocolError } from '@modelcontextprotocol/server';
 import { z } from 'zod';
 import { chatRelations } from './chat-inspection-lineage.js';
@@ -38,26 +38,17 @@ export async function chatInventory(
   query: Pick<Filters, 'limit' | 'cursor'>,
   opts: ChatRequestOptions,
 ) {
-  const raw = query.cursor;
-  if (raw && !/^(store|runtime):.{0,4096}$/.test(raw))
-    throw new ProtocolError(-32602, 'Invalid chat cursor.');
-  const source = raw?.startsWith('store:') ? 'store' : 'runtime';
-  const page = await listConversationInventory(base, {
-    ...opts,
-    source,
-    excludeRuntime: source === 'store',
-    cursor: raw?.slice(source.length + 1) || undefined,
-    limit: query.limit ?? 25,
-  });
-  const nextCursor = page.nextCursor
-    ? `${source}:${page.nextCursor}`
-    : !page.hasMore && source === 'runtime' && page.fileHistoryAvailable
-      ? 'store:'
-      : null;
-  const partial =
-    (page.hasMore && !page.nextCursor) ||
-    (source === 'runtime' && page.fileHistoryAvailable === undefined);
-  return { items: page.items, nextCursor, partial };
+  try {
+    return await listChatInventory(base, {
+      ...opts,
+      cursor: query.cursor,
+      limit: query.limit ?? 25,
+    });
+  } catch (error) {
+    if (error instanceof RangeError && error.message === 'Invalid chat cursor.')
+      throw new ProtocolError(-32602, error.message);
+    throw error;
+  }
 }
 
 function matches(row: ConversationListItem, q: Filters) {
