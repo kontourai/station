@@ -10,42 +10,15 @@ import type {
   ConversationDeletionPreview,
   ConversationForkRelation,
   ConversationListItem,
-  ConversationOpenResolution,
   ConversationReadPage,
 } from '@kontourai/station-contracts/orchestration';
 import { envelopeError } from './api-error-message';
-import { parseConversationOpenResolution } from './conversation-open-parser';
+import {
+  type ConversationEnvelope,
+  readConversationEnvelope,
+} from './conversation-envelope';
 import { type ClientRequestOptions, getJson, mutateJson } from './http';
 import { rethrowDeadline } from './request-deadline';
-
-interface ConversationEnvelope<T> {
-  success: boolean;
-  data?: T;
-  error?: string;
-}
-
-/** Resolve the current execution without hydrating the transcript. A refusal is never a writable chat. */
-export async function resolveChatOpen(
-  apiBase: string,
-  conversationId: string,
-  opts?: ClientRequestOptions,
-): Promise<ConversationOpenResolution | null> {
-  const response = await getJson(
-    `${apiBase}/api/conversations/${encodeURIComponent(conversationId)}/open`,
-    opts,
-  );
-  const result =
-    await readConversationEnvelope<ConversationOpenResolution>(response);
-  if (response.status === 404 && result.success === false) return null;
-  if (
-    !response.ok ||
-    !result.success ||
-    !parseConversationOpenResolution(result.data) ||
-    result.data.conversation.id !== conversationId
-  )
-    throw envelopeError(response, result, 'Could not resolve chat');
-  return result.data;
-}
 
 /** A paired person can rename a chat or clear a manual name with an empty title. */
 export async function renameChat(
@@ -105,30 +78,6 @@ export interface ConversationMessageSearchResult {
   projectSlug?: string;
   engine?: string;
   agentSlug?: string;
-}
-
-/**
- * The parsed envelope. A failure whose body is not JSON (a proxy's HTML 502)
- * throws the envelope helper's `StationHttpError` with the status it arrived
- * under (#2708); an unreadable 2xx is a protocol failure and rethrows the
- * parse error.
- */
-async function readConversationEnvelope<T>(
-  response: Response,
-): Promise<ConversationEnvelope<T>> {
-  try {
-    return (await response.json()) as ConversationEnvelope<T>;
-  } catch (error) {
-    rethrowDeadline(error);
-    if (!response.ok) {
-      throw envelopeError(
-        response,
-        undefined,
-        `Conversation API error: ${response.status}`,
-      );
-    }
-    throw error;
-  }
 }
 
 /**
