@@ -37,14 +37,14 @@ import { HiddenWarnings } from './HiddenWarnings';
 const LEVELS: Array<{ value: AgentNotificationLevel; label: string }> = [
   { value: 'all', label: 'All' },
   { value: 'attention-only', label: 'Requests and failures' },
-  { value: 'off', label: 'Off (inbox only)' },
+  { value: 'off', label: 'Off' },
 ];
 
 const URGENCIES: Array<{ value: NotificationUrgency; label: string }> = [
   { value: 'info', label: 'Everything' },
   { value: 'done', label: 'Finished and above' },
-  { value: 'failed', label: 'Failures and above' },
-  { value: 'attention', label: 'Only when needed' },
+  { value: 'failed', label: 'Requests and failures' },
+  { value: 'attention', label: 'Requests only' },
 ];
 
 const DEFAULT_QUIET_HOURS = {
@@ -63,16 +63,18 @@ function browserTimeZone(): string | undefined {
 }
 
 /**
- * Station-wide delivery preferences (#2586): how far notifications may
- * interrupt beyond the inbox. Every change saves at once as a PATCH of
- * that one field; there is no draft state to lose.
+ * The Station default also applies to agent pop-ups. Keep the device filter
+ * available even when Station preferences cannot be read or saved.
  */
 export default function NotificationDeliverySettings() {
   const { namespace } = useAuthorityPersistence();
   return (
     <>
-      <ToastSettings />
-      <NotificationDeliveryPreferences />
+      <fieldset className="settings__notification-sounds">
+        <legend>Pop-ups and phone alerts</legend>
+        <NotificationDeliveryPreferences />
+        <ToastSettings />
+      </fieldset>
       {namespace && <HiddenWarnings />}
     </>
   );
@@ -135,6 +137,9 @@ function NotificationDeliveryPreferences() {
   const save = (next: NotificationPreferencesPatch) => patch.mutate(next);
   const disabled = patch.isPending || update.isPending;
   const quiet = current.quietHours;
+  const hasOverrides =
+    Object.keys(current.perAgent ?? {}).length > 0 ||
+    Object.keys(current.perProject ?? {}).length > 0;
   const activeDevices = (devices.data ?? []).filter(
     (device) => device.revokedAt === null,
   );
@@ -178,14 +183,7 @@ function NotificationDeliveryPreferences() {
   );
 
   return (
-    <fieldset
-      className="settings__notification-sounds"
-      data-testid="notification-delivery"
-    >
-      <legend>Notification delivery</legend>
-      <p className="settings__notification-sounds-help">
-        All notifications stay in your inbox.
-      </p>
+    <div data-testid="notification-delivery">
       <div className="settings__notification-delivery">
         <label
           htmlFor={`${id}-agents`}
@@ -194,6 +192,7 @@ function NotificationDeliveryPreferences() {
           <span>Agent notifications</span>
           <Select
             id={`${id}-agents`}
+            aria-describedby={`${id}-agent-help`}
             value={current.agentNotifications}
             disabled={disabled}
             onChange={(event) =>
@@ -210,7 +209,18 @@ function NotificationDeliveryPreferences() {
             ))}
           </Select>
         </label>
+        <p
+          id={`${id}-agent-help`}
+          className="settings__notification-sounds-help"
+        >
+          {current.agentNotifications === 'off'
+            ? 'Off mutes agent alerts by default but keeps notices in your Inbox. Chats and automations can still alert you.'
+            : 'The default for agent pop-ups, phone alerts and desktop notifications.'}
+          {hasOverrides &&
+            ' Station checks the agent’s setting first, then the Project’s, then this default.'}
+        </p>
         <Checkbox
+          aria-describedby={quiet ? `${id}-quiet-help` : undefined}
           checked={quiet !== undefined}
           disabled={disabled}
           onChange={(enabled) =>
@@ -225,6 +235,14 @@ function NotificationDeliveryPreferences() {
         </Checkbox>
         {quiet && (
           <>
+            <p
+              id={`${id}-quiet-help`}
+              className="settings__notification-sounds-help"
+            >
+              Quiet hours mute phone and desktop alerts in{' '}
+              {quiet.timeZone ?? 'the Station’s time zone'}. In-app pop-ups stay
+              the same.
+            </p>
             <div className="settings__notification-sounds-grid">
               <label
                 htmlFor={`${id}-start`}
@@ -296,6 +314,13 @@ function NotificationDeliveryPreferences() {
               id={`${id}-devices`}
               className="settings__notification-delivery"
             >
+              <p
+                id={`${id}-device-help`}
+                className="settings__notification-sounds-help"
+              >
+                Each device can filter alerts further. Everything keeps mutes
+                and quiet hours in effect.
+              </p>
               {activeDevices.map((device) => {
                 const surface = `device:${device.id}`;
                 const surfacePrefs =
@@ -308,6 +333,7 @@ function NotificationDeliveryPreferences() {
                     <span>{device.name}</span>
                     <Select
                       aria-label={`${device.name}: interrupt for`}
+                      aria-describedby={`${id}-device-help`}
                       value={surfacePrefs.minUrgency}
                       disabled={disabled}
                       onChange={(event) =>
@@ -339,6 +365,6 @@ function NotificationDeliveryPreferences() {
           )}
         </>
       )}
-    </fieldset>
+    </div>
   );
 }

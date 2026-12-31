@@ -727,12 +727,14 @@ test.describe('daily-driver mid-conversation switching (station#3307)', () => {
     // The chat's status says it, and leads to the same list as the count in
     // the message box.
     const status = page.getByRole('button', {
-      name: '3 messages waiting. Opus 4.1 is no longer offered. Choose a model',
+      name: '3 messages waiting. Claude Opus 4.1 is no longer offered. Choose a model',
+      exact: true,
     });
     const count = page.getByRole('button', { name: 'Waiting · 3' });
     const list = page.getByRole('dialog', { name: 'Waiting messages' });
     const question = list.getByRole('group', {
-      name: 'Opus 4.1 is no longer offered. Which model should answer?',
+      name: 'Claude Opus 4.1 is no longer offered. Which model should answer?',
+      exact: true,
     });
     const all = list.getByRole('button', { name: 'Use for all 3' });
     await expect(status).toBeVisible({ timeout: 15_000 });

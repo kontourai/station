@@ -4,10 +4,12 @@ import {
   defaultNotificationPreferences,
   type NotificationPreferencesV1,
 } from '@kontourai/station-contracts/notification-preferences';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 
 const state = vi.hoisted(() => ({
+  toastMode: undefined as 'all' | 'important' | 'quiet' | undefined,
+  updateLocal: vi.fn(),
   preferences: {
     isLoading: false,
     error: null as (Error & { code?: string }) | null,
@@ -22,12 +24,21 @@ const state = vi.hoisted(() => ({
   patchError: null as Error | null,
   resetPatch: vi.fn(),
   resetError: null as Error | null,
-  featureSettings: {} as { toastMode?: 'all' | 'important' | 'quiet' },
-  updateFeatureSettings: vi.fn(),
+}));
+
+vi.mock('../../../hooks/useFeatureSettings', () => ({
+  useFeatureSettings: () => ({
+    settings: { toastMode: state.toastMode },
+    update: state.updateLocal,
+  }),
+}));
+vi.mock('../../../contexts/NavigationContext', async (load) => ({
+  ...(await load<typeof import('../../../contexts/NavigationContext')>()),
+  useNavigationActions: () => ({ navigate: vi.fn() }),
+  useNavigation: () => ({ navigate: vi.fn() }),
 }));
 
 vi.mock('@kontourai/station-sdk', () => ({
-  useFeaturePreviewsQuery: () => ({ data: [] }),
   useNotificationPreferencesQuery: () => state.preferences,
   usePairedDevicesQuery: () => ({
     data: state.deviceError ? undefined : state.devices,
@@ -48,18 +59,6 @@ vi.mock('@kontourai/station-sdk', () => ({
   }),
 }));
 
-// In-app alert choices are this device's feature settings; the page links on.
-vi.mock('../../../hooks/useFeatureSettings', () => ({
-  useFeatureSettings: () => ({
-    settings: state.featureSettings,
-    update: state.updateFeatureSettings,
-  }),
-}));
-vi.mock('../../../contexts/NavigationContext', () => ({
-  useNavigation: () => ({ navigate: vi.fn() }),
-  useNavigationActions: () => ({ navigate: vi.fn() }),
-}));
-
 import NotificationDeliverySettings from '../NotificationDeliverySettings';
 
 function saved(): NotificationPreferencesV1 {
@@ -75,13 +74,13 @@ function patched(): Record<string, unknown> {
 }
 
 beforeEach(() => {
+  state.toastMode = undefined;
+  state.updateLocal.mockReset();
   state.mutate.mockReset();
   state.patchError = null;
   state.resetError = null;
   state.resetPatch.mockReset();
   state.patch.mockReset();
-  state.featureSettings = {};
-  state.updateFeatureSettings.mockReset();
   state.deviceError = null;
   state.retryDevices.mockReset();
   state.preferences = {
@@ -104,20 +103,138 @@ function typeTime(label: string, time: string) {
 }
 
 describe('NotificationDeliverySettings', () => {
-  test('in-app alerts on this device save their choice without touching Station delivery', () => {
-    render(<NotificationDeliverySettings />);
-    const alerts = screen.getByRole('group', {
-      name: 'In-app alerts on this device',
-    });
-    expect(alerts).toBeTruthy();
-    fireEvent.change(screen.getByLabelText('Show alerts'), {
-      target: { value: 'important' },
-    });
-    expect(state.updateFeatureSettings).toHaveBeenCalledWith({
-      toastMode: 'important',
-    });
-    expect(state.mutate).not.toHaveBeenCalled();
+  test('a saved Off explains which alerts can still arrive without changing preferences', () => {
+    state.preferences.data = {
+      ...defaultNotificationPreferences(),
+      agentNotifications: 'off',
+    };
+    const { rerender } = render(<NotificationDeliverySettings />);
+    const description = /Chats and automations can still alert you/;
+    expect(
+      screen.getByRole('combobox', {
+        name: 'Agent notifications',
+        description,
+      }),
+    ).toHaveProperty('value', 'off');
+    state.preferences.data = {
+      ...defaultNotificationPreferences(),
+      agentNotifications: 'all',
+    };
+    rerender(<NotificationDeliverySettings />);
+    expect(screen.queryByText(description)).toBeNull();
+    expect(
+      screen.getByRole('combobox', {
+        name: 'Agent notifications',
+        description: /agent pop-ups, phone alerts and desktop notifications/,
+      }),
+    ).toHaveProperty('value', 'all');
     expect(state.patch).not.toHaveBeenCalled();
+    expect(state.mutate).not.toHaveBeenCalled();
+  });
+
+  test('the shared default keeps a saved Off and the separate limits after reload', () => {
+    state.toastMode = 'quiet';
+    state.preferences.data = {
+      ...defaultNotificationPreferences(),
+      agentNotifications: 'off',
+      perProject: { docs: 'all' },
+      perAgent: { writer: 'off' },
+      perSurface: { 'device:phone': { minUrgency: 'done', hideContent: true } },
+      quietHours: {
+        start: '23:00',
+        end: '06:00',
+        timeZone: 'Europe/Berlin',
+        allowAttention: false,
+      },
+    };
+    const view = render(<NotificationDeliverySettings />);
+    const group = () =>
+      within(screen.getByRole('group', { name: 'Pop-ups and phone alerts' }));
+    const agent = group().getByRole('combobox', {
+      name: 'Agent notifications',
+      description:
+        /Off mutes agent alerts.*agent’s setting first, then the Project/,
+    });
+    expect(
+      within(agent)
+        .getAllByRole('option')
+        .map((option) => option.textContent),
+    ).toEqual(['All', 'Requests and failures', 'Off']);
+    expect(agent).toHaveProperty('value', 'off');
+    expect(
+      group().getByRole('checkbox', {
+        name: 'Quiet hours',
+        description: /Europe\/Berlin/,
+      }),
+    ).toHaveProperty('checked', true);
+    expect(
+      group().getByRole('checkbox', { name: /Let urgent requests/ }),
+    ).toHaveProperty('checked', false);
+    expect(
+      group().getByRole('button', { name: 'Try an alert' }),
+    ).toHaveProperty('disabled', true);
+    fireEvent.click(group().getByRole('button', { name: 'Device alerts (1)' }));
+    const device = group().getByRole('combobox', {
+      name: 'Pixel: interrupt for',
+      description: /keeps mutes and quiet hours/,
+    });
+    expect(device).toHaveProperty('value', 'done');
+    expect(within(device).getAllByRole('option')).toHaveLength(4);
+    expect(
+      group().getByRole('checkbox', { name: /Hide content/ }),
+    ).toHaveProperty('checked', true);
+    fireEvent.change(group().getByLabelText('Show alerts'), {
+      target: { value: 'all' },
+    });
+    expect(state.updateLocal.mock.calls).toEqual([[{ toastMode: 'all' }]]);
+    expect(state.patch).not.toHaveBeenCalled();
+    expect(state.mutate).not.toHaveBeenCalled();
+    fireEvent.change(device, { target: { value: 'info' } });
+    expect(patched()).toEqual({
+      perSurface: { 'device:phone': { minUrgency: 'info' } },
+    });
+    view.unmount();
+
+    // A fresh read after the two field edits. Neither write touched Off.
+    state.toastMode = 'all';
+    state.preferences.data = {
+      ...state.preferences.data,
+      perSurface: { 'device:phone': { minUrgency: 'info', hideContent: true } },
+    };
+    render(<NotificationDeliverySettings />);
+    expect(group().getByLabelText('Agent notifications')).toHaveProperty(
+      'value',
+      'off',
+    );
+    expect(group().getByLabelText('Show alerts')).toHaveProperty(
+      'value',
+      'all',
+    );
+    fireEvent.click(group().getByRole('button', { name: 'Device alerts (1)' }));
+    expect(group().getByLabelText('Pixel: interrupt for')).toHaveProperty(
+      'value',
+      'info',
+    );
+    expect(
+      group().getByRole('checkbox', { name: /Hide content/ }),
+    ).toHaveProperty('checked', true);
+    expect(state.patch).toHaveBeenCalledTimes(1);
+    expect(state.updateLocal).toHaveBeenCalledTimes(1);
+    expect(state.mutate).not.toHaveBeenCalled();
+  });
+
+  test('the local limit stays usable when Station settings fail', () => {
+    state.preferences.error = new Error('Offline');
+    render(<NotificationDeliverySettings />);
+    const local = screen.getByLabelText('Show alerts');
+    expect(local).toHaveProperty('value', 'all');
+    fireEvent.change(local, { target: { value: 'important' } });
+    expect(state.updateLocal.mock.calls).toEqual([
+      [{ toastMode: 'important' }],
+    ]);
+    expect(screen.queryByLabelText('Agent notifications')).toBeNull();
+    expect(state.patch).not.toHaveBeenCalled();
+    expect(state.mutate).not.toHaveBeenCalled();
   });
 
   test('changing the agent level patches only that field', () => {

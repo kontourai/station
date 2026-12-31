@@ -418,6 +418,8 @@ test.describe('Inbox with persisted Station updates', () => {
           `/notifications/activity/${updateId}`,
     );
     await page.getByRole('button', { name: 'Mark all done' }).click();
+    // Undo can cover the click target. Hovering the notice pauses its timer.
+    await page.mouse.move(0, 0);
     await expect(
       page.getByRole('button', { name: 'Undo', exact: true }),
     ).toBeVisible();
@@ -534,14 +536,20 @@ for (const viewport of [
     try {
       await page.setViewportSize(viewport);
       await expect.poll(() => backend.current().state).toBe('found');
-      await page.goto('/inbox');
+      await Promise.all([
+        page.waitForRequest('**/content-binding'),
+        page.goto('/inbox'),
+      ]);
       const request = page.getByTestId('exact-request-inline');
       const approve = request.getByRole('button', {
         name: 'Allow once',
         exact: true,
       });
-      await expect(approve).toBeHidden();
       await expect(request.getByRole('button', { name: 'Deny' })).toBeEnabled();
+      await expect(approve).toBeHidden();
+      await expect(
+        request.getByRole('button', { name: 'Allow for this session' }),
+      ).toBeHidden();
       expect(backend.effects).toEqual([]);
 
       release();
