@@ -1,8 +1,14 @@
+import { MatchNumber } from '@kontourai/station-connect';
 import { Input } from '@kontourai/ui/react';
-import { useId, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import { Button } from '../../components/Button';
 import { DisclosureToggle } from '../../components/DisclosureToggle';
 import { copyToClipboard } from '../../lib/clipboard';
+import {
+  desktopMcp,
+  type McpLaunch,
+} from '../../platform/native/conversationMcp';
+import { usePlatformProfile } from '../../platform/PlatformProfileContext';
 
 function CopyBlock({ label, text }: { label: string; text: string }) {
   const [status, setStatus] = useState('');
@@ -44,6 +50,29 @@ export default function ConversationMcpSetup({
   origin: string;
   open: boolean;
 }) {
+  const { isDesktop } = usePlatformProfile();
+  const [installed, setInstalled] = useState<McpLaunch | null | undefined>(
+    isDesktop ? undefined : null,
+  );
+  useEffect(() => {
+    if (!isDesktop) return;
+    let current = true;
+    void desktopMcp(origin)
+      .catch(() => null)
+      .then((launch) => {
+        if (current) setInstalled(launch);
+      });
+    return () => {
+      current = false;
+    };
+  }, [isDesktop, origin]);
+  const [manual, setManual] = useState(false);
+  const bundled = manual ? null : installed;
+  const [pairing, setPairing] = useState<
+    'waiting' | 'paired' | 'exists' | 'failed'
+  >();
+  const [number, setNumber] = useState('');
+  const waiting = pairing === 'waiting';
   const [profile, setProfile] = useState(connectionName(origin));
   const valid = validName.test(profile);
   const [additional, setAdditional] = useState('');
@@ -61,9 +90,21 @@ export default function ConversationMcpSetup({
   const [control, setControl] = useState(false);
   const group = useId();
   if (!open) return null;
+  if (installed === undefined)
+    return <span role="status">Checking for the desktop server…</span>;
+  async function pair() {
+    setPairing('waiting');
+    setNumber('');
+    try {
+      const result = await desktopMcp(origin, { profile, onNumber: setNumber });
+      setPairing(result ? 'paired' : 'failed');
+    } catch (error) {
+      setPairing(error === 'exists' ? 'exists' : 'failed');
+    }
+  }
+  const command = bundled?.command ?? 'station';
   const args = [
-    'mcp-clients',
-    'serve',
+    ...(bundled ? [bundled.script, 'serve', origin] : ['mcp-clients', 'serve']),
     `--station=${profile}`,
     control ? '--access=control' : '--access=read-only',
     ...others.map((name) => `--include=${name}:read-only`),
@@ -72,7 +113,7 @@ export default function ConversationMcpSetup({
     {
       mcpServers: {
         [`station_${profile.replaceAll('_', '__').replaceAll('.', '_d')}`]: {
-          command: 'station',
+          command,
           args,
         },
       },
@@ -83,15 +124,37 @@ export default function ConversationMcpSetup({
   return (
     <>
       <div className="station-nearby">
+        {installed && (
+          <>
+            <span>
+              {bundled
+                ? 'This computer uses the MCP server included with Station. Reconnect the app after Station updates.'
+                : 'Install the Station CLI on the computer running the MCP app.'}
+            </span>
+            <Button
+              disabled={waiting}
+              onClick={() => {
+                setManual(!manual);
+                setPairing(undefined);
+                setControl(false);
+                setAdditional('');
+              }}
+            >
+              {manual ? 'Use bundled server' : 'Use Station CLI instead'}
+            </Button>
+          </>
+        )}
         <label htmlFor={group}>Connection name</label>
         <Input
           id={group}
           maxLength={64}
           value={profile}
+          disabled={waiting}
           aria-invalid={!valid}
           aria-describedby={`${group}-help`}
           onChange={(event) => {
             setProfile(event.target.value);
+            setPairing(undefined);
             setControl(false);
           }}
         />
@@ -128,16 +191,43 @@ export default function ConversationMcpSetup({
           </fieldset>
           <div className="station-nearby">
             <strong>1. Pair the app</strong>
-            <span>
-              Run this on the MCP app’s computer and approve the matching number
-              here.
-              {new URL(origin).protocol === 'http:' &&
-                ' For another computer, open Station at its HTTPS address first.'}
-            </span>
-            <CopyBlock
-              label="pairing command"
-              text={`station stations add ${profile} "${origin}" --pair --read-only --device-name=${profile}`}
-            />
+            {bundled ? (
+              <>
+                {pairing !== 'paired' && (
+                  <Button disabled={waiting} onClick={pair}>
+                    {waiting ? 'Waiting for approval…' : 'Pair this app'}
+                  </Button>
+                )}
+                <div role="status">
+                  {waiting && number && (
+                    <MatchNumber
+                      value={number}
+                      note="Approve this number in Devices with access or Notifications."
+                    />
+                  )}
+                  {pairing === 'paired' && 'Paired with read-only access.'}
+                  {pairing === 'exists' &&
+                    'This name is already saved. Copy the configuration below if it belongs to this app, or choose a new name.'}
+                  {pairing === 'failed' &&
+                    'Pairing did not complete. Check the request in Devices with access and try again.'}
+                  {!pairing &&
+                    'Pair once with read-only access. If this app is already paired, use its connection name and skip to step 2.'}
+                </div>
+              </>
+            ) : (
+              <>
+                <span>
+                  Run this on the MCP app’s computer and approve the matching
+                  number here.
+                  {new URL(origin).protocol === 'http:' &&
+                    ' For another computer, open Station at its HTTPS address first.'}
+                </span>
+                <CopyBlock
+                  label="pairing command"
+                  text={`station stations add ${profile} "${origin}" --pair --read-only --device-name=${profile}`}
+                />
+              </>
+            )}
             {control && (
               <span>
                 After pairing, set access for <code>{profile}</code> to{' '}
@@ -149,9 +239,10 @@ export default function ConversationMcpSetup({
           <div className="station-nearby">
             <strong>2. Add a local MCP server</strong>
             <span>
-              In the app, choose stdio and set the command to{' '}
-              <code>station</code>.
+              Choose stdio in the app. Enter the command and one argument per
+              line, keeping spaces within paths.
             </span>
+            <CopyBlock key={command} label="command" text={command} />
             <label htmlFor={`${group}-include`}>
               Other paired Stations (optional)
             </label>

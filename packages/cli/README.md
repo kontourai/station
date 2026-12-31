@@ -107,11 +107,13 @@ then selects the conventional `kontour` Station:
 
 With the **Station in other apps** preview enabled, open **Station → Devices
 with access → Use Station in another app (MCP)** on each Station.
-Choose a separate name for each app, run the generated read-only pairing
-command on the MCP client computer, approve the matching number and copy the
-stdio configuration. Use HTTPS for remote Stations. Combine profiles with
+Choose a separate name for each app. On desktop, choose **Pair this app**
+when available. The bundled server updates with Station on the next MCP
+reconnect. For CLI setup, run the generated read-only pairing command on the
+MCP client computer. Approve the matching number and copy the stdio
+configuration. Use HTTPS for remote Stations. Combine profiles with
 `--include=<name>:read-only` to search several Stations from one connection.
-The app runs `station mcp-clients serve --station=<name>` and the CLI
+With CLI setup the app runs `station mcp-clients serve --station=<name>`. The CLI
 reads the device credential from the OS keyring. Start with `list_chats`, then
 use a returned `chatId` with `read_chat` or `get_chat_lineage` to inspect
 work across Sessions. See the

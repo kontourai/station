@@ -1232,11 +1232,23 @@ disabled engine, and reports a failed handshake with a sanitized diagnostic.
 
 Enable **Station in other apps** under **Settings → Advanced → Feature previews**.
 Open **Station → Devices with access → Use Station in another app (MCP)**.
-The setup panel uses the connected loopback or HTTPS address
-and generates stdio arguments or a JSON configuration. Give each app its own
-connection name. The app must be able to launch a Station CLI with this preview.
-For example, for a Station listening on port 3242, run this once and approve
-the matching number in Station.
+Give each app its own connection name. On a computer with a full desktop
+installation, choose **Pair this app** and approve the matching number in
+**Devices with access** or **Notifications**. Copy the command and arguments
+into the other app’s local stdio settings, or copy the JSON configuration.
+Keep each path together as one argument, including any spaces.
+
+The bundled server updates with Station, including Nightly. Reconnect the MCP
+client to pick up an update. If you already paired a dedicated device for
+this app, enter that connection name and replace the old MCP configuration
+once. Pair again only if the credential is missing or revoked. Moving the
+installation or switching release channels requires copying the new paths.
+
+For a client on another computer, connect to Station over HTTPS and select
+**Use Station CLI instead**. The CLI instructions also work from the web,
+mobile, client-only builds and AppImage. Install the CLI on the computer
+running the MCP client. For a local Station listening on port 3242, run this
+once and approve the matching number in Station.
 
 ```bash
 station stations add mcp-3242 http://127.0.0.1:3242 --pair --read-only --device-name=mcp-3242

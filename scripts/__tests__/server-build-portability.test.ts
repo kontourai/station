@@ -165,7 +165,12 @@ async function runDesktopFixtureCommand(
   signal: AbortSignal,
   label: string,
   args: string[],
-  options: { cwd: string; env?: NodeJS.ProcessEnv; timeout: number },
+  options: {
+    cwd: string;
+    env?: NodeJS.ProcessEnv;
+    timeout: number;
+    expectedStatus?: number;
+  },
 ) {
   await yieldToEventLoop(undefined, { signal });
   const startedAt = performance.now();
@@ -237,7 +242,7 @@ async function runDesktopFixtureCommand(
     signal.aborted ||
     !settled ||
     !outcome ||
-    outcome.status !== 0 ||
+    outcome.status !== (options.expectedStatus ?? 0) ||
     outcome.error ||
     output.truncated ||
     output.invalidUtf8
@@ -399,6 +404,33 @@ async function prepareDesktopResourceFixture(
   expect(existsSync(join(serverOutput, 'attached-session-path-child.js'))).toBe(
     true,
   );
+  // Start the shipped entry from an unrelated client directory. An unpaired
+  // profile must be refused by the real binding code before any keyring read.
+  phase('desktop MCP probe');
+  const mcp = await runDesktopFixtureCommand(
+    root,
+    signal,
+    'desktop MCP probe',
+    [
+      join(serverOutput, 'station-mcp.js'),
+      'serve',
+      'http://127.0.0.1:47820',
+      '--station=unpaired',
+      '--access=read-only',
+    ],
+    {
+      cwd: root,
+      env: {
+        ...process.env,
+        STATION_ROOT: join(root, 'mcp-root'),
+        STATION_HOME: join(root, 'mcp-home'),
+      },
+      expectedStatus: 1,
+      timeout: 30_000,
+    },
+  );
+  expect(mcp.stdout).toBe('');
+  expect(mcp.stderr).toContain('Pair a separate device first.');
   phase('checkpoint worker probe');
   const checkpointProbe = await runDesktopFixtureCommand(
     root,

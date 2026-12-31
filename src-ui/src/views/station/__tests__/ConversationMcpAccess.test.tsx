@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, expect, it, vi } from 'vitest';
 import ConversationMcpAccess from '../ConversationMcpAccess';
 
@@ -8,6 +8,8 @@ const state = vi.hoisted(() => ({
   authorityKey: 'first',
   current: true,
   copy: vi.fn(),
+  desktop: false,
+  invoke: vi.fn(),
 }));
 vi.mock('../../../contexts/ApiBaseContext', () => ({
   useApiBase: () => ({ apiBase: state.base }),
@@ -16,6 +18,13 @@ vi.mock('../../../contexts/ApiBaseContext', () => ({
     authorityKey: state.authorityKey,
     isCurrent: () => state.current,
   }),
+}));
+vi.mock('../../../platform/PlatformProfileContext', () => ({
+  usePlatformProfile: () => ({ isDesktop: state.desktop }),
+}));
+vi.mock('../../../platform/native/tauriInvoke', () => ({
+  invokeTauri: state.invoke,
+  loadTauriChannel: async () => class {},
 }));
 vi.mock('../../../lib/clipboard', () => ({ copyToClipboard: state.copy }));
 
@@ -26,6 +35,8 @@ beforeEach(() => {
   state.base = 'http://127.0.0.1:47820';
   state.authorityKey = 'first';
   state.current = true;
+  state.desktop = false;
+  state.invoke.mockReset();
 });
 
 it('copies local pairing and JSON, preserving the draft on collapse and resetting control on rename', async () => {
@@ -130,3 +141,122 @@ it('hides pairing commands as soon as the active credential goes stale', () => {
   ).toBeNull();
   expect(screen.queryByRole('button', toggle)).toBeNull();
 });
+
+const nightly = {
+  command: '/Applications/Station Nightly.app/Contents/MacOS/station-node',
+  script:
+    '/Applications/Station Nightly.app/Contents/Resources/dist-server/station-mcp.js',
+};
+
+it('pairs through the desktop host and copies the installed paths as single arguments without a CLI', async () => {
+  state.desktop = true;
+  let approve!: (launch: typeof nightly) => void;
+  const pairing = new Promise<typeof nightly>((resolve) => {
+    approve = resolve;
+  });
+  state.invoke
+    .mockResolvedValueOnce(nightly)
+    .mockImplementationOnce((_command, { onNumber }) => {
+      onNumber.onmessage('123456');
+      onNumber.onmessage('private-details');
+      return pairing;
+    });
+  render(<ConversationMcpAccess local />);
+  expect(state.invoke).not.toHaveBeenCalled();
+  fireEvent.click(setup());
+  fireEvent.click(await screen.findByRole('button', { name: 'Pair this app' }));
+  expect(await screen.findByText(/123\s*456/)).toBeTruthy();
+  expect(screen.queryByText(/private-details/)).toBeNull();
+  expect(state.invoke).toHaveBeenLastCalledWith('station_conversation_mcp', {
+    station: state.base,
+    profile: 'mcp-47820',
+    onNumber: expect.anything(),
+  });
+  expect(screen.getByLabelText('Connection name')).toHaveProperty(
+    'disabled',
+    true,
+  );
+  await act(async () => approve(nightly));
+  expect(await screen.findByText(/Paired with read-only/)).toBeTruthy();
+  expect(screen.queryByText(/123\s*456/)).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Copy command' }));
+  expect(state.copy).toHaveBeenLastCalledWith(nightly.command);
+  fireEvent.click(screen.getByRole('button', { name: 'Copy arguments' }));
+  expect(state.copy).toHaveBeenLastCalledWith(
+    [
+      nightly.script,
+      'serve',
+      state.base,
+      '--station=mcp-47820',
+      '--access=read-only',
+    ].join('\n'),
+  );
+  fireEvent.click(screen.getByRole('radio', { name: /Control/ }));
+  fireEvent.change(screen.getByLabelText(/Other paired Stations/), {
+    target: { value: 'peer' },
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'JSON configuration' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Copy JSON' }));
+  expect(JSON.parse(state.copy.mock.lastCall?.[0])).toEqual({
+    mcpServers: {
+      'station_mcp-47820': {
+        command: nightly.command,
+        args: [
+          nightly.script,
+          'serve',
+          state.base,
+          '--station=mcp-47820',
+          '--access=control',
+          '--include=peer:read-only',
+        ],
+      },
+    },
+  });
+  fireEvent.click(screen.getByRole('button', { name: /Use Station CLI/ }));
+  fireEvent.click(screen.getByRole('button', { name: 'Copy arguments' }));
+  expect(state.copy).toHaveBeenLastCalledWith(
+    'mcp-clients\nserve\n--station=mcp-47820\n--access=read-only',
+  );
+});
+
+it('keeps Windows paths intact and distinguishes an existing name from a refused pairing', async () => {
+  state.desktop = true;
+  const command = String.raw`C:\Program Files\Station\station-node.exe`;
+  state.invoke
+    .mockResolvedValueOnce({
+      command,
+      script: String.raw`C:\Program Files\Station\dist-server\station-mcp.js`,
+    })
+    .mockRejectedValueOnce('exists')
+    .mockRejectedValueOnce('private-details');
+  render(<ConversationMcpAccess local />);
+  fireEvent.click(setup());
+  fireEvent.click(await screen.findByRole('button', { name: 'Copy command' }));
+  expect(state.copy).toHaveBeenLastCalledWith(command);
+  fireEvent.click(screen.getByRole('button', { name: 'Pair this app' }));
+  expect(await screen.findByText(/already saved/)).toBeTruthy();
+  fireEvent.change(screen.getByLabelText('Connection name'), {
+    target: { value: 'other' },
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'Pair this app' }));
+  expect(await screen.findByText(/Pairing did not complete/)).toBeTruthy();
+  expect(screen.queryByText(/private-details/)).toBeNull();
+});
+
+it.each([
+  null,
+  { ...nightly, script: './dist-server/station-mcp.js' },
+  { ...nightly, command: '/other\n/station-node' },
+])(
+  'offers CLI setup if the host has no usable installation (%j)',
+  async (launch) => {
+    state.desktop = true;
+    state.invoke.mockResolvedValueOnce(launch);
+    render(<ConversationMcpAccess local />);
+    fireEvent.click(setup());
+    expect(
+      await screen.findByRole('button', { name: 'Copy pairing command' }),
+    ).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Pair this app' })).toBeNull();
+  },
+);
