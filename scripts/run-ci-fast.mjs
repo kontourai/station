@@ -1,15 +1,17 @@
 #!/usr/bin/env node
 
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { ciFastStepId, ciFastStepMarker } from './lib/ci-fast-step-marker.mjs';
+import { resolveGateConcurrency } from './lib/gate-concurrency.mjs';
 import {
   assertVerificationHost,
   LiveServiceVerificationError,
 } from './lib/live-service-verification.mjs';
 import { invokedDirectly } from './lib/module-entry.mjs';
 import { npmInvocation } from './lib/npm-cli.mjs';
+import { mapWithConcurrency } from './lib/npm-lane-aggregate.mjs';
 import { PRODUCT_LAW_TIMEOUT_EXIT_CODE } from './lib/product-laws.mjs';
 import { CI_FAST_TIMEOUT_MS } from './verification-lanes.mjs';
 
@@ -399,24 +401,181 @@ export function classifyCiFastCommandResult(result) {
   return result.status;
 }
 
-function run(command, args, { cwd, timeout, env, prerequisite }) {
+/**
+ * Static preconditions that run serially first so a broken Node runtime or
+ * dependency install fails fast before launching parallel static gates.
+ */
+const STATIC_PRECONDITION_STEP_IDS = new Set([
+  'scripts/node-runtime-contract.mjs',
+  'dependencies:verify',
+]);
+
+/**
+ * Lightweight, independent read-only static gates safe to overlap with bounded
+ * CPU concurrency (`resolveGateConcurrency`). Heavy memory/CPU checks
+ * (`code-health-gate`, `verification:policy:gate`, `veritas:readiness`,
+ * `typecheck-aggregate`) are explicitly excluded so they never overlap each
+ * other on 4-vCPU / 15.6 GiB hosted runners (#5884, #7124). Any unrecognized
+ * command added to `FAST_STATIC_COMMANDS` later defaults to a serial wave.
+ */
+const LIGHTWEIGHT_READ_ONLY_STEP_IDS = new Set([
+  'lockfile-sync:gate',
+  'scripts/check-changesets.mjs',
+  'scripts/test-realtime-wait-gate.mjs',
+  'scripts/diff-whitespace-gate.mjs',
+  'channel-ports:check',
+  'gate:workflows',
+  'gate:evidence-check-execution',
+  'install-script:check',
+  'mobile:permissions:gate',
+  'native-platform:ratchet',
+  'monument-import-boundary:gate',
+  'agent-plugin:validators:gate',
+  'settings:registry:gate',
+  'content:integrity',
+  'content:excluded-names',
+  'docs:cli-parity:check',
+  'cli-mcp:parity:check',
+  'docs:feature-previews:check',
+  'docs:reference:gate',
+  'docs:links:check',
+  'docs:public:hygiene',
+  'docs:issue-lifecycle:check',
+  'docs:public:contract-examples',
+  'check:decisions',
+  'proof:repo-governance',
+  'scripts/agent-runtime-import-boundary-gate.mjs',
+  'conduit:conformance:check',
+  'examples:conformance',
+  'product-version:check',
+  'knowledge-kit-import:gate',
+  'builder-delivery-viewer-import:gate',
+  'gate:test-import-existence',
+]);
+
+/**
+ * Disjoint build preconditions required before `scripts/typecheck-aggregate.mjs`
+ * (`packages/basis-pane` vs `packages/connect/dist`).
+ */
+const TYPECHECK_BUILD_PRECONDITION_STEP_IDS = new Set([
+  'scripts/generate-basis-mcp-apps.mjs',
+  'build:connect',
+]);
+
+/**
+ * Longest-first scheduling hints for the lightweight read-only wave. Only
+ * affects worker dispatch order; output and failure exit codes stay in
+ * canonical `FAST_STATIC_COMMANDS` order.
+ */
+const READ_ONLY_SCHEDULING_PRIORITY = new Map([
+  ['docs:links:check', 0],
+  ['content:excluded-names', 1],
+  ['gate:test-import-existence', 2],
+  ['gate:workflows', 3],
+  ['gate:evidence-check-execution', 4],
+  ['docs:feature-previews:check', 5],
+  ['monument-import-boundary:gate', 6],
+  ['check:decisions', 7],
+  ['proof:repo-governance', 8],
+  ['knowledge-kit-import:gate', 9],
+]);
+
+/**
+ * Partition `FAST_STATIC_COMMANDS` into ordered execution waves while keeping
+ * every member accounted for once:
+ * 1. Serial runtime/dependency preconditions.
+ * 2. Bounded-parallel lightweight read-only gates (longest-first dispatch,
+ *    canonical catalog-order reporting).
+ * 3. Serial heavy/stateful gates (`code-health-gate`, `verification:policy:gate`,
+ *    `veritas:readiness`, plus any unrecognized future command) in catalog order,
+ *    with the disjoint typecheck build preconditions (`generate-basis-mcp-apps`,
+ *    `build:connect`) grouped right ahead of `typecheck-aggregate.mjs`.
+ *
+ * @param {readonly (readonly [string, readonly string[]])[]} [commands]
+ */
+export function planCiFastStaticWaves(commands = FAST_STATIC_COMMANDS) {
+  const toStep = ([command, args], catalogIndex) => ({
+    command,
+    args,
+    selector: false,
+    id: ciFastStepId(command, args),
+    catalogIndex,
+  });
+  const steps = commands.map(toStep);
+  const preconditions = [];
+  const readOnly = [];
+  const buildPreconditions = [];
+  const serialRest = [];
+
+  for (const step of steps) {
+    if (STATIC_PRECONDITION_STEP_IDS.has(step.id)) preconditions.push(step);
+    else if (LIGHTWEIGHT_READ_ONLY_STEP_IDS.has(step.id)) readOnly.push(step);
+    else if (TYPECHECK_BUILD_PRECONDITION_STEP_IDS.has(step.id))
+      buildPreconditions.push(step);
+    else serialRest.push(step);
+  }
+
+  const waves = [];
+  for (const step of preconditions) {
+    waves.push({ kind: 'serial', name: step.id, steps: [step] });
+  }
+  if (readOnly.length > 0) {
+    waves.push({
+      kind: 'parallel',
+      name: 'read-only-static-gates',
+      steps: readOnly,
+    });
+  }
+  let emittedBuildPreconditions = false;
+  for (const step of serialRest) {
+    if (
+      step.id === 'scripts/typecheck-aggregate.mjs' &&
+      buildPreconditions.length > 0 &&
+      !emittedBuildPreconditions
+    ) {
+      waves.push({
+        kind: buildPreconditions.length > 1 ? 'parallel' : 'serial',
+        name: 'typecheck-preconditions',
+        steps: buildPreconditions,
+      });
+      emittedBuildPreconditions = true;
+    }
+    waves.push({ kind: 'serial', name: step.id, steps: [step] });
+  }
+  if (buildPreconditions.length > 0 && !emittedBuildPreconditions) {
+    waves.push({
+      kind: buildPreconditions.length > 1 ? 'parallel' : 'serial',
+      name: 'typecheck-preconditions',
+      steps: buildPreconditions,
+    });
+  }
+  return waves;
+}
+
+function resolveInvocation(command, args, { cwd, env, prerequisite }) {
   // #3372: an early ratchet whose script is absent is a broken lane, not a
   // failed check: refuse it as infrastructure (exit 80) before launching.
   if (prerequisite !== undefined && !existsSync(resolve(cwd, prerequisite)))
     throw new CiFastInfrastructureError(
       `ci:fast prerequisite is missing: ${prerequisite}`,
     );
-  let invocation = { command, args };
-  if (command === 'npm') {
-    try {
-      invocation = npmInvocation(args, { env });
-    } catch (cause) {
-      throw new CiFastInfrastructureError(
-        `ci:fast npm launcher could not resolve: ${cause instanceof Error ? cause.message : String(cause)}`,
-        { cause },
-      );
-    }
+  if (command !== 'npm') return { command, args };
+  try {
+    return npmInvocation(args, { env });
+  } catch (cause) {
+    throw new CiFastInfrastructureError(
+      `ci:fast npm launcher could not resolve: ${cause instanceof Error ? cause.message : String(cause)}`,
+      { cause },
+    );
   }
+}
+
+function run(command, args, { cwd, timeout, env, prerequisite }) {
+  const invocation = resolveInvocation(command, args, {
+    cwd,
+    env,
+    prerequisite,
+  });
   const result = spawnSync(invocation.command, invocation.args, {
     cwd,
     ...(env ? { env } : {}),
@@ -425,6 +584,341 @@ function run(command, args, { cwd, timeout, env, prerequisite }) {
     windowsHide: true,
   });
   return classifyCiFastCommandResult(result);
+}
+
+function runAsync(
+  command,
+  args,
+  { cwd, timeout, env, prerequisite, capture = false, signal },
+) {
+  let invocation;
+  try {
+    invocation = resolveInvocation(command, args, { cwd, env, prerequisite });
+  } catch (error) {
+    return Promise.reject(error);
+  }
+  return new Promise((resolvePromise, rejectPromise) => {
+    let stdout = '';
+    let stderr = '';
+    let settled = false;
+    let timedOut = false;
+    let killTimer;
+    let child;
+    const finish = (outcome) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      clearTimeout(killTimer);
+      signal?.removeEventListener('abort', onAbort);
+      try {
+        const status = classifyCiFastCommandResult(outcome);
+        resolvePromise({ status, stdout, stderr });
+      } catch (error) {
+        if (error instanceof CiFastInfrastructureError) {
+          error.stdout = stdout;
+          error.stderr = stderr;
+        }
+        rejectPromise(error);
+      }
+    };
+    const terminate = (isTimeout) => {
+      if (settled || !child) return;
+      if (isTimeout) timedOut = true;
+      try {
+        child.kill('SIGTERM');
+      } catch {
+        // Already exited.
+      }
+      killTimer = setTimeout(() => {
+        try {
+          child.kill('SIGKILL');
+        } catch {
+          // Already exited.
+        }
+      }, 1_000);
+    };
+    const onAbort = () => terminate(true);
+    if (signal?.aborted) {
+      finish({
+        error: Object.assign(new Error('ETIMEDOUT'), { code: 'ETIMEDOUT' }),
+      });
+      return;
+    }
+    signal?.addEventListener('abort', onAbort, { once: true });
+    const timer = setTimeout(() => terminate(true), Math.max(1, timeout));
+    try {
+      child = spawn(invocation.command, invocation.args, {
+        cwd,
+        ...(env ? { env } : {}),
+        stdio: capture ? ['ignore', 'pipe', 'pipe'] : 'inherit',
+        windowsHide: true,
+      });
+    } catch (error) {
+      finish({ error });
+      return;
+    }
+    if (capture) {
+      child.stdout?.on('data', (chunk) => {
+        stdout += chunk;
+      });
+      child.stderr?.on('data', (chunk) => {
+        stderr += chunk;
+      });
+    }
+    child.once('error', (error) => finish({ error }));
+    child.once('close', (status, exitSignal) => {
+      if (timedOut) {
+        finish({
+          error: Object.assign(new Error('ETIMEDOUT'), { code: 'ETIMEDOUT' }),
+        });
+        return;
+      }
+      finish({ status, signal: exitSignal });
+    });
+  });
+}
+
+function scheduleWaveSteps(steps) {
+  return steps
+    .map((step, waveIndex) => ({ step, waveIndex }))
+    .sort((left, right) => {
+      const leftRank = READ_ONLY_SCHEDULING_PRIORITY.get(left.step.id) ?? 1000;
+      const rightRank =
+        READ_ONLY_SCHEDULING_PRIORITY.get(right.step.id) ?? 1000;
+      return leftRank - rightRank || left.waveIndex - right.waveIndex;
+    });
+}
+
+/**
+ * Run the cheap early ratchets, then the exact affected Vitest selection,
+ * then the fixed static invariant waves with bounded read-only parallelism.
+ *
+ * Output for parallel waves is buffered per command and flushed in deterministic
+ * catalog order (passing steps first, failing steps last) so logs never
+ * interleave and `verification-reporter.mjs` always attributes a failing step.
+ *
+ * @param {{
+ *   cwd?: string,
+ *   env?: NodeJS.ProcessEnv,
+ *   now?: () => number,
+ *   concurrency?: number,
+ *   execute?: (
+ *     command: string,
+ *     args: readonly string[],
+ *     options: {
+ *       cwd: string,
+ *       timeout: number,
+ *       env?: NodeJS.ProcessEnv,
+ *       prerequisite?: string,
+ *       capture?: boolean,
+ *       signal?: AbortSignal,
+ *     },
+ *   ) => Promise<number | { status: number, stdout?: string, stderr?: string }> | number | { status: number, stdout?: string, stderr?: string },
+ *   report?: (message: string) => void,
+ *   reportError?: (message: string) => void,
+ * }} [options]
+ */
+export async function runCiFastAsync({
+  cwd = process.cwd(),
+  env = process.env,
+  now = Date.now,
+  concurrency,
+  execute = runAsync,
+  report = (message) => process.stdout.write(message),
+  reportError = (message) => process.stderr.write(message),
+} = {}) {
+  const startedAt = now();
+  const base = fastBase(env);
+  const scope = fastScope(env);
+  const gateConcurrency = resolveGateConcurrency({ env, concurrency });
+
+  const earlySteps = FAST_EARLY_COMMANDS.map(([command, args]) => ({
+    command,
+    args,
+    selector: false,
+    prerequisite: args[0],
+  }));
+  const selectorStep = {
+    command: process.execPath,
+    args: ['scripts/run-changed-verification.mjs', `--base=${base}`],
+    selector: true,
+  };
+  const waves = [
+    ...earlySteps.map((step) => ({
+      kind: 'serial',
+      name: ciFastStepId(step.command, step.args),
+      steps: [step],
+    })),
+    ...(scope === 'all'
+      ? [{ kind: 'serial', name: 'selector', steps: [selectorStep] }]
+      : []),
+    ...planCiFastStaticWaves(FAST_STATIC_COMMANDS),
+  ];
+
+  const normalizeOutcome = (value) =>
+    typeof value === 'number'
+      ? { status: value, stdout: '', stderr: '' }
+      : {
+          status: value.status,
+          stdout: value.stdout ?? '',
+          stderr: value.stderr ?? '',
+        };
+
+  for (const wave of waves) {
+    if (
+      wave.kind === 'serial' ||
+      wave.steps.length === 1 ||
+      gateConcurrency === 1
+    ) {
+      for (const { command, args, selector, prerequisite } of wave.steps) {
+        const iterationStartedAt = now();
+        const timeout =
+          remaining(startedAt, now) - (selector ? FAST_STATIC_RESERVE_MS : 0);
+        if (timeout <= 0) {
+          throw new CiFastInfrastructureError(
+            `${CI_FAST_BUDGET_EXCEEDED_CAUSE} before launching ${ciFastStepId(command, args)}`,
+          );
+        }
+        report(ciFastStepMarker(command, args));
+        const outcome = normalizeOutcome(
+          await execute(command, args, {
+            cwd,
+            timeout,
+            capture: false,
+            ...(prerequisite === undefined ? {} : { prerequisite }),
+            ...(selector
+              ? {
+                  env: {
+                    ...env,
+                    [CHANGED_DEADLINE_ENV]: String(
+                      iterationStartedAt +
+                        Math.floor(timeout * FAST_SELECTOR_DISCOVERY_SHARE),
+                    ),
+                  },
+                }
+              : {}),
+          }),
+        );
+        report(
+          `[ci:fast] ${describeCiFastCommand(command, args)} ${formatCiFastElapsedSeconds(now() - iterationStartedAt)}s\n`,
+        );
+        if (selector && outcome.status === SELECTOR_DEFERRED_EXIT_CODE) {
+          report(SELECTOR_DEFERRED_MESSAGE);
+          continue;
+        }
+        if (outcome.status !== 0) return outcome.status;
+      }
+      continue;
+    }
+
+    const waveRemaining = remaining(startedAt, now);
+    if (waveRemaining <= 0) {
+      const first = wave.steps[0];
+      throw new CiFastInfrastructureError(
+        `${CI_FAST_BUDGET_EXCEEDED_CAUSE} before launching ${ciFastStepId(first.command, first.args)}`,
+      );
+    }
+    const waveStartedAt = now();
+    const limit = Math.min(gateConcurrency, wave.steps.length);
+    const scheduled = scheduleWaveSteps(wave.steps);
+    const results = new Array(wave.steps.length);
+    const abortController = new AbortController();
+
+    await mapWithConcurrency(scheduled, limit, async ({ step, waveIndex }) => {
+      const stepStartedAt = now();
+      const timeout = remaining(startedAt, now);
+      if (timeout <= 0) {
+        abortController.abort();
+        results[waveIndex] = {
+          step,
+          elapsedMs: 0,
+          stdout: '',
+          stderr: '',
+          status: CI_FAST_INFRASTRUCTURE_EXIT_CODE,
+          error: new CiFastInfrastructureError(
+            `${CI_FAST_BUDGET_EXCEEDED_CAUSE} before launching ${ciFastStepId(step.command, step.args)}`,
+          ),
+        };
+        return;
+      }
+      try {
+        const outcome = normalizeOutcome(
+          await execute(step.command, step.args, {
+            cwd,
+            timeout,
+            capture: true,
+            signal: abortController.signal,
+          }),
+        );
+        results[waveIndex] = {
+          step,
+          elapsedMs: now() - stepStartedAt,
+          stdout: outcome.stdout,
+          stderr: outcome.stderr,
+          status: outcome.status,
+          error: null,
+        };
+      } catch (error) {
+        if (
+          error instanceof CiFastInfrastructureError &&
+          error.message.includes('exceeded its')
+        ) {
+          abortController.abort();
+        }
+        results[waveIndex] = {
+          step,
+          elapsedMs: now() - stepStartedAt,
+          stdout:
+            error instanceof CiFastInfrastructureError &&
+            typeof error.stdout === 'string'
+              ? error.stdout
+              : '',
+          stderr:
+            error instanceof CiFastInfrastructureError &&
+            typeof error.stderr === 'string'
+              ? error.stderr
+              : '',
+          status: CI_FAST_INFRASTRUCTURE_EXIT_CODE,
+          error,
+        };
+      }
+    });
+
+    const passed = results.filter(
+      (entry) => !entry.error && entry.status === 0,
+    );
+    const failed = results.filter((entry) => entry.error || entry.status !== 0);
+    // Flush passing steps first, then failing steps, each in canonical catalog
+    // order so verification-reporter.mjs's lastStepBoundary always attributes
+    // a genuine failing step while still surfacing every failure in the wave.
+    for (const entry of [...passed, ...failed]) {
+      report(ciFastStepMarker(entry.step.command, entry.step.args));
+      if (entry.stdout)
+        report(
+          entry.stdout.endsWith('\n') ? entry.stdout : `${entry.stdout}\n`,
+        );
+      if (entry.stderr)
+        reportError(
+          entry.stderr.endsWith('\n') ? entry.stderr : `${entry.stderr}\n`,
+        );
+      report(
+        `[ci:fast] ${describeCiFastCommand(entry.step.command, entry.step.args)} ${formatCiFastElapsedSeconds(entry.elapsedMs)}s\n`,
+      );
+    }
+    report(
+      `[ci:fast] wave ${wave.name} (${wave.steps.length} steps, concurrency ${limit}) ${formatCiFastElapsedSeconds(now() - waveStartedAt)}s\n`,
+    );
+
+    const firstInfraError = failed.find((entry) => entry.error);
+    if (firstInfraError) throw firstInfraError.error;
+    if (failed.length > 0) {
+      const nestedInfra = failed.find(
+        (entry) => entry.status === CI_FAST_INFRASTRUCTURE_EXIT_CODE,
+      );
+      return nestedInfra ? nestedInfra.status : failed[0].status;
+    }
+  }
+  return 0;
 }
 
 /**
@@ -534,10 +1028,41 @@ export function runCiFastCli({
   }
 }
 
+/**
+ * @param {{
+ *   run?: () => Promise<number> | number,
+ *   error?: (message: string) => void,
+ * }} [options]
+ */
+export async function runCiFastCliAsync({
+  run = runCiFastAsync,
+  error = (message) => process.stderr.write(message),
+} = {}) {
+  try {
+    const status = await run();
+    if (status === CI_FAST_INFRASTRUCTURE_EXIT_CODE)
+      error(
+        `\n${CI_FAST_OWNER_INFRASTRUCTURE_PREFIX}${CI_FAST_NESTED_INFRASTRUCTURE_CAUSE}\n`,
+      );
+    return status;
+  } catch (caught) {
+    const message = caught instanceof Error ? caught.message : String(caught);
+    if (
+      caught instanceof CiFastInfrastructureError ||
+      caught instanceof LiveServiceVerificationError
+    ) {
+      error(`\n${CI_FAST_OWNER_INFRASTRUCTURE_PREFIX}${message}\n`);
+      return CI_FAST_INFRASTRUCTURE_EXIT_CODE;
+    }
+    error(`${message}\n`);
+    return 2;
+  }
+}
+
 if (invokedDirectly(import.meta.url))
-  process.exitCode = runCiFastCli({
+  process.exitCode = await runCiFastCliAsync({
     run: () => {
       assertVerificationHost('ci:fast');
-      return runCiFast();
+      return runCiFastAsync();
     },
   });

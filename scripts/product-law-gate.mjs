@@ -10,12 +10,15 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
+import { resolveGateConcurrency } from './lib/gate-concurrency.mjs';
 import { ensureLivenessScale } from './lib/liveness-scale-resolve.mjs';
 import { invokedDirectly } from './lib/module-entry.mjs';
+import { mapWithConcurrency } from './lib/npm-lane-aggregate.mjs';
 import {
   evaluateProductLawManifest,
   formatProductLawReport,
   loadProductLawManifest,
+  PRODUCT_LAW_OBSERVATION_TIMEOUT_MS,
   PRODUCT_LAW_TIMEOUT_EXIT_CODE,
   productLawEffectiveObservationTimeoutMs,
   productLawRuntimeBudgetMs,
@@ -86,8 +89,12 @@ export function structuredLawObservationVerdict(report, selector) {
   };
 }
 
-export async function observeLawTest(
-  { testFile, selector, timeoutMs = PRODUCT_LAW_OBSERVATION_TIMEOUT_MS },
+function escapeRegex(value) {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+async function runVitestObservationReport(
+  { testFile, pattern, timeoutMs = PRODUCT_LAW_OBSERVATION_TIMEOUT_MS },
   {
     rootDir = ROOT,
     spawnProcess = spawn,
@@ -106,7 +113,7 @@ export async function observeLawTest(
         '--outputFile',
         reportFile,
         '--testNamePattern',
-        selector,
+        pattern,
       ],
       { cwd: invocation.root, stdio: 'ignore', windowsHide: true },
     );
@@ -140,49 +147,186 @@ export async function observeLawTest(
     clearTimeout(settleTimer);
     if (result.didNotSettle)
       return {
-        status: 'NOT_VERIFIED',
-        reason: `structured Vitest observation did not settle within ${timeoutMs + killGraceMs + 100}ms after SIGTERM/SIGKILL`,
+        errorVerdict: {
+          status: 'NOT_VERIFIED',
+          reason: `structured Vitest observation did not settle within ${timeoutMs + killGraceMs + 100}ms after SIGTERM/SIGKILL`,
+        },
       };
     if (timedOut)
       return {
-        status: 'INFRASTRUCTURE_ERROR',
-        reason: `structured Vitest observation timed out after ${timeoutMs}ms${escalated ? ' (SIGTERM escalated to SIGKILL)' : ''}`,
+        errorVerdict: {
+          status: 'INFRASTRUCTURE_ERROR',
+          reason: `structured Vitest observation timed out after ${timeoutMs}ms${escalated ? ' (SIGTERM escalated to SIGKILL)' : ''}`,
+        },
       };
     if (result.error || result.exitCode === null)
       return {
-        status: 'NOT_VERIFIED',
-        reason: `structured Vitest observation did not complete${result.error ? `: ${result.error.message}` : ''}`,
+        errorVerdict: {
+          status: 'NOT_VERIFIED',
+          reason: `structured Vitest observation did not complete${result.error ? `: ${result.error.message}` : ''}`,
+        },
       };
     if (!existsSync(reportFile))
       return {
-        status: 'NOT_VERIFIED',
-        reason: 'structured Vitest observation produced no JSON report',
+        errorVerdict: {
+          status: 'NOT_VERIFIED',
+          reason: 'structured Vitest observation produced no JSON report',
+        },
       };
     let report;
     try {
       report = JSON.parse(readFileSync(reportFile, 'utf8'));
     } catch (error) {
       return {
-        status: 'NOT_VERIFIED',
-        reason: `structured Vitest observation report was unreadable: ${error instanceof Error ? error.message : String(error)}`,
+        errorVerdict: {
+          status: 'NOT_VERIFIED',
+          reason: `structured Vitest observation report was unreadable: ${error instanceof Error ? error.message : String(error)}`,
+        },
       };
     }
-    const verdict = structuredLawObservationVerdict(report, selector);
-    if (verdict.status === 'PASS' && result.exitCode !== 0)
-      return {
-        status: 'NOT_VERIFIED',
-        reason: `structured Vitest observation exited ${result.exitCode} despite its selected test passing`,
-      };
-    return verdict;
+    return { report, exitCode: result.exitCode };
   } finally {
     rmSync(temporaryDir, { recursive: true, force: true });
   }
 }
 
+export async function observeLawTest(
+  { testFile, selector, timeoutMs = PRODUCT_LAW_OBSERVATION_TIMEOUT_MS },
+  options = {},
+) {
+  const outcome = await runVitestObservationReport(
+    { testFile, pattern: selector, timeoutMs },
+    options,
+  );
+  if (outcome.errorVerdict) return outcome.errorVerdict;
+  const verdict = structuredLawObservationVerdict(outcome.report, selector);
+  if (verdict.status === 'PASS' && outcome.exitCode !== 0)
+    return {
+      status: 'NOT_VERIFIED',
+      reason: `structured Vitest observation exited ${outcome.exitCode} despite its selected test passing`,
+    };
+  return verdict;
+}
+
+/**
+ * Group law observations that share a `testFile` into one Vitest invocation per
+ * file and run independent files with bounded concurrency. On a nonzero exit,
+ * any selector that individually appeared to pass is re-verified solo so a
+ * file-level failure can never hide behind a sibling result.
+ */
+async function evaluateProductLawManifestBatched(
+  manifest,
+  { rootDir, startedAt, observationTimeoutMs, runtimeBudgetMs, now, env },
+) {
+  const batchesByFile = new Map();
+  for (const law of manifest.laws ?? []) {
+    for (const [phase, entry] of [
+      ['behavior', law.observation],
+      ['fault-injection', law.faultInjection],
+    ]) {
+      const list = batchesByFile.get(entry.testFile) ?? [];
+      list.push({ lawId: law.id, phase, ...entry });
+      batchesByFile.set(entry.testFile, list);
+    }
+  }
+  const batches = [...batchesByFile.entries()];
+  const concurrency = Math.min(
+    resolveGateConcurrency({ env }),
+    Math.max(1, batches.length),
+  );
+  const verdicts = new Map();
+  const keyOf = (obs) => `${obs.lawId}\0${obs.phase}`;
+
+  await mapWithConcurrency(batches, concurrency, async ([testFile, items]) => {
+    const remaining = runtimeBudgetMs - (now() - startedAt);
+    if (remaining <= 0) {
+      for (const item of items) {
+        verdicts.set(keyOf(item), {
+          status: 'NOT_VERIFIED',
+          reason: `product-law verification exceeded ${runtimeBudgetMs}ms`,
+        });
+      }
+      return;
+    }
+    const timeoutMs = Math.min(observationTimeoutMs, remaining);
+    const pattern =
+      items.length === 1
+        ? items[0].selector
+        : items.map((item) => escapeRegex(item.selector)).join('|');
+    const outcome = await runVitestObservationReport(
+      { testFile, pattern, timeoutMs },
+      { rootDir },
+    );
+    if (outcome.errorVerdict) {
+      for (const item of items) verdicts.set(keyOf(item), outcome.errorVerdict);
+      return;
+    }
+    for (const item of items) {
+      const verdict = structuredLawObservationVerdict(
+        outcome.report,
+        item.selector,
+      );
+      if (verdict.status === 'PASS' && outcome.exitCode !== 0) {
+        if (items.length === 1) {
+          verdicts.set(keyOf(item), {
+            status: 'NOT_VERIFIED',
+            reason: `structured Vitest observation exited ${outcome.exitCode} despite its selected test passing`,
+          });
+        } else {
+          const soloRemaining = runtimeBudgetMs - (now() - startedAt);
+          verdicts.set(
+            keyOf(item),
+            soloRemaining <= 0
+              ? {
+                  status: 'NOT_VERIFIED',
+                  reason: `product-law verification exceeded ${runtimeBudgetMs}ms`,
+                }
+              : await observeLawTest(
+                  {
+                    ...item,
+                    timeoutMs: Math.min(observationTimeoutMs, soloRemaining),
+                  },
+                  { rootDir },
+                ),
+          );
+        }
+      } else {
+        verdicts.set(keyOf(item), verdict);
+      }
+    }
+  });
+
+  return evaluateProductLawManifest(manifest, {
+    observeLawTest: async (observation) =>
+      verdicts.get(keyOf(observation)) ?? {
+        status: 'NOT_VERIFIED',
+        reason: 'missing batched product-law observation result',
+      },
+  });
+}
+
+/**
+ * @param {{
+ *   rootDir?: string,
+ *   write?: boolean,
+ *   observe?: (observation: {
+ *     lawId: string,
+ *     phase: 'behavior' | 'fault-injection',
+ *     kind: 'vitest-file',
+ *     testFile: string,
+ *     selector: string,
+ *     timeoutMs: number,
+ *   }) => Promise<{ status: string, reason?: string }>,
+ *   readFile?: typeof readFileSync,
+ *   writeFile?: typeof writeFileSync,
+ *   now?: () => number,
+ *   env?: NodeJS.ProcessEnv,
+ * }} [options]
+ */
 export async function runProductLawGate({
   rootDir = ROOT,
   write = false,
-  observe = (observation) => observeLawTest(observation, { rootDir }),
+  observe,
   readFile = readFileSync,
   writeFile = writeFileSync,
   now = Date.now,
@@ -206,20 +350,30 @@ export async function runProductLawGate({
   const startedAt = now();
   const observationTimeoutMs = productLawEffectiveObservationTimeoutMs(env);
   const runtimeBudgetMs = productLawRuntimeBudgetMs(env);
-  const report = await evaluateProductLawManifest(manifest, {
-    observeLawTest: (observation) => {
-      const remaining = runtimeBudgetMs - (now() - startedAt);
-      if (remaining <= 0)
-        return Promise.resolve({
-          status: 'NOT_VERIFIED',
-          reason: `product-law verification exceeded ${runtimeBudgetMs}ms`,
+  const report =
+    typeof observe === 'function'
+      ? await evaluateProductLawManifest(manifest, {
+          observeLawTest: (observation) => {
+            const remaining = runtimeBudgetMs - (now() - startedAt);
+            if (remaining <= 0)
+              return Promise.resolve({
+                status: 'NOT_VERIFIED',
+                reason: `product-law verification exceeded ${runtimeBudgetMs}ms`,
+              });
+            return observe({
+              ...observation,
+              timeoutMs: Math.min(observationTimeoutMs, remaining),
+            });
+          },
+        })
+      : await evaluateProductLawManifestBatched(manifest, {
+          rootDir,
+          startedAt,
+          observationTimeoutMs,
+          runtimeBudgetMs,
+          now,
+          env,
         });
-      return observe({
-        ...observation,
-        timeoutMs: Math.min(observationTimeoutMs, remaining),
-      });
-    },
-  });
   if (report.status !== 'PASS')
     errors.push(`product-law observations are ${report.status}`);
   return { errors, report, projection };

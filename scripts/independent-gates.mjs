@@ -1,8 +1,10 @@
+import { resolveGateConcurrency } from './lib/gate-concurrency.mjs';
 import { invokedDirectly } from './lib/module-entry.mjs';
 import { runLanesWithExitCode } from './lib/npm-lane-aggregate.mjs';
 
-// These checks share no prerequisites within a group. Keep their original
-// order and resource use, but report every failure in one invocation.
+// These checks share no prerequisites within a group. Run them with bounded
+// parallelism while preserving catalog-order reporting, full failure output,
+// and the first failing exit code in catalog order.
 export const INDEPENDENT_GATES = {
   'verification:policy:gate': [
     'verification:policy:check',
@@ -58,10 +60,15 @@ export function runIndependentGates(group, options = {}) {
   if (!Object.hasOwn(INDEPENDENT_GATES, group)) {
     throw new Error(`Unknown gate group: ${group}`);
   }
+  const concurrency = resolveGateConcurrency({
+    env: options.env,
+    concurrency: options.concurrency,
+    cpuCount: options.cpuCount,
+  });
   return runLanesWithExitCode({
     ...options,
     label: group,
-    concurrency: 1,
+    concurrency,
     lanes: INDEPENDENT_GATES[group].map((script) => ({ id: script, script })),
   });
 }

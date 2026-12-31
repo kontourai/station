@@ -15,6 +15,7 @@ import { trackTempDirs } from '../../src-server/__test-utils__/temp-dirs.js';
 import { checkChangesets } from '../check-changesets.mjs';
 import {
   CI_FAST_STEP_MARKER_PATTERN,
+  ciFastStepId,
   ciFastStepMarker,
 } from '../lib/ci-fast-step-marker.mjs';
 import { npmInvocation } from '../lib/npm-cli.mjs';
@@ -40,8 +41,11 @@ import {
   fastBase,
   fastScope,
   formatCiFastElapsedSeconds,
+  planCiFastStaticWaves,
   runCiFast,
+  runCiFastAsync,
   runCiFastCli,
+  runCiFastCliAsync,
   SELECTOR_DEFERRED_EXIT_CODE,
   SELECTOR_DEFERRED_MESSAGE,
   STATE_PRIMITIVES_FAST_COMMAND,
@@ -999,4 +1003,227 @@ describe('Changesets workspace validation through ci:fast', () => {
       }
     },
   );
+});
+
+describe('parallel static waves in runCiFastAsync', () => {
+  it('partitions every FAST_STATIC_COMMANDS member once, isolates heavy checks, and defaults unknown commands to serial', () => {
+    const waves = planCiFastStaticWaves(FAST_STATIC_COMMANDS);
+    const flatIds = waves.flatMap((wave) =>
+      wave.steps.map((step) => ciFastStepId(step.command, step.args)),
+    );
+    const expectedIds = FAST_STATIC_COMMANDS.map(([command, args]) =>
+      ciFastStepId(command, args),
+    );
+    expect(flatIds).toHaveLength(expectedIds.length);
+    expect(new Set(flatIds)).toEqual(new Set(expectedIds));
+
+    // Preconditions run serially before the parallel read-only wave.
+    expect(waves[0]).toMatchObject({
+      kind: 'serial',
+      name: 'scripts/node-runtime-contract.mjs',
+    });
+    expect(waves[1]).toMatchObject({
+      kind: 'serial',
+      name: 'dependencies:verify',
+    });
+    expect(waves[2]).toMatchObject({
+      kind: 'parallel',
+      name: 'read-only-static-gates',
+    });
+
+    // Heavy memory/CPU stages never share a parallel wave (#5884, #7124).
+    for (const heavy of [
+      'scripts/code-health-gate.mjs',
+      'verification:policy:gate',
+      'veritas:readiness',
+      'scripts/typecheck-aggregate.mjs',
+    ]) {
+      const ownerWave = waves.find((wave) =>
+        wave.steps.some((step) => step.id === heavy),
+      );
+      expect(ownerWave?.kind, heavy).toBe('serial');
+      expect(ownerWave?.steps, heavy).toHaveLength(1);
+    }
+
+    // Build preconditions run immediately before typecheck-aggregate.mjs.
+    const buildIndex = waves.findIndex(
+      (wave) => wave.name === 'typecheck-preconditions',
+    );
+    const typecheckIndex = waves.findIndex(
+      (wave) => wave.name === 'scripts/typecheck-aggregate.mjs',
+    );
+    expect(buildIndex).toBeGreaterThan(2);
+    expect(typecheckIndex).toBe(buildIndex + 1);
+
+    // Any unrecognized future command fails safe into its own serial wave.
+    const withUnknown = planCiFastStaticWaves([
+      ...FAST_STATIC_COMMANDS,
+      ['npm', ['run', 'future:stateful:gate']],
+    ]);
+    const unknownWave = withUnknown.find((wave) =>
+      wave.steps.some((step) => step.id === 'future:stateful:gate'),
+    );
+    expect(unknownWave).toMatchObject({ kind: 'serial' });
+    expect(unknownWave?.steps).toHaveLength(1);
+  });
+
+  it('bounds parallelism, flushes passing steps before failing steps in catalog order, and preserves the first failing exit code', async () => {
+    let active = 0;
+    let peak = 0;
+    const reports: string[] = [];
+    const executedIds: string[] = [];
+    const deferred: Array<() => void> = [];
+
+    const run = runCiFastAsync({
+      env: {
+        STATION_CI_FAST_BASE: 'base-sha',
+        [FAST_SCOPE_ENV]: FAST_SCOPE_STATICS,
+        STATION_GATE_CONCURRENCY: '3',
+      },
+      now: () => 1_000,
+      execute(command, args, { capture }) {
+        const id = ciFastStepId(command, args);
+        executedIds.push(id);
+        if (!capture) return 0;
+        active += 1;
+        peak = Math.max(peak, active);
+        return new Promise((resolvePromise) => {
+          const finish = () => {
+            active -= 1;
+            if (id === 'lockfile-sync:gate') {
+              resolvePromise({
+                status: 7,
+                stdout: 'lockfile failure detail\n',
+                stderr: '',
+              });
+            } else if (id === 'gate:test-import-existence') {
+              resolvePromise({
+                status: 1,
+                stdout: 'test-import failure detail\n',
+                stderr: '',
+              });
+            } else {
+              resolvePromise({ status: 0, stdout: '', stderr: '' });
+            }
+          };
+          if (id === 'lockfile-sync:gate') {
+            // Settle later than the other failing step to prove catalog-order exit selection.
+            deferred.push(finish);
+          } else {
+            queueMicrotask(finish);
+          }
+        });
+      },
+      report: (message) => {
+        reports.push(message);
+      },
+      reportError: () => {},
+    });
+
+    await vi.waitFor(() => expect(deferred).toHaveLength(1));
+    deferred[0]();
+    const status = await run;
+
+    expect(status).toBe(7);
+    expect(peak).toBe(3);
+    // Heavy waves never launched after the read-only wave failed.
+    expect(executedIds).not.toContain('scripts/code-health-gate.mjs');
+    expect(executedIds).not.toContain('scripts/typecheck-aggregate.mjs');
+    const stepMarkers = reports
+      .map((line) => CI_FAST_STEP_MARKER_PATTERN.exec(line.trimEnd())?.[1])
+      .filter((id): id is string => Boolean(id));
+    // Both failing steps appear at the end in catalog order so the verification
+    // reporter always attributes a genuine failing step.
+    expect(stepMarkers.slice(-2)).toEqual([
+      'lockfile-sync:gate',
+      'gate:test-import-existence',
+    ]);
+    const summary = summarizeVerificationOutput({
+      stdout: reports.join(''),
+      stderr: '',
+      terminal: { status: 'failed', exitCode: status },
+      counts: { executed: 0, failed: 0, passed: 0 },
+      cleanup: { status: 'not_required', survivingOwnedChildren: 0 },
+      maxBytes: 4096,
+    });
+    expect(['lockfile-sync:gate', 'gate:test-import-existence']).toContain(
+      summary.failingStep,
+    );
+  });
+
+  it('refuses invalid STATION_GATE_CONCURRENCY with policy exit 2 via runCiFastCliAsync', async () => {
+    const errors: string[] = [];
+    const status = await runCiFastCliAsync({
+      run: () =>
+        runCiFastAsync({
+          env: {
+            STATION_CI_FAST_BASE: 'base-sha',
+            [FAST_SCOPE_ENV]: FAST_SCOPE_STATICS,
+            STATION_GATE_CONCURRENCY: '0',
+          },
+          execute: () => 0,
+        }),
+      error: (message) => {
+        errors.push(message);
+      },
+    });
+    expect(status).toBe(2);
+    expect(errors.join('')).toContain('STATION_GATE_CONCURRENCY');
+  });
+
+  it('fails closed on a real failing gate executed through runCiFastAsync', async () => {
+    const root = makeTempDir('station-ci-fast-async-fail-');
+    mkdirSync(join(root, 'scripts'));
+    writeFileSync(
+      join(root, 'scripts', 'state-primitives-ratchet.mjs'),
+      'process.exit(0);\n',
+    );
+    writeFileSync(
+      join(root, 'scripts', 'node-runtime-contract.mjs'),
+      'process.exit(0);\n',
+    );
+    writeFileSync(
+      join(root, 'scripts', 'check-changesets.mjs'),
+      'console.error("deliberate failing gate"); process.exit(17);\n',
+    );
+    writeFileSync(
+      join(root, 'package.json'),
+      JSON.stringify({ type: 'module' }),
+    );
+    const reports: string[] = [];
+    const stderr: string[] = [];
+    const status = await runCiFastAsync({
+      cwd: root,
+      env: {
+        STATION_CI_FAST_BASE: 'base-sha',
+        [FAST_SCOPE_ENV]: FAST_SCOPE_STATICS,
+        STATION_GATE_CONCURRENCY: '2',
+      },
+      execute(command, args, options) {
+        const id = ciFastStepId(command, args);
+        if (id !== 'scripts/check-changesets.mjs') return 0;
+        const result = spawnSync(command, [...args], {
+          cwd: options.cwd,
+          encoding: 'utf8',
+          windowsHide: true,
+        });
+        return {
+          status: result.status ?? 1,
+          stdout: result.stdout ?? '',
+          stderr: result.stderr ?? '',
+        };
+      },
+      report: (message) => {
+        reports.push(message);
+      },
+      reportError: (message) => {
+        stderr.push(message);
+      },
+    });
+    expect(status).toBe(17);
+    expect(stderr.join('')).toContain('deliberate failing gate');
+    expect(reports.join('')).toContain(
+      '[ci:fast] step scripts/check-changesets.mjs',
+    );
+  });
 });

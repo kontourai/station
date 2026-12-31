@@ -26,7 +26,7 @@ function mockChild(): MockChild {
 
 describe('independent verification gates', () => {
   test.each(Object.entries(INDEPENDENT_GATES))(
-    '%s reports the first and last failures after every gate runs once in order',
+    '%s runs with bounded parallelism and reports the first and last failures in catalog order',
     async (group, members) => {
       const started: string[] = [];
       const summary: string[] = [];
@@ -45,13 +45,16 @@ describe('independent verification gates', () => {
         return child;
       };
       const exitCode = await runIndependentGates(group, {
+        env: {},
+        cpuCount: 4,
         spawnFn,
         log: () => {},
         logError: (line: string) => summary.push(line),
       });
       expect(started).toEqual(members);
       expect(new Set(started).size).toBe(members.length);
-      expect(peak).toBe(1);
+      expect(peak).toBeGreaterThanOrEqual(1);
+      expect(peak).toBeLessThanOrEqual(4);
       expect(exitCode).toBe(1);
       expect(summary).toEqual([
         `FAIL: ${group} -- 2 lane(s) failed: ${failed.join(', ')}`,
@@ -59,26 +62,70 @@ describe('independent verification gates', () => {
     },
   );
 
-  test.each([2, 80])(
-    'keeps product-law exit %i even when a later check fails',
-    async (code) => {
-      const group = 'verification:policy:gate';
-      const started: string[] = [];
-      const status = await runIndependentGates(group, {
-        spawnFn(_bin: string, args: string[]) {
-          const script = args[2]!;
-          started.push(script);
+  test('respects STATION_GATE_CONCURRENCY and refuses invalid values fail-closed', async () => {
+    const group = 'gate:platform';
+    for (const [configured, expectedMax] of [
+      ['1', 1],
+      ['2', 2],
+    ] as const) {
+      let active = 0;
+      let peak = 0;
+      const exitCode = await runIndependentGates(group, {
+        env: { STATION_GATE_CONCURRENCY: configured },
+        cpuCount: 4,
+        spawnFn() {
+          peak = Math.max(peak, ++active);
           const child = mockChild();
-          const exit =
-            script === 'product-law:gate'
-              ? code
-              : Number(script === 'test:fixtures:guard');
-          queueMicrotask(() => child.emit('close', exit));
+          queueMicrotask(() => {
+            active--;
+            child.emit('close', 0);
+          });
           return child;
         },
         log: () => {},
         logError: () => {},
       });
+      expect(exitCode).toBe(0);
+      expect(peak).toBe(expectedMax);
+    }
+    for (const invalid of ['0', '-1', 'abc', '999']) {
+      expect(() =>
+        runIndependentGates(group, {
+          env: { STATION_GATE_CONCURRENCY: invalid },
+        }),
+      ).toThrow('STATION_GATE_CONCURRENCY');
+    }
+  });
+
+  test.each([2, 80])(
+    'keeps product-law exit %i even when a later check fails and settles first',
+    async (code) => {
+      const group = 'verification:policy:gate';
+      const started: string[] = [];
+      const pending: Array<() => void> = [];
+      const run = runIndependentGates(group, {
+        env: { STATION_GATE_CONCURRENCY: '4' },
+        spawnFn(_bin: string, args: string[]) {
+          const script = args[2]!;
+          started.push(script);
+          const child = mockChild();
+          if (script === 'product-law:gate') {
+            // Settle after every other lane finishes to prove catalog-order exit selection.
+            pending.push(() => child.emit('close', code));
+          } else {
+            const exit = Number(script === 'test:fixtures:guard');
+            queueMicrotask(() => child.emit('close', exit));
+          }
+          return child;
+        },
+        log: () => {},
+        logError: () => {},
+      });
+      await vi.waitFor(() =>
+        expect(started).toHaveLength(INDEPENDENT_GATES[group].length),
+      );
+      for (const settle of pending) settle();
+      const status = await run;
       expect(started).toEqual(INDEPENDENT_GATES[group]);
       expect(status).toBe(code);
     },
