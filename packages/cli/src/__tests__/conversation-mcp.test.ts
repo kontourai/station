@@ -7,6 +7,7 @@ import { UNIFIED_SEARCH_V1 } from '@kontourai/station-contracts/unified-search';
 import { setClientCredentialResolver } from '@kontourai/station-sdk/client';
 import { Client, InMemoryTransport } from '@modelcontextprotocol/client';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { z } from 'zod';
 import { runCoreCommand } from '../commands/core.js';
 import { pairSavedStation } from '../commands/environment.js';
 import { runStationsCommand } from '../commands/profile-command.js';
@@ -272,8 +273,12 @@ test('list, search, read and lineage advertise the same chat summary', async () 
   await connect();
   const { tools } = await client.listTools();
   const fields = (name: string) =>
-    tools.find((tool) => tool.name === name)?.outputSchema?.properties;
-  const chat = fields('read_chat')?.chat;
+    z
+      .record(z.string(), z.unknown())
+      .parse(
+        tools.find((tool) => tool.name === name)?.outputSchema?.properties,
+      );
+  const chat = fields('read_chat').chat;
   expect(chat).toMatchObject({
     properties: {
       chatId: { type: 'string' },
@@ -282,8 +287,8 @@ test('list, search, read and lineage advertise the same chat summary', async () 
       delegated: { type: 'boolean' },
     },
   });
-  expect(fields('list_chats')?.chats).toMatchObject({ items: chat });
-  expect(fields('search_chats')?.matches).toMatchObject({ items: chat });
+  expect(fields('list_chats').chats).toMatchObject({ items: chat });
+  expect(fields('search_chats').matches).toMatchObject({ items: chat });
   expect(fields('get_chat_lineage')).toMatchObject({
     chat,
     nodes: { items: chat },
