@@ -21,13 +21,22 @@ export async function mockRuntimeConversation(
     canContinue: boolean;
     durability?: ProviderDurabilityProfile;
     turns: () => LongSessionEvent[][];
+    /** Override the paired prompt/reply count for a still-open turn. */
+    messageCount?: number;
     onWindow?: (url: string) => void;
+    /** Multi-screen captures share a page and must release just their own routes. */
+    cleanups?: (() => Promise<void>)[];
   },
 ): Promise<void> {
+  const register = async (...args: Parameters<Page['route']>) => {
+    const registration = await page.route(...args);
+    input.cleanups?.push(() => registration.dispose());
+  };
   const id = encodeURIComponent(input.id);
-  await page.route(`**/api/conversations/${id}/open`, async (route) => {
+  await register(`**/api/conversations/${id}/open`, async (route) => {
     if (route.request().method() !== 'GET')
       return rejectUnexpectedFixtureRequest(route);
+    const messageCount = input.messageCount ?? input.turns().length * 2;
     const data: ConversationOpenResolution = {
       status: 'resolved',
       currentSessionId: input.id,
@@ -51,14 +60,14 @@ export async function mockRuntimeConversation(
         model: input.model,
         createdAt: '2026-07-19T10:00:00Z',
         updatedAt: '2026-07-19T10:05:00Z',
-        messageCount: input.turns().length * 2,
+        messageCount,
         mutable: false,
         answerability: { answerable: true },
       },
       transcript: {
         available: true,
         owner: 'runtime',
-        messageCount: input.turns().length * 2,
+        messageCount,
       },
       canContinue: input.canContinue,
       answerability: { answerable: true },
@@ -71,7 +80,7 @@ export async function mockRuntimeConversation(
     });
   });
   // This transcript fixture has no queued turns or producer assessment.
-  await page.route(
+  await register(
     `**/api/orchestration/conversations/${id}/inbox`,
     async (route) => {
       if (route.request().method() !== 'GET')
@@ -83,7 +92,7 @@ export async function mockRuntimeConversation(
       });
     },
   );
-  await page.route(
+  await register(
     `**/api/orchestration/sessions/${id}/turns/*/basis`,
     async (route) => {
       if (route.request().method() !== 'GET')
@@ -98,7 +107,7 @@ export async function mockRuntimeConversation(
       });
     },
   );
-  await page.route(
+  await register(
     `**/api/orchestration/conversations/${id}/event-window**`,
     createLongSessionEventWindowHandler({
       threadId: input.id,
@@ -119,7 +128,7 @@ export async function mockRuntimeConversation(
     provider: input.provider,
     availableTurns: input.turns,
   });
-  await page.route(
+  await register(
     `**/api/orchestration/sessions/${id}/event-window**`,
     (route) => {
       const query = new URL(route.request().url()).searchParams;
@@ -131,7 +140,7 @@ export async function mockRuntimeConversation(
         : route.fallback();
     },
   );
-  await page.route(
+  await register(
     new RegExp(`/api/orchestration/sessions/${id}/checkpoints(?:\\?.*)?$`),
     (route) =>
       route.fulfill({

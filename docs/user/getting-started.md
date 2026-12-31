@@ -2641,6 +2641,17 @@ about it; the chat's Details say **No project**. The label provides folder conte
 unchanged. A reopened delegated chat can show **CLI (reported)**
 when Station's accepted start receipt records a CLI caller.
 
+While you work in a Project chat, a notice above the message box can tell
+you that another chat or Task is working in the same folder. Choose the
+Agent's name to open that chat or Task. Choose **2 more**, for example,
+to see the other entries. **Somebody else** means Station has kept the
+details private. It can stand for several chats or Tasks.
+
+You can keep typing and send your message. If both Agents might change the
+same files, check the other work first. The notice clears when Station
+refreshes the list and there’s no other work to show. Even without a
+notice, another program could still be changing files.
+
 When a Project gives each chat a separate copy (a Git worktree), Station keeps
 that worktree and its branch until you discard them. Open the chat's details and choose
 **Discard** on the **Worktree** row. Station first says which files and commits

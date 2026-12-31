@@ -2934,6 +2934,7 @@ export function createOrchestrationRoutes(
      * intact one.
      */
     listThreadCheckpoints?: (threadId: string) => Promise<unknown[]>;
+    mayReadWriterTask?: (request: Request, taskId: string) => boolean;
     workspaceCollisionWarnings?: OrchestrationService['readWorkspaceFileCollisionWarnings'];
     turnPatchComments?: {
       store: TurnPatchComments;
@@ -3539,10 +3540,27 @@ export function createOrchestrationRoutes(
         ...(limitText === undefined ? {} : { newestLimit: Number(limitText) }),
       });
       const mayRename = mayReachRenameRoute(c);
+      // Folder membership is a fact about this host. Even an anonymous
+      // notice can reveal work outside a tenant or a forwarded request.
+      const writers =
+        limitText === undefined &&
+        authority.mode === 'personal' &&
+        deps.heldToProjects &&
+        !heldReaders.has(c.req.raw) &&
+        deps.mayReadWriterTask &&
+        deps.isRequestPrincipalCurrent?.(c.req.raw) === true &&
+        personCredentialRequest(c.req.raw, deps.resolveInboundDeviceKind?.(c))
+          ? orchestrationService.workspaceWritersForChats(
+              data,
+              authority,
+              (taskId) => deps.mayReadWriterTask?.(c.req.raw, taskId) === true,
+            )
+          : undefined;
       return c.json({
         success: true,
         data: data.map((session) => ({
           ...sessionFor(c, session),
+          workspaceWriters: writers?.get(session.threadId),
           canRename:
             mayRename &&
             orchestrationService.canUserRenameSession(

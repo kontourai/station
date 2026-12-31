@@ -11545,6 +11545,7 @@ export function configureRuntimeRoutes(
           threadId,
         ),
       automationChatHold,
+      mayReadWriterTask: canonicalTaskSourceMayRead,
       workspaceCollisionWarnings: async (threadId, authority) => {
         requireParallelWorktreePreview();
         const warnings =
