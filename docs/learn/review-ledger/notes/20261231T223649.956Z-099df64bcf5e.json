@@ -1,0 +1,7 @@
+{
+  "revision": "87d0816b07f43edbdd49f3e32de61c09f21a0d66",
+
+  "notes": [
+    {"path":"docs/guides/repository-layout.md","note":"Re-checked line 62 citation of AGENTS.md for starting with AGENTS.md and reading routed scope instructions; the routed-scopes table in AGENTS.md is unchanged. Limits: source inspection of citing paragraph.","inputs":["docs/guides/repository-layout.md","AGENTS.md"]}
+  ]
+}
