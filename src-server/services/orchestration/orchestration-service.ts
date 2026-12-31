@@ -11240,6 +11240,7 @@ export class OrchestrationService {
   async listConversationHistoryPage(
     authority: SessionReadAuthority,
     options: {
+      includeExecutionFlags?: boolean;
       limit: number;
       cursor?: string;
       agentSlug?: string;

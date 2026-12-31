@@ -1,0 +1,37 @@
+{
+  "revision": "90392b6747659c646391d5f217cf2e0fcb16e076",
+
+  "notes": [
+    {"path":"docs/architecture/abstraction-review.md","note":"Checked shortcut guide dependency. Searching loaded branch metadata reuses the existing SDK chat inventory and Global find owner.","inputs":["docs/architecture/abstraction-review.md","docs/guides/keyboard-shortcuts.md"]},
+
+    {"path":"docs/architecture/modules/workspace-surfaces.md","note":"Global find still uses the authorized exact-message inspector and a separate inventory for chat matches. Paging that inventory adds no search index or connected message read.","inputs":["docs/architecture/modules/workspace-surfaces.md","src-ui/src/components/search/GlobalFind.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Reviewed the search and second-Station chooser. Paging preserves conversation IDs, Station-scoped authority confirmation, draft protection and existing open routing.","inputs":["docs/design/chat-composer.md","src-ui/src/__tests__/station-history-chooser.browser.test.tsx","src-ui/src/components/chat/StationHistoryChooser.tsx","src-ui/src/components/search/GlobalFind.tsx"]},
+
+    {"path":"docs/glossary.md","note":"The contracts now spell out how a Chat can span Sessions. This agrees with existing Conversation and Session definitions.","inputs":["docs/glossary.md","docs/reference/contracts.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"The paired server retains the same dedicated device setup and preview. Checked new SDK paging options and fields against integration guidance.","inputs":["docs/guides/integrating-station.md","docs/reference/contracts.md","docs/reference/sdk.md"]},
+
+    {"path":"docs/guides/keyboard-shortcuts.md","note":"Checked Global find branch and Agent matching and the Load more chats control against the paged SDK read. The shortcut and Project scope stay the same.","inputs":["docs/guides/keyboard-shortcuts.md","src-ui/src/components/search/GlobalFind.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Reviewed query key scoping and the picker footer. It uses the existing SDK PackageDialog footer and shell Button. No changes to viewport or sheet rules.","inputs":["docs/guides/responsive-ui.md","packages/sdk/src/queryFactories.ts"]},
+
+    {"path":"docs/guides/theming.md","note":"The query factory adds inventory source to its key only. The picker uses existing dialog and button styling, with no new tokens or theme inputs.","inputs":["docs/guides/theming.md","packages/sdk/src/queryFactories.ts"]},
+
+    {"path":"docs/patterns/backend.md","note":"Checked query key change and server paging contract. Device authority remains server-enforced, and runtime and file history come from existing readers.","inputs":["docs/patterns/backend.md","packages/sdk/src/queryFactories.ts"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Checked cache separation by source and connection read target, normal answerability mapping and shared SDK cancellation. These remain in the SDK query owner.","inputs":["docs/patterns/frontend.md","packages/sdk/src/queryFactories.ts"]},
+
+    {"path":"docs/reference/cli.md","note":"Reviewed shared SDK inventory paging, current activity selection, steering evidence and rename authorization. The paired access and preview instructions remain accurate.","inputs":["docs/reference/cli.md","packages/cli/src/__tests__/conversation-mcp.test.ts","packages/cli/src/commands/chat-discovery-inventory.ts","packages/cli/src/commands/chat-inspection-activity.ts","packages/cli/src/commands/chat-inspection-views.ts","packages/cli/src/commands/chat-settings.ts","src-ui/src/views/station/ConversationMcpSetup.tsx"]},
+
+    {"path":"docs/reference/contracts.md","note":"Checked inventory row ID, conversation, Session and turn provenance against the public API and MCP translations. The wording preserves separate fork and handoff semantics.","inputs":["docs/reference/contracts.md"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked listChatInventory, runtime and history hooks, query identity, partial coverage and picker footer against SDK sources. Older hosts still support the default inventory.","inputs":["docs/reference/sdk.md","packages/sdk/src/client/conversations.ts","packages/sdk/src/components/AutoSelectModal.tsx","packages/sdk/src/query-domains/chatRuntimeConversations.ts","packages/sdk/src/queryFactories.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Devices still defaults to read-only access and discloses delegation and charge risks on control. The preview and access revocation are unchanged.","inputs":["docs/user/settings.md","src-ui/src/views/station/ConversationMcpSetup.tsx"]},
+
+    {"path":"packages/contracts/AGENTS.md","note":"The reference clarification about identity uses the existing orchestration contract and adds no export path or dependency direction.","inputs":["packages/contracts/AGENTS.md","docs/reference/contracts.md"]},
+
+    {"path":"packages/sdk/AGENTS.md","note":"Confirmed SDK reference covers the shared read client and hook. Package exports and public import guidance are unchanged.","inputs":["packages/sdk/AGENTS.md","docs/reference/sdk.md"]}
+  ]
+}

@@ -1,3 +1,5 @@
+import { PAIRING_SCOPE_ORCHESTRATION_OPERATE } from '@kontourai/station-contracts/environment-security';
+import { getAuthorityObservation } from '@kontourai/station-sdk/authority-observation';
 import { setClientCredentialResolver } from '@kontourai/station-sdk/client';
 import {
   cliRequestScope,
@@ -126,4 +128,29 @@ export async function conversationEnabled(base: string, signal: AbortSignal) {
     Array.isArray(previews) &&
     previews.some((p) => p.id === 'conversation-mcp' && p.enabled === true)
   );
+}
+
+/** The launch option caps access. Only a current device observation can enable writes. */
+export async function conversationAccess(
+  target: ConversationTarget,
+  signal: AbortSignal,
+): Promise<ConversationTarget['access']> {
+  if (target.access === 'read-only') return 'read-only';
+  try {
+    const { grant } = await getAuthorityObservation(target.base, {
+      signal: AbortSignal.any([signal, AbortSignal.timeout(5000)]),
+      redirect: 'error',
+      maxResponseBytes: 64 * 1024,
+      requestScope: cliRequestScope(target.base),
+    });
+    if (
+      grant.kind === 'device' &&
+      grant.grantedScopes.includes(PAIRING_SCOPE_ORCHESTRATION_OPERATE)
+    )
+      return 'control';
+  } catch {
+    signal.throwIfAborted();
+    // Older hosts may still serve authorized history without an observation.
+  }
+  return 'read-only';
 }

@@ -694,6 +694,13 @@ describe('conversation database retention', () => {
       const second = service(reopened);
       try {
         expect(await rows(second)).toEqual(before);
+        const history = await second.listConversationHistoryPage(authority, {
+          includeExecutionFlags: true,
+          limit: 10,
+        });
+        expect(history.items).toContainEqual(
+          expect.objectContaining({ id: 'finished', archived: true }),
+        );
       } finally {
         await second.shutdown();
         reopened.close();
