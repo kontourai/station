@@ -573,7 +573,6 @@ export const PRODUCT_E2E_EXECUTION_PROFILE = {
     'tests/model-visibility.spec.ts',
     'tests/pull-request-review.spec.ts',
     'tests/conversation-pull-request-links.spec.ts',
-    'tests/work-follow-up.spec.ts',
     'tests/image-preview-inspection.spec.ts',
     'tests/pdf-canvas-preview.spec.ts',
     'tests/diagnostics-bundle.spec.ts',
@@ -649,6 +648,8 @@ export const PRODUCT_E2E_EXECUTION_PROFILE = {
     'tests/connections-computers-ssh.spec.ts',
   ],
   sharedInstanceExclusive: [
+    // The private review installs a pane and changes two Station previews.
+    'tests/work-follow-up.spec.ts',
     // Starts two real chats, and measures pages that other specs' data would move.
     'tests/appearing-messages.spec.ts',
     // #5869: retains the held automation chat captures.
@@ -2540,7 +2541,7 @@ export const e2eManifest = [
     tierTarget: 'full',
     primary: true,
     rationale:
-      'Production follow-ups with HTTP fixtures covers reminder persistence, desktop and phone navigation, and explicit Task creation from a GitHub board. The host captures chat and room targets. No live tracker writes.',
+      'HTTP fixtures cover reminders, Task creation and navigation. The private review installs a separate pane on the managed Station, saves a personal Layout and checks fallback after removal. No live tracker writes.',
     exceptions: [],
   },
   {
