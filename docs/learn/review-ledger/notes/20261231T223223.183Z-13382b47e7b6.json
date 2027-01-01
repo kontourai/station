@@ -1,0 +1,7 @@
+{
+  "revision": "2ce6b21a67602e54a8fa2037604db5a348352a33",
+
+  "notes": [
+    {"path":".agents/skills/troubleshoot-report-intake/SKILL.md","note":"Registered plumb:ci-incident in scripts/label-manifest.mjs EXPECTED_LABEL_NAMES; troubleshoot intake doc remains accurate.","inputs":["scripts/label-manifest.mjs"]}
+  ]
+}

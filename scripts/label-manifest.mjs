@@ -43,6 +43,7 @@ export const EXPECTED_LABEL_NAMES = Object.freeze([
   NEEDS_MAINTAINER,
   NEEDS_REPORTER,
   'needs-regrounding',
+  'plumb:ci-incident',
   'question',
   'reported:troubleshoot',
   'rust',
