@@ -107,13 +107,20 @@ describe('text-quote selectors', () => {
     ).toEqual({ start: 19, end: 36 });
   });
 
-  test('context never splits a surrogate pair', () => {
-    const emoji = `${'😀'.repeat(20)}target${'😀'.repeat(20)}`;
-    const start = emoji.indexOf('target');
-    const selector = createTextQuoteSelector(emoji, start, start + 6);
-    for (const part of [selector?.prefix ?? '', selector?.suffix ?? ''])
-      expect(part).toBe([...part].join(''));
-    expect(selector?.prefix.charCodeAt(0)).not.toBeGreaterThanOrEqual(0xdc00);
+  test('bounds collapsed context without splitting surrogate pairs', () => {
+    const gap = ' \n\t'.repeat(40);
+    const side = 'x'.repeat(29);
+    const before = `a${gap}😀${side}\tZ`;
+    const text = 'one\n  two';
+    const raw = `${before}${text}Z${gap}${side}😀b`;
+    expect(
+      createTextQuoteSelector(raw, before.length, before.length + text.length),
+    ).toEqual({
+      text,
+      prefix: `${side} Z`,
+      suffix: `Z ${side}`,
+      start: `a 😀${side} Z`.length,
+    });
   });
 });
 
