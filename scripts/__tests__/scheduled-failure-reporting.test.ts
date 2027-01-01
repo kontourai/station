@@ -766,7 +766,7 @@ describe('scheduled workflow failure reporting', () => {
     }
   });
 
-  it('reports a Windows failure on main and keeps the tracker open if the floor skipped', async () => {
+  it('reports a Windows failure and closes only after a complete main push despite the PR-only skip', async () => {
     const name = 'PR: Windows';
     expect(mainHealth().on?.workflow_run?.workflows).toContain(name);
     const fake = fakeGithub();
@@ -783,35 +783,42 @@ describe('scheduled workflow failure reporting', () => {
     expect(tracker.title).toBe('Main pipeline red: PR: Windows');
     expect(tracker.body).toContain(failure.event.workflow_run.html_url);
     expect(tracker.body).toContain(`${floor} > ${step} (failure)`);
-    fake.setRun({
-      jobs: [
-        job(22, floor, 'skipped'),
-        job(23, 'Windows landing verdict', 'success'),
-      ],
-      annotations: {},
+    const range = job(22, 'Windows landing range', 'success');
+    const classify = job(23, 'Classify Windows PR inputs', 'skipped');
+    const portable = job(24, floor, 'success');
+    const verdict = job(25, 'Windows landing verdict', 'success');
+    const push = workflowRunEvent(name, 'success', {
+      event: 'push',
+      id: portable.run_id,
+      run_attempt: portable.run_attempt,
     });
-    await runMainHealth(
-      fake,
-      workflowRunEvent(name, 'success', { event: 'push' }),
-      {
-        only: REPORT,
-      },
-    );
-    expect(tracker.state).toBe('open');
-    fake.setRun({
-      jobs: [
-        job(24, floor, 'success'),
-        job(25, 'Windows landing verdict', 'success'),
+    const complete = [range, classify, portable, verdict];
+    for (const [reason, jobs] of Object.entries({
+      missingRange: [classify, portable, verdict],
+      missingFloor: [range, classify, verdict],
+      skippedFloor: [
+        range,
+        classify,
+        { ...portable, conclusion: 'skipped' },
+        verdict,
       ],
-      annotations: {},
-    });
-    await runMainHealth(
-      fake,
-      workflowRunEvent(name, 'success', { event: 'push' }),
-      {
-        only: REPORT,
-      },
-    );
+      missingVerdict: [range, classify, portable],
+      skippedVerdict: [
+        range,
+        classify,
+        portable,
+        { ...verdict, conclusion: 'skipped' },
+      ],
+      otherRun: [range, classify, { ...portable, run_id: 901 }, verdict],
+      otherAttempt: [range, classify, portable, { ...verdict, run_attempt: 2 }],
+      unexpectedSkip: [...complete, job(26, 'Another gate', 'skipped')],
+    })) {
+      fake.setRun({ jobs, annotations: {} });
+      await runMainHealth(fake, push, { only: REPORT });
+      expect(tracker.state, reason).toBe('open');
+    }
+    fake.setRun({ jobs: complete, annotations: {} });
+    await runMainHealth(fake, push, { only: REPORT });
     expect(tracker.state).toBe('closed');
   });
 
