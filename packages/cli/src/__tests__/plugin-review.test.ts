@@ -68,7 +68,7 @@ test('an independent author round-trips plugin.json, then exports just a reviewe
   expect(fetch).not.toHaveBeenCalled();
 });
 
-function station() {
+function station(observation?: unknown) {
   const pane = 'pane:builtin:evidence:plan';
   const handshake = {
     schemaVersion: 1,
@@ -115,6 +115,12 @@ function station() {
       expect(new Headers(init?.headers).get('authorization')).toBe(
         'Bearer fixture',
       );
+      if (
+        path ===
+          '/api/pull-request-feedback/work-map?projection=work-facts&projectId=project-release&limit=50' &&
+        observation
+      )
+        return Response.json({ success: true, data: observation });
       if (path === '/api/projects')
         return Response.json({ success: true, data: projects });
       if (path === '/api/agents')
@@ -248,4 +254,57 @@ test('refuses incompatible versions and attempted execution before any network r
   await expect(review(example, '--install')).rejects.toThrow(/Usage/);
   await expect(review(example, '--check-host')).rejects.toThrow(/Usage/);
   expect(fetch).not.toHaveBeenCalled();
+});
+
+test('the comparison explicitly reads one private page, never dispatches and cannot be exported as a manifest', async () => {
+  const { reads } = station({
+    projectId: 'project-release',
+    projectSlug: 'release',
+    audience: 'private',
+    observedAt: '2026-12-20T10:00:00Z',
+    revision: 'one',
+    coverage: 'page',
+    nextCursor: 'not-followed',
+    taskDependencies: 'unknown',
+    coordinatorSlots: null,
+    claims: null,
+    tasks: [
+      {
+        taskId: 'fix',
+        taskCreatedAt: '2026-11-14T10:00:00Z',
+        title: 'Fix',
+        evidence: '/api/tasks/fix',
+        status: 'blocked',
+        blocker: { kind: 'pull-request-checks', at: '2026-12-10T10:00:00Z' },
+      },
+    ],
+  });
+  const arg = `--binding=${release}`;
+  await expect(review(example, arg, '--compare=private')).rejects.toThrow(
+    /Usage/,
+  );
+  await expect(review(example, arg, ...live, '--compare=all')).rejects.toThrow(
+    /Usage/,
+  );
+  await expect(
+    review(example, arg, ...live, '--compare=private', '--manifest'),
+  ).rejects.toThrow(/Usage/);
+  expect(reads).not.toHaveBeenCalled();
+  const report = await review(example, arg, ...live, '--compare=private');
+  expect(report.comparison).toMatchObject({
+    revision: 'one',
+    coverage: 'page',
+    packageDigest: report.source.packageDigest,
+    selected: {
+      order: 'downstream-impact',
+      proposed: null,
+      deferred: [{ reason: 'unknown-impact' }],
+    },
+    alternative: {
+      order: 'oldest-first',
+      proposed: 'fix',
+      ranked: [{ evidence: '/api/tasks/fix' }],
+    },
+  });
+  expect(reads).toHaveBeenCalledTimes(5);
 });

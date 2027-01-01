@@ -350,10 +350,16 @@ reply ends with a line saying where your message went:
   starts nothing.
 - **Proposed Tasks**: new work appears on a card under the reply, one row per
   Task with its title, Agent, and whether it runs in the Project folder or its
-  own worktree. Press **Start** on a row or **Start all**. Three separate
-  requests in one message become three rows.
+  own worktree. Press **Start** on a row or **Start all**.
 - **Sent to Task**: a follow-up about work a coordinator Task is already
   doing goes to that Task's chat, and the reply links the Task.
+
+Describe priorities and grouping in your request. For example, ask to
+keep a fix and its documentation together. To reuse guidance across new
+Project chats and Tasks, put it in **General → Instructions for agents**.
+Anyone with permission to edit the brief can change it. Review the proposed
+grouping before starting. Keep **Start without asking** off to require a
+decision on new proposals.
 
 To act on a recent answer to your own request, choose **Propose Task**
 under the answer in `#general`. Enter a title, edit **First message** to
@@ -947,10 +953,10 @@ use model credits. Check the saved schedule in **Setup**. Use the routine contro
 run leaves the schedule paused. On older Stations, check the displayed UTC
 time because the local hour can shift when clocks change.
 
-To start from a template or keep an existing chat instead, follow these steps.
+To create an Orbit agent directly or keep an existing chat, follow these steps.
 
 1. Open **Orbit** and choose **Create Orbit agent**.
-2. Keep **Start from scratch** and describe the work, or choose a starter.
+2. Describe the work or paste instructions you have reviewed. The first line supplies an editable name.
    Select **Review proposal**.
    To keep a chat you own, select **Choose an existing chat**.
    It keeps its Agent and approval settings. Use a chat with restricted
