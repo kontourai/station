@@ -226,6 +226,19 @@ become client input or grant execution authority. Older turns without the field
 retain origin-based fallback, while an unrecognized present policy fails closed
 to background admission.
 
+### Chat identity across clients
+
+The durable conversation ID is the inventory row’s `id`, the API and SDK
+`conversationId`, and the paired MCP server’s `chatId`. A Session describes
+one execution of that chat. The current Session can change after a handoff.
+A fork or delegation creates a separate chat with its own ID. Keep the
+observed Session and turn together when steering or interrupting work.
+
+A runtime inventory request can return `ConversationListItem.archived` and
+`delegated` for the selected Session. An omitted field means unknown.
+Archival refers to retention storage. Delegation describes how work started
+and grants no authority to control it.
+
 ### Delegated execution ownership
 
 `AgentDelegationContext.parentSessionId` identifies the initiating execution

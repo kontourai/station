@@ -39,9 +39,22 @@ adjust it in place. In Chat and Appearance, search shows only matching
 controls. If the only match needs a different device, Settings tells you
 where to find it. Clear the search to return to the section you were reading.
 
-Open **Notifications → Device alerts** to choose which alerts interrupt each
-paired device. Select **Hide content on the lock screen** to keep alert text
-private. Changing the alert level keeps that choice. If a change is uncertain,
+In **Notifications**, **Agent notifications** sets the default for alerts
+sent by agents. A saved **Off** still mutes those alerts. Chats and
+automations can still alert you. An individual
+agent’s setting takes priority over the Project’s setting, which takes
+priority over the Station default.
+
+**Quiet hours** silence phone and desktop alerts in the displayed time zone.
+You can let urgent requests through. With the **Notification inbox** preview
+on, the same agent default applies to in-app pop-ups. Under **Pop-ups and
+phone alerts**, **Show alerts** can further limit pop-ups on
+this device. Sounds have their own setting.
+
+Open **Device alerts** to choose which alerts interrupt each paired device.
+**Everything** keeps mutes and quiet hours in effect. Select **Hide content
+on the lock screen** to keep alert text private. Changing the alert level
+keeps that choice. If a change is uncertain,
 choose **Reload settings** to check what Station saved before trying again.
 
 In **Notifications**, browser Web Push reflects the selected Station’s

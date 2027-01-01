@@ -15,12 +15,11 @@ import { useClientBootstrapReadiness } from '../../contexts/AuthorityPersistence
 import { stitchWindowWithLiveEvents } from './conversationTranscriptParts';
 import { ensureOrchestrationEventStream } from './ensureOrchestrationEventStream';
 import {
-  readSequencedLiveEvents,
   readSequencedLiveFloor,
   readSequencedLiveTruncation,
-  subscribeSequencedLiveEvents,
 } from './sequencedLiveEvents';
 import { useSessionEventWindow } from './useSessionEventWindow';
+import { useTranscriptLiveEvents } from './useTranscriptLiveEvents';
 
 /**
  * The event source for a session detail's read-only conversation — the chat
@@ -88,15 +87,12 @@ export function useSessionTranscriptEvents(
     observation?.revision ?? revision,
     session.threadId,
   );
-  const subscribeLive = useCallback(
-    (listener: () => void) => subscribeSequencedLiveEvents(apiBase, listener),
-    [apiBase],
+  const { liveEvents, subscribeLive, threadIds } = useTranscriptLiveEvents(
+    apiBase,
+    session.threadId,
+    window.currentSessionId,
+    window.sessionLineage,
   );
-  const readLive = useCallback(
-    () => readSequencedLiveEvents(apiBase),
-    [apiBase],
-  );
-  const liveEvents = useSyncExternalStore(subscribeLive, readLive, readLive);
 
   // The initial snapshot skips earlier live events. Use this conversation's
   // own activity sequence so an unrelated conversation cannot trigger a read.
@@ -144,23 +140,12 @@ export function useSessionTranscriptEvents(
       windowEvents: window.events,
       watermark: window.watermark,
       liveEvents,
-      threadIds: new Set([
-        session.threadId,
-        window.currentSessionId,
-        ...(window.sessionLineage ?? []).map((entry) => entry.sessionId),
-      ]),
+      threadIds,
       previous: previousStitchedEvents.current,
     });
     previousStitchedEvents.current = next;
     return next;
-  }, [
-    window.events,
-    window.watermark,
-    window.currentSessionId,
-    window.sessionLineage,
-    liveEvents,
-    session.threadId,
-  ]);
+  }, [window.events, window.watermark, liveEvents, threadIds]);
   const events = useMemo(
     () =>
       stitchedEvents

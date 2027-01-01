@@ -2576,7 +2576,7 @@ test.each([false, true])(
       await act(async () => {});
       act(() =>
         paneQueryClient!.setQueryData(
-          conversationQueries.inventory().queryKey,
+          conversationQueries.inventory(undefined, 'runtime').queryKey,
           {
             pages: [{ items: [conversation], hasMore: false }],
             pageParams: [undefined],

@@ -45,6 +45,7 @@ export * from './cli-session-groups';
 export { setClientOriginResolver } from './client-origin.js';
 export * from './cloud-move';
 export { createConnectedAppResource } from './connected-app-resource';
+export { resolveChatOpen } from './conversation-open';
 export * from './conversationStationHandoff';
 export * from './conversations';
 export * from './custom-appearance';
