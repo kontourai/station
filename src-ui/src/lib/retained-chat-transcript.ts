@@ -26,7 +26,7 @@ export function retainChatTranscript(
         ? parts.map((part) => part.content ?? '')
         : [message.content]
     )
-      .filter(Boolean)
+      .filter((content) => typeof content === 'string' && content.length > 0)
       .map((content) => ({
         role: message.role as 'user' | 'assistant',
         content,
@@ -78,11 +78,13 @@ export function readRetainedChatTranscript(
   return retainChatTranscript(
     binding,
     conversationId,
-    copy.messages.filter(
-      (row) =>
-        row &&
-        (row.role === 'user' || row.role === 'assistant') &&
-        typeof row.content === 'string',
-    ),
+    copy.messages
+      .filter(
+        (row) =>
+          row &&
+          (row.role === 'user' || row.role === 'assistant') &&
+          typeof row.content === 'string',
+      )
+      .map(({ role, content }) => ({ role, content })),
   );
 }
