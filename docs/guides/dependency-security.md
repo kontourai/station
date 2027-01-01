@@ -1082,15 +1082,10 @@ The actionlint gate pins the complete job, including its permissions and
 checkout. Both publishers read the same completed source evidence. As with every merge-group job, including the title publisher,
 the merge-group workflow definition is the queued candidate's own; only the
 script comes from the base, and the main-branch lifecycle reconcile remains
-the recovery publisher. Lifecycle reconciliation publishes pending when a
-first attempt is requested and when a re-run attempt starts (`in_progress`
-with `run_attempt` above 1, because GitHub sends no `requested` event for a
-re-run), and publishes the verdict on completion. A first attempt's
-`in_progress` event is skipped at job level, since `requested` already
-published pending. A merge group's `requested` event is skipped too: the queue
-already waits for a missing status, and that run would share the lock its
-`Merge-queue regression` job publishes under. Metadata request and start events allocate no publisher,
-while metadata completion can reconcile existing proof. The per-head
+the recovery publisher. Lifecycle reconciliation triggers only on `workflow_run`
+`completed` events (never `requested` or `in_progress`, avoiding skipped
+reconciler churn while `PR: CI` publishes inline and `completed` reconciles
+every terminal or deferred run). The per-head
 concurrency group sits on the publishing job, not the workflow, so a run whose
 job is skipped never enters it: GitHub keeps one pending run per group, and a
 skipped run waiting there would replace and cancel a pending one that would
@@ -1099,7 +1094,9 @@ have published.
 When `STATION_PR_HEAVY_CHECKS=when-armed` defers PR platform work,
 completions of the Windows and iOS workflows can also trigger reconciliation.
 The publisher re-reads the trusted workflow IDs, exact owner, base ancestry
-and current attempt jobs. Windows must succeed. A skipped iOS build needs a
+and current attempt jobs. A skipped Windows floor needs a successful
+base-controlled classifier step confirming no Windows-specific inputs;
+otherwise Windows must succeed. A skipped iOS build needs a
 successful classifier step confirming no native inputs. The automation
 app's release branch and fork smoke keep their existing admission paths.
 A pre-rollout success remains valid until the first new admission on the head.

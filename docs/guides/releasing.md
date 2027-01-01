@@ -123,8 +123,7 @@ undo an earlier write or replace the signature and provenance checks.
 | Release candidate | Frozen qualified source, Stable-identity signed/staged inventory, store test delivery, installation/update evidence and owner-approved prerelease | Blocks RC publication |
 | Stable | Authenticated transfer of accepted RC bytes and store builds, current qualification/advisory admission and verified public authorities; or a separately accepted direct-final draft | Blocks final publication |
 
-The authorities are [CI](../../.github/workflows/ci.yml),
-[manual integration diagnosis](../../.github/workflows/merge-queue-regression.yml), and
+The authorities are [CI](../../.github/workflows/ci.yml) and
 [hosted qualification](../../.github/workflows/full-regression.yml).
 `Merge-queue regression` remains the required check's legacy name for ruleset
 compatibility. `PR: CI` owns it and shares the affected-test plan rather than
@@ -170,11 +169,13 @@ checks and the security checks on the original workflows still run.
 
 ### Delivery validation after core checks
 
-Required PR contexts remain unchanged. After core fast checks succeed and
-source publication, repository scans, bundle-delta and title jobs settle, the
-trusted base-owned [delivery planner](../../scripts/pr-delivery-plan.mjs) checks
-the live PR is open at the same head and repository, then selects optional
-packaging/platform families from the PR diff. The reusable
+Required PR contexts remain unchanged. On PRs carrying `full-checks`, after
+core fast checks succeed and source publication, repository scans, bundle-delta
+and title jobs settle, the trusted base-owned
+[delivery planner](../../scripts/pr-delivery-plan.mjs) checks the live PR is
+open at the same head and repository, then selects optional packaging/platform
+families from the PR diff. Ordinary slim PR runs skip `delivery-plan` and
+`delivery-validation`. The reusable
 [delivery workflow](../../.github/workflows/delivery-validation.yml) sequences
 install → portable archives → native checks → desktop clean checkout → ecosystem
 packaging. A failed family does not cancel later selected families. Scheduled
@@ -224,9 +225,8 @@ The same publisher sets [`Landing proof`](testing.md#landing-without-the-merge-q
 which is not required while the merge queue is on.
 Use the publisher's explicit exact-SHA dispatch only to reconcile existing
 trusted evidence during rollout; do not manually write successful statuses.
-The event-driven publisher uses short jobs, not waiting runners. Metadata
-completion may reconcile a pending source result; metadata start events do not
-allocate a source publisher. Its status is
+The event-driven publisher uses short jobs, not waiting runners, triggering on
+`workflow_run` `completed` events. Its status is
 not full release qualification and does not replace RC/final receipts.
 
 [Main: Qualification](../../.github/workflows/main-qualification.yml) runs at
