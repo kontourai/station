@@ -76,6 +76,42 @@ describe('active chat state helpers', () => {
       ),
     ).toBeUndefined();
   });
+  test('restoring remote tabs ignores extra parts on persisted text rows', () => {
+    const { binding } = conversationConnection('relay');
+    const savedTab = (id: string) => ({
+      sessionId: id,
+      conversationId: id,
+      stationBinding: binding,
+      agentSlug: 'agent',
+      retainedTranscript: retainChatTranscript(binding, id, [
+        { role: 'assistant', content: id },
+      ]),
+    });
+    const first = savedTab('first');
+    const restored = hydrateActiveChats([
+      {
+        ...first,
+        retainedTranscript: {
+          ...first.retainedTranscript,
+          messages: [
+            {
+              role: 'assistant',
+              content: 'Readable',
+              contentParts: [{ type: 'text', content: { length: 65537 } }],
+            },
+          ],
+        },
+      },
+      savedTab('next'),
+    ]);
+    expect(restored.first.retainedTranscript?.messages).toEqual([
+      { role: 'assistant', content: 'Readable' },
+    ]);
+    expect(restored.first.messages ?? []).toEqual([]);
+    expect(restored.next.retainedTranscript?.messages).toEqual([
+      { role: 'assistant', content: 'next' },
+    ]);
+  });
   test('retained text is bounded and discards unsupported persisted material', () => {
     const station = conversationConnection('relay');
     const copy = retainChatTranscript(

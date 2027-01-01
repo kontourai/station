@@ -124,16 +124,28 @@ export class PersonalSnoozes {
     since: string | undefined,
     now: number,
   ): boolean {
-    const person = conversationAcknowledgementKey(
-      authority,
-      this.isOwnerDevice,
-    );
-    if (!person) return false;
-    return isSnoozed(
-      this.store.readSnoozes(person)[conversationId],
-      since ?? new Date(0).toISOString(),
-      now,
-    );
+    return this.holdsForRead(authority)(conversationId, since, now);
+  }
+
+  /** One synchronous pass only. Keep the records, never a chat's verdict. */
+  holdsForRead(authority: SessionReadAuthority) {
+    let snapshot:
+      | { person: string; snoozes: Record<string, WorkSnooze> }
+      | undefined;
+    return (conversationId: string, since: string | undefined, now: number) => {
+      const person = conversationAcknowledgementKey(
+        authority,
+        this.isOwnerDevice,
+      );
+      if (!person) return false;
+      if (snapshot?.person !== person)
+        snapshot = { person, snoozes: this.store.readSnoozes(person) };
+      return isSnoozed(
+        snapshot.snoozes[conversationId],
+        since ?? new Date(0).toISOString(),
+        now,
+      );
+    };
   }
 
   /** Answers whether there is a person whose snooze this could be. */
