@@ -111,13 +111,15 @@ test('a message proposes three edits without sending private text or probing mis
   ).toBeTruthy();
   expect(screen.getByText(/Neither is ranked/)).toBeTruthy();
   expect(screen.getAllByRole('listitem')).toHaveLength(3);
-  fireEvent.change(screen.getByLabelText('Example'), {
-    target: { value: 'blocked' },
-  });
+  await press('Example, Two releases');
+  fireEvent.click(
+    await screen.findByRole('menuitemradio', { name: 'Blocked access' }),
+  );
   expect(screen.getByText(/Project access missing/)).toBeTruthy();
-  fireEvent.change(screen.getByLabelText('Example'), {
-    target: { value: 'empty' },
-  });
+  await press('Example, Blocked access');
+  fireEvent.click(
+    await screen.findByRole('menuitemradio', { name: 'Nothing to do' }),
+  );
   expect(screen.getByText(/Nothing to follow up/)).toBeTruthy();
   expect(calls).toEqual([[url, null]]);
   await press('Save inactive');
@@ -161,10 +163,16 @@ test('disabled preview and changed Station keep a saved review out of the next a
   cleanup();
   flags.add('work-follow-up');
   const { calls, refresh } = open([saved]);
-  expect(await screen.findByDisplayValue('Evidence review Skill')).toBeTruthy();
+  expect(
+    await screen.findByRole('button', {
+      name: 'Reviewer, Evidence review Skill',
+    }),
+  ).toBeTruthy();
   host.authorityKey = 'second';
   refresh();
-  expect(screen.queryByDisplayValue('Evidence review Skill')).toBeNull();
+  expect(
+    screen.queryByRole('button', { name: 'Reviewer, Evidence review Skill' }),
+  ).toBeNull();
   expect(calls).toEqual([[url, null]]);
 });
 
@@ -174,6 +182,7 @@ test('copying a ranking and view leaves local choices private and works in anoth
     'Keep this private and share only my ranking and view.',
   );
   await press('Copy ranking and view');
+  expect(await screen.findByRole('button', { name: 'Copied' })).toBeTruthy();
   expect(copy.mock.calls).toEqual([
     ['Oldest block first. Show results in the Project plan.'],
   ]);
@@ -193,8 +202,10 @@ test('copying a ranking and view leaves local choices private and works in anoth
   ).toBeTruthy();
   expect(screen.getByText(/Chat → Project plan/)).toBeTruthy();
   await press('Back');
-  expect(screen.getByDisplayValue('Fridays')).toBeTruthy();
-  expect(screen.getByDisplayValue('No reviewer')).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'When, Fridays' })).toBeTruthy();
+  expect(
+    screen.getByRole('button', { name: 'Reviewer, No reviewer' }),
+  ).toBeTruthy();
   await press('Cancel');
   await press('Discard');
   expect(next.calls).toEqual([[url, null]]);

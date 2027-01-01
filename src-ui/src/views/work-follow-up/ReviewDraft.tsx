@@ -8,13 +8,14 @@ import {
   mutateJson,
   readEnvelopeOrThrow,
 } from '@kontourai/station-sdk';
-import { Select } from '@kontourai/ui/react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useId, useState } from 'react';
 import { Button } from '../../components/Button';
+import { ChoiceMenu } from '../../components/ChoiceMenu';
 import { Dialog } from '../../components/Dialog';
 import { LazyBoundary } from '../../components/LazyBoundary';
-import { ErrorState, SkeletonList } from '../../components/state';
+import { ErrorState, LastingState, SkeletonList } from '../../components/state';
+import { OutcomeChip } from '../../components/WriteOutcome';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { useSurfaceVisibilityFlags } from '../../hooks/useSurfaceVisibilityFlags';
 import { useUnsavedGuard } from '../../hooks/useUnsavedGuard';
@@ -232,16 +233,42 @@ function EditReview({
         dismissible={!busy}
         footer={
           <>
+            {review && save.error && (
+              <OutcomeChip
+                lead
+                tone="caution"
+                chip={
+                  conflict
+                    ? latest.error
+                      ? 'Latest draft unavailable'
+                      : 'Another device saved a change'
+                    : 'Save unconfirmed'
+                }
+                hover={
+                  conflict
+                    ? 'Compare with the latest draft before saving.'
+                    : 'Reconnect and save again. Retrying the same choices keeps your previous draft.'
+                }
+              />
+            )}
             <Button
               disabled={busy}
               onClick={review ? () => setReview(false) : close}
             >
               {review ? 'Back' : changed.length ? 'Cancel' : 'Done'}
             </Button>
-            {review ? (
+            {review && conflict ? (
               <Button
                 variant="primary"
-                disabled={busy || conflict || !changed.length}
+                disabled={busy}
+                onClick={() => latest.mutate()}
+              >
+                {latest.isPending ? 'Comparing…' : 'Compare latest'}
+              </Button>
+            ) : review ? (
+              <Button
+                variant="primary"
+                disabled={busy || !changed.length}
                 onClick={() =>
                   save.mutate({ expectedRevision: base.revision, draft })
                 }
@@ -263,34 +290,9 @@ function EditReview({
         <div className="work-editor review-draft">
           {review ? (
             <>
-              {conflict && (
-                <ErrorState
-                  variant="compact"
-                  title="Another device saved a change"
-                  description="Compare your choices with the latest draft before saving."
-                  action={
-                    <Button disabled={busy} onClick={() => latest.mutate()}>
-                      Compare latest
-                    </Button>
-                  }
-                />
-              )}
-              {latest.error && (
-                <ErrorState
-                  variant="compact"
-                  title="Latest draft unavailable"
-                  description="Reconnect and try again."
-                />
-              )}
-              {save.error && !conflict && (
-                <ErrorState
-                  variant="compact"
-                  title="Save unconfirmed"
-                  description="Reconnect and save again. Retrying the same choices keeps your previous draft."
-                />
-              )}
               <div aria-live="polite">
                 <strong>
+                  {latest.isSuccess && 'Compared with latest · '}
                   {changed.length
                     ? 'Changes'
                     : base.current
@@ -306,12 +308,6 @@ function EditReview({
                     </li>
                   ))}
                 </ul>
-                {latest.isSuccess && (
-                  <small>
-                    Compared with the latest draft. Go back to adjust any
-                    differences.
-                  </small>
-                )}
               </div>
               <ReviewExample draft={draft} />
               <section>
@@ -359,13 +355,15 @@ function EditReview({
             </>
           ) : (
             <>
-              {message && !confirmed && (
-                <small>
-                  {suggestion
-                    ? 'Check the choices matched from your message. Other wording is ignored.'
-                    : 'No clear match. Choose the changes below.'}{' '}
-                  The draft keeps only these choices.
-                </small>
+              {message && (
+                <LastingState>
+                  <small>
+                    {suggestion
+                      ? 'Station matched a few phrases from your message and ignored other wording.'
+                      : 'No clear match. Choose the changes below.'}{' '}
+                    Only the choices are saved.
+                  </small>
+                </LastingState>
               )}
               <div className="work-actions">
                 <Button onClick={() => update(weeklyReview)}>
@@ -386,25 +384,21 @@ function EditReview({
               </div>
               <div className="review-draft__choices">
                 {fields.map((key) => (
-                  <label key={key} htmlFor={prefix + key}>
-                    {labels[key]}
-                    <Select
-                      id={prefix + key}
+                  <div key={key} className="work-note">
+                    <label htmlFor={prefix + key}>{labels[key]}</label>
+                    <ChoiceMenu
+                      fieldId={prefix + key}
+                      label={labels[key]}
                       value={draft[key]}
-                      onChange={(e) =>
-                        update({ ...draft, [key]: e.target.value })
-                      }
-                    >
-                      {Object.entries(choices[key]).map(([value, label]) => (
-                        <option key={value} value={value}>
-                          {label}
-                        </option>
-                      ))}
-                    </Select>
+                      options={Object.entries(choices[key]).map(
+                        ([id, label]) => ({ id, label }),
+                      )}
+                      onChange={(value) => update({ ...draft, [key]: value })}
+                    />
                     {changed.includes(key) && (
                       <small>Was · {valueLabel(original, key)}</small>
                     )}
-                  </label>
+                  </div>
                 ))}
               </div>
             </>
@@ -453,7 +447,10 @@ function RankingAndView({
             {copied ? 'Copied' : 'Copy ranking and view'}
           </Button>
           {copied === false && (
-            <small>Select and copy the sentence above.</small>
+            <OutcomeChip
+              tone="caution"
+              chip="Select and copy the sentence above"
+            />
           )}
         </>
       ) : (

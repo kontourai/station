@@ -3,8 +3,8 @@ import {
   compareWorkReview,
   type WorkReviewDraft,
 } from '@kontourai/station-contracts/work-review';
-import { Select } from '@kontourai/ui/react';
 import { useId, useState } from 'react';
+import { ChoiceMenu } from '../../components/ChoiceMenu';
 
 const observedAt = '2026-04-10T12:00:00Z';
 function sample(
@@ -92,18 +92,18 @@ export function ReviewExample({ draft }: { draft: WorkReviewDraft }) {
   }
   return (
     <section className="work-note">
-      <label htmlFor={id}>
-        Example
-        <Select
-          id={id}
-          value={scenario}
-          onChange={(event) => setScenario(event.target.value)}
-        >
-          <option value="work">Two releases</option>
-          <option value="blocked">Blocked access</option>
-          <option value="empty">Nothing to do</option>
-        </Select>
-      </label>
+      <label htmlFor={id}>Example</label>
+      <ChoiceMenu
+        label="Example"
+        fieldId={id}
+        value={scenario}
+        onChange={setScenario}
+        options={[
+          { id: 'work', label: 'Two releases' },
+          { id: 'blocked', label: 'Blocked access' },
+          { id: 'empty', label: 'Nothing to do' },
+        ]}
+      />
       <div aria-live="polite">{preview()}</div>
       <small>
         Sample data only. A live review needs permission to read Tasks in your

@@ -449,11 +449,21 @@ for (const width of [320, 390, 1440]) {
       await page.getByRole('button', { name: 'Draft review…' }).press('Enter');
       const dialog = page.getByRole('dialog');
       await dialog.getByRole('button', { name: 'Copy weekly starter' }).click();
-      await dialog.getByLabel(/Ranking/).selectOption('oldest-first');
-      await dialog.getByLabel(/Reviewer/).selectOption('evidence-review');
-      await expect(dialog.getByLabel(/Reviewer/)).toHaveValue(
-        'evidence-review',
-      );
+      await dialog
+        .getByRole('button', { name: 'Ranking, Most waiting chats first' })
+        .click();
+      await page
+        .getByRole('menuitemradio', { name: 'Oldest block first' })
+        .click();
+      await dialog
+        .getByRole('button', { name: 'Reviewer, Release review Skill' })
+        .click();
+      await page
+        .getByRole('menuitemradio', { name: 'Evidence review Skill' })
+        .click();
+      await expect(
+        dialog.getByRole('button', { name: 'Reviewer, Evidence review Skill' }),
+      ).toBeVisible();
       expect(
         await dialog.evaluate((el) => el.scrollWidth - el.clientWidth),
       ).toBeLessThanOrEqual(1);
@@ -495,7 +505,7 @@ managed(
   'inactive review survives reload and restore without new jobs or grants',
   async ({ page, authenticatedRequest: api }, testInfo) => {
     managed.setTimeout(120_000);
-    const home = process.env.STATION_E2E_HOME;
+    const home = process.env.STATION_E2E_HOME ?? '';
     if (!home || !isAbsolute(home) || process.env.STATION_E2E_RUNNER !== '1')
       throw new Error('Requires a runner-owned temporary Station.');
     const path = join(home, 'work-review-draft.json');
@@ -565,16 +575,20 @@ managed(
       await page.setViewportSize({ width: 390, height: 844 });
       await page.reload();
       await open();
-      await expect(dialog.getByLabel(/When/)).toHaveValue('weekly');
-      await dialog.getByLabel(/When/).selectOption('monday');
+      await dialog.getByRole('button', { name: 'When, Weekly' }).click();
+      await page.getByRole('menuitemradio', { name: 'Mondays' }).click();
       await save(390);
       await page.setViewportSize({ width: 320, height: 800 });
       await open();
-      await expect(dialog.getByLabel(/When/)).toHaveValue('monday');
+      await expect(
+        dialog.getByRole('button', { name: 'When, Mondays' }),
+      ).toBeVisible();
       await dialog
         .getByRole('button', { name: 'Restore previous draft' })
         .click();
-      await expect(dialog.getByLabel(/When/)).toHaveValue('weekly');
+      await expect(
+        dialog.getByRole('button', { name: 'When, Weekly' }),
+      ).toBeVisible();
       await save(320);
       const result = await api.get(
         `${base}/api/pull-request-feedback/work-map/review-draft`,

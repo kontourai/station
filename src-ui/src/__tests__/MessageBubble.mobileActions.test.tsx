@@ -51,6 +51,10 @@ vi.mock('../components/chat/message-bubble/MessageRating', () => ({
     </span>
   ),
 }));
+// Answer provenance needs an authenticated connection. This fixture covers the message sheet.
+vi.mock('../components/chat/ConnectedAnswerBasisAffordance', () => ({
+  ConnectedAnswerBasisAffordance: () => null,
+}));
 vi.mock('../components/icons/UserIcon', () => ({
   UserIcon: () => null,
 }));
