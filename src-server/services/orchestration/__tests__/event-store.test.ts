@@ -2521,10 +2521,14 @@ describe('EventStore', () => {
     ).toEqual(['non-cjk-relevant-message', 'non-cjk-padded-message']);
   });
 
-  test('migrates a pre-FTS database in bounded idempotent event windows', () => {
+  test('migrates a pre-FTS database in bounded idempotent event windows', async () => {
     store.close();
     const databasePath = join(dir, 'pre-message-search.sqlite');
     const database = new DatabaseSync(databasePath);
+    const noise = JSON.stringify({
+      method: 'content.text-delta',
+      delta: 'not searchable',
+    });
     // This is the production schema immediately before message search: every
     // durable event is present, while none of the FTS projections exists.
     database.exec('BEGIN IMMEDIATE');
@@ -2585,25 +2589,28 @@ describe('EventStore', () => {
         2,
         2,
       );
-      // The fixed startup window makes the migration's maximum read explicit.
-      for (
-        let index = 0;
-        index < MESSAGE_SEARCH_BACKFILL_EVENT_BATCH_SIZE;
-        index += 1
-      ) {
+      // A gap in the ledger, then an entire window without a message.
+      const batch = MESSAGE_SEARCH_BACKFILL_EVENT_BATCH_SIZE;
+      for (let sequence = 3; sequence <= 2 * batch; sequence += 1) {
         insert.run(
-          `legacy-noise-${index}`,
+          `legacy-noise-${sequence}`,
           null,
           'content.text-delta',
-          JSON.stringify({
-            method: 'content.text-delta',
-            delta: 'not searchable',
-          }),
-          `2026-08-01T00:01:${String(index % 60).padStart(2, '0')}.000Z`,
-          index + 3,
-          index + 3,
+          noise,
+          `2026-08-01T00:01:${String(sequence % 60).padStart(2, '0')}.000Z`,
+          sequence,
+          sequence > batch ? sequence + 10 : sequence,
         );
       }
+      insert.run(
+        'legacy-reply',
+        'legacy-turn',
+        'turn.completed',
+        JSON.stringify({ method: 'turn.completed', outputText: '工作完毕' }),
+        '2026-08-01T00:02:00.000Z',
+        2 * batch + 1,
+        2 * batch + 11,
+      );
       database.exec('COMMIT');
     } catch (error) {
       database.exec('ROLLBACK');
@@ -2613,43 +2620,55 @@ describe('EventStore', () => {
     }
 
     store = new EventStore(databasePath);
-    const firstV3Window = new DatabaseSync(databasePath);
+    const projection = new DatabaseSync(databasePath);
     try {
+      const cursor = projection.prepare(
+        'SELECT last_global_sequence FROM orchestration_message_search_backfill_v3 WHERE id = 1',
+      );
+      expect(cursor.get()).toEqual({ last_global_sequence: 500 });
       expect(
-        firstV3Window
-          .prepare(
-            `SELECT last_global_sequence
-             FROM orchestration_message_search_backfill_v3 WHERE id = 1`,
-          )
-          .get(),
-      ).toEqual({ last_global_sequence: 500 });
-      expect(
-        firstV3Window
+        projection
           .prepare(
             'SELECT COUNT(*) AS count FROM orchestration_message_search_v3',
           )
           .get(),
       ).toEqual({ count: 1 });
-    } finally {
-      firstV3Window.close();
-    }
-    expect(
-      store.searchConversationMessages({
-        query: 'phrase typed three sessions ago',
-        ownerUserId: 'legacy-owner',
-        limit: 20,
-      }),
-    ).toEqual([
-      expect.objectContaining({
-        eventId: 'legacy-message',
-        projectSlug: 'legacy-project',
-      }),
-    ]);
+      expect(
+        store.searchConversationMessages({
+          query: 'phrase typed three sessions ago',
+          ownerUserId: 'legacy-owner',
+          limit: 20,
+        }),
+      ).toEqual([
+        expect.objectContaining({
+          eventId: 'legacy-message',
+          projectSlug: 'legacy-project',
+        }),
+      ]);
 
-    // A second boot resumes from its persisted cursor and cannot duplicate
-    // the same FTS row, even though it advances into the remaining noise.
-    store.close();
-    store = new EventStore(databasePath);
+      // The next boot counts the entire window without decoding its deltas.
+      store.close();
+      const parse = vi.spyOn(JSON, 'parse');
+      try {
+        store = new EventStore(databasePath);
+        expect(parse.mock.calls.some(([raw]) => raw === noise)).toBe(false);
+      } finally {
+        parse.mockRestore();
+      }
+      expect(cursor.get()).toEqual({ last_global_sequence: 1010 });
+    } finally {
+      projection.close();
+    }
+    const replies = () =>
+      store
+        .searchConversationMessages({
+          query: '完毕',
+          ownerUserId: 'legacy-owner',
+          limit: 20,
+        })
+        .map((row) => row.eventId);
+    expect(replies()).toEqual([]);
+    await expect.poll(replies).toEqual(['legacy-reply']);
     expect(
       store.searchConversationMessages({
         query: 'phrase typed three sessions ago',
@@ -7313,6 +7332,45 @@ describe('EventStore', () => {
     ).toThrow(
       'Cannot persist request.opened without a non-empty request identity',
     );
+  });
+
+  test('seeks the newest timestamp across all methods of an upgraded thread, regardless of sequence', () => {
+    store.close();
+    const path = join(dir, 'legacy-event-times.sqlite');
+    const early = '2026-08-01T00:00:00.000Z';
+    const late = '2026-08-02T00:00:00.000Z';
+    const methods = ['', 'future.α', 'future.α', 'turn.started'];
+    seedLegacyOrchestrationEvents(path, [
+      ...methods.map((method, i) => ({
+        id: `short-${i}`,
+        threadId: 'short',
+        method,
+        createdAt: i === 1 ? late : early,
+        sequence: i + 1,
+      })),
+      // More distinct methods than a normal transcript. The maximum is
+      // tied beyond the seek budget and a later arrival has an older time.
+      ...Array.from({ length: 100 }, (_, i) => ({
+        id: `wide-${i}`,
+        threadId: 'wide',
+        method: `custom.${i}`,
+        createdAt: i === 97 || i === 98 ? '2026-08-03T00:00:00.000Z' : early,
+        sequence: i + 1,
+      })),
+    ]);
+    store = new EventStore(path);
+    expect(store.latestEventCreatedAtByThread('missing')).toBeUndefined();
+    expect(store.latestEventCreatedAtByThread('wide')).toBe(
+      '2026-08-03T00:00:00.000Z',
+    );
+    const [read] = capturePreparedStatements(store, () =>
+      expect(store.latestEventCreatedAtByThread('short')).toBe(late),
+    );
+    // A thread-only index search still walks every delta on a cold poll.
+    const plan = capturedPlan(store, read);
+    expect(plan).toContain('thread_id=? AND method=?');
+    expect(plan).toContain('thread_id=? AND method>?');
+    expect(plan).not.toContain('TEMP B-TREE');
   });
 
   test('reads finite lifecycle facts with one method-specific indexed query per method', () => {

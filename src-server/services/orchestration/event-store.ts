@@ -13381,13 +13381,27 @@ export class EventStore extends SessionListingReader {
    * that synchronous `.all()` starved identity probes and wedged the service.
    */
   latestEventCreatedAtByThread(threadId: string): string | undefined {
-    const row = this.db
-      .prepare(
-        `SELECT MAX(created_at) AS latest
-         FROM orchestration_events
-         WHERE thread_id = ?`,
-      )
-      .get(threadId) as { latest: string | null } | undefined;
+    // The index orders timestamps within each method. Seek from one method
+    // to the next, taking its maximum in the same snapshot. After 32 methods,
+    // scan the remaining range once so arbitrary method names cannot turn
+    // a high-cardinality thread into two seeks per event.
+    const row = this.cachedStatement(
+      `WITH RECURSIVE methods(method, remaining) AS (
+         SELECT MIN(method), 32 FROM orchestration_events INDEXED BY idx_events_turn_window
+         WHERE thread_id = ?1
+         UNION ALL
+         SELECT (SELECT MIN(e.method) FROM orchestration_events e INDEXED BY idx_events_turn_window
+                 WHERE e.thread_id = ?1 AND e.method > methods.method), remaining - 1
+         FROM methods WHERE method IS NOT NULL AND remaining > 0
+       )
+       SELECT MAX(CASE WHEN remaining = 0 THEN
+         (SELECT MAX(created_at) FROM orchestration_events INDEXED BY idx_events_turn_window
+          WHERE thread_id = ?1 AND method >= methods.method)
+       ELSE
+         (SELECT MAX(created_at) FROM orchestration_events INDEXED BY idx_events_turn_window
+          WHERE thread_id = ?1 AND method = methods.method)
+       END) AS latest FROM methods`,
+    ).get(threadId) as { latest: string | null } | undefined;
     return row?.latest ?? undefined;
   }
 
@@ -20123,32 +20137,41 @@ export class EventStore extends SessionListingReader {
          WHERE id = 1`,
       )
       .get() as { last_global_sequence: number } | undefined;
+    // Count every event toward the yield and cursor. Probe the method index
+    // by rowid so only the two inputs to projectMessageSearchEvent need a
+    // table read, even when the window is entirely tool progress.
     const events = this.db
       .prepare(
-        `SELECT id, provider, thread_id, turn_id, method, payload, created_at,
-                global_sequence
-         FROM orchestration_events
-         WHERE global_sequence > ?
-         ORDER BY global_sequence ASC
+        `SELECT batch.global_sequence, e.id, e.provider, e.thread_id, e.turn_id,
+                e.method, e.payload, e.created_at
+         FROM orchestration_events batch
+         LEFT JOIN orchestration_events e INDEXED BY idx_events_method
+           ON e.rowid = batch.rowid AND e.method IN ('turn.started', 'turn.completed')
+         WHERE batch.global_sequence > ?
+         ORDER BY batch.global_sequence ASC
          LIMIT ?`,
       )
       .all(
         cursor?.last_global_sequence ?? 0,
         MESSAGE_SEARCH_BACKFILL_EVENT_BATCH_SIZE,
-      ) as Array<{
-      id: string;
-      provider: CanonicalRuntimeEvent['provider'];
-      thread_id: string;
-      turn_id: string | null;
-      method: CanonicalRuntimeEvent['method'];
-      payload: string;
-      created_at: string;
-      global_sequence: number;
-    }>;
+      ) as Array<
+      | { global_sequence: number; payload: null }
+      | {
+          global_sequence: number;
+          id: string;
+          provider: CanonicalRuntimeEvent['provider'];
+          thread_id: string;
+          turn_id: string | null;
+          method: CanonicalRuntimeEvent['method'];
+          payload: string;
+          created_at: string;
+        }
+    >;
     if (events.length === 0) return false;
     this.db.exec('BEGIN IMMEDIATE');
     try {
       for (const event of events) {
+        if (event.payload === null) continue;
         const payload = parseMessageSearchEvent(event.payload);
         if (!payload) continue;
         this.projectMessageSearchEvent(
