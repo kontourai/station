@@ -1,0 +1,9 @@
+{
+  "revision": "249b7bb936a6f89d755873c9701d9bd3588c6e01",
+
+  "notes": [
+    {"path":"docs/guides/testing.md","note":"Skips individual static ratchets already proved by a verified exact-SHA Veritas receipt while continuing to run all remaining static gates and failing closed on STATION_PREPUSH_NO_REUSE=1.","inputs":["scripts/check-prepush-static-gates.mjs"]},
+
+    {"path":"docs/reference/agent-plugins.md","note":"Skips individual static ratchets already proved by a verified exact-SHA Veritas receipt while continuing to run all remaining static gates and failing closed on STATION_PREPUSH_NO_REUSE=1.","inputs":["scripts/check-prepush-static-gates.mjs"]}
+  ]
+}

@@ -2,6 +2,48 @@
 
 Nightly publications record what changed since the previous ship on that channel. This page is generated from the [deploy ledger](https://github.com/kontourai/station/blob/main/docs/reference/deploy-ledger.md). It lists up to 8 of the newest slices that carry a changelog. One slice covers every channel that shipped the same commit with the same feature and fix lines. The ledger keeps the gate result, the workflow run, and every older row.
 
+## 2027-01-01
+
+Nightly desktop `0.2.0-nightly.20270101` · Nightly for Android `0.2.0-nightly.20270101` · Nightly npm package `0.13.0-nightly.20270101.53124203527`
+
+[`0b196dc`](https://github.com/kontourai/station/commit/0b196dce618d0502995e5895113fadb8debf7b64)
+
+### Features
+
+- [#7193](https://github.com/kontourai/station/pull/7193) feat(desktop): bundle the conversation MCP and pair apps from Station
+- [#7204](https://github.com/kontourai/station/pull/7204) feat(layouts): stage private Board recovery and inspect saved work
+- [#7217](https://github.com/kontourai/station/pull/7217) feat(plugins): review and restore selected local copies
+- [#7199](https://github.com/kontourai/station/pull/7199) feat(projects): identify a checks blocker only from a unique disclosed PR
+- [#7199](https://github.com/kontourai/station/pull/7199) feat(projects): expose scoped work facts and explain supervision waits
+- [#7198](https://github.com/kontourai/station/pull/7198) feat(plugins): inspect and remix a review without running it
+- [#7205](https://github.com/kontourai/station/pull/7205) feat(tasks): open installed Task panes from Details and retire placeholder tabs
+
+### Fixes
+
+- [#7206](https://github.com/kontourai/station/pull/7206) fix(ci): preserve exact branchScopedArgs call for evidence-check-execution gate
+- [#7206](https://github.com/kontourai/station/pull/7206) fix(ci): remove unused exports in local receipt and freshness helpers
+- [#7199](https://github.com/kontourai/station/pull/7199) fix(contracts): read the latest follow-up on older TypeScript targets
+- [#7205](https://github.com/kontourai/station/pull/7205) fix(tasks): supply the preview query and use defined heading and output colors
+- [#7201](https://github.com/kontourai/station/pull/7201) fix(agents): support older TypeScript targets and type skill turn fixtures
+- [#7205](https://github.com/kontourai/station/pull/7205) fix(tasks): clarify pane controls and remove remaining product-specific fallback
+- [#7196](https://github.com/kontourai/station/pull/7196) fix(ci): prevent nested gate concurrency and isolate Vitest lanes
+- [#7213](https://github.com/kontourai/station/pull/7213) fix(skills): publish the inventory link and group package attribution
+- [#7204](https://github.com/kontourai/station/pull/7204) fix(apps): clarify how to refresh a changed view
+- [#7204](https://github.com/kontourai/station/pull/7204) fix(layouts): clear partial recovery files on resume and deletion
+- [#7195](https://github.com/kontourai/station/pull/7195) fix(ci): repair outer-loop qualification, label manifest, guardian closure and fresh-home GitHub check
+- [#7193](https://github.com/kontourai/station/pull/7193) fix(mcp): observe attached chats, identify count sources and clarify update copy
+- [#7193](https://github.com/kontourai/station/pull/7193) fix(mcp): inspect authorized attached chats without assuming agent metadata
+- [#7193](https://github.com/kontourai/station/pull/7193) fix(mcp): pin the paired profile directory and clarify Windows updates
+- [#7217](https://github.com/kontourai/station/pull/7217) fix(plugins): bind review consent to the local source and check isolation
+- [#7217](https://github.com/kontourai/station/pull/7217) fix(plugins): prevent review updates from enabling inherited Skills
+- [#7198](https://github.com/kontourai/station/pull/7198) fix(plugins): keep review Skills out of Agent discovery
+- [#7199](https://github.com/kontourai/station/pull/7199) fix(projects): separate personal coordinator reads from shared deployments
+- [#7213](https://github.com/kontourai/station/pull/7213) fix(skills): require explicit sources for Flow Agent Skills
+- [#7203](https://github.com/kontourai/station/pull/7203) fix(plugins): respect distribution sources when resolving Home
+- [#7201](https://github.com/kontourai/station/pull/7201) fix(agents): make skill selection explicit and bind activation to reviewed sources
+- [#7200](https://github.com/kontourai/station/pull/7200) fix(tasks): keep tracker posting conventions out of Task briefs
+- [#7197](https://github.com/kontourai/station/pull/7197) fix(agents): retire generic presets and filter saved templates by type
+
 ## 2026-12-31
 
 Nightly desktop `0.2.0-nightly.20261231.1` · Nightly for Android `0.2.0-nightly.20261231.1` · Nightly npm package `0.13.0-nightly.20261231.52993257523`
@@ -3045,20 +3087,3 @@ Nightly npm package `0.13.0-nightly.20261229.52535999069`
 Command line only. Native staging did not finish.
 
 This slice records workflow and maintenance changes. The [deploy ledger](https://github.com/kontourai/station/blob/main/docs/reference/deploy-ledger.md) keeps the full row.
-
-## 2026-12-29
-
-Nightly npm package `0.13.0-nightly.20261229.52452717582`
-
-[`1cd2ba3`](https://github.com/kontourai/station/commit/1cd2ba3e079b4e04a74a8ebf05215d03d614f594)
-
-Command line only; no app this time: GitHub had no Mac
-
-### Features
-
-- [#7117](https://github.com/kontourai/station/pull/7117) feat: a quicker opening, questions that stay in view and tools beside every chat
-
-### Fixes
-
-- [#7096](https://github.com/kontourai/station/pull/7096) fix(ui): keep the start and the page when the connection breaks, and bring lost files back
-- [#7119](https://github.com/kontourai/station/pull/7119) fix(tasks): keep closing questions visible and connect saved answers to evidence

@@ -16,6 +16,7 @@ const PLATFORMS = [
     file: 'windows-pr-verification.yml',
     name: 'PR: Windows',
     job: 'Windows PR portable floor',
+    exclusionMarker: 'Confirm no Windows-specific inputs',
     // Runs with this step could shorten the floor and leave the rest to the
     // queue, so they are no landing proof.
     shortenedBy: 'Classify duplicate PR feedback',
@@ -24,6 +25,7 @@ const PLATFORMS = [
     file: 'build-ios.yml',
     name: 'PR: iOS build',
     job: 'build-ios-verification',
+    exclusionMarker: 'Confirm no native iOS inputs',
   },
 ];
 // Every ci.yml run-name line that names metadata-only edits `PR metadata`;
@@ -425,6 +427,15 @@ function sourceVerdict(jobs, fork, run, trustedCancelledMetadata = false) {
   // the actual producer jobs, never the aggregate's display-name expression.
   if (plan === 'skipped' && statics === 'skipped' && forkSmoke === 'skipped') {
     if (isCompletedMetadata(jobs, run, trustedCancelledMetadata)) return null;
+    // Zero-compute deferred runs skip plan, statics, shards and journeys and
+    // record the deferral marker on the aggregate.
+    if (
+      !fork &&
+      jobState(proofJob(jobs, ['fast-checks', 'Fast checks execution'])) ===
+        'success' &&
+      cheapOnlyRun(jobs)
+    )
+      return pending(CHEAP_ONLY_DESCRIPTION);
     // Arming with the switch off, or a fork's arming: nothing ran, so the
     // run proves and refutes nothing and the older run's verdict stands.
     if (
@@ -458,9 +469,12 @@ function sourceVerdict(jobs, fork, run, trustedCancelledMetadata = false) {
     : [
         plan,
         statics,
-        // Pre-split runs have only statics. The aggregate requires the entire
-        // matrix, and a visible failed or pending leg must agree with it.
-        ...(journeys ? [jobState(journeys)] : []),
+        // Pre-split runs have only statics; slim PR runs skip journeys (which
+        // run on coalesced main pushes, merge groups, and full-checks PRs). A
+        // visible non-skipped journeys leg must still agree with the aggregate.
+        ...(journeys && jobState(journeys) !== 'skipped'
+          ? [jobState(journeys)]
+          : []),
         jobState(proofJob(jobs, ['fast-checks', 'Fast checks execution'])),
       ];
   if (required.includes('failure'))
@@ -790,10 +804,13 @@ export async function reconcileSourceVerification({
           'jobs',
         );
         const job = proofJob(jobs, platform.job);
-        const classifier = proofJob(jobs, 'classify');
+        const classifier = proofJob(jobs, [
+          'classify',
+          'Classify Windows PR inputs',
+        ]);
         const markers = Array.isArray(classifier?.steps)
           ? classifier.steps.filter(
-              (step) => step.name === 'Confirm no native iOS inputs',
+              (step) => step.name === platform.exclusionMarker,
             )
           : [];
         const recovery =
@@ -834,18 +851,20 @@ export async function reconcileSourceVerification({
           (run.conclusion !== 'success' && !recovery)
         )
           return wait;
-        if (
-          landing &&
-          platform.shortenedBy &&
-          (!Array.isArray(job.steps) ||
-            job.steps.some((step) => step?.name === platform.shortenedBy))
-        )
-          return pending(`${platform.job} may have run shortened`);
-        if (jobState(job) === 'success') continue;
-        // Only the trusted iOS classifier can justify a skipped build.
+        if (jobState(job) === 'success') {
+          if (
+            landing &&
+            platform.shortenedBy &&
+            (!Array.isArray(job.steps) ||
+              job.steps.some((step) => step?.name === platform.shortenedBy))
+          )
+            return pending(`${platform.job} may have run shortened`);
+          continue;
+        }
+        // Only the trusted platform classifier can justify a skipped build.
         // An unarmed, draft or otherwise skipped job is never proof.
         if (
-          platform.file !== 'build-ios.yml' ||
+          !platform.exclusionMarker ||
           jobState(job) !== 'skipped' ||
           jobState(classifier) !== 'success' ||
           markers.length !== 1 ||

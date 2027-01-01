@@ -52,7 +52,7 @@ Rules that hold between them:
 - A project owns layouts, knowledge configuration, agent scope, and working directory.
 - A project owns durable Tasks; each Task remains distinct from the Sessions that may execute it.
 - A Task workspace composes references and local inspection without owning Flow, Builder, Knowledge, or Console semantics. It can hold several Panes; it is not itself one Pane.
-- Task experience names retain their intended owners: Station (Direct), Builder Kit (Deliver), Knowledge Kit (Learn), and Console (Operate). [The current selector](../../../src-ui/src/views/task-experiences.ts) treats an enabled plugin's manifest capability as enough to list an optional mode as `available`. That is a declaration, not verification of a trusted owner contract. Generic Task external references do not enable modes. Optional modes currently show the owning product and a one-line description ("From Builder Kit"), plus an explanation and link when the product isn't connected, rather than invoking the declaring plugin.
+- [Task apps](../../../src-ui/src/views/task-workspace/TaskApps.tsx) use installed Workspace Pane contributions. A Task reference or manifest capability cannot supply a renderer, establish publisher identity or grant access.
 - Only an `available` revalidated Task workspace binding permits local file or diff inspection. An `ambiguous` or `unavailable` snapshot remains visible for identity and recovery.
 - The shell owns regions. Each dock region retains ordered surface tabs and a selected occupant; the main region holds at most one. A region or Layout composition mounts a Pane host, whose document arranges exact Pane instances in tabs and splits. The current move operation removes a surface from its previous region. The saved-record parser's tolerance for future duplicate instance placements does not mean this build offers copy-to-region behavior.
 - A Workspace Pane descriptor owns identity, renderer reference, supported placement, mode-specific context requirements, actions, provenance, lifecycle and an optional alternative renderer. Each mode says which Project, Task, Session, run, workspace and source identities it needs; the instance records the exact bound identities. Neither replaces `LayoutDefinition`/`LayoutTab` persistence or render dispatch. The dock chooser enables a surface only when its code-owned instance factory can bind the current context; projectless Device and Project-bound coding panes therefore differ.
@@ -197,16 +197,15 @@ and stay unticked until the page is reloaded.
   records approval/rejection/supersession; that decision store does not itself
   apply a filesystem patch. Tool execution approval is a separate authority.
 
-**Task experiences.** A named inspection mode inside the Task workspace Details tab. Overview,
-Chat, Review (while the `task-review` preview is enabled) and Plan remain
-independent of that selection.
-Overview shows status, completion criteria, recent activity, linked Agent chats
-and subtasks. Chat hosts the shared Task room, Review holds anchored discussion,
-and Plan edits the shared document. See [the Review preview](../../user/settings.md#feature-previews). Direct mounts Station's
-local inspection composition. Deliver, Learn and Operate name external product boundaries.
-The current UI shows those optional modes when an enabled installed plugin
-declares the corresponding capability; selecting one renders an explanatory
-boundary and alternative link, not a product renderer or verified owner state.
+**Task experiences.** [Task workspace](../../../src-ui/src/views/TaskWorkspaceView.tsx)
+keeps Direct inspection in Details. The **Plugin apps** preview adds optional
+[Task destinations](../../guides/workspace-pane-authoring.md#task-destinations)
+there. The Project catalog supplies a Project-bound instance, source and
+availability facts. Station supplies the selected Task, checks the mode and
+installed renderer, then mounts the chosen pane in its own error boundary.
+The SDK target is a selector. Data reads still need authorization. Losing
+the app discards its selection. Overview, Chat, Plan and the optional
+[Review tab](../../user/settings.md#feature-previews) remain independent.
 
 ## Local speech and media tools
 

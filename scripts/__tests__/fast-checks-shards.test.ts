@@ -4,6 +4,7 @@ import {
   digestText,
   FAST_CHECKS_PART_JOBS,
   FAST_CHECKS_PLAN_KIND,
+  FAST_CHECKS_PR_MAX_SHARD_COUNT,
   FAST_CHECKS_RECEIPT_KIND,
   FAST_CHECKS_SHARD_COUNT,
   fastChecksPlanShardCount,
@@ -154,6 +155,28 @@ describe('fast-checks adaptive shard count', () => {
       expect(count).toBeLessThanOrEqual(16);
       if (fileCount > 1600) expect(fileCount / count).toBeLessThanOrEqual(400);
     }
+  });
+
+  test('respects maxShards ceiling for PR inner loops while keeping the full ceiling by default', () => {
+    expect(FAST_CHECKS_PR_MAX_SHARD_COUNT).toBe(6);
+    expect(
+      fastChecksShardCount(2758, { maxShards: FAST_CHECKS_PR_MAX_SHARD_COUNT }),
+    ).toBe(6);
+    expect(
+      fastChecksShardCount(2758, {
+        processHeavy: 273,
+        maxShards: FAST_CHECKS_PR_MAX_SHARD_COUNT,
+      }),
+    ).toBe(6);
+    expect(
+      fastChecksShardCount(200, { maxShards: FAST_CHECKS_PR_MAX_SHARD_COUNT }),
+    ).toBe(2);
+    expect(() => fastChecksShardCount(10, { maxShards: 0 })).toThrow(
+      'maxShards',
+    );
+    expect(() => fastChecksShardCount(10, { maxShards: 17 })).toThrow(
+      'maxShards',
+    );
   });
 
   test.each([-1, 1.5, Number.NaN, '5'])('rejects %s', (value) => {

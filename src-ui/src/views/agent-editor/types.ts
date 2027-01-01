@@ -2,6 +2,7 @@ import type {
   AgentDelegationPolicy,
   AgentExecutionConfig,
   AgentGuardrails,
+  AgentSkillBindings,
   AgentTools,
   SlashCommand,
 } from '@kontourai/station-contracts/agent';
@@ -103,6 +104,8 @@ export interface AgentFormData {
   };
   icon: string;
   skills: string[];
+  skillBindings?: AgentSkillBindings;
+  inheritConnectionSkills?: boolean;
   /**
    * Owning project slug; `''` = global (agent-engine-unification.md §3.3,
    * archive#1004 unification). Rendered by the Basic tab's Project

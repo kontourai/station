@@ -146,6 +146,16 @@ test('review reader upgrade leaves portable Skills independent of the closed Sta
   expect(compile(portable)(manifest)).toBe(true);
   expect(compile(previous)(station)).toBe(false);
   expect(validate(station)).toBe(true);
+  const revision = {
+    name: manifest.name,
+    version: manifest.version,
+    packageDigest: `sha256:${'a'.repeat(64)}`,
+  };
+  const withLineage = (item: object) =>
+    validate({ ...station, review: { ...station.review, lineage: [item] } });
+  expect(withLineage(revision)).toBe(true);
+  expect(withLineage({ ...revision, project: 'local' })).toBe(false);
+  expect(withLineage({ ...revision, packageDigest: 'unknown' })).toBe(false);
   expect(validate({ ...station, serverModule: './run.js' })).toBe(false);
   expect(validate({ schemaVersion: '1.0' })).toBe(true);
   for (const change of [

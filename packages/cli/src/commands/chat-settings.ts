@@ -7,10 +7,8 @@ import {
 } from '@kontourai/station-sdk/client';
 import { ProtocolError } from '@modelcontextprotocol/server';
 import { z } from 'zod';
-import {
-  currentSessionId,
-  requireVisibleChat,
-} from './chat-inspection-summary.js';
+import { requireVisibleChat } from './chat-inspection-summary.js';
+import { currentSessionId } from './chat-inspection-views.js';
 import {
   id,
   message,
@@ -112,7 +110,12 @@ export function registerSettings(register: RegisterChatTool, base: string) {
     },
     async ({ chatId, configuration }, opts) => {
       if ('modeId' in configuration) {
-        const sessionId = await currentSessionId(base, chatId, opts);
+        const sessionId = await currentSessionId(
+          base,
+          chatId,
+          opts,
+          'configure',
+        );
         return {
           chatId,
           sessionId,

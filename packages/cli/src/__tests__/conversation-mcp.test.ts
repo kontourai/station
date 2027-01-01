@@ -252,12 +252,14 @@ test('each read-only request gets its own identity and refuses an expanded grant
     device: { scope: 'orchestration:read orchestration:operate' },
   });
   const set = vi.fn();
+  const onMatchNumber = vi.fn();
   for (const name of ['first', 'second']) {
     await expect(
       pairSavedStation(
         { name, endpoint: fixture.base, readOnly: true },
         {
           stdout: vi.fn(),
+          onMatchNumber,
           requestAccess,
           exchangePairing,
           credentialStore: {
@@ -270,6 +272,7 @@ test('each read-only request gets its own identity and refuses an expanded grant
       ),
     ).rejects.toThrow(/did not confirm read-only/);
   }
+  expect(onMatchNumber.mock.calls).toEqual([['123456'], ['123456']]);
   const ids = requestAccess.mock.calls.map(([req]) => req.clientInstanceId);
   expect(ids).toEqual([expect.any(String), expect.any(String)]);
   expect(ids[0]).not.toBe(ids[1]);

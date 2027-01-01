@@ -24,6 +24,18 @@ and desktop layouts. If you leave with unsaved details, **Cancel** keeps the
 editor and **Discard** closes it without saving. Closing Apps after a child dialog
 returns keyboard focus to its launcher.
 
+To keep a private copy, open **Details → Inspect saved content**. Select
+and copy the text in **Saved dashboard** or **Unpublished proposal**. These
+read-only JSON fields keep notes, links and filters separate from live results.
+A proposal can exist on its own. Opening it here never applies it. Store copies
+privately and delete them yourself when you no longer need them.
+
+Station checks your access each time you open the section. If the Layout
+changes owners, the Project changes or access is refused, close Details and
+check the refreshed library. A missing plugin does not prevent you from
+copying an accessible dashboard. You can still use the original
+`/boards/<slug>` link while the Board belongs to you.
+
 **Delete** asks for confirmation. If the open Board has unsaved edits, Station
 asks whether to discard them before deleting it. Cancel keeps the Board and draft;
 confirming the discard deletes the Board and returns the underlying page to Home.

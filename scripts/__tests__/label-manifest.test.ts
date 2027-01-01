@@ -26,6 +26,7 @@ describe('label manifest', () => {
         // lands, or the backlog policy reports the drift.
         'ci:red',
         'go',
+        'plumb:ci-incident',
         'ui-refresh',
       ]),
     );

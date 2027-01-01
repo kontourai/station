@@ -54,3 +54,15 @@ The browser journeys are `tests/related-panes.spec.ts` (the direct tier) and
 `tests/related-panes-frame.spec.ts` (Station's sandboxed plugin frame); the
 host's admission, placement and refusals are unit-tested in
 `src-ui/src/workspace-panes/__tests__/relatedPanesHost.test.tsx`.
+
+## Open a Task brief
+
+Turn on **Plugin apps** in Settings → Advanced → Feature previews. Open a
+Task, choose **Details**, then **Task brief**. The direct React pane reads
+the Task ID from `useRelatedPanes().target()` and requests that Task with
+`useTaskQuery`. Check the title, priority and status against another Task.
+The isolated frame has only the target reference and displays its ID.
+Closing the pane leaves files and references in Direct inspection.
+
+See [Task destinations](../../docs/guides/workspace-pane-authoring.md#task-destinations)
+for the mode declaration, source checks and fallback.

@@ -36,7 +36,15 @@
 
     "src-ui/src/hooks/useServerEventsListener.ts",
 
-    "src-ui/src/workspace-panes/WorkspacePaneRouteView.tsx"
+    "src-ui/src/workspace-panes/WorkspacePaneRouteView.tsx",
+
+    "src-server/runtime/__tests__/minimal-host-startup.test.ts",
+
+    "tests/minimal-host.spec.ts",
+
+    "src-server/routes/plugins/plugin-home-role-routes.ts",
+
+    "src-server/services/plugins/workspace-home-role-service.ts"
   ],
 
   "checks": [

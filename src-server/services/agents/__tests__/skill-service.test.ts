@@ -432,7 +432,8 @@ describe('SkillService', () => {
       '---\nname: my-skill\ndescription: A test skill\n---\nBody content',
     );
     await service.discoverSkills(testDir);
-    expect(service.getSkillCatalogPrompt()).toContain('my-skill');
+    expect(service.getSkillCatalogPrompt(['my-skill'])).toContain('my-skill');
+    expect(service.getSkillCatalogPrompt()).toBe('');
     expect(service.getSkillCatalogPrompt([])).toBe('');
     rmSync(testDir, { recursive: true, force: true });
   });
@@ -499,7 +500,8 @@ describe('SkillService', () => {
       '---\nname: tool-skill\ndescription: Has tool\n---\n',
     );
     await service.discoverSkills(testDir);
-    const tool = service.getSkillTool();
+    expect(service.getSkillTool()).toBeNull();
+    const tool = service.getSkillTool(['tool-skill']);
     expect(tool).not.toBeNull();
     expect(tool!.name).toBe('activate_skill');
     rmSync(testDir, { recursive: true, force: true });

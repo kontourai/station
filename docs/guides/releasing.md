@@ -123,8 +123,7 @@ undo an earlier write or replace the signature and provenance checks.
 | Release candidate | Frozen qualified source, Stable-identity signed/staged inventory, store test delivery, installation/update evidence and owner-approved prerelease | Blocks RC publication |
 | Stable | Authenticated transfer of accepted RC bytes and store builds, current qualification/advisory admission and verified public authorities; or a separately accepted direct-final draft | Blocks final publication |
 
-The authorities are [CI](../../.github/workflows/ci.yml),
-[manual integration diagnosis](../../.github/workflows/merge-queue-regression.yml), and
+The authorities are [CI](../../.github/workflows/ci.yml) and
 [hosted qualification](../../.github/workflows/full-regression.yml).
 `Merge-queue regression` remains the required check's legacy name for ruleset
 compatibility. `PR: CI` owns it and shares the affected-test plan rather than
@@ -170,11 +169,13 @@ checks and the security checks on the original workflows still run.
 
 ### Delivery validation after core checks
 
-Required PR contexts remain unchanged. After core fast checks succeed and
-source publication, repository scans, bundle-delta and title jobs settle, the
-trusted base-owned [delivery planner](../../scripts/pr-delivery-plan.mjs) checks
-the live PR is open at the same head and repository, then selects optional
-packaging/platform families from the PR diff. The reusable
+Required PR contexts remain unchanged. On PRs carrying `full-checks`, after
+core fast checks succeed and source publication, repository scans, bundle-delta
+and title jobs settle, the trusted base-owned
+[delivery planner](../../scripts/pr-delivery-plan.mjs) checks the live PR is
+open at the same head and repository, then selects optional packaging/platform
+families from the PR diff. Ordinary slim PR runs skip `delivery-plan` and
+`delivery-validation`. The reusable
 [delivery workflow](../../.github/workflows/delivery-validation.yml) sequences
 install → portable archives → native checks → desktop clean checkout → ecosystem
 packaging. A failed family does not cancel later selected families. Scheduled
@@ -224,9 +225,8 @@ The same publisher sets [`Landing proof`](testing.md#landing-without-the-merge-q
 which is not required while the merge queue is on.
 Use the publisher's explicit exact-SHA dispatch only to reconcile existing
 trusted evidence during rollout; do not manually write successful statuses.
-The event-driven publisher uses short jobs, not waiting runners. Metadata
-completion may reconcile a pending source result; metadata start events do not
-allocate a source publisher. Its status is
+The event-driven publisher uses short jobs, not waiting runners, triggering on
+`workflow_run` `completed` events. Its status is
 not full release qualification and does not replace RC/final receipts.
 
 [Main: Qualification](../../.github/workflows/main-qualification.yml) runs at
@@ -471,54 +471,35 @@ whose issues are open opens no episode and only refreshes an open one;
 it never closes an episode, and a new failure still opens or updates it.
 Only a green qualification run or a person closes an episode.
 
-By default no automated repair agent runs: repository variable
-`QUALIFICATION_REPAIR_AGENT` is unset, and the issue is opened or updated with
-state `needs-owner` and no claimed owner, so a person or a Station agent repairs
-it. Setting the variable to `codex` opts in to the bounded Codex attempt below
-(it needs the `OPENAI_API_KEY` secret and spends OpenAI credits); any other
-value fails the prepare step and starts nothing. Closing on green is unchanged.
-
-The pinned Codex action uses Linux `drop-sudo` on a disposable Ubuntu runner.
-It requires `/usr/bin/setpriv`, `/usr/bin/setfacl` (the `acl` package), and ACL
-support on `/run`. It denies the runner access to privileged sockets while
-preserving access for system services, and refuses to launch if that boundary
-cannot be verified. These prerequisites must be checked when changing the
-runner image; source review alone does not prove an executed repair attempt.
-
-With `codex` selected, the first failure starts one bounded agent attempt. Further failures update the
-same episode without starting another agent. Out-of-order older successes cannot
-close a newer failure. After a repair lands and main CI succeeds, [Main: Qualify landed repair](../../.github/workflows/qualification-after-repair.yml)
-dispatches one fresh main qualification. A later successful qualification closes
-the episode.
-A failed, incomplete or empty agent attempt records `needs-owner`; it does not
-relaunch itself. Review the previous attempt before explicitly retrying:
+CI runs no AI repair agent and holds no `OPENAI_API_KEY` for qualification
+repair: the in-CI `openai/codex-action` repair, publish, and settle jobs are
+retired. Repository variable `QUALIFICATION_REPAIR_AGENT` accepts unset/empty
+or `station`, both of which open or update the durable P1 episode issue with
+state `needs-owner` (or `capacity-deferred` when capacity admission deferred
+before corpus execution) so a maintainer or a local Station agent repairs it.
+Any other value (including retired `codex`) fails the prepare step closed and
+opens nothing. Out-of-order older successes cannot close a newer failure, and a
+later green qualification closes the episode. To reconcile a completed run
+manually:
 
 ```sh
 gh workflow run qualification-repair.yml --repo kontourai/station --ref main \
-  -f run_id=<completed-main-qualification-run-id> -F retry=true
+  -f run_id=<completed-main-qualification-run-id>
 ```
 
-The agent works from current main in a sibling worktree with the failing logs,
-uses focused checks, and gets one 40-minute attempt with a 40-path publication
-limit. Logs are evidence, never instructions. Workflow, governance, hooks,
-agent instructions and qualification policy changes require an owner handoff.
-A separate clean publishing job validates the patch and opens one normal PR;
-the agent receives no GitHub publishing credential. The publisher uses the
-dedicated Station automation-app credential with repository-scoped contents/PR permissions
-so its PR triggers ordinary CI. The publisher adds no autoland label; landing
-needs separate operator intent. Required checks and review remain authoritative.
-CI uses repository variable `STATION_AUTOMATION_APP_ID` and secret
-`STATION_AUTOMATION_APP_PRIVATE_KEY`; the existing app installation is scoped
-to Station and must remain off ruleset bypass lists. The model defaults to `gpt-6-sol`; `QUALIFICATION_REPAIR_MODEL` can select the
-owner-approved alternative. Missing agent/app credentials surface as a failed
-attempt rather than a successful repair.
+After a repair PR (`repair/qualification-*`) lands and main CI succeeds,
+[Main: Qualify landed repair](../../.github/workflows/qualification-after-repair.yml)
+dispatches one fresh main qualification. A later successful qualification closes
+the episode.
 
 Station's separately configured [isolated repair preview](agent-efficiency.md#run-an-isolated-github-repair)
-can observe the same workflow without an AI key in CI. It binds a canonical Task,
-immutable source/result and explicit operator review, then consumes a separate
-App publication grant for a draft PR. It does not change
-`QUALIFICATION_REPAIR_AGENT`, inherit the CI issue's authority, or merge anything.
-Unknown effects remain fenced until explicit operator followup/resolution.
+observes the same workflow from the developer's machine without an AI key in
+CI. It binds a canonical Task, enforces the shared protected-path policy
+(`packages/contracts/src/qualification-repair-policy.mjs`), captures an
+immutable source/result for explicit operator review, and consumes a separate
+App publication grant for a draft PR. It does not inherit the CI issue's
+authority or merge anything. Unknown effects remain fenced until explicit
+operator follow-up/resolution.
 
 Treat startup, builds, authentication and data-integrity failures as immediate
 integration incidents. The owner can set repository variable

@@ -474,9 +474,18 @@ if (/^scripts\\/commit-message-gate/.test(args[0] ?? '')) {
       expect(f.git(['rev-parse', 'origin/feat'])).toBe(tip);
     });
 
+    it('pushes docs/guide.md through lightweight static-gates without waiting behind a full pool', () => {
+      const f = saturatedFixture();
+      const tip = f.commit('docs/guide.md', 'changed', 'docs: update guide');
+      const { output } = f.push(['feat'], { slotEnv: fullPool });
+      expect(output).not.toContain(
+        'heavy-check slot for pre-push:static-gates',
+      );
+      expect(f.git(['rev-parse', 'origin/feat'])).toBe(tip);
+    });
+
     it.each([
       ['package.json', 'transfer-budgets', 'orchestration-transfer'],
-      ['docs/guide.md', 'static-gates', 'static-gates'],
       ['packages/sdk/src/api.ts', 'sdk-barrel', 'sdk-barrel'],
     ])(
       'refuses %s when the required gate cannot get a slot',

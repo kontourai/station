@@ -93,7 +93,10 @@ const paidPullRequestSlot = (group) =>
   `(vars.STATION_CI_RUNNERS == 'depot' || vars.STATION_CI_RUNNERS == 'blacksmith') && github.event_name == 'pull_request_target' && ${group} ||`;
 export const PAID_PULL_REQUEST_SLOTS = Object.freeze({
   'fast-checks-statics': paidPullRequestSlot(
-    "format('ci-pr-paid-{0}-{1}', matrix.part, github.run_id)",
+    "format('ci-pr-paid-statics-{0}', github.run_id)",
+  ),
+  'fast-checks-journeys': paidPullRequestSlot(
+    "format('ci-pr-paid-journeys-{0}', github.run_id)",
   ),
   'fast-checks-shard': paidPullRequestSlot(
     "format('ci-pr-paid-shard-{0}-{1}', github.run_id, matrix.shard)",

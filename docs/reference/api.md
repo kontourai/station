@@ -3889,6 +3889,11 @@ already-effective full-access default without raising it follows the existing
 write authorization; an unreadable prior Agent is not evidence of that state.
 See [configuration](config.md#agentjson) for admitted file fields.
 
+Creating an Agent without `skills` saves an empty list. The server binds new
+names to their current sources. To copy a reviewed selection, include both
+`skills` and `skillBindings` from the source Agent. See the
+[SDK contract](sdk.md#agent-skill-assignment).
+
 **Request Body**:
 ```json
 {
@@ -3943,6 +3948,8 @@ PUT /agents/:slug
 ```
 
 Send the agent fields being edited. Omitted fields keep their saved values.
+Send `skills: []` to clear the list and its source bindings. Resending a list
+of names keeps bindings for names already assigned, even if unavailable.
 To restore defaults, send `maxSteps: null`, `guardrails: null` or `region: ""`.
 An object supplied for `guardrails` replaces that whole block, so include
 any other inference settings you want to keep.
@@ -8434,6 +8441,13 @@ consent information. Each inspected dependency can carry `registryTrust`
 alongside its `consent.registryTrustRevision`. This displays its own receipt
 and pin. Recovery previews include the same per-dependency projection from
 retained verification. Older hosts can omit the receipt.
+For a [no-code review](agent-plugins.md#review-copy-boundary), the optional
+`inertReviewId` identifies the validated review whose Skills stay out of Agent
+discovery. Clients restoring an inactive copy must check that ID against
+the copy and match the staged digest. A missing ID cannot establish support.
+Preview and install reject extra files or executable contributions in a review.
+An update must retain its review ID. Installing an ordinary plugin in its
+place requires separate removal and approval.
 The optional top-level `hasBundle` reports whether the staged
 source already contains `dist/bundle.js`. It is not a manifest field or runtime
 readiness. Installation can build client code from `manifest.entrypoint` even

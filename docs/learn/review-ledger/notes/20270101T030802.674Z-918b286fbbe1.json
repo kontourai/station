@@ -1,0 +1,13 @@
+{
+  "revision": "5017463ff86d5b5266b56acdbccf350c891fc73c",
+
+  "notes": [
+    {"path":"examples/README.md","note":"Verified the new Task update drafts row names both Markdown Skills and resolves to their import guide. The examples conformance gate checked all 37 examples.","inputs":["examples/README.md"]},
+
+    {"path":"examples/task-updates/README.md","note":"Checked the two Markdown inputs, preview and cancellation against the Skills guide, real modal and route test. Editing, independent replacement and removal do not require a tracker login. No generated model output was evaluated.","inputs":["examples/task-updates/README.md","docs/user/skills.md","examples/task-updates/kontour-milestone.md","examples/task-updates/private-handoff.md","src-server/routes/agents/__tests__/task-update-skills.test.ts"]},
+
+    {"path":"docs/guides/visual-assistance.md","note":"Checked the optional desktop guidance link and setup boundary. The only catalog change is a standalone Task draft row under Workspace And Review. The MCP adapter listing and setup are unchanged.","inputs":["docs/guides/visual-assistance.md"]},
+
+    {"path":"examples/freefall/README.md","note":"The catalog still lists the same optional Mac guidance server, separate Python setup and test. The new Task draft Skills do not touch its tools, permissions or setup.","inputs":["examples/freefall/README.md","examples/README.md"]}
+  ]
+}

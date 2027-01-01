@@ -1,0 +1,27 @@
+{
+  "revision": "52377a529483bec6e4cf434c462c2e53a612f685",
+
+  "notes": [
+    {"path":"docs/design/agent-engine-unification.md","note":"Checked the source match used by Agent assignments and commands. Calling hasOwnProperty on the prototype preserves the own-key requirement and the public fields while supporting older TypeScript library targets. No delivery, engine, or API semantics changed.","inputs":["packages/contracts/src/agent.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Checked the source match used by Agent assignments and commands. Calling hasOwnProperty on the prototype preserves the own-key requirement and the public fields while supporting older TypeScript library targets. No delivery, engine, or API semantics changed.","inputs":["packages/contracts/src/agent.ts"]},
+
+    {"path":"docs/guides/agent-development.md","note":"Checked the source match used by Agent assignments and commands. Calling hasOwnProperty on the prototype preserves the own-key requirement and the public fields while supporting older TypeScript library targets. No delivery, engine, or API semantics changed.","inputs":["packages/contracts/src/agent.ts"]},
+
+    {"path":"docs/guides/commands.md","note":"Checked the source match used by Agent assignments and commands. Calling hasOwnProperty on the prototype preserves the own-key requirement and the public fields while supporting older TypeScript library targets. No delivery, engine, or API semantics changed.","inputs":["packages/contracts/src/agent.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Checked the source match used by Agent assignments and commands. Calling hasOwnProperty on the prototype preserves the own-key requirement and the public fields while supporting older TypeScript library targets. No delivery, engine, or API semantics changed.","inputs":["packages/contracts/src/agent.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Checked the source match used by Agent assignments and commands. Calling hasOwnProperty on the prototype preserves the own-key requirement and the public fields while supporting older TypeScript library targets. No delivery, engine, or API semantics changed.","inputs":["packages/contracts/src/agent.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked the source match used by Agent assignments and commands. Calling hasOwnProperty on the prototype preserves the own-key requirement and the public fields while supporting older TypeScript library targets. No delivery, engine, or API semantics changed.","inputs":["packages/contracts/src/agent.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Checked the source match used by Agent assignments and commands. Calling hasOwnProperty on the prototype preserves the own-key requirement and the public fields while supporting older TypeScript library targets. No delivery, engine, or API semantics changed.","inputs":["packages/contracts/src/agent.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Checked the source match used by Agent assignments and commands. Calling hasOwnProperty on the prototype preserves the own-key requirement and the public fields while supporting older TypeScript library targets. No delivery, engine, or API semantics changed.","inputs":["packages/contracts/src/agent.ts"]},
+
+    {"path":"docs/reference/shared.md","note":"Checked the source match used by Agent assignments and commands. Calling hasOwnProperty on the prototype preserves the own-key requirement and the public fields while supporting older TypeScript library targets. No delivery, engine, or API semantics changed.","inputs":["packages/contracts/src/agent.ts"]},
+
+    {"path":"examples/self-configuring-agent/README.md","note":"Checked the source match used by Agent assignments and commands. Calling hasOwnProperty on the prototype preserves the own-key requirement and the public fields while supporting older TypeScript library targets. No delivery, engine, or API semantics changed.","inputs":["packages/contracts/src/agent.ts"]}
+  ]
+}

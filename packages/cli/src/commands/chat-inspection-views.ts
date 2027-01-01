@@ -1,5 +1,4 @@
 import type {
-  ConversationListItem,
   ConversationReadPage,
   OrchestrationConversationEventWindow,
 } from '@kontourai/station-contracts/orchestration';
@@ -18,7 +17,12 @@ import {
   latestActivity,
   supportsSteering,
 } from './chat-inspection-activity.js';
-import { chatSummary, lookupChat } from './chat-inspection-summary.js';
+import {
+  chatPoint,
+  chatSummary,
+  type InspectedChat,
+  lookupChat,
+} from './chat-inspection-summary.js';
 import {
   type ChatRequestOptions,
   cursor,
@@ -149,6 +153,81 @@ async function runtimePage(
   return w;
 }
 
+// Attached sessions can have a transcript without an assigned Station agent.
+// A missing chat detail never grants access. Only the exact authorized,
+// read-only event window can describe such a session for inspection.
+async function attachedWindow(
+  base: string,
+  q: ViewQuery,
+  opts: ChatRequestOptions,
+) {
+  if (!q.chatId.startsWith('external:')) return;
+  const window = await runtimePage(base, q, opts);
+  if (
+    window.currentSessionId === q.chatId &&
+    window.session.threadId === q.chatId &&
+    window.session.controlMode === 'read-only-attached'
+  )
+    return window;
+}
+
+export async function currentSessionId(
+  base: string,
+  chatId: string,
+  opts: ChatRequestOptions,
+  purpose: 'wait' | 'configure',
+) {
+  const chat = await resolveChatOpen(base, chatId, opts);
+  if (chat === null && purpose === 'wait') {
+    const attached = await attachedWindow(
+      base,
+      { chatId, view: 'summary' },
+      opts,
+    );
+    if (attached) return attached.currentSessionId;
+  }
+  if (chat?.status !== 'resolved')
+    throw new ProtocolError(-32602, 'The chat has no current execution.');
+  return id.parse(chat.currentSessionId);
+}
+
+export async function inspectionTarget(
+  base: string,
+  q: ViewQuery,
+  opts: ChatRequestOptions,
+  includeWorkspace: boolean,
+): Promise<{
+  row: InspectedChat;
+  attached?: OrchestrationConversationEventWindow;
+}> {
+  const row = await chatPoint(base, q.chatId, opts, includeWorkspace);
+  if (row && row !== 'missing') return { row };
+  if (row === 'missing') {
+    const attached = await attachedWindow(base, q, opts);
+    if (attached) {
+      const { session } = attached;
+      return {
+        attached,
+        row: {
+          id: q.chatId,
+          source: 'runtime',
+          title: session.displayTitle,
+          agentSlug: session.assignedAgentSlug,
+          projectSlug: session.projectSlug,
+          provider: session.provider,
+          lifecycleState: session.lifecycleState,
+          createdAt: session.createdAt,
+          updatedAt: session.updatedAt,
+          model: session.reportedModel ?? session.model,
+          hasActiveTurn: session.hasActiveTurn,
+          activity: session.conversationActivity,
+        },
+      };
+    }
+  }
+  throw new ProtocolError(-32602, 'Choose a visible chat.');
+}
+
 function messageItems(page: ConversationReadPage, maxChars?: number) {
   return page.messages.map((message) => {
     if (!maxChars) return message;
@@ -193,7 +272,6 @@ async function recentRuns(
 export async function chatView(
   base: string,
   access: ConversationTarget['access'],
-  row: ConversationListItem,
   q: ViewQuery,
   opts: ChatRequestOptions,
 ) {
@@ -209,6 +287,7 @@ export async function chatView(
       -32602,
       'Use message positioning only for messages. Activity and runs page by up to 20 turns. Summary and sessions take no pagination.',
     );
+  const { row, attached } = await inspectionTarget(base, q, opts, true);
   const runtime = row.source === 'runtime';
   if (!runtime && turns)
     throw new ProtocolError(
@@ -217,9 +296,11 @@ export async function chatView(
     );
   const [page, window, digest, admission] = await Promise.all([
     messagePage(base, messages ? q : { chatId: q.chatId, limit: 1 }, opts),
-    runtime ? runtimePage(base, q, opts) : undefined,
+    attached ?? (runtime ? runtimePage(base, q, opts) : undefined),
     runtime ? recentRuns(base, q, opts) : undefined,
-    access === 'control' ? resolveChatOpen(base, q.chatId, opts) : undefined,
+    !attached && access === 'control'
+      ? resolveChatOpen(base, q.chatId, opts)
+      : undefined,
   ]);
   const history = executionHistory(page);
   // A reserved successor can have a current id before its engine starts.
@@ -264,7 +345,7 @@ export async function chatView(
   const parentId =
     fork?.sourceConversationId ?? session?.delegation?.parentTaskId;
   const parent = parentId ? await lookupChat(base, parentId, opts) : null;
-  const summary = chatSummary(row);
+  const summary = chatSummary(row, page);
   return {
     chat: {
       ...summary,
@@ -274,7 +355,6 @@ export async function chatView(
           ? Boolean(turn)
           : row.hasActiveTurn
         : undefined,
-      messageCount: page.messageCount,
       turnCount: digest?.session.turnCount,
       status: session?.lifecycleState ?? summary.status,
       engine: session?.provider ?? summary.engine,
@@ -308,7 +388,7 @@ export async function chatView(
       approvalMode: session?.appliedApprovalMode,
     },
     capabilities: {
-      access,
+      access: attached ? 'read-only' : access,
       canRename: access === 'control' && row.canRename === true,
       canSend: control && !turn && admission?.canContinue === true,
       canSteer:
