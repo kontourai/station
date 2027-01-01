@@ -1,3 +1,4 @@
+import { constants } from 'node:buffer';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import type {
@@ -749,11 +750,20 @@ export function createSseSegmentDecoder() {
   const blocks: string[] = [];
   const fragments: string[] = [];
   let carry = '';
+  let pendingLength = 0;
 
   return (chunk: Uint8Array): string[] => {
-    const text = carry + decoder.decode(chunk, { stream: true });
-    const segments = text.split('\n\n');
+    const decoded = decoder.decode(chunk, { stream: true });
+    // Match the old buffer append before splitting or dispatching any event.
+    // The pending UTF-16 length already includes a carried LF.
+    pendingLength += decoded.length;
+    if (pendingLength > constants.MAX_STRING_LENGTH) {
+      throw new RangeError('Invalid string length');
+    }
+
+    const segments = (carry + decoded).split('\n\n');
     const tail = segments.pop() ?? '';
+    if (segments.length) pendingLength = tail.length;
     if (segments.length && (blocks.length || fragments.length)) {
       fragments.push(segments[0]);
       const parts = blocks.length ? blocks.concat(fragments) : fragments;
