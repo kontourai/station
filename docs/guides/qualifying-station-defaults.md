@@ -109,6 +109,7 @@ Keep the answer key and replay checks with the observer.
 3. **Remix (#7160, #7161).** Have the recipient make their own changes using
    the public controls. Preserve which parts came from the author. Record
    any coaching, undocumented preparation or edits outside the product.
+   Count assisted attempts separately.
 
 Run both tasks in each condition with fresh equivalent data. Start with the
 offered review for the first comparison, rotate the starting condition across
@@ -143,22 +144,26 @@ page supports a claim only about that page.
 
 If the installed CLI documents the #7158 comparison, a facilitator can
 cross-check one private observation using a reviewed package directory and
-local binding from that build. Keep the output local.
+local binding from that build. Check the Work map preview and the recipient's
+access first. Keep the output local.
 
 ```sh
 station plugin review ./package --binding=./mine.json --check-host --station=recipient --compare=private
 ```
 
 Check `comparison.selected` and `comparison.alternative` against the table,
-including the effective order, proposals and reasons. Record host warnings.
+including the effective order, proposals and reasons. Record host warnings
+and `comparison.coverage`. Inspect at most the first 50 Tasks in this check.
 A missing command, unresolved binding or missing waits leave this check
 unverified. Do not change audience to fill in evidence. A comparison report
 cannot prove that either role ran.
 
 Hold the order fixed. Swap only the reviewer, inspect the effective Agent
 Skills before and after (#7166, #7167) and verify the unrelated choices
-survive. Save a private view. Swap only the view and verify the same result
-revision and no additional model turn (#7159). Open the actual Task app,
+survive. For #7159, switch only the presentation between grouped and compact
+on the open result. Check the same revision and no additional model turn.
+Save a private view, reopen it and check access and current facts again.
+Record any changed revision separately. Open the actual Task app,
 check the Task identity, and return to the chat (#7169). For tracker-linked
 work compare with and without the draft Skill (#7168). Check the destination
 for zero posts. Preserve saved work across the Boards cutover (#7162).
@@ -181,12 +186,29 @@ Keep a manual workaround separate from chat authoring.
 
 ## Test transfer, replay and recovery
 
-Share only the ranking rule and view. Inspect the outbound definition for
-private markers, chats, approvals, grants, local paths and bindings. On a
-clean second Station verify source, revision, attribution, dependencies and
-requested permissions. Try one missing dependency, deny access, then supply
-local Project, Agents, tools and budget. Preview before installing inactive.
-Verify zero effects. Authorize one local action separately. Edit one part,
+Check the installed build's #7161 instructions independently of #7158.
+If it offers `plugin share` and `plugin restore-review`, use the active
+local Station on each side with **Portable setup bundles** enabled. These
+steps need a reviewed package with an order and a view reference. Keep
+the private binding and saved presentation on the author's Station.
+
+1. Preview `station plugin share package --parts=order,view --name=team-review`.
+   Check the rule, view reference, question and attribution. Reject any
+   private markers, chats, approvals, grants, local paths or bindings.
+   Repeat the same selection with its fresh `--confirm` value and
+   `--out=team`. Exchange only the reviewed directory.
+2. On the clean recipient use `station plugin review team`. Check source,
+   revision, attribution, dependencies and requested permissions. Try a
+   missing dependency and denied access separately. Supply local bindings
+   using the new digest. Check the local Project and any retained roles.
+3. Preview `station plugin restore-review team`. Confirm only that preview
+   with its own fresh `--confirm` value. Verify the package stays inactive,
+   with no new grants, Agent Skills, views, schedules or starts. A pane
+   reference cannot reproduce the author's private grouping.
+
+Use a separate supported action with local Agents, tools and budget for
+the effects trial. Record a gap if the build only supports inactive copies.
+Authorize one local action separately. Edit one part,
 share the derivative privately and verify lineage. Introduce an upstream
 edit to that same part and an unrelated change. Keep the local edit, accept
 the unrelated one, inspect permissions again and undo. Record both versions
