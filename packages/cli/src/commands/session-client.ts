@@ -28,7 +28,12 @@ import {
   TURN_CANCELED_LABEL,
 } from '@kontourai/station-shared/runtime-event-projection';
 import { recordChatOperationFailure } from './cli-runtime-state.js';
-import { describeApiError, printJson, requestJson } from './core-api.js';
+import {
+  createSseSegmentDecoder,
+  describeApiError,
+  printJson,
+  requestJson,
+} from './core-api.js';
 
 import { EXIT_ON_REQUEST_FAIL, type OnRequestMode } from './model-options.js';
 import {
@@ -1344,8 +1349,7 @@ export async function consumeSseFrames({
     throw new Error('No orchestration event stream body available');
   }
 
-  const decoder = new TextDecoder();
-  let buffer = '';
+  const decodeSegments = createSseSegmentDecoder();
 
   try {
     while (true) {
@@ -1354,11 +1358,7 @@ export async function consumeSseFrames({
         return;
       }
 
-      buffer += decoder.decode(value, { stream: true });
-      const segments = buffer.split('\n\n');
-      buffer = segments.pop() || '';
-
-      for (const segment of segments) {
+      for (const segment of decodeSegments(value)) {
         const payload = extractSseData(segment);
         if (!payload || payload === '[DONE]') {
           continue;
