@@ -4,6 +4,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { DEFAULT_GRANT_PAIRING_SCOPE } from '@kontourai/station-contracts';
 import { MCPLocalConnectionCustody } from '@kontourai/station-shared/mcp';
+import { ensureStationHomeSchemaSync } from '@kontourai/station-shared/station-home-schema';
 import { afterEach, expect, test, vi } from 'vitest';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { ConfigLoader } from '../../../domain/config-loader.js';
@@ -38,6 +39,7 @@ afterEach(async () => {
 
 async function boot(home: string) {
   vi.stubEnv('STATION_HOME', home);
+  ensureStationHomeSchemaSync(home);
   const store = new EventStore(join(home, 'events.sqlite'));
   const configLoader = new ConfigLoader({ projectHomeDir: home });
   stores.set(store, configLoader);
@@ -100,8 +102,9 @@ async function boot(home: string) {
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify(body),
     });
-    expect(await response.json()).toMatchObject({ success: true });
-    expect(response.ok).toBe(true);
+    const result = await response.json();
+    expect(response.ok, JSON.stringify(result)).toBe(true);
+    expect(result).toMatchObject({ success: true });
   }
   const selection = () => configLoader.loadAgent('reader');
   const deps: PluginInstallTransactionDeps = {
@@ -169,6 +172,7 @@ test('a clean runtime offers no dependency Skills, even for a saved Builder refe
 
 test('an operator can supply one root and remove it without losing local or Project Skills', async () => {
   const home = temp('station-override-');
+  ensureStationHomeSchemaSync(home);
   const root = temp('station-operator-');
   for (const [dir, name, body] of [
     [root, 'selected', 'Operator'],
