@@ -587,7 +587,7 @@ test.describe('A send whose app closed before Station answered', () => {
       for (const client of [page, observer]) {
         await expect(actions(client)).toHaveCount(2);
         await expect(
-          queue(client).getByText('Queue 2', { exact: true }),
+          queue(client).getByText('Waiting · 2', { exact: true }),
         ).toBeVisible();
       }
       // Cancel the next message. The second has identical text but a different key.
@@ -615,7 +615,7 @@ test.describe('A send whose app closed before Station answered', () => {
       for (const client of [page, observer]) {
         await expect(actions(client)).toHaveCount(1);
         await expect(
-          queue(client).getByText('Queue 1', { exact: true }),
+          queue(client).getByText('Waiting · 1', { exact: true }),
         ).toBeVisible();
         await queue(client)
           .getByRole('button', { name: 'Close waiting messages' })
